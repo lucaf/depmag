@@ -1,0 +1,81 @@
+package gotool
+
+import (
+	"strings"
+	"testing"
+)
+
+// The offline contract must be proved directly, by asking the Go command what
+// it sees, rather than inferred from a failure. A fixture that fails for some
+// other reason - a missing go.sum entry, say - fails identically with and
+// without the contract, so it proves nothing about the contract.
+func TestOfflineContractReachesTheGoCommand(t *testing.T) {
+	env, err := NewRunner(t.TempDir(), false).Env()
+	if err != nil {
+		t.Fatalf("go env: %v", err)
+	}
+	for _, c := range []struct{ name, got, want string }{
+		{"GOPROXY", env.GOPROXY, "off"},
+		{"GOTOOLCHAIN", env.GOTOOLCHAIN, "local"},
+	} {
+		if c.got != c.want {
+			t.Errorf("%s = %q, want %q: the offline contract is not reaching the subprocess",
+				c.name, c.got, c.want)
+		}
+	}
+}
+
+// --allow-download must restore the user's own environment, not a second
+// hard-coded one.
+func TestAllowDownloadDoesNotForceTheContract(t *testing.T) {
+	env, err := NewRunner(t.TempDir(), true).Env()
+	if err != nil {
+		t.Fatalf("go env: %v", err)
+	}
+	if env.GOPROXY == "off" && env.GOTOOLCHAIN == "local" {
+		t.Skip("the ambient environment is itself offline; nothing to distinguish")
+	}
+	if env.GOPROXY == "off" {
+		t.Error("--allow-download still forced GOPROXY=off")
+	}
+}
+
+// Later entries win, which is how the resolved context is imposed on go list
+// after go env has been used to discover it.
+func TestWithOverridesEarlierEntries(t *testing.T) {
+	r := NewRunner(t.TempDir(), false).With("GOOS=linux", "GOARCH=amd64")
+	env, err := r.Env()
+	if err != nil {
+		t.Fatalf("go env: %v", err)
+	}
+	if env.GOOS != "linux" || env.GOARCH != "amd64" {
+		t.Errorf("GOOS/GOARCH = %s/%s: an imposed context did not reach the subprocess",
+			env.GOOS, env.GOARCH)
+	}
+}
+
+// §9.4 applies to failures. The Go command reports absolute paths; a
+// diagnostic that carries the reporter's home directory cannot be pasted
+// anywhere.
+func TestErrorsAreSanitized(t *testing.T) {
+	e := &Error{
+		Args:   []string{"list"},
+		Stderr: "stat /home/someone/repo/cmd/x: directory not found",
+		Root:   "/home/someone/repo",
+	}
+	if strings.Contains(e.Error(), "/home/someone/repo") {
+		t.Errorf("the analysed root leaked into the message: %s", e.Error())
+	}
+	if !strings.Contains(e.Error(), "./cmd/x") {
+		t.Errorf("the useful part of the path was lost: %s", e.Error())
+	}
+}
+
+func TestNoMatchIsDistinguishedFromABrokenAnalysis(t *testing.T) {
+	if !(&Error{Stderr: "stat x: directory not found"}).NoMatch() {
+		t.Error("a missing directory is a zero-match, not a broken analysis")
+	}
+	if (&Error{Stderr: "some other failure"}).NoMatch() {
+		t.Error("an unrelated failure must not be reported as a zero-match")
+	}
+}

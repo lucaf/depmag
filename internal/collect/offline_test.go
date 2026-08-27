@@ -1,0 +1,73 @@
+package collect
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync/atomic"
+	"testing"
+)
+
+// canary is a module proxy that answers nothing and counts what it was asked.
+//
+// Reading `go env GOPROXY` proves the offline contract was propagated. It does
+// not prove no request is made: a value can be set and ignored, or a code path
+// can reach the network by another route. Only something on the far end can
+// show that.
+func canary(t *testing.T) (url string, hits func() int64) {
+	t.Helper()
+	var n int64
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		atomic.AddInt64(&n, 1)
+		http.NotFound(w, r)
+	}))
+	t.Cleanup(srv.Close)
+	return srv.URL, func() int64 { return atomic.LoadInt64(&n) }
+}
+
+// The control and the subject differ in exactly one thing: whether the offline
+// contract is applied. Same tool, same fixture, and the same server, counted
+// across both runs - two servers would leave "the canary works" as a second
+// variable. Without the control the subject would prove only that the fixture
+// cannot resolve.
+func TestOfflineContractPreventsRequests(t *testing.T) {
+	dir := fixture(t, "missingdep")
+	proxy, hits := canary(t)
+
+	t.Setenv("GOPROXY", proxy)
+	t.Setenv("GOSUMDB", "off")
+	t.Setenv("GONOSUMDB", "*")
+	// An ambient GOPRIVATE or GONOPROXY would route the fetch around the
+	// canary on someone else's machine, and the control would silently stop
+	// controlling anything.
+	t.Setenv("GOPRIVATE", "")
+	t.Setenv("GONOPROXY", "none")
+	t.Setenv("GOFLAGS", "-mod=mod")
+
+	// Control: with downloads permitted, the fetch must reach the canary.
+	before := hits()
+	if _, err := Collect(Options{
+		Dir: dir, Patterns: []string{"."}, AllowDownload: true,
+	}); err == nil {
+		t.Fatal("the module does not exist; resolution must fail")
+	}
+	reached := hits() - before
+	if reached == 0 {
+		t.Fatal("the canary was never asked with downloads permitted: " +
+			"this control proves nothing about the subject")
+	}
+
+	// Subject: the same run under the offline contract must ask nothing.
+	before = hits()
+	_, err := Collect(Options{Dir: dir, Patterns: []string{"."}})
+	if err == nil {
+		t.Fatal("expected the analysis to fail")
+	}
+	if got := hits() - before; got != 0 {
+		t.Errorf("the default path made %d request(s) to the module proxy "+
+			"(the control made %d, so the canary is reachable)", got, reached)
+	}
+	if !strings.Contains(err.Error(), "no network access") {
+		t.Errorf("the diagnostic must say why it stopped: %v", err)
+	}
+}

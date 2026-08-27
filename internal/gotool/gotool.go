@@ -1,0 +1,261 @@
+// Package gotool runs the Go command and decodes its structured output.
+//
+// The Go command is the compatibility boundary (spec §9): module resolution,
+// build-tag evaluation, vendor selection and workspace semantics are its job,
+// not ours. This package never parses display text and never reconstructs that
+// semantics by hand.
+//
+// One Runner owns the environment for an analysis, so `go env` and `go list`
+// observe exactly the same one. Discovering the context under different
+// constraints than the collection runs under would describe a different
+// program than the one measured (§2.2.1).
+package gotool
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"strings"
+)
+
+// Runner executes the Go command in one directory under one environment.
+type Runner struct {
+	Dir     string   // working directory; every invocation runs here
+	Bin     string   // the go binary; "go" unless overridden
+	Environ []string // the complete environment, offline unless AllowDownload
+}
+
+// Offline is the default execution contract (§9.2). `-mod=readonly` prevents
+// go.mod from being written but does not prevent downloads: the Go command
+// will still fetch modules missing from the cache, and with GOTOOLCHAIN=auto
+// it will fetch a newer toolchain named by go.mod. These four settings are
+// what actually make the default path offline.
+var Offline = []string{
+	"GOPROXY=off",
+	"GONOPROXY=none",
+	"GOSUMDB=off",
+	"GOTOOLCHAIN=local",
+}
+
+// NewRunner builds a Runner rooted at dir. When allowDownload is false the
+// offline contract is applied on top of the inherited environment.
+func NewRunner(dir string, allowDownload bool) *Runner {
+	env := os.Environ()
+	if !allowDownload {
+		env = append(env, Offline...)
+	}
+	return &Runner{Dir: dir, Bin: "go", Environ: env}
+}
+
+// With returns a copy of the Runner with extra environment entries appended.
+// Later entries win, which is how the resolved context is imposed on `go list`
+// after `go env` has been used to discover it.
+func (r *Runner) With(extra ...string) *Runner {
+	c := *r
+	c.Environ = append(append([]string(nil), r.Environ...), extra...)
+	return &c
+}
+
+// Error carries a failed Go command with enough context to act on.
+//
+// Root is the analysed directory. It is removed from the message: the Go
+// command reports absolute paths, and §9.4 forbids a machine-local path in
+// output - a rule the failure path has to obey too, not only the success path.
+type Error struct {
+	Args   []string
+	Stderr string
+	Root   string
+	Err    error
+}
+
+func (e *Error) Error() string {
+	msg := strings.TrimSpace(e.Stderr)
+	if msg == "" {
+		msg = e.Err.Error()
+	}
+	return fmt.Sprintf("go %s: %s", strings.Join(e.Args, " "), e.sanitize(msg))
+}
+
+// sanitize replaces the analysed root and the module cache with neutral
+// markers, so a diagnostic can be pasted into an issue without carrying the
+// reporter's home directory.
+func (e *Error) sanitize(msg string) string {
+	if e.Root != "" {
+		msg = strings.ReplaceAll(msg, e.Root, ".")
+	}
+	if home, err := os.UserHomeDir(); err == nil && home != "" && home != "/" {
+		msg = strings.ReplaceAll(msg, home, "~")
+	}
+	return msg
+}
+
+// NoMatch reports whether the Go command failed because the pattern named
+// nothing, rather than because the analysis is broken.
+func (e *Error) NoMatch() bool {
+	for _, needle := range []string{
+		"directory not found",
+		"matched no packages",
+		"no Go files",
+		"is not in std",
+	} {
+		if strings.Contains(e.Stderr, needle) {
+			return true
+		}
+	}
+	return false
+}
+
+func (e *Error) Unwrap() error { return e.Err }
+
+// OfflineHint reports whether a failure looks like missing local data rather
+// than a broken invocation, so the diagnostic can say what is actually wrong.
+func (e *Error) OfflineHint() bool {
+	s := e.Stderr
+	for _, needle := range []string{
+		"module lookup disabled",
+		"cannot query module",
+		"GOPROXY=off",
+		"missing go.sum entry",
+		"no required module provides",
+		"toolchain not available",
+		"go.mod requires go >=",
+	} {
+		if strings.Contains(s, needle) {
+			return true
+		}
+	}
+	return false
+}
+
+func (r *Runner) run(args ...string) ([]byte, error) {
+	cmd := exec.Command(r.Bin, args...)
+	cmd.Dir = r.Dir
+	cmd.Env = r.Environ
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		return stdout.Bytes(), &Error{Args: args, Stderr: stderr.String(), Root: r.Dir, Err: err}
+	}
+	return stdout.Bytes(), nil
+}
+
+// GoEnv is the subset of `go env -json` that affects the analysed graph or
+// identifies the toolchain performing the analysis.
+type GoEnv struct {
+	GOOS        string `json:"GOOS"`
+	GOARCH      string `json:"GOARCH"`
+	CGOEnabled  string `json:"CGO_ENABLED"`
+	GOWORK      string `json:"GOWORK"`
+	GOMOD       string `json:"GOMOD"`
+	GOFLAGS     string `json:"GOFLAGS"`
+	GOVERSION   string `json:"GOVERSION"`
+	GOTOOLCHAIN string `json:"GOTOOLCHAIN"`
+	GOROOT      string `json:"GOROOT"`
+	GOMODCACHE  string `json:"GOMODCACHE"`
+	GOPROXY     string `json:"GOPROXY"`
+}
+
+// Env reports the effective Go environment for this analysis.
+//
+// GOFLAGS here is the effective value, which includes settings persisted with
+// `go env -w`. Reading it from the process environment alone would miss those,
+// and they affect `go list` just the same.
+func (r *Runner) Env() (GoEnv, error) {
+	out, err := r.run("env", "-json")
+	if err != nil {
+		return GoEnv{}, err
+	}
+	var e GoEnv
+	if err := json.Unmarshal(out, &e); err != nil {
+		return GoEnv{}, fmt.Errorf("decoding go env: %w", err)
+	}
+	return e, nil
+}
+
+// ModDirectives are the declared directives of the main module's go.mod.
+type ModDirectives struct {
+	Go        string `json:"Go"`
+	Toolchain string `json:"Toolchain"`
+}
+
+// Directives reports the `go` and `toolchain` directives.
+//
+// `go list -m -json` exposes the go directive but not the toolchain one, so
+// this uses `go mod edit -json`. Despite the subcommand name it only prints:
+// with -json and no edit flags it does not write go.mod.
+func (r *Runner) Directives() (ModDirectives, error) {
+	out, err := r.run("mod", "edit", "-json")
+	if err != nil {
+		return ModDirectives{}, err
+	}
+	var d ModDirectives
+	if err := json.Unmarshal(out, &d); err != nil {
+		return ModDirectives{}, fmt.Errorf("decoding go mod edit: %w", err)
+	}
+	return d, nil
+}
+
+// RawPackage mirrors the fields of `go list -json` this project consumes.
+// Machine-local paths are present here and are removed at the collection
+// boundary; they must not travel further (§9.4).
+type RawPackage struct {
+	ImportPath string   `json:"ImportPath"`
+	Name       string   `json:"Name"`
+	Standard   bool     `json:"Standard"`
+	DepOnly    bool     `json:"DepOnly"`
+	ForTest    string   `json:"ForTest"`
+	Imports    []string `json:"Imports"`
+	Dir        string   `json:"Dir"`
+	Root       string   `json:"Root"`
+	Module     *RawModule
+	Error      *RawError
+	DepsErrors []*RawError `json:"DepsErrors"`
+}
+
+// RawModule mirrors the module block of a `go list -json` record.
+type RawModule struct {
+	Path      string     `json:"Path"`
+	Version   string     `json:"Version"`
+	Main      bool       `json:"Main"`
+	GoVersion string     `json:"GoVersion"`
+	Dir       string     `json:"Dir"`
+	GoMod     string     `json:"GoMod"`
+	Replace   *RawModule `json:"Replace"`
+}
+
+// RawError is a load error reported by the Go command.
+type RawError struct {
+	Pos string   `json:"Pos"`
+	Err string   `json:"Err"`
+	Ime []string `json:"ImportStack"`
+}
+
+// ListDeps returns every package reachable from the target patterns.
+//
+// -deps gives the transitive closure, which is the graph this project analyses.
+// -e is deliberately not used: a package the Go command cannot load is a fact
+// about the analysis, and swallowing it would produce a graph that silently
+// omits part of the program.
+func (r *Runner) ListDeps(patterns ...string) ([]RawPackage, error) {
+	args := append([]string{"list", "-deps", "-json"}, patterns...)
+	out, err := r.run(args...)
+	if err != nil {
+		return nil, err
+	}
+	dec := json.NewDecoder(bytes.NewReader(out))
+	var pkgs []RawPackage
+	for {
+		var p RawPackage
+		if err := dec.Decode(&p); err == io.EOF {
+			break
+		} else if err != nil {
+			return nil, fmt.Errorf("decoding go list: %w", err)
+		}
+		pkgs = append(pkgs, p)
+	}
+	return pkgs, nil
+}
