@@ -9,8 +9,12 @@ corresponding normative update to the specification.
 
 ## Index
 
+The index lists every record, whatever its status. Listing a `Proposed` ADR
+neither accepts it nor makes it normative; omitting it hides that a decision is
+pending.
+
 | ADR | Decision | Status |
 |---|---|---|
-| — | No ADRs accepted in this bundle | — |
+| [ADR-0001](ADR-0001-ownership-configuration-discovery.md) | Ownership configuration discovery and precedence | Accepted |
 
 See `PENDING-DECISIONS.md` for unresolved review findings.

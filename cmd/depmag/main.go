@@ -35,6 +35,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		f             buildctx.Flags
 		asJSON        bool
 		allowDownload bool
+		configPath    string
 	)
 	fs := flag.NewFlagSet("depmag", flag.ContinueOnError)
 	fs.SetOutput(stderr)
@@ -43,6 +44,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	fs.StringVar(&f.Tags, "tags", "", "build tags")
 	fs.StringVar(&f.CGO, "cgo", "", "CGO_ENABLED (0 or 1)")
 	fs.StringVar(&f.Tests, "tests", "", "exclude | include | only")
+	fs.StringVar(&configPath, "config", "", "ownership configuration file")
 	fs.BoolVar(&asJSON, "json", false, "emit the full structured result")
 	fs.BoolVar(&allowDownload, "allow-download", false,
 		"permit module and toolchain downloads; the default path performs no network access")
@@ -65,7 +67,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 
 	res, err := collect.Collect(collect.Options{
-		Dir: dir, Patterns: fs.Args(), Flags: f, AllowDownload: allowDownload,
+		Dir: dir, Patterns: fs.Args(), Flags: f,
+		Config: configPath, AllowDownload: allowDownload,
 	})
 	if err != nil {
 		fmt.Fprintln(stderr, "depmag:", err)

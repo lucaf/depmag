@@ -1,6 +1,7 @@
 package collect
 
 import (
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -16,11 +17,22 @@ import (
 // show that.
 func canary(t *testing.T) (url string, hits func() int64) {
 	t.Helper()
+	// A restricted sandbox may refuse a loopback listener. httptest.NewServer
+	// panics there, which would report a portability limit as a product
+	// failure; skipping says what actually happened.
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Skipf("cannot open a loopback listener here, so the canary cannot run: %v", err)
+	}
 	var n int64
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		atomic.AddInt64(&n, 1)
-		http.NotFound(w, r)
-	}))
+	srv := &httptest.Server{
+		Listener: ln,
+		Config: &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			atomic.AddInt64(&n, 1)
+			http.NotFound(w, r)
+		})},
+	}
+	srv.Start()
 	t.Cleanup(srv.Close)
 	return srv.URL, func() int64 { return atomic.LoadInt64(&n) }
 }

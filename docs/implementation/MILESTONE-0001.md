@@ -172,11 +172,11 @@ and a test covers the failure path.
 
 ## Known follow-ups
 
-- `go mod edit -json` is read-only but the repository's own `PreToolUse` guard
-  denies it, because the rule matches `go mod edit` without inspecting the
-  flags. A patch narrowing the rule to the exact read-only form, with mirror
-  tests proving `-json` does not launder the flags beside it, is prepared and
-  awaiting application.
+- Resolved: the repository's own `PreToolUse` guard denied `go mod edit -json`,
+  which is read-only. The rule now permits that exact form and nothing else,
+  and normalizes go's global `-C` flag and an absolute path to the binary
+  before deciding — `go -C . mod tidy` and `/usr/local/go/bin/go get x` were
+  both permitted by the guard that shipped.
 - Workspace collection resolves the context from the workspace root. Which
   modules are first-party in a workspace is ownership classification, and is
   the next milestone.

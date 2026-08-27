@@ -116,7 +116,7 @@ type Observed struct {
 	DeclaredGo         string
 	DeclaredToolchain  string
 
-	Root          string // repository root, for relative paths and digests
+	Root          string // analysis root, for relative paths and digests
 	VendorPresent bool   // vendor/modules.txt exists beside go.mod
 }
 
@@ -239,7 +239,7 @@ func resolveMode(envMod string, vendorPresent bool) (ModuleMode, error) {
 }
 
 // fileRef turns a graph-affecting file into a portable identity: a path
-// relative to the repository root, and a digest of the content.
+// relative to the analysis root, and a digest of the content.
 func fileRef(root, p string) (*FileRef, error) {
 	if p == "" {
 		return nil, nil
@@ -255,8 +255,8 @@ func fileRef(root, p string) (*FileRef, error) {
 	sum := sha256.Sum256(data)
 	rel, err := filepath.Rel(root, abs)
 	if err != nil || strings.HasPrefix(rel, "..") {
-		// Outside the repository: the digest still identifies it, the path
-		// would only identify this machine.
+		// Outside the analysis root: the digest still identifies it, the
+		// path would only identify this machine.
 		rel = ""
 	}
 	return &FileRef{RelPath: filepath.ToSlash(rel), Digest: hex.EncodeToString(sum[:8])}, nil

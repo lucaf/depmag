@@ -1,0 +1,382 @@
+// Package ownership locates and reads the ownership configuration.
+//
+// It establishes which file speaks. It does not make the file mean anything:
+// classification is a separate decision, and this package never consults the
+// graph. It records `declared_rules`; `applied_rules` and the provenance of a
+// classification belong to classification (spec §4.6).
+//
+// A configuration is selected or loaded here, never used.
+package ownership
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+
+	"github.com/lucaf/depmag/internal/model"
+)
+
+// FileName is the fixed name of an ownership configuration.
+const FileName = ".depmag.json"
+
+// readFile is the single point at which a configuration's bytes are obtained.
+//
+// It is a variable so a test can prove the read-once property at the boundary
+// where it lives. Observing two independent discoveries of two different files
+// cannot distinguish reading once from reading twice; only handing back
+// different bytes on a second read can.
+var readFile = os.ReadFile
+
+// Candidate is a place a configuration may live.
+//
+// Root is the directory the file must be contained in. A file that escapes its
+// own root is rejected on its own terms, before deduplication could merge it
+// into a legitimate candidate it happens to resolve onto.
+type Candidate struct {
+	Root  string
+	Kind  string // workspace | module | explicit
+	Owner model.ModuleID
+}
+
+// Options are the inputs discovery needs.
+type Options struct {
+	// AnalysisRoot is what recorded paths are relative to: the go.work
+	// directory when a workspace is active, otherwise the main module root.
+	AnalysisRoot string
+
+	// WorkspaceActive adds the analysis root as a candidate.
+	WorkspaceActive bool
+
+	// MatchedModules are the modules owning packages MATCHED by the target -
+	// the `go list -deps` records not marked DepOnly. Reachable dependencies
+	// are never candidates, or every dependency's configuration would be one.
+	MatchedModules []MatchedModule
+
+	// Explicit is --config, empty when not given.
+	Explicit string
+}
+
+// MatchedModule is a module owning at least one matched package.
+type MatchedModule struct {
+	Path model.ModuleID
+	Dir  string
+}
+
+// ConflictError reports more than one configuration speaking for one analysis.
+type ConflictError struct{ Locators []string }
+
+func (e *ConflictError) Error() string {
+	return fmt.Sprintf(
+		"more than one ownership configuration applies to this analysis: %s; "+
+			"there is no precedence rule, so none is chosen",
+		strings.Join(e.Locators, ", "))
+}
+
+// ContainmentError reports a candidate resolving outside its own root.
+type ContainmentError struct{ Locator string }
+
+func (e *ContainmentError) Error() string {
+	return fmt.Sprintf("%s resolves outside the directory it was discovered in", e.Locator)
+}
+
+// Discover selects the configuration for an analysis, or returns nil when
+// there is none.
+func Discover(opt Options) (*model.ConfigRef, error) {
+	// The analysis root is canonicalised once, because candidate files are.
+	// Comparing a resolved file against an unresolved root makes every path
+	// look as if it escaped: on macOS /var is a symlink to /private/var, and a
+	// symlinked checkout does the same thing anywhere.
+	if real, err := filepath.EvalSymlinks(opt.AnalysisRoot); err == nil {
+		opt.AnalysisRoot = real
+	}
+
+	found, err := discovered(opt)
+	if err != nil {
+		return nil, err
+	}
+
+	explicit, err := explicitCandidate(opt)
+	if err != nil {
+		return nil, err
+	}
+
+	// More than one discovered candidate is a conflict whether or not an
+	// explicit one matches it: --config cannot break a tie it was not asked to
+	// break.
+	if len(found) > 1 {
+		return nil, &ConflictError{Locators: locators(found, opt.AnalysisRoot)}
+	}
+
+	switch {
+	case len(found) == 0 && explicit == nil:
+		return nil, nil
+	case len(found) == 0:
+		return load(*explicit, opt.AnalysisRoot)
+	case explicit == nil:
+		return load(found[0], opt.AnalysisRoot)
+	case sameFile(found[0].real, explicit.real):
+		// One file, two origins. Provenance is a list for exactly this case.
+		merged := found[0]
+		merged.sources = append(merged.sources, explicit.sources...)
+		return load(merged, opt.AnalysisRoot)
+	default:
+		return nil, &ConflictError{Locators: locators(
+			[]resolved{found[0], *explicit}, opt.AnalysisRoot)}
+	}
+}
+
+// resolved is a candidate whose file exists and passed containment.
+type resolved struct {
+	real    string
+	sources []model.ConfigSource
+}
+
+func discovered(opt Options) ([]resolved, error) {
+	var cands []Candidate
+	if opt.WorkspaceActive {
+		cands = append(cands, Candidate{Root: opt.AnalysisRoot, Kind: "workspace"})
+	}
+	mods := append([]MatchedModule(nil), opt.MatchedModules...)
+	sort.Slice(mods, func(i, j int) bool { return mods[i].Path < mods[j].Path })
+	for _, m := range mods {
+		if m.Dir == "" {
+			continue
+		}
+		cands = append(cands, Candidate{Root: m.Dir, Kind: "module", Owner: m.Path})
+	}
+
+	var out []resolved
+	for _, c := range cands {
+		r, err := resolveCandidate(c, opt.AnalysisRoot)
+		if err != nil {
+			return nil, err
+		}
+		if r == nil {
+			continue
+		}
+		// Containment has already run. Deduplication applies only to survivors,
+		// so an escaping file can never be merged into a legitimate one.
+		if i := indexOfFile(out, r.real); i >= 0 {
+			out[i].sources = append(out[i].sources, r.sources...)
+			continue
+		}
+		out = append(out, *r)
+	}
+	return out, nil
+}
+
+func resolveCandidate(c Candidate, analysisRoot string) (*resolved, error) {
+	path := filepath.Join(c.Root, FileName)
+	info, err := os.Lstat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", locator(c, analysisRoot), err)
+	}
+
+	real, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", locator(c, analysisRoot), err)
+	}
+	root, err := filepath.EvalSymlinks(c.Root)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", locator(c, analysisRoot), err)
+	}
+	if !within(real, root) {
+		return nil, &ContainmentError{Locator: locator(c, analysisRoot)}
+	}
+	if info.IsDir() {
+		return nil, fmt.Errorf("%s is a directory, not a configuration", locator(c, analysisRoot))
+	}
+	return &resolved{real: real, sources: []model.ConfigSource{{Kind: c.Kind, Owner: c.Owner}}}, nil
+}
+
+func explicitCandidate(opt Options) (*resolved, error) {
+	if opt.Explicit == "" {
+		return nil, nil
+	}
+	p := opt.Explicit
+	if !filepath.IsAbs(p) {
+		p = filepath.Join(opt.AnalysisRoot, p)
+	}
+	info, err := os.Stat(p)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, fmt.Errorf("--config %s: no such file", filepath.Base(opt.Explicit))
+	}
+	if err != nil {
+		return nil, fmt.Errorf("--config %s: %w", filepath.Base(opt.Explicit), err)
+	}
+	if info.IsDir() {
+		return nil, fmt.Errorf("--config %s is a directory, not a configuration",
+			filepath.Base(opt.Explicit))
+	}
+	real, err := filepath.EvalSymlinks(p)
+	if err != nil {
+		return nil, fmt.Errorf("--config %s: %w", filepath.Base(opt.Explicit), err)
+	}
+	return &resolved{real: real, sources: []model.ConfigSource{{Kind: "explicit"}}}, nil
+}
+
+// load reads the file once, so the digest and the parse share bytes and it
+// cannot change between being hashed and being parsed.
+func load(r resolved, analysisRoot string) (*model.ConfigRef, error) {
+	data, err := readFile(r.real)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", describe(r, analysisRoot), err)
+	}
+	sum := sha256.Sum256(data)
+
+	rules, err := parse(data)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", describe(r, analysisRoot), err)
+	}
+
+	ref := &model.ConfigRef{
+		Sources:       orderSources(r.sources),
+		Digest:        hex.EncodeToString(sum[:]),
+		DeclaredRules: rules,
+	}
+	if rel, err := filepath.Rel(analysisRoot, r.real); err == nil && !strings.HasPrefix(rel, "..") {
+		ref.Path = filepath.ToSlash(rel)
+	}
+	return ref, nil
+}
+
+// orderSources fixes the order so the record is deterministic.
+func orderSources(in []model.ConfigSource) []model.ConfigSource {
+	rank := map[string]int{"workspace": 0, "module": 1, "explicit": 2}
+	out := append([]model.ConfigSource(nil), in...)
+	sort.SliceStable(out, func(i, j int) bool {
+		if rank[out[i].Kind] != rank[out[j].Kind] {
+			return rank[out[i].Kind] < rank[out[j].Kind]
+		}
+		return out[i].Owner < out[j].Owner
+	})
+	return out
+}
+
+func indexOfFile(rs []resolved, real string) int {
+	for i, r := range rs {
+		if sameFile(r.real, real) {
+			return i
+		}
+	}
+	return -1
+}
+
+func sameFile(a, b string) bool { return a == b }
+
+func within(path, root string) bool {
+	rel, err := filepath.Rel(root, path)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
+func locator(c Candidate, analysisRoot string) string {
+	switch c.Kind {
+	case "workspace":
+		return "workspace:" + FileName
+	case "module":
+		return "module:" + string(c.Owner) + ":" + FileName
+	default:
+		return "--config"
+	}
+}
+
+func locators(rs []resolved, analysisRoot string) []string {
+	var out []string
+	for _, r := range rs {
+		out = append(out, describe(r, analysisRoot))
+	}
+	sort.Strings(out)
+	return out
+}
+
+// describe names a configuration by locator, never by directory (§4.6).
+func describe(r resolved, analysisRoot string) string {
+	s := orderSources(r.sources)
+	if len(s) == 0 {
+		return "configuration"
+	}
+	switch s[0].Kind {
+	case "workspace":
+		return "workspace:" + FileName
+	case "module":
+		return "module:" + string(s[0].Owner) + ":" + FileName
+	default:
+		if rel, err := filepath.Rel(analysisRoot, r.real); err == nil && !strings.HasPrefix(rel, "..") {
+			return "--config:" + filepath.ToSlash(rel)
+		}
+		sum := sha256.Sum256([]byte(r.real))
+		return "--config:" + hex.EncodeToString(sum[:4])
+	}
+}
+
+// file is the on-disk shape of a configuration.
+type file struct {
+	Ownership struct {
+		FirstParty []string `json:"first_party"`
+		External   []string `json:"external"`
+	} `json:"ownership"`
+}
+
+// parse validates what is a property of the file: that it is JSON, that it
+// matches the schema, and that every pattern is well formed.
+//
+// It does not report that a pattern matched nothing or that two patterns
+// overlap. Those are properties of the graph, which discovery has not looked
+// at; they belong to classification.
+func parse(data []byte) ([]model.OwnershipRule, error) {
+	dec := json.NewDecoder(strings.NewReader(string(data)))
+	dec.DisallowUnknownFields()
+	var f file
+	if err := dec.Decode(&f); err != nil {
+		return nil, fmt.Errorf("not a valid configuration: %w", err)
+	}
+
+	var rules []model.OwnershipRule
+	seen := map[string]string{}
+	for _, group := range []struct {
+		class    string
+		patterns []string
+	}{{"first_party", f.Ownership.FirstParty}, {"external", f.Ownership.External}} {
+		for _, p := range group.patterns {
+			if err := validPattern(p); err != nil {
+				return nil, err
+			}
+			if prev, dup := seen[p]; dup {
+				return nil, fmt.Errorf(
+					"pattern %q appears under both %s and %s; the file contradicts itself",
+					p, prev, group.class)
+			}
+			seen[p] = group.class
+			rules = append(rules, model.OwnershipRule{Class: group.class, Pattern: p})
+		}
+	}
+	return rules, nil
+}
+
+// validPattern enforces the language of §4.6: an exact module path, or a
+// terminal prefix with one trailing /*. Deliberately minimal, because a broad
+// or accidental match removes third-party surface.
+func validPattern(p string) error {
+	if p == "" {
+		return errors.New("empty ownership pattern")
+	}
+	star := strings.Count(p, "*")
+	if star == 0 {
+		return nil
+	}
+	if star > 1 || !strings.HasSuffix(p, "/*") {
+		return fmt.Errorf(
+			"malformed ownership pattern %q: `*` is permitted only as a final "+
+				"path element, as in example.com/org/*", p)
+	}
+	return nil
+}

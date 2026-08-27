@@ -55,9 +55,9 @@ type Module struct {
 
 // Replacement records a replace directive without leaking a local path.
 //
-// An in-repository target is shown relative to the repository root, which is
-// stable across machines. An out-of-repository target carries no path at all in
-// canonical output (§9.4).
+// A target inside the analysis root is shown relative to it, which is stable
+// across machines. A target outside it carries no path at all in canonical
+// output (§9.4).
 type Replacement struct {
 	Path     string `json:"path,omitempty"`
 	Version  string `json:"version,omitempty"`
@@ -74,6 +74,44 @@ type Counts struct {
 	ModulePackages   int `json:"packages_with_module"`
 	Modules          int `json:"modules_represented"`
 	StandardPackages int `json:"packages_standard_library"`
+}
+
+// ConfigRef identifies the selected ownership configuration (spec §4.6, §8).
+//
+// A nil *ConfigRef means no configuration was selected. That is distinct from
+// an empty one: an empty file asserts nothing, whereas no file was never
+// consulted.
+type ConfigRef struct {
+	// Sources is non-empty and ordered: workspace, then module origins by
+	// module path, then explicit. One file can be reached by several origins -
+	// a go.work containing `use .` makes the analysis root and a module root
+	// one directory - and deduplication collapses candidate paths, not
+	// provenance.
+	Sources []ConfigSource `json:"sources"`
+
+	// Path is relative to the analysis root, and is omitted entirely when the
+	// file lies outside it. Never absolute (§9.4).
+	Path string `json:"path,omitempty"`
+
+	// Digest is the full sha256 of the bytes read, lower-case hex.
+	Digest string `json:"digest"`
+
+	// DeclaredRules are the assertions the file states, in file order. What
+	// actually classified a module is applied_rules, which classification
+	// produces; discovery has not consulted the graph.
+	DeclaredRules []OwnershipRule `json:"declared_rules,omitempty"`
+}
+
+// ConfigSource is one origin a configuration was reached by.
+type ConfigSource struct {
+	Kind  string   `json:"kind"`            // workspace | module | explicit
+	Owner ModuleID `json:"owner,omitempty"` // set only when Kind is module
+}
+
+// OwnershipRule is one assertion as the file states it.
+type OwnershipRule struct {
+	Class   string `json:"class"` // first_party | external
+	Pattern string `json:"pattern"`
 }
 
 // SortIDs orders identifiers so serialisation is deterministic.

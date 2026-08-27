@@ -1,7 +1,7 @@
 # MILESTONE-NNNN — <title>
 
 **Date:** YYYY-MM-DD  
-**Status:** completed | partial | superseded
+**Status:** proposed | accepted | completed | partial | superseded
 
 ## Normative sources
 - `spec/depmag_spec.md` §...

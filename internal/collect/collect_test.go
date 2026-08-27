@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/lucaf/depmag/internal/buildctx"
+	"github.com/lucaf/depmag/internal/gotool"
 	"github.com/lucaf/depmag/internal/model"
 )
 
@@ -322,4 +323,80 @@ func renderSummary(r *Result) string {
 		b.WriteString(d + "\n")
 	}
 	return b.String()
+}
+
+// The analysis root is what every recorded path is relative to, so deriving it
+// from the wrong directory corrupts canonicalization without failing anything.
+//
+// `go env GOMOD` reports the module enclosing the working directory. Inside a
+// workspace whose members are subdirectories, that is whatever module is found
+// by walking up - here, the module of the repository holding the fixtures.
+func TestAnalysisRootIsTheWorkspaceRootNotTheEnclosingModule(t *testing.T) {
+	ws := fixture(t, "workspace")
+	runner := gotool.NewRunner(ws, false)
+	env, err := runner.Env()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if env.GOWORK == "" {
+		t.Fatal("the fixture is not in workspace mode")
+	}
+	enclosing := filepath.Dir(env.GOMOD)
+	if enclosing == ws {
+		t.Skip("GOMOD already points at the workspace root; nothing to distinguish")
+	}
+
+	got, err := analysisRoot(env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != ws {
+		t.Errorf("analysis root = %q, want the workspace root; "+
+			"deriving it from GOMOD would have given %q", short(got, ws), short(enclosing, ws))
+	}
+}
+
+// short keeps the failure message free of machine-local paths.
+func short(p, base string) string {
+	if rel, err := filepath.Rel(base, p); err == nil {
+		return rel
+	}
+	return filepath.Base(p)
+}
+
+// Criterion 1 of MILESTONE-0002, and the one that carries the design.
+//
+// The dependency is reachable, carries a configuration, and is not matched by
+// the target. Drawing candidates from the reachable set would make it one -
+// and would do the same for every module in the module cache, which the user
+// does not control.
+//
+// A test asserting only "a configuration was found" would pass while
+// candidates came from the whole closure.
+func TestCandidatesComeFromMatchedNotReachablePackages(t *testing.T) {
+	res := collectFixture(t, "matchednotreachable", Options{Patterns: []string{"./cmd/app"}})
+
+	if !paths(res)["example.com/dep"] {
+		t.Fatal("the fixture is wrong: the dependency must be reachable")
+	}
+	if res.Config != nil {
+		t.Errorf("a reachable but unmatched module's configuration was selected: %+v", res.Config)
+	}
+}
+
+// The same fixture analysed at the dependency itself: now it IS matched, so
+// its configuration is a candidate. Without this the test above would pass
+// against a collector that never discovers anything at all.
+func TestTheSameConfigurationIsFoundWhenItsModuleIsMatched(t *testing.T) {
+	res := collectFixture(t, "matchednotreachable/dep", Options{Patterns: []string{"."}})
+	if res.Config == nil {
+		t.Fatal("the dependency's own configuration must be found when it is matched")
+	}
+	if got := res.Config.Path; got != ".depmag.json" {
+		t.Errorf("path = %q, want .depmag.json", got)
+	}
+	if len(res.Config.DeclaredRules) != 1 {
+		t.Errorf("declared rules not recorded: %+v", res.Config.DeclaredRules)
+	}
 }

@@ -4,8 +4,8 @@
 specification. An item listed here is not implementable until it has been
 resolved and written into the spec.
 
-**Status:** no semantic decisions are outstanding. P1–P6 are resolved and
-normative. Two non-semantic decisions remain open (§Open below).
+**Status:** no semantic decisions are outstanding. P1–P8 and O1 are resolved
+and normative. One decision remains open: O2, corpus repository selection.
 
 ---
 
@@ -29,6 +29,7 @@ Two further items were raised and resolved during the same reviews:
 |---|---|---|---|
 | P7 | Go's `Main` flag cannot identify project code: in a `go.work` workspace every member reports `Main=true`. | Default first-party is the set of modules **owning the packages matched by the target**, read from package records, never from `Main`. Multi-module targets record the full first-party set. | §4.3.1 |
 | P8 | `GOFLAGS` can carry graph-affecting settings (`-tags`, `-mod`, `-modfile`, `-overlay`) with no precedence rule against CLI flags. | An effective context is resolved by merging CLI flags with the environment and is recorded in full. Graph-affecting inputs that disagree are **rejected** (exit 2), never resolved by precedence. `-modfile` and `-overlay` are recorded by digest. Toolchain difference is a warning, not a hard incompatibility. | §2.2, §2.2.1, §2.2.2 |
+| O1 | Where ownership configuration lives and how it is located. | Candidates are the analysis root plus the roots of modules owning **matched** packages — never reachable dependencies. Containment precedes deduplication; more than one distinct candidate is a conflict. No merging, no precedence. Read once, so digest and parse share bytes. Identified by an ordered `sources` list plus digest, since one file can be reached by several origins and "relative to the analysis root" is undefined for a member outside it. | ADR-0001, §2.2, §4.6, §8, §9.1.1 |
 
 ### Withdrawn
 
@@ -48,32 +49,8 @@ implement. Recorded so the counterexample is not reintroduced. See §14.1.
 
 ## Open
 
-Neither item below is a graph-semantics decision. Neither blocks
-implementation of the analyzer core; both block the work named beside them.
-
-### O1 — Ownership configuration discovery and precedence
-
-The specification defines the ownership configuration *format*, *pattern
-language*, and *conflict rules* (§4.6), but not how a configuration is
-located.
-
-Undecided:
-
-- is `.depmag.json` auto-discovered from the analyzed repository root, or
-  supplied only via `--config`, or both?
-- when both a discovered file and `--config` are present, is that a conflict
-  (rejected, consistent with §2.2.1) or does one win?
-- for a workspace or multi-module target, which root is searched?
-- does a discovered configuration belong to the analyzed repository (shared,
-  reviewable, committed) or to the invoking user (local, per-machine)?
-
-The last question is the substantive one. A committed configuration makes
-ownership assertions reviewable and reproducible, which the corpus protocol
-requires; a per-user flag makes them invisible and unreproducible. The corpus
-(§14.4) records assertions per observation and therefore needs the former.
-
-**Blocks:** any monorepo or workspace analysis, and pilot measurement on such
-repositories.
+The item below is not a graph-semantics decision and does not block the
+analyzer core.
 
 ### O2 — Pilot and corpus repository selection
 

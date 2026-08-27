@@ -84,6 +84,17 @@ test policy
 Go toolchain version
 ```
 
+The **analysis root** is not in that list. It is a local base for rendering
+paths, derived from inputs already recorded: the directory holding `go.work`
+when a workspace is active, otherwise the main module's root. Its absolute
+value is never recorded, and two checkouts of one repository at different
+locations must remain comparable.
+
+It is not derived from `go env GOMOD`. In a workspace, GOMOD reports the module
+enclosing the working directory, which may be a module unrelated to the
+analysis; a root taken from there computes every relative path against the
+wrong directory, and does so silently.
+
 ### 2.2.1 Effective context resolution
 
 `GOFLAGS` may carry graph-affecting settings — `-tags`, `-mod`, `-modfile`,
@@ -661,6 +672,125 @@ not merely that an assertion occurred:
 
 A boolean is not enough to audit a surface reduction.
 
+#### Where the configuration lives
+
+A configuration is discovered, not searched for. The candidate set is:
+
+```text
+C =  .depmag.json at the analysis root, when a workspace is active
+  ∪  .depmag.json at the root of each module owning a package MATCHED by the
+     target
+```
+
+Matched, not reachable. `go list -deps` returns both and marks the second kind
+`DepOnly`. Deriving candidates from reachable packages would make every
+dependency's configuration a candidate, including modules in the module cache
+that the user does not control.
+
+Candidates are resolved and checked for containment, then deduplicated:
+
+```text
+for each candidate root:
+    canonicalise the candidate root
+    resolve the candidate file
+    reject if the resolved file lies outside that root
+
+then, over the surviving candidates only:
+    deduplicate by resolved real path
+```
+
+Containment precedes deduplication. Reversed, a file that escapes its own root
+could be merged with a legitimate candidate it happens to resolve onto, and the
+rejection would never fire.
+
+The outcome is then determined by:
+
+| Situation | Outcome |
+|---|---|
+| zero candidates, no `--config` | no configuration |
+| exactly one candidate, no `--config` | select it |
+| more than one distinct candidate | conflict, exit 2 |
+| zero candidates, `--config` given and readable | select `--config` |
+| one candidate, `--config` resolving to the same real path | accepted |
+| one candidate, `--config` resolving elsewhere | conflict, exit 2 |
+| more than one candidate, `--config` matching one of them | conflict anyway |
+| `--config` missing, unreadable or malformed | exit 2 |
+| a discovered configuration that is unreadable | exit 2 |
+| a discovered configuration that is a directory | exit 2 |
+| a discovered configuration with invalid JSON or schema | exit 2 |
+| a discovered configuration with a malformed pattern | exit 2 |
+| a discovered candidate resolving outside its own candidate root | exit 2 |
+| distinct candidate paths resolving to one real path | deduplicated to one |
+
+There is no merging and no precedence. A silently overridden ownership
+assertion is the failure this rule prevents, and resolving a disagreement by
+picking a winner is what §2.2.1 already refuses to do for graph-affecting
+inputs.
+
+A discovered configuration that cannot be read is an error, never "no
+configuration". Continuing would report a surface computed without an assertion
+the project made.
+
+A configuration is **read once**: its digest and its parse use the same bytes,
+so the file cannot change between being hashed and being parsed. Classification
+consumes the representation discovery produced and never re-reads the file,
+which would reopen the gap reading once closes.
+
+#### How a configuration is identified
+
+"Relative to the analysis root" is not defined for every candidate: a workspace
+`use` directive may name a module outside it. A configuration is therefore
+identified by what it is, not only by where it sits:
+
+```text
+sources        every origin the selected file was reached by, ordered
+                 { kind: workspace | module | explicit, owner?: module path }
+path           relative to the analysis root, only when the file is inside it
+digest         full sha256 of the bytes read
+declared_rules the assertions the selected configuration states
+```
+
+Deduplication collapses candidate *paths*, not provenance. One file can be
+reached by several origins in cases this rule treats as normal — a `go.work`
+containing `use .`, where the analysis root and a module root are one
+directory, and a `--config` resolving onto the discovered candidate, which the
+table above calls accepted. `sources` is a list for that reason: collapsing to
+one origin would require electing a winner, which is the shape this section
+rejects. Order is fixed for determinism: `workspace`, then `module` origins by
+module path, then `explicit`.
+
+Diagnostics name a configuration by locator, never by directory:
+
+```text
+workspace:.depmag.json
+module:example.com/app:.depmag.json
+--config:<relative path, or the digest when outside the analysis root>
+```
+
+An explicit configuration outside the analysis root is permitted, and the
+analysis is valid. DepMag has no corpus mode and cannot know why it was run, so
+this is not a runtime refusal; §14.4 states the admission criterion.
+
+#### Declared is not applied
+
+Discovery establishes which file speaks. It does not make the file mean
+anything, and the record keeps the two apart:
+
+```text
+declared_rules              what the selected configuration states
+applied_rules               what actually classified a module
+classification.DecidedBy
+classification.Rule
+```
+
+Discovery may reject a file that is not a configuration — invalid JSON, a
+schema violation, a malformed pattern — because those are properties of the
+file. It may not report that a pattern matched nothing, that two patterns
+overlap, or that a module was reclassified: those are properties of the graph,
+which discovery has not consulted.
+
+A configuration is *selected* or *loaded* by discovery, never *used*.
+
 Never assume `same domain == first-party`. Organizations routinely consume their own published modules as ordinary versioned dependencies, and equally routinely vendor other people's code under their own tree.
 
 ### 4.7 Monorepos and workspaces
@@ -1217,6 +1347,32 @@ type DirectRoot struct {
     Module     ModuleID
     EntryEdges []Edge
 }
+
+// ConfigRef identifies the selected ownership configuration (§4.6).
+// A nil *ConfigRef means no configuration was selected, which is distinct
+// from an empty one: an empty file asserts nothing, no file was not consulted.
+type ConfigRef struct {
+    // Sources is non-empty and ordered: workspace, then module origins by
+    // module path, then explicit. One file may be reached by several origins.
+    Sources []ConfigSource
+
+    // Path is relative to the analysis root, and is omitted entirely when the
+    // file lies outside it. Never absolute.
+    Path string
+
+    // Digest is the full sha256 of the bytes read, lower-case hex, no prefix.
+    Digest string
+
+    // DeclaredRules are the assertions the file states, in the order the file
+    // states them. What actually classified a module is AppliedRules, which
+    // classification produces.
+    DeclaredRules []OwnershipRule
+}
+
+type ConfigSource struct {
+    Kind  string   // "workspace" | "module" | "explicit"
+    Owner ModuleID // set only when Kind is "module"
+}
 ```
 
 ### 8.1 Impact result
@@ -1312,6 +1468,23 @@ cache pressure for data already present in `Package.Module`.
 Module attribution comes from the target's package records. Targeted module
 queries are issued only when a specific field is genuinely absent, never as a
 routine collection step.
+
+### 9.1.1 Order within acquisition
+
+Ownership configuration discovery (§4.6) needs the module roots of matched
+packages. Those exist only after `go list` has run, and rest on `Module.Dir`,
+which canonicalization removes. Acquisition therefore proceeds:
+
+```text
+go list raw
+  -> zero-match check
+  -> identify matched packages and their owning module roots
+  -> discover configuration candidates
+  -> read and hash the selected configuration, once
+  -> strip machine-local paths
+```
+
+No second collection is required.
 
 ### 9.2 Offline by default
 
@@ -1549,6 +1722,21 @@ Fixture semantics are part of the specification. The matrix must be green before
 | build tags | build context | graph changes with tags |
 | cgo / GOOS-specific dependency | build context | reachability follows context |
 | absolute paths in `go list` output | canonicalization | no machine-local path in canonical output |
+| workspace analysed from a directory inside another module | analysis root | root is the `go.work` directory, not the module `go env GOMOD` reports |
+| config at the analysis root only | discovery | selected |
+| config in the target's owning module only | discovery | selected |
+| config at the analysis root and in the owning module | discovery | conflict, exit 2, both named by locator |
+| config only in a workspace member owning no matched package | discovery | not a candidate, no conflict |
+| dependency carrying `.depmag.json` in the module cache | matched vs reachable | never a candidate |
+| `--config` equal to the single candidate by real path | discovery | accepted; `sources` records both origins |
+| `--config` different from the single candidate | discovery | conflict, exit 2 |
+| two candidates plus a matching `--config` | discovery | conflict anyway |
+| `--config` missing / unreadable / malformed | discovery | exit 2, each distinguished |
+| discovered config unreadable / a directory / invalid JSON / malformed pattern | discovery | exit 2, never "no configuration" |
+| discovered candidate resolving outside its own candidate root | containment | exit 2, rejected before deduplication |
+| `go.work` containing `use .`, analysis root and module root one directory | deduplication | one candidate, `sources` records both origins |
+| workspace `use` naming a module outside the analysis root | locators | candidate with no `path`, identified by `sources` and digest |
+| `--config` outside the analysis root | locators | no `path` and no `owner`; kind and digest alone |
 
 ### 11.1 Edge-removal fixture
 
@@ -1660,7 +1848,8 @@ Do not implement dominator analysis, reference counting, or subgraph memoization
  1. effective context resolution and conflict rejection
  2. package collection from go list, offline contract, module mode
  3. path canonicalization
- 4. ownership classification (target-owning modules, config language, assertions, scaffolding)
+ 4. ownership configuration discovery (candidate set, containment, conflicts)
+ 4a. ownership classification (target-owning modules, assertions, scaffolding)
  5. first-party closure F0
  6. owner sets, attribution completeness, retained-by-root vs retained-via-local
  7. entry-edge direct-root derivation from the F0 frontier
@@ -1848,7 +2037,13 @@ Per direct root: `REACH`, `LOST`, `SHARED`, affected modules, fully removed modu
 
 No repository enters the dataset without its class and target-selection
 rationale recorded, and **no confirmatory observation is admitted with
-`ownership_complete == false`**. A target whose attribution is incomplete is
+`ownership_complete == false`**.
+
+An observation whose ownership configuration lies outside the analysis root is
+admitted only once those bytes are committed alongside the analysed repository,
+or archived with the observation and verified against the recorded digest. The
+analysis itself is valid either way; what is inadmissible is an assertion
+nobody else can reproduce. A target whose attribution is incomplete is
 either resolved by configuration or excluded, never partially counted. Corpus statistics must prevent one monorepo from dominating the sample.
 
 ### 14.5 Target-scoping statistic

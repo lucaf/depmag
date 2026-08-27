@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/lucaf/depmag/internal/collect"
 )
@@ -49,6 +50,25 @@ func Summary(w io.Writer, r *collect.Result) {
 		fmt.Fprintf(w, " (declares toolchain %s)", ctx.DeclaredToolchain)
 	}
 	fmt.Fprintf(w, ", analysed with %s\n", ctx.EffectiveToolchain)
+
+	if c := r.Config; c != nil {
+		var origins []string
+		for _, src := range c.Sources {
+			if src.Owner != "" {
+				origins = append(origins, string(src.Kind)+":"+string(src.Owner))
+			} else {
+				origins = append(origins, src.Kind)
+			}
+		}
+		where := c.Path
+		if where == "" {
+			where = "outside the analysis root"
+		}
+		fmt.Fprintf(w, "\n  ownership configuration selected: %s\n", where)
+		fmt.Fprintf(w, "    reached as: %s\n", strings.Join(origins, ", "))
+		fmt.Fprintf(w, "    digest:     %s\n", c.Digest[:16])
+		fmt.Fprintf(w, "    declares:   %d rule(s), not yet applied\n", len(c.DeclaredRules))
+	}
 
 	if n := len(r.Diagnostics); n > 0 {
 		fmt.Fprintf(w, "\n  %d diagnostics from the Go command:\n", n)

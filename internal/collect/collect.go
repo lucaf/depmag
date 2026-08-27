@@ -16,6 +16,7 @@ import (
 	"github.com/lucaf/depmag/internal/buildctx"
 	"github.com/lucaf/depmag/internal/gotool"
 	"github.com/lucaf/depmag/internal/model"
+	"github.com/lucaf/depmag/internal/ownership"
 )
 
 // Result is one collection: what was analysed, under what context, and what
@@ -26,6 +27,7 @@ type Result struct {
 	Packages    []model.Package  `json:"packages"`
 	Modules     []model.Module   `json:"modules"`
 	Counts      model.Counts     `json:"counts"`
+	Config      *model.ConfigRef `json:"config,omitempty"`
 	Diagnostics []string         `json:"diagnostics,omitempty"`
 	graph       model.Graph      `json:"-"`
 }
@@ -35,9 +37,10 @@ func (r *Result) Graph() model.Graph { return r.graph }
 
 // Options configure a collection.
 type Options struct {
-	Dir           string // repository root to analyse in
+	Dir           string // directory to analyse in; the analysis root is derived from it
 	Patterns      []string
 	Flags         buildctx.Flags
+	Config        string // --config, empty when not given
 	AllowDownload bool
 }
 
@@ -63,10 +66,10 @@ func Collect(opt Options) (*Result, error) {
 	if err != nil {
 		return nil, describe(err, opt.AllowDownload)
 	}
-	if env.GOMOD == "" || env.GOMOD == os.DevNull {
-		return nil, fmt.Errorf("%s is not inside a Go module", opt.Dir)
+	root, err := analysisRoot(env)
+	if err != nil {
+		return nil, err
 	}
-	root := filepath.Dir(env.GOMOD)
 
 	directives, err := runner.Directives()
 	if err != nil {
@@ -104,17 +107,54 @@ func Collect(opt Options) (*Result, error) {
 		}
 		return nil, describe(err, opt.AllowDownload)
 	}
-	if len(raw) == 0 {
+	// Order within acquisition (§9.1.1): the zero-match check, then the modules
+	// owning matched packages, then discovery - which needs Module.Dir, and
+	// canonicalization removes it. No second collection is required.
+	matched := matchedModules(raw)
+	if len(raw) == 0 || len(matched) == 0 {
 		return nil, fmt.Errorf("%w: %s", ErrNoMatch, strings.Join(opt.Patterns, " "))
 	}
 
-	res := &Result{Target: append([]string(nil), opt.Patterns...), Context: ctx}
+	cfg, err := ownership.Discover(ownership.Options{
+		AnalysisRoot:    root,
+		WorkspaceActive: ctx.Workspace,
+		MatchedModules:  matched,
+		Explicit:        opt.Config,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	res := &Result{Target: append([]string(nil), opt.Patterns...), Context: ctx, Config: cfg}
 	build(res, raw, root)
-
-	if res.Counts.Packages == 0 {
-		return nil, fmt.Errorf("%w: %s", ErrNoMatch, strings.Join(opt.Patterns, " "))
-	}
 	return res, nil
+}
+
+// matchedModules returns the modules owning packages MATCHED by the target.
+//
+// `go list -deps` returns the whole reachable closure and marks everything
+// that is only a dependency `DepOnly`. Candidates for the ownership
+// configuration derive from the matched set alone: taking them from the
+// reachable set would make every dependency's configuration a candidate,
+// including modules in a cache the user does not control (§4.6).
+func matchedModules(raw []gotool.RawPackage) []ownership.MatchedModule {
+	seen := map[model.ModuleID]string{}
+	for i := range raw {
+		p := &raw[i]
+		if p.DepOnly || p.Standard || p.Module == nil {
+			continue
+		}
+		id := model.ModuleID(p.Module.Path)
+		if _, ok := seen[id]; !ok {
+			seen[id] = p.Module.Dir
+		}
+	}
+	out := make([]ownership.MatchedModule, 0, len(seen))
+	for id, dir := range seen {
+		out = append(out, ownership.MatchedModule{Path: id, Dir: dir})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
+	return out
 }
 
 // build turns the raw records into the canonical graph. Every machine-local
@@ -208,8 +248,8 @@ func canonicalModule(m *gotool.RawModule, root string) *model.Module {
 			if rel, err := filepath.Rel(root, m.Replace.Dir); err == nil && !strings.HasPrefix(rel, "..") {
 				r.RelDir = filepath.ToSlash(rel)
 			} else {
-				// Outside the repository. The fact is recorded, the path is not:
-				// it would identify this machine and nothing else.
+				// Outside the analysis root. The fact is recorded, the path is
+				// not: it would identify this machine and nothing else.
 				r.External = true
 			}
 		}
@@ -229,6 +269,23 @@ func collectErrors(p *gotool.RawPackage) []string {
 		}
 	}
 	return out
+}
+
+// analysisRoot is the directory every recorded path is relative to.
+//
+// The workspace root wins when a workspace is active. `go env GOMOD` reports
+// the module enclosing the working directory, which in a workspace is whatever
+// module happens to be found by walking up - possibly one that has nothing to
+// do with the analysis. Deriving the root from it would compute every relative
+// path against the wrong directory, silently.
+func analysisRoot(env gotool.GoEnv) (string, error) {
+	if env.GOWORK != "" && env.GOWORK != "off" {
+		return filepath.Dir(env.GOWORK), nil
+	}
+	if env.GOMOD == "" || env.GOMOD == os.DevNull {
+		return "", fmt.Errorf("not inside a Go module or workspace")
+	}
+	return filepath.Dir(env.GOMOD), nil
 }
 
 // vendorPresent reports whether the analysis should run in vendor mode.
