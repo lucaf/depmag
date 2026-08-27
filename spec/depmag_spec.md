@@ -1,0 +1,1964 @@
+# DepMag — Technical Specification
+
+*A target-scoped Go dependency surface, ownership, and reverse-attribution analyzer.*
+
+---
+
+## 1. Purpose
+
+DepMag answers three questions about the third-party code surface of a **selected build target**:
+
+```text
+surface   Which direct dependencies own the most third-party package surface?
+impact    What disappears if this target stops directly importing a dependency,
+          and what remains reachable through other dependencies?
+who       Which direct dependencies keep an indirect module or package reachable,
+          and must one or all of those paths be eliminated to remove it?
+```
+
+The unit of analysis is the **package**, not the module. The scope of analysis is a **build target**, not a repository.
+
+### 1.1 What DepMag is not
+
+DepMag does not implement, and must not grow into:
+
+```text
+a vulnerability scanner
+a binary-size analyzer
+a dependency updater
+a license scanner
+a package-health scoring service
+a CI policy engine
+a hosted service
+```
+
+Integrations may consume the output of such tools. DepMag does not reimplement them.
+
+### 1.2 Operating constraints
+
+```text
+runs locally
+requires no account or API key
+performs no network access on the default path
+sends no source or metadata anywhere
+```
+
+The Go toolchain is the only external process invoked.
+
+---
+
+## 2. Core concepts
+
+### 2.1 Target
+
+Every analysis is scoped to one **target**: a Go package pattern that defines a build.
+
+```text
+./cmd/server
+./cmd/worker
+./...
+```
+
+Repository-wide analysis is not a special mode; it is the target `./...`.
+
+A module reachable only from `./cmd/migrate` must never be attributed to `./cmd/server`. Every result, in every output format, carries its target.
+
+### 2.2 Build context
+
+Reachability depends on build configuration. A result is defined by target
+**and** its *effective* context — the context after merging command-line flags
+with the inherited environment, not the flags alone.
+
+Graph-affecting inputs, all of which belong to the result identity:
+
+```text
+GOOS
+GOARCH
+CGO_ENABLED
+effective build tags
+module mode          (readonly | vendor | mod)
+modfile identity     (-modfile)
+overlay identity     (-overlay)
+workspace mode       (go.work in effect, and its module set)
+test policy
+Go toolchain version
+```
+
+### 2.2.1 Effective context resolution
+
+`GOFLAGS` may carry graph-affecting settings — `-tags`, `-mod`, `-modfile`,
+`-overlay` — that silently change the analyzed graph. A hidden `-overlay` can
+substitute source files; a hidden `-modfile` can change module resolution
+entirely. Two results can then look identical in every reported field and
+describe different programs.
+
+Rules:
+
+- the effective context is computed by merging CLI flags with the inherited
+  environment, and is recorded in full;
+- when a CLI flag and an inherited `GOFLAGS` setting both affect the graph and
+  disagree — `--tags` versus `-tags`, vendor detection versus `-mod` — the
+  invocation is **rejected** with exit code 2, naming both sources. There is
+  no silent precedence rule;
+- `-modfile` and `-overlay` are recorded by identity (canonical relative path
+  and content digest), never by absolute path (§9.4);
+- non-graph-affecting `GOFLAGS` entries are preserved and passed through.
+
+### 2.2.2 Comparability
+
+Two results are comparable only when every graph-affecting input above
+matches.
+
+The Go toolchain version is part of that identity. A difference is reported as
+a **warning** rather than a hard incompatibility, because most minor upgrades
+do not change reachability — but it is never silently ignored, since stdlib
+boundaries and module resolution can change between releases.
+
+Presence of `-overlay` or a non-default `-modfile` makes results comparable
+only against another result with the identical overlay or modfile digest.
+
+### 2.3 Ownership classes
+
+Every module in the graph falls into exactly one class:
+
+```text
+first-party   the project's own code
+external      resolves to a module path at a version
+local         resolves to a directory; ownership not established
+```
+
+Only `external` contributes to third-party surface. See §4.
+
+Version resolution is a fact about **provenance**, not about authorship: an
+organization routinely consumes its own code as versioned modules through a
+private proxy. `external` is therefore the *default* class for a versioned
+module, not an unappealable one — an explicit ownership assertion may
+reclassify it (§4.6).
+
+### 2.4 First-party closure
+
+Ownership analysis begins by computing the target's **first-party closure**,
+written `F0`:
+
+```text
+F0 = packages reachable from the target
+     following first-party -> first-party import edges only
+```
+
+`F0` is the region of the graph the project itself controls. Traversal stops
+at the first edge leaving it, in either direction: an external package, or a
+`local` package whose ownership has not been established.
+
+`F0` is computed before direct roots, and every later definition is expressed
+relative to it.
+
+### 2.5 Direct root
+
+> A **direct root** is an external module reached by an edge that leaves the
+> first-party closure.
+
+Formally:
+
+```text
+X is a direct root  ⟺  ∃ (f -> p) with
+                          f ∈ F0
+                          p external
+                          module(p) = X
+```
+
+```text
+selected target
+    ↓
+first-party closure F0
+    ↓ edge leaving F0
+external package
+    ↓
+owning external module = direct root
+```
+
+Direct roots are the **first external frontier** of the target — not any
+external module imported by any first-party package encountered anywhere in
+the graph.
+
+#### Why the frontier restriction is required
+
+An external module can import first-party code. This is not exotic: a module
+promoted to first-party by assertion, or a sibling module in a workspace, may
+sit downstream of an external dependency. A path can therefore leave and
+re-enter first-party territory:
+
+```text
+target  ->  X/x        (external)
+X/x     ->  F/f        (first-party)
+F/f     ->  Y/y        (external)
+Y/y     ->  Z/z        (external)
+```
+
+Defining direct roots as "external modules imported by any first-party
+package" would make both `X` and `Y` roots. That is wrong in two ways:
+
+- `Z` would be lost by cutting `X`'s edges *and* by cutting `Y`'s edges, so
+  per-root lost sets would overlap and the target-level ownership identity of
+  §3.4 would be false;
+- `who Z` would report two independent owners when in fact removing the outer
+  frontier root `X` alone already makes `Z` unreachable.
+
+Restricting roots to the frontier of `F0` removes both problems at the
+definition, rather than patching them in each consumer. Here `F/f ∉ F0`
+(it is not reachable through first-party edges alone), so `Y` is an ordinary
+indirect module owned by `X`.
+
+Direct roots are derived from the **package import graph**. They are never
+read from `go.mod` `// indirect` markers: those are repository-wide and not
+target-specific, so using them would destroy target scoping.
+
+Consequence:
+
+```text
+./cmd/migrate imports X   →  X is a direct root for ./cmd/migrate
+./cmd/server  does not    →  X is not a direct root for ./cmd/server
+```
+
+regardless of how `go.mod` marks X.
+
+### 2.6 Entry edges
+
+For a direct root `X`, its **entry edges** are exactly the edges leaving `F0`
+into packages owned by `X`:
+
+```text
+E_X = { (f -> p) : f ∈ F0, p external, module(p) = X }
+```
+
+```go
+type DirectRoot struct {
+    Module     ModuleID
+    EntryEdges []Edge   // F0 package -> package in X
+}
+```
+
+Edges into `X` originating outside `F0` are *not* entry edges. Entry edges are
+the object impact analysis operates on, and they must be stored explicitly,
+not recomputed implicitly.
+
+---
+
+## 3. Graph semantics
+
+### 3.1 The package graph is authoritative
+
+The core graph is:
+
+```text
+package -> imported package
+```
+
+not:
+
+```text
+module -> required module
+```
+
+Because:
+
+- target scoping is package-based;
+- direct roots are defined by package imports;
+- code surface is packages;
+- a selected module may contribute zero reachable packages to a target;
+- `go.mod` directness is repository-wide.
+
+Module-level figures are aggregations over reachable packages, computed after the fact.
+
+### 3.2 Removal semantics: edge removal
+
+Removing a direct root means removing **only its entry edges**, then recomputing reachability.
+
+```text
+Let  G   = target package graph
+     F0  = first-party closure of the target (§2.4)
+     X   = direct root module
+
+     E_X = { (f -> p) : f ∈ F0, p external, module(p) = X }
+
+     before = Reachable(target roots, G)
+     G'     = G with E_X removed
+     after  = Reachable(target roots, G')
+```
+
+This answers the question the user controls:
+
+> What happens if my target stops directly importing X?
+
+It is **not** module deletion. Deleting every package of `X` from the graph answers a different and much stronger counterfactual — what if `X` ceased to exist anywhere — and produces wrong answers whenever `X` is also reachable through another root.
+
+#### Worked case
+
+```text
+app -> X
+app -> B
+B   -> X
+```
+
+Cutting `app -> X` leaves `app -> B -> X`. `X` remains reachable and the marginal impact approaches zero. Module deletion would report `X` and its subtree as removed, which is false for the decision being made.
+
+### 3.3 A root may survive its own removal
+
+After edge removal, `X` may still be reachable through another root. This is a correct and informative result, not an error condition. It must be reported explicitly:
+
+```text
+Root module still reachable
+  yes
+
+Still reachable through
+  k8s.io/client-go
+```
+
+### 3.4 Set definitions
+
+The three reported package quantities form one partition, not three independent measurements.
+
+For a direct root `X`:
+
+```text
+R_X = external packages reachable from X's entry edges, before removal
+L_X = before - after     (packages lost when X's entry edges are cut)
+S_X = R_X ∩ after        (X's reachable surface that survives)
+```
+
+The partition:
+
+```text
+R_X = L_X ∪ S_X
+L_X ∩ S_X = ∅
+```
+
+so:
+
+```text
+REACH  = |R_X|
+LOST   = |L_X|
+SHARED = |S_X|
+
+REACH = LOST + SHARED       (always, by construction)
+```
+
+Two properties the implementation relies on:
+
+**`L_X ⊆ R_X`.** If a package is lost when `X`'s entry edges are cut, every
+path to it passed through those edges, so it was reachable from them.
+
+**Per-root `L` sets are pairwise disjoint.** This holds because direct roots
+are the frontier of `F0` (§2.5), and requires that definition:
+
+> Every path from the target to an external package crosses out of `F0`
+> exactly once — at its *first* external edge. Later re-entries into
+> first-party code do not produce further entry edges, because the re-entered
+> packages are not in `F0`.
+>
+> Suppose `p ∈ L_A`. Then every path to `p` is severed by cutting `E_A`, so
+> every path to `p` first-crosses into `A`. If also `p ∈ L_B` with `B ≠ A`,
+> every path to `p` first-crosses into `B`. A path has exactly one first
+> crossing, so no path to `p` can exist — contradicting `p` being reachable.
+> Therefore `L_A ∩ L_B = ∅`.
+
+Under the weaker definition — *any* external module imported by *any*
+first-party package — this property is false, and so is the identity below.
+The frontier restriction is what makes both true.
+
+Disjointness licenses the target-level identity:
+
+```text
+distinct external packages − Σ|L_X| = packages with ownership cardinality ≥ 2
+```
+
+The identity assumes every external package is attributable to at least one
+direct root. That assumption fails when an unresolved `local` module sits on
+the frontier, which is why such cases are reported as incomplete rather than
+counted (§4.8).
+
+`REACH = LOST + SHARED` must be asserted at runtime, not only in tests. A row that does not balance indicates an implementation fault.
+
+### 3.5 Module-level impact
+
+Two distinct module quantities must both be reported. Collapsing them loses information.
+
+```text
+affected module        at least one of its packages became unreachable
+fully removed module   every one of its reachable packages became unreachable
+```
+
+A module can lose packages and survive:
+
+```text
+module M reachable packages: M/a, M/b, M/c
+after removing X's entry edges:
+  M/a unreachable
+  M/b, M/c still reachable through another root
+
+  packages lost from M: 1
+  M affected:           yes
+  M fully removed:      no
+```
+
+Terminology: use `packages lost`, `affected modules`, `modules fully removed`. Do not use "unique modules" as a metric name; reserve "unique"/"sole-owned" for the distinct meaning *ownership cardinality exactly 1*.
+
+### 3.6 Reachability is not module selection
+
+DepMag reports what a target **reaches**. It does not predict what `go.mod` would contain after a refactor.
+
+Go resolves module requirements by Minimal Version Selection. A requirement can persist while its packages are unreachable, and removing one dependency can lower the selected version of shared modules. These are separate concepts and must be named separately:
+
+```text
+reachable surface       what DepMag measures
+selected module graph   what the Go toolchain resolves
+```
+
+No output may imply the first predicts the second.
+
+### 3.7 Joint removal is not computed
+
+```text
+A -> D
+B -> D
+```
+
+`D` is in neither `L_A` nor `L_B`, yet eliminating both paths removes it. DepMag does not search root subsets — that is `2^R` and produces an unusable product surface.
+
+Instead it reports ownership sets, from which a human reads the joint opportunity directly:
+
+```text
+golang.org/x/net
+  reachable through:
+    google.golang.org/grpc
+    github.com/prometheus/client_golang
+    github.com/hashicorp/consul/api
+```
+
+---
+
+## 4. Ownership classification
+
+Third-party surface is meaningless if project code is counted as external, or — far worse — if external code is silently counted as the project's own.
+
+### 4.1 Governing rule
+
+> **Over-reporting third-party surface is a nuisance. Under-reporting it is a defect.**
+> When ownership is uncertain, never resolve the uncertainty in the direction that hides code.
+
+### 4.2 Go provides no ownership signal
+
+`go.work use` states that a module on disk participates in the workspace as a main module. `replace` states that a module path resolves to a directory. Neither states who wrote the code.
+
+The decisive counterexample:
+
+```go
+replace github.com/vendor/lib => ./third_party/lib
+```
+
+This is a fork of external code living inside the repository. Treating in-repository `replace` targets as first-party would erase it from the audit surface.
+
+### 4.3 Classification rules
+
+| Case | Default class | Basis |
+|---|---|---|
+| **target-owning module** | `first-party` | see §4.3.1 |
+| module resolved at a version | `external` | provenance is objective; see below |
+| other `go.work` workspace module | `local` | workspace membership ≠ ownership |
+| `replace` → directory inside repository | `local` | may be own code, may be a vendored fork |
+| `replace` → directory outside repository | `local` | same, plus path-leakage risk |
+| module matched by explicit configuration | as configured | recorded as a user assertion |
+
+Only the first two rows are decided by inference. Everything else is `local`
+until a human says otherwise.
+
+**Version resolution is provenance, not authorship.** A module resolved at a
+version is external *by default*, because that is the safe direction under
+§4.1 — but the fact it establishes is "consumed as a versioned dependency",
+not "written by someone else". An organization consuming its own code through
+a private proxy produces:
+
+```text
+corp.example/auth v1.7.0
+```
+
+which is versioned-external by provenance and first-party by ownership. Since
+this specification measures **third-party code surface**, an explicit
+assertion may reclassify such a module (§4.6). No inference may.
+
+In-repository and out-of-repository `replace` targets receive the same class. Only their display differs. An in-repository `replace` is *more* likely to be vendored external code than an out-of-repository one, so it cannot be the more permissive case.
+
+### 4.3.1 First-party is defined by the target, not by Go's `Main` flag
+
+Go's notion of a *main module* cannot be used to identify project code. In a
+`go.work` workspace, **every** `use`d module is a main module, and `go list`
+reports `Main: true` for all of them:
+
+```text
+$ go list -m -json all          # workspace with app + sibling
+example.com/app       Main=true
+example.com/sibling   Main=true
+```
+
+An implementation that classifies on `Module.Main` therefore marks every
+workspace member first-party — including a sibling module that may be vendored
+third-party code — which is precisely the failure §4.1 forbids.
+
+**Rule.** The default first-party set is the set of modules that **own the
+packages matched by the selected target**:
+
+```text
+FirstPartyModules = { module(p) : p ∈ packages matched by the target pattern }
+```
+
+Everything else in the workspace is `local` until asserted.
+
+**Collection.** The distinction is obtained by resolving the target pattern to
+its package list and reading each package's owning module from its `go list`
+record. It is never obtained from `Main`. Where the workspace file must be
+consulted — for instance to enumerate `use` roots for reporting — its
+directories are read and canonicalized, never emitted verbatim (§9.4).
+
+**Targets spanning several modules.** A pattern such as `./...` inside a
+workspace may match packages in more than one module. All matched owning
+modules are first-party; every other workspace module remains `local`. The
+result records the full first-party set, because a target spanning two modules
+is not comparable with one spanning a different pair:
+
+```text
+Target
+  ./...
+First-party modules
+  example.com/app
+  example.com/sibling
+```
+
+**Targets outside any workspace module.** If the pattern matches no package,
+analysis fails with a diagnostic rather than defaulting to a first-party set.
+
+### 4.4 The `local` bucket is always visible
+
+`local` exists to be seen. It is rendered on the same screen as the counts it is excluded from:
+
+```text
+Third-party surface — ./cmd/server
+  external packages:  528
+  external modules:    78
+  direct roots:         6
+
+Unclassified local modules: 3     (not counted above)
+  k8s.io/api                [go.work]
+  k8s.io/apimachinery       [go.work]
+  github.com/vendor/lib     [replace -> ./third_party/lib]
+
+  Classify these in .depmag.json to include or exclude them.
+```
+
+A count that excludes an unclassified bucket must say so beside the count. Folding `local` silently into either side reintroduces the defect §4.1 exists to prevent.
+
+### 4.5 Heuristics suggest; they do not decide
+
+A heuristic — shared path prefix, directory inside the repository, module absent from any proxy — may **propose** a classification in configuration scaffolding output. It may not apply one.
+
+The difference between a suggestion a user accepted and an inference the tool made is the difference between an auditable number and a merely plausible one.
+
+### 4.6 Configuration
+
+Because `local` is deliberately large, configuration is the mechanism by which a monorepo becomes analyzable.
+
+```json
+{
+  "ownership": {
+    "first_party": [
+      "example.com/company/*",
+      "k8s.io/api",
+      "k8s.io/apimachinery"
+    ],
+    "external": [
+      "github.com/vendor/lib"
+    ]
+  }
+}
+```
+
+Rules:
+
+- configuration is a **user assertion**, recorded as such in output and in any
+  machine-readable result;
+- patterns may promote `local` → `first_party` or `local` → `external`;
+- patterns may also reclassify a **versioned** module to `first_party`, for
+  the case in §4.3. This is the only way a versioned module leaves the
+  external surface — no heuristic may do it;
+- every assertion that *removes* code from the external surface must be
+  visible in output, together with how much it removed:
+
+```text
+Ownership assertions
+  corp.example/*        first-party   (12 modules, 84 packages excluded)
+  k8s.io/api            first-party   ( 1 module,  31 packages excluded)
+```
+
+- `depmag` must be able to scaffold a starting configuration listing every
+  `local` module with a suggested class and the evidence behind the
+  suggestion;
+- configuration is JSON. No YAML or TOML dependency is introduced.
+
+An assertion is not a way to make a number smaller quietly. It is a claim the
+reader can see, quantify, and dispute.
+
+#### Pattern language
+
+Because a broad or accidental match removes third-party surface — the defect
+§4.1 exists to prevent — the matching language is deliberately minimal. Two
+forms only:
+
+```text
+example.com/company/auth      exact module path
+example.com/company/*         terminal prefix, one trailing /* only
+```
+
+Rules:
+
+- a `/*` pattern matches a module path equal to the prefix, or beginning with
+  the prefix followed by `/`. It never matches mid-element:
+  `example.com/company/*` matches `example.com/company/auth` but not
+  `example.com/company-internal/auth`;
+- `*` is permitted only as the final path element. No infixes, no globs, no
+  regular expressions;
+- matching is on the module path as recorded, before any `replace` is applied.
+
+#### Conflicts and dead rules
+
+The following are **configuration errors**, reported with exit code 2, not
+silently resolved:
+
+```text
+a module matched by both a first_party and an external pattern
+two patterns of the same class matching the same module
+a pattern matching no module in the analyzed graph
+a malformed pattern
+```
+
+Rejecting zero-match patterns matters: a stale assertion that silently stops
+matching would quietly return code to the external surface, or quietly fail to
+remove it, with no signal either way.
+
+Precedence is not defined because conflicts are rejected. There is no
+last-wins or most-specific-wins rule to reason about.
+
+#### Provenance of each classification
+
+Machine-readable output records the rule that classified each asserted module,
+not merely that an assertion occurred:
+
+```json
+{
+  "module": "corp.example/auth",
+  "class": "first-party",
+  "decided_by": "assertion",
+  "rule": "corp.example/*"
+}
+```
+
+A boolean is not enough to audit a surface reduction.
+
+Never assume `same domain == first-party`. Organizations routinely consume their own published modules as ordinary versioned dependencies, and equally routinely vendor other people's code under their own tree.
+
+### 4.7 Monorepos and workspaces
+
+A large-workspace repository (for example, one using staging modules under a shared prefix) produces a large `local` bucket without configuration. That is correct behavior, not a defect: the tool has not been told the repository's ownership structure.
+
+Such repositories are analyzed by shipping a reviewable ownership configuration alongside the analysis. Any result produced under an ownership assertion is not comparable to one produced without, and records must carry which assertions were in effect.
+
+### 4.8 Unresolved local boundaries make attribution incomplete
+
+An unclassified `local` module can sit between the first-party closure and
+external code:
+
+```text
+F0  ->  L/l   (local, ownership unknown)
+L/l ->  E/e   (external)
+```
+
+`E` is external and counted in the target's surface, but it cannot have a
+direct root: its importer is not in `F0`, so no edge into it leaves the
+closure. The result is external surface with **no root-level owner**:
+
+```text
+external packages: 80
+direct roots:       0
+```
+
+This also breaks the target-level identity of §3.4, which assumes every
+external package is attributable to at least one root.
+
+DepMag must not present root-level ranking as complete in this state. It
+reports the condition explicitly:
+
+```text
+Third-party surface — ./cmd/server
+  external packages:  80
+  external modules:   12
+
+Ownership attribution
+  INCOMPLETE
+
+Unresolved local boundaries
+  example.com/foo      [go.work]
+  example.com/bar      [replace -> ./third_party/bar]
+
+Ownerless external packages
+  27  (every path to them leaves the first-party closure through a
+       local module, so no direct root owns them)
+
+Resolve ownership in .depmag.json before relying on root-level rankings.
+```
+
+Machine-readable results carry the same fact:
+
+```json
+{
+  "ownership_complete": false,
+  "unresolved_local_boundaries": ["example.com/foo", "example.com/bar"],
+  "ownerless_external_packages": 27
+}
+```
+
+#### The condition is computed from owner sets
+
+Completeness is **not** "some reachable `local` module imports an external
+package". That condition is both too broad and too narrow.
+
+Too broad, because in:
+
+```text
+F0 -> X (external root) -> L (local) -> E (external)
+```
+
+`E` is perfectly attributable: every path to it begins with `X`'s entry edge.
+The presence of `L` downstream of a root changes nothing.
+
+Too narrow, because a package may be reachable *both* through a root and
+through `F0 -> L -> E`. It has an owner, yet a path exists that no root
+controls.
+
+The correct definition is stated on the owner sets the tool already computes:
+
+```text
+owners(p) = { X : p ∈ R_X }
+
+ownership_complete  ⟺  ∀ reachable external p : owners(p) ≠ ∅
+```
+
+A package with no frontier-root owner is **ownerless**: every path to it
+leaves `F0` through an unresolved `local` module. Only the local boundaries
+lying on ownerless paths are reported as unresolved; a `local` module sitting
+downstream of a root is not a boundary and is not listed.
+
+#### `SHARED` is not "shared with other roots" when boundaries exist
+
+`S_X` is defined as `R_X ∩ after` — X's reachable surface that survives
+cutting `X`. The `surface` table labels it *packages that remain reachable
+through other roots*. That label is only true when every surviving path is
+itself root-owned.
+
+With an unresolved local boundary, a package can survive through
+`F0 -> L -> ...` rather than through another root. Reporting it as shared
+with other roots would be false.
+
+`S_X` is therefore split:
+
+```text
+S_X^root  = S_X ∩ Reachable( ⋃_{Y ≠ X} E_Y )     retained through another root
+S_X^local = S_X \ S_X^root                        retained only via an
+                                                   unresolved local boundary
+```
+
+Display rules:
+
+- when `S_X^local` is empty for every root — the common case — the table shows
+  a single `SHARED` column and the "through other roots" label is accurate;
+- when any `S_X^local` is non-empty, the column is split, or `SHARED` is
+  relabelled `RETAINED` with the local portion reported separately. The
+  "through other roots" wording is never used over an unresolved boundary.
+
+#### `who` under incomplete attribution
+
+When the subject has any reachable path that is not root-owned, `who` states
+it, and its removal condition is explicitly qualified:
+
+```text
+Ownership
+  shared by 2 direct roots
+  INCOMPLETE — 1 path to this subject passes through an unresolved
+  local boundary (example.com/foo)
+
+Removal condition
+  Eliminating the listed root paths is necessary but may not be sufficient.
+  Resolve ownership of example.com/foo to determine the full condition.
+```
+
+Reporting a removal condition as complete when an unresolved path exists would
+be the same class of error as under-reporting surface.
+
+#### Rules
+
+- `ownership_complete` is false iff some reachable external package is
+  ownerless;
+- when it is false, `surface` still runs, still ranks the roots it can
+  attribute, and states on the same screen how much surface it could not;
+- the §3.4 identity is checked only when `ownership_complete` is true;
+- `S_X^local` is reported wherever it is non-empty, independently of
+  `ownership_complete` — the two conditions are related but distinct;
+- confirmatory corpus observations require `ownership_complete == true`
+  (§14.4).
+
+Incomplete attribution is a reportable state, not an error. Refusing to run
+would be worse: the unresolved boundary is exactly what the user needs to be
+told about.
+
+---
+
+## 5. Category treatment
+
+### 5.1 Standard library
+
+Standard-library packages are excluded from all third-party metrics. They contribute to none of:
+
+```text
+packages lost
+shared packages
+external module counts
+ownership rankings
+```
+
+A trivial `main` reaches dozens of stdlib packages; including them would dominate every output. An optional summary line may report the count:
+
+```text
+stdlib packages reachable: 119
+```
+
+### 5.2 `golang.org/x/*`
+
+These are external modules and are counted as such. They are **grouped for interpretation**, never excluded and never silently discounted:
+
+```text
+Affected modules: 4
+  golang.org/x/*: 3
+  other external: 1
+```
+
+Grouping changes presentation only. It never changes a count, and it never implies a risk judgement.
+
+---
+
+## 6. Commands
+
+### 6.1 CLI grammar
+
+Subcommands only. Positional-only forms are not mixed with subcommand forms.
+
+```bash
+depmag surface TARGET
+depmag impact  TARGET DIRECT_ROOT
+depmag who     TARGET MODULE_OR_PACKAGE
+```
+
+Flags common to every command:
+
+```text
+--goos          GOOS for the analysis context
+--goarch        GOARCH for the analysis context
+--tags          build tags
+--cgo           CGO_ENABLED
+--tests         exclude | include | only          (§10.2)
+--config        ownership configuration file      (§4.6)
+--allow-download  permit module and toolchain downloads (§9.2)
+--json          machine-readable output
+```
+
+`who` additionally accepts:
+
+```text
+--module        resolve the subject as a module path
+--package       resolve the subject as a package path
+--packages      per-package detail for a module subject   (§6.4)
+--all-paths     every path per owner instead of one shortest
+```
+
+A graph-affecting flag that disagrees with an inherited `GOFLAGS` setting is
+rejected rather than resolved by precedence (§2.2.1).
+
+Exit codes:
+
+```text
+0  analysis completed
+2  analysis or configuration error
+```
+
+DepMag issues no verdicts, so it has no failure exit code.
+
+### 6.2 `surface`
+
+Ranks direct roots by marginal package surface.
+
+```bash
+depmag surface ./cmd/server
+```
+
+```text
+DepMag surface — ./cmd/server
+linux/amd64, cgo=off, tests=excluded
+
+Distinct third-party surface
+  external packages: 528
+  external modules:   78
+  direct roots:         6
+
+Ownership attribution
+  complete
+
+DIRECT ROOT                             REACH   LOST  SHARED   AFF  FULL
+k8s.io/client-go                          342    301      41    33    32
+google.golang.org/grpc                    111     71      40     4     2
+github.com/aws/aws-sdk-go-v2/service/s3    66     66       0    11    11
+go.opentelemetry.io/otel                   24     22       2     6     5
+github.com/hashicorp/consul/api            19     18       1    17    17
+github.com/prometheus/client_golang        38      7      31     5     4
+
+  REACH   external packages reachable from this root  (= LOST + SHARED)
+  LOST    packages lost if this target's direct-import edges to the root are cut
+  SHARED  packages that remain reachable through other roots
+          (label valid only while attribution is complete and no root has
+           retained-via-local surface; otherwise the column splits — §4.8)
+  AFF     modules losing at least one package
+  FULL    modules losing every reachable package
+
+  Every row satisfies REACH = LOST + SHARED.
+  Rows overlap across roots; do not sum REACH or SHARED down the columns.
+```
+
+Default ordering:
+
+```text
+1. LOST descending
+2. FULL descending
+3. root path ascending
+```
+
+### 6.3 `impact`
+
+Shows the marginal effect of ceasing direct imports of one direct root.
+
+```bash
+depmag impact ./cmd/server google.golang.org/grpc
+```
+
+```text
+google.golang.org/grpc
+
+Target
+  ./cmd/server
+
+Direct import edges
+  2 first-party -> grpc package edges
+
+After removing those direct-import edges
+
+  Reachable packages   111
+  Packages lost         71
+  Retained              40
+    through other roots 40
+    via unresolved local 0
+
+  Affected modules       4
+  Modules fully removed  2
+
+  Root module still reachable
+    no
+
+Retained modules
+  golang.org/x/net
+    also reachable through:
+      github.com/prometheus/client_golang
+      github.com/hashicorp/consul/api
+```
+
+The retained figure is always shown as its split (§4.8). When
+`via unresolved local` is zero — the common case — a reporter may collapse the
+two lines into a single `Shared packages` row using the "through other roots"
+wording. It may not do so when the local portion is non-zero.
+
+Under incomplete attribution `impact` runs normally and states the condition,
+because the marginal effect of cutting this root's entry edges is still
+exactly computable; what is not computable is whether the retained surface is
+owned by anything:
+
+```text
+google.golang.org/grpc
+
+Ownership attribution
+  INCOMPLETE — 12 retained packages are reachable only through
+  an unresolved local boundary (example.com/foo)
+
+  Reachable packages   111
+  Packages lost         71
+  Retained              40
+    through other roots 28
+    via unresolved local 12
+```
+
+`LOST` remains valid in this state: it is derived from this root's entry edges
+alone and does not depend on who owns the remainder.
+
+`impact` accepts direct roots only. For a reachable module that is not a direct root:
+
+```text
+golang.org/x/net is reachable but is not a direct root for ./cmd/server.
+
+Use:
+  depmag who ./cmd/server golang.org/x/net
+```
+
+Overloading indirect subjects into `impact` would conflate two different questions.
+
+### 6.4 `who`
+
+Traces an indirect module or package back to the direct roots that keep it reachable.
+
+```bash
+depmag who ./cmd/server golang.org/x/net
+depmag who ./cmd/server golang.org/x/net/http2
+```
+
+Subject resolution precedence:
+
+```text
+1. exact reachable package match   -> package query
+2. exact reachable module match    -> module query
+3. both match                      -> report ambiguity, require --package / --module
+4. no match                        -> error, with near candidates if cheap to compute
+```
+
+Subject kind is never inferred from path shape or slash count.
+
+Both forms are required because security findings name a module while traces name a package or symbol.
+
+#### Shared subject
+
+```text
+Subject
+  module golang.org/x/net
+
+Reachable packages from this module
+  14
+
+Direct-root owners
+  google.golang.org/grpc
+    reaches 8 packages in this module
+  github.com/prometheus/client_golang
+    reaches 11 packages in this module
+  github.com/hashicorp/consul/api
+    reaches 4 packages in this module
+
+Ownership
+  shared by 3 direct roots
+
+Removal condition
+  No single root is sufficient. Under the current graph, all paths from these
+  direct roots to golang.org/x/net must be eliminated before the module
+  becomes unreachable from ./cmd/server.
+```
+
+Per-owner package counts overlap. The distinct total must be shown alongside them so `8 + 11 + 4` is not read as 23.
+
+#### Sole-owned subject
+
+```text
+Subject
+  module example.com/vulnerable
+
+Reachable packages
+  2
+
+Direct-root owners
+  k8s.io/client-go
+
+Ownership
+  sole owner: k8s.io/client-go   (ownership cardinality 1)
+
+Removal condition
+  Eliminating client-go's current path to this module makes it unreachable
+  from the selected target.
+```
+
+#### Removal condition is mandatory
+
+Listing owners is not sufficient. The user is asking what must stop happening for the dependency to disappear. Every `who` result states that explicitly.
+
+Precision: the roots themselves need not be removed. Their *paths* to the subject must be eliminated, which may happen through an upgrade or a refactor.
+
+#### Paths
+
+Default: one shortest explanatory path per owner.
+
+```text
+google.golang.org/grpc
+  -> google.golang.org/grpc/internal/transport
+  -> golang.org/x/net/http2
+```
+
+Exhaustive enumeration is available behind `--all-paths` and is never the default.
+
+Module-level `who` summarizes at module granularity. Per-package detail is available behind `--packages`.
+
+---
+
+## 7. Output rules
+
+### 7.1 Never show `LOST` alone
+
+Marginal impact is only interpretable as part of its partition.
+
+A root whose surface is currently reachable through another root reports:
+
+```text
+LOST 0
+```
+
+That is the correct answer to *what happens if I cut the direct import today*. It is also easily misread as *this dependency is free*. It is not free; it is currently paid for by another root, and if that root disappears the same dependency jumps to its full reachable surface without changing at all.
+
+Shown as a partition, the result is self-explanatory:
+
+```text
+REACH   71
+LOST     0
+SHARED  71
+```
+
+> **Rule: never display `LOST` without `REACH` and `SHARED` on the same row.**
+
+### 7.2 Rows overlap; columns do not sum
+
+Per-root `REACH` and `SHARED` sets overlap between roots. Summing them down a column produces a number larger than the distinct target surface. Every table that shows them states this.
+
+Only `LOST` sets are pairwise disjoint (§3.4).
+
+### 7.3 No scores
+
+DepMag emits no score, grade, risk rating, or efficiency percentage. Ratios may be shown as evidence:
+
+```text
+lost/reach: 71 / 111
+```
+
+but are never ranked on, and never converted into a judgement. Whether a dependency is worth its surface is a human decision.
+
+### 7.4 The tool may reassure
+
+A result showing that a root has small marginal impact is as valuable as one showing the opposite. Output tone must support both:
+
+```text
+"This root is the sole owner of a large surface."
+"This root looks large by subtree, but most of its surface is already reachable
+ through other roots."
+```
+
+DepMag is not a prosecutor. Both conclusions unlock decisions.
+
+### 7.5 Measured or illustrative, never mixed
+
+Every number in documentation and published material is either reproducible from a stated command, or explicitly labelled illustrative. Values derived from measured values by a stated identity — for example `SHARED = REACH − LOST` — are measured.
+
+### 7.6 Every result carries its scope
+
+Target and **effective** build context (§2.2.1) appear in every output format,
+human and machine — including module mode, and the identity of any `-modfile`
+or `-overlay` in effect.
+
+---
+
+## 8. Data model
+
+```go
+type PackageID string
+type ModuleID  string
+
+type OwnershipClass int   // FirstParty | External | Local
+
+type Package struct {
+    Path    string
+    Module  ModuleID
+    Imports []PackageID
+}
+
+type Module struct {
+    Path      string
+    Version   string
+    Ownership OwnershipClass
+
+    DecidedBy string   // "target" | "version" | "assertion"
+    Rule      string   // the config pattern, when DecidedBy == "assertion"
+}
+
+type Graph struct {
+    Packages map[PackageID]Package
+    Reverse  map[PackageID][]PackageID
+
+    FirstPartyClosure map[PackageID]bool   // F0, §2.4
+}
+
+type Attribution struct {
+    Complete                  bool         // no reachable external package is ownerless
+    OwnerlessPackages         []PackageID
+    UnresolvedLocalBoundaries []ModuleID   // only boundaries on ownerless paths
+}
+
+type DirectRoot struct {
+    Module     ModuleID
+    EntryEdges []Edge
+}
+```
+
+### 8.1 Impact result
+
+One source of truth per fact. Views are derived, never stored in parallel.
+
+```go
+type ImpactResult struct {
+    Root              ModuleID
+    EntryEdgesRemoved []Edge
+
+    ReachablePackages []PackageID   // R_X
+    LostPackages      []PackageID   // L_X
+    RetainedByRoot    []PackageID   // S_X^root
+    RetainedViaLocal  []PackageID   // S_X^local
+
+    // SharedPackages() = RetainedByRoot ∪ RetainedViaLocal = S_X
+
+    Modules []ModuleImpact
+
+    RootStillReachable bool
+    RootOwnersAfter    []ModuleID
+}
+
+type ModuleImpact struct {
+    Module         ModuleID
+    PackagesBefore int
+    PackagesAfter  int
+    PackagesLost   int
+    FullyRemoved   bool
+}
+
+func (r ImpactResult) SharedPackages() []PackageID       // RetainedByRoot ∪ RetainedViaLocal
+func (r ImpactResult) AffectedModules() []ModuleID      // PackagesLost > 0
+func (r ImpactResult) FullyRemovedModules() []ModuleID  // FullyRemoved
+```
+
+`len(ReachablePackages) == len(LostPackages) + len(RetainedByRoot) + len(RetainedViaLocal)`
+is an invariant the type asserts, not a coincidence reporters maintain.
+
+### 8.2 Ownership result
+
+```go
+type OwnershipResult struct {
+    SubjectKind string   // "module" | "package"
+    Subject     string
+
+    DistinctPackages []PackageID
+    Owners           []OwnerResult
+
+    RequiresAllOwnershipPaths bool
+
+    Complete            bool         // no unowned path reaches the subject
+    UnresolvedBoundaries []ModuleID  // local boundaries on unowned paths
+}
+
+type OwnerResult struct {
+    Root                   ModuleID
+    SubjectPackagesReached int
+    ShortestPath           []PackageID
+}
+```
+
+### 8.3 Reporting boundary
+
+Analysis never depends on reporting. Result types are the interface between them, and terminal formatting never leaks into the model. JSON exposes the same semantic objects the text reporter consumes.
+
+---
+
+## 9. Acquisition
+
+The Go command is the compatibility boundary. DepMag does not reimplement module resolution, build-tag evaluation, vendor selection, or workspace semantics.
+
+```bash
+go env  -json
+go list -deps -json <target>
+go list -deps -test -json <target>     # test surface, §10
+```
+
+`go list -deps -json` provides, per package: `ImportPath`, `Imports`, `Deps`,
+`Standard`, `ForTest`, and a `Module` pointer carrying path, version, and
+replacement state. That is sufficient for the package graph, the
+stdlib/external split, package-to-module mapping, and ownership
+classification.
+
+### 9.1 `go list -m all` is not on the default path
+
+`go list -m all` returns the full active module build list, including modules
+contributing no packages to the selected target. That is precisely the
+repository-wide view this specification avoids, and it costs latency and
+cache pressure for data already present in `Package.Module`.
+
+Module attribution comes from the target's package records. Targeted module
+queries are issued only when a specific field is genuinely absent, never as a
+routine collection step.
+
+### 9.2 Offline by default
+
+The default path performs **no network access**. `-mod=readonly` does not
+provide this: it prevents `go.mod` and `go.sum` from being written, but the Go
+command may still download modules missing from the local cache, and with
+`GOTOOLCHAIN=auto` it may download a newer toolchain required by `go.mod` or
+`go.work`.
+
+The default execution contract is therefore explicit:
+
+```text
+GOPROXY=off
+GONOPROXY=none
+GOSUMDB=off
+GOTOOLCHAIN=local
+```
+
+with the repository-mutation guarantee preserved separately (§9.3).
+
+When required source or toolchain is unavailable locally, DepMag fails with a
+clear diagnostic naming what is missing. It never downloads silently.
+
+Downloads are available only under explicit opt-in:
+
+```bash
+depmag ... --allow-download
+```
+
+which restores the user's normal Go environment for that invocation.
+
+Where a value cannot be determined offline, an honest unknown is preferred to
+a fetch:
+
+```text
+importable packages: unknown (module source unavailable)
+```
+
+### 9.3 Module mode and repository mutation
+
+Analysis never modifies the repository. The collector writes neither `go.mod`
+nor `go.sum`.
+
+Module mode is not a fixed flag; it follows the build context, which includes
+vendor mode:
+
+```text
+vendor context detected  ->  -mod=vendor
+otherwise                ->  -mod=readonly
+```
+
+Forcing `-mod=readonly` in a vendored repository would analyze a different
+graph from the one that project actually builds.
+
+Where an inherited `GOFLAGS` setting disagrees with the detected mode, the
+invocation is rejected per §2.2.1 rather than resolved by precedence.
+Non-graph-affecting `GOFLAGS` entries are preserved.
+
+When a project cannot be resolved in the applicable mode, DepMag reports a
+diagnostic rather than relaxing the mode.
+
+### 9.4 Path normalization
+
+`go list -json` emits machine-local absolute paths (`Dir`, `Root`, `GoMod`, `Replace.Dir`). These must be stripped or normalized at the collection boundary and must never reach canonical output.
+
+Canonical output excludes:
+
+```text
+absolute package and module directories
+GOROOT
+module-cache paths
+workspace absolute paths
+hostnames
+timestamps
+```
+
+In-repository `replace` targets are displayed as repository-relative paths. Out-of-repository targets are displayed without a path in canonical output; the path appears only in diagnostics.
+
+---
+
+## 10. Test-only surface
+
+Test dependencies execute in CI and are part of the supply-chain surface, but they are not part of the runtime surface. The two are reported separately and never conflated.
+
+### 10.1 Set definitions
+
+```text
+G_runtime     package graph from the normal target load
+G_test        normalized package graph from the test-aware load
+
+P_runtime     external packages reachable in G_runtime
+P_test        external packages reachable in G_test
+P_test_only   P_test − P_runtime
+```
+
+`P_test_only` is the surface that exists **only because tests are enabled** —
+not merely the set of packages imported by test files. The two differ whenever
+a test imports something the runtime graph already reaches, and conflating
+them makes `--tests=only` ambiguous.
+
+### 10.2 Modes
+
+```text
+--tests=exclude    analyze G_runtime                 (default)
+--tests=include    analyze G_test
+--tests=only       analyze G_test, project reports to P_test_only
+```
+
+The selected policy is part of the result's identity. A result computed under
+one mode is not comparable to one computed under another.
+
+#### `only` is a projection, not a graph
+
+`P_test_only` is a package *set*. It is not closed under imports and therefore
+is not a graph: a test-only package routinely imports packages already present
+in `G_runtime`. Roots, reachability, and removal cannot be computed on it.
+
+Every mode therefore computes on a real graph, and `only` differs solely in
+what is *reported*:
+
+```text
+mode      analysis graph   first-party closure   reported sets
+exclude   G_runtime        F0(G_runtime)         as computed
+include   G_test           F0(G_test)            as computed
+only      G_test           F0(G_test)            projected to P_test_only
+```
+
+Command semantics under `--tests=only`:
+
+- **`surface`** — direct roots are the frontier of `F0(G_test)`. For each root,
+  `REACH`, `LOST` and the retained sets are computed in `G_test` and then
+  intersected with `P_test_only`. A root whose projected surface is empty is
+  still listed, sorted last, with zeroes: *this dependency adds no test-only
+  surface* is a result, not an absence of one.
+- **`impact`** — entry edges are removed from `G_test`. The reported package
+  and module sets are projected to `P_test_only`. The partition is preserved
+  under projection, since intersecting a partition with a fixed set yields a
+  partition of the intersection.
+- **`who`** — the subject is resolved against `G_test`. Ownership and the
+  removal condition are computed in `G_test`, because a test-only route may
+  pass through runtime packages and truncating those paths would produce false
+  owners. The result states whether the subject is test-only or also present
+  in `P_runtime`.
+
+Projection is applied to reported sets only. It is never applied to the graph
+before analysis.
+
+#### Variant identity is preserved during analysis
+
+Synthetic test variants are **not** merged before the graph is built. A
+variant and its base package can carry different import edges; merging early
+either injects test imports into the runtime graph or erases test-only routes.
+
+```text
+graph construction   variants are distinct nodes, keyed by (path, variant)
+reporting            counts and sets aggregate by underlying package path
+```
+
+Merging happens at the reporting boundary and nowhere earlier.
+
+### 10.3 Synthetic variants
+
+When tests are loaded, `go list -deps -test -json` produces synthetic package variants:
+
+```text
+example.com/probe
+example.com/probe [example.com/probe.test]
+example.com/probe_test [example.com/probe.test]
+example.com/probe.test
+```
+
+These are distinct nodes during analysis and are aggregated by underlying
+package path only when a count or set is reported (§10.2). Classification uses
+the structured `ForTest` field, never parsing of bracketed display names.
+
+Reconciling a runtime load and a test-aware load may be possible from a single `-test` load plus `ForTest` classification. That optimization is adopted only after fixture equivalence with two separate loads is proven.
+
+---
+
+## 11. Fixture matrix
+
+Fixture semantics are part of the specification. The matrix must be green before any corpus measurement.
+
+| Fixture | Purpose | Expected invariant |
+|---|---|---|
+| no external deps | baseline | zero external roots and surface |
+| one direct root | root detection | one root |
+| direct + transitive chain | reachability | transitive package attributed to root |
+| two roots share a transitive | shared ownership | shared package not lost by removing one root |
+| **direct root also reachable through another root** | **edge-removal correctness** | cutting entry edges does not remove a transitively retained root; `RootStillReachable` true |
+| direct root whose downstream surface overlaps another root, but which is not itself retained | retention statistic | `RootStillReachable` false; not counted as co-owned |
+| direct root retained only via an unresolved local boundary | retention statistic | excluded from the co-ownership statistic |
+| **external module importing first-party code, which imports a further external module** | **frontier root definition** | only the outer module is a direct root; per-root LOST sets stay disjoint |
+| local module on the only path to external code | attribution completeness | package is ownerless; `ownership_complete=false` |
+| local module downstream of a direct root | attribution completeness | package is root-owned; `ownership_complete=true`; boundary not listed |
+| package reachable via a root and via a local boundary | shared split | owned, but appears in `S_X^local`; SHARED not labelled "through other roots" |
+| `who` subject with one root path and one local path | ownership completeness | removal condition reported as necessary-but-maybe-insufficient |
+| `impact` under incomplete attribution | command behaviour | runs; `LOST` valid; retained split shown; condition stated |
+| local boundary resolved by config | attribution completeness | `ownership_complete=true`, roots fully attributed |
+| versioned module asserted first-party | ownership assertion | leaves external surface; exclusion counted and displayed |
+| missing module in cache, offline | offline contract | clear diagnostic, no download attempted |
+| `go.mod` requiring a newer toolchain | offline contract | no toolchain download under `GOTOOLCHAIN=local` |
+| vendored repository | module mode | analyzed with `-mod=vendor`, not `-mod=readonly` |
+| `GOFLAGS=-tags=x` with `--tags=y` | effective context | rejected, both sources named |
+| `GOFLAGS=-mod=mod` in a vendored repository | effective context | rejected, not silently resolved |
+| `GOFLAGS=-overlay=...` present | context identity | overlay digest recorded; results comparable only to identical digest |
+| results from two toolchain versions | comparability | warning, not hard incompatibility |
+| test-only dependency | test set semantics | appears in `P_test_only`, absent from `P_runtime` |
+| dependency imported by both tests and runtime | test set semantics | absent from `P_test_only` |
+| root used by both runtime and tests | `--tests=only` projection | listed with its projected (possibly zero) test-only surface |
+| test-only route passing through a runtime package | `--tests=only` `who` | ownership computed in `G_test`; no false owners |
+| package variant with imports absent from its base | variant identity | variants distinct in the graph, merged only at reporting |
+| shared dep becomes sole-owned after another root changes | ownership transition | ownership cardinality is graph-relative |
+| high-package / low-module root | ranking | package ranking differs from module ranking |
+| low-lost / high-shared root | reassurance case | small marginal impact despite large subtree |
+| partially shrinking module | module semantics | affected ≠ fully removed |
+| multiple binaries | target isolation | root set differs by target |
+| local replace inside repository | ownership inference | classified `local`, never silently first-party |
+| local replace to a vendored fork | under-reporting guard | classified `local`, listed as unclassified |
+| local replace outside repository | ownership inference | classified `local`, absolute path never emitted |
+| `go.work` workspace, target in one module | ownership inference | only the target-owning module is first-party; siblings are `local` despite `Main=true` |
+| `go.work` workspace, target spanning two modules | first-party set | both owning modules first-party; other members `local`; set recorded in the result |
+| config promotes local → first-party | configuration | promoted modules leave external surface; assertion recorded |
+| config promotes local → external | configuration | promoted modules enter external surface |
+| config asserts a versioned module first-party | ownership assertion | leaves external surface; exclusion count displayed |
+| config pattern matches nothing | configuration guard | rejected |
+| config pattern matches under both `first_party` and `external` | configuration guard | rejected as conflicting |
+| config pattern not aligned to a path boundary | configuration guard | rejected |
+| staging-module monorepo | ownership at scale | large `local` bucket without config; correct surface with config |
+| `golang.org/x/*` | grouping | counted external, grouped separately |
+| reverse sole-owned module | `who` | one owner |
+| reverse shared module | `who` | all owners shown, all paths required |
+| reverse package query | `who` package mode | exact package ownership |
+| ambiguous module/package subject | subject resolution | explicit disambiguation demanded |
+| build tags | build context | graph changes with tags |
+| cgo / GOOS-specific dependency | build context | reachability follows context |
+| absolute paths in `go list` output | canonicalization | no machine-local path in canonical output |
+
+### 11.1 Edge-removal fixture
+
+```text
+first-party app
+├── imports A/pkg
+└── imports B/pkg
+
+B/pkg imports A/pkg
+A/pkg imports C/pkg
+```
+
+Apply `impact(A)` — remove only `app -> A/pkg`:
+
+```text
+after: app -> B/pkg -> A/pkg -> C/pkg
+
+lost_packages          = 0
+fully_removed_modules  = 0
+root_still_reachable   = true
+```
+
+The expected value is exactly zero. A nonzero result means the implementation is deleting module nodes instead of cutting entry edges. This fixture must fail loudly.
+
+### 11.2 Frontier-root fixture
+
+```text
+target [first-party]
+  -> X/x        (external, module X)
+X/x
+  -> F/f        (first-party, e.g. workspace module asserted first-party)
+F/f
+  -> Y/y        (external, module Y)
+Y/y
+  -> Z/z        (external, module Z)
+```
+
+Expected:
+
+```text
+F0            = { target }          (F/f is not first-party-reachable)
+direct roots  = { X }               (Y is NOT a root)
+
+impact(X):
+  Y, Z lost
+
+who Z:
+  owners = { X }
+  ownership cardinality 1
+```
+
+If `Y` appears as a direct root, the implementation is using the weaker
+"any first-party importer" rule and per-root `LOST` disjointness is broken.
+
+### 11.3 Partial-module fixture
+
+```text
+root A -> M/p1
+root B -> M/p2
+M/p1  -> H
+```
+
+Apply `impact(A)`:
+
+```text
+M/p1 lost, M/p2 retained
+
+packages lost from M: 1
+M affected:           yes
+M fully removed:      no
+```
+
+### 11.4 Shared-owner fixture
+
+```text
+A -> Y/p1
+B -> Y/p2
+```
+
+`who Y`:
+
+```text
+owners: A, B
+removal condition: no single path elimination removes Y
+Y reachable packages: 2   (A reaches 1, B reaches 1)
+```
+
+---
+
+## 12. Complexity
+
+```text
+R = direct roots
+V = reachable packages
+E = import edges
+```
+
+Naive per-root recomputation is `O(R · (V + E))`. On a target with 6 roots and 528 external packages this is effectively instant.
+
+Do not implement dominator analysis, reference counting, or subgraph memoization before profiling demonstrates a need.
+
+---
+
+## 13. Implementation
+
+### 13.1 Order
+
+```text
+ 1. effective context resolution and conflict rejection
+ 2. package collection from go list, offline contract, module mode
+ 3. path canonicalization
+ 4. ownership classification (target-owning modules, config language, assertions, scaffolding)
+ 5. first-party closure F0
+ 6. owner sets, attribution completeness, retained-by-root vs retained-via-local
+ 7. entry-edge direct-root derivation from the F0 frontier
+ 8. edge-removal impact + partition with runtime assertion
+ 9. affected vs fully-removed module accounting
+10. surface / impact / who CLI
+11. reverse ownership with subject auto-detection
+12. removal-condition reporting, qualified when incomplete
+13. shared-owner ownership sets
+14. test modes and reporting-time variant merging
+15. category grouping
+16. JSON output
+17. full fixture matrix green
+```
+
+Ownership classification precedes any analysis of a workspace or monorepo. Correct graph semantics over a wrongly classified graph produce precise measurements of the wrong surface.
+
+### 13.2 Dependencies
+
+Standard library only. Likely imports:
+
+```text
+bufio  bytes  context  encoding/json  errors  flag  fmt
+io  os  os/exec  path/filepath  slices  sort  strings
+```
+
+No CLI framework, no YAML parser, no graph library. `golang.org/x/mod` is introduced only if direct parsing or mutation of module files becomes necessary.
+
+### 13.3 Size and effort
+
+| Area | Approx. LOC |
+|---|---:|
+| package collection and decoding | 150–250 |
+| canonicalization | 80–150 |
+| effective context resolution and conflict rejection | 60–120 |
+| ownership classification, pattern language, assertions | 250–400 |
+| first-party closure, owner sets, attribution completeness | 120–200 |
+| entry-edge direct roots from the F0 frontier | 60–120 |
+| edge-removal impact and partition | 80–150 |
+| module impact accounting | 50–100 |
+| reverse ownership and subject resolution | 100–200 |
+| shared-owner sets | 60–120 |
+| CLI and diagnostics | 100–200 |
+| text and JSON reporting | 150–250 |
+| **Production total** | **~1,250–2,300** |
+
+Fixtures and tests: **~900–1,700 LOC**.
+
+The schedule risk is not the graph algorithms. It is correctness across real Go project shapes: workspaces, replacements, vendor mode, build tags, cgo, multiple binaries, and ownership ambiguity.
+
+---
+
+## 14. Validation protocol
+
+Before expanding the feature set, the reported quantities must be shown to carry information across real repositories.
+
+### 14.1 Measuring co-ownership correctly
+
+The rate at which a direct root is also reachable through another direct root determines how much edge-removal semantics matter in practice.
+
+It must **not** be measured with:
+
+```bash
+go list -deps <other-root-module>/...
+```
+
+That enumerates the dependencies of every package in the other module,
+including packages the target never reaches, and produces false positives.
+
+It must also not be defined by comparison against module deletion. Module
+deletion is a counterfactual this specification deliberately does not
+implement, and using an unimplemented operation as a validation oracle for the
+operation under test is circular.
+
+The measurement is stated directly, on a value the analysis already produces:
+
+```text
+a direct root is retained  ⟺  after cutting its entry edges,
+                              at least one package of that module
+                              is still reachable
+```
+
+which is exactly `RootStillReachable` (§3.3).
+
+Retention has two causes, and the statistic must separate them:
+
+```text
+retained through another root      the phenomenon of interest
+retained via an unresolved local   an artefact of incomplete ownership
+```
+
+Only the first counts as co-ownership. Targets with
+`ownership_complete == false` are excluded from the statistic rather than
+contributing ambiguous retentions.
+
+For reference: retention is also the exact condition under which edge removal
+and module deletion would diverge. If a root is not retained, its packages are
+unreachable after the cut, so the two operations yield the same reachable set;
+if it is retained, they differ by construction. That equivalence is a
+consequence, not a definition, and is not used as a test oracle.
+
+### 14.2 Pilot
+
+```text
+Pilot = exploratory. Development set. Not cited as evidence.
+```
+
+Protocol:
+
+1. target selection uses the corpus protocol (§14.3) unchanged;
+2. ownership configuration is settled per repository before measuring, since an unclassified `local` bucket changes the direct-root denominator;
+3. co-ownership measured by the §14.1 method;
+4. pilot repositories are excluded from the confirmatory corpus, or explicitly declared as development-set carry-overs and reported separately.
+
+Reporting — a single ratio hides the shape:
+
+```text
+pooled root-level rate       Σ co-owned roots / Σ total roots
+per-repository rates         the individual ratios
+median per-repository rate   resistant to one large repository dominating
+```
+
+Pooled and median disagreeing is itself a finding: co-ownership concentrating in large-dependency projects.
+
+Bands:
+
+```text
+< 10%       rare          edge-removal is a correctness invariant, not a headline
+10% – 25%   inconclusive  the corpus must measure both claims; no pre-commitment
+> 25%       common        co-ownership is the primary finding
+```
+
+### 14.3 Corpus target selection
+
+Target selection is pre-registered before data collection. Repositories are classified first.
+
+| Class | Rule |
+|---|---|
+| A — one clear primary executable | analyze the documented primary binary; record the evidence (README, Dockerfile, release artifact, Makefile) |
+| B — multiple binaries | analyze all buildable `main` packages; designate a primary only where documentation does |
+| C — library | analyze `./...`, labelled `library_aggregate`; never pooled with application targets without stratification |
+| D — monorepo / workspace | analyze documented application targets per component, with ownership configuration active |
+
+Corpus composition, pre-registered:
+
+```text
+3–4 services / APIs
+3–4 CLI tools
+3–4 controller / operator projects
+2   observability projects
+2   cloud / infrastructure agents
+2   libraries
+2   multi-binary or monorepo projects
+```
+
+Repositories are not selected for producing dramatic output.
+
+### 14.4 Dataset unit
+
+One observation per target.
+
+```json
+{
+  "repository": "example/repo",
+  "repository_kind": "multi_binary_application",
+  "target": "./cmd/server",
+  "target_kind": "primary_binary",
+  "selection_basis": "README quick-start",
+  "ownership_assertions": ["k8s.io/api -> first_party"],
+  "ownership_complete": true,
+  "effective_context": {
+    "goos": "linux", "goarch": "amd64", "cgo": false,
+    "tags": [], "module_mode": "readonly",
+    "modfile": null, "overlay": null,
+    "workspace": false, "tests": "exclude",
+    "toolchain": "go1.26.3"
+  },
+  "external_packages": 528,
+  "external_modules": 78,
+  "direct_roots": 6
+}
+```
+
+Per direct root: `REACH`, `LOST`, `SHARED`, affected modules, fully removed modules, owner sets.
+
+No repository enters the dataset without its class and target-selection
+rationale recorded, and **no confirmatory observation is admitted with
+`ownership_complete == false`**. A target whose attribution is incomplete is
+either resolved by configuration or excluded, never partially counted. Corpus statistics must prevent one monorepo from dominating the sample.
+
+### 14.5 Target-scoping statistic
+
+For multi-target repositories, record target-level and repository-aggregate surface, and compute:
+
+```text
+aggregate / target
+```
+
+This quantifies the error introduced by flat repository-level attribution.
+
+### 14.6 Continuation criteria
+
+Continue if any of these remain common across real repositories:
+
+```text
+package ranking differs materially from module ranking
+edge-removal impact differs from subtree size
+a direct root is also reachable transitively
+target scoping changes attribution
+absolute package surface is surprising
+shared ownership changes removal conclusions
+reverse ownership accelerates dependency tracing
+```
+
+Reconsider only if **both** are broadly true:
+
+```text
+A. edge-removal marginal impact is almost always equivalent to subtree size
+AND
+B. absolute target-scoped package surface adds little decision value
+```
+
+or if target scoping rarely changes conclusions, ownership classification cannot be made reliable even with configuration, or reverse ownership is redundant with existing Go commands.
+
+Rarity of co-ownership alone is not a stopping condition. It changes which finding leads, not whether the measurements are correct.
+
+---
+
+## 15. Out of scope
+
+Deferred until the analyzer is validated, and only on demonstrated demand:
+
+```text
+snapshots and snapshot diffing
+CI budgets, ratchets, policy files
+vulnerability scanning
+binary-size attribution
+hosted or SCM-integrated reporting
+```
+
+Snapshots, if added, would record target identity, external modules and packages, package edges, direct-root classification, ownership assertions, and runtime/test classification — excluding stdlib, absolute paths, and machine-local noise. Ownership transitions (`shared → sole-owned`) are the interesting diff signal, because ownership changes without module-count changes.
+
+Vulnerability and binary-size integrations consume external tool output and annotate existing ownership results. DepMag implements neither scanner.
+
+---
+
+## 16. Design principles
+
+1. Impact is edge removal, never module deletion.
+2. Direct roots are the external frontier of the first-party closure, never
+   "any external module a first-party package imports", and never `go.mod`
+   markers.
+3. Per-root `LOST` disjointness is a consequence of the frontier definition,
+   not an independent assumption.
+4. Packages are primary; modules are secondary aggregation.
+5. Distinguish affected modules from modules fully removed.
+6. `REACH = LOST + SHARED` on every row; never display `LOST` alone.
+7. When ownership is uncertain, never resolve it in the direction that hides code.
+8. Version resolution establishes provenance, not authorship; only an explicit
+   assertion may move a versioned module out of the external surface, and the
+   surface it removes is reported.
+9. Heuristics may suggest an ownership class; only the target-owning module,
+   a version resolution, or an explicit user assertion may decide one. Go's
+   `Main` flag never decides one — in a workspace every member is `Main`.
+10. Ownership assertions use a minimal pattern language; conflicting, dead, or
+    malformed rules are rejected, never resolved by precedence.
+11. An unclassified `local` bucket is reported beside the counts it is excluded from.
+12. Attribution is incomplete exactly when a reachable external package has no
+    frontier-root owner — not merely because a `local` module exists somewhere
+    in the graph. Incompleteness is reported, never hidden and never fatal.
+13. Retained surface is only called "shared with other roots" when every
+    surviving path is root-owned.
+14. Target scoping is core semantics, not a filter.
+15. Per-root reachable and retained sets overlap across roots; never imply additivity.
+16. `who` accepts module and package subjects, always states the removal
+    condition, and qualifies it when an unowned path exists.
+17. Expose shared ownership rather than searching root subsets.
+18. Every analysis mode computes on a real graph; `--tests=only` is a
+    projection of reported sets, never a graph.
+19. Test package variants stay distinct during analysis and merge only at the
+    reporting boundary.
+20. Standard library is excluded; `golang.org/x/*` is grouped, never excluded.
+21. Reachability is not module selection; name the graph you mean.
+22. The tool may reassure as well as warn.
+23. No scores, grades, or value judgements.
+24. One source of truth per fact; derive the views.
+25. Every result carries its target and effective build context, including
+    module mode, modfile, and overlay identity.
+26. Graph-affecting inputs that disagree are rejected, never resolved by a
+    silent precedence rule.
+27. Canonical output contains no machine-local paths.
+28. Fixture semantics are part of the specification.
+29. All published numbers are measured or explicitly labelled illustrative.
+30. Analysis never mutates the repository, and the default path performs no
+    network access — including no module and no toolchain download.
+31. Module mode follows the build context; a vendored repository is analyzed
+    as vendored.
+32. Validation statistics are defined on values the tool computes, never on
+    counterfactual operations it does not implement.
+33. Unknown is preferable to a misleading value.
+34. Keep the implementation simple until profiling proves otherwise.

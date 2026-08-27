@@ -1,0 +1,101 @@
+# Pending semantic and acquisition decisions
+
+**Review input only — NOT normative.** `spec/depmag_spec.md` is the normative
+specification. An item listed here is not implementable until it has been
+resolved and written into the spec.
+
+**Status:** no semantic decisions are outstanding. P1–P6 are resolved and
+normative. Two non-semantic decisions remain open (§Open below).
+
+---
+
+## Resolved
+
+The following were raised by earlier spec reviews and are now settled in the
+normative specification. They are recorded here so they are not re-opened.
+
+| ID | Concern | Resolution | Spec |
+|---|---|---|---|
+| P1 | A path can leave first-party code, traverse an external module, re-enter first-party code, and leave again — making nested roots and overlapping `LOST` sets possible under a broad root definition. | Direct roots are the **first external frontier of the first-party closure `F0`**. Entry edges are `F0 → external` only. Cross-root `LOST` disjointness is proved from that definition, and is false without it. | §2.4, §2.5, §2.6, §3.4 |
+| P2 | External code reachable only through an unresolved `local` module has no direct-root owner. | Attribution completeness is defined on owner sets: `ownership_complete` iff every reachable external package has a non-empty frontier-owner set. Ownerless packages and the boundaries on their paths are reported; retained surface is split into `S_X^root` and `S_X^local`; `who` qualifies its removal condition. Corpus admission requires `ownership_complete == true`. | §4.8, §3.4, §6.3, §6.4, §14.4 |
+| P3 | `-mod=readonly` does not prove offline behaviour. | Explicit offline contract on the default path: `GOPROXY=off`, `GONOPROXY=none`, `GOSUMDB=off`, `GOTOOLCHAIN=local`. Missing source or toolchain fails with a diagnostic. Downloads only under `--allow-download`. Module mode follows the build context (`-mod=vendor` when vendored). | §9.2, §9.3 |
+| P4 | A versioned private module can be organization-owned, so `external` conflates provenance with ownership. | Version resolution is the **default** class, not an unappealable one. An explicit assertion may reclassify a versioned module to `first-party`; no heuristic may. Every assertion that removes external surface is displayed with the surface it removed, and each classification records the rule that decided it. | §2.3, §4.3, §4.3.1, §4.6 |
+| P5 | Whether the target-scoped path needs the full active module build list. | It does not. `go list -m all` is off the default path; module attribution comes from `Package.Module` in the target's package records. Targeted module queries only when a field is genuinely absent. | §9.1 |
+| P6 | Exact meaning of the three test modes. | `P_test_only = P_test − P_runtime` is a set, not a graph. Every mode analyses a real graph; `only` computes on `G_test` and projects **reported sets** to `P_test_only`. Per-command behaviour defined for `surface`, `impact`, `who`. Synthetic variants stay distinct during analysis and merge only at the reporting boundary. | §10.1, §10.2, §10.3 |
+
+Two further items were raised and resolved during the same reviews:
+
+| ID | Concern | Resolution | Spec |
+|---|---|---|---|
+| P7 | Go's `Main` flag cannot identify project code: in a `go.work` workspace every member reports `Main=true`. | Default first-party is the set of modules **owning the packages matched by the target**, read from package records, never from `Main`. Multi-module targets record the full first-party set. | §4.3.1 |
+| P8 | `GOFLAGS` can carry graph-affecting settings (`-tags`, `-mod`, `-modfile`, `-overlay`) with no precedence rule against CLI flags. | An effective context is resolved by merging CLI flags with the environment and is recorded in full. Graph-affecting inputs that disagree are **rejected** (exit 2), never resolved by precedence. `-modfile` and `-overlay` are recorded by digest. Toolchain difference is a warning, not a hard incompatibility. | §2.2, §2.2.1, §2.2.2 |
+
+### Withdrawn
+
+One review finding was withdrawn on inspection rather than resolved.
+
+**W1 — module-deletion counterexample.** A review argued that entry-edge
+removal and module deletion diverge in `F0 → X → D`, `F0 → B → D`. They do
+not: `D` survives through `B` under both operations. The two diverge exactly
+when the root itself remains reachable after the cut.
+
+The associated specification change was still made, for a different and valid
+reason: a validation statistic must be defined on a value the tool computes
+(`RootStillReachable`), not on a counterfactual operation the product does not
+implement. Recorded so the counterexample is not reintroduced. See §14.1.
+
+---
+
+## Open
+
+Neither item below is a graph-semantics decision. Neither blocks
+implementation of the analyzer core; both block the work named beside them.
+
+### O1 — Ownership configuration discovery and precedence
+
+The specification defines the ownership configuration *format*, *pattern
+language*, and *conflict rules* (§4.6), but not how a configuration is
+located.
+
+Undecided:
+
+- is `.depmag.json` auto-discovered from the analyzed repository root, or
+  supplied only via `--config`, or both?
+- when both a discovered file and `--config` are present, is that a conflict
+  (rejected, consistent with §2.2.1) or does one win?
+- for a workspace or multi-module target, which root is searched?
+- does a discovered configuration belong to the analyzed repository (shared,
+  reviewable, committed) or to the invoking user (local, per-machine)?
+
+The last question is the substantive one. A committed configuration makes
+ownership assertions reviewable and reproducible, which the corpus protocol
+requires; a per-user flag makes them invisible and unreproducible. The corpus
+(§14.4) records assertions per observation and therefore needs the former.
+
+**Blocks:** any monorepo or workspace analysis, and pilot measurement on such
+repositories.
+
+### O2 — Pilot and corpus repository selection
+
+§14.2 requires the pilot to use the corpus target-selection protocol, and
+§14.3 requires repository classes and targets to be pre-registered **before**
+collection. Neither the five pilot repositories nor the twenty confirmatory
+repositories have been selected.
+
+This is a human decision by construction: selecting repositories after seeing
+results is the specific bias the protocol exists to prevent.
+
+**Blocks:** §14.2 pilot, and therefore the narrative-band decision that
+governs corpus design.
+
+---
+
+## Maintenance
+
+When an item here is resolved:
+
+1. write the resolution into `spec/depmag_spec.md`;
+2. move the item to **Resolved** in the same change, with its spec sections.
+
+A pending list that outlives its resolutions is worse than no list: it tells
+the next session to distrust settled semantics.

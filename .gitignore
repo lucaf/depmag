@@ -1,0 +1,85 @@
+# Build outputs
+bin/
+dist/
+build/
+out/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+coverage.out
+coverage.txt
+*.coverprofile
+
+# Go workspace / local toolchain state (root only).
+# Anchored with a leading slash so workspace FIXTURES under testdata/ stay
+# tracked - the fixture matrix requires go.work and go.mod as test data.
+/go.work
+/go.work.sum
+
+# Local environment
+.env
+.env.*
+!.env.example
+
+# Editor / IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Logs / temp
+*.log
+tmp/
+temp/
+.cache/
+coverage/
+
+# -------------------------------------------------------------------
+# Claude Code configuration
+#
+# Project instructions are engineering invariants, not personal settings:
+# CLAUDE.md, .claude/rules/, .claude/hooks/ and .claude/settings.json are
+# TRACKED so they can be reviewed, versioned, and shared. Only genuinely
+# per-machine files are ignored.
+# -------------------------------------------------------------------
+CLAUDE.local.md
+**/CLAUDE.local.md
+.claude/settings.local.json
+
+# DepMag local analysis/config artifacts
+.depmag.local.json
+depmag-output/
+depmag-results/
+*.depmag.ndjson
+
+# Keep a canonical shared DepMag config trackable if intentionally added.
+# Remove this exception if you also want .depmag.json to stay local.
+!.depmag.json
+
+# Corpus / scratch measurements
+corpus/raw/
+corpus/tmp/
+pilot/raw/
+pilot/tmp/
+
+# Generated profiles / diagnostics
+*.pprof
+*.trace
+
+# Obsolete stuff
+.ceiling/
+
+# Docs
+#
+# docs/decisions/ is the ADR ledger and the pending-decisions register: it is
+# the durable record of why the semantics are what they are, so it is TRACKED.
+# Ignore only genuinely disposable generated docs.
+docs/**/generated/
+docs/**/*.draft.md
