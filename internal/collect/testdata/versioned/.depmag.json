@@ -1,0 +1,6 @@
+{
+  "ownership": {
+    "first_party": ["corp.example/*"],
+    "external": ["absent.example/*"]
+  }
+}

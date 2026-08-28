@@ -1,0 +1,6 @@
+{
+  "ownership": {
+    "first_party": ["example.com/cl/sibling/*", "example.com/cl/sibling"],
+    "external": ["absent.example/*"]
+  }
+}

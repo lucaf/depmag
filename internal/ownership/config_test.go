@@ -359,10 +359,13 @@ func TestAnalysisRootIsCanonicalisedBeforeComparison(t *testing.T) {
 	}
 }
 
-func TestDeclaredRulesKeepFileOrder(t *testing.T) {
+func TestDeclaredRulesKeepCanonicalOrder(t *testing.T) {
 	root := t.TempDir()
 	mod := filepath.Join(root, "app")
-	write(t, mod, `{"ownership":{"first_party":["a.com/*","b.com/*"],"external":["c.com/*"]}}`)
+	// The keys are inverted deliberately. With first_party written first, an
+	// implementation that preserved key order would pass too, and the test
+	// would not distinguish canonical order from file order (spec §4.6).
+	write(t, mod, `{"ownership":{"external":["c.com/*"],"first_party":["a.com/*","b.com/*"]}}`)
 	got, err := Discover(Options{
 		AnalysisRoot:   root,
 		MatchedModules: []MatchedModule{{Path: "example.com/app", Dir: mod}},

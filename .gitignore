@@ -25,6 +25,11 @@ coverage.txt
 .env.*
 !.env.example
 
+# Python bytecode from the governance hooks under .claude/. Running or
+# importing them produces __pycache__; it is machine output, not project state.
+__pycache__/
+*.py[cod]
+
 # Editor / IDE
 .idea/
 .vscode/

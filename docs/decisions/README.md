@@ -16,5 +16,6 @@ pending.
 | ADR | Decision | Status |
 |---|---|---|
 | [ADR-0001](ADR-0001-ownership-configuration-discovery.md) | Ownership configuration discovery and precedence | Accepted |
+| [ADR-0002](ADR-0002-classification-contract.md) | Classification contract | Accepted |
 
 See `PENDING-DECISIONS.md` for unresolved review findings.

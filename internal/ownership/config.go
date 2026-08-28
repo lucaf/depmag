@@ -340,7 +340,9 @@ func parse(data []byte) ([]model.OwnershipRule, error) {
 		return nil, fmt.Errorf("not a valid configuration: %w", err)
 	}
 
-	var rules []model.OwnershipRule
+	// Never nil: a configuration that declares nothing is still a
+	// configuration, and the record must say so rather than serialise null.
+	rules := []model.OwnershipRule{}
 	seen := map[string]string{}
 	for _, group := range []struct {
 		class    string
@@ -350,7 +352,17 @@ func parse(data []byte) ([]model.OwnershipRule, error) {
 			if err := validPattern(p); err != nil {
 				return nil, err
 			}
+			// Two shapes, and they are not the same defect. Within one class a
+			// repeated pattern is a duplicate and says nothing new. Across the
+			// classes it is a contradiction: the file asserts two answers for
+			// one module. Reporting both as "appears under both first_party and
+			// first_party" described a contradiction the file did not contain.
 			if prev, dup := seen[p]; dup {
+				if prev == group.class {
+					return nil, fmt.Errorf(
+						"pattern %q is declared twice under %s; a repeated pattern asserts nothing new",
+						p, group.class)
+				}
 				return nil, fmt.Errorf(
 					"pattern %q appears under both %s and %s; the file contradicts itself",
 					p, prev, group.class)

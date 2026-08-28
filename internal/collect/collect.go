@@ -8,6 +8,7 @@ package collect
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -22,14 +23,21 @@ import (
 // Result is one collection: what was analysed, under what context, and what
 // was found. It is the unit that later analysis reads and that --json emits.
 type Result struct {
-	Target      []string         `json:"target"`
-	Context     buildctx.Context `json:"context"`
-	Packages    []model.Package  `json:"packages"`
-	Modules     []model.Module   `json:"modules"`
-	Counts      model.Counts     `json:"counts"`
-	Config      *model.ConfigRef `json:"config,omitempty"`
-	Diagnostics []string         `json:"diagnostics,omitempty"`
-	graph       model.Graph      `json:"-"`
+	Target   []string         `json:"target"`
+	Context  buildctx.Context `json:"context"`
+	Packages []model.Package  `json:"packages"`
+	Modules  []model.Module   `json:"modules"`
+	Counts   model.Counts     `json:"counts"`
+	Config   *model.ConfigRef `json:"config,omitempty"`
+
+	// Classification and Findings are siblings rather than one nested in the
+	// other (§8): applied_rules is a derived view of the configuration, while a
+	// finding is a problem with applying it here.
+	Classification *ownership.Classification    `json:"classification"`
+	Findings       model.ClassificationFindings `json:"findings"`
+
+	Diagnostics []string    `json:"diagnostics,omitempty"`
+	graph       model.Graph `json:"-"`
 }
 
 // Graph exposes the adjacency of the collected packages.
@@ -127,6 +135,32 @@ func Collect(opt Options) (*Result, error) {
 
 	res := &Result{Target: append([]string(nil), opt.Patterns...), Context: ctx, Config: cfg}
 	build(res, raw, root)
+
+	// Graph-dependent validation runs here: after discovery, against the
+	// target-scoped graph, and before any module is classified (§9.1.1). A
+	// fatal finding returns no result at all, because a surface computed under
+	// a configuration already judged unusable would be worse than none.
+	var rules []model.OwnershipRule
+	if cfg != nil {
+		rules = cfg.DeclaredRules
+	}
+	owned := map[model.ModuleID]bool{}
+	for _, m := range matched {
+		owned[m.Path] = true
+	}
+	class, err := ownership.Classify(ownership.Input{
+		Modules:   res.Modules,
+		Packages:  res.Packages,
+		Matched:   owned,
+		Workspace: ctx.Workspace,
+		Rules:     rules,
+	})
+	if err != nil {
+		return nil, err
+	}
+	res.Modules = class.Modules
+	res.Classification = class
+	res.Findings = class.Findings
 	return res, nil
 }
 
@@ -244,7 +278,12 @@ func canonicalModule(m *gotool.RawModule, root string) *model.Module {
 	}
 	if m.Replace != nil {
 		r := &model.Replacement{Path: m.Replace.Path, Version: m.Replace.Version}
-		if m.Replace.Dir != "" {
+		// Only a replacement by directory has a directory worth recording. A
+		// `replace old v1 => new v2` also reports a Dir - the module cache
+		// entry it resolved to - and that path says nothing about the project:
+		// it is machine-local, and reading it as a local replacement would
+		// take an ordinary versioned dependency out of the external surface.
+		if m.Replace.Version == "" && m.Replace.Dir != "" {
 			if rel, err := filepath.Rel(root, m.Replace.Dir); err == nil && !strings.HasPrefix(rel, "..") {
 				r.RelDir = filepath.ToSlash(rel)
 			} else {
@@ -289,14 +328,41 @@ func analysisRoot(env gotool.GoEnv) (string, error) {
 }
 
 // vendorPresent reports whether the analysis should run in vendor mode.
-// A workspace disables vendoring of the main module, so it is not enough for
-// vendor/modules.txt to exist.
+//
+// A workspace can be vendored too, since `go work vendor`. Reporting false for
+// every workspace analysed a vendored workspace with -mod=readonly, and the Go
+// command then tried to resolve modules that were already on disk: offline it
+// failed with "module lookup disabled by GOPROXY=off", which DepMag turned
+// into advice to re-run with --allow-download - for a repository that vendored
+// its dependencies precisely so it would not need the network.
+//
+// The condition mirrors the Go command rather than guessing at it. Workspace
+// vendoring is opted into by the marker `go work vendor` writes as the first
+// line of modules.txt; without it the Go command ignores the directory, so
+// claiming vendor mode here would impose a mode the build is not in.
 func vendorPresent(root, gowork string) bool {
+	modules := filepath.Join(root, "vendor", "modules.txt")
 	if gowork != "" && gowork != "off" {
+		return hasWorkspaceMarker(modules)
+	}
+	_, err := os.Stat(modules)
+	return err == nil
+}
+
+// workspaceMarker is the first line `go work vendor` writes.
+const workspaceMarker = "## workspace"
+
+func hasWorkspaceMarker(modulesTxt string) bool {
+	f, err := os.Open(modulesTxt)
+	if err != nil {
 		return false
 	}
-	_, err := os.Stat(filepath.Join(root, "vendor", "modules.txt"))
-	return err == nil
+	defer f.Close()
+	// The marker is the first line, so only the first line is read: a vendor
+	// directory can be large, and nothing further is needed to decide.
+	buf := make([]byte, len(workspaceMarker))
+	n, _ := io.ReadFull(f, buf)
+	return string(buf[:n]) == workspaceMarker
 }
 
 // describe turns a Go command failure into a diagnostic that says what is

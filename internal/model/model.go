@@ -43,6 +43,35 @@ type Package struct {
 	Errors []string `json:"errors,omitempty"`
 }
 
+// OwnershipClass is what a module is, for the purpose of measuring
+// third-party surface (spec §4.3).
+type OwnershipClass string
+
+const (
+	FirstParty OwnershipClass = "first-party"
+	External   OwnershipClass = "external"
+	Local      OwnershipClass = "local"
+)
+
+// Basis is why a module carries the class it does (spec §4.3, §8).
+//
+// The five values cover every classification basis in §4.3; the two replace
+// rows share one value, because the inside/outside distinction is a display
+// concern and does not split the enum.
+//
+// WorkspaceMember and ReplaceLocal decide nothing about ownership. Both mean
+// the class is local, and they say why the module stayed in the unresolved
+// local set rather than who owns it.
+type Basis string
+
+const (
+	ByTarget          Basis = "target"
+	ByVersion         Basis = "version"
+	ByAssertion       Basis = "assertion"
+	ByWorkspaceMember Basis = "workspace-member"
+	ByReplaceLocal    Basis = "replace-local"
+)
+
 // Module is a module contributing at least one reachable package.
 type Module struct {
 	ID        ModuleID     `json:"id"`
@@ -51,6 +80,19 @@ type Module struct {
 	Main      bool         `json:"main,omitempty"`
 	GoVersion string       `json:"go_version,omitempty"`
 	Replace   *Replacement `json:"replace,omitempty"`
+
+	// Ownership is the class this analysis decided.
+	Ownership OwnershipClass `json:"ownership,omitempty"`
+
+	// DecidedBy states why, from a closed set, so no module is classified
+	// without a stated reason.
+	DecidedBy Basis `json:"decided_by,omitempty"`
+
+	// Rules is present only when DecidedBy is "assertion", and is then
+	// non-empty: every matched assertion, in canonical rule order. Omitted
+	// entirely otherwise - an empty list is not a value here, because
+	// DecidedBy already carries the fact (§8).
+	Rules []OwnershipRule `json:"rules,omitempty"`
 }
 
 // Replacement records a replace directive without leaking a local path.
@@ -63,6 +105,17 @@ type Replacement struct {
 	Version  string `json:"version,omitempty"`
 	RelDir   string `json:"rel_dir,omitempty"`
 	External bool   `json:"external_local,omitempty"`
+}
+
+// IsLocal reports a replacement by directory rather than by module version.
+//
+// Version is the discriminator, not the presence of a directory. A
+// `replace old v1 => new v2` also has a directory - the module cache entry the
+// replacement resolved to - and reading that as a local replacement would
+// classify a perfectly ordinary versioned dependency as replace-local, taking
+// it out of the external surface (§4.3).
+func (r *Replacement) IsLocal() bool {
+	return r != nil && r.Version == "" && (r.RelDir != "" || r.External)
 }
 
 // Counts are derived, and deliberately avoid naming anything this milestone
@@ -96,10 +149,39 @@ type ConfigRef struct {
 	// Digest is the full sha256 of the bytes read, lower-case hex.
 	Digest string `json:"digest"`
 
-	// DeclaredRules are the assertions the file states, in file order. What
+	// DeclaredRules are the assertions the file states, in canonical rule order
+	// (spec §4.6): every first_party pattern, then every external one. What
 	// actually classified a module is applied_rules, which classification
 	// produces; discovery has not consulted the graph.
-	DeclaredRules []OwnershipRule `json:"declared_rules,omitempty"`
+	//
+	// Never nil and never omitted. A configuration that declares nothing is
+	// still a configuration, and an absent field is indistinguishable from one
+	// this version does not produce (§8). A nil slice would serialise as null,
+	// so the emptiness has to be a real empty slice.
+	DeclaredRules []OwnershipRule `json:"declared_rules"`
+}
+
+// ClassificationFindings are the configuration problems §4.6 records rather
+// than rejects. They are per analysis, because a rule inert in this target may
+// decide in another target of the same module.
+//
+// Both lists are emitted even when empty: an absent field cannot be told apart
+// from one this version does not produce, and "checked, and there was nothing"
+// is a result worth stating.
+type ClassificationFindings struct {
+	// UnmatchedRules matched no module in this target's graph.
+	UnmatchedRules []OwnershipRule `json:"unmatched_rules"`
+
+	// Overlapping is stated on the module rather than on a rule. On a module it
+	// is symmetric; on a rule it would require naming "the redundant one",
+	// which is the precedence §4.6 declines to invent.
+	Overlapping []OverlappingMatch `json:"overlapping"`
+}
+
+// OverlappingMatch is one module claimed by more than one same-class rule.
+type OverlappingMatch struct {
+	Module ModuleID        `json:"module"`
+	Rules  []OwnershipRule `json:"rules"` // canonical rule order
 }
 
 // ConfigSource is one origin a configuration was reached by.

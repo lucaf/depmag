@@ -498,6 +498,41 @@ assertion may reclassify such a module (§4.6). No inference may.
 
 In-repository and out-of-repository `replace` targets receive the same class. Only their display differs. An in-repository `replace` is *more* likely to be vendored external code than an out-of-repository one, so it cannot be the more permissive case.
 
+#### Defaults are ordered
+
+A module can satisfy several rows above: one resolved at a version and carrying
+a local `replace` satisfies two. The default is the first that applies:
+
+```text
+target > replace-local > version > workspace-member
+```
+
+`target` first, because owning a package this target matched is a fact about
+the analysis rather than an inference. `replace-local` before `version`,
+because the replacement is what supplies the code, so classifying by the
+version would describe a module the build does not use. `workspace-member`
+last, because a member owning matched packages is `target`; the value applies
+only to one owning none.
+
+#### Which transitions an assertion may make
+
+The default is decided first. An assertion may then move a module, but may not
+contradict a fact about this analysis:
+
+| From | To | Outcome |
+|---|---|---|
+| `local` | `first-party` or `external` | applied |
+| `external` (version-resolved) | `first-party` | applied; the private-proxy case above |
+| `external` (version-resolved) | `external` | applied, changes nothing |
+| `first-party` (target-owning) | `first-party` | applied, changes nothing |
+| `first-party` (target-owning) | `external` | **exit 2** |
+
+The last is a contradiction rather than a preference: the module owns packages
+this target matched, and no assertion makes that untrue.
+
+An assertion that changes nothing is still applied, and still sets the
+provenance (§8): a rule inert in this target may decide in another.
+
 ### 4.3.1 First-party is defined by the target, not by Go's `Main` flag
 
 Go's notion of a *main module* cannot be used to identify project code. In a
@@ -600,13 +635,7 @@ Rules:
   the case in §4.3. This is the only way a versioned module leaves the
   external surface — no heuristic may do it;
 - every assertion that *removes* code from the external surface must be
-  visible in output, together with how much it removed:
-
-```text
-Ownership assertions
-  corp.example/*        first-party   (12 modules, 84 packages excluded)
-  k8s.io/api            first-party   ( 1 module,  31 packages excluded)
-```
+  visible in output, together with how much it removed, quantified as below;
 
 - `depmag` must be able to scaffold a starting configuration listing every
   `local` module with a suggested class and the evidence behind the
@@ -637,24 +666,59 @@ Rules:
   regular expressions;
 - matching is on the module path as recorded, before any `replace` is applied.
 
-#### Conflicts and dead rules
+#### Conflicts, dead rules and findings
 
-The following are **configuration errors**, reported with exit code 2, not
-silently resolved:
+Configuration problems separate by *what* decides them and *when*. Treating
+them as one category made a configuration that is correct for a repository
+fatal for most of its targets, because one configuration serves every target of
+its module while a pattern only matches in some of them.
+
+**Fatal at discovery — a property of the file alone:**
 
 ```text
-a module matched by both a first_party and an external pattern
-two patterns of the same class matching the same module
-a pattern matching no module in the analyzed graph
+the same pattern text twice, within a class or across both
 a malformed pattern
 ```
 
-Rejecting zero-match patterns matters: a stale assertion that silently stops
-matching would quietly return code to the external surface, or quietly fail to
-remove it, with no signal either way.
+**Fatal at classification — a property of the graph:**
 
-Precedence is not defined because conflicts are rejected. There is no
-last-wins or most-specific-wins rule to reason about.
+```text
+a module matched by patterns of both classes
+a target-owning module asserted external
+```
+
+Both are irreconcilable, and not for the same reason.
+
+The first is **ambiguous**: two contradictory instructions for one module, and
+no precedence rule to break the tie, which §2.2.1 refuses to invent.
+
+The second is not ambiguous but **false**. There is only one instruction, and it
+denies a fact of this analysis: the module owns packages this target matched.
+Nothing is being chosen between; the assertion is simply wrong.
+
+Neither can be resolved by picking a winner, so both stop the run.
+
+**Recorded at classification, not fatal:**
+
+```text
+distinct same-class patterns matching one module
+a pattern matching no module in this target's graph
+```
+
+Neither is ambiguous. A rule inert in this target may decide in another target
+of the same module; two same-class rules produce one unambiguous answer twice.
+A broad `corp.example/*` beside a specific `corp.example/auth` is a reasonable
+way to write a configuration, not a defect.
+
+The worry behind rejecting a zero match is right — *a stale assertion that
+silently stops matching would quietly return code to the external surface, with
+no signal either way* — and it is a worry about **silence**. A recorded finding
+is also a signal, and it is one that does not make a shared configuration
+unusable. §7.7 requires findings to appear in output for exactly this reason.
+
+Precedence is not defined, because contradictions are rejected rather than
+resolved. There is no last-wins or most-specific-wins rule to reason about,
+including between two rules of the same class: both apply (§8).
 
 #### Provenance of each classification
 
@@ -666,11 +730,79 @@ not merely that an assertion occurred:
   "module": "corp.example/auth",
   "class": "first-party",
   "decided_by": "assertion",
-  "rule": "corp.example/*"
+  "rules": [
+    { "class": "first_party", "pattern": "corp.example/*" },
+    { "class": "first_party", "pattern": "corp.example/auth" }
+  ]
 }
 ```
 
+`rules` is plural because two patterns of one class can both match a module and
+both are true. Choosing between them would need a most-specific or
+longest-prefix rule, which is precedence, which this section declines to invent
+for assertions just as §2.2.1 declines it for graph-affecting inputs. Naming
+every rule that claims a module audits a surface reduction better than naming
+one chosen by a tiebreak nobody wrote down.
+
 A boolean is not enough to audit a surface reduction.
+
+#### What an assertion excluded
+
+Naming the rules is half the audit. The other half is how much each removed,
+and plural provenance makes that a set question rather than a counting one:
+two `first_party` patterns can claim the same module, so their exclusions
+overlap.
+
+For a rule `r`:
+
+```text
+excluded_by_rule(r) =
+    { p : p is a package in this target's graph,
+          p belongs to a module matched by r,
+          that module's default class is external,
+          and its final class is first-party }
+```
+
+Three clauses, each load-bearing:
+
+- **in this target's graph** — §2.1. A module's other packages exist, but this
+  analysis did not reach them and did not count them in any surface;
+- **default class external** — only a versioned module was in the external
+  surface to begin with. Promoting a `local` module removes nothing from it:
+  `local` is already excluded from the counts (§4.4), so the assertion moves
+  code between two buckets neither of which is the external surface;
+- **final class first-party** — true by construction, since a module matched
+  by rules of both classes is fatal. It is stated so no implementer invents a
+  third case.
+
+The module count is the modules contributing those packages.
+
+**The per-rule sets are inclusive, may overlap, and do not sum.** Every rule
+that claims a module is credited with it; there is no tiebreak, for the reason
+provenance is plural. Output therefore also carries the distinct total — the
+union — and says that the rows may overlap and must not be summed:
+
+```text
+Ownership assertions
+  corp.example/*        first-party   (12 modules,  84 packages excluded)
+  corp.example/auth     first-party   ( 1 module,    9 packages excluded)
+  k8s.io/api            first-party   ( 1 module,   31 packages excluded)
+
+  excluded in total     13 modules, 115 packages
+                        rows may overlap; use the distinct total, never their sum
+```
+
+Here they do overlap: `corp.example/auth` is claimed by both `corp.example/*`
+and `corp.example/auth`, so its 9 packages are counted in two rows. Adding the
+rows gives 14 modules and 124 packages, and both are wrong. The distinct total
+is the number that may be compared with a surface count; a per-rule number
+never may.
+
+**A rule may be `applied` and exclude nothing.** An assertion on a module that
+is already first-party, and one promoting a `local` module, both match, both
+are `applied`, and both report zero exclusions. `applied` means *it decided a
+module*, not *it made the surface smaller*; conflating them would make a
+correct no-op look like a broken rule.
 
 #### Where the configuration lives
 
@@ -719,6 +851,7 @@ The outcome is then determined by:
 | a discovered configuration that is a directory | exit 2 |
 | a discovered configuration with invalid JSON or schema | exit 2 |
 | a discovered configuration with a malformed pattern | exit 2 |
+| a discovered configuration declaring one pattern twice | exit 2 |
 | a discovered candidate resolving outside its own candidate root | exit 2 |
 | distinct candidate paths resolving to one real path | deduplicated to one |
 
@@ -779,15 +912,16 @@ anything, and the record keeps the two apart:
 ```text
 declared_rules              what the selected configuration states
 applied_rules               what actually classified a module
-classification.DecidedBy
-classification.Rule
+unmatched_rules             what matched nothing in this target's graph
+module.decided_by
+module.rules
 ```
 
 Discovery may reject a file that is not a configuration — invalid JSON, a
-schema violation, a malformed pattern — because those are properties of the
-file. It may not report that a pattern matched nothing, that two patterns
-overlap, or that a module was reclassified: those are properties of the graph,
-which discovery has not consulted.
+schema violation, a malformed pattern, one pattern declared twice — because
+those are properties of the file. It may not report that a pattern matched
+nothing, that two patterns overlap, or that a module was reclassified: those
+are properties of the graph, which discovery has not consulted.
 
 A configuration is *selected* or *loaded* by discovery, never *used*.
 
@@ -1305,6 +1439,15 @@ Target and **effective** build context (§2.2.1) appear in every output format,
 human and machine — including module mode, and the identity of any `-modfile`
 or `-overlay` in effect.
 
+### 7.7 Findings are reported, in both formats
+
+A configuration problem that is recorded rather than fatal (§4.6) appears in
+the human summary and in the machine-readable result.
+
+This is not presentation. Those problems stopped being errors on the argument
+that a recorded finding is also a signal; a finding nobody sees would be the
+silence rejection was meant to prevent, with the rejection removed as well.
+
 ---
 
 ## 8. Data model
@@ -1313,7 +1456,7 @@ or `-overlay` in effect.
 type PackageID string
 type ModuleID  string
 
-type OwnershipClass int   // FirstParty | External | Local
+type OwnershipClass string // "first-party" | "external" | "local"
 
 type Package struct {
     Path    string
@@ -1326,8 +1469,58 @@ type Module struct {
     Version   string
     Ownership OwnershipClass
 
-    DecidedBy string   // "target" | "version" | "assertion"
-    Rule      string   // the config pattern, when DecidedBy == "assertion"
+    // DecidedBy is complete: every module carries exactly one value, so none
+    // is classified without a stated reason. The five cover every
+    // classification basis in §4.3; the two replace rows share one value,
+    // because the inside/outside distinction is a display concern (§9.4) and
+    // does not split the enum.
+    //
+    //   target             owns at least one package matched by the target
+    //   version            resolved at a version
+    //   assertion          an ownership rule matched it
+    //   workspace-member   a go.work member owning no matched package
+    //   replace-local      resolves to a directory through replace
+    //
+    // The last two decide nothing about ownership: both mean the class is
+    // local, and they say WHY the module stayed in the unresolved local set
+    // (§4.4) rather than who owns it. Principle 9 is intact - only a
+    // target-owning module, a version resolution, or a user assertion decides
+    // an ownership class, and none of those is what these two record.
+    DecidedBy string
+
+    // Rules is present only when DecidedBy is "assertion", and is then
+    // non-empty: every matched same-class assertion, in canonical rule order
+    // (§4.6). Omitted entirely otherwise - an empty list is not a value here.
+    //
+    // An admitted assertion sets DecidedBy even when the resulting class
+    // equals the default. Once a person has written a rule that matches a
+    // module, that rule is why it is classified as it is; the default merely
+    // agreed.
+    Rules []OwnershipRule
+}
+
+// OwnershipRule is one assertion as the file states it.
+type OwnershipRule struct {
+    Class   string // "first_party" | "external"
+    Pattern string
+}
+
+// ClassificationFindings are the problems §4.6 records rather than rejects.
+// They are per analysis, because a rule inert in this target may decide in
+// another target of the same module.
+type ClassificationFindings struct {
+    // UnmatchedRules matched no module in this target's graph.
+    UnmatchedRules []OwnershipRule
+
+    // Overlapping is stated on the module rather than on a rule. On a module
+    // it is symmetric; on a rule it would require naming "the redundant one",
+    // which is the precedence §4.6 declines to invent.
+    Overlapping []OverlappingMatch
+}
+
+type OverlappingMatch struct {
+    Module ModuleID
+    Rules  []OwnershipRule // canonical rule order
 }
 
 type Graph struct {
@@ -1363,9 +1556,9 @@ type ConfigRef struct {
     // Digest is the full sha256 of the bytes read, lower-case hex, no prefix.
     Digest string
 
-    // DeclaredRules are the assertions the file states, in the order the file
-    // states them. What actually classified a module is AppliedRules, which
-    // classification produces.
+    // DeclaredRules are the assertions the file states, in canonical rule
+    // order (below). What actually classified a module is the derived
+    // applied view, which classification produces; it is not stored here.
     DeclaredRules []OwnershipRule
 }
 
@@ -1374,6 +1567,107 @@ type ConfigSource struct {
     Owner ModuleID // set only when Kind is "module"
 }
 ```
+
+#### Canonical rule order
+
+"File order" is ambiguous: `ownership` is a JSON object and the order of its
+keys carries no meaning. The canonical order is fixed instead:
+
+```text
+every first_party rule, in the order of its array
+then every external rule, in the order of its array
+```
+
+`DeclaredRules`, the derived views below, and a module's `Rules` all use it, so
+they are filters of one sequence rather than three orderings that could
+disagree.
+
+#### Derived views
+
+Each declared rule is in exactly one of two states for a given target, and the
+two partition `DeclaredRules`:
+
+```text
+applied                matched at least one module in this target's graph
+unmatched_for_target   matched none
+```
+
+Two, not three: a rule that matches a module applies to it, whether or not
+another rule matches it too. There is no state in which a matching rule fails
+to apply.
+
+The machine-readable result presents:
+
+```text
+config.declared_rules          [ { class, pattern } ]   canonical rule order
+classification.applied_rules   [ { class, pattern } ]   filter of the above
+findings.unmatched_rules       [ { class, pattern } ]   the complement
+findings.overlapping           [ { module, rules[] } ]  by module path
+module.decided_by              one of the five values
+module.rules                   [ { class, pattern } ]   only when decided_by
+                                                        is assertion
+
+classification.excluded_by_rule
+      [ { rule: { class, pattern }, modules, packages } ]   applied-rule order
+classification.excluded_total
+      { modules, packages }                                 the distinct union
+```
+
+`excluded_by_rule` carries the figures of `excluded_by_rule(r)` as defined
+above, one row per applied rule and in the same order, and `excluded_total`
+carries its union. The sets themselves are not emitted. What a reader can act
+on is the figure, and a per-rule package list would invite exactly the summing
+the definition forbids; the union is the only figure comparable with a surface
+count.
+
+`declared_rules` sits under `config` because it is a property of the file.
+Everything else is a property of *this* analysis, which is why none of it joins
+the configuration there: putting a target-scoped view under `config` would blur
+the distinction the section above insists on.
+
+`classification` carries what applying the rules produced — `applied_rules`,
+and the figures `excluded_by_rule` and `excluded_total`. `findings` carries
+exactly the two problems §4.6 records, an unmatched rule and an overlap, so it
+is what §7.7 requires in output and it mirrors `ClassificationFindings` field
+for field.
+
+`applied_rules` and `unmatched_rules` are derived from `declared_rules` and
+per-module provenance, presented for the reader rather than stored twice
+(§16 principle 24). Provenance lives on the module because the question is
+asked module-first: *why is this module classified this way*. The other
+direction — which modules a rule decided — is derived from the same data.
+
+#### Empty is stated, not implied
+
+Each classification-related list below is omitted only when another field of
+the same result already determines that it is empty. Otherwise it is emitted,
+empty as `[]`. The rule governs these six lists and no others: import and
+dependency arrays elsewhere in the model keep whatever this specification
+already says about them.
+
+```text
+config.declared_rules            emitted, [] when the file asserts nothing
+classification.applied_rules     emitted, [] when no rule decided a module
+classification.excluded_by_rule  emitted, [] when no rule was applied
+findings.unmatched_rules         emitted, [] when every rule matched
+findings.overlapping             emitted, [] when no module was claimed twice
+module.rules                     omitted unless decided_by is assertion
+```
+
+`excluded_total` is an object rather than a list and is always present, zeroes
+included. An applied rule that excluded nothing is the ordinary case for a
+promotion out of `local`, and a missing total would read as an analysis that
+did not compute one.
+
+Only `module.rules` is omitted, and only because `decided_by` already carries
+the fact: emitting `[]` beside a `decided_by` of `version` would encode the
+same thing twice, which principle 24 forbids. Nothing plays that role for the
+other four, so their emptiness has to be said. `[]` is the reassurance of
+principle 22 — *checked, and there was nothing* — while an absent field is
+indistinguishable from a field this version does not produce.
+
+A `config` that is absent entirely still means no configuration was selected,
+which is not the same as one that declares nothing.
 
 ### 8.1 Impact result
 
@@ -1477,7 +1771,7 @@ which canonicalization removes. Acquisition therefore proceeds:
 
 ```text
 go list raw
-  -> zero-match check
+  -> target zero-match check (§4.3.1)
   -> identify matched packages and their owning module roots
   -> discover configuration candidates
   -> read and hash the selected configuration, once
@@ -1485,6 +1779,32 @@ go list raw
 ```
 
 No second collection is required.
+
+Graph-dependent validation of the configuration (§4.6) runs after this, against
+the target-scoped graph, and before any module is classified. Not against a
+repository-wide module set: a rule's effect is a property of the analysis, and
+judging it against modules this target does not reach would report on a program
+nobody asked about.
+
+Validation completes before classification begins, collects every fatal finding
+rather than stopping at the first, and on any fatal finding exits 2 with no
+result. A partially classified result would be worse than none: it reports a
+surface computed under a configuration already judged unusable.
+
+Fatal findings are reported in this order:
+
+```text
+1. by module path, ascending
+2. within a module, by finding type:
+     a. matched by patterns of both classes
+     b. target-owning module asserted external
+3. within a finding, rules in canonical rule order
+```
+
+One module can produce both. A target-owning module matched by a `first_party`
+rule and an `external` rule satisfies (a), and the same `external` rule makes it
+satisfy (b). Both are reported: suppressing the second would mean fixing one to
+discover the other, two rounds where the information for one already existed.
 
 ### 9.2 Offline by default
 
@@ -1737,6 +2057,24 @@ Fixture semantics are part of the specification. The matrix must be green before
 | `go.work` containing `use .`, analysis root and module root one directory | deduplication | one candidate, `sources` records both origins |
 | workspace `use` naming a module outside the analysis root | locators | candidate with no `path`, identified by `sources` and digest |
 | `--config` outside the analysis root | locators | no `path` and no `owner`; kind and digest alone |
+| one configuration, a pattern matching in one target and not another | zero match | both analyses succeed; the second records it unmatched |
+| a module matched by patterns of both classes | classification | exit 2 |
+| a target-owning module asserted external | classification | exit 2 |
+| a version-resolved module asserted first-party | transitions | applied |
+| a version-resolved module asserted external | transitions | applied, class unchanged, `decided_by` becomes assertion |
+| two distinct same-class rules matching one module | overlap | both applied and both in the module's `rules`; one `overlapping` finding naming the module and both rules |
+| the same pattern text twice within a class | discovery | rejected at discovery, not a classification finding |
+| a module both version-resolved and locally replaced | default order | `replace-local` |
+| real graphs together exercising every `DecidedBy` value | enum completeness | all five appear, none empty, each exercised over a graph produced by `go list` rather than over a constructed Input; one graph need not carry all five |
+| a module classified by default | provenance | `rules` omitted entirely |
+| several fatal findings at once | atomicity | all reported in the §9.1.1 order, one exit, no result |
+| an invalid configuration | atomicity | no module classified in the result at all |
+| `applied_rules` against per-module provenance | derived views | equal to the declared rules present in provenance, in canonical rule order |
+| two overlapping `first_party` rules on one versioned module | quantification | both per-rule counts include it; the distinct total counts it once and is below their sum |
+| an assertion on an already-first-party module | quantification | `applied`, zero packages excluded |
+| an assertion promoting a `local` module | quantification | `applied`, zero packages excluded; the external surface is unchanged |
+| an analysis with no findings and no applied rule | emission | `applied_rules`, `unmatched_rules` and `overlapping` all present as `[]` |
+| a configuration declaring nothing | emission | `config` present, `declared_rules` present as `[]` |
 
 ### 11.1 Edge-removal fixture
 
@@ -2120,8 +2458,9 @@ Vulnerability and binary-size integrations consume external tool output and anno
 9. Heuristics may suggest an ownership class; only the target-owning module,
    a version resolution, or an explicit user assertion may decide one. Go's
    `Main` flag never decides one — in a workspace every member is `Main`.
-10. Ownership assertions use a minimal pattern language; conflicting, dead, or
-    malformed rules are rejected, never resolved by precedence.
+10. Ownership assertions use a minimal pattern language. Contradictory and
+    malformed rules are rejected, never resolved by precedence; a rule that is
+    merely inert in this target is reported, not rejected.
 11. An unclassified `local` bucket is reported beside the counts it is excluded from.
 12. Attribution is incomplete exactly when a reachable external package has no
     frontier-root owner — not merely because a `local` module exists somewhere
