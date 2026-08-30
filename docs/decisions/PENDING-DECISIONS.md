@@ -4,8 +4,11 @@
 specification. An item listed here is not implementable until it has been
 resolved and written into the spec.
 
-**Status:** no semantic decisions are outstanding. P1–P8 and O1 are resolved
-and normative. One decision remains open: O2, corpus repository selection.
+**Status:** P1–P8 and O1 are resolved and normative. Two items are open: O2,
+corpus repository selection, and a semantic decision that is not a review
+finding but a Proposed ADR — [ADR-0003](ADR-0003-matched-packages.md), which
+decides the seed of the first-party closure. Nothing downstream of §2.4 is
+implementable until it is accepted and written into the spec.
 
 ---
 

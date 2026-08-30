@@ -17,5 +17,6 @@ pending.
 |---|---|---|
 | [ADR-0001](ADR-0001-ownership-configuration-discovery.md) | Ownership configuration discovery and precedence | Accepted |
 | [ADR-0002](ADR-0002-classification-contract.md) | Classification contract | Accepted |
+| [ADR-0003](ADR-0003-matched-packages.md) | The target's matched packages — the seed of `F0` | Proposed |
 
 See `PENDING-DECISIONS.md` for unresolved review findings.

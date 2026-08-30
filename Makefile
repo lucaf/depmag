@@ -22,9 +22,28 @@ FIND_EXCLUDE := -not -path './vendor/*' -not -path '*/vendor/*' \
 
 .PHONY: check check-go check-fmt check-vet check-test help
 
-## check: everything. What CI runs.
-check: check-go
-	@echo "OK  make check"
+## check: everything. What CI runs, and what the Stop hook runs.
+##
+## The module-state comparison wraps the whole sequence, not just the tests.
+## `go vet` loads packages and can write go.sum for a missing dependency the
+## same way `go test` does, so guarding only the test step left half the
+## sequence unguarded. Spec §9.3 requires analysis never to mutate the
+## repository, and the same standard applies to verifying it.
+##
+## It lives here rather than in a hook so that the invariant holds wherever the
+## canonical command runs - a developer's shell, CI, or the Stop hook - instead
+## of only in the one caller that remembered to check.
+check:
+	@before=`shasum $(MODULE_FILES) 2>/dev/null | shasum`; \
+	$(MAKE) --no-print-directory check-go; rc=$$?; \
+	after=`shasum $(MODULE_FILES) 2>/dev/null | shasum`; \
+	if [ "$$before" != "$$after" ]; then \
+		echo "FAIL check: running the checks changed module state"; \
+		echo "  restore go.mod/go.sum and resolve the dependency change deliberately"; \
+		exit 1; \
+	fi; \
+	if [ $$rc -ne 0 ]; then exit $$rc; fi; \
+	echo "OK  make check"
 
 ## check-go: gofmt, vet, test.
 check-go: check-fmt check-vet check-test
@@ -52,24 +71,14 @@ else
 	@echo "ok  check-vet"
 endif
 
-## check-test: go test, and prove the run did not mutate module state.
-##             `go test` writes go.sum when a dependency is missing; spec §9.3
-##             requires analysis never to mutate the repository, and the same
-##             standard applies to verifying it.
+## check-test: go test. The module-state invariant is enforced by `check`,
+##             around the whole sequence, so it is not repeated here.
 check-test:
 ifeq ($(HAVE_GO),)
 	@echo "skip check-test       (no go.mod yet)"
 else
-	@before=`shasum $(MODULE_FILES) 2>/dev/null | shasum`; \
-	$(GO) test ./...; rc=$$?; \
-	after=`shasum $(MODULE_FILES) 2>/dev/null | shasum`; \
-	if [ "$$before" != "$$after" ]; then \
-		echo "FAIL check-test: running the tests changed module state"; \
-		echo "  restore go.mod/go.sum and resolve the dependency change deliberately"; \
-		exit 1; \
-	fi; \
-	if [ $$rc -ne 0 ]; then echo "FAIL check-test"; exit $$rc; fi; \
-	echo "ok  check-test"
+	@$(GO) test ./... || { echo "FAIL check-test"; exit 1; }
+	@echo "ok  check-test"
 endif
 
 ## help: list targets.
