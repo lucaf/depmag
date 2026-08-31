@@ -81,6 +81,16 @@ pilot/tmp/
 # Obsolete stuff
 .ceiling/
 
+# Governed agent worktrees.
+#
+# Claude Code's native EnterWorktree creates these under .claude/worktrees/.
+# That path is NOT covered by the .claude entries below — measured, an untracked
+# file there shows up in `git status` — so it needs its own line. An earlier
+# draft invented a separate .worktrees/ root before checking that the native
+# mechanism existed, and a later one claimed this path was already ignored
+# without running `git check-ignore`.
+.claude/worktrees/
+
 # Docs
 #
 # docs/decisions/ is the ADR ledger and the pending-decisions register: it is

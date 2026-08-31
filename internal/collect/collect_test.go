@@ -22,7 +22,43 @@ func fixture(t *testing.T, name string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return abs
+	return canonical(t, abs)
+}
+
+// canonical resolves a path with symbolic links followed.
+//
+// Every comparison in this file between a path the test built and a path the
+// go command returned needs it, because the two are derived differently.
+// `filepath.Abs` keeps whatever spelling the process working directory has.
+// The go command reports what its own `os.Getwd` returns, which is `PWD` when
+// that is a valid alias for the working directory and the kernel's resolved
+// path otherwise. Measured from a symlinked directory: `go env GOMOD` reports
+// the link spelling when `PWD` is inherited, and the resolved one when `PWD`
+// is unset or stale.
+//
+// Here it is stale, and by accident rather than by design. `gotool.run` sets
+// `cmd.Env` to a non-nil slice, and `os/exec` fills `PWD` in from `Cmd.Dir`
+// only when `Env` is nil, so the go command inherits this test process's
+// `PWD` - not its own directory - and falls back to the resolved form. That is
+// a property of `gotool`, not of the toolchain. Neither side is reliably the
+// resolved one, and canonicalizing both is what makes the comparison
+// independent of which is.
+//
+// What happens when they diverge was measured: `make check` passed in an
+// ordinary checkout and failed in a clone under macOS `/tmp`, a symbolic link
+// to `/private/tmp`.
+//
+// Resolution failure is reported, not tolerated. A fixture path that cannot be
+// resolved is a broken fixture, and falling back to the unresolved spelling
+// would reinstate the defect this removes.
+func canonical(t *testing.T, path string) string {
+	t.Helper()
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		// The error already names the path, so it is not repeated here.
+		t.Fatalf("resolving a fixture path: %v", err)
+	}
+	return resolved
 }
 
 func collectFixture(t *testing.T, name string, opt Options) *Result {
@@ -332,6 +368,40 @@ func renderSummary(r *Result) string {
 // workspace whose members are subdirectories, that is whatever module is found
 // by walking up - here, the module of the repository holding the fixtures.
 func TestAnalysisRootIsTheWorkspaceRootNotTheEnclosingModule(t *testing.T) {
+	assertAnalysisRootIsTheWorkspaceRoot(t)
+}
+
+// The same assertion, reached through a symbolic link.
+//
+// `make check` passed in an ordinary checkout and failed in a clone under
+// macOS `/tmp`, which is a link to `/private/tmp`. The analysis root was
+// correct in both. What differed was the spelling: the test built its path
+// from the process working directory and compared it against one the go
+// command had already resolved.
+//
+// That platform detail is not the test. This one makes its own link and works
+// through it, so it covers the defect wherever symbolic links exist instead of
+// only where a system directory happens to be one.
+func TestAnalysisRootIsFoundThroughASymlinkedWorkingDirectory(t *testing.T) {
+	pkg, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(t.TempDir(), "pkg")
+	if err := os.Symlink(pkg, link); err != nil {
+		t.Skipf("symbolic links are unavailable here: %v", err)
+	}
+	t.Chdir(link)
+
+	assertAnalysisRootIsTheWorkspaceRoot(t)
+}
+
+// assertAnalysisRootIsTheWorkspaceRoot is shared so that both callers assert
+// exactly the same property, differing only in how the working directory is
+// spelled.
+func assertAnalysisRootIsTheWorkspaceRoot(t *testing.T) {
+	t.Helper()
+
 	ws := fixture(t, "workspace")
 	runner := gotool.NewRunner(ws, false)
 	env, err := runner.Env()
@@ -342,7 +412,10 @@ func TestAnalysisRootIsTheWorkspaceRootNotTheEnclosingModule(t *testing.T) {
 	if env.GOWORK == "" {
 		t.Fatal("the fixture is not in workspace mode")
 	}
-	enclosing := filepath.Dir(env.GOMOD)
+	// Both sides are canonicalized. The claim is about which DIRECTORY the
+	// analysis root is; comparing spellings would turn it into a test of where
+	// the checkout happens to live.
+	enclosing := canonical(t, filepath.Dir(env.GOMOD))
 	if enclosing == ws {
 		t.Skip("GOMOD already points at the workspace root; nothing to distinguish")
 	}
@@ -351,9 +424,9 @@ func TestAnalysisRootIsTheWorkspaceRootNotTheEnclosingModule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got != ws {
+	if root := canonical(t, got); root != ws {
 		t.Errorf("analysis root = %q, want the workspace root; "+
-			"deriving it from GOMOD would have given %q", short(got, ws), short(enclosing, ws))
+			"deriving it from GOMOD would have given %q", short(root, ws), short(enclosing, ws))
 	}
 }
 
