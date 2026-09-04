@@ -1,8 +1,17 @@
 # ADR-0003 — The target's matched packages
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-08-28
 **Revised:** 2026-08-30 (r12)
+**Accepted:** 2026-09-04
+
+Accepted by the owner at r12, unchanged. The one genuinely semantic decision
+in this document — the §16 principle 8 qualification, and the same
+qualification at §4.6, which carries the claim in different words — was
+ratified as written, at both sites. Rules 1–9 are ratification of measured
+toolchain behaviour. The corresponding normative update to
+`spec/depmag_spec.md` lands in the same change: §2.1, §2.4, §4.3.1, §4.6, §8,
+§9, §9.1.1, §10.2, §10.3, §11 and §16.
 
 Revision history, because every revision came from a measurement rather than
 an argument, and because knowing where the last one broke is what made the
@@ -585,7 +594,10 @@ This differs from `all` in exactly that respect, and the difference is the
 anchor: `all` enrols whatever the requirement graph currently closes over,
 which the user never wrote and cannot see from the pattern.
 
-### The spec contradicts itself here, and this ADR does not resolve it
+### The spec contradicted itself here, and the owner has now resolved it
+
+Retained as the record of why the qualification exists; the tension is closed
+by the ratified clause below, at both §16 principle 8 and §4.6.
 
 Review raised `./vendor/...` against principle 8. Following it up found a
 contradiction inside §16 that predates this ADR and that the ADR must not
@@ -625,10 +637,10 @@ target naming a module is not inference but instruction, already covered by
 principle 9. On that reading the two are consistent and principle 8 needs one
 qualifying clause.
 
-That qualification is a **spec change requiring human acceptance**, listed in
-Specification impact below. Until it is accepted, every accepted pattern that
-names a versioned module — `corp.example/...` today, `./vendor/...` under this
-ADR — rests on a reading of §16 that the section's own text does not state.
+That qualification was a **spec change requiring human acceptance**, listed in
+Specification impact below. It has been accepted as written, at both sites, so
+every accepted pattern that names a versioned module — `corp.example/...`
+today, `./vendor/...` under this ADR — now rests on text the spec states.
 
 This is CLI semantics, so it belongs in an ADR rather than in code. §2.1's
 definition — *a Go package pattern that defines a build* — and all three of
@@ -958,7 +970,7 @@ Additive in the model. The behaviour changes, stated rather than implied:
   module, a version resolution, or an explicit user assertion may decide
   one"*, for any versioned module named by an anchored target.
 
-  Proposed qualification:
+  Ratified qualification, accepted 2026-09-04 and now in §16:
 
   > Version resolution establishes provenance, not authorship. Only an
   > explicit assertion, or an anchored target that names the module, may move
@@ -1362,5 +1374,13 @@ is exactly where r2's error survived review.
 
 ## Acceptance
 
-Change to `Accepted` only after explicit human approval and a corresponding
-normative update to `spec/depmag_spec.md`.
+Accepted 2026-09-04 by explicit owner approval, together with the
+corresponding normative update to `spec/depmag_spec.md` in the same change.
+
+Two pre-existing defects remain scoped out and filed: **D1** (absolute-path
+pattern reaching the canonical `target` field) and **D2** (the tool cannot run
+from a pure workspace root). Acceptance of this ADR does not close either.
+
+The CI matrix items (a)–(f) in Implementation notes, and the toolchain floor
+they establish for §9, are follow-on work and are not satisfied by this
+acceptance.

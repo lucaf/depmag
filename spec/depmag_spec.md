@@ -59,9 +59,79 @@ Every analysis is scoped to one **target**: a Go package pattern that defines a 
 ./...
 ```
 
-Repository-wide analysis is not a special mode; it is the target `./...`.
+Repository-wide analysis is not a special mode; it is the target `./...` —
+with one measured exception. From a pure `go.work` root `./...` does not
+resolve at all (*directory prefix . does not contain modules listed in
+go.work*), so there the whole-workspace analysis is spelled as explicit member
+patterns or as a single import-path wildcard. See §4.3.1.
 
 A module reachable only from `./cmd/migrate` must never be attributed to `./cmd/server`. Every result, in every output format, carries its target.
+
+#### A target is anchored
+
+*Defines a build* states the intent. This is the operational test.
+
+A valid target's pattern, **in the canonical form the toolchain reports for it
+in `Match`**, is **anchored**:
+
+```text
+either the pattern is an absolute path, which names a location by
+construction, or its first path element is a literal — a filesystem-path or
+import-path element containing no wildcard;
+and in neither case is the canonical form a reserved name.
+```
+
+"Containing no wildcard" is load-bearing. `corp.example/...` is accepted and
+`corp.example...` is rejected: a prefix identifies, a suffix scan discovers,
+and only the first is naming. The absolute clause sits inside the property
+rather than beside it, because an absolute pattern's first element is empty
+and a first-element reading alone would reject the whole class.
+
+A **reserved name** names a role in module or toolchain metadata and enrols
+whatever currently fills that role. An **unanchored wildcard** enrols by
+scanning the entire load. Neither names packages, so neither is a target.
+
+| pattern | expands through | verdict |
+|---|---|---|
+| `all` | closure of the module requirement graph | rejected |
+| `tool` | `tool` directives in the current `go.mod` | rejected |
+| `work` | `use` directives in `go.work`; the main module otherwise | rejected |
+| `std`, `cmd` | the toolchain's own source tree | rejected |
+| `main` | never resolves | rejected |
+| `...`, `...auth` | no literal anchor: a scan of the entire load | rejected |
+| `./cmd/app`, `./...` | the file system under the pattern | accepted |
+| `corp.example/...`, `./vendor/...` | the import paths the pattern names | accepted |
+
+The list **is normative for reserved names**. A new meta-name is a bare
+literal, which before resolution is indistinguishable from a legitimate
+single-element import path, so no check can detect one and a toolchain that
+introduces one requires an ADR revision. The anchor property is the criterion
+for amending the list, not a substitute for it. For **wildcard** forms the
+property decides on the string alone, so a future wildcard spelling needs no
+amendment.
+
+Rejection is fatal: exit 2, with the diagnostic naming the pattern as a
+reserved name or as unanchored — never as matching nothing, which would be
+factually false for a pattern that matched packages. It applies when a
+rejected spelling appears anywhere in the argument list, not only as the sole
+pattern.
+
+The test is applied in two stages, sequenced in §9.1.1. **Stage 2 — comparing
+every entry of every record's reported `Match` — is the guarantee.** Stage 1
+is a pre-invocation check on the cleaned pattern, an optimisation that is
+permitted to be incomplete.
+
+`./vendor/...` is a valid target, and its consequence is stated rather than
+hidden: the vendored modules become first-party, the external surface is
+empty, and every affected module reports `decided_by: target`. It is anchored,
+and it differs from `corp.example/...` only in how many modules it names. The
+criterion separating it from `all` is whether the enrolment is visible in the
+pattern the user wrote: `./vendor/...` names a directory and everything under
+it is what was asked for, while `all` names a role whose contents are the
+requirement graph's closure, which the user never wrote and cannot read off
+the pattern. The bare form `vendor/...` is anchored too, but matches nothing —
+Go's wildcards skip vendor trees — so it fails as an unresolved pattern
+(§4.3.1) rather than as a rejection.
 
 ### 2.2 Build context
 
@@ -159,6 +229,12 @@ F0 = packages reachable from the target
 `F0` is the region of the graph the project itself controls. Traversal stops
 at the first edge leaving it, in either direction: an external package, or a
 `local` package whose ownership has not been established.
+
+The traversal is seeded by the target's **matched packages**: the packages
+`go list` reports as matched by the target's own patterns (§4.3.1, §8). It is
+seeded neither by "every first-party package" nor by "the target's module".
+Both widen `F0`, and a widened `F0` moves the frontier outward (§2.5),
+producing roots whose `LOST` sets overlap and falsifying §3.4's identity.
 
 `F0` is computed before direct roots, and every later definition is expressed
 relative to it.
@@ -553,10 +629,11 @@ third-party code — which is precisely the failure §4.1 forbids.
 packages matched by the selected target**:
 
 ```text
-FirstPartyModules = { module(p) : p ∈ packages matched by the target pattern }
+FirstPartyModules = { module(p) : p ∈ MatchedPackages }
 ```
 
-Everything else in the workspace is `local` until asserted.
+`MatchedPackages` (§8) is the single source for *which modules own a matched
+package*. Everything else in the workspace is `local` until asserted.
 
 **Collection.** The distinction is obtained by resolving the target pattern to
 its package list and reading each package's owning module from its `go list`
@@ -564,22 +641,65 @@ record. It is never obtained from `Main`. Where the workspace file must be
 consulted — for instance to enumerate `use` roots for reporting — its
 directories are read and canonicalized, never emitted verbatim (§9.4).
 
-**Targets spanning several modules.** A pattern such as `./...` inside a
-workspace may match packages in more than one module. All matched owning
+**Targets spanning several modules.** A pattern such as `example.com/...`
+inside a workspace may match packages in more than one module. (`./...` spans
+this way from a member directory; from a pure workspace root it does not
+resolve at all, which is why the example is spelled as an import-path
+wildcard — §2.1.) All matched owning
 modules are first-party; every other workspace module remains `local`. The
 result records the full first-party set, because a target spanning two modules
 is not comparable with one spanning a different pair:
 
 ```text
 Target
-  ./...
+  example.com/...
 First-party modules
   example.com/app
   example.com/sibling
 ```
 
+Explicit member patterns from a member directory — `./... ../sibling/...` —
+spell the same intent and are the form available when no single wildcard does.
+
 **Targets outside any workspace module.** If the pattern matches no package,
 analysis fails with a diagnostic rather than defaulting to a first-party set.
+
+**Every pattern must resolve.** The sentence above is **per pattern, not per
+invocation**. If any pattern of a multi-pattern target matches no package,
+analysis fails with exit 2 and that pattern named in the diagnostic. A pattern
+that contributed nothing while still being printed as part of the target is an
+error.
+
+The toolchain does not already supply this, and an implementation testing only
+literal patterns will wrongly conclude that it does. Measured, the behaviour
+splits on the pattern form:
+
+```text
+./empty       exit 1   no Go files in <dir>
+./empty/...   exit 0   warning: "./empty/..." matched no packages
+./nosuch      exit 1   stat <dir>: directory not found
+./nosuch/...  exit 1   pattern ./nosuch/...: lstat: no such file or directory
+```
+
+Only the wildcard form over an existing directory holding no package warns and
+exits 0, so that is the case this rule must make fatal.
+
+**Matched packages owning no module.** If *every* matched package of the
+target owns no module, analysis fails with exit 2, and the diagnostic states
+that anchor — naming the packages — rather than reporting that the pattern
+matched nothing, which would be factually false. Two species reach it:
+
+- *standard-library packages*, which `go list` attaches no module to, even
+  inside `$GOROOT/src` where `go.mod` reads `module std`;
+- *the synthetic file-argument package*, `command-line-arguments`, which
+  carries `Match` and a null `Module`. It cannot arrive beside a valid
+  pattern: the Go command refuses to mix file arguments with package patterns.
+
+A no-module package **among** the matched packages of an otherwise valid
+anchored target is neither an error nor filtered out. It owns no module and
+contributes no external surface, and the block can be large — `cmd/...`
+resolves to hundreds of standard packages — but that is the user's own naming,
+recorded as such.
 
 ### 4.4 The `local` bucket is always visible
 
@@ -632,8 +752,12 @@ Rules:
   machine-readable result;
 - patterns may promote `local` → `first_party` or `local` → `external`;
 - patterns may also reclassify a **versioned** module to `first_party`, for
-  the case in §4.3. This is the only way a versioned module leaves the
-  external surface — no heuristic may do it;
+  the case in §4.3. An explicit assertion, or an anchored target that names
+  the module, is the only way a versioned module leaves the external surface —
+  **no heuristic may do it**. The trailing clause is what this rule defends;
+  the target case is the instruction already admitted by §4.3's `target >
+  version` ordering and by §16 principle 9, and is named here so that this
+  sentence and principle 8 do not contradict it at two sites;
 - every assertion that *removes* code from the external surface must be
   visible in output, together with how much it removed, quantified as below;
 
@@ -813,6 +937,10 @@ C =  .depmag.json at the analysis root, when a workspace is active
   ∪  .depmag.json at the root of each module owning a package MATCHED by the
      target
 ```
+
+"Matched by the target" is `MatchedPackages` (§8) — discovery derives its
+candidate roots from the same set §4.3.1 derives the first-party modules from,
+so the two cannot disagree about what the target matched.
 
 Matched, not reachable. `go list -deps` returns both and marks the second kind
 `DepOnly`. Deriving candidates from reachable packages would make every
@@ -1530,6 +1658,35 @@ type Graph struct {
     FirstPartyClosure map[PackageID]bool   // F0, §2.4
 }
 
+// MatchedPackages is the target resolved to packages: the seed of F0 (§2.4),
+// the source of the first-party modules (§4.3.1) and of the configuration
+// candidate roots (§4.6). It lives on the collection result beside the
+// patterns it resolves, because the seed and the patterns are one fact.
+//
+// It is NOT a bool on Package: in a hand-built graph every unmarked package
+// would default to matched, which is the state that makes a wrong F0 look
+// right — a silent failure in the permissive direction.
+//
+//   MatchedPackages = { p : p.Match is non-empty }
+//                   ∪ { p : p.ForTest names a matched package ∧ ¬p.DepOnly }
+//
+// Clause 2 compares against BASE import paths; the bracketed display form is
+// never parsed (§10.3). It is required: an external test package such as
+// `p_test [p.test]` carries no Match, and without it everything that package
+// imports is reported ownerless under §4.8 while being attributable.
+//
+// The generated test binary `<pkg>.test` carries neither Match nor ForTest
+// and is a graph node, not a seed. Clauses 2 and 4 stand or fall together:
+// excluding the binary removes nothing from F0 only because clause 2 already
+// seeds the variants.
+type MatchedPackages []PackageID
+
+// Per-pattern provenance — which pattern matched which package — is retained
+// internally and is NOT emitted. It is what makes the per-pattern zero-match
+// rule of §4.3.1 implementable, and Match is the only structured signal
+// carrying it. It must tolerate duplicates: measured, `go list -json ./m ./m`
+// reports Match=["./m","./m"].
+
 type Attribution struct {
     Complete                  bool         // no reachable external package is ownerless
     OwnerlessPackages         []PackageID
@@ -1669,6 +1826,23 @@ indistinguishable from a field this version does not produce.
 A `config` that is absent entirely still means no configuration was selected,
 which is not the same as one that declares nothing.
 
+#### `matched_packages`
+
+The matched set enters canonical JSON as `matched_packages`, in canonical
+package order, and is **never empty in a successful result**. That is an
+assertable runtime invariant alongside `REACH = LOST + SHARED` (§3.4), not a
+formatting convention, so the *empty is stated, not implied* rule above does
+not govern it: an empty `matched_packages` is a defect, not a value.
+
+It is emitted at **variant identity** and is exempt from §10.3's
+reporting-boundary aggregation — `p` and `p [p.test]` appear as distinct
+entries. Aggregating them would erase the distinction the two seed clauses
+draw, and a reader checking the shape of `F0` needs to see which clause seeded
+what. This is stated because §10.3, read alone, says to merge them.
+
+It is part of the result's identity, like the build context, and is therefore
+**not projected** under `--tests=only` (§10.2).
+
 ### 8.1 Impact result
 
 One source of truth per fact. Views are derived, never stored in parallel.
@@ -1747,10 +1921,26 @@ go list -deps -test -json <target>     # test surface, §10
 ```
 
 `go list -deps -json` provides, per package: `ImportPath`, `Imports`, `Deps`,
-`Standard`, `ForTest`, and a `Module` pointer carrying path, version, and
-replacement state. That is sufficient for the package graph, the
-stdlib/external split, package-to-module mapping, and ownership
-classification.
+`Standard`, `Match`, `DepOnly`, `ForTest`, and a `Module` pointer carrying
+path, version, and replacement state. That is sufficient for the package
+graph, the stdlib/external split, package-to-module mapping, the matched set
+(§8), and ownership classification.
+
+`Match` and `DepOnly` are both load-bearing and neither substitutes for the
+other: `Match` is inherited by a synthetic variant and `DepOnly` is not.
+Measured under `./...`, `example.com/app/b` carries `Match=["./..."]` with
+`DepOnly=false` while `example.com/app/b [a.test]` carries the same `Match`
+with `DepOnly=true`.
+
+`Match` reports the **canonical form** of the pattern that matched the record,
+not the string the user typed. Every spelling that reaches a reserved name
+reports that reserved name, whatever route it took, which is why §2.1's stage 2
+is anchored on it rather than on a mirror of the toolchain's normalisation.
+
+**Toolchain floor.** The minimum Go version whose `go list -json` emits
+`Match` is established by the CI matrix and stated here. The failure direction
+is safe: with `Match` absent every pattern is reported unresolved and the tool
+exits 2 — a total outage rather than a wrong result.
 
 ### 9.1 `go list -m all` is not on the default path
 
@@ -1771,12 +1961,35 @@ which canonicalization removes. Acquisition therefore proceeds:
 
 ```text
 go list raw
-  -> target zero-match check (§4.3.1)
+  -> reserved-name and anchor check on reported Match values (§2.1, stage 2)
+  -> target zero-match check, per pattern (§4.3.1)
   -> identify matched packages and their owning module roots
   -> discover configuration candidates
   -> read and hash the selected configuration, once
   -> strip machine-local paths
 ```
+
+Stage 2 runs **before** the zero-match check, and the order is not cosmetic.
+For a spelling such as `all\` both fire, and whichever runs first supplies the
+diagnostic. Stage 2 first yields *reserved name*, which is true; the zero-match
+check first yields *unresolved pattern*, which is false — the pattern matched
+packages. Running stage 2 second would waste that true diagnostic. It would
+not weaken stage 2's protection, which holds wherever in the order it runs.
+
+On a stage-2 rejection the records are discarded and the process exits 2
+**without building the matched set**, so resolving in order to reject hands
+nothing to the analysis. Stage 2 resolves under the §9.2 execution contract
+like any other acquisition invocation: a rejected pattern on a cold cache
+fails offline with a diagnostic rather than downloading.
+
+One boundary, stated so it is not discovered: a reserved name matching no
+packages produces a warning, exit 0 and *zero records*, so stage 2 never sees
+it. In the specified system stage 1 has already rejected the bare names
+pre-invocation; the boundary is reached only by a spelling stage 1 misses
+whose canonical form also matches nothing, and the zero-match check rejects
+that as unresolved. Either way there are no records to seed a matched set
+with — but the claim that stage 2 sees every rejected spelling is false and is
+not made.
 
 No second collection is required.
 
@@ -1932,6 +2145,19 @@ include   G_test           F0(G_test)            as computed
 only      G_test           F0(G_test)            projected to P_test_only
 ```
 
+The seeds of `F0` follow the mode (§8):
+
+```text
+mode      seeds                            matched_packages
+exclude   clause 1 only                    as computed
+include   clauses 1 and 2                  as computed
+only      clauses 1 and 2, in G_test       as computed, NOT projected
+```
+
+`matched_packages` is not a reported measurement; it is part of the result's
+identity, like the build context. Projecting it to `P_test_only` would empty
+it in the common case and break the never-empty invariant of §8.
+
 Command semantics under `--tests=only`:
 
 - **`surface`** — direct roots are the frontier of `F0(G_test)`. For each root,
@@ -1979,6 +2205,11 @@ example.com/probe.test
 These are distinct nodes during analysis and are aggregated by underlying
 package path only when a count or set is reported (§10.2). Classification uses
 the structured `ForTest` field, never parsing of bracketed display names.
+
+`matched_packages` is the stated exception: it is emitted at variant identity
+and is **not** aggregated here (§8). It is part of the result's identity rather
+than a reported count, and aggregating it would erase the distinction between
+the two seed clauses.
 
 Reconciling a runtime load and a test-aware load may be possible from a single `-test` load plus `ForTest` classification. That optimization is adopted only after fixture equivalence with two separate loads is proven.
 
@@ -2075,6 +2306,27 @@ Fixture semantics are part of the specification. The matrix must be green before
 | an assertion promoting a `local` module | quantification | `applied`, zero packages excluded; the external surface is unchanged |
 | an analysis with no findings and no applied rule | emission | `applied_rules`, `unmatched_rules` and `overlapping` all present as `[]` |
 | a configuration declaring nothing | emission | `config` present, `declared_rules` present as `[]` |
+| matched vs depended | matched set | two packages in one module, one matched and one only a dependency; only the first seeds `F0` |
+| two patterns into different modules | matched set | union, deduplicated, in canonical order |
+| overlapping patterns | matched set | an intersecting resolution appears once |
+| test-aware seeds over a real `go list` graph | seed clauses | `app/a` and `app/a [a.test]` seed by clause 1; `app/a_test [a.test]` by clause 2; `app/b [a.test]` and `sib/s [a.test]` do not; `app/a.test` does not; `example.com/sib` stays `local` and its `decided_by` is not `target` |
+| `all` as the target | reserved name | exit 2; with the rule removed the same fixture reports `2 first-party, 0 external` |
+| `all/`, `all/.`, `all///`, `x/../all` | Clean-equivalence | each exits 2 **with the reserved-name diagnostic**; paired with `./x/../all`, which cleans to a path and fails instead as an unresolved pattern, that pattern named |
+| `std/`, `cmd/`, `tool/`, `work/` | Clean-equivalence, all names | each exits 2 with the reserved-name diagnostic; asserting the diagnostic and not the exit code, since under an `all`-only implementation `std/` still exits 2 via the no-module rule and `tool/` via zero-match, while `work/` collapses and exits 0 |
+| `all\`, `x\..\all`, `std\` | backslash normalisation | each exits 2 with the **reserved-name** diagnostic, not *unresolved pattern*; stage 1 does not see these and is not required to, so this pins stage 2 |
+| `x/../...`, `.../`, `.../.`, `...///` | Clean-equivalent wildcards | each exits 2; distinguishes an implementation comparing reserved names on the cleaned form while anchoring on the typed form |
+| `tool` as the target | reserved name | exit 2; with the rule removed the tool module reports `first-party \| decided_by: target`; paired with `corp.example/...`, which must keep working |
+| `work` in a workspace with a member outside the analysis root | reserved name | exit 2; with the rule removed every member including the outside one reports `first-party \| decided_by: target`; paired with explicit member patterns from a member directory, which must keep working |
+| `std`, `cmd`, `main` alone, and `std`/`cmd` among several patterns | reserved names | exit 2, the diagnostic naming the pattern as reserved rather than as matching nothing; the mixed forms succeed today |
+| every rejected spelling in mixed position | argument-list property | `all`, `tool`, `work`, `...`, `...auth`, one Clean-equivalent and one backslash form each beside a valid pattern exit 2; **both merge orders required** — `./vendor/... ./... 'all\'` puts the reserved value last on every record, `'all\' ./vendor/... ./...` puts it first |
+| `./vendor/...` as the target | anchored acceptance | exit 0; vendored modules `first-party \| decided_by: target`, external surface empty; paired with `vendor/...`, which fails as an unresolved pattern, not as a rejection |
+| `...` and `...auth` | unanchored wildcard | exit 2; with the rule removed `...` reports `2 first-party, 0 external`; `...auth` matches a GOROOT-internal package and the versioned dependency in one stroke |
+| a file argument | no-module anchor | `depmag ./cmd/depmag/main.go` exits 2 naming `command-line-arguments` and the missing module, not *matches no package*, which is false — the pattern matched one |
+| `./a/`, `.//a`, `./b/../a`, `./a/.`, `./a///`, and `./` | pattern normalisation | all resolve; none reported unresolved; `./` yields `Match=["."]` with the prefix dropped while `./a/` keeps it, so the `.` exception is exercised |
+| partial zero-match | per-pattern rule | two patterns, one an existing directory holding no package: analysis fails naming that pattern, rather than reporting both as the target |
+| stdlib-only target | no-module anchor | `depmag fmt` exits 2; written against today's grammar, since `surface` would parse as a pattern until §6.1 lands |
+| `--tests=only` | projection exemption | `matched_packages` still contains a runtime-matched package that projection to `P_test_only` would remove; membership asserted, not a count |
+| variant identity in emission | aggregation exemption | canonical JSON carries `p` and `p [p.test]` as distinct `matched_packages` entries |
 
 ### 11.1 Edge-removal fixture
 
@@ -2452,9 +2704,20 @@ Vulnerability and binary-size integrations consume external tool output and anno
 5. Distinguish affected modules from modules fully removed.
 6. `REACH = LOST + SHARED` on every row; never display `LOST` alone.
 7. When ownership is uncertain, never resolve it in the direction that hides code.
-8. Version resolution establishes provenance, not authorship; only an explicit
-   assertion may move a versioned module out of the external surface, and the
-   surface it removes is reported.
+8. Version resolution establishes provenance, not authorship. Only an explicit
+   assertion, or an anchored target that names the module, may move a
+   versioned module out of the external surface. An assertion reports the
+   surface it removes, quantified per §4.6; a target records the decision on
+   each affected module as `decided_by: target`.
+
+   The asymmetry is deliberate. An assertion is a claim *about* ownership,
+   made against the analysis, so it must be auditable in aggregate — how much
+   surface did this claim remove? A target is the analysis scope itself, and
+   its per-module `decided_by: target` answers the only question available,
+   there being no "surface it removed" independent of what the user asked to
+   analyse. Principle 8 governs *inference*: provenance must not be promoted
+   to authorship by a version resolution or a heuristic. An anchored target
+   naming a module is instruction, not inference, and is principle 9's case.
 9. Heuristics may suggest an ownership class; only the target-owning module,
    a version resolution, or an explicit user assertion may decide one. Go's
    `Main` flag never decides one — in a workspace every member is `Main`.
