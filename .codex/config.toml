@@ -1,0 +1,101 @@
+# Ordinary work inside the candidate needs no approval: the permission profile
+# below already decides what may be written. This policy governs what happens
+# at a boundary. It is interactive because MCP tools run outside the sandbox
+# and outside the worktree guard, so their per-tool approval mode is the only
+# gate they have — and that gate exists only while approvals are interactive.
+# A non-interactive policy does not make the boundary safe, it removes the
+# request that represents it.
+approval_policy = "on-request"
+default_permissions = "depmag"
+
+[permissions.depmag]
+description = "DepMag candidate workspace with authority and module state read-only"
+extends = ":workspace"
+
+[permissions.depmag.filesystem.":workspace_roots"]
+"go.mod" = "read"
+"go.sum" = "read"
+"go.work" = "read"
+"go.work.sum" = "read"
+"vendor" = "read"
+"vendor/**" = "read"
+"Makefile" = "read"
+".github" = "read"
+".github/**" = "read"
+"spec" = "read"
+"spec/**" = "read"
+"GOVERNANCE.md" = "read"
+"AGENTS.md" = "read"
+"CLAUDE.md" = "read"
+".gitignore" = "read"
+".mcp.json" = "read"
+".claude" = "read"
+".claude/**" = "read"
+".codex" = "read"
+".codex/**" = "read"
+"ai-governance" = "read"
+"ai-governance/**" = "read"
+
+[permissions.depmag.network]
+enabled = false
+
+# Already the default: `codex features list` reports `hooks` as stable and
+# enabled on Codex CLI 0.149.1. Kept anyway, so the adapter states the
+# requirement rather than inheriting a default that is not documented as
+# stable — a client default nobody had written down or measured is exactly
+# what the removed sandbox_mode refusal in the launcher got wrong.
+[features]
+hooks = true
+
+# Tools that reach the network without being a subprocess. The sandbox's
+# network rule covers commands the model issues, not capabilities the client
+# carries itself, so these need a declaration rather than an absence. A
+# browser with external access and full CDP is a wider channel than web
+# search: arbitrary URLs, arbitrary bodies, and a return path for whatever it
+# reads. Measured on codex-cli 0.149.1: all four are `stable true` by default
+# and a trusted project layer turns them off, so this is scoped to DepMag and
+# leaves the same client unchanged everywhere else.
+browser_use = false
+browser_use_external = false
+browser_use_full_cdp_access = false
+computer_use = false
+
+[[hooks.PreToolUse]]
+# Shell and unified exec match as Bash; file edits match as apply_patch and
+# its Edit/Write aliases. MCP tools match their own names, and an MCP server
+# can edit files, so they are matched too: the guard judges geometry, not tool
+# semantics, and is safe to run on any call. Spawning a subagent is matched
+# too: whether a subagent's own tool calls reach this hook is not documented,
+# so the spawn itself is gated by the same geometry.
+matcher = "^(Bash|Edit|Write|apply_patch|Agent|spawn_agent|mcp__.*)$"
+
+[[hooks.PreToolUse.hooks]]
+type = "command"
+command = '"$(git rev-parse --show-toplevel)/ai-governance/scripts/guard-worktree.sh"'
+timeout = 30
+statusMessage = "Checking candidate worktree boundary"
+
+[[hooks.Stop]]
+
+[[hooks.Stop.hooks]]
+type = "command"
+command = '"$(git rev-parse --show-toplevel)/ai-governance/scripts/verify.sh"'
+timeout = 600
+statusMessage = "Running make check"
+
+# MCP servers run outside the command sandbox, so their approval mode is the
+# only boundary on what they may do, and it holds only under an interactive
+# approval policy. "writes" prompts for tools the server does not annotate as
+# read-only, which covers gopls's file-editing tools but rests on the server's
+# own annotation. context7 is a remote network channel serving untrusted
+# content, so every call stays behind a person.
+[mcp_servers.gopls]
+command = "gopls"
+args = ["mcp"]
+required = false
+default_tools_approval_mode = "writes"
+
+[mcp_servers.context7]
+url = "https://mcp.context7.com/mcp"
+required = false
+default_tools_approval_mode = "prompt"

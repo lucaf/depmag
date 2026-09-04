@@ -20,9 +20,9 @@ HAVE_GO := $(wildcard go.mod)
 FIND_EXCLUDE := -not -path './vendor/*' -not -path '*/vendor/*' \
                 -not -path './testdata/*' -not -path '*/testdata/*'
 
-.PHONY: check check-go check-fmt check-vet check-test help
+.PHONY: check check-go check-nonexec check-fmt check-vet check-test check-governance check-enforcement help
 
-## check: everything. What CI runs, and what the Stop hook runs.
+## check: everything. What CI and the agent completion adapters run.
 ##
 ## The module-state comparison wraps the whole sequence, not just the tests.
 ## `go vet` loads packages and can write go.sum for a missing dependency the
@@ -30,12 +30,12 @@ FIND_EXCLUDE := -not -path './vendor/*' -not -path '*/vendor/*' \
 ## sequence unguarded. Spec §9.3 requires analysis never to mutate the
 ## repository, and the same standard applies to verifying it.
 ##
-## It lives here rather than in a hook so that the invariant holds wherever the
-## canonical command runs - a developer's shell, CI, or the Stop hook - instead
-## of only in the one caller that remembered to check.
+## It lives here rather than in a client hook so that the invariant holds
+## wherever the canonical command runs: a developer's shell, CI, or an agent
+## completion adapter.
 check:
 	@before=`shasum $(MODULE_FILES) 2>/dev/null | shasum`; \
-	$(MAKE) --no-print-directory check-go; rc=$$?; \
+	$(MAKE) --no-print-directory check-nonexec check-test; rc=$$?; \
 	after=`shasum $(MODULE_FILES) 2>/dev/null | shasum`; \
 	if [ "$$before" != "$$after" ]; then \
 		echo "FAIL check: running the checks changed module state"; \
@@ -45,8 +45,34 @@ check:
 	if [ $$rc -ne 0 ]; then exit $$rc; fi; \
 	echo "OK  make check"
 
-## check-go: gofmt, vet, test.
+## check-go: gofmt, vet, test. A convenience for iterating on Go code.
+##
+## `check` does not use it. The composition there is check-nonexec plus
+## check-test, and this target straddles both sides of that split, so it is
+## reachable only by typing it. Kept because the fast path is worth having
+## while the governance suite is the slow part; named here so the next reader
+## does not wire it back into `check` on the assumption that it belongs.
 check-go: check-fmt check-vet check-test
+
+## check-nonexec: everything in `check` that does not execute candidate code.
+##
+## Hooks run outside the sandbox, and there is no per-hook sandbox setting: a
+## Claude Code hook entry is type/command/timeout/async/asyncRewake/shell/if/
+## statusMessage/args, and nothing in it isolates the process. So the
+## completion hook must not be the thing that runs `go test`. Measured on
+## Claude Code 2.1.259: the same _test.go writes spec/, GOVERNANCE.md, go.mod
+## and .claude/settings.json when the Stop hook invokes it, and is refused
+## when the agent invokes it through the Bash tool. Codex is documented the
+## same way and expected to behave the same; that was not measured here.
+##
+## Of the four targets only check-test executes candidate code. check-fmt
+## parses, check-vet compiles without running, and check-governance runs
+## authority-owned scripts.
+##
+## This also reorders which failure surfaces first, deliberately: `check`
+## stops at its first failing goal, so a broken test used to hide a broken
+## governance suite and now does not.
+check-nonexec: check-fmt check-vet check-governance
 
 ## check-fmt: gofmt, excluding fixture and vendored trees.
 check-fmt:
@@ -80,6 +106,19 @@ else
 	@$(GO) test ./... || { echo "FAIL check-test"; exit 1; }
 	@echo "ok  check-test"
 endif
+
+## check-governance: shared launcher, boundary, verification, and acceptance tests.
+check-governance:
+	@ai-governance/scripts/test.sh
+
+## check-enforcement: measure that the installed client enforces the adapter.
+##
+## Deliberately outside `check`. The conformance suite proves the launcher says
+## the right thing to a mock client; this asks whether a real one does it. That
+## needs the client installed, and settles a claim about a version rather than
+## about the code, so CI has no reason to carry it.
+check-enforcement:
+	@ai-governance/enforcement/run.sh
 
 ## help: list targets.
 help:

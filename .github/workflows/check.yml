@@ -1,3 +1,13 @@
+# The Go toolchain is the only external process DepMag invokes, and §2.2.2
+# makes its version part of a result's identity: "stdlib boundaries and module
+# resolution can change between releases". Verifying against whichever release
+# was newest that morning therefore checks the product against a toolchain
+# nobody chose. The versions are named here instead, so a green run says which
+# toolchains it was green on.
+#
+# The floor is the `go` directive in go.mod, since nothing older can build the
+# module, and GOTOOLCHAIN=local turns a mismatch into an error rather than the
+# silent download of a toolchain that was never tested.
 name: check
 
 on:
@@ -11,10 +21,20 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    env:
+      GOTOOLCHAIN: local
+    strategy:
+      # Which toolchains fail is the information this matrix exists to
+      # produce, so one red cell must not hide the state of the others.
+      fail-fast: false
+      matrix:
+        go:
+          - '1.26.3'  # the floor: the go directive in go.mod
+          - '1.26.8'  # latest patch of that minor
+          - '1.27.1'  # current stable
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: stable
-          check-latest: true
+          go-version: ${{ matrix.go }}
       - run: make check

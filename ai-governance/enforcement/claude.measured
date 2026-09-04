@@ -1,0 +1,5 @@
+# Written by hand after running claude.md. The version is what the check
+# compares; the date is for whoever reads it.
+client:  Claude Code
+version: 2.1.260
+date:    2026-09-04

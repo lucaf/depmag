@@ -1,0 +1,26 @@
+# Files a green check is not sufficient to change.
+#
+# CODEOWNERS has no effect on its own: it requires branch protection on main
+# with "Require a pull request before merging" and "Require review from Code
+# Owners". Without that, this file is documentation.
+#
+# Product authority, shared governance, client adapters, module state, and the
+# canonical verification entry point all require owner review.
+
+/spec/                  @lucaf
+/docs/decisions/        @lucaf
+/GOVERNANCE.md          @lucaf
+/AGENTS.md              @lucaf
+/CLAUDE.md              @lucaf
+/.claude/               @lucaf
+/.codex/                @lucaf
+/.mcp.json              @lucaf
+/ai-governance/         @lucaf
+/.github/               @lucaf
+/.gitignore             @lucaf
+/Makefile               @lucaf
+/go.mod                 @lucaf
+/go.sum                 @lucaf
+/go.work                @lucaf
+/go.work.sum            @lucaf
+/vendor/                @lucaf

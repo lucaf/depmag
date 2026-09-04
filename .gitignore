@@ -25,8 +25,7 @@ coverage.txt
 .env.*
 !.env.example
 
-# Python bytecode from the governance hooks under .claude/. Running or
-# importing them produces __pycache__; it is machine output, not project state.
+# Python bytecode from local tooling.
 __pycache__/
 *.py[cod]
 
@@ -46,17 +45,11 @@ temp/
 .cache/
 coverage/
 
-# -------------------------------------------------------------------
-# Claude Code configuration
-#
-# Project instructions are engineering invariants, not personal settings:
-# CLAUDE.md, .claude/rules/, .claude/hooks/ and .claude/settings.json are
-# TRACKED so they can be reviewed, versioned, and shared. Only genuinely
-# per-machine files are ignored.
-# -------------------------------------------------------------------
+# Tool-local settings. Shared Claude and Codex adapters remain tracked.
 CLAUDE.local.md
 **/CLAUDE.local.md
 .claude/settings.local.json
+.codex/*.local.toml
 
 # DepMag local analysis/config artifacts
 .depmag.local.json
@@ -78,18 +71,8 @@ pilot/tmp/
 *.pprof
 *.trace
 
-# Obsolete stuff
+# Local analysis archives
 .ceiling/
-
-# Governed agent worktrees.
-#
-# Claude Code's native EnterWorktree creates these under .claude/worktrees/.
-# That path is NOT covered by the .claude entries below — measured, an untracked
-# file there shows up in `git status` — so it needs its own line. An earlier
-# draft invented a separate .worktrees/ root before checking that the native
-# mechanism existed, and a later one claimed this path was already ignored
-# without running `git check-ignore`.
-.claude/worktrees/
 
 # Docs
 #

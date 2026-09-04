@@ -20,14 +20,16 @@ exactly as a stale pending-decisions list does.
 
 Violates `spec/depmag_spec.md` §9.4 — *"`go list -json` emits machine-local
 absolute paths … These must be stripped or normalized at the collection
-boundary and must never reach canonical output"* — and the `CLAUDE.md` core
-constraint *"Canonical output must not contain machine-local absolute paths."*
+boundary and must never reach canonical output."*
 
-Measured at `00c3afd`, from the repository root:
+Re-measured at `6204c93`, the last commit to touch the product, from the
+repository root. The stamp this entry used to carry named a commit that is not
+in this repository - the transcript below was taken against a predecessor tree
+- so it has been re-taken here rather than restored:
 
 ```text
-$ depmag --json /Users/luca/Desktop/luca/Desktop/MyCode/DepCrawl/internal/model
-  target: ["/Users/luca/Desktop/luca/Desktop/MyCode/DepCrawl/internal/model"]
+$ depmag --json /Users/luca/Desktop/depmag-fixed/internal/model
+  target: ["/Users/luca/Desktop/depmag-fixed/internal/model"]
 ```
 
 The pattern is echoed verbatim into the canonical output. §9.4 is about
@@ -71,58 +73,55 @@ natural working directory.
 the §4.3.1 example respell — both of which assume the workspace root is not a
 usable working directory today. If this is fixed, both must be revisited.
 
+### D4 — The gate's signal-handling case never signals during verification
+
+A governance-suite defect rather than a product one, recorded here because
+this file is what "filed separately" is allowed to mean.
+
+`ai-governance/scripts/test.sh` has a case whose purpose is that a signal
+arriving while `accept.sh` runs `make check` must not leave `main` moved. Its
+killer loop fires as soon as the target process exists, which is before the
+gate reaches its check.
+
+Measured by writing a sentinel from the slow fixture's own check script and
+looking for it afterwards:
+
+```text
+VACUITY: the signal arrived BEFORE make check started   (three runs of three)
+```
+
+So what the case exercises is the trap during the precondition phase, where
+`main` has not moved for reasons unrelated to the trap. It passes without
+measuring the property in its heading.
+
+Found while adding the decision-ledger freeze, which shifted the suite's
+timing enough to expose a second, separate defect in the same case: the signal
+was sent to the wrapper subshell rather than to the gate, so the gate survived
+it, finished its check and merged after the assertion had already read `main`
+and passed. That half is fixed — the background job now `exec`s the gate, so
+the recorded pid is the gate itself — and it accounted for an intermittent
+failure of roughly one run in twenty-five.
+
+**Severity:** the boundary it claims to test is real and is tested elsewhere by
+the acceptance gate's own re-checks; what is missing is coverage of the signal
+window specifically. No product behaviour is affected.
+
+**Fix designed, deliberately deferred.** The killer must wait for evidence
+that the check started — the same sentinel used to measure this — before
+signalling, rather than for the process to exist. Deferred because it is a
+different case from the one being changed, and because a fix written in the
+same breath as the measurement would not have been reviewed against anything.
+
 ---
 
 ## Fixed
 
-### D3 — The acceptance gate verified under `/tmp`, where a test could not pass
+### D3 — Symlinked analysis roots were compared inconsistently
 
-**Fixed in `8ec5a95`**, whose explanatory comment was corrected in `21b8f30`.
-**Pinned by `TestAnalysisRootIsFoundThroughASymlinkedWorkingDirectory`** in
-`internal/collect`, which creates its own symbolic link and reaches the
-assertion through it — so the defect is covered wherever symbolic links exist,
-not only where a system directory happens to be one.
+**Fixed.** One side of an analysis-root comparison was canonicalized through
+symbolic links and the other was not. On macOS this appeared under `/tmp`, but
+the defect applied to any checkout reached through a symlink.
 
-`.claude/accept.sh` creates its verification worktree with
-`mktemp -d "${TMPDIR:-/tmp}/accept-verify.XXXXXX"` and runs `make check`
-there. On macOS `/tmp` is a symlink to `/private/tmp`, and
-`TestAnalysisRootIsTheWorkspaceRootNotTheEnclosingModule` in
-`internal/collect` compared `analysisRoot()`'s resolved path against an
-unresolved fixture root as strings. Under a symlinked prefix they differed.
-
-Measured on 2026-08-30, the same commit (`5c7a0a9`) in two locations:
-
-```text
-clone under /tmp/claude-501/...        make check FAIL
-clone under ~/.claude/tmp/...          make check ok
-main checkout, in place               make check ok
-```
-
-**While it stood, the gate refused every commit on this machine**, for a reason
-unrelated to the commit. The failure was loud and safe — acceptance did not
-happen — but it made the governed acceptance path unusable, which is why
-ADR-0003 had to be merged by hand.
-
-Of the two fixes recorded when this was filed, the second was taken alone: the
-test normalises both sides through `filepath.EvalSymlinks`. A string comparison
-of paths where one side is resolved and the other is not is wrong wherever it
-runs — a developer whose checkout sits under any symlinked path hits it too.
-The first, resolving the gate's verification directory before use, was not
-done and is not needed: canonicalizing both operands makes the comparison
-independent of where `mktemp` points, which is the fragility the first fix
-would have left in place.
-
-Measured on 2026-08-31, in temporary worktrees under `/tmp/claude-501/...`,
-which is such a symlinked location:
-
-```text
-4d06d42  (this candidate)          make check OK
-35d59b6  (its parent on main)      make check FAIL, exactly this defect
-```
-
-So the check the gate runs at its verification step now passes where it
-previously could not. That is the check, not a run of the whole gate.
-
-**Discovered by running the gate's own check** while deciding whether merging
-by hand skipped anything material. It did not skip this: the gate would have
-refused.
+Both operands are now canonicalized. The regression test
+`TestAnalysisRootIsFoundThroughASymlinkedWorkingDirectory` creates its own
+symlink, so the property is tested independently of host directory layout.

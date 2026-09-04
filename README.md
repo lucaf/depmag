@@ -2,8 +2,10 @@
 
 A target-scoped Go dependency surface, ownership, and reverse-attribution analyzer.
 
-> **Status: specification.** The design is complete and frozen; there is no
-> implementation yet. `spec/depmag_spec.md` is normative.
+> **Status: early implementation.** Target-scoped graph collection, ownership
+> configuration discovery, and module classification are implemented. The
+> `surface`, `impact`, and `who` analyses are not yet complete.
+> `spec/depmag_spec.md` is normative.
 
 ## The problem
 
@@ -86,8 +88,9 @@ docs/decisions/              decision records; open questions
 docs/implementation/         milestone records
 ```
 
-`.claude/` and `CLAUDE.md` configure a local coding agent. They are not part of
-the product and are verified separately.
+`GOVERNANCE.md` is the vendor-neutral agent contract. Canonical roles,
+workflows, and shared enforcement live under `ai-governance/`. `AGENTS.md`,
+`CLAUDE.md`, `.codex/`, and `.claude/` are client discovery adapters only.
 
 ## License
 
@@ -98,6 +101,6 @@ See `LICENSE`.
 Two decisions remain open and are recorded in
 `docs/decisions/PENDING-DECISIONS.md`:
 
-- **O1** — where ownership configuration lives and how it is discovered. Blocks
-  workspace and monorepo analysis.
+- **ADR-0003** — which packages matched by a target seed the first-party
+  closure. Blocks graph analyses downstream of `F0`.
 - **O2** — which repositories form the validation corpus. Blocks the pilot study.

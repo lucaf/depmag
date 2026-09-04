@@ -177,7 +177,7 @@ $ depmag all       ownership: 2 first-party, 0 external, 0 local
 The entire external surface becomes first-party, with `decided_by: target`, no
 assertion, and no diagnostic. That is principle 8 inverted — *only an explicit
 assertion may take a versioned module out of the external surface* — and
-CLAUDE.md's *uncertain ownership must never silently hide code*.
+the project rule that uncertain ownership must never silently hide code.
 
 With the fixture's configuration in place the effect is sharper still:
 
@@ -617,7 +617,7 @@ exists. Under principle 9 this is correct; under principle 8's literal text it
 is forbidden. `./vendor/...` is the same case with more modules, so deciding
 it does not create the tension — it inherits it.
 
-Per `CLAUDE.md`'s semantic-uncertainty rule, this ADR **states the ambiguity
+Per `GOVERNANCE.md`'s semantic-uncertainty rule, this ADR **states the ambiguity
 rather than choosing silently**. The reading this ADR's decisions assume is
 that principle 8 governs *inference* — provenance must not be promoted to
 authorship by a version resolution or a heuristic — and that an anchored
@@ -1335,7 +1335,7 @@ on the strength of a filing that does not exist is how a defect is lost, so
 the filing was made before this revision, and both were reproduced first:
 
 1. **D1 — absolute-path pattern reaches the canonical `target` field**,
-   against §9.4 and `CLAUDE.md`'s machine-local-path constraint. Measured:
+   against §9.4 and the no-machine-local-path verification criterion. Measured:
    `depmag --json <abs>/internal/model` emits the absolute pattern verbatim in
    `target`. This ADR neither creates nor widens it — `matched_packages`
    carries import paths only, and `Match` reports absolute patterns in cleaned

@@ -6,18 +6,6 @@
 
 Implements ADR-0002, accepted 2026-08-27.
 
-> This record was written after the work, not before it. MILESTONE-0001 and
-> -0002 were planned documents that the implementation then followed; this one
-> reconstructs what was built, from the commit and the code. It is filed
-> because MILESTONE-0002 names MILESTONE-0003 as the other half of its own
-> scope, and a numbered milestone that exists in commit messages and nowhere
-> else breaks the chain the directory is for. Sections that would have been
-> forecasts — *Estimate*, *Risks* — are omitted rather than invented; what
-> would have gone in *Risks* is recorded under *Defects the tests found*, where
-> it actually happened.
-
-Implemented in `00e13b1`.
-
 ## Scope
 
 Apply the classification contract. MILESTONE-0002 located, read and recorded
