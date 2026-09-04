@@ -36,8 +36,25 @@ type Result struct {
 	Classification *ownership.Classification    `json:"classification"`
 	Findings       model.ClassificationFindings `json:"findings"`
 
+	// MatchedPackages is the target resolved to packages: the seed of F0
+	// (§2.4), the source of the first-party modules (§4.3.1) and of the
+	// configuration candidate roots (§4.6). Never empty in a successful
+	// result (§8) - an assertable invariant, not a formatting convention.
+	//
+	// Emitted at VARIANT identity and exempt from §10.3's reporting-boundary
+	// aggregation, and not projected under --tests=only (§10.2): it is part
+	// of the result's identity, like the build context, not a reported
+	// measurement.
+	MatchedPackages []model.PackageID `json:"matched_packages"`
+
 	Diagnostics []string    `json:"diagnostics,omitempty"`
 	graph       model.Graph `json:"-"`
+
+	// matchedBy is per-pattern provenance, retained internally and NOT
+	// emitted (§8). Unexported is already invisible to encoding/json, so no
+	// tag is needed; `graph` above carries a redundant `json:"-"` and should
+	// not be copied.
+	matchedBy map[model.PackageID][]string
 }
 
 // Graph exposes the adjacency of the collected packages.
@@ -64,6 +81,14 @@ var ErrNoMatch = errors.New("target matches no package")
 func Collect(opt Options) (*Result, error) {
 	if len(opt.Patterns) == 0 {
 		return nil, fmt.Errorf("no target given")
+	}
+
+	// Stage 1 of the anchor property (§2.1), pre-invocation. An optimisation:
+	// it refuses the spellings anyone actually types without paying for a
+	// resolution, and is permitted to be incomplete. Stage 2 below is the
+	// guarantee.
+	if err := rejectPatterns(opt.Patterns); err != nil {
+		return nil, err
 	}
 
 	// One Runner, so `go env`, the directives and `go list` all observe the
@@ -107,7 +132,14 @@ func Collect(opt Options) (*Result, error) {
 	listRunner := runner.With(ctx.Environ()...)
 	listRunner = listRunner.With("GOFLAGS=" + strings.Join(ctx.GoFlags(), " "))
 
-	raw, err := listRunner.ListDeps(opt.Patterns...)
+	// Every mode computes on a real graph (§10.2): `exclude` on G_runtime,
+	// `include` and `only` on G_test. `only` differs from `include` only in
+	// what is REPORTED, never in what is analysed.
+	list := listRunner.ListDeps
+	if ctx.Tests != "exclude" {
+		list = listRunner.ListDepsTest
+	}
+	raw, err := list(opt.Patterns...)
 	if err != nil {
 		var ge *gotool.Error
 		if errors.As(err, &ge) && ge.NoMatch() {
@@ -115,13 +147,44 @@ func Collect(opt Options) (*Result, error) {
 		}
 		return nil, describe(err, opt.AllowDownload)
 	}
-	// Order within acquisition (§9.1.1): the zero-match check, then the modules
-	// owning matched packages, then discovery - which needs Module.Dir, and
-	// canonicalization removes it. No second collection is required.
-	matched := matchedModules(raw)
-	if len(raw) == 0 || len(matched) == 0 {
+	// Order within acquisition (§9.1.1): stage 2, then the per-pattern
+	// zero-match check, then the matched packages and the modules owning
+	// them, then discovery - which needs Module.Dir, and canonicalization
+	// removes it. No second collection is required.
+
+	// Stage 2 (§2.1) runs FIRST, and the order is not cosmetic: for a
+	// spelling like `all\` both it and the zero-match check fire, and
+	// whichever runs first supplies the diagnostic. Stage 2 yields "reserved
+	// name", which is true; the zero-match check yields "unresolved pattern",
+	// which is false - the pattern matched packages. On rejection the records
+	// are discarded here and nothing is handed to the matched set.
+	if err := rejectMatchValues(raw); err != nil {
+		return nil, err
+	}
+
+	if len(raw) == 0 {
 		return nil, fmt.Errorf("%w: %s", ErrNoMatch, strings.Join(opt.Patterns, " "))
 	}
+	// Every pattern must resolve (§4.3.1), per pattern and not per
+	// invocation: a pattern that contributed nothing while still being
+	// printed as part of the target is an error.
+	if missing := unresolvedPatterns(opt.Patterns, raw); len(missing) > 0 {
+		return nil, fmt.Errorf("%w: %s", ErrNoMatch, strings.Join(missing, " "))
+	}
+
+	matchedPkgs, matchedBy := matchedPackages(raw)
+	if len(matchedPkgs) == 0 {
+		return nil, fmt.Errorf("%w: %s", ErrNoMatch, strings.Join(opt.Patterns, " "))
+	}
+	// A target whose matched packages ALL own no module (§4.3.1). The
+	// diagnostic states that anchor and names the packages, rather than
+	// reporting that the pattern matched nothing - which would be factually
+	// false for a pattern that matched one.
+	if names, all := ownsNoModule(matchedPkgs, raw); all {
+		return nil, fmt.Errorf("%w: %s", ErrNoModule, strings.Join(names, " "))
+	}
+
+	matched := matchedModules(matchedPkgs, raw)
 
 	cfg, err := ownership.Discover(ownership.Options{
 		AnalysisRoot:    root,
@@ -133,7 +196,10 @@ func Collect(opt Options) (*Result, error) {
 		return nil, err
 	}
 
-	res := &Result{Target: append([]string(nil), opt.Patterns...), Context: ctx, Config: cfg}
+	res := &Result{
+		Target: append([]string(nil), opt.Patterns...), Context: ctx, Config: cfg,
+		MatchedPackages: matchedPkgs, matchedBy: matchedBy,
+	}
 	build(res, raw, root)
 
 	// Graph-dependent validation runs here: after discovery, against the
@@ -171,11 +237,15 @@ func Collect(opt Options) (*Result, error) {
 // configuration derive from the matched set alone: taking them from the
 // reachable set would make every dependency's configuration a candidate,
 // including modules in a cache the user does not control (§4.6).
-func matchedModules(raw []gotool.RawPackage) []ownership.MatchedModule {
+func matchedModules(matched []model.PackageID, raw []gotool.RawPackage) []ownership.MatchedModule {
+	seed := make(map[model.PackageID]bool, len(matched))
+	for _, id := range matched {
+		seed[id] = true
+	}
 	seen := map[model.ModuleID]string{}
 	for i := range raw {
 		p := &raw[i]
-		if p.DepOnly || p.Standard || p.Module == nil {
+		if !seed[model.PackageID(p.ImportPath)] || p.Module == nil {
 			continue
 		}
 		id := model.ModuleID(p.Module.Path)

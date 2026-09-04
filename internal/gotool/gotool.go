@@ -203,11 +203,20 @@ func (r *Runner) Directives() (ModDirectives, error) {
 // Machine-local paths are present here and are removed at the collection
 // boundary; they must not travel further (§9.4).
 type RawPackage struct {
-	ImportPath string   `json:"ImportPath"`
-	Name       string   `json:"Name"`
-	Standard   bool     `json:"Standard"`
-	DepOnly    bool     `json:"DepOnly"`
-	ForTest    string   `json:"ForTest"`
+	ImportPath string `json:"ImportPath"`
+	Name       string `json:"Name"`
+	Standard   bool   `json:"Standard"`
+	DepOnly    bool   `json:"DepOnly"`
+	ForTest    string `json:"ForTest"`
+
+	// Match carries the patterns that matched this package, in the CANONICAL
+	// form the toolchain reports - not the string the user typed. Every
+	// spelling that reaches a reserved name reports that reserved name,
+	// whatever route it took, which is why target validation is anchored on
+	// this field rather than on a mirror of the toolchain's normalisation
+	// (spec 2.1 stage 2, 9). Arrays merge across patterns in argument order
+	// and may repeat a pattern.
+	Match      []string `json:"Match"`
 	Imports    []string `json:"Imports"`
 	Dir        string   `json:"Dir"`
 	Root       string   `json:"Root"`
@@ -241,7 +250,24 @@ type RawError struct {
 // about the analysis, and swallowing it would produce a graph that silently
 // omits part of the program.
 func (r *Runner) ListDeps(patterns ...string) ([]RawPackage, error) {
-	args := append([]string{"list", "-deps", "-json"}, patterns...)
+	return r.listDeps(false, patterns)
+}
+
+// ListDepsTest is the test-aware load: `go list -deps -test -json`. It is the
+// graph G_test of spec §10.1, and it is what the `include` and `only` modes
+// analyse. The synthetic variants it adds are distinct nodes during analysis
+// and merge only at the reporting boundary (§10.3).
+func (r *Runner) ListDepsTest(patterns ...string) ([]RawPackage, error) {
+	return r.listDeps(true, patterns)
+}
+
+func (r *Runner) listDeps(withTests bool, patterns []string) ([]RawPackage, error) {
+	args := []string{"list", "-deps"}
+	if withTests {
+		args = append(args, "-test")
+	}
+	args = append(args, "-json")
+	args = append(args, patterns...)
 	out, err := r.run(args...)
 	if err != nil {
 		return nil, err

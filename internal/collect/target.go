@@ -1,0 +1,321 @@
+package collect
+
+import (
+	"errors"
+	"fmt"
+	"path"
+	"sort"
+	"strings"
+
+	"github.com/lucaf/depmag/internal/gotool"
+	"github.com/lucaf/depmag/internal/model"
+)
+
+// A target names packages by an anchored path (spec §2.1). This file holds the
+// two stages that enforce it, the per-pattern zero-match rule, and the matched
+// set those produce.
+//
+// The failure this exists to prevent is measured, not hypothetical: on
+// testdata/versioned, `depmag all` reported 2 first-party and 0 external where
+// `depmag ./...` reported 1 and 1. The whole external surface became
+// first-party, with decided_by: target, no assertion and no diagnostic.
+
+// reservedNames name a ROLE in module or toolchain metadata and enrol whatever
+// currently fills it. `go help packages` declares five; `work` resolves on
+// this toolchain without appearing in that list, which is exactly how it
+// reached review unnoticed.
+//
+// This list is NORMATIVE (spec §2.1). A future meta-name is a bare literal,
+// indistinguishable before resolution from a legitimate single-element import
+// path such as `module app`, so no check can detect one and a toolchain that
+// introduces one requires an ADR revision. The anchor property below is the
+// criterion for amending this list, not a substitute for it.
+var reservedNames = map[string]bool{
+	"all":  true,
+	"std":  true,
+	"cmd":  true,
+	"main": true,
+	"tool": true,
+	"work": true,
+}
+
+// The three rejection kinds are distinct because the DIAGNOSTIC is what the
+// fixtures assert, not the exit code. Every one of these exits 2, so an
+// exit-code assertion passes against an implementation that refuses for the
+// wrong reason - and "unresolved pattern" for a pattern that matched three
+// packages is factually false.
+var (
+	// ErrReservedTarget is a pattern whose canonical form is a reserved name.
+	ErrReservedTarget = errors.New("target names a reserved name rather than packages")
+
+	// ErrUnanchoredTarget is a wildcard with no literal first element. It does
+	// not name packages; it filters the entire load.
+	ErrUnanchoredTarget = errors.New("target is an unanchored wildcard")
+
+	// ErrNoModule is a target whose matched packages all own no module, so
+	// none can be inside a first-party closure.
+	ErrNoModule = errors.New("the target's matched packages own no module")
+)
+
+// cleanPattern mirrors the normalisation `go list` applies before it decides
+// what a pattern names. Measured: Go normalises as path.Clean does, keeping
+// the leading "./" of a relative pattern except when the cleaned result is "."
+// itself.
+//
+//	./a/   -> ./a      .//a     -> ./a      ./  -> .
+//	./a/.  -> ./a      ./b/../a -> ./a
+//
+// It also rewrites `\` to `/` in every NON-absolute pattern, on every
+// platform, before cleaning - measured, `all\` and `x\..\all` both resolve
+// as `all`, and `.\...` as `./...`. That rewrite is mirrored here, because
+// without it the rule-5 comparison reports every Windows-native spelling as an
+// unresolved pattern, which is false for a pattern that resolved. On Windows
+// that is every path a user types, so the tool would never analyse anything.
+//
+// This is declared as mirroring MEASURED `go list` behaviour, not as derived
+// from toolchain internals (spec §9's toolchain boundary), and it is still
+// permitted to be incomplete. Its residual risk stays one-directional: a
+// pattern this mirrors wrongly is reported UNRESOLVED, a loud failure, never
+// silently accepted. The no-collapse property belongs to stage 2, which reads
+// the toolchain's own output instead of predicting it.
+//
+// UNMEASURED: what `Match` reports for a Windows ABSOLUTE pattern
+// (`C:\proj\cmd\...`). Go does not rewrite backslashes in an absolute
+// pattern, and no Windows toolchain was available. Drive-letter paths are
+// therefore treated as absolute and left alone rather than rewritten; if that
+// is wrong the failure is again a false UNRESOLVED, not a collapse.
+func cleanPattern(p string) string {
+	// Go treats an empty pattern as ".", and path.Clean("") returns "." too.
+	// Special-casing it here produced a false "unanchored wildcard: " for an
+	// unquoted empty shell variable.
+	if isAbsPattern(p) {
+		return path.Clean(p)
+	}
+	q := strings.ReplaceAll(p, `\`, "/")
+	c := path.Clean(q)
+	if strings.HasPrefix(q, "./") && c != "." {
+		c = "./" + c
+	}
+	return c
+}
+
+// isAbsPattern reports whether a pattern names a location absolutely, on
+// either platform's spelling. A leading slash covers unix; a drive letter
+// covers Windows, where Go leaves the backslashes of an absolute pattern
+// alone, so rewriting them here would diverge from what `Match` reports.
+func isAbsPattern(p string) bool {
+	if strings.HasPrefix(p, "/") {
+		return true
+	}
+	if len(p) >= 3 && p[1] == ':' && (p[2] == '\\' || p[2] == '/') {
+		c := p[0]
+		return c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z'
+	}
+	return false
+}
+
+// anchored reports whether a canonical pattern names a location.
+//
+// An absolute path names one by construction; its first slash-separated
+// element is empty, so a first-element reading alone would reject the whole
+// class. Otherwise the first element must be a literal containing no wildcard:
+// `corp.example/...` is a prefix and identifies, `corp.example...` and
+// `...auth` are scans and discover.
+func anchored(c string) bool {
+	if c == "" {
+		return false
+	}
+	if isAbsPattern(c) {
+		return true
+	}
+	// Separators are `/` AND `\`. Go rewrites `\` to `/` in every
+	// non-absolute pattern, on every platform, before it cleans - so the
+	// canonical form of `.\...` is `./...` and of `corp.example\...` is
+	// `corp.example/...`, both of which are anchored and both of which are
+	// valid targets. Splitting on `/` alone made the whole backslash string
+	// one element, and the `...` inside it then read as an unanchored
+	// wildcard: measured, this rejected both of those valid targets with a
+	// diagnostic that was factually false.
+	//
+	// Stage 1 is permitted to be INCOMPLETE - to miss a rejection - but
+	// nothing licenses it to refuse a target the anchor property accepts.
+	// Treating `\` as a separator keeps it sound in that direction: `all\`
+	// and `x\..\...` now pass stage 1 and are caught by stage 2, which is
+	// where the ADR puts the guarantee anyway.
+	first := c
+	if i := strings.IndexAny(c, `/\`); i >= 0 {
+		first = c[:i]
+	}
+	return !strings.Contains(first, "...")
+}
+
+// classify applies the anchor property to one CANONICAL pattern. Order is
+// load-bearing: compare against the reserved names first, then anchor.
+// Comparing before cleaning admits `all/` and `x/../all`; anchoring before
+// cleaning admits `x/../...`, whose typed first element is the literal `x` but
+// whose cleaned form is the unanchored `...` - measured, 580 packages.
+func classify(canonical string) error {
+	if reservedNames[canonical] {
+		return fmt.Errorf("%w: %s", ErrReservedTarget, canonical)
+	}
+	if !anchored(canonical) {
+		return fmt.Errorf("%w: %s", ErrUnanchoredTarget, canonical)
+	}
+	return nil
+}
+
+// rejectPatterns is STAGE 1, pre-invocation, and is an OPTIMISATION rather
+// than the guarantee. It refuses the spellings anyone actually types without
+// paying for a resolution - `depmag all` on a large repository should fail
+// fast, not after a full load. It is permitted to be incomplete.
+//
+// It applies to every pattern in the argument list, not only to a sole
+// pattern: measured, `depmag std ./internal/model` exits 0 today.
+func rejectPatterns(patterns []string) error {
+	for _, p := range patterns {
+		if err := classify(cleanPattern(p)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// rejectMatchValues is STAGE 2, post-resolution, and is THE GUARANTEE.
+//
+// The argument is unconditional and mentions no mirror. A collapse means the
+// matched set was seeded from records that a reserved or unanchored pattern
+// matched. Those records exist, and each carries that pattern's canonical form
+// in Match, because Match is what the toolchain matched them by. This scans
+// every entry of every record. So a collapse implies this fires, which implies
+// no collapse - which is why it survives a normalisation this project cannot
+// see, and why stage 1 passing is never grounds to skip it.
+//
+// EVERY entry, not the first: merged arrays put the reserved value in
+// non-first position. Measured, `./vendor/... ./... 'all\'` yields
+// Match=["./vendor/...","all"] on the vendored records, and reversing the
+// argument order puts it first instead.
+//
+// On rejection the caller discards the records and exits without building the
+// matched set, so resolving in order to reject hands nothing to the analysis.
+func rejectMatchValues(raw []gotool.RawPackage) error {
+	for i := range raw {
+		for _, m := range raw[i].Match {
+			if err := classify(m); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// unresolvedPatterns returns the typed patterns that matched nothing.
+//
+// Every pattern must resolve (spec §4.3.1): a pattern contributing nothing
+// while still being printed as part of the target is an error. The toolchain
+// does not already do this, and an implementation testing only literal
+// patterns will wrongly conclude that it does - measured, only the wildcard
+// form over an existing directory holding no package warns and exits 0.
+//
+// The comparison is against the mirrored form, and its residual risk is
+// ONE-DIRECTIONAL: a pattern whose mirrored form appears in no record is
+// reported unresolved, so an imperfect mirror produces a false rejection of a
+// working target rather than silent acceptance of a rejected one.
+func unresolvedPatterns(patterns []string, raw []gotool.RawPackage) []string {
+	present := map[string]bool{}
+	for i := range raw {
+		for _, m := range raw[i].Match {
+			present[m] = true
+		}
+	}
+	var out []string
+	for _, p := range patterns {
+		if !present[cleanPattern(p)] {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// matchedPackages computes the seed of F0 (spec §2.4, §8) and the per-pattern
+// provenance that the zero-match rule needs.
+//
+//	MatchedPackages = { p : p.Match is non-empty }
+//	                ∪ { p : p.ForTest names a matched package ∧ ¬p.DepOnly }
+//
+// Clause 2 is required, not decorative: an external test package such as
+// `p_test [p.test]` carries no Match, so without it everything that package
+// imports falls outside F0 and is reported ownerless while being attributable.
+//
+// Both signals are needed. Match is inherited by a synthetic variant and
+// DepOnly is not - measured, `example.com/app/b` and `example.com/app/b
+// [a.test]` carry the same Match and differ only in DepOnly. Clause 2 without
+// DepOnly seeds packages of OTHER modules, silently promoting them to
+// first-party.
+//
+// The generated `<pkg>.test` binary carries neither Match nor ForTest and is a
+// graph node, not a seed: the toolchain generated it, the project did not
+// author it.
+//
+// Bracketed display names are never parsed (spec §10.3). The base paths come
+// from the clause-1 records that carry no ForTest, which are the real packages
+// by construction.
+func matchedPackages(raw []gotool.RawPackage) ([]model.PackageID, map[model.PackageID][]string) {
+	seed := map[model.PackageID]bool{}
+	by := map[model.PackageID][]string{}
+	base := map[string]bool{}
+
+	for i := range raw {
+		p := &raw[i]
+		if len(p.Match) == 0 {
+			continue
+		}
+		id := model.PackageID(p.ImportPath)
+		seed[id] = true
+		by[id] = append([]string(nil), p.Match...)
+		if p.ForTest == "" {
+			base[p.ImportPath] = true
+		}
+	}
+
+	for i := range raw {
+		p := &raw[i]
+		if len(p.Match) != 0 || p.DepOnly || p.ForTest == "" {
+			continue
+		}
+		if base[p.ForTest] {
+			seed[model.PackageID(p.ImportPath)] = true
+		}
+	}
+
+	out := make([]model.PackageID, 0, len(seed))
+	for id := range seed {
+		out = append(out, id)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
+	return out, by
+}
+
+// ownsNoModule reports the matched packages that own no module, and whether
+// EVERY one of them does (spec §4.3.1).
+//
+// Two species reach it: standard-library packages, which `go list` attaches no
+// module to even inside $GOROOT/src where go.mod reads `module std`; and the
+// synthetic `command-line-arguments` package a file argument produces, which
+// carries Match and a null Module.
+//
+// A no-module package AMONG the matched packages of an otherwise valid target
+// is neither an error nor filtered: it owns no module and contributes no
+// external surface. The block can be large - `cmd/...` resolves to hundreds of
+// standard packages - and that is the user's own naming.
+func ownsNoModule(matched []model.PackageID, raw []gotool.RawPackage) (names []string, all bool) {
+	mod := make(map[model.PackageID]bool, len(raw))
+	for i := range raw {
+		mod[model.PackageID(raw[i].ImportPath)] = raw[i].Module != nil
+	}
+	for _, id := range matched {
+		if !mod[id] {
+			names = append(names, string(id))
+		}
+	}
+	return names, len(matched) > 0 && len(names) == len(matched)
+}
