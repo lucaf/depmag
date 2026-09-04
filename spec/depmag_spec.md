@@ -1835,10 +1835,18 @@ formatting convention, so the *empty is stated, not implied* rule above does
 not govern it: an empty `matched_packages` is a defect, not a value.
 
 It is emitted at **variant identity** and is exempt from §10.3's
-reporting-boundary aggregation — `p` and `p [p.test]` appear as distinct
-entries. Aggregating them would erase the distinction the two seed clauses
-draw, and a reader checking the shape of `F0` needs to see which clause seeded
-what. This is stated because §10.3, read alone, says to merge them.
+reporting-boundary aggregation — `p`, `p [p.test]` and `p_test [p.test]`
+appear as distinct entries. Aggregating them would erase the distinction the
+two seed clauses draw, and a reader checking the shape of `F0` needs to see
+which clause seeded what.
+
+Which clause seeds which, since the pairing is easy to state backwards:
+`p` **and** `p [p.test]` are both clause 1, because `Match` is inherited by
+the synthetic variant. `p_test [p.test]` carries no `Match` and is the clause-2
+seed. The two clauses therefore separate the external test package from the
+base package and its rebuilt variant — not `p` from `p [p.test]`.
+
+This is stated because §10.3, read alone, says to merge them.
 
 It is part of the result's identity, like the build context, and is therefore
 **not projected** under `--tests=only` (§10.2).
@@ -2209,7 +2217,8 @@ the structured `ForTest` field, never parsing of bracketed display names.
 `matched_packages` is the stated exception: it is emitted at variant identity
 and is **not** aggregated here (§8). It is part of the result's identity rather
 than a reported count, and aggregating it would erase the distinction between
-the two seed clauses.
+the two seed clauses — `p` and `p [p.test]` both clause 1, `p_test [p.test]`
+clause 2 (§8).
 
 Reconciling a runtime load and a test-aware load may be possible from a single `-test` load plus `ForTest` classification. That optimization is adopted only after fixture equivalence with two separate loads is proven.
 

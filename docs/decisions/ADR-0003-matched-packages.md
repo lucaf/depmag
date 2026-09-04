@@ -799,9 +799,15 @@ rule 9's invariant.
 
 The set is emitted at **variant identity** and is exempt from §10.3's
 reporting-boundary aggregation. Aggregating would erase the distinction rule 3
-draws: `p` and `p [p.test]` are seeded by different clauses, and a reader
-checking the shape of `F0` needs to see which. Stated because §10.3, read
-alone, says to merge them.
+draws, and a reader checking the shape of `F0` needs to see which clause seeded
+what. Stated because §10.3, read alone, says to merge them.
+
+**Corrected after acceptance.** This paragraph previously read *"`p` and
+`p [p.test]` are seeded by different clauses"*, which is false and was carried
+into §8 verbatim. Measured: `Match` is inherited by the synthetic variant, so
+`p` and `p [p.test]` are **both clause 1**; the clause-2 seed is
+`p_test [p.test]`, which carries no `Match`. Rule 3 is unchanged and fixture 15
+still pins what it always pinned — only the example naming was wrong.
 
 Both negative decisions here are load-bearing and invisible to the other
 fixtures, so each carries its own: fixtures 14 and 15. An implementation that
@@ -1376,6 +1382,11 @@ is exactly where r2's error survived review.
 
 Accepted 2026-09-04 by explicit owner approval, together with the
 corresponding normative update to `spec/depmag_spec.md` in the same change.
+
+**Post-acceptance correction, 2026-09-04.** Rule 7 named the wrong pair when
+illustrating the two seed clauses, and §8 carried the error. Corrected at both
+sites; see the note under rule 7. Prose only — no rule, set or fixture changes,
+and the semantics accepted above are unaltered.
 
 Two pre-existing defects remain scoped out and filed: **D1** (absolute-path
 pattern reaching the canonical `target` field) and **D2** (the tool cannot run
