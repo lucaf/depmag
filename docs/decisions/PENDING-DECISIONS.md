@@ -4,8 +4,10 @@
 specification. An item listed here is not implementable until it has been
 resolved and written into the spec.
 
-**Status:** P1–P8, O1 and ADR-0003 are resolved and normative. One item is
-open: O2, corpus repository selection.
+**Status:** P1–P8, O1 and ADR-0003 are resolved and normative. One item
+remains open: O2, corpus repository selection, now **partially resolved** —
+the five pilot repositories are pre-registered, the twenty confirmatory
+repositories are not chosen.
 
 ---
 
@@ -53,18 +55,34 @@ implement. Recorded so the counterexample is not reintroduced. See §14.1.
 The item below is not a graph-semantics decision and does not block the
 analyzer core.
 
-### O2 — Pilot and corpus repository selection
+### O2 — Pilot and corpus repository selection — *partially resolved*
 
 §14.2 requires the pilot to use the corpus target-selection protocol, and
 §14.3 requires repository classes and targets to be pre-registered **before**
-collection. Neither the five pilot repositories nor the twenty confirmatory
-repositories have been selected.
+collection.
 
 This is a human decision by construction: selecting repositories after seeing
 results is the specific bias the protocol exists to prevent.
 
-**Blocks:** §14.2 pilot, and therefore the narrative-band decision that
-governs corpus design.
+**Resolved — the pilot.** Five repositories covering all four §14.3 classes
+are pre-registered in `docs/implementation/PILOT-REGISTRATION.md`, with
+targets and selection basis fixed. Three class assignments are provisional
+pending a shape check that reveals no analysis result, and collection is
+blocked until that check is recorded there.
+
+**Still open — the confirmatory corpus.** The twenty repositories are
+unchosen. §14.3's pre-registered composition constrains that set, and §14.2
+clause 4 requires the five pilot repositories to be excluded from it or
+declared as development-set carry-overs — a choice that must be made before
+measuring, and that the registration records as undecided.
+
+**Also open:** no `go.work` repository is in the pilot set, so workspace
+geometry stays fixture-only. Whether the confirmatory corpus must cover it is
+a selection constraint on the twenty.
+
+**Blocks:** the narrative-band decision that governs corpus design. It no
+longer blocks the §14.2 pilot, which is blocked instead on ADR-0003's
+implementation and on the recorded shape verification.
 
 ---
 
