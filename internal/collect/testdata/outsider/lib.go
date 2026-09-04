@@ -1,0 +1,3 @@
+package outsider
+
+func F() {}

@@ -105,7 +105,18 @@ func (e *Error) NoMatch() bool {
 			return true
 		}
 	}
-	return false
+	// A wildcard over a missing directory reports `pattern ./nosuch/...:
+	// lstat ./nosuch/: no such file or directory`, which none of the needles
+	// above catches - so it escaped as a raw toolchain error instead of the
+	// per-pattern zero-match of spec §4.3.1.
+	//
+	// Both halves are required. "no such file or directory" alone is far too
+	// broad: a missing toolchain or an unreadable module reports it too, and
+	// classing those as a zero-match would give a confidently wrong
+	// diagnostic. The `pattern ` prefix is what the Go command emits only
+	// when it is a PATTERN that failed to resolve.
+	return strings.Contains(e.Stderr, "pattern ") &&
+		strings.Contains(e.Stderr, "no such file or directory")
 }
 
 func (e *Error) Unwrap() error { return e.Err }

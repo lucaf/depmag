@@ -4,6 +4,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/lucaf/depmag/internal/buildctx"
 	"github.com/lucaf/depmag/internal/gotool"
 	"github.com/lucaf/depmag/internal/model"
 )
@@ -160,19 +161,75 @@ func TestStageTwoRefusesOnTheReportedMatchValues(t *testing.T) {
 	dir := fixture(t, "versioned")
 	runner := gotool.NewRunner(dir, false).With("GOFLAGS=-mod=vendor", "GOWORK=off")
 
+	// Single patterns first. These put the reserved value at Match[0].
 	for _, p := range []string{`all\`, `x\..\all`, `std\`, `x\..\...`} {
 		t.Run(p, func(t *testing.T) {
 			raw, err := runner.ListDeps(p)
 			if err != nil {
-				t.Skipf("go list %s: %v", p, err)
+				// Not a skip: a skip turns the only assertion that pins the
+				// guarantee into silence on a toolchain hiccup.
+				t.Fatalf("go list %s: %v", p, err)
 			}
 			if len(raw) == 0 {
 				t.Fatalf("go list %s produced no records; the case this pins is one that RESOLVES", p)
 			}
-			// Stage 1 must not be what refuses these: it is permitted to be
-			// incomplete, and the guarantee must not rest on it.
 			if err := rejectMatchValues(raw); err == nil {
 				t.Errorf("stage 2 accepted %d records from %s; Match carries the canonical reserved form", len(raw), p)
+			}
+		})
+	}
+
+	// EVERY entry, which the single-pattern rows above do NOT pin: with the
+	// mirror rewriting backslashes, stage 1 refuses those spellings before
+	// they ever reach stage 2 end to end, and here the reserved value sits at
+	// index 0 anyway. An implementation scanning only Match[0] passed all of
+	// them.
+	//
+	// These two argument lists are the shape the ADR measured, and both are
+	// required because merge order follows argument order:
+	//
+	//   ./vendor/... ./... 'all'  ->  auth Match=["./vendor/...","all"]
+	//   'all' ./vendor/... ./...  ->  auth Match=["all","./vendor/..."]
+	//
+	// The first catches an implementation testing only the first entry, the
+	// second only the last.
+	for _, pats := range [][]string{
+		{"./vendor/...", "./...", `all\`},
+		{`all\`, "./vendor/...", "./..."},
+	} {
+		t.Run("merged "+joinPatterns(pats), func(t *testing.T) {
+			raw, err := runner.ListDeps(pats...)
+			if err != nil {
+				t.Fatalf("go list %v: %v", pats, err)
+			}
+			// The shape only discriminates if some record really MERGES the
+			// reserved value with a valid one; assert that rather than assume
+			// it. Which end it lands on follows argument order, so the two
+			// lists between them cover both a first-entry-only and a
+			// last-entry-only scan.
+			var notFirst, notLast bool
+			for i := range raw {
+				m := raw[i].Match
+				if len(m) < 2 {
+					continue
+				}
+				for j, v := range m {
+					if v != "all" {
+						continue
+					}
+					if j > 0 {
+						notFirst = true
+					}
+					if j < len(m)-1 {
+						notLast = true
+					}
+				}
+			}
+			if !notFirst && !notLast {
+				t.Fatalf("no record merges the reserved value with a valid pattern; this shape no longer discriminates (Match arrays: %v)", matchArrays(raw))
+			}
+			if err := rejectMatchValues(raw); err == nil {
+				t.Errorf("stage 2 accepted records whose Match merges a reserved value in non-first position")
 			}
 		})
 	}
@@ -391,8 +448,8 @@ func TestTheDotSpecialCaseResolves(t *testing.T) {
 	for _, p := range []string{".", "./", ".//", "./."} {
 		t.Run(p, func(t *testing.T) {
 			res := collectFixture(t, "matchednotreachable/dep", Options{Patterns: []string{p}})
-			if len(res.MatchedPackages) == 0 {
-				t.Errorf("%s resolved to nothing", p)
+			if !matchedSet(res)["example.com/dep"] {
+				t.Errorf("%s did not resolve to example.com/dep: %v", p, res.MatchedPackages)
 			}
 		})
 	}
@@ -478,6 +535,85 @@ func TestMatchedPackagesIsNeverEmptyInASuccessfulResult(t *testing.T) {
 			res := collectFixture(t, tc.fixture, Options{Patterns: []string{tc.pattern}})
 			if len(res.MatchedPackages) == 0 {
 				t.Error("matched_packages is empty in a successful result")
+			}
+		})
+	}
+}
+
+// matchArrays renders the Match arrays of every record that has one, so a
+// fixture that stops discriminating says why rather than just failing.
+func matchArrays(raw []gotool.RawPackage) [][]string {
+	var out [][]string
+	for i := range raw {
+		if len(raw[i].Match) > 0 {
+			out = append(out, raw[i].Match)
+		}
+	}
+	return out
+}
+
+// §8 requires matched_packages "in canonical package order", and §11 row 2
+// states it as part of the multi-pattern invariant. Reversing the comparator
+// in matchedPackages left every other test in this package green, so the
+// stated invariant was not executed anywhere.
+//
+// Order is asserted over a target whose matched set spans a base package and
+// its test variant, because that is where the ordering is least obvious: the
+// bracketed variant sorts after its base bytewise, which is the same
+// comparator model.SortIDs uses.
+func TestMatchedPackagesAreInCanonicalOrder(t *testing.T) {
+	for _, tc := range []struct {
+		fixture  string
+		patterns []string
+		flags    buildctx.Flags
+	}{
+		{"twotargets", []string{"./..."}, buildctx.Flags{}},
+		{"versioned", []string{"./...", "./vendor/..."}, buildctx.Flags{}},
+		{"testseeds/app", []string{"./..."}, buildctx.Flags{Tests: "include"}},
+	} {
+		t.Run(tc.fixture, func(t *testing.T) {
+			res := collectFixture(t, tc.fixture, Options{Patterns: tc.patterns, Flags: tc.flags})
+			if len(res.MatchedPackages) < 2 {
+				t.Fatalf("need at least two entries to assert an order; got %v", res.MatchedPackages)
+			}
+			for i := 1; i < len(res.MatchedPackages); i++ {
+				if !(res.MatchedPackages[i-1] < res.MatchedPackages[i]) {
+					t.Errorf("matched_packages not in ascending canonical order at %d: %q then %q\nfull: %v",
+						i, res.MatchedPackages[i-1], res.MatchedPackages[i], res.MatchedPackages)
+				}
+			}
+		})
+	}
+}
+
+// The zero-match diagnostic must name the pattern that contributed nothing,
+// and must NOT name one that resolved (§4.3.1).
+//
+// TestEveryPatternMustResolve covers the wildcard-over-an-existing-directory
+// case, which `go list` warns about while exiting 0 - so the records survive
+// and rule 5 can identify the culprit from them. These rows are the other
+// shape: a literal or missing directory makes `go list` fail for the WHOLE
+// invocation, so no records exist and the culprit has to be established some
+// other way. Before this, all three named every pattern including the ones
+// that resolved.
+func TestTheZeroMatchDiagnosticNamesOnlyTheFailingPattern(t *testing.T) {
+	for _, tc := range []struct {
+		patterns []string
+		want     string
+	}{
+		{[]string{"./cmd/alpha", "./nosuch"}, "./nosuch"},
+		{[]string{"./cmd/alpha", "./nosuch/..."}, "./nosuch/..."},
+		{[]string{"./cmd/alpha", "./docs/..."}, "./docs/..."},
+		{[]string{"./nosuch", "./cmd/alpha"}, "./nosuch"},
+	} {
+		t.Run(joinPatterns(tc.patterns), func(t *testing.T) {
+			err := collectErr(t, "twotargets", tc.patterns...)
+			wantClass(t, err, ErrNoMatch, ErrReservedTarget, ErrUnanchoredTarget, ErrNoModule)
+			if !contains(err.Error(), tc.want) {
+				t.Errorf("diagnostic %q does not name %q", err, tc.want)
+			}
+			if contains(err.Error(), "./cmd/alpha") {
+				t.Errorf("diagnostic %q names ./cmd/alpha, which resolved", err)
 			}
 		})
 	}

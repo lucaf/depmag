@@ -143,6 +143,17 @@ func Collect(opt Options) (*Result, error) {
 	if err != nil {
 		var ge *gotool.Error
 		if errors.As(err, &ge) && ge.NoMatch() {
+			// Name the patterns that failed, not the whole target (§4.3.1).
+			// A literal directory pattern makes `go list` exit non-zero for
+			// the WHOLE invocation, so the records that would identify the
+			// culprit do not exist - and naming a pattern that resolved is
+			// exactly what the spec forbids. Ask the toolchain per pattern
+			// instead of guessing: this runs only on an already-fatal path,
+			// and go's own stderr cannot be quoted because it carries
+			// machine-local absolute paths (§9.4).
+			if bad := probeUnresolved(list, opt.Patterns); len(bad) > 0 {
+				return nil, fmt.Errorf("%w: %s", ErrNoMatch, strings.Join(bad, " "))
+			}
 			return nil, fmt.Errorf("%w: %s", ErrNoMatch, strings.Join(opt.Patterns, " "))
 		}
 		return nil, describe(err, opt.AllowDownload)
@@ -168,11 +179,12 @@ func Collect(opt Options) (*Result, error) {
 	// Every pattern must resolve (§4.3.1), per pattern and not per
 	// invocation: a pattern that contributed nothing while still being
 	// printed as part of the target is an error.
-	if missing := unresolvedPatterns(opt.Patterns, raw); len(missing) > 0 {
+	provenance := matchedProvenance(raw)
+	if missing := unresolvedPatterns(opt.Patterns, provenance); len(missing) > 0 {
 		return nil, fmt.Errorf("%w: %s", ErrNoMatch, strings.Join(missing, " "))
 	}
 
-	matchedPkgs, matchedBy := matchedPackages(raw)
+	matchedPkgs := matchedPackages(raw)
 	if len(matchedPkgs) == 0 {
 		return nil, fmt.Errorf("%w: %s", ErrNoMatch, strings.Join(opt.Patterns, " "))
 	}
@@ -198,7 +210,7 @@ func Collect(opt Options) (*Result, error) {
 
 	res := &Result{
 		Target: append([]string(nil), opt.Patterns...), Context: ctx, Config: cfg,
-		MatchedPackages: matchedPkgs, matchedBy: matchedBy,
+		MatchedPackages: matchedPkgs, matchedBy: provenance,
 	}
 	build(res, raw, root)
 

@@ -168,6 +168,57 @@ it. Deriving the probe from the declared allowlist — as
 from drifting apart.
 
 
+### D6 — `--tests=include` and `only` report unaggregated variant counts, and `only` does not project
+
+Introduced by the ADR-0003 implementation and filed rather than fixed, because
+the repair is the next milestone's work and scoping it out on an unfiled
+promise is what D1 and D2 exist to prevent.
+
+Rule 7 requires the test-aware load, so `internal/collect/collect.go` now
+selects `ListDepsTest` whenever the mode is not `exclude`. Before that change
+both modes silently analysed `G_runtime`, which was worse. What the change
+exposes is that the two reporting rules downstream of it do not exist yet.
+
+Measured on `internal/collect/testdata/testseeds/app`, target `./a`:
+
+```text
+--tests=include   packages_reachable: 127   packages_with_module: 6
+--tests=only      packages_reachable: 127   packages_with_module: 6
+```
+
+Byte-identical, and the six count `a`, `a [a.test]`, `b [a.test]`,
+`s [a.test]`, `a_test [a.test]` and `a.test` as separate packages.
+
+Two normative rules are unimplemented:
+
+- **§10.3** — variants *"are aggregated by underlying package path only when a
+  count or set is reported"*. These are reported counts and they are not
+  aggregated. Confirmed by inspection: `internal/report` references neither
+  `ForTest` nor any aggregation.
+- **§10.2** — under `only`, reported sets are *"projected to `P_test_only`"*.
+  No projection exists anywhere in `internal/` or `cmd/`, so `only` and
+  `include` are the same code path from the load selection onward.
+
+`matched_packages` is correct in both modes and is not affected: §8 exempts it
+from aggregation and §10.2 exempts it from projection, which is exactly what
+fixtures 14 and 15 pin. Those two fixtures are **regression guards** today —
+with no projection or aggregation code to get wrong, neither can fail — and
+they are labelled as such where they are written.
+
+Related, same cause: `excludedSets` in `internal/ownership/classify.go` keys by
+variant ID, so `excluded_total` overcounts in the same way once an asserted
+module is matched with tests enabled.
+
+**Severity:** counts reported under `include` and `only` are wrong against
+§10.3, and `only` does not do what §10.2 says it does. No wrong ownership
+results; the graph and the matched set are correct. §16 principle 7 favours
+the current direction — nothing is hidden, some things are counted twice.
+
+**Fix belongs with the reporting boundary**, which is where both rules live and
+where §6.2/§6.3 surfaces are still unbuilt. Fixtures 14 and 15 fail loudly if
+either rule is added and applied to `matched_packages` by mistake.
+
+
 ## Fixed
 
 ### D3 — Symlinked analysis roots were compared inconsistently

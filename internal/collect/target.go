@@ -220,10 +220,10 @@ func rejectMatchValues(raw []gotool.RawPackage) error {
 // ONE-DIRECTIONAL: a pattern whose mirrored form appears in no record is
 // reported unresolved, so an imperfect mirror produces a false rejection of a
 // working target rather than silent acceptance of a rejected one.
-func unresolvedPatterns(patterns []string, raw []gotool.RawPackage) []string {
+func unresolvedPatterns(patterns []string, provenance map[model.PackageID][]string) []string {
 	present := map[string]bool{}
-	for i := range raw {
-		for _, m := range raw[i].Match {
+	for _, ms := range provenance {
+		for _, m := range ms {
 			present[m] = true
 		}
 	}
@@ -259,9 +259,8 @@ func unresolvedPatterns(patterns []string, raw []gotool.RawPackage) []string {
 // Bracketed display names are never parsed (spec §10.3). The base paths come
 // from the clause-1 records that carry no ForTest, which are the real packages
 // by construction.
-func matchedPackages(raw []gotool.RawPackage) ([]model.PackageID, map[model.PackageID][]string) {
+func matchedPackages(raw []gotool.RawPackage) []model.PackageID {
 	seed := map[model.PackageID]bool{}
-	by := map[model.PackageID][]string{}
 	base := map[string]bool{}
 
 	for i := range raw {
@@ -271,7 +270,6 @@ func matchedPackages(raw []gotool.RawPackage) ([]model.PackageID, map[model.Pack
 		}
 		id := model.PackageID(p.ImportPath)
 		seed[id] = true
-		by[id] = append([]string(nil), p.Match...)
 		if p.ForTest == "" {
 			base[p.ImportPath] = true
 		}
@@ -292,7 +290,7 @@ func matchedPackages(raw []gotool.RawPackage) ([]model.PackageID, map[model.Pack
 		out = append(out, id)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
-	return out, by
+	return out
 }
 
 // ownsNoModule reports the matched packages that own no module, and whether
@@ -318,4 +316,53 @@ func ownsNoModule(matched []model.PackageID, raw []gotool.RawPackage) (names []s
 		}
 	}
 	return names, len(matched) > 0 && len(names) == len(matched)
+}
+
+// probeUnresolved asks the toolchain which patterns matched nothing, one at a
+// time. It runs ONLY when the whole load already failed, which a literal
+// directory pattern causes for the entire invocation - so the records that
+// would name the culprit never exist.
+//
+// The alternative was to quote `go list`'s own stderr, which does name it:
+// `stat /Users/…/nosuch: directory not found`. That is a machine-local
+// absolute path, and §9.4 forbids one reaching output. The alternative after
+// that was to test the pattern against the filesystem here, which is
+// reimplementing module resolution - the thing §9 exists to refuse.
+//
+// So the toolchain answers, once per pattern, on a path that is already
+// fatal. A pattern whose individual load also fails is one that contributed
+// nothing.
+func probeUnresolved(list func(...string) ([]gotool.RawPackage, error), patterns []string) []string {
+	var bad []string
+	for _, p := range patterns {
+		raw, err := list(p)
+		if err != nil || len(raw) == 0 {
+			bad = append(bad, p)
+		}
+	}
+	// Every pattern failing individually says nothing the caller does not
+	// already know, and naming them all is what this exists to avoid.
+	if len(bad) == len(patterns) {
+		return nil
+	}
+	return bad
+}
+
+// matchedProvenance is the per-pattern provenance of §8: which canonical
+// pattern matched which package. It is retained internally and never emitted.
+//
+// Rule 5 consumes it rather than rescanning the raw records, because §8 states
+// that this provenance is what makes the per-pattern zero-match rule
+// implementable - and an implementation that keeps it while computing the same
+// answer some other way makes that statement false.
+func matchedProvenance(raw []gotool.RawPackage) map[model.PackageID][]string {
+	by := make(map[model.PackageID][]string)
+	for i := range raw {
+		if len(raw[i].Match) == 0 {
+			continue
+		}
+		id := model.PackageID(raw[i].ImportPath)
+		by[id] = append(by[id], raw[i].Match...)
+	}
+	return by
 }
