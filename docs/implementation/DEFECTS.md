@@ -114,6 +114,60 @@ same breath as the measurement would not have been reviewed against anything.
 
 ---
 
+### D5 — Declared network egress is not enforced, and the procedure that would catch it has no network probe
+
+`GOVERNANCE.md` lists *"subprocess network access is off by default"* under
+**Non-negotiable boundaries**, and `.claude/settings.json` declares:
+
+```json
+"network": { "allowedDomains": [], "strictAllowlist": true }
+```
+
+Measured on Claude Code 2.1.260, from a sandboxed `Bash` call in a governed
+candidate session:
+
+```text
+$ git ls-remote https://github.com/cli/cli
+400c0844954c8f42507b1d967c5bdcb1ee958a77   HEAD
+exit=0
+```
+
+Git over HTTPS to github.com resolves and returns refs. Reproduced twice, on
+separate turns of the same session.
+
+**The measurement gap is the more serious half.** The requirement in
+`ai-governance/enforcement/README.md` is stated for paths: *"For every path an
+adapter declares read-only or unreadable, that the installed client refuses
+it."* Network is declared in the same adapter and is not covered by that
+sentence, and `ai-governance/enforcement/claude.md`'s probe list contains no
+network probe at all — measured, zero occurrences of `network`, `egress`,
+`curl` or `https` in that file. So `claude.measured`, which attests 2.1.260 on
+2026-09-04, could not have caught this, and `make check-enforcement` stays
+green while the boundary is open.
+
+Per `GOVERNANCE.md`, *"enforcement claims require a deterministic mechanism and
+a measured test on the installed client version"*. This boundary currently has
+neither.
+
+**Severity:** a boundary the contract calls non-negotiable does not hold. The
+practical exposure is bounded — the model can be instructed not to use it, and
+was not used for any work in the session that found it — but "off by default"
+is a claim about a mechanism, and the mechanism is absent. It also means the
+`--allow-download` offline contract of §9.2 rests on the Go environment
+variables alone, not on a sandbox that would stop a download regardless.
+
+**Not a product defect.** Nothing in `internal/` or `cmd/` is implicated; this
+is the client adapter and its conformance evidence.
+
+**Fix has two parts, and the second is the one that lasts.** Establish whether
+the declared allowlist is honoured by the installed client at all, and if it is
+not, stop declaring it as enforcement. Then add a network probe to
+`claude.md`'s procedure and to `codex.sh`, so the next version bump re-measures
+it. Deriving the probe from the declared allowlist — as
+`ai-governance/scripts/test.sh` already does for paths — is what keeps the two
+from drifting apart.
+
+
 ## Fixed
 
 ### D3 — Symlinked analysis roots were compared inconsistently
