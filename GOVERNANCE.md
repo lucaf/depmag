@@ -118,6 +118,12 @@ facts, without a requested conclusion.
 
 ## Reviews
 
+Every candidate receives a fresh independent review at completion, which the
+author does not supply. For product work that is the code reviewer and the
+semantic reviewer. Obtaining them is the responsibility of whoever declares the
+task complete. The reviews that precede a semantic decision are in the product
+workflow above and are unchanged.
+
 A blocking review finding is one of:
 
 - **BLOCKER:** the change cannot safely be accepted;
@@ -128,6 +134,20 @@ A blocking review finding is one of:
 Concrete blocking findings are reproduced when practical. If a repair changes
 behaviour, semantics, APIs, fixtures, dependencies, governance or check
 infrastructure, the repaired diff receives fresh review coverage.
+
+A blocking finding returns to the author, who repairs or contests it. A repaired
+finding is resolved by a fresh independent review shown both the finding and the
+repair; a contested one is resolved by the owner. An author whose contested
+finding the owner has not resolved reports it as open and does not declare the
+task complete. A candidate taken up in a later session is reviewed again rather
+than trusted; a finding reported open for it stays open, and the task is not
+complete, until resolved as above. The contract carries an open finding across
+sessions only through the report the agent gives when it stops and the next
+review. It may also be recorded in prose in the pending decision register or as
+a defect record; recording it resolves nothing.
+
+Nothing verifies that any of this happened. Like the criterion it replaces, it
+binds the agent that follows it and is invisible to the gate.
 
 Review transcripts are temporary evidence, not project authority. Do not commit
 agent conversation logs or iterative review reports. Durable conclusions belong
@@ -143,7 +163,8 @@ complete until:
 - module/workspace files are byte-identical unless their change was explicitly
   authorized;
 - no machine-local path or secret enters output or committed configuration;
-- a fresh implementation review has no unresolved blocking finding;
+- no review required at completion is missing or has an unresolved blocking
+  finding;
 - the candidate branch and exact tip SHA are reported.
 
 Counts may summarize sets but never substitute for checking their membership.

@@ -15,3 +15,6 @@ Inspect the full diff for silent semantics changes, unintended dependency change
 For semantic work, identify which accepted spec/ADR and fixture protect each invariant.
 
 Report: targeted tests, full tests, vet, module/workspace files, semantic fixtures, canonicalization/privacy, unresolved issues.
+
+Verification is not completion. Completion also requires the reviews
+`GOVERNANCE.md` requires at completion.
