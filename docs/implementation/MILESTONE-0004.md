@@ -82,8 +82,9 @@ Two fixtures added and one changed, all offline, under
   frontier-restriction case of §2.5, measured rather than quoted.
 - **`localthrough`** — a `go.work` whose local member imports back into the
   target's own module. It is the only graph where a package reachable *only*
-  through a local head exists, and so the only test of "the children of a
-  stopped head are not admitted either".
+  through a **local** head exists, and so the only test of "the children of a
+  stopped head are not admitted" for the *local* stop clause. The external
+  stop clause has its own tests — see follow-up 4.
 - **`versioned`** (changed) — `cmd/v` now imports only `auth`, and `auth`
   imports `jwt`. The chain looks incidental and is not: it is the only
   real-graph test of expansion *past* an admitted head, as opposed to
@@ -110,7 +111,7 @@ mutation was reverted byte-identical and re-verified.
 | Seed from every first-party package | `reentry`, and several others |
 | Seed from every package of the seeds' modules | `reentry`, and several others |
 | Walk *through* a `local` head without admitting it | `localthrough` — **only** |
-| Admit a first-party head but never expand it | `versioned` chain — **only** |
+| Admit a first-party head but expand only the seeds' own modules | `versioned` chain — **only** |
 | Fail *open* on an unclassified module | `reach` unit test — **only** |
 | Reverse edge direction | 5 tests |
 | Admit a moduleless head | 4 tests |
@@ -118,7 +119,10 @@ mutation was reverted byte-identical and re-verified.
 
 The load-bearing rows are the three marked **only**: each is pinned by exactly
 one test, and weakening any of them reopens a hole a review already found once.
-All three were reproduced independently at review. The counts in the other rows
+All three were reproduced independently at review. Row 4's label is the
+mutant that was pinned: spelled more bluntly as "never expand anything", it
+also fails the `reach` cycle test, so the exclusivity is the label's, not just
+the row's. The counts in the other rows
 are not exact — how many tests a mutant fails depends on how the mutant is
 spelled, and two reviewers measured different numbers for the same description
 — so read those rows as "caught, broadly" rather than as a measurement.
@@ -185,8 +189,10 @@ tracks. No sentinel, since no user input reaches the condition.
    recording the question here resolves nothing.
 3. **Clause-1 seeding of a test variant is not independently proven.** In
    `testseeds ./a`, `b [a.test]` imports `a [a.test]`, so it enters `F0`
-   transitively whether seeded or not; a mutant dropping that seeding leaves
-   the suite green. Measured and disclosed in the test's own comment. Closing
+   transitively whether seeded or not; a mutant dropping it from `F0`'s seed
+   set leaves the suite green. (Dropping clause-1 variant seeding from
+   `matchedPackages` itself is a different mutation and fails three tests —
+   the gap is in what `F0` proves, not in what the seed rule proves.) Measured and disclosed in the test's own comment. Closing
    it needs a fixture whose target has only an *internal* test file, where
    `p [p.test]`'s only first-party importer is `p.test` — which ADR-0003
    rule 4 excludes as a seed.
@@ -197,7 +203,11 @@ tracks. No sentinel, since no user input reaches the condition.
    `versioned`'s `cmd/v → corp.example/auth` and `classified`'s
    `cmd/app → sibling`, both admitted by assertion and both traversed. Since
    admission is class-only, this is fixture coverage rather than a suspected
-   defect.
+   defect — and closing it costs a test, not a fixture. Measured: both
+   `classified ./... ../sibling/...` and `versioned ./vendor/... ./cmd/v` make
+   both ends of an existing first-party edge own matched packages. In each the
+   far module's basis is still recorded as `assertion`, because that fixture's
+   config also matches it.
 
    Test names were corrected so they no longer claim more than they pin. B3 is
    named for *excluding* an external head, because `vendorplain`'s `auth` and
@@ -228,10 +238,13 @@ tracks. No sentinel, since no user input reaches the condition.
    record (`Module != nil`); `packageModules` reads the built model
    (`Module != ""`). They agree on every record `go list` emits today, and
    disagree only on a record carrying a module with an empty path. Latent, not
-   live.
+   live — and it is the same latent condition as follow-up 9, seen from the
+   other end: such a record for every matched package is precisely what would
+   pass `ownsNoModule`, be dropped by `packageModules`, and reach the guard.
 9. **The empty-`F0` guard's diagnostic joins `opt.Patterns`**, so an absolute
    pattern would reach output — the D1 class, and the same shape `ErrNoMatch`
-   already has. Unreachable today, since no input reaches the guard.
+   already has. Unreachable today, since no input reaches the guard — which
+   rests on follow-up 8 holding.
 10. **§13.1 orders owner sets (6) before entry-edge derivation (7)**, yet
    `R_X` is defined on entry edges. Pre-existing, and it lands on whoever
    takes step 6.
@@ -243,5 +256,6 @@ tracks. No sentinel, since no user input reaches the condition.
 b040c1f  Record the first-party closure as MILESTONE-0004   (this record)
 ```
 
-Plus the commit repairing this record against its own review, which is the
-branch tip.
+Every later commit on this branch repairs this record against a review of it.
+The code, tests and fixtures are unchanged since `88aa93d`; `git log` is the
+list, so that it cannot go stale here.
