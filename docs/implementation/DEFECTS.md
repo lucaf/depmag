@@ -219,6 +219,82 @@ where §6.2/§6.3 surfaces are still unbuilt. Fixtures 14 and 15 fail loudly if
 either rule is added and applied to `matched_packages` by mistake.
 
 
+### D7 — §3.4's "exactly once" lemma is false, and `R_X`'s behaviour on re-entry is undecided
+
+Pre-existing in the specification since `7b40d43`. Not introduced by the `F0`
+implementation, which merely built the first fixture whose graph exhibits it.
+Raised as an AMBIGUITY by the semantic review of `candidate/f0-closure` and
+filed here because it cannot be repaired from a candidate: the spec is
+read-only, and both halves are the owner's.
+
+§3.4 supports its disjointness proof with:
+
+> Every path from the target to an external package crosses out of `F0`
+> exactly once — at its *first* external edge. Later re-entries into
+> first-party code do not produce further entry edges, because the re-entered
+> packages are not in `F0`.
+
+**Measured false** on `internal/collect/testdata/reentry` under `./cmd/direct`,
+a legal graph the Go command accepts (a module-level cycle, no package cycle).
+Toolchain-derived edges:
+
+```text
+direct -> {x, f}    x -> f    f -> y    y -> z
+direct, f  example.com/re      first-party (target)
+x, y, z    corp.example/{x,y,z}  external
+F0 = {direct, f}        entry edges: direct->x, f->y
+```
+
+The path `direct -> x -> f -> y` leaves `F0` at `x`, **re-enters at `f`**, and
+leaves again at `y` — two crossings. `f` is in `F0` not because of this path
+but because the independent first-party edge `direct -> f` reaches it. So the
+quoted sentence's premise, *the re-entered packages are not in `F0`*, does not
+hold in general.
+
+**The theorem survives; the proof does not.** `L_A ∩ L_B = ∅` still holds by a
+**last-crossing** argument: for `p ∈ L_A` and any path π to `p`, take π's last
+edge `(u→v)` with `u ∈ F0`; since `u ∈ F0` there is a first-party-only path
+from a seed to `u`, so splicing gives a path to `p` whose only edge leaving
+`F0` is `(u→v)`, forcing `v ∈ A` — and `v ∈ B` too if `p ∈ L_B`, which modules
+partitioning packages forbids. The first-crossing argument the spec gives is
+the step that fails.
+
+**The second half is a live product decision.** §3.4 does not say what `R_X`'s
+traversal does when it re-enters `F0`, and the two readings disagree.
+Recomputed on the same graph:
+
+| | plain reachability | stopping at `F0` |
+|---|---|---|
+| `R_x`, `R_y` | `{x,y,z}`, `{y,z}` | `{x}`, `{y,z}` |
+| `L_x`, `L_y` | `{x}`, `{y,z}` | `{x}`, `{y,z}` |
+| `owners(y)`, `owners(z)` | `{x,y}` both | `{y}` both |
+| identity `3 − (1+2) = 0` vs cardinality ≥ 2 | **0 vs 2 — fails** | 0 vs 0 — holds |
+
+The literal reading fails the §3.4 identity with `ownership_complete == true`,
+which is exactly the state §4.8 says the identity is checked in, and `who y`
+would contradict `impact y` on the same graph. Stopping on re-entry makes it
+consistent but changes what `REACH` means. `REACH = LOST + SHARED` balances
+under both.
+
+An abstract graph in the step-5 working notes shows the same failure with
+different figures — `app -> lib -> y`, `app -> x -> lib`, giving `2 − 2 = 0`
+against **one** package of cardinality ≥ 2. Both are correct for their own
+graph; the numbers above belong to `reentry` and should not be quoted for any
+other.
+
+**Does not block `F0`.** Measured and independently confirmed at review: `F0`
+is identical under both readings, because §2.4 defines it by first-party
+reachability alone and references neither `R_X` nor entry edges. Step 5 was
+unblocked for that reason and is implemented; step 7 (entry-edge derivation) is
+likewise unaffected. **Steps 6 and 8 are blocked**, since owner sets and
+edge-removal impact are both defined on `R_X`.
+
+**Fix has two parts.** Replace §3.4's first-crossing proof with the
+last-crossing argument, and decide `R_X`'s traversal on re-entry through a
+Proposed ADR the owner accepts. Filing this resolves neither; per
+`GOVERNANCE.md` a defect record carries the question, it does not answer it.
+
+
 ## Fixed
 
 ### D3 — Symlinked analysis roots were compared inconsistently

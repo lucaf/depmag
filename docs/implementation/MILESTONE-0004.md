@@ -169,6 +169,7 @@ tracks. No sentinel, since no user input reaches the condition.
    — reachability through first-party edges alone is the criterion — so the
    definition governs and this milestone's `F0` is the only consistent one.
    The spec is read-only here: repairing §3.4's proof text is the owner's.
+   Filed as **D7**, with the measured graph and both readings.
 2. **What `R_X`'s traversal does on re-entry is undecided, and blocks step 6.**
    Measured on `reentry` under `./cmd/direct`, whose non-stdlib chain is
    `direct → x → f → y → z` (`f` first-party, the rest external), with entry
@@ -186,7 +187,8 @@ tracks. No sentinel, since no user input reaches the condition.
    consistent but changes what `REACH` means. `REACH = LOST + SHARED` balances
    under both. `F0` is identical under both, which is why step 5 was unblocked
    and step 6 is not. A Proposed ADR is the route; this record is not one, and
-   recording the question here resolves nothing.
+   recording the question here resolves nothing. Filed as **D7** with
+   follow-up 1, so it outlives this record.
 3. **Clause-1 seeding of a test variant is not independently proven.** In
    `testseeds ./a`, `b [a.test]` imports `a [a.test]`, so it enters `F0`
    transitively whether seeded or not; a mutant dropping it from `F0`'s seed
