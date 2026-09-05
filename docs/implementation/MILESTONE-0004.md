@@ -53,8 +53,11 @@ the tests outweigh the algorithm four to one — 618 test lines against 155.
 "the target's module" — §2.4 names both, and both widen `F0`, move the
 frontier outward and falsify §3.4.
 
-**A seed enters `F0` only if it is itself first-party.** §2.4 does not say so
-in as many words; ADR-0003 rule 8 is the text that settles it. A moduleless package *can* be a
+**A seed enters `F0` only if it is itself first-party.** §2.4 does not address
+the seed's own class directly — which is what the code comments mean by calling
+it silent — and ADR-0003 rule 8 is the text that settles it. §2.3 supports the
+same answer independently, by making ownership a property of modules; see
+follow-up 5. A moduleless package *can* be a
 seed — `ownsNoModule` rejects a target only when *every* matched package lacks
 a module — so `depmag fmt ./cmd/v` produces exactly that shape, and `fmt` must
 be dropped rather than carried into the initial state.
@@ -163,8 +166,9 @@ tracks. No sentinel, since no user input reaches the condition.
    definition governs and this milestone's `F0` is the only consistent one.
    The spec is read-only here: repairing §3.4's proof text is the owner's.
 2. **What `R_X`'s traversal does on re-entry is undecided, and blocks step 6.**
-   Measured on `reentry` under `./cmd/direct`, whose full external chain is
-   `direct → x → f → y → z`, with entry edges `direct→x` and `f→y`:
+   Measured on `reentry` under `./cmd/direct`, whose non-stdlib chain is
+   `direct → x → f → y → z` (`f` first-party, the rest external), with entry
+   edges `direct→x` and `f→y`:
 
    | | plain reachability | stopping at `F0` |
    |---|---|---|
@@ -186,21 +190,21 @@ tracks. No sentinel, since no user input reaches the condition.
    it needs a fixture whose target has only an *internal* test file, where
    `p [p.test]`'s only first-party importer is `p.test` — which ADR-0003
    rule 4 excludes as a seed.
-4. **One behaviour is untested on a real graph: a first-party edge between
-   two *target-owning* modules.** Every first-party edge in these fixtures
-   stays within one module, and `workoutside` pins the seed union rather than
-   traversal across it. Step 7 builds on it. The admission rule is class-only
-   and already crosses a module boundary in `versioned`, so this is fixture
-   coverage rather than a suspected defect. Two further shapes have no
-   real-graph fixture for the same reason: `F0` under a `first_party`
-   assertion promoting a *local* head, and traversal continuing past a head
-   admitted by assertion in a graph that is not `versioned`. Test names were
-   corrected so they no longer claim more than they pin — in particular, B3 is
-   named for excluding an external head, because `vendorplain`'s `auth` and
-   `jwt` are leaves and nothing lies past them to continue into. That
-   limitation is `vendorplain`'s alone: `reentry` (`x → f`) and the `reach`
-   cycle test (`b → c`) both pin that traversal stops at an external head
-   which does have a first-party child.
+4. **One shape is untested on a real graph: a first-party edge between two
+   *target-owning* modules.** Step 7 builds on it. In `workoutside` both
+   modules are target-owning, but no edge joins their packages; every other
+   cross-module first-party edge here has exactly one target-owning end —
+   `versioned`'s `cmd/v → corp.example/auth` and `classified`'s
+   `cmd/app → sibling`, both admitted by assertion and both traversed. Since
+   admission is class-only, this is fixture coverage rather than a suspected
+   defect.
+
+   Test names were corrected so they no longer claim more than they pin. B3 is
+   named for *excluding* an external head, because `vendorplain`'s `auth` and
+   `jwt` are leaves with nothing past them to continue into — a limitation of
+   that fixture alone, since `reentry` (`x → f`) and the `reach` cycle test
+   (`b → c`) both pin that traversal stops at an external head which does have
+   a first-party child.
 5. **The moduleless-seed rule leans on a rationale sentence** inside ADR-0003
    rule 8, whose heading concerns the all-moduleless rejection rather than the
    mixed case. It is not the sole support, and the record earlier overstated
@@ -208,11 +212,12 @@ tracks. No sentinel, since no user input reaches the condition.
    module has no class and is not first-party under §2.4's own wording, and
    rule 8's rejection of `depmag fmt` is only justified if such a package
    cannot be in `F0` — the sentence is the premise the rule stands on. The
-   consequence is unobservable today: measured across `cmd/go`'s GOROOT
-   closure, including all 21 of its vendored records, every package reports
-   `Standard=true` with no module — and `command-line-arguments` can only ever
-   be the sole matched package, which rule 8 already rejects. A one-line
-   clarification in §2.4 would close it, and that is owner text.
+   consequence is unobservable today because `F0` is not emitted at all, and
+   would stay unobservable if it were: measured on go1.26.3, all 317 records
+   in `cmd/go`'s GOROOT closure report `Standard=true` with no module, and
+   `command-line-arguments` can only ever be the sole matched package, which
+   rule 8 already rejects. A one-line clarification in §2.4 would close it,
+   and that is owner text.
 6. **`Result.Graph()` and `Result.FirstPartyClosure()` hand out live maps.** A
    downstream step that mutates them corrupts the result. This extends a
    pre-existing pattern rather than introducing one.
