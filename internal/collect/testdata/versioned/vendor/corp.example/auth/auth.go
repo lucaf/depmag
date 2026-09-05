@@ -1,3 +1,5 @@
 package auth
 
-func Check() {}
+import "corp.example/auth/jwt"
+
+func Check() { jwt.Sign() }

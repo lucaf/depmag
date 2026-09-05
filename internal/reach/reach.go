@@ -1,0 +1,155 @@
+// Package reach implements the graph-reachability algorithms of spec
+// §2.4-§3.7: the first-party closure now, and - in later implementation
+// steps (§13.1: owner sets, direct roots, entry edges, edge-removal impact)
+// - the analyses that are computed relative to it.
+//
+// It is separate from internal/collect, whose own package doc states two
+// things: it "builds a canonical, target-scoped package graph", and it "is
+// the only place that sees machine-local paths" (§9.4). Reachability is a
+// pure function of the already-canonical model that collect's first job
+// already produced - the package import graph and the ownership classes
+// classification already decided - and touches no machine-local state at
+// all, so it is neither of the two things collect's doc says collect is for.
+// Growing collect.go (461 lines before this package existed) with steps 6-9
+// as well would pile a third, unrelated concern onto a file that already
+// carries two.
+package reach
+
+import "github.com/lucaf/depmag/internal/model"
+
+// Input is what the first-party closure needs, and nothing more: plain
+// values rather than collect.Result, so the algorithm can be exercised on a
+// constructed graph exactly as internal/ownership's Classify is (its own
+// Input is plain values for the identical reason - the semantics are about
+// sets of packages, modules and edges, not about how the Go command reported
+// them).
+type Input struct {
+	// Edges is the package import graph: package -> imported packages
+	// present in this target's closure (model.Graph.Edges).
+	Edges map[model.PackageID][]model.PackageID
+
+	// ModuleOf maps a package to the module that owns it. A package absent
+	// from this map owns no module - the standard library, or the synthetic
+	// command-line-arguments package - and therefore has no ownership class.
+	// It can still be a seed of the TARGET's matched set (§4.3.1 keeps a
+	// no-module package among otherwise-valid matched packages), but it can
+	// never be inside F0 (ADR-0003 rule 8: "fmt owns no module and receives
+	// no ownership class, so it cannot be inside a first-party closure").
+	ModuleOf map[model.PackageID]model.ModuleID
+
+	// Ownership is the class classification decided for each module (§4.3).
+	// F0 must be computed after classification completes (spec §13.1 step 5
+	// runs immediately after step 4a) - it needs every module's FINAL
+	// Ownership, not its default, since an assertion can move a module INTO
+	// first-party (a local module promoted, or a versioned module promoted
+	// per §4.3's private-proxy case). Nothing moves a module OUT of
+	// first-party once classification decided it that way by default: only a
+	// target-owning module defaults to first-party (§4.3's `target >
+	// replace-local > version > workspace-member` order), and asserting a
+	// target-owning module external is rejected outright, exit 2 (ADR-0002's
+	// transition table; internal/ownership/classify.go's
+	// FindingTargetOwningExternal). So the ordering this field's timing
+	// depends on is one-directional: a module can gain first-party status
+	// between the default and the final answer, never lose one it already
+	// had by default.
+	Ownership map[model.ModuleID]model.OwnershipClass
+
+	// Seeds is the target's matched packages (§2.4) - collect.Result's
+	// MatchedPackages, unchanged. Keyed at variant identity: "app/a" and
+	// "app/a [app/a.test]" are distinct entries, and the bracketed display
+	// form is never parsed (§10.3).
+	Seeds []model.PackageID
+}
+
+// FirstPartyClosure computes F0 (§2.4):
+//
+//	F0 = packages reachable from the target
+//	     following first-party -> first-party import edges only
+//
+// Seeded by in.Seeds, the target's matched packages (ADR-0003) - never by
+// "every first-party package" and never by "the target's module". Both of
+// those widen F0 and move the frontier outward (§2.5), producing roots whose
+// LOST sets overlap and falsifying §3.4's identity.
+//
+// A seed enters F0 only if it is ITSELF first-party. A seed that owns no
+// module is dropped rather than being admitted into the initial state: the
+// classic way to write this wrong is `f0 := set(seeds)` as the traversal's
+// starting point, which silently carries a moduleless seed like `fmt` (in a
+// target such as `fmt ./cmd/v`) into F0 alongside the genuinely first-party
+// ones. §2.4 alone is silent on this; ADR-0003 rule 8 is the deciding text.
+//
+// The rule is stated FAIL-CLOSED, not as a list of exclusions: a package is
+// admitted only when its module's Ownership is EXACTLY model.FirstParty.
+// Anything else stops traversal at that edge - external, local, a module
+// present in ModuleOf but absent from in.Ownership (an unclassified or
+// unknown module - possible only if a caller builds Input inconsistently,
+// since every module collect.Collect passes in has been classified), and a
+// package absent from ModuleOf entirely (no module at all). Naming three
+// stop conditions instead of one admission condition invites an
+// implementation to write the two known negatives (external, local) and
+// silently admit a module whose class is anything else, including the zero
+// value - which is exactly backwards for the safe direction §4.1 requires:
+// over-reporting third-party surface is a nuisance, under-reporting it is a
+// defect, so an UNRECOGNISED class must never be treated as first-party by
+// default.
+//
+// This function does not assume, and no caller may assume, that a path from
+// a seed to an external package crosses out of F0 exactly once. An external
+// module importing first-party code is not exotic (spec §2.5's own worked
+// example: target -> X -> F -> Y -> Z) - but that abstract example is NOT
+// itself a counterexample to "exactly once": there, F is not first-party-
+// reachable and so is never admitted to F0, and the path target -> X -> F ->
+// Y -> Z crosses out of F0 exactly once, at X, precisely as §2.5 says.
+//
+// The real counterexample - a path that leaves F0, re-enters it, and leaves
+// again - is measured on this project's own testdata/reentry, target
+// ./cmd/direct: cmd/direct -> corp.example/x (external) -> example.com/re/f
+// (first-party) -> corp.example/y (external). Unlike the abstract example,
+// f here IS in F0 - not because this path re-enters it through x, but
+// because a wholly separate edge reaches it directly from the seed
+// (cmd/direct -> f). So the full path direct -> x -> f -> y leaves F0 at x,
+// re-enters it at f (which is independently a member), and leaves it again
+// at y. The SAME chain under ./cmd/reentry (no direct edge to f) never
+// re-enters at all - f stays excluded, and the path crosses out exactly
+// once, exactly like the abstract example. Two real graphs, one shared
+// downstream chain, two different answers for the same package - which is
+// the point: F0 membership depends on whether SOME first-party-only path to
+// p exists, not on what any other path through p does.
+//
+// testseeds is NOT either of these cases: its only re-entry (sib/s [a.test]
+// -> a [a.test]) leaves F0 through a LOCAL head, not an external one, and
+// lands on a package already seeded directly by clause 1 - it has no
+// external module in its graph at all. This function decides only set
+// membership - is p reachable from a seed by SOME path that never leaves
+// first-party territory - and nothing here relies on there being just one
+// such path.
+func FirstPartyClosure(in Input) map[model.PackageID]bool {
+	firstParty := func(id model.PackageID) bool {
+		mid, ok := in.ModuleOf[id]
+		return ok && in.Ownership[mid] == model.FirstParty
+	}
+
+	f0 := make(map[model.PackageID]bool, len(in.Seeds))
+	var stack []model.PackageID
+	for _, s := range in.Seeds {
+		if f0[s] || !firstParty(s) {
+			continue
+		}
+		f0[s] = true
+		stack = append(stack, s)
+	}
+
+	for len(stack) > 0 {
+		n := len(stack) - 1
+		id := stack[n]
+		stack = stack[:n]
+		for _, next := range in.Edges[id] {
+			if f0[next] || !firstParty(next) {
+				continue
+			}
+			f0[next] = true
+			stack = append(stack, next)
+		}
+	}
+	return f0
+}

@@ -1,8 +1,5 @@
 package main
 
-import (
-	"corp.example/auth"
-	"corp.example/auth/jwt"
-)
+import "corp.example/auth"
 
-func main() { auth.Check(); jwt.Sign() }
+func main() { auth.Check() }

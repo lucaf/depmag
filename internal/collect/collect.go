@@ -18,6 +18,7 @@ import (
 	"github.com/lucaf/depmag/internal/gotool"
 	"github.com/lucaf/depmag/internal/model"
 	"github.com/lucaf/depmag/internal/ownership"
+	"github.com/lucaf/depmag/internal/reach"
 )
 
 // Result is one collection: what was analysed, under what context, and what
@@ -57,8 +58,19 @@ type Result struct {
 	matchedBy map[model.PackageID][]string
 }
 
-// Graph exposes the adjacency of the collected packages.
+// Graph exposes the adjacency of the collected packages, and F0 once
+// classification has produced it (§2.4).
 func (r *Result) Graph() model.Graph { return r.graph }
+
+// FirstPartyClosure exposes F0 (§2.4): the packages reachable from the
+// target's matched packages by following first-party -> first-party import
+// edges only. Computed at collection step 5 (§13.1), so it is populated on
+// every Result Collect returns successfully - and never empty: Collect
+// checks that at runtime and returns an error if it is not (see the check
+// beside the call to reach.FirstPartyClosure below) rather than only
+// trusting the several separate invariants that make it true by
+// construction.
+func (r *Result) FirstPartyClosure() map[model.PackageID]bool { return r.graph.FirstPartyClosure }
 
 // Options configure a collection.
 type Options struct {
@@ -239,7 +251,93 @@ func Collect(opt Options) (*Result, error) {
 	res.Modules = class.Modules
 	res.Classification = class
 	res.Findings = class.Findings
+
+	// Step 5 (§13.1): F0 is computed here - immediately after classification
+	// (step 4a) decides every module's final Ownership, and before anything
+	// (steps 6+) derives roots from it. It cannot run any earlier: an
+	// assertion can move a module INTO first-party (promoting a local or a
+	// versioned module - §4.3's private-proxy case), and F0 seeded from a
+	// module's mere default would be wrong whenever a rule promoted it.
+	// (Nothing moves a module OUT of first-party once it defaulted there: only
+	// a target-owning module defaults to first-party, and asserting one
+	// external is rejected outright, exit 2 - ownership.FindingTargetOwningExternal.)
+	res.graph.FirstPartyClosure = reach.FirstPartyClosure(reach.Input{
+		Edges:     res.graph.Edges,
+		ModuleOf:  packageModules(res.Packages),
+		Ownership: moduleOwnership(res.Modules),
+		Seeds:     res.MatchedPackages,
+	})
+
+	// GUARD, labelled per DEFECTS.md D6's convention: this branch cannot fail
+	// against any fixture in this project today, because the three
+	// invariants named below all hold. It exists to catch a FUTURE change
+	// that relaxes one of them without revisiting this line - see the reach
+	// package's own TestFirstPartyClosureUnclassifiedModuleIsNotAdmitted for
+	// the analogous guard one layer down, on the admission rule itself.
+	//
+	// F0 is never empty in a successful result. §8 says nothing about F0's
+	// emptiness directly - the derivation is §4.3.1's rule that a target
+	// whose matched packages ALL own no module is rejected (ownsNoModule,
+	// above), together with §4.3's target-first default order and
+	// classify.go's FindingTargetOwningExternal, which between them
+	// guarantee that at least one matched module both defaults to
+	// first-party and cannot be asserted out of it. That is true BY
+	// CONSTRUCTION here, but only because those three invariants hold, each
+	// enforced far from this line. If any one of them is relaxed in the
+	// future without this line being revisited, F0 would empty out SILENTLY
+	// - a wrong answer to every one of steps 6-9 that looks like a
+	// merely-small one. Checked loudly here rather than trusted quietly,
+	// exactly as §3.4 requires for REACH = LOST + SHARED.
+	//
+	// Returned as an error, not a panic: this project has no panic( in any
+	// non-test production file, a Go panic prints a machine-local absolute
+	// path in its trace (measured: "goroutine 1 [running]: .../main.go:3",
+	// exactly the class of leak §9.4 forbids and DEFECTS.md D1 already
+	// tracks as an open defect - a crash trace would be a worse instance of
+	// it, not a fix for anything), and Collect already returns (*Result,
+	// error) with cmd/depmag mapping any returned error to a clean exit-2
+	// diagnostic (§6.1) - the same idiom ErrNoMatch, ErrNoModule and
+	// ErrReservedTarget already use. No sentinel: unlike those three, this
+	// condition is not reachable from any user input - it would mean an
+	// invariant enforced elsewhere in this package silently stopped holding
+	// - so no caller has a reason to branch on it with errors.Is, only to
+	// see a diagnostic that says plainly what kind of failure this is.
+	if len(res.graph.FirstPartyClosure) == 0 {
+		return nil, fmt.Errorf(
+			"internal invariant violated (not a user error): F0 is empty for target %s; "+
+				"a module owning a matched package failed to default to first-party, "+
+				"which ownsNoModule, the default-basis order and "+
+				"FindingTargetOwningExternal are all supposed to make impossible "+
+				"in a successful result",
+			strings.Join(opt.Patterns, " "))
+	}
 	return res, nil
+}
+
+// packageModules maps every package that owns a module to it. A package
+// absent from the RETURNED MAP (not from res.Packages - every package the
+// result carries is a key of pkgs; it is the module lookup that is
+// selectively populated) owns no module - stdlib, or the synthetic
+// command-line-arguments package - and so cannot be first-party (ADR-0003
+// rule 8).
+func packageModules(pkgs []model.Package) map[model.PackageID]model.ModuleID {
+	out := make(map[model.PackageID]model.ModuleID, len(pkgs))
+	for _, p := range pkgs {
+		if p.Module != "" {
+			out[p.ID] = p.Module
+		}
+	}
+	return out
+}
+
+// moduleOwnership maps every module to the class classification decided for
+// it, read after classification completes.
+func moduleOwnership(mods []model.Module) map[model.ModuleID]model.OwnershipClass {
+	out := make(map[model.ModuleID]model.OwnershipClass, len(mods))
+	for _, m := range mods {
+		out[m.ID] = m.Ownership
+	}
+	return out
 }
 
 // matchedModules returns the modules owning packages MATCHED by the target.
@@ -278,7 +376,7 @@ func matchedModules(matched []model.PackageID, raw []gotool.RawPackage) []owners
 func build(res *Result, raw []gotool.RawPackage, root string) {
 	pkgs := make(map[model.PackageID]*model.Package, len(raw))
 	mods := map[model.ModuleID]*model.Module{}
-	graph := make(model.Graph, len(raw))
+	edges := make(map[model.PackageID][]model.PackageID, len(raw))
 
 	for i := range raw {
 		p := &raw[i]
@@ -313,7 +411,7 @@ func build(res *Result, raw []gotool.RawPackage, root string) {
 		model.SortIDs(out)
 		pkgs[id].Imports = out
 		if len(out) > 0 {
-			graph[id] = out
+			edges[id] = out
 		}
 	}
 
@@ -343,7 +441,7 @@ func build(res *Result, raw []gotool.RawPackage, root string) {
 		res.Modules = append(res.Modules, *mods[id])
 	}
 	res.Counts.Modules = len(mids)
-	res.graph = graph
+	res.graph = model.Graph{Edges: edges}
 
 	for _, p := range res.Packages {
 		for _, e := range p.Errors {

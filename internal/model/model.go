@@ -21,8 +21,37 @@ type PackageID string
 // analysis the Go command has already selected one version per path.
 type ModuleID string
 
-// Graph is the adjacency of the package import graph.
-type Graph map[PackageID][]PackageID
+// Graph is the package import graph together with the target's first-party
+// closure, computed relative to it (§2.4, §8).
+//
+// FirstPartyClosure sits here rather than on collect.Result. §8 places it on
+// Graph, and ADR-0003 rule 2 treats that placement as settled: it corrects
+// its own predecessor's claim that "Graph is target-independent" - false,
+// since FirstPartyClosure is target-scoped by §2.4 - while still moving only
+// the SEED (MatchedPackages) to collect.Result, for a narrower reason: the
+// seed and the patterns it resolves are one fact. F0 and the edges it is
+// computed over are similarly one fact, so both stay here.
+type Graph struct {
+	// Edges is the adjacency of the package import graph: package ->
+	// imported packages present in this target's closure. This was the
+	// entirety of Graph before F0 existed.
+	Edges map[PackageID][]PackageID
+
+	// FirstPartyClosure is F0 (§2.4): packages reachable from the target
+	// following first-party -> first-party import edges only. Computed at
+	// collection step 5 (spec §13.1) - after classification (step 4a)
+	// decides every module's Ownership, and before anything derives roots
+	// from it (steps 6+).
+	//
+	// Not emitted in canonical JSON: §8 gives F0 no emission rule and no
+	// aggregation exemption (unlike matched_packages, which has both), and
+	// this field lives on collect.Result's unexported `graph` field, which
+	// encoding/json never sees regardless of any tag on Graph's own fields.
+	// Nothing downstream needs F0 as a reported measurement yet, either - it
+	// is consumed internally by the steps that build on it (direct roots,
+	// owner sets, impact).
+	FirstPartyClosure map[PackageID]bool
+}
 
 // Package is one node.
 type Package struct {
