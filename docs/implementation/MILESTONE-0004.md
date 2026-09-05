@@ -45,7 +45,7 @@ internal/model/model.go                        Graph becomes a struct
 ```
 
 The ratio is the point. `F0`'s whole acceptance is membership assertions, so
-the tests outweigh the algorithm roughly five to one.
+the tests outweigh the algorithm four to one — 618 test lines against 155.
 
 ## What it decides
 
@@ -53,8 +53,8 @@ the tests outweigh the algorithm roughly five to one.
 "the target's module" — §2.4 names both, and both widen `F0`, move the
 frontier outward and falsify §3.4.
 
-**A seed enters `F0` only if it is itself first-party.** §2.4 alone is silent
-here; ADR-0003 rule 8 is the deciding text. A moduleless package *can* be a
+**A seed enters `F0` only if it is itself first-party.** §2.4 does not say so
+in as many words; ADR-0003 rule 8 is the text that settles it. A moduleless package *can* be a
 seed — `ownsNoModule` rejects a target only when *every* matched package lacks
 a module — so `depmag fmt ./cmd/v` produces exactly that shape, and `fmt` must
 be dropped rather than carried into the initial state.
@@ -104,17 +104,21 @@ mutation was reverted byte-identical and re-verified.
 
 | Wrong implementation | Caught by |
 |---|---|
-| Seed from every first-party package | `reentry` + 4 others |
-| Seed from every package of the seeds' modules | same |
-| Walk *through* a `local` head without admitting it | `localthrough` — only |
-| Admit a first-party head but never expand it | `versioned` chain — only |
-| Fail *open* on an unclassified module | `reach` unit test — only |
+| Seed from every first-party package | `reentry`, and several others |
+| Seed from every package of the seeds' modules | `reentry`, and several others |
+| Walk *through* a `local` head without admitting it | `localthrough` — **only** |
+| Admit a first-party head but never expand it | `versioned` chain — **only** |
+| Fail *open* on an unclassified module | `reach` unit test — **only** |
 | Reverse edge direction | 5 tests |
 | Admit a moduleless head | 4 tests |
-| Push every visited node, filter at admission | `reach` cycle test |
+| Push every visited node, filter at admission | the `reach` cycle test, and real-graph tests too |
 
-Three of those rows are pinned by exactly one test apiece. Weakening any of
-the three reopens a hole a review already found once.
+The load-bearing rows are the three marked **only**: each is pinned by exactly
+one test, and weakening any of them reopens a hole a review already found once.
+All three were reproduced independently at review. The counts in the other rows
+are not exact — how many tests a mutant fails depends on how the mutant is
+spelled, and two reviewers measured different numbers for the same description
+— so read those rows as "caught, broadly" rather than as a measurement.
 
 ```text
 make check:  OK
@@ -153,15 +157,28 @@ tracks. No sentinel, since no user input reaches the condition.
    again at `y`. Nothing in this milestone depends on the claim; `reach.go`
    disclaims it rather than restating it, and §3.4's disjointness theorem
    still holds by a **last-crossing** argument rather than the first-crossing
-   one the spec gives.
+   one the spec gives. Read as a constraint on `F0` the boxed claim would put
+   `f` outside it, which §2.4 contradicts and §2.5's own worked text confirms
+   — reachability through first-party edges alone is the criterion — so the
+   definition governs and this milestone's `F0` is the only consistent one.
+   The spec is read-only here: repairing §3.4's proof text is the owner's.
 2. **What `R_X`'s traversal does on re-entry is undecided, and blocks step 6.**
-   Read literally, §3.4's plain reachability from the entry edges gives
-   `owners(y) = {x, y}` on the graph above, and the target-level identity
-   computes `2 − 2 = 0` against one package of cardinality ≥ 2 — failing with
-   `ownership_complete == true`, exactly the state §4.8 says it is checked in.
-   Stopping on re-entry makes it consistent but changes what `REACH` means.
-   `F0` is identical under both readings, which is why step 5 was unblocked
-   and step 6 is not. A Proposed ADR is the route.
+   Measured on `reentry` under `./cmd/direct`, whose full external chain is
+   `direct → x → f → y → z`, with entry edges `direct→x` and `f→y`:
+
+   | | plain reachability | stopping at `F0` |
+   |---|---|---|
+   | `R_x`, `R_y` | `{x,y,z}`, `{y,z}` | `{x}`, `{y,z}` |
+   | `L_x`, `L_y` | `{x}`, `{y,z}` | `{x}`, `{y,z}` |
+   | `owners(y)`, `owners(z)` | `{x,y}` both | `{y}` both |
+   | identity `3 − (1+2) = 0` vs cardinality ≥ 2 | **0 vs 2 — fails** | 0 vs 0 — holds |
+
+   The literal reading fails with `ownership_complete == true`, exactly the
+   state §4.8 says the identity is checked in. Stopping on re-entry makes it
+   consistent but changes what `REACH` means. `REACH = LOST + SHARED` balances
+   under both. `F0` is identical under both, which is why step 5 was unblocked
+   and step 6 is not. A Proposed ADR is the route; this record is not one, and
+   recording the question here resolves nothing.
 3. **Clause-1 seeding of a test variant is not independently proven.** In
    `testseeds ./a`, `b [a.test]` imports `a [a.test]`, so it enters `F0`
    transitively whether seeded or not; a mutant dropping that seeding leaves
@@ -169,23 +186,57 @@ tracks. No sentinel, since no user input reaches the condition.
    it needs a fixture whose target has only an *internal* test file, where
    `p [p.test]`'s only first-party importer is `p.test` — which ADR-0003
    rule 4 excludes as a seed.
-4. **Two behaviours are untested, and step 7 builds on both:** traversal
-   continuing past an admitted *external* head, and traversal across a
-   first-party edge between two *target-owning* modules. Test names were
-   corrected so they no longer claim otherwise.
-5. **The moduleless-seed rule rests on a rationale sentence** inside ADR-0003
+4. **One behaviour is untested on a real graph: a first-party edge between
+   two *target-owning* modules.** Every first-party edge in these fixtures
+   stays within one module, and `workoutside` pins the seed union rather than
+   traversal across it. Step 7 builds on it. The admission rule is class-only
+   and already crosses a module boundary in `versioned`, so this is fixture
+   coverage rather than a suspected defect. Two further shapes have no
+   real-graph fixture for the same reason: `F0` under a `first_party`
+   assertion promoting a *local* head, and traversal continuing past a head
+   admitted by assertion in a graph that is not `versioned`. Test names were
+   corrected so they no longer claim more than they pin — in particular, B3 is
+   named for excluding an external head, because `vendorplain`'s `auth` and
+   `jwt` are leaves and nothing lies past them to continue into. That
+   limitation is `vendorplain`'s alone: `reentry` (`x → f`) and the `reach`
+   cycle test (`b → c`) both pin that traversal stops at an external head
+   which does have a first-party child.
+5. **The moduleless-seed rule leans on a rationale sentence** inside ADR-0003
    rule 8, whose heading concerns the all-moduleless rejection rather than the
-   mixed case. Unobservable downstream today; it belongs in that ADR if the
-   owner wants it airtight.
+   mixed case. It is not the sole support, and the record earlier overstated
+   this: §2.3 makes ownership a property of *modules*, so a package owning no
+   module has no class and is not first-party under §2.4's own wording, and
+   rule 8's rejection of `depmag fmt` is only justified if such a package
+   cannot be in `F0` — the sentence is the premise the rule stands on. The
+   consequence is unobservable today: measured across `cmd/go`'s GOROOT
+   closure, including all 21 of its vendored records, every package reports
+   `Standard=true` with no module — and `command-line-arguments` can only ever
+   be the sole matched package, which rule 8 already rejects. A one-line
+   clarification in §2.4 would close it, and that is owner text.
 6. **`Result.Graph()` and `Result.FirstPartyClosure()` hand out live maps.** A
    downstream step that mutates them corrupts the result. This extends a
    pre-existing pattern rather than introducing one.
 7. **§8's `Graph` sketch still names `Packages` and `Reverse`**, while the
    implementation carries `Edges`. That divergence predates this milestone and
    is untouched by it; only `FirstPartyClosure`'s placement was taken from §8.
+8. **Two predicates decide "owns a module".** `ownsNoModule` reads the raw
+   record (`Module != nil`); `packageModules` reads the built model
+   (`Module != ""`). They agree on every record `go list` emits today, and
+   disagree only on a record carrying a module with an empty path. Latent, not
+   live.
+9. **The empty-`F0` guard's diagnostic joins `opt.Patterns`**, so an absolute
+   pattern would reach output — the D1 class, and the same shape `ErrNoMatch`
+   already has. Unreachable today, since no input reaches the guard.
+10. **§13.1 orders owner sets (6) before entry-edge derivation (7)**, yet
+   `R_X` is defined on entry edges. Pre-existing, and it lands on whoever
+   takes step 6.
 
 ## Commits
 
 ```
 88aa93d  Compute the first-party closure F0
+b040c1f  Record the first-party closure as MILESTONE-0004   (this record)
 ```
+
+Plus the commit repairing this record against its own review, which is the
+branch tip.
