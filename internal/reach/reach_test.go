@@ -402,12 +402,12 @@ func TestDirectRootsUnclassifiedModuleNeverBecomesARoot(t *testing.T) {
 // TestDirectRootsEntryEdgeOrderIsDeterministic: a SINGLE F0 tail, so map
 // iteration over F0 (a one-element map) cannot influence pre-sort order at
 // all - the heads come from a plain slice, written here in the REVERSE of
-// sorted order. Review measured that the pre-existing multi-tail grouping
-// test only detects removal of DirectRoots' (From, To) sort 8/30 runs (27%),
-// because with two F0 members the pre-sort order is itself map-seeded and
-// sometimes happens to already agree with the sorted answer. This test
-// cannot pass by accident: with one tail and a hand-reversed slice, an
-// unsorted result is never equal to the expected (sorted) one.
+// sorted order. The pre-existing multi-tail grouping test detects removal
+// of DirectRoots' (From, To) sort only sometimes, because with two F0
+// members the pre-sort order is itself map-seeded and can happen to already
+// agree with the sorted answer. This test cannot pass by accident: with one
+// tail and a hand-reversed slice, an unsorted result is never equal to the
+// expected (sorted) one.
 func TestDirectRootsEntryEdgeOrderIsDeterministic(t *testing.T) {
 	in := RootsInput{
 		F0: map[model.PackageID]bool{"seed": true},
@@ -432,15 +432,16 @@ func TestDirectRootsEntryEdgeOrderIsDeterministic(t *testing.T) {
 	}
 }
 
-// TestDirectRootsEntryEdgeOrderTiebreaksByFrom: TestDirectRootsEntryEdgeOrderIsDeterministic
+// TestDirectRootsEntryEdgeOrderIsPrimaryByFrom: TestDirectRootsEntryEdgeOrderIsDeterministic
 // above has a single tail, so every From is equal and cannot exercise the
 // From comparison at all; a mutant that sorts EntryEdges by To alone passes
 // it. This test uses two F0 tails, each with one head, both heads in the
-// SAME module: F0 = {a, b}, a -> y, b -> x. Correct (From, To) order is
-// [a->y, b->x]; a To-only mutant produces [b->x, a->y], since "x" < "y".
-// Two F0 tails make byModule's pre-sort order map-seeded, so the call is
-// repeated to rule out an accidental agreement rather than trusting one run.
-func TestDirectRootsEntryEdgeOrderTiebreaksByFrom(t *testing.T) {
+// SAME module: F0 = {a, b}, a -> y, b -> x. Correct (From, To) order sorts
+// PRIMARILY by From: [a->y, b->x]; a To-only mutant produces [b->x, a->y],
+// since "x" < "y". Two F0 tails make byModule's pre-sort order map-seeded,
+// so the call is repeated to rule out an accidental agreement rather than
+// trusting one run.
+func TestDirectRootsEntryEdgeOrderIsPrimaryByFrom(t *testing.T) {
 	in := RootsInput{
 		F0: map[model.PackageID]bool{"a": true, "b": true},
 		Edges: map[model.PackageID][]model.PackageID{
