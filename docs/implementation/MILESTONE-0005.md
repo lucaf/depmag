@@ -123,10 +123,15 @@ agree with `E_X` rather than only `E_X` being patched. Review's own
 reasoning on why the site matters beyond tidiness: §3.2's `G' = G with E_X
 removed` is ill-defined when `G` is a multiset and `E_X` a set - the natural
 reading removes one occurrence of each duplicated pair and leaves the other
-in `G'`, so `after == before` and `L_X = ∅` on exactly the graph where the
-duplicate exists, a silently zero `LOST` once step 8 is built. Fixing in
-`build()` removes the multiset from `G` itself rather than leaving that
-question to whoever writes step 8.
+in `G'`, so `after` retains whatever that surviving occurrence still
+reaches and `LOST` is silently UNDER-reported once step 8 is built. On
+`dupimport` specifically, where `X`'s only entry edge is the duplicated one,
+that under-report is total: `after == before` and `L_X = ∅`. A graph where
+`X` has both a duplicated and a non-duplicated entry edge would lose only
+the non-duplicated one's contribution, not all of it - the general failure
+is under-reporting, not always emptiness. Fixing in `build()` removes the
+multiset from `G` itself rather than leaving that question to whoever
+writes step 8.
 
 **Entry edges are grouped by owning module and sorted for determinism**:
 `DirectRoots` by `Module`, `EntryEdges` by `(From, To)`. Nothing in §2.5/§2.6

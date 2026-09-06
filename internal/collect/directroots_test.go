@@ -393,9 +393,9 @@ func TestDirectRootsAssertedVersionedModuleIsNeverARoot(t *testing.T) {
 // closes the `--tests=include`/`--tests=only` coverage gap retired from
 // MILESTONE-0005's *Known follow-ups* in this same change: `dupimport` is
 // the only fixture in this file with BOTH `_test.go` files AND an external
-// module reachable under a test-aware load (several others have an
-// external module OR a `_test.go` file, not both on the same package) - and
-// the shape that exposed the multiset defect
+// module reachable under a test-aware load: every other fixture used in
+// this file has an external module, but none of them has any `_test.go`
+// file at all - and the shape that exposed the multiset defect
 // TestTestVariantImportsAreDeduplicated (collect_test.go) pins at the
 // package/graph level - these tests pin the same fact one layer up, at
 // DirectRoots' own output. The siting choice (dedup in collect.go's build(),

@@ -310,7 +310,7 @@ failure is realistic, material, and cheaper to prevent than to handle
 manually — and the manual handling, in the one measured instance, was reading
 one field.
 
-### D11 — An unmeasured claim about `go list`'s behaviour survived multiple review rounds, twice, in the same milestone
+### D11 — An unmeasured claim about `go list`'s behaviour, twice in the same milestone, once surviving several review rounds and once caught a commit later
 
 A governance-suite defect rather than a product one, recorded here for the
 reason D4 and D10 give: this file is what "filed separately" is allowed to
@@ -344,7 +344,12 @@ order. This one survived one commit rather than several: introduced at
 origin: a prior semantic review stated it, a later coordinating pass relayed
 it without checking, and the implementing pass wrote it down as measured
 without checking either — three parties, none of whom read `cmd/go`'s
-source, which is what finally caught it and is one `grep` deep.
+source, which is what finally caught it and is one `grep` deep. The
+counter-evidence was not even that far away: `84dee41`'s own commit message
+states the false order and, four lines later, quotes the measured JSON that
+contradicts it — `Imports = ['corp.example/e', 'testing', 'corp.example/e']`
+— which `p.Imports++p.TestImports` (`[e] ++ [e, testing]`) does not produce
+either; it was transcribed adjacent to the claim and read past.
 
 **Severity.** Neither instance produced a wrong shipped answer on its own —
 instance 1 was a false claim of unreachability that concealed a real defect
@@ -353,8 +358,9 @@ mechanism attached to a fix whose correctness did not depend on it
 (`slices.Compact` after `model.SortIDs` is order-independent). What both
 share is the failure mode: a specific, checkable claim about Go toolchain
 behaviour was written down as "measured" without anyone running the check,
-and in instance 1 that let a real product defect live for five review
-rounds before an unrelated investigation happened to reproduce it.
+and in instance 1 that let a real product defect live across several
+independent review rounds before an unrelated investigation happened to
+reproduce it.
 
 **No fix proposed here, deliberately.** Whether a review requires every
 "measured" mechanism claim about `go list` or `cmd/go` to name the
