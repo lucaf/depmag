@@ -443,6 +443,84 @@ figure is affected. It becomes load-bearing at §13.1 step 8.
 
 **Route.** ADR-0004 (Proposed) proposes the definition and the subset statement.
 
+### D10 — A review that never ran and a review that found nothing are the same observation
+
+A governance-suite defect rather than a product one, recorded here for the
+reason D4 gives: this file is what "filed separately" is allowed to mean. It
+is the same shape as D4 — a verification step that reports success without
+having measured the property it names — one level up, on the review procedure
+rather than on the gate's test suite.
+
+**Measured, in this session.** A fresh semantic review of `57c92ad` was
+dispatched and died on a session rate limit before reading anything. Its
+completion notification carried three fields:
+
+```text
+status:  failed
+summary: ... terminated early due to an API error: session limit
+         (error type rate_limit, HTTP 429, request id req_011Cemzie...)
+result:  I need the full ADR, the governance doc, the referenced spec
+         sections, ADR-0002/0003, the defects/milestone files, the reach
+         test file, and the fixtures. Requesting all of them now.
+```
+
+The `result` field is the review — it is what gets read, relayed and acted
+on. It carried no error marker, no findings, and a sentence in ordinary
+reviewer prose. Read on its own it is a review that raised nothing, which is
+exactly what a clean review looks like.
+
+**What the narrow case is, and why the general one is worse.** Here `status`
+did distinguish the two, and the failure was caught by reading it. Checking
+`status` does not close the defect. A reviewer that dies *after* emitting some
+findings returns a partial list; a reviewer that dies after emitting every
+finding it was going to emit returns a complete one; both carry
+`status: failed`, and neither payload says which happened. Conversely a
+reviewer that completes but silently skipped half its mandate returns
+`status: completed` and a short finding list, which is indistinguishable from
+a thorough review of a clean diff. Nothing in the result states what was
+actually covered, because nothing requires the mandate to be stated in a form
+that can be checked against the result.
+
+**Why the contract does not catch it.** `GOVERNANCE.md`'s *Reviews* section
+requires that every candidate "receives a fresh independent review at
+completion", makes obtaining it the responsibility of whoever declares the
+task complete, defines what a blocking finding is, and defines how one is
+resolved. It defines no evidence that a review *ran*. Its own closing sentence
+is the general statement of this defect:
+
+> Nothing verifies that any of this happened. Like the criterion it replaces,
+> it binds the agent that follows it and is invisible to the gate.
+
+That sentence is written as an accepted limit on enforcement. What this entry
+adds is that the limit is not only invisible to the gate: it is invisible to
+the *author*, who is the one party the contract does rely on, and who is
+reading a payload that looks the same either way. The completion criterion
+"no review required at completion is missing" is checkable only by an agent
+that already knows which reviews it dispatched and what each was asked to
+cover, and neither of those is recorded anywhere the next session can read.
+
+**Severity.** A missing review is precisely the failure the *Reviews* section
+exists to prevent, and this is a silent way to produce one. It cost nothing
+here: the status was read, the review was re-run on a different model, and it
+returned substantive findings. But what caught it was attention, not
+procedure, and attention is what the contract elsewhere refuses to count as an
+enforcement mechanism — *"No document may claim unattended safety merely
+because an agent was instructed to behave."*
+
+**No fix proposed here, deliberately.** Whether the contract should require a
+review to restate its mandate, or require the party declaring completion to
+record dispatch-and-result pairs, is a governance change.
+`GOVERNANCE.md`'s *Governance changes* section puts those outside an ordinary
+candidate session and requires a statement of the realistic failure prevented
+and the lines it costs, proof that no existing native mechanism already solves
+it, conformance tests on every supported client adapter, a fresh neutral
+governance review, and explicit owner acceptance. None of that is done here,
+and a defect record carries the question rather than answering it. The same
+section's last rule applies to any eventual fix: add machinery only when the
+failure is realistic, material, and cheaper to prevent than to handle
+manually — and the manual handling, in the one measured instance, was reading
+one field.
+
 ## Fixed
 
 ### D3 — Symlinked analysis roots were compared inconsistently
