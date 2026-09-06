@@ -9,23 +9,33 @@ import (
 // entry edges, derived from F0 alone (§2.4) and stored explicitly (§2.6:
 // "must be stored explicitly, not recomputed implicitly").
 //
-// Both fixtures below reuse testdata/reentry, already built for MILESTONE-0004
-// (step 5, F0) and analysed by hand in DEFECTS.md D7 and ADR-0004. Nothing new
-// was added to that fixture for this file - the two targets it already
-// defines, ./cmd/direct and ./cmd/reentry, are exactly the positive and
-// negative cases step 7 needs. See the correspondence recorded against §11.2
-// in this package's doc comment area (below) for why ./cmd/reentry needed no
-// new fixture either.
+// This file started, at the initial implementation, with two tests over one
+// fixture (testdata/reentry, built for MILESTONE-0004) and a claim that its
+// two targets - ./cmd/direct and ./cmd/reentry - "are exactly the positive
+// and negative cases step 7 needs". That claim did not survive two rounds of
+// independent review: it now holds six tests over five fixtures, four of
+// them (vendorplain, localboundary, versioned reused; assertedtail and
+// localboundary built new) added precisely BECAUSE reentry's two targets did
+// not need what they pin - a second entry edge into one module from a
+// single tail (B1), a tail outside F0 whose head is already a root (B1), a
+// `local` head on a graph with no external module at all (B4), an entry-edge
+// tail outside the target's own module (B5), two DIFFERENT F0 tails into
+// the SAME external head (B6), and an assertion-vs-version distinction
+// invisible to a version-based head test (B7). Under `GOVERNANCE.md`'s
+// authority order this file's own comments are level-3 authority - a future
+// reader deciding whether step 7 needs another fixture should not find this
+// paragraph claiming the matter closed.
 
 // rootEdges reads DirectRoots as module -> "from->to" edge strings, for
 // readable assertions, preserving whatever order DirectRoots returns rather
-// than re-sorting here. Only TestDirectRootsCollectsEveryEntryEdgeIntoOneModule
-// below asserts more than one edge for a module, and on a real `go list`
-// graph its edges arrive already sorted (Imports is documented sorted), so
-// THIS file's assertions do not by themselves prove DirectRoots' (From, To)
-// sort is applied - a correct answer and an unsorted one coincide here. The
-// sort itself is pinned on constructed graphs, where pre-sort order can be
-// controlled or made map-random, by
+// than re-sorting here. `TestDirectRootsCollectsEveryEntryEdgeIntoOneModule`
+// and `TestDirectRootsTailOutsideTargetModuleByAssertion` below assert more
+// than one edge for a module, and on a real `go list` graph its edges arrive
+// already sorted (`Imports` is documented sorted), so THIS file's assertions
+// do not by themselves prove DirectRoots' (From, To) sort is applied - a
+// correct answer and an unsorted one coincide here. The sort itself is
+// pinned on constructed graphs, where pre-sort order can be controlled or
+// made map-random, by
 // internal/reach/reach_test.go's TestDirectRootsEntryEdgeOrderIsDeterministic
 // and TestDirectRootsRootOrderIsAlwaysSorted.
 func rootEdges(res *Result) map[string][]string {
@@ -256,15 +266,17 @@ func TestDirectRootsExcludesEdgesFromOutsideF0(t *testing.T) {
 // --- Real-graph coverage: a `local` head is never an entry edge, on a graph
 // with no external module at all --------------------------------------------
 //
-// Every OTHER real-graph fixture in this package that reaches a `local`
-// package from F0 also reaches at least one EXTERNAL one, so a head test
-// widened from "== model.External" to "!= model.FirstParty" - which would
-// wrongly admit a `local` head too - produces no root distinguishable from
-// the correct ones anywhere else in this file: it merely adds an extra,
-// unasserted one. localthrough/./cmd/app has no external module anywhere in
-// its graph; its only edge leaving F0 (cmd/app -> tools) is into a `local`
-// module. Correct: zero direct roots. Under the widened head test, `tools`
-// would wrongly become one.
+// A head test widened from "== model.External" to "!= model.FirstParty" -
+// which would wrongly admit a `local` head too - is caught by more than
+// this one test: it also fails TestDirectRootsExcludesEdgesFromOutsideF0,
+// because localboundary's `tools` is ALSO a `local` head reachable from an
+// F0 member, and assertDirectRoots' exact-count check turns that extra root
+// into a failure, not a silent pass. What THIS test adds is not
+// distinguishing-power the mutant otherwise lacks - it is a graph with NO
+// external module anywhere, so its failure has one cause: localthrough's
+// only edge leaving F0 (cmd/app -> tools) is into a `local` module, and the
+// correct answer, zero direct roots, cannot be confused with an
+// external-module assertion going right for the wrong reason.
 func TestDirectRootsNoRootsWhenTheOnlyBoundaryIsLocal(t *testing.T) {
 	res := collectFixture(t, "localthrough/app", Options{Patterns: []string{"./cmd/app"}})
 

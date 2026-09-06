@@ -521,9 +521,17 @@ whether the guard works.
 §4.8's stated guard would abort on a legal graph. Steps 6–8 are unbuilt, so
 nothing is wrong in the product today; this is a defect in the specification.
 
-**Fixture.** Specified, not built — and it would pin nothing yet. See ADR-0004's
-*Required fixtures* (F1). Building it is step 6/8 work and is not part of what
-closes this record.
+**Fixture.** ADR-0004's *Required fixtures* F1 geometry is now built, as
+`internal/collect/testdata/localboundary` — added for §13.1 step 7
+(MILESTONE-0005), not for this record. That step-7 work built exactly F1's
+graph (`localthrough`'s local-member-imports-back shape plus one vendored
+external module reachable from both the target and the local member) because
+it happened to be the geometry step 7 needed too, not because steps 6/8
+landed. What F1 was specified to pin — that the §3.4 identity is *not*
+asserted on this graph, and that `S_E^local = {e}` is reported — is
+unaffected: steps 6 and 8 are still unbuilt, so nothing in this repository
+computes either fact yet. Building the graph and pinning D8's assertions on
+it are two different things; only the first is done.
 
 **Fixed at `cd7bf00`.** ADR-0004 was accepted and its six specification edits
 applied in that commit. The identity's guard now carries both conditions this
@@ -537,8 +545,8 @@ plain-reachability version of the guard failing on, and rule 2 is what stops
 it failing.
 
 **What pins it.** Nothing yet. Steps 6 and 8 are still unbuilt, so no code
-computes `S_X^local` or evaluates the identity's guard, and the fixture named
-above is specified rather than built for exactly that reason.
+computes `S_X^local` or evaluates the identity's guard — unchanged by the
+fixture geometry now existing on disk, per the *Fixture* note above.
 
 ### D9 — §3.2's "target roots" is used and never defined
 
