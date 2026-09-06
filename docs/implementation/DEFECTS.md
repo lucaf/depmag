@@ -446,14 +446,21 @@ figure is affected. It becomes load-bearing at §13.1 step 8.
 ### D10 — A review that never ran and a review that found nothing are the same observation
 
 A governance-suite defect rather than a product one, recorded here for the
-reason D4 gives: this file is what "filed separately" is allowed to mean. It
-is the same shape as D4 — a verification step that reports success without
-having measured the property it names — one level up, on the review procedure
-rather than on the gate's test suite.
+reason D4 gives: this file is what "filed separately" is allowed to mean.
+
+Structurally it resembles D4 — a report whose surface reading cannot
+distinguish *verified* from *not verified* — but the resemblance stops at the
+shape, and the difference matters. D4 is a measured, reproducible vacuity: a
+sentinel showed, three runs of three, that the case passes today without
+exercising the property in its heading. D10 is not that. The one instance
+measured here is a **near miss**, in which the safeguard worked: the failure
+was signalled and was caught. What follows is therefore a foreseeable-risk
+argument illustrated by that near miss, not a demonstration that a review has
+ever silently under-covered its mandate. No such case has been observed.
 
 **Measured, in this session.** A fresh semantic review of `57c92ad` was
-dispatched and died on a session rate limit before reading anything. Its
-completion notification carried three fields:
+dispatched and terminated early. Its completion notification carried three
+fields, quoted here as they arrived:
 
 ```text
 status:  failed
@@ -464,10 +471,15 @@ result:  I need the full ADR, the governance doc, the referenced spec
          test file, and the fixtures. Requesting all of them now.
 ```
 
+Those three fields are the whole of what was measured. Everything below is
+reasoning from them.
+
 The `result` field is the review — it is what gets read, relayed and acted
 on. It carried no error marker, no findings, and a sentence in ordinary
 reviewer prose. Read on its own it is a review that raised nothing, which is
-exactly what a clean review looks like.
+exactly what a clean review looks like. That the reviewer had not yet read
+anything is an inference, not a field value: the payload asks for files rather
+than reporting on them.
 
 **What the narrow case is, and why the general one is worse.** Here `status`
 did distinguish the two, and the failure was caught by reading it. Checking
@@ -501,9 +513,11 @@ cover, and neither of those is recorded anywhere the next session can read.
 
 **Severity.** A missing review is precisely the failure the *Reviews* section
 exists to prevent, and this is a silent way to produce one. It cost nothing
-here: the status was read, the review was re-run on a different model, and it
-returned substantive findings. But what caught it was attention, not
-procedure, and attention is what the contract elsewhere refuses to count as an
+here: the status was read and the review was re-dispatched. (That the re-run
+returned substantive findings is visible in this branch's history — `57c92ad`
+to `63e5b7b` is a non-blocking finding of that re-run being repaired — but it
+is not established by the notification above.) What caught it was attention,
+not procedure, and attention is what the contract elsewhere refuses to count as an
 enforcement mechanism — *"No document may claim unattended safety merely
 because an agent was instructed to behave."*
 
