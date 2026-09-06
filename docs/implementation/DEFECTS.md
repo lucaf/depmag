@@ -218,6 +218,109 @@ the current direction — nothing is hidden, some things are counted twice.
 where §6.2/§6.3 surfaces are still unbuilt. Fixtures 14 and 15 fail loudly if
 either rule is added and applied to `matched_packages` by mistake.
 
+### D10 — A review that never ran and a review that found nothing are the same observation
+
+A governance-suite defect rather than a product one, recorded here for the
+reason D4 gives: this file is what "filed separately" is allowed to mean.
+
+Structurally it resembles D4 — a report whose surface reading cannot
+distinguish *verified* from *not verified* — but the resemblance stops at the
+shape, and the difference matters. D4 is a measured, reproducible vacuity: a
+sentinel showed, three runs of three, that the case passes today without
+exercising the property in its heading. D10 is not that. The one instance
+measured here is a **near miss**, in which the safeguard worked: the failure
+was signalled and was caught. What follows is therefore a foreseeable-risk
+argument illustrated by that near miss, not a demonstration that a review has
+ever silently under-covered its mandate. No such case has been observed.
+
+**Measured, in this session.** A fresh semantic review of `57c92ad` was
+dispatched and terminated early. Its completion notification carried three
+fields, quoted here as they arrived:
+
+```text
+status:  failed
+summary: ... terminated early due to an API error: session limit
+         (error type rate_limit, HTTP 429, request id req_011Cemzie...)
+result:  I need the full ADR, the governance doc, the referenced spec
+         sections, ADR-0002/0003, the defects/milestone files, the reach
+         test file, and the fixtures. Requesting all of them now.
+```
+
+Those three fields are the whole of what was measured. Everything below is
+reasoning from them.
+
+The `result` field is the review — it is what gets read, relayed and acted
+on. It carried no error marker, no findings, and a sentence in ordinary
+reviewer prose. Read on its own it is a review that raised nothing, which is
+exactly what a clean review looks like. That the reviewer had not yet read
+anything is an inference, not a field value: the payload asks for files rather
+than reporting on them.
+
+**What the narrow case is, and why the general one is worse.** Here `status`
+did distinguish the two, and the failure was caught by reading it. Checking
+`status` does not close the defect. A reviewer that dies *after* emitting some
+findings returns a partial list; a reviewer that dies after emitting every
+finding it was going to emit returns a complete one; both carry
+`status: failed`, and neither payload says which happened. Conversely a
+reviewer that completes but silently skipped half its mandate returns
+`status: completed` and a short finding list, which is indistinguishable from
+a thorough review of a clean diff. Nothing in the result states what was
+actually covered, because nothing requires the mandate to be stated in a form
+that can be checked against the result.
+
+**Why the contract does not catch it.** `GOVERNANCE.md`'s *Reviews* section
+requires that every candidate "receives a fresh independent review at
+completion", makes obtaining it the responsibility of whoever declares the
+task complete, defines what a blocking finding is, and defines how one is
+resolved. It defines no evidence that a review *ran*. Its own closing sentence
+is the general statement of this defect:
+
+> Nothing verifies that any of this happened. Like the criterion it replaces,
+> it binds the agent that follows it and is invisible to the gate.
+
+That sentence is written as an accepted limit on enforcement. What this entry
+adds is that the limit is not only invisible to the gate: it is invisible to
+the *author*, who is the one party the contract does rely on, and who is
+reading a payload that looks the same either way. The completion criterion
+"no review required at completion is missing" is checkable only by an agent
+that already knows which reviews it dispatched and what each was asked to
+cover, and neither of those is recorded anywhere the next session can read.
+
+**Severity.** A missing review is precisely the failure the *Reviews* section
+exists to prevent, and this is a silent way to produce one. It cost nothing
+here: the status was read and the review was re-dispatched. (That the re-run
+returned substantive findings is visible in this branch's history — `57c92ad`
+to `63e5b7b` is a non-blocking finding of that re-run being repaired — but it
+is not established by the notification above.) What caught it was attention,
+not procedure, and attention is what the contract elsewhere refuses to count as an
+enforcement mechanism — *"No document may claim unattended safety merely
+because an agent was instructed to behave."*
+
+**No fix proposed here, deliberately.** Whether the contract should require a
+review to restate its mandate, or require the party declaring completion to
+record dispatch-and-result pairs, is a governance change.
+`GOVERNANCE.md`'s *Governance changes* section puts those outside an ordinary
+candidate session and requires a statement of the realistic failure prevented
+and the lines it costs, proof that no existing native mechanism already solves
+it, conformance tests on every supported client adapter, a fresh neutral
+governance review, and explicit owner acceptance. None of that is done here,
+and a defect record carries the question rather than answering it. The same
+section's last rule applies to any eventual fix: add machinery only when the
+failure is realistic, material, and cheaper to prevent than to handle
+manually — and the manual handling, in the one measured instance, was reading
+one field.
+
+## Fixed
+
+### D3 — Symlinked analysis roots were compared inconsistently
+
+**Fixed.** One side of an analysis-root comparison was canonicalized through
+symbolic links and the other was not. On macOS this appeared under `/tmp`, but
+the defect applied to any checkout reached through a symlink.
+
+Both operands are now canonicalized. The regression test
+`TestAnalysisRootIsFoundThroughASymlinkedWorkingDirectory` creates its own
+symlink, so the property is tested independently of host directory layout.
 
 ### D7 — §3.4's "exactly once" lemma is false, and `R_X`'s behaviour on re-entry is undecided
 
@@ -326,13 +429,26 @@ leaves `F0` through an unresolved `local` module"* — since every path to `y`
 here leaves `F0` through the external root `corp.example/x`. Recorded so the
 decision is taken against three readings rather than two.
 
-**Fix has two parts.** Replace §3.4's first-crossing proof with the
-last-crossing argument, and decide `R_X`'s traversal on re-entry through a
-Proposed ADR the owner accepts. Both are carried by **ADR-0004** (Proposed),
-together with D8 and D9, because the traversal rule and the identity's guard
-cannot be decided separately. Filing this resolves neither; per
-`GOVERNANCE.md` a defect record carries the question, it does not answer it,
-and a Proposed ADR is not an accepted one.
+**Fixed at `cd7bf00`.** ADR-0004 was accepted and its six specification edits
+applied in that commit, closing both halves of this entry's title. §3.4's
+first-crossing blockquote — quoted above — is deleted and replaced by the
+last-crossing argument (ADR-0004 rule 5, appendix A3), so the false lemma is
+no longer in the text. `R_X`'s traversal on re-entry is decided: the walk
+stops on reaching a package already in `F0` rather than expanding it (rule 1,
+appendix A2), which also restricts `L_X` to external packages as a
+consequence. That is the "stopping at `F0`" column of the table above, not
+plain reachability and not the third reading this entry also records.
+
+**What pins it.** Nothing yet, at the code level. `R_X` is a step-6 quantity
+(§13.1) and step 6 is still unbuilt, so no test exercises rule 1's traversal
+decision directly. The graph fact this entry's disproof rests on — `f ∈ F0`
+on `reentry` under `./cmd/direct`, despite the re-entry — was already pinned
+before this fix, and stays pinned, by
+`TestFirstPartyClosureStopsAtExternalEvenWhenItReenters` in
+`internal/collect/firstparty_test.go`; that test asserts `F0` membership, not
+`R_X`, so it pins the premise this entry reasons from, not rule 1's decision
+itself. Step 7 (entry-edge derivation) was never blocked by any of this —
+§2.6's formula is closed over `F0` alone — and is unaffected by the fix.
 
 
 ### D8 — The §3.4 identity fails through an unresolved `local` module while `ownership_complete` is true
@@ -406,9 +522,23 @@ whether the guard works.
 nothing is wrong in the product today; this is a defect in the specification.
 
 **Fixture.** Specified, not built — and it would pin nothing yet. See ADR-0004's
-*Required fixtures*.
+*Required fixtures* (F1). Building it is step 6/8 work and is not part of what
+closes this record.
 
-**Route.** ADR-0004 (Proposed) carries the decision, with D7 and D9.
+**Fixed at `cd7bf00`.** ADR-0004 was accepted and its six specification edits
+applied in that commit. The identity's guard now carries both conditions this
+entry showed §4.8 needed: `ownership_complete` true **and** `S_X^local` empty
+for every direct root (rule 3, appendix A4 and A6) — the second condition is
+new text, not a restatement of the first. That guard is sufficient only
+because `S_X^root` is written on the owner sets `R_Y` rather than on plain
+graph reachability (rule 2, appendix A5); the *"mixed reading"* graph in this
+entry's second half is exactly the case Alternative B in ADR-0004 shows that
+plain-reachability version of the guard failing on, and rule 2 is what stops
+it failing.
+
+**What pins it.** Nothing yet. Steps 6 and 8 are still unbuilt, so no code
+computes `S_X^local` or evaluates the identity's guard, and the fixture named
+above is specified rather than built for exactly that reason.
 
 ### D9 — §3.2's "target roots" is used and never defined
 
@@ -441,108 +571,15 @@ chapter for **direct roots** (§2.5), which these are not.
 **Severity.** Latent. No code computes `before` or `after` yet, so no measured
 figure is affected. It becomes load-bearing at §13.1 step 8.
 
-**Route.** ADR-0004 (Proposed) proposes the definition and the subset statement.
+**Fixed at `cd7bf00`.** ADR-0004 was accepted and its six specification edits
+applied in that commit. §3.2 now defines `T = target roots = the target's
+matched packages` (rule 4, appendix A1) and states the relation the
+disjointness argument needs: `F0`'s seeds are `F0 ∩ T`, a **subset** of `T`
+rather than an identity with it, because a matched package that owns no
+module (§8, ADR-0003 rule 8) is a target root and is never in `F0`. That is
+the subset relation this entry's second bullet said the theorem needed and no
+section stated.
 
-### D10 — A review that never ran and a review that found nothing are the same observation
-
-A governance-suite defect rather than a product one, recorded here for the
-reason D4 gives: this file is what "filed separately" is allowed to mean.
-
-Structurally it resembles D4 — a report whose surface reading cannot
-distinguish *verified* from *not verified* — but the resemblance stops at the
-shape, and the difference matters. D4 is a measured, reproducible vacuity: a
-sentinel showed, three runs of three, that the case passes today without
-exercising the property in its heading. D10 is not that. The one instance
-measured here is a **near miss**, in which the safeguard worked: the failure
-was signalled and was caught. What follows is therefore a foreseeable-risk
-argument illustrated by that near miss, not a demonstration that a review has
-ever silently under-covered its mandate. No such case has been observed.
-
-**Measured, in this session.** A fresh semantic review of `57c92ad` was
-dispatched and terminated early. Its completion notification carried three
-fields, quoted here as they arrived:
-
-```text
-status:  failed
-summary: ... terminated early due to an API error: session limit
-         (error type rate_limit, HTTP 429, request id req_011Cemzie...)
-result:  I need the full ADR, the governance doc, the referenced spec
-         sections, ADR-0002/0003, the defects/milestone files, the reach
-         test file, and the fixtures. Requesting all of them now.
-```
-
-Those three fields are the whole of what was measured. Everything below is
-reasoning from them.
-
-The `result` field is the review — it is what gets read, relayed and acted
-on. It carried no error marker, no findings, and a sentence in ordinary
-reviewer prose. Read on its own it is a review that raised nothing, which is
-exactly what a clean review looks like. That the reviewer had not yet read
-anything is an inference, not a field value: the payload asks for files rather
-than reporting on them.
-
-**What the narrow case is, and why the general one is worse.** Here `status`
-did distinguish the two, and the failure was caught by reading it. Checking
-`status` does not close the defect. A reviewer that dies *after* emitting some
-findings returns a partial list; a reviewer that dies after emitting every
-finding it was going to emit returns a complete one; both carry
-`status: failed`, and neither payload says which happened. Conversely a
-reviewer that completes but silently skipped half its mandate returns
-`status: completed` and a short finding list, which is indistinguishable from
-a thorough review of a clean diff. Nothing in the result states what was
-actually covered, because nothing requires the mandate to be stated in a form
-that can be checked against the result.
-
-**Why the contract does not catch it.** `GOVERNANCE.md`'s *Reviews* section
-requires that every candidate "receives a fresh independent review at
-completion", makes obtaining it the responsibility of whoever declares the
-task complete, defines what a blocking finding is, and defines how one is
-resolved. It defines no evidence that a review *ran*. Its own closing sentence
-is the general statement of this defect:
-
-> Nothing verifies that any of this happened. Like the criterion it replaces,
-> it binds the agent that follows it and is invisible to the gate.
-
-That sentence is written as an accepted limit on enforcement. What this entry
-adds is that the limit is not only invisible to the gate: it is invisible to
-the *author*, who is the one party the contract does rely on, and who is
-reading a payload that looks the same either way. The completion criterion
-"no review required at completion is missing" is checkable only by an agent
-that already knows which reviews it dispatched and what each was asked to
-cover, and neither of those is recorded anywhere the next session can read.
-
-**Severity.** A missing review is precisely the failure the *Reviews* section
-exists to prevent, and this is a silent way to produce one. It cost nothing
-here: the status was read and the review was re-dispatched. (That the re-run
-returned substantive findings is visible in this branch's history — `57c92ad`
-to `63e5b7b` is a non-blocking finding of that re-run being repaired — but it
-is not established by the notification above.) What caught it was attention,
-not procedure, and attention is what the contract elsewhere refuses to count as an
-enforcement mechanism — *"No document may claim unattended safety merely
-because an agent was instructed to behave."*
-
-**No fix proposed here, deliberately.** Whether the contract should require a
-review to restate its mandate, or require the party declaring completion to
-record dispatch-and-result pairs, is a governance change.
-`GOVERNANCE.md`'s *Governance changes* section puts those outside an ordinary
-candidate session and requires a statement of the realistic failure prevented
-and the lines it costs, proof that no existing native mechanism already solves
-it, conformance tests on every supported client adapter, a fresh neutral
-governance review, and explicit owner acceptance. None of that is done here,
-and a defect record carries the question rather than answering it. The same
-section's last rule applies to any eventual fix: add machinery only when the
-failure is realistic, material, and cheaper to prevent than to handle
-manually — and the manual handling, in the one measured instance, was reading
-one field.
-
-## Fixed
-
-### D3 — Symlinked analysis roots were compared inconsistently
-
-**Fixed.** One side of an analysis-root comparison was canonicalized through
-symbolic links and the other was not. On macOS this appeared under `/tmp`, but
-the defect applied to any checkout reached through a symlink.
-
-Both operands are now canonicalized. The regression test
-`TestAnalysisRootIsFoundThroughASymlinkedWorkingDirectory` creates its own
-symlink, so the property is tested independently of host directory layout.
+**What pins it.** Nothing yet, per the Severity note above: `before` and
+`after` are step-8 quantities, step 8 is still unbuilt, and no measured figure
+in this project depends on the definition today.

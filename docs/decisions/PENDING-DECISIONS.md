@@ -11,13 +11,17 @@ repositories are not chosen.
 
 **Not tracked here.** Defects found in the specification after a resolution
 was written are filed in `docs/implementation/DEFECTS.md`, not reopened as
-items on this list. Three currently bear on entries below — D7, D8 and D9,
-routed through ADR-0004 (Proposed) — and P1's resolution in particular is
-narrower than its wording: cross-root `LOST` disjointness is true and is
-proved from the frontier definition, but **not** by the first-crossing
-argument §3.4 gives, which D7 measures false. The theorem stands; the proof
-in the spec does not. Amending P1's wording is the owner's, and this note
-exists so a reader of that row is not misled in the meantime.
+items on this list. Three bore on entries below — D7, D8 and D9, routed
+through ADR-0004 — and P1's resolution in particular was narrower than its
+wording: cross-root `LOST` disjointness was true and proved from the frontier
+definition, but **not** by the first-crossing argument §3.4 gave at the time,
+which D7 measured false. That gap is closed: ADR-0004 is now Accepted, its six
+specification edits are applied at `cd7bf00`, and all three defects are moved
+to Fixed in `DEFECTS.md` in the same change that records this note. §3.4 now
+proves disjointness by the last-crossing argument ADR-0004 supplies, so the
+proof matches the theorem it always supported. This paragraph is kept, rather
+than deleted, so a reader who remembers the caveat can see it was resolved and
+how, not merely that it vanished.
 
 ---
 

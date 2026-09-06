@@ -18,6 +18,6 @@ pending.
 | [ADR-0001](ADR-0001-ownership-configuration-discovery.md) | Ownership configuration discovery and precedence | Accepted |
 | [ADR-0002](ADR-0002-classification-contract.md) | Classification contract | Accepted |
 | [ADR-0003](ADR-0003-matched-packages.md) | The target's matched packages — the seed of `F0` | Accepted |
-| [ADR-0004](ADR-0004-frontier-stopping-traversal.md) | Frontier-stopping traversal for `R_X`, and the §3.4 identity's guard | Proposed |
+| [ADR-0004](ADR-0004-frontier-stopping-traversal.md) | Frontier-stopping traversal for `R_X`, and the §3.4 identity's guard | Accepted |
 
 See `PENDING-DECISIONS.md` for unresolved review findings.
