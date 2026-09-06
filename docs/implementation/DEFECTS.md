@@ -524,14 +524,14 @@ nothing is wrong in the product today; this is a defect in the specification.
 **Fixture.** ADR-0004's *Required fixtures* F1 geometry is now built, as
 `internal/collect/testdata/localboundary` — added for §13.1 step 7
 (MILESTONE-0005), not for this record. That step-7 work built exactly F1's
-graph (`localthrough`'s local-member-imports-back shape plus one vendored
-external module reachable from both the target and the local member) because
-it happened to be the geometry step 7 needed too, not because steps 6/8
-landed. What F1 was specified to pin — that the §3.4 identity is *not*
-asserted on this graph, and that `S_E^local = {e}` is reported — is
-unaffected: steps 6 and 8 are still unbuilt, so nothing in this repository
-computes either fact yet. Building the graph and pinning D8's assertions on
-it are two different things; only the first is done.
+graph (`localthrough`'s workspace structure — a local member alongside the
+target — plus one vendored external module reachable from both the target
+and the local member) because it happened to be the geometry step 7 needed
+too, not because steps 6/8 landed. What F1 was specified to pin — that the
+§3.4 identity is *not* asserted on this graph, and that `S_E^local = {e}` is
+reported — is unaffected: steps 6 and 8 are still unbuilt, so nothing in
+this repository computes either fact yet. Building the graph and pinning
+D8's assertions on it are two different things; only the first is done.
 
 **Fixed at `cd7bf00`.** ADR-0004 was accepted and its six specification edits
 applied in that commit. The identity's guard now carries both conditions this
