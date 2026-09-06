@@ -532,6 +532,14 @@ too, not because steps 6/8 landed. What F1 was specified to pin — that the
 reported — is unaffected: steps 6 and 8 are still unbuilt, so nothing in
 this repository computes either fact yet. Building the graph and pinning
 D8's assertions on it are two different things; only the first is done.
+ADR-0004's own *Required fixtures* F1 directs that, built before step 6,
+this geometry pins "nothing... a legal-graph check only... its comment must
+say exactly that rather than describing it as a test of D8" — a directive
+this branch knowingly departs from, because step 7 now exists and the
+directive's premise (nothing beyond a legal-graph check is available yet)
+no longer holds: `TestDirectRootsExcludesEdgesFromOutsideF0` correctly does
+not call itself a legal-graph check, since it pins a real step-7 fact on
+this graph.
 
 **Fixed at `cd7bf00`.** ADR-0004 was accepted and its six specification edits
 applied in that commit. The identity's guard now carries both conditions this

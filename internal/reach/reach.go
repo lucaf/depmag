@@ -258,10 +258,12 @@ func DirectRoots(in RootsInput) []model.DirectRoot {
 		// f0[p] = false to mean "not in F0" - rather than deleting the key -
 		// must not silently make p a tail here. Unreachable today (Collect's
 		// only F0 is FirstPartyClosure's own output, which never stores
-		// false), but Result.FirstPartyClosure() hands out that live map
-		// (MILESTONE-0004 follow-up 6), so a future step-6/8 consumer that
-		// mutated it this way would otherwise be a silent correctness bug in
-		// THIS function, not a visible one in the mutator.
+		// false, and Collect calls this function immediately, before any
+		// consumer of the stored result could reach in and mutate the map
+		// it came from), but a future DIRECT caller of reach.DirectRoots
+		// that built or passed on an F0 map this way would otherwise hit a
+		// silent correctness bug in THIS function, not a visible one where
+		// the map was mutated.
 		if !member {
 			continue
 		}

@@ -117,7 +117,7 @@ orders `E_X`; the sort is this function's own contract with its callers, so
 canonical output does not depend on Go's map iteration order. Review found
 this ordering under-pinned more than once on real graphs and on constructed
 ones - most recently, that the `From` half of the `(From, To)` comparator
-had no test able to distinguish it from a `To`-only sort at all.
+had no test able to distinguish it deterministically from a `To`-only sort.
 `internal/reach/reach_test.go` carries the current tests for both halves of
 the comparator and for root-module order; each test's own comment states
 what it isolates and how.
@@ -241,10 +241,9 @@ the first consumers), so no emission shape is guessed at here.
 **`RootsInput.F0` reads the map VALUE, not merely key presence**, added
 during review (non-blocking finding): `FirstPartyClosure`'s own tests and
 callers already treat `map[PackageID]bool` as a set by checking truthiness
-(`if f0[s] ...`), and `Result.FirstPartyClosure()` hands out that live map
-(MILESTONE-0004 follow-up 6), so a future step-6/8 consumer writing
+(`if f0[s] ...`), and a future direct caller of `reach.DirectRoots` writing
 `f0[p] = false` rather than deleting the key must not silently make `p` a
-tail here. Unreachable today; defensive.
+tail here. Unreachable today via `Collect` itself; defensive.
 
 ## Known follow-ups
 
@@ -275,17 +274,16 @@ tail here. Unreachable today; defensive.
    case and that guard are defensive code for a condition no known input
    produces. The distinction this record draws between them is not "guard
    vs. don't guard" as a blanket policy - it is whether a THREAT MODEL is
-   already named elsewhere in the codebase. The `F0` guard answers a
-   specific, already-documented hazard: `Result.FirstPartyClosure()` hands
-   out ITS OWN live map (MILESTONE-0004 follow-up 6), so a future step-6/8
-   consumer mutating that exact map via `f0[p] = false` is a named,
-   plausible path, not a hypothetical one. No analogous path is named here:
-   nothing in this codebase hands out a mutable `Imports`-like slice for a
-   caller to inject a duplicate into, and `Match`'s documented repetition is
-   evidence about a different field's different code path, not about this
-   one. Guarding a condition with no named path to it would be exactly the
-   unverified robustness this project's conventions warn against; the two
-   decisions differ on that test, applied the same way to both.
+   already named elsewhere in the codebase. The `F0` guard answers a named
+   path: a future direct caller of `reach.DirectRoots` passing an `F0` map
+   that stores `f0[p] = false` rather than deleting the key. No analogous
+   path is named here: nothing in this codebase hands out a mutable
+   `Imports`-like slice for a caller to inject a duplicate into, and
+   `Match`'s documented repetition is evidence about a different field's
+   different code path, not about this one. Guarding a condition with no
+   named path to it would be exactly the unverified robustness this
+   project's conventions warn against; the two decisions differ on that
+   test, applied the same way to both.
 5. **Zero real-graph coverage of `DirectRoots` under `--tests=include` /
    `--tests=only`.** No fixture in this package has both `_test.go` files and
    an external module reachable from the test-aware graph. Review found that
@@ -293,6 +291,9 @@ tail here. Unreachable today; defensive.
    (`p`, `p [p.test]`) are distinct tails that can both reach the same
    external module, so multi-edge `E_X` becomes the ORDINARY case under
    tests rather than the exception a fixture has to be built to exercise.
+   Round-5 review built a test-aware fixture and reports `DirectRoots`
+   correct on it against §10.2 - this is a coverage gap, not a known or
+   suspected defect.
 6. **No real-graph fixture for §4.8's `F0 -> local -> external` shape**
    reached from the TARGET side (as opposed to `localboundary`'s workspace-
    member side). Adjacent to, but not the same graph as, ADR-0004's F1/F2 -
@@ -320,17 +321,14 @@ tail here. Unreachable today; defensive.
    correct answer - asserting that would close this with no new fixture,
    left as a follow-up rather than built here because it was not part of
    this task's brief.
-10. **"Fail-closed" names OPPOSITE §4.1 directions in `DirectRoots`' two
-    admission conditions.** An unrecognised module class failing OUT of `F0`
-    over-reports third-party surface (§4.1's safe direction); the same
-    module class failing OUT of the root/head set under-attributes it
-    (§4.1's defect direction) - the two guards share a shape but not a
-    safety argument. Unreachable today: §2.3 gives every module exactly one
-    of three classes and `Collect` classifies before either call, so no
-    input reaches either failure path, which is also why `reach.go`'s own
-    comment does not cite §4.1 for it. Becomes relevant once step 6 makes
-    `ownerless` computable; recorded for whoever takes that step, not acted
-    on here.
+10. **`DirectRoots`' two "fail-closed" admission conditions (`F0` membership,
+    the external head test) share a shape but not necessarily a safety
+    argument, and this record is not the place to settle which.** §2.3
+    gives every module exactly one of three classes and `Collect` classifies
+    before either call, so no input reaches either failure path today - which
+    is also why `reach.go`'s own comment does not cite §4.1 for either one.
+    Becomes relevant once step 6 makes `ownerless` computable; recorded for
+    whoever takes that step, not acted on here.
 
 ## Commits
 
