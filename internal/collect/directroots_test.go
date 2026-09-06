@@ -204,31 +204,24 @@ func TestDirectRootsCollectsEveryEntryEdgeIntoOneModule(t *testing.T) {
 // --- Real-graph coverage: an edge whose TAIL is outside F0 is never an
 // entry edge, even into a module some other edge already made a root -------
 //
-// testdata/localboundary is ADR-0004's "Required fixtures" F1 geometry
-// (localthrough's local-member-imports-back-into-external shape, plus one
-// vendored external module reachable from BOTH the target and the local
-// member, vendor/ at the workspace root as wsvendor requires): `cmd/app`
-// imports `corp.example/e` directly AND imports the local workspace member
-// `tools`, which ALSO imports `e`. `tools` is `local` (owns no matched
-// package, no assertion) and is never admitted to F0, so its edge into `e`
-// must not appear, however tempting "e is already a root, so count every
-// edge into any of its packages" is as an implementation shortcut - §2.6 is
-// explicit: "Edges into X originating outside F0 are not entry edges."
+// testdata/localboundary is ADR-0004's "Required fixtures" F1 geometry: a
+// go.work workspace with a local member (`tools`) alongside the target,
+// plus one vendored external module (`corp.example/e`) reachable from BOTH
+// the target and that local member, vendor/ at the workspace root as
+// wsvendor requires. `cmd/app` imports `corp.example/e` directly AND
+// imports `tools`, which ALSO imports `e`. `tools` is `local` (owns no
+// matched package, no assertion) and is never admitted to F0, so its edge
+// into `e` must not appear, however tempting "e is already a root, so count
+// every edge into any of its packages" is as an implementation shortcut -
+// §2.6 is explicit: "Edges into X originating outside F0 are not entry
+// edges."
 //
-// ADR-0004's own text about this geometry - "Today, before step 6: nothing.
-// It would be a legal-graph check only" - predates step 7 and is now stale;
-// see MILESTONE-0005 for the correction. The Accepted ADR itself is not
-// edited here (§13.1/ADR text is not this fixture's to change), only the
-// staleness is recorded.
+// ADR-0004's F1 text about this geometry predates step 7 and is now stale;
+// see DEFECTS.md D8 for the correction.
 //
-// PAIRED WITH testdata/assertedtail, deliberately: the two fixtures are the
-// same geometry (a workspace member reaching the same external module the
-// target does) differing only in that member's `.depmag.json` status -
-// `local` here, asserted first-party there. Together they separate
-// "workspace membership admits to F0" from "an assertion admits to F0".
-// Changing either fixture's classification without changing the other's
-// test expectation would break that separation silently (no test failure,
-// just a lost distinction) - keep them in sync if either changes.
+// Paired with testdata/assertedtail: same geometry, differing only in
+// whether the workspace member is `local` or asserted first-party - see
+// that fixture's test for the other half.
 func TestDirectRootsExcludesEdgesFromOutsideF0(t *testing.T) {
 	res := collectFixture(t, "localboundary/app", Options{Patterns: []string{"./cmd/app"}})
 
@@ -332,13 +325,14 @@ func TestDirectRootsTailOutsideTargetModuleByAssertion(t *testing.T) {
 // --- Real-graph coverage: §4.6's assertion contract, not "the module has a
 // version", decides admission at step 7 ---------------------------------
 //
-// §2.3 warns that version resolution is provenance, not authorship, and
-// §4.6 says an assertion is the ONLY way a versioned module leaves the
-// external surface - "no heuristic may do it". Review (finding B7) found
-// that replacing DirectRoots' head test with "the module has a version" -
-// leaving F0 untouched - passed every test in this package: in vendorplain,
-// reentry and localboundary alike, the external modules happen to be
-// exactly the versioned ones, so a version-based reading and an
+// §2.3 warns that version resolution is provenance, not authorship. §4.6
+// says a versioned module leaves the external surface only through an
+// explicit assertion or an anchored target naming it - "no heuristic may
+// do it" - not through the module simply having a version. Review (finding
+// B7) found that replacing DirectRoots' head test with "the module has a
+// version" - leaving F0 untouched - passed every test in this package: in
+// vendorplain, reentry and localboundary alike, the external modules happen
+// to be exactly the versioned ones, so a version-based reading and an
 // Ownership-based reading of "external" never disagreed anywhere.
 //
 // `versioned/./cmd/v` separates them on a real graph: `cmd/v` imports
@@ -346,13 +340,13 @@ func TestDirectRootsTailOutsideTargetModuleByAssertion(t *testing.T) {
 // chain - see firstparty_test.go, where this same fixture's chain shape is
 // independently load-bearing for a different reason; it is not
 // vendorplain's fan of two direct imports). versioned's `.depmag.json`
-// asserts `corp.example/*` first-party: both packages are STILL versioned
-// modules, and a version-based head test would still call them external
-// roots. Correctly, per §4.6, the assertion moves them into F0 and out of
-// the external surface entirely: zero direct roots. `assertedtail` cannot
-// substitute for this - there the version-resolved module (corp.example/e)
-// IS the external one, so a version-based reading and the correct one
-// coincide.
+// asserts `corp.example/*` first-party: `corp.example/auth` (one module,
+// owning both packages) is STILL version-resolved, and a version-based
+// head test would still call it an external root. Correctly, per §4.6, the
+// assertion moves both packages into F0 and out of the external surface
+// entirely: zero direct roots. `assertedtail` cannot substitute for this -
+// there the version-resolved module (corp.example/e) IS the external one,
+// so a version-based reading and the correct one coincide.
 func TestDirectRootsAssertedVersionedModuleIsNeverARoot(t *testing.T) {
 	res := collectFixture(t, "versioned", Options{Patterns: []string{"./cmd/v"}})
 
