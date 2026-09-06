@@ -435,14 +435,17 @@ func TestDirectRootsEntryEdgeOrderIsDeterministic(t *testing.T) {
 // TestDirectRootsRootOrderIsAlwaysSorted: root order is decided by iterating
 // a map keyed by Module (byModule, inside DirectRoots), so it is ALWAYS
 // map-seeded and cannot be made deterministic by construction the way the
-// entry-edge test above is. Review measured the pre-existing two-module
-// order test detects sort removal only 22/30 runs (73%). Five modules and
-// ~200 repeated calls make this reliable instead: each call rebuilds
-// byModule fresh, so its iteration order varies call to call, and an
-// UNSORTED implementation returning already-sorted order on every one of 200
-// independent draws has probability on the order of (1/120)^200. The
-// assertion is sortedness itself, not a fixed slice, so it needs no
-// case-by-case expected value.
+// entry-edge test above is. A two-module version of this test was measured
+// (review) to detect sort removal only some of the time, since a 2-element
+// map's iteration order agrees with sorted order by chance often enough to
+// matter. Five modules and ~200 independently rebuilt calls (byModule is
+// fresh every call) are used instead of a bigger asymptotic claim about the
+// odds - Go's small-map iteration is not a uniform random permutation, and a
+// precise probability here would be a claim about the runtime's internals
+// this test does not need and should not depend on. The assertion is
+// sortedness itself, not a fixed slice, so it needs no case-by-case expected
+// value, and 200 independent chances to disagree is enough margin in
+// practice without pinning exactly how much.
 func TestDirectRootsRootOrderIsAlwaysSorted(t *testing.T) {
 	mods := []model.ModuleID{
 		"example.com/ext-a", "example.com/ext-b", "example.com/ext-c",
