@@ -407,7 +407,7 @@ func TestDirectRootsUnclassifiedModuleNeverBecomesARoot(t *testing.T) {
 // ever builds an F0 map with a false value, so this is a defence for the
 // function's own contract, not a real-graph regression, the same
 // unreachable-today shape TestDirectRootsUnclassifiedModuleNeverBecomesARoot
-// above and reach.go's own TestFirstPartyClosureUnclassifiedModuleIsNotAdmitted
+// above and FirstPartyClosure's own TestFirstPartyClosureUnclassifiedModuleIsNotAdmitted
 // pin for their own admission conditions.
 func TestDirectRootsFalseF0ValueIsNeverATail(t *testing.T) {
 	got := DirectRoots(RootsInput{

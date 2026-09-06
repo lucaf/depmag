@@ -293,7 +293,7 @@ func TestPackageIDPreservesVariantIdentity(t *testing.T) {
 }
 
 // TestTestVariantImportsAreDeduplicated: `go list -deps -test` sets a test
-// variant's Imports to p.Imports++p.TestImports with NO deduplication of
+// variant's Imports to p.TestImports++p.Imports with NO deduplication of
 // its own - measured, `example.com/dp/cmd/app [example.com/dp/cmd/app.test]`'s
 // raw Imports repeats `corp.example/e` when BOTH main.go and the in-package
 // main_test.go import it. §3.1 makes the package graph authoritative and a

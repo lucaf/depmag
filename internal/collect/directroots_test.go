@@ -385,14 +385,15 @@ func TestDirectRootsAssertedVersionedModuleIsNeverARoot(t *testing.T) {
 // already has ---------------------------------------------------------------
 //
 // `go list -deps -test` builds a test variant's Imports as
-// p.Imports++p.TestImports with no deduplication - measured on this
+// p.TestImports++p.Imports with no deduplication - measured on this
 // fixture, `cmd/app [cmd/app.test]`'s raw Imports contains corp.example/e
 // TWICE, because both cmd/app/main.go and the in-package
 // cmd/app/main_test.go import it. §2.6 gives exactly two entry edges here -
 // one per F0 tail (cmd/app and its test variant) - not three. This is what
-// closes MILESTONE-0005 follow-up 5's `--tests=include` coverage gap: it is
-// the only fixture in this file with an external module reachable from a
-// test-aware graph, and the shape that exposed the multiset defect
+// closes the `--tests=include` coverage gap retired from MILESTONE-0005's
+// *Known follow-ups* in this same change: it is the only fixture in this
+// file with an external module reachable from a test-aware graph, and the
+// shape that exposed the multiset defect
 // TestTestVariantImportsAreDeduplicated (collect_test.go) pins at the
 // package/graph level - this test pins the same fact one layer up, at
 // DirectRoots' own output.
