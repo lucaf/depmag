@@ -225,9 +225,9 @@ By Lemma 1 that path contains no entry edge, so it survives the removal of any
 root to `p`. Such a `π` always has at least one edge whose tail is in `F0`:
 its first vertex is a target root, and a target root that reaches an external
 package at all is a matched package owning a module, hence owning a
-*first-party* one — §4.3 defaults a target-owning module to first-party and
-ADR-0002's transition table rejects asserting one external (exit 2) — hence a
-member of `F0` (§2.4). A matched package owning no module is stdlib or
+*first-party* one — §4.3 defaults a target-owning module to first-party, and
+its own transition table rejects asserting one external (exit 2), a rule
+ADR-0002 decided and §4.3 now carries — hence a member of `F0` (§2.4). A matched package owning no module is stdlib or
 `command-line-arguments` (ADR-0003 rule 8) and reaches no external package.
 Let `(u → v)` be the **last** such edge. After it, `π` never visits `F0` again: `π` ends at an
 external package, so a later visit to `F0` would require a later edge with its
@@ -862,8 +862,8 @@ normative update to `spec/depmag_spec.md` — §3.2, §3.4 and §4.8 per the
 appendix, and the `REACH` gloss in §6.2/§7 when those surfaces are written.
 
 All three defects need the same thing to close: this ADR accepted and the
-appendix applied. D7 closes on A2 and A3, D8 on A4, A5 and A6 — A5 because D8's guard works
-only under rule 2 — and D9 on A1; none
+appendix applied. D7 closes on A2 and A3; D8 on A4, A5 and A6, A5 because D8's guard works only
+under rule 2; D9 on A1. None
 closes on acceptance alone, because a defect in the specification is closed by
 the specification changing. Accepting Alternative D instead closes D8 by
 deleting the identity, and leaves D7 needing rules 1 and 5 and D9 needing
