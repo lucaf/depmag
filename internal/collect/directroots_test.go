@@ -17,11 +17,17 @@ import (
 // in this package's doc comment area (below) for why ./cmd/reentry needed no
 // new fixture either.
 
-// rootEdges reads DirectRoots as module -> sorted "from->to" edge strings,
-// for readable assertions. DirectRoots itself already returns edges sorted
-// (internal/reach.DirectRoots's own contract), so no further sorting happens
-// here - preserving whatever order comes back is part of what these tests
-// pin.
+// rootEdges reads DirectRoots as module -> "from->to" edge strings, for
+// readable assertions, preserving whatever order DirectRoots returns rather
+// than re-sorting here. Only TestDirectRootsCollectsEveryEntryEdgeIntoOneModule
+// below asserts more than one edge for a module, and on a real `go list`
+// graph its edges arrive already sorted (Imports is documented sorted), so
+// THIS file's assertions do not by themselves prove DirectRoots' (From, To)
+// sort is applied - a correct answer and an unsorted one coincide here. The
+// sort itself is pinned on constructed graphs, where pre-sort order can be
+// controlled or made map-random, by
+// internal/reach/reach_test.go's TestDirectRootsEntryEdgeOrderIsDeterministic
+// and TestDirectRootsRootOrderIsAlwaysSorted.
 func rootEdges(res *Result) map[string][]string {
 	out := make(map[string][]string, len(res.DirectRoots()))
 	for _, dr := range res.DirectRoots() {

@@ -220,10 +220,14 @@ func edgeStrings(edges []model.Edge) []string {
 // external. The entry edge f -> y must be found even though f is neither
 // "the target" nor a graph root in any sense - it is an ordinary F0 member
 // reached two hops in. This is the constructed-graph counterpart of
-// internal/collect's TestDirectRootsFrontierExtendsThroughReEnteredF0Member:
-// an implementation that walks only from the seed(s) named in a Seeds-like
-// field, rather than scanning every package IN F0, would miss this edge
-// exactly as it would miss cmd/direct -> f -> y on the real fixture.
+// internal/collect's TestDirectRootsFrontierExtendsThroughReEnteredF0Member.
+// Named precisely: RootsInput carries no Seeds-like field for a mutant to
+// walk from instead, so what this test genuinely catches is a GRAPH-DERIVED
+// entry-point heuristic - e.g. treating only "seed" (the one package with no
+// incoming edge within this input) as the traversal's start, rather than
+// scanning every package IN F0 - which would miss g and f's own edges
+// exactly as such a heuristic would miss cmd/direct -> f -> y on the real
+// fixture.
 func TestDirectRootsScansEveryF0MemberNotOnlyTheEntryPoint(t *testing.T) {
 	in := RootsInput{
 		F0: map[model.PackageID]bool{"seed": true, "g": true, "f": true},
@@ -369,5 +373,104 @@ func TestDirectRootsNoExternalEdgesIsNoRoots(t *testing.T) {
 	})
 	if len(got) != 0 {
 		t.Fatalf("DirectRoots = %v, want none", got)
+	}
+}
+
+// TestDirectRootsUnclassifiedModuleNeverBecomesARoot: "p" owns a module - it
+// has an entry in ModuleOf - but that module has no entry in Ownership at
+// all (neither model.External nor model.Local nor model.FirstParty). The
+// admission condition is fail-closed on the CONDITION "== model.External",
+// not on a negation of the other two classes, so an unclassified module must
+// never become a root - the DirectRoots counterpart of reach.go's own
+// TestFirstPartyClosureUnclassifiedModuleIsNotAdmitted. collect.Collect can
+// never actually produce this shape (every module it passes to
+// reach.RootsInput has been classified), so this is a defence for the
+// function's own contract, not a real-graph regression.
+func TestDirectRootsUnclassifiedModuleNeverBecomesARoot(t *testing.T) {
+	got := DirectRoots(RootsInput{
+		F0:        map[model.PackageID]bool{"seed": true},
+		Edges:     map[model.PackageID][]model.PackageID{"seed": {"p"}},
+		ModuleOf:  map[model.PackageID]model.ModuleID{"seed": moduleFP, "p": "example.com/unclassified"},
+		Ownership: firstPartyOnly(moduleFP), // "example.com/unclassified" has no entry
+	})
+	if len(got) != 0 {
+		t.Fatalf("DirectRoots = %v, want none: a package whose module carries "+
+			"no Ownership entry must never become a root", got)
+	}
+}
+
+// TestDirectRootsEntryEdgeOrderIsDeterministic: a SINGLE F0 tail, so map
+// iteration over F0 (a one-element map) cannot influence pre-sort order at
+// all - the heads come from a plain slice, written here in the REVERSE of
+// sorted order. Review measured that the pre-existing multi-tail grouping
+// test only detects removal of DirectRoots' (From, To) sort 8/30 runs (27%),
+// because with two F0 members the pre-sort order is itself map-seeded and
+// sometimes happens to already agree with the sorted answer. This test
+// cannot pass by accident: with one tail and a hand-reversed slice, an
+// unsorted result is never equal to the expected (sorted) one.
+func TestDirectRootsEntryEdgeOrderIsDeterministic(t *testing.T) {
+	in := RootsInput{
+		F0: map[model.PackageID]bool{"seed": true},
+		Edges: map[model.PackageID][]model.PackageID{
+			"seed": {"z", "y", "x"}, // deliberately the reverse of sorted order
+		},
+		ModuleOf: map[model.PackageID]model.ModuleID{
+			"seed": moduleFP, "x": moduleExt, "y": moduleExt, "z": moduleExt,
+		},
+		Ownership: map[model.ModuleID]model.OwnershipClass{
+			moduleFP: model.FirstParty, moduleExt: model.External,
+		},
+	}
+	got := DirectRoots(in)
+	if len(got) != 1 || got[0].Module != moduleExt {
+		t.Fatalf("DirectRoots = %v, want exactly one root, module %s", got, moduleExt)
+	}
+	want := []string{"seed->x", "seed->y", "seed->z"}
+	if !slices.Equal(edgeStrings(got[0].EntryEdges), want) {
+		t.Fatalf("entry edges = %v, want %v (sorted, not the input's reverse order)",
+			edgeStrings(got[0].EntryEdges), want)
+	}
+}
+
+// TestDirectRootsRootOrderIsAlwaysSorted: root order is decided by iterating
+// a map keyed by Module (byModule, inside DirectRoots), so it is ALWAYS
+// map-seeded and cannot be made deterministic by construction the way the
+// entry-edge test above is. Review measured the pre-existing two-module
+// order test detects sort removal only 22/30 runs (73%). Five modules and
+// ~200 repeated calls make this reliable instead: each call rebuilds
+// byModule fresh, so its iteration order varies call to call, and an
+// UNSORTED implementation returning already-sorted order on every one of 200
+// independent draws has probability on the order of (1/120)^200. The
+// assertion is sortedness itself, not a fixed slice, so it needs no
+// case-by-case expected value.
+func TestDirectRootsRootOrderIsAlwaysSorted(t *testing.T) {
+	mods := []model.ModuleID{
+		"example.com/ext-a", "example.com/ext-b", "example.com/ext-c",
+		"example.com/ext-d", "example.com/ext-e",
+	}
+	moduleOf := map[model.PackageID]model.ModuleID{"seed": moduleFP}
+	ownership := map[model.ModuleID]model.OwnershipClass{moduleFP: model.FirstParty}
+	heads := make([]model.PackageID, 0, len(mods))
+	for _, m := range mods {
+		p := model.PackageID(m) // one leaf package per module is enough here
+		heads = append(heads, p)
+		moduleOf[p] = m
+		ownership[m] = model.External
+	}
+	in := RootsInput{
+		F0:        map[model.PackageID]bool{"seed": true},
+		Edges:     map[model.PackageID][]model.PackageID{"seed": heads},
+		ModuleOf:  moduleOf,
+		Ownership: ownership,
+	}
+	for i := 0; i < 200; i++ {
+		got := DirectRoots(in)
+		gotMods := rootModules(got)
+		if len(gotMods) != len(mods) {
+			t.Fatalf("iteration %d: DirectRoots = %v, want %d roots", i, got, len(mods))
+		}
+		if !slices.IsSorted(gotMods) {
+			t.Fatalf("iteration %d: DirectRoots modules = %v, not sorted", i, gotMods)
+		}
 	}
 }

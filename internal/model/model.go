@@ -54,11 +54,16 @@ type Graph struct {
 }
 
 // Edge is one directed package import: From -> To, in the same direction as
-// Graph.Edges (§2.6, §8). It exists as its own type because §2.6's entry
-// edges and §8.1's EntryEdgesRemoved both need to name a specific edge, not
-// merely a package - Graph's own adjacency form (package -> []PackageID)
+// Graph.Edges (§2.6, §8). From is the edge's TAIL (the importing package,
+// e.g. the F0 member in an entry edge) and To is its HEAD (the imported
+// package, e.g. the external package an entry edge crosses into) - the
+// convention §3.4's own proof text and internal/reach use ("the walk begins
+// at the heads of X's entry edges" means it begins at To, not From). Edge
+// exists as its own type because §2.6's entry edges and §8.1's
+// EntryEdgesRemoved both need to name a specific edge, not merely a package -
+// Graph's own adjacency form (package -> []PackageID) is keyed by TAIL and
 // cannot be sliced down to "this one edge" without losing which head it
-// belongs to.
+// pairs with.
 //
 // Not emitted in canonical JSON today: nothing exported yet carries a value
 // of this type at the result's top level (DirectRoot.EntryEdges lives on

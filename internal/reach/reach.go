@@ -191,10 +191,12 @@ type RootsInput struct {
 //
 // The formula is closed over F0 and module(p) alone - it names no notion of
 // "first" or "last" crossing, and needs nothing §13.1 steps 6 or 8 would add
-// (owner sets, R_X, edge-removal impact). DEFECTS.md D7 says this in as many
-// words: step 7 "was never blocked" by the re-entry ambiguity that blocked
-// steps 6 and 8, because an entry edge is decided by F0 membership of the
-// edge's OWN tail, not by any traversal that could re-enter F0.
+// (owner sets, R_X, edge-removal impact). DEFECTS.md D7 records that step 7
+// "was never blocked" by the re-entry ambiguity that blocked steps 6 and 8;
+// ADR-0004 and MILESTONE-0004 follow-up 10 are the sources for WHY step 7 is
+// implemented ahead of step 6 in code despite §13.1 listing 6 first - an
+// entry edge is decided by F0 membership of the edge's OWN tail, not by any
+// traversal (R_X's included) that could re-enter F0.
 //
 // f ranges over every package in F0, not over the target's seeds (matched
 // packages) and not over "the first first-party package on some path". A
@@ -213,17 +215,33 @@ type RootsInput struct {
 // p is external exactly when its module's Ownership is model.External. A
 // package with no entry in ModuleOf owns no module, so it is stdlib or the
 // synthetic command-line-arguments package - never external - and is
-// silently skipped rather than treated as a candidate root, the same
-// fail-closed shape FirstPartyClosure uses for admission. p can never itself
-// be a member of F0: F0 admission requires Ownership == model.FirstParty,
-// which is mutually exclusive with model.External for the same module, so no
-// separate check against F0 membership is needed on p's side.
+// silently skipped rather than treated as a candidate root. The check is
+// fail-CLOSED on the CONDITION - p must be External, exactly, not merely
+// "not first-party" - the same shape FirstPartyClosure's admission uses, but
+// the two fail in OPPOSITE safe directions per §4.1: failing closed on F0
+// admission over-admits nothing and so cannot under-report; failing closed
+// here on a `local` or unclassified p means such a p is correctly never
+// treated as a root - the direction that matters is that a mutant WIDENING
+// this to "p is not first-party" would wrongly admit a `local` head as a
+// root, which TestDirectRootsNoRootsWhenTheOnlyBoundaryIsLocal in
+// internal/collect and TestDirectRootsUnclassifiedModuleNeverBecomesARoot
+// below both catch. p can never itself be a member of F0: F0 admission
+// requires Ownership == model.FirstParty, which is mutually exclusive with
+// model.External for the same module, so no separate check against F0
+// membership is needed on p's side.
 //
 // Entry edges are grouped by owning module and returned one DirectRoot per
 // module that has at least one, each carrying every entry edge into it -
 // never fewer, since §2.6 defines E_X as the whole set, and never a
 // recomputation downstream: this is the one place that set is built, per
-// §2.6's "must be stored explicitly, not recomputed implicitly".
+// §2.6's "must be stored explicitly, not recomputed implicitly". Pinned
+// against under-reporting (one edge silently dropped when two tails, or two
+// heads of one tail, share a module) by
+// TestDirectRootsCollectsEveryEntryEdgeIntoOneModule in internal/collect and
+// TestDirectRootsGroupsMultipleEntryEdgesUnderOneModule below, and against
+// over-reporting (an edge whose tail is OUTSIDE F0 wrongly included because
+// its head's module is already a root) by
+// TestDirectRootsExcludesEdgesFromOutsideF0 in internal/collect.
 //
 // The returned slice, and each DirectRoot's EntryEdges, are sorted for a
 // deterministic result: DirectRoots by Module, EntryEdges by (From, To).
@@ -241,7 +259,20 @@ func DirectRoots(in RootsInput) []model.DirectRoot {
 	}
 
 	byModule := map[model.ModuleID][]model.Edge{}
-	for f := range in.F0 {
+	for f, member := range in.F0 {
+		// Read the VALUE, not merely key presence: F0 is a map[PackageID]bool
+		// used as a set, and FirstPartyClosure's own tests and callers treat
+		// it the same way (e.g. `if f0[s] ...`). A caller that ever wrote
+		// f0[p] = false to mean "not in F0" - rather than deleting the key -
+		// must not silently make p a tail here. Unreachable today (Collect's
+		// only F0 is FirstPartyClosure's own output, which never stores
+		// false), but Result.FirstPartyClosure() hands out that live map
+		// (MILESTONE-0004 follow-up 6), so a future step-6/8 consumer that
+		// mutated it this way would otherwise be a silent correctness bug in
+		// THIS function, not a visible one in the mutator.
+		if !member {
+			continue
+		}
 		for _, p := range in.Edges[f] {
 			mid, isExternal := externalModuleOf(p)
 			if !isExternal {

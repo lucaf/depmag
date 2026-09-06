@@ -277,10 +277,17 @@ func Collect(opt Options) (*Result, error) {
 	// (Nothing moves a module OUT of first-party once it defaulted there: only
 	// a target-owning module defaults to first-party, and asserting one
 	// external is rejected outright, exit 2 - ownership.FindingTargetOwningExternal.)
+	//
+	// Computed once and reused below for step 7 (packageModules and
+	// moduleOwnership are both pure functions of res.Packages/res.Modules,
+	// which classification has already finalised by this point) rather than
+	// rebuilt a second time three statements later.
+	moduleOf := packageModules(res.Packages)
+	ownership := moduleOwnership(res.Modules)
 	res.graph.FirstPartyClosure = reach.FirstPartyClosure(reach.Input{
 		Edges:     res.graph.Edges,
-		ModuleOf:  packageModules(res.Packages),
-		Ownership: moduleOwnership(res.Modules),
+		ModuleOf:  moduleOf,
+		Ownership: ownership,
 		Seeds:     res.MatchedPackages,
 	})
 
@@ -331,15 +338,17 @@ func Collect(opt Options) (*Result, error) {
 	// Step 7 (§13.1): direct roots and their entry edges, derived from F0
 	// alone (§2.5, §2.6). Placed here, right after F0's guard rather than
 	// after steps 6/8 in the §13.1 order, because it does not need them:
-	// entry edges are a closed formula over F0 and module(p), and
-	// MILESTONE-0004 follow-up 10 / DEFECTS.md D7 both record that §13.1's
-	// own ordering (6 before 7) is a defect in the ORDER, not a dependency -
-	// R_X (step 6) is defined ON entry edges, not the reverse.
+	// entry edges are a closed formula over F0 and module(p). DEFECTS.md D7
+	// records that step 7 "was never blocked" by the re-entry ambiguity that
+	// blocked steps 6 and 8; ADR-0004 and MILESTONE-0004 follow-up 10 are the
+	// sources for the ordering defect itself - §13.1 lists step 6 (owner
+	// sets, defined ON entry edges) before step 7, which follow-up 10 already
+	// flagged as a defect in the SPEC'S order, not a real dependency.
 	res.directRoots = reach.DirectRoots(reach.RootsInput{
 		F0:        res.graph.FirstPartyClosure,
 		Edges:     res.graph.Edges,
-		ModuleOf:  packageModules(res.Packages),
-		Ownership: moduleOwnership(res.Modules),
+		ModuleOf:  moduleOf,
+		Ownership: ownership,
 	})
 
 	return res, nil
