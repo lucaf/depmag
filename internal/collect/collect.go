@@ -283,11 +283,11 @@ func Collect(opt Options) (*Result, error) {
 	// which classification has already finalised by this point) rather than
 	// rebuilt a second time three statements later.
 	moduleOf := packageModules(res.Packages)
-	ownership := moduleOwnership(res.Modules)
+	ownershipOf := moduleOwnership(res.Modules) // named to avoid shadowing the ownership package
 	res.graph.FirstPartyClosure = reach.FirstPartyClosure(reach.Input{
 		Edges:     res.graph.Edges,
 		ModuleOf:  moduleOf,
-		Ownership: ownership,
+		Ownership: ownershipOf,
 		Seeds:     res.MatchedPackages,
 	})
 
@@ -348,7 +348,7 @@ func Collect(opt Options) (*Result, error) {
 		F0:        res.graph.FirstPartyClosure,
 		Edges:     res.graph.Edges,
 		ModuleOf:  moduleOf,
-		Ownership: ownership,
+		Ownership: ownershipOf,
 	})
 
 	return res, nil

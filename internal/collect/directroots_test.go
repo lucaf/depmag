@@ -295,6 +295,21 @@ func TestDirectRootsNoRootsWhenTheOnlyBoundaryIsLocal(t *testing.T) {
 // it), owns no matched package, and is a DIFFERENT module from the target
 // (example.com/at/app vs example.com/at/lib) - yet lib's own edge into
 // corp.example/e is exactly as much an entry edge as cmd/v's or cmd/direct's.
+//
+// `cmd/app` ALSO imports corp.example/e directly, so this fixture carries a
+// second load-bearing shape (review finding B6): two DIFFERENT F0 tails
+// (cmd/app and lib) both entering the SAME external package. §2.6 defines
+// E_X as a set of edges, not of heads; an implementation that records only
+// the first edge into each external PACKAGE - dropping cmd/app -> e or
+// lib -> e, whichever it visits second - would still compute the right
+// SET of root modules and the right SET of heads, and would be caught by no
+// other fixture in this package, since vendorplain's two entry edges (B1)
+// share one tail and localboundary's (B1 over-reporting) has only one
+// F0-side edge into e. B6's escalation is why this matters beyond coverage:
+// §3.4's last-crossing disjointness proof takes THE edge whose tail is the
+// path's last F0 member, and head-deduping can discard exactly that edge,
+// which is what the last-crossing argument does not allow for - it assumes
+// E_X is complete as a SET of edges, not a set of reachable heads.
 func TestDirectRootsTailOutsideTargetModuleByAssertion(t *testing.T) {
 	res := collectFixture(t, "assertedtail/app", Options{Patterns: []string{"./cmd/app"}})
 
@@ -308,6 +323,9 @@ func TestDirectRootsTailOutsideTargetModuleByAssertion(t *testing.T) {
 	}
 
 	assertDirectRoots(t, res, map[string][]string{
-		"corp.example/e": {"example.com/at/lib->corp.example/e"},
+		"corp.example/e": {
+			"example.com/at/app/cmd/app->corp.example/e",
+			"example.com/at/lib->corp.example/e",
+		},
 	})
 }

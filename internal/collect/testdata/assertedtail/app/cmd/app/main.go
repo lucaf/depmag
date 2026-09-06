@@ -1,5 +1,8 @@
 package main
 
-import "example.com/at/lib"
+import (
+	"corp.example/e"
+	"example.com/at/lib"
+)
 
-func main() { lib.G() }
+func main() { e.F(); lib.G() }

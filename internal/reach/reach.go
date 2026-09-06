@@ -1,7 +1,8 @@
 // Package reach implements the graph-reachability algorithms of spec
-// §2.4-§3.7: the first-party closure now, and - in later implementation
-// steps (§13.1: owner sets, direct roots, entry edges, edge-removal impact)
-// - the analyses that are computed relative to it.
+// §2.4-§3.7: the first-party closure and direct-root/entry-edge derivation
+// now (§13.1 steps 5 and 7), and - in later implementation steps (§13.1:
+// owner sets, edge-removal impact) - the analyses that are computed relative
+// to them.
 //
 // It is separate from internal/collect, whose own package doc states two
 // things: it "builds a canonical, target-scoped package graph", and it "is
@@ -232,16 +233,22 @@ type RootsInput struct {
 //
 // Entry edges are grouped by owning module and returned one DirectRoot per
 // module that has at least one, each carrying every entry edge into it -
-// never fewer, since §2.6 defines E_X as the whole set, and never a
-// recomputation downstream: this is the one place that set is built, per
-// §2.6's "must be stored explicitly, not recomputed implicitly". Pinned
-// against under-reporting (one edge silently dropped when two tails, or two
-// heads of one tail, share a module) by
-// TestDirectRootsCollectsEveryEntryEdgeIntoOneModule in internal/collect and
-// TestDirectRootsGroupsMultipleEntryEdgesUnderOneModule below, and against
-// over-reporting (an edge whose tail is OUTSIDE F0 wrongly included because
-// its head's module is already a root) by
-// TestDirectRootsExcludesEdgesFromOutsideF0 in internal/collect.
+// never fewer, since §2.6 defines E_X as a SET OF EDGES, not a set of heads
+// or a set of (module, tail) pairs, and never a recomputation downstream:
+// this is the one place that set is built, per §2.6's "must be stored
+// explicitly, not recomputed implicitly". Pinned against under-reporting in
+// three distinct shapes, each caught by exactly one of them and none by the
+// others (measured): two heads sharing one tail
+// (TestDirectRootsCollectsEveryEntryEdgeIntoOneModule /
+// TestDirectRootsGroupsMultipleEntryEdgesUnderOneModule, one tail, two
+// heads, one module), two tails sharing one head
+// (TestDirectRootsTailOutsideTargetModuleByAssertion's assertedtail fixture:
+// cmd/app and lib both import corp.example/e directly - a dedup keyed on the
+// HEAD package would collapse this to one edge and still compute the right
+// root MODULE, which is why a module-level or head-only test cannot catch
+// it), and an edge whose tail is OUTSIDE F0 wrongly included because its
+// head's module is already a root
+// (TestDirectRootsExcludesEdgesFromOutsideF0 in internal/collect).
 //
 // The returned slice, and each DirectRoot's EntryEdges, are sorted for a
 // deterministic result: DirectRoots by Module, EntryEdges by (From, To).
