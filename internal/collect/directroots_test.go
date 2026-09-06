@@ -145,9 +145,11 @@ func TestDirectRootsFrontierExtendsThroughReEnteredF0Member(t *testing.T) {
 // here f is first-party because it shares the target's own module
 // (example.com/re) rather than by a separate assertion. That difference is
 // immaterial to §2.4/§2.5/§2.6, which classify by Ownership alone and name no
-// mechanism for how a module came to be first-party - and MILESTONE-0004's
-// own follow-up 4 already treats a same-module first-party edge as
-// interchangeable with an asserted one for exactly this reason.
+// mechanism for how a module came to be first-party. MILESTONE-0004 follow-up
+// 4 makes the general point this relies on, of a different pair of cases
+// ("a first-party edge between two target-owning modules"): "admission is
+// class-only", so what decided a module's Ownership does not change how §2.4
+// or §2.6 treat it once decided.
 //
 // Concretely, this catches an implementation using §2.5's OTHER named-wrong
 // rule: "any external module imported by any first-party package" instead of
@@ -179,4 +181,133 @@ func TestDirectRootsFrontierRootFixtureExcludesReEnteredModule(t *testing.T) {
 	// assertion. assertDirectRoots' exact-count check enforces it; the
 	// weaker rule this test exists to catch is described above, not merely
 	// asserted against.
+}
+
+// --- Real-graph coverage: E_X is the WHOLE set of qualifying edges, not one
+// edge per (module, tail) --------------------------------------------------
+//
+// vendorplain/./cmd/v is the only fixture in this package where a single
+// package imports TWO packages of the SAME external module directly:
+// cmd/v -> corp.example/auth and cmd/v -> corp.example/auth/jwt. §2.6 defines
+// E_X as a set-builder expression over every qualifying edge; an
+// implementation that keeps only one entry edge per (module, tail) - a
+// dedup that looks harmless, since it never changes which MODULES are roots
+// - would silently drop jwt's edge here, and no other fixture in this
+// package would notice: every other real-graph entry edge in this file has a
+// tail that reaches its module through exactly one package.
+func TestDirectRootsCollectsEveryEntryEdgeIntoOneModule(t *testing.T) {
+	res := collectFixture(t, "vendorplain", Options{Patterns: []string{"./cmd/v"}})
+
+	for _, want := range []string{"corp.example/auth", "corp.example/auth/jwt"} {
+		if !paths(res)[want] {
+			t.Fatalf("fixture broken: %q must be reachable under ./cmd/v "+
+				"for this test's assertions to mean anything", want)
+		}
+	}
+
+	assertDirectRoots(t, res, map[string][]string{
+		"corp.example/auth": {
+			"example.com/vend/cmd/v->corp.example/auth",
+			"example.com/vend/cmd/v->corp.example/auth/jwt",
+		},
+	})
+}
+
+// --- Real-graph coverage: an edge whose TAIL is outside F0 is never an
+// entry edge, even into a module some other edge already made a root -------
+//
+// testdata/localboundary is ADR-0004's "Required fixtures" F1 geometry
+// (localthrough's local-member-imports-back-into-external shape, plus one
+// vendored external module reachable from BOTH the target and the local
+// member, vendor/ at the workspace root as wsvendor requires): `cmd/app`
+// imports `corp.example/e` directly AND imports the local workspace member
+// `tools`, which ALSO imports `e`. `tools` is `local` (owns no matched
+// package, no assertion) and is never admitted to F0, so its edge into `e`
+// must not appear, however tempting "e is already a root, so count every
+// edge into any of its packages" is as an implementation shortcut - §2.6 is
+// explicit: "Edges into X originating outside F0 are not entry edges."
+//
+// ADR-0004's own text about this geometry - "Today, before step 6: nothing.
+// It would be a legal-graph check only" - predates step 7 and is now stale;
+// see MILESTONE-0005 for the correction. The Accepted ADR itself is not
+// edited here (§13.1/ADR text is not this fixture's to change), only the
+// staleness is recorded.
+func TestDirectRootsExcludesEdgesFromOutsideF0(t *testing.T) {
+	res := collectFixture(t, "localboundary/app", Options{Patterns: []string{"./cmd/app"}})
+
+	for _, want := range []string{
+		"example.com/lb/app/cmd/app", "example.com/lb/tools", "corp.example/e",
+	} {
+		if !paths(res)[want] {
+			t.Fatalf("fixture broken: %q must be reachable under ./cmd/app "+
+				"for this test's assertions to mean anything", want)
+		}
+	}
+
+	assertDirectRoots(t, res, map[string][]string{
+		"corp.example/e": {"example.com/lb/app/cmd/app->corp.example/e"},
+	})
+	// tools -> e is reachable (guarded above) and deliberately absent: tools
+	// is never in F0 (it is `local`), so its edge into e is not an entry
+	// edge under §2.6, regardless of e already being a root through cmd/app's
+	// own edge.
+}
+
+// --- Real-graph coverage: a `local` head is never an entry edge, on a graph
+// with no external module at all --------------------------------------------
+//
+// Every OTHER real-graph fixture in this package that reaches a `local`
+// package from F0 also reaches at least one EXTERNAL one, so a head test
+// widened from "== model.External" to "!= model.FirstParty" - which would
+// wrongly admit a `local` head too - produces no root distinguishable from
+// the correct ones anywhere else in this file: it merely adds an extra,
+// unasserted one. localthrough/./cmd/app has no external module anywhere in
+// its graph; its only edge leaving F0 (cmd/app -> tools) is into a `local`
+// module. Correct: zero direct roots. Under the widened head test, `tools`
+// would wrongly become one.
+func TestDirectRootsNoRootsWhenTheOnlyBoundaryIsLocal(t *testing.T) {
+	res := collectFixture(t, "localthrough/app", Options{Patterns: []string{"./cmd/app"}})
+
+	if !paths(res)["example.com/lt/tools"] {
+		t.Fatal("fixture broken: example.com/lt/tools must be reachable under " +
+			"./cmd/app for this test's assertion to mean anything")
+	}
+
+	assertDirectRoots(t, res, nil)
+}
+
+// --- Real-graph coverage: an entry-edge tail outside the target's own
+// module, first-party BY ASSERTION rather than by owning a matched package --
+//
+// Every OTHER entry-edge tail in every real-graph test in this package is in
+// the TARGET'S OWN module: example.com/vend/cmd/v, example.com/re/cmd/direct,
+// example.com/re/cmd/reentry, example.com/re/f, example.com/lb/app/cmd/app -
+// all under the target's own module path. So "a tail must be an F0 member
+// that also owns a matched package, or shares the target's module" -
+// §2.4's second named-wrong SEEDING ("the target's module"), transposed one
+// step downstream to entry-edge derivation - passes every other test in this
+// file, because nothing here distinguishes "f is in F0" from the narrower
+// "f is in F0 and is target-owned".
+//
+// testdata/assertedtail separates them: `lib` is first-party PURELY by
+// `.depmag.json` assertion (MILESTONE-0004 follow-up 4: "admission is
+// class-only" - what decided lib's Ownership does not change how §2.6 reads
+// it), owns no matched package, and is a DIFFERENT module from the target
+// (example.com/at/app vs example.com/at/lib) - yet lib's own edge into
+// corp.example/e is exactly as much an entry edge as cmd/v's or cmd/direct's.
+func TestDirectRootsTailOutsideTargetModuleByAssertion(t *testing.T) {
+	res := collectFixture(t, "assertedtail/app", Options{Patterns: []string{"./cmd/app"}})
+
+	for _, want := range []string{
+		"example.com/at/app/cmd/app", "example.com/at/lib", "corp.example/e",
+	} {
+		if !paths(res)[want] {
+			t.Fatalf("fixture broken: %q must be reachable under ./cmd/app "+
+				"for this test's assertions to mean anything", want)
+		}
+	}
+
+	assertDirectRoots(t, res, map[string][]string{
+		"corp.example/e": {"example.com/at/lib->corp.example/e"},
+	})
 }
