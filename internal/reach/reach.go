@@ -206,8 +206,8 @@ type RootsInput struct {
 // ./cmd/direct target - and that package's OWN outgoing edges must still be
 // scanned: f -> corp.example/y is an entry edge into corp.example/y precisely
 // because f is independently a member of F0, regardless of how the walk that
-// built F0 reached it (reach_test.go's own FirstPartyClosure doc comment
-// works through this graph in full). Scanning only the seeds' own edges - the
+// built F0 reached it (FirstPartyClosure's own doc comment, above, works
+// through this graph in full). Scanning only the seeds' own edges - the
 // way to get this wrong that happens to pass on a target with no re-entry -
 // would miss that edge and under-report corp.example/y as a direct root; see
 // this measured by name in internal/collect's acceptance fixture for this
@@ -218,37 +218,27 @@ type RootsInput struct {
 // synthetic command-line-arguments package - never external - and is
 // silently skipped rather than treated as a candidate root. The check is
 // fail-CLOSED on the CONDITION - p must be External, exactly, not merely
-// "not first-party" - the same shape FirstPartyClosure's admission uses, but
-// the two fail in OPPOSITE safe directions per §4.1: failing closed on F0
-// admission over-admits nothing and so cannot under-report; failing closed
-// here on a `local` or unclassified p means such a p is correctly never
-// treated as a root - the direction that matters is that a mutant WIDENING
-// this to "p is not first-party" would wrongly admit a `local` head as a
-// root, which TestDirectRootsNoRootsWhenTheOnlyBoundaryIsLocal in
-// internal/collect and TestDirectRootsUnclassifiedModuleNeverBecomesARoot
-// below both catch. p can never itself be a member of F0: F0 admission
-// requires Ownership == model.FirstParty, which is mutually exclusive with
+// "not first-party" - the same shape FirstPartyClosure's admission uses. A
+// mutant widening this to "p is not first-party" would wrongly admit a
+// `local` head as a root, which §4.4/§4.8 would then need to report as an
+// unresolved boundary rather than a root - see internal/collect's and
+// internal/reach's own tests for DirectRoots for what is currently pinned
+// against it. p can never itself be a member of F0: F0 admission requires
+// Ownership == model.FirstParty, which is mutually exclusive with
 // model.External for the same module, so no separate check against F0
 // membership is needed on p's side.
 //
 // Entry edges are grouped by owning module and returned one DirectRoot per
 // module that has at least one, each carrying every entry edge into it -
-// never fewer, since §2.6 defines E_X as a SET OF EDGES, not a set of heads
-// or a set of (module, tail) pairs, and never a recomputation downstream:
-// this is the one place that set is built, per §2.6's "must be stored
-// explicitly, not recomputed implicitly". Pinned against under-reporting in
-// three distinct shapes, each caught by exactly one of them and none by the
-// others (measured): two heads sharing one tail
-// (TestDirectRootsCollectsEveryEntryEdgeIntoOneModule /
-// TestDirectRootsGroupsMultipleEntryEdgesUnderOneModule, one tail, two
-// heads, one module), two tails sharing one head
-// (TestDirectRootsTailOutsideTargetModuleByAssertion's assertedtail fixture:
-// cmd/app and lib both import corp.example/e directly - a dedup keyed on the
-// HEAD package would collapse this to one edge and still compute the right
-// root MODULE, which is why a module-level or head-only test cannot catch
-// it), and an edge whose tail is OUTSIDE F0 wrongly included because its
-// head's module is already a root
-// (TestDirectRootsExcludesEdgesFromOutsideF0 in internal/collect).
+// never fewer, since §2.6 defines E_X as a SET OF EDGES, not a set of heads,
+// a set of (module, tail) pairs, or a set of root modules - and never a
+// recomputation downstream: this is the one place that set is built, per
+// §2.6's "must be stored explicitly, not recomputed implicitly". Under- and
+// over-reporting of this set are both exercised by tests in
+// internal/collect and internal/reach; MILESTONE-0005's verification table
+// is the one place that records which test catches which mutation - kept
+// there rather than restated here, where a table drifts visibly on its next
+// edit and a doc comment does not.
 //
 // The returned slice, and each DirectRoot's EntryEdges, are sorted for a
 // deterministic result: DirectRoots by Module, EntryEdges by (From, To).
