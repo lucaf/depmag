@@ -106,26 +106,80 @@ by name.
 Eight wrong implementations were each built, run and confirmed to fail; every
 mutation was reverted byte-identical and re-verified.
 
-| Wrong implementation | Caught by |
-|---|---|
-| Seed from every first-party package | `reentry`, and several others |
-| Seed from every package of the seeds' modules | `reentry`, and several others |
-| Walk *through* a `local` head without admitting it | `localthrough` — **only** |
-| Admit a first-party head but expand only the seeds' own modules | `versioned` chain — **only** |
-| Fail *open* on an unclassified module | `reach` unit test — **only** |
-| Reverse edge direction | 5 tests |
-| Admit a moduleless head | 4 tests |
-| Push every visited node, filter at admission | the `reach` cycle test, and real-graph tests too |
+**Re-measured 2026-09-06** on `candidate/f0-spec-repair` at `f183ce4`, because
+nothing in this repository reproduced the table and a record nobody has
+re-run is a claim, not a measurement. Each mutant replaces the body of
+`FirstPartyClosure` in `internal/reach/reach.go` and nothing else; after each
+run the file was rewritten from the original bytes and the restore checked
+with `git diff --exit-code -- internal/reach/reach.go`, which returned clean
+all eleven times. Command for every row:
 
-The load-bearing rows are the three marked **only**: each is pinned by exactly
-one test, and weakening any of them reopens a hole a review already found once.
-All three were reproduced independently at review. Row 4's label is the
-mutant that was pinned: spelled more bluntly as "never expand anything", it
-also fails the `reach` cycle test, so the exclusivity is the label's, not just
-the row's. The counts in the other rows
-are not exact — how many tests a mutant fails depends on how the mutant is
-spelled, and two reviewers measured different numbers for the same description
-— so read those rows as "caught, broadly" rather than as a measurement.
+```text
+go test ./... -timeout 90s
+```
+
+Failing tests are named exactly as `--- FAIL:` reports them, with the
+`TestFirstPartyClosure` prefix dropped for width. `[r]` marks a test in
+`internal/reach/reach_test.go`; the rest are real-graph tests in
+`internal/collect/firstparty_test.go`.
+
+| Wrong implementation | Tests failed (measured) |
+|---|---|
+| Seed from every first-party package | 6 — `EmptySeedsIsEmptyF0`[r], `ModulelessSeedIsDropped`[r], `CycleThroughAnExternalNodeStaysExcluded`[r], `StopsAtExternalEvenWhenItReenters`, `DoesNotAdmitAPackageOnlyReachableThroughALocalHead`, `IncludeModeAddsTestVariantsAndStopsAtSibling` |
+| Seed from every package of the seeds' modules | 4 — `CycleThroughAnExternalNodeStaysExcluded`[r], `StopsAtExternalEvenWhenItReenters`, `DoesNotAdmitAPackageOnlyReachableThroughALocalHead`, `IncludeModeAddsTestVariantsAndStopsAtSibling` |
+| Walk *through* a `local` head without admitting it | 1 — `DoesNotAdmitAPackageOnlyReachableThroughALocalHead` (`localthrough`) — **only, for this spelling** |
+| Admit a first-party head but expand only the seeds' own modules | 1 — `AdmitsAndExpandsAnAssertedFirstPartyHead` (`versioned` chain) — **only, for this spelling** |
+| Fail *open* on an unclassified module | 1 — `UnclassifiedModuleIsNotAdmitted`[r] — **only, for this spelling** |
+| Reverse edge direction | 5 — `Baseline`, `StopsAtExternalEvenWhenItReenters`, `StopsAtLocalWorkspaceMember`, `AdmitsAndExpandsAnAssertedFirstPartyHead`, `IncludeModeAddsTestVariantsAndStopsAtSibling` |
+| Admit a moduleless head | 4 — `Baseline`, `ExcludesAModulelessSeed`, `ModulelessSeedIsDropped`[r], `IncludeModeAddsTestVariantsAndStopsAtSibling` |
+| Push every visited node, filter at admission | 3 — `CycleThroughAnExternalNodeStaysExcluded`[r], `StopsAtExternalEvenWhenItReenters`, `DoesNotAdmitAPackageOnlyReachableThroughALocalHead` |
+
+### Exclusivity belongs to the spelling, on all three "only" rows
+
+The three rows marked **only** are the load-bearing ones: each is pinned by
+exactly one test, and weakening any of them reopens a hole a review already
+found once. This record previously carried that caveat on row 4 alone. It
+belongs on all three, because measurement shows the same thing happens to
+rows 3 and 5 — a blunter spelling of the *same English description* fails
+more tests, so the exclusivity is a property of the mutant that was written,
+not of the described defect.
+
+| Row | Spelling measured as exclusive | Blunter spelling of the same description | Result |
+|---|---|---|---|
+| 3 | walk through a head whose class is exactly `local`, with a separate `walked` set so traversal still terminates | walk through **any** non-admitted head | 3 tests — adds `CycleThroughAnExternalNodeStaysExcluded`[r] and `StopsAtExternalEvenWhenItReenters` |
+| 4 | admit the first-party head, push it only when its module is one of the seeds' own | never expand anything | 2 tests — adds `TerminatesOnACycle`[r] |
+| 5 | `c != External && c != Local`, keeping the `ok &&` module-presence guard | drop the presence guard too: `c := in.Ownership[in.ModuleOf[id]]` | 5 tests — adds `Baseline`, `ExcludesAModulelessSeed`, `ModulelessSeedIsDropped`[r], `IncludeModeAddsTestVariantsAndStopsAtSibling` |
+
+Row 5's blunter spelling is a different defect wearing the same description:
+dropping the presence guard admits moduleless packages as well, which is the
+"admit a moduleless head" row. That it fails four extra tests says nothing
+about whether *failing open on an unclassified module* is pinned anywhere but
+the `reach` unit test — and measured, it is not.
+
+### One row disagrees with the previous table
+
+Row 8 previously read "the `reach` cycle test, and real-graph tests too".
+`reach_test.go` has **two** cycle tests, and the naming picks out the wrong
+one: measured, `TerminatesOnACycle` **passes** under this mutant and
+`CycleThroughAnExternalNodeStaysExcluded` fails. The mutant also terminates —
+it does not hang, despite "push every visited node" suggesting a termination
+failure — because the pushed non-first-party node's own edges lead back to a
+package already in `F0`. Its failure is a membership failure: a first-party
+package reachable only through a non-first-party head gets admitted. That is
+the same defect row 3's blunter spelling exhibits, which is why the two rows
+share two of their three failing tests.
+
+Every other row's measurement agrees with the previous table, including the
+two bare counts (rows 6 and 7, measured at exactly 5 and 4) and row 4's
+existing disclosure about "never expand anything" also failing the reach cycle
+test — confirmed, and it is `TerminatesOnACycle`.
+
+The counts remain spelling-dependent in the sense the original caveat gave:
+how many tests a mutant fails depends on how the mutant is written, and the
+spellings above are the ones measured here, not necessarily the ones measured
+when this record was first written. What the re-measurement establishes is
+that each described defect **is** caught, and which single test catches each
+of the three load-bearing ones.
 
 ```text
 make check:  OK

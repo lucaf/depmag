@@ -289,11 +289,153 @@ unblocked for that reason and is implemented; step 7 (entry-edge derivation) is
 likewise unaffected. **Steps 6 and 8 are blocked**, since owner sets and
 edge-removal impact are both defined on `R_X`.
 
+**A confirmed consequence, and the right way to file it.** On the same graph,
+`f ∈ F0` — pinned by `TestFirstPartyClosureStopsAtExternalEvenWhenItReenters`
+in `internal/collect/firstparty_test.go`. So by §2.6's formula
+`E_X = { (f → p) : f ∈ F0, p external, module(p) = X }`, the edge
+`f → corp.example/y` **is** an entry edge and `corp.example/y` **is** a direct
+root for `./cmd/direct`. The quoted sentence says a re-entry produces no
+further entry edges; here one does.
+
+This is **false supporting prose inside a proof, not a rule contradicting
+§2.6.** §2.6's definition is closed — a formula over `F0` and `module(p)`,
+naming no notion of crossing — nothing downstream consumes the sentence, and
+an implementer following `GOVERNANCE.md`'s authority order reaches the right
+answer from §2.4 and §2.6 alone. An earlier draft of this analysis called the
+sentence an operative rule in conflict with §2.6; review refuted that framing
+and it must not be reintroduced. Overstating it as a rule invites a repair
+that changes §2.6, which is not what is wrong: the definition is right and
+the proof around it is wrong.
+
+**A third reading of `R_X`, which the table above does not name.** Between
+plain reachability and stopping at `F0` sits *stop at any first-party
+package*. The two are indistinguishable under `./cmd/direct`, because there
+every first-party package in the chain is in `F0`. They separate under
+`./cmd/reentry` on the same fixture, where `F0 = {cmd/reentry}` and `f` is
+first-party but outside `F0`:
+
+| | stopping at `F0` | stopping at any first-party package |
+|---|---|---|
+| `R_x` | `{x, y, z}` — walks `x → f → y → z` | `{x}` — halts at `f` |
+| `owners(y)`, `owners(z)` | `{x}` both | ∅ both |
+
+The third reading makes `corp.example/y` and `corp.example/z` ownerless and
+`ownership_complete` false, on a fixture that contains no `local` module at
+all. That contradicts §4.8's own gloss on the word — *"every path to it
+leaves `F0` through an unresolved `local` module"* — since every path to `y`
+here leaves `F0` through the external root `corp.example/x`. Recorded so the
+decision is taken against three readings rather than two.
+
 **Fix has two parts.** Replace §3.4's first-crossing proof with the
 last-crossing argument, and decide `R_X`'s traversal on re-entry through a
-Proposed ADR the owner accepts. Filing this resolves neither; per
-`GOVERNANCE.md` a defect record carries the question, it does not answer it.
+Proposed ADR the owner accepts. Both are carried by **ADR-0004** (Proposed),
+together with D8 and D9, because the traversal rule and the identity's guard
+cannot be decided separately. Filing this resolves neither; per
+`GOVERNANCE.md` a defect record carries the question, it does not answer it,
+and a Proposed ADR is not an accepted one.
 
+
+### D8 — The §3.4 identity fails through an unresolved `local` module while `ownership_complete` is true
+
+Distinct from D7, and **not fixed by resolving it**: the graph below contains
+no re-entry into `F0` anywhere, so it fails identically under both readings of
+`R_X` that D7 leaves open, and under the third reading D7 now also records.
+
+Reproduced by hand from §2.4, §2.6, §3.2, §3.4 and §4.8. Abstract graph, not a
+fixture — see *Fixture* below for what a fixture could and could not add.
+
+```text
+app -> x      app first-party and a matched package; x external, module X
+app -> l      l local, ownership not established
+x   -> e      e external
+l   -> e
+```
+
+- `F0 = {app}`. §2.4 stops at `x` (external) and at `l` (unresolved `local`).
+- Entry edges: `app -> x` only. `app -> l` is not one, because `l` is not
+  external (§2.6). Direct roots: `{X}`.
+- `before = {app, x, l, e}`; distinct external packages = `{x, e}` = **2**.
+- Cutting `E_X = {app -> x}` (§3.2): `after = {app, l, e}` — `e` survives
+  through `app -> l -> e`. So `L_X = {x}` and `Σ|L_X| = 1`.
+- `R_X = {x, e}`, so `owners(x) = owners(e) = {X}`. No reachable external
+  package is ownerless, so by §4.8's definition `ownership_complete == true`,
+  and by §4.8's Rules the §3.4 identity **is** checked in this state.
+- Identity: `2 − 1 = 1` against **0** packages of ownership cardinality ≥ 2.
+  **Fails.**
+
+§4.8 already describes the phenomenon, one paragraph above the rule that
+misses it: *"a package may be reachable both through a root and through
+`F0 -> L -> E`. It has an owner, yet a path exists that no root controls."*
+§3.4's own escape clause is also literally true here — *"an unresolved `local`
+module sits on the frontier"* — but §4.8 replaces that informal condition with
+the owner-set one and calls the informal version wrong. This graph sits in the
+gap between the two conditions.
+
+**The obvious guard is not sufficient on its own.** Adding *"and every
+`S_X^local` is empty"* does catch this graph: `S_X = R_X ∩ after = {e}`, no
+other root exists so `S_X^root = ∅`, and `S_X^local = {e}`. But it catches it
+only if §4.8's `Reachable( ⋃_{Y ≠ X} E_Y )` uses the same frontier-stopping
+traversal as `R_X`. §4.8 does not say which it means, and §3.2 uses
+"Reachable" for plain graph reachability — so the mixed reading is the natural
+one, and it fails:
+
+```text
+app -> f, app -> a, app -> b, a -> p, b -> f, f -> l, l -> p
+app, f first-party (app matched)  =>  F0 = {app, f}
+l local;  a, b, p external in modules A, B, P
+```
+
+Entry edges `app -> a`, `app -> b`; `f -> l` is local and is not one. Roots
+`{A, B}`. Under frontier-stopping `R_X`: `R_A = {a, p}`, `R_B = {b}` (the walk
+from `b` halts at `f ∈ F0`), so `owners(p) = {A}` and nothing has cardinality
+≥ 2. `L_A = {a}`, `L_B = {b}`. Identity: `3 − 2 = 1` against **0** — fails.
+And the guard does not fire: `S_A = {p}`, while *plain* `Reachable(E_B)` is
+`{b, f, l, p}`, which contains `p`, so `S_A^root = {p}` and `S_A^local = ∅`.
+Under a frontier-stopping `Reachable` the same figures give `S_A^root = ∅` and
+`S_A^local = {p}`, and the guard does fire. The two readings of one word decide
+whether the guard works.
+
+**Severity.** An implementation of §13.1 step 8 that asserts the identity under
+§4.8's stated guard would abort on a legal graph. Steps 6–8 are unbuilt, so
+nothing is wrong in the product today; this is a defect in the specification.
+
+**Fixture.** Specified, not built — and it would pin nothing yet. See ADR-0004's
+*Required fixtures*.
+
+**Route.** ADR-0004 (Proposed) carries the decision, with D7 and D9.
+
+### D9 — §3.2's "target roots" is used and never defined
+
+§3.2 computes:
+
+```text
+before = Reachable(target roots, G)
+after  = Reachable(target roots, G')
+```
+
+Measured — `grep -n "target roots" spec/depmag_spec.md` returns lines 370 and
+372 and nothing else — the term occurs only inside that one block and is
+defined in no section. Every `LOST` figure is computed against it, and so is
+every `L_X`, `S_X`, and the §3.4 identity.
+
+Two things depend on it:
+
+- what `before` and `after` denote at all, hence every impact number;
+- §3.4's disjointness under the last-crossing argument (D7): the splice
+  replaces a path's prefix with a first-party-only path from an `F0` seed, and
+  that spliced walk is a path in `Reachable(target roots, ·)` only if `F0`'s
+  seeds are a subset of the target roots. The theorem needs that subset
+  relation stated.
+
+It is almost certainly the matched packages (§8, ADR-0003) — the same set §2.4
+seeds `F0` from, which would make the subset relation an identity — but the
+spec does not say so, and the word "roots" is used elsewhere in the same
+chapter for **direct roots** (§2.5), which these are not.
+
+**Severity.** Latent. No code computes `before` or `after` yet, so no measured
+figure is affected. It becomes load-bearing at §13.1 step 8.
+
+**Route.** ADR-0004 (Proposed) proposes the definition and the subset statement.
 
 ## Fixed
 

@@ -416,8 +416,17 @@ func TestFirstPartyClosureOnlyModeMembershipMatchesInclude(t *testing.T) {
 // main.go and sib/lib.go both import nothing, so there is no edge between the
 // two modules' packages here - this fixture pins that the SEED SET is the
 // union across patterns/modules, not that traversal crosses between two
-// target-owning modules over a first-party edge (no fixture in this file
-// exercises that; every first-party edge here stays within one module).
+// target-owning modules over a first-party edge.
+//
+// No fixture in this file joins two TARGET-OWNING modules over a first-party
+// edge. Cross-module first-party edges DO exist here, and are traversed: this
+// file asserts two of them, and each has exactly one target-owning end -
+// versioned's example.com/vend/cmd/v -> corp.example/auth (B4; the far module
+// is first-party by assertion, not by target ownership) and classified's
+// example.com/cl/app/cmd/app -> example.com/cl/sibling (B5, same). An earlier
+// version of this comment claimed every first-party edge here stays within one
+// module, which those two edges contradict. MILESTONE-0004 follow-up 4 tracks
+// the remaining gap - both ends target-owning - and names the same two edges.
 // Named for what it pins: the seed union, not cross-module traversal.
 func TestFirstPartyClosureSeedsFromBothMatchedModules(t *testing.T) {
 	res := collectFixture(t, "workoutside/app", Options{
