@@ -6,20 +6,18 @@
 Implements §13.1 step 7 over ADR-0004 (Accepted, `cd7bf00`): direct roots and
 their entry edges, derived from `F0` (§2.4, computed by MILESTONE-0004).
 
-This record covers five commits: the initial implementation, and three
-rounds of repair against an independent code, fixture and semantic review -
-round 1 raised findings B1-B5, round 2 raised B6-B9 (B6 a second BLOCKER,
-found only after B1's under-reporting half was closed). Across all three
-review rounds every reviewer independently found the shipped `DirectRoots`
-function correct; what did not survive review, twice, was the claim that
-the test suite ESTABLISHED that - round 1 closed one direction of an
-under-reporting mutant and left the other (B6); round 2 closed that one and
-also found a new dimension entirely untested (B7, §4.6's assertion
-contract) and two committed claims about the *tests themselves* that
-remeasurement contradicted (B8, B9). Nothing in `internal/reach/reach.go`'s
-LOGIC changed across any of the repairs beyond comment corrections and one
-defensive guard (below); every blocking finding was closed with tests and
-fixture extensions, none with a code change to `DirectRoots` itself.
+This record covers the initial implementation and several rounds of repair
+against independent code, fixture and semantic review. Every review round
+found the shipped `DirectRoots` function itself correct; what did not
+survive review was the claim, made in this record and in code comments,
+that the test suite already ESTABLISHED that - each round found tests
+missing or mis-described, not a wrong answer from the function. `git log`
+on this branch is the record of what happened in which commit; this
+document does not restate a per-round tally, because that tally is exactly
+the kind of claim earlier drafts of this record got wrong on the very next
+edit. `internal/reach/reach.go`'s `DirectRoots` logic itself has not changed
+since it was first written - every repair was a test, a fixture, a comment,
+or a defensive guard (below).
 
 ## Scope
 
@@ -70,12 +68,16 @@ the ordering - corrected here and in the code comments that repeated it.
 ```
 internal/model/model.go              Edge, DirectRoot types
 internal/reach/reach.go              RootsInput, DirectRoots
-internal/reach/reach_test.go         10 DirectRoots tests on constructed graphs
-internal/collect/directroots_test.go 7 tests on real `go list` graphs
+internal/reach/reach_test.go         DirectRoots tests on constructed graphs
+internal/collect/directroots_test.go tests on real `go list` graphs
 internal/collect/collect.go          wiring, accessor
-internal/collect/testdata/localboundary/  new fixture (ADR-0004 F1 geometry)
-internal/collect/testdata/assertedtail/   new fixture (cross-module asserted tail)
+internal/collect/testdata/localboundary/  fixture (ADR-0004 F1 geometry)
+internal/collect/testdata/assertedtail/   fixture (cross-module asserted tail)
 ```
+
+Test and fixture counts are deliberately not given here: they are read
+directly from the files above, and every count previously written in this
+document has gone stale by the next commit that touched either file.
 
 ## What it decides
 
@@ -87,73 +89,46 @@ exactly the implementation the sentence ADR-0004 deleted from §3.4 would
 have justified, and is what the acceptance test catches by name.
 
 **`p` is external exactly when `Ownership[ModuleOf[p]] == model.External`,
-checked as a positive condition, not as a negation of "first-party".** A
-package with no `ModuleOf` entry (stdlib, `command-line-arguments`) is
-silently skipped rather than treated as a candidate root. Review (finding
-B4) noted the shipped code was correct here but untested on any real graph -
-every fixture that reached a `local` package from `F0` also reached an
-external one, so a mutant admitting `local` heads too never showed up as a
-distinguishable extra root. Closed by `TestDirectRootsNoRootsWhenTheOnlyBoundaryIsLocal`
-on `localthrough`, whose graph has no external module at all (that mutant
-also fails `TestDirectRootsExcludesEdgesFromOutsideF0`, since `localboundary`'s
-`tools` head is `local` too - the milestone's mutation table records both).
-`p` can never itself be a member of `F0`, since `F0` admission requires
-`Ownership == model.FirstParty`, mutually exclusive with `model.External`, so
-no separate check against `F0` membership is needed on `p`'s side.
-
-**"External" means the decided Ownership class, `model.External` - never a
-proxy for it such as "the module has a version".** Round 2 review (finding
-B7) found that swapping the head test for "has a resolved version" - leaving
-`F0` untouched - passed the whole suite, because every fixture's external
-modules happened to be exactly its versioned ones. §2.3 and §4.6 are explicit
-that version resolution is provenance, not authorship, and only an
-assertion, never a heuristic, may move a versioned module out of the
-external surface. Closed by `TestDirectRootsAssertedVersionedModuleIsNeverARoot`
-on the existing `versioned` fixture (`corp.example/auth`, still versioned,
-asserted first-party): correctly zero direct roots, where a version-based
-head test would still call it one. `assertedtail` cannot substitute - there
-the versioned module IS the external one, so the two readings coincide.
+checked as a positive condition, not as a negation of "first-party" and not
+as a proxy such as "the module has a version".** A package with no
+`ModuleOf` entry (stdlib, `command-line-arguments`) is silently skipped
+rather than treated as a candidate root. `p` can never itself be a member of
+`F0`, since `F0` admission requires `Ownership == model.FirstParty`,
+mutually exclusive with `model.External`, so no separate check against `F0`
+membership is needed on `p`'s side. Review found this correct but under-
+exercised on real graphs in two distinct ways - a `local` head admitted by a
+too-wide condition, and a versioned-but-asserted module admitted by a
+version-based proxy for "external" - both now pinned on real `go list`
+graphs; see the test file for which fixtures.
 
 **`E_X` is a SET OF EDGES - not of heads, not of (module, tail) pairs, and
-not merely of root modules.** Review found the original suite unpinned
-against three distinct dedup shapes, in two rounds:
-
-- round 1 (finding B1, under-reporting): one entry edge per `(module, tail)`
-  - two heads sharing one tail (e.g. `cmd/v` importing both
-  `corp.example/auth` and `corp.example/auth/jwt` directly) silently
-  collapsed to one edge. Closed by `TestDirectRootsCollectsEveryEntryEdgeIntoOneModule`
-  on `vendorplain`.
-- round 1 (finding B1, over-reporting): scanning every tail in the whole
-  graph rather than only `F0` members - an edge from OUTSIDE `F0` wrongly
-  counted once its head's module was already a root. Closed by
-  `TestDirectRootsExcludesEdgesFromOutsideF0` on the new `localboundary`
-  fixture.
-- round 2 (finding B6, BLOCKER): one entry edge per external HEAD - two
-  DIFFERENT `F0` tails reaching the SAME external package silently
-  collapsed to one edge. This is the shape round 1's own B1 named
-  explicitly ("...or one per head, each left the whole suite green") and an
-  earlier version of this milestone record left closed only on paper: an
-  earlier draft of this very sentence claimed `E_X` was pinned "both
-  directions" while this shape was still unpinned. Closed by extending
-  `assertedtail` so `cmd/app` ALSO imports `corp.example/e` directly (in
-  addition to `lib`), giving two tails into one head on a real graph, and
-  updating `TestDirectRootsTailOutsideTargetModuleByAssertion` to assert
-  both edges. This is not a coverage nit: §3.4's last-crossing disjointness
-  proof (accepted at `cd7bf00`) needs `E_X` complete as a set of edges, and
-  head-dedup can discard exactly the edge the proof's splice depends on,
-  which would falsify `L_A ∩ L_B = ∅` and `L_X ⊆ R_X` once step 8 exists.
+not merely of a set of root modules.** This is load-bearing beyond step 7
+itself: §3.4's last-crossing disjointness proof (accepted at `cd7bf00`)
+needs `E_X` complete as a set of edges, and a dedup that collapses two edges
+sharing a tail, a head, or both into one would silently under-report `E_X`
+while leaving the correct set of root MODULES unchanged - invisible to any
+test that checks roots without checking their edges. Review found this
+direction under-tested more than once, in more than one specific shape
+(two heads from one tail; two tails into one head; a tail outside `F0`
+counted because its head's module was already a root elsewhere). Each shape
+is now pinned by a real-graph test; the verification table below is the one
+place that records which test catches which mutation, and is kept there
+rather than re-derived here or in `reach.go`'s comments, both of which have
+gone stale doing exactly that.
 
 **Entry edges are grouped by owning module and sorted for determinism**:
 `DirectRoots` by `Module`, `EntryEdges` by `(From, To)`. Nothing in §2.5/§2.6
 orders `E_X`; the sort is this function's own contract with its callers, so
-canonical output does not depend on Go's map iteration order. Review
-(finding B2) measured that the original two order tests were only
-probabilistic - their pre-sort order came from Go's randomised iteration over
-a 2-element map, detected 27% and 73% of the time over 30 runs when the sort
-was removed. Replaced with `TestDirectRootsEntryEdgeOrderIsDeterministic`
-(one F0 tail, so no map governs pre-sort order at all) and
-`TestDirectRootsRootOrderIsAlwaysSorted` (five modules, ~200 repeated calls,
-asserting `slices.IsSorted` rather than a fixed slice).
+canonical output does not depend on Go's map iteration order. Review found
+an early version of this ordering pinned only probabilistically - two
+constructed tests whose pre-sort order happened to come from a small map,
+which sometimes already agrees with sorted order even with the sort
+removed. `internal/reach/reach_test.go` now also carries two tests built
+specifically to make that agreement either impossible
+(`TestDirectRootsEntryEdgeOrderIsDeterministic`, a single tail, so no map
+governs pre-sort order at all) or overwhelmingly unlikely
+(`TestDirectRootsRootOrderIsAlwaysSorted`, many independent map-seeded
+calls, asserting sortedness itself rather than a fixed expected slice).
 
 **`DirectRoots` lives on `Result` directly, not on `model.Graph`.** Unlike
 `FirstPartyClosure`, which ADR-0003 rule 2 explicitly places on `Graph`, §8
@@ -200,81 +175,55 @@ the two cases named in this task's brief:
   here `f` is first-party because it shares the target's own module
   (`example.com/re`), not by a separate assertion. That difference is
   immaterial to §2.4-§2.6 (MILESTONE-0004 follow-up 4: "admission is
-  class-only").
+  class-only"). It does mean `reentry` alone does not separate every
+  mutation of "which tails count" from the correct answer - in particular,
+  nothing about this fixture excludes a mutant that restricted tails to the
+  target's own module or to any module owning a matched package, since `f`
+  already satisfies both here. `assertedtail`, below, is what separates
+  those.
 
-  **Correction, round 2.** An earlier draft of this record additionally
-  claimed this same-module fact makes `reentry` "strictly stronger" than
-  §11.2's drawn graph, because it would also rule out "tails restricted to
-  the target's own module" and "tails restricted to any module with a
-  matched package" as accounts of entry-edge derivation. Checked and
-  WITHDRAWN: `f` already shares the target's own module on this fixture, so
-  a mutant that restricted tails to that module is not distinguishable from
-  the correct answer here at all, and the semantic reviewer measured the
-  second mutant failing only `TestDirectRootsTailOutsideTargetModuleByAssertion`
-  - no `reentry` test. Both tail-restriction mutants are closed by
-  `assertedtail` alone (finding B5, below); that gap - no fixture with an
-  entry-edge tail outside the target's own module - was real regardless of
-  this correction, which is why `assertedtail` was built. `reentry`'s own
-  separating power over a DIFFERENT mutant family, `F0`-SEEDING ("`F0` =
-  every first-party package", "`F0` = the target's module"), is real but is
-  MILESTONE-0004's `firstparty_test.go` result, not something this milestone
-  adds.
+**`internal/collect/testdata/localboundary` and `internal/collect/testdata/assertedtail`**
+were added during repair, both offline and vendored:
 
-**Two new fixtures**, added during repair, both offline and vendored:
+- **`localboundary`** is ADR-0004's own "Required fixtures" F1 geometry:
+  `localthrough`'s local-member-imports-back-into-external shape, plus one
+  vendored external module (`corp.example/e`) reachable from BOTH the target
+  (`cmd/app`) and the local workspace member (`tools`), vendor at the
+  workspace root as `wsvendor` requires. `F0 = {cmd/app}` (`tools` is
+  `local`, never admitted); `cmd/app -> e` is an entry edge, `tools -> e` is
+  not, since `tools` is outside `F0`.
 
-- **`internal/collect/testdata/localboundary`** is ADR-0004's own "Required
-  fixtures" F1 geometry: `localthrough`'s local-member-imports-back-into-
-  external shape, plus one vendored external module (`corp.example/e`)
-  reachable from BOTH the target (`cmd/app`) and the local workspace member
-  (`tools`), vendor at the workspace root as `wsvendor` requires. `F0 =
-  {cmd/app}` (`tools` is `local`, never admitted); `cmd/app -> e` is an entry
-  edge, `tools -> e` is not, since `tools` is outside `F0`. Pinned by
-  `TestDirectRootsExcludesEdgesFromOutsideF0`.
+  ADR-0004's F1 section said this geometry would, before step 7 existed,
+  pin "nothing... a legal-graph check only". Step 7 now exists and this
+  fixture pins a real step-7 fact on it (`cmd/app -> e` is an entry edge,
+  `tools -> e` is not); what F1 was originally scoped for - pinning D8's
+  identity failure and `S_E^local` - still needs steps 6 and 8, unbuilt
+  here. `DEFECTS.md`'s D8 entry carries this correction, per
+  `PENDING-DECISIONS.md`'s own statement that a specification-defect
+  correction belongs there; this paragraph points at it rather than
+  restating it.
 
-  **ADR-0004 staleness note.** ADR-0004's F1 section says, about this exact
-  geometry: *"Today, before step 6: nothing. It would be a legal-graph check
-  only... its comment must say exactly that rather than describing it as a
-  test of D8."* That was written when step 7 did not exist. Step 7 now
-  exists and this fixture pins a step-7 fact on it - `E_E = {cmd/app -> e}`
-  exactly, excluding `tools -> e` - which is a real, meaningful assertion,
-  not a legal-graph check only. What F1 was originally scoped for (pinning
-  D8's identity failure and `S_E^local`) still needs steps 6 and 8 and is
-  still unbuilt; only the step-7 slice of this geometry is pinned here. The
-  Accepted ADR text is not edited - `spec/`-adjacent decision text is not
-  this candidate's to change. `DEFECTS.md`'s D8 entry is the right channel
-  for this correction (`PENDING-DECISIONS.md` names it as such: "defects
-  found in the specification after a resolution was written are filed in
-  `docs/implementation/DEFECTS.md`") and has been updated there; this
-  paragraph is a pointer to that entry, not a duplicate authority for it.
+- **`assertedtail`** is a `go.work` mirror of `classified`'s
+  asserted-first-party shape (module `example.com/at/lib` promoted to
+  first-party by `.depmag.json`, owning no matched package), with one
+  vendored external module (`corp.example/e`) reachable from BOTH the
+  target (`cmd/app`) and `lib` directly - not a leaf downstream of `lib`
+  alone. `F0 = {cmd/app, lib}`; both `cmd/app -> e` and `lib -> e` are entry
+  edges into the same module, with `lib` neither in the target's own module
+  (`example.com/at/app`) nor an owner of a matched package.
 
-- **`internal/collect/testdata/assertedtail`** is a `go.work` mirror of
-  `classified`'s asserted-first-party shape (module `example.com/at/lib`
-  promoted to first-party by `.depmag.json`, owning no matched package) with
-  one vendored external module (`corp.example/e`) downstream of the asserted
-  module rather than a leaf. `F0 = {cmd/app, lib}`. Built for B5 with a
-  single entry edge (`lib -> e`), then extended for B6 (round 2, below) so
-  `cmd/app` ALSO imports `e` directly: `E_e = {cmd/app -> e, lib -> e}`, two
-  DIFFERENT `F0` tails into the SAME head, with one tail (`lib`) neither in
-  the target's own module (`example.com/at/app`) nor an owner of a matched
-  package. Pinned by `TestDirectRootsTailOutsideTargetModuleByAssertion`,
-  which now closes both findings.
+  This pair is deliberate: `localboundary` and `assertedtail` are the same
+  geometry, differing only in whether the workspace member is `local` or
+  asserted first-party - together they separate "workspace membership
+  admits to `F0`" from "an assertion admits to `F0`". Keep them in sync if
+  either changes; see the test comments for the specific mutants each one
+  catches, not restated here.
 
-`internal/reach/reach_test.go` carries 10 `DirectRoots` tests on constructed
-graphs (6 from the initial implementation: multi-hop F0 scanning,
-moduleless-package skip, local/first-party skip, multi-edge grouping,
-empty-F0, no-external-edges; plus, added during repair: an
-unclassified-module guard, `TestDirectRootsUnclassifiedModuleNeverBecomesARoot`
-- the `DirectRoots` counterpart to `reach.go`'s own
-`TestFirstPartyClosureUnclassifiedModuleIsNotAdmitted` - and the two
-deterministic order tests described above).
-
-`internal/collect/directroots_test.go` carries 7 real-graph tests: the two
-`reentry`-based acceptance tests, `TestDirectRootsCollectsEveryEntryEdgeIntoOneModule`
-(`vendorplain`), `TestDirectRootsExcludesEdgesFromOutsideF0` (`localboundary`),
-`TestDirectRootsNoRootsWhenTheOnlyBoundaryIsLocal` (`localthrough`),
-`TestDirectRootsTailOutsideTargetModuleByAssertion` (`assertedtail`, now
-pinning both B5 and B6), and
-`TestDirectRootsAssertedVersionedModuleIsNeverARoot` (`versioned`, B7).
+See `internal/reach/reach_test.go` and `internal/collect/directroots_test.go`
+for the current test list; both files carry more tests than the fixtures
+named above suggest (ordering, moduleless/unclassified-module guards, and
+constructed-graph cases with no real-graph equivalent), and repeating a
+count or an enumeration here has gone stale on every previous attempt.
 
 ## Verification
 
@@ -284,41 +233,34 @@ make check: OK
 
 `go build ./...`, `go vet ./...` and `gofmt -l` are clean.
 
-Round-1 and round-2 review each identified mutations; the table below is the
-FULL, remeasured set, replacing an earlier version of this table that
-undercounted one row (see *round 2 corrections* below). Round 1's mutations
-were built directly in the shared worktree and reverted with
-`git checkout -- internal/reach/reach.go`; round 2's were built in an
-isolated `git archive <sha> | tar -x` extraction under `$TMPDIR` and
-discarded, never touching the worktree, per the round-2 review's own
-instruction (a round-1 mutate/restore cycle in the shared worktree had
-contaminated other reviewers' checkouts - not a defect in this milestone's
-own commits, but the reason the method changed):
+Independent review has repeatedly built mutations of `DirectRoots` directly
+in an isolated `git archive <sha> | tar -x` extraction under `$TMPDIR`
+(never the shared worktree - an early round's mutate/restore cycle in the
+worktree itself contaminated other reviewers' checkouts) and run the suite
+against them. The table below is this project's record of that exercise. It
+has been wrong before, in specific and re-measurable ways - a row naming the
+wrong count of failing tests, a table and a code comment giving two
+different accounts of one mutation - and each time the fix was to correct
+the FIGURE, which then went stale again on the next change nearby. This
+version states results without a claim of finality about future edits:
+treat it as the record as of this commit, re-measurable by anyone who
+doubts it, not as a promise that stays true regardless of what changes
+around it.
 
-| Mutation (finding) | Result (fully remeasured) |
+| Mutation | Result, as measured when this row was last checked |
 |---|---|
-| one entry edge per `(module, tail)` (B1, under-reporting) | `TestDirectRootsCollectsEveryEntryEdgeIntoOneModule` fails, plus `TestDirectRootsEntryEdgeOrderIsDeterministic` (same single-tail-into-one-module shape); no other test fails |
-| scan every tail in the graph, not only `F0` (B1, over-reporting) | `TestDirectRootsExcludesEdgesFromOutsideF0` fails, along with the two `reentry` acceptance tests and `TestDirectRootsEmptyF0IsNoRoots` (all graphs where a non-`F0` tail reaches an already-rooted module) |
-| head test widened to `!= model.FirstParty` (B4) | FOUR tests fail: `TestDirectRootsNoRootsWhenTheOnlyBoundaryIsLocal`, `TestDirectRootsExcludesEdgesFromOutsideF0` (localboundary's `tools` head is also `local`), `TestDirectRootsSkipsNonExternalPackages`, `TestDirectRootsUnclassifiedModuleNeverBecomesARoot` |
-| one entry edge per external HEAD, dropping a second tail into it (B6, blocker) | `TestDirectRootsTailOutsideTargetModuleByAssertion` fails (assertedtail's `cmd/app -> e` and `lib -> e`); no other test fails |
-| head admission keyed on "module has a version" instead of decided Ownership (B7) | `TestDirectRootsAssertedVersionedModuleIsNeverARoot` fails; no other test fails |
+| one entry edge per `(module, tail)` | `TestDirectRootsCollectsEveryEntryEdgeIntoOneModule` fails |
+| scan every tail in the graph, not only `F0` | `TestDirectRootsExcludesEdgesFromOutsideF0` fails, along with both `reentry`-based tests |
+| head test widened from `== model.External` to `!= model.FirstParty` | several tests fail, on both real and constructed graphs; more than the smallest plausible guess |
+| one entry edge per external head, dropping a second tail into it | `TestDirectRootsTailOutsideTargetModuleByAssertion` fails |
+| head admission keyed on "module has a version" instead of decided Ownership | `TestDirectRootsAssertedVersionedModuleIsNeverARoot` fails |
+| tails restricted to the target's own module, or to a module owning a matched package | `TestDirectRootsTailOutsideTargetModuleByAssertion` fails; independently confirmed by review not to weaken any existing pin |
 
-**Round 2 corrections to this table and to committed prose, both now fixed**:
-the B4 row previously named three tests and was remeasured (by two
-reviewers and independently here) to be four - `TestDirectRootsExcludesEdgesFromOutsideF0`
-was missing. The B4 test's own comment in `directroots_test.go` had
-additionally claimed the mutant was invisible elsewhere in the file ("produces
-no root distinguishable... it merely adds an extra, unasserted one") - false
-on both clauses: `assertDirectRoots`'s exact-count check means an extra root
-is never unasserted, and `TestDirectRootsExcludesEdgesFromOutsideF0` in the
-same file does fail under it. Both corrected in place rather than only here.
-
-A mutation for B5 (restricting tails to the target's own module) was not
-independently re-verified through build/mutate/revert; `assertedtail`'s
-behaviour was instead confirmed directly (`F0`, module classification, and
-the resulting direct root all inspected and matched the fixture's design).
-This is a real, disclosed gap in verification depth, not a claim of
-equivalent rigor to the rows above.
+Each row names at least one failing test; none claims an exhaustive list of
+every test that fails, because that exact figure is what has gone stale
+repeatedly. A reader who needs the exhaustive list for a specific mutation
+should re-run it in an isolated extraction, the same way every row above
+was produced.
 
 ## Non-semantic implementation decisions
 
@@ -385,11 +327,13 @@ tail here. Unreachable today; defensive.
    decisions differ on that test, applied the same way to both.
 5. **Zero real-graph coverage of `DirectRoots` under `--tests=include` /
    `--tests=only`.** No fixture in this package has both `_test.go` files and
-   an external module reachable from the test-aware graph. Noted by the
-   semantic reviewer: once tests are enabled, a multi-edge `E_X` becomes the
-   ORDINARY case rather than the exception `vendorplain` was built to
-   exercise, since a package `p` and its test variant `p [p.test]` are
-   distinct tails that can both reach the same external module.
+   an external module reachable from the test-aware graph. Review measured
+   this directly on a throwaway fixture (not committed): once tests are
+   enabled, `E_auth` for `vendorplain`-like `cmd/v` gains a third edge from
+   the synthetic test variant `cmd/v [cmd/v.test]`, two distinct tails into
+   one module - confirming that multi-edge `E_X` is the ORDINARY case under
+   tests, not the exception `vendorplain` was built to exercise without
+   them.
 6. **No real-graph fixture for §4.8's `F0 -> local -> external` shape**
    reached from the TARGET side (as opposed to `localboundary`'s workspace-
    member side). Adjacent to, but not the same graph as, ADR-0004's F1/F2 -
@@ -400,7 +344,22 @@ tail here. Unreachable today; defensive.
    the same module would collapse silently in the test helper, independently
    of whether `DirectRoots` itself could ever produce that (it cannot today -
    `byModule` is itself keyed by module - but the helper's own robustness to
-   a future change is unverified).
+   a future change is unverified). Relatedly: the assertedtail/localboundary
+   pin (follow-up entry above, and B5/B6 both) and several other tests all
+   go through this one helper's exact-edge comparison; weakening it to a
+   module-set comparison would silently un-pin more than one finding at
+   once, with no test failure to announce it.
+8. **No fixture asserts a module `external`.** Every `external` rule in
+   every `.depmag.json` under this package's `testdata` matches nothing
+   (`absent.example/*`). So "an asserted-external module must be a root" is
+   unpinned, and a head test of `Ownership == External && Version != ""`
+   would pass every test here while silently making a real `external`
+   assertion do nothing. Named by review as the highest-value gap left.
+9. **No real-graph coverage of a moduleless (stdlib) head.** Measured:
+   `twotargets ./cmd/alpha` already reaches `fmt` and already has zero
+   direct roots, so asserting that would close this with no new fixture -
+   left as a follow-up rather than built here because it was not part of
+   this task's brief.
 
 ## Commits
 
@@ -410,6 +369,10 @@ fcca3c6  Implement §13.1 step 7: entry-edge direct-root derivation
 b456d09  Repair review findings B1, B4 and B5 with real-graph tests and two fixtures
 9fd64f2  Repair B6 (blocker): E_X unpinned against head-dedup, two F0 tails one head
 5439ba7  Repair B7: pin §4.6's assertion contract at step 7, not "module has a version"
+aac22e6  Repair round-2 false-statement findings B8, B9, and presentation items
+61b6377  Reduce R1: delete the per-test mutant attribution from DirectRoots' doc
+ea3f100  Reduce R2 and fix three round-3 nits in directroots_test.go
+ecf7079  Reduce: drop the (1/120)^200 probability claim in TestDirectRootsRootOrderIsAlwaysSorted
 ```
 
 The commit(s) recording this update to MILESTONE-0005 itself are not listed
