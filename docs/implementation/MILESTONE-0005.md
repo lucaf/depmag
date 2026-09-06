@@ -119,7 +119,14 @@ found the OPPOSITE direction genuinely wrong, not merely under-tested: under
 real duplicate edge into `E_X` (a `go list`-produced repeat in a test
 variant's raw `Imports`, uncorrected before this fix) - fixed at the source
 in `build()`, not in `DirectRoots`, so `Package.Imports` and `graph.Edges`
-agree with `E_X` rather than only `E_X` being patched.
+agree with `E_X` rather than only `E_X` being patched. Review's own
+reasoning on why the site matters beyond tidiness: §3.2's `G' = G with E_X
+removed` is ill-defined when `G` is a multiset and `E_X` a set - the natural
+reading removes one occurrence of each duplicated pair and leaves the other
+in `G'`, so `after == before` and `L_X = ∅` on exactly the graph where the
+duplicate exists, a silently zero `LOST` once step 8 is built. Fixing in
+`build()` removes the multiset from `G` itself rather than leaving that
+question to whoever writes step 8.
 
 **Entry edges are grouped by owning module and sorted for determinism**:
 `DirectRoots` by `Module`, `EntryEdges` by `(From, To)`. Nothing in §2.5/§2.6
@@ -323,6 +330,9 @@ c1abb2e  Fix C1 and C6 in reach_test.go
 88793c9  Fix C2-C5
 0616e55  Address round-5 CONSIDER items: restore one disclosure, dedupe fixture facts, complete commit list
 84dee41  Fix B1 (blocker): E_X was a multiset under --tests=include|only
+417c5da  Fix B2 and remaining code-review items
+915cea9  Fix F1-F3: concatenation order was backwards, a stale ordinal cross-reference, a nit
+a556445  S1-S3: add --tests=only coverage, document RootsInput.Edges' precondition, fix a false exclusivity claim
 ```
 
 The commit(s) recording this update to MILESTONE-0005 itself are not listed

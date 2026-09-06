@@ -310,6 +310,59 @@ failure is realistic, material, and cheaper to prevent than to handle
 manually — and the manual handling, in the one measured instance, was reading
 one field.
 
+### D11 — An unmeasured claim about `go list`'s behaviour survived multiple review rounds, twice, in the same milestone
+
+A governance-suite defect rather than a product one, recorded here for the
+reason D4 and D10 give: this file is what "filed separately" is allowed to
+mean.
+
+**Instance 1.** `MILESTONE-0005.md`, written at `2e13867`, recorded as a
+"Known follow-up": *"`E_X` is a multiset, not a set, on a duplicated
+adjacency entry... Unreachable via `go list` today — `build()` in
+`collect.go` constructs each package's `Imports` from `go list`'s own
+`Imports` field, which is not documented or observed to repeat."* The claim
+was false: `go list -deps -test` itself produces exactly this duplicate for
+a package whose in-package `_test.go` file imports something the production
+file already imports (filed as B1, fixed at `84dee41`). The follow-up
+survived from `2e13867` through `0616e55` — every intervening commit on this
+branch, across several independent review rounds, some of which reviewed
+this exact file — until a scratch fixture built directly against `Collect`
+during a subsequent review measured the real graph and found the duplicate.
+Nobody had built the fixture the claim was about; the claim reasoned from
+the absence of documentation rather than from an attempt to reproduce the
+shape.
+
+**Instance 2.** The commit that fixed instance 1 (`84dee41`) itself
+introduced a second unmeasured claim: three comments and the commit message
+stated, with the word "measured" attached, that `go list -deps -test` sets a
+test variant's `Imports` to `p.Imports++p.TestImports`. The true order is
+`p.TestImports++p.Imports` — verified against `cmd/go`'s own source
+(`$GOROOT/src/cmd/go/internal/load/test.go`) and against this branch's own
+`dupimport` fixture, whose raw JSON directly shows the `TestImports`-first
+order. This one survived one commit rather than several: introduced at
+`84dee41`, corrected at `915cea9`, one review round later. The claim's
+origin: a prior semantic review stated it, a later coordinating pass relayed
+it without checking, and the implementing pass wrote it down as measured
+without checking either — three parties, none of whom read `cmd/go`'s
+source, which is what finally caught it and is one `grep` deep.
+
+**Severity.** Neither instance produced a wrong shipped answer on its own —
+instance 1 was a false claim of unreachability that concealed a real defect
+until it was independently reproduced; instance 2 was a false claim about
+mechanism attached to a fix whose correctness did not depend on it
+(`slices.Compact` after `model.SortIDs` is order-independent). What both
+share is the failure mode: a specific, checkable claim about Go toolchain
+behaviour was written down as "measured" without anyone running the check,
+and in instance 1 that let a real product defect live for five review
+rounds before an unrelated investigation happened to reproduce it.
+
+**No fix proposed here, deliberately.** Whether a review requires every
+"measured" mechanism claim about `go list` or `cmd/go` to name the
+invocation or source location it was checked against, or whether relaying a
+prior review's finding must be marked as relayed rather than restated as
+newly measured, is a process question for the owner, not a product fix.
+Recorded here rather than answered, per this file's own stated purpose.
+
 ## Fixed
 
 ### D3 — Symlinked analysis roots were compared inconsistently
