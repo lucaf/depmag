@@ -138,16 +138,10 @@ the two cases named in this task's brief:
   §3.4 by ADR-0004 claimed was impossible, measured false in DEFECTS.md D7.
   Pinned by name in `TestDirectRootsFrontierExtendsThroughReEnteredF0Member`.
 
-- **`./cmd/reentry`** - **decision, with evidence, unchanged by the review
-  rounds**: this target already IS §11.2's frontier-root fixture, edge for
-  edge:
-
-  | §11.2 shape | `reentry`, `./cmd/reentry` |
-  |---|---|
-  | `target -> X/x` (external) | `cmd/reentry -> corp.example/x` |
-  | `X/x -> F/f` (first-party) | `corp.example/x -> example.com/re/f` |
-  | `F/f -> Y/y` (external) | `example.com/re/f -> corp.example/y` |
-  | `Y/y -> Z/z` (external) | `corp.example/y -> corp.example/z` |
+- **`./cmd/reentry`** - **decision, confirmed on repeated independent
+  review**: this target already IS §11.2's frontier-root fixture, edge for
+  edge - `TestDirectRootsFrontierRootFixtureExcludesReEnteredModule`'s own
+  comment carries the correspondence.
 
   §11.2 expects `F0 = {target}` and `direct roots = {X}` (`Y` is NOT a root).
   The `F0` half was already pinned by name, before this milestone, by
@@ -177,25 +171,18 @@ the two cases named in this task's brief:
 **`internal/collect/testdata/localboundary` and `internal/collect/testdata/assertedtail`**
 were added during repair, both offline and vendored:
 
-- **`localboundary`** is ADR-0004's own "Required fixtures" F1 geometry: a
-  `go.work` workspace with a local member (`tools`) alongside the target,
-  plus one vendored external module (`corp.example/e`) reachable from BOTH
-  the target (`cmd/app`) and `tools`. `F0 = {cmd/app}` (`tools` is `local`,
-  never admitted); `cmd/app -> e` is an entry edge, `tools -> e` is not,
-  since `tools` is outside `F0`. `DEFECTS.md`'s D8 entry carries the
-  correction to ADR-0004's own text about this geometry, per
-  `PENDING-DECISIONS.md`'s statement that a specification-defect correction
-  belongs there.
+- **`localboundary`** is ADR-0004's own "Required fixtures" F1 geometry.
+  `TestDirectRootsExcludesEdgesFromOutsideF0`'s own comment describes the
+  graph and names its deliberate pairing with `assertedtail`; `DEFECTS.md`'s
+  D8 entry carries the correction to ADR-0004's text about this geometry,
+  per `PENDING-DECISIONS.md`'s statement that a specification-defect
+  correction belongs there.
 
 - **`assertedtail`** is a `go.work` mirror of `classified`'s
-  asserted-first-party shape (module `example.com/at/lib` promoted to
-  first-party by `.depmag.json`, owning no matched package), with one
-  vendored external module (`corp.example/e`) reachable from BOTH the
-  target (`cmd/app`) and `lib` directly - not a leaf downstream of `lib`
-  alone. `F0 = {cmd/app, lib}`; both `cmd/app -> e` and `lib -> e` are entry
-  edges into the same module, with `lib` neither in the target's own module
-  (`example.com/at/app`) nor an owner of a matched package. `localboundary`'s
-  own test comment names the two fixtures' deliberate pairing.
+  asserted-first-party shape, with one vendored external module reachable
+  from the target directly as well as from the asserted module - see
+  `TestDirectRootsTailOutsideTargetModuleByAssertion`'s own comment for the
+  graph.
 
 See `internal/reach/reach_test.go` and `internal/collect/directroots_test.go`
 for the current test list; both files carry more tests than the fixtures
@@ -332,6 +319,10 @@ tail here. Unreachable today via `Collect` itself; defensive.
 
 ## Commits
 
+Starts at the step-7 implementation commit; an earlier, unrelated commit on
+this branch (`d799e18`, DEFECTS.md bookkeeping for D7/D8/D9) precedes it and
+is not part of this milestone's work.
+
 ```
 fcca3c6  Implement §13.1 step 7: entry-edge direct-root derivation
 33a7ca2  Repair review findings B2/B3 and non-blocking doc issues on fcca3c6
@@ -346,6 +337,9 @@ ecf7079  Reduce: drop the (1/120)^200 probability claim in TestDirectRootsRootOr
 803ed63  Fix S1: pin the entry-edge sort's From tiebreak, which nothing caught
 760d6bc  Fix S2 and D4/D5 findings in directroots_test.go
 b32a2ce  Fix same localthrough mischaracterization in DEFECTS.md D8
+224288c  D3-D6: delete the mutation/verification table and remaining rot-prone claims
+c1abb2e  Fix C1 and C6 in reach_test.go
+88793c9  Fix C2-C5
 ```
 
 The commit(s) recording this update to MILESTONE-0005 itself are not listed

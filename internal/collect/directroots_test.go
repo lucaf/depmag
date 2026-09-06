@@ -15,7 +15,9 @@ import (
 
 // rootEdges reads DirectRoots as module -> "from->to" edge strings, for
 // readable assertions, preserving whatever order DirectRoots returns rather
-// than re-sorting here.
+// than re-sorting here - a real `go list` graph does not reliably exercise
+// DirectRoots' own sort, so an exact-order expectation in this file is not
+// itself that sort's pin.
 func rootEdges(res *Result) map[string][]string {
 	out := make(map[string][]string, len(res.DirectRoots()))
 	for _, dr := range res.DirectRoots() {
