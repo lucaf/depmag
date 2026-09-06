@@ -389,8 +389,10 @@ other.
 is identical under both readings, because §2.4 defines it by first-party
 reachability alone and references neither `R_X` nor entry edges. Step 5 was
 unblocked for that reason and is implemented; step 7 (entry-edge derivation) is
-likewise unaffected. **Steps 6 and 8 are blocked**, since owner sets and
-edge-removal impact are both defined on `R_X`.
+likewise unaffected. **Steps 6 and 8 were blocked at the time this was
+filed**, since owner sets and edge-removal impact are both defined on `R_X`
+and `R_X`'s behaviour was undecided — see *Fixed at `cd7bf00`* below for the
+decision that unblocked them; neither is built yet regardless.
 
 **A confirmed consequence, and the right way to file it.** On the same graph,
 `f ∈ F0` — pinned by `TestFirstPartyClosureStopsAtExternalEvenWhenItReenters`
@@ -565,10 +567,14 @@ before = Reachable(target roots, G)
 after  = Reachable(target roots, G')
 ```
 
-Measured — `grep -n "target roots" spec/depmag_spec.md` returns lines 370 and
-372 and nothing else — the term occurs only inside that one block and is
-defined in no section. Every `LOST` figure is computed against it, and so is
-every `L_X`, `S_X`, and the §3.4 identity.
+Measured at the time this was filed — `grep -n "target roots" spec/depmag_spec.md`
+returned two lines, both inside the one block quoted above, and the term was
+defined in no section. (The same command today returns lines 368 and 502:
+§3.2's own definition, added by the fix below, plus one later reference to
+it — a different result than at filing, because the spec text changed, not
+because this record is wrong about what it measured then.) Every `LOST`
+figure is computed against it, and so is every `L_X`, `S_X`, and the §3.4
+identity.
 
 Two things depend on it:
 

@@ -7,17 +7,20 @@ Implements §13.1 step 7 over ADR-0004 (Accepted, `cd7bf00`): direct roots and
 their entry edges, derived from `F0` (§2.4, computed by MILESTONE-0004).
 
 This record covers the initial implementation and several rounds of repair
-against independent code, fixture and semantic review. Every review round
-found the shipped `DirectRoots` function itself correct; what did not
-survive review was the claim, made in this record and in code comments,
-that the test suite already ESTABLISHED that - each round found tests
-missing or mis-described, not a wrong answer from the function. `git log`
-on this branch is the record of what happened in which commit; this
-document does not restate a per-round tally, because that tally is exactly
-the kind of claim earlier drafts of this record got wrong on the very next
-edit. `internal/reach/reach.go`'s `DirectRoots` logic itself has not changed
-since it was first written - every repair was a test, a fixture, a comment,
-or a defensive guard (below).
+against independent code, fixture and semantic review. Most rounds found
+`internal/reach/reach.go`'s `DirectRoots` function itself correct and the
+test suite lagging that - tests missing or mis-described, not a wrong
+answer from `DirectRoots`. One round found an actual defect, upstream of
+`DirectRoots`: `build()` in `internal/collect/collect.go` did not
+deduplicate a package's import list, and `go list -deps -test` itself
+produces a duplicate entry for a package whose in-package test file imports
+something the production file already imports - reaching `Package.Imports`
+(canonical output), `graph.Edges` (the authoritative graph, §3.1), and from
+there `E_X`. Fixed in `build()`; see *Known follow-ups* for what remains.
+`git log` on this branch is the record of what happened in which commit;
+this document does not restate a per-round tally, because that tally is
+exactly the kind of claim earlier drafts of this record got wrong on the
+very next edit.
 
 ## Scope
 
@@ -73,6 +76,7 @@ internal/collect/directroots_test.go tests on real `go list` graphs
 internal/collect/collect.go          wiring, accessor
 internal/collect/testdata/localboundary/  fixture (ADR-0004 F1 geometry)
 internal/collect/testdata/assertedtail/   fixture (cross-module asserted tail)
+internal/collect/testdata/dupimport/      fixture (B1: duplicate import under --tests)
 ```
 
 Test and fixture counts are deliberately not given here: they are read
@@ -109,7 +113,13 @@ sharing a tail, a head, or both into one would silently under-report `E_X`
 while leaving the correct set of root MODULES unchanged - invisible to any
 test that checks roots without checking their edges. Review found this
 direction under-tested on real graphs, in more than one specific shape; each
-is now pinned by a test, whose own comment says what it pins.
+is now pinned by a test, whose own comment says what it pins. Review also
+found the OPPOSITE direction genuinely wrong, not merely under-tested: under
+`--tests=include`/`--tests=only`, `build()` in `collect.go` was carrying a
+real duplicate edge into `E_X` (a `go list`-produced repeat in a test
+variant's raw `Imports`, uncorrected before this fix) - fixed at the source
+in `build()`, not in `DirectRoots`, so `Package.Imports` and `graph.Edges`
+agree with `E_X` rather than only `E_X` being patched.
 
 **Entry edges are grouped by owning module and sorted for determinism**:
 `DirectRoots` by `Module`, `EntryEdges` by `(From, To)`. Nothing in §2.5/§2.6
@@ -138,10 +148,10 @@ the two cases named in this task's brief:
   §3.4 by ADR-0004 claimed was impossible, measured false in DEFECTS.md D7.
   Pinned by name in `TestDirectRootsFrontierExtendsThroughReEnteredF0Member`.
 
-- **`./cmd/reentry`** - **decision, confirmed on repeated independent
-  review**: this target already IS §11.2's frontier-root fixture, edge for
-  edge - `TestDirectRootsFrontierRootFixtureExcludesReEnteredModule`'s own
-  comment carries the correspondence.
+- **`./cmd/reentry`** - **decision**: this target already IS §11.2's
+  frontier-root fixture, edge for edge -
+  `TestDirectRootsFrontierRootFixtureExcludesReEnteredModule`'s own comment
+  carries the correspondence.
 
   §11.2 expects `F0 = {target}` and `direct roots = {X}` (`Y` is NOT a root).
   The `F0` half was already pinned by name, before this milestone, by
@@ -183,6 +193,13 @@ were added during repair, both offline and vendored:
   from the target directly as well as from the asserted module - see
   `TestDirectRootsTailOutsideTargetModuleByAssertion`'s own comment for the
   graph.
+
+- **`internal/collect/testdata/dupimport`** is a production file and an
+  in-package `_test.go` file both importing the same vendored external
+  package - the shape that exposed the defect described in this record's
+  own introduction. `TestTestVariantImportsAreDeduplicated`
+  (`collect_test.go`) and `TestDirectRootsUnderTestsIncludeHasExactlyTwoEntryEdges`
+  (`directroots_test.go`) each carry the details.
 
 See `internal/reach/reach_test.go` and `internal/collect/directroots_test.go`
 for the current test list; both files carry more tests than the fixtures
@@ -245,48 +262,12 @@ tail here. Unreachable today via `Collect` itself; defensive.
    sub-slices.** A downstream mutation would corrupt the result. This extends
    the pre-existing pattern MILESTONE-0004 follow-up 6 already recorded for
    `Graph()`/`FirstPartyClosure()`, rather than introducing a new one.
-4. **`E_X` is a multiset, not a set, on a duplicated adjacency entry.**
-   Measured: `Edges["a"] = {"x","x"}` yields two identical `model.Edge`
-   values from `DirectRoots`, where §2.6 writes `E_X` in set-builder
-   notation. Unreachable via `go list` today - `build()` in `collect.go`
-   constructs each package's `Imports` from `go list`'s own `Imports` field,
-   which is not documented or observed to repeat, unlike `Match` (which
-   `collect.go`'s own `matchedBy` doc records DOES repeat, e.g.
-   `Match=["./m","./m"]` for `go list ./m ./m`) - but the two fields are
-   populated differently and a duplicate in one is not evidence about the
-   other. Not fixed here.
-
-   **Consistency with the `RootsInput.F0` value-check guard, addressed
-   directly rather than left for a reader to notice the tension.** Both this
-   case and that guard are defensive code for a condition no known input
-   produces. The distinction this record draws between them is not "guard
-   vs. don't guard" as a blanket policy - it is whether a THREAT MODEL is
-   already named elsewhere in the codebase. The `F0` guard answers a named
-   path: a future direct caller of `reach.DirectRoots` passing an `F0` map
-   that stores `f0[p] = false` rather than deleting the key. No analogous
-   path is named here: nothing in this codebase hands out a mutable
-   `Imports`-like slice for a caller to inject a duplicate into, and
-   `Match`'s documented repetition is evidence about a different field's
-   different code path, not about this one. Guarding a condition with no
-   named path to it would be exactly the unverified robustness this
-   project's conventions warn against; the two decisions differ on that
-   test, applied the same way to both.
-5. **Zero real-graph coverage of `DirectRoots` under `--tests=include` /
-   `--tests=only`.** No fixture in this package has both `_test.go` files and
-   an external module reachable from the test-aware graph. Review found that
-   once tests are enabled, a package and its synthetic test variant
-   (`p`, `p [p.test]`) are distinct tails that can both reach the same
-   external module, so multi-edge `E_X` becomes the ORDINARY case under
-   tests rather than the exception a fixture has to be built to exercise.
-   Round-5 review built a test-aware fixture and reports `DirectRoots`
-   correct on it against §10.2 - this is a coverage gap, not a known or
-   suspected defect.
-6. **No real-graph fixture for §4.8's `F0 -> local -> external` shape**
+4. **No real-graph fixture for §4.8's `F0 -> local -> external` shape**
    reached from the TARGET side (as opposed to `localboundary`'s workspace-
    member side). Adjacent to, but not the same graph as, ADR-0004's F1/F2 -
    those are step 6/8 fixtures; this note is about step-7-only coverage of
    the shape, which remains thin to one fixture (`localboundary`).
-7. **`assertDirectRoots` (test helper, `internal/collect`) keys its
+5. **`assertDirectRoots` (test helper, `internal/collect`) keys its
    comparison map by module PATH string.** Two `model.DirectRoot` entries for
    the same module would collapse silently in the test helper, independently
    of whether `DirectRoots` itself could ever produce that (it cannot today -
@@ -295,27 +276,26 @@ tail here. Unreachable today via `Collect` itself; defensive.
    pins go through this one helper; weakening it to a module-set comparison
    would silently un-pin all of them at once, with no test failure to
    announce it.
-8. **No fixture asserts a module `external`.** Every `external` rule in
+6. **No fixture asserts a module `external`.** Every `external` rule in
    every `.depmag.json` under this package's `testdata` matches nothing
    (`absent.example/*`). So "an asserted-external module must be a root" is
    unpinned, and a head test of `Ownership == External && Version != ""`
    would pass every test here while silently making a real `external`
    assertion do nothing. Named by review as the highest-value gap left.
-9. **No real-graph coverage of a moduleless (stdlib) head.** Measured:
+7. **No real-graph coverage of a moduleless (stdlib) head.** Measured:
    under `twotargets ./cmd/alpha`, `F0 = {cmd/alpha, internal/onlyalpha,
    internal/shared}` and `internal/onlyalpha -> encoding/hex` is a
    moduleless edge FROM an `F0` member, with zero direct roots already the
    correct answer - asserting that would close this with no new fixture,
    left as a follow-up rather than built here because it was not part of
    this task's brief.
-10. **`DirectRoots`' two "fail-closed" admission conditions (`F0` membership,
-    the external head test) share a shape but not necessarily a safety
-    argument, and this record is not the place to settle which.** §2.3
-    gives every module exactly one of three classes and `Collect` classifies
-    before either call, so no input reaches either failure path today - which
-    is also why `reach.go`'s own comment does not cite §4.1 for either one.
-    Becomes relevant once step 6 makes `ownerless` computable; recorded for
-    whoever takes that step, not acted on here.
+8. **`DirectRoots`' two "fail-closed" admission conditions (`F0` membership,
+   the external head test) share a shape but not necessarily a safety
+   argument, and this record is not the place to settle which.** §2.3 gives
+   every module exactly one of three classes and `Collect` classifies before
+   either call, so no input reaches either failure path today. Becomes
+   relevant once step 6 makes `ownerless` computable; recorded for whoever
+   takes that step, not acted on here.
 
 ## Commits
 
@@ -327,19 +307,22 @@ is not part of this milestone's work.
 fcca3c6  Implement §13.1 step 7: entry-edge direct-root derivation
 33a7ca2  Repair review findings B2/B3 and non-blocking doc issues on fcca3c6
 b456d09  Repair review findings B1, B4 and B5 with real-graph tests and two fixtures
+2e13867  Record the review repairs as MILESTONE-0005
 9fd64f2  Repair B6 (blocker): E_X unpinned against head-dedup, two F0 tails one head
 5439ba7  Repair B7: pin §4.6's assertion contract at step 7, not "module has a version"
 aac22e6  Repair round-2 false-statement findings B8, B9, and presentation items
 61b6377  Reduce R1: delete the per-test mutant attribution from DirectRoots' doc
 ea3f100  Reduce R2 and fix three round-3 nits in directroots_test.go
 ecf7079  Reduce: drop the (1/120)^200 probability claim in TestDirectRootsRootOrderIsAlwaysSorted
-9684724  Reduce R3 and remaining false statements: rewrite MILESTONE-0005
+9684724  Reduce R3 and remaining false statements: rewrite MILESTONE-0005 to stop restating rot-prone figures
 803ed63  Fix S1: pin the entry-edge sort's From tiebreak, which nothing caught
 760d6bc  Fix S2 and D4/D5 findings in directroots_test.go
 b32a2ce  Fix same localthrough mischaracterization in DEFECTS.md D8
 224288c  D3-D6: delete the mutation/verification table and remaining rot-prone claims
 c1abb2e  Fix C1 and C6 in reach_test.go
 88793c9  Fix C2-C5
+0616e55  Address round-5 CONSIDER items: restore one disclosure, dedupe fixture facts, complete commit list
+84dee41  Fix B1 (blocker): E_X was a multiset under --tests=include|only
 ```
 
 The commit(s) recording this update to MILESTONE-0005 itself are not listed

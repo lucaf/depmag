@@ -399,6 +399,31 @@ func TestDirectRootsUnclassifiedModuleNeverBecomesARoot(t *testing.T) {
 	}
 }
 
+// TestDirectRootsFalseF0ValueIsNeverATail: RootsInput.F0 is a
+// map[PackageID]bool used as a set; a key present with value false must
+// read the same as an absent key, not as membership. Without this check
+// (e.g. `_ = member` in place of `if !member { continue }`), the whole
+// suite stays green - nothing else in this file or in internal/collect
+// ever builds an F0 map with a false value, so this is a defence for the
+// function's own contract, not a real-graph regression, the same
+// unreachable-today shape TestDirectRootsUnclassifiedModuleNeverBecomesARoot
+// above and reach.go's own TestFirstPartyClosureUnclassifiedModuleIsNotAdmitted
+// pin for their own admission conditions.
+func TestDirectRootsFalseF0ValueIsNeverATail(t *testing.T) {
+	got := DirectRoots(RootsInput{
+		F0:       map[model.PackageID]bool{"p": false},
+		Edges:    map[model.PackageID][]model.PackageID{"p": {"x"}},
+		ModuleOf: map[model.PackageID]model.ModuleID{"p": moduleFP, "x": moduleExt},
+		Ownership: map[model.ModuleID]model.OwnershipClass{
+			moduleFP: model.FirstParty, moduleExt: model.External,
+		},
+	})
+	if len(got) != 0 {
+		t.Fatalf("DirectRoots = %v, want none: a package with F0[p] == false "+
+			"must never become a tail", got)
+	}
+}
+
 // TestDirectRootsEntryEdgeOrderIsDeterministic: a SINGLE F0 tail, so map
 // iteration over F0 (a one-element map) cannot influence pre-sort order at
 // all - the heads come from a plain slice, written here in the REVERSE of
