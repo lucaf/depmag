@@ -90,9 +90,11 @@ the chain `x → f → y → z` and differ by one edge, and that one edge change
 | `./cmd/direct` | `{cmd/direct, f}` | `cmd/direct → x`, `f → y` | `corp.example/x`, `corp.example/y` |
 | `./cmd/reentry` | `{cmd/reentry}` | `cmd/reentry → x` | `corp.example/x` |
 
-Both rows are pinned by
+The `F0` column of both rows is pinned by
 `TestFirstPartyClosureStopsAtExternalEvenWhenItReenters` in
-`internal/collect/firstparty_test.go`.
+`internal/collect/firstparty_test.go`. The entry-edge and direct-root columns
+are derived here by hand from §2.6 and §2.5: step 7 is unbuilt, so no test
+pins them.
 
 ### Why the current text is wrong here
 
@@ -171,6 +173,15 @@ reports — §4.8's existing rule that `S_X^local` is reported wherever it is
 non-empty, independently of `ownership_complete`, is unchanged. Rule 3
 answers (c).
 
+Rule 3 deliberately does **not** change §14.4's corpus-admission condition,
+which stays `ownership_complete == true`. A D8-shaped target is therefore
+admitted to the corpus with its §3.4 identity unchecked. That is consistent
+rather than contradictory — §14.1 already treats local retention as its own
+statistic — but it is a consequence worth stating: admission and the identity
+now have different conditions, where before they had the same one. Whether
+§14.4 should adopt rule 3's second clause is a corpus-protocol question, not
+a graph-semantics one, and is left open here.
+
 ### Rule 4 — "target roots" is the target's matched packages
 
 §3.2's `Reachable(target roots, G)` takes the target's **matched packages**
@@ -211,8 +222,11 @@ By Lemma 1 that path contains no entry edge, so it survives the removal of any
 `Reachable(T, ·)`.
 
 **Lemma 3 (last crossing).** Let `p` be external and `π` a path from a target
-root to `p`. If `π` has any edge whose tail is in `F0`, let `(u → v)` be the
-**last** such edge. After it, `π` never visits `F0` again: `π` ends at an
+root to `p`. Such a `π` always has at least one edge whose tail is in `F0`:
+its first vertex is a target root, and a target root that reaches an external
+package at all is a matched package owning a first-party module, hence a
+member of `F0` (§2.4) — a matched package owning no module reaches only the
+standard library. Let `(u → v)` be the **last** such edge. After it, `π` never visits `F0` again: `π` ends at an
 external package, so a later visit to `F0` would require a later edge with its
 tail in `F0`, contradicting the choice of `(u → v)`. So the suffix `v ⇝ p`
 contains no entry edge and never enters `F0`. Two cases:
@@ -241,8 +255,10 @@ Disjointness was never the thing at risk; only §3.4's stated proof of it was.
 
 **Proposition 2 (`L_X ⊆ R_X`).** If `p ∈ L_A` then by Proposition 1's argument
 `p`'s last crossing on every path is an edge of `E_A` with an external head, so
-by Lemma 3's first case `p ∈ R_A`. ∎ — §3.4 already asserts this property; under
-rule 1 it is true.
+by Lemma 3's first case `p ∈ R_A`. ∎ — §3.4 asserts this property today, but
+it holds only for `L_X` restricted to external packages, which the current
+text leaves implicit and rule 1's restatement above makes explicit. Given that
+restriction, rule 1 is what makes it true.
 
 **Proposition 3 (two owners ⇒ never lost).** If `A ≠ B` are both in
 `owners(p)` then `p ∉ L_A`.
@@ -272,7 +288,9 @@ By Proposition 1 the `L_X` are pairwise disjoint, so `Σ_X |L_X| = |⋃_X L_X|`.
 Partition the reachable external packages by `|owners(p)|`; completeness empties
 the class `|owners(p)| = 0`.
 
-- `|owners(p)| ≥ 2` ⇒ `p ∉ ⋃ L_X`, by Proposition 3.
+- `|owners(p)| ≥ 2` ⇒ `p ∉ ⋃ L_X`. For a root `X ∈ owners(p)` this is
+  Proposition 3, applied with any second owner; for `X ∉ owners(p)` it is
+  Proposition 2, since `p ∈ L_X` would put `X` in `owners(p)`.
 - `owners(p) = {X}` ⇒ `p ∈ L_X`. Suppose not: then `p ∈ after_X`, and
   `p ∈ R_X`, so `p ∈ S_X`. Since `owners(p) = {X}`, `p ∉ R_Y` for every
   `Y ≠ X`, and by **rule 2** that set is precisely
@@ -407,6 +425,14 @@ It is also wrong on the merits of the user's question: cutting
 `cmd/reentry → x` does make `y` and `z` unreachable, so `x` does own them, and
 a reading that cannot say so has lost the answer the tool exists to give.
 
+Two further grounds, both internal to the specification. Alternative C breaks
+`REACH = LOST + SHARED` on that same target — `REACH = |R_x| = 1` against
+`LOST = 3` — which §3.4 requires to hold *always, by construction* and to be
+asserted at runtime, and it breaks `L_X ⊆ R_X` with it. And §11.2's
+frontier-root fixture states the expected answer for exactly this shape:
+`who Z` gives `owners = { X }`, cardinality 1. Alternative C gives the empty
+set.
+
 Recorded here because D7's original table named only two readings, and a
 decision taken against two of three is not taken on the record.
 
@@ -521,9 +547,9 @@ Let  G   = target package graph
      after  = Reachable(T, G')
 ```
 
-`T` is the same set that seeds `F0` (§2.4), and `F0`'s seeds are a subset of
-it — a proper subset whenever a matched package is not itself first-party, as
-a matched package owning no module never is. Every later definition depends on
+`T` is the set §2.4 seeds `F0` from. The seeds `F0` actually admits are `T`'s
+first-party members, so `F0 ∩ T ⊆ T` — properly, whenever a matched package is
+not itself first-party, as a matched package owning no module never is. Every later definition depends on
 `T`: the `LOST` figures, the per-root partition of §3.4, and the identity
 that partition licenses. "Target roots" are not direct roots (§2.5); the two
 are unrelated senses of the word.
@@ -547,9 +573,23 @@ Proposed:
 ```text
 R_X = external packages reached from X's entry edges by a walk that does
       not expand any package in F0, before removal
-L_X = before - after     (packages lost when X's entry edges are cut)
+L_X = (before - after) ∩ external
+                         (EXTERNAL packages lost when X's entry edges are cut)
 S_X = R_X ∩ after        (X's reachable surface that survives)
 ```
+
+`L_X` is restricted to external packages, and always was: `before - after`
+contains whatever the cut made unreachable, first-party and `local` packages
+included, and the three quantities below are a partition of *external*
+surface. Measured on `internal/collect/testdata/reentry` under
+`./cmd/reentry`, where cutting the single entry edge `cmd/reentry -> x`
+disconnects everything downstream of it: `before - after` is
+`{x, f, y, z}` and contains the first-party package `f`, while
+`R_X = {x, y, z}`. Without the restriction `L_X ⊆ R_X` is false and
+`REACH = LOST + SHARED` does not balance — under every reading of `R_X`, so
+this is not what rules 1 and 2 are for. The restriction is what §3.4's own
+`R_X = L_X ∪ S_X` and §8.1's length invariant already assume; stating it
+here removes an ambiguity the current text leaves open.
 
 `R_X`'s walk begins at the heads of `X`'s entry edges. A package of `F0` that
 the walk reaches is not added to `R_X` — it is first-party, not external — and
@@ -637,9 +677,9 @@ The second does not follow from the first: a package can have a root owner and
 still survive that root's removal along a path through an unresolved `local`
 module, in which case it is lost by no root, owned by one, and the two sides
 of the identity differ by exactly the packages in that position. Both
-conditions are computed under §4.8's frontier-stopping `Reachable`; when
-either fails the identity is not asserted and the condition is reported
-(§4.8).
+conditions are computed from the owner sets `R_Y`, whose walk stops at `F0`
+(§3.4); when either fails the identity is not asserted and the condition is
+reported (§4.8).
 ````
 
 ### A5. §4.8 — `S_X^root`'s `Reachable` (rule 2)
@@ -793,6 +833,9 @@ Change to `Accepted` only after explicit human approval and a corresponding
 normative update to `spec/depmag_spec.md` — §3.2, §3.4 and §4.8 per the
 appendix, and the `REACH` gloss in §6.2/§7 when those surfaces are written.
 
-Accepting this closes D7 and D9 and reduces D8 to its spec edit. Accepting
-Alternative D instead closes D8 by deletion and leaves D7 needing rules 1 and
-5 anyway.
+All three defects need the same thing to close: this ADR accepted and the
+appendix applied. D7 closes on A2 and A3, D8 on A4 and A6, D9 on A1; none
+closes on acceptance alone, because a defect in the specification is closed by
+the specification changing. Accepting Alternative D instead closes D8 by
+deleting the identity, and leaves D7 needing rules 1 and 5 and D9 needing
+rule 4 regardless.

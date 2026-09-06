@@ -9,6 +9,16 @@ remains open: O2, corpus repository selection, now **partially resolved** —
 the five pilot repositories are pre-registered, the twenty confirmatory
 repositories are not chosen.
 
+**Not tracked here.** Defects found in the specification after a resolution
+was written are filed in `docs/implementation/DEFECTS.md`, not reopened as
+items on this list. Three currently bear on entries below — D7, D8 and D9,
+routed through ADR-0004 (Proposed) — and P1's resolution in particular is
+narrower than its wording: cross-root `LOST` disjointness is true and is
+proved from the frontier definition, but **not** by the first-crossing
+argument §3.4 gives, which D7 measures false. The theorem stands; the proof
+in the spec does not. Amending P1's wording is the owner's, and this note
+exists so a reader of that row is not misled in the meantime.
+
 ---
 
 ## Resolved

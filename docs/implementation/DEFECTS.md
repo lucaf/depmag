@@ -363,13 +363,18 @@ l   -> e
 - Identity: `2 − 1 = 1` against **0** packages of ownership cardinality ≥ 2.
   **Fails.**
 
-§4.8 already describes the phenomenon, one paragraph above the rule that
-misses it: *"a package may be reachable both through a root and through
-`F0 -> L -> E`. It has an owner, yet a path exists that no root controls."*
-§3.4's own escape clause is also literally true here — *"an unresolved `local`
-module sits on the frontier"* — but §4.8 replaces that informal condition with
-the owner-set one and calls the informal version wrong. This graph sits in the
-gap between the two conditions.
+§4.8 already describes the phenomenon, in *The condition is computed from
+owner sets*, two subsections before the Rules list that misses it: *"a package
+may be reachable both through a root and through `F0 -> L -> E`. It has an
+owner, yet a path exists that no root controls."* That subsection rejects a
+different informal condition — *"some reachable `local` module imports an
+external package"* — and replaces it with the owner-set definition, which is
+correct for what §4.8 uses it for (which packages are ownerless) and
+insufficient for what §3.4's Rules bullet uses it for (whether the identity
+holds). §3.4's own escape clause, *"an unresolved `local` module sits on the
+frontier"*, is literally true of this graph and would have excluded it; §4.8's
+narrower operative condition does not. The graph sits in the gap between the
+two.
 
 **The obvious guard is not sufficient on its own.** Adding *"and every
 `S_X^local` is empty"* does catch this graph: `S_X = R_X ∩ after = {e}`, no

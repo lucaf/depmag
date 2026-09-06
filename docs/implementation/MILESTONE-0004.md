@@ -39,13 +39,15 @@ arranged: the field sits on `Result`'s unexported `graph`, which
 ```
 internal/reach/reach.go            155 lines   the algorithm
 internal/reach/reach_test.go       188 lines   6 tests on constructed graphs
-internal/collect/firstparty_test.go 430 lines  14 tests on real `go list` graphs
+internal/collect/firstparty_test.go 439 lines  14 tests on real `go list` graphs
 internal/collect/collect.go                    wiring, accessor, non-emptiness guard
 internal/model/model.go                        Graph becomes a struct
 ```
 
 The ratio is the point. `F0`'s whole acceptance is membership assertions, so
-the tests outweigh the algorithm four to one — 618 test lines against 155.
+the tests outweigh the algorithm four to one — 627 test lines against 155.
+(618 at `88aa93d`; `firstparty_test.go` has since gained nine comment lines,
+see *Commits*.)
 
 ## What it decides
 
@@ -147,7 +149,7 @@ not of the described defect.
 | Row | Spelling measured as exclusive | Blunter spelling of the same description | Result |
 |---|---|---|---|
 | 3 | walk through a head whose class is exactly `local`, with a separate `walked` set so traversal still terminates | walk through **any** non-admitted head | 3 tests — adds `CycleThroughAnExternalNodeStaysExcluded`[r] and `StopsAtExternalEvenWhenItReenters` |
-| 4 | admit the first-party head, push it only when its module is one of the seeds' own | never expand anything | 2 tests — adds `TerminatesOnACycle`[r] |
+| 4 | admit the first-party head, push it only when its module is one of the seeds' own | admit the head, never push it | 2 tests — adds `TerminatesOnACycle`[r] |
 | 5 | `c != External && c != Local`, keeping the `ok &&` module-presence guard | drop the presence guard too: `c := in.Ownership[in.ModuleOf[id]]` | 5 tests — adds `Baseline`, `ExcludesAModulelessSeed`, `ModulelessSeedIsDropped`[r], `IncludeModeAddsTestVariantsAndStopsAtSibling` |
 
 Row 5's blunter spelling is a different defect wearing the same description:
@@ -159,20 +161,28 @@ the `reach` unit test — and measured, it is not.
 ### One row disagrees with the previous table
 
 Row 8 previously read "the `reach` cycle test, and real-graph tests too".
-`reach_test.go` has **two** cycle tests, and the naming picks out the wrong
-one: measured, `TerminatesOnACycle` **passes** under this mutant and
-`CycleThroughAnExternalNodeStaysExcluded` fails. The mutant also terminates —
+`reach_test.go` has **two** cycle tests, so that names neither: measured,
+`TerminatesOnACycle` **passes** under this mutant and
+`CycleThroughAnExternalNodeStaysExcluded` fails. The old wording was ambiguous
+rather than false — `CycleThroughAnExternalNodeStaysExcluded`'s own comment
+describes this mutant — but "the cycle test" is not a measurement, and a
+reader checking the obvious candidate finds it green. The mutant also terminates —
 it does not hang, despite "push every visited node" suggesting a termination
 failure — because the pushed non-first-party node's own edges lead back to a
 package already in `F0`. Its failure is a membership failure: a first-party
 package reachable only through a non-first-party head gets admitted. That is
-the same defect row 3's blunter spelling exhibits, which is why the two rows
-share two of their three failing tests.
+the same defect row 3's blunter spelling exhibits — and the two rows fail the
+**same three tests**, not merely overlapping ones. Two different mutants,
+one failure set. An earlier draft of this paragraph said "two of their three",
+which the table two rows above already contradicted.
 
 Every other row's measurement agrees with the previous table, including the
 two bare counts (rows 6 and 7, measured at exactly 5 and 4) and row 4's
-existing disclosure about "never expand anything" also failing the reach cycle
-test — confirmed, and it is `TerminatesOnACycle`.
+existing disclosure about the blunter "never expand" spelling also failing the
+reach cycle test — confirmed, and it is `TerminatesOnACycle`. That row's label
+is written here as "admit the head, never push it": "never expand anything" is
+not a single spelling, and a variant that also drops the seed loop fails six
+tests rather than two.
 
 The counts remain spelling-dependent in the sense the original caveat gave:
 how many tests a mutant fails depends on how the mutant is written, and the
@@ -180,6 +190,13 @@ spellings above are the ones measured here, not necessarily the ones measured
 when this record was first written. What the re-measurement establishes is
 that each described defect **is** caught, and which single test catches each
 of the three load-bearing ones.
+
+One limit, stated rather than glossed: the mutant **bodies** are not recorded
+here, only their descriptions and — for the rows where it decides the answer —
+their distinguishing spelling. So the table is reproducible from the stated
+command only by re-deriving each body from its description. That is exactly
+the looseness the spelling-dependence caveat above is about, and it is why the
+three load-bearing rows name their spelling explicitly.
 
 ```text
 make check:  OK
@@ -312,6 +329,13 @@ tracks. No sentinel, since no user input reaches the condition.
 b040c1f  Record the first-party closure as MILESTONE-0004   (this record)
 ```
 
-Every later commit on this branch repairs this record against a review of it.
-The code, tests and fixtures are unchanged since `88aa93d`; `git log` is the
-list, so that it cannot go stale here.
+Every later commit on this branch repairs this record against a review of it,
+except one that also touches a test file. `git log` is the list, so that it
+cannot go stale here.
+
+The **executable** code, tests and fixtures are unchanged since `88aa93d`. One
+later commit edits `internal/collect/firstparty_test.go` and edits comments
+only: the B8 comment claimed every first-party edge in the file stays within
+one module, which `versioned`'s `cmd/v -> corp.example/auth` and
+`classified`'s `cmd/app -> sibling` both contradict — the same two edges
+follow-up 4 names. No assertion, and no fixture expectation, changed.
