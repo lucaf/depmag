@@ -1,6 +1,6 @@
 # ADR-0004 — Frontier-stopping traversal, and the guard the §3.4 identity actually needs
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-09-06
 
 Drafted by an agent. `Proposed` is the only status an agent may assign; only

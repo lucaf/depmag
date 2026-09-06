@@ -365,12 +365,22 @@ Let  G   = target package graph
      F0  = first-party closure of the target (§2.4)
      X   = direct root module
 
+     T   = target roots = the target's matched packages (§2.4, §8)
+
      E_X = { (f -> p) : f ∈ F0, p external, module(p) = X }
 
-     before = Reachable(target roots, G)
+     before = Reachable(T, G)
      G'     = G with E_X removed
-     after  = Reachable(target roots, G')
+     after  = Reachable(T, G')
 ```
+
+`T` is the set §2.4 seeds `F0` from. The seeds `F0` actually admits are `T`'s
+first-party members — that is, `F0 ∩ T`, a proper subset of `T` whenever a
+matched package is not itself first-party, as a matched package owning no
+module never is. Every later definition depends on
+`T`: the `LOST` figures, the per-root partition of §3.4, and the identity
+that partition licenses. "Target roots" are not direct roots (§2.5); the two
+are unrelated senses of the word.
 
 This answers the question the user controls:
 
@@ -407,10 +417,36 @@ The three reported package quantities form one partition, not three independent 
 For a direct root `X`:
 
 ```text
-R_X = external packages reachable from X's entry edges, before removal
-L_X = before - after     (packages lost when X's entry edges are cut)
+R_X = external packages reached from X's entry edges by a walk that does
+      not expand any package in F0, before removal
+L_X = (before - after) ∩ external
+                         (EXTERNAL packages lost when X's entry edges are cut)
 S_X = R_X ∩ after        (X's reachable surface that survives)
 ```
+
+`L_X` counts external packages only. Cutting `X`'s entry edges can also
+disconnect first-party and `local` packages, and those are not third-party
+surface: the three quantities above partition the *external* surface `X`
+reaches, which is what `R_X = L_X ∪ S_X` and `REACH = LOST + SHARED` below
+already assume. That restriction is what makes `L_X ⊆ R_X` true; taken
+unrestricted, the difference can contain a first-party package that no `R_X`
+contains under any definition, and the row does not balance.
+
+`R_X`'s walk begins at the heads of `X`'s entry edges. A package of `F0` that
+the walk reaches is not added to `R_X` — it is first-party, not external — and
+its imports are not followed: the walk has arrived back at the frontier, and
+what lies beyond it belongs to whichever root crosses there. Packages outside
+`F0` are expanded normally whatever their class, first-party ones included; a
+first-party package outside `F0` is not part of the region the target
+controls (§2.4) and stopping at it would leave genuinely attributable surface
+with no owner.
+
+Stopping at `F0` is what makes the target-level identity below true — a
+separate matter from the restriction above, which is what makes
+`L_X ⊆ R_X` true. Under plain reachability a package can be reached from
+`A`'s entry edges by a path that re-enters `F0` and leaves again through
+`B`'s, so it counts as owned by `A` while being lost with `B`, and the
+identity fails with attribution reported complete.
 
 The partition:
 
@@ -437,16 +473,34 @@ path to it passed through those edges, so it was reachable from them.
 **Per-root `L` sets are pairwise disjoint.** This holds because direct roots
 are the frontier of `F0` (§2.5), and requires that definition:
 
-> Every path from the target to an external package crosses out of `F0`
-> exactly once — at its *first* external edge. Later re-entries into
-> first-party code do not produce further entry edges, because the re-entered
-> packages are not in `F0`.
+> A path may cross out of `F0` more than once. An external package can import
+> first-party code, and if that package is independently in `F0` — reached by
+> some first-party-only path from a matched package — then the walk re-enters
+> `F0` and its next external edge is a further entry edge. What is unique is
+> not the first crossing but the **last** one.
 >
-> Suppose `p ∈ L_A`. Then every path to `p` is severed by cutting `E_A`, so
-> every path to `p` first-crosses into `A`. If also `p ∈ L_B` with `B ≠ A`,
-> every path to `p` first-crosses into `B`. A path has exactly one first
-> crossing, so no path to `p` can exist — contradicting `p` being reachable.
-> Therefore `L_A ∩ L_B = ∅`.
+> Let `p ∈ L_A` and let `π` be any path from a target root to `p`. Such an
+> edge exists: `p ∈ L_A` means `π` uses an edge of `E_A`, whose tail is in
+> `F0` by definition. Let `(u → v)` be the last edge of `π` whose tail is in
+> `F0`. After it `π` never
+> returns to `F0`, since `p` is external and a later return would require a
+> later edge with its tail in `F0`. Because `u ∈ F0` there is a
+> first-party-only path from a matched package to `u` (§2.4), and such a path
+> contains no entry edge, every edge on it having a first-party head. Splicing
+> that prefix onto `(u → v) ⇝ p` gives a path to `p` whose only edge leaving
+> `F0` is `(u → v)`.
+>
+> If `v` is not external, `(u → v)` is no entry edge and the spliced path
+> survives cutting `E_A`, contradicting `p ∈ L_A`. So `v` is external and
+> `(u → v) ∈ E_C` for `C = module(v)`; if `C ≠ A` the spliced path again
+> survives cutting `E_A`. Hence `C = A`. If also `p ∈ L_B` with `B ≠ A`, the
+> same argument gives `C = B`, and `module(v)` is a single module. Therefore
+> `L_A ∩ L_B = ∅`.
+>
+> The argument uses only the last crossing and does not mention `R_X`, so it
+> is independent of how `R_X`'s walk is defined. It does require that `F0`'s
+> seeds be target roots (§3.2), which is what makes the spliced prefix a path
+> in `Reachable(T, ·)`.
 
 Under the weaker definition — *any* external module imported by *any*
 first-party package — this property is false, and so is the identity below.
@@ -458,10 +512,18 @@ Disjointness licenses the target-level identity:
 distinct external packages − Σ|L_X| = packages with ownership cardinality ≥ 2
 ```
 
-The identity assumes every external package is attributable to at least one
-direct root. That assumption fails when an unresolved `local` module sits on
-the frontier, which is why such cases are reported as incomplete rather than
-counted (§4.8).
+The identity assumes two things, and §4.8 states both as the condition for
+checking it. First, that every external package is attributable to at least
+one direct root — `ownership_complete`. Second, that every package a root
+retains is retained through another *root*, `S_X^local = ∅` for every `X`.
+The second does not follow from the first: a package can have a root owner and
+still survive that root's removal along a path through an unresolved `local`
+module, in which case it is lost by no root, owned by one, and the two sides
+of the identity differ by exactly the packages in that position. Both
+conditions are computed from the owner sets `R_Y`, whose walk stops at `F0`
+(§3.4), together with the post-removal reachability `S_X` is defined on; when
+either fails the identity is not asserted and the condition is reported
+(§4.8).
 
 `REACH = LOST + SHARED` must be asserted at runtime, not only in tests. A row that does not balance indicates an implementation fault.
 
@@ -1160,10 +1222,19 @@ with other roots would be false.
 `S_X` is therefore split:
 
 ```text
-S_X^root  = S_X ∩ Reachable( ⋃_{Y ≠ X} E_Y )     retained through another root
+S_X^root  = S_X ∩ ( ⋃_{Y ≠ X} R_Y )              retained through another root
 S_X^local = S_X \ S_X^root                        retained only via an
                                                    unresolved local boundary
 ```
+
+`S_X^root` is written on the owner sets rather than on a fresh reachability
+computation deliberately. `Reachable( ⋃_{Y ≠ X} E_Y )` read as plain graph
+reachability — the sense §3.2 uses — is not the same set: it follows paths
+that re-enter `F0` and leave again elsewhere, so a package retained only
+through an unresolved `local` boundary can appear inside it and be labelled
+*retained through another root*, which is the false label this subsection
+exists to prevent. `R_Y` stops at `F0` (§3.4), and that is the traversal
+meant here.
 
 Display rules:
 
@@ -1198,7 +1269,9 @@ be the same class of error as under-reporting surface.
   ownerless;
 - when it is false, `surface` still runs, still ranks the roots it can
   attribute, and states on the same screen how much surface it could not;
-- the §3.4 identity is checked only when `ownership_complete` is true;
+- the §3.4 identity is checked only when `ownership_complete` is true **and**
+  `S_X^local` is empty for every direct root `X`; when either condition fails
+  the identity is not asserted, and the report states which one did;
 - `S_X^local` is reported wherever it is non-empty, independently of
   `ownership_complete` — the two conditions are related but distinct;
 - confirmatory corpus observations require `ownership_complete == true`
