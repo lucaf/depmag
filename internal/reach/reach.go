@@ -233,12 +233,7 @@ type RootsInput struct {
 // never fewer, since §2.6 defines E_X as a SET OF EDGES, not a set of heads,
 // a set of (module, tail) pairs, or a set of root modules - and never a
 // recomputation downstream: this is the one place that set is built, per
-// §2.6's "must be stored explicitly, not recomputed implicitly". Under- and
-// over-reporting of this set are both exercised by tests in
-// internal/collect and internal/reach; MILESTONE-0005's verification table
-// is the one place that records which test catches which mutation - kept
-// there rather than restated here, where a table drifts visibly on its next
-// edit and a doc comment does not.
+// §2.6's "must be stored explicitly, not recomputed implicitly".
 //
 // The returned slice, and each DirectRoot's EntryEdges, are sorted for a
 // deterministic result: DirectRoots by Module, EntryEdges by (From, To).

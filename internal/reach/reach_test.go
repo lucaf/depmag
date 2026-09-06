@@ -432,6 +432,42 @@ func TestDirectRootsEntryEdgeOrderIsDeterministic(t *testing.T) {
 	}
 }
 
+// TestDirectRootsEntryEdgeOrderTiebreaksByFrom: TestDirectRootsEntryEdgeOrderIsDeterministic
+// above has a single tail, so every From is equal and cannot exercise the
+// From comparison at all; a mutant that sorts EntryEdges by To alone passes
+// it. This test uses two F0 tails, each with one head, both heads in the
+// SAME module: F0 = {a, b}, a -> y, b -> x. Correct (From, To) order is
+// [a->y, b->x]; a To-only mutant produces [b->x, a->y], since "x" < "y".
+// Two F0 tails make byModule's pre-sort order map-seeded, so the call is
+// repeated to rule out an accidental agreement rather than trusting one run.
+func TestDirectRootsEntryEdgeOrderTiebreaksByFrom(t *testing.T) {
+	in := RootsInput{
+		F0: map[model.PackageID]bool{"a": true, "b": true},
+		Edges: map[model.PackageID][]model.PackageID{
+			"a": {"y"},
+			"b": {"x"},
+		},
+		ModuleOf: map[model.PackageID]model.ModuleID{
+			"a": moduleFP, "b": moduleFP, "x": moduleExt, "y": moduleExt,
+		},
+		Ownership: map[model.ModuleID]model.OwnershipClass{
+			moduleFP: model.FirstParty, moduleExt: model.External,
+		},
+	}
+	for i := 0; i < 200; i++ {
+		got := DirectRoots(in)
+		if len(got) != 1 || got[0].Module != moduleExt {
+			t.Fatalf("iteration %d: DirectRoots = %v, want exactly one root, module %s",
+				i, got, moduleExt)
+		}
+		want := []string{"a->y", "b->x"}
+		if !slices.Equal(edgeStrings(got[0].EntryEdges), want) {
+			t.Fatalf("iteration %d: entry edges = %v, want %v",
+				i, edgeStrings(got[0].EntryEdges), want)
+		}
+	}
+}
+
 // TestDirectRootsRootOrderIsAlwaysSorted: root order is decided by iterating
 // a map keyed by Module (byModule, inside DirectRoots), so it is ALWAYS
 // map-seeded and cannot be made deterministic by construction the way the

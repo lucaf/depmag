@@ -9,24 +9,13 @@ import (
 // entry edges, derived from F0 alone (§2.4) and stored explicitly (§2.6:
 // "must be stored explicitly, not recomputed implicitly").
 //
-// Each fixture below earns its place by pinning something none of the
-// others do; see each test's own comment for what. This file has more than
-// once stated its own inventory as closed and been wrong about it within a
-// commit or two of saying so - a reader deciding whether step 7 needs
-// another fixture should check the tests below, not a summary here.
+// See each test's own comment for what it pins. This file has more than
+// once stated a summary of its own coverage that turned out wrong within a
+// commit or two - nothing here substitutes for reading the tests below.
 
 // rootEdges reads DirectRoots as module -> "from->to" edge strings, for
 // readable assertions, preserving whatever order DirectRoots returns rather
-// than re-sorting here. A real `go list` graph does not reliably exercise
-// DirectRoots' (From, To) sort - `Imports` is documented sorted, which
-// controls pre-sort order for edges sharing one tail, but says nothing about
-// edges from DIFFERENT tails into one module, whose relative order is
-// map-seeded regardless. The sort is pinned deterministically, on
-// constructed graphs built to control or randomise pre-sort order on
-// purpose, by internal/reach/reach_test.go's
-// TestDirectRootsEntryEdgeOrderIsDeterministic and
-// TestDirectRootsRootOrderIsAlwaysSorted - treat those as the pin, not
-// anything in this file.
+// than re-sorting here.
 func rootEdges(res *Result) map[string][]string {
 	out := make(map[string][]string, len(res.DirectRoots()))
 	for _, dr := range res.DirectRoots() {
