@@ -329,3 +329,38 @@ func TestDirectRootsTailOutsideTargetModuleByAssertion(t *testing.T) {
 		},
 	})
 }
+
+// --- Real-graph coverage: §4.6's assertion contract, not "the module has a
+// version", decides admission at step 7 ---------------------------------
+//
+// §2.3 warns that version resolution is provenance, not authorship, and
+// §4.6 says an assertion is the ONLY way a versioned module leaves the
+// external surface - "no heuristic may do it". Review (finding B7) found
+// that replacing DirectRoots' head test with "the module has a version" -
+// leaving F0 untouched - passed every test in this package: in vendorplain,
+// reentry and localboundary alike, the external modules happen to be
+// exactly the versioned ones, so a version-based reading and an
+// Ownership-based reading of "external" never disagreed anywhere.
+//
+// This is the mirror pair that discriminates them. `versioned/./cmd/v` is
+// vendorplain's identical package shape (cmd/v -> corp.example/auth,
+// corp.example/auth/jwt), but versioned's `.depmag.json` asserts
+// `corp.example/*` first-party: `corp.example/auth` and
+// `corp.example/auth/jwt` are STILL versioned modules, and a version-based
+// head test would still call them external roots. Correctly, per §4.6, the
+// assertion moves them into F0 and out of the external surface entirely:
+// zero direct roots. `assertedtail` cannot substitute for this - there the
+// version-resolved module (corp.example/e) IS the external one, so a
+// version-based reading and the correct one coincide.
+func TestDirectRootsAssertedVersionedModuleIsNeverARoot(t *testing.T) {
+	res := collectFixture(t, "versioned", Options{Patterns: []string{"./cmd/v"}})
+
+	for _, want := range []string{"corp.example/auth", "corp.example/auth/jwt"} {
+		if !paths(res)[want] {
+			t.Fatalf("fixture broken: %q must be reachable under ./cmd/v "+
+				"for this test's assertion to mean anything", want)
+		}
+	}
+
+	assertDirectRoots(t, res, nil)
+}
