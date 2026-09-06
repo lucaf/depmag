@@ -114,7 +114,8 @@ re-run is a claim, not a measurement. Each mutant replaces the body of
 `FirstPartyClosure` in `internal/reach/reach.go` and nothing else; after each
 run the file was rewritten from the original bytes and the restore checked
 with `git diff --exit-code -- internal/reach/reach.go`, which returned clean
-all eleven times. Command for every row:
+every time — eleven runs for the table and its blunter spellings, and a
+twelfth added later for the variant named at the end of the next section. Command for every row:
 
 ```text
 go test ./... -timeout 90s
@@ -161,7 +162,9 @@ the `reach` unit test — and measured, it is not.
 ### One row disagrees with the previous table
 
 Row 8 previously read "the `reach` cycle test, and real-graph tests too".
-`reach_test.go` has **two** cycle tests, so that names neither: measured,
+`reach_test.go` has more than one test on a cyclic graph — `TerminatesOnACycle`,
+`CycleThroughAnExternalNodeStaysExcluded` and `SelfLoopIsIdempotent` — so the
+phrase names none of them: measured,
 `TerminatesOnACycle` **passes** under this mutant and
 `CycleThroughAnExternalNodeStaysExcluded` fails. The old wording was ambiguous
 rather than false — `CycleThroughAnExternalNodeStaysExcluded`'s own comment
@@ -174,15 +177,20 @@ package reachable only through a non-first-party head gets admitted. That is
 the same defect row 3's blunter spelling exhibits — and the two rows fail the
 **same three tests**, not merely overlapping ones. Two different mutants,
 one failure set. An earlier draft of this paragraph said "two of their three",
-which the table two rows above already contradicted.
+which row 8 of the table above and row 3's entry in the table below already
+contradicted between them.
 
 Every other row's measurement agrees with the previous table, including the
 two bare counts (rows 6 and 7, measured at exactly 5 and 4) and row 4's
 existing disclosure about the blunter "never expand" spelling also failing the
 reach cycle test — confirmed, and it is `TerminatesOnACycle`. That row's label
 is written here as "admit the head, never push it": "never expand anything" is
-not a single spelling, and a variant that also drops the seed loop fails six
-tests rather than two.
+not a single spelling. Spelled instead as *admit the seeds and expand nothing
+at all* — no walk loop — it fails six: the two above plus `Baseline`,
+`StopsAtLocalWorkspaceMember`, `IncludeModeAddsTestVariantsAndStopsAtSibling`
+and `StopsAtExternalEvenWhenItReenters`. Spelled as *drop the seed loop too*,
+`F0` is always empty and `collect`'s non-emptiness guard fires instead, which
+is a different defect and not this row's.
 
 The counts remain spelling-dependent in the sense the original caveat gave:
 how many tests a mutant fails depends on how the mutant is written, and the

@@ -224,9 +224,12 @@ By Lemma 1 that path contains no entry edge, so it survives the removal of any
 **Lemma 3 (last crossing).** Let `p` be external and `π` a path from a target
 root to `p`. Such a `π` always has at least one edge whose tail is in `F0`:
 its first vertex is a target root, and a target root that reaches an external
-package at all is a matched package owning a first-party module, hence a
-member of `F0` (§2.4) — a matched package owning no module reaches only the
-standard library. Let `(u → v)` be the **last** such edge. After it, `π` never visits `F0` again: `π` ends at an
+package at all is a matched package owning a module, hence owning a
+*first-party* one — §4.3 defaults a target-owning module to first-party and
+ADR-0002's transition table rejects asserting one external (exit 2) — hence a
+member of `F0` (§2.4). A matched package owning no module is stdlib or
+`command-line-arguments` (ADR-0003 rule 8) and reaches no external package.
+Let `(u → v)` be the **last** such edge. After it, `π` never visits `F0` again: `π` ends at an
 external package, so a later visit to `F0` would require a later edge with its
 tail in `F0`, contradicting the choice of `(u → v)`. So the suffix `v ⇝ p`
 contains no entry edge and never enters `F0`. Two cases:
@@ -257,8 +260,10 @@ Disjointness was never the thing at risk; only §3.4's stated proof of it was.
 `p`'s last crossing on every path is an edge of `E_A` with an external head, so
 by Lemma 3's first case `p ∈ R_A`. ∎ — §3.4 asserts this property today, but
 it holds only for `L_X` restricted to external packages, which the current
-text leaves implicit and rule 1's restatement above makes explicit. Given that
-restriction, rule 1 is what makes it true.
+text leaves implicit and A2's restatement makes explicit. The restriction is
+the whole of what it needs: given it, the property holds under rule 1 and
+under plain reachability alike, and fails only under Alternative C. Rule 1 is
+needed for the identity, not for this.
 
 **Proposition 3 (two owners ⇒ never lost).** If `A ≠ B` are both in
 `owners(p)` then `p ∉ L_A`.
@@ -548,8 +553,9 @@ Let  G   = target package graph
 ```
 
 `T` is the set §2.4 seeds `F0` from. The seeds `F0` actually admits are `T`'s
-first-party members, so `F0 ∩ T ⊆ T` — properly, whenever a matched package is
-not itself first-party, as a matched package owning no module never is. Every later definition depends on
+first-party members — that is, `F0 ∩ T`, a proper subset of `T` whenever a
+matched package is not itself first-party, as a matched package owning no
+module never is. Every later definition depends on
 `T`: the `LOST` figures, the per-root partition of §3.4, and the identity
 that partition licenses. "Target roots" are not direct roots (§2.5); the two
 are unrelated senses of the word.
@@ -578,18 +584,13 @@ L_X = (before - after) ∩ external
 S_X = R_X ∩ after        (X's reachable surface that survives)
 ```
 
-`L_X` is restricted to external packages, and always was: `before - after`
-contains whatever the cut made unreachable, first-party and `local` packages
-included, and the three quantities below are a partition of *external*
-surface. Measured on `internal/collect/testdata/reentry` under
-`./cmd/reentry`, where cutting the single entry edge `cmd/reentry -> x`
-disconnects everything downstream of it: `before - after` is
-`{x, f, y, z}` and contains the first-party package `f`, while
-`R_X = {x, y, z}`. Without the restriction `L_X ⊆ R_X` is false and
-`REACH = LOST + SHARED` does not balance — under every reading of `R_X`, so
-this is not what rules 1 and 2 are for. The restriction is what §3.4's own
-`R_X = L_X ∪ S_X` and §8.1's length invariant already assume; stating it
-here removes an ambiguity the current text leaves open.
+`L_X` counts external packages only. Cutting `X`'s entry edges can also
+disconnect first-party and `local` packages, and those are not third-party
+surface: the three quantities above partition the *external* surface `X`
+reaches, which is what `R_X = L_X ∪ S_X` and `REACH = LOST + SHARED` below
+already assume. That restriction is what makes `L_X ⊆ R_X` true; taken
+unrestricted, the difference can contain a first-party package that no `R_X`
+contains under any definition, and the row does not balance.
 
 `R_X`'s walk begins at the heads of `X`'s entry edges. A package of `F0` that
 the walk reaches is not added to `R_X` — it is first-party, not external — and
@@ -600,12 +601,30 @@ first-party package outside `F0` is not part of the region the target
 controls (§2.4) and stopping at it would leave genuinely attributable surface
 with no owner.
 
-Stopping at `F0` is what makes `L_X ⊆ R_X` and the identity below true. Under
-plain reachability a package can be reached from `A`'s entry edges by a path
-that re-enters `F0` and leaves again through `B`'s, so it counts as owned by
-`A` while being lost with `B` — and the identity fails with attribution
-reported complete.
+Stopping at `F0` is what makes the target-level identity below true — a
+separate matter from the restriction above, which is what makes
+`L_X ⊆ R_X` true. Under plain reachability a package can be reached from
+`A`'s entry edges by a path that re-enters `F0` and leaves again through
+`B`'s, so it counts as owned by `A` while being lost with `B`, and the
+identity fails with attribution reported complete.
 ````
+
+Measured, on the fixture rather than in the proposed text, since the
+specification cites no fixture: on `internal/collect/testdata/reentry` under
+`./cmd/reentry`, cutting the sole entry edge `cmd/reentry -> x` disconnects
+everything downstream, so `before - after` is `{x, f, y, z}` and contains the
+first-party package `f`, against `R_X = {x, y, z}`. That is the row that does
+not balance without the restriction, and it does not balance under any of the
+three readings — which is why the restriction is attributed to itself and not
+to rules 1 and 2.
+
+`L_X ⊆ R_X` is likewise **not** what rules 1 and 2 buy. With the restriction it
+holds under plain reachability too: if `p ∈ L_X` then every path to `p` uses an
+edge of `E_X`, and the suffix of such a path after its last `E_X` edge is a
+path from an entry-edge head to `p`, so `p ∈ R_X`. The only reading it fails
+under is Alternative C, which halts at a first-party package outside `F0` and
+so misses packages that are genuinely lost — on `./cmd/reentry`,
+`L_x = {x, y, z}` against `R_x = {x}`.
 
 ### A3. §3.4 — the disjointness proof (rule 5, Proposition 1)
 
@@ -633,8 +652,10 @@ Proposed:
 > `F0` and its next external edge is a further entry edge. What is unique is
 > not the first crossing but the **last** one.
 >
-> Let `p ∈ L_A` and let `π` be any path from a target root to `p`. Let
-> `(u → v)` be the last edge of `π` whose tail is in `F0`. After it `π` never
+> Let `p ∈ L_A` and let `π` be any path from a target root to `p`. Such an
+> edge exists: `p ∈ L_A` means `π` uses an edge of `E_A`, whose tail is in
+> `F0` by definition. Let `(u → v)` be the last edge of `π` whose tail is in
+> `F0`. After it `π` never
 > returns to `F0`, since `p` is external and a later return would require a
 > later edge with its tail in `F0`. Because `u ∈ F0` there is a
 > first-party-only path from a matched package to `u` (§2.4), and such a path
@@ -678,8 +699,9 @@ still survive that root's removal along a path through an unresolved `local`
 module, in which case it is lost by no root, owned by one, and the two sides
 of the identity differ by exactly the packages in that position. Both
 conditions are computed from the owner sets `R_Y`, whose walk stops at `F0`
-(§3.4); when either fails the identity is not asserted and the condition is
-reported (§4.8).
+(§3.4), together with the post-removal reachability `S_X` is defined on; when
+either fails the identity is not asserted and the condition is reported
+(§4.8).
 ````
 
 ### A5. §4.8 — `S_X^root`'s `Reachable` (rule 2)
@@ -826,6 +848,12 @@ an `R_x` assertion, which needs step 6. No new fixture.
   follow-up 10 and is untouched here; whoever takes step 6 hits it first.
 - Nothing in this ADR requires a change to `internal/reach/reach.go` as it
   stands. `F0` is identical under all three readings.
+- Untouched and still unspecified: §3.5's module-level figures are
+  aggregations computed after the fact (§3.1) rather than definitions on
+  `L_X`, so on `./cmd/reentry` it is not stated whether the first-party module
+  `example.com/re` counts as *affected* by `impact(corp.example/x)` when `f`
+  becomes unreachable. Pre-existing, adjacent to A2's restriction of `L_X` to
+  external packages, and deliberately not decided here.
 
 ## Acceptance
 
@@ -834,7 +862,8 @@ normative update to `spec/depmag_spec.md` — §3.2, §3.4 and §4.8 per the
 appendix, and the `REACH` gloss in §6.2/§7 when those surfaces are written.
 
 All three defects need the same thing to close: this ADR accepted and the
-appendix applied. D7 closes on A2 and A3, D8 on A4 and A6, D9 on A1; none
+appendix applied. D7 closes on A2 and A3, D8 on A4, A5 and A6 — A5 because D8's guard works
+only under rule 2 — and D9 on A1; none
 closes on acceptance alone, because a defect in the specification is closed by
 the specification changing. Accepting Alternative D instead closes D8 by
 deleting the identity, and leaves D7 needing rules 1 and 5 and D9 needing

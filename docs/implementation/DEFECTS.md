@@ -364,7 +364,8 @@ l   -> e
   **Fails.**
 
 §4.8 already describes the phenomenon, in *The condition is computed from
-owner sets*, two subsections before the Rules list that misses it: *"a package
+owner sets* — the first of the four subsections under §4.8, three before the
+Rules list that misses it: *"a package
 may be reachable both through a root and through `F0 -> L -> E`. It has an
 owner, yet a path exists that no root controls."* That subsection rejects a
 different informal condition — *"some reachable `local` module imports an
