@@ -171,7 +171,13 @@ type RootsInput struct {
 	F0 map[model.PackageID]bool
 
 	// Edges is the package import graph, exactly as Input.Edges: §2.6's entry
-	// edges are drawn directly from it.
+	// edges are drawn directly from it. Each adjacency list is assumed
+	// duplicate-free - a package that imports the same package twice is not
+	// a graph this function can correct. That precondition is enforced one
+	// package away, in internal/collect's build(), which deduplicates
+	// go list's raw Imports (a real producer of duplicates for a test
+	// variant, not merely a hypothetical caller) before this field is ever
+	// populated; DirectRoots itself performs no defensive dedup of its own.
 	Edges map[model.PackageID][]model.PackageID
 
 	// ModuleOf maps a package to the module that owns it. A package absent

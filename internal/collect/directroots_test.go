@@ -380,9 +380,9 @@ func TestDirectRootsAssertedVersionedModuleIsNeverARoot(t *testing.T) {
 	assertDirectRoots(t, res, nil)
 }
 
-// --- Real-graph coverage: E_X stays a SET of edges under --tests=include,
-// where a test variant's raw Imports repeats an import its base package
-// already has ---------------------------------------------------------------
+// --- Real-graph coverage: E_X stays a SET of edges under --tests=include and
+// --tests=only, where a test variant's raw Imports repeats an import its
+// base package already has -------------------------------------------------
 //
 // `go list -deps -test` builds a test variant's Imports as
 // p.TestImports++p.Imports with no deduplication - measured on this
@@ -390,17 +390,56 @@ func TestDirectRootsAssertedVersionedModuleIsNeverARoot(t *testing.T) {
 // TWICE, because both cmd/app/main.go and the in-package
 // cmd/app/main_test.go import it. §2.6 gives exactly two entry edges here -
 // one per F0 tail (cmd/app and its test variant) - not three. This is what
-// closes the `--tests=include` coverage gap retired from MILESTONE-0005's
-// *Known follow-ups* in this same change: it is the only fixture in this
-// file with an external module reachable from a test-aware graph, and the
-// shape that exposed the multiset defect
+// closes the `--tests=include`/`--tests=only` coverage gap retired from
+// MILESTONE-0005's *Known follow-ups* in this same change: `dupimport` is
+// the only fixture in this file with BOTH `_test.go` files AND an external
+// module reachable under a test-aware load (several others have an
+// external module OR a `_test.go` file, not both on the same package) - and
+// the shape that exposed the multiset defect
 // TestTestVariantImportsAreDeduplicated (collect_test.go) pins at the
-// package/graph level - this test pins the same fact one layer up, at
-// DirectRoots' own output.
+// package/graph level - these tests pin the same fact one layer up, at
+// DirectRoots' own output. The siting choice (dedup in collect.go's build(),
+// not in DirectRoots) is itself pinned by this pair: relocating the dedup
+// into DirectRoots was measured to leave this test green while
+// TestTestVariantImportsAreDeduplicated fails, which is why the fix lives
+// where a duplicate cannot reach graph.Edges at all rather than only being
+// filtered on the way out of DirectRoots.
 func TestDirectRootsUnderTestsIncludeHasExactlyTwoEntryEdges(t *testing.T) {
 	res := collectFixture(t, "dupimport", Options{
 		Patterns: []string{"./cmd/app"},
 		Flags:    buildctx.Flags{Tests: "include"},
+	})
+
+	for _, want := range []string{
+		"example.com/dp/cmd/app", "example.com/dp/cmd/app [example.com/dp/cmd/app.test]",
+		"corp.example/e",
+	} {
+		if !paths(res)[want] {
+			t.Fatalf("fixture broken: %q must be reachable under ./cmd/app "+
+				"for this test's assertions to mean anything", want)
+		}
+	}
+
+	assertDirectRoots(t, res, map[string][]string{
+		"corp.example/e": {
+			"example.com/dp/cmd/app->corp.example/e",
+			"example.com/dp/cmd/app [example.com/dp/cmd/app.test]->corp.example/e",
+		},
+	})
+}
+
+// TestDirectRootsUnderTestsOnlyHasExactlyTwoEntryEdges: `only` differs from
+// `include` in what §10.2 requires to be REPORTED, never in what is
+// analysed - both modes load and derive DirectRoots from the same `G_test`.
+// This is the same assertion as
+// TestDirectRootsUnderTestsIncludeHasExactlyTwoEntryEdges above, under
+// `--tests=only`, so that the fix is not pinned under `include` alone while
+// `only` - which §10.2 forbids projecting the GRAPH for, only the reported
+// sets - silently relies on the same, unverified code path.
+func TestDirectRootsUnderTestsOnlyHasExactlyTwoEntryEdges(t *testing.T) {
+	res := collectFixture(t, "dupimport", Options{
+		Patterns: []string{"./cmd/app"},
+		Flags:    buildctx.Flags{Tests: "only"},
 	})
 
 	for _, want := range []string{
