@@ -9,35 +9,24 @@ import (
 // entry edges, derived from F0 alone (§2.4) and stored explicitly (§2.6:
 // "must be stored explicitly, not recomputed implicitly").
 //
-// This file started, at the initial implementation, with two tests over one
-// fixture (testdata/reentry, built for MILESTONE-0004) and a claim that its
-// two targets - ./cmd/direct and ./cmd/reentry - "are exactly the positive
-// and negative cases step 7 needs". That claim did not survive two rounds of
-// independent review: it now holds six tests over five fixtures, four of
-// them (vendorplain, localboundary, versioned reused; assertedtail and
-// localboundary built new) added precisely BECAUSE reentry's two targets did
-// not need what they pin - a second entry edge into one module from a
-// single tail (B1), a tail outside F0 whose head is already a root (B1), a
-// `local` head on a graph with no external module at all (B4), an entry-edge
-// tail outside the target's own module (B5), two DIFFERENT F0 tails into
-// the SAME external head (B6), and an assertion-vs-version distinction
-// invisible to a version-based head test (B7). Under `GOVERNANCE.md`'s
-// authority order this file's own comments are level-3 authority - a future
-// reader deciding whether step 7 needs another fixture should not find this
-// paragraph claiming the matter closed.
+// Each fixture below earns its place by pinning something none of the
+// others do; see each test's own comment for what. This file has more than
+// once stated its own inventory as closed and been wrong about it within a
+// commit or two of saying so - a reader deciding whether step 7 needs
+// another fixture should check the tests below, not a summary here.
 
 // rootEdges reads DirectRoots as module -> "from->to" edge strings, for
 // readable assertions, preserving whatever order DirectRoots returns rather
-// than re-sorting here. `TestDirectRootsCollectsEveryEntryEdgeIntoOneModule`
-// and `TestDirectRootsTailOutsideTargetModuleByAssertion` below assert more
-// than one edge for a module, and on a real `go list` graph its edges arrive
-// already sorted (`Imports` is documented sorted), so THIS file's assertions
-// do not by themselves prove DirectRoots' (From, To) sort is applied - a
-// correct answer and an unsorted one coincide here. The sort itself is
-// pinned on constructed graphs, where pre-sort order can be controlled or
-// made map-random, by
-// internal/reach/reach_test.go's TestDirectRootsEntryEdgeOrderIsDeterministic
-// and TestDirectRootsRootOrderIsAlwaysSorted.
+// than re-sorting here. A real `go list` graph does not reliably exercise
+// DirectRoots' (From, To) sort - `Imports` is documented sorted, which
+// controls pre-sort order for edges sharing one tail, but says nothing about
+// edges from DIFFERENT tails into one module, whose relative order is
+// map-seeded regardless. The sort is pinned deterministically, on
+// constructed graphs built to control or randomise pre-sort order on
+// purpose, by internal/reach/reach_test.go's
+// TestDirectRootsEntryEdgeOrderIsDeterministic and
+// TestDirectRootsRootOrderIsAlwaysSorted - treat those as the pin, not
+// anything in this file.
 func rootEdges(res *Result) map[string][]string {
 	out := make(map[string][]string, len(res.DirectRoots()))
 	for _, dr := range res.DirectRoots() {
@@ -242,6 +231,15 @@ func TestDirectRootsCollectsEveryEntryEdgeIntoOneModule(t *testing.T) {
 // see MILESTONE-0005 for the correction. The Accepted ADR itself is not
 // edited here (§13.1/ADR text is not this fixture's to change), only the
 // staleness is recorded.
+//
+// PAIRED WITH testdata/assertedtail, deliberately: the two fixtures are the
+// same geometry (a workspace member reaching the same external module the
+// target does) differing only in that member's `.depmag.json` status -
+// `local` here, asserted first-party there. Together they separate
+// "workspace membership admits to F0" from "an assertion admits to F0".
+// Changing either fixture's classification without changing the other's
+// test expectation would break that separation silently (no test failure,
+// just a lost distinction) - keep them in sync if either changes.
 func TestDirectRootsExcludesEdgesFromOutsideF0(t *testing.T) {
 	res := collectFixture(t, "localboundary/app", Options{Patterns: []string{"./cmd/app"}})
 
@@ -354,16 +352,18 @@ func TestDirectRootsTailOutsideTargetModuleByAssertion(t *testing.T) {
 // exactly the versioned ones, so a version-based reading and an
 // Ownership-based reading of "external" never disagreed anywhere.
 //
-// This is the mirror pair that discriminates them. `versioned/./cmd/v` is
-// vendorplain's identical package shape (cmd/v -> corp.example/auth,
-// corp.example/auth/jwt), but versioned's `.depmag.json` asserts
-// `corp.example/*` first-party: `corp.example/auth` and
-// `corp.example/auth/jwt` are STILL versioned modules, and a version-based
-// head test would still call them external roots. Correctly, per §4.6, the
-// assertion moves them into F0 and out of the external surface entirely:
-// zero direct roots. `assertedtail` cannot substitute for this - there the
-// version-resolved module (corp.example/e) IS the external one, so a
-// version-based reading and the correct one coincide.
+// `versioned/./cmd/v` separates them on a real graph: `cmd/v` imports
+// `corp.example/auth`, which in turn imports `corp.example/auth/jwt` (a
+// chain - see firstparty_test.go, where this same fixture's chain shape is
+// independently load-bearing for a different reason; it is not
+// vendorplain's fan of two direct imports). versioned's `.depmag.json`
+// asserts `corp.example/*` first-party: both packages are STILL versioned
+// modules, and a version-based head test would still call them external
+// roots. Correctly, per §4.6, the assertion moves them into F0 and out of
+// the external surface entirely: zero direct roots. `assertedtail` cannot
+// substitute for this - there the version-resolved module (corp.example/e)
+// IS the external one, so a version-based reading and the correct one
+// coincide.
 func TestDirectRootsAssertedVersionedModuleIsNeverARoot(t *testing.T) {
 	res := collectFixture(t, "versioned", Options{Patterns: []string{"./cmd/v"}})
 
@@ -372,6 +372,22 @@ func TestDirectRootsAssertedVersionedModuleIsNeverARoot(t *testing.T) {
 			t.Fatalf("fixture broken: %q must be reachable under ./cmd/v "+
 				"for this test's assertion to mean anything", want)
 		}
+	}
+
+	// The whole point of this test is that corp.example/auth is STILL a
+	// version-resolved module despite the assertion - guard that directly,
+	// not just its reachability, or a future edit to this fixture (a
+	// replace, a workspace member) could silently stop this test from
+	// discriminating anything while still passing.
+	versioned := false
+	for _, m := range res.Modules {
+		if m.Path == "corp.example/auth" && m.Version != "" {
+			versioned = true
+		}
+	}
+	if !versioned {
+		t.Fatal("fixture broken: corp.example/auth must still be a version-resolved " +
+			"module (Version != \"\") for this test's assertion to mean anything")
 	}
 
 	assertDirectRoots(t, res, nil)
