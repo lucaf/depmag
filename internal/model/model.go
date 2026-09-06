@@ -53,6 +53,39 @@ type Graph struct {
 	FirstPartyClosure map[PackageID]bool
 }
 
+// Edge is one directed package import: From -> To, in the same direction as
+// Graph.Edges (§2.6, §8). It exists as its own type because §2.6's entry
+// edges and §8.1's EntryEdgesRemoved both need to name a specific edge, not
+// merely a package - Graph's own adjacency form (package -> []PackageID)
+// cannot be sliced down to "this one edge" without losing which head it
+// belongs to.
+//
+// Not emitted in canonical JSON today: nothing exported yet carries a value
+// of this type at the result's top level (DirectRoot.EntryEdges lives on
+// Result's unexported directRoots field, exactly as Graph does for
+// FirstPartyClosure), so no tag has been chosen. A JSON shape is decided when
+// something downstream actually emits one, not guessed at here.
+type Edge struct {
+	From PackageID
+	To   PackageID
+}
+
+// DirectRoot is a direct root module together with its entry edges (§2.5,
+// §2.6, §13.1 step 7):
+//
+//	X is a direct root  ⟺  ∃ (f -> p) with f ∈ F0, p external, module(p) = X
+//	E_X = { (f -> p) : f ∈ F0, p external, module(p) = X }
+//
+// EntryEdges is E_X, computed once by internal/reach.DirectRoots and stored
+// here. §2.6 is explicit that entry edges "must be stored explicitly, not
+// recomputed implicitly" - they are the object impact analysis (§13.1 step 8,
+// unbuilt) operates on, and recomputing them per consumer would let two
+// consumers disagree about what X's frontier is.
+type DirectRoot struct {
+	Module     ModuleID
+	EntryEdges []Edge
+}
+
 // Package is one node.
 type Package struct {
 	ID       PackageID   `json:"id"`

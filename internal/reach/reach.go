@@ -15,7 +15,11 @@
 // carries two.
 package reach
 
-import "github.com/lucaf/depmag/internal/model"
+import (
+	"sort"
+
+	"github.com/lucaf/depmag/internal/model"
+)
 
 // Input is what the first-party closure needs, and nothing more: plain
 // values rather than collect.Result, so the algorithm can be exercised on a
@@ -152,4 +156,111 @@ func FirstPartyClosure(in Input) map[model.PackageID]bool {
 		}
 	}
 	return f0
+}
+
+// RootsInput is what direct-root/entry-edge derivation needs (§13.1 step 7) -
+// plain values, for the same reason Input is: the semantics are about F0,
+// the package graph and ownership classes, not about how collect.Result
+// happens to store them.
+type RootsInput struct {
+	// F0 is the target's first-party closure (§2.4), already computed by
+	// FirstPartyClosure. Step 7 is defined ON F0, not as a second way of
+	// computing it - a caller passes the same value FirstPartyClosure
+	// returned.
+	F0 map[model.PackageID]bool
+
+	// Edges is the package import graph, exactly as Input.Edges: §2.6's entry
+	// edges are drawn directly from it.
+	Edges map[model.PackageID][]model.PackageID
+
+	// ModuleOf maps a package to the module that owns it. A package absent
+	// from this map owns no module and so is never external (§2.3 classifies
+	// modules; a moduleless package has no class) - it can never be the head
+	// of an entry edge.
+	ModuleOf map[model.PackageID]model.ModuleID
+
+	// Ownership is the class classification decided for each module (§4.3).
+	Ownership map[model.ModuleID]model.OwnershipClass
+}
+
+// DirectRoots computes §13.1 step 7: the target's direct roots and, for each,
+// its entry edges (§2.5, §2.6).
+//
+//	X is a direct root  ⟺  ∃ (f -> p) with f ∈ F0, p external, module(p) = X
+//	E_X = { (f -> p) : f ∈ F0, p external, module(p) = X }
+//
+// The formula is closed over F0 and module(p) alone - it names no notion of
+// "first" or "last" crossing, and needs nothing §13.1 steps 6 or 8 would add
+// (owner sets, R_X, edge-removal impact). DEFECTS.md D7 says this in as many
+// words: step 7 "was never blocked" by the re-entry ambiguity that blocked
+// steps 6 and 8, because an entry edge is decided by F0 membership of the
+// edge's OWN tail, not by any traversal that could re-enter F0.
+//
+// f ranges over every package in F0, not over the target's seeds (matched
+// packages) and not over "the first first-party package on some path". A
+// package can be in F0 without being a seed - reached from a seed by a
+// first-party edge, as example.com/re/f is under testdata/reentry's
+// ./cmd/direct target - and that package's OWN outgoing edges must still be
+// scanned: f -> corp.example/y is an entry edge into corp.example/y precisely
+// because f is independently a member of F0, regardless of how the walk that
+// built F0 reached it (reach_test.go's own FirstPartyClosure doc comment
+// works through this graph in full). Scanning only the seeds' own edges - the
+// way to get this wrong that happens to pass on a target with no re-entry -
+// would miss that edge and under-report corp.example/y as a direct root; see
+// this measured by name in internal/collect's acceptance fixture for this
+// function.
+//
+// p is external exactly when its module's Ownership is model.External. A
+// package with no entry in ModuleOf owns no module, so it is stdlib or the
+// synthetic command-line-arguments package - never external - and is
+// silently skipped rather than treated as a candidate root, the same
+// fail-closed shape FirstPartyClosure uses for admission. p can never itself
+// be a member of F0: F0 admission requires Ownership == model.FirstParty,
+// which is mutually exclusive with model.External for the same module, so no
+// separate check against F0 membership is needed on p's side.
+//
+// Entry edges are grouped by owning module and returned one DirectRoot per
+// module that has at least one, each carrying every entry edge into it -
+// never fewer, since §2.6 defines E_X as the whole set, and never a
+// recomputation downstream: this is the one place that set is built, per
+// §2.6's "must be stored explicitly, not recomputed implicitly".
+//
+// The returned slice, and each DirectRoot's EntryEdges, are sorted for a
+// deterministic result: DirectRoots by Module, EntryEdges by (From, To).
+// Nothing in §2.5/§2.6 orders E_X - the sort is this function's own contract
+// with its callers, not a semantic fact - but a map-keyed computation with no
+// sort would make output order an accident of Go's map iteration, and
+// canonical output (§8) cannot depend on that.
+func DirectRoots(in RootsInput) []model.DirectRoot {
+	externalModuleOf := func(id model.PackageID) (model.ModuleID, bool) {
+		mid, ok := in.ModuleOf[id]
+		if !ok {
+			return "", false
+		}
+		return mid, in.Ownership[mid] == model.External
+	}
+
+	byModule := map[model.ModuleID][]model.Edge{}
+	for f := range in.F0 {
+		for _, p := range in.Edges[f] {
+			mid, isExternal := externalModuleOf(p)
+			if !isExternal {
+				continue
+			}
+			byModule[mid] = append(byModule[mid], model.Edge{From: f, To: p})
+		}
+	}
+
+	roots := make([]model.DirectRoot, 0, len(byModule))
+	for mid, edges := range byModule {
+		sort.Slice(edges, func(i, j int) bool {
+			if edges[i].From != edges[j].From {
+				return edges[i].From < edges[j].From
+			}
+			return edges[i].To < edges[j].To
+		})
+		roots = append(roots, model.DirectRoot{Module: mid, EntryEdges: edges})
+	}
+	sort.Slice(roots, func(i, j int) bool { return roots[i].Module < roots[j].Module })
+	return roots
 }

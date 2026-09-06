@@ -1,6 +1,7 @@
 package reach
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -14,8 +15,10 @@ import (
 // fixture under internal/collect/testdata could ever produce.
 
 const (
-	moduleFP  = model.ModuleID("example.com/fp")
-	moduleExt = model.ModuleID("example.com/ext")
+	moduleFP   = model.ModuleID("example.com/fp")
+	moduleExt  = model.ModuleID("example.com/ext")
+	moduleExt2 = model.ModuleID("example.com/ext2")
+	moduleLoc  = model.ModuleID("example.com/local")
 )
 
 func firstPartyOnly(mods ...model.ModuleID) map[model.ModuleID]model.OwnershipClass {
@@ -184,5 +187,187 @@ func TestFirstPartyClosureUnclassifiedModuleIsNotAdmitted(t *testing.T) {
 	if len(got) != 1 || !got["seed"] {
 		t.Fatalf("F0 = %v, want exactly {seed}: a package whose module carries "+
 			"no Ownership entry must not be admitted", got)
+	}
+}
+
+// --- DirectRoots (§13.1 step 7, §2.5, §2.6) ---------------------------------
+//
+// These tests construct F0 and the graph directly rather than deriving F0
+// via FirstPartyClosure first, for the same reason the F0 tests above build
+// graphs by hand: the property under test is what DirectRoots does GIVEN an
+// F0, not how F0 itself is computed. internal/collect's
+// directroots_test.go pins the same function against real `go list` graphs,
+// including the two named in this task's acceptance criteria.
+
+func rootModules(roots []model.DirectRoot) []model.ModuleID {
+	out := make([]model.ModuleID, 0, len(roots))
+	for _, r := range roots {
+		out = append(out, r.Module)
+	}
+	return out
+}
+
+func edgeStrings(edges []model.Edge) []string {
+	out := make([]string, 0, len(edges))
+	for _, e := range edges {
+		out = append(out, string(e.From)+"->"+string(e.To))
+	}
+	return out
+}
+
+// TestDirectRootsScansEveryF0MemberNotOnlyTheEntryPoint: seed -> g -> f, all
+// first-party and all in F0 (constructed directly, not derived); f -> y,
+// external. The entry edge f -> y must be found even though f is neither
+// "the target" nor a graph root in any sense - it is an ordinary F0 member
+// reached two hops in. This is the constructed-graph counterpart of
+// internal/collect's TestDirectRootsFrontierExtendsThroughReEnteredF0Member:
+// an implementation that walks only from the seed(s) named in a Seeds-like
+// field, rather than scanning every package IN F0, would miss this edge
+// exactly as it would miss cmd/direct -> f -> y on the real fixture.
+func TestDirectRootsScansEveryF0MemberNotOnlyTheEntryPoint(t *testing.T) {
+	in := RootsInput{
+		F0: map[model.PackageID]bool{"seed": true, "g": true, "f": true},
+		Edges: map[model.PackageID][]model.PackageID{
+			"seed": {"g"},
+			"g":    {"f"},
+			"f":    {"y"},
+		},
+		ModuleOf:  map[model.PackageID]model.ModuleID{"seed": moduleFP, "g": moduleFP, "f": moduleFP, "y": moduleExt},
+		Ownership: map[model.ModuleID]model.OwnershipClass{moduleFP: model.FirstParty, moduleExt: model.External},
+	}
+	got := DirectRoots(in)
+	if len(got) != 1 || got[0].Module != moduleExt {
+		t.Fatalf("DirectRoots = %v, want exactly one root, module %s", got, moduleExt)
+	}
+	if want := []string{"f->y"}; !slices.Equal(edgeStrings(got[0].EntryEdges), want) {
+		t.Fatalf("entry edges = %v, want %v", edgeStrings(got[0].EntryEdges), want)
+	}
+}
+
+// TestDirectRootsSkipsAModulelessPackage: an F0 member imports "fmt" (no
+// entry in ModuleOf at all - the stdlib / command-line-arguments shape).
+// A moduleless package owns no class (§2.3) and so is never external; it
+// must not be treated as a root.
+func TestDirectRootsSkipsAModulelessPackage(t *testing.T) {
+	in := RootsInput{
+		F0:        map[model.PackageID]bool{"seed": true},
+		Edges:     map[model.PackageID][]model.PackageID{"seed": {"fmt"}},
+		ModuleOf:  map[model.PackageID]model.ModuleID{"seed": moduleFP}, // "fmt" absent
+		Ownership: firstPartyOnly(moduleFP),
+	}
+	got := DirectRoots(in)
+	if len(got) != 0 {
+		t.Fatalf("DirectRoots = %v, want none: a moduleless package must never become a root", got)
+	}
+}
+
+// TestDirectRootsSkipsNonExternalPackages: an F0 member imports a `local`
+// package and a first-party package outside F0. §2.6 restricts entry edges
+// to (f -> p) with p EXTERNAL; neither qualifies, so neither module appears.
+// This is what makes an edge between two F0 members impossible to
+// mis-classify as an entry edge too - a first-party target is exactly one of
+// the two classes this test excludes.
+func TestDirectRootsSkipsNonExternalPackages(t *testing.T) {
+	in := RootsInput{
+		F0: map[model.PackageID]bool{"seed": true},
+		Edges: map[model.PackageID][]model.PackageID{
+			"seed": {"loc", "other-fp"},
+		},
+		ModuleOf: map[model.PackageID]model.ModuleID{
+			"seed": moduleFP, "loc": moduleLoc, "other-fp": moduleFP,
+		},
+		Ownership: map[model.ModuleID]model.OwnershipClass{
+			moduleFP:  model.FirstParty,
+			moduleLoc: model.Local,
+		},
+	}
+	got := DirectRoots(in)
+	if len(got) != 0 {
+		t.Fatalf("DirectRoots = %v, want none: local and first-party heads are never entry edges", got)
+	}
+}
+
+// TestDirectRootsGroupsMultipleEntryEdgesUnderOneModule: two different F0
+// members each import a different package of the SAME external module. §2.6
+// defines E_X as the whole set of such edges, so both must appear under one
+// DirectRoot, not as two single-edge roots or with one silently dropped.
+func TestDirectRootsGroupsMultipleEntryEdgesUnderOneModule(t *testing.T) {
+	in := RootsInput{
+		F0: map[model.PackageID]bool{"a": true, "b": true},
+		Edges: map[model.PackageID][]model.PackageID{
+			"a": {"x1"},
+			"b": {"x2"},
+		},
+		ModuleOf: map[model.PackageID]model.ModuleID{
+			"a": moduleFP, "b": moduleFP, "x1": moduleExt, "x2": moduleExt,
+		},
+		Ownership: map[model.ModuleID]model.OwnershipClass{
+			moduleFP: model.FirstParty, moduleExt: model.External,
+		},
+	}
+	got := DirectRoots(in)
+	if len(got) != 1 || got[0].Module != moduleExt {
+		t.Fatalf("DirectRoots = %v, want exactly one root, module %s", got, moduleExt)
+	}
+	want := []string{"a->x1", "b->x2"}
+	if !slices.Equal(edgeStrings(got[0].EntryEdges), want) {
+		t.Fatalf("entry edges = %v, want %v (both, sorted)", edgeStrings(got[0].EntryEdges), want)
+	}
+}
+
+// TestDirectRootsTwoModulesAreBothReturnedInModuleOrder: two distinct direct
+// roots, inserted here in the opposite of sorted order, must come back sorted
+// by Module - canonical output cannot depend on Go's map iteration order.
+func TestDirectRootsTwoModulesAreBothReturnedInModuleOrder(t *testing.T) {
+	in := RootsInput{
+		F0: map[model.PackageID]bool{"seed": true},
+		Edges: map[model.PackageID][]model.PackageID{
+			"seed": {"z", "a"}, // moduleExt2 sorts after moduleExt; z/a order is irrelevant to the point
+		},
+		ModuleOf: map[model.PackageID]model.ModuleID{
+			"seed": moduleFP, "z": moduleExt2, "a": moduleExt,
+		},
+		Ownership: map[model.ModuleID]model.OwnershipClass{
+			moduleFP: model.FirstParty, moduleExt: model.External, moduleExt2: model.External,
+		},
+	}
+	got := DirectRoots(in)
+	want := []model.ModuleID{moduleExt, moduleExt2}
+	gotMods := rootModules(got)
+	if len(gotMods) != len(want) || gotMods[0] != want[0] || gotMods[1] != want[1] {
+		t.Fatalf("DirectRoots modules = %v, want %v in that order", gotMods, want)
+	}
+}
+
+// TestDirectRootsEmptyF0IsNoRoots: no F0 members at all (Collect never calls
+// this with an empty F0 - the guard beside reach.FirstPartyClosure in
+// collect.go makes that impossible in a successful result - but the function
+// itself must not assume a non-empty F0).
+func TestDirectRootsEmptyF0IsNoRoots(t *testing.T) {
+	got := DirectRoots(RootsInput{
+		F0:        map[model.PackageID]bool{},
+		Edges:     map[model.PackageID][]model.PackageID{"seed": {"x"}},
+		ModuleOf:  map[model.PackageID]model.ModuleID{"seed": moduleFP, "x": moduleExt},
+		Ownership: map[model.ModuleID]model.OwnershipClass{moduleFP: model.FirstParty, moduleExt: model.External},
+	})
+	if len(got) != 0 {
+		t.Fatalf("DirectRoots = %v, want none: no F0 member means no entry edge can exist", got)
+	}
+}
+
+// TestDirectRootsNoExternalEdgesIsNoRoots: an F0 member exists and has
+// outgoing edges, but none reach an external package. A target with zero
+// external dependencies has zero direct roots (§11's "no external deps"
+// fixture row) - not an error, and not a nil-vs-empty distinction this
+// function needs to care about.
+func TestDirectRootsNoExternalEdgesIsNoRoots(t *testing.T) {
+	got := DirectRoots(RootsInput{
+		F0:        map[model.PackageID]bool{"seed": true, "f": true},
+		Edges:     map[model.PackageID][]model.PackageID{"seed": {"f"}},
+		ModuleOf:  map[model.PackageID]model.ModuleID{"seed": moduleFP, "f": moduleFP},
+		Ownership: firstPartyOnly(moduleFP),
+	})
+	if len(got) != 0 {
+		t.Fatalf("DirectRoots = %v, want none", got)
 	}
 }

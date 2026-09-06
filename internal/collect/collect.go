@@ -51,6 +51,14 @@ type Result struct {
 	Diagnostics []string    `json:"diagnostics,omitempty"`
 	graph       model.Graph `json:"-"`
 
+	// directRoots is step 7's output (§13.1, §2.5, §2.6): the target's direct
+	// roots and, for each, its entry edges - computed once by
+	// reach.DirectRoots and stored here rather than recomputed by whatever
+	// consumes it (§2.6). Unexported like `graph`: nothing in §8 gives it an
+	// emission rule yet, and steps 8+ (edge-removal impact, the CLI) are the
+	// first consumers, none of which exist in this package.
+	directRoots []model.DirectRoot
+
 	// matchedBy is per-pattern provenance, retained internally and NOT
 	// emitted (§8). Unexported is already invisible to encoding/json, so no
 	// tag is needed; `graph` above carries a redundant `json:"-"` and should
@@ -71,6 +79,14 @@ func (r *Result) Graph() model.Graph { return r.graph }
 // trusting the several separate invariants that make it true by
 // construction.
 func (r *Result) FirstPartyClosure() map[model.PackageID]bool { return r.graph.FirstPartyClosure }
+
+// DirectRoots exposes step 7's result (§13.1, §2.5, §2.6): the target's
+// direct roots, each carrying its entry edges explicitly (§2.6 forbids
+// recomputing them). Populated on every Result Collect returns successfully,
+// immediately after FirstPartyClosure - unlike F0, an empty result here is
+// legal: a target with no external dependencies at all has zero direct
+// roots, which the fixture matrix's "no external deps" row expects.
+func (r *Result) DirectRoots() []model.DirectRoot { return r.directRoots }
 
 // Options configure a collection.
 type Options struct {
@@ -311,6 +327,21 @@ func Collect(opt Options) (*Result, error) {
 				"in a successful result",
 			strings.Join(opt.Patterns, " "))
 	}
+
+	// Step 7 (§13.1): direct roots and their entry edges, derived from F0
+	// alone (§2.5, §2.6). Placed here, right after F0's guard rather than
+	// after steps 6/8 in the §13.1 order, because it does not need them:
+	// entry edges are a closed formula over F0 and module(p), and
+	// MILESTONE-0004 follow-up 10 / DEFECTS.md D7 both record that §13.1's
+	// own ordering (6 before 7) is a defect in the ORDER, not a dependency -
+	// R_X (step 6) is defined ON entry edges, not the reverse.
+	res.directRoots = reach.DirectRoots(reach.RootsInput{
+		F0:        res.graph.FirstPartyClosure,
+		Edges:     res.graph.Edges,
+		ModuleOf:  packageModules(res.Packages),
+		Ownership: moduleOwnership(res.Modules),
+	})
+
 	return res, nil
 }
 

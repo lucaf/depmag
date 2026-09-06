@@ -1,0 +1,176 @@
+package collect
+
+import (
+	"slices"
+	"testing"
+)
+
+// Fixtures for spec §2.5, §2.6 and §13.1 step 7: direct roots and their
+// entry edges, derived from F0 alone (§2.4) and stored explicitly (§2.6:
+// "must be stored explicitly, not recomputed implicitly").
+//
+// Both fixtures below reuse testdata/reentry, already built for MILESTONE-0004
+// (step 5, F0) and analysed by hand in DEFECTS.md D7 and ADR-0004. Nothing new
+// was added to that fixture for this file - the two targets it already
+// defines, ./cmd/direct and ./cmd/reentry, are exactly the positive and
+// negative cases step 7 needs. See the correspondence recorded against §11.2
+// in this package's doc comment area (below) for why ./cmd/reentry needed no
+// new fixture either.
+
+// rootEdges reads DirectRoots as module -> sorted "from->to" edge strings,
+// for readable assertions. DirectRoots itself already returns edges sorted
+// (internal/reach.DirectRoots's own contract), so no further sorting happens
+// here - preserving whatever order comes back is part of what these tests
+// pin.
+func rootEdges(res *Result) map[string][]string {
+	out := make(map[string][]string, len(res.DirectRoots()))
+	for _, dr := range res.DirectRoots() {
+		edges := make([]string, 0, len(dr.EntryEdges))
+		for _, e := range dr.EntryEdges {
+			edges = append(edges, string(e.From)+"->"+string(e.To))
+		}
+		out[string(dr.Module)] = edges
+	}
+	return out
+}
+
+// assertDirectRoots checks direct roots by NAME - both that `want`'s modules
+// are present with exactly `want`'s edges, and that no other module is a
+// root at all. A count-only check here would pass an implementation that
+// finds the right NUMBER of roots for the wrong reason.
+func assertDirectRoots(t *testing.T, res *Result, want map[string][]string) {
+	t.Helper()
+	got := rootEdges(res)
+	for mod, edges := range want {
+		gotEdges, ok := got[mod]
+		if !ok {
+			t.Errorf("direct roots missing module %q; got %v", mod, got)
+			continue
+		}
+		if !slices.Equal(gotEdges, edges) {
+			t.Errorf("module %q entry edges = %v, want %v", mod, gotEdges, edges)
+		}
+	}
+	if len(got) != len(want) {
+		t.Errorf("direct roots = %v, want exactly %v", got, want)
+	}
+}
+
+// --- Acceptance: corp.example/y IS a direct root under ./cmd/direct --------
+//
+// This is the case the sentence deleted from §3.4 by ADR-0004 claimed was
+// impossible: "Later re-entries into first-party code do not produce further
+// entry edges, because the re-entered packages are not in F0." Measured false
+// in DEFECTS.md D7 - f IS in F0 here, by the independent edge
+// cmd/direct -> f, so f's own edge to y IS an entry edge under §2.6's closed
+// formula, whatever any path re-entering f did on the way.
+//
+// The graph (identical to D7's and ADR-0004's hand-derivation):
+//
+//	cmd/direct -> {x, f}    x -> f    f -> y    y -> z
+//	cmd/direct, f  example.com/re      first-party (target's own module)
+//	x, y, z        corp.example/{x,y,z}  external, one module each
+//	F0 = {cmd/direct, f}
+//
+// Concretely, this catches an implementation that derives entry edges by
+// scanning only the target's OWN package (or the matched/seed packages),
+// rather than every package in F0. Such an implementation gets F0 itself
+// right (F0's algorithm is unaffected by any of this - DEFECTS.md D7) and
+// gets ./cmd/direct's FIRST entry edge right (cmd/direct -> x, since
+// cmd/direct is a seed), but stops there: f is in F0 without being a seed,
+// reached from it by the first-party edge cmd/direct -> f, and an
+// implementation that never re-scans an F0 member discovered mid-traversal
+// never visits f's own edges, so it silently drops corp.example/y as a
+// direct root. That is exactly the implementation the deleted §3.4 sentence
+// would have justified.
+func TestDirectRootsFrontierExtendsThroughReEnteredF0Member(t *testing.T) {
+	res := collectFixture(t, "reentry", Options{Patterns: []string{"./cmd/direct"}})
+
+	// Reachability guard: a negative or positive assertion about a package
+	// absent from the target's own graph proves nothing (the standing
+	// project defect this file's own review checklist calls out). Confirm
+	// the packages this test reasons about are actually nodes of THIS
+	// target's graph before trusting any root/edge assertion below.
+	for _, want := range []string{
+		"example.com/re/cmd/direct", "example.com/re/f",
+		"corp.example/x", "corp.example/y", "corp.example/z",
+	} {
+		if !paths(res)[want] {
+			t.Fatalf("fixture broken: %q must be reachable under ./cmd/direct "+
+				"for this test's assertions to mean anything", want)
+		}
+	}
+
+	assertDirectRoots(t, res, map[string][]string{
+		"corp.example/x": {"example.com/re/cmd/direct->corp.example/x"},
+		"corp.example/y": {"example.com/re/f->corp.example/y"},
+	})
+	// corp.example/z is reachable (guarded above) and deliberately absent
+	// from `want`: y -> z is external -> external, its tail y is never in
+	// F0, so it is not an entry edge under any reading and z is not a root.
+	// assertDirectRoots' exact-count check already enforces this; spelled
+	// out here because a reader checking "is z a root" should find the
+	// answer stated, not merely implied by a count.
+}
+
+// --- §11.2's frontier-root fixture: Y must NOT be a root under ./cmd/reentry
+//
+// DECISION, recorded prominently per this task's brief: testdata/reentry's
+// existing ./cmd/reentry target ALREADY IS §11.2's fixture, edge for edge.
+// No new fixture was built. The correspondence, checked against §11.2's text:
+//
+//	§11.2 shape                          reentry, ./cmd/reentry
+//	target [first-party] -> X/x          cmd/reentry -> corp.example/x       (only edge cmd/reentry has)
+//	X/x -> F/f (first-party)             corp.example/x -> example.com/re/f  (vendored external importing back into the target's own module)
+//	F/f -> Y/y (external)                example.com/re/f -> corp.example/y
+//	Y/y -> Z/z (external)                corp.example/y -> corp.example/z
+//
+// §11.2 expects `F0 = {target}` (f not first-party-reachable) and
+// `direct roots = {X}` (Y is NOT a root). The F0 half is already pinned,
+// by name, in firstparty_test.go's
+// TestFirstPartyClosureStopsAtExternalEvenWhenItReenters, which asserts
+// exactly F0 = {"example.com/re/cmd/reentry"} with f, x, y, z all excluded.
+// What was MISSING - and is what this test adds - is any assertion about
+// direct roots, since step 7 did not exist before this change: §11.2's
+// `impact(X)` and `who Z` lines are step 8/11 territory and are correctly
+// left unbuilt here.
+//
+// §11.2 illustrates F/f as "e.g. a workspace module asserted first-party";
+// here f is first-party because it shares the target's own module
+// (example.com/re) rather than by a separate assertion. That difference is
+// immaterial to §2.4/§2.5/§2.6, which classify by Ownership alone and name no
+// mechanism for how a module came to be first-party - and MILESTONE-0004's
+// own follow-up 4 already treats a same-module first-party edge as
+// interchangeable with an asserted one for exactly this reason.
+//
+// Concretely, this catches an implementation using §2.5's OTHER named-wrong
+// rule: "any external module imported by any first-party package" instead of
+// "imported by a package in F0". Under that rule f - first-party, just not
+// in F0 for this target - would qualify as a source of entry edges because it
+// IS first-party, and f -> y would be wrongly counted, making
+// corp.example/y a second direct root here. §2.5's own worked example (the
+// abstract target->X->F->Y->Z graph) makes exactly this point in prose; this
+// fixture is the same shape, measured on a real `go list` graph rather than
+// quoted.
+func TestDirectRootsFrontierRootFixtureExcludesReEnteredModule(t *testing.T) {
+	res := collectFixture(t, "reentry", Options{Patterns: []string{"./cmd/reentry"}})
+
+	for _, want := range []string{
+		"example.com/re/cmd/reentry", "example.com/re/f",
+		"corp.example/x", "corp.example/y", "corp.example/z",
+	} {
+		if !paths(res)[want] {
+			t.Fatalf("fixture broken: %q must be reachable under ./cmd/reentry "+
+				"for this test's assertions to mean anything", want)
+		}
+	}
+
+	assertDirectRoots(t, res, map[string][]string{
+		"corp.example/x": {"example.com/re/cmd/reentry->corp.example/x"},
+	})
+	// corp.example/y and corp.example/z are reachable (guarded above) and
+	// deliberately absent from `want`: this is §11.2's "Y is NOT a root"
+	// assertion. assertDirectRoots' exact-count check enforces it; the
+	// weaker rule this test exists to catch is described above, not merely
+	// asserted against.
+}
