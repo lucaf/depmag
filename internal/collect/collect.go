@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -449,6 +450,18 @@ func build(res *Result, raw []gotool.RawPackage, root string) {
 			}
 		}
 		model.SortIDs(out)
+		// `go list -deps -test` sets a test variant's Imports to
+		// p.Imports++p.TestImports with NO deduplication: measured,
+		// 'pkg [pkg.test]'.Imports repeats an import already in p.Imports
+		// whenever a production file and an in-package _test.go file both
+		// import it. Left alone this duplicate reaches Package.Imports,
+		// graph.Edges - the authoritative package graph (§3.1) - and from
+		// there every entry edge DirectRoots derives from this tail,
+		// turning §2.6's E_X into a multiset. A package imports another
+		// package at most once; slices.Compact on the already-sorted slice
+		// is the fix, applied once here so Package.Imports, graph.Edges and
+		// every downstream consumer agree.
+		out = slices.Compact(out)
 		pkgs[id].Imports = out
 		if len(out) > 0 {
 			edges[id] = out

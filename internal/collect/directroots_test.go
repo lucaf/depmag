@@ -3,6 +3,8 @@ package collect
 import (
 	"slices"
 	"testing"
+
+	"github.com/lucaf/depmag/internal/buildctx"
 )
 
 // Fixtures for spec §2.5, §2.6 and §13.1 step 7: direct roots and their
@@ -376,4 +378,44 @@ func TestDirectRootsAssertedVersionedModuleIsNeverARoot(t *testing.T) {
 	}
 
 	assertDirectRoots(t, res, nil)
+}
+
+// --- Real-graph coverage: E_X stays a SET of edges under --tests=include,
+// where a test variant's raw Imports repeats an import its base package
+// already has ---------------------------------------------------------------
+//
+// `go list -deps -test` builds a test variant's Imports as
+// p.Imports++p.TestImports with no deduplication - measured on this
+// fixture, `cmd/app [cmd/app.test]`'s raw Imports contains corp.example/e
+// TWICE, because both cmd/app/main.go and the in-package
+// cmd/app/main_test.go import it. §2.6 gives exactly two entry edges here -
+// one per F0 tail (cmd/app and its test variant) - not three. This is what
+// closes MILESTONE-0005 follow-up 5's `--tests=include` coverage gap: it is
+// the only fixture in this file with an external module reachable from a
+// test-aware graph, and the shape that exposed the multiset defect
+// TestTestVariantImportsAreDeduplicated (collect_test.go) pins at the
+// package/graph level - this test pins the same fact one layer up, at
+// DirectRoots' own output.
+func TestDirectRootsUnderTestsIncludeHasExactlyTwoEntryEdges(t *testing.T) {
+	res := collectFixture(t, "dupimport", Options{
+		Patterns: []string{"./cmd/app"},
+		Flags:    buildctx.Flags{Tests: "include"},
+	})
+
+	for _, want := range []string{
+		"example.com/dp/cmd/app", "example.com/dp/cmd/app [example.com/dp/cmd/app.test]",
+		"corp.example/e",
+	} {
+		if !paths(res)[want] {
+			t.Fatalf("fixture broken: %q must be reachable under ./cmd/app "+
+				"for this test's assertions to mean anything", want)
+		}
+	}
+
+	assertDirectRoots(t, res, map[string][]string{
+		"corp.example/e": {
+			"example.com/dp/cmd/app->corp.example/e",
+			"example.com/dp/cmd/app [example.com/dp/cmd/app.test]->corp.example/e",
+		},
+	})
 }

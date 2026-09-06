@@ -1,0 +1,3 @@
+# corp.example/e v1.0.0
+## explicit; go 1.24
+corp.example/e

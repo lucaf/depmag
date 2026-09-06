@@ -292,6 +292,64 @@ func TestPackageIDPreservesVariantIdentity(t *testing.T) {
 	}
 }
 
+// TestTestVariantImportsAreDeduplicated: `go list -deps -test` sets a test
+// variant's Imports to p.Imports++p.TestImports with NO deduplication of
+// its own - measured, `example.com/dp/cmd/app [example.com/dp/cmd/app.test]`'s
+// raw Imports repeats `corp.example/e` when BOTH main.go and the in-package
+// main_test.go import it. §3.1 makes the package graph authoritative and a
+// package does not import another package once for each source file that
+// happens to import it; left undeduplicated the repeat reaches
+// Package.Imports (emitted in canonical output, §8) and graph.Edges alike,
+// and from graph.Edges every entry edge internal/reach.DirectRoots derives
+// from this tail - turning §2.6's E_X into a multiset (see
+// TestDirectRootsUnderTestsIncludeHasExactlyTwoEntryEdges in
+// directroots_test.go for that half). An EXTERNAL test package
+// (`package p_test`) or a test-only import does not trigger this: the
+// shared import must appear in both Imports and TestImports on the SAME
+// package record, which only an in-package _test.go importing something
+// the production file already imports produces.
+func TestTestVariantImportsAreDeduplicated(t *testing.T) {
+	res := collectFixture(t, "dupimport", Options{
+		Patterns: []string{"./cmd/app"},
+		Flags:    buildctx.Flags{Tests: "include"},
+	})
+	variant := model.PackageID("example.com/dp/cmd/app [example.com/dp/cmd/app.test]")
+
+	var pkg *model.Package
+	for i := range res.Packages {
+		if res.Packages[i].ID == variant {
+			pkg = &res.Packages[i]
+		}
+	}
+	if pkg == nil {
+		t.Fatalf("fixture broken: %q must be a package in this result "+
+			"for this test's assertion to mean anything", variant)
+	}
+
+	count := 0
+	for _, imp := range pkg.Imports {
+		if imp == "corp.example/e" {
+			count++
+		}
+	}
+	if count != 1 {
+		t.Fatalf("Package.Imports for %s contains corp.example/e %d times, want exactly 1: %v",
+			variant, count, pkg.Imports)
+	}
+
+	edges := res.Graph().Edges[variant]
+	count = 0
+	for _, e := range edges {
+		if e == "corp.example/e" {
+			count++
+		}
+	}
+	if count != 1 {
+		t.Fatalf("graph.Edges for %s contains corp.example/e %d times, want exactly 1: %v",
+			variant, count, edges)
+	}
+}
+
 func moduleState(t *testing.T, dir string) map[string]string {
 	t.Helper()
 	out := map[string]string{}
