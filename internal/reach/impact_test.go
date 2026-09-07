@@ -665,15 +665,19 @@ func rootOwnersAfterSortInput(k int) (in OwnerSetsInput, want []model.ModuleID) 
 // iteration order Go randomises, and no fixture or prior constructed test
 // produces a RootOwnersAfter with more than one element - so the
 // nondeterminism was never exercised. Same "contract pinned by luck" class
-// internal/reach/owners.go:246-252 documents.
+// internal/reach/owners.go:246-248 documents.
 //
 // Go's small-map iteration does not pick uniformly among the k! permutations
 // of k keys: for a map with at most 8 entries in one group it picks a
 // uniformly random START SLOT among 8 and walks cyclically, so only the k
 // cyclic rotations of the insertion order ever occur - and ownersAfter's
-// pre-mutation insertion order is already sorted, because it is built by
-// ranging over in.Attribution.Owners[p], which
-// internal/reach/owners.go:158-159 sorts. One of the k rotations (the
+// pre-mutation insertion order is already sorted HERE, because exactly one
+// package of X survives the cut (x2; x itself goes with the entry edge), so
+// insertion is driven by that one package's in.Attribution.Owners[p], which
+// internal/reach/owners.go:158-159 sorts. That is a property of this input
+// and not of Impact: the enclosing walk over `after` is itself a map range,
+// so a graph where several packages of X carried different owner sets would
+// concatenate sorted lists in an arbitrary order. One of the k rotations (the
 // identity rotation) reproduces the sorted order, so the single-call
 // coincidence rate is not 1/k! but (9-k)/8.
 //
@@ -688,11 +692,21 @@ func rootOwnersAfterSortInput(k int) (in OwnerSetsInput, want []model.ModuleID) 
 // close to 3/8, and 40 independent calls give a margin of (3/8)^40 ≈ 9.1e-18.
 // That is arithmetic on (9-k)/8 - the rate the probe above confirms, not the
 // probe's own figure and not a further measurement, since 10^17 trials is not
-// a runnable probe. Compounding the probe's measured 0.3700 instead gives
-// 5.4e-18, the same order. k=6 with 40 calls was chosen over k=3 with ~100
-// calls (margin (3/4)^100 ≈ 3.2e-13, about 35,000x weaker) because it is the
-// cheaper way to reach a negligible margin: one argument raised from 3 to 6,
-// rather than 60 more calls.
+// a runnable probe.
+//
+// Compounding one probe's own sample instead of (9-k)/8 is deliberately not
+// quoted. Raising a rate to the 40th power multiplies its relative error by
+// 40 - a 1% error in the rate is a 49% error in the margin (1.01^40 = 1.49) -
+// so the compounded value of a 20000-trial estimate is dominated by that
+// estimate's sampling noise and characterises the sample rather than the
+// test. (9-k)/8 is what the samples agree on and what the margin uses. An
+// earlier revision of this comment did quote such a figure and stated it
+// wrongly, which is how this paragraph came to say so.
+//
+// k=6 with 40 calls was chosen over k=3 with ~100 calls (margin
+// (3/4)^100 ≈ 3.2e-13, about 35,000x weaker) because it is the cheaper way to
+// reach a negligible margin: one argument raised from 3 to 6, rather than 60
+// more calls.
 func TestImpactRootOwnersAfterIsSorted(t *testing.T) {
 	in, want := rootOwnersAfterSortInput(6)
 
