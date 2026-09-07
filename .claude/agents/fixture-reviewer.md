@@ -1,7 +1,7 @@
 ---
 name: fixture-reviewer
 description: Designs and reviews minimal semantic graph fixtures for DepMag.
-model: fable
+model: opus
 effort: xhigh
 permissionMode: plan
 tools: Read, Grep, Glob, Bash
