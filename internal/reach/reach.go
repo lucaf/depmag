@@ -1,8 +1,8 @@
 // Package reach implements the graph-reachability algorithms of spec
-// §2.4-§3.7: the first-party closure, direct-root/entry-edge derivation and
-// owner sets now (§13.1 steps 5, 7 and 6), and - in later implementation
-// steps (§13.1: edge-removal impact and the module accounting over it) - the
-// analyses that are computed relative to them.
+// §2.4-§3.7: the first-party closure, direct-root/entry-edge derivation, owner
+// sets and edge-removal impact (§13.1 steps 5, 7, 6 and 8), and - in a later
+// implementation step (§13.1 step 9: the affected/fully-removed module
+// accounting over impact) - the analysis that is computed relative to them.
 //
 // Three traversals live here, and ADR-0004 exists because the specification
 // uses one word for two of them. reachableFrom is plain graph reachability

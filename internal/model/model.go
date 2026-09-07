@@ -6,7 +6,10 @@
 // the collection boundary (§9.4).
 package model
 
-import "sort"
+import (
+	"fmt"
+	"sort"
+)
 
 // PackageID identifies a package node.
 //
@@ -225,6 +228,274 @@ type Attribution struct {
 	// list can be empty while some RetainedViaLocal is not (§4.8's own rule
 	// that the two conditions are related but distinct).
 	UnresolvedLocalBoundaries []ModuleID
+}
+
+// ImpactResult is §8.1's edge-removal result for one direct root (§13.1
+// step 8): what cutting X's entry edges - and only its entry edges (§3.2) -
+// costs the target.
+//
+// §8.1 declares one further field, `Modules []ModuleImpact`, and two derived
+// views over it, AffectedModules() and FullyRemovedModules(). Those are §3.5's
+// affected/fully-removed accounting, which is §13.1 step 9, and none of the
+// three is here: step 9 is out of step 8's scope, and a Modules field nothing
+// fills would be a stored view of a fact this step does not measure.
+//
+// Every package set below is a set of EXTERNAL packages, for the reason §3.4
+// gives: cutting X's entry edges can also disconnect first-party and `local`
+// packages, and those are not third-party surface. Taken unrestricted, L_X can
+// contain a first-party package that no R_X contains under any definition, and
+// the row does not balance.
+//
+// Three of the four package sets are NOT computed here. §8.1 opens with "One
+// source of truth per fact. Views are derived, never stored in parallel", and
+// ReachablePackages, RetainedByRoot and RetainedViaLocal are step 6's
+// RootAttribution values carried through unchanged. LostPackages is the one
+// set this step measures.
+type ImpactResult struct {
+	// Root is X, the direct root whose entry edges were cut. §8.1's own field
+	// name; step 6's RootAttribution spells the same identifier Module, after
+	// §8's DirectRoot.Module.
+	Root ModuleID
+
+	// EntryEdgesRemoved is E_X (§2.6) - the edges the counterfactual cut,
+	// carried from DirectRoot.EntryEdges rather than rederived, per §2.6's
+	// requirement that entry edges be "stored explicitly, not recomputed
+	// implicitly". It is what makes this value readable as a counterfactual:
+	// it names the change that was made, not only its effect.
+	EntryEdgesRemoved []Edge
+
+	// ReachablePackages is R_X and LostPackages is L_X (§3.4):
+	//
+	//	R_X = external packages reached from X's entry edges by a walk that
+	//	      does not expand any package in F0, before removal
+	//	L_X = (before - after) ∩ external
+	//
+	// L_X is quantified over the WHOLE target's reachability, not over R_X: it
+	// is what the target loses. That it lands inside R_X is ADR-0004's
+	// Proposition 2 - a theorem AssertPartition checks, not a construction
+	// that makes it true.
+	ReachablePackages []PackageID
+	LostPackages      []PackageID
+
+	// RetainedByRoot is S_X^root and RetainedViaLocal is S_X^local (§4.8), the
+	// two halves of S_X = R_X ∩ after. SharedPackages() is their union; S_X
+	// itself is not stored, for the reason RootAttribution gives.
+	RetainedByRoot   []PackageID
+	RetainedViaLocal []PackageID
+
+	// RootStillReachable is §3.3: after the cut, is X reachable at all?
+	//
+	//	RootStillReachable ⟺ ∃ p ∈ after with module(p) = X
+	//
+	// A question about `after`, NOT about S_X, and the two differ on a real
+	// shape: a package of X that X's own frontier-stopping walk never records
+	// can survive the cut while S_X is empty (MILESTONE-0006 follow-up 9).
+	//
+	// §3.3: a root surviving its own removal "is a correct and informative
+	// result, not an error condition", and must be reported explicitly.
+	RootStillReachable bool
+
+	// RootOwnersAfter is §3.3's "Still reachable through": the OTHER direct
+	// roots that own X's surviving packages,
+	//
+	//	{ Y ≠ X : ∃ p ∈ after, module(p) = X, Y ∈ owners(p) }
+	//
+	// sorted. Written on the owner sets and never on a second plain
+	// reachability computation, for ADR-0004 rule 2's reason.
+	//
+	// It can be EMPTY while RootStillReachable is true, and that is not a
+	// contradiction: X can survive through an unresolved `local` boundary that
+	// no root controls. §4.8 forbids describing that as retention "through
+	// other roots", so the two facts are reported separately rather than
+	// collapsed into one.
+	RootOwnersAfter []ModuleID
+}
+
+// SharedPackages is S_X = RetainedByRoot ∪ RetainedViaLocal (§3.4, §8.1),
+// sorted. Derived on demand rather than stored, per §8.1's opening rule.
+func (r ImpactResult) SharedPackages() []PackageID {
+	out := make([]PackageID, 0, len(r.RetainedByRoot)+len(r.RetainedViaLocal))
+	out = append(out, r.RetainedByRoot...)
+	out = append(out, r.RetainedViaLocal...)
+	SortIDs(out)
+	return out
+}
+
+// AssertPartition is §3.4's REACH = LOST + SHARED, checked as the SET identity
+// §3.4 defines it to be:
+//
+//	R_X = L_X ∪ S_X    and    L_X ∩ S_X = ∅
+//
+// §3.4 requires it "asserted at runtime, not only in tests. A row that does not
+// balance indicates an implementation fault."
+//
+// Checked by membership rather than by counting, per GOVERNANCE.md's "Counts
+// may summarize sets but never substitute for checking their membership".
+// AssertCountIdentity is the count check, and it is a separate assertion
+// because neither implies the other - see its comment for a graph on each side.
+//
+// The load-bearing half of this one is ADR-0004's Proposition 2, L_X ⊆ R_X:
+// nothing in the construction of the two sets makes it true. L_X is measured
+// over the whole target's before/after and R_X by a frontier-stopping walk from
+// X's entry-edge heads, so a mis-stated stop condition makes the two disagree
+// and this fires. The remaining inclusions are weaker: R_X ⊆ L_X ∪ S_X because
+// S_X = R_X ∩ after and every member of R_X is in `before`, and disjointness
+// because a package is either in `after` or not.
+//
+// It says nothing about multiplicity. A set here is a slice, and a slice can
+// repeat an element; membership cannot see that, and AssertCountIdentity can.
+func (r ImpactResult) AssertPartition() error {
+	reachable := make(map[PackageID]bool, len(r.ReachablePackages))
+	for _, p := range r.ReachablePackages {
+		reachable[p] = true
+	}
+
+	lost := make(map[PackageID]bool, len(r.LostPackages))
+	for _, p := range r.LostPackages {
+		if !reachable[p] {
+			return fmt.Errorf("impact partition broken for root %s: "+
+				"lost package %s is not in R_X, contradicting L_X ⊆ R_X (§3.4)", r.Root, p)
+		}
+		lost[p] = true
+	}
+
+	shared := make(map[PackageID]bool, len(r.RetainedByRoot)+len(r.RetainedViaLocal))
+	for _, p := range r.SharedPackages() {
+		if !reachable[p] {
+			return fmt.Errorf("impact partition broken for root %s: "+
+				"retained package %s is not in R_X, and S_X = R_X ∩ after (§3.4)", r.Root, p)
+		}
+		if lost[p] {
+			return fmt.Errorf("impact partition broken for root %s: "+
+				"package %s is both lost and retained, and L_X ∩ S_X = ∅ (§3.4)", r.Root, p)
+		}
+		shared[p] = true
+	}
+
+	for _, p := range r.ReachablePackages {
+		if !lost[p] && !shared[p] {
+			return fmt.Errorf("impact partition broken for root %s: "+
+				"package %s is in R_X but neither lost nor retained, "+
+				"and R_X = L_X ∪ S_X (§3.4)", r.Root, p)
+		}
+	}
+	return nil
+}
+
+// AssertCountIdentity is §8.1's
+//
+//	len(ReachablePackages) == len(LostPackages) + len(RetainedByRoot) + len(RetainedViaLocal)
+//
+// which §8.1 calls "an invariant the type asserts, not a coincidence reporters
+// maintain". Hence a method on the type rather than a check inside a reporter,
+// and hence exported: any future producer of an ImpactResult is held to it, not
+// only the one in internal/reach.
+//
+// Neither this nor AssertPartition implies the other, and each has a value the
+// other passes:
+//
+//   - counts agree, membership fails: R_X = {a,b}, L_X = {c}, S^root = {a}.
+//     2 == 1+1+0, and c is in no owner set at all.
+//   - membership agrees, counts fail: R_X = {a}, S^root = {a}, S^local = {a}.
+//     Every member of every set is in R_X and nothing is both lost and
+//     retained, yet the two halves of S_X are not disjoint and 1 != 0+1+1.
+func (r ImpactResult) AssertCountIdentity() error {
+	got := len(r.ReachablePackages)
+	want := len(r.LostPackages) + len(r.RetainedByRoot) + len(r.RetainedViaLocal)
+	if got != want {
+		return fmt.Errorf("impact count identity broken for root %s: "+
+			"len(ReachablePackages) = %d, want len(LostPackages) + len(RetainedByRoot) + "+
+			"len(RetainedViaLocal) = %d + %d + %d = %d (§8.1)",
+			r.Root, got, len(r.LostPackages), len(r.RetainedByRoot), len(r.RetainedViaLocal), want)
+	}
+	return nil
+}
+
+// Assert runs both of this type's runtime assertions: §3.4's set partition
+// first, because a membership failure explains a count failure and not the
+// other way round, then §8.1's count identity.
+func (r ImpactResult) Assert() error {
+	if err := r.AssertPartition(); err != nil {
+		return err
+	}
+	return r.AssertCountIdentity()
+}
+
+// TargetIdentity is §3.4's target-level identity together with ADR-0004
+// rule 3's guard on whether it may be checked at all:
+//
+//	distinct external packages − Σ|L_X| = packages with ownership cardinality ≥ 2
+//
+// §3.4 licenses the identity from the pairwise disjointness of the per-root L
+// sets, and ADR-0004's Proposition 4 proves it under - and only under - rule
+// 3's two conditions:
+//
+//	checked  ⟺  ownership_complete  AND  S_X^local = ∅ for every direct root X
+//
+// The second does not follow from the first. A package can have a root owner
+// and still survive that root's removal along a path through an unresolved
+// `local` module, in which case it is lost by no root, owned by one, and the
+// two sides of the identity differ by exactly the packages in that position.
+// testdata/localboundary and testdata/mixedreading are both such graphs:
+// attribution is complete on each and the identity fails on each.
+//
+// When the guard refuses, the identity is not asserted and the condition is
+// reported instead - §4.8's Rules: "when either condition fails the identity is
+// not asserted, and the report states which one did". That is a reportable
+// state and not an error; refusing to produce a result would withhold exactly
+// the fact the user needs.
+//
+// Not emitted in canonical JSON, for the reason Attribution is not: §8 gives
+// none of these quantities an emission rule and no command consumes one yet.
+type TargetIdentity struct {
+	// Checked is whether rule 3's guard admitted the identity. True means the
+	// identity was asserted at runtime and holds - a producer of this value
+	// fails rather than returning Checked with a false identity. False means
+	// the two fields below say which clause refused.
+	Checked bool
+
+	// AttributionIncomplete is rule 3's FIRST clause failing: some reachable
+	// external package has no direct-root owner (§4.8). It is the negation of
+	// Attribution.Complete, carried here so a reader of this value need not
+	// hold both.
+	AttributionIncomplete bool
+
+	// RootsRetainingViaLocal is rule 3's SECOND clause failing: the direct
+	// roots whose S_X^local is non-empty, sorted, and empty exactly when the
+	// clause holds. Named per root rather than reduced to a bool because §4.8
+	// requires S_X^local to be reported wherever it is non-empty, independently
+	// of completeness - the two conditions are related but distinct.
+	RootsRetainingViaLocal []ModuleID
+
+	// DistinctExternalPackages, TotalLostPackages and CoOwnedPackages are the
+	// identity's three measured quantities. They are filled in whether or not
+	// the guard admitted the check: measuring them unconditionally is what lets
+	// a report say how far off the identity is on a graph where it is not
+	// asserted, and lets a test pin that distance rather than only the refusal.
+	//
+	// DistinctExternalPackages counts the EXTERNAL packages of Reachable(T, G),
+	// the same set §4.8 quantifies completeness over - not every external
+	// package the collection happens to carry.
+	DistinctExternalPackages int
+
+	// TotalLostPackages is Σ_X |L_X| over every direct root. Summing is sound
+	// because the per-root L sets are pairwise disjoint (§3.4, ADR-0004
+	// Proposition 1); it is a sum of sizes and not the size of a union.
+	TotalLostPackages int
+
+	// CoOwnedPackages is #{ p : |owners(p)| ≥ 2 }, over the same reachable
+	// external packages - §3.4's "packages with ownership cardinality ≥ 2".
+	CoOwnedPackages int
+}
+
+// Holds reports whether the identity's two sides are equal as measured.
+//
+// Derived, not stored (§8.1's opening rule), and meaningful on a value whose
+// Checked is false: that is exactly where a reader wants to see that the
+// identity does not hold, and by how much. On a value whose Checked is true it
+// is always true, because the producer asserted it.
+func (t TargetIdentity) Holds() bool {
+	return t.DistinctExternalPackages-t.TotalLostPackages == t.CoOwnedPackages
 }
 
 // Package is one node.

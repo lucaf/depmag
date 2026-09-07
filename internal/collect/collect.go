@@ -68,6 +68,22 @@ type Result struct {
 	// its first consumers.
 	attribution model.Attribution
 
+	// impact is step 8's output (§13.1, §3.2, §3.3, §3.4, §8.1): one
+	// edge-removal result per direct root, each carrying L_X beside the R_X
+	// and the retained split step 6 produced, and §3.3's two
+	// root-survival facts. Step 9's module accounting is not here and
+	// model.ImpactResult has no field for it.
+	//
+	// Unexported for the same reason attribution is: §8 gives none of these
+	// quantities an emission rule, and the CLI (step 10) is its first
+	// consumer.
+	impact []model.ImpactResult
+
+	// identity is §3.4's target-level identity and ADR-0004 rule 3's guard on
+	// it, computed alongside impact. It is a per-target fact rather than a
+	// per-root one, so it is stored beside the slice rather than in it.
+	identity model.TargetIdentity
+
 	// matchedBy is per-pattern provenance, retained internally and NOT
 	// emitted (§8). Unexported is already invisible to encoding/json, so no
 	// tag is needed; `graph` above carries a redundant `json:"-"` and should
@@ -111,6 +127,29 @@ func (r *Result) DirectRoots() []model.DirectRoot { return r.directRoots }
 // (testdata/ownerless). Zero roots is the same observation in both; Complete
 // is what tells them apart.
 func (r *Result) Attribution() model.Attribution { return r.attribution }
+
+// Impact exposes step 8's result (§13.1, §3.2, §3.3, §3.4, §8.1): for every
+// direct root, what cutting that root's entry edges - and only those edges -
+// costs the target. In Root order, the same order Attribution().Roots is in.
+//
+// Populated on every Result Collect returns successfully, immediately after
+// Attribution, and every element has passed §3.4's partition assertion and
+// §8.1's count identity: Collect fails rather than returning a row that does
+// not balance.
+//
+// Empty exactly when there are no direct roots, which §13.1 step 8 has nothing
+// to say about on its own - see Attribution's comment for why zero roots is
+// two different situations.
+func (r *Result) Impact() []model.ImpactResult { return r.impact }
+
+// TargetIdentity exposes §3.4's target-level identity and ADR-0004 rule 3's
+// guard (§4.8's Rules), computed with Impact.
+//
+// Checked is false on a target where the guard refused, and that is a
+// reportable state rather than an error: the two clauses are separate fields
+// so a report can state which one refused. Where Checked is true the identity
+// was asserted at runtime and holds.
+func (r *Result) TargetIdentity() model.TargetIdentity { return r.identity }
 
 // Options configure a collection.
 type Options struct {
@@ -413,6 +452,35 @@ func Collect(opt Options) (*Result, error) {
 					"edge and that edge's head is external by §2.6, so R_X contains it",
 				ra.Module, strings.Join(opt.Patterns, " "))
 		}
+	}
+
+	// Step 8 (§13.1): edge-removal impact, the R_X = L_X ∪ S_X partition with
+	// its runtime assertion, and §3.4's target-level identity under ADR-0004
+	// rule 3's guard. Built FROM step 6's attribution - §8.1's "One source of
+	// truth per fact. Views are derived, never stored in parallel" - and from
+	// step 7's stored entry edges, which are what the counterfactual cuts.
+	//
+	// The assertions are inside reach.Impact rather than repeated here: §3.4
+	// requires them at runtime, and putting them on model.ImpactResult means
+	// any future producer of one is held to them, not only this call site.
+	// Both surface as a returned error for the reason the two guards above do
+	// - this project has no panic( in a non-test production file, and a Go
+	// panic prints a machine-local absolute path (§9.4, DEFECTS.md D1).
+	//
+	// Unlike those two guards this is not a D6-style unreachable check. §3.4
+	// states it as a live requirement on every row, and the fixture matrix's
+	// §11.1 row exists precisely because an implementation that deleted module
+	// nodes instead of cutting entry edges would trip it.
+	res.impact, res.identity, err = reach.Impact(reach.ImpactInput{
+		Edges:       res.graph.Edges,
+		ModuleOf:    moduleOf,
+		Ownership:   ownershipOf,
+		Roots:       res.directRoots,
+		Seeds:       res.MatchedPackages,
+		Attribution: res.attribution,
+	})
+	if err != nil {
+		return nil, err
 	}
 
 	return res, nil

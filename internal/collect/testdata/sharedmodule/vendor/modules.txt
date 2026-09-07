@@ -1,0 +1,10 @@
+# corp.example/a v1.0.0
+## explicit; go 1.24
+corp.example/a
+# corp.example/b v1.0.0
+## explicit; go 1.24
+corp.example/b
+# corp.example/y v1.0.0
+## explicit; go 1.24
+corp.example/y/p1
+corp.example/y/p2
