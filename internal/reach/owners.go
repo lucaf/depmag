@@ -169,16 +169,32 @@ func OwnerSets(in OwnerSetsInput) model.Attribution {
 	// Uncut, and it makes no difference to the answer: computing `before`
 	// over the graph with EVERY root's entry edges removed yields the same
 	// ownerless set and the same Complete on any input whose F0 is
-	// FirstPartyClosure's output. If p is ownerless, the last edge of a path
-	// to it whose tail is in F0 has a `local` head (the argument under
-	// unresolvedBoundaries), that tail is reachable by a first-party-only
-	// path from a seed, and the suffix after the crossing never re-enters F0
-	// and so contains no entry edge - the whole spliced path is entry-edge
-	// free, and p survives the cut. Conversely a package that needs an entry
-	// edge is owned by the module at its last crossing, so it is not
-	// ownerless either way. Measured as well as argued: zero differences over
-	// 40,000 random graphs whose F0 and roots were derived by
-	// FirstPartyClosure and DirectRoots.
+	// FirstPartyClosure's output. Let p be ownerless and take any path to it
+	// from a seed. Two cases, and neither needs an entry edge:
+	//
+	//   - no vertex of the path is in F0. Every entry edge has its tail in
+	//     F0, so the path uses none.
+	//   - some vertex is. Let (u -> v) be the LAST edge with u ∈ F0. v is not
+	//     external: were it, (u -> v) would be an entry edge into module(v),
+	//     and the walk from v - which never returns to F0, by the choice of
+	//     the last crossing - is exactly a walk of frontierReach, so p would
+	//     be in R_module(v) and would have an owner. So (u -> v) is no entry
+	//     edge, nor is anything after it. Before it, u is reachable from a
+	//     seed by a path lying wholly inside F0 (that is what
+	//     FirstPartyClosure's output means), and no F0 member is external, so
+	//     that prefix carries no entry edge either.
+	//
+	// Only "not external" is needed of v, which the definition of an entry
+	// edge gives outright - not the stronger "v is `local`" that
+	// unresolvedBoundaries argues for and explicitly declines to guarantee.
+	// Conversely a package that DOES need an entry edge is owned by the
+	// module at its last crossing, so it is not ownerless either way.
+	//
+	// Measured as well as argued: zero differences over 40,000 random graphs
+	// whose F0 and roots were derived by FirstPartyClosure and DirectRoots,
+	// and independent review reported zero over every 4-package digraph under
+	// every class assignment and seed set - 20.6 million inputs, of which
+	// roughly 940,000 are cases where the cut does shrink `before`.
 	//
 	// Round-4 review reported this as a surviving mutation with a
 	// counterexample; it separates the two only with F0 = {app, f} declared
@@ -187,9 +203,14 @@ func OwnerSets(in OwnerSetsInput) model.Attribution {
 	// documentation excludes. Recorded because "no test catches it" is true
 	// and is not a coverage gap: no test CAN, on a legal input.
 	//
-	// Corollary for step 8: `before` and `after` differ only on owned
-	// packages, so edge removal never moves a package into or out of the
-	// ownerless set.
+	// Corollary for step 8: no ownerless EXTERNAL package lies in
+	// `before \ after`, so edge removal never moves a package into or out of
+	// the ownerless set. Stated on external packages deliberately - the
+	// difference routinely contains first-party and `local` packages that
+	// have no owner, since owners(p) is built from the R_X sets and those
+	// record external packages only, and review measured 161,280 such cases
+	// in the sweep above against zero external ones. §3.4 restricts L_X to
+	// external packages for the same reason.
 	before := reachableFrom(in.Seeds, in.Edges, nil)
 
 	var ownerless []model.PackageID
@@ -226,9 +247,9 @@ func OwnerSets(in OwnerSetsInput) model.Attribution {
 		// unsorted - measured by review at 267 failures in 300 runs, i.e. a
 		// contract pinned by luck. Deriving the order instead of restoring it
 		// leaves nothing to pin. Named reachedList rather than reached: the
-		// map of per-root owner sets three statements up is `reached`, and
-		// two names for two kinds of thing in one block is a trap for the
-		// next edit.
+		// per-root owner-set map declared above the loop is `reached`, and it
+		// is read two statements up as `rx := reached[r.Module]`; two names
+		// for two kinds of thing in one block is a trap for the next edit.
 		reachedList := sortedKeys(rx)
 
 		var byRoot, viaLocal []model.PackageID

@@ -267,8 +267,8 @@ that the sentence sits in a rejection rationale, while the ADR's own
 and its *Specification impact* leaves §4.8's boundary sentence untouched.
 
 The strongest text on the other side, which belongs here so the owner is not
-reading only one direction, is §4.8's *"too narrow"* paragraph: *"a package may be reachable both through a root and
-through `F0 -> L -> E`. It has an owner, yet a path exists that no root
+reading only one direction, is §4.8's *"too narrow"* paragraph: *"a package
+may be reachable both through a root and through `F0 -> L -> E`. It has an owner, yet a path exists that no root
 controls."* That is `localboundary` exactly. It argues against a completeness
 condition written on `local` imports, and §4.8 answers it with the `S_X^local`
 split rather than with the boundary list — which is what this step computes
@@ -364,8 +364,8 @@ earlier claim that inventing it now would be guessing was wrong.
    not follow from the edges: `app` **and** `f` are matched packages, so
    `F0 = {app, f}`; `app → a` (module A), `a → f`, `f → b` (module B),
    `b → a2` (module A). (Seeded from `app` alone, `f` is reached only through
-   the external `a`, `F0` is `{app}`, and the counterexample collapses.) Then `E_A = {app → a}`,
-   `R_A = {a}` and `S_A = ∅`, yet `a2` — another package of A — survives the
+   the external `a`, `F0` is `{app}`, and the counterexample collapses.) Then
+   `E_A = {app → a}`, `R_A = {a}` and `S_A = ∅`, yet `a2` — another package of A — survives the
    cut. §3.3 asks whether any package of X is reachable after removal, which
    is a question about `after`, not about `S_X`.
 10. **The new `R_X`-empty guard joins `opt.Patterns` into its diagnostic**,
@@ -392,15 +392,17 @@ earlier claim that inventing it now would be guessing was wrong.
 
 That is the commit that implemented step 6. **No list of the commits that
 write this record is kept**, and the omission is the point: every version of
-such a list in this file has been stale or false — three times in four
-commits, each time in the paragraph explaining the previous failure. A record
-that enumerates the commits which write it is wrong again the moment one more
-edits it, and this file has now demonstrated that at its own expense.
+this paragraph before the present one carried a false or stale claim about
+such lists — four of them, in the four commits that wrote the record before
+this one, and each after the first was written while correcting its
+predecessor. A record that enumerates the commits which write it is wrong
+again the moment one more edits it, and this file has now demonstrated that at
+its own expense.
 
 `git log --follow -- docs/implementation/MILESTONE-0006.md` is the authority,
 and it cannot go stale.
 
-The three failures, recorded because deleting them silently would be its own
+The four failures, recorded because deleting them silently would be its own
 version of the defect:
 
 1. `0aef2f0` wrote *"per the convention MILESTONE-0004 and MILESTONE-0005 both
@@ -412,18 +414,29 @@ version of the defect:
    the eight that wrote the file, while `88aa93d` is the implementation commit
    and touched no part of the record; MILESTONE-0005's list omits two of the
    ten that wrote it.
-3. `13ac121` corrected that post-mortem precisely — and left the list two
+3. `f37bb75` then wrote *"MILESTONE-0004's list names two commits of the
+   eight that wrote it"* — false by the same measurement item 2 quotes, since
+   only `b040c1f` is among the eight. `13ac121`'s own commit message records
+   this as a code-review finding; an earlier version of this list omitted it,
+   which round-5 review caught as the same defect one level up: a post-mortem
+   that drops the commit whose failure it is reporting.
+4. `13ac121` corrected that post-mortem precisely — and left the hash list two
    lines above it naming two of the four commits that had by then written this
    file. That is the one that settled whether the construct is worth keeping.
 
-All three are D11 instance 3 item 4's class, and instance 3 was itself
-recorded at `0aef2f0`, whose own version of this paragraph carried failure 1.
+All four are D11 instance 3 item 4's class, and instance 3 was itself recorded
+at `0aef2f0`, whose own version of this paragraph carried failure 1.
 
 One correction that belongs here rather than in an unamendable commit message:
 `13ac121`'s message states that deleting `R_X`'s sort is *"caught by seven
-tests"*. Round-4 review measured nine tests capable of catching it and exactly
-one that catches it on every run; "seven" is what a `-count` of 5 or 10
-happens to produce, and the figure was written from a single `-count=3`
-sample. It is a running tally stated as a measurement, in the commit whose
-argument is that a contract pinned by luck is not pinned — the same class
-again, and the last one this candidate is known to carry.
+tests"*. Measured here, with the mutant applied and the counts stated because
+the figure is a distribution and not a constant: **16 distinct tests** catch it
+at least once across the suite — 9 of them in `internal/reach` over
+`-count=60`, 7 more in `internal/collect` over `-count=40` — and exactly one,
+`TestOwnerSetsOutputIsSorted`, catches it on every run. "Seven" was a sample
+from one low-repetition run, written down without its count. It is a running
+tally stated as a measurement, in the commit whose argument is that a contract
+pinned by luck is not pinned. Two earlier versions of this correction were
+themselves wrong — one gave "nine" without saying it was `internal/reach`
+only, and one guessed at which `-count` produces seven, which does not survive
+measurement either.
