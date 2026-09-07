@@ -163,8 +163,8 @@ func TestOwnerSetsLocalBoundaryRetainsWhileAttributionIsComplete(t *testing.T) {
 // root ⋃_{Y≠X} E_Y is empty and both readings agree on ∅. Measured, by
 // collecting every directory under testdata that carries its own `go.mod`
 // against `./...`, `./cmd/...` and `.`: five produce two or more direct roots
-// (via `./...` in every case) - edgeremoval, this one, mixedreading/app,
-// reentry and sharedowner - and none of the other four has a `local` module
+// (via `./...` in every case) - edgeremoval, this one, reentry, sharedmodule
+// and sharedowner - and none of the other four has a `local` module
 // anywhere in its graph, so in all four, every surviving path is root-owned
 // under either reading. localboundary - D8's own graph, and the one the
 // acceptance criteria name - has a single root and therefore cannot separate

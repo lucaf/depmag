@@ -261,9 +261,10 @@ identity rotation reproduces sorted order at a measured rate of `(9-k)/8` for
 k keys - not a rare coincidence. Measured with a throwaway probe (20000 calls
 per k, go1.26.3 darwin/arm64): 0.8753, 0.7534, 0.6231, 0.4957, 0.3700 for
 k = 2..6, matching `(9-k)/8` within sampling noise. The test uses k = 6 other
-owners and 40 independent calls, giving a margin of `(3/8)^40 ≈ 9.1e-18`
-(arithmetic on the measured rate) - chosen over k = 3 with roughly 100 calls
-(margin `(3/4)^100 ≈ 3.2e-13`, about 4700x weaker) as the cheaper route to a
+owners and 40 independent calls, giving a margin of `(3/8)^40 ≈ 9.1e-18` -
+arithmetic on `(9-k)/8`, the rate the probe confirms, not a further
+measurement - chosen over k = 3 with roughly 100 calls (margin
+`(3/4)^100 ≈ 3.2e-13`, about 35,000x weaker) as the cheaper route to a
 negligible margin.
 
 ## Verification
@@ -338,7 +339,8 @@ defect here: step 8 consumes step 6's output directly.
    be `O(|after|)` once. Not measured as a problem on any fixture, and §12's
    complexity budget is written on the graph traversals rather than on this;
    named so it is a decision rather than an oversight.
-7. **Five mutants remain unpinned in `internal/reach/impact.go`, confirmed
+7. **Five mutants remain unpinned across `internal/reach/impact.go`,
+   `internal/model/model.go` and `internal/collect/collect.go`, confirmed
    still open by review and recorded rather than attempted this round:**
    (A) reversing `results` before `return` (`impact.go:233`); (B) reversing
    `identity.RootsRetainingViaLocal` (`impact.go:205`) - the structural twin
@@ -346,7 +348,7 @@ defect here: step 8 consumes step 6's output directly.
    produces a multi-element value either, confirmed by instrumenting `Impact`
    to panic on `len > 1` and running the whole suite; (C) collapsing the "no
    entry edges for attributed root" guard (`impact.go:129-135`); (D) deleting
-   the `S_X ⊆ R_X` branch of `AssertPartition` (`model.go:363-366`); (E)
+   the `S_X ⊆ R_X` branch of `AssertPartition` (`model.go:364-367`); (E)
    discarding `reach.Impact`'s error in `collect.go:474-484`. Left for a
    future round rather than closed alongside this one's two, to keep that
    round's diff reviewable on its own.

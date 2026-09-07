@@ -677,18 +677,21 @@ func rootOwnersAfterSortInput(k int) (in OwnerSetsInput, want []model.ModuleID) 
 // identity rotation) reproduces the sorted order, so the single-call
 // coincidence rate is not 1/k! but (9-k)/8.
 //
-// Measured with a throwaway probe that called this function (with the
-// mutation applied by hand) 20000 times per k, go1.26.3 darwin/arm64:
+// Measured with a throwaway probe that called Impact through
+// rootOwnersAfterSortInput (with the mutation applied by hand) 20000 times
+// per k, go1.26.3 darwin/arm64:
 // k=2 -> 0.8753, k=3 -> 0.7534, k=4 -> 0.6231, k=5 -> 0.4957, k=6 -> 0.3700 -
 // matching (9-k)/8 (0.875, 0.75, 0.625, 0.5, 0.375) within sampling noise. A
 // single call is therefore NOT unlikely to coincidentally match sorted
 // order, at any k measured here; what makes the margin negligible is
 // compounding many independent calls. At k=6 the measured per-call rate is
-// close to 3/8, and 40 independent calls give a margin of (3/8)^40 ≈ 9.1e-18
-// (arithmetic on the measured rate, not a further measurement - 10^17 trials
-// is not a runnable probe). k=6 with 40 calls was chosen over k=3 with ~100
-// calls (margin (3/4)^100 ≈ 3.2e-13, about 4700x weaker) because it is the
-// cheaper way to reach a negligible margin: six extra root declarations
+// close to 3/8, and 40 independent calls give a margin of (3/8)^40 ≈ 9.1e-18.
+// That is arithmetic on (9-k)/8 - the rate the probe above confirms, not the
+// probe's own figure and not a further measurement, since 10^17 trials is not
+// a runnable probe. Compounding the probe's measured 0.3700 instead gives
+// 5.4e-18, the same order. k=6 with 40 calls was chosen over k=3 with ~100
+// calls (margin (3/4)^100 ≈ 3.2e-13, about 35,000x weaker) because it is the
+// cheaper way to reach a negligible margin: one argument raised from 3 to 6,
 // rather than 60 more calls.
 func TestImpactRootOwnersAfterIsSorted(t *testing.T) {
 	in, want := rootOwnersAfterSortInput(6)
