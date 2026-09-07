@@ -255,13 +255,19 @@ constructed test produced a `RootOwnersAfter` with more than one element, so
 `ownersAfter`'s map-iteration order was never exercised). That map's
 iteration order is not uniform over the k! permutations of k keys: Go's
 small-map iteration picks a uniformly random start slot among 8 and walks
-cyclically, so only k cyclic rotations of the (already-sorted, per
-`internal/reach/owners.go:158-159`) insertion order ever occur, and the
-identity rotation reproduces sorted order at a measured rate of `(9-k)/8` for
-k keys - not a rare coincidence. Measured with a throwaway probe (20000 calls
-per k, go1.26.3 darwin/arm64): 0.8753, 0.7534, 0.6231, 0.4957, 0.3700 for
-k = 2..6, matching `(9-k)/8` within sampling noise. The test uses k = 6 other
-owners and 40 independent calls, giving a margin of `(3/8)^40 ≈ 9.1e-18` -
+cyclically, so only k cyclic rotations of the insertion order ever occur, and
+the identity rotation reproduces sorted order at a measured rate of `(9-k)/8`
+for k keys - not a rare coincidence. That insertion order is already sorted
+**on this input**, because exactly one package of X survives the cut, so
+insertion is driven by that one package's owner set, which
+`internal/reach/owners.go:158-159` sorts; it is a property of this input and
+not of `Impact`, since a graph where several packages of X carried different
+owner sets would concatenate sorted lists in arbitrary order. That test's own
+comment gives the argument in full; this record does not restate it. Measured
+with a throwaway probe (20000 calls per k, go1.26.3 darwin/arm64): 0.8753,
+0.7534, 0.6231, 0.4957, 0.3700 for k = 2..6, matching `(9-k)/8` within
+sampling noise. The test uses k = 6 other owners and 40 independent calls,
+giving a margin of `(3/8)^40 ≈ 9.1e-18` -
 arithmetic on `(9-k)/8`, the rate the probe confirms, not a further
 measurement - chosen over k = 3 with roughly 100 calls (margin
 `(3/4)^100 ≈ 3.2e-13`, about 35,000x weaker) as the cheaper route to a
@@ -339,16 +345,26 @@ defect here: step 8 consumes step 6's output directly.
    be `O(|after|)` once. Not measured as a problem on any fixture, and §12's
    complexity budget is written on the graph traversals rather than on this;
    named so it is a decision rather than an oversight.
-7. **Five mutants remain unpinned across `internal/reach/impact.go`,
-   `internal/model/model.go` and `internal/collect/collect.go`, confirmed
-   still open by review and recorded rather than attempted this round:**
+7. **Four mutants remain unpinned across `internal/reach/impact.go` and
+   `internal/collect/collect.go`, confirmed still open by review and recorded
+   rather than attempted this round:**
    (A) reversing `results` before `return` (`impact.go:233`); (B) reversing
    `identity.RootsRetainingViaLocal` (`impact.go:205`) - the structural twin
    of the `RootOwnersAfter` sort gap this round closed, since no test here
    produces a multi-element value either, confirmed by instrumenting `Impact`
    to panic on `len > 1` and running the whole suite; (C) collapsing the "no
-   entry edges for attributed root" guard (`impact.go:129-135`); (D) deleting
-   the `S_X ⊆ R_X` branch of `AssertPartition` (`model.go:364-367`); (E)
+   entry edges for attributed root" guard (`impact.go:129-135`); (E)
    discarding `reach.Impact`'s error in `collect.go:474-484`. Left for a
    future round rather than closed alongside this one's two, to keep that
-   round's diff reviewable on its own.
+   round's diff reviewable on its own. The letters are the ones this list was
+   filed with, so (D)'s slot is empty rather than reused; four is the length of
+   the list above, counted by naming its members and not by decrementing five
+   (DEFECTS.md D11), and `internal/model/model.go` left the "across" clause for
+   the same reason - (D) was its only entry.
+
+   **(D) is closed.** Deleting the `S_X ⊆ R_X` branch of `AssertPartition` is
+   now pinned by `TestImpactPartitionCatchesARetainedPackageOutsideRX`
+   (`internal/reach/impact_test.go`). Measured: with the branch deleted by hand
+   the new test is the only failure in `go test ./...`; with it restored the
+   whole suite passes. It was singled out from this list because it is one of
+   §3.4's two runtime-asserted invariants.

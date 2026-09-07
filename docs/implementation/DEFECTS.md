@@ -22,15 +22,33 @@ Violates `spec/depmag_spec.md` §9.4 — *"`go list -json` emits machine-local
 absolute paths … These must be stripped or normalized at the collection
 boundary and must never reach canonical output."*
 
-Re-measured at `6204c93`, the last commit to touch the product, from the
-repository root. The stamp this entry used to carry named a commit that is not
-in this repository - the transcript below was taken against a predecessor tree
-- so it has been re-taken here rather than restored:
+Re-measured at `61b0adc`, in the `candidate/step8-cleanup` linked worktree.
+The stamp this entry previously carried named `6204c93` and "the repository
+root", while the transcript beside it ran under a path in a predecessor tree;
+rather than repair either by inference, the reproduction was taken again, and
+the transcript and this paragraph now state only what that run showed. The
+measurement was taken on the clean tree at `61b0adc`, before this candidate's
+own edits; those edits add one test and otherwise change only comments and
+documents, so no product behaviour differs between the measured tree and the
+committed one.
 
 ```text
-$ depmag --json /Users/luca/Desktop/depmag-fixed/internal/model
-  target: ["/Users/luca/Desktop/depmag-fixed/internal/model"]
+$ go build -o "$TMPDIR/depmag" ./cmd/depmag
+$ "$TMPDIR/depmag" --json <abs>/internal/model
+{
+  "target": [
+    "<abs>/internal/model"
+  ],
+  ...
 ```
+
+(Absolute path redacted to `<abs>`, the convention this entry already uses
+below for the `Match` measurement. In the run itself both occurrences were the
+identical string, and that identity is the whole of what this reproduction
+establishes - redaction makes the two lines identical *by construction*, so
+without this note a reader cannot tell the echo from the redaction. The
+`Match` measurement below needs no such note: there the evidence is that two
+strings *differ* under cleaning, and redaction cannot erase a difference.)
 
 The pattern is echoed verbatim into the canonical output. §9.4 is about
 `Dir`, `Root`, `GoMod` and `Replace.Dir` — the fields `go list` emits — and the
@@ -49,7 +67,7 @@ patterns in *cleaned* form — measured, `<abs>/x/../cmd/...` yields
 ### D2 — The tool cannot run from a pure workspace root
 
 `(*gotool.Runner).Directives` invokes `go mod edit -json` unconditionally
-(`internal/gotool/gotool.go:190`). That subcommand requires a `go.mod`, which
+(`internal/gotool/gotool.go:202`). That subcommand requires a `go.mod`, which
 a pure workspace root — a directory holding `go.work` and no `go.mod` — does
 not have.
 

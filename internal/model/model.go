@@ -334,13 +334,38 @@ func (r ImpactResult) SharedPackages() []PackageID {
 // AssertCountIdentity is the count check, and it is a separate assertion
 // because neither implies the other - see its comment for a graph on each side.
 //
-// The load-bearing half of this one is ADR-0004's Proposition 2, L_X ⊆ R_X:
+// It has four branches, enumerated here in the order the code takes them so
+// that the next reader is not left inferring one of them from the code:
+//
+//   - L_X ⊆ R_X;
+//   - S_X ⊆ R_X;
+//   - L_X ∩ S_X = ∅;
+//   - R_X ⊆ L_X ∪ S_X.
+//
+// The load-bearing one is ADR-0004's Proposition 2, L_X ⊆ R_X: a theorem, and
 // nothing in the construction of the two sets makes it true. L_X is measured
-// over the whole target's before/after and R_X by a frontier-stopping walk from
-// X's entry-edge heads, so a mis-stated stop condition makes the two disagree
-// and this fires. The remaining inclusions are weaker: R_X ⊆ L_X ∪ S_X because
-// S_X = R_X ∩ after and every member of R_X is in `before`, and disjointness
-// because a package is either in `after` or not.
+// over the whole target's before/after and R_X by a frontier-stopping walk
+// from X's entry-edge heads, so a mis-stated stop condition makes the two
+// disagree and this fires - on today's producer, not only on a future one.
+//
+// S_X ⊆ R_X is the other inclusion and is a different kind of claim. In the
+// present pipeline it is true BY CONSTRUCTION and cannot fire: owners.go
+// (internal/reach/owners.go:253-271) builds both halves of S_X by walking
+// reachedList, which is the sorted keys of R_X itself, and stores that same
+// list as ReachablePackages; impact.go (internal/reach/impact.go:189-192)
+// carries all three through into ImpactResult unchanged. So it is not
+// load-bearing today, and must not be read as if it were. Its value is as a
+// cross-layer agreement check on some LATER producer of an ImpactResult that
+// does not derive S_X from R_X. AssertCountIdentity's comment below is where
+// this repository states that such a producer is held to these assertions -
+// "any future producer of an ImpactResult is held to it, not only the one in
+// internal/reach" is written on that method, not on this one - and
+// MILESTONE-0007's "The assertions are exported methods" note makes the point
+// for both.
+//
+// The remaining two are weaker still: R_X ⊆ L_X ∪ S_X because S_X = R_X ∩ after
+// and every member of R_X is in `before`, and disjointness because a package is
+// either in `after` or not.
 //
 // It says nothing about multiplicity. A set here is a slice, and a slice can
 // repeat an element; membership cannot see that, and AssertCountIdentity can.

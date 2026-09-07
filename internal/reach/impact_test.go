@@ -77,8 +77,11 @@ func assertModules(t *testing.T, what string, got, want []model.ModuleID) {
 // §3.4 requires REACH = LOST + SHARED "asserted at runtime, not only in
 // tests", and §8.1 requires its count identity to be "an invariant the type
 // asserts, not a coincidence reporters maintain". They are two assertions and
-// not one wearing two names: the four tests below measure that each catches a
-// value the other accepts, in both directions.
+// not one wearing two names: the first two tests below measure that each
+// catches a value the other accepts, in both directions. The AssertPartition
+// tests after them pin its remaining branches one at a time - and the
+// S_X ⊆ R_X one is pinned by the inclusion its error names, not by the counts
+// accepting its value, because they do not.
 
 // TestImpactPartitionCatchesWhatTheCountsAccept: L_X ⊄ R_X with the counts
 // agreeing. This is the direction GOVERNANCE.md's "Counts may summarize sets
@@ -156,6 +159,41 @@ func TestImpactPartitionCatchesAnUnaccountedReachablePackage(t *testing.T) {
 	err := r.AssertPartition()
 	if err == nil || !strings.Contains(err.Error(), "neither lost nor retained") {
 		t.Fatalf("AssertPartition = %v, want an error naming the unaccounted package", err)
+	}
+}
+
+// TestImpactPartitionCatchesARetainedPackageOutsideRX is S_X ⊆ R_X: a package
+// reported retained by X that X's own walk never reached. It closes the
+// mutation MILESTONE-0007 follow-up 7 recorded as (D) - deleting that branch
+// of AssertPartition left the whole suite green.
+//
+// What is true of this value and what is not. It is NOT a value the counts
+// accept, and the test measures that rather than assuming it: for
+// AssertPartition to return nil once the branch is gone, every member of R_X
+// must be in L_X ∪ S_X while S_X holds something outside R_X, which on
+// duplicate-free slices forces |L_X| + |S_X| > |R_X| - so AssertCountIdentity
+// rejects it too. (Follow-up 4 records the duplicated-element values on which
+// both assertions can be satisfied at once; this test does not use one.) So
+// this is not a fifth "catches what the other accepts" case, and the branch is
+// pinned by the inclusion the error names instead: with the branch deleted
+// AssertPartition returns nil here, and the assertion below fails.
+func TestImpactPartitionCatchesARetainedPackageOutsideRX(t *testing.T) {
+	r := model.ImpactResult{
+		Root:              moduleExt,
+		ReachablePackages: []model.PackageID{"a"},
+		RetainedByRoot:    []model.PackageID{"a", "b"},
+	}
+	err := r.AssertPartition()
+	if err == nil {
+		t.Fatal("AssertPartition = nil, want an error: b is retained and is not in R_X")
+	}
+	if !strings.Contains(err.Error(), "retained package b") ||
+		!strings.Contains(err.Error(), "S_X = R_X ∩ after") {
+		t.Errorf("the error must name the package and the broken inclusion, got: %v", err)
+	}
+	if err := r.AssertCountIdentity(); err == nil {
+		t.Error("AssertCountIdentity = nil, want an error: 1 != 0+2+0. " +
+			"The comment above claims the counts reject this value; this is that claim measured")
 	}
 }
 
@@ -695,13 +733,13 @@ func rootOwnersAfterSortInput(k int) (in OwnerSetsInput, want []model.ModuleID) 
 // a runnable probe.
 //
 // Compounding one probe's own sample instead of (9-k)/8 is deliberately not
-// quoted. Raising a rate to the 40th power multiplies its relative error by
-// 40 - a 1% error in the rate is a 49% error in the margin (1.01^40 = 1.49) -
-// so the compounded value of a 20000-trial estimate is dominated by that
-// estimate's sampling noise and characterises the sample rather than the
-// test. (9-k)/8 is what the samples agree on and what the margin uses. An
-// earlier revision of this comment did quote such a figure and stated it
-// wrongly, which is how this paragraph came to say so.
+// quoted. Raising a rate to the 40th power roughly multiplies its relative
+// error by 40 - a 1% error in the rate is a 49% error in the margin
+// (1.01^40 = 1.49) - so the compounded value of a 20000-trial estimate is
+// dominated by that estimate's sampling noise and characterises the sample
+// rather than the test. (9-k)/8 is what the samples agree on and what the
+// margin uses. An earlier revision of this comment did quote such a figure
+// and stated it wrongly, which is how this paragraph came to say so.
 //
 // k=6 with 40 calls was chosen over k=3 with ~100 calls (margin
 // (3/4)^100 ≈ 3.2e-13, about 35,000x weaker) because it is the cheaper way to
