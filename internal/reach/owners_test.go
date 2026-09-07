@@ -618,10 +618,12 @@ func TestOwnerSetsBoundaryWalksEveryHeadOfAModule(t *testing.T) {
 // Nothing in §4.8 orders this list; the sort is this package's own contract,
 // and canonical output (§8) cannot depend on Go's map iteration order -
 // unresolvedBoundaries accumulates into a map keyed by module, so without the
-// sort the order is an accident. Review measured that no test produced two
-// boundaries at once - by instrumenting the function to panic on a second
-// one - so the "sorted" contract on
-// model.Attribution.UnresolvedLocalBoundaries rested on nothing.
+// sort the order is an accident. Review measured, at f37bb75 and by
+// instrumenting the function to panic on a second boundary, that no test
+// there produced two at once - so the "sorted" contract on
+// model.Attribution.UnresolvedLocalBoundaries rested on nothing. That is no
+// longer true of the tree, and this commit is why: the mirrored graph in
+// TestOwnerSetsBoundaryWalksEveryHeadOfAModule produces two as well.
 //
 // A reversed comparator fails this every run, and so does a DELETED sort:
 // review measured 1000 runs of 1000. The reason it is not probabilistic here

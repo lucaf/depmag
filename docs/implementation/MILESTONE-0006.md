@@ -95,7 +95,9 @@ the `local` modules lying on *ownerless* paths (§4.8's own words). On
 `localboundary` the first is non-empty and the second is empty, and §4.8's
 Rules say exactly that: the two conditions are related but distinct. The
 boundary list is empty whenever attribution is complete; the converse does
-**not** hold, and `owners.go` says so and names the two inputs that break it.
+**not** hold, and `owners.go` says so and names two inputs that break it —
+"at least two", since every other input that breaks it violates a
+precondition that file states.
 An earlier draft of this paragraph asserted the biconditional under a §2.3
 exhaustiveness premise, which round-2 review measured false and round-3
 review found still standing here after the code comment had been corrected —
@@ -130,11 +132,12 @@ now caught by exactly one.
 The review of that repair found three more conditions of the same function
 and of `after`'s seeding that no test reached, each measured as a mutation
 surviving the whole suite, and each now has a test verified to catch it:
-`TestOwnerSetsBoundaryWalksEveryHeadOfAModule` (one `local` module with two
-frontier heads — keeping one per module drops an unresolved boundary
-silently, in the under-reporting direction),
+`TestOwnerSetsBoundaryWalksEveryHeadOfAModule` (two mirrored `local` modules,
+each with two frontier heads — keeping one head per module drops an
+unresolved boundary silently, in the under-reporting direction, whether it
+keeps the first or the last),
 `TestOwnerSetsBoundaryOrderIsSorted` (no test had ever produced two
-boundaries, so the "Sorted." contract rested on nothing), and
+boundaries, so the "sorted" contract rested on nothing), and
 `TestOwnerSetsAfterIsSeededFromTargetRoots` (the `before` half of ADR-0004
 rule 4 was pinned, the `after` half was not).
 
@@ -263,9 +266,8 @@ that the sentence sits in a rejection rationale, while the ADR's own
 *Implementation notes* say the `S_X^local` condition needs a **new** field,
 and its *Specification impact* leaves §4.8's boundary sentence untouched.
 
-The strongest text on the other side, which neither review cited and which
-belongs here so the owner is not reading only one direction, is §4.8's *"too
-narrow"* paragraph: *"a package may be reachable both through a root and
+The strongest text on the other side, which belongs here so the owner is not
+reading only one direction, is §4.8's *"too narrow"* paragraph: *"a package may be reachable both through a root and
 through `F0 -> L -> E`. It has an owner, yet a path exists that no root
 controls."* That is `localboundary` exactly. It argues against a completeness
 condition written on `local` imports, and §4.8 answers it with the `S_X^local`
@@ -386,24 +388,42 @@ earlier claim that inventing it now would be guessing was wrong.
 
 ```
 0aef2f0  Implement §13.1 step 6: owner sets, completeness, retained split
-7efdbe3  Repair review findings on 0aef2f0: boundary coverage, §8 names, false claims
 ```
 
-The commit carrying this update to the record is not listed: a commit cannot
-state its own hash, and MILESTONE-0005 records what happens to a record that
-tries. `git log` on this branch is the authority for the full set.
+That is the commit that implemented step 6. **No list of the commits that
+write this record is kept**, and the omission is the point: every version of
+such a list in this file has been stale or false — three times in four
+commits, each time in the paragraph explaining the previous failure. A record
+that enumerates the commits which write it is wrong again the moment one more
+edits it, and this file has now demonstrated that at its own expense.
 
-An earlier draft of this paragraph claimed MILESTONE-0004 and MILESTONE-0005
-each omit only their own recording SHA. Both reviews measured it false —
-MILESTONE-0004's list names two commits, of which only one (`b040c1f`) is
-among the eight that wrote the file, and it *includes* that one, marked "(this
-record)"; the other (`88aa93d`) is the implementation commit and touched no
-part of the record. MILESTONE-0005's list omits two of the ten that wrote it —
-and
-it was D11 instance 3's own class of claim. Precisely: the quoted draft was
-written at `7efdbe3`, while D11 instance 3 was recorded at `0aef2f0` — whose
-own `Commits` paragraph carried a claim of the same class ("per the convention
-MILESTONE-0004 and MILESTONE-0005 both follow, a commit does not state its own
-hash", false of MILESTONE-0004's present list). So the class was committed
-both in the change that records instance 3 and in the change that repairs
-four other instances of it. Deleted rather than restated more carefully.
+`git log --follow -- docs/implementation/MILESTONE-0006.md` is the authority,
+and it cannot go stale.
+
+The three failures, recorded because deleting them silently would be its own
+version of the defect:
+
+1. `0aef2f0` wrote *"per the convention MILESTONE-0004 and MILESTONE-0005 both
+   follow, a commit does not state its own hash"* — false of MILESTONE-0004's
+   list, which states its own, marked "(this record)".
+2. `7efdbe3` replaced that with MILESTONE-0004 and MILESTONE-0005 *"each
+   omitting only its own recording SHA"*. Both reviews measured it false:
+   MILESTONE-0004's list names two commits, of which only `b040c1f` is among
+   the eight that wrote the file, while `88aa93d` is the implementation commit
+   and touched no part of the record; MILESTONE-0005's list omits two of the
+   ten that wrote it.
+3. `13ac121` corrected that post-mortem precisely — and left the list two
+   lines above it naming two of the four commits that had by then written this
+   file. That is the one that settled whether the construct is worth keeping.
+
+All three are D11 instance 3 item 4's class, and instance 3 was itself
+recorded at `0aef2f0`, whose own version of this paragraph carried failure 1.
+
+One correction that belongs here rather than in an unamendable commit message:
+`13ac121`'s message states that deleting `R_X`'s sort is *"caught by seven
+tests"*. Round-4 review measured nine tests capable of catching it and exactly
+one that catches it on every run; "seven" is what a `-count` of 5 or 10
+happens to produce, and the figure was written from a single `-count=3`
+sample. It is a running tally stated as a measurement, in the commit whose
+argument is that a contract pinned by luck is not pinned — the same class
+again, and the last one this candidate is known to carry.

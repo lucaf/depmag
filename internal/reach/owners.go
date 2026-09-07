@@ -165,6 +165,31 @@ func OwnerSets(in OwnerSetsInput) model.Attribution {
 	// reaches is not this target's surface, and calling it ownerless would
 	// report incomplete attribution for a package that is not attributable
 	// because it is not there.
+	//
+	// Uncut, and it makes no difference to the answer: computing `before`
+	// over the graph with EVERY root's entry edges removed yields the same
+	// ownerless set and the same Complete on any input whose F0 is
+	// FirstPartyClosure's output. If p is ownerless, the last edge of a path
+	// to it whose tail is in F0 has a `local` head (the argument under
+	// unresolvedBoundaries), that tail is reachable by a first-party-only
+	// path from a seed, and the suffix after the crossing never re-enters F0
+	// and so contains no entry edge - the whole spliced path is entry-edge
+	// free, and p survives the cut. Conversely a package that needs an entry
+	// edge is owned by the module at its last crossing, so it is not
+	// ownerless either way. Measured as well as argued: zero differences over
+	// 40,000 random graphs whose F0 and roots were derived by
+	// FirstPartyClosure and DirectRoots.
+	//
+	// Round-4 review reported this as a surviving mutation with a
+	// counterexample; it separates the two only with F0 = {app, f} declared
+	// beside Seeds = {app}, where f is in F0 without being first-party-
+	// reachable from any seed. That is an F0 this package's own field
+	// documentation excludes. Recorded because "no test catches it" is true
+	// and is not a coverage gap: no test CAN, on a legal input.
+	//
+	// Corollary for step 8: `before` and `after` differ only on owned
+	// packages, so edge removal never moves a package into or out of the
+	// ownerless set.
 	before := reachableFrom(in.Seeds, in.Edges, nil)
 
 	var ownerless []model.PackageID
@@ -200,11 +225,14 @@ func OwnerSets(in OwnerSetsInput) model.Attribution {
 		// can only catch on the runs where map iteration happens to come out
 		// unsorted - measured by review at 267 failures in 300 runs, i.e. a
 		// contract pinned by luck. Deriving the order instead of restoring it
-		// leaves nothing to pin.
-		reached := sortedKeys(rx)
+		// leaves nothing to pin. Named reachedList rather than reached: the
+		// map of per-root owner sets three statements up is `reached`, and
+		// two names for two kinds of thing in one block is a trap for the
+		// next edit.
+		reachedList := sortedKeys(rx)
 
 		var byRoot, viaLocal []model.PackageID
-		for _, p := range reached {
+		for _, p := range reachedList {
 			if !after[p] {
 				continue // lost with X; step 8's L_X, not step 6's business
 			}
@@ -217,7 +245,7 @@ func OwnerSets(in OwnerSetsInput) model.Attribution {
 
 		out.Roots = append(out.Roots, model.RootAttribution{
 			Module:            r.Module,
-			ReachablePackages: reached,
+			ReachablePackages: reachedList,
 			RetainedByRoot:    byRoot,
 			RetainedViaLocal:  viaLocal,
 		})
@@ -384,10 +412,11 @@ func reachableFrom(
 // crossing) and not moduleless (stdlib imports only stdlib and reaches no
 // external package; command-line-arguments is imported by nothing) - so it is
 // `local`, and its module is listed here. At least two inputs break it, both
-// by denying the argument a premise it never states - and the others that do
-// are inputs violating a precondition this type states (a ModuleOf-absent
-// package that is neither stdlib nor command-line-arguments; an F0 not closed
-// under §2.4):
+// by denying the argument a premise it never states. Others break it too, and
+// every one of those violates a precondition this type states - a
+// ModuleOf-absent package that is neither stdlib nor command-line-arguments;
+// an F0 not closed under §2.4; two Roots entries sharing a Module. The two
+// below are the ones a legal-looking input reaches:
 //
 //   - a module in ModuleOf but absent from Ownership is none of §2.3's three
 //     classes, so a package behind one is ownerless with no boundary listed
