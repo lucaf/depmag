@@ -60,6 +60,14 @@ type Result struct {
 	// first consumers, none of which exist in this package.
 	directRoots []model.DirectRoot
 
+	// attribution is step 6's output (§13.1, §3.4, §4.8): the owner set R_X
+	// of every direct root, §4.8's completeness condition, and the
+	// retained-by-root / retained-via-local split. Unexported for the same
+	// reason directRoots and graph are: §8 gives none of these quantities an
+	// emission rule, and step 8 and the CLI - neither of which exists - are
+	// its first consumers.
+	attribution model.Attribution
+
 	// matchedBy is per-pattern provenance, retained internally and NOT
 	// emitted (§8). Unexported is already invisible to encoding/json, so no
 	// tag is needed; `graph` above carries a redundant `json:"-"` and should
@@ -88,6 +96,17 @@ func (r *Result) FirstPartyClosure() map[model.PackageID]bool { return r.graph.F
 // legal: a target with no external dependencies at all has zero direct
 // roots, which the fixture matrix's "no external deps" row expects.
 func (r *Result) DirectRoots() []model.DirectRoot { return r.directRoots }
+
+// Attribution exposes step 6's result (§13.1, §3.4, §4.8): owner sets,
+// attribution completeness, and the retained-by-root / retained-via-local
+// split. Populated on every Result Collect returns successfully, immediately
+// after DirectRoots.
+//
+// Like DirectRoots, an empty Roots slice here is legal - a target with no
+// external dependencies has no roots to attribute anything to - and
+// OwnershipComplete is then true vacuously, which is the correct answer: a
+// target with no external surface has no unattributed external surface.
+func (r *Result) Attribution() model.Attribution { return r.attribution }
 
 // Options configure a collection.
 type Options struct {
@@ -351,6 +370,46 @@ func Collect(opt Options) (*Result, error) {
 		ModuleOf:  moduleOf,
 		Ownership: ownershipOf,
 	})
+
+	// Step 6 (§13.1): owner sets, attribution completeness, and the
+	// retained-by-root / retained-via-local split (§3.4, §4.8, ADR-0004).
+	// Placed after step 7 in code although §13.1 numbers it before, because
+	// R_X's walk starts at the heads of the entry edges step 7 derives -
+	// MILESTONE-0004 follow-up 10 and ADR-0004's implementation notes record
+	// that ordering defect in the spec's list, and note that "whoever takes
+	// step 6 hits it first". Seeded with the target's matched packages, which
+	// is T, §3.2's target roots (ADR-0004 rule 4) - the same value F0 was
+	// seeded with, and not F0 itself, which is a proper subset of it whenever
+	// a matched package owns no module.
+	res.attribution = reach.OwnerSets(reach.OwnerSetsInput{
+		F0:        res.graph.FirstPartyClosure,
+		Edges:     res.graph.Edges,
+		ModuleOf:  moduleOf,
+		Ownership: ownershipOf,
+		Roots:     res.directRoots,
+		Seeds:     res.MatchedPackages,
+	})
+
+	// GUARD, labelled per DEFECTS.md D6's convention, and for the same reason
+	// as the F0 guard above: this branch cannot fire against any fixture in
+	// this project today, and it is checked loudly rather than trusted
+	// quietly. A direct root exists only because at least one entry edge
+	// enters it (§2.6), that edge's head is external by the same definition,
+	// and R_X's walk starts at exactly those heads - so R_X contains at least
+	// that head and is never empty. An empty one would mean the walk stopped
+	// at its own starting point, which is the shape a mis-stated stop
+	// condition takes (stopping at every external package, or at every
+	// package outside F0 rather than expanding it): a REACH of zero for a
+	// root the target demonstrably imports, silently, on every row.
+	for _, ra := range res.attribution.Roots {
+		if len(ra.Reached) == 0 {
+			return nil, fmt.Errorf(
+				"internal invariant violated (not a user error): owner set R_X is empty "+
+					"for direct root %s under target %s; a root has at least one entry "+
+					"edge and that edge's head is external by §2.6, so R_X contains it",
+				ra.Module, strings.Join(opt.Patterns, " "))
+		}
+	}
 
 	return res, nil
 }

@@ -1,0 +1,428 @@
+package reach
+
+import (
+	"sort"
+
+	"github.com/lucaf/depmag/internal/model"
+)
+
+// OwnerSetsInput is what §13.1 step 6 needs, and nothing more - plain values,
+// for the same reason Input and RootsInput are: the semantics are about F0,
+// the package graph, ownership classes and the entry edges step 7 already
+// stored, not about how collect.Result happens to hold them.
+type OwnerSetsInput struct {
+	// F0 is the target's first-party closure (§2.4), as FirstPartyClosure
+	// returned it. It is a stop set here, not an admission predicate: R_X's
+	// walk refuses to expand a package in F0 (ADR-0004 rule 1).
+	F0 map[model.PackageID]bool
+
+	// Edges is the package import graph, exactly as Input.Edges and
+	// RootsInput.Edges. Each adjacency list is assumed duplicate-free, the
+	// precondition internal/collect's build() enforces; nothing here
+	// deduplicates defensively. A duplicated adjacency entry would not change
+	// any set this function returns - every set is built as a map - but it
+	// would already have turned E_X into a multiset one step earlier
+	// (DEFECTS.md D11 instance 1).
+	Edges map[model.PackageID][]model.PackageID
+
+	// ModuleOf maps a package to the module that owns it. A package absent
+	// from this map owns no module - the standard library, or the synthetic
+	// command-line-arguments package - and so has no ownership class (§2.3):
+	// it is never external, never `local`, and never in F0.
+	ModuleOf map[model.PackageID]model.ModuleID
+
+	// Ownership is the class classification decided for each module (§4.3),
+	// read after classification completes.
+	Ownership map[model.ModuleID]model.OwnershipClass
+
+	// Roots are the direct roots with their entry edges (§2.5, §2.6), as
+	// DirectRoots returned them. R_X's walk starts at the HEADS of these
+	// edges (model.Edge.To), and the edges themselves are what post-removal
+	// reachability cuts (§3.2). They are taken from step 7's stored result
+	// rather than recomputed here: §2.6 requires entry edges to be stored
+	// explicitly, "not recomputed implicitly", precisely so two consumers
+	// cannot disagree about what X's frontier is.
+	Roots []model.DirectRoot
+
+	// Seeds is T, the target roots of §3.2 - the target's matched packages
+	// (ADR-0004 rule 4), the same value FirstPartyClosure was seeded with.
+	// Both `before` and each `after` are computed from it.
+	//
+	// It is NOT the same set as F0's members: §2.4 admits a seed to F0 only
+	// if it is itself first-party, so F0 ∩ T is a proper subset of T whenever
+	// a matched package owns no module (ADR-0003 rule 8). Seeding the
+	// reachability below from F0 instead would silently analyse a smaller
+	// graph than the one §3.2 names.
+	Seeds []model.PackageID
+}
+
+// OwnerSets computes §13.1 step 6: the owner set R_X of every direct root,
+// the attribution-completeness condition of §4.8, and the retained-by-root /
+// retained-via-local split of S_X.
+//
+//	R_X       = external packages reached from X's entry edges by a walk
+//	            that does not expand any package in F0, before removal (§3.4)
+//	owners(p) = { X : p ∈ R_X }                                       (§4.8)
+//	ownership_complete ⟺ ∀ reachable external p : owners(p) ≠ ∅       (§4.8)
+//	S_X       = R_X ∩ after                                           (§3.4)
+//	S_X^root  = S_X ∩ ( ⋃_{Y ≠ X} R_Y )                               (§4.8)
+//	S_X^local = S_X \ S_X^root                                        (§4.8)
+//
+// Two rules of ADR-0004 (Accepted) decide the two ways this is easy to write
+// wrongly, and they are separate rules because each fails on its own graph:
+//
+// Rule 1 is frontierReach below. Under plain reachability a package can be
+// reached from A's entry edges by a path that re-enters F0 and leaves again
+// through B's, so it counts as owned by A while being lost with B, and §3.4's
+// target-level identity fails with attribution reported complete
+// (testdata/reentry under ./cmd/direct is that graph).
+//
+// Rule 2 is that S_X^root is intersected with the OWNER SETS R_Y, never with
+// a second, plain reachability computation from ⋃_{Y≠X} E_Y. §3.2 uses the
+// word "Reachable" for plain graph reachability and §4.8 reuses it, so the
+// mixed reading - rule 1 here, plain reachability there - is the one a
+// careful implementer arrives at by default, and it is wrong:
+// testdata/mixedreading is ADR-0004's Alternative B, where the plain reading
+// puts corp.example/p in S_A^root and labels it *retained through another
+// root* when the only surviving path to it leaves F0 through an unresolved
+// `local` module. There is no reachability call in this function's S-split at
+// all; the formula is written on R_Y so the wrong version is hard to write by
+// accident.
+//
+// What this function does NOT compute is step 8: no L_X, no
+// REACH/LOST/SHARED, no module-level accounting, and no evaluation of §3.4's
+// target-level identity - which §4.8 gates on OwnershipComplete AND on every
+// RetainedViaLocal being empty, both of which this function returns for that
+// later step to gate on. It does compute post-removal reachability, because
+// S_X is defined on it (§3.4) and there is no other way to know whether a
+// package X reaches survives X's own removal; it computes nothing else from
+// it.
+func OwnerSets(in OwnerSetsInput) model.Attribution {
+	class := func(id model.PackageID) (model.OwnershipClass, bool) {
+		mid, ok := in.ModuleOf[id]
+		if !ok {
+			return "", false
+		}
+		c, ok := in.Ownership[mid]
+		return c, ok
+	}
+	// Fail-CLOSED on the condition, the shape FirstPartyClosure's admission
+	// and DirectRoots' head test both use: a package is external only when
+	// its module's class is EXACTLY model.External. An unrecognised or
+	// missing class is not external, and so is walked through without being
+	// recorded as surface - never recorded as surface it is not.
+	isExternal := func(id model.PackageID) bool {
+		c, ok := class(id)
+		return ok && c == model.External
+	}
+	isLocal := func(id model.PackageID) bool {
+		c, ok := class(id)
+		return ok && c == model.Local
+	}
+
+	// R_X, one frontier-stopping walk per root, from that root's own entry
+	// edge heads.
+	reached := make(map[model.ModuleID]map[model.PackageID]bool, len(in.Roots))
+	for _, r := range in.Roots {
+		heads := make([]model.PackageID, 0, len(r.EntryEdges))
+		for _, e := range r.EntryEdges {
+			heads = append(heads, e.To)
+		}
+		reached[r.Module] = frontierReach(heads, in.Edges, in.F0, isExternal)
+	}
+
+	// owners(p). Built from the R_X sets and from nothing else, so that
+	// "p has an owner" and "p ∈ some R_X" cannot drift apart.
+	owners := map[model.PackageID][]model.ModuleID{}
+	for _, r := range in.Roots {
+		for p := range reached[r.Module] {
+			owners[p] = append(owners[p], r.Module)
+		}
+	}
+	for p := range owners {
+		model.SortIDs(owners[p])
+	}
+
+	// before = Reachable(T, G) (§3.2). Completeness is quantified over the
+	// external packages of THIS set, not over every external package the
+	// collection carries: an external package no path from a target root
+	// reaches is not this target's surface, and calling it ownerless would
+	// report incomplete attribution for a package that is not attributable
+	// because it is not there.
+	before := reachableFrom(in.Seeds, in.Edges, nil)
+
+	var ownerless []model.PackageID
+	for p := range before {
+		if isExternal(p) && len(owners[p]) == 0 {
+			ownerless = append(ownerless, p)
+		}
+	}
+	model.SortIDs(ownerless)
+
+	out := model.Attribution{
+		Roots:                     make([]model.RootAttribution, 0, len(in.Roots)),
+		Owners:                    owners,
+		OwnershipComplete:         len(ownerless) == 0,
+		OwnerlessExternalPackages: ownerless,
+		UnresolvedLocalBoundaries: unresolvedBoundaries(in, isLocal, isExternal, ownerless),
+	}
+
+	for _, r := range in.Roots {
+		rx := reached[r.Module]
+
+		// S_X = R_X ∩ after, with `after` the reachability that remains once
+		// exactly this root's entry edges are cut (§3.2) - only its entry
+		// edges, never its packages: deleting the module's nodes answers a
+		// different and much stronger counterfactual (§3.2's worked case).
+		after := reachableFrom(in.Seeds, in.Edges, edgeSet(r.EntryEdges))
+
+		var byRoot, viaLocal []model.PackageID
+		for p := range rx {
+			if !after[p] {
+				continue // lost with X; step 8's L_X, not step 6's business
+			}
+			if ownedByAnother(owners[p], r.Module) {
+				byRoot = append(byRoot, p)
+			} else {
+				viaLocal = append(viaLocal, p)
+			}
+		}
+		model.SortIDs(byRoot)
+		model.SortIDs(viaLocal)
+
+		out.Roots = append(out.Roots, model.RootAttribution{
+			Module:           r.Module,
+			Reached:          sortedKeys(rx),
+			RetainedByRoot:   byRoot,
+			RetainedViaLocal: viaLocal,
+		})
+	}
+	sort.Slice(out.Roots, func(i, j int) bool { return out.Roots[i].Module < out.Roots[j].Module })
+	return out
+}
+
+// ownedByAnother reports whether some root OTHER than self owns p - that is,
+// whether p ∈ ⋃_{Y ≠ X} R_Y (§4.8).
+//
+// Written as a membership test over owners(p) rather than by building the
+// union set per root, which would be the same answer computed len(Roots)
+// times.
+func ownedByAnother(owners []model.ModuleID, self model.ModuleID) bool {
+	for _, o := range owners {
+		if o != self {
+			return true
+		}
+	}
+	return false
+}
+
+// frontierReach is ADR-0004 rule 1's walk: from heads, following import
+// edges, refusing to expand any package in f0, returning the EXTERNAL
+// packages it reached.
+//
+// Three separate behaviours, and each is load-bearing:
+//
+//   - a package in F0 is neither recorded nor followed. It is first-party,
+//     so it is not external surface, and the walk has arrived back at the
+//     frontier: what lies beyond it belongs to whichever root crosses there
+//     (§3.4). This is what makes per-root owner sets attribute a package to
+//     the root that actually crosses the frontier to it.
+//   - a package OUTSIDE F0 is expanded whatever its class - `local`,
+//     first-party or moduleless alike. The rule is about F0 membership, not
+//     about first-party-ness: a first-party package outside F0 is not part of
+//     the region the target controls (§2.4), and halting at it would leave
+//     genuinely attributable surface with no owner (ADR-0004's Alternative C,
+//     measured on testdata/reentry under ./cmd/reentry, where it invents two
+//     ownerless packages on a graph with no `local` module at all).
+//   - only external packages are RECORDED. R_X is a set of external
+//     packages; the `local` and first-party packages the walk passes through
+//     are routes, not surface (§3.4, §5.1).
+//
+// A head that is itself in f0 is skipped rather than expanded. No entry edge
+// has such a head - §2.6 requires an external one, and external is mutually
+// exclusive with the first-party membership F0 requires - so this is
+// unreachable through OwnerSets today; it keeps the traversal's own
+// invariant true for any future direct caller rather than trusting one
+// enforced a package away.
+func frontierReach(
+	heads []model.PackageID,
+	edges map[model.PackageID][]model.PackageID,
+	f0 map[model.PackageID]bool,
+	isExternal func(model.PackageID) bool,
+) map[model.PackageID]bool {
+	seen := make(map[model.PackageID]bool, len(heads))
+	out := map[model.PackageID]bool{}
+	var stack []model.PackageID
+
+	push := func(id model.PackageID) {
+		if f0[id] || seen[id] {
+			return
+		}
+		seen[id] = true
+		if isExternal(id) {
+			out[id] = true
+		}
+		stack = append(stack, id)
+	}
+
+	for _, h := range heads {
+		push(h)
+	}
+	for len(stack) > 0 {
+		n := len(stack) - 1
+		id := stack[n]
+		stack = stack[:n]
+		for _, next := range edges[id] {
+			push(next)
+		}
+	}
+	return out
+}
+
+// reachableFrom is plain graph reachability from seeds, with the edges in cut
+// removed - §3.2's Reachable, in the sense §3.2 uses the word.
+//
+// It is deliberately a different function from frontierReach, not a flag on
+// one: the two senses of "reachable" in this specification are what ADR-0004
+// rules 1 and 2 exist to keep apart, and one function with a boolean would
+// put both a call site away from each other.
+//
+// A seed is reachable from itself, including a seed with no outgoing edge and
+// a seed absent from the graph's adjacency map altogether.
+func reachableFrom(
+	seeds []model.PackageID,
+	edges map[model.PackageID][]model.PackageID,
+	cut map[model.Edge]bool,
+) map[model.PackageID]bool {
+	seen := make(map[model.PackageID]bool, len(seeds))
+	var stack []model.PackageID
+	for _, s := range seeds {
+		if seen[s] {
+			continue
+		}
+		seen[s] = true
+		stack = append(stack, s)
+	}
+	for len(stack) > 0 {
+		n := len(stack) - 1
+		id := stack[n]
+		stack = stack[:n]
+		for _, next := range edges[id] {
+			if cut[model.Edge{From: id, To: next}] || seen[next] {
+				continue
+			}
+			seen[next] = true
+			stack = append(stack, next)
+		}
+	}
+	return seen
+}
+
+// unresolvedBoundaries names the `local` modules §4.8 reports as unresolved:
+// those "lying on ownerless paths".
+//
+// A candidate is a module owning the head of an edge that leaves F0 into
+// `local` code - (u -> v) with u ∈ F0 and v `local`. It is reported only when
+// a frontier-stopping walk from v reaches an ownerless external package.
+// Both halves are §4.8's:
+//
+//   - the F0 tail is what makes it a BOUNDARY rather than an ordinary
+//     `local` module. "The presence of L downstream of a root changes
+//     nothing", and such an L is reached from an external package, not from
+//     an F0 member, so it never becomes a candidate here.
+//   - the ownerless requirement is what makes it UNRESOLVED. §4.8: "Only the
+//     local boundaries lying on ownerless paths are reported as unresolved."
+//     A boundary all of whose surface is also root-owned is not listed -
+//     which is why this list can be empty while a RetainedViaLocal set is
+//     not (testdata/localboundary is exactly that graph, and §4.8's Rules
+//     state the two conditions are related but distinct).
+//
+// The walk is frontier-stopping for the same reason R_X's is, and it is
+// exactly the right one: for an ownerless p, the last edge of any path to it
+// whose tail is in F0 has a non-external head (had it been external, p would
+// be in that module's R_X and would have an owner), and after that last
+// crossing the path never returns to F0 (ADR-0004 Lemma 3). So the suffix
+// from that head to p is precisely a walk of this shape, and conversely any
+// such walk splices onto a first-party-only prefix to F0's tail (Lemma 2) to
+// give a real path. Sound and complete, not merely sufficient.
+//
+// A consequence worth stating, because it means the early return below is an
+// optimisation and not a second decision: over an input where every module
+// carries one of §2.3's three classes, this list is empty exactly when
+// attribution is complete. If p is ownerless, that last crossing's head is
+// not external (p would have an owner), not first-party (a first-party
+// successor of an F0 member is itself in F0 by §2.4, contradicting the choice
+// of the LAST crossing) and not moduleless (a moduleless package is stdlib or
+// command-line-arguments; the first imports only stdlib and so reaches no
+// external package, the second is imported by nothing), so it is `local` and
+// its module is listed here.
+//
+// The exhaustiveness premise is the whole of what that argument needs, and it
+// is not vacuous: a module present in ModuleOf but absent from Ownership is
+// none of the three, so a package behind one can be ownerless with no
+// boundary listed - see TestOwnerSetsUnclassifiedModuleIsNeverExternalSurface,
+// which is that case. Collect classifies every module before calling this,
+// so the premise holds there; a future direct caller that does not must not
+// read an empty list as "attribution is complete".
+func unresolvedBoundaries(
+	in OwnerSetsInput,
+	isLocal func(model.PackageID) bool,
+	isExternal func(model.PackageID) bool,
+	ownerless []model.PackageID,
+) []model.ModuleID {
+	if len(ownerless) == 0 {
+		return nil
+	}
+	heads := map[model.ModuleID][]model.PackageID{}
+	for u, member := range in.F0 {
+		// Read the VALUE, not merely key presence, exactly as DirectRoots
+		// does: a caller that wrote f0[p] = false to mean "not in F0" rather
+		// than deleting the key must not make p a boundary tail here.
+		if !member {
+			continue
+		}
+		for _, v := range in.Edges[u] {
+			if !isLocal(v) {
+				continue
+			}
+			mid := in.ModuleOf[v]
+			heads[mid] = append(heads[mid], v)
+		}
+	}
+
+	var out []model.ModuleID
+	for mid, hs := range heads {
+		walk := frontierReach(hs, in.Edges, in.F0, isExternal)
+		for _, p := range ownerless {
+			if walk[p] {
+				out = append(out, mid)
+				break
+			}
+		}
+	}
+	model.SortIDs(out)
+	return out
+}
+
+// sortedKeys is the deterministic list form of a package set. Nothing in
+// §3.4 or §4.8 orders R_X; the sort is this package's contract with its
+// callers, since a map-keyed computation with no sort would make output order
+// an accident of Go's map iteration and canonical output (§8) cannot depend
+// on that.
+func sortedKeys(set map[model.PackageID]bool) []model.PackageID {
+	out := make([]model.PackageID, 0, len(set))
+	for p := range set {
+		out = append(out, p)
+	}
+	model.SortIDs(out)
+	return out
+}
+
+// edgeSet is E_X as a membership test, for reachableFrom's cut.
+func edgeSet(edges []model.Edge) map[model.Edge]bool {
+	out := make(map[model.Edge]bool, len(edges))
+	for _, e := range edges {
+		out[e] = true
+	}
+	return out
+}

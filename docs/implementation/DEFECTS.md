@@ -227,15 +227,22 @@ Structurally it resembles D4 — a report whose surface reading cannot
 distinguish *verified* from *not verified* — but the resemblance stops at the
 shape, and the difference matters. D4 is a measured, reproducible vacuity: a
 sentinel showed, three runs of three, that the case passes today without
-exercising the property in its heading. D10 is not that. The one instance
-measured here is a **near miss**, in which the safeguard worked: the failure
-was signalled and was caught. What follows is therefore a foreseeable-risk
-argument illustrated by that near miss, not a demonstration that a review has
-ever silently under-covered its mandate. No such case has been observed.
+exercising the property in its heading. The first instance recorded here was
+not that: it is a **near miss**, in which the safeguard worked — the failure
+was signalled and was caught — and the general case beyond it was, when this
+entry was first written, a foreseeable-risk argument and nothing more.
 
-**Measured, in this session.** A fresh semantic review of `57c92ad` was
-dispatched and terminated early. Its completion notification carried three
-fields, quoted here as they arrived:
+**That is no longer the state of the evidence.** The paragraph this entry
+originally closed with — *"No such case has been observed"* — is false as of
+the measurement in *The silent case, measured* below, which found seven of
+them in one milestone. The original sentence is quoted above rather than
+silently deleted, because what it was wrong about is the point: the entry
+predicted a failure mode it could not yet show, said so, and was overtaken
+within one milestone by the very case it described.
+
+**The near miss, measured in the session that filed this entry.** A fresh
+semantic review of `57c92ad` was dispatched and terminated early. Its
+completion notification carried three fields, quoted here as they arrived:
 
 ```text
 status:  failed
@@ -267,6 +274,32 @@ reviewer that completes but silently skipped half its mandate returns
 a thorough review of a clean diff. Nothing in the result states what was
 actually covered, because nothing requires the mandate to be stated in a form
 that can be checked against the result.
+
+**The silent case, measured.** Recorded on `main` in the reviewer-budget
+change `91c79df`, whose commit message is the source for every figure in this
+paragraph; the underlying dispatches are this project's step-7 milestone
+(MILESTONE-0005), and the notifications themselves are review transcripts,
+which `GOVERNANCE.md` keeps out of the repository. Over that one milestone,
+**21 reviewer dispatches**: 10 returned nothing usable, and **seven of those
+were turn-cap truncations that returned `status: completed`** with a one-line
+preamble as the whole result. That is exactly the case the paragraph above
+called worse than the near miss and could not then exhibit: a payload
+indistinguishable from a clean review of a clean diff, with the one field
+that caught the first instance — `status` — reading `completed`. All seven
+succeeded on a plain resume, so the budget was the constraint and not the
+work; the remaining three of the ten were rate limits, which fail loudly
+(`status: failed`, HTTP 429) and are the first instance's shape, not this
+one's.
+
+Two things follow that the original entry got wrong in the author's favour.
+The failure is not rare: seven in twenty-one dispatches, in the only
+milestone for which anyone has counted. And it is not caught by reading
+`status`, because these seven set `status: completed`; what caught them was a
+person noticing that a review of a substantial diff had returned a sentence.
+The repair applied on `main` was to raise the turn budgets and split the
+reviewer model quota (`8739bd6`, `91c79df`), which removes this milestone's
+*cause*. It does not make a truncated review distinguishable from a clean
+one, so the defect stands.
 
 **Why the contract does not catch it.** `GOVERNANCE.md`'s *Reviews* section
 requires that every candidate "receives a fresh independent review at
@@ -307,10 +340,13 @@ governance review, and explicit owner acceptance. None of that is done here,
 and a defect record carries the question rather than answering it. The same
 section's last rule applies to any eventual fix: add machinery only when the
 failure is realistic, material, and cheaper to prevent than to handle
-manually — and the manual handling, in the one measured instance, was reading
-one field.
+manually. In the first instance the manual handling was reading one field;
+for the seven measured since it was not, since those seven set that field to
+`completed` — which is the argument for the fix being something other than
+"read `status`", and is the reason this entry stays open with no fix
+proposed.
 
-### D11 — An unmeasured claim about `go list`'s behaviour, twice in the same milestone, once surviving several review rounds and once caught a commit later
+### D11 — Claims written down as measured without anyone running the check: twice about `go list`'s behaviour, and five times as a running tally
 
 A governance-suite defect rather than a product one, recorded here for the
 reason D4 and D10 give: this file is what "filed separately" is allowed to
@@ -351,7 +387,54 @@ contradicts it — `Imports = ['corp.example/e', 'testing', 'corp.example/e']`
 — which `p.Imports++p.TestImports` (`[e] ++ [e, testing]`) does not produce
 either; it was transcribed adjacent to the claim and read past.
 
-**Severity.** Neither instance produced a wrong shipped answer on its own —
+**Instance 3: five running tallies, stated as measured figures.** The same
+failure mode as instances 1 and 2, on a different class of claim, in the same
+milestone's record. A *running tally* is a count that moves as work proceeds —
+tests, review rounds, commits — and every one below was written as a
+statement of fact about the repository at the moment it was written. Measured
+here, at the commits named, by counting the artefacts themselves:
+
+1. **The constructed-graph test count.** `MILESTONE-0005.md` at `2e13867`:
+   *"`internal/reach/reach_test.go` carries 12 constructed-graph tests in
+   total"*. Measured at that same commit: the file has 16 `func Test`
+   declarations, 10 of them `DirectRoots` tests. 12 is neither figure, under
+   either reading of what was being counted.
+2. **That count's own decomposition.** `aac22e6` corrected the headline to
+   *"10 `DirectRoots` tests"* — which is right — and attached a parenthetical
+   naming 6 retained tests plus an unclassified-module guard plus two order
+   tests: 9, against a stated 10. Found by the round-3 review and recorded in
+   `9684724`'s commit message; re-counted here from `aac22e6`'s own text.
+3. **The review-round tally.** `aac22e6`'s intro: *"This record covers five
+   commits: the initial implementation, and three rounds of repair"*, and
+   *"Across all three review rounds every reviewer independently found..."* —
+   while the same paragraph names findings from two rounds (B1–B5, B6–B9).
+   `9684724`'s review recorded it as reporting a round that had not run at
+   the commit that wrote it; the internal mismatch between "five commits",
+   "three rounds" and the four repair commits the list then held is visible
+   in the text itself.
+4. **The Commits list, stated as complete twice while incomplete.**
+   `0616e55` had to "complete commit list"; at `7e10210`'s parent the list
+   still ended at `84dee41` while `417c5da` and `915cea9` were already
+   ancestors (`git merge-base --is-ancestor` confirms both), which `7e10210`
+   then repaired. An earlier draft of the same section had named `095917e` as
+   its own recording commit — a hash the amend that wrote it invalidated, so
+   that object exists on no branch, as the section now says of itself.
+5. **This entry's own figure.** D11 as first filed stated that instance 1
+   lived for *"five review rounds"*. `7709366` removed it as *"a figure
+   nothing in `docs/` records"*. The record of the defect committed the
+   defect, in the same class of claim, one commit after filing it.
+
+What separates this instance from a bookkeeping nuisance is that
+`MILESTONE-0005`'s own intro had already diagnosed it — *"this document does
+not restate a per-round tally, because that tally is exactly the kind of
+claim earlier drafts of this record got wrong on the very next edit"* — and
+item 5 was written after that sentence existed, in the file that cites it.
+The failure mode is not ignorance of the rule. It is that a tally reads like
+a fact and costs nothing to type, while checking it costs a `grep` nobody
+budgets for.
+
+**Severity.** Neither of the first two instances produced a wrong shipped
+answer on its own —
 instance 1 was a false claim of unreachability that concealed a real defect
 until it was independently reproduced; instance 2 was a false claim about
 mechanism attached to a fix whose correctness did not depend on it
@@ -360,14 +443,21 @@ share is the failure mode: a specific, checkable claim about Go toolchain
 behaviour was written down as "measured" without anyone running the check,
 and in instance 1 that let a real product defect live across several
 independent review rounds before an unrelated investigation happened to
-reproduce it.
+reproduce it. Instance 3 produced no wrong shipped answer either, and is the
+more instructive one for that reason: the claims were about the repository
+itself, so checking any of them required no reasoning about the Go toolchain
+at all — only counting what was on disk — and they were still wrong five
+times in one milestone's record.
 
 **No fix proposed here, deliberately.** Whether a review requires every
 "measured" mechanism claim about `go list` or `cmd/go` to name the
-invocation or source location it was checked against, or whether relaying a
+invocation or source location it was checked against, whether relaying a
 prior review's finding must be marked as relayed rather than restated as
-newly measured, is a process question for the owner, not a product fix.
-Recorded here rather than answered, per this file's own stated purpose.
+newly measured, and whether a durable record may state a running tally at
+all, are process questions for the owner, not a product fix. Recorded here
+rather than answered, per this file's own stated purpose. The one thing
+instance 3 does settle is that "state the figure more carefully" has already
+been tried, five times, in the document that recommends against stating it.
 
 ## Fixed
 
@@ -451,7 +541,8 @@ unblocked for that reason and is implemented; step 7 (entry-edge derivation) is
 likewise unaffected. **Steps 6 and 8 were blocked at the time this was
 filed**, since owner sets and edge-removal impact are both defined on `R_X`
 and `R_X`'s behaviour was undecided — see *Fixed at `cd7bf00`* below for the
-decision that unblocked them; neither is built yet regardless.
+decision that unblocked them. Step 6 has since been built over that decision
+(MILESTONE-0006); step 8 has not.
 
 **A confirmed consequence, and the right way to file it.** On the same graph,
 `f ∈ F0` — pinned by `TestFirstPartyClosureStopsAtExternalEvenWhenItReenters`
@@ -500,16 +591,24 @@ appendix A2), which also restricts `L_X` to external packages as a
 consequence. That is the "stopping at `F0`" column of the table above, not
 plain reachability and not the third reading this entry also records.
 
-**What pins it.** Nothing yet, at the code level. `R_X` is a step-6 quantity
-(§13.1) and step 6 is still unbuilt, so no test exercises rule 1's traversal
-decision directly. The graph fact this entry's disproof rests on — `f ∈ F0`
-on `reentry` under `./cmd/direct`, despite the re-entry — was already pinned
-before this fix, and stays pinned, by
-`TestFirstPartyClosureStopsAtExternalEvenWhenItReenters` in
+**What pins it.** Step 6 is now built (MILESTONE-0006), so rule 1's traversal
+decision is exercised directly, on the fixture this entry argues from and on
+both of its targets: `TestOwnerSetsWalkStopsAtAReEnteredF0Member` asserts
+`R_x = {corp.example/x}` under `./cmd/direct` — the "stopping at `F0`"
+column, against plain reachability's `{x, y, z}` — and
+`TestOwnerSetsWalkContinuesThroughFirstPartyOutsideF0` asserts
+`R_x = {x, y, z}` under `./cmd/reentry` and that nothing is ownerless there,
+which is the row that rejects the third reading. Both are in
+`internal/collect/ownersets_test.go`; `internal/reach/owners_test.go` pins
+the same two decisions on constructed graphs.
+
+The graph fact this entry's disproof rests on — `f ∈ F0` on `reentry` under
+`./cmd/direct`, despite the re-entry — was already pinned before the fix, and
+stays pinned, by `TestFirstPartyClosureStopsAtExternalEvenWhenItReenters` in
 `internal/collect/firstparty_test.go`; that test asserts `F0` membership, not
-`R_X`, so it pins the premise this entry reasons from, not rule 1's decision
+`R_X`, so it pins the premise this entry reasons from rather than rule 1
 itself. Step 7 (entry-edge derivation) was never blocked by any of this —
-§2.6's formula is closed over `F0` alone — and is unaffected by the fix.
+§2.6's formula is closed over `F0` alone — and was unaffected by the fix.
 
 
 ### D8 — The §3.4 identity fails through an unresolved `local` module while `ownership_complete` is true
@@ -579,8 +678,9 @@ Under a frontier-stopping `Reachable` the same figures give `S_A^root = ∅` and
 whether the guard works.
 
 **Severity.** An implementation of §13.1 step 8 that asserts the identity under
-§4.8's stated guard would abort on a legal graph. Steps 6–8 are unbuilt, so
-nothing is wrong in the product today; this is a defect in the specification.
+§4.8's stated guard would abort on a legal graph. That was a defect in the
+specification, fixed below; steps 6 and 7 are now built and step 8 is not, so
+no code has ever evaluated the identity under either guard.
 
 **Fixture.** ADR-0004's *Required fixtures* F1 geometry is now built, as
 `internal/collect/testdata/localboundary` — added for §13.1 step 7
@@ -590,9 +690,11 @@ target — plus one vendored external module reachable from both the target
 and the local member) because it happened to be the geometry step 7 needed
 too, not because steps 6/8 landed. What F1 was specified to pin — that the
 §3.4 identity is *not* asserted on this graph, and that `S_E^local = {e}` is
-reported — is unaffected: steps 6 and 8 are still unbuilt, so nothing in
-this repository computes either fact yet. Building the graph and pinning
-D8's assertions on it are two different things; only the first is done.
+reported — was unaffected by that: at the time, steps 6 and 8 were both
+unbuilt, so nothing in this repository computed either fact. Building the
+graph and pinning D8's assertions on it are two different things, and only
+the first was done then. Step 6 has since pinned the `S_E^local` half; see
+*What pins it* below for what is and is not asserted now.
 ADR-0004's own *Required fixtures* F1 directs that, built before step 6,
 this geometry pins "nothing... a legal-graph check only... its comment must
 say exactly that rather than describing it as a test of D8" — a directive
@@ -613,9 +715,27 @@ entry's second half is exactly the case Alternative B in ADR-0004 shows that
 plain-reachability version of the guard failing on, and rule 2 is what stops
 it failing.
 
-**What pins it.** Nothing yet. Steps 6 and 8 are still unbuilt, so no code
-computes `S_X^local` or evaluates the identity's guard — unchanged by the
-fixture geometry now existing on disk, per the *Fixture* note above.
+**What pins it.** Step 6 is now built (MILESTONE-0006), and pins this
+entry's condition itself on the fixture geometry described above:
+`TestOwnerSetsLocalBoundaryRetainsWhileAttributionIsComplete`
+(`internal/collect/ownersets_test.go`) asserts, on `localboundary` under
+`./cmd/app`, that `owners(corp.example/e) = {corp.example/e}` and
+`ownership_complete` is **true** while `S_e^root = ∅` and
+`S_e^local = {corp.example/e}`. That is D8: the state in which the pre-ADR
+one-clause guard says to check an identity that fails. It is exactly what
+ADR-0004's *Required fixtures* F1 says this geometry pins "after step 6 but
+before step 8".
+
+What is still unpinned is the consequence: no code evaluates the §3.4
+identity or its two-clause guard, because that is step 8. Rule 2 — without
+which the guard does not fire on the "mixed reading" graph in this entry's
+second half — is pinned separately, on `internal/collect/testdata/mixedreading`
+(ADR-0004's F2, built for step 6) by
+`TestOwnerSetsRetainedViaLocalIsNotRetainedByAnotherRoot`, which asserts
+`S_A^root = ∅` and `S_A^local = {corp.example/p}` where plain
+`Reachable(E_B)` would put `p` in the first set. `localboundary` cannot pin
+that distinction — it has one direct root, so `⋃_{Y≠X} E_Y` is empty there
+and both readings agree.
 
 ### D9 — §3.2's "target roots" is used and never defined
 
@@ -649,8 +769,10 @@ seeds `F0` from, which would make the subset relation an identity — but the
 spec does not say so, and the word "roots" is used elsewhere in the same
 chapter for **direct roots** (§2.5), which these are not.
 
-**Severity.** Latent. No code computes `before` or `after` yet, so no measured
-figure is affected. It becomes load-bearing at §13.1 step 8.
+**Severity.** Latent when filed: no code computed `before` or `after` then.
+It became load-bearing one step earlier than this entry expected — at step 6,
+not step 8 — because `S_X = R_X ∩ after` (§3.4) and §4.8's completeness
+condition is quantified over the external packages of `before`.
 
 **Fixed at `cd7bf00`.** ADR-0004 was accepted and its six specification edits
 applied in that commit. §3.2 now defines `T = target roots = the target's
@@ -661,6 +783,15 @@ module (§8, ADR-0003 rule 8) is a target root and is never in `F0`. That is
 the subset relation this entry's second bullet said the theorem needed and no
 section stated.
 
-**What pins it.** Nothing yet, per the Severity note above: `before` and
-`after` are step-8 quantities, step 8 is still unbuilt, and no measured figure
-in this project depends on the definition today.
+**What pins it.** Step 6 (MILESTONE-0006) computes both quantities and seeds
+both from the target's matched packages, so the definition is now load-bearing
+for every owner-set figure. `TestOwnerSetsSeedsAreTargetRootsNotF0Members`
+(`internal/reach/owners_test.go`) pins the subset relation this entry said the
+theorem needed, in the one shape that distinguishes `T` from `F0 ∩ T`: a
+moduleless matched package, which is a target root and is never in `F0`
+(ADR-0003 rule 8). Seeding from `F0` instead would silently drop what that
+seed reaches; the test asserts the external package beyond it is reported
+ownerless rather than disappearing from the analysis.
+
+Step 8's own use of the term — `L_X` and the identity — remains unbuilt and
+unpinned.

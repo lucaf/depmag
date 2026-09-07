@@ -1,0 +1,7 @@
+## workspace
+# corp.example/e v1.0.0
+## explicit; go 1.24
+corp.example/e
+corp.example/e/sub
+# example.com/ol/tools v0.0.0
+## explicit; go 1.24

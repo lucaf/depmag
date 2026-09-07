@@ -1,8 +1,14 @@
 // Package reach implements the graph-reachability algorithms of spec
-// §2.4-§3.7: the first-party closure and direct-root/entry-edge derivation
-// now (§13.1 steps 5 and 7), and - in later implementation steps (§13.1:
-// owner sets, edge-removal impact) - the analyses that are computed relative
-// to them.
+// §2.4-§3.7: the first-party closure, direct-root/entry-edge derivation and
+// owner sets now (§13.1 steps 5, 7 and 6), and - in later implementation
+// steps (§13.1: edge-removal impact and the module accounting over it) - the
+// analyses that are computed relative to them.
+//
+// Two senses of "reachable" live here, and ADR-0004 exists because the
+// specification uses one word for both. FirstPartyClosure and reachableFrom
+// are plain graph reachability (§2.4, §3.2); frontierReach, which computes
+// R_X, refuses to expand any package in F0 (§3.4, ADR-0004 rule 1). owners.go
+// says at each call site which one it means and why.
 //
 // It is separate from internal/collect, whose own package doc states two
 // things: it "builds a canonical, target-scoped package graph", and it "is

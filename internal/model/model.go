@@ -91,6 +91,100 @@ type DirectRoot struct {
 	EntryEdges []Edge
 }
 
+// RootAttribution is one direct root's owner set and its retention split
+// (§3.4, §4.8, §13.1 step 6).
+//
+// The three sets are all sets of EXTERNAL packages. §3.4 restricts the
+// partition to external surface explicitly, and §5.1 keeps the standard
+// library out of every third-party metric; a first-party or `local` package
+// the walk passes through is expanded but never recorded here.
+type RootAttribution struct {
+	// Module is the direct root these sets belong to.
+	Module ModuleID
+
+	// Reached is R_X (§3.4, ADR-0004 rule 1): the external packages reached
+	// from X's entry edges by a walk that does NOT expand any package in F0.
+	// A package of F0 the walk arrives at is neither recorded nor followed -
+	// what lies beyond the frontier belongs to whichever root crosses there.
+	//
+	// Never empty for a root this package produced: a root exists only
+	// because it has at least one entry edge, and that edge's head is
+	// external by §2.6, so it is in R_X.
+	Reached []PackageID
+
+	// RetainedByRoot is S_X^root and RetainedViaLocal is S_X^local (§4.8):
+	// the two halves of S_X = R_X ∩ after, X's reachable surface that
+	// survives cutting X's entry edges.
+	//
+	//	S_X^root  = S_X ∩ ( ⋃_{Y ≠ X} R_Y )   retained through another root
+	//	S_X^local = S_X \ S_X^root            retained only via an
+	//	                                      unresolved local boundary
+	//
+	// S_X itself is not stored: it is exactly the union of these two, which
+	// partition it, and storing all three would let a future edit make them
+	// disagree.
+	//
+	// S_X^root is written on the owner sets R_Y and NOT on a second
+	// reachability computation (ADR-0004 rule 2). Read as plain graph
+	// reachability from ⋃_{Y≠X} E_Y - the sense §3.2 uses the word - it is a
+	// different set: it follows paths that re-enter F0 and leave again
+	// elsewhere, so a package retained only through an unresolved `local`
+	// boundary lands in it and is labelled *retained through another root*,
+	// which is the false label §4.8 exists to prevent.
+	RetainedByRoot   []PackageID
+	RetainedViaLocal []PackageID
+}
+
+// Attribution is §13.1 step 6's result: who owns each external package, how
+// much surface has no root-level owner at all, and - per root - what survives
+// that root's removal through another root rather than through an unresolved
+// `local` boundary (§3.4, §4.8).
+//
+// What it deliberately does NOT carry is step 8: no L_X, no
+// REACH/LOST/SHARED partition, no module-level affected/fully-removed
+// accounting, and no evaluation of §3.4's target-level identity. Step 6 does
+// compute post-removal reachability, because §3.4 defines S_X on it and §4.8
+// defines the retention split on S_X - but it computes nothing else from it.
+//
+// Not emitted in canonical JSON. §8 gives none of these quantities an
+// emission rule, and §4.8's illustrative JSON block is a report shape for a
+// command (§6.2) that does not exist yet; the field names a reporter will
+// need (`ownership_complete`, `unresolved_local_boundaries`,
+// `ownerless_external_packages`) are §4.8's, and the one §4.8 does not name -
+// the S_X^local condition - is RetainedViaLocal above. This follows
+// Graph.FirstPartyClosure and DirectRoot, which are also computed, stored
+// unexported on collect.Result and left unemitted until a consumer needs a
+// shape.
+type Attribution struct {
+	// Roots carries one entry per direct root, in Module order.
+	Roots []RootAttribution
+
+	// Owners is owners(p) = { X : p ∈ R_X } (§4.8), keyed by package and
+	// sorted by module. A package with NO owner is absent from this map
+	// rather than present with an empty slice: absence is the condition, and
+	// two spellings of it would let a consumer test the wrong one.
+	Owners map[PackageID][]ModuleID
+
+	// OwnershipComplete is §4.8's `ownership_complete`: true iff every
+	// reachable external package has at least one owner. "Reachable" is
+	// Reachable(T, G) with T the target roots (§3.2) - not "every external
+	// package the collection happens to carry".
+	OwnershipComplete bool
+
+	// OwnerlessExternalPackages are the reachable external packages with an
+	// empty owner set: every path to them leaves F0 through an unresolved
+	// `local` module, so no direct root owns them. Sorted.
+	OwnerlessExternalPackages []PackageID
+
+	// UnresolvedLocalBoundaries are the `local` modules that lie on those
+	// ownerless paths (§4.8), sorted. A `local` module sitting downstream of
+	// a direct root is not a boundary and is not listed, and neither is one
+	// on the frontier whose surface is all root-owned - which is why this
+	// list can be empty while some RetainedViaLocal is not (§4.8's own rule
+	// that the two conditions are related but distinct).
+	UnresolvedLocalBoundaries []ModuleID
+}
+
 // Package is one node.
 type Package struct {
 	ID       PackageID   `json:"id"`
