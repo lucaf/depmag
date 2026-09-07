@@ -454,21 +454,78 @@ func TestImpactIdentityGuardRefusesOnIncompleteAttribution(t *testing.T) {
 	}
 }
 
+// mixedReadingInput is ADR-0004's Alternative B geometry - the abstract
+// two-root graph on which the rejected "mixed reading" (rule 1's
+// frontier-stopping R_X with §4.8's `Reachable` read as plain graph
+// reachability) genuinely diverges from rule 2's answer, unlike
+// localBoundaryInput's single root, where ⋃_{Y≠X} E_Y is empty and both
+// readings agree on ∅. It is the constructed counterpart of
+// internal/reach/owners_test.go's TestOwnerSetsRetainedViaLocalUnderTheMixedReading
+// and of internal/collect's `mixedreading` fixture:
+//
+//	F0 = {app, f}   app -> a (external A)   app -> b (external B)   app -> f
+//	a -> p (external P)   b -> f (first-party, in F0)   f -> l (`local`)   l -> p
+//
+// Entry edges are app -> a and app -> b; f -> l is not one, l is not
+// external. R_A = {a, p} (the walk from a continues into p); R_B = {b} (the
+// walk from b halts at f ∈ F0). Cutting E_A leaves p reachable through
+// app -> f -> l -> p, so S_A = {p}:
+//
+//	rule 2 (correct):        S_A^root = ∅,   S_A^local = {p}
+//	mixed reading:           S_A^root = {p}, S_A^local = ∅
+//
+// because plain Reachable(E_B) = {b, f, l, p} contains p while rule 2's
+// Reachable(⋃_{Y≠A} E_Y) uses R_B = {b}, which does not.
+func mixedReadingInput() OwnerSetsInput {
+	return OwnerSetsInput{
+		F0: map[model.PackageID]bool{"app": true, "f": true},
+		Edges: map[model.PackageID][]model.PackageID{
+			"app": {"a", "b", "f"},
+			"a":   {"p"},
+			"b":   {"f"},
+			"f":   {"l"},
+			"l":   {"p"},
+		},
+		ModuleOf: map[model.PackageID]model.ModuleID{
+			"app": moduleFP, "f": moduleFP, "l": moduleLoc,
+			"a": moduleExt, "b": moduleExt2, "p": moduleExt3,
+		},
+		Ownership: map[model.ModuleID]model.OwnershipClass{
+			moduleFP: model.FirstParty, moduleLoc: model.Local,
+			moduleExt: model.External, moduleExt2: model.External, moduleExt3: model.External,
+		},
+		Roots: []model.DirectRoot{
+			{Module: moduleExt, EntryEdges: []model.Edge{entry("app", "a")}},
+			{Module: moduleExt2, EntryEdges: []model.Edge{entry("app", "b")}},
+		},
+		Seeds: []model.PackageID{"app"},
+	}
+}
+
 // TestImpactIdentityAssertionFiresUnderTheMixedReading feeds Impact the
-// Attribution that ADR-0004's rejected "mixed reading" would produce on the
-// local-boundary graph - rule 1's frontier-stopping R_X with §4.8's
-// `Reachable` read as plain graph reachability, which puts e in S_E^root and
-// labels it *retained through another root* although no other root exists.
+// Attribution that ADR-0004's rejected "mixed reading" would produce on
+// mixedReadingInput's two-root graph, by taking rule 2's correct split and
+// moving A's S_A^local into S_A^root - exactly the value the mixed reading's
+// plain Reachable(E_B) computes, per mixedReadingInput's own comment, and
+// unlike a single-root graph this is not also rule 2's own answer. It labels
+// p *retained through another root* (B) when the only surviving path to it
+// leaves F0 through an unresolved `local` module.
 //
 // Rule 2 is what keeps internal/reach from producing that value; this measures
 // what happens if something ever does. Rule 3's guard is satisfied by the
-// forged split - S^local is empty and attribution is complete - so the
-// identity IS checked, and it must fail loudly rather than be reported as
-// holding. The per-root row balances (1 == 0+1+0), so nothing else catches it.
+// forged split - every S_X^local is empty and attribution is complete (owners
+// (a)={A}, owners(b)={B}, owners(p)={A}, none ownerless) - so the identity IS
+// checked, and it must fail loudly rather than be reported as holding: 3
+// distinct external packages - 2 lost (a, b) = 1, against 0 packages of
+// ownership cardinality >= 2 (p has exactly one owner, A, forged or not). The
+// per-root rows balance under the forgery, so nothing else catches it.
 func TestImpactIdentityAssertionFiresUnderTheMixedReading(t *testing.T) {
-	in := localBoundaryInput()
+	in := mixedReadingInput()
 	forged := OwnerSets(in)
 	for i := range forged.Roots {
+		if forged.Roots[i].Module != moduleExt {
+			continue
+		}
 		forged.Roots[i].RetainedByRoot = forged.Roots[i].RetainedViaLocal
 		forged.Roots[i].RetainedViaLocal = nil
 	}
@@ -515,5 +572,124 @@ func TestImpactRejectsARootWithNoAttribution(t *testing.T) {
 	_, _, err := Impact(impactInput(in, a))
 	if err == nil || !strings.Contains(err.Error(), "attributed roots") {
 		t.Fatalf("Impact = %v, want an error naming the mismatch", err)
+	}
+}
+
+// --- Mutation coverage: the identity's DistinctExternalPackages count ------
+
+// TestImpactDistinctExternalCountIsRestrictedToReachablePackages closes a
+// surviving mutation: computing DistinctExternalPackages and CoOwnedPackages
+// by iterating in.ModuleOf instead of `before` survives the whole suite.
+// model/model.go's own comment on Reachable calls the restriction to
+// reachable packages load-bearing: "the EXTERNAL packages of Reachable(T, G)
+// ... not every external package the collection happens to carry."
+//
+// Through Collect the two sets always coincide, because the graph comes from
+// `go list -deps <target>`: every key of ModuleOf is a package the tool
+// itself found reachable. Only a constructed reach.Impact input can carry an
+// external package that ModuleOf knows about but that no edge from Seeds
+// reaches - here, "extra", which has no incoming or outgoing edge at all.
+func TestImpactDistinctExternalCountIsRestrictedToReachablePackages(t *testing.T) {
+	in := OwnerSetsInput{
+		F0: map[model.PackageID]bool{"app": true},
+		Edges: map[model.PackageID][]model.PackageID{
+			"app": {"a"},
+		},
+		ModuleOf: map[model.PackageID]model.ModuleID{
+			"app": moduleFP, "a": moduleExt, "extra": moduleExt2,
+		},
+		Ownership: map[model.ModuleID]model.OwnershipClass{
+			moduleFP: model.FirstParty, moduleExt: model.External, moduleExt2: model.External,
+		},
+		Roots: []model.DirectRoot{
+			{Module: moduleExt, EntryEdges: []model.Edge{entry("app", "a")}},
+		},
+		Seeds: []model.PackageID{"app"},
+	}
+	_, id := impactOf(t, in)
+
+	if id.DistinctExternalPackages != 1 {
+		t.Errorf("DistinctExternalPackages = %d, want 1: only `a` is reachable from Seeds; "+
+			"`extra` is external and known to ModuleOf but reachable from nothing, and must "+
+			"not be counted", id.DistinctExternalPackages)
+	}
+	if !id.Checked || !id.Holds() {
+		t.Errorf("identity: Checked = %v, Holds = %v, want both true", id.Checked, id.Holds())
+	}
+}
+
+// --- Mutation coverage: RootOwnersAfter is sorted ---------------------------
+
+// moduleExt4 is a fourth external module, local to this file: three OTHER
+// roots co-owning one surviving package is what TestImpactRootOwnersAfterIsSorted
+// needs to make a coincidental match against sorted order unlikely on any
+// single call, which is why the test also repeats the call.
+const moduleExt4 = model.ModuleID("example.com/ext4")
+
+// TestImpactRootOwnersAfterIsSorted closes a surviving mutation: deleting
+// model.SortIDs(ownersAfterList) survives the whole suite, because
+// ownersAfterList is built by ranging over a map (ownersAfter), whose
+// iteration order Go randomises per call, and no fixture or prior constructed
+// test produces a RootOwnersAfter with more than one element - so the
+// nondeterminism was never exercised. Same "contract pinned by luck" class
+// internal/reach/owners.go:246-252 documents.
+//
+//	app -> x (module X, root)   app -> y (module Y, root)
+//	app -> z (module Z, root)   app -> w (module W, root)
+//	x -> x2 (module X)          y -> x2   z -> x2   w -> x2
+//
+// Cutting E_X leaves x2 reachable through y, z and w: x2 is a package of X,
+// so RootStillReachable(X) is true, and its owners other than X are Y, Z and
+// W, all surviving roots, declared in reverse module order in Roots below so
+// that nothing here coincidentally matches sorted order by construction.
+//
+// A single call has only a 1-in-6 chance of a map iteration order that
+// happens to land on the sorted permutation of three elements, so the test
+// calls Impact repeatedly on a fresh copy of the same input: the correct,
+// sorted implementation is deterministic and passes every time, while the
+// mutant fails with overwhelming probability across the run rather than only
+// sometimes.
+func TestImpactRootOwnersAfterIsSorted(t *testing.T) {
+	newInput := func() OwnerSetsInput {
+		return OwnerSetsInput{
+			F0: map[model.PackageID]bool{"app": true},
+			Edges: map[model.PackageID][]model.PackageID{
+				"app": {"x", "y", "z", "w"},
+				"x":   {"x2"},
+				"y":   {"x2"},
+				"z":   {"x2"},
+				"w":   {"x2"},
+			},
+			ModuleOf: map[model.PackageID]model.ModuleID{
+				"app": moduleFP,
+				"x":   moduleExt, "x2": moduleExt,
+				"y": moduleExt2,
+				"z": moduleExt3,
+				"w": moduleExt4,
+			},
+			Ownership: map[model.ModuleID]model.OwnershipClass{
+				moduleFP: model.FirstParty, moduleExt: model.External,
+				moduleExt2: model.External, moduleExt3: model.External, moduleExt4: model.External,
+			},
+			Roots: []model.DirectRoot{
+				{Module: moduleExt4, EntryEdges: []model.Edge{entry("app", "w")}},
+				{Module: moduleExt3, EntryEdges: []model.Edge{entry("app", "z")}},
+				{Module: moduleExt2, EntryEdges: []model.Edge{entry("app", "y")}},
+				{Module: moduleExt, EntryEdges: []model.Edge{entry("app", "x")}},
+			},
+			Seeds: []model.PackageID{"app"},
+		}
+	}
+	want := []model.ModuleID{moduleExt2, moduleExt3, moduleExt4}
+
+	for i := 0; i < 40; i++ {
+		got, _ := impactOf(t, newInput())
+		x := impactRootOf(t, got, moduleExt)
+		if !x.RootStillReachable {
+			t.Fatal("RootStillReachable = false for X, want true: x2 survives through y, z and w")
+		}
+		if !slices.Equal(x.RootOwnersAfter, want) {
+			t.Fatalf("RootOwnersAfter(X) = %v, want %v (sorted) on call %d", x.RootOwnersAfter, want, i)
+		}
 	}
 }

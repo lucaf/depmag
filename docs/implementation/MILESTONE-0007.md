@@ -20,7 +20,9 @@ Step 9 is **not** implemented and was explicitly out of scope: no
   runtime assertion, the target-level identity), §3.5 (the module accounting
   this step does not do), §4.8 (the `S_X` split and the Rules that gate the
   identity), §5.1 (stdlib), §8.1 (`ImpactResult` and its count invariant),
-  §11.1 and §11.4 (fixtures), §13.1 step 8.
+  §11.1 and §11.4 (fixtures), §13.1 step 8, §14.1 (the corpus co-ownership
+  statistic, stated on `RootStillReachable` and requiring its two retention
+  causes kept separate).
 - `docs/decisions/ADR-0004-frontier-stopping-traversal.md` (Accepted),
   rules 1-3 and Propositions 1-4.
 - `docs/implementation/MILESTONE-0006.md` follow-ups 5 and 9, both of which
@@ -83,6 +85,19 @@ that label. On `localboundary` the root survives its own removal with no other
 root to name, and the two fields say so separately rather than collapsing into
 one.
 
+**§14.1's statistic is exactly this pair.** §14.1 states the corpus
+co-ownership measurement directly on `RootStillReachable`
+("a direct root is retained ⟺ ... at least one package of that module is
+still reachable") and requires the two retention causes kept apart: "retained
+through another root" (the phenomenon of interest) versus "retained via an
+unresolved local" (an artefact of incomplete ownership). `RootStillReachable`
+and `RootOwnersAfter` are that split, already present here rather than needing
+new plumbing at the corpus step: `RootStillReachable` true with a non-empty
+`RootOwnersAfter` is the first cause, and `RootStillReachable` true with an
+empty `RootOwnersAfter` is the second, per `TestImpactRootOwnersAfterIsEmptyOverALocalBoundary`.
+§14.1 does not change this step's design; it is the reason this pair, and not
+some other reading of §3.3, is what a later validation step will need.
+
 **Two assertions, not one wearing two names.** §3.4's partition is checked by
 membership, per `GOVERNANCE.md`'s "Counts may summarize sets but never
 substitute for checking their membership"; §8.1's is the count identity it
@@ -130,8 +145,12 @@ Every figure below was measured on the fixture, not derived from the code.
   not exist: no fixture in this repository had an external package that is
   both the head of an entry edge and imported by another external package,
   which is what makes a root survive its own removal *through another root*.
-  (`assertedtail` and `localboundary` have a root surviving through a `local`
-  module, which is a different fact and the one §4.8 exists for.) Measured:
+  (`localboundary` has a root surviving through a `local` module, which is a
+  different fact and the one §4.8 exists for. `assertedtail` does not: it has
+  no `local` module at all - `lib` is asserted first-party, so
+  `E_{corp.example/e}` contains both `cmd/app -> e` and `lib -> e`; cutting
+  both disconnects `e` entirely, so `root_still_reachable` is false there and
+  `S_e^local` is empty.) Measured:
   `impact(corp.example/a)` loses nothing, `root_still_reachable` is true and
   `RootOwnersAfter = {corp.example/b}`; the mirror row `impact(corp.example/b)`
   loses `b` and is not still reachable, without which the test would pass
@@ -185,32 +204,56 @@ every fixture root and checks the partition by membership on each of the 18
 impact rows they produce, writing the comparison in the test rather than
 calling the production assertion, so it is not its own witness.
 `TestEveryFixtureRootIsCoveredOrExcluded` holds that table to the `testdata`
-tree: every directory carrying a `go.mod` or `go.work` is either in the table
-or in a list of exclusions with a stated reason. There is exactly one
-exclusion, `missingdep`, whose purpose is that collection *fails* offline, so
-there is no successful result to read a row off.
+tree, but only at the fixture-root level: it lists `testdata`'s immediate
+children (non-recursively) and checks each one for a `go.mod` or `go.work`
+directly inside it, keying coverage on `impactTargets`' first path segment.
+So what it actually enforces is "every top-level `testdata` entry that is a
+fixture root is either in the table or in a list of exclusions with a stated
+reason" - not every module anywhere in the tree. A second member module added
+inside an already-covered fixture (for example a new `go.mod` nested under an
+existing `testdata/<fixture>/...` directory) would not add a new top-level
+entry and would escape this check. There is exactly one exclusion,
+`missingdep`, whose purpose is that collection *fails* offline, so there is no
+successful result to read a row off.
 
 **Constructed graphs.** `internal/reach/impact_test.go` covers the two
 assertions on hand-built values, §11.1's shape abstractly, follow-up 9's
 `RootStillReachable` counterexample, §3.4's restriction of `L_X` to external
-packages, both clauses of rule 3's guard, and the input guards.
+packages, both clauses of rule 3's guard, the input guards, and (added on
+review) `DistinctExternalPackages`' restriction to reachable packages and
+`RootOwnersAfter`'s sort order.
 
 `TestImpactIdentityAssertionFiresUnderTheMixedReading` feeds `Impact` the
-`Attribution` that ADR-0004's rejected mixed reading would produce on the
-local-boundary graph — `S_X^local` moved into `S_X^root`. Rule 3's guard is
-then satisfied by the forged split, so the identity **is** checked, and it
-must fail loudly. The per-root row balances under that forgery (1 == 0+1+0),
-so nothing else catches it. Rule 2 is what keeps `internal/reach` from
-producing that value; this measures what happens if something ever does.
+`Attribution` that ADR-0004's rejected mixed reading would produce on
+`mixedReadingInput`'s two-root graph (ADR-0004's Alternative B abstract
+shape) — `S_A^local` moved into `S_A^root`. Unlike the local-boundary graph,
+which has a single root, this graph's `⋃_{Y≠A} E_Y` is non-empty, so the mixed
+reading genuinely diverges from rule 2's answer instead of agreeing with it
+vacuously. Rule 3's guard is then satisfied by the forged split, so the
+identity **is** checked, and it must fail loudly: 3 distinct external
+packages − 2 lost = 1, against 0 packages of ownership cardinality ≥ 2. The
+per-root rows balance under that forgery, so nothing else catches it. Rule 2
+is what keeps `internal/reach` from producing that value; this measures what
+happens if something ever does.
 
-**Mutation evidence.** Nine mutations were introduced one at a time and each
+**Mutation evidence.** Eleven mutations were introduced one at a time and each
 was measured to fail at least one test, and to fail no test before the
 mutation: `L_X` unrestricted to external; `RootStillReachable` derived from
 `S_X`; rule 3 guarded on `ownership_complete` alone; `RootOwnersAfter`
 including `X` itself; co-ownership counted at cardinality `> 2`; the distinct
 count not restricted to external; `Σ|L_X|` overwritten instead of summed;
-`after` computed without cutting `E_X`; and the second clause of rule 3 never
-recording a root.
+`after` computed without cutting `E_X`; the second clause of rule 3 never
+recording a root; `DistinctExternalPackages`/`CoOwnedPackages` counted by
+iterating `in.ModuleOf` instead of `before` (caught by
+`TestImpactDistinctExternalCountIsRestrictedToReachablePackages`, added on
+review - through `Collect` the two always coincide, so only a constructed
+input carrying an external package unreachable from Seeds separates them);
+and `model.SortIDs(ownersAfterList)` deleted (caught by
+`TestImpactRootOwnersAfterIsSorted`, added on review - no fixture or prior
+constructed test produced a `RootOwnersAfter` with more than one element, so
+`ownersAfter`'s map-iteration order was never exercised; the test calls
+`Impact` 40 times on the same input because a single call has only a 1-in-6
+chance of a coincidentally-sorted iteration order for three elements).
 
 ## Verification
 
@@ -247,8 +290,10 @@ defect here: step 8 consumes step 6's output directly.
    affected: yes, M fully removed: no*, which is step 9's accounting, so the
    fixture and the code that would make it assert anything land together.
    `sharedmodule` already produces the module-level shape underneath it —
-   `impact(A)` loses `Y/p1` and retains `Y/p2` — and pins it at package
-   level only.
+   `impact(A)` loses `Y/p1`, and module `Y` is not fully removed because
+   `Y/p2` survives, owned by `B` (not by `A`: `TestSharedModuleFixtureSplitsOneModuleAcrossTwoRoots`
+   asserts `S_A` is empty, so this is §3.5's module-level fact, not a claim
+   about `A`'s `S_X`) — and pins it at package level only.
 2. **`ImpactResult` hands out live slices**, and `EntryEdgesRemoved`,
    `ReachablePackages`, `RetainedByRoot` and `RetainedViaLocal` alias the
    `DirectRoot` and `RootAttribution` values they came from. Same pre-existing
@@ -265,10 +310,17 @@ defect here: step 8 consumes step 6's output directly.
    `L_X` satisfies both. Every value `reach.Impact` produces is built from
    map keys and is duplicate-free, and no assertion here claims otherwise;
    recorded so the pair is not read as stronger than it is.
-5. **No impact assertion runs under `--tests=include|only`.** Same class as
+5. **No TEST covers the impact assertions under `--tests=include|only`.**
+   `Collect` runs `reach.Impact` unconditionally in every tests mode - only
+   which graph is listed (`G_runtime` vs `G_test`) changes, never whether
+   step 8 runs - so §3.4's runtime assertion is exercised there too; measured
+   across all 28 `impactTargets` under both `include` and `only`, every
+   collection succeeds with figures unchanged from `exclude`. Same class as
    MILESTONE-0006 follow-up 11 and DEFECTS.md D6: `L_X` and the identity are
    variant-keyed quantities that §10.3 will require aggregating and §10.2
-   projecting. Nothing is emitted yet, so no rule is violated.
+   projecting, and no test in this repository collects a fixture under
+   `include` or `only` and reads an impact row off the result. Nothing is
+   emitted yet, so no rule is violated.
 6. **`RootStillReachable` and `RootOwnersAfter` scan the whole `after` set
    per root.** `O(roots × |after|)`, where a module-to-packages index would
    be `O(|after|)` once. Not measured as a problem on any fixture, and §12's
