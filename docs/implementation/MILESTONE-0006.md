@@ -269,11 +269,11 @@ and its *Specification impact* leaves §4.8's boundary sentence untouched.
 The strongest text on the other side, which belongs here so the owner is not
 reading only one direction, is §4.8's *"too narrow"* paragraph: *"a package
 may be reachable both through a root and through `F0 -> L -> E`. It has an
-owner, yet a path exists that no root controls."* That is `localboundary` exactly. It argues against a completeness
-condition written on `local` imports, and §4.8 answers it with the `S_X^local`
-split rather than with the boundary list — which is what this step computes
-and reports — but a reader could take it as describing what "unresolved" is
-meant to cover.
+owner, yet a path exists that no root controls."* That is `localboundary`
+exactly. It argues against a completeness condition written on `local`
+imports, and §4.8 answers it with the `S_X^local` split rather than with the
+boundary list — which is what this step computes and reports — but a reader
+could take it as describing what "unresolved" is meant to cover.
 
 That agreement is not a resolution. A contested finding is the owner's to
 resolve, and it stays open until then. What turns on it: if the other reading
@@ -366,8 +366,8 @@ earlier claim that inventing it now would be guessing was wrong.
    `b → a2` (module A). (Seeded from `app` alone, `f` is reached only through
    the external `a`, `F0` is `{app}`, and the counterexample collapses.) Then
    `E_A = {app → a}`, `R_A = {a}` and `S_A = ∅`, yet `a2` — another package
-   of A — survives the cut. §3.3 asks whether any package of X is reachable after removal, which
-   is a question about `after`, not about `S_X`.
+   of A — survives the cut. §3.3 asks whether any package of X is reachable
+   after removal, which is a question about `after`, not about `S_X`.
 10. **The new `R_X`-empty guard joins `opt.Patterns` into its diagnostic**,
     the same D1-class shape MILESTONE-0004 follow-up 9 already records as open
     for the `F0` guard beside it. Both guards are unreachable today, for
