@@ -171,12 +171,14 @@ func TestImpactPartitionCatchesAnUnaccountedReachablePackage(t *testing.T) {
 // accept, and the test measures that rather than assuming it: for
 // AssertPartition to return nil once the branch is gone, every member of R_X
 // must be in L_X ∪ S_X while S_X holds something outside R_X, which on
-// duplicate-free slices forces |L_X| + |S_X| > |R_X| - so AssertCountIdentity
-// rejects it too. (Follow-up 4 records the duplicated-element values on which
-// both assertions can be satisfied at once; this test does not use one.) So
-// this is not a fifth "catches what the other accepts" case, and the branch is
-// pinned by the inclusion the error names instead: with the branch deleted
-// AssertPartition returns nil here, and the assertion below fails.
+// duplicate-free, pairwise disjoint slices forces |L_X| + |S_X| > |R_X| - so
+// AssertCountIdentity, which sums len(LostPackages), len(RetainedByRoot) and
+// len(RetainedViaLocal), rejects it too. (Follow-up 4 records the
+// duplicated-element values on which both assertions can be satisfied at once;
+// this test does not use one.) So this is not a fifth "catches what the other
+// accepts" case, and the branch is pinned by the inclusion the error names
+// instead: with the branch deleted AssertPartition returns nil here, and the
+// assertion below fails.
 func TestImpactPartitionCatchesARetainedPackageOutsideRX(t *testing.T) {
 	r := model.ImpactResult{
 		Root:              moduleExt,
@@ -189,7 +191,8 @@ func TestImpactPartitionCatchesARetainedPackageOutsideRX(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "retained package b") ||
 		!strings.Contains(err.Error(), "S_X = R_X ∩ after") {
-		t.Errorf("the error must name the package and the broken inclusion, got: %v", err)
+		t.Errorf("the error must name the package and the definition the broken "+
+			"inclusion rests on, got: %v", err)
 	}
 	if err := r.AssertCountIdentity(); err == nil {
 		t.Error("AssertCountIdentity = nil, want an error: 1 != 0+2+0. " +

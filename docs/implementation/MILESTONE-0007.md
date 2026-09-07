@@ -263,15 +263,14 @@ insertion is driven by that one package's owner set, which
 `internal/reach/owners.go:158-159` sorts; it is a property of this input and
 not of `Impact`, since a graph where several packages of X carried different
 owner sets would concatenate sorted lists in arbitrary order. That test's own
-comment gives the argument in full; this record does not restate it. Measured
-with a throwaway probe (20000 calls per k, go1.26.3 darwin/arm64): 0.8753,
-0.7534, 0.6231, 0.4957, 0.3700 for k = 2..6, matching `(9-k)/8` within
-sampling noise. The test uses k = 6 other owners and 40 independent calls,
-giving a margin of `(3/8)^40 ≈ 9.1e-18` -
-arithmetic on `(9-k)/8`, the rate the probe confirms, not a further
-measurement - chosen over k = 3 with roughly 100 calls (margin
-`(3/4)^100 ≈ 3.2e-13`, about 35,000x weaker) as the cheaper route to a
-negligible margin.
+comment gives the argument in full; this record does not restate it in full.
+Measured with a throwaway probe (20000 calls per k, go1.26.3 darwin/arm64):
+0.8753, 0.7534, 0.6231, 0.4957, 0.3700 for k = 2..6, matching `(9-k)/8`
+within sampling noise. The test uses k = 6 other owners and 40 independent
+calls, giving a margin of `(3/8)^40 ≈ 9.1e-18` - arithmetic on `(9-k)/8`,
+the rate the probe confirms, not a further measurement - chosen over k = 3
+with roughly 100 calls (margin `(3/4)^100 ≈ 3.2e-13`, about 35,000x weaker)
+as the cheaper route to a negligible margin.
 
 ## Verification
 
@@ -366,5 +365,8 @@ defect here: step 8 consumes step 6's output directly.
    now pinned by `TestImpactPartitionCatchesARetainedPackageOutsideRX`
    (`internal/reach/impact_test.go`). Measured: with the branch deleted by hand
    the new test is the only failure in `go test ./...`; with it restored the
-   whole suite passes. It was singled out from this list because it is one of
-   §3.4's two runtime-asserted invariants.
+   whole suite passes. It was singled out from this list because it is not a
+   separate check: `S_X ⊆ R_X` is one of the four branches by which
+   `AssertPartition` establishes §3.4's partition `R_X = L_X ∪ S_X`,
+   `L_X ∩ S_X = ∅` - the statement §3.4's runtime-asserted
+   `REACH = LOST + SHARED` rests on.

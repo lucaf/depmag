@@ -47,8 +47,9 @@ below for the `Match` measurement. In the run itself both occurrences were the
 identical string, and that identity is the whole of what this reproduction
 establishes - redaction makes the two lines identical *by construction*, so
 without this note a reader cannot tell the echo from the redaction. The
-`Match` measurement below needs no such note: there the evidence is that two
-strings *differ* under cleaning, and redaction cannot erase a difference.)
+`Match` measurement below needs no such note for a narrower reason: the
+difference it exhibits, `/x/..` present on one side and absent on the other,
+lies outside the redacted prefix, which redaction leaves intact.)
 
 The pattern is echoed verbatim into the canonical output. §9.4 is about
 `Dir`, `Root`, `GoMod` and `Replace.Dir` — the fields `go list` emits — and the

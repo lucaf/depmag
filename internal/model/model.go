@@ -352,13 +352,19 @@ func (r ImpactResult) SharedPackages() []PackageID {
 // present pipeline it is true BY CONSTRUCTION and cannot fire: owners.go
 // (internal/reach/owners.go:253-271) builds both halves of S_X by walking
 // reachedList, which is the sorted keys of R_X itself, and stores that same
-// list as ReachablePackages; impact.go (internal/reach/impact.go:189-192)
-// carries all three through into ImpactResult unchanged. So it is not
-// load-bearing today, and must not be read as if it were. Its value is as a
-// cross-layer agreement check on some LATER producer of an ImpactResult that
-// does not derive S_X from R_X. AssertCountIdentity's comment below is where
-// this repository states that such a producer is held to these assertions -
-// "any future producer of an ImpactResult is held to it, not only the one in
+// list as ReachablePackages; impact.go (internal/reach/impact.go:189,191-192 -
+// line 190 is LostPackages, the one field not carried through) carries all
+// three through into ImpactResult unchanged. So it is not load-bearing today,
+// and must not be read as if it were. Its value is as a cross-layer agreement
+// check on a producer of an ImpactResult that does not derive S_X from R_X -
+// and that producer need not be a later one. Impact copies the caller-supplied
+// ImpactInput.Attribution rather than deriving S_X from R_X, so the branch is
+// already an input-contract check on any in-module caller that supplies a
+// hand-built Attribution; "the present pipeline" above scopes out only
+// collect.go, today's single production caller. AssertCountIdentity's comment
+// below and internal/collect/collect.go:463-465 are where this repository
+// states that such a producer is held to these assertions - "any future
+// producer of an ImpactResult is held to it, not only the one in
 // internal/reach" is written on that method, not on this one - and
 // MILESTONE-0007's "The assertions are exported methods" note makes the point
 // for both.
