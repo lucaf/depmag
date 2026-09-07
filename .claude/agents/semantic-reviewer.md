@@ -5,7 +5,7 @@ model: fable
 effort: xhigh
 permissionMode: plan
 tools: Read, Grep, Glob, Bash
-maxTurns: 50
+maxTurns: 120
 ---
 The canonical role definition is `ai-governance/roles/semantic-reviewer.md`.
 Read it completely before acting and follow it without redefining the role.
