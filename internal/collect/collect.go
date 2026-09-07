@@ -406,7 +406,7 @@ func Collect(opt Options) (*Result, error) {
 	// package outside F0 rather than expanding it): a REACH of zero for a
 	// root the target demonstrably imports, silently, on every row.
 	for _, ra := range res.attribution.Roots {
-		if len(ra.Reached) == 0 {
+		if len(ra.ReachablePackages) == 0 {
 			return nil, fmt.Errorf(
 				"internal invariant violated (not a user error): owner set R_X is empty "+
 					"for direct root %s under target %s; a root has at least one entry "+

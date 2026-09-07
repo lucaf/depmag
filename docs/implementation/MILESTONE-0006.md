@@ -1,7 +1,10 @@
 # MILESTONE-0006 — Owner sets, attribution completeness, and the retained split
 
 **Date:** 2026-09-07
-**Status:** completed
+**Status:** partial — the work is finished and verified; one contested review
+finding is open and only the owner can resolve it (see *Open finding* below),
+and `GOVERNANCE.md` says an author in that position "reports it as open and
+does not declare the task complete".
 
 Implements §13.1 step 6 over ADR-0004 (Accepted, `cd7bf00`): the owner set
 `R_X` of every direct root, §4.8's attribution-completeness condition, and the
@@ -48,9 +51,16 @@ by `T` = the target's matched packages (rule 4).
 - `internal/model/model.go` — `Attribution` and `RootAttribution`.
   `Attribution` is §8's declared type, and `Complete`, `OwnerlessPackages` and
   `UnresolvedLocalBoundaries` are §8's field names verbatim. `Roots` and
-  `Owners` are additions: §8's sketch has no place for `R_X` or for the `S_X`
-  split, which §3.4 and §4.8 define and step 6 must produce. Code review
-  caught an earlier draft that renamed two of §8's fields without saying so.
+  `Owners` are additions to *that* sketch. `RootAttribution`'s three fields
+  are §8.1's, under §8.1's names — `ReachablePackages` (`R_X`),
+  `RetainedByRoot`, `RetainedViaLocal` — beside which §8.1 also declares
+  `LostPackages`, the module accounting and `RootStillReachable`, all step 8's
+  and all absent here. §8.1's opening rule, *"One source of truth per fact.
+  Views are derived, never stored in parallel"*, is then binding on step 8: it
+  must build `ImpactResult` from these rather than recompute `R_X` beside
+  them. Code review caught an earlier draft that renamed two of §8's fields
+  without saying so, and a second that claimed §8 had no place for `R_X` at
+  all.
   Not to be confused with §8.2's `OwnershipResult.UnresolvedBoundaries`, which
   is a different quantity for a `who` subject — see follow-up 1.
 - `internal/collect/collect.go` — step 6 runs immediately after step 7, with
@@ -109,7 +119,18 @@ suite. The three tests whose comments claimed the property all reached
 for a different reason than they stated. `TestOwnerSetsBoundaryTailMustBeAnF0Member`
 and `TestOwnerSetsBoundaryWalkStopsAtF0` have an ownerless package, so the
 early return does not fire; each mutation was re-run against them and each is
-now caught by exactly one. `internal/collect/ownersets_test.go` pins
+now caught by exactly one.
+
+The review of that repair found three more conditions of the same function
+and of `after`'s seeding that no test reached, each measured as a mutation
+surviving the whole suite, and each now has a test verified to catch it:
+`TestOwnerSetsBoundaryWalksEveryHeadOfAModule` (one `local` module with two
+frontier heads — keeping one per module drops an unresolved boundary
+silently, in the under-reporting direction),
+`TestOwnerSetsBoundaryOrderIsSorted` (no test had ever produced two
+boundaries, so the "Sorted." contract rested on nothing), and
+`TestOwnerSetsAfterIsSeededFromTargetRoots` (the `before` half of ADR-0004
+rule 4 was pinned, the `after` half was not). `internal/collect/ownersets_test.go` pins
 the same function over real `go list` graphs.
 
 Five new fixtures. Every set below was measured on the fixture, not derived
@@ -194,6 +215,48 @@ fire against any fixture today; it exists because the failure it catches — a
 walk that stops at its own starting point — is silent, and prints `REACH = 0`
 for a root the target demonstrably imports.
 
+## Open finding (contested, for the owner)
+
+The first independent semantic review of `0aef2f0` raised an **AMBIGUITY**:
+that reading §4.8's *"Only the local boundaries lying on ownerless paths are
+reported as unresolved"* as *paths to ownerless packages* — which is what
+`unresolvedBoundaries` implements — is contradicted by §8.2 and by ADR-0004's
+Alternative B line *"and the local boundary is reported"*.
+
+Contested, on these grounds:
+
+- §8 declares `Attribution` with `Complete // no reachable external package is
+  ownerless` and `UnresolvedLocalBoundaries // only boundaries on ownerless
+  paths`. That is the type this step computes.
+- §8.2 declares a *different* type, `OwnershipResult`, for a `who` subject,
+  with `Complete // no unowned path reaches the subject` and
+  `UnresolvedBoundaries // local boundaries on unowned paths` — a different
+  quantity, a different scope, and a field name one word apart.
+- So the spec separates the two where it declares types. §4.8's prose is what
+  uses one phrase for both.
+
+The second, independent semantic review — of the repair, shown both the
+finding and the contest — raised no ambiguity of its own, on three further
+grounds: §4.8 defines "ownerless" as a predicate on packages and never on
+paths; the spec says "unowned" for the other quantity and does not interchange
+the two; and §11's matrix row for exactly this shape (*"package reachable via
+a root and via a local boundary"*) specifies the retention outcome and says
+nothing about listing a boundary. On ADR-0004's Alternative B line it observed
+that the sentence sits in a rejection rationale, while the ADR's own
+*Implementation notes* say the `S_X^local` condition needs a **new** field,
+and its *Specification impact* leaves §4.8's boundary sentence untouched.
+
+That agreement is not a resolution. A contested finding is the owner's to
+resolve, and it stays open until then. What turns on it: if the other reading
+is correct, `UnresolvedLocalBoundaries` must also name the `local` modules on
+non-root-owned paths to packages that *have* owners, which would make it
+non-empty on `localboundary` and `mixedreading`, where the tests currently pin
+it empty.
+
+The review was right about one thing regardless, and it is repaired: §8.2
+already names and shapes the quantity `who` will need, so follow-up 1's
+earlier claim that inventing it now would be guessing was wrong.
+
 ## Known follow-ups
 
 1. **§4.8's phrase "unresolved local boundary" is overloaded, and `who` cannot
@@ -252,9 +315,12 @@ for a root the target demonstrably imports.
    direction but the source: `OwnerSets` never invents surface a
    classification did not decide, and reports what it cannot attribute as
    ownerless instead. `TestOwnerSetsUnclassifiedModuleIsNeverExternalSurface`
-   pins that, and is also the one input where the boundary-list/completeness
-   relation in `owners.go` does not hold — which is why that relation states
-   its premise.
+   pins that. It is also one of the two inputs on which the converse of
+   `owners.go`'s boundary-list/completeness relation fails — code review
+   measured a second, a seed outside `F0` that reaches external code, where
+   there is no crossing out of `F0` to name at all. That comment now says the
+   converse is false and names both, rather than offering a premise that
+   would make it true.
 7. **MILESTONE-0005 follow-up 7 (no real-graph moduleless head) is still
    open.** Untouched here. MILESTONE-0005 follow-up 4 — no real-graph fixture
    for §4.8's `F0 → local → external` shape reached from the target side — is
@@ -265,16 +331,21 @@ for a root the target demonstrably imports.
    belongs to step 11/13.
 9. **`RootStillReachable` (§3.3, §8.1, §14.1) is not derivable from this
    step's output**, and step 8 must not compute it over `RetainedByRoot`.
-   Semantic review's counterexample: `F0 = {app, f}`, `app → a` (module A),
-   `a → f`, `f → b` (module B), `b → a2` (module A). Then `E_A = {app → a}`,
+   Semantic review's counterexample, with the seeding stated because it does
+   not follow from the edges: `app` **and** `f` are matched packages, so
+   `F0 = {app, f}`; `app → a` (module A), `a → f`, `f → b` (module B),
+   `b → a2` (module A). (Seeded from `app` alone, `f` is reached only through
+   the external `a`, `F0` is `{app}`, and the counterexample collapses.) Then `E_A = {app → a}`,
    `R_A = {a}` and `S_A = ∅`, yet `a2` — another package of A — survives the
    cut. §3.3 asks whether any package of X is reachable after removal, which
    is a question about `after`, not about `S_X`.
 10. **The new `R_X`-empty guard joins `opt.Patterns` into its diagnostic**,
     the same D1-class shape MILESTONE-0004 follow-up 9 already records as open
-    for the `F0` guard beside it. Unreachable today for the same reason;
-    recorded because this change extends the pattern rather than introducing
-    it.
+    for the `F0` guard beside it. Both guards are unreachable today, for
+    different reasons — the `F0` one by §4.3's default order, this one by
+    §2.6's external head — so what they share is the diagnostic's shape, not
+    their unreachability. Recorded because this change extends the pattern
+    rather than introducing it.
 11. **No owner-set assertion runs under `--tests=include|only`.** `R_X`,
     `S_X^root`, `S_X^local` and the ownerless set are variant-keyed sets that
     §10.3 will require aggregating at the reporting boundary and §10.2 will
@@ -284,9 +355,18 @@ for a root the target demonstrably imports.
 
 ## Commits
 
-`git log` on this branch is the authority. No list is given because there is
-nothing to list that is not the recording commit itself: step 6 landed in one
-commit, and the review repairs in the one after it. MILESTONE-0004 and
-MILESTONE-0005 do carry lists — each omitting only its own recording SHA —
-so this is not that convention being followed, it is the same convention
-having nothing left to print.
+```
+0aef2f0  Implement §13.1 step 6: owner sets, completeness, retained split
+7efdbe3  Repair review findings on 0aef2f0: boundary coverage, §8 names, false claims
+```
+
+The commit carrying this update to the record is not listed: a commit cannot
+state its own hash, and MILESTONE-0005 records what happens to a record that
+tries. `git log` on this branch is the authority for the full set.
+
+An earlier draft of this paragraph claimed MILESTONE-0004 and MILESTONE-0005
+each omit only their own recording SHA. Both reviews measured it false —
+MILESTONE-0004's list names two commits of the eight that wrote it and
+*includes* its own, marked "(this record)"; MILESTONE-0005's omits two — and
+it was D11 instance 3's own class of claim, committed in the change that
+records D11 instance 3. Deleted rather than restated more carefully.

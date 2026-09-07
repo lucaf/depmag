@@ -207,10 +207,10 @@ func OwnerSets(in OwnerSetsInput) model.Attribution {
 		model.SortIDs(viaLocal)
 
 		out.Roots = append(out.Roots, model.RootAttribution{
-			Module:           r.Module,
-			Reached:          sortedKeys(rx),
-			RetainedByRoot:   byRoot,
-			RetainedViaLocal: viaLocal,
+			Module:            r.Module,
+			ReachablePackages: sortedKeys(rx),
+			RetainedByRoot:    byRoot,
+			RetainedViaLocal:  viaLocal,
 		})
 	}
 	sort.Slice(out.Roots, func(i, j int) bool { return out.Roots[i].Module < out.Roots[j].Module })
@@ -362,24 +362,31 @@ func reachableFrom(
 // such walk splices onto a first-party-only prefix to F0's tail (Lemma 2) to
 // give a real path. Sound and complete, not merely sufficient.
 //
-// A consequence worth stating, because it means the early return below is an
-// optimisation and not a second decision: over an input where every module
-// carries one of §2.3's three classes, this list is empty exactly when
-// attribution is complete. If p is ownerless, that last crossing's head is
-// not external (p would have an owner), not first-party (a first-party
-// successor of an F0 member is itself in F0 by §2.4, contradicting the choice
-// of the LAST crossing) and not moduleless (a moduleless package is stdlib or
-// command-line-arguments; the first imports only stdlib and so reaches no
-// external package, the second is imported by nothing), so it is `local` and
-// its module is listed here.
+// One direction relates this list to Complete, and only one. When attribution
+// is complete the list is empty, by the early return below.
 //
-// The exhaustiveness premise is the whole of what that argument needs, and it
-// is not vacuous: a module present in ModuleOf but absent from Ownership is
-// none of the three, so a package behind one can be ownerless with no
-// boundary listed - see TestOwnerSetsUnclassifiedModuleIsNeverExternalSurface,
-// which is that case. Collect classifies every module before calling this,
-// so the premise holds there; a future direct caller that does not must not
-// read an empty list as "attribution is complete".
+// The CONVERSE IS FALSE, and no caller may read an empty list as "attribution
+// is complete". The argument for it would run: if p is ownerless, the last
+// edge of a path to it whose tail is in F0 has a head that is not external (p
+// would have an owner), not first-party (a first-party successor of an F0
+// member is itself in F0 by §2.4, contradicting the choice of the LAST
+// crossing) and not moduleless (stdlib imports only stdlib and reaches no
+// external package; command-line-arguments is imported by nothing) - so it is
+// `local`, and its module is listed here. Two inputs break it, both by
+// denying the argument a premise it never states:
+//
+//   - a module in ModuleOf but absent from Ownership is none of §2.3's three
+//     classes, so a package behind one is ownerless with no boundary listed
+//     (TestOwnerSetsUnclassifiedModuleIsNeverExternalSurface);
+//   - a SEED outside F0 that reaches external code has no crossing out of F0
+//     on that path at all, so there is no last crossing to name
+//     (TestOwnerSetsSeedsAreTargetRootsNotF0Members: Complete is false,
+//     ownerless is {e}, and this list is empty).
+//
+// Collect reaches neither today - it classifies every module, and a matched
+// package outside F0 owns no module, hence is stdlib (ADR-0003 rule 8), hence
+// reaches no external package. That is why the argument holds on every real
+// graph and is still not a theorem this code may be read as guaranteeing.
 func unresolvedBoundaries(
 	in OwnerSetsInput,
 	isLocal func(model.PackageID) bool,

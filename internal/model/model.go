@@ -102,15 +102,16 @@ type RootAttribution struct {
 	// Module is the direct root these sets belong to.
 	Module ModuleID
 
-	// Reached is R_X (§3.4, ADR-0004 rule 1): the external packages reached
-	// from X's entry edges by a walk that does NOT expand any package in F0.
+	// ReachablePackages is R_X (§3.4, ADR-0004 rule 1), and carries §8.1's own
+	// name for that quantity: the external packages reached from X's entry
+	// edges by a walk that does NOT expand any package in F0.
 	// A package of F0 the walk arrives at is neither recorded nor followed -
 	// what lies beyond the frontier belongs to whichever root crosses there.
 	//
 	// Never empty for a root this package produced: a root exists only
 	// because it has at least one entry edge, and that edge's head is
 	// external by §2.6, so it is in R_X.
-	Reached []PackageID
+	ReachablePackages []PackageID
 
 	// RetainedByRoot is S_X^root and RetainedViaLocal is S_X^local (§4.8):
 	// the two halves of S_X = R_X ∩ after, X's reachable surface that
@@ -142,9 +143,18 @@ type RootAttribution struct {
 //
 // §8 declares this type, and Complete, OwnerlessPackages and
 // UnresolvedLocalBoundaries are its field names, kept verbatim. Roots and
-// Owners are ADDITIONS: §8's sketch has no place for R_X or for the S_X
-// split, which §3.4 and §4.8 define and which step 6 must produce, and the
-// spec is read-only to an agent. Nothing is renamed and nothing is dropped.
+// Owners are ADDITIONS to that sketch, not renamings of anything in it.
+//
+// Owners is §4.8's owners(p), which §8 gives no type of its own. Roots
+// carries the per-root sets, and those are §8.1's: ImpactResult declares
+// ReachablePackages (R_X), RetainedByRoot (S_X^root) and RetainedViaLocal
+// (S_X^local) beside LostPackages, the module accounting and
+// RootStillReachable, which are step 8's and are absent here.
+// RootAttribution is therefore the part of §8.1's per-root record that step 6
+// can fill, under §8.1's names, and §8.1's opening rule - "One source of
+// truth per fact. Views are derived, never stored in parallel" - says what
+// step 8 must then do with it: build ImpactResult FROM these, never recompute
+// R_X or the split alongside them.
 //
 // Not to be confused with §8.2's OwnershipResult, which carries a Complete
 // and an UnresolvedBoundaries of its own for a SUBJECT of `who`: those are
@@ -153,8 +163,10 @@ type RootAttribution struct {
 // into the field names - UnresolvedLocalBoundaries here, UnresolvedBoundaries
 // there - and the two sets differ on a real graph: on
 // testdata/localboundary this type's list is empty (nothing is ownerless)
-// while `who corp.example/e` must name example.com/lb/tools (a path to the
-// subject is not root-owned). §8.2's quantity is step 11/12's to compute.
+// while `who corp.example/e` will have to name example.com/lb/tools, since a
+// path to that subject is not root-owned. That last is derived from §4.8's
+// `who` subsection and §8.2, not measured: nothing computes §8.2's quantity,
+// which is step 11/12's to build.
 //
 // What it deliberately does NOT carry is step 8: no L_X, no
 // REACH/LOST/SHARED partition, no module-level affected/fully-removed
@@ -182,8 +194,9 @@ type Attribution struct {
 	Owners map[PackageID][]ModuleID
 
 	// Complete is §8's field of that name and §4.8's `ownership_complete`
-	// JSON key: true iff every reachable external package has at least one
-	// owner, which is §8's own gloss on it. "Reachable" is Reachable(T, G)
+	// JSON key. §8 glosses it "no reachable external package is ownerless";
+	// §4.8 states it as the formula this implements, every reachable external
+	// package having at least one owner. "Reachable" is Reachable(T, G)
 	// with T the target roots (§3.2) - not "every external package the
 	// collection happens to carry".
 	Complete bool

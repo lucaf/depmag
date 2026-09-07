@@ -124,7 +124,7 @@ func TestOwnerSetsLocalBoundaryRetainsWhileAttributionIsComplete(t *testing.T) {
 		[]string{"corp.example/e"})
 
 	e := attributionOf(t, res, "corp.example/e")
-	assertSet(t, "R_e", pkgStrings(e.Reached), []string{"corp.example/e"})
+	assertSet(t, "R_e", pkgStrings(e.ReachablePackages), []string{"corp.example/e"})
 	assertSet(t, "S_e^root", pkgStrings(e.RetainedByRoot), nil)
 	assertSet(t, "S_e^local", pkgStrings(e.RetainedViaLocal), []string{"corp.example/e"})
 }
@@ -196,12 +196,12 @@ func TestOwnerSetsRetainedViaLocalIsNotRetainedByAnotherRoot(t *testing.T) {
 		[]string{"corp.example/a"})
 
 	rootA := attributionOf(t, res, "corp.example/a")
-	assertSet(t, "R_a", pkgStrings(rootA.Reached), []string{"corp.example/a", "corp.example/p"})
+	assertSet(t, "R_a", pkgStrings(rootA.ReachablePackages), []string{"corp.example/a", "corp.example/p"})
 	assertSet(t, "S_a^root", pkgStrings(rootA.RetainedByRoot), nil)
 	assertSet(t, "S_a^local", pkgStrings(rootA.RetainedViaLocal), []string{"corp.example/p"})
 
 	rootB := attributionOf(t, res, "corp.example/b")
-	assertSet(t, "R_b", pkgStrings(rootB.Reached), []string{"corp.example/b"})
+	assertSet(t, "R_b", pkgStrings(rootB.ReachablePackages), []string{"corp.example/b"})
 	assertSet(t, "S_b^root", pkgStrings(rootB.RetainedByRoot), nil)
 	assertSet(t, "S_b^local", pkgStrings(rootB.RetainedViaLocal), nil)
 }
@@ -303,7 +303,7 @@ func TestOwnerSetsExternalAssertionMakesARootAndAnOwner(t *testing.T) {
 		[]string{"example.com/ae/tools"})
 
 	root := attributionOf(t, res, "example.com/ae/tools")
-	assertSet(t, "R_tools", pkgStrings(root.Reached),
+	assertSet(t, "R_tools", pkgStrings(root.ReachablePackages),
 		[]string{"corp.example/e", "corp.example/e/sub", "example.com/ae/tools"})
 	// The sole entry edge is the only route into everything the root reaches,
 	// so nothing survives its removal: both retained sets are empty, and e is
@@ -377,9 +377,9 @@ func TestOwnerSetsWalkStopsAtAReEnteredF0Member(t *testing.T) {
 		"corp.example/x", "corp.example/y", "corp.example/z")
 
 	a := res.Attribution()
-	assertSet(t, "R_x", pkgStrings(attributionOf(t, res, "corp.example/x").Reached),
+	assertSet(t, "R_x", pkgStrings(attributionOf(t, res, "corp.example/x").ReachablePackages),
 		[]string{"corp.example/x"})
-	assertSet(t, "R_y", pkgStrings(attributionOf(t, res, "corp.example/y").Reached),
+	assertSet(t, "R_y", pkgStrings(attributionOf(t, res, "corp.example/y").ReachablePackages),
 		[]string{"corp.example/y", "corp.example/z"})
 	assertSet(t, "owners(corp.example/y)", moduleStrings(a.Owners["corp.example/y"]),
 		[]string{"corp.example/y"})
@@ -410,7 +410,7 @@ func TestOwnerSetsWalkContinuesThroughFirstPartyOutsideF0(t *testing.T) {
 		"corp.example/x", "corp.example/y", "corp.example/z")
 
 	a := res.Attribution()
-	assertSet(t, "R_x", pkgStrings(attributionOf(t, res, "corp.example/x").Reached),
+	assertSet(t, "R_x", pkgStrings(attributionOf(t, res, "corp.example/x").ReachablePackages),
 		[]string{"corp.example/x", "corp.example/y", "corp.example/z"})
 	assertSet(t, "direct roots", moduleStrings(attributedModules(a)), []string{"corp.example/x"})
 	assertSet(t, "ownerless", pkgStrings(a.OwnerlessPackages), nil)
@@ -465,12 +465,12 @@ func TestOwnerSetsTwoRootsShareOneTransitivePackage(t *testing.T) {
 		[]string{"corp.example/a"})
 
 	rootA := attributionOf(t, res, "corp.example/a")
-	assertSet(t, "R_a", pkgStrings(rootA.Reached), []string{"corp.example/a", "corp.example/s"})
+	assertSet(t, "R_a", pkgStrings(rootA.ReachablePackages), []string{"corp.example/a", "corp.example/s"})
 	assertSet(t, "S_a^root", pkgStrings(rootA.RetainedByRoot), []string{"corp.example/s"})
 	assertSet(t, "S_a^local", pkgStrings(rootA.RetainedViaLocal), nil)
 
 	rootB := attributionOf(t, res, "corp.example/b")
-	assertSet(t, "R_b", pkgStrings(rootB.Reached), []string{"corp.example/b", "corp.example/s"})
+	assertSet(t, "R_b", pkgStrings(rootB.ReachablePackages), []string{"corp.example/b", "corp.example/s"})
 	assertSet(t, "S_b^root", pkgStrings(rootB.RetainedByRoot), []string{"corp.example/s"})
 	assertSet(t, "S_b^local", pkgStrings(rootB.RetainedViaLocal), nil)
 
@@ -494,8 +494,12 @@ func TestOwnerSetsTwoRootsShareOneTransitivePackage(t *testing.T) {
 // §4.8: "`E` is perfectly attributable: every path to it begins with `X`'s
 // entry edge. The presence of `L` downstream of a root changes nothing." So
 // R_x = {x, e} - the walk passes THROUGH the `local` package, recording only
-// the external ones - owners(e) = {corp.example/x}, attribution is complete,
-// and no boundary is listed.
+// the external ones - owners(e) = {corp.example/x}, and attribution is
+// complete. The boundary list is empty as a CONSEQUENCE of that, not
+// independently of it: with nothing ownerless, unresolvedBoundaries returns
+// before it looks at any tail, so the assertion below does not pin the
+// F0-tail rule. internal/reach's TestOwnerSetsBoundaryTailMustBeAnF0Member
+// does.
 //
 // The mutant this catches is the natural misreading of §4.8's own vocabulary:
 // a walk that treats `local` as a stop condition because `local` modules are
@@ -530,7 +534,7 @@ func TestOwnerSetsLocalModuleDownstreamOfARootIsNotABoundary(t *testing.T) {
 	}
 
 	a := res.Attribution()
-	assertSet(t, "R_x", pkgStrings(attributionOf(t, res, "corp.example/x").Reached),
+	assertSet(t, "R_x", pkgStrings(attributionOf(t, res, "corp.example/x").ReachablePackages),
 		[]string{"corp.example/e", "corp.example/x"})
 	assertSet(t, "owners(corp.example/e)", moduleStrings(a.Owners["corp.example/e"]),
 		[]string{"corp.example/x"})
@@ -581,7 +585,7 @@ func TestOwnerSetsWalkStartsAtEveryEntryEdgeHead(t *testing.T) {
 	res := collectFixture(t, "vendorplain", Options{Patterns: []string{"./cmd/v"}})
 	assertReachable(t, res, "./cmd/v", "corp.example/auth", "corp.example/auth/jwt")
 
-	assertSet(t, "R_auth", pkgStrings(attributionOf(t, res, "corp.example/auth").Reached),
+	assertSet(t, "R_auth", pkgStrings(attributionOf(t, res, "corp.example/auth").ReachablePackages),
 		[]string{"corp.example/auth", "corp.example/auth/jwt"})
 	assertSet(t, "ownerless", pkgStrings(res.Attribution().OwnerlessPackages), nil)
 }

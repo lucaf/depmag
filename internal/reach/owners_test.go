@@ -110,8 +110,8 @@ func TestOwnerSetsWalkStopsAtAnF0Member(t *testing.T) {
 	}
 	got := ownerSetsWithTimeout(t, in)
 
-	assertPackages(t, "R_A", rootOf(t, got, moduleExt).Reached, []model.PackageID{"a"})
-	assertPackages(t, "R_B", rootOf(t, got, moduleExt2).Reached, []model.PackageID{"b", "c"})
+	assertPackages(t, "R_A", rootOf(t, got, moduleExt).ReachablePackages, []model.PackageID{"a"})
+	assertPackages(t, "R_B", rootOf(t, got, moduleExt2).ReachablePackages, []model.PackageID{"b", "c"})
 	if owners := got.Owners["b"]; !slices.Equal(owners, []model.ModuleID{moduleExt2}) {
 		t.Errorf("owners(b) = %v, want only %s: A's walk must not reach b through f", owners, moduleExt2)
 	}
@@ -153,14 +153,14 @@ func TestOwnerSetsWalkExpandsFirstPartyOutsideF0(t *testing.T) {
 	}
 	got := ownerSetsWithTimeout(t, in)
 
-	assertPackages(t, "R_A", rootOf(t, got, moduleExt).Reached,
+	assertPackages(t, "R_A", rootOf(t, got, moduleExt).ReachablePackages,
 		[]model.PackageID{"a", "b", "c"})
 	if !got.Complete {
 		t.Errorf("Complete = false, want true: every external package here is reached from A")
 	}
 	// f is first-party and is walked THROUGH, never recorded: R_X is a set of
 	// external packages (§3.4).
-	if slices.Contains(rootOf(t, got, moduleExt).Reached, model.PackageID("f")) {
+	if slices.Contains(rootOf(t, got, moduleExt).ReachablePackages, model.PackageID("f")) {
 		t.Error("R_A contains the first-party package f; R_X records external packages only")
 	}
 }
@@ -192,7 +192,7 @@ func TestOwnerSetsWalkExpandsALocalPackage(t *testing.T) {
 	}
 	got := ownerSetsWithTimeout(t, in)
 
-	assertPackages(t, "R_A", rootOf(t, got, moduleExt).Reached, []model.PackageID{"a", "e"})
+	assertPackages(t, "R_A", rootOf(t, got, moduleExt).ReachablePackages, []model.PackageID{"a", "e"})
 	if !got.Complete {
 		t.Error("Complete = false, want true: e is reached from A's entry edge")
 	}
@@ -259,8 +259,8 @@ func TestOwnerSetsRetainedViaLocalUnderTheMixedReading(t *testing.T) {
 	got := ownerSetsWithTimeout(t, in)
 
 	a := rootOf(t, got, moduleExt)
-	assertPackages(t, "R_A", a.Reached, []model.PackageID{"a", "p"})
-	assertPackages(t, "R_B", rootOf(t, got, moduleExt2).Reached, []model.PackageID{"b"})
+	assertPackages(t, "R_A", a.ReachablePackages, []model.PackageID{"a", "p"})
+	assertPackages(t, "R_B", rootOf(t, got, moduleExt2).ReachablePackages, []model.PackageID{"b"})
 	assertPackages(t, "S_A^root", a.RetainedByRoot, nil)
 	assertPackages(t, "S_A^local", a.RetainedViaLocal, []model.PackageID{"p"})
 
@@ -355,7 +355,7 @@ func TestOwnerSetsRemovalCutsEveryEntryEdgeOfTheRoot(t *testing.T) {
 	got := ownerSetsWithTimeout(t, in)
 
 	a := rootOf(t, got, moduleExt)
-	assertPackages(t, "R_A", a.Reached, []model.PackageID{"a1", "a2", "p"})
+	assertPackages(t, "R_A", a.ReachablePackages, []model.PackageID{"a1", "a2", "p"})
 	assertPackages(t, "S_A^root", a.RetainedByRoot, nil)
 	assertPackages(t, "S_A^local", a.RetainedViaLocal, nil)
 }
@@ -556,6 +556,142 @@ func TestOwnerSetsBoundaryWalkStopsAtF0(t *testing.T) {
 	}
 }
 
+// TestOwnerSetsBoundaryWalksEveryHeadOfAModule: ONE `local` module with TWO
+// packages on F0's frontier, only the second of which reaches an ownerless
+// package.
+//
+//	F0 = {app}    app -> l1, app -> l2   (l1 and l2 both in module L)
+//	l1 -> (nothing)                       l2 -> e (external, ownerless)
+//
+// §4.8 names the MODULE as the boundary, so every crossing into it has to be
+// walked. Keeping one head per module - the shape an accumulation written as
+// an assignment rather than an append takes - drops l2 here and reports no
+// boundary at all, which is an unresolved local boundary silently lost, in
+// the under-reporting direction §4.1 calls the defect direction.
+//
+// Both reviews of the previous commit found this condition unpinned. The two
+// boundary tests added there each use two DISTINCT `local` modules with one
+// head apiece, so neither exercises the grouping. The two heads here share
+// one tail deliberately: they are then ordered by Edges[app], a slice, so a
+// keep-the-first mutant drops l2 on every run rather than on the runs where
+// F0's map iteration happens to visit the wrong tail first.
+func TestOwnerSetsBoundaryWalksEveryHeadOfAModule(t *testing.T) {
+	in := OwnerSetsInput{
+		F0: map[model.PackageID]bool{"app": true},
+		Edges: map[model.PackageID][]model.PackageID{
+			"app": {"l1", "l2"},
+			"l2":  {"e"},
+		},
+		ModuleOf: map[model.PackageID]model.ModuleID{
+			"app": moduleFP, "l1": moduleLoc, "l2": moduleLoc, "e": moduleExt,
+		},
+		Ownership: map[model.ModuleID]model.OwnershipClass{
+			moduleFP: model.FirstParty, moduleLoc: model.Local, moduleExt: model.External,
+		},
+		Seeds: []model.PackageID{"app"},
+	}
+	got := ownerSetsWithTimeout(t, in)
+
+	assertPackages(t, "ownerless", got.OwnerlessPackages, []model.PackageID{"e"})
+	if !slices.Equal(got.UnresolvedLocalBoundaries, []model.ModuleID{moduleLoc}) {
+		t.Errorf("UnresolvedLocalBoundaries = %v, want [%s]: l2 is a second frontier head of the same module",
+			got.UnresolvedLocalBoundaries, moduleLoc)
+	}
+}
+
+// TestOwnerSetsBoundaryOrderIsSorted: three `local` modules on the frontier,
+// each with an ownerless package behind it, declared in reverse order.
+//
+// Nothing in §4.8 orders this list; the sort is this package's own contract,
+// and canonical output (§8) cannot depend on Go's map iteration order -
+// unresolvedBoundaries accumulates into a map keyed by module, so without the
+// sort the order is an accident. Review measured that no test produced two
+// boundaries at once, so the "Sorted." contract on
+// model.Attribution.UnresolvedLocalBoundaries rested on nothing.
+//
+// A reversed comparator fails this every run. A DELETED sort fails it on the
+// runs where map iteration does not happen to emerge in order, which for
+// three keys is most of them but not all: `go test -count=N` is what makes
+// that near-certain, and no probability is claimed here.
+func TestOwnerSetsBoundaryOrderIsSorted(t *testing.T) {
+	const (
+		locA = model.ModuleID("example.com/a-local")
+		locB = model.ModuleID("example.com/b-local")
+		locC = model.ModuleID("example.com/c-local")
+	)
+	in := OwnerSetsInput{
+		F0: map[model.PackageID]bool{"app": true},
+		Edges: map[model.PackageID][]model.PackageID{
+			"app": {"lc", "lb", "la"},
+			"la":  {"ea"},
+			"lb":  {"eb"},
+			"lc":  {"ec"},
+		},
+		ModuleOf: map[model.PackageID]model.ModuleID{
+			"app": moduleFP, "la": locA, "lb": locB, "lc": locC,
+			"ea": moduleExt, "eb": moduleExt2, "ec": moduleExt3,
+		},
+		Ownership: map[model.ModuleID]model.OwnershipClass{
+			moduleFP: model.FirstParty,
+			locA:     model.Local, locB: model.Local, locC: model.Local,
+			moduleExt: model.External, moduleExt2: model.External, moduleExt3: model.External,
+		},
+		Seeds: []model.PackageID{"app"},
+	}
+	got := ownerSetsWithTimeout(t, in)
+
+	if want := []model.ModuleID{locA, locB, locC}; !slices.Equal(got.UnresolvedLocalBoundaries, want) {
+		t.Errorf("UnresolvedLocalBoundaries = %v, want %v", got.UnresolvedLocalBoundaries, want)
+	}
+	assertPackages(t, "ownerless", got.OwnerlessPackages,
+		[]model.PackageID{"ea", "eb", "ec"})
+}
+
+// TestOwnerSetsAfterIsSeededFromTargetRoots: the post-removal reachability
+// S_X is defined on is seeded from T, exactly as `before` is (§3.2, ADR-0004
+// rule 4).
+//
+//	F0 = {app}   T = {app, moduless}   (moduless owns no module: ADR-0003 r8)
+//	app -> a (external A)   a -> e (external)   moduless -> e
+//
+// Cutting E_A leaves e reachable from the second target root, so S_A = {e}
+// and, with no other root, S_A^local = {e}. Seeded from F0 instead, `after`
+// would be {app} and both retained sets would come back empty - X reported as
+// taking its whole surface with it when the target still reaches part of it.
+//
+// The `before` half of the same rule is pinned by
+// TestOwnerSetsSeedsAreTargetRootsNotF0Members; review measured that the
+// `after` half was not, so seeding it from F0 passed the whole suite. Neither
+// half is reachable through Collect, for the reason DEFECTS.md D9 now records
+// (a moduleless matched package is stdlib, which reaches no external
+// package); both pin the definition §3.2 states.
+func TestOwnerSetsAfterIsSeededFromTargetRoots(t *testing.T) {
+	in := OwnerSetsInput{
+		F0: map[model.PackageID]bool{"app": true},
+		Edges: map[model.PackageID][]model.PackageID{
+			"app":      {"a"},
+			"a":        {"e"},
+			"moduless": {"e"},
+		},
+		ModuleOf: map[model.PackageID]model.ModuleID{
+			"app": moduleFP, "a": moduleExt, "e": moduleExt2, // "moduless" absent
+		},
+		Ownership: map[model.ModuleID]model.OwnershipClass{
+			moduleFP: model.FirstParty, moduleExt: model.External, moduleExt2: model.External,
+		},
+		Roots: []model.DirectRoot{
+			{Module: moduleExt, EntryEdges: []model.Edge{entry("app", "a")}},
+		},
+		Seeds: []model.PackageID{"app", "moduless"},
+	}
+	got := ownerSetsWithTimeout(t, in)
+
+	a := rootOf(t, got, moduleExt)
+	assertPackages(t, "R_A", a.ReachablePackages, []model.PackageID{"a", "e"})
+	assertPackages(t, "S_A^root", a.RetainedByRoot, nil)
+	assertPackages(t, "S_A^local", a.RetainedViaLocal, []model.PackageID{"e"})
+}
+
 // TestOwnerSetsCompletenessIsQuantifiedOverReachablePackages: an external
 // package present in the graph's adjacency but not reachable from the target
 // roots is not this target's surface, and must not be reported ownerless.
@@ -689,7 +825,7 @@ func TestOwnerSetsFalseF0ValueIsNeverAStopOrABoundaryTail(t *testing.T) {
 	got := ownerSetsWithTimeout(t, in)
 
 	// f is not a member, so the walk goes through it: e and q are A's.
-	assertPackages(t, "R_A", rootOf(t, got, moduleExt).Reached,
+	assertPackages(t, "R_A", rootOf(t, got, moduleExt).ReachablePackages,
 		[]model.PackageID{"a", "e", "q"})
 	// The boundary list is empty, but this assertion pins nothing about the
 	// false value: nothing here is ownerless, so unresolvedBoundaries returns
@@ -725,7 +861,7 @@ func TestOwnerSetsTerminatesOnACycle(t *testing.T) {
 		Seeds: []model.PackageID{"app"},
 	}
 	got := ownerSetsWithTimeout(t, in)
-	assertPackages(t, "R_A", rootOf(t, got, moduleExt).Reached, []model.PackageID{"a", "b"})
+	assertPackages(t, "R_A", rootOf(t, got, moduleExt).ReachablePackages, []model.PackageID{"a", "b"})
 }
 
 // TestOwnerSetsNoRootsAndNoExternalSurfaceIsCompleteVacuously: a graph whose
@@ -790,7 +926,7 @@ func TestOwnerSetsOutputIsSorted(t *testing.T) {
 	if want := []model.ModuleID{moduleExt, moduleExt2}; !slices.Equal(rootAttributionModules(got), want) {
 		t.Errorf("root order = %v, want %v", rootAttributionModules(got), want)
 	}
-	assertPackages(t, "R_A", rootOf(t, got, moduleExt).Reached, []model.PackageID{"a", "p", "q"})
+	assertPackages(t, "R_A", rootOf(t, got, moduleExt).ReachablePackages, []model.PackageID{"a", "p", "q"})
 	assertPackages(t, "S_A^root", rootOf(t, got, moduleExt).RetainedByRoot, []model.PackageID{"p", "q"})
 	if owners := got.Owners["p"]; !slices.Equal(owners, []model.ModuleID{moduleExt, moduleExt2}) {
 		t.Errorf("owners(p) = %v, want module order", owners)

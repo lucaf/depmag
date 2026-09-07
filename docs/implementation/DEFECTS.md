@@ -288,10 +288,11 @@ preamble as the whole result. That is exactly the case the paragraph above
 called worse than the near miss and could not then exhibit: a payload
 indistinguishable *by `status`* from a clean review of a clean diff, with the
 one field that caught the first instance reading `completed`. Not
-indistinguishable by every means — a person reading the result noticed that a
-review of a substantial diff had come back as a sentence, which is how these
-seven were found at all. The claim this entry makes is about what a *checkable
-field* distinguishes, and nothing more. All seven
+indistinguishable by every means: a person reading such a result can see that
+a review of a substantial diff has come back as a sentence. How these seven
+were in fact noticed is not something `91c79df` records, and is not claimed
+here. The claim this entry makes is about what a *checkable field*
+distinguishes, and nothing more. All seven
 succeeded on a plain resume, so the budget was the constraint and not the
 work; the remaining three of the ten were rate limits, which fail loudly
 (`status: failed`, HTTP 429) and are the first instance's shape, not this
