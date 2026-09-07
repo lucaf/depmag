@@ -102,10 +102,14 @@ func (r *Result) DirectRoots() []model.DirectRoot { return r.directRoots }
 // split. Populated on every Result Collect returns successfully, immediately
 // after DirectRoots.
 //
-// Like DirectRoots, an empty Roots slice here is legal - a target with no
-// external dependencies has no roots to attribute anything to - and
-// OwnershipComplete is then true vacuously, which is the correct answer: a
-// target with no external surface has no unattributed external surface.
+// Like DirectRoots, an empty Roots slice here is legal, and it says nothing
+// on its own about Complete. A target with no external dependencies has no
+// roots and no external surface, so attribution is complete vacuously
+// (testdata/localthrough). A target whose only route to external code leaves
+// F0 through an unresolved `local` module ALSO has no roots, and attribution
+// is then incomplete with every external package ownerless
+// (testdata/ownerless). Zero roots is the same observation in both; Complete
+// is what tells them apart.
 func (r *Result) Attribution() model.Attribution { return r.attribution }
 
 // Options configure a collection.

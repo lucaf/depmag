@@ -46,6 +46,13 @@ by `T` = the target's matched packages (rule 4).
   `reachableFrom` (§3.2's plain reachability, with an optional cut set). They
   are separate functions rather than one function with a flag, deliberately.
 - `internal/model/model.go` — `Attribution` and `RootAttribution`.
+  `Attribution` is §8's declared type, and `Complete`, `OwnerlessPackages` and
+  `UnresolvedLocalBoundaries` are §8's field names verbatim. `Roots` and
+  `Owners` are additions: §8's sketch has no place for `R_X` or for the `S_X`
+  split, which §3.4 and §4.8 define and step 6 must produce. Code review
+  caught an earlier draft that renamed two of §8's fields without saying so.
+  Not to be confused with §8.2's `OwnershipResult.UnresolvedBoundaries`, which
+  is a different quantity for a `who` subject — see follow-up 1.
 - `internal/collect/collect.go` — step 6 runs immediately after step 7, with
   a runtime guard that every root's `R_X` is non-empty.
 
@@ -92,7 +99,17 @@ and the emission shape is left to whichever step first emits one.
 
 `internal/reach/owners_test.go` builds graphs directly, including shapes no Go
 build can produce (an import cycle, a module with no decided class, an `F0`
-map carrying an explicit `false`). `internal/collect/ownersets_test.go` pins
+map carrying an explicit `false`). Two of its tests exist because both
+independent reviews measured the same gap: the boundary rule's two
+discriminating conditions — that a boundary's tail is an `F0` member, and that
+the walk deciding whether an ownerless package lies beyond it is
+frontier-stopping — were pinned by nothing. Three mutations passed the whole
+suite. The three tests whose comments claimed the property all reached
+`unresolvedBoundaries`' `len(ownerless) == 0` early return first, so they held
+for a different reason than they stated. `TestOwnerSetsBoundaryTailMustBeAnF0Member`
+and `TestOwnerSetsBoundaryWalkStopsAtF0` have an ownerless package, so the
+early return does not fire; each mutation was re-run against them and each is
+now caught by exactly one. `internal/collect/ownersets_test.go` pins
 the same function over real `go list` graphs.
 
 Five new fixtures. Every set below was measured on the fixture, not derived
@@ -121,11 +138,17 @@ from the code:
   every owner set, and `ownership_complete`. Its `tools` directory is also the
   first real-graph instance of §11's *a target-owning module asserted external
   → exit 2* row; the only prior coverage was over a constructed `Input`.
-- **`sharedowner`** — §11.4's shared-owner shape. `owners(s) = {A, B}` and
-  `S_A^root = {s}`. Fixture review measured that before this fixture every
-  real-graph `S_X^root` expectation in the repository was empty and no
-  real-graph `owners(p)` had cardinality above one, so the positive case for
-  the split had no real graph at all.
+- **`sharedowner`** — §11's *two roots share a transitive* row.
+  `owners(s) = {A, B}` and `S_A^root = {s}`. Fixture review measured that
+  before this fixture every real-graph `S_X^root` expectation in the
+  repository was empty and no real-graph `owners(p)` had cardinality above
+  one, so the positive case for the split had no real graph at all. It is
+  **not** §11.4's fixture — semantic review caught an earlier draft of this
+  record claiming it was. §11.4 is `A → Y/p1`, `B → Y/p2`: two roots reaching
+  two *different* packages of one module, so the module is co-owned while each
+  package has cardinality 1, and its expected `Y reachable packages: 2 (A
+  reaches 1, B reaches 1)` is not reproducible here. §11.4 stays uncovered;
+  see follow-up 8.
 - **`localdownstream`** — §4.8's "too broad" case: a `local` module downstream
   of a root. `R_x = {x, e}` (the walk passes *through* the `local` package),
   `owners(e) = {X}`, complete, and no boundary listed. It also measures an
@@ -186,9 +209,17 @@ for a root the target demonstrably imports.
    an unresolved local boundary* row use the words the same way. Step 11/12
    needs a second, separately named quantity — the `local` modules that
    `S_X^local`'s surviving paths pass through — and must not reuse this one.
-   Recorded rather than acted on: it is a reporting question for a command
-   that does not exist, and inventing the quantity now would be guessing at
-   its shape.
+   The shape is **not** a guess, and an earlier draft of this record was wrong
+   to say so — semantic review pointed at §8.2, which already declares it:
+   `OwnershipResult.Complete` (*"no unowned path reaches the subject"*) and
+   `OwnershipResult.UnresolvedBoundaries` (*"local boundaries on unowned
+   paths"*), one word apart from this step's `UnresolvedLocalBoundaries` and
+   quantified differently on purpose. So the spec is not ambiguous about the
+   two quantities where it declares types; §4.8's prose is, because it uses
+   one phrase for both. Nothing here is deferred for want of a shape: §8.2's
+   quantity is a per-subject computation for a command (`who`, step 11) that
+   does not exist, and computing it now would produce a field no caller can
+   reach.
 2. **JSON emission is still undecided** (MILESTONE-0005 follow-up 2, extended
    to `Attribution`). §4.8 names three keys (`ownership_complete`,
    `unresolved_local_boundaries`, `ownerless_external_packages`) but §8 gives
@@ -225,10 +256,37 @@ for a root the target demonstrably imports.
    relation in `owners.go` does not hold — which is why that relation states
    its premise.
 7. **MILESTONE-0005 follow-up 7 (no real-graph moduleless head) is still
-   open.** Untouched here.
+   open.** Untouched here. MILESTONE-0005 follow-up 4 — no real-graph fixture
+   for §4.8's `F0 → local → external` shape reached from the target side — is
+   **closed** by `ownerless`; both reviews noted this record credited only
+   follow-up 6.
+8. **§11.4's shared-owner fixture does not exist.** See `sharedowner` above
+   for why it is a different graph. Its expectations are `who` output, so it
+   belongs to step 11/13.
+9. **`RootStillReachable` (§3.3, §8.1, §14.1) is not derivable from this
+   step's output**, and step 8 must not compute it over `RetainedByRoot`.
+   Semantic review's counterexample: `F0 = {app, f}`, `app → a` (module A),
+   `a → f`, `f → b` (module B), `b → a2` (module A). Then `E_A = {app → a}`,
+   `R_A = {a}` and `S_A = ∅`, yet `a2` — another package of A — survives the
+   cut. §3.3 asks whether any package of X is reachable after removal, which
+   is a question about `after`, not about `S_X`.
+10. **The new `R_X`-empty guard joins `opt.Patterns` into its diagnostic**,
+    the same D1-class shape MILESTONE-0004 follow-up 9 already records as open
+    for the `F0` guard beside it. Unreachable today for the same reason;
+    recorded because this change extends the pattern rather than introducing
+    it.
+11. **No owner-set assertion runs under `--tests=include|only`.** `R_X`,
+    `S_X^root`, `S_X^local` and the ownerless set are variant-keyed sets that
+    §10.3 will require aggregating at the reporting boundary and §10.2 will
+    require projecting under `only`. Nothing is emitted yet, so no rule is
+    violated; the existing D6 defect covers the general case, and step 6's
+    sets are new members of that class with no coverage.
 
 ## Commits
 
-`git log` on this branch is the authority for which commits carry this record;
-per the convention MILESTONE-0004 and MILESTONE-0005 both follow, a commit
-does not state its own hash.
+`git log` on this branch is the authority. No list is given because there is
+nothing to list that is not the recording commit itself: step 6 landed in one
+commit, and the review repairs in the one after it. MILESTONE-0004 and
+MILESTONE-0005 do carry lists — each omitting only its own recording SHA —
+so this is not that convention being followed, it is the same convention
+having nothing left to print.

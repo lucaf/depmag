@@ -277,15 +277,21 @@ that can be checked against the result.
 
 **The silent case, measured.** Recorded on `main` in the reviewer-budget
 change `91c79df`, whose commit message is the source for every figure in this
-paragraph; the underlying dispatches are this project's step-7 milestone
-(MILESTONE-0005), and the notifications themselves are review transcripts,
-which `GOVERNANCE.md` keeps out of the repository. Over that one milestone,
+paragraph. It says "one milestone" without naming it; that it was step 7
+(MILESTONE-0005) is an inference from the commit landing directly after that
+milestone's work, not something the measurement states. The notifications
+themselves are review transcripts, which `GOVERNANCE.md` keeps out of the
+repository. Over that one milestone,
 **21 reviewer dispatches**: 10 returned nothing usable, and **seven of those
 were turn-cap truncations that returned `status: completed`** with a one-line
 preamble as the whole result. That is exactly the case the paragraph above
 called worse than the near miss and could not then exhibit: a payload
-indistinguishable from a clean review of a clean diff, with the one field
-that caught the first instance — `status` — reading `completed`. All seven
+indistinguishable *by `status`* from a clean review of a clean diff, with the
+one field that caught the first instance reading `completed`. Not
+indistinguishable by every means — a person reading the result noticed that a
+review of a substantial diff had come back as a sentence, which is how these
+seven were found at all. The claim this entry makes is about what a *checkable
+field* distinguishes, and nothing more. All seven
 succeeded on a plain resume, so the budget was the constraint and not the
 work; the remaining three of the ten were rate limits, which fail loudly
 (`status: failed`, HTTP 429) and are the first instance's shape, not this
@@ -294,8 +300,8 @@ one's.
 Two things follow that the original entry got wrong in the author's favour.
 The failure is not rare: seven in twenty-one dispatches, in the only
 milestone for which anyone has counted. And it is not caught by reading
-`status`, because these seven set `status: completed`; what caught them was a
-person noticing that a review of a substantial diff had returned a sentence.
+`status`, because these seven set `status: completed` — the field the first
+instance's handling relied on.
 The repair applied on `main` was to raise the turn budgets and split the
 reviewer model quota (`8739bd6`, `91c79df`), which removes this milestone's
 *cause*. It does not make a truncated review distinguishable from a clean
@@ -428,7 +434,9 @@ What separates this instance from a bookkeeping nuisance is that
 `MILESTONE-0005`'s own intro had already diagnosed it — *"this document does
 not restate a per-round tally, because that tally is exactly the kind of
 claim earlier drafts of this record got wrong on the very next edit"* — and
-item 5 was written after that sentence existed, in the file that cites it.
+item 5 was written after that sentence existed, in the file that cites it —
+`DEFECTS.md` rather than `MILESTONE-0005.md`, which is the point rather than
+an exception to it.
 The failure mode is not ignorance of the rule. It is that a tally reads like
 a fact and costs nothing to type, while checking it costs a `grep` nobody
 budgets for.
@@ -447,7 +455,8 @@ reproduce it. Instance 3 produced no wrong shipped answer either, and is the
 more instructive one for that reason: the claims were about the repository
 itself, so checking any of them required no reasoning about the Go toolchain
 at all — only counting what was on disk — and they were still wrong five
-times in one milestone's record.
+times across one milestone's records (four in `MILESTONE-0005.md`, one in this
+file).
 
 **No fix proposed here, deliberately.** Whether a review requires every
 "measured" mechanism claim about `go list` or `cmd/go` to name the
@@ -789,9 +798,17 @@ for every owner-set figure. `TestOwnerSetsSeedsAreTargetRootsNotF0Members`
 (`internal/reach/owners_test.go`) pins the subset relation this entry said the
 theorem needed, in the one shape that distinguishes `T` from `F0 ∩ T`: a
 moduleless matched package, which is a target root and is never in `F0`
-(ADR-0003 rule 8). Seeding from `F0` instead would silently drop what that
-seed reaches; the test asserts the external package beyond it is reported
-ownerless rather than disappearing from the analysis.
+(ADR-0003 rule 8). The test asserts that the external package beyond such a
+seed is reported ownerless rather than disappearing from the analysis.
+
+What it pins is the CONTRACT, not a reachable defect, and semantic review was
+right to say so: on any legal target the moduleless members of `T` are stdlib
+(ADR-0003 rule 8; `command-line-arguments` cannot arrive beside a valid
+pattern, §4.3.1), stdlib imports only stdlib, so `T \ F0` reaches no external
+package and the external part of `before` is the same seeded either way.
+Seeding from `F0` would therefore not be observably wrong today. It would
+still be the wrong definition — §3.2 says `T` — and this is where that is
+written down.
 
 Step 8's own use of the term — `L_X` and the identity — remains unbuilt and
 unpinned.

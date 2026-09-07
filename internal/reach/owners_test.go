@@ -155,8 +155,8 @@ func TestOwnerSetsWalkExpandsFirstPartyOutsideF0(t *testing.T) {
 
 	assertPackages(t, "R_A", rootOf(t, got, moduleExt).Reached,
 		[]model.PackageID{"a", "b", "c"})
-	if !got.OwnershipComplete {
-		t.Errorf("OwnershipComplete = false, want true: every external package here is reached from A")
+	if !got.Complete {
+		t.Errorf("Complete = false, want true: every external package here is reached from A")
 	}
 	// f is first-party and is walked THROUGH, never recorded: R_X is a set of
 	// external packages (§3.4).
@@ -193,13 +193,16 @@ func TestOwnerSetsWalkExpandsALocalPackage(t *testing.T) {
 	got := ownerSetsWithTimeout(t, in)
 
 	assertPackages(t, "R_A", rootOf(t, got, moduleExt).Reached, []model.PackageID{"a", "e"})
-	if !got.OwnershipComplete {
-		t.Error("OwnershipComplete = false, want true: e is reached from A's entry edge")
+	if !got.Complete {
+		t.Error("Complete = false, want true: e is reached from A's entry edge")
 	}
-	// §4.8's "too broad" rejection, asserted rather than quoted: "The presence
-	// of L downstream of a root changes nothing." The `local` module here is
-	// reached from an external package, not from an F0 member, so it is not a
-	// boundary and must not be listed.
+	// §4.8's "too broad" rejection: "The presence of L downstream of a root
+	// changes nothing." What this test pins is the half that is observable
+	// here - the walk goes THROUGH l, so e is owned and nothing is ownerless.
+	// The boundary list is empty as a consequence of that, not independently
+	// of it: with nothing ownerless, unresolvedBoundaries returns before it
+	// looks at any tail, so this assertion does not pin the F0-tail rule. See
+	// TestOwnerSetsBoundaryTailMustBeAnF0Member, which does.
 	if len(got.UnresolvedLocalBoundaries) != 0 {
 		t.Errorf("UnresolvedLocalBoundaries = %v, want none: a local module downstream of a root is not a boundary",
 			got.UnresolvedLocalBoundaries)
@@ -263,8 +266,8 @@ func TestOwnerSetsRetainedViaLocalUnderTheMixedReading(t *testing.T) {
 
 	// The guard §4.8 gates §3.4's identity on has two clauses, and this graph
 	// is why: attribution is complete here and the identity still fails.
-	if !got.OwnershipComplete {
-		t.Error("OwnershipComplete = false, want true: a, b and p all have an owner")
+	if !got.Complete {
+		t.Error("Complete = false, want true: a, b and p all have an owner")
 	}
 	if len(got.UnresolvedLocalBoundaries) != 0 {
 		t.Errorf("UnresolvedLocalBoundaries = %v, want none: no package here is ownerless",
@@ -322,9 +325,10 @@ func TestOwnerSetsRetainedByAnotherRoot(t *testing.T) {
 // §3.2 removes E_X, the whole set of X's entry edges, so `after` here is
 // {app} and nothing of A's survives: both retained sets are empty. An
 // implementation that cut one entry edge per root - the first, or one per
-// (module, tail) pair - would leave p reachable through the other and report
-// it retained, with no other root to attribute it to, as S_A^local = {p}: a
-// false unresolved-boundary report on a graph with no `local` module in it.
+// (module, tail) pair - would leave a2 and p reachable through the surviving
+// edge and report both retained, with no other root to attribute them to, as
+// S_A^local = {a2, p} (measured against that mutant, not inferred): a false
+// retained-via-local report on a graph with no `local` module in it.
 //
 // The complementary mutant, cutting EVERY root's entry edges rather than this
 // root's, is caught by TestOwnerSetsRetainedByAnotherRoot above, where p
@@ -382,10 +386,10 @@ func TestOwnerSetsOwnerlessThroughALocalBoundary(t *testing.T) {
 	}
 	got := ownerSetsWithTimeout(t, in)
 
-	if got.OwnershipComplete {
-		t.Error("OwnershipComplete = true, want false: e is reachable external surface with no owner")
+	if got.Complete {
+		t.Error("Complete = true, want false: e is reachable external surface with no owner")
 	}
-	assertPackages(t, "ownerless", got.OwnerlessExternalPackages, []model.PackageID{"e"})
+	assertPackages(t, "ownerless", got.OwnerlessPackages, []model.PackageID{"e"})
 	if !slices.Equal(got.UnresolvedLocalBoundaries, []model.ModuleID{moduleLoc}) {
 		t.Errorf("UnresolvedLocalBoundaries = %v, want [%s]", got.UnresolvedLocalBoundaries, moduleLoc)
 	}
@@ -435,7 +439,7 @@ func TestOwnerSetsOnlyBoundariesOnOwnerlessPathsAreListed(t *testing.T) {
 	}
 	got := ownerSetsWithTimeout(t, in)
 
-	assertPackages(t, "ownerless", got.OwnerlessExternalPackages, []model.PackageID{"e"})
+	assertPackages(t, "ownerless", got.OwnerlessPackages, []model.PackageID{"e"})
 	if !slices.Equal(got.UnresolvedLocalBoundaries, []model.ModuleID{moduleLoc}) {
 		t.Errorf("UnresolvedLocalBoundaries = %v, want only %s: l2 leads to no ownerless package",
 			got.UnresolvedLocalBoundaries, moduleLoc)
@@ -447,6 +451,109 @@ func TestOwnerSetsOnlyBoundariesOnOwnerlessPathsAreListed(t *testing.T) {
 		t.Errorf("owners(q) = %v, want [%s]", owners, moduleExt)
 	}
 	assertPackages(t, "S_A^local", rootOf(t, got, moduleExt).RetainedViaLocal, []model.PackageID{"q"})
+}
+
+// TestOwnerSetsBoundaryTailMustBeAnF0Member: two `local` modules in a chain,
+// only the first of which is on F0's frontier.
+//
+//	F0 = {app}   (l1 carries an EXPLICIT false entry, not merely absence)
+//	app -> l1 (local L1)    l1 -> e (external, ownerless)
+//	                        l1 -> l2 (local L2)    l2 -> e
+//
+// Nothing is external at the head of an edge leaving F0, so there are no
+// roots and e is ownerless. The boundary is L1 and only L1: every path to e
+// leaves F0 at app -> l1, and L2 sits BEHIND that crossing, so resolving L2
+// alone would attribute nothing (§4.8's boundary is the last crossing out of
+// F0, ADR-0004 Lemma 3).
+//
+// Both reviews measured that the F0-tail requirement was pinned by no test:
+// scanning every package in the graph as a boundary tail, and separately
+// dropping unresolvedBoundaries' `if !member` guard, each passed the entire
+// suite. The three tests whose comments claimed the property all reach the
+// `len(ownerless) == 0` early return first, so they hold for a different
+// reason than they state - this project's recurring defect, and D4's exact
+// shape. This graph has an ownerless package, so the early return does not
+// fire and both mutants report L2 as well.
+//
+// The explicit `false` value carries the second mutant: read as mere key
+// presence, l1 becomes an F0 member, l1 -> l2 becomes an edge leaving F0, and
+// L2 is listed.
+func TestOwnerSetsBoundaryTailMustBeAnF0Member(t *testing.T) {
+	const moduleLoc2 = model.ModuleID("example.com/local2")
+	in := OwnerSetsInput{
+		F0: map[model.PackageID]bool{"app": true, "l1": false},
+		Edges: map[model.PackageID][]model.PackageID{
+			"app": {"l1"},
+			"l1":  {"e", "l2"},
+			"l2":  {"e"},
+		},
+		ModuleOf: map[model.PackageID]model.ModuleID{
+			"app": moduleFP, "l1": moduleLoc, "l2": moduleLoc2, "e": moduleExt,
+		},
+		Ownership: map[model.ModuleID]model.OwnershipClass{
+			moduleFP: model.FirstParty, moduleLoc: model.Local,
+			moduleLoc2: model.Local, moduleExt: model.External,
+		},
+		Seeds: []model.PackageID{"app"},
+	}
+	got := ownerSetsWithTimeout(t, in)
+
+	assertPackages(t, "ownerless", got.OwnerlessPackages, []model.PackageID{"e"})
+	if !slices.Equal(got.UnresolvedLocalBoundaries, []model.ModuleID{moduleLoc}) {
+		t.Errorf("UnresolvedLocalBoundaries = %v, want only %s: L2's only tail is l1, which is not in F0",
+			got.UnresolvedLocalBoundaries, moduleLoc)
+	}
+}
+
+// TestOwnerSetsBoundaryWalkStopsAtF0: the walk that decides whether an
+// ownerless package lies beyond a boundary is frontier-stopping, like R_X's,
+// and not plain reachability.
+//
+//	F0 = {app, f}
+//	app -> f (first-party)   app -> l1 (local L1)   l1 -> f
+//	f -> l2 (local L2)       l2 -> e (external, ownerless)
+//
+// No edge leaving F0 has an external head, so there are no roots and e is
+// ownerless. Two edges leave F0 into `local` code - app -> l1 and f -> l2 -
+// so both modules are candidates, and which of them is REPORTED is decided
+// entirely by the walk:
+//
+//	frontier-stopping from l1:  l1 -> f, and f ∈ F0, so it halts. Reaches no
+//	                            ownerless package. L1 is not listed.
+//	plain from l1:              l1 -> f -> l2 -> e. L1 is listed too.
+//
+// Listing L1 would be wrong in the user's terms as well as the spec's:
+// resolving L1's ownership attributes nothing, because every path to e leaves
+// F0 for the last time at f -> l2 whichever way it got to f. Review measured
+// that swapping this one call for plain reachability passed the entire suite
+// before this test existed.
+func TestOwnerSetsBoundaryWalkStopsAtF0(t *testing.T) {
+	const moduleLoc2 = model.ModuleID("example.com/local2")
+	in := OwnerSetsInput{
+		F0: map[model.PackageID]bool{"app": true, "f": true},
+		Edges: map[model.PackageID][]model.PackageID{
+			"app": {"f", "l1"},
+			"l1":  {"f"},
+			"f":   {"l2"},
+			"l2":  {"e"},
+		},
+		ModuleOf: map[model.PackageID]model.ModuleID{
+			"app": moduleFP, "f": moduleFP, "l1": moduleLoc,
+			"l2": moduleLoc2, "e": moduleExt,
+		},
+		Ownership: map[model.ModuleID]model.OwnershipClass{
+			moduleFP: model.FirstParty, moduleLoc: model.Local,
+			moduleLoc2: model.Local, moduleExt: model.External,
+		},
+		Seeds: []model.PackageID{"app"},
+	}
+	got := ownerSetsWithTimeout(t, in)
+
+	assertPackages(t, "ownerless", got.OwnerlessPackages, []model.PackageID{"e"})
+	if !slices.Equal(got.UnresolvedLocalBoundaries, []model.ModuleID{moduleLoc2}) {
+		t.Errorf("UnresolvedLocalBoundaries = %v, want only %s: L1's walk halts at f ∈ F0",
+			got.UnresolvedLocalBoundaries, moduleLoc2)
+	}
 }
 
 // TestOwnerSetsCompletenessIsQuantifiedOverReachablePackages: an external
@@ -474,9 +581,9 @@ func TestOwnerSetsCompletenessIsQuantifiedOverReachablePackages(t *testing.T) {
 	}
 	got := ownerSetsWithTimeout(t, in)
 
-	if !got.OwnershipComplete {
-		t.Errorf("OwnershipComplete = false with ownerless %v, want true: orphan is not reachable from the target roots",
-			got.OwnerlessExternalPackages)
+	if !got.Complete {
+		t.Errorf("Complete = false with ownerless %v, want true: orphan is not reachable from the target roots",
+			got.OwnerlessPackages)
 	}
 }
 
@@ -506,9 +613,9 @@ func TestOwnerSetsSeedsAreTargetRootsNotF0Members(t *testing.T) {
 	}
 	got := ownerSetsWithTimeout(t, in)
 
-	assertPackages(t, "ownerless", got.OwnerlessExternalPackages, []model.PackageID{"e"})
-	if got.OwnershipComplete {
-		t.Error("OwnershipComplete = true, want false")
+	assertPackages(t, "ownerless", got.OwnerlessPackages, []model.PackageID{"e"})
+	if got.Complete {
+		t.Error("Complete = true, want false")
 	}
 }
 
@@ -539,13 +646,13 @@ func TestOwnerSetsUnclassifiedModuleIsNeverExternalSurface(t *testing.T) {
 	}
 	got := ownerSetsWithTimeout(t, in)
 
-	if slices.Contains(got.OwnerlessExternalPackages, model.PackageID("u")) {
+	if slices.Contains(got.OwnerlessPackages, model.PackageID("u")) {
 		t.Error("u is reported as ownerless external surface; a module with no decided class is not external")
 	}
 	// e beyond it IS external, is reachable, and has no root: ownerless. The
 	// unclassified module is not a `local` boundary either - `local` is also
 	// tested exactly - so nothing is named as the boundary here.
-	assertPackages(t, "ownerless", got.OwnerlessExternalPackages, []model.PackageID{"e"})
+	assertPackages(t, "ownerless", got.OwnerlessPackages, []model.PackageID{"e"})
 	if len(got.UnresolvedLocalBoundaries) != 0 {
 		t.Errorf("UnresolvedLocalBoundaries = %v, want none: an unclassified module is not `local`",
 			got.UnresolvedLocalBoundaries)
@@ -584,8 +691,12 @@ func TestOwnerSetsFalseF0ValueIsNeverAStopOrABoundaryTail(t *testing.T) {
 	// f is not a member, so the walk goes through it: e and q are A's.
 	assertPackages(t, "R_A", rootOf(t, got, moduleExt).Reached,
 		[]model.PackageID{"a", "e", "q"})
-	// f is not a member, so f -> l is not an edge leaving F0 and l is not a
-	// boundary tail.
+	// The boundary list is empty, but this assertion pins nothing about the
+	// false value: nothing here is ownerless, so unresolvedBoundaries returns
+	// before it looks at any tail. Stated rather than left to be assumed -
+	// review measured that deleting the `if !member` guard passes this test.
+	// TestOwnerSetsBoundaryTailMustBeAnF0Member is where the false value is
+	// pinned against a non-vacuous assertion.
 	if len(got.UnresolvedLocalBoundaries) != 0 {
 		t.Errorf("UnresolvedLocalBoundaries = %v, want none", got.UnresolvedLocalBoundaries)
 	}
@@ -636,8 +747,8 @@ func TestOwnerSetsNoRootsAndNoExternalSurfaceIsCompleteVacuously(t *testing.T) {
 	}
 	got := ownerSetsWithTimeout(t, in)
 
-	if !got.OwnershipComplete {
-		t.Errorf("OwnershipComplete = false with ownerless %v, want true", got.OwnerlessExternalPackages)
+	if !got.Complete {
+		t.Errorf("Complete = false with ownerless %v, want true", got.OwnerlessPackages)
 	}
 	if len(got.UnresolvedLocalBoundaries) != 0 {
 		t.Errorf("UnresolvedLocalBoundaries = %v, want none", got.UnresolvedLocalBoundaries)

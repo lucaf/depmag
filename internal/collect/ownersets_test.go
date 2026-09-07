@@ -80,7 +80,11 @@ func assertSet(t *testing.T, what string, got, want []string) {
 
 // --- Acceptance: S_X^local is non-empty while ownership_complete is TRUE ---
 //
-// testdata/localboundary is ADR-0004's F1 geometry and DEFECTS.md D8's graph:
+// testdata/localboundary is ADR-0004's F1 geometry, which is DEFECTS.md D8's
+// graph with its `x` and `e` collapsed into one package - D8 keeps them
+// separate to show the root need not itself be the shared package, and
+// ADR-0004 says exactly that where it specifies F1. Same failure, smaller
+// fixture:
 //
 //	cmd/app -> corp.example/e          (external, one entry edge, one root)
 //	cmd/app -> example.com/lb/tools    (workspace member, `local`)
@@ -110,11 +114,11 @@ func TestOwnerSetsLocalBoundaryRetainsWhileAttributionIsComplete(t *testing.T) {
 		"example.com/lb/app/cmd/app", "example.com/lb/tools", "corp.example/e")
 
 	a := res.Attribution()
-	if !a.OwnershipComplete {
-		t.Errorf("OwnershipComplete = false (ownerless %v), want true: e is owned by corp.example/e",
-			pkgStrings(a.OwnerlessExternalPackages))
+	if !a.Complete {
+		t.Errorf("Complete = false (ownerless %v), want true: e is owned by corp.example/e",
+			pkgStrings(a.OwnerlessPackages))
 	}
-	assertSet(t, "ownerless", pkgStrings(a.OwnerlessExternalPackages), nil)
+	assertSet(t, "ownerless", pkgStrings(a.OwnerlessPackages), nil)
 	assertSet(t, "unresolved local boundaries", moduleStrings(a.UnresolvedLocalBoundaries), nil)
 	assertSet(t, "owners(corp.example/e)", moduleStrings(a.Owners["corp.example/e"]),
 		[]string{"corp.example/e"})
@@ -179,9 +183,9 @@ func TestOwnerSetsRetainedViaLocalIsNotRetainedByAnotherRoot(t *testing.T) {
 		"corp.example/a", "corp.example/b", "corp.example/p")
 
 	a := res.Attribution()
-	if !a.OwnershipComplete {
-		t.Errorf("OwnershipComplete = false (ownerless %v), want true",
-			pkgStrings(a.OwnerlessExternalPackages))
+	if !a.Complete {
+		t.Errorf("Complete = false (ownerless %v), want true",
+			pkgStrings(a.OwnerlessPackages))
 	}
 	// Nothing is ownerless, so no `local` module lies on an ownerless path and
 	// the boundary list is empty - on the very graph whose S_A^local is not.
@@ -224,15 +228,15 @@ func TestOwnerSetsExternalSurfaceBehindALocalBoundaryIsOwnerless(t *testing.T) {
 		"corp.example/e", "corp.example/e/sub")
 
 	a := res.Attribution()
-	if a.OwnershipComplete {
-		t.Error("OwnershipComplete = true, want false: corp.example/e is reachable external surface with no owner")
+	if a.Complete {
+		t.Error("Complete = true, want false: corp.example/e is reachable external surface with no owner")
 	}
 	// TWO ownerless packages from ONE module, deliberately: §4.8's
 	// `ownerless_external_packages` counts packages, and a module-keyed
 	// implementation would report 1 here. Every other ownerless assertion in
 	// this repository - constructed graphs included - uses a single-package
 	// module, so this fixture is where the two countings differ.
-	assertSet(t, "ownerless", pkgStrings(a.OwnerlessExternalPackages),
+	assertSet(t, "ownerless", pkgStrings(a.OwnerlessPackages),
 		[]string{"corp.example/e", "corp.example/e/sub"})
 	assertSet(t, "unresolved local boundaries", moduleStrings(a.UnresolvedLocalBoundaries),
 		[]string{"example.com/ol/tools"})
@@ -289,10 +293,10 @@ func TestOwnerSetsExternalAssertionMakesARootAndAnOwner(t *testing.T) {
 	}
 
 	a := res.Attribution()
-	if !a.OwnershipComplete {
-		t.Errorf("OwnershipComplete = false (ownerless %v), want true", pkgStrings(a.OwnerlessExternalPackages))
+	if !a.Complete {
+		t.Errorf("Complete = false (ownerless %v), want true", pkgStrings(a.OwnerlessPackages))
 	}
-	assertSet(t, "ownerless", pkgStrings(a.OwnerlessExternalPackages), nil)
+	assertSet(t, "ownerless", pkgStrings(a.OwnerlessPackages), nil)
 	assertSet(t, "unresolved local boundaries", moduleStrings(a.UnresolvedLocalBoundaries), nil)
 	assertSet(t, "direct roots", moduleStrings(attributedModules(a)), []string{"example.com/ae/tools"})
 	assertSet(t, "owners(corp.example/e)", moduleStrings(a.Owners["corp.example/e"]),
@@ -357,8 +361,11 @@ func TestExternalAssertionOnATargetOwningModuleIsStillFatal(t *testing.T) {
 //
 // Under ./cmd/direct, x's walk arrives at f ∈ F0 and stops, so R_x = {x}
 // alone and y and z belong to the root that actually crosses the frontier to
-// them. This is the ONE place ADR-0004's negative consequence is visible as a
-// number: "REACH for corp.example/x on ./cmd/direct is 1, not 3".
+// them. This is the one place ADR-0004's own quoted figure appears - "REACH
+// for corp.example/x on ./cmd/direct is 1, not 3". The consequence itself,
+// REACH shrinking under rule 1, is visible in at least two other assertions:
+// R_b on mixedreading above ({b}, not {b, p}) and R_A in internal/reach's
+// TestOwnerSetsWalkStopsAtAnF0Member ({a}, not {a, b, c}).
 //
 // Plain reachability (Alternative A) would give R_x = {x, y, z} here, making
 // y and z doubly owned while both are lost with corp.example/y alone - the
@@ -378,9 +385,9 @@ func TestOwnerSetsWalkStopsAtAReEnteredF0Member(t *testing.T) {
 		[]string{"corp.example/y"})
 	assertSet(t, "owners(corp.example/z)", moduleStrings(a.Owners["corp.example/z"]),
 		[]string{"corp.example/y"})
-	if !a.OwnershipComplete {
-		t.Errorf("OwnershipComplete = false (ownerless %v), want true",
-			pkgStrings(a.OwnerlessExternalPackages))
+	if !a.Complete {
+		t.Errorf("Complete = false (ownerless %v), want true",
+			pkgStrings(a.OwnerlessPackages))
 	}
 }
 
@@ -406,19 +413,29 @@ func TestOwnerSetsWalkContinuesThroughFirstPartyOutsideF0(t *testing.T) {
 	assertSet(t, "R_x", pkgStrings(attributionOf(t, res, "corp.example/x").Reached),
 		[]string{"corp.example/x", "corp.example/y", "corp.example/z"})
 	assertSet(t, "direct roots", moduleStrings(attributedModules(a)), []string{"corp.example/x"})
-	assertSet(t, "ownerless", pkgStrings(a.OwnerlessExternalPackages), nil)
-	if !a.OwnershipComplete {
-		t.Error("OwnershipComplete = false, want true: x owns y and z here")
+	assertSet(t, "ownerless", pkgStrings(a.OwnerlessPackages), nil)
+	if !a.Complete {
+		t.Error("Complete = false, want true: x owns y and z here")
 	}
 }
 
 // --- Two roots owning one package: the shared half of the partition -------
 //
-// testdata/sharedowner is §11.4's shared-owner shape and §11's "two roots
-// share a transitive" row:
+// testdata/sharedowner is §11's "two roots share a transitive" row:
 //
 //	cmd/app -> corp.example/a    a -> corp.example/s
 //	cmd/app -> corp.example/b    b -> corp.example/s
+//
+// It is NOT §11.4's shared-owner fixture, which is a different graph -
+// `A -> Y/p1`, `B -> Y/p2`: two roots reaching two DIFFERENT packages of one
+// module, so the MODULE is co-owned while each package has ownership
+// cardinality 1, and §11.4's expected `Y reachable packages: 2 (A reaches 1,
+// B reaches 1)` is not reproducible here. Here one package is reached by
+// both, cardinality 2. §11.4 remains uncovered by any fixture - measured: the
+// only three fixtures reaching two or more roots are this one, reentry and
+// mixedreading, and in the other two every downstream external module has a
+// single package. Its expectations are `who` output, so it is step 11/13's
+// row to close, not step 6's.
 //
 // s is reached from both roots' entry edges, so owners(s) has cardinality 2 -
 // and cutting either root leaves s reachable through the other, so s is
@@ -457,9 +474,9 @@ func TestOwnerSetsTwoRootsShareOneTransitivePackage(t *testing.T) {
 	assertSet(t, "S_b^root", pkgStrings(rootB.RetainedByRoot), []string{"corp.example/s"})
 	assertSet(t, "S_b^local", pkgStrings(rootB.RetainedViaLocal), nil)
 
-	if !a.OwnershipComplete {
-		t.Errorf("OwnershipComplete = false (ownerless %v), want true",
-			pkgStrings(a.OwnerlessExternalPackages))
+	if !a.Complete {
+		t.Errorf("Complete = false (ownerless %v), want true",
+			pkgStrings(a.OwnerlessPackages))
 	}
 	assertSet(t, "unresolved local boundaries", moduleStrings(a.UnresolvedLocalBoundaries), nil)
 }
@@ -517,9 +534,9 @@ func TestOwnerSetsLocalModuleDownstreamOfARootIsNotABoundary(t *testing.T) {
 		[]string{"corp.example/e", "corp.example/x"})
 	assertSet(t, "owners(corp.example/e)", moduleStrings(a.Owners["corp.example/e"]),
 		[]string{"corp.example/x"})
-	if !a.OwnershipComplete {
-		t.Errorf("OwnershipComplete = false (ownerless %v), want true: every path to e begins at x's entry edge",
-			pkgStrings(a.OwnerlessExternalPackages))
+	if !a.Complete {
+		t.Errorf("Complete = false (ownerless %v), want true: every path to e begins at x's entry edge",
+			pkgStrings(a.OwnerlessPackages))
 	}
 	assertSet(t, "unresolved local boundaries", moduleStrings(a.UnresolvedLocalBoundaries), nil)
 }
@@ -544,9 +561,9 @@ func TestOwnerSetsLocalFrontierWithNoExternalSurfaceIsComplete(t *testing.T) {
 	assertReachable(t, res, "./cmd/app", "example.com/lt/app/cmd/app", "example.com/lt/tools")
 
 	a := res.Attribution()
-	if !a.OwnershipComplete {
-		t.Errorf("OwnershipComplete = false (ownerless %v), want true",
-			pkgStrings(a.OwnerlessExternalPackages))
+	if !a.Complete {
+		t.Errorf("Complete = false (ownerless %v), want true",
+			pkgStrings(a.OwnerlessPackages))
 	}
 	assertSet(t, "unresolved local boundaries", moduleStrings(a.UnresolvedLocalBoundaries), nil)
 	assertSet(t, "direct roots", moduleStrings(attributedModules(a)), nil)
@@ -566,7 +583,7 @@ func TestOwnerSetsWalkStartsAtEveryEntryEdgeHead(t *testing.T) {
 
 	assertSet(t, "R_auth", pkgStrings(attributionOf(t, res, "corp.example/auth").Reached),
 		[]string{"corp.example/auth", "corp.example/auth/jwt"})
-	assertSet(t, "ownerless", pkgStrings(res.Attribution().OwnerlessExternalPackages), nil)
+	assertSet(t, "ownerless", pkgStrings(res.Attribution().OwnerlessPackages), nil)
 }
 
 // --- A first-party assertion removes the surface entirely -----------------
@@ -583,8 +600,8 @@ func TestOwnerSetsFirstPartyAssertionLeavesNoExternalSurface(t *testing.T) {
 
 	a := res.Attribution()
 	assertSet(t, "direct roots", moduleStrings(attributedModules(a)), nil)
-	assertSet(t, "ownerless", pkgStrings(a.OwnerlessExternalPackages), nil)
-	if !a.OwnershipComplete {
-		t.Error("OwnershipComplete = false, want true: this target has no external surface at all")
+	assertSet(t, "ownerless", pkgStrings(a.OwnerlessPackages), nil)
+	if !a.Complete {
+		t.Error("Complete = false, want true: this target has no external surface at all")
 	}
 }

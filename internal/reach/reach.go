@@ -4,11 +4,14 @@
 // steps (§13.1: edge-removal impact and the module accounting over it) - the
 // analyses that are computed relative to them.
 //
-// Two senses of "reachable" live here, and ADR-0004 exists because the
-// specification uses one word for both. FirstPartyClosure and reachableFrom
-// are plain graph reachability (§2.4, §3.2); frontierReach, which computes
-// R_X, refuses to expand any package in F0 (§3.4, ADR-0004 rule 1). owners.go
-// says at each call site which one it means and why.
+// Three traversals live here, and ADR-0004 exists because the specification
+// uses one word for two of them. reachableFrom is plain graph reachability
+// (§3.2's Reachable, optionally with a set of edges cut). frontierReach,
+// which computes R_X, walks the whole graph but refuses to expand any package
+// in F0 - a STOP SET (§3.4, ADR-0004 rule 1). FirstPartyClosure is neither:
+// it follows first-party -> first-party edges only, an ADMISSION PREDICATE
+// (§2.4), so it never leaves the region it is computing. owners.go says at
+// each call site which of the three it means and why.
 //
 // It is separate from internal/collect, whose own package doc states two
 // things: it "builds a canonical, target-scoped package graph", and it "is

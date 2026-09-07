@@ -42,6 +42,16 @@ type OwnerSetsInput struct {
 	// rather than recomputed here: §2.6 requires entry edges to be stored
 	// explicitly, "not recomputed implicitly", precisely so two consumers
 	// cannot disagree about what X's frontier is.
+	//
+	// At most one entry per module, which DirectRoots guarantees by keying
+	// its own accumulation on the module. Two entries for one module would
+	// not be rejected here: the second's R_X silently replaces the first's,
+	// and packages reachable only from the first root's entry edges are then
+	// reported OWNERLESS while having an entry edge - a wrong answer that
+	// collect.go's non-empty-R_X guard does not catch, since both entries
+	// still have a non-empty set. Same class as MILESTONE-0005 follow-up 5,
+	// and stated rather than defended against for the same reason
+	// RootsInput.Edges' duplicate-free precondition is.
 	Roots []model.DirectRoot
 
 	// Seeds is T, the target roots of §3.2 - the target's matched packages
@@ -53,6 +63,12 @@ type OwnerSetsInput struct {
 	// a matched package owns no module (ADR-0003 rule 8). Seeding the
 	// reachability below from F0 instead would silently analyse a smaller
 	// graph than the one §3.2 names.
+	//
+	// Never empty in a successful collection (§8: MatchedPackages is never
+	// empty, an invariant collect.Collect enforces). Empty Seeds beside a
+	// non-empty Roots would make `before` empty and Complete true vacuously,
+	// which is a wrong answer rather than an error; unreachable through
+	// Collect, stated here for a future direct caller.
 	Seeds []model.PackageID
 }
 
@@ -91,9 +107,9 @@ type OwnerSetsInput struct {
 //
 // What this function does NOT compute is step 8: no L_X, no
 // REACH/LOST/SHARED, no module-level accounting, and no evaluation of §3.4's
-// target-level identity - which §4.8 gates on OwnershipComplete AND on every
-// RetainedViaLocal being empty, both of which this function returns for that
-// later step to gate on. It does compute post-removal reachability, because
+// target-level identity - which §4.8 gates on Attribution.Complete AND on
+// every RetainedViaLocal being empty, both of which this function returns for
+// that later step to gate on. It does compute post-removal reachability, because
 // S_X is defined on it (§3.4) and there is no other way to know whether a
 // package X reaches survives X's own removal; it computes nothing else from
 // it.
@@ -162,8 +178,8 @@ func OwnerSets(in OwnerSetsInput) model.Attribution {
 	out := model.Attribution{
 		Roots:                     make([]model.RootAttribution, 0, len(in.Roots)),
 		Owners:                    owners,
-		OwnershipComplete:         len(ownerless) == 0,
-		OwnerlessExternalPackages: ownerless,
+		Complete:                  len(ownerless) == 0,
+		OwnerlessPackages:         ownerless,
 		UnresolvedLocalBoundaries: unresolvedBoundaries(in, isLocal, isExternal, ownerless),
 	}
 

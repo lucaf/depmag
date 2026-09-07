@@ -140,6 +140,22 @@ type RootAttribution struct {
 // that root's removal through another root rather than through an unresolved
 // `local` boundary (§3.4, §4.8).
 //
+// §8 declares this type, and Complete, OwnerlessPackages and
+// UnresolvedLocalBoundaries are its field names, kept verbatim. Roots and
+// Owners are ADDITIONS: §8's sketch has no place for R_X or for the S_X
+// split, which §3.4 and §4.8 define and which step 6 must produce, and the
+// spec is read-only to an agent. Nothing is renamed and nothing is dropped.
+//
+// Not to be confused with §8.2's OwnershipResult, which carries a Complete
+// and an UnresolvedBoundaries of its own for a SUBJECT of `who`: those are
+// quantified over *unowned paths to that subject*, while these are quantified
+// over *ownerless packages* in the target. The spec spells the difference
+// into the field names - UnresolvedLocalBoundaries here, UnresolvedBoundaries
+// there - and the two sets differ on a real graph: on
+// testdata/localboundary this type's list is empty (nothing is ownerless)
+// while `who corp.example/e` must name example.com/lb/tools (a path to the
+// subject is not root-owned). §8.2's quantity is step 11/12's to compute.
+//
 // What it deliberately does NOT carry is step 8: no L_X, no
 // REACH/LOST/SHARED partition, no module-level affected/fully-removed
 // accounting, and no evaluation of §3.4's target-level identity. Step 6 does
@@ -165,16 +181,20 @@ type Attribution struct {
 	// two spellings of it would let a consumer test the wrong one.
 	Owners map[PackageID][]ModuleID
 
-	// OwnershipComplete is §4.8's `ownership_complete`: true iff every
-	// reachable external package has at least one owner. "Reachable" is
-	// Reachable(T, G) with T the target roots (§3.2) - not "every external
-	// package the collection happens to carry".
-	OwnershipComplete bool
+	// Complete is §8's field of that name and §4.8's `ownership_complete`
+	// JSON key: true iff every reachable external package has at least one
+	// owner, which is §8's own gloss on it. "Reachable" is Reachable(T, G)
+	// with T the target roots (§3.2) - not "every external package the
+	// collection happens to carry".
+	Complete bool
 
-	// OwnerlessExternalPackages are the reachable external packages with an
-	// empty owner set: every path to them leaves F0 through an unresolved
-	// `local` module, so no direct root owns them. Sorted.
-	OwnerlessExternalPackages []PackageID
+	// OwnerlessPackages are the reachable EXTERNAL packages with an empty
+	// owner set: every path to them leaves F0 through an unresolved `local`
+	// module, so no direct root owns them. Sorted. §8's field name; §4.8's
+	// JSON key spells the restriction out as `ownerless_external_packages`,
+	// and it is a restriction, not a widening - a first-party or `local`
+	// package is never a member.
+	OwnerlessPackages []PackageID
 
 	// UnresolvedLocalBoundaries are the `local` modules that lie on those
 	// ownerless paths (§4.8), sorted. A `local` module sitting downstream of
