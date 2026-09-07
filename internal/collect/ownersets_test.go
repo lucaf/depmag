@@ -161,15 +161,15 @@ func TestOwnerSetsLocalBoundaryRetainsWhileAttributionIsComplete(t *testing.T) {
 // No other fixture in this repository separates those two readings, and the
 // reason is structural: the separation needs a SECOND root, since with one
 // root ⋃_{Y≠X} E_Y is empty and both readings agree on ∅. Measured, by
-// collecting every module directory under testdata against `./...`,
-// `./cmd/...` and `.`: five targets produce two or more direct roots -
-// edgeremoval, this one, reentry ./cmd/direct, sharedmodule and sharedowner -
-// and none of the other four has a `local` module anywhere in its graph, so
-// in all four, every surviving path is root-owned under either reading.
-// localboundary - D8's own graph, and the one the acceptance criteria name -
-// has a single root and therefore cannot separate them either; what it
-// separates is rule 3's two-clause guard from the one-clause guard §4.8 had
-// before ADR-0004.
+// collecting every directory under testdata that carries its own `go.mod`
+// against `./...`, `./cmd/...` and `.`: five produce two or more direct roots
+// (via `./...` in every case) - edgeremoval, this one, mixedreading/app,
+// reentry and sharedowner - and none of the other four has a `local` module
+// anywhere in its graph, so in all four, every surviving path is root-owned
+// under either reading. localboundary - D8's own graph, and the one the
+// acceptance criteria name - has a single root and therefore cannot separate
+// them either; what it separates is rule 3's two-clause guard from the
+// one-clause guard §4.8 had before ADR-0004.
 //
 // Derived by hand from the graph above, not computed by any code here, since
 // L_X and the identity are step 8: L_a = {a}, L_b = {b}, and the identity
@@ -432,16 +432,20 @@ func TestOwnerSetsWalkContinuesThroughFirstPartyOutsideF0(t *testing.T) {
 // module, so the MODULE is co-owned while each package has ownership
 // cardinality 1, and §11.4's expected `Y reachable packages: 2 (A reaches 1,
 // B reaches 1)` is not reproducible here. Here one package is reached by
-// both, cardinality 2. §11.4 is now covered, by testdata/sharedmodule (added
-// for §13.1 step 8) and internal/collect/impact_test.go's
+// both, cardinality 2. §11.4's underlying graph fact is now covered, by
+// testdata/sharedmodule (added for §13.1 step 8) and
+// internal/collect/impact_test.go's
 // TestSharedModuleFixtureSplitsOneModuleAcrossTwoRoots, which pins the
 // module-level fact §11.4 states and the per-package owner sets underneath
-// it. Measured, by collecting every module directory under testdata against
-// `./...`, `./cmd/...` and `.`: five targets reach two or more direct roots -
-// edgeremoval, this one, reentry ./cmd/direct, sharedmodule and mixedreading.
-// §11.4's own expectations are `who` output (§6.4, step 11); sharedmodule
-// closes the graph fact underneath them, not that row itself, so it remains
-// step 11/13's to close, not step 6's.
+// it. Measured, by collecting every directory under testdata that carries
+// its own `go.mod` against `./...`, `./cmd/...` and `.`: five reach two or
+// more direct roots (via `./...` in every case) - edgeremoval, this one,
+// mixedreading/app, reentry and sharedmodule - and of those, sharedmodule is
+// the only one where the two roots reach DIFFERENT packages of the same
+// downstream module; here, in sharedowner, both roots reach the very same
+// package. §11.4's own expectations are `who` output (§6.4, step 11), which
+// sharedmodule does not close - only the graph fact underneath it - so that
+// row remains step 11/13's to close, not step 6's.
 //
 // s is reached from both roots' entry edges, so owners(s) has cardinality 2 -
 // and cutting either root leaves s reachable through the other, so s is

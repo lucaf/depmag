@@ -1,6 +1,7 @@
 package reach
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -620,73 +621,83 @@ func TestImpactDistinctExternalCountIsRestrictedToReachablePackages(t *testing.T
 
 // --- Mutation coverage: RootOwnersAfter is sorted ---------------------------
 
-// moduleExt4 is a fourth external module, local to this file: three OTHER
-// roots co-owning one surviving package is what TestImpactRootOwnersAfterIsSorted
-// needs to make a coincidental match against sorted order unlikely on any
-// single call, which is why the test also repeats the call.
-const moduleExt4 = model.ModuleID("example.com/ext4")
+// rootOwnersAfterSortInput builds a graph with k OTHER root modules
+// (example.com/other0 .. example.com/otherK-1), all reaching x2, a package
+// of root module X:
+//
+//	app -> x (module X, root)   app -> other0 (root)  ...  app -> other{k-1} (root)
+//	x -> x2 (module X)          other0 -> x2   ...   other{k-1} -> x2
+//
+// Cutting E_X leaves x2 reachable through every other{i} -> x2 edge: x2 is a
+// package of X, so RootStillReachable(X) is true, and its owners other than
+// X are all k other roots.
+func rootOwnersAfterSortInput(k int) (in OwnerSetsInput, want []model.ModuleID) {
+	edges := map[model.PackageID][]model.PackageID{"x": {"x2"}}
+	moduleOf := map[model.PackageID]model.ModuleID{"app": moduleFP, "x": moduleExt, "x2": moduleExt}
+	ownership := map[model.ModuleID]model.OwnershipClass{moduleFP: model.FirstParty, moduleExt: model.External}
+	appEdges := []model.PackageID{"x"}
+	roots := []model.DirectRoot{{Module: moduleExt, EntryEdges: []model.Edge{entry("app", "x")}}}
+	for i := 0; i < k; i++ {
+		pkg := model.PackageID(fmt.Sprintf("other%d", i))
+		mod := model.ModuleID(fmt.Sprintf("example.com/other%d", i))
+		appEdges = append(appEdges, pkg)
+		edges[pkg] = []model.PackageID{"x2"}
+		moduleOf[pkg] = mod
+		ownership[mod] = model.External
+		roots = append(roots, model.DirectRoot{Module: mod, EntryEdges: []model.Edge{entry("app", pkg)}})
+		want = append(want, mod)
+	}
+	edges["app"] = appEdges
+	in = OwnerSetsInput{
+		F0:        map[model.PackageID]bool{"app": true},
+		Edges:     edges,
+		ModuleOf:  moduleOf,
+		Ownership: ownership,
+		Roots:     roots,
+		Seeds:     []model.PackageID{"app"},
+	}
+	return in, want
+}
 
 // TestImpactRootOwnersAfterIsSorted closes a surviving mutation: deleting
 // model.SortIDs(ownersAfterList) survives the whole suite, because
 // ownersAfterList is built by ranging over a map (ownersAfter), whose
-// iteration order Go randomises per call, and no fixture or prior constructed
-// test produces a RootOwnersAfter with more than one element - so the
+// iteration order Go randomises, and no fixture or prior constructed test
+// produces a RootOwnersAfter with more than one element - so the
 // nondeterminism was never exercised. Same "contract pinned by luck" class
 // internal/reach/owners.go:246-252 documents.
 //
-//	app -> x (module X, root)   app -> y (module Y, root)
-//	app -> z (module Z, root)   app -> w (module W, root)
-//	x -> x2 (module X)          y -> x2   z -> x2   w -> x2
+// Go's small-map iteration does not pick uniformly among the k! permutations
+// of k keys: for a map with at most 8 entries in one group it picks a
+// uniformly random START SLOT among 8 and walks cyclically, so only the k
+// cyclic rotations of the insertion order ever occur - and ownersAfter's
+// pre-mutation insertion order is already sorted, because it is built by
+// ranging over in.Attribution.Owners[p], which
+// internal/reach/owners.go:158-159 sorts. One of the k rotations (the
+// identity rotation) reproduces the sorted order, so the single-call
+// coincidence rate is not 1/k! but (9-k)/8.
 //
-// Cutting E_X leaves x2 reachable through y, z and w: x2 is a package of X,
-// so RootStillReachable(X) is true, and its owners other than X are Y, Z and
-// W, all surviving roots, declared in reverse module order in Roots below so
-// that nothing here coincidentally matches sorted order by construction.
-//
-// A single call has only a 1-in-6 chance of a map iteration order that
-// happens to land on the sorted permutation of three elements, so the test
-// calls Impact repeatedly on a fresh copy of the same input: the correct,
-// sorted implementation is deterministic and passes every time, while the
-// mutant fails with overwhelming probability across the run rather than only
-// sometimes.
+// Measured with a throwaway probe that called this function (with the
+// mutation applied by hand) 20000 times per k, go1.26.3 darwin/arm64:
+// k=2 -> 0.8753, k=3 -> 0.7534, k=4 -> 0.6231, k=5 -> 0.4957, k=6 -> 0.3700 -
+// matching (9-k)/8 (0.875, 0.75, 0.625, 0.5, 0.375) within sampling noise. A
+// single call is therefore NOT unlikely to coincidentally match sorted
+// order, at any k measured here; what makes the margin negligible is
+// compounding many independent calls. At k=6 the measured per-call rate is
+// close to 3/8, and 40 independent calls give a margin of (3/8)^40 ≈ 9.1e-18
+// (arithmetic on the measured rate, not a further measurement - 10^17 trials
+// is not a runnable probe). k=6 with 40 calls was chosen over k=3 with ~100
+// calls (margin (3/4)^100 ≈ 3.2e-13, about 4700x weaker) because it is the
+// cheaper way to reach a negligible margin: six extra root declarations
+// rather than 60 more calls.
 func TestImpactRootOwnersAfterIsSorted(t *testing.T) {
-	newInput := func() OwnerSetsInput {
-		return OwnerSetsInput{
-			F0: map[model.PackageID]bool{"app": true},
-			Edges: map[model.PackageID][]model.PackageID{
-				"app": {"x", "y", "z", "w"},
-				"x":   {"x2"},
-				"y":   {"x2"},
-				"z":   {"x2"},
-				"w":   {"x2"},
-			},
-			ModuleOf: map[model.PackageID]model.ModuleID{
-				"app": moduleFP,
-				"x":   moduleExt, "x2": moduleExt,
-				"y": moduleExt2,
-				"z": moduleExt3,
-				"w": moduleExt4,
-			},
-			Ownership: map[model.ModuleID]model.OwnershipClass{
-				moduleFP: model.FirstParty, moduleExt: model.External,
-				moduleExt2: model.External, moduleExt3: model.External, moduleExt4: model.External,
-			},
-			Roots: []model.DirectRoot{
-				{Module: moduleExt4, EntryEdges: []model.Edge{entry("app", "w")}},
-				{Module: moduleExt3, EntryEdges: []model.Edge{entry("app", "z")}},
-				{Module: moduleExt2, EntryEdges: []model.Edge{entry("app", "y")}},
-				{Module: moduleExt, EntryEdges: []model.Edge{entry("app", "x")}},
-			},
-			Seeds: []model.PackageID{"app"},
-		}
-	}
-	want := []model.ModuleID{moduleExt2, moduleExt3, moduleExt4}
+	in, want := rootOwnersAfterSortInput(6)
 
 	for i := 0; i < 40; i++ {
-		got, _ := impactOf(t, newInput())
+		got, _ := impactOf(t, in)
 		x := impactRootOf(t, got, moduleExt)
 		if !x.RootStillReachable {
-			t.Fatal("RootStillReachable = false for X, want true: x2 survives through y, z and w")
+			t.Fatal("RootStillReachable = false for X, want true: x2 survives through every other{i}")
 		}
 		if !slices.Equal(x.RootOwnersAfter, want) {
 			t.Fatalf("RootOwnersAfter(X) = %v, want %v (sorted) on call %d", x.RootOwnersAfter, want, i)

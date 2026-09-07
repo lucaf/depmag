@@ -94,9 +94,10 @@ unresolved local" (an artefact of incomplete ownership). `RootStillReachable`
 and `RootOwnersAfter` are that split, already present here rather than needing
 new plumbing at the corpus step: `RootStillReachable` true with a non-empty
 `RootOwnersAfter` is the first cause, and `RootStillReachable` true with an
-empty `RootOwnersAfter` is the second, per `TestImpactRootOwnersAfterIsEmptyOverALocalBoundary`.
-§14.1 does not change this step's design; it is the reason this pair, and not
-some other reading of §3.3, is what a later validation step will need.
+empty `RootOwnersAfter` is the second, per
+`TestImpactRootOwnersAfterIsEmptyOverALocalBoundary`. §14.1 does not change
+this step's design; it is the reason this pair, and not some other reading of
+§3.3, is what a later validation step will need.
 
 **Two assertions, not one wearing two names.** §3.4's partition is checked by
 membership, per `GOVERNANCE.md`'s "Counts may summarize sets but never
@@ -251,9 +252,19 @@ input carrying an external package unreachable from Seeds separates them);
 and `model.SortIDs(ownersAfterList)` deleted (caught by
 `TestImpactRootOwnersAfterIsSorted`, added on review - no fixture or prior
 constructed test produced a `RootOwnersAfter` with more than one element, so
-`ownersAfter`'s map-iteration order was never exercised; the test calls
-`Impact` 40 times on the same input because a single call has only a 1-in-6
-chance of a coincidentally-sorted iteration order for three elements).
+`ownersAfter`'s map-iteration order was never exercised). That map's
+iteration order is not uniform over the k! permutations of k keys: Go's
+small-map iteration picks a uniformly random start slot among 8 and walks
+cyclically, so only k cyclic rotations of the (already-sorted, per
+`internal/reach/owners.go:158-159`) insertion order ever occur, and the
+identity rotation reproduces sorted order at a measured rate of `(9-k)/8` for
+k keys - not a rare coincidence. Measured with a throwaway probe (20000 calls
+per k, go1.26.3 darwin/arm64): 0.8753, 0.7534, 0.6231, 0.4957, 0.3700 for
+k = 2..6, matching `(9-k)/8` within sampling noise. The test uses k = 6 other
+owners and 40 independent calls, giving a margin of `(3/8)^40 ≈ 9.1e-18`
+(arithmetic on the measured rate) - chosen over k = 3 with roughly 100 calls
+(margin `(3/4)^100 ≈ 3.2e-13`, about 4700x weaker) as the cheaper route to a
+negligible margin.
 
 ## Verification
 
@@ -291,9 +302,10 @@ defect here: step 8 consumes step 6's output directly.
    fixture and the code that would make it assert anything land together.
    `sharedmodule` already produces the module-level shape underneath it —
    `impact(A)` loses `Y/p1`, and module `Y` is not fully removed because
-   `Y/p2` survives, owned by `B` (not by `A`: `TestSharedModuleFixtureSplitsOneModuleAcrossTwoRoots`
-   asserts `S_A` is empty, so this is §3.5's module-level fact, not a claim
-   about `A`'s `S_X`) — and pins it at package level only.
+   `Y/p2` survives, owned by `B` (not by `A`:
+   `TestSharedModuleFixtureSplitsOneModuleAcrossTwoRoots` asserts `S_A` is
+   empty, so this is §3.5's module-level fact, not a claim about `A`'s
+   `S_X`) — and pins it at package level only.
 2. **`ImpactResult` hands out live slices**, and `EntryEdgesRemoved`,
    `ReachablePackages`, `RetainedByRoot` and `RetainedViaLocal` alias the
    `DirectRoot` and `RootAttribution` values they came from. Same pre-existing
@@ -326,3 +338,15 @@ defect here: step 8 consumes step 6's output directly.
    be `O(|after|)` once. Not measured as a problem on any fixture, and §12's
    complexity budget is written on the graph traversals rather than on this;
    named so it is a decision rather than an oversight.
+7. **Five mutants remain unpinned in `internal/reach/impact.go`, confirmed
+   still open by review and recorded rather than attempted this round:**
+   (A) reversing `results` before `return` (`impact.go:233`); (B) reversing
+   `identity.RootsRetainingViaLocal` (`impact.go:205`) - the structural twin
+   of the `RootOwnersAfter` sort gap this round closed, since no test here
+   produces a multi-element value either, confirmed by instrumenting `Impact`
+   to panic on `len > 1` and running the whole suite; (C) collapsing the "no
+   entry edges for attributed root" guard (`impact.go:129-135`); (D) deleting
+   the `S_X ⊆ R_X` branch of `AssertPartition` (`model.go:363-366`); (E)
+   discarding `reach.Impact`'s error in `collect.go:474-484`. Left for a
+   future round rather than closed alongside this one's two, to keep that
+   round's diff reviewable on its own.
