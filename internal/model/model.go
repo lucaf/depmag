@@ -145,16 +145,25 @@ type RootAttribution struct {
 // UnresolvedLocalBoundaries are its field names, kept verbatim. Roots and
 // Owners are ADDITIONS to that sketch, not renamings of anything in it.
 //
-// Owners is §4.8's owners(p), which §8 gives no type of its own. Roots
-// carries the per-root sets, and those are §8.1's: ImpactResult declares
-// ReachablePackages (R_X), RetainedByRoot (S_X^root) and RetainedViaLocal
-// (S_X^local) beside LostPackages, the module accounting and
-// RootStillReachable, which are step 8's and are absent here.
+// Owners is §4.8's owners(p) as a map over the whole target. §8 declares no
+// type for that map; §8.2 does declare an Owners field and an OwnerResult,
+// but at SUBJECT scope, for one `who` query, which is a different thing.
+//
+// Roots carries the per-root sets. Three of RootAttribution's four fields are
+// §8.1's under §8.1's own names - ReachablePackages (R_X), RetainedByRoot
+// (S_X^root), RetainedViaLocal (S_X^local). The fourth, Module, is NOT:
+// §8.1's ImpactResult spells that field Root, and this type takes §8's
+// DirectRoot.Module instead, because it is the same identifier §2.6's entry
+// edges are grouped by. Said here rather than left to be noticed, which is
+// the failure two rounds of review have already caught on this type.
+//
+// §8.1 also declares LostPackages, EntryEdgesRemoved, the module accounting,
+// RootStillReachable and RootOwnersAfter. All are step 8's and none is here.
 // RootAttribution is therefore the part of §8.1's per-root record that step 6
-// can fill, under §8.1's names, and §8.1's opening rule - "One source of
-// truth per fact. Views are derived, never stored in parallel" - says what
-// step 8 must then do with it: build ImpactResult FROM these, never recompute
-// R_X or the split alongside them.
+// can fill, and §8.1's opening rule - "One source of truth per fact. Views
+// are derived, never stored in parallel" - says what step 8 must then do with
+// it: build ImpactResult FROM these, never recompute R_X or the split
+// alongside them.
 //
 // Not to be confused with §8.2's OwnershipResult, which carries a Complete
 // and an UnresolvedBoundaries of its own for a SUBJECT of `who`: those are

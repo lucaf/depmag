@@ -556,46 +556,59 @@ func TestOwnerSetsBoundaryWalkStopsAtF0(t *testing.T) {
 	}
 }
 
-// TestOwnerSetsBoundaryWalksEveryHeadOfAModule: ONE `local` module with TWO
-// packages on F0's frontier, only the second of which reaches an ownerless
-// package.
+// TestOwnerSetsBoundaryWalksEveryHeadOfAModule: two `local` modules, each
+// with TWO packages on F0's frontier, mirrored so that the head which reaches
+// an ownerless package is the FIRST for one module and the LAST for the
+// other.
 //
-//	F0 = {app}    app -> l1, app -> l2   (l1 and l2 both in module L)
-//	l1 -> (nothing)                       l2 -> e (external, ownerless)
+//	F0 = {app}    app -> l1, l2, m1, m2   (l1,l2 ∈ L;  m1,m2 ∈ M)
+//	l1 -> e1 (external, ownerless)   l2 -> (nothing)
+//	m1 -> (nothing)                  m2 -> e2 (external, ownerless)
 //
 // §4.8 names the MODULE as the boundary, so every crossing into it has to be
-// walked. Keeping one head per module - the shape an accumulation written as
-// an assignment rather than an append takes - drops l2 here and reports no
-// boundary at all, which is an unresolved local boundary silently lost, in
-// the under-reporting direction §4.1 calls the defect direction.
+// walked, and both L and M are unresolved boundaries here.
 //
-// Both reviews of the previous commit found this condition unpinned. The two
-// boundary tests added there each use two DISTINCT `local` modules with one
-// head apiece, so neither exercises the grouping. The two heads here share
-// one tail deliberately: they are then ordered by Edges[app], a slice, so a
-// keep-the-first mutant drops l2 on every run rather than on the runs where
-// F0's map iteration happens to visit the wrong tail first.
+// The mirroring is the point. An accumulation that keeps ONE head per module
+// is wrong in either shape it can take, and each shape is wrong on a
+// different half of this graph: written as an assignment it keeps the LAST
+// head and loses L; written with a first-wins guard it keeps the first and
+// loses M. Either way an unresolved local boundary is silently dropped, which
+// is §4.1's defect direction.
+//
+// An earlier version of this test had only the first-wins half and a comment
+// naming the assignment shape - which it did not catch, because on that graph
+// the assignment happened to keep the head that mattered. Round-3 review
+// measured that; the test now fails on both shapes, every run. The heads
+// share one F0 tail, so they are ordered by Edges[app], a slice, rather than
+// by F0's map iteration.
 func TestOwnerSetsBoundaryWalksEveryHeadOfAModule(t *testing.T) {
+	const moduleLoc2 = model.ModuleID("example.com/local2")
 	in := OwnerSetsInput{
 		F0: map[model.PackageID]bool{"app": true},
 		Edges: map[model.PackageID][]model.PackageID{
-			"app": {"l1", "l2"},
-			"l2":  {"e"},
+			"app": {"l1", "l2", "m1", "m2"},
+			"l1":  {"e1"},
+			"m2":  {"e2"},
 		},
 		ModuleOf: map[model.PackageID]model.ModuleID{
-			"app": moduleFP, "l1": moduleLoc, "l2": moduleLoc, "e": moduleExt,
+			"app": moduleFP,
+			"l1":  moduleLoc, "l2": moduleLoc,
+			"m1": moduleLoc2, "m2": moduleLoc2,
+			"e1": moduleExt, "e2": moduleExt2,
 		},
 		Ownership: map[model.ModuleID]model.OwnershipClass{
-			moduleFP: model.FirstParty, moduleLoc: model.Local, moduleExt: model.External,
+			moduleFP:  model.FirstParty,
+			moduleLoc: model.Local, moduleLoc2: model.Local,
+			moduleExt: model.External, moduleExt2: model.External,
 		},
 		Seeds: []model.PackageID{"app"},
 	}
 	got := ownerSetsWithTimeout(t, in)
 
-	assertPackages(t, "ownerless", got.OwnerlessPackages, []model.PackageID{"e"})
-	if !slices.Equal(got.UnresolvedLocalBoundaries, []model.ModuleID{moduleLoc}) {
-		t.Errorf("UnresolvedLocalBoundaries = %v, want [%s]: l2 is a second frontier head of the same module",
-			got.UnresolvedLocalBoundaries, moduleLoc)
+	assertPackages(t, "ownerless", got.OwnerlessPackages, []model.PackageID{"e1", "e2"})
+	if want := []model.ModuleID{moduleLoc, moduleLoc2}; !slices.Equal(got.UnresolvedLocalBoundaries, want) {
+		t.Errorf("UnresolvedLocalBoundaries = %v, want %v: every frontier head of a module must be walked",
+			got.UnresolvedLocalBoundaries, want)
 	}
 }
 
@@ -606,13 +619,18 @@ func TestOwnerSetsBoundaryWalksEveryHeadOfAModule(t *testing.T) {
 // and canonical output (§8) cannot depend on Go's map iteration order -
 // unresolvedBoundaries accumulates into a map keyed by module, so without the
 // sort the order is an accident. Review measured that no test produced two
-// boundaries at once, so the "Sorted." contract on
+// boundaries at once - by instrumenting the function to panic on a second
+// one - so the "sorted" contract on
 // model.Attribution.UnresolvedLocalBoundaries rested on nothing.
 //
-// A reversed comparator fails this every run. A DELETED sort fails it on the
-// runs where map iteration does not happen to emerge in order, which for
-// three keys is most of them but not all: `go test -count=N` is what makes
-// that near-certain, and no probability is claimed here.
+// A reversed comparator fails this every run, and so does a DELETED sort:
+// review measured 1000 runs of 1000. The reason it is not probabilistic here
+// is specific to this input and not a general property - the three modules
+// enter the accumulating map in Edges[app] order (lc, lb, la), Go's
+// small-map iteration yields only rotations of that insertion order, and
+// none of the three rotations is sorted. An earlier version of this comment
+// said a deleted sort would be caught "most of the time but not all", which
+// is the clause the measurement contradicts.
 func TestOwnerSetsBoundaryOrderIsSorted(t *testing.T) {
 	const (
 		locA = model.ModuleID("example.com/a-local")
@@ -752,6 +770,13 @@ func TestOwnerSetsSeedsAreTargetRootsNotF0Members(t *testing.T) {
 	assertPackages(t, "ownerless", got.OwnerlessPackages, []model.PackageID{"e"})
 	if got.Complete {
 		t.Error("Complete = true, want false")
+	}
+	// Asserted because owners.go cites this input as the second of the two on
+	// which "the boundary list is empty" does NOT imply "attribution is
+	// complete": there is no crossing out of F0 on the path to e, so there is
+	// no last crossing to name, and the list is empty while Complete is false.
+	if len(got.UnresolvedLocalBoundaries) != 0 {
+		t.Errorf("UnresolvedLocalBoundaries = %v, want none", got.UnresolvedLocalBoundaries)
 	}
 }
 

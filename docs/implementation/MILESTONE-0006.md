@@ -51,11 +51,13 @@ by `T` = the target's matched packages (rule 4).
 - `internal/model/model.go` — `Attribution` and `RootAttribution`.
   `Attribution` is §8's declared type, and `Complete`, `OwnerlessPackages` and
   `UnresolvedLocalBoundaries` are §8's field names verbatim. `Roots` and
-  `Owners` are additions to *that* sketch. `RootAttribution`'s three fields
-  are §8.1's, under §8.1's names — `ReachablePackages` (`R_X`),
-  `RetainedByRoot`, `RetainedViaLocal` — beside which §8.1 also declares
-  `LostPackages`, the module accounting and `RootStillReachable`, all step 8's
-  and all absent here. §8.1's opening rule, *"One source of truth per fact.
+  `Owners` are additions to *that* sketch. Three of `RootAttribution`'s four
+  fields are §8.1's under §8.1's names — `ReachablePackages` (`R_X`),
+  `RetainedByRoot`, `RetainedViaLocal`; the fourth, `Module`, is §8's
+  `DirectRoot.Module`, where §8.1 spells the same field `Root`. §8.1 also
+  declares `LostPackages`, `EntryEdgesRemoved`, the module accounting,
+  `RootStillReachable` and `RootOwnersAfter`, all step 8's and all absent
+  here. §8.1's opening rule, *"One source of truth per fact.
   Views are derived, never stored in parallel"*, is then binding on step 8: it
   must build `ImpactResult` from these rather than recompute `R_X` beside
   them. Code review caught an earlier draft that renamed two of §8's fields
@@ -91,10 +93,14 @@ not this target's surface.
 reported wherever it is non-empty; the unresolved-boundary list contains only
 the `local` modules lying on *ownerless* paths (§4.8's own words). On
 `localboundary` the first is non-empty and the second is empty, and §4.8's
-Rules say exactly that: the two conditions are related but distinct. Under
-inputs where every module carries one of §2.3's three classes, the boundary
-list is empty exactly when attribution is complete; `owners.go` states that
-relation and the one premise it needs.
+Rules say exactly that: the two conditions are related but distinct. The
+boundary list is empty whenever attribution is complete; the converse does
+**not** hold, and `owners.go` says so and names the two inputs that break it.
+An earlier draft of this paragraph asserted the biconditional under a §2.3
+exhaustiveness premise, which round-2 review measured false and round-3
+review found still standing here after the code comment had been corrected —
+a repair that fixed one copy of a false statement and left another in the
+record describing the repair.
 
 **The result is not emitted.** §8 gives none of these quantities an emission
 rule, and §4.8's JSON block is a report shape for a command that does not
@@ -130,7 +136,18 @@ silently, in the under-reporting direction),
 `TestOwnerSetsBoundaryOrderIsSorted` (no test had ever produced two
 boundaries, so the "Sorted." contract rested on nothing), and
 `TestOwnerSetsAfterIsSeededFromTargetRoots` (the `before` half of ADR-0004
-rule 4 was pinned, the `after` half was not). `internal/collect/ownersets_test.go` pins
+rule 4 was pinned, the `after` half was not).
+
+A third round found that the first of those three pinned its condition in one
+direction only: an accumulation keeping one head per module is wrong whether
+it keeps the first or the last, and the test's graph caught only the first
+while its comment named the second. Its graph now mirrors two `local` modules,
+so the head that reaches an ownerless package is first for one and last for
+the other, and both shapes fail. The same round found the `S_X` split's own
+sort pinned by luck rather than by construction — measured at 267 failures in
+300 runs — so the split is now built by walking the already-sorted `R_X` list
+instead of the map, which orders both halves by construction and leaves no
+sort to pin. `internal/collect/ownersets_test.go` pins
 the same function over real `go list` graphs.
 
 Five new fixtures. Every set below was measured on the fixture, not derived
@@ -246,6 +263,16 @@ that the sentence sits in a rejection rationale, while the ADR's own
 *Implementation notes* say the `S_X^local` condition needs a **new** field,
 and its *Specification impact* leaves §4.8's boundary sentence untouched.
 
+The strongest text on the other side, which neither review cited and which
+belongs here so the owner is not reading only one direction, is §4.8's *"too
+narrow"* paragraph: *"a package may be reachable both through a root and
+through `F0 -> L -> E`. It has an owner, yet a path exists that no root
+controls."* That is `localboundary` exactly. It argues against a completeness
+condition written on `local` imports, and §4.8 answers it with the `S_X^local`
+split rather than with the boundary list — which is what this step computes
+and reports — but a reader could take it as describing what "unresolved" is
+meant to cover.
+
 That agreement is not a resolution. A contested finding is the owner's to
 resolve, and it stays open until then. What turns on it: if the other reading
 is correct, `UnresolvedLocalBoundaries` must also name the `local` modules on
@@ -342,8 +369,10 @@ earlier claim that inventing it now would be guessing was wrong.
 10. **The new `R_X`-empty guard joins `opt.Patterns` into its diagnostic**,
     the same D1-class shape MILESTONE-0004 follow-up 9 already records as open
     for the `F0` guard beside it. Both guards are unreachable today, for
-    different reasons — the `F0` one by §4.3's default order, this one by
-    §2.6's external head — so what they share is the diagnostic's shape, not
+    different reasons — the `F0` one by three invariants `collect.go` names
+    jointly (§4.3.1's rejection of an all-moduleless target, §4.3's
+    target-first default order, and `FindingTargetOwningExternal`), this one
+    by §2.6's external head — so what they share is the diagnostic's shape, not
     their unreachability. Recorded because this change extends the pattern
     rather than introducing it.
 11. **No owner-set assertion runs under `--tests=include|only`.** `R_X`,
@@ -366,7 +395,15 @@ tries. `git log` on this branch is the authority for the full set.
 
 An earlier draft of this paragraph claimed MILESTONE-0004 and MILESTONE-0005
 each omit only their own recording SHA. Both reviews measured it false —
-MILESTONE-0004's list names two commits of the eight that wrote it and
-*includes* its own, marked "(this record)"; MILESTONE-0005's omits two — and
-it was D11 instance 3's own class of claim, committed in the change that
-records D11 instance 3. Deleted rather than restated more carefully.
+MILESTONE-0004's list names two commits, of which only one (`b040c1f`) is
+among the eight that wrote the file, and it *includes* that one, marked "(this
+record)"; the other (`88aa93d`) is the implementation commit and touched no
+part of the record. MILESTONE-0005's list omits two of the ten that wrote it —
+and
+it was D11 instance 3's own class of claim. Precisely: the quoted draft was
+written at `7efdbe3`, while D11 instance 3 was recorded at `0aef2f0` — whose
+own `Commits` paragraph carried a claim of the same class ("per the convention
+MILESTONE-0004 and MILESTONE-0005 both follow, a commit does not state its own
+hash", false of MILESTONE-0004's present list). So the class was committed
+both in the change that records instance 3 and in the change that repairs
+four other instances of it. Deleted rather than restated more carefully.

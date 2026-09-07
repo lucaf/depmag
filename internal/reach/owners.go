@@ -192,8 +192,19 @@ func OwnerSets(in OwnerSetsInput) model.Attribution {
 		// different and much stronger counterfactual (§3.2's worked case).
 		after := reachableFrom(in.Seeds, in.Edges, edgeSet(r.EntryEdges))
 
+		// One ordered source for all three sets: R_X sorted once, and the
+		// split walked over that list rather than over the map. The two
+		// halves are then sorted BY CONSTRUCTION, which is why no sort call
+		// follows them. Building them from `range rx` and sorting afterwards
+		// gives the same answer, but its sort is a knob whose removal a test
+		// can only catch on the runs where map iteration happens to come out
+		// unsorted - measured by review at 267 failures in 300 runs, i.e. a
+		// contract pinned by luck. Deriving the order instead of restoring it
+		// leaves nothing to pin.
+		reached := sortedKeys(rx)
+
 		var byRoot, viaLocal []model.PackageID
-		for p := range rx {
+		for _, p := range reached {
 			if !after[p] {
 				continue // lost with X; step 8's L_X, not step 6's business
 			}
@@ -203,12 +214,10 @@ func OwnerSets(in OwnerSetsInput) model.Attribution {
 				viaLocal = append(viaLocal, p)
 			}
 		}
-		model.SortIDs(byRoot)
-		model.SortIDs(viaLocal)
 
 		out.Roots = append(out.Roots, model.RootAttribution{
 			Module:            r.Module,
-			ReachablePackages: sortedKeys(rx),
+			ReachablePackages: reached,
 			RetainedByRoot:    byRoot,
 			RetainedViaLocal:  viaLocal,
 		})
@@ -363,7 +372,9 @@ func reachableFrom(
 // give a real path. Sound and complete, not merely sufficient.
 //
 // One direction relates this list to Complete, and only one. When attribution
-// is complete the list is empty, by the early return below.
+// is complete the list is empty - the early return below makes that immediate,
+// and it holds without it too, since the loop that appends ranges over the
+// ownerless packages.
 //
 // The CONVERSE IS FALSE, and no caller may read an empty list as "attribution
 // is complete". The argument for it would run: if p is ownerless, the last
@@ -372,8 +383,11 @@ func reachableFrom(
 // member is itself in F0 by §2.4, contradicting the choice of the LAST
 // crossing) and not moduleless (stdlib imports only stdlib and reaches no
 // external package; command-line-arguments is imported by nothing) - so it is
-// `local`, and its module is listed here. Two inputs break it, both by
-// denying the argument a premise it never states:
+// `local`, and its module is listed here. At least two inputs break it, both
+// by denying the argument a premise it never states - and the others that do
+// are inputs violating a precondition this type states (a ModuleOf-absent
+// package that is neither stdlib nor command-line-arguments; an F0 not closed
+// under §2.4):
 //
 //   - a module in ModuleOf but absent from Ownership is none of §2.3's three
 //     classes, so a package behind one is ownerless with no boundary listed
