@@ -49,7 +49,7 @@ establishes - redaction makes the two lines identical *by construction*, so
 without this note a reader cannot tell the echo from the redaction. The
 `Match` measurement below needs no such note for a narrower reason: the
 difference it exhibits, `/x/..` present on one side and absent on the other,
-lies outside the redacted prefix, which redaction leaves intact.)
+lies outside the redacted prefix, in the part redaction leaves intact.)
 
 The pattern is echoed verbatim into the canonical output. §9.4 is about
 `Dir`, `Root`, `GoMod` and `Replace.Dir` — the fields `go list` emits — and the
@@ -487,6 +487,90 @@ all, are process questions for the owner, not a product fix. Recorded here
 rather than answered, per this file's own stated purpose. The one thing
 instance 3 does settle is that "state the figure more carefully" has already
 been tried, five times, in the document that recommends against stating it.
+
+### D12 — Concurrent reviewers share the author's candidate worktree, so the candidate's own `make check` is not a quiet-tree measurement
+
+A governance-suite defect rather than a product one, recorded here for the
+reason D4, D5 and D10 give: this file is what "filed separately" is allowed to
+mean.
+
+**The shape.** A governed candidate session runs in a linked worktree, and a
+subagent it dispatches runs in that same working directory — there is one tree,
+not one per agent. Every review role is declared with `Bash`:
+`.claude/agents/code-reviewer.md`, `semantic-reviewer.md`,
+`fixture-reviewer.md` and `corpus-analyst.md` each declare
+`tools: Read, Grep, Glob, Bash`, and `implementer.md` declares no `tools` key
+at all and therefore carries the full set. That is deliberate rather than an
+oversight: `ai-governance/roles/code-reviewer.md` requires every blocking
+finding to "include a minimal reproduction or counterexample when practical",
+which is what puts a build, a `go test` run or a scratch fixture in a
+reviewer's hands instead of leaving the finding hypothetical. D11's instance 1
+records exactly such an artefact — "a scratch fixture built directly against
+`Collect` during a subsequent review" — and it is what found a real defect.
+
+So while the author runs `make check` to satisfy `GOVERNANCE.md`'s
+*Verification* criterion, a concurrently dispatched reviewer may be compiling,
+testing or writing files in the same tree. The author's tree is not quiet, and
+nothing tells the author that it is not.
+
+**Measured this week:** a reported `make check: OK` was contaminated that way
+and had to be retaken on a quiet tree with no reviewer running. Recorded as
+observed in the session where it happened, and reported by the owner; the
+transcripts that carry it are review transcripts, which `GOVERNANCE.md` keeps
+out of the repository, so no reproduction is taken here and none is claimed.
+The structural facts in the paragraphs above and below are checked against the
+files named, and are separable from that one observation.
+
+**What is NOT at risk, and it is the larger half.**
+
+- *Nothing accepted.* `accept.sh` does not trust the candidate worktree's
+  verdict at all. It creates a pristine detached worktree of the exact approved
+  tip and runs `make check` there
+  (`git worktree add --detach "$VERIFY_WT" "$TIP"`, then
+  `make -C "$VERIFY_WT" check`), for the reason its own comment gives:
+  "ignored or stale artifacts in the candidate worktree cannot influence the
+  verdict". The figure that gates `main` is therefore taken on a tree no
+  reviewer can reach.
+- *No silent acceptance of a reviewer's stray file.* Before that, the gate
+  walks `git worktree list --porcelain` and, for every worktree that is this
+  candidate by branch or by HEAD, refuses on a non-empty
+  `git status --porcelain`: "candidate worktree ... has uncommitted changes not
+  contained in the approved tip". An untracked reviewer artefact left in the
+  tree fails the gate loudly. (`git status --porcelain` does not list ignored
+  files; those are covered instead by the pristine-worktree verification
+  above.)
+
+**What IS unreliable.**
+
+- *The candidate's own mid-flight signal.* `GOVERNANCE.md` states "`make check`
+  passes from a clean candidate" as a completion criterion, and the author is
+  the only party who observes it at that moment. The gate re-establishes it
+  later on a tree of its own, which is why the damage is bounded — but between
+  those two points the author is reporting a measurement taken on a tree shared
+  with processes the author does not control, and reporting it as evidence.
+- *`git add -A` sweeping a reviewer's file into the commit.* This one is not
+  caught by the dirty-worktree check above, because once the file is committed
+  it *is* contained in the approved tip. It would have to be caught by reading
+  the diff.
+
+**Severity.** No product behaviour is affected, and nothing that reached `main`
+is in question. What is affected is a governance signal that reads as evidence
+and is not — the same family as D4 (a case that passes without exercising the
+property in its heading), D5 (a boundary declared without a mechanism) and D10
+(a review whose result cannot be told apart from one that never ran). D12 is
+the author-side instance: the author's own verification, which the contract
+does rely on, is measured on a tree the contract also invites other agents to
+write to.
+
+**No fix proposed here, deliberately.** Whether reviewers should be dispatched
+into their own worktrees, denied `Bash`, serialised against the author's
+verification, or simply required to state what they ran, is a governance
+question. `GOVERNANCE.md`'s *Governance changes* section puts those outside an
+ordinary candidate session and requires a statement of the realistic failure
+prevented and the lines it costs, proof that no existing native mechanism
+already solves it, conformance tests on every supported client adapter, a fresh
+neutral governance review, and explicit owner acceptance. None of that is done
+here, and a defect record carries the question rather than answering it.
 
 ## Fixed
 

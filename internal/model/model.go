@@ -321,7 +321,7 @@ func (r ImpactResult) SharedPackages() []PackageID {
 	return out
 }
 
-// AssertPartition is §3.4's REACH = LOST + SHARED, checked as the SET identity
+// AssertPartition is §3.4's REACH = LOST + SHARED, checked as the SET partition
 // §3.4 defines it to be:
 //
 //	R_X = L_X ∪ S_X    and    L_X ∩ S_X = ∅
@@ -352,22 +352,24 @@ func (r ImpactResult) SharedPackages() []PackageID {
 // present pipeline it is true BY CONSTRUCTION and cannot fire: owners.go
 // (internal/reach/owners.go:253-271) builds both halves of S_X by walking
 // reachedList, which is the sorted keys of R_X itself, and stores that same
-// list as ReachablePackages; impact.go (internal/reach/impact.go:189,191-192 -
-// line 190 is LostPackages, the one field not carried through) carries all
-// three through into ImpactResult unchanged. So it is not load-bearing today,
-// and must not be read as if it were. Its value is as a cross-layer agreement
-// check on a producer of an ImpactResult that does not derive S_X from R_X -
-// and that producer need not be a later one. Impact copies the caller-supplied
-// ImpactInput.Attribution rather than deriving S_X from R_X, so the branch is
-// already an input-contract check on any in-module caller that supplies a
-// hand-built Attribution; "the present pipeline" above scopes out only
-// collect.go, today's single production caller. AssertCountIdentity's comment
-// below and internal/collect/collect.go:463-465 are where this repository
-// states that such a producer is held to these assertions - "any future
-// producer of an ImpactResult is held to it, not only the one in
-// internal/reach" is written on that method, not on this one - and
-// MILESTONE-0007's "The assertions are exported methods" note makes the point
-// for both.
+// list as ReachablePackages; impact.go carries all three through into
+// ImpactResult unchanged (internal/reach/impact.go:189,191-192 - line 190 is
+// LostPackages, the one field IN THAT SPAN not carried through; the claim is
+// exact only within it, since EntryEdgesRemoved comes from step 7's DirectRoot
+// and RootStillReachable and RootOwnersAfter are measured by step 8 itself).
+// So it is not load-bearing today, and must not be read as if it were. Its
+// value is as a cross-layer agreement check on a producer of an ImpactResult
+// that does not derive S_X from R_X - and that producer need not be a later
+// one. Impact copies the caller-supplied ImpactInput.Attribution rather than
+// deriving S_X from R_X, so the branch is already an input-contract check on
+// any in-module caller that supplies a hand-built Attribution; "the present
+// pipeline" above scopes out only collect.go, today's single production
+// caller. AssertCountIdentity's comment below and
+// internal/collect/collect.go:463-465 are where this repository states that
+// such a producer is held to these assertions - "any future producer of an
+// ImpactResult is held to it, not only the one in internal/reach" is written
+// on that method, not on this one - and MILESTONE-0007's "The assertions are
+// exported methods" note makes the point for both.
 //
 // The remaining two are weaker still: R_X ⊆ L_X ∪ S_X because S_X = R_X ∩ after
 // and every member of R_X is in `before`, and disjointness because a package is
