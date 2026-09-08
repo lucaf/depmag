@@ -479,14 +479,23 @@ func hasModuleFile(t *testing.T, dir string) bool {
 }
 
 // TestPartitionBalancesOnEveryFixture is §3.4's "REACH = LOST + SHARED
-// (always, by construction)" measured across the whole fixture matrix.
+// (always, by construction)" measured across the whole fixture matrix,
+// together with step 9's own cross-check: Σ_M PackagesLost(M) ==
+// len(LostPackages) on every row.
 //
-// Collect already asserts it at runtime on every collection, so this cannot
-// fail while Collect succeeds - which is the point: it states that the
-// assertion is reached on every fixture rather than only on the ones a test
-// happens to read an impact row from. The membership comparison is written
-// here rather than delegated to model.ImpactResult.AssertPartition, so the
-// production assertion is not its own witness.
+// Collect already asserts the partition at runtime on every collection, so
+// that half cannot fail while Collect succeeds - which is the point: it
+// states that the assertion is reached on every fixture rather than only on
+// the ones a test happens to read an impact row from. The membership
+// comparison is written here rather than delegated to
+// model.ImpactResult.AssertPartition, so the production assertion is not its
+// own witness. The module-lost sum has NO runtime assertion (moduleImpacts'
+// doc comment in internal/reach/impact.go records that as step 9's own
+// decision, since §3.5 mandates none), so this loop is the only place it is
+// checked at all - it follows from every package of LostPackages belonging to
+// exactly one module in R_X's scope (ADR-0004 Proposition 2) and contributing
+// exactly one to that module's PackagesLost, and this is that argument
+// measured on every fixture rather than derived by hand on one.
 func TestPartitionBalancesOnEveryFixture(t *testing.T) {
 	rows := 0
 	for _, tgt := range impactTargets {
@@ -500,6 +509,15 @@ func TestPartitionBalancesOnEveryFixture(t *testing.T) {
 			if len(union) != len(r.ReachablePackages) {
 				t.Errorf("%s %s: REACH = %d, LOST + SHARED = %d (§3.4, §8.1)",
 					tgt.dir, r.Root, len(r.ReachablePackages), len(union))
+			}
+
+			var moduleLostSum int
+			for _, m := range r.Modules {
+				moduleLostSum += m.PackagesLost
+			}
+			if moduleLostSum != len(r.LostPackages) {
+				t.Errorf("%s %s: Σ_M PackagesLost = %d, len(LostPackages) = %d (§3.5, §13.1 step 9)",
+					tgt.dir, r.Root, moduleLostSum, len(r.LostPackages))
 			}
 		}
 	}

@@ -318,7 +318,8 @@ func moduleExternalCounts(
 // not added here by analogy - that is this step's own decision, recorded so a
 // later reader does not add an AssertModules by pattern-matching on the two
 // that exist. The relation Σ_M PackagesLost = |L_X| this scoping implies is
-// pinned in a test instead (internal/collect's partialmodule fixture test).
+// pinned in a test instead, across the whole fixture matrix rather than on
+// one graph: internal/collect's TestPartitionBalancesOnEveryFixture.
 func moduleImpacts(
 	reachable []model.PackageID,
 	moduleOf map[model.PackageID]model.ModuleID,

@@ -40,8 +40,9 @@ func impactModuleOf(t *testing.T, r model.ImpactResult, module string) model.Mod
 }
 
 // TestPartialModuleFixturePinsSection113 measures §11.3's expectations by
-// name, on both roots, over a graph verified by `go list` (see the fixture's
-// cmd/app/main.go comment for the command and its output) to have:
+// name, on both roots, over a graph verified by `go list` before this test
+// was written (see docs/implementation/MILESTONE-0008.md for the exact
+// command and its output) to have:
 //
 //	F0 = {cmd/app}
 //	direct roots = {corp.example/a, corp.example/b}   (y and h are NOT roots:

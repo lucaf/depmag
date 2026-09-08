@@ -88,14 +88,33 @@ analogy - `moduleImpacts`' doc comment in `internal/reach/impact.go` records
 this as a deliberate decision of this step, not an oversight, so a later
 reader does not add an `AssertModules` by pattern-matching on the two
 assertions that do exist. The relation `Σ_M PackagesLost(M) = |L_X|` that this
-scoping and arithmetic imply is checked in a test instead: it follows from
-every package of `L_X` belonging to exactly one module in scope and
-contributing exactly one to that module's `PackagesLost`, and is not
-separately pinned by name beyond the per-module figures
-`TestPartialModuleFixturePinsSection113` already measures on both roots (§3
-lost packages on `impact(A)`: `a`, `h`, `y/p1`, distributed as
-`PackagesLost(a)=1, PackagesLost(h)=1, PackagesLost(y)=1`, summing to 3, which
-is `|L_A|`).
+scoping and arithmetic imply - every package of `L_X` belongs to exactly one
+module in scope and contributes exactly one to that module's `PackagesLost` -
+is checked in a test instead, and across the whole fixture matrix rather than
+on one graph: `TestPartitionBalancesOnEveryFixture`
+(`internal/collect/impact_test.go`) now sums `PackagesLost` over every row's
+`Modules` and compares it against `len(LostPackages)`, for every root of
+every fixture in `impactTargets`. Measured to hold on every row it currently
+covers; and measured, separately, that it is not what catches the `R_X`
+mutation of *Mutation evidence* below - `TestPartitionBalancesOnEveryFixture`
+passes unchanged under that mutation on every fixture, because the sum is
+provably equal under either reading (§ARGUMENT below), so this test pins a
+structural identity, not the trap.
+
+ARGUMENT, checked rather than only asserted: for a scoped module `M`, the
+correct reading's `PackagesLost(M)` is
+`|external M-packages in before| − |external M-packages in after|`, which
+(since `after ⊆ before`) equals the count of `M`'s external packages in
+`before \ after`, i.e. in `L_X`. The `R_X` reading's `PackagesLost(M)` is
+`|R_X ∩ M| − |R_X ∩ after ∩ M|`, i.e. the count of `M`'s `R_X` packages not in
+`after`; since `R_X \ after = L_X` (`L_X ⊆ R_X` is ADR-0004 Proposition 2, and
+every element of `R_X \ after` is external and in `before \ after`, i.e. in
+`L_X`, by `R_X ⊆ before`), that count is also the count of `M`'s packages in
+`L_X`. The two readings differ in `PackagesBefore`/`PackagesAfter`
+individually, never in their difference - which is exactly why the trap this
+step exists for is a `FullyRemoved`/`PackagesBefore`/`PackagesAfter` failure
+(pinned by `TestPartialModuleFixturePinsSection113`) and not a
+`PackagesLost`-sum failure.
 
 **`Modules` is stored, `AffectedModules()`/`FullyRemovedModules()` are
 derived.** §8.1's opening rule, "One source of truth per fact. Views are
@@ -210,11 +229,37 @@ suite:
 ```
 
 The mutation was then reverted and `go test ./...` and `gofmt -l .` were
-re-run clean. `testdata/sharedmodule`, which has the same A/B/Y shape without
-the `H` edge, does not distinguish the two readings on either root - confirmed
-by the fact that `TestSharedModuleFixtureSplitsOneModuleAcrossTwoRoots` did
-**not** fail under the same mutation, since on that fixture every module
-either root reaches is either entirely lost or entirely retained.
+re-run clean.
+
+`testdata/sharedmodule`, which has the same A/B/Y shape without the `H` edge,
+DOES distinguish the two readings on module `corp.example/y`: measured under
+the correct implementation, `impact(a).Modules["corp.example/y"]` is
+`{PackagesBefore:2 PackagesAfter:1 PackagesLost:1 FullyRemoved:false}` there
+too (`corp.example/y/p2` survives cutting `A`'s entry edge, through `B`,
+exactly as `corp.example/y/p1` survives cutting `B`'s in the mirror row); and
+measured under the same hand-applied `R_X` mutation as above, that same row
+reads `{PackagesBefore:1 PackagesAfter:0 PackagesLost:1 FullyRemoved:true}` -
+the identical failure shape `partialmodule` was built to catch. What
+`sharedmodule` lacks is not the geometry but an assertion of it:
+`TestSharedModuleFixtureSplitsOneModuleAcrossTwoRoots` predates step 9 and
+asserts nothing about `Modules`, `AffectedModules()` or
+`FullyRemovedModules()`, so it cannot fail under a module-accounting mutation
+regardless of the fixture's shape - measured, it does not fail under the
+mutation above, and neither does `TestPartitionBalancesOnEveryFixture`, for
+the reason given in *What it decides* (the `PackagesLost` sum is identical
+under both readings; only `PackagesBefore`/`PackagesAfter`/`FullyRemoved`
+differ). A test not failing is evidence about the test, not about the
+fixture.
+
+What `partialmodule` genuinely adds over `sharedmodule`, then, is not the
+ability to distinguish the two readings at all - both fixtures do, on module
+`corp.example/y` - but two other things: §11.3's own geometry with its
+expectations pinned by name, and `corp.example/h`, a module strictly
+downstream of a direct root that `impact(A)` genuinely removes in full.
+`sharedmodule`'s own fully-removed modules under `impact(a)` and `impact(b)`
+are `corp.example/a` and `corp.example/b` - the roots themselves - so it has
+no `FullyRemoved` positive control beyond a root's own single package;
+`partialmodule` measures one, on `corp.example/h`.
 
 **§11.1's `edgeremoval` fixture, now assertable.** MILESTONE-0007 recorded
 that step 8 could only say `L_A` is empty; step 9 asserts the figure §11.1
