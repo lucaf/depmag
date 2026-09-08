@@ -4,10 +4,13 @@
 specification. An item listed here is not implementable until it has been
 resolved and written into the spec.
 
-**Status:** P1–P8, O1 and ADR-0003 are resolved and normative. One item
-remains open: O2, corpus repository selection, now **partially resolved** —
+**Status:** P1–P8, O1 and ADR-0003 are resolved and normative. Two items
+remain open: O2, corpus repository selection, now **partially resolved** —
 the five pilot repositories are pre-registered, the twenty confirmatory
-repositories are not chosen.
+repositories are not chosen; and O3, whether a first-party module can be
+"affected"/"fully removed" under §3.5 - implementation and a test both
+answer "no", but ADR-0004 (Accepted) still records the question as
+undecided, and only the owner can write the answer into it.
 
 **Not tracked here.** Defects found in the specification after a resolution
 was written are filed in `docs/implementation/DEFECTS.md`, not reopened as
@@ -66,8 +69,69 @@ implement. Recorded so the counterexample is not reintroduced. See §14.1.
 
 ## Open
 
-The item below is not a graph-semantics decision and does not block the
-analyzer core.
+The items below are not graph-semantics decisions blocking the analyzer core
+in the same way ADR-0004's rules were, and do not require an ADR of their own
+to close - but they are unresolved at the level that matters, and are
+recorded so a reader of the level-2 document does not conclude they are
+settled.
+
+### O3 — Whether a first-party module can be "affected"/"fully removed" (§3.5)
+
+`docs/decisions/ADR-0004-frontier-stopping-traversal.md` (**Accepted**),
+*Implementation notes*, still reads: "Untouched and still unspecified: §3.5's
+module-level figures are aggregations computed after the fact (§3.1) rather
+than definitions on `L_X`, so on `./cmd/reentry` it is not stated whether the
+first-party module `example.com/re` counts as *affected* by
+`impact(corp.example/x)` when `f` becomes unreachable... Pre-existing,
+adjacent to A2's restriction of `L_X` to external packages, and deliberately
+not decided here."
+
+**The question.** Does `ModuleImpact` (§8.1) ever carry a row for a
+first-party module - i.e. can `AffectedModules()`/`FullyRemovedModules()`
+(§3.5) name a module that is not `external`?
+
+**Where the answer currently lives, and at what authority level.** §13.1
+step 9's implementation (`internal/reach/impact.go`'s `moduleImpacts`)
+answers **no**: it scopes strictly to modules classified `external`, so no
+first-party or `local` module can ever get a row. That answer is pinned by a
+test, `TestReentryModuleAccountingExcludesFirstPartyModules`
+(`internal/collect/moduleimpact_test.go`), which measures exactly the
+`./cmd/reentry` case ADR-0004 names and confirms `example.com/re` is absent
+from `impact(corp.example/x).Modules`, and is narrated in
+`docs/implementation/MILESTONE-0008.md`. Per `GOVERNANCE.md`'s authority
+order that is level 3 (executable fixture) and level 5 (milestone record).
+The level-2 document, ADR-0004 - Accepted - still states the question is
+"deliberately not decided here", with nothing in it pointing to where a
+decision was later made. A reader of the ADR alone would conclude the
+question remains open; this entry exists so that reader finds the actual
+state instead.
+
+**The argument for "no", stronger than what implementation practice alone
+gives.** §2.3 states the general rule directly: "Only `external` contributes
+to third-party surface." §6.2's `surface` table places its `AFF`/`FULL`
+columns - "modules losing at least one package" / "modules losing every
+reachable package" - inside a table whose every other column (`REACH`,
+`LOST`, `SHARED`, and the `DIRECT ROOT` rows themselves) is explicitly
+external-only, and whose section is headed "Distinct third-party surface";
+`AFF`/`FULL`'s own one-line glosses do not repeat the word "external",
+so this is textual placement and consistency with §2.3, not a second
+independent statement of the rule - worth naming as a real but narrower
+support than §2.3's. §5.1's stdlib exclusion and §5.2's `golang.org/x/*`
+worked breakdown (`Affected modules: 4` = `golang.org/x/*: 3` +
+`other external: 1`, both addends external) are consistent with "no" but are
+weaker evidence for it than §2.3/§6.2: §5.1 is written for stdlib
+specifically, and §5.2 is one worked example, not a general rule stated as
+such.
+
+**This entry does not resolve the question.** It states where the answer
+currently sits, in implementation and in a test, and separately what ADR-0004
+- the level-2 document - still says. Writing the answer into the ADR (or
+retiring the ADR's "not decided here" sentence) is a normative change to an
+Accepted document and is the owner's to make, not an agent's. Recorded as
+**open** until the owner does so.
+
+**Blocks:** nothing in the analyzer core - step 9 already ships the `no`
+answer, tested. What is open is the decision LEDGER catching up to it.
 
 ### O2 — Pilot and corpus repository selection — *partially resolved*
 

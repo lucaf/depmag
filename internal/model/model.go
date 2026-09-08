@@ -184,11 +184,13 @@ type RootAttribution struct {
 // What it deliberately does NOT carry is step 8: no L_X, no
 // REACH/LOST/SHARED partition, and no evaluation of §3.4's target-level
 // identity - nor step 9's module-level affected/fully-removed accounting,
-// which is built on top of step 8's L_X once step 8 exists and so is one
-// step further removed from what this type carries than step 8's own
-// figures are. Step 6 does compute post-removal reachability, because §3.4
-// defines S_X on it and §4.8 defines the retention split on S_X - but it
-// computes nothing else from it.
+// which is one step further removed from what this type carries than step
+// 8's own figures are, but NOT built on step 8's L_X: it is an aggregation
+// over before/after package sets and over R_X (this type's own
+// ReachablePackages), "rather than definitions on L_X" (ADR-0004). Step 6
+// does compute post-removal reachability, because §3.4 defines S_X on it
+// and §4.8 defines the retention split on S_X - but it computes nothing
+// else from it.
 //
 // Not emitted in canonical JSON. §8 gives none of these quantities an
 // emission rule, and §4.8's illustrative JSON block is a report shape for a
@@ -336,18 +338,24 @@ type ImpactResult struct {
 // §3.5's own worked example has a module keeping packages "reachable through
 // another root": those packages are in `after` and need not be in R_X at
 // all, since R_X is this one root's frontier-stopping reach, not the whole
-// target's. Counting either figure from R_X instead gives the same answer
-// only when this root is the module's SOLE owner - the common case, and so
-// the one where the mistake survives - and otherwise reports a
-// partially-shrinking module as fully removed. §11.3's fixture,
-// internal/collect/testdata/partialmodule, is built to fail exactly that
-// reading: see internal/reach.Impact's doc comment and moduleImpacts there
-// for the measurement.
+// target's. The two readings agree on a module exactly when R_X already
+// contains every external package of it that `before` does, and disagree
+// otherwise - NOT "when this root is the module's sole owner", a wording an
+// earlier revision of this comment used and which is false in both
+// directions: a second root can also reach part of a module without the
+// readings disagreeing, when this root's own R_X already covers the rest of
+// it by a different path; and a graph with only ONE direct root at all can
+// still disagree, when an unresolved `local` boundary hides part of the
+// module from that root's own R_X (internal/reach.Impact's doc comment
+// gives both constructed examples). §11.3's fixture,
+// internal/collect/testdata/partialmodule, is built to fail under the R_X
+// reading and pass under this one: see internal/reach.Impact's doc comment
+// and moduleImpacts there for the measurement.
 //
 // PackagesLost and FullyRemoved are redundant with PackagesBefore and
 // PackagesAfter - PackagesLost = PackagesBefore - PackagesAfter, FullyRemoved
-// = (PackagesAfter == 0) - which §8.1's "One source of truth per fact" would
-// otherwise forbid storing. They are stored anyway because §8.1 declares them
+// = (PackagesBefore > 0 && PackagesAfter == 0) - which §8.1's "One source of
+// truth per fact" would otherwise forbid storing. They are stored anyway because §8.1 declares them
 // as struct fields here, not as methods: AffectedModules() and
 // FullyRemovedModules() below are what §8.1 actually asks to be DERIVED, and
 // they are methods over Modules for exactly that reason.
@@ -393,8 +401,9 @@ func (r ImpactResult) AffectedModules() []ModuleID {
 }
 
 // FullyRemovedModules is §3.5's "fully removed module": a module losing every
-// one of its reachable packages (FullyRemoved, i.e. PackagesAfter == 0).
-// Derived from Modules on demand, for the same reason AffectedModules is.
+// one of its reachable packages (FullyRemoved, i.e. PackagesBefore > 0 &&
+// PackagesAfter == 0). Derived from Modules on demand, for the same reason
+// AffectedModules is.
 func (r ImpactResult) FullyRemovedModules() []ModuleID {
 	var out []ModuleID
 	for _, m := range r.Modules {
@@ -433,10 +442,11 @@ func (r ImpactResult) FullyRemovedModules() []ModuleID {
 // disagree and this fires - on today's producer, not only on a future one.
 //
 // S_X ⊆ R_X is the other inclusion and is a different kind of claim. In the
-// present pipeline it is true BY CONSTRUCTION and cannot fire: owners.go
-// (internal/reach/owners.go:253-271) builds both halves of S_X by walking
-// reachedList, which is the sorted keys of R_X itself, and stores that same
-// list as ReachablePackages; Impact's ImpactResult composite literal then
+// present pipeline it is true BY CONSTRUCTION and cannot fire: OwnerSets
+// (internal/reach/owners.go) builds both halves of S_X - RetainedByRoot and
+// RetainedViaLocal - by walking reachedList, which is the sorted keys of
+// R_X itself, and stores that same list as ReachablePackages; Impact's
+// ImpactResult composite literal then
 // assigns ReachablePackages, RetainedByRoot and RetainedViaLocal straight
 // from that same RootAttribution value, unchanged.
 //
@@ -460,8 +470,9 @@ func (r ImpactResult) FullyRemovedModules() []ModuleID {
 // deriving S_X from R_X, so the branch is already an input-contract check on
 // any in-module caller that supplies a hand-built Attribution; "the present
 // pipeline" above scopes out only collect.go, today's single production
-// caller. AssertCountIdentity's comment below and
-// internal/collect/collect.go:463-465 are where this repository states that
+// caller. AssertCountIdentity's comment below and the comment on collect.go's
+// call to reach.Impact - "any future producer of one is held to them, not
+// only this call site" - are where this repository states that
 // such a producer is held to these assertions - "any future producer of an
 // ImpactResult is held to it, not only the one in internal/reach" is written
 // on that method, not on this one - and MILESTONE-0007's "The assertions are

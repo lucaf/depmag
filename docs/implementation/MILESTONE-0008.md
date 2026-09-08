@@ -142,12 +142,16 @@ input that violates `R_X ⊆ before` - unreachable through `Collect`, but not
 through `moduleImpacts`' own signature. Repaired: `FullyRemoved` is now
 `PackagesBefore > 0 && PackagesAfter == 0`, which changes nothing on any
 value this pipeline itself produces (verified: the whole fixture matrix and
-every constructed-graph test still pass unchanged) and makes the claim hold
-BY CONSTRUCTION on any input, not only a well-formed one. This is the
-definition §3.5 means - "every one of its reachable packages became
-unreachable" is vacuous, not true, for a module that had no reachable
-packages to begin with - not a new runtime assertion; §3.5 still mandates
-none, and the instruction not to add one stands (see next paragraph).
+every constructed-graph test still pass unchanged) and makes THAT FIELD hold
+BY CONSTRUCTION on any input, not only a well-formed one - not the row's
+existence: a `{0,0,0,false}` ghost row is still emitted for a scoped module
+with no `before` packages, on such a forged input; `FullyRemoved` no longer
+lies about it, but the row itself is not suppressed, and the claim above is
+scoped to that field alone. This is the definition §3.5 means for
+`FullyRemoved` - "every one of its reachable packages became unreachable" is
+vacuous, not true, for a module that had no reachable packages to begin with
+- not a new runtime assertion; §3.5 still mandates none, and the instruction
+not to add one stands (see next paragraph).
 
 **A related fail-closed gap, same review round.** `moduleImpacts`' scope
 loop originally keyed on `moduleOf[p]` with no presence check and no
@@ -218,35 +222,41 @@ stored because §8.1 declares it as a field, exactly as `PackagesLost` and
 `PackagesBefore`/`PackagesAfter` - `ModuleImpact`'s doc comment states the
 redundancy explicitly rather than leaving it to be noticed.
 
-**This step decides a question ADR-0004 (Accepted) explicitly parks, and
-that closure is named here rather than left silent.** ADR-0004's
-*Implementation notes* end: "Untouched and still unspecified: §3.5's
-module-level figures are aggregations computed after the fact (§3.1) rather
-than definitions on `L_X`, so on `./cmd/reentry` it is not stated whether the
-first-party module `example.com/re` counts as *affected* by
-`impact(corp.example/x)` when `f` becomes unreachable... deliberately not
-decided here." Step 9 decides it: measured on `testdata/reentry`
-`./cmd/reentry`, `impact(corp.example/x)`'s `Modules` names exactly
-`corp.example/{x,y,z}` - the target's three EXTERNAL modules - and
-`example.com/re` is absent, so the answer is **no**.
+**This step's implementation answers a question ADR-0004 (Accepted)
+explicitly parks, and that is named here rather than left silent - but the
+decision LEDGER does not yet reflect it, which is a separate gap this record
+does not itself close.** ADR-0004's *Implementation notes* end: "Untouched
+and still unspecified: §3.5's module-level figures are aggregations computed
+after the fact (§3.1) rather than definitions on `L_X`, so on `./cmd/reentry`
+it is not stated whether the first-party module `example.com/re` counts as
+*affected* by `impact(corp.example/x)` when `f` becomes unreachable...
+deliberately not decided here." Step 9's implementation answers **no**:
+measured on `testdata/reentry` `./cmd/reentry`, `impact(corp.example/x)`'s
+`Modules` names exactly `corp.example/{x,y,z}` - the target's three EXTERNAL
+modules - and `example.com/re` is absent.
 
-That answer is not a fresh choice this step makes on its own authority. §3.4
-already restricts `L_X` to external packages ("`L_X` counts external packages
-only... those are not third-party surface"), and this step's own scoping
-(`scope(X)`, above) inherits that restriction rather than relaxing it for
-module rows. §5.1 states the general rule the restriction generalises:
-standard-library packages "contribute to none of: packages lost, shared
-packages, external module counts, ownership rankings" - external module
-counts by name - and while §5.1 is written for stdlib specifically, nothing
-in `L_X`'s own restriction (§3.4) or in this implementation singles out
-stdlib from first-party; both are simply not `external`. §5.2's worked
-`surface` breakdown is offered as supporting usage, carefully: it is ONE
-worked example treating affected modules as external ("`Affected modules: 4`
-... `golang.org/x/*: 3` + `other external: 1`", both addends external), not a
-general rule stated as such - so it corroborates this reading without proving
-it. Pinned by `TestReentryModuleAccountingExcludesFirstPartyModules`
+That answer is not a fresh choice this step makes on its own authority. §2.3
+states the general rule directly: "Only `external` contributes to
+third-party surface." §6.2's `surface` table places its `AFF`/`FULL`
+columns inside a table whose every other column is explicitly external-only
+and whose section is headed "Distinct third-party surface" - textual
+placement and consistency with §2.3, a real but narrower support than §2.3
+itself, since `AFF`/`FULL`'s own glosses do not repeat the word "external".
+§3.4's restriction of `L_X` to external packages and §5.1's stdlib exclusion
+are consistent with this reading too, and §5.2's worked `surface` breakdown
+(`Affected modules: 4` = `golang.org/x/*: 3` + `other external: 1`, both
+addends external) corroborates it as ONE worked example - not a general rule
+stated as such, so it supports without proving. Pinned by
+`TestReentryModuleAccountingExcludesFirstPartyModules`
 (`internal/collect/moduleimpact_test.go`), on the `reentry ./cmd/reentry`
 target already present in `impactTargets`.
+
+What this record does NOT do: resolve the question at the decision-ledger
+level. ADR-0004 is Accepted and still reads "deliberately not decided here",
+and only the owner may write a normative answer into it. `docs/decisions/
+PENDING-DECISIONS.md`'s new **O3** entry states the question, this
+implementation's answer, the authority-level gap between them, and the
+argument above - recorded as open, not as resolved.
 
 ## Fixtures/tests
 
@@ -406,22 +416,38 @@ sole package and nothing survives it.
 
 **`Modules`'s ordering was pinned by luck until this review round.**
 `model.SortIDs(mods)` in `moduleImpacts` was the only thing making `Modules`
-- and so both derived views - deterministic, and nothing exercised its
-absence: no fixture or prior constructed test gave one root six or more
-distinct external modules in `R_X`, the same "contract pinned by luck" class
-`internal/reach/owners.go:249` already documents and
-`TestImpactRootOwnersAfterIsSorted` already closed for `RootOwnersAfter`.
-Closed the same way, in `internal/reach/impact_test.go`:
-`TestImpactModulesIsSorted` builds a single-root graph
-(`moduleSortInput`) whose six distinct modules are inserted into
-`moduleImpacts`' `scope` map in the EXACT REVERSE of sorted order - by
-design, not by chance, so that no cyclic rotation Go's small-map iteration
-can produce equals the sorted output. That makes the failure deterministic
-rather than probabilistic, unlike `TestImpactRootOwnersAfterIsSorted`'s
-`(9-k)/8` argument: verified by deleting `model.SortIDs(mods)` by hand and
-running the test, which failed on its first call in 5 of 5 separate process
-runs (`go test -count=5`, a fresh random map-iteration seed each run);
-restored, all calls in all 5 runs passed.
+- and so both derived views - deterministic. What is true, checked, is
+narrower than "nothing exercised the nondeterminism": no fixture gives one
+root six or more distinct external modules in `R_X` - the maximum
+`len(Modules)` measured across every root of all 29 `impactTargets` is 3 -
+so this SHAPE of the nondeterminism went unexercised, the same "contract
+pinned by luck" class `OwnerSets`' own doc comment (`internal/reach/owners.go`)
+names for `reachedList` and `TestImpactRootOwnersAfterIsSorted` already
+closed for `RootOwnersAfter` (correctly claiming "never exercised" there,
+because a list that never had more than one element genuinely cannot be
+misordered - a different situation from this one). The nondeterminism ITSELF
+was already being exercised, unreliably: with `model.SortIDs(mods)` deleted
+by hand, the pre-existing `TestPartialModuleFixturePinsSection113` and
+`TestReentryModuleAccountingExcludesFirstPartyModules` (`internal/collect`,
+`slices.Equal` on a `Modules`-derived slice of length 2 or 3) failed 9 of 30
+and 8 of 30 separate `go test -count=1` process invocations respectively - a
+flaky assertion, which "pinned by luck" already names accurately.
+
+Closed by removing the luck rather than relying on it, in
+`internal/reach/impact_test.go`: `TestImpactModulesIsSorted` builds a
+single-root graph (`moduleSortInput`) whose six distinct modules are
+inserted into `moduleImpacts`' `scope` map in the EXACT REVERSE of sorted
+order - by design, not by chance, so that no cyclic rotation Go's small-map
+iteration can produce equals the sorted output for `k ≥ 3` (at `k = 2`,
+`(b,a)` rotates to `(a,b)`, so the test's `k = 6` matters, not just `k ≥ 2`).
+That makes the failure deterministic rather than probabilistic, unlike
+`TestImpactRootOwnersAfterIsSorted`'s `(9-k)/8` argument: verified by
+deleting `model.SortIDs(mods)` by hand and running the test in **15
+genuinely separate `go test -count=1` process invocations** - not
+`go test -count=5`, which reruns a test N times inside ONE process sharing
+that process's single random map-iteration seed, a different and weaker
+measurement - each with its own fresh seed: **15 of 15 failed**, on the
+first call every time. Restored, all calls in all 15 runs passed.
 
 ## Verification
 

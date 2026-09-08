@@ -100,9 +100,13 @@ type ImpactInput struct {
 // M = {m1,m2}, M the sole root - impact(M)'s row reads {2,1,1,false}
 // correctly and {1,0,1,true} under the R_X reading, flipping FullyRemoved).
 // §11.3's fixture, internal/collect/testdata/partialmodule, is built to fail
-// under the R_X reading and pass under this one for the first shape; the
-// second has no fixture yet (MILESTONE-0008 records it as a follow-up).
-// moduleImpacts' own doc comment gives the scoping argument in full.
+// under the R_X reading and pass under this one, on a THIRD disagreement
+// shape distinct from both examples above: two roots, each owning a
+// different package of the same module, so R_A alone never covers the whole
+// module even though nothing is hidden behind a `local` boundary. Neither
+// constructed example above is built as a fixture (MILESTONE-0008 records
+// both as a follow-up). moduleImpacts' own doc comment gives the scoping
+// argument in full.
 //
 // `before` and each `after` are recomputed here rather than carried over from
 // step 6, which computes an `after` of its own for S_X. Both are the same pure
@@ -322,14 +326,14 @@ func moduleExternalCounts(
 //
 // Scope is built from `reachable` through the SAME fail-closed filter as
 // every other module/class lookup in this file (the isExternal closure at
-// Impact's own :119-126): only a package that is external with a known
+// the top of Impact): only a package that is external with a known
 // module is added to scope. In the pipeline this package feeds, `reachable`
 // is always R_X, which contains external packages exclusively by
 // frontierReach's own contract (internal/reach/owners.go), so the filter
 // changes nothing there; it is kept anyway rather than trusting that
-// invariant "enforced a package away" (internal/reach/owners.go:315-320's own
-// phrase for the identical situation on frontierReach's own entry heads) -
-// this function's signature accepts a plain []model.PackageID from any
+// invariant "enforced a package away" - frontierReach's own doc comment's
+// phrase for the identical situation on its own entry heads - this
+// function's signature accepts a plain []model.PackageID from any
 // caller, not only R_X from this package's own producer.
 //
 // FullyRemoved is `PackagesBefore > 0 && PackagesAfter == 0`, not simply

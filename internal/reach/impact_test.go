@@ -705,8 +705,10 @@ func rootOwnersAfterSortInput(k int) (in OwnerSetsInput, want []model.ModuleID) 
 // ownersAfterList is built by ranging over a map (ownersAfter), whose
 // iteration order Go randomises, and no fixture or prior constructed test
 // produces a RootOwnersAfter with more than one element - so the
-// nondeterminism was never exercised. Same "contract pinned by luck" class
-// internal/reach/owners.go:246-248 documents.
+// nondeterminism was never exercised - genuinely never, since a list of at
+// most one element cannot be misordered. Same "contract pinned by luck"
+// class OwnerSets' own doc comment (internal/reach/owners.go) names for
+// `reachedList`.
 //
 // Go's small-map iteration does not pick uniformly among the k! permutations
 // of k keys: for a map with at most 8 entries in one group it picks a
@@ -715,7 +717,7 @@ func rootOwnersAfterSortInput(k int) (in OwnerSetsInput, want []model.ModuleID) 
 // pre-mutation insertion order is already sorted HERE, because exactly one
 // package of X survives the cut (x2; x itself goes with the entry edge), so
 // insertion is driven by that one package's in.Attribution.Owners[p], which
-// internal/reach/owners.go:158-159 sorts. That is a property of this input
+// OwnerSets already sorts (`model.SortIDs(owners[p])` in owners.go). That is a property of this input
 // and not of Impact: the enclosing walk over `after` is itself a map range,
 // so a graph where several packages of X carried different owner sets would
 // concatenate sorted lists in an arbitrary order. One of the k rotations (the
@@ -770,8 +772,9 @@ func TestImpactRootOwnersAfterIsSorted(t *testing.T) {
 // order ra.ReachablePackages is already sorted in), while the modules
 // themselves run the ALPHABETICALLY OPPOSITE way: p1 belongs to
 // example.com/mF, p2 to example.com/mE, ..., p6 to example.com/mA. A cyclic
-// rotation of a strictly descending sequence of k >= 2 distinct elements is
-// never equal to its strictly ascending sort - unlike
+// rotation of a strictly descending sequence of k >= 3 distinct elements is
+// never equal to its strictly ascending sort (at k = 2 it is: (b,a) rotates
+// to (a,b)) - unlike
 // rootOwnersAfterSortInput above, whose insertion order happens to already
 // BE sorted - so with the production sort removed this input's expected
 // failure is deterministic on every call, not merely probable: verified by
@@ -810,23 +813,37 @@ func moduleSortInput() (in OwnerSetsInput, want []model.ModuleID) {
 }
 
 // TestImpactModulesIsSorted closes the same "contract pinned by luck" gap
-// (internal/reach/owners.go:246-248's phrase)
 // TestImpactRootOwnersAfterIsSorted closes for RootOwnersAfter, here for
 // model.SortIDs(mods) in moduleImpacts (internal/reach/impact.go): `mods` is
-// built by ranging over a `scope` map, whose iteration order Go randomises,
-// and no fixture or prior constructed test gave one root six or more
-// distinct external modules in R_X, so the nondeterminism was never
-// exercised.
+// built by ranging over a `scope` map, whose iteration order Go randomises.
+//
+// The narrower claim is what is true and was checked: no fixture gives one
+// root six or more distinct external modules in R_X - the maximum
+// len(Modules) measured across every root of all 29 targets in
+// internal/collect's impactTargets is 3 - so this specific SHAPE of the
+// nondeterminism was never exercised before this test. It is not true that
+// the nondeterminism itself went unexercised: with model.SortIDs(mods)
+// deleted, the pre-existing TestPartialModuleFixturePinsSection113 and
+// TestReentryModuleAccountingExcludesFirstPartyModules (internal/collect)
+// both use slices.Equal on a Modules-derived slice of length 2 or 3, and
+// measured over 30 separate `go test -count=1` process invocations each
+// (fresh map-iteration seed per process), they failed 9/30 and 8/30
+// respectively - a flaky assertion, exactly what "pinned by luck" already
+// names, not an absence of coverage. This test's own contribution is
+// removing the luck: making the mutation's detection reliable rather than
+// merely possible.
 //
 // Verified, not merely argued: deleting model.SortIDs(mods) in moduleImpacts
-// by hand made this test fail on its first call, in 5 of 5 separate process
-// runs (`go test -count=5`, a fresh random map-iteration seed each run) -
-// expected, since moduleSortInput's insertion order is the exact reverse of
-// sorted order and no rotation of it can equal the sort, so failure is not a
-// per-call coincidence to accumulate evidence against but a certainty; the
-// loop below still runs the call several times rather than once, matching
-// this file's TestImpactRootOwnersAfterIsSorted in shape. Restored, all
-// calls in all 5 runs passed.
+// by hand and running this test in 15 separate `go test -count=1` process
+// invocations (fresh map-iteration seed each process, NOT `go test -count=N`,
+// which reruns the test N times inside one process and shares that process's
+// seed) failed all 15/15, on the first call every time - expected, since
+// moduleSortInput's insertion order is the exact reverse of sorted order and
+// no rotation of it can equal the sort, so failure is not a per-call
+// coincidence to accumulate evidence against but a certainty; the loop below
+// still runs the call several times rather than once, matching this file's
+// TestImpactRootOwnersAfterIsSorted in shape. Restored, all calls in all 15
+// runs passed.
 func TestImpactModulesIsSorted(t *testing.T) {
 	in, want := moduleSortInput()
 
