@@ -707,8 +707,8 @@ func rootOwnersAfterSortInput(k int) (in OwnerSetsInput, want []model.ModuleID) 
 // produces a RootOwnersAfter with more than one element - so the
 // nondeterminism was never exercised - genuinely never, since a list of at
 // most one element cannot be misordered. Same "contract pinned by luck"
-// class a block comment inside OwnerSets' body (internal/reach/owners.go)
-// names for `reachedList`.
+// class a comment inside OwnerSets' body (internal/reach/owners.go) names
+// for `reachedList`.
 //
 // Go's small-map iteration does not pick uniformly among the k! permutations
 // of k keys: for a map with at most 8 entries in one group it picks a
@@ -718,9 +718,9 @@ func rootOwnersAfterSortInput(k int) (in OwnerSetsInput, want []model.ModuleID) 
 // package of X survives the cut (x2; x itself goes with the entry edge), so
 // insertion is driven by that one package's in.Attribution.Owners[p], which
 // OwnerSets already sorts (`model.SortIDs(owners[p])` in owners.go). That is a
-// property of this input
-// and not of Impact: the enclosing walk over `after` is itself a map range,
-// so a graph where several packages of X carried different owner sets would
+// property of this input and not of Impact: the enclosing walk over `after` is
+// itself a map range, so a graph where several packages of X carried different
+// owner sets would
 // concatenate sorted lists in an arbitrary order. One of the k rotations (the
 // identity rotation) reproduces the sorted order, so the single-call
 // coincidence rate is not 1/k! but (9-k)/8.
@@ -826,9 +826,8 @@ func moduleSortInput() (in OwnerSetsInput, want []model.ModuleID) {
 // deleted, the pre-existing TestPartialModuleFixturePinsSection113 and
 // TestReentryModuleAccountingExcludesFirstPartyModules (internal/collect)
 // both use slices.Equal on a Modules-derived slice of length 2 or 3, and
-// measured over 30 separate `go test -count=1` process invocations each
-// (fresh map-iteration seed per process), they failed 9/30 and 8/30
-// respectively - a flaky assertion, exactly what "pinned by luck" already
+// measured over 30 separate `go test -count=1` process invocations each,
+// they failed 9/30 and 8/30 respectively - a flaky assertion, exactly what "pinned by luck" already
 // names, not an absence of coverage. This test's own contribution is
 // removing the luck: making the mutation's detection reliable rather than
 // merely possible.

@@ -10,7 +10,7 @@ the five pilot repositories are pre-registered, the twenty confirmatory
 repositories are not chosen; and O3, whether a first-party module can be
 "affected"/"fully removed" under §3.5 - implementation and a test both
 answer "no", but ADR-0004 (Accepted) still records the question as
-undecided, and only the owner can write the answer into it.
+undecided, and only the owner can decide it.
 
 **Not tracked here.** Defects found in the specification after a resolution
 was written are filed in `docs/implementation/DEFECTS.md`, not reopened as
@@ -70,11 +70,12 @@ implement. Recorded so the counterexample is not reintroduced. See §14.1.
 ## Open
 
 The items below are unresolved at the level that matters, and are recorded
-so a reader is not left concluding they are settled. What form resolving one
-takes - an ADR, a specification edit, or both - is the owner's to decide, not
-something recorded here.
+so a reader is not left concluding they are settled. A resolution is written
+into `spec/depmag_spec.md` (see *Maintenance*); whether it also needs an ADR
+of its own is the owner's to decide, not something recorded here.
 
-### O3 — Whether a first-party module can be "affected"/"fully removed" (§3.5)
+### O3 — Whether a first-party module can be "affected"/"fully removed"
+(§3.5)
 
 `docs/decisions/ADR-0004-frontier-stopping-traversal.md` (**Accepted**),
 *Implementation notes*, still reads: "Untouched and still unspecified: §3.5's
@@ -107,18 +108,22 @@ state instead.
 
 **The argument for "no", stronger than what implementation practice alone
 gives.** §2.3 states the general rule directly: "Only `external` contributes
-to third-party surface." §6.2's `surface` table carries `AFF`/`FULL` -
-"modules losing at least one package" / "modules losing every reachable
-package" - beside `REACH`, whose gloss it does spell "external packages
-reachable from this root", over rows that are direct roots and so external
-by §2.5. That is consistency with §2.3, not a second independent statement
-of it, and the corroboration is weaker than it may first look: `AFF`/`FULL`'s
-glosses do not repeat the word "external", but neither do `LOST`'s and
-`SHARED`'s, which are external by §3.4's definitions rather than by anything
-§6.2 says. Only `REACH`'s gloss names the word. §5.1's stdlib exclusion and §5.2's `golang.org/x/*`
-worked breakdown (`Affected modules: 4` = `golang.org/x/*: 3` +
-`other external: 1`, both addends external) are consistent with "no" but are
-weaker evidence for it than §2.3/§6.2: §5.1 is written for stdlib
+to third-party surface", and §3.1 makes the module figures aggregations
+computed over reachable packages rather than a category of their own. §6.2's
+`surface` table carries `AFF`/`FULL` - "modules losing at least one package"
+/ "modules losing every reachable package" - beside `REACH`, whose gloss it
+does spell "external packages reachable from this root", over rows that are
+direct roots and so external by §2.5. That is consistency with §2.3, not a
+second independent statement of it, and the corroboration is weaker than it
+may first look. `AFF`/`FULL`'s glosses do not repeat the word "external",
+but neither do `LOST`'s and `SHARED`'s - though those two are tied to an
+external count inside §6.2 all the same, by `REACH`'s gloss reading "(= LOST
++ SHARED)" and by the closing "Every row satisfies REACH = LOST + SHARED".
+`AFF`/`FULL` are the two columns with no such tie, which is the whole of
+what §6.2 contributes here. §5.1's stdlib exclusion and §5.2's
+`golang.org/x/*` worked breakdown (`Affected modules: 4` = `golang.org/x/*:
+3` + `other external: 1`, both addends external) are consistent with "no"
+but are weaker evidence for it than §2.3/§6.2: §5.1 is written for stdlib
 specifically, and §5.2 is one worked example, not a general rule stated as
 such.
 
@@ -127,19 +132,25 @@ such.
 packages became unreachable", with no class restriction anywhere in the
 section. Read literally, and on the very graph ADR-0004 names, that makes
 `example.com/re` affected by `impact(corp.example/x)`: `example.com/re/f`
-does become unreachable. That literal reading is why ADR-0004 parked the
-question rather than treating it as already settled, and the argument above
-answers it from elsewhere in the specification rather than from §3.5.
+does become unreachable. ADR-0004 gives its own reason for parking the
+question - §3.5's figures are aggregations "rather than definitions on
+`L_X`", so A2's restriction of `L_X` to external packages does not reach
+them - and the argument above answers it from elsewhere in the specification
+rather than from §3.5.
 
 **This entry does not resolve the question.** It states where the answer
 currently sits, in implementation and in a test, and separately what ADR-0004
-- the level-2 document - still says. Writing the answer into the ADR (or
-retiring the ADR's "not decided here" sentence) is a normative change to an
-Accepted document and is the owner's to make, not an agent's. Recorded as
-**open** until the owner does so.
+- the level-2 document - still says. Deciding it either way, and retiring the
+ADR's "not decided here" sentence, is a normative change to an Accepted
+document and is the owner's to make, not an agent's. Recorded as **open**
+until the owner does so.
 
-**Blocks:** nothing in the analyzer core - step 9 already ships the `no`
-answer, tested. What is open is the decision LEDGER catching up to it.
+**Blocks:** nothing today, because step 9 already ships one of the two
+answers and is tested against it. That is not the same as the question being
+settled: under "yes", `moduleImpacts`' scope, the milestone's
+`Σ_M PackagesLost = |L_X|` argument and
+`TestReentryModuleAccountingExcludesFirstPartyModules` all change. The ledger
+is not catching up to a decision already taken; the decision is still open.
 
 ### O2 — Pilot and corpus repository selection — *partially resolved*
 

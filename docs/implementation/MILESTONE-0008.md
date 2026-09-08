@@ -28,7 +28,8 @@ PackagesAfter(M)  = |{ p : p external, module(p) = M, p ∈ after_X }|        (�
 PackagesLost(M)   = PackagesBefore(M) − PackagesAfter(M)
 FullyRemoved(M)   ⟺ PackagesBefore(M) > 0 ∧ PackagesAfter(M) == 0
 
-scope(X) = { M : ∃ p ∈ R_X, module(p) = M, M external }          (implementation decision, below)
+scope(X) = { M : ∃ p ∈ R_X, module(p) = M, M external }
+(implementation decision, below)
 
 AffectedModules(X)     = { M ∈ scope(X) : PackagesLost(M) > 0 }             (§3.5)
 FullyRemovedModules(X) = { M ∈ scope(X) : FullyRemoved(M) }                 (§3.5)
@@ -235,18 +236,22 @@ measured on `testdata/reentry` `./cmd/reentry`, `impact(corp.example/x)`'s
 `Modules` names exactly `corp.example/{x,y,z}` - the target's three EXTERNAL
 modules - and `example.com/re` is absent.
 
-That answer is not a fresh choice this step makes on its own authority. §2.3
-states the general rule directly: "Only `external` contributes to
-third-party surface." §6.2's `surface` table carries `AFF`/`FULL` beside
-`REACH`, whose gloss it does spell "external packages reachable from this
-root", over rows that are direct roots and so external by §2.5 - consistency
-with §2.3 rather than a second statement of it, since `AFF`/`FULL`'s own
-glosses do not repeat the word, and neither do `LOST`'s and `SHARED`'s.
-§3.4's restriction of `L_X` to external packages and §5.1's stdlib exclusion
-are consistent with this reading too, and §5.2's worked `surface` breakdown
-(`Affected modules: 4` = `golang.org/x/*: 3` + `other external: 1`, both
-addends external) corroborates it as ONE worked example - not a general rule
-stated as such, so it supports without proving. Pinned by
+Step 9 does choose between the two readings §3.5 leaves open; what it does
+not do is choose without warrant. §2.3 states the general rule directly:
+"Only `external` contributes to third-party surface." §6.2's `surface` table
+carries `AFF`/`FULL` beside `REACH`, whose gloss it does spell "external
+packages reachable from this root", over rows that are direct roots and so
+external by §2.5 - consistency with §2.3 rather than a second statement of
+it. `AFF`/`FULL`'s own glosses do not repeat the word, and neither do
+`LOST`'s and `SHARED`'s - though those two are tied to an external count
+inside §6.2 anyway, through `REACH`'s "(= LOST + SHARED)"; `AFF`/`FULL` are
+the two with no such tie. PENDING-DECISIONS O3 carries the argument in full,
+including the reading that points the other way. §3.4's restriction of `L_X`
+to external packages and §5.1's stdlib exclusion are consistent with this
+reading too, and §5.2's worked `surface` breakdown (`Affected modules: 4` =
+`golang.org/x/*: 3` + `other external: 1`, both addends external)
+corroborates it as ONE worked example - not a general rule stated as such,
+so it supports without proving. Pinned by
 `TestReentryModuleAccountingExcludesFirstPartyModules`
 (`internal/collect/moduleimpact_test.go`), on the `reentry ./cmd/reentry`
 target already present in `impactTargets`.
@@ -421,13 +426,14 @@ narrower than "nothing exercised the nondeterminism": no fixture gives one
 root six or more distinct external modules in `R_X` - the maximum
 `len(Modules)` measured across every root of all 29 `impactTargets` is 3 -
 so this SHAPE of the nondeterminism went unexercised, the same "contract
-pinned by luck" class a block comment inside `OwnerSets`' body
-(`internal/reach/owners.go`) names for `reachedList` and `TestImpactRootOwnersAfterIsSorted` already
-closed for `RootOwnersAfter` (correctly claiming "never exercised" there,
-because a list that never had more than one element genuinely cannot be
-misordered - a different situation from this one). The nondeterminism ITSELF
-was already being exercised, unreliably: with `model.SortIDs(mods)` deleted
-by hand, the pre-existing `TestPartialModuleFixturePinsSection113` and
+pinned by luck" class a comment inside `OwnerSets`' body
+(`internal/reach/owners.go`) names for `reachedList`, and that
+`TestImpactRootOwnersAfterIsSorted` already closed for `RootOwnersAfter`
+(correctly claiming "never exercised" there, because a list that never had
+more than one element genuinely cannot be misordered - a different situation
+from this one). The nondeterminism ITSELF was already being exercised,
+unreliably: with `model.SortIDs(mods)` deleted by hand, the pre-existing
+`TestPartialModuleFixturePinsSection113` and
 `TestReentryModuleAccountingExcludesFirstPartyModules` (`internal/collect`,
 `slices.Equal` on a `Modules`-derived slice of length 2 or 3) failed 9 of 30
 and 8 of 30 separate `go test -count=1` process invocations respectively - a
