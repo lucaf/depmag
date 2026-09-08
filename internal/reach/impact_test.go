@@ -707,8 +707,8 @@ func rootOwnersAfterSortInput(k int) (in OwnerSetsInput, want []model.ModuleID) 
 // produces a RootOwnersAfter with more than one element - so the
 // nondeterminism was never exercised - genuinely never, since a list of at
 // most one element cannot be misordered. Same "contract pinned by luck"
-// class OwnerSets' own doc comment (internal/reach/owners.go) names for
-// `reachedList`.
+// class a block comment inside OwnerSets' body (internal/reach/owners.go)
+// names for `reachedList`.
 //
 // Go's small-map iteration does not pick uniformly among the k! permutations
 // of k keys: for a map with at most 8 entries in one group it picks a
@@ -717,7 +717,8 @@ func rootOwnersAfterSortInput(k int) (in OwnerSetsInput, want []model.ModuleID) 
 // pre-mutation insertion order is already sorted HERE, because exactly one
 // package of X survives the cut (x2; x itself goes with the entry edge), so
 // insertion is driven by that one package's in.Attribution.Owners[p], which
-// OwnerSets already sorts (`model.SortIDs(owners[p])` in owners.go). That is a property of this input
+// OwnerSets already sorts (`model.SortIDs(owners[p])` in owners.go). That is a
+// property of this input
 // and not of Impact: the enclosing walk over `after` is itself a map range,
 // so a graph where several packages of X carried different owner sets would
 // concatenate sorted lists in an arbitrary order. One of the k rotations (the
@@ -773,13 +774,12 @@ func TestImpactRootOwnersAfterIsSorted(t *testing.T) {
 // themselves run the ALPHABETICALLY OPPOSITE way: p1 belongs to
 // example.com/mF, p2 to example.com/mE, ..., p6 to example.com/mA. A cyclic
 // rotation of a strictly descending sequence of k >= 3 distinct elements is
-// never equal to its strictly ascending sort (at k = 2 it is: (b,a) rotates
-// to (a,b)) - unlike
-// rootOwnersAfterSortInput above, whose insertion order happens to already
-// BE sorted - so with the production sort removed this input's expected
-// failure is deterministic on every call, not merely probable: verified by
-// deleting model.SortIDs(mods) in moduleImpacts by hand (MILESTONE-0008
-// records the run).
+// never equal to its strictly ascending sort (at k = 2 it is: (b,a) rotates to
+// (a,b)) - unlike rootOwnersAfterSortInput above, whose insertion order
+// happens to already BE sorted - so with the production sort removed this
+// input's expected failure is deterministic on every call, not merely
+// probable: verified by deleting model.SortIDs(mods) in moduleImpacts by hand
+// (MILESTONE-0008 records the run).
 func moduleSortInput() (in OwnerSetsInput, want []model.ModuleID) {
 	const k = 6
 	edges := map[model.PackageID][]model.PackageID{}
@@ -835,9 +835,7 @@ func moduleSortInput() (in OwnerSetsInput, want []model.ModuleID) {
 //
 // Verified, not merely argued: deleting model.SortIDs(mods) in moduleImpacts
 // by hand and running this test in 15 separate `go test -count=1` process
-// invocations (fresh map-iteration seed each process, NOT `go test -count=N`,
-// which reruns the test N times inside one process and shares that process's
-// seed) failed all 15/15, on the first call every time - expected, since
+// invocations failed all 15/15, on the first call every time - expected, since
 // moduleSortInput's insertion order is the exact reverse of sorted order and
 // no rotation of it can equal the sort, so failure is not a per-call
 // coincidence to accumulate evidence against but a certainty; the loop below

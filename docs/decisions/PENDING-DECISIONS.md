@@ -69,11 +69,10 @@ implement. Recorded so the counterexample is not reintroduced. See §14.1.
 
 ## Open
 
-The items below are not graph-semantics decisions blocking the analyzer core
-in the same way ADR-0004's rules were, and do not require an ADR of their own
-to close - but they are unresolved at the level that matters, and are
-recorded so a reader of the level-2 document does not conclude they are
-settled.
+The items below are unresolved at the level that matters, and are recorded
+so a reader is not left concluding they are settled. What form resolving one
+takes - an ADR, a specification edit, or both - is the owner's to decide, not
+something recorded here.
 
 ### O3 — Whether a first-party module can be "affected"/"fully removed" (§3.5)
 
@@ -108,20 +107,29 @@ state instead.
 
 **The argument for "no", stronger than what implementation practice alone
 gives.** §2.3 states the general rule directly: "Only `external` contributes
-to third-party surface." §6.2's `surface` table places its `AFF`/`FULL`
-columns - "modules losing at least one package" / "modules losing every
-reachable package" - inside a table whose every other column (`REACH`,
-`LOST`, `SHARED`, and the `DIRECT ROOT` rows themselves) is explicitly
-external-only, and whose section is headed "Distinct third-party surface";
-`AFF`/`FULL`'s own one-line glosses do not repeat the word "external",
-so this is textual placement and consistency with §2.3, not a second
-independent statement of the rule - worth naming as a real but narrower
-support than §2.3's. §5.1's stdlib exclusion and §5.2's `golang.org/x/*`
+to third-party surface." §6.2's `surface` table carries `AFF`/`FULL` -
+"modules losing at least one package" / "modules losing every reachable
+package" - beside `REACH`, whose gloss it does spell "external packages
+reachable from this root", over rows that are direct roots and so external
+by §2.5. That is consistency with §2.3, not a second independent statement
+of it, and the corroboration is weaker than it may first look: `AFF`/`FULL`'s
+glosses do not repeat the word "external", but neither do `LOST`'s and
+`SHARED`'s, which are external by §3.4's definitions rather than by anything
+§6.2 says. Only `REACH`'s gloss names the word. §5.1's stdlib exclusion and §5.2's `golang.org/x/*`
 worked breakdown (`Affected modules: 4` = `golang.org/x/*: 3` +
 `other external: 1`, both addends external) are consistent with "no" but are
 weaker evidence for it than §2.3/§6.2: §5.1 is written for stdlib
 specifically, and §5.2 is one worked example, not a general rule stated as
 such.
+
+**The reading that points the other way, stated so the owner weighs both.**
+§3.5's own text defines an affected module as one where "at least one of its
+packages became unreachable", with no class restriction anywhere in the
+section. Read literally, and on the very graph ADR-0004 names, that makes
+`example.com/re` affected by `impact(corp.example/x)`: `example.com/re/f`
+does become unreachable. That literal reading is why ADR-0004 parked the
+question rather than treating it as already settled, and the argument above
+answers it from elsewhere in the specification rather than from §3.5.
 
 **This entry does not resolve the question.** It states where the answer
 currently sits, in implementation and in a test, and separately what ADR-0004

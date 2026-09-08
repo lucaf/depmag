@@ -355,10 +355,11 @@ type ImpactResult struct {
 // PackagesLost and FullyRemoved are redundant with PackagesBefore and
 // PackagesAfter - PackagesLost = PackagesBefore - PackagesAfter, FullyRemoved
 // = (PackagesBefore > 0 && PackagesAfter == 0) - which §8.1's "One source of
-// truth per fact" would otherwise forbid storing. They are stored anyway because §8.1 declares them
-// as struct fields here, not as methods: AffectedModules() and
-// FullyRemovedModules() below are what §8.1 actually asks to be DERIVED, and
-// they are methods over Modules for exactly that reason.
+// truth per fact" would otherwise forbid storing. They are stored anyway
+// because §8.1 declares them as struct fields here, not as methods:
+// AffectedModules() and FullyRemovedModules() below are what §8.1 actually
+// asks to be DERIVED, and they are methods over Modules for exactly that
+// reason.
 //
 // Counted over EXTERNAL packages only (§3.4, §5.1), matching every other
 // quantity on ImpactResult: a module's first-party or `local` packages, were

@@ -237,11 +237,11 @@ modules - and `example.com/re` is absent.
 
 That answer is not a fresh choice this step makes on its own authority. §2.3
 states the general rule directly: "Only `external` contributes to
-third-party surface." §6.2's `surface` table places its `AFF`/`FULL`
-columns inside a table whose every other column is explicitly external-only
-and whose section is headed "Distinct third-party surface" - textual
-placement and consistency with §2.3, a real but narrower support than §2.3
-itself, since `AFF`/`FULL`'s own glosses do not repeat the word "external".
+third-party surface." §6.2's `surface` table carries `AFF`/`FULL` beside
+`REACH`, whose gloss it does spell "external packages reachable from this
+root", over rows that are direct roots and so external by §2.5 - consistency
+with §2.3 rather than a second statement of it, since `AFF`/`FULL`'s own
+glosses do not repeat the word, and neither do `LOST`'s and `SHARED`'s.
 §3.4's restriction of `L_X` to external packages and §5.1's stdlib exclusion
 are consistent with this reading too, and §5.2's worked `surface` breakdown
 (`Affected modules: 4` = `golang.org/x/*: 3` + `other external: 1`, both
@@ -421,8 +421,8 @@ narrower than "nothing exercised the nondeterminism": no fixture gives one
 root six or more distinct external modules in `R_X` - the maximum
 `len(Modules)` measured across every root of all 29 `impactTargets` is 3 -
 so this SHAPE of the nondeterminism went unexercised, the same "contract
-pinned by luck" class `OwnerSets`' own doc comment (`internal/reach/owners.go`)
-names for `reachedList` and `TestImpactRootOwnersAfterIsSorted` already
+pinned by luck" class a block comment inside `OwnerSets`' body
+(`internal/reach/owners.go`) names for `reachedList` and `TestImpactRootOwnersAfterIsSorted` already
 closed for `RootOwnersAfter` (correctly claiming "never exercised" there,
 because a list that never had more than one element genuinely cannot be
 misordered - a different situation from this one). The nondeterminism ITSELF
@@ -443,11 +443,8 @@ iteration can produce equals the sorted output for `k ≥ 3` (at `k = 2`,
 That makes the failure deterministic rather than probabilistic, unlike
 `TestImpactRootOwnersAfterIsSorted`'s `(9-k)/8` argument: verified by
 deleting `model.SortIDs(mods)` by hand and running the test in **15
-genuinely separate `go test -count=1` process invocations** - not
-`go test -count=5`, which reruns a test N times inside ONE process sharing
-that process's single random map-iteration seed, a different and weaker
-measurement - each with its own fresh seed: **15 of 15 failed**, on the
-first call every time. Restored, all calls in all 15 runs passed.
+separate `go test -count=1` process invocations**: **15 of 15 failed**, on
+the first call every time. Restored, all calls in all 15 runs passed.
 
 ## Verification
 

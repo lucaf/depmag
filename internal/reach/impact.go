@@ -100,13 +100,13 @@ type ImpactInput struct {
 // M = {m1,m2}, M the sole root - impact(M)'s row reads {2,1,1,false}
 // correctly and {1,0,1,true} under the R_X reading, flipping FullyRemoved).
 // §11.3's fixture, internal/collect/testdata/partialmodule, is built to fail
-// under the R_X reading and pass under this one, on a THIRD disagreement
-// shape distinct from both examples above: two roots, each owning a
-// different package of the same module, so R_A alone never covers the whole
-// module even though nothing is hidden behind a `local` boundary. Neither
-// constructed example above is built as a fixture (MILESTONE-0008 records
-// both as a follow-up). moduleImpacts' own doc comment gives the scoping
-// argument in full.
+// under the R_X reading and pass under this one, on a disagreement shape
+// distinct from the second example above (the only other disagreement one):
+// two roots, each owning a different package of the same module, so R_A alone
+// never covers the whole module even though nothing is hidden behind a `local`
+// boundary. Neither constructed example above is built as a fixture
+// (MILESTONE-0008 records both as a follow-up). moduleImpacts' own doc comment
+// gives the scoping argument in full.
 //
 // `before` and each `after` are recomputed here rather than carried over from
 // step 6, which computes an `after` of its own for S_X. Both are the same pure
