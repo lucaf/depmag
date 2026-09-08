@@ -74,8 +74,7 @@ so a reader is not left concluding they are settled. A resolution is written
 into `spec/depmag_spec.md` (see *Maintenance*); whether it also needs an ADR
 of its own is the owner's to decide, not something recorded here.
 
-### O3 — Whether a first-party module can be "affected"/"fully removed"
-(§3.5)
+### O3 — Can a first-party module be "affected"/"fully removed"?
 
 `docs/decisions/ADR-0004-frontier-stopping-traversal.md` (**Accepted**),
 *Implementation notes*, still reads: "Untouched and still unspecified: §3.5's
@@ -151,6 +150,9 @@ settled: under "yes", `moduleImpacts`' scope, the milestone's
 `Σ_M PackagesLost = |L_X|` argument and
 `TestReentryModuleAccountingExcludesFirstPartyModules` all change. The ledger
 is not catching up to a decision already taken; the decision is still open.
+Per `GOVERNANCE.md`'s *Reviews*, the candidate that shipped step 9 carries
+this as an open finding and is not declared complete until the owner resolves
+it.
 
 ### O2 — Pilot and corpus repository selection — *partially resolved*
 

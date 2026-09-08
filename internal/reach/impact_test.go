@@ -818,19 +818,19 @@ func moduleSortInput() (in OwnerSetsInput, want []model.ModuleID) {
 // built by ranging over a `scope` map, whose iteration order Go randomises.
 //
 // The narrower claim is what is true and was checked: no fixture gives one
-// root six or more distinct external modules in R_X - the maximum
-// len(Modules) measured across every root of all 29 targets in
-// internal/collect's impactTargets is 3 - so this specific SHAPE of the
-// nondeterminism was never exercised before this test. It is not true that
-// the nondeterminism itself went unexercised: with model.SortIDs(mods)
-// deleted, the pre-existing TestPartialModuleFixturePinsSection113 and
-// TestReentryModuleAccountingExcludesFirstPartyModules (internal/collect)
-// both use slices.Equal on a Modules-derived slice of length 2 or 3, and
-// measured over 30 separate `go test -count=1` process invocations each,
-// they failed 9/30 and 8/30 respectively - a flaky assertion, exactly what "pinned by luck" already
-// names, not an absence of coverage. This test's own contribution is
-// removing the luck: making the mutation's detection reliable rather than
-// merely possible.
+// root six or more distinct external modules in R_X - the maximum len(Modules)
+// measured across every root of all 29 targets in internal/collect's
+// impactTargets is 3 - so this specific SHAPE of the nondeterminism was never
+// exercised before this test. It is not true that the nondeterminism itself
+// went unexercised: with model.SortIDs(mods) deleted, the pre-existing
+// TestPartialModuleFixturePinsSection113 and
+// TestReentryModuleAccountingExcludesFirstPartyModules (internal/collect) both
+// use slices.Equal on a Modules-derived slice of length 2 or 3, and measured
+// over 30 separate `go test -count=1` process invocations each, they failed
+// 9/30 and 8/30 respectively - a flaky assertion, exactly what "pinned by
+// luck" already names, not an absence of coverage. This test's own
+// contribution is removing the luck: making the mutation's detection reliable
+// rather than merely possible.
 //
 // Verified, not merely argued: deleting model.SortIDs(mods) in moduleImpacts
 // by hand and running this test in 15 separate `go test -count=1` process

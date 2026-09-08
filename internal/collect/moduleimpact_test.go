@@ -201,10 +201,11 @@ func TestPartialModuleFixturePinsSection113(t *testing.T) {
 // testdata/reentry ./cmd/reentry, when its own package f becomes
 // unreachable. It does not - Modules, and so both derived views, never
 // contains a first-party module, because moduleImpacts scopes and counts
-// EXTERNAL packages only. That restriction is not new to step 9: it is
-// §3.4's own restriction of L_X to external packages, generalised here to
-// every third-party metric the way §5.1 already generalises it for stdlib
-// (see MILESTONE-0008 for the citation this answer rests on).
+// EXTERNAL packages only. §3.5's own text does not restrict the class, so
+// this is a reading step 9 chooses, on §2.3's "Only `external` contributes
+// to third-party surface" - not one §3.4 already settled. ADR-0004 parks the
+// question and PENDING-DECISIONS O3 records it open, with both readings; the
+// owner decides it.
 //
 // Measured: impact(corp.example/x)'s Modules names exactly
 // corp.example/{x,y,z}, the three external modules on this graph, and

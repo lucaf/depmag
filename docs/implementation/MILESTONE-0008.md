@@ -225,16 +225,17 @@ redundancy explicitly rather than leaving it to be noticed.
 
 **This step's implementation answers a question ADR-0004 (Accepted)
 explicitly parks, and that is named here rather than left silent - but the
-decision LEDGER does not yet reflect it, which is a separate gap this record
-does not itself close.** ADR-0004's *Implementation notes* end: "Untouched
-and still unspecified: §3.5's module-level figures are aggregations computed
-after the fact (§3.1) rather than definitions on `L_X`, so on `./cmd/reentry`
-it is not stated whether the first-party module `example.com/re` counts as
-*affected* by `impact(corp.example/x)` when `f` becomes unreachable...
-deliberately not decided here." Step 9's implementation answers **no**:
-measured on `testdata/reentry` `./cmd/reentry`, `impact(corp.example/x)`'s
-`Modules` names exactly `corp.example/{x,y,z}` - the target's three EXTERNAL
-modules - and `example.com/re` is absent.
+decision LEDGER records the question as open, which is a separate gap this
+record does not itself close.** ADR-0004's *Implementation notes* end:
+"Untouched and still unspecified: §3.5's module-level figures are
+aggregations computed after the fact (§3.1) rather than definitions on
+`L_X`, so on `./cmd/reentry` it is not stated whether the first-party module
+`example.com/re` counts as *affected* by `impact(corp.example/x)` when `f`
+becomes unreachable... deliberately not decided here." Step 9's
+implementation answers **no**: measured on `testdata/reentry`
+`./cmd/reentry`, `impact(corp.example/x)`'s `Modules` names exactly
+`corp.example/{x,y,z}` - the target's three EXTERNAL modules - and
+`example.com/re` is absent.
 
 Step 9 does choose between the two readings §3.5 leaves open; what it does
 not do is choose without warrant. §2.3 states the general rule directly:
