@@ -182,10 +182,13 @@ type RootAttribution struct {
 // which is step 11/12's to build.
 //
 // What it deliberately does NOT carry is step 8: no L_X, no
-// REACH/LOST/SHARED partition, no module-level affected/fully-removed
-// accounting, and no evaluation of §3.4's target-level identity. Step 6 does
-// compute post-removal reachability, because §3.4 defines S_X on it and §4.8
-// defines the retention split on S_X - but it computes nothing else from it.
+// REACH/LOST/SHARED partition, and no evaluation of §3.4's target-level
+// identity - nor step 9's module-level affected/fully-removed accounting,
+// which is built on top of step 8's L_X once step 8 exists and so is one
+// step further removed from what this type carries than step 8's own
+// figures are. Step 6 does compute post-removal reachability, because §3.4
+// defines S_X on it and §4.8 defines the retention split on S_X - but it
+// computes nothing else from it.
 //
 // Not emitted in canonical JSON. §8 gives none of these quantities an
 // emission rule, and §4.8's illustrative JSON block is a report shape for a
@@ -433,12 +436,24 @@ func (r ImpactResult) FullyRemovedModules() []ModuleID {
 // present pipeline it is true BY CONSTRUCTION and cannot fire: owners.go
 // (internal/reach/owners.go:253-271) builds both halves of S_X by walking
 // reachedList, which is the sorted keys of R_X itself, and stores that same
-// list as ReachablePackages; impact.go carries all three through into
-// ImpactResult unchanged (internal/reach/impact.go:189,191-192 - line 190 is
-// LostPackages, the one field IN THAT SPAN not carried through; the claim is
-// exact only within it, since EntryEdgesRemoved comes from step 7's DirectRoot
-// and RootStillReachable and RootOwnersAfter are measured by step 8 itself).
-// So it is not load-bearing today, and must not be read as if it were. Its
+// list as ReachablePackages; Impact's ImpactResult composite literal then
+// assigns ReachablePackages, RetainedByRoot and RetainedViaLocal straight
+// from that same RootAttribution value, unchanged.
+//
+// Named by FIELD here, not by line number. An earlier revision of this
+// paragraph cited the composite literal's line span directly, and 63faee3
+// alone moved it by inserting roughly twenty lines above it - after 1ff8d27
+// had already had to re-pin the same citation once before that. A form that
+// rots on every unrelated insertion above the cited span is the wrong form
+// for a claim meant to outlive this file's next edit, so this one no longer
+// takes that form.
+//
+// The rest of that composite literal is NOT carried through unchanged, each
+// field for its own reason: LostPackages is what step 8 itself measures;
+// EntryEdgesRemoved comes from step 7's DirectRoot; Modules is step 9's own
+// moduleImpacts output, not a step-6 value at all; and RootStillReachable and
+// RootOwnersAfter are measured by step 8 itself. So S_X ⊆ R_X is not
+// load-bearing today, and must not be read as if it were. Its
 // value is as a cross-layer agreement check on a producer of an ImpactResult
 // that does not derive S_X from R_X - and that producer need not be a later
 // one. Impact copies the caller-supplied ImpactInput.Attribution rather than

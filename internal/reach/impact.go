@@ -84,13 +84,25 @@ type ImpactInput struct {
 // this root's R_X (moduleImpacts, below). R_X decides SCOPE only - which
 // modules get a row - and PackagesBefore/PackagesAfter are counted over
 // `before`/`after`, never over R_X: counting them from R_X instead is the
-// trap this step exists to avoid. It agrees with the before/after reading
-// whenever this root is a module's SOLE owner, which is the common case, and
-// disagrees exactly on a module that keeps packages the target still reaches
-// through a DIFFERENT root - §11.3's fixture,
-// internal/collect/testdata/partialmodule, is built to fail under the R_X
-// reading and pass under this one; moduleImpacts' own doc comment gives the
-// scoping argument in full.
+// trap this step exists to avoid. The two readings agree on a module M
+// exactly when `before ∩ M ⊆ R_X ∩ M` - R_X already contains every external
+// package of M that `before` does - and disagree otherwise. That is not the
+// same thing as this root being M's sole owner: a second root's frontier can
+// also reach part of M without causing disagreement, when this root's own
+// R_X already covers the rest of M by a different path (measured on a
+// constructed graph, not a fixture: app -> a,b; a -> m1,m2; b -> m2, module
+// M = {m1,m2} - R_A already contains both of M's packages because `a`
+// imports both, so impact(A)'s M row reads {2,1,1,false} under either
+// reading even though owners(m2) = {A,B}). Conversely a module can disagree
+// on a graph with only ONE direct root at all, no co-ownership in sight, when
+// part of it is reachable only through an unresolved `local` boundary that
+// root's own R_X never records (app -> m1; app -> l (local); l -> m2, module
+// M = {m1,m2}, M the sole root - impact(M)'s row reads {2,1,1,false}
+// correctly and {1,0,1,true} under the R_X reading, flipping FullyRemoved).
+// §11.3's fixture, internal/collect/testdata/partialmodule, is built to fail
+// under the R_X reading and pass under this one for the first shape; the
+// second has no fixture yet (MILESTONE-0008 records it as a follow-up).
+// moduleImpacts' own doc comment gives the scoping argument in full.
 //
 // `before` and each `after` are recomputed here rather than carried over from
 // step 6, which computes an `after` of its own for S_X. Both are the same pure
@@ -201,7 +213,7 @@ func Impact(in ImpactInput) ([]model.ImpactResult, model.TargetIdentity, error) 
 		// side, over the `after` just computed above for L_X - not over R_X
 		// (moduleImpacts' doc comment gives the scoping argument).
 		afterModuleCounts := moduleExternalCounts(after, in.ModuleOf, isExternal)
-		modules := moduleImpacts(ra.ReachablePackages, in.ModuleOf, beforeModuleCounts, afterModuleCounts)
+		modules := moduleImpacts(ra.ReachablePackages, in.ModuleOf, isExternal, beforeModuleCounts, afterModuleCounts)
 
 		r := model.ImpactResult{
 			Root:               ra.Module,
@@ -302,32 +314,65 @@ func moduleExternalCounts(
 // FullyRemovedModules) are IDENTICAL under this scoping and under the wider
 // one - every external module of `before` - and the only thing the choice
 // decides is whether a module this root's R_X does not reach at all appears
-// as an all-zero row. It never does here: testdata/partialmodule pins that
-// corp.example/b is in NEITHER view of impact(corp.example/a), rather than
-// appearing as a zero row.
+// as a zero-LOST row (PackagesLost == 0, PackagesBefore == PackagesAfter,
+// still possibly > 0 for a module `before` reaches at all - not "all-zero").
+// It never does here: testdata/partialmodule pins that corp.example/b is in
+// NEITHER view of impact(corp.example/a), rather than appearing as such a
+// row.
 //
-// A consequence relied on without further comment: because every scoped
-// module has a package in R_X, and R_X ⊆ before (R_X's walk only follows real
-// graph edges from a head that is itself reachable from a target root),
-// beforeCounts[m] is never zero for a scoped module here - so FullyRemoved is
-// never vacuously true (PackagesAfter == 0 with PackagesBefore also 0 would
-// be vacuous; that shape cannot arise for a row this function emits).
+// Scope is built from `reachable` through the SAME fail-closed filter as
+// every other module/class lookup in this file (the isExternal closure at
+// Impact's own :119-126): only a package that is external with a known
+// module is added to scope. In the pipeline this package feeds, `reachable`
+// is always R_X, which contains external packages exclusively by
+// frontierReach's own contract (internal/reach/owners.go), so the filter
+// changes nothing there; it is kept anyway rather than trusting that
+// invariant "enforced a package away" (internal/reach/owners.go:315-320's own
+// phrase for the identical situation on frontierReach's own entry heads) -
+// this function's signature accepts a plain []model.PackageID from any
+// caller, not only R_X from this package's own producer.
 //
-// No runtime assertion checks any of this, deliberately: §3.5 mandates none,
-// unlike §3.4's REACH = LOST + SHARED and §8.1's count identity, and one is
-// not added here by analogy - that is this step's own decision, recorded so a
-// later reader does not add an AssertModules by pattern-matching on the two
-// that exist. The relation Σ_M PackagesLost = |L_X| this scoping implies is
-// pinned in a test instead, across the whole fixture matrix rather than on
-// one graph: internal/collect's TestPartitionBalancesOnEveryFixture.
+// FullyRemoved is `PackagesBefore > 0 && PackagesAfter == 0`, not simply
+// `PackagesAfter == 0`. In this package's own pipeline the extra clause never
+// fires: every scoped module has a package in R_X, and R_X ⊆ before (R_X's
+// walk only follows real graph edges from a head that is itself reachable
+// from a target root), so `beforeCounts[m]` is never zero for a scoped module
+// here. The clause is written anyway so the claim holds BY CONSTRUCTION
+// rather than by trusting that precondition, which this function does not
+// itself check: a caller supplying beforeCounts/afterCounts that violate
+// `R_X ⊆ before` - unreachable through this package's own producer, but not
+// through this function's signature - would otherwise scope a module with
+// `PackagesBefore == 0`, and `PackagesAfter == 0` there is vacuously "fully
+// removed": a module reported as having lost everything that never had
+// anything to lose.
+//
+// No runtime assertion checks any of this scoping or arithmetic, and that
+// absence is deliberate: §3.5 mandates none, unlike §3.4's
+// REACH = LOST + SHARED and §8.1's count identity, and one is not added here
+// by analogy - that is this step's own decision, recorded so a later reader
+// does not add an AssertModules by pattern-matching on the two that exist.
+// One premise this scoping leans on IS runtime-checked, just not by this
+// function: `L_X ⊆ R_X` (ADR-0004 Proposition 2, used two paragraphs above)
+// is exactly what AssertPartition's first branch checks, and Impact calls
+// r.Assert() on every row two statements after building Modules - so a
+// producer whose L_X escapes R_X fails loudly there before this scoping
+// argument could go wrong on it. The relation Σ_M PackagesLost = |L_X| this
+// scoping implies is pinned in a test instead, across the whole fixture
+// matrix rather than on one graph: internal/collect's
+// TestPartitionBalancesOnEveryFixture.
 func moduleImpacts(
 	reachable []model.PackageID,
 	moduleOf map[model.PackageID]model.ModuleID,
+	isExternal func(model.PackageID) bool,
 	beforeCounts, afterCounts map[model.ModuleID]int,
 ) []model.ModuleImpact {
 	scope := map[model.ModuleID]bool{}
 	for _, p := range reachable {
-		scope[moduleOf[p]] = true
+		mid, ok := moduleOf[p]
+		if !ok || !isExternal(p) {
+			continue
+		}
+		scope[mid] = true
 	}
 	mods := make([]model.ModuleID, 0, len(scope))
 	for m := range scope {
@@ -343,7 +388,7 @@ func moduleImpacts(
 			PackagesBefore: b,
 			PackagesAfter:  a,
 			PackagesLost:   b - a,
-			FullyRemoved:   a == 0,
+			FullyRemoved:   b > 0 && a == 0,
 		})
 	}
 	return out

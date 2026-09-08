@@ -1,6 +1,7 @@
 package collect
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/lucaf/depmag/internal/model"
@@ -9,12 +10,20 @@ import (
 // §11.3's partial-module fixture, closing MILESTONE-0007 follow-up 1's "the
 // fixture does not exist" record. Built at
 // internal/collect/testdata/partialmodule, modelled on testdata/sharedmodule
-// with the one edge sharedmodule lacks - corp.example/y/p1 -> corp.example/h -
-// so that corp.example/y keeps ONE of its two packages reachable when
-// corp.example/a's entry edge is cut, rather than losing both. That is what
-// separates a correct module-level reading from the one this file's test
-// exists to catch: a module's PackagesBefore/PackagesAfter counted over R_X
-// instead of over the target's before/after (§3.2).
+// with the one edge sharedmodule lacks - corp.example/y/p1 -> corp.example/h.
+//
+// That edge is NOT what separates a correct module-level reading from the
+// R_X one this file's test exists to catch: sharedmodule's own
+// corp.example/y already keeps one of its two packages reachable when either
+// root's entry edge is cut (measured: {PackagesBefore:2 PackagesAfter:1
+// FullyRemoved:false} there too), so it already distinguishes the readings
+// on that module - it simply has no test asserting so, since
+// TestSharedModuleFixtureSplitsOneModuleAcrossTwoRoots predates step 9. What
+// this fixture adds is §11.3's own geometry, pinned by name below, and
+// corp.example/h: a module strictly downstream of a direct root that
+// impact(A) genuinely removes in full - the FullyRemoved positive control
+// sharedmodule has no module for (its own fully-removed modules under either
+// root are the roots themselves, corp.example/a and corp.example/b).
 //
 //	cmd/app -> corp.example/a -> corp.example/y/p1 -> corp.example/h
 //	cmd/app -> corp.example/b -> corp.example/y/p2
@@ -96,6 +105,23 @@ func TestPartialModuleFixturePinsSection113(t *testing.T) {
 			"corp.example/y is the single package y/p1 (§11.3)", y)
 	}
 
+	// §11.3's own text is "M/p1 lost, M/p2 retained (package level)". M/p1
+	// lost is pinned by L_A's assertSet above; M/p2 retained follows from it
+	// together with y.PackagesAfter == 1 but was never named by membership -
+	// named here instead (GOVERNANCE.md: "Counts may summarize sets but
+	// never substitute for checking their membership"). LostPackages is the
+	// TARGET-wide L_X = (before-after) ∩ external (internal/reach/impact.go),
+	// not restricted to R_A, so a module-y package absent from it is exactly
+	// a package still reachable once A's entry edge is cut.
+	var yRetained []string
+	for _, p := range []string{"corp.example/y/p1", "corp.example/y/p2"} {
+		if !slices.Contains(pkgStrings(a.LostPackages), p) {
+			yRetained = append(yRetained, p)
+		}
+	}
+	assertSet(t, "corp.example/y packages retained by impact(A)", yRetained,
+		[]string{"corp.example/y/p2"})
+
 	h := impactModuleOf(t, a, "corp.example/h")
 	if h.PackagesBefore != 1 || h.PackagesAfter != 0 || h.PackagesLost != 1 || !h.FullyRemoved {
 		t.Errorf("impact(A) corp.example/h = %+v, want {PackagesBefore:1 PackagesAfter:0 "+
@@ -166,4 +192,46 @@ func TestPartialModuleFixturePinsSection113(t *testing.T) {
 			}
 		}
 	}
+}
+
+// TestReentryModuleAccountingExcludesFirstPartyModules answers, by
+// measurement, the question ADR-0004 (Accepted) explicitly parks at its own
+// "Untouched and still unspecified" bullet: whether the first-party module
+// example.com/re counts as *affected* by impact(corp.example/x) on
+// testdata/reentry ./cmd/reentry, when its own package f becomes
+// unreachable. It does not - Modules, and so both derived views, never
+// contains a first-party module, because moduleImpacts scopes and counts
+// EXTERNAL packages only. That restriction is not new to step 9: it is
+// §3.4's own restriction of L_X to external packages, generalised here to
+// every third-party metric the way §5.1 already generalises it for stdlib
+// (see MILESTONE-0008 for the citation this answer rests on).
+//
+// Measured: impact(corp.example/x)'s Modules names exactly
+// corp.example/{x,y,z}, the three external modules on this graph, and
+// example.com/re - whose own package f becomes unreachable when x's entry
+// edge is cut, per ADR-0004's own account of this fixture - is absent.
+func TestReentryModuleAccountingExcludesFirstPartyModules(t *testing.T) {
+	res := collectFixture(t, "reentry", Options{Patterns: []string{"./cmd/reentry"}})
+	assertReachable(t, res, "./cmd/reentry", "example.com/re/cmd/reentry", "example.com/re/f",
+		"corp.example/x", "corp.example/y", "corp.example/z")
+
+	x := impactRootOf(t, res, "corp.example/x")
+	assertSet(t, "impact(corp.example/x).Modules", moduleImpactModules(x),
+		[]string{"corp.example/x", "corp.example/y", "corp.example/z"})
+	for _, m := range x.Modules {
+		if string(m.Module) == "example.com/re" {
+			t.Fatalf("impact(corp.example/x).Modules contains the first-party module "+
+				"example.com/re: %+v", x.Modules)
+		}
+	}
+}
+
+// moduleImpactModules is the module names of an ImpactResult's Modules, as
+// strings, for comparison with assertSet.
+func moduleImpactModules(r model.ImpactResult) []string {
+	out := make([]string, 0, len(r.Modules))
+	for _, m := range r.Modules {
+		out = append(out, string(m.Module))
+	}
+	return out
 }

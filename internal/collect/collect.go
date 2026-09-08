@@ -128,9 +128,11 @@ func (r *Result) DirectRoots() []model.DirectRoot { return r.directRoots }
 // is what tells them apart.
 func (r *Result) Attribution() model.Attribution { return r.attribution }
 
-// Impact exposes step 8's result (§13.1, §3.2, §3.3, §3.4, §8.1): for every
-// direct root, what cutting that root's entry edges - and only those edges -
-// costs the target. In Root order, the same order Attribution().Roots is in.
+// Impact exposes step 8's and step 9's result (§13.1, §3.2, §3.3, §3.4, §3.5,
+// §8.1): for every direct root, what cutting that root's entry edges - and
+// only those edges - costs the target, at package level (step 8) and at
+// module level (step 9, ImpactResult.Modules). In Root order, the same order
+// Attribution().Roots is in.
 //
 // Populated on every Result Collect returns successfully, immediately after
 // Attribution, and every element has passed §3.4's partition assertion and

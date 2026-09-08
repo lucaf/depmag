@@ -26,13 +26,18 @@ Implements §13.1 step 9 over step 8 (MILESTONE-0007): §8.1's `Modules
 PackagesBefore(M) = |{ p : p external, module(p) = M, p ∈ before }|         (§3.2, §3.5)
 PackagesAfter(M)  = |{ p : p external, module(p) = M, p ∈ after_X }|        (§3.2, §3.5)
 PackagesLost(M)   = PackagesBefore(M) − PackagesAfter(M)
-FullyRemoved(M)   ⟺ PackagesAfter(M) == 0
+FullyRemoved(M)   ⟺ PackagesBefore(M) > 0 ∧ PackagesAfter(M) == 0
 
-scope(X) = { M : ∃ p ∈ R_X, module(p) = M }                     (implementation decision, below)
+scope(X) = { M : ∃ p ∈ R_X, module(p) = M, M external }          (implementation decision, below)
 
 AffectedModules(X)     = { M ∈ scope(X) : PackagesLost(M) > 0 }             (§3.5)
 FullyRemovedModules(X) = { M ∈ scope(X) : FullyRemoved(M) }                 (§3.5)
 ```
+
+`FullyRemoved`'s extra `PackagesBefore(M) > 0` clause and `scope(X)`'s
+explicit `M external` are both repairs made during review, not part of this
+step's first cut - see *What it decides* for what each closes and how it was
+verified.
 
 `before` and `after_X` are step 8's, over external packages only, for §3.4's
 reason and §5.1's. No new set is introduced; module figures are aggregations
@@ -64,9 +69,22 @@ argument puts at least one of them - and hence the module - in `R_X`. So
 `AffectedModules()` and `FullyRemovedModules()` are identical under this
 scoping and under the wider one (every external module of `before`); the
 choice only decides whether a module this root's `R_X` does not reach at all
-appears as an all-zero row. It never does: `TestPartialModuleFixturePinsSection113`
+appears as a ZERO-**LOST** row (`PackagesLost == 0`, `PackagesBefore ==
+PackagesAfter`, and that shared value can be positive for a module `before`
+reaches at all - not an all-zero row). It never does: `TestPartialModuleFixturePinsSection113`
 pins that `corp.example/b` is absent from `impact(corp.example/a).Modules`
 entirely, not present with zeroes.
+
+`moduleImpacts` builds this scope through the same fail-closed filter every
+other module/class lookup in `internal/reach/impact.go` uses (the `isExternal`
+closure at the top of `Impact`): a package is added to scope only when it has
+a known module AND that module's class is exactly `external`. In the pipeline
+this package feeds, `reachable` is always `R_X`, whose contents are external
+by `frontierReach`'s own contract, so the filter changes nothing there - it
+is kept anyway rather than trusting that invariant across a call boundary,
+matching `internal/reach/owners.go`'s own stated reason for the identical
+choice on `frontierReach`'s entry heads ("rather than trusting one enforced a
+package away").
 
 **`PackagesBefore`/`PackagesAfter` are counted over the target's
 reachability, never over `R_X`.** This is the whole difficulty of the step,
@@ -74,20 +92,95 @@ and the reason `testdata/partialmodule` had to be built and measured against
 both readings before the production code was written (see *Fixtures/tests*).
 `R_X` decides scope only.
 
-**Every module in scope has `PackagesBefore ≥ 1`, so `FullyRemoved` is never
-vacuously true.** `R_X ⊆ before` because `R_X`'s walk only follows real graph
-edges from a head that is itself reachable from a target root, so a module
-with a package in `R_X` has that same package in `before`. Not asserted at
-runtime (see below); checked in
+**The two readings agree on a module `M` exactly when `before ∩ M ⊆ R_X ∩
+M`, and disagree otherwise - this is NOT the same thing as this root being
+`M`'s sole owner**, a claim an earlier revision of this comment made and
+which is false in both directions, measured on two constructed graphs (not
+fixtures - neither is built as one in this commit; see *Known follow-ups*):
+
+- *Agreement despite a second owner.* `app -> a,b; a -> m1,m2; b -> m2`,
+  `module(m1) = module(m2) = M`. `owners(m2) = {A,B}` (both `A` and `B` reach
+  `m2`), yet `impact(A)`'s `M` row reads `{PackagesBefore:2 PackagesAfter:1
+  PackagesLost:1 FullyRemoved:false}` under both the correct reading AND the
+  `R_X` one, because `R_A` already contains both of `M`'s packages - `a`
+  imports both directly.
+- *Disagreement with only ONE direct root in the whole graph, no
+  co-ownership in sight.* `app -> m1; app -> l (local, unresolved); l -> m2`,
+  `module(m1) = module(m2) = M`, `M` the sole direct root. `impact(M)`'s `M`
+  row reads `{PackagesBefore:2 PackagesAfter:1 PackagesLost:1
+  FullyRemoved:false}` correctly and `{PackagesBefore:1 PackagesAfter:0
+  PackagesLost:1 FullyRemoved:true}` under the `R_X` reading - the identical
+  failure shape `partialmodule` was built to catch, on a graph with a single
+  root and an unresolved `local` boundary hiding part of `M` from that root's
+  own `R_X`. (`m2` is itself ownerless here - `owners(m2) = ∅`, since `R_M`
+  never reaches it - which is a second reason "sole owner" does not fit: the
+  concept does not even apply cleanly to a package with no owner at all.)
+
+Both examples were measured directly against `Impact`/`OwnerSets` via a
+throwaway scratch test (not committed), under the production code and again
+under the same hand-applied `R_X` mutation used in *Mutation evidence* below;
+both readings' figures quoted above are what that test printed. No fixture
+under `testdata/` exercises the second (local-boundary) shape today:
+`localboundary` and `mixedreading` both carry single-package external
+modules, so their module-level rows cannot separate the two readings even in
+principle - see *Known follow-ups*.
+
+**Every module in scope has `PackagesBefore ≥ 1` in the pipeline this
+implementation feeds, so `FullyRemoved` is never vacuously true there** -
+`R_X ⊆ before` because `R_X`'s walk only follows real graph edges from a
+head that is itself reachable from a target root, so a module with a package
+in `R_X` has that same package in `before`. Checked in
 `TestPartialModuleFixturePinsSection113`, which asserts `PackagesBefore ≥ 1`
 on every row of both `impact(A)` and `impact(B)`.
 
-**No new runtime assertion.** §3.5 mandates none, unlike §3.4's
-`REACH = LOST + SHARED` and §8.1's count identity, and none is added here by
-analogy - `moduleImpacts`' doc comment in `internal/reach/impact.go` records
-this as a deliberate decision of this step, not an oversight, so a later
-reader does not add an `AssertModules` by pattern-matching on the two
-assertions that do exist. The relation `Σ_M PackagesLost(M) = |L_X|` that this
+That is a fact about this pipeline's inputs, not a guarantee `moduleImpacts`
+itself enforces - and an earlier revision of this step wrote `FullyRemoved`
+as plain `PackagesAfter == 0`, relying on the precondition rather than
+checking it. Both the code reviewer and the semantic reviewer reproduced a
+forged `{PackagesBefore:0 PackagesAfter:0 FullyRemoved:true}` row from an
+input that violates `R_X ⊆ before` - unreachable through `Collect`, but not
+through `moduleImpacts`' own signature. Repaired: `FullyRemoved` is now
+`PackagesBefore > 0 && PackagesAfter == 0`, which changes nothing on any
+value this pipeline itself produces (verified: the whole fixture matrix and
+every constructed-graph test still pass unchanged) and makes the claim hold
+BY CONSTRUCTION on any input, not only a well-formed one. This is the
+definition §3.5 means - "every one of its reachable packages became
+unreachable" is vacuous, not true, for a module that had no reachable
+packages to begin with - not a new runtime assertion; §3.5 still mandates
+none, and the instruction not to add one stands (see next paragraph).
+
+**A related fail-closed gap, same review round.** `moduleImpacts`' scope
+loop originally keyed on `moduleOf[p]` with no presence check and no
+`isExternal` test, unlike every other module/class lookup in
+`internal/reach/impact.go`. The code reviewer reproduced it with a forged
+`Attribution` carrying `R_X` entries for an unmodularised package and a
+`local`-classified one, getting `FullyRemovedModules() = [example.com/local]`
+and `AffectedModules() = []` - a module reported fully removed but not
+affected, contradicting §3.5's own definitions, with `Impact` returning no
+error because both of `ImpactResult`'s assertions accept the value. Repaired
+by filtering scope to packages that are external with a known module, the
+same fail-closed shape `isExternal` already gives every other lookup in this
+file; verified with the same forged input that the local-module and
+no-module rows are now absent from scope entirely rather than present and
+wrong.
+
+Both repairs are on inputs unreachable through `Collect` - every fixture and
+every existing constructed-graph test passed unchanged before and after -
+which is why they are recorded here as repairs to the accounting's
+guarantees rather than as changes to any measured figure.
+
+**No new runtime assertion checks this scoping or arithmetic.** §3.5 mandates
+none, unlike §3.4's `REACH = LOST + SHARED` and §8.1's count identity, and
+none is added here by analogy - `moduleImpacts`' doc comment in
+`internal/reach/impact.go` records this as a deliberate decision of this
+step, not an oversight, so a later reader does not add an `AssertModules` by
+pattern-matching on the two assertions that do exist. One premise this
+scoping leans on IS runtime-checked, just not by `moduleImpacts` itself:
+`L_X ⊆ R_X` (ADR-0004 Proposition 2) is exactly what
+`ImpactResult.AssertPartition`'s first branch checks, and `Impact` calls
+`r.Assert()` on every row immediately after building `Modules` - so a
+producer whose `L_X` escapes `R_X` fails loudly there before this scoping
+argument could go wrong on it. The relation `Σ_M PackagesLost(M) = |L_X|` that this
 scoping and arithmetic imply - every package of `L_X` belongs to exactly one
 module in scope and contributes exactly one to that module's `PackagesLost` -
 is checked in a test instead, and across the whole fixture matrix rather than
@@ -125,6 +218,36 @@ stored because §8.1 declares it as a field, exactly as `PackagesLost` and
 `PackagesBefore`/`PackagesAfter` - `ModuleImpact`'s doc comment states the
 redundancy explicitly rather than leaving it to be noticed.
 
+**This step decides a question ADR-0004 (Accepted) explicitly parks, and
+that closure is named here rather than left silent.** ADR-0004's
+*Implementation notes* end: "Untouched and still unspecified: §3.5's
+module-level figures are aggregations computed after the fact (§3.1) rather
+than definitions on `L_X`, so on `./cmd/reentry` it is not stated whether the
+first-party module `example.com/re` counts as *affected* by
+`impact(corp.example/x)` when `f` becomes unreachable... deliberately not
+decided here." Step 9 decides it: measured on `testdata/reentry`
+`./cmd/reentry`, `impact(corp.example/x)`'s `Modules` names exactly
+`corp.example/{x,y,z}` - the target's three EXTERNAL modules - and
+`example.com/re` is absent, so the answer is **no**.
+
+That answer is not a fresh choice this step makes on its own authority. §3.4
+already restricts `L_X` to external packages ("`L_X` counts external packages
+only... those are not third-party surface"), and this step's own scoping
+(`scope(X)`, above) inherits that restriction rather than relaxing it for
+module rows. §5.1 states the general rule the restriction generalises:
+standard-library packages "contribute to none of: packages lost, shared
+packages, external module counts, ownership rankings" - external module
+counts by name - and while §5.1 is written for stdlib specifically, nothing
+in `L_X`'s own restriction (§3.4) or in this implementation singles out
+stdlib from first-party; both are simply not `external`. §5.2's worked
+`surface` breakdown is offered as supporting usage, carefully: it is ONE
+worked example treating affected modules as external ("`Affected modules: 4`
+... `golang.org/x/*: 3` + `other external: 1`", both addends external), not a
+general rule stated as such - so it corroborates this reading without proving
+it. Pinned by `TestReentryModuleAccountingExcludesFirstPartyModules`
+(`internal/collect/moduleimpact_test.go`), on the `reentry ./cmd/reentry`
+target already present in `impactTargets`.
+
 ## Fixtures/tests
 
 Every figure below was measured on the fixture, not derived from the code.
@@ -143,7 +266,7 @@ instruction to build the fixture and confirm it separates the two readings
 before writing the code:
 
 ```text
-$ cd internal/collect/testdata/partialmodule && go list -deps -f '{{.ImportPath}} -> {{join .Imports " "}}' ./cmd/app
+$ cd internal/collect/testdata/partialmodule && go list -deps -f '{{if not .Standard}}{{.ImportPath}} -> {{join .Imports " "}}{{end}}' ./cmd/app
 corp.example/h -> 
 corp.example/y/p1 -> corp.example/h
 corp.example/a -> corp.example/y/p1
@@ -151,6 +274,12 @@ corp.example/y/p2 ->
 corp.example/b -> corp.example/y/p2
 example.com/pm/cmd/app -> corp.example/a corp.example/b
 ```
+
+(The `{{if not .Standard}}` guard, taken from ADR-0004's own transcript
+command, is required to reproduce this: without it the same command also
+prints the ~28 stdlib packages `runtime` pulls in, none of which bear on this
+fixture's shape - measured, `go list -deps` without the guard on this fixture
+emits 34 lines total, only six of them the ones shown here.)
 
 `F0 = {cmd/app}`; direct roots `= {corp.example/a, corp.example/b}` - `y` and
 `h` are not roots, since no entry edge has a tail in `F0` landing in either;
@@ -221,12 +350,17 @@ instead of from `before`/`after`, `go test ./...` was run, and
 suite:
 
 ```text
---- FAIL: TestPartialModuleFixturePinsSection113 (0.08s)
-    moduleimpact_test.go:92: impact(A) corp.example/y = {... PackagesBefore:1 PackagesAfter:0 ... FullyRemoved:true}, want {PackagesBefore:2 PackagesAfter:1 ... FullyRemoved:false} ...
-    moduleimpact_test.go:112: FullyRemovedModules(A) = [corp.example/a corp.example/h corp.example/y], want [corp.example/a corp.example/h]
-    moduleimpact_test.go:132: impact(B) corp.example/y = {... PackagesBefore:1 PackagesAfter:0 ... FullyRemoved:true}, want {PackagesBefore:2 PackagesAfter:1 ... FullyRemoved:false} ...
-    moduleimpact_test.go:145: FullyRemovedModules(B) = [corp.example/b corp.example/y], want [corp.example/b]
+--- FAIL: TestPartialModuleFixturePinsSection113 (0.09s)
+    moduleimpact_test.go:102: impact(A) corp.example/y = {Module:corp.example/y PackagesBefore:1 PackagesAfter:0 PackagesLost:1 FullyRemoved:true}, want {PackagesBefore:2 PackagesAfter:1 PackagesLost:1 FullyRemoved:false} - the R_X trap would report {PackagesBefore:1 PackagesAfter:0 FullyRemoved:true}, since R_A ∩ corp.example/y is the single package y/p1 (§11.3)
+    moduleimpact_test.go:139: FullyRemovedModules(A) = [corp.example/a corp.example/h corp.example/y], want [corp.example/a corp.example/h]
+    moduleimpact_test.go:159: impact(B) corp.example/y = {Module:corp.example/y PackagesBefore:1 PackagesAfter:0 PackagesLost:1 FullyRemoved:true}, want {PackagesBefore:2 PackagesAfter:1 PackagesLost:1 FullyRemoved:false} - corp.example/y/p1 survives cutting B's entry edge, retained through A
+    moduleimpact_test.go:172: FullyRemovedModules(B) = [corp.example/b corp.example/y], want [corp.example/b]
 ```
+
+(Re-taken against the tip of this repair round, since a review round's own
+edits to `moduleimpact_test.go` had already moved these lines once - a line
+citation into a file this same change edits is retaken each time rather than
+incremented by guesswork.)
 
 The mutation was then reverted and `go test ./...` and `gofmt -l .` were
 re-run clean.
@@ -270,6 +404,25 @@ both empty. The mirror row is measured too:
 `FullyRemovedModules() = [corp.example/b]` - `corp.example/b` loses its own
 sole package and nothing survives it.
 
+**`Modules`'s ordering was pinned by luck until this review round.**
+`model.SortIDs(mods)` in `moduleImpacts` was the only thing making `Modules`
+- and so both derived views - deterministic, and nothing exercised its
+absence: no fixture or prior constructed test gave one root six or more
+distinct external modules in `R_X`, the same "contract pinned by luck" class
+`internal/reach/owners.go:249` already documents and
+`TestImpactRootOwnersAfterIsSorted` already closed for `RootOwnersAfter`.
+Closed the same way, in `internal/reach/impact_test.go`:
+`TestImpactModulesIsSorted` builds a single-root graph
+(`moduleSortInput`) whose six distinct modules are inserted into
+`moduleImpacts`' `scope` map in the EXACT REVERSE of sorted order - by
+design, not by chance, so that no cyclic rotation Go's small-map iteration
+can produce equals the sorted output. That makes the failure deterministic
+rather than probabilistic, unlike `TestImpactRootOwnersAfterIsSorted`'s
+`(9-k)/8` argument: verified by deleting `model.SortIDs(mods)` by hand and
+running the test, which failed on its first call in 5 of 5 separate process
+runs (`go test -count=5`, a fresh random map-iteration seed each run);
+restored, all calls in all 5 runs passed.
+
 ## Verification
 
 ```text
@@ -281,10 +434,10 @@ unchanged.
 
 ## Non-semantic implementation decisions
 
-**`moduleExternalCounts` is called twice per collection, not memoised across
-roots for the `after` side.** `before`'s counts are computed once and reused
-by every root, since `before` does not change; each root's `after` is
-necessarily distinct, so its counts are recomputed per root. Same complexity
+**`moduleExternalCounts` is called `1 + len(roots)` times per collection, not
+memoised across roots for the `after` side.** Once for `before`, reused by
+every root since `before` does not change; then once more per root for that
+root's own `after`, which is necessarily distinct each time. Same complexity
 class as the existing `RootStillReachable`/`RootOwnersAfter` scan
 (MILESTONE-0007 follow-up 6): O(roots × |after|), not profiled as a problem on
 any fixture.
@@ -305,12 +458,30 @@ follow-up did not yet have code to distinguish.
 1. **JSON emission is still undecided**, extended from MILESTONE-0007
    follow-up 3 to `ImpactResult.Modules`. §8.1 declares the Go shape and no
    emission rule; naming JSON keys for it is the business of whichever step
-   first emits an `impact` result (§6.3, step 10).
-2. **`ModuleImpact` values are plain data, not aliased slices** - unlike
-   `EntryEdgesRemoved`/`ReachablePackages`/etc. (MILESTONE-0007 follow-up 2),
-   `Modules` is a freshly built slice of value types on every call, so it
-   carries none of that follow-up's aliasing concern; noted so it is not
-   mistakenly folded into follow-up 2's scope by a future reader.
+   first emits an `impact` result (§6.3, step 10). One more decision that
+   step will need, found during this round: `AffectedModules()` and
+   `FullyRemovedModules()` return `nil` when empty (`var out []ModuleID` with
+   no append), while `SharedPackages()` returns a non-nil empty slice
+   (`make([]PackageID, 0, ...)`) - `null` versus `[]` under `encoding/json` if
+   either were marshalled today. §8's own "empty is stated, not implied" rule
+   does not already settle this: it names six specific classification lists
+   and says explicitly it "governs these six lists and no others", so this
+   inconsistency is a fresh decision for step 10 to make, not one the
+   existing rule already resolves.
+2. **`Modules` is exempt from MILESTONE-0007 follow-up 2's ALIASING clause,
+   but not from its "hands out live slices" one.** `EntryEdgesRemoved`,
+   `ReachablePackages`, `RetainedByRoot` and `RetainedViaLocal` alias values
+   borrowed from `DirectRoot`/`RootAttribution`; `Modules` is a freshly built
+   slice of value types on every call and aliases nothing upstream, so that
+   specific concern does not apply to it. It is still a live slice a caller
+   can mutate through, because `Result.Impact()` (`internal/collect/collect.go`)
+   returns `r.impact` directly rather than a copy - so a caller holding the
+   returned `[]model.ImpactResult` and mutating one element's `Modules` in
+   place would corrupt `collect.Result`'s own stored state, the same class of
+   exposure follow-up 2 names for `Graph()`, `FirstPartyClosure()`,
+   `DirectRoots()` and `Attribution()`. An earlier revision of this bullet
+   claimed exemption from follow-up 2 outright rather than from only its
+   aliasing half; corrected here.
 3. **`moduleExternalCounts`'s per-root `after` computation duplicates
    `Impact`'s own `RootStillReachable`/`RootOwnersAfter` scan** in the sense
    that both iterate `after` once per root; they are not merged into one pass,
@@ -319,3 +490,42 @@ follow-up did not yet have code to distinguish.
    - two different quantities computed over the same set, kept textually
    apart so an edit to one is not read as touching the other. Not measured as
    a performance problem on any fixture.
+4. **Neither of *What it decides*'s two constructed-graph examples - the
+   ones separating "sole owner" from the actual agreement/disagreement
+   condition - is committed as a test**, fixture or constructed-graph
+   either. Both are ordinary acyclic shapes a real `go list` graph could
+   produce (unlike the cycle shapes `internal/reach/reach_test.go`'s own
+   comment says fixtures can never exercise - neither example here needs
+   that); they simply are not built as one yet. This round verified both
+   directly against `Impact`/`OwnerSets` with a throwaway scratch test, not
+   committed, per the explicit instruction to record rather than build a new
+   fixture in this commit. `TestImpactModulesIsSorted`
+   (`internal/reach/impact_test.go`) IS a committed step-9 constructed-graph
+   test, added this round for the ordering property, so this is narrower
+   than a blanket "no step-9 unit test" claim; what remains open is a
+   committed test - fixture or constructed-graph - for either
+   agreement/disagreement example, and for `testdata/localboundary`'s and
+   `testdata/mixedreading`'s module-accounting rows, which cannot separate
+   the readings today because both fixtures carry only single-package
+   external modules.
+5. **MILESTONE-0007 follow-up 5 (`--tests=include|only` impact rows
+   untested) now widens to `Modules`**, whose counts are variant-keyed the
+   same way `LostPackages` and the rest of `ImpactResult` already are: no
+   test in this repository collects a fixture under `include` or `only` and
+   reads a `Modules` row off the result, any more than it did for the
+   package-level fields follow-up 5 named. That follow-up's own figure - "all
+   28 `impactTargets`" - predates `partialmodule`, the target this round adds
+   to that table; the count is not restated here, since restating it without
+   re-measuring is exactly D11's failure mode, and re-measuring it is this
+   follow-up's own business when it is taken up, not this record's.
+6. **Two pre-existing comments mislabeled the module accounting "step 8"**,
+   found and repaired this round rather than left open:
+   `internal/model/model.go`'s `RootAttribution` doc and
+   `internal/reach/owners.go`'s `OwnerSets` doc both listed "no module-level
+   [...] accounting" inside a sentence enumerating what step 8 does not
+   compute, which was already imprecise when written (module accounting is
+   step 9's) and became actively wrong once `Modules` existed for anything to
+   compare against. Both now separate step 8's items from step 9's
+   explicitly. Listed here rather than only in the commit message because
+   both sites are pre-existing and were not otherwise touched by this
+   milestone's own diff.

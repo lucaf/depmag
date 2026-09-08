@@ -106,10 +106,11 @@ type OwnerSetsInput struct {
 // accident.
 //
 // What this function does NOT compute is step 8: no L_X, no
-// REACH/LOST/SHARED, no module-level accounting, and no evaluation of §3.4's
-// target-level identity - which §4.8 gates on Attribution.Complete AND on
-// every RetainedViaLocal being empty, both of which this function returns for
-// that later step to gate on. It does compute post-removal reachability, because
+// REACH/LOST/SHARED, and no evaluation of §3.4's target-level identity -
+// which §4.8 gates on Attribution.Complete AND on every RetainedViaLocal
+// being empty, both of which this function returns for that later step to
+// gate on - nor step 9's module-level accounting, built on top of step 8's
+// L_X once step 8 exists. It does compute post-removal reachability, because
 // S_X is defined on it (§3.4) and there is no other way to know whether a
 // package X reaches survives X's own removal; it computes nothing else from
 // it.

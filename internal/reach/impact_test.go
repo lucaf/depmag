@@ -762,3 +762,83 @@ func TestImpactRootOwnersAfterIsSorted(t *testing.T) {
 		}
 	}
 }
+
+// moduleSortInput builds a graph whose single direct root's R_X spans six
+// distinct external modules - p1..p6, one direct import each from the entry
+// edge's head p1 - inserted into moduleImpacts' `scope` map (internal/reach
+// /impact.go) in an order fixed by package-ID sort (p1 < p2 < ... < p6, the
+// order ra.ReachablePackages is already sorted in), while the modules
+// themselves run the ALPHABETICALLY OPPOSITE way: p1 belongs to
+// example.com/mF, p2 to example.com/mE, ..., p6 to example.com/mA. A cyclic
+// rotation of a strictly descending sequence of k >= 2 distinct elements is
+// never equal to its strictly ascending sort - unlike
+// rootOwnersAfterSortInput above, whose insertion order happens to already
+// BE sorted - so with the production sort removed this input's expected
+// failure is deterministic on every call, not merely probable: verified by
+// deleting model.SortIDs(mods) in moduleImpacts by hand (MILESTONE-0008
+// records the run).
+func moduleSortInput() (in OwnerSetsInput, want []model.ModuleID) {
+	const k = 6
+	edges := map[model.PackageID][]model.PackageID{}
+	moduleOf := map[model.PackageID]model.ModuleID{"app": moduleFP}
+	ownership := map[model.ModuleID]model.OwnershipClass{moduleFP: model.FirstParty}
+	var p1Imports []model.PackageID
+	for i := 1; i <= k; i++ {
+		pkg := model.PackageID(fmt.Sprintf("p%d", i))
+		mod := model.ModuleID(fmt.Sprintf("example.com/m%c", rune('A'+k-i))) // p1->mF ... p6->mA
+		moduleOf[pkg] = mod
+		ownership[mod] = model.External
+		if i > 1 {
+			p1Imports = append(p1Imports, pkg)
+		}
+	}
+	edges["app"] = []model.PackageID{"p1"}
+	edges["p1"] = p1Imports
+	roots := []model.DirectRoot{{Module: moduleOf["p1"], EntryEdges: []model.Edge{entry("app", "p1")}}}
+	in = OwnerSetsInput{
+		F0:        map[model.PackageID]bool{"app": true},
+		Edges:     edges,
+		ModuleOf:  moduleOf,
+		Ownership: ownership,
+		Roots:     roots,
+		Seeds:     []model.PackageID{"app"},
+	}
+	for i := 1; i <= k; i++ {
+		want = append(want, model.ModuleID(fmt.Sprintf("example.com/m%c", rune('A'+i-1)))) // mA..mF
+	}
+	return in, want
+}
+
+// TestImpactModulesIsSorted closes the same "contract pinned by luck" gap
+// (internal/reach/owners.go:246-248's phrase)
+// TestImpactRootOwnersAfterIsSorted closes for RootOwnersAfter, here for
+// model.SortIDs(mods) in moduleImpacts (internal/reach/impact.go): `mods` is
+// built by ranging over a `scope` map, whose iteration order Go randomises,
+// and no fixture or prior constructed test gave one root six or more
+// distinct external modules in R_X, so the nondeterminism was never
+// exercised.
+//
+// Verified, not merely argued: deleting model.SortIDs(mods) in moduleImpacts
+// by hand made this test fail on its first call, in 5 of 5 separate process
+// runs (`go test -count=5`, a fresh random map-iteration seed each run) -
+// expected, since moduleSortInput's insertion order is the exact reverse of
+// sorted order and no rotation of it can equal the sort, so failure is not a
+// per-call coincidence to accumulate evidence against but a certainty; the
+// loop below still runs the call several times rather than once, matching
+// this file's TestImpactRootOwnersAfterIsSorted in shape. Restored, all
+// calls in all 5 runs passed.
+func TestImpactModulesIsSorted(t *testing.T) {
+	in, want := moduleSortInput()
+
+	for i := 0; i < 10; i++ {
+		got, _ := impactOf(t, in)
+		r := impactRootOf(t, got, in.Roots[0].Module)
+		var gotMods []model.ModuleID
+		for _, m := range r.Modules {
+			gotMods = append(gotMods, m.Module)
+		}
+		if !slices.Equal(gotMods, want) {
+			t.Fatalf("Modules order = %v, want %v (sorted) on call %d", gotMods, want, i)
+		}
+	}
+}

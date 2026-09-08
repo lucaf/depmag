@@ -72,9 +72,11 @@ func assertBalance(t *testing.T, r model.ImpactResult) {
 //
 // §11.1 also expects fully_removed_modules = 0, and now that step 9's module
 // accounting exists that figure is asserted directly, by name, rather than
-// only through L_A being empty (MILESTONE-0007 follow-up 1: "what step 8 can
-// say is that L_A is empty, so no module lost a package at all" - this is
-// that follow-up, closed).
+// only through L_A being empty (MILESTONE-0007's own *Fixtures/tests*
+// section, on this fixture: "what step 8 can say is that L_A is empty, so no
+// module lost a package at all" - not follow-up 1, which is a separate item
+// about §11.3's then-missing fixture and is closed by testdata/partialmodule,
+// not by this assertion).
 func TestEdgeRemovalFixtureLosesNothing(t *testing.T) {
 	res := collectFixture(t, "edgeremoval", Options{Patterns: []string{"./cmd/app"}})
 	assertReachable(t, res, "./cmd/app",
