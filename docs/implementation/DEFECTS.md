@@ -327,6 +327,34 @@ reviewer model quota (`8739bd6`, `91c79df`), which removes this milestone's
 *cause*. It does not make a truncated review distinguishable from a clean
 one, so the defect stands.
 
+**A second milestone, counted.** Step 9 (MILESTONE-0008) is the second
+milestone for which anyone has counted, and it is counted here from this
+session's own dispatch notifications rather than from a commit message.
+Seven reviewer and implementer dispatches: **four returned
+`status: completed` having stopped at the agent's turn cap**, their whole
+`result` field a fragment of a sentence mid-task - "All clean. Now let's grep
+the diff for 'unique'", "Now Presentation item 3", "Now let's add the
+remaining follow-up items (4, 5, 6)", "`make check` passes... Now stage by
+explicit path and commit" - and **three returned `status: failed` on HTTP
+429**, two on one model's quota and one on another's after the first was
+substituted for.
+
+The split matters and is the same one this entry already draws. The three
+429s are the *first instance's* shape: loud, `status` distinguishes them, and
+each cost one re-dispatch. The four truncations are the *silent* shape, and
+they confirm the paragraph above on a second, independent milestone: `status`
+read `completed` every time. What caught all four was not a field but a
+habit - checking the working tree for uncommitted changes with no commit,
+which is a proxy available for an implementer and has no analogue for a
+reviewer, whose output is prose rather than a commit.
+
+One of the four is worth naming separately, because it is the near-inverse of
+the others: the agent stopped one step after committing while its report was
+still being written, so the tree was clean, the commit existed, and the
+`result` field said it was about to stage and commit. Reading the field would
+have said the work was unfinished; reading the tree said it was done. Neither
+alone was sufficient, and the two disagreed.
+
 **Why the contract does not catch it.** `GOVERNANCE.md`'s *Reviews* section
 requires that every candidate "receives a fresh independent review at
 completion", makes obtaining it the responsibility of whoever declares the
@@ -372,7 +400,7 @@ for the seven measured since it was not, since those seven set that field to
 "read `status`", and is the reason this entry stays open with no fix
 proposed.
 
-### D11 — Claims written down as measured without anyone running the check: twice about `go list`'s behaviour, and five times as a running tally
+### D11 — Claims written down as measured without anyone running the check: twice about `go list`'s behaviour, five times as a running tally, and once as a measurement taken before the edit that invalidated it
 
 A governance-suite defect rather than a product one, recorded here for the
 reason D4 and D10 give: this file is what "filed separately" is allowed to
@@ -461,6 +489,58 @@ The failure mode is not ignorance of the rule. It is that a tally reads like
 a fact and costs nothing to type, while checking it costs a `grep` nobody
 budgets for.
 
+**Instance 4: six repair rounds on one candidate, and a second mechanism
+this entry did not previously name.** On `candidate/step9-module-accounting`,
+the implementation commit was followed by **six** repair commits
+(`git rev-list --count 63faee3..4d9b87b` = 6). Attribution below is by
+`git log -S` on the offending phrase, not by recollection.
+
+- **Round 1** (`4f04d4c`) repaired three false claims in the implementation
+  commit and *missed a fourth instance of the very claim it was repairing*,
+  in a file it edited. A miss, not a new claim.
+- **Round 2** (`aee20af`) introduced the `-count=5` mislabel and two
+  line-number citations, all three first appearing there.
+- **Round 3** (`f0f94c5`) introduced an account of Go's map-iteration
+  seeding and a claim about §6.2's table structure, both first appearing
+  there and both false.
+- **Round 4** (`77f89ed`) introduced no false claim in the files; its
+  inaccuracies were a figure in its commit message and one understatement.
+- **Round 5** (`45173b0`) introduced a 100-column comment line, which
+  falsified its own commit message's claim that every over-length line
+  remaining was pre-existing.
+- **Round 6** (`4d9b87b`) was unreviewed when this was written; the commit
+  filing this instance is where that gets checked.
+
+So the rate is not "every round", and stating it that way was this entry's
+own first draft getting the tally wrong again - corrected here before
+committing, by running the command above rather than counting from memory.
+
+**Two mechanisms, and only one of them is what instances 1-3 describe.**
+
+*Never measured at all.* The map-seeding account, the §6.2 table structure,
+and the inference from "no fixture gives one root six or more modules" to
+"the nondeterminism was never exercised" were each written without the check
+being run. That is instances 1 and 2 exactly, on new subject matter.
+
+*Measured, but before the edit that invalidated it.* Round 2's two citations
+were computed against the file as it stood **before** that same commit's own
+edit to that file, and were wrong on arrival. Round 5's line-length claim was
+true when measured and false when committed: deleting a parenthetical joined
+the remainder into a 100-column line, so "every over-length comment line
+remaining is present at `1ff8d27`" described a state the edit had already
+left behind - written in the paragraph that cites this defect.
+
+The second is new relative to instances 1-3, and unlike them it names a fix
+rather than a standard. Here the method was right and was actually used - the
+author grepped, counted, compared line sets - and the ordering was wrong. A
+claim about the state of a file is a claim about its state **after** the last
+edit to it, so the measurement belongs after that edit and not before the
+first. That is mechanical, costs the same grep run later, and a reviewer can
+re-run it. Whether to require it anywhere is a process question this entry
+does not answer, per its closing paragraph; what it records is that "state
+the figure more carefully" cannot be the missing ingredient for this class,
+because the figure was measured.
+
 **Severity.** Neither of the first two instances produced a wrong shipped
 answer on its own —
 instance 1 was a false claim of unreachability that concealed a real defect
@@ -476,7 +556,10 @@ more instructive one for that reason: the claims were about the repository
 itself, so checking any of them required no reasoning about the Go toolchain
 at all — only counting what was on disk — and they were still wrong five
 times across one milestone's records (four in `MILESTONE-0005.md`, one in this
-file).
+file). Instance 4 produced no wrong shipped answer either — every false claim
+in it was prose beside code the reviews found correct — and it is where the
+entry stops being only about carelessness: half of its claims were measured,
+and measured against a state the next edit discarded.
 
 **No fix proposed here, deliberately.** Whether a review requires every
 "measured" mechanism claim about `go list` or `cmd/go` to name the

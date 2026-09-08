@@ -4,13 +4,11 @@
 specification. An item listed here is not implementable until it has been
 resolved and written into the spec.
 
-**Status:** P1–P8, O1 and ADR-0003 are resolved and normative. Two items
-remain open: O2, corpus repository selection, now **partially resolved** —
+**Status:** P1–P8, O1, O3 and ADR-0003 are resolved and normative. One item
+remains open: O2, corpus repository selection, now **partially resolved** —
 the five pilot repositories are pre-registered, the twenty confirmatory
-repositories are not chosen; and O3, whether a first-party module can be
-"affected"/"fully removed" under §3.5 - implementation and a test both
-answer "no", but ADR-0004 (Accepted) still records the question as
-undecided, and only the owner can decide it.
+repositories are not chosen. O3 is resolved by ADR-0004's A2 and is recorded
+below with two stale-text repairs drafted for the owner to apply.
 
 **Not tracked here.** Defects found in the specification after a resolution
 was written are filed in `docs/implementation/DEFECTS.md`, not reopened as
@@ -67,92 +65,109 @@ implement. Recorded so the counterexample is not reintroduced. See §14.1.
 
 ---
 
+### O3 — Can a first-party module be "affected"/"fully removed"? — *resolved by A2; two text repairs pending*
+
+**Resolved: no.** ADR-0004's A2 edit, applied at `cd7bf00` and now standing
+as `spec/depmag_spec.md` §3.4, already decides this. The chain is inside the
+specification and needs nothing added to it:
+
+- §3.4 defines `L_X = (before - after) ∩ external` and glosses it, at the
+  definition site, as "EXTERNAL packages lost when `X`'s entry edges are
+  cut"; A2's paragraph beneath states that cutting `X`'s entry edges "can
+  also disconnect first-party and `local` packages, and those are not
+  third-party surface".
+- §3.4 then sets `LOST = |L_X|`, and §5.1 lists `packages lost` among the
+  third-party metrics the standard library "contributes to none of".
+- §3.5's worked example computes `packages lost from M: 1` and reads
+  `M affected: yes` off it, and §3.5's own Terminology line fixes
+  `packages lost` as the term. So §3.5's module rollup *is* `L_X` grouped by
+  module.
+
+A first-party module therefore has no packages in `L_X` under any graph, so
+`packages lost from M` is zero for it, so it is never affected and never
+fully removed. §13.1 step 9's implementation is right, and no owner decision
+is outstanding.
+
+**What is wrong is text, in two places, both written before A2 existed.**
+§3.5's one-line definition says "at least one of its packages became
+unreachable" without naming the quantity, which read alone admits a
+first-party module; and ADR-0004's own *Implementation notes* record the
+question as undecided when A2, three appendices earlier in the same ADR,
+had decided it. Both are drafted below in that ADR's appendix style. Neither
+is applied here: `spec/` is refused to this role, and the acceptance gate
+separately refuses a candidate that touches an ADR already Accepted on
+`main`.
+
+#### Repair 1 — `spec/depmag_spec.md` §3.5
+
+Current:
+
+````text
+```text
+affected module        at least one of its packages became unreachable
+fully removed module   every one of its reachable packages became unreachable
+```
+````
+
+Proposed:
+
+````text
+```text
+affected module        at least one of its packages is in L_X
+fully removed module   every one of its reachable packages is in L_X
+```
+
+Both range over `L_X`, which §3.4 restricts to external packages, so both
+range over external modules only. Cutting `X`'s entry edges can disconnect
+first-party and `local` packages too; those are not third-party surface
+(§3.4) and do not make their module affected. `packages lost from M` below
+is `L_X` grouped by module, which is what the two quantities are read off.
+````
+
+#### Repair 2 — ADR-0004 *Implementation notes*, the last bullet
+
+Current:
+
+````text
+- Untouched and still unspecified: §3.5's module-level figures are
+  aggregations computed after the fact (§3.1) rather than definitions on
+  `L_X`, so on `./cmd/reentry` it is not stated whether the first-party module
+  `example.com/re` counts as *affected* by `impact(corp.example/x)` when `f`
+  becomes unreachable. Pre-existing, adjacent to A2's restriction of `L_X` to
+  external packages, and deliberately not decided here.
+````
+
+Proposed:
+
+````text
+- Decided by A2, though this note originally said otherwise: §3.5's
+  module-level figures are read off `packages lost`, which §3.4 names as
+  `L_X`, so A2's restriction of `L_X` to external packages settles them too.
+  On `./cmd/reentry` the first-party module `example.com/re` is therefore
+  NOT *affected* by `impact(corp.example/x)`, though `f` does become
+  unreachable. The premise this note rested on - that §3.5's figures are
+  aggregations "rather than definitions on `L_X`" - is not what §3.5 says:
+  its worked example computes `packages lost from M` and reads *affected*
+  off that. §3.5's one-line definition still uses the older "became
+  unreachable" wording and is stale against A2; see the §3.5 repair filed
+  with this correction.
+````
+
+#### What happens to this entry once the two repairs are applied
+
+Delete the two repair blocks and the paragraph introducing them, and keep
+the resolution above as a short entry in this section, the way P1–P8 are
+kept: recorded so the question is not re-opened. The entry does not move
+back to *Open* in the meantime — it is not open now; what is pending is an
+editorial correction the owner applies, not a decision the owner owes.
+
+---
+
 ## Open
 
-The items below are unresolved at the level that matters, and are recorded
-so a reader is not left concluding they are settled. A resolution is written
-into `spec/depmag_spec.md` (see *Maintenance*); whether it also needs an ADR
-of its own is the owner's to decide, not something recorded here.
-
-### O3 — Can a first-party module be "affected"/"fully removed"?
-
-`docs/decisions/ADR-0004-frontier-stopping-traversal.md` (**Accepted**),
-*Implementation notes*, still reads: "Untouched and still unspecified: §3.5's
-module-level figures are aggregations computed after the fact (§3.1) rather
-than definitions on `L_X`, so on `./cmd/reentry` it is not stated whether the
-first-party module `example.com/re` counts as *affected* by
-`impact(corp.example/x)` when `f` becomes unreachable... Pre-existing,
-adjacent to A2's restriction of `L_X` to external packages, and deliberately
-not decided here."
-
-**The question.** Does `ModuleImpact` (§8.1) ever carry a row for a
-first-party module - i.e. can `AffectedModules()`/`FullyRemovedModules()`
-(§3.5) name a module that is not `external`?
-
-**Where the answer currently lives, and at what authority level.** §13.1
-step 9's implementation (`internal/reach/impact.go`'s `moduleImpacts`)
-answers **no**: it scopes strictly to modules classified `external`, so no
-first-party or `local` module can ever get a row. That answer is pinned by a
-test, `TestReentryModuleAccountingExcludesFirstPartyModules`
-(`internal/collect/moduleimpact_test.go`), which measures exactly the
-`./cmd/reentry` case ADR-0004 names and confirms `example.com/re` is absent
-from `impact(corp.example/x).Modules`, and is narrated in
-`docs/implementation/MILESTONE-0008.md`. Per `GOVERNANCE.md`'s authority
-order that is level 3 (executable fixture) and level 5 (milestone record).
-The level-2 document, ADR-0004 - Accepted - still states the question is
-"deliberately not decided here", with nothing in it pointing to where a
-decision was later made. A reader of the ADR alone would conclude the
-question remains open; this entry exists so that reader finds the actual
-state instead.
-
-**The argument for "no", stronger than what implementation practice alone
-gives.** §2.3 states the general rule directly: "Only `external` contributes
-to third-party surface", and §3.1 makes the module figures aggregations
-computed over reachable packages rather than a category of their own. §6.2's
-`surface` table carries `AFF`/`FULL` - "modules losing at least one package"
-/ "modules losing every reachable package" - beside `REACH`, whose gloss it
-does spell "external packages reachable from this root", over rows that are
-direct roots and so external by §2.5. That is consistency with §2.3, not a
-second independent statement of it, and the corroboration is weaker than it
-may first look. `AFF`/`FULL`'s glosses do not repeat the word "external",
-but neither do `LOST`'s and `SHARED`'s - though those two are tied to an
-external count inside §6.2 all the same, by `REACH`'s gloss reading "(= LOST
-+ SHARED)" and by the closing "Every row satisfies REACH = LOST + SHARED".
-`AFF`/`FULL` are the two columns with no such tie, which is the whole of
-what §6.2 contributes here. §5.1's stdlib exclusion and §5.2's
-`golang.org/x/*` worked breakdown (`Affected modules: 4` = `golang.org/x/*:
-3` + `other external: 1`, both addends external) are consistent with "no"
-but are weaker evidence for it than §2.3/§6.2: §5.1 is written for stdlib
-specifically, and §5.2 is one worked example, not a general rule stated as
-such.
-
-**The reading that points the other way, stated so the owner weighs both.**
-§3.5's own text defines an affected module as one where "at least one of its
-packages became unreachable", with no class restriction anywhere in the
-section. Read literally, and on the very graph ADR-0004 names, that makes
-`example.com/re` affected by `impact(corp.example/x)`: `example.com/re/f`
-does become unreachable. ADR-0004 gives its own reason for parking the
-question - §3.5's figures are aggregations "rather than definitions on
-`L_X`", so A2's restriction of `L_X` to external packages does not reach
-them - and the argument above answers it from elsewhere in the specification
-rather than from §3.5.
-
-**This entry does not resolve the question.** It states where the answer
-currently sits, in implementation and in a test, and separately what ADR-0004
-- the level-2 document - still says. Deciding it either way, and retiring the
-ADR's "not decided here" sentence, is a normative change to an Accepted
-document and is the owner's to make, not an agent's. Recorded as **open**
-until the owner does so.
-
-**Blocks:** nothing today, because step 9 already ships one of the two
-answers and is tested against it. That is not the same as the question being
-settled: under "yes", `moduleImpacts`' scope, the milestone's
-`Σ_M PackagesLost = |L_X|` argument and
-`TestReentryModuleAccountingExcludesFirstPartyModules` all change. The ledger
-is not catching up to a decision already taken; the decision is still open.
-Per `GOVERNANCE.md`'s *Reviews*, the candidate that shipped step 9 carries
-this as an open finding and is not declared complete until the owner resolves
-it.
+The item below is unresolved, and is recorded so a reader is not left
+concluding it is settled. A resolution is written into
+`spec/depmag_spec.md` (see *Maintenance*).
 
 ### O2 — Pilot and corpus repository selection — *partially resolved*
 

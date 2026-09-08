@@ -194,18 +194,22 @@ func TestPartialModuleFixturePinsSection113(t *testing.T) {
 	}
 }
 
-// TestReentryModuleAccountingExcludesFirstPartyModules answers, by
-// measurement, the question ADR-0004 (Accepted) explicitly parks at its own
-// "Untouched and still unspecified" bullet: whether the first-party module
-// example.com/re counts as *affected* by impact(corp.example/x) on
-// testdata/reentry ./cmd/reentry, when its own package f becomes
-// unreachable. It does not - Modules, and so both derived views, never
-// contains a first-party module, because moduleImpacts scopes and counts
-// EXTERNAL packages only. §3.5's own text does not restrict the class, so
-// this is a reading step 9 chooses, on §2.3's "Only `external` contributes
-// to third-party surface" - not one §3.4 already settled. ADR-0004 parks the
-// question and PENDING-DECISIONS O3 records it open, with both readings; the
-// owner decides it.
+// TestReentryModuleAccountingExcludesFirstPartyModules pins, by measurement,
+// what ADR-0004's A2 already decides: the first-party module example.com/re
+// is NOT *affected* by impact(corp.example/x) on testdata/reentry
+// ./cmd/reentry, though its own package f becomes unreachable. Modules, and
+// so both derived views, never contains a first-party module, because
+// moduleImpacts scopes and counts EXTERNAL packages only.
+//
+// This is not a reading step 9 picks. §3.5's figures are read off `packages
+// lost`, which §3.4 names as L_X and A2 restricts to external packages
+// ("EXTERNAL packages lost when X's entry edges are cut", at the definition
+// site), so a first-party module has nothing in L_X and cannot be affected.
+// §3.5's one-line definition still says "at least one of its packages became
+// unreachable", naming no quantity - stale text predating A2, and what
+// ADR-0004's own "deliberately not decided" bullet mistook for an open
+// question. Both texts are drafted for repair in PENDING-DECISIONS O3, which
+// records this RESOLVED.
 //
 // Measured: impact(corp.example/x)'s Modules names exactly
 // corp.example/{x,y,z}, the three external modules on this graph, and

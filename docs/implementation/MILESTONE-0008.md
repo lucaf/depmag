@@ -223,46 +223,43 @@ stored because §8.1 declares it as a field, exactly as `PackagesLost` and
 `PackagesBefore`/`PackagesAfter` - `ModuleImpact`'s doc comment states the
 redundancy explicitly rather than leaving it to be noticed.
 
-**This step's implementation answers a question ADR-0004 (Accepted)
-explicitly parks, and that is named here rather than left silent - but the
-decision LEDGER records the question as open, which is a separate gap this
-record does not itself close.** ADR-0004's *Implementation notes* end:
-"Untouched and still unspecified: §3.5's module-level figures are
-aggregations computed after the fact (§3.1) rather than definitions on
-`L_X`, so on `./cmd/reentry` it is not stated whether the first-party module
-`example.com/re` counts as *affected* by `impact(corp.example/x)` when `f`
-becomes unreachable... deliberately not decided here." Step 9's
-implementation answers **no**: measured on `testdata/reentry`
-`./cmd/reentry`, `impact(corp.example/x)`'s `Modules` names exactly
-`corp.example/{x,y,z}` - the target's three EXTERNAL modules - and
-`example.com/re` is absent.
+**Whether a first-party module can be *affected* is already decided by
+ADR-0004's A2, and step 9 implements that decision.** An earlier draft of
+this record treated it as an open question, following ADR-0004's own
+*Implementation notes*, whose last bullet calls it "deliberately not decided
+here". That bullet is wrong about its own ADR: A2, three appendices earlier,
+restricted `L_X` to external packages, and §3.5's figures are read off `L_X`.
 
-Step 9 does choose between the two readings §3.5 leaves open; what it does
-not do is choose without warrant. §2.3 states the general rule directly:
-"Only `external` contributes to third-party surface." §6.2's `surface` table
-carries `AFF`/`FULL` beside `REACH`, whose gloss it does spell "external
-packages reachable from this root", over rows that are direct roots and so
-external by §2.5 - consistency with §2.3 rather than a second statement of
-it. `AFF`/`FULL`'s own glosses do not repeat the word, and neither do
-`LOST`'s and `SHARED`'s - though those two are tied to an external count
-inside §6.2 anyway, through `REACH`'s "(= LOST + SHARED)"; `AFF`/`FULL` are
-the two with no such tie. PENDING-DECISIONS O3 carries the argument in full,
-including the reading that points the other way. §3.4's restriction of `L_X`
-to external packages and §5.1's stdlib exclusion are consistent with this
-reading too, and §5.2's worked `surface` breakdown (`Affected modules: 4` =
-`golang.org/x/*: 3` + `other external: 1`, both addends external)
-corroborates it as ONE worked example - not a general rule stated as such,
-so it supports without proving. Pinned by
+The chain is entirely inside the specification. §3.4 defines
+`L_X = (before - after) ∩ external` and glosses it at the definition site as
+"EXTERNAL packages lost when `X`'s entry edges are cut"; it then sets
+`LOST = |L_X|`. §5.1 lists `packages lost` among the third-party metrics the
+standard library contributes to none of. §3.5's worked example computes
+`packages lost from M: 1` and reads `M affected: yes` off it, and its
+Terminology line fixes `packages lost` as the term. So §3.5's module rollup
+IS `L_X` grouped by module, a first-party module has no packages in `L_X`
+under any graph, and it can never be affected.
+
+What misled the earlier draft is §3.5's one-line definition, "at least one of
+its packages became unreachable", which names no quantity and read alone
+admits a first-party module. That line is stale text written before A2
+existed, not a second reading with standing against it.
+
+Measured on `testdata/reentry` `./cmd/reentry`: `impact(corp.example/x)`'s
+`Modules` names exactly `corp.example/{x,y,z}` - the target's three EXTERNAL
+modules - and `example.com/re` is absent, though `example.com/re/f` does
+become unreachable. Pinned by
 `TestReentryModuleAccountingExcludesFirstPartyModules`
 (`internal/collect/moduleimpact_test.go`), on the `reentry ./cmd/reentry`
 target already present in `impactTargets`.
 
-What this record does NOT do: resolve the question at the decision-ledger
-level. ADR-0004 is Accepted and still reads "deliberately not decided here",
-and only the owner may write a normative answer into it. `docs/decisions/
-PENDING-DECISIONS.md`'s new **O3** entry states the question, this
-implementation's answer, the authority-level gap between them, and the
-argument above - recorded as open, not as resolved.
+**Two stale texts remain, and only the owner can repair them:** §3.5's
+one-line definition, and ADR-0004's "deliberately not decided" bullet. Both
+are drafted as proposed blocks in `docs/decisions/PENDING-DECISIONS.md`'s O3
+entry, which now records the question as RESOLVED with the repairs pending
+application. `spec/` is refused to this role, and the acceptance gate
+separately refuses a candidate touching an ADR already Accepted on `main`,
+so neither could be applied from here.
 
 ## Fixtures/tests
 
