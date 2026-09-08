@@ -70,10 +70,11 @@ func assertBalance(t *testing.T, r model.ImpactResult) {
 // §11.1: "The expected value is exactly zero. A nonzero result means the
 // implementation is deleting module nodes instead of cutting entry edges."
 //
-// §11.1 also expects fully_removed_modules = 0. That figure is §3.5's module
-// accounting and §13.1 step 9, which is not implemented and which
-// model.ImpactResult has no field for; what step 8 can say is that L_A is
-// empty, so no module can have lost a package at all.
+// §11.1 also expects fully_removed_modules = 0, and now that step 9's module
+// accounting exists that figure is asserted directly, by name, rather than
+// only through L_A being empty (MILESTONE-0007 follow-up 1: "what step 8 can
+// say is that L_A is empty, so no module lost a package at all" - this is
+// that follow-up, closed).
 func TestEdgeRemovalFixtureLosesNothing(t *testing.T) {
 	res := collectFixture(t, "edgeremoval", Options{Patterns: []string{"./cmd/app"}})
 	assertReachable(t, res, "./cmd/app",
@@ -91,6 +92,8 @@ func TestEdgeRemovalFixtureLosesNothing(t *testing.T) {
 	}
 	assertSet(t, "RootOwnersAfter(A)", moduleStrings(a.RootOwnersAfter),
 		[]string{"corp.example/b"})
+	assertSet(t, "AffectedModules(A)", moduleStrings(a.AffectedModules()), nil)
+	assertSet(t, "FullyRemovedModules(A)", moduleStrings(a.FullyRemovedModules()), nil)
 	if len(a.EntryEdgesRemoved) != 1 ||
 		a.EntryEdgesRemoved[0] != (model.Edge{From: "example.com/er/cmd/app", To: "corp.example/a"}) {
 		t.Errorf("EntryEdgesRemoved = %v, want exactly cmd/app -> corp.example/a (§2.6)",
@@ -105,6 +108,10 @@ func TestEdgeRemovalFixtureLosesNothing(t *testing.T) {
 		t.Error("root_still_reachable = true for B, want false: nothing else imports b")
 	}
 	assertSet(t, "RootOwnersAfter(B)", moduleStrings(b.RootOwnersAfter), nil)
+	assertSet(t, "AffectedModules(B)", moduleStrings(b.AffectedModules()),
+		[]string{"corp.example/b"})
+	assertSet(t, "FullyRemovedModules(B)", moduleStrings(b.FullyRemovedModules()),
+		[]string{"corp.example/b"})
 }
 
 // TestEdgeRemovalFixtureIdentityIsCheckedAndHolds is the positive control for
@@ -392,6 +399,7 @@ var impactTargets = []impactTarget{
 	{"mixedreading/app", []string{"./cmd/app"}},
 	{"outsider", []string{"."}},
 	{"ownerless/app", []string{"./cmd/app"}},
+	{"partialmodule", []string{"./cmd/app"}},
 	{"reentry", []string{"./cmd/direct"}},
 	{"reentry", []string{"./cmd/reentry"}},
 	{"sharedmodule", []string{"./cmd/app"}},

@@ -86,9 +86,9 @@ type Edge struct {
 //
 // EntryEdges is E_X, computed once by internal/reach.DirectRoots and stored
 // here. §2.6 is explicit that entry edges "must be stored explicitly, not
-// recomputed implicitly" - they are the object impact analysis (§13.1 step 8,
-// unbuilt) operates on, and recomputing them per consumer would let two
-// consumers disagree about what X's frontier is.
+// recomputed implicitly" - they are the object impact analysis (§13.1 step 8)
+// operates on, and recomputing them per consumer would let two consumers
+// disagree about what X's frontier is.
 type DirectRoot struct {
 	Module     ModuleID
 	EntryEdges []Edge
@@ -160,13 +160,14 @@ type RootAttribution struct {
 // edges are grouped by. Said here rather than left to be noticed, which is
 // the failure two rounds of review have already caught on this type.
 //
-// §8.1 also declares LostPackages, EntryEdgesRemoved, the module accounting,
-// RootStillReachable and RootOwnersAfter. All are step 8's and none is here.
-// RootAttribution is therefore the part of §8.1's per-root record that step 6
-// can fill, and §8.1's opening rule - "One source of truth per fact. Views
-// are derived, never stored in parallel" - says what step 8 must then do with
-// it: build ImpactResult FROM these, never recompute R_X or the split
-// alongside them.
+// §8.1 also declares LostPackages, EntryEdgesRemoved, RootStillReachable and
+// RootOwnersAfter (step 8's), and Modules - §3.5's affected/fully-removed
+// module accounting, step 9's - together with its two derived views. None of
+// the six is here. RootAttribution is therefore the part of §8.1's per-root
+// record that step 6 can fill, and §8.1's opening rule - "One source of truth
+// per fact. Views are derived, never stored in parallel" - says what step 8
+// must then do with it: build ImpactResult FROM these, never recompute R_X or
+// the split alongside them.
 //
 // Not to be confused with §8.2's OwnershipResult, which carries a Complete
 // and an UnresolvedBoundaries of its own for a SUBJECT of `who`: those are
@@ -231,14 +232,14 @@ type Attribution struct {
 }
 
 // ImpactResult is §8.1's edge-removal result for one direct root (§13.1
-// step 8): what cutting X's entry edges - and only its entry edges (§3.2) -
-// costs the target.
+// steps 8 and 9): what cutting X's entry edges - and only its entry edges
+// (§3.2) - costs the target, at package level and at module level.
 //
-// §8.1 declares one further field, `Modules []ModuleImpact`, and two derived
-// views over it, AffectedModules() and FullyRemovedModules(). Those are §3.5's
-// affected/fully-removed accounting, which is §13.1 step 9, and none of the
-// three is here: step 9 is out of step 8's scope, and a Modules field nothing
-// fills would be a stored view of a fact this step does not measure.
+// Modules is §8.1's fourth field, §3.5's affected/fully-removed module
+// accounting (§13.1 step 9), and AffectedModules() and FullyRemovedModules()
+// below are its two derived views. See Modules' own field comment and
+// internal/reach.Impact's doc comment for how it is built and the trap that
+// separates a correct reading from a wrong one that agrees on most graphs.
 //
 // Every package set below is a set of EXTERNAL packages, for the reason §3.4
 // gives: cutting X's entry edges can also disconnect first-party and `local`
@@ -283,6 +284,14 @@ type ImpactResult struct {
 	RetainedByRoot   []PackageID
 	RetainedViaLocal []PackageID
 
+	// Modules is §3.5's affected/fully-removed module accounting (§13.1
+	// step 9): one ModuleImpact per external module with at least one
+	// package in R_X, sorted by Module. See ModuleImpact's doc comment for
+	// what each field means and for the scoping argument, and
+	// internal/reach.Impact's for how PackagesBefore/PackagesAfter are
+	// measured.
+	Modules []ModuleImpact
+
 	// RootStillReachable is §3.3: after the cut, is X reachable at all?
 	//
 	//	RootStillReachable ⟺ ∃ p ∈ after with module(p) = X
@@ -311,6 +320,50 @@ type ImpactResult struct {
 	RootOwnersAfter []ModuleID
 }
 
+// ModuleImpact is §3.5's module-level accounting for one external module,
+// aggregated over its packages after the fact - packages are primary,
+// modules are secondary aggregation computed after the fact (§3.1):
+//
+//	affected module        at least one of its packages became unreachable
+//	fully removed module   every one of its reachable packages became
+//	                        unreachable
+//
+// PackagesBefore and PackagesAfter are counted over the TARGET's
+// reachability - `before` and `after` as §3.2 defines them - never over R_X.
+// §3.5's own worked example has a module keeping packages "reachable through
+// another root": those packages are in `after` and need not be in R_X at
+// all, since R_X is this one root's frontier-stopping reach, not the whole
+// target's. Counting either figure from R_X instead gives the same answer
+// only when this root is the module's SOLE owner - the common case, and so
+// the one where the mistake survives - and otherwise reports a
+// partially-shrinking module as fully removed. §11.3's fixture,
+// internal/collect/testdata/partialmodule, is built to fail exactly that
+// reading: see internal/reach.Impact's doc comment and moduleImpacts there
+// for the measurement.
+//
+// PackagesLost and FullyRemoved are redundant with PackagesBefore and
+// PackagesAfter - PackagesLost = PackagesBefore - PackagesAfter, FullyRemoved
+// = (PackagesAfter == 0) - which §8.1's "One source of truth per fact" would
+// otherwise forbid storing. They are stored anyway because §8.1 declares them
+// as struct fields here, not as methods: AffectedModules() and
+// FullyRemovedModules() below are what §8.1 actually asks to be DERIVED, and
+// they are methods over Modules for exactly that reason.
+//
+// Counted over EXTERNAL packages only (§3.4, §5.1), matching every other
+// quantity on ImpactResult: a module's first-party or `local` packages, were
+// there any, would not be third-party surface. In practice every package
+// counted here IS external by construction, because a ModuleImpact row exists
+// only for a module classified external (§4.3) - R_X is a set of external
+// packages, and it is what puts a module in scope at all (see Impact's doc
+// comment).
+type ModuleImpact struct {
+	Module         ModuleID
+	PackagesBefore int
+	PackagesAfter  int
+	PackagesLost   int
+	FullyRemoved   bool
+}
+
 // SharedPackages is S_X = RetainedByRoot ∪ RetainedViaLocal (§3.4, §8.1),
 // sorted. Derived on demand rather than stored, per §8.1's opening rule.
 func (r ImpactResult) SharedPackages() []PackageID {
@@ -318,6 +371,34 @@ func (r ImpactResult) SharedPackages() []PackageID {
 	out = append(out, r.RetainedByRoot...)
 	out = append(out, r.RetainedViaLocal...)
 	SortIDs(out)
+	return out
+}
+
+// AffectedModules is §3.5's "affected module": a module losing at least one
+// reachable package (PackagesLost > 0). Derived from Modules on demand,
+// per §8.1's opening rule - never stored in parallel - and Modules is already
+// sorted by Module, so filtering it preserves that order without a further
+// sort call.
+func (r ImpactResult) AffectedModules() []ModuleID {
+	var out []ModuleID
+	for _, m := range r.Modules {
+		if m.PackagesLost > 0 {
+			out = append(out, m.Module)
+		}
+	}
+	return out
+}
+
+// FullyRemovedModules is §3.5's "fully removed module": a module losing every
+// one of its reachable packages (FullyRemoved, i.e. PackagesAfter == 0).
+// Derived from Modules on demand, for the same reason AffectedModules is.
+func (r ImpactResult) FullyRemovedModules() []ModuleID {
+	var out []ModuleID
+	for _, m := range r.Modules {
+		if m.FullyRemoved {
+			out = append(out, m.Module)
+		}
+	}
 	return out
 }
 

@@ -79,9 +79,18 @@ type ImpactInput struct {
 //     fails the identity is not asserted and the refusing clause is reported
 //     (§4.8's Rules). That is a reportable state, not an error.
 //
-// What this function does NOT compute is step 9: no ModuleImpact, no affected
-// or fully-removed module accounting. §8.1's ImpactResult.Modules and its two
-// derived module views are absent from model.ImpactResult for that reason.
+// This also computes step 9: §3.5's affected/fully-removed module accounting,
+// one model.ModuleImpact per external module with at least one package in
+// this root's R_X (moduleImpacts, below). R_X decides SCOPE only - which
+// modules get a row - and PackagesBefore/PackagesAfter are counted over
+// `before`/`after`, never over R_X: counting them from R_X instead is the
+// trap this step exists to avoid. It agrees with the before/after reading
+// whenever this root is a module's SOLE owner, which is the common case, and
+// disagrees exactly on a module that keeps packages the target still reaches
+// through a DIFFERENT root - §11.3's fixture,
+// internal/collect/testdata/partialmodule, is built to fail under the R_X
+// reading and pass under this one; moduleImpacts' own doc comment gives the
+// scoping argument in full.
 //
 // `before` and each `after` are recomputed here rather than carried over from
 // step 6, which computes an `after` of its own for S_X. Both are the same pure
@@ -122,6 +131,11 @@ func Impact(in ImpactInput) ([]model.ImpactResult, model.TargetIdentity, error) 
 	}
 
 	before := reachableFrom(in.Seeds, in.Edges, nil)
+
+	// beforeModuleCounts is step 9's BEFORE side (§3.5), computed once:
+	// `before` does not depend on which root is being cut, so this count is
+	// shared across every row rather than rebuilt per root.
+	beforeModuleCounts := moduleExternalCounts(before, in.ModuleOf, isExternal)
 
 	results := make([]model.ImpactResult, 0, len(in.Attribution.Roots))
 	var identity model.TargetIdentity
@@ -183,6 +197,12 @@ func Impact(in ImpactInput) ([]model.ImpactResult, model.TargetIdentity, error) 
 		}
 		model.SortIDs(ownersAfterList)
 
+		// Step 9 (§3.5, §13.1 step 9). afterModuleCounts is THIS root's AFTER
+		// side, over the `after` just computed above for L_X - not over R_X
+		// (moduleImpacts' doc comment gives the scoping argument).
+		afterModuleCounts := moduleExternalCounts(after, in.ModuleOf, isExternal)
+		modules := moduleImpacts(ra.ReachablePackages, in.ModuleOf, beforeModuleCounts, afterModuleCounts)
+
 		r := model.ImpactResult{
 			Root:               ra.Module,
 			EntryEdgesRemoved:  edges,
@@ -190,6 +210,7 @@ func Impact(in ImpactInput) ([]model.ImpactResult, model.TargetIdentity, error) 
 			LostPackages:       lost,
 			RetainedByRoot:     ra.RetainedByRoot,
 			RetainedViaLocal:   ra.RetainedViaLocal,
+			Modules:            modules,
 			RootStillReachable: stillReachable,
 			RootOwnersAfter:    ownersAfterList,
 		}
@@ -231,4 +252,98 @@ func Impact(in ImpactInput) ([]model.ImpactResult, model.TargetIdentity, error) 
 			identity.CoOwnedPackages)
 	}
 	return results, identity, nil
+}
+
+// moduleExternalCounts counts, for one package set - `before` or one root's
+// `after` - how many EXTERNAL packages of each module it contains.
+//
+// This is the whole of step 9's arithmetic, and the module-accounting trap
+// (§11.3, model.ModuleImpact's doc comment) is exactly the difference between
+// calling it on `before`/`after` (right, what moduleImpacts does) and calling
+// it on R_X (wrong): R_X is one root's frontier-stopping reach, and a module
+// can keep packages the target still reaches through a DIFFERENT root, which
+// are in `after` and need not be in this root's R_X at all.
+func moduleExternalCounts(
+	set map[model.PackageID]bool,
+	moduleOf map[model.PackageID]model.ModuleID,
+	isExternal func(model.PackageID) bool,
+) map[model.ModuleID]int {
+	out := map[model.ModuleID]int{}
+	for p := range set {
+		if !isExternal(p) {
+			continue
+		}
+		out[moduleOf[p]]++
+	}
+	return out
+}
+
+// moduleImpacts is §3.5's affected/fully-removed accounting for one root
+// (§13.1 step 9): one model.ModuleImpact per external module with at least
+// one package in `reachable` (this root's R_X), sorted by module.
+//
+// R_X decides SCOPE - which modules get a row - and nothing else. Each row's
+// PackagesBefore and PackagesAfter come from beforeCounts/afterCounts, which
+// moduleExternalCounts computed over the TARGET's before/after (§3.2), not
+// over R_X.
+//
+// §3.5 and §8.1 do not say which modules get a row. This uses the narrowest
+// scope that cannot omit a module either derived view would name: the
+// external modules with at least one package in R_X. The argument:
+//
+//   - a module with PackagesLost > 0 has a package in before − after that is
+//     external (§3.4's L_X = (before−after) ∩ external), hence in L_X, hence
+//     in R_X by ADR-0004 Proposition 2 (L_X ⊆ R_X);
+//   - a module with PackagesAfter == 0 and PackagesBefore > 0 has ALL its
+//     packages in before − after, so the same argument puts at least one of
+//     them - and hence the module - in R_X.
+//
+// So the two derived views (model.ImpactResult.AffectedModules,
+// FullyRemovedModules) are IDENTICAL under this scoping and under the wider
+// one - every external module of `before` - and the only thing the choice
+// decides is whether a module this root's R_X does not reach at all appears
+// as an all-zero row. It never does here: testdata/partialmodule pins that
+// corp.example/b is in NEITHER view of impact(corp.example/a), rather than
+// appearing as a zero row.
+//
+// A consequence relied on without further comment: because every scoped
+// module has a package in R_X, and R_X ⊆ before (R_X's walk only follows real
+// graph edges from a head that is itself reachable from a target root),
+// beforeCounts[m] is never zero for a scoped module here - so FullyRemoved is
+// never vacuously true (PackagesAfter == 0 with PackagesBefore also 0 would
+// be vacuous; that shape cannot arise for a row this function emits).
+//
+// No runtime assertion checks any of this, deliberately: §3.5 mandates none,
+// unlike §3.4's REACH = LOST + SHARED and §8.1's count identity, and one is
+// not added here by analogy - that is this step's own decision, recorded so a
+// later reader does not add an AssertModules by pattern-matching on the two
+// that exist. The relation Σ_M PackagesLost = |L_X| this scoping implies is
+// pinned in a test instead (internal/collect's partialmodule fixture test).
+func moduleImpacts(
+	reachable []model.PackageID,
+	moduleOf map[model.PackageID]model.ModuleID,
+	beforeCounts, afterCounts map[model.ModuleID]int,
+) []model.ModuleImpact {
+	scope := map[model.ModuleID]bool{}
+	for _, p := range reachable {
+		scope[moduleOf[p]] = true
+	}
+	mods := make([]model.ModuleID, 0, len(scope))
+	for m := range scope {
+		mods = append(mods, m)
+	}
+	model.SortIDs(mods)
+
+	out := make([]model.ModuleImpact, 0, len(mods))
+	for _, m := range mods {
+		b, a := beforeCounts[m], afterCounts[m]
+		out = append(out, model.ModuleImpact{
+			Module:         m,
+			PackagesBefore: b,
+			PackagesAfter:  a,
+			PackagesLost:   b - a,
+			FullyRemoved:   a == 0,
+		})
+	}
+	return out
 }

@@ -1,0 +1,168 @@
+package collect
+
+import (
+	"testing"
+
+	"github.com/lucaf/depmag/internal/model"
+)
+
+// §11.3's partial-module fixture, closing MILESTONE-0007 follow-up 1's "the
+// fixture does not exist" record. Built at
+// internal/collect/testdata/partialmodule, modelled on testdata/sharedmodule
+// with the one edge sharedmodule lacks - corp.example/y/p1 -> corp.example/h -
+// so that corp.example/y keeps ONE of its two packages reachable when
+// corp.example/a's entry edge is cut, rather than losing both. That is what
+// separates a correct module-level reading from the one this file's test
+// exists to catch: a module's PackagesBefore/PackagesAfter counted over R_X
+// instead of over the target's before/after (§3.2).
+//
+//	cmd/app -> corp.example/a -> corp.example/y/p1 -> corp.example/h
+//	cmd/app -> corp.example/b -> corp.example/y/p2
+//
+// impactModuleOf finds one module's row in an ImpactResult.Modules, and fails
+// rather than returning a zero value: a missing module read as a zero
+// ModuleImpact would turn "the module has no row" into "the module lost
+// nothing", the same failure mode impactRootOf and attributionOf guard
+// against for their own types.
+func impactModuleOf(t *testing.T, r model.ImpactResult, module string) model.ModuleImpact {
+	t.Helper()
+	for _, m := range r.Modules {
+		if string(m.Module) == module {
+			return m
+		}
+	}
+	var have []string
+	for _, m := range r.Modules {
+		have = append(have, string(m.Module))
+	}
+	t.Fatalf("no ModuleImpact for %q in impact(%s).Modules; got %v", module, r.Root, have)
+	return model.ModuleImpact{}
+}
+
+// TestPartialModuleFixturePinsSection113 measures §11.3's expectations by
+// name, on both roots, over a graph verified by `go list` (see the fixture's
+// cmd/app/main.go comment for the command and its output) to have:
+//
+//	F0 = {cmd/app}
+//	direct roots = {corp.example/a, corp.example/b}   (y and h are NOT roots:
+//	                no entry edge has a tail in F0 landing in either)
+//	R_A = {a, y/p1, h}      R_B = {b, y/p2}
+//
+// impact(A) - §11.3's own case:
+//
+//	corp.example/y/p1 lost, corp.example/y/p2 retained     (package level)
+//	packages lost from corp.example/y: 1
+//	corp.example/y affected: yes        (in AffectedModules)
+//	corp.example/y fully removed: no    (NOT in FullyRemovedModules)
+//
+// pinned alongside the trap this fixture exists to catch: corp.example/y's
+// PackagesBefore is 2 and PackagesAfter is 1, where R_A ∩ corp.example/y is
+// the single package y/p1. An implementation that counted PackagesBefore and
+// PackagesAfter from R_A instead of from the target's before/after would
+// report PackagesBefore = 1, PackagesAfter = 0 and FullyRemoved = true for
+// corp.example/y - exactly the failure §11.3 rejects, measured by temporarily
+// making moduleImpacts count over `reachable` instead of `beforeCounts`/
+// `afterCounts` and confirming this test is the first failure in `go test
+// ./...` (MILESTONE-0008 records the run).
+//
+// The positive control sits on the same row: corp.example/h and
+// corp.example/a ARE fully removed by impact(A).
+//
+// The mirror row, impact(B), is asserted on the same graph: without it this
+// test would pass against an implementation that special-cases the first root
+// it sees. It also pins the scoping decision negatively: corp.example/b gets
+// no row at all in impact(A) - not a zero row, absent - and corp.example/a
+// and corp.example/h get none in impact(B).
+func TestPartialModuleFixturePinsSection113(t *testing.T) {
+	res := collectFixture(t, "partialmodule", Options{Patterns: []string{"./cmd/app"}})
+	assertReachable(t, res, "./cmd/app", "example.com/pm/cmd/app",
+		"corp.example/a", "corp.example/b", "corp.example/y/p1", "corp.example/y/p2",
+		"corp.example/h")
+
+	// --- impact(A) ----------------------------------------------------------
+	a := impactRootOf(t, res, "corp.example/a")
+	assertSet(t, "R_A", pkgStrings(a.ReachablePackages),
+		[]string{"corp.example/a", "corp.example/h", "corp.example/y/p1"})
+	assertSet(t, "L_A", pkgStrings(a.LostPackages),
+		[]string{"corp.example/a", "corp.example/h", "corp.example/y/p1"})
+	assertSet(t, "S_A", pkgStrings(a.SharedPackages()), nil)
+
+	y := impactModuleOf(t, a, "corp.example/y")
+	if y.PackagesBefore != 2 || y.PackagesAfter != 1 || y.PackagesLost != 1 || y.FullyRemoved {
+		t.Errorf("impact(A) corp.example/y = %+v, want {PackagesBefore:2 PackagesAfter:1 "+
+			"PackagesLost:1 FullyRemoved:false} - the R_X trap would report "+
+			"{PackagesBefore:1 PackagesAfter:0 FullyRemoved:true}, since R_A ∩ "+
+			"corp.example/y is the single package y/p1 (§11.3)", y)
+	}
+
+	h := impactModuleOf(t, a, "corp.example/h")
+	if h.PackagesBefore != 1 || h.PackagesAfter != 0 || h.PackagesLost != 1 || !h.FullyRemoved {
+		t.Errorf("impact(A) corp.example/h = %+v, want {PackagesBefore:1 PackagesAfter:0 "+
+			"PackagesLost:1 FullyRemoved:true}", h)
+	}
+
+	aMod := impactModuleOf(t, a, "corp.example/a")
+	if aMod.PackagesBefore != 1 || aMod.PackagesAfter != 0 || aMod.PackagesLost != 1 || !aMod.FullyRemoved {
+		t.Errorf("impact(A) corp.example/a = %+v, want {PackagesBefore:1 PackagesAfter:0 "+
+			"PackagesLost:1 FullyRemoved:true}", aMod)
+	}
+
+	assertSet(t, "AffectedModules(A)", moduleStrings(a.AffectedModules()),
+		[]string{"corp.example/a", "corp.example/h", "corp.example/y"})
+	assertSet(t, "FullyRemovedModules(A)", moduleStrings(a.FullyRemovedModules()),
+		[]string{"corp.example/a", "corp.example/h"})
+
+	for _, m := range a.Modules {
+		if m.Module == "corp.example/b" {
+			t.Fatalf("impact(A).Modules contains corp.example/b, which A's R_A never reaches "+
+				"(%+v)", a.Modules)
+		}
+	}
+
+	// --- impact(B), the mirror -----------------------------------------------
+	b := impactRootOf(t, res, "corp.example/b")
+	assertSet(t, "R_B", pkgStrings(b.ReachablePackages),
+		[]string{"corp.example/b", "corp.example/y/p2"})
+	assertSet(t, "L_B", pkgStrings(b.LostPackages),
+		[]string{"corp.example/b", "corp.example/y/p2"})
+
+	yFromB := impactModuleOf(t, b, "corp.example/y")
+	if yFromB.PackagesBefore != 2 || yFromB.PackagesAfter != 1 || yFromB.PackagesLost != 1 ||
+		yFromB.FullyRemoved {
+		t.Errorf("impact(B) corp.example/y = %+v, want {PackagesBefore:2 PackagesAfter:1 "+
+			"PackagesLost:1 FullyRemoved:false} - corp.example/y/p1 survives cutting B's "+
+			"entry edge, retained through A", yFromB)
+	}
+
+	bMod := impactModuleOf(t, b, "corp.example/b")
+	if bMod.PackagesBefore != 1 || bMod.PackagesAfter != 0 || bMod.PackagesLost != 1 || !bMod.FullyRemoved {
+		t.Errorf("impact(B) corp.example/b = %+v, want {PackagesBefore:1 PackagesAfter:0 "+
+			"PackagesLost:1 FullyRemoved:true}", bMod)
+	}
+
+	assertSet(t, "AffectedModules(B)", moduleStrings(b.AffectedModules()),
+		[]string{"corp.example/b", "corp.example/y"})
+	assertSet(t, "FullyRemovedModules(B)", moduleStrings(b.FullyRemovedModules()),
+		[]string{"corp.example/b"})
+
+	for _, m := range b.Modules {
+		if m.Module == "corp.example/a" || m.Module == "corp.example/h" {
+			t.Fatalf("impact(B).Modules contains %s, which B's R_B never reaches (%+v)",
+				m.Module, b.Modules)
+		}
+	}
+
+	// Every module in R_X has PackagesBefore ≥ 1 (R_X ⊆ before) on every row
+	// measured here, so FullyRemoved is never vacuously true. Not specific to
+	// this fixture - it follows from R_X's walk only ever following real
+	// graph edges from a head reachable from a target root - but cheap to
+	// check where the rows are already being read.
+	for _, r := range []model.ImpactResult{a, b} {
+		for _, m := range r.Modules {
+			if m.PackagesBefore < 1 {
+				t.Errorf("impact(%s) module %s has PackagesBefore = %d, want >= 1 (R_X ⊆ before)",
+					r.Root, m.Module, m.PackagesBefore)
+			}
+		}
+	}
+}

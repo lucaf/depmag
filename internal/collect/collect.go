@@ -68,11 +68,11 @@ type Result struct {
 	// its first consumers.
 	attribution model.Attribution
 
-	// impact is step 8's output (§13.1, §3.2, §3.3, §3.4, §8.1): one
-	// edge-removal result per direct root, each carrying L_X beside the R_X
-	// and the retained split step 6 produced, and §3.3's two
-	// root-survival facts. Step 9's module accounting is not here and
-	// model.ImpactResult has no field for it.
+	// impact is step 8's and step 9's output (§13.1, §3.2, §3.3, §3.4, §3.5,
+	// §8.1): one edge-removal result per direct root, each carrying L_X
+	// beside the R_X and the retained split step 6 produced, §3.3's two
+	// root-survival facts, and §3.5's affected/fully-removed module
+	// accounting (model.ImpactResult.Modules and its two derived views).
 	//
 	// Unexported for the same reason attribution is: §8 gives none of these
 	// quantities an emission rule, and the CLI (step 10) is its first
@@ -471,6 +471,13 @@ func Collect(opt Options) (*Result, error) {
 	// states it as a live requirement on every row, and the fixture matrix's
 	// §11.1 row exists precisely because an implementation that deleted module
 	// nodes instead of cutting entry edges would trip it.
+	//
+	// Step 9 (§13.1: affected vs fully-removed module accounting, §3.5) is
+	// immediately after step 8 in §13.1's order, and is folded into this same
+	// call rather than being a separate step here: reach.Impact fills each
+	// ImpactResult.Modules per root, since it is a pure function of the
+	// before/after package sets and R_X this call already computes, and needs
+	// nothing collect.go decides independently of step 8's own inputs.
 	res.impact, res.identity, err = reach.Impact(reach.ImpactInput{
 		Edges:       res.graph.Edges,
 		ModuleOf:    moduleOf,
