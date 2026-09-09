@@ -113,12 +113,13 @@ type OwnerSetsInput struct {
 // step 8's L_X either, despite following it in §13.1's order: it is an
 // aggregation over before/after package sets and over R_X (this function's
 // own output), and never reads the LostPackages slice. That is about value
-// flow, not meaning: §3.5's figures are L_X grouped by module, which is what
-// makes them external-only (PENDING-DECISIONS O3). ADR-0004's "rather than
-// definitions on L_X" is deliberately not quoted here - O3 records that
-// phrase as the wrong premise it reads like. It does compute post-removal
-// reachability, because
-// S_X is defined on it (§3.4) and there is no other way to know whether a
+// flow, not meaning: `packages lost from M` is L_X grouped by module, which
+// is what makes the two module quantities external-only (PENDING-DECISIONS
+// O3); PackagesBefore and PackagesAfter are not themselves L_X. ADR-0004's
+// "rather than definitions on L_X" is deliberately not quoted here - O3 and
+// DEFECTS.md D13 record that phrase as a false premise. It does compute
+// post-removal reachability, because S_X is defined on it (§3.4) and there
+// is no other way to know whether a
 // package X reaches survives X's own removal; it computes nothing else from
 // it.
 func OwnerSets(in OwnerSetsInput) model.Attribution {

@@ -31,7 +31,9 @@ how, not merely that it vanished.
 ## Resolved
 
 The following were raised by earlier spec reviews and are now settled in the
-normative specification. They are recorded here so they are not re-opened.
+normative specification - except O3, whose decision is made but whose
+*Maintenance* step 1 is outstanding, as its own entry states. They are
+recorded here so they are not re-opened.
 
 | ID | Concern | Resolution | Spec |
 |---|---|---|---|
@@ -65,8 +67,9 @@ reason: a validation statistic must be defined on a value the tool computes
 (`RootStillReachable`), not on a counterfactual operation the product does not
 implement. Recorded so the counterexample is not reintroduced. See §14.1.
 
+---
 
-### O3 — Can a first-party module be *affected*? — decided; not yet normative
+### O3 — Can a first-party module be affected or fully removed? — decided; not yet normative
 
 **Decided: no — by the owner, not by an agent.** This was reported as an open
 AMBIGUITY through four review rounds, on the reading that §3.5's text left it
@@ -92,7 +95,9 @@ specification and needs nothing added to it:
   `AffectedModules() []ModuleID // PackagesLost > 0`, under "One source of
   truth per fact. Views are derived, never stored in parallel". A first-party
   module being affected would mean `PackagesLost` counting packages that
-  appear in no field of `ImpactResult`.
+  appear in none of `ImpactResult`'s four package-set fields. (A first-party
+  package can appear in `EntryEdgesRemoved`, whose tails are in `F0` - that
+  field names edges, not surface, so it is not one of the four.)
 - §2.3 states the general rule the whole chain sits on: "Only `external`
   contributes to third-party surface."
 
@@ -105,8 +110,10 @@ Repair 1 lands, §3.5 read alone still admits a first-party module, and until
 Repair 2 lands an Accepted level-2 document still records the question as
 undecided. This file's *Maintenance* rule is "1. write the resolution into
 `spec/depmag_spec.md`; 2. move the item to *Resolved* in the same change" -
-step 1 cannot be done from a candidate, since `spec/` is refused to this role
-and the acceptance gate refuses a candidate touching an Accepted ADR. So this
+step 1 cannot be done from a candidate, since `spec/` is refused to this
+role. (Repair 2 is refused separately and for a different reason: the
+acceptance gate rejects a candidate touching an ADR already Accepted on
+`main`.) So this
 entry sits in *Resolved* with step 1 outstanding, which is a departure from
 the file's own procedure and is flagged here rather than left to be noticed.
 The stale §3.5 line is filed as a specification defect in

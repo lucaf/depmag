@@ -188,8 +188,10 @@ type RootAttribution struct {
 // 8's own figures are, and it does not consume step 8's LostPackages slice:
 // it is an aggregation over before/after package sets and over R_X (this
 // type's own ReachablePackages). That is a fact about which values flow
-// where, not about what §3.5's figures mean - they ARE L_X grouped by
-// module, which is what makes them external-only (PENDING-DECISIONS O3).
+// where, not about what §3.5's figures mean: `packages lost from M` is L_X
+// grouped by module, which is what makes the two module quantities
+// external-only (PENDING-DECISIONS O3). PackagesBefore and PackagesAfter are
+// not themselves L_X.
 // ADR-0004's "rather than definitions on L_X" is not cited for it: that
 // phrase is the premise of the ADR note O3 records as wrong. Step 6
 // does compute post-removal reachability, because §3.4 defines S_X on it

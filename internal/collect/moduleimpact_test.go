@@ -209,7 +209,7 @@ func TestPartialModuleFixturePinsSection113(t *testing.T) {
 // unreachable", naming no quantity - stale text predating A2, and what
 // ADR-0004's own "deliberately not decided" bullet mistook for an open
 // question. Both texts are drafted for repair in PENDING-DECISIONS O3, which
-// records this RESOLVED.
+// records this DECIDED, with the specification text not yet caught up.
 //
 // Measured: impact(corp.example/x)'s Modules names exactly
 // corp.example/{x,y,z}, the three external modules on this graph, and

@@ -319,8 +319,8 @@ one's.
 
 Two things follow that the original entry got wrong in the author's favour.
 The failure is not rare: seven in twenty-one dispatches, in what was then
-the only milestone for which anyone had counted - see *A second milestone,
-counted* below, which is the second and which this sentence predates. And it
+the only milestone for which anyone had counted - see the second-milestone
+paragraph below, which this sentence predates. And it
 is not caught by reading `status`, because these seven set `status:
 completed` — the field the first instance's handling relied on. The repair
 applied on `main` was to raise the turn budgets and split the reviewer model
@@ -409,7 +409,7 @@ for the seven measured since it was not, since those seven set that field to
 "read `status`", and is the reason this entry stays open with no fix
 proposed.
 
-### D11 — Claims written down as measured without anyone running the check: twice about `go list`'s behaviour, five times as a running tally, three times as a measurement taken before the edit that invalidated it, and three times under a threshold never stated
+### D11 — Claims written down as measured without anyone running the check: twice about `go list`'s behaviour, five times as a running tally, three times as a measurement taken before the edit that invalidated it, and twice under a threshold never stated
 
 A governance-suite defect rather than a product one, recorded here for the
 reason D4 and D10 give: this file is what "filed separately" is allowed to
@@ -521,9 +521,16 @@ the implementation commit was followed by **six** repair commits
 - **Round 5** (`45173b0`) introduced a 100-column comment line, which
   falsified its own commit message's claim that every over-length line
   remaining was pre-existing.
-- **Round 6** (`4d9b87b`) introduced no false claim in a file. Its commit
-  message claimed that, against `1ff8d27`, "each file adds none" of
-  `model.go`, `impact.go` and `impact_test.go` over-80-column comment lines.
+- **Round 6** (`4d9b87b`) introduced one false sentence in a file and one
+  metric-less figure in its message. The sentence, in
+  `internal/collect/moduleimpact_test.go`: "§3.5's own text does not restrict
+  the class, so this is a reading step 9 chooses ... not one §3.4 already
+  settled" - which round 7 deleted as wrong, A2 having settled it (D13). An
+  earlier draft of this bullet said round 6 introduced no false claim in a
+  file, which applied a laxer standard than the round-4 bullet four lines
+  above applies to the same shape. The figure claimed that, against
+  `1ff8d27`, "each file adds none" of `model.go`, `impact.go` and
+  `impact_test.go` over-80-column comment lines.
   Reviewed after the fact: true counting runes (0 to 0 for `impact.go`),
   false counting bytes (3 to 5), and the message named no metric - see the
   third mechanism below.
@@ -551,13 +558,23 @@ left behind - written in the paragraph that cites this defect.
 6 each reported a count of over-long comment lines, and each used a different
 criterion without naming it: bytes over 82, bytes over 80, runes over 80.
 These files carry `∩`, `⊆`, `§` and `−`, so a line can be 82 bytes and 76
-runes, and the metrics disagree by several columns per line. Round 5's
-"three ... and the two" and round 6's "each file adds none" are each true
-under one criterion and false under another, which makes them neither
-verified nor refuted as written - a reviewer re-running the check gets a
-different number and cannot tell whether the claim or the method is at fault.
-Two separate reviews raised exactly this, one round apart, each proposing the
-metric the other had not used.
+runes, and the metrics disagree by several columns per line. Round 4's
+"three ... and the two" (`77f89ed`, quoted and refuted by round 5 as "8 and
+4" under a different unstated criterion) and round 6's "each file adds none"
+are each true under one criterion and false under another, which makes them
+neither verified nor refuted as written - a reviewer re-running the check
+gets a different number and cannot tell whether the claim or the method is at
+fault. An earlier draft of this paragraph attributed round 4's figures to
+round 5, contradicting the criterion mapping in the sentence above it and
+committing this entry's own defect inside the paragraph filing it; corrected
+after review, by `git log -1 --format=%B` on each round rather than from
+memory.
+
+That two reviews raised this one round apart, each proposing the metric the
+other had not used, is recorded from those reviews' reports; like D10's
+figures above it is not reproducible from anything in this repository, and is
+stated here as an observation rather than as a measurement a reader can
+re-take.
 
 This is not the ordering error and not an unmeasured claim: the measurement
 was taken, and taken at the right time. What is missing is the predicate. A
