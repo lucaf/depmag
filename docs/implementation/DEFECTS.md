@@ -661,14 +661,25 @@ in it was prose beside code the reviews found correct — and it is where the
 entry stops being only about carelessness: half of its claims were measured,
 and measured against a state the next edit discarded.
 
-**No fix proposed here, deliberately.** Whether a review requires every
-"measured" mechanism claim about `go list` or `cmd/go` to name the
-invocation or source location it was checked against, whether relaying a
-prior review's finding must be marked as relayed rather than restated as
-newly measured, and whether a durable record may state a running tally at
-all, are process questions for the owner, not a product fix. Recorded here
-rather than answered, per this file's own stated purpose. The one thing
-instance 3 does settle is that "state the figure more carefully" has already
+**One of three questions is now answered; two are not.** This entry named three
+process questions for the owner: whether a "measured" claim must name the
+invocation or source location it was checked against, whether relaying a prior
+review's finding must be marked as relayed rather than restated as newly
+measured, and whether a durable record may state a running tally at all.
+
+The first is decided and applied. All five canonical roles under
+`ai-governance/roles/` now carry: "A claim stated as measured must name what was
+run — the command, the file, or the commit it was checked against. A claim you
+cannot name a check for is stated as an inference, not as a measurement."
+`ai-governance/scripts/test.sh`'s loop over `CANON_ROLES` asserts it, so a role
+that drops the rule fails `make check` by name rather than drifting silently.
+Applied in 47c42bc and 0ef5a78.
+
+The other two remain open, and so does this entry. The rule is a writing
+standard, not a mechanism: an agent can still name a check it did not run, which
+is instance 1's failure exactly. What it removes is the case where no check is
+named at all, so a reader cannot tell measurement from inference. The one thing
+instance 3 settles is unchanged: "state the figure more carefully" has already
 been tried, five times, in the document that recommends against stating it.
 
 ### D12 — Concurrent reviewers share the author's candidate worktree, so the candidate's own `make check` is not a quiet-tree measurement
