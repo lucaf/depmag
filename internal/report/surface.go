@@ -225,24 +225,49 @@ func identityStatement(w io.Writer, id model.TargetIdentity) {
 	}
 }
 
-// reachGloss is what ADR-0004 rule 1 makes REACH mean, in the ADR's own words.
+// reachGloss is what ADR-0004 rule 1 makes REACH mean.
 //
-// `R_X` is frontier-stopping: the walk from X's entry edges stops on re-entry
-// to `F0`, so surface reached by going back out through first-party code is
-// attributed to the root that actually crosses the frontier there and not to
-// X. ADR-0004 (Accepted) reserved this sentence for §13.1 step 10 - "the
-// `REACH` column's gloss, wherever it is written, must say what rule 1 makes
-// it mean … writing its wording before step 10 would be guessing" - and
-// requires it "wherever the column is documented".
+// `R_X` is frontier-stopping: the walk begins at the heads of X's entry edges
+// and stops on re-entry to `F0`, the *target's own* first-party closure
+// (§2.4). Surface reached by going back out through that closure is attributed
+// to the root that actually crosses the frontier there and not to X.
 //
-// Measured on internal/collect/testdata/reentry, `surface ./cmd/direct`: the
-// row for corp.example/x reads REACH 1, while by import edges
-// x -> example.com/re/f (first-party) -> corp.example/y -> corp.example/z it
-// reaches three external packages. The gloss this replaced, "external packages
-// reachable from this root", named the second number beside the first.
+// It stops at `F0` and nowhere else. spec/depmag_spec.md:438-442: packages
+// outside `F0` "are expanded normally whatever their class, first-party ones
+// included; a first-party package outside `F0` is not part of the region the
+// target controls (§2.4) and stopping at it would leave genuinely attributable
+// surface with no owner." So a first-party package outside `F0` is walked
+// through, and the external packages beyond it are in `R_X`.
 //
-// §6.2's illustrative legend in spec/depmag_spec.md carries the same stale
-// wording and is stale against §3.4 as ADR-0004 restated it. The
+// ADR-0004 (Accepted) reserved the wording for §13.1 step 10 - "the `REACH`
+// column's gloss, wherever it is written, must say what rule 1 makes it mean …
+// writing its wording before step 10 would be guessing" - and requires it
+// "wherever the column is documented".
+//
+// The wording is deliberately NOT ADR-0004's Negative-consequences phrasing,
+// "external packages this root reaches without going back through your own
+// code". Read strictly that sentence describes the ADR's REJECTED Alternative
+// C - "`R_X`'s walk halts at every first-party package, not only at those in
+// `F0` … the walk never enters your own code" - and is false of the numbers
+// this build prints. Measured at 28b14e5 by running `depmag surface` inside
+// internal/collect/testdata/reentry, whose only first-party non-main package
+// is example.com/re/f:
+//
+//	./cmd/direct    corp.example/x  REACH 1
+//	    F0 = {cmd/direct, re/f}: cmd/direct imports f, so x -> f re-enters
+//	    F0 and the walk stops. Plain reachability would say 3.
+//	./cmd/reentry   corp.example/x  REACH 3
+//	    F0 = {cmd/reentry}: f is first-party but OUTSIDE F0, so the walk
+//	    goes x -> f -> y -> z. Alternative C would say 1.
+//
+// One sentence has to be true of both rows, which is why it names the closure
+// rather than "your own code": the two readings coincide on the first target
+// and diverge on the second. TestReachGlossSaysWhatRuleOneMakesItMean asserts
+// both rows.
+//
+// §6.2's illustrative legend in spec/depmag_spec.md:1399 reads "external
+// packages reachable from this root", the plain-reachability wording, and is
+// stale against §3.4 as ADR-0004 restated it. The
 // specification is read-only to an agent (GOVERNANCE.md), and the authority
 // order puts an Accepted ADR above an illustrative example, so the code
 // follows the ADR and MILESTONE-0009 records that §6.2's legend needs an
@@ -253,8 +278,9 @@ func identityStatement(w io.Writer, id model.TargetIdentity) {
 // step (§16 principle 24). Tests read it back over whitespace-normalized
 // output, so the line breaks are presentation and not part of the claim.
 var reachGloss = []string{
-	"external packages this root reaches without going back through",
-	"your own code: the walk stops on re-entry to your own code",
+	"external packages this root reaches by paths that do not re-enter",
+	"the first-party closure of the target itself (§2.4); first-party",
+	"code outside that closure is walked through",
 	"(§3.4, ADR-0004 rule 1)",
 }
 
@@ -398,8 +424,18 @@ func table(w io.Writer, r *collect.Result) {
 	// hence p ∉ R_Y and p ∉ S_Y^local for every Y ≠ X. Printing "only LOST"
 	// beside a VIA-LOCAL column asserts the negation of that.
 	//
-	// The claim is not left to the proof: TestDisjointnessClaimMatchesTheSets
-	// measures both families across the fixture matrix.
+	// The VIA-LOCAL half of the sentence rests on that proof. It is not
+	// confirmed by measurement, and the earlier claim here that it was is
+	// withdrawn. TestDisjointnessClaimMatchesTheSets walks both families over
+	// the fixture matrix, but measured at 28b14e5 the matrix holds 6
+	// multi-root `surface` screens carrying 17 LOST packages between them and
+	// exactly ONE VIA-LOCAL package in total (mixedreading/app ./cmd/app,
+	// corp.example/p under root corp.example/a). No target has two roots with
+	// a non-empty S_X^local, so that loop never compares two non-empty sets
+	// and cannot fail on the shipped fixtures. It is a live guard against a
+	// future fixture that would violate the claim, and it is thin today.
+	//
+	// The LOST half is measured: 17 packages across 6 multi-root screens.
 	if split {
 		fmt.Fprintln(w, "  Rows overlap across roots; do not sum REACH or RETAINED down the columns.")
 		fmt.Fprintln(w, "  LOST and VIA-LOCAL sets are each pairwise disjoint (§3.4, §4.8).")

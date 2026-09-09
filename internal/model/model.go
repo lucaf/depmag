@@ -655,9 +655,22 @@ type TargetIdentity struct {
 	//
 	// What no fixture available today shows is a difference in the MODULE sets:
 	// measured on those same three, the modules of Reachable(T, G) and the
-	// modules of Result.Packages are equal (2/2, 4/4, 1/1). The scope of this
-	// count is therefore pinned by a constructed input rather than by a
-	// fixture - internal/reach's
+	// modules of Result.Packages are equal (2/2, 4/4, 2/2).
+	//
+	// That third figure was first written here as 1/1, which is the wrong
+	// mode. Re-measured by walking Result.Packages' import lists from
+	// Result.MatchedPackages and comparing module sets: matchednotreachable
+	// ./cmd/app 2/2 (example.com/dep, example.com/mnr); reentry ./cmd/direct
+	// 4/4 (corp.example/x, /y, /z, example.com/re); testseeds/app ./a under
+	// --tests=include - the mode the paragraph above names - 2/2
+	// (example.com/app, example.com/sib, because a/a_ext_test.go imports
+	// example.com/sib/s). 1/1 is that target's --tests=exclude figure.
+	// Equality on all three is unaffected, and it is in fact wider than three:
+	// measured over all 29 targets of internal/report's render matrix, the two
+	// module sets are equal on every one, 0 separate.
+	//
+	// The scope of this count is therefore pinned by a constructed input
+	// rather than by a fixture - internal/reach's
 	// TestImpactDistinctExternalModulesIsRestrictedToReachablePackages - and
 	// MILESTONE-0009 records the missing fixture as a follow-up.
 	//

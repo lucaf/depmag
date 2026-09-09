@@ -307,11 +307,22 @@ func TestWhoEchoesExactlyWhatCollectRecorded(t *testing.T) {
 	}
 }
 
-// TestEveryDeclaredCommandHasItsOwnDispatch: `who` used to be answered from
-// the switch's default branch, so a fourth entry added to the §6.1 grammar
-// would have printed the `who` diagnostic for it instead of being noticed.
-// Each declared command now has a case, and the default says so.
-func TestEveryDeclaredCommandHasItsOwnDispatch(t *testing.T) {
+// TestEveryDeclaredCommandDispatchesAnImplementation: `who` used to be
+// answered from the switch's default branch, so a fourth entry added to the
+// §6.1 grammar would have printed the `who` diagnostic for it instead of being
+// noticed. Each declared command now has a case, and the default says so.
+//
+// The name states what the assertion below can actually see, which is less
+// than "has its own case". Measured by two mutations of cmd/depmag/main.go,
+// each applied to the repaired tree and reverted: adding a fourth `commands`
+// entry with no `case` FAILS this test, because the default branch prints
+// "dispatches no implementation" - that is the failure mode this test exists
+// for. Restoring the pre-repair shape - `who` deleted from the switch and the
+// default branch calling whoNotBuilt again - leaves `go test ./cmd/depmag/`
+// ok, because that shape produces byte-identical output. It is not
+// observable from outside `run`, so no black-box test can pin it; what pins it
+// is the default branch's own text, which now refuses to answer for anything.
+func TestEveryDeclaredCommandDispatchesAnImplementation(t *testing.T) {
 	t.Chdir(fixtureDir(t, "twotargets"))
 	for name := range commands {
 		args := []string{name, "./cmd/alpha"}

@@ -222,7 +222,7 @@ func checkRowWidths(t *testing.T, s screen) {
 // and DEFECTS.md D14 records that it is wrong even there. It is deliberately
 // NOT the model for this one.
 func TestOverlapIsStatedWhereverReachOrSharedIsShown(t *testing.T) {
-	oneRow, manyRows := 0, 0
+	oneRow, manyRows, splitTables, plainTables := 0, 0, 0, 0
 	for _, s := range screens(t) {
 		headers := headerLines(s.out)
 		if len(headers) == 0 {
@@ -242,10 +242,13 @@ func TestOverlapIsStatedWhereverReachOrSharedIsShown(t *testing.T) {
 		// The disjointness half is shape-dependent. §7.2's own sentence -
 		// "Only LOST sets are pairwise disjoint" - is written for the
 		// REACH/LOST/SHARED table. On the split table it is FALSE, because
-		// S_X^local is pairwise disjoint too (measured by
-		// TestDisjointnessClaimMatchesTheSets), so requiring it there is
+		// S_X^local is pairwise disjoint too - proved by membership over
+		// internal/reach/owners.go, see TestDisjointnessClaimMatchesTheSets,
+		// whose VIA-LOCAL arm walks that family but cannot confirm the claim
+		// on the shipped fixtures. So requiring §7.2's sentence here is
 		// requiring a false statement. This test used to do exactly that.
 		if strings.Contains(s.out, "VIA-LOCAL") {
+			splitTables++
 			if strings.Contains(s.out, "Only LOST sets are pairwise disjoint") {
 				t.Errorf("%s: the split table claims only LOST is pairwise disjoint, "+
 					"which is false of VIA-LOCAL (§7.2, §4.8):\n%s", s.name, s.out)
@@ -255,35 +258,65 @@ func TestOverlapIsStatedWhereverReachOrSharedIsShown(t *testing.T) {
 			}
 			continue
 		}
+		plainTables++
 		if !strings.Contains(s.out, "Only LOST sets are pairwise disjoint") {
 			t.Errorf("%s: a REACH/LOST/SHARED table omits §7.2's sentence:\n%s", s.name, s.out)
 		}
 	}
-	// Both arms must actually have been exercised, or the unconditional half
-	// of this rule is the half nothing measured.
+	// Every arm must actually have been exercised, or the rule it carries is
+	// the one nothing measured.
 	if oneRow == 0 {
 		t.Error("no single-row table in the matrix; §7.2's unconditional reading is unmeasured")
 	}
 	if manyRows == 0 {
 		t.Error("no multi-row table in the matrix")
 	}
+	// The shape branch needs the same guard as the row-count one. Measured at
+	// 28b14e5: 2 split tables and 12 unsplit ones. Drift to zero on either
+	// side would silently retire that side's assertion - and the split side is
+	// the one the §7.2 repair added.
+	if splitTables == 0 {
+		t.Error("no split REACH/LOST/RETAINED/VIA-LOCAL table in the matrix; the " +
+			"split-shape disjointness sentence is unmeasured")
+	}
+	if plainTables == 0 {
+		t.Error("no REACH/LOST/SHARED table in the matrix; §7.2's own sentence is unmeasured")
+	}
 }
 
-// TestDisjointnessClaimMatchesTheSets measures the sentence the table prints
-// against the sets it is about, so the claim is not left to a proof written in
-// a comment.
+// TestDisjointnessClaimMatchesTheSets checks the sentence the table prints
+// against the sets it is about.
 //
-// LOST is §3.4's and ADR-0004 Proposition 1's. VIA-LOCAL is the one the split
-// table used to deny: internal/reach/owners.go builds owners(p) from the R_X
-// sets alone, so p ∈ R_X implies X ∈ owners(p), and it files p under viaLocal
-// exactly when no module other than X owns p - so p ∈ S_X^local implies
-// owners(p) = {X}, hence p ∉ R_Y and p ∉ S_Y^local for every Y ≠ X.
+// The two halves of that sentence are NOT equally supported here, and an
+// earlier version of this comment said they were.
+//
+// LOST is measured. It is §3.4's and ADR-0004 Proposition 1's, and the loop
+// below compares real sets: measured at 28b14e5, 6 multi-root `surface`
+// screens carrying 17 LOST packages between them.
+//
+// VIA-LOCAL rests on a proof, not on this loop. internal/reach/owners.go
+// builds owners(p) from the R_X sets alone, so p ∈ R_X implies X ∈ owners(p),
+// and it files p under viaLocal exactly when no module other than X owns p -
+// so p ∈ S_X^local implies owners(p) = {X}, hence p ∉ R_Y and p ∉ S_Y^local
+// for every Y ≠ X. That is what the split table's sentence stands on. The
+// fixture matrix contains exactly ONE VIA-LOCAL package in total
+// (mixedreading/app ./cmd/app, corp.example/p under corp.example/a, measured
+// at 28b14e5), so no target has two roots with a non-empty S_X^local and the
+// VIA-LOCAL loop below never compares two non-empty sets. It cannot fail on
+// the shipped fixtures. It is kept as a live guard for a future fixture that
+// would violate the claim, and it is thin today; building a fixture that would
+// thicken it was out of scope for this step.
+//
+// What the arm CAN assert without a new fixture is that it is not walking an
+// empty family - that VIA-LOCAL exists somewhere in the matrix at all. That
+// floor is asserted below, and it is a strictly weaker statement than
+// pairwise disjointness.
 //
 // RETAINED is asserted NOT to be disjoint somewhere in the matrix, or the
 // "do not sum" half of §7.2 would be a warning against a thing that never
 // happens and this test would be passing on an accident.
 func TestDisjointnessClaimMatchesTheSets(t *testing.T) {
-	multiRoot, overlap := 0, 0
+	multiRoot, overlap, lostSeen, localSeen := 0, 0, 0, 0
 	for _, s := range screens(t) {
 		if !strings.HasPrefix(s.name, "surface ") {
 			continue
@@ -303,8 +336,10 @@ func TestDisjointnessClaimMatchesTheSets(t *testing.T) {
 						"sets are pairwise disjoint (§3.4)", s.name, p, other, im.Root)
 				}
 				seenLost[p] = im.Root
+				lostSeen++
 			}
 			for _, p := range im.RetainedViaLocal {
+				localSeen++
 				if other, dup := seenLocal[p]; dup {
 					t.Errorf("%s: %s is VIA-LOCAL for both %s and %s, and the split table "+
 						"says VIA-LOCAL sets are pairwise disjoint (§4.8)", s.name, p, other, im.Root)
@@ -322,6 +357,17 @@ func TestDisjointnessClaimMatchesTheSets(t *testing.T) {
 	if multiRoot == 0 {
 		t.Fatal("no multi-root target in the matrix; pairwise disjointness is unmeasured")
 	}
+	if lostSeen == 0 {
+		t.Error("no LOST package on any multi-root screen, so the LOST arm compared nothing")
+	}
+	// The floor described above: not pairwise disjointness, only that the
+	// VIA-LOCAL family is non-empty on a multi-root screen, so the arm is
+	// walking something. It was 1 package at 28b14e5.
+	if localSeen == 0 {
+		t.Error("no VIA-LOCAL package on any multi-root screen, so the VIA-LOCAL arm " +
+			"walked an empty family and the split table's disjointness sentence rests " +
+			"on its proof alone")
+	}
 	if overlap == 0 {
 		t.Error("no RETAINED package is shared between two roots anywhere in the matrix, " +
 			"so the 'do not sum' half of §7.2 is unmeasured and the disjointness half " +
@@ -329,54 +375,108 @@ func TestDisjointnessClaimMatchesTheSets(t *testing.T) {
 	}
 }
 
-// TestReachGlossSaysWhatRuleOneMakesItMean pins ADR-0004's reserved wording
-// against the set the column actually shows.
+// TestReachGlossSaysWhatRuleOneMakesItMean pins the REACH gloss against the
+// sets the column actually shows, on the two targets that separate rule 1 from
+// each of the readings it is not.
 //
-// ADR-0004 (Accepted) reserved the sentence for §13.1 step 10: "the `REACH`
+// ADR-0004 (Accepted) reserved the wording for §13.1 step 10: "the `REACH`
 // column's gloss, wherever it is written, must say what rule 1 makes it mean …
-// writing its wording before step 10 would be guessing." The gloss it supplies
-// is *external packages this root reaches without going back through your own
-// code*.
+// writing its wording before step 10 would be guessing." That mandate is the
+// authority here, not the ADR's Negative-consequences phrasing "external
+// packages this root reaches without going back through your own code", which
+// read strictly is the ADR's own description of the REJECTED Alternative C
+// ("the walk never enters your own code") and is false of ./cmd/reentry below.
 //
-// testdata/reentry is the fixture ADR-0004 argues on. Measured here rather
-// than quoted: corp.example/x's REACH is 1, while plain reachability from its
-// packages - which goes back out through example.com/re/f, first-party code -
-// covers three external packages. The gloss this replaced, "external packages
-// reachable from this root", named the second number beside the first.
+// testdata/reentry is the fixture ADR-0004 argues on, and it carries both
+// targets on purpose. corp.example/x is a direct root of each:
+//
+//	./cmd/direct   F0 = {cmd/direct, re/f}. R_x = {x}, REACH 1, because
+//	               x -> f re-enters F0. Plain reachability says 3, so this
+//	               target separates rule 1 from plain reachability.
+//	./cmd/reentry  F0 = {cmd/reentry}. R_x = {x, y, z}, REACH 3, because f
+//	               is first-party but OUTSIDE F0 and is walked through.
+//	               Alternative C says 1, so this target separates rule 1
+//	               from Alternative C - the one the previous gloss named.
+//
+// One sentence must be true of both rows. A gloss that stops the walk at
+// first-party code in general is true of the first row and false of the
+// second, which is exactly why the second row is asserted here.
 func TestReachGlossSaysWhatRuleOneMakesItMean(t *testing.T) {
-	res := collectTarget(t, "reentry", []string{"./cmd/direct"})
+	cases := []struct {
+		target string
+		// reach is |R_x| under rule 1 - the number the REACH column prints.
+		reach int
+		// plain is the external reach ignoring rule 1's frontier stop.
+		plain int
+		why   string
+	}{
+		{
+			"./cmd/direct", 1, 3,
+			"F0 = {cmd/direct, re/f}, so the walk from x stops on re-entry at f",
+		},
+		{
+			"./cmd/reentry", 3, 3,
+			"F0 = {cmd/reentry}, so f is first-party but outside F0 and is walked " +
+				"through to y and z; a gloss that halts at first-party code says 1 here",
+		},
+	}
+	// The pair is the whole point: if both targets ever print the same REACH,
+	// the second stops distinguishing rule 1 from a gloss that halts at any
+	// first-party package, and this test is back to measuring one reading.
+	if cases[0].reach == cases[1].reach {
+		t.Fatal("the two targets no longer print different REACH figures, so they no " +
+			"longer separate rule 1 from Alternative C")
+	}
 
-	var im *model.ImpactResult
-	for i := range res.Impact() {
-		if res.Impact()[i].Root == "corp.example/x" {
-			im = &res.Impact()[i]
-		}
-	}
-	if im == nil {
-		t.Fatal("fixture drifted: corp.example/x is not a direct root of reentry ./cmd/direct")
-	}
-	if got := len(im.ReachablePackages); got != 1 {
-		t.Fatalf("REACH(corp.example/x) = %d, want 1: rule 1 stops the walk on re-entry "+
-			"to F0, and x's only external package is its own", got)
-	}
-	if got := plainExternalReach(res, im.ReachablePackages); got != 3 {
-		t.Fatalf("plain reachability from corp.example/x covers %d external packages, want 3; "+
-			"if these two numbers ever agree this fixture no longer separates the readings "+
-			"and this test measures nothing", got)
+	want := flatten(strings.Join(reachGloss, " "))
+	// Alternative C "needs no reference to F0 at all" (ADR-0004). Rule 1 is
+	// defined by that reference, so a gloss that has dropped it cannot be
+	// stating rule 1, whatever else it says.
+	if !strings.Contains(want, "closure") {
+		t.Errorf("the gloss no longer names the first-party closure, so it cannot "+
+			"distinguish rule 1 from stopping at first-party code generally: %q", want)
 	}
 
-	var surf, imp bytes.Buffer
-	Surface(&surf, res)
-	if err := Impact(&imp, res, "corp.example/x"); err != nil {
-		t.Fatal(err)
-	}
-	want := strings.Join(reachGloss, " ")
-	for _, s := range []screen{{"surface", surf.String(), res}, {"impact", imp.String(), res}} {
-		if !strings.Contains(flatten(s.out), flatten(want)) {
-			t.Errorf("%s: ADR-0004's gloss is not on the screen:\n%s", s.name, s.out)
+	for _, c := range cases {
+		res := collectTarget(t, "reentry", []string{c.target})
+
+		var im *model.ImpactResult
+		for i := range res.Impact() {
+			if res.Impact()[i].Root == "corp.example/x" {
+				im = &res.Impact()[i]
+			}
 		}
-		if strings.Contains(flatten(s.out), "packages reachable from this root") {
-			t.Errorf("%s: the stale plain-reachability gloss is back:\n%s", s.name, s.out)
+		if im == nil {
+			t.Fatalf("fixture drifted: corp.example/x is not a direct root of reentry %s", c.target)
+		}
+		if got := len(im.ReachablePackages); got != c.reach {
+			t.Fatalf("%s: REACH(corp.example/x) = %d, want %d: %s", c.target, got, c.reach, c.why)
+		}
+		if got := plainExternalReach(res, im.ReachablePackages); got != c.plain {
+			t.Fatalf("%s: plain reachability from corp.example/x covers %d external "+
+				"packages, want %d; the fixture has drifted and the readings this test "+
+				"separates are no longer the ones it names", c.target, got, c.plain)
+		}
+
+		var surf, imp bytes.Buffer
+		Surface(&surf, res)
+		if err := Impact(&imp, res, "corp.example/x"); err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range []screen{
+			{c.target + " surface", surf.String(), res},
+			{c.target + " impact", imp.String(), res},
+		} {
+			if !strings.Contains(flatten(s.out), want) {
+				t.Errorf("%s: the REACH gloss is not on the screen:\n%s", s.name, s.out)
+			}
+			if strings.Contains(flatten(s.out), "packages reachable from this root") {
+				t.Errorf("%s: the stale plain-reachability gloss is back:\n%s", s.name, s.out)
+			}
+			if strings.Contains(flatten(s.out), "without going back through your own code") {
+				t.Errorf("%s: the gloss states ADR-0004's rejected Alternative C, which is "+
+					"false on ./cmd/reentry:\n%s", s.name, s.out)
+			}
 		}
 	}
 }

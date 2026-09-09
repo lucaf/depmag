@@ -291,12 +291,30 @@ $ depmag surface --tests=only    ./a   ->  stdlib packages reachable: 121
 this entry's §10.2 half — `only` is not projected — observed on a different
 reported count from the one measured above.
 
-(Precision, measured with `diff` on the two rendered 22-line screens: they are
+(Precision, measured with `diff` on the two rendered screens: they are
 not byte-identical as whole screens. Exactly one line differs, line 7, the
 effective build context's `tests=include` against `tests=only` — which §7.6
 requires and which no projection would change. Every count is identical. The
 earlier sentence said "byte-identical" of the screens and was true only of the
-figures.) The §10.3 half cannot be re-measured on this fixture
+figures.)
+
+**Correction to the sentence above: it said "22-line screens" and the screens
+are not 22 lines.** Re-measured by running
+`depmag surface --tests=include ./a` and `--tests=only ./a` in this fixture
+against builds extracted with `git archive` and counting with
+`wc -l` / `grep -c .`: at `28b14e5` each screen is **32 lines, 23 of them
+non-blank**; at `ac0a593` each is 31 lines, 22 non-blank. "22" was the
+non-blank count on a basis the sentence never stated, and it went stale inside
+the very commit that wrote it, because R5's replacement of `stdlib packages
+reachable:` with a two-line `stdlib packages loaded:` label added a line. The
+substantive claims are untouched: not byte-identical as whole screens, exactly
+one line differs, it is literally line 7, and every count is identical — all
+four re-measured at `28b14e5` here. The transcript block above is likewise a
+measurement at `ac0a593`, where that line still read `stdlib packages
+reachable:`; at `28b14e5` the same figures print under `stdlib packages
+loaded:`.
+
+The §10.3 half cannot be re-measured on this fixture
 through the new surface: `testseeds` reaches no external package, and every
 figure on the §6.2 screen except the stdlib line is quantified over external
 surface. Re-measuring it needs either step 16, a fixture whose external
@@ -894,6 +912,52 @@ for and wrong about the rule it implements.
 and belongs to §4.6, a section step 10 does not implement. Repairing it inside
 that step would be silent scope creep, and the repair has a real choice in it
 (print unconditionally, or amend §4.6) that is the owner's to make.
+
+### D15 — `Summary` labels `Counts.Packages` "packages reachable", and that set is a proper superset of `Reachable(T, G)`
+
+`internal/report/report.go:29` prints:
+
+```go
+fmt.Fprintf(w, "  %6d packages reachable\n", c.Packages)
+```
+
+`c` is `Result.Counts`, and `internal/collect/collect.go:617-618` increments
+`Counts.Packages` once per entry appended to `Result.Packages`, so
+`Counts.Packages == len(Result.Packages)`: every package the collection
+carries. `internal/model/model.go:636-637` — text this candidate wrote, and
+re-measured there against `testdata/matchednotreachable` — says so in as many
+words:
+
+> `Result.Packages` is every package the collection carries, and that is a
+> PROPER superset of `Reachable(T, G)`.
+
+So the label names `Reachable(T, G)` over a set the same repository states is
+strictly larger. `model.Counts`'s JSON tag carries the same word
+(`internal/model/model.go:788`, `json:"packages_reachable"`), so the defect is
+in the name of the fact and not only in one line of prose.
+
+This is the class R5 repaired one file away, where `impact`'s "Reachable
+packages" label was scoped to `R_X`. It was found while re-reading that repair.
+
+**Not this candidate's.** Verified: `git diff af4f92b 28b14e5 --
+internal/report/report.go` does change the file (30 insertions, 48 deletions —
+step 10 extracted `buildContext`, `configuration`, `classCounts` and
+`assertions`), but the line above appears in that diff only as unchanged
+context, and `git show af4f92b:internal/report/report.go` has it at line 29
+too. The candidate did write the `model.go` sentence that makes the
+mislabelling legible; it did not write the label.
+
+**Severity: low, and currently unobservable.** Measured by
+`grep -rn 'Summary(' --include='*.go'` over the worktree: the only callers of
+`report.Summary` are its own definition and `internal/report/report_test.go`.
+No command in `cmd/depmag` calls it, so no user-facing screen prints the line
+today. It becomes observable the moment `Summary` acquires a caller, or the
+moment §8's JSON emission (step 16) ships the `packages_reachable` key.
+
+**Filed, not fixed.** The repair has a real choice in it — relabel the line and
+the JSON key, or narrow the count to `Reachable(T, G)` and accept a second
+differently-scoped figure that `model.go`'s comment above argues against — and
+`packages_reachable` is a §8 emission name, which is the owner's to change.
 
 ## Fixed
 

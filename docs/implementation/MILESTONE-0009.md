@@ -93,7 +93,17 @@ import lists from `Result.MatchedPackages`:
 | --- | --- | --- | --- | --- |
 | `matchednotreachable ./cmd/app` | 1 | 30 | 2 | 28, all stdlib |
 | `reentry ./cmd/direct` | 1 | 33 | 5 | 28, all stdlib |
-| `testseeds/app ./a --tests=include` | 4 | 127 | 75 | 52 |
+| `testseeds/app ./a --tests=include` | 3 | 127 | 75 | 52 |
+
+That `matched` column read **4** when this table was first written, and the
+value is 3. Re-measured over the same walk: `len(res.MatchedPackages)` for
+`testseeds/app ./a --tests=include` is 3 — `example.com/app/a`,
+`example.com/app/a [example.com/app/a.test]` and
+`example.com/app/a_test [example.com/app/a.test]`. `example.com/app/a.test`
+IS a collected node (it appears in `Result.Packages`, checked in the same run)
+and is NOT in `MatchedPackages`, which is this row's own point rather than an
+exception to it. The other three columns of that row (127 / 75 / 52) and the
+other two rows' `matched` = 1 were re-measured and are unchanged.
 
 `matchednotreachable` has ONE matched package, so nothing about its matched set
 being mutually unreachable is doing any work; its 28 extras are the implicit
@@ -103,10 +113,19 @@ The fixture's name refers to configuration-candidate discovery
 (`internal/collect/collect_test.go`), not to matched packages.
 
 **And what still separates nothing.** On all three targets above the MODULE
-sets of the two scopes are equal (2/2, 4/4, 1/1), so no fixture available today
+sets of the two scopes are equal (2/2, 4/4, 2/2), so no fixture available today
 distinguishes them for this field. Its scope is pinned by a constructed
 `reach.Impact` input instead — see *Fixtures/tests* — and the missing fixture
 is follow-up 5 below.
+
+That third figure was first written as **1/1**, which is the wrong mode: 1/1 is
+`testseeds/app ./a` under `--tests=exclude`, and under `--tests=include` — the
+mode this table's own row names — the module sets are 2/2 (`example.com/app`,
+`example.com/sib`, because `a/a_ext_test.go` imports `example.com/sib/s`).
+"Equal on all three" is unaffected, and is in fact narrower than what holds:
+re-measured over **all 29** targets of `internal/report`'s render matrix by a
+throwaway test comparing the two module sets per target, they are equal on
+every one — **0 separate**.
 
 ## Key code locations
 
@@ -253,6 +272,25 @@ statement, §6.3's normative example omits it. This reporter follows both.
 That gate is `§4.6`'s, over per-rule EXCLUDED counts, and it is itself wrong —
 filed as **D14**, not fixed here.
 
+**Owner-side question, in the same form §6.2's legend got below: §7.2's
+disjointness sentence is deviated from on the split table, and the spec does
+not carry the reading that permits it.** `spec/depmag_spec.md:1615` states,
+unqualified, "Only `LOST` sets are pairwise disjoint (§3.4)". On the
+`REACH/LOST/RETAINED/VIA-LOCAL` table that sentence is false — see *The split
+table's disjointness sentence was false* below for the membership proof — so
+`internal/report/surface.go` prints a different sentence there, and
+`render_test.go` now actively FAILS if the spec's own sentence appears on a
+split screen. **The output is right; what is missing is authority for the
+deviation.** This record argued elsewhere, as settled fact, that §7.2's
+sentence "is written for the `REACH/LOST/SHARED` table". That is a defensible
+reading and it is only a reading: §7.2's text does not carry it, and the same
+spec defines the split table at lines 1247-1249. §6.2's stale legend was
+recorded as needing an owner-side normative update on exactly this reasoning —
+the spec is read-only to an agent — and §7.2 line 1615 was given no such note.
+It has one now. **A normative update to §7.2 (scoping its sentence to the
+unsplit table, or stating the split table's rule) is the owner's.** Recorded,
+not resolved; no code change.
+
 ### D14 — the §4.6 caveat gate, filed rather than fixed
 
 `internal/report/report.go`'s `assertions` prints §4.6's overlap caveat only
@@ -314,7 +352,7 @@ over all of them:
 | `TestLocalBucketIsVisibleBesideTheCountsItIsExcludedFrom` | §4.4, both the list and the "not counted above" clause, on `surface` AND `impact` |
 | `TestRetainedIsRelabelledOverAnUnresolvedBoundary` | §4.8's exclusivity claim, with a positive arm so the negative is not vacuous |
 | `TestDisjointnessClaimMatchesTheSets` | the printed disjointness sentence, measured against `L_X` and `S_X^local` |
-| `TestReachGlossSaysWhatRuleOneMakesItMean` | ADR-0004 rule 1's gloss, against both numbers on `reentry ./cmd/direct` |
+| `TestReachGlossSaysWhatRuleOneMakesItMean` | rule 1's gloss, on the two `reentry` targets that separate it from plain reachability (`./cmd/direct`, REACH 1) and from Alternative C (`./cmd/reentry`, REACH 3) |
 
 **Targeted tests** (`internal/report/commands_test.go`), each naming the
 fixture that supplies the state:
@@ -367,8 +405,15 @@ fixture that supplies the state:
   where the two candidate sources separate observably; §6.1's grammar gives
   `who` one TARGET, so it is not reachable through `run()` and the test
   measures the renderer;
-- `TestEveryDeclaredCommandHasItsOwnDispatch` — no command declared in the
-  §6.1 grammar reaches the dispatch switch's default branch;
+- `TestEveryDeclaredCommandDispatchesAnImplementation` — no command declared
+  in the §6.1 grammar reaches the dispatch switch's default branch. Renamed
+  from `...HasItsOwnDispatch`, which claimed more than the assertion sees.
+  Measured by two mutations of `cmd/depmag/main.go`, each applied and
+  reverted: a fourth `commands` entry with no `case` FAILS it; restoring the
+  pre-repair shape — `who` deleted from the switch, the default calling
+  `whoNotBuilt` again — leaves `go test ./cmd/depmag/` **ok**, because that
+  shape prints byte-identical output and is not observable from outside
+  `run`;
 - `TestDiagnosticsCarryNoMachineLocalPath` — extended to **three** fixtures and
   to the success paths. With `--json` gone the human screens are the only
   output this build produces, so they are the only remaining place a
@@ -434,14 +479,45 @@ Measured at `ac0a593` on `internal/collect/testdata/reentry`, `surface
 corp.example/z` that root reaches three external packages. The label named the
 second number beside the first, on a fixture already in the render matrix.
 
-The ADR's own sentence is now the gloss — *external packages this root reaches
-without going back through your own code* — held in one place
+A gloss stating rule 1 is now held in one place
 (`internal/report/surface.go`'s `reachGloss`) and printed wherever the quantity
 is documented: `surface`'s legend, `impact`'s partition block, and `impact`'s
 module table, whose header changed from "Modules reachable from this root" to
 "Modules in this root's REACH" for the same reason.
-`TestReachGlossSaysWhatRuleOneMakesItMean` pins the wording against both
-numbers on `reentry ./cmd/direct`.
+
+**Second repair round: the first gloss written here was ADR-0004's REJECTED
+reading, and this record said it was the ADR's own sentence.** The first repair
+shipped *external packages this root reaches without going back through your
+own code: the walk stops on re-entry to your own code*, taken from ADR-0004's
+*Negative / tradeoffs* paragraph. Read strictly that is the ADR's description
+of **Alternative C** — "`R_X`'s walk halts at every first-party package, not
+only at those in `F0` … the walk never enters your own code" — which the ADR
+rejects, and it is FALSE on the shipped numbers. Reproduced at `28b14e5` by
+running `depmag surface ./cmd/reentry` inside
+`internal/collect/testdata/reentry`: the row prints `corp.example/x  REACH 3`
+directly beneath that gloss, because there `F0 = {cmd/reentry}` and
+`example.com/re/f` is first-party but OUTSIDE `F0`, so the walk goes
+`x -> f -> y -> z`. Rule 1 stops on re-entry to `F0`, not at first-party code
+in general (`spec/depmag_spec.md:438-442`).
+
+The gloss now reads *external packages this root reaches by paths that do not
+re-enter the first-party closure of the target itself (§2.4); first-party code
+outside that closure is walked through (§3.4, ADR-0004 rule 1)*, and one
+sentence is true of both rows: `./cmd/direct` REACH 1 and `./cmd/reentry`
+REACH 3. `TestReachGlossSaysWhatRuleOneMakesItMean` now asserts **both**
+targets — the divergent one is what the finding turned on — and fails if the
+Alternative C phrasing returns or if the gloss stops naming the closure.
+
+**Owner-side question, beside the §6.2 one below: ADR-0004 is internally
+inconsistent about this sentence.** Three of its paragraphs disagree:
+*Negative / tradeoffs* supplies the "without going back through your own code"
+phrasing and says it "has to appear wherever the column is documented (§6.2,
+§7)"; *Alternative C* identifies that same phrasing as the reading the ADR
+rejects and names `./cmd/reentry` as the target that separates them;
+*Specification impact* says the wording is "Not drafted here" and requires only
+that the gloss "must say what rule 1 makes it mean". The code follows the third,
+which is the binding mandate. **Reconciling the ADR's own text is the owner's,
+and `docs/decisions/` is read-only to an agent.** Recorded, not resolved.
 
 **§6.2's own legend in `spec/depmag_spec.md` carries the stale wording and is
 stale against §3.4 as ADR-0004 restated it.** The specification is read-only to
@@ -488,9 +564,25 @@ p ∉ R_Y ⟹ p ∉ S_Y^local` for every `Y ≠ X`.
 The split table now reads "LOST and VIA-LOCAL sets are each pairwise disjoint
 (§3.4, §4.8)". `TestOverlapIsStatedWhereverReachOrSharedIsShown` actively
 required the false form on split screens and no longer does;
-`TestDisjointnessClaimMatchesTheSets` measures both families across the matrix
-instead of trusting the proof, and fails if no `RETAINED` package is ever
-shared between two roots — which would make the "do not sum" half vacuous.
+`TestDisjointnessClaimMatchesTheSets` walks both families across the matrix,
+and fails if no `RETAINED` package is ever shared between two roots — which
+would make the "do not sum" half vacuous.
+
+**Correction: this paragraph said that test "measures both families … instead
+of trusting the proof", and for the VIA-LOCAL family that is not true.**
+Re-measured over the render matrix by a throwaway test: 6 multi-root `surface`
+screens, carrying **17** LOST packages between them and exactly **one**
+VIA-LOCAL package in total (`mixedreading/app ./cmd/app`, `corp.example/p`
+under root `corp.example/a`). No target has two roots each with a non-empty
+`S_X^local`, so that loop never compares two non-empty sets and cannot fail on
+the shipped fixtures. **The split table's VIA-LOCAL sentence rests on the proof
+above, not on a measurement.** The loop is kept as a live guard against a
+future fixture that would violate it, and the comments at
+`internal/report/surface.go` and on the test itself now say so in those terms.
+What the arm can assert without a new fixture, and now does, is the weaker
+floor that the VIA-LOCAL family is non-empty somewhere in the matrix — so it is
+walking something. Building a fixture with two `S_X^local`-bearing roots was
+out of scope for this repair round and is follow-up 11.
 
 ### `impact` no longer tells the user reachable things are unreachable
 
@@ -552,8 +644,12 @@ internal cmd` returned six hits, none in a `_test.go`; the only assertion
 touching the rendered figure was `hasFigure(out, "external modules:", 0)` on
 `twotargets`. Replacing the measurement with a constant `0` left all 8 packages
 `ok`. Scoping it to the whole collection instead of to `Reachable(T, G)`
-survived too, and produced byte-identical output on all 28 targets of the
-render matrix.
+survived too, and produced byte-identical output on all **29** targets of the
+render matrix. (Written here as 28; re-counted, `internal/report`'s
+`renderTargets` literal holds 29 entries, and it is byte-identical at
+`ac0a593`, at `28b14e5` and in this tree, so 28 was never right rather than
+having gone stale. `screens()` yields 29 `surface` screens and 20 `impact`
+ones.)
 
 Both mutations now fail:
 `internal/reach`'s `TestImpactDistinctExternalModulesIsRestrictedToReachablePackages`
@@ -575,11 +671,16 @@ renders `external packages: 2` against `external modules: 1`.
 4. **§5.2 grouping is unexercised by any fixture.** Step 15's work, and it
    will need a fixture with a `golang.org/x/*` path — there is none today.
 5. **No fixture separates `Reachable(T, G)`'s module set from
-   `Result.Packages`' module set.** Measured on `matchednotreachable
-   ./cmd/app`, `reentry ./cmd/direct` and `testseeds/app ./a`: equal on all
-   three (2/2, 4/4, 1/1). `DistinctExternalModules`' scope is pinned by a
-   constructed `reach.Impact` input as a result. A fixture whose collection
-   carries an external module no path from the seeds reaches would close it.
+   `Result.Packages`' module set.** First recorded as equal on three targets
+   (2/2, 4/4, 1/1). Re-measured, and both figures and scope were wrong in the
+   direction that makes this follow-up *stronger*: `testseeds/app ./a` is 2/2
+   under `--tests=include` and 1/1 only under `--tests=exclude`, and the two
+   module sets are equal not on three targets but on **all 29** targets of
+   `internal/report`'s render matrix — **0 separate**. So this is a property of
+   the whole fixture tree, not of a chosen three.
+   `DistinctExternalModules`' scope is pinned by a constructed `reach.Impact`
+   input as a result. A fixture whose collection carries an external module no
+   path from the seeds reaches would close it.
 6. **`report.JSON` is uncalled and untested.** Measured: `grep -rn "JSON("
    --include='*_test.go' .` returns nothing, exit 1. It is kept as the shape
    step 16 starts from (*Decision B*), not as covered code, and step 16 is
@@ -604,3 +705,17 @@ renders `external packages: 2` against `external modules: 1`.
     `internal/collect`'s `impactTargets` is. A fixture missing from the list is
     simply not rendered. The trade-off is stated where the list is written and
     is accepted, not overlooked.
+11. **No fixture gives one target two roots each with a non-empty
+    `S_X^local`.** Measured over the render matrix: 6 multi-root `surface`
+    screens, 17 LOST packages between them, and exactly one VIA-LOCAL package
+    in total. `TestDisjointnessClaimMatchesTheSets`' VIA-LOCAL arm therefore
+    never compares two non-empty sets, and the split table's VIA-LOCAL
+    disjointness sentence rests on its proof. The fixture is the repair; a new
+    fixture was out of scope for this repair round.
+12. **ADR-0004 contradicts itself about the `REACH` gloss sentence.** See
+    *ADR-0004's `REACH` gloss* above. Going to the owner as a question;
+    `docs/decisions/` is read-only to an agent.
+13. **§7.2's "Only `LOST` sets are pairwise disjoint" (`spec/depmag_spec.md:1615`)
+    is unqualified and false on the split table this build renders.** See
+    *§7.2 is unconditional on §6.2's table* above. Going to the owner as a
+    normative question; `spec/` is read-only to an agent.

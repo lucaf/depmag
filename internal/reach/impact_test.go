@@ -1001,7 +1001,15 @@ func TestModuleImpactsRequiresPackagesBeforeForFullyRemoved(t *testing.T) {
 // TestStdlibContributesToNoThirdPartyMetric's `hasFigure(out, "external
 // modules:", 0)`. Scoping the count to every module of in.ModuleOf instead of
 // to the modules of `before` also survived, and produced byte-identical output
-// on all 28 targets of internal/report's render matrix.
+// on all 29 targets of internal/report's render matrix.
+//
+// (That was written as "28 targets" and the matrix has 29. Re-counted:
+// internal/report's renderTargets literal holds 29 entries, and `screens()`
+// yields 29 `surface` screens and 20 `impact` ones - measured by a throwaway
+// test in package report that ranged over renderTargets and screens(t). The
+// literal itself is byte-identical at ac0a593, at 28b14e5 and in this tree
+// (`git show <rev>:internal/report/render_test.go`, the `var renderTargets`
+// block, diffed), so 28 was never right rather than having gone stale.)
 //
 // Both die here. The graph carries an external module reachable from Seeds
 // with TWO packages, and a second external module reachable from nothing:
@@ -1015,11 +1023,19 @@ func TestModuleImpactsRequiresPackagesBeforeForFullyRemoved(t *testing.T) {
 //
 // A constructed input rather than a fixture, for the reason the sibling test
 // above gives: through Collect the two scopes coincide, because the graph
-// comes from `go list -deps <target>`. Measured at this commit over
+// comes from `go list -deps <target>`. Measured over
 // internal/collect/testdata/matchednotreachable ./cmd/app, reentry
 // ./cmd/direct and testseeds/app ./a, the module set of Reachable(T, G) and
-// the module set of Result.Packages are equal on all three (2/2, 4/4, 1/1),
+// the module set of Result.Packages are equal on all three (2/2, 4/4, 2/2),
 // so no fixture available today separates them for this field.
+//
+// The third figure was first written here as 1/1. That is testseeds/app ./a
+// under --tests=exclude; under --tests=include - the mode model.go's own
+// paragraph on this names - it is 2/2, because a/a_ext_test.go imports
+// example.com/sib/s. Equality on all three is unaffected. Re-measured, and
+// wider than three: over all 29 targets of internal/report's render matrix
+// the two module sets are equal on every one, 0 separate - so the follow-up
+// this comment feeds is true of the whole matrix, not of a chosen three.
 func TestImpactDistinctExternalModulesIsRestrictedToReachablePackages(t *testing.T) {
 	in := OwnerSetsInput{
 		F0: map[model.PackageID]bool{"app": true},
