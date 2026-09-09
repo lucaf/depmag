@@ -532,9 +532,15 @@ either fails the identity is not asserted and the condition is reported
 Two distinct module quantities must both be reported. Collapsing them loses information.
 
 ```text
-affected module        at least one of its packages became unreachable
-fully removed module   every one of its reachable packages became unreachable
+affected module        at least one of its packages is in L_X
+fully removed module   every one of its reachable packages is in L_X
 ```
+
+Both range over `L_X`, which §3.4 restricts to external packages, so both range over 
+external modules only. Cutting `X`'s entry edges can disconnect first-party and `local` 
+packages too; those are not third-party surface (§3.4) and do not make their module 
+affected. `packages lost from M` below is `L_X` grouped by module, which is what the 
+two quantities are read off.
 
 A module can lose packages and survive:
 

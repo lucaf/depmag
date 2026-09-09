@@ -848,12 +848,16 @@ an `R_x` assertion, which needs step 6. No new fixture.
   follow-up 10 and is untouched here; whoever takes step 6 hits it first.
 - Nothing in this ADR requires a change to `internal/reach/reach.go` as it
   stands. `F0` is identical under all three readings.
-- Untouched and still unspecified: §3.5's module-level figures are
-  aggregations computed after the fact (§3.1) rather than definitions on
-  `L_X`, so on `./cmd/reentry` it is not stated whether the first-party module
-  `example.com/re` counts as *affected* by `impact(corp.example/x)` when `f`
-  becomes unreachable. Pre-existing, adjacent to A2's restriction of `L_X` to
-  external packages, and deliberately not decided here.
+- Decided by A2, though this note originally said otherwise: §3.5's
+  module-level figures are read off `packages lost`, which §3.4 names as
+  `L_X`, so A2's restriction of `L_X` to external packages settles them too.
+  On `./cmd/reentry` the first-party module `example.com/re` is therefore
+  NOT *affected* by `impact(corp.example/x)`, though `f` does become
+  unreachable. The premise this note rested on - that §3.5's figures are
+  aggregations "rather than definitions on `L_X`" - is not what §3.5 says:
+  its worked example computes `packages lost from M` and reads *affected*
+  off that. §3.5's one-line definition previously used the older "became
+  unreachable" wording and was stale against A2; it now reads off `L_X`.
 
 ## Acceptance
 

@@ -4,13 +4,10 @@
 specification. An item listed here is not implementable until it has been
 resolved and written into the spec.
 
-**Status:** P1–P8, O1 and ADR-0003 are resolved and normative. One item
+**Status:** P1–P8, O1, O3 and ADR-0003 are resolved and normative. One item
 remains open: O2, corpus repository selection, now **partially resolved** —
 the five pilot repositories are pre-registered, the twenty confirmatory
-repositories are not chosen. O3 is **decided but not yet normative**: the
-owner ruled that ADR-0004's A2 already settles it, and the two text repairs
-that would make the specification say so are drafted below and not applied.
-It is the one item in *Resolved* whose Maintenance step 1 is outstanding.
+repositories are not chosen.
 
 **Not tracked here.** Defects found in the specification after a resolution
 was written are filed in `docs/implementation/DEFECTS.md`, not reopened as
@@ -31,9 +28,7 @@ how, not merely that it vanished.
 ## Resolved
 
 The following were raised by earlier spec reviews and are now settled in the
-normative specification - except O3, whose decision is made but whose
-*Maintenance* step 1 is outstanding, as its own entry states. They are
-recorded here so they are not re-opened.
+normative specification. They are recorded here so they are not re-opened.
 
 | ID | Concern | Resolution | Spec |
 |---|---|---|---|
@@ -69,7 +64,7 @@ implement. Recorded so the counterexample is not reintroduced. See §14.1.
 
 ---
 
-### O3 — Can a first-party module be affected or fully removed? — decided; not yet normative
+### O3 — Can a first-party module be affected or fully removed?
 
 **Decided: no — by the owner, not by an agent.** This was reported as an open
 AMBIGUITY through four review rounds, on the reading that §3.5's text left it
@@ -104,94 +99,6 @@ specification and needs nothing added to it:
 A first-party module therefore has no packages in `L_X` under any graph, so
 `packages lost from M` is zero for it, so it is never affected and never
 fully removed. §13.1 step 9's implementation is right.
-
-**What is still outstanding is normative text, not a decision.** Until
-Repair 1 lands, §3.5 read alone still admits a first-party module, and until
-Repair 2 lands an Accepted level-2 document still records the question as
-undecided. This file's *Maintenance* rule is "1. write the resolution into
-`spec/depmag_spec.md`; 2. move the item to *Resolved* in the same change" -
-step 1 cannot be done from a candidate, since `spec/` is refused to this
-role. (Repair 2 is refused separately and for a different reason: the
-acceptance gate rejects a candidate touching an ADR already Accepted on
-`main`.) So this entry sits in *Resolved* with step 1 outstanding, which is a
-departure from the file's own procedure and is flagged here rather than left
-to be noticed.
-The stale §3.5 line is filed as a specification defect in
-`docs/implementation/DEFECTS.md` D13, per this file's *Not tracked here*
-rule.
-
-**What is wrong is text, in two places, both written before A2 existed.**
-§3.5's one-line definition says "at least one of its packages became
-unreachable" without naming the quantity, which read alone admits a
-first-party module; and ADR-0004's own *Implementation notes* record the
-question as undecided when A2, four appendices earlier in the same ADR,
-had decided it. Both are drafted below in that ADR's appendix style. Neither
-is applied here: `spec/` is refused to this role, and the acceptance gate
-separately refuses a candidate that touches an ADR already Accepted on
-`main`.
-
-#### Repair 1 — `spec/depmag_spec.md` §3.5
-
-Current:
-
-````text
-```text
-affected module        at least one of its packages became unreachable
-fully removed module   every one of its reachable packages became unreachable
-```
-````
-
-Proposed:
-
-````text
-```text
-affected module        at least one of its packages is in L_X
-fully removed module   every one of its reachable packages is in L_X
-```
-
-Both range over `L_X`, which §3.4 restricts to external packages, so both
-range over external modules only. Cutting `X`'s entry edges can disconnect
-first-party and `local` packages too; those are not third-party surface
-(§3.4) and do not make their module affected. `packages lost from M` below
-is `L_X` grouped by module, which is what the two quantities are read off.
-````
-
-#### Repair 2 — ADR-0004 *Implementation notes*, the last bullet
-
-Current:
-
-````text
-- Untouched and still unspecified: §3.5's module-level figures are
-  aggregations computed after the fact (§3.1) rather than definitions on
-  `L_X`, so on `./cmd/reentry` it is not stated whether the first-party module
-  `example.com/re` counts as *affected* by `impact(corp.example/x)` when `f`
-  becomes unreachable. Pre-existing, adjacent to A2's restriction of `L_X` to
-  external packages, and deliberately not decided here.
-````
-
-Proposed:
-
-````text
-- Decided by A2, though this note originally said otherwise: §3.5's
-  module-level figures are read off `packages lost`, which §3.4 names as
-  `L_X`, so A2's restriction of `L_X` to external packages settles them too.
-  On `./cmd/reentry` the first-party module `example.com/re` is therefore
-  NOT *affected* by `impact(corp.example/x)`, though `f` does become
-  unreachable. The premise this note rested on - that §3.5's figures are
-  aggregations "rather than definitions on `L_X`" - is not what §3.5 says:
-  its worked example computes `packages lost from M` and reads *affected*
-  off that. §3.5's one-line definition still uses the older "became
-  unreachable" wording and is stale against A2; see the §3.5 repair filed
-  with this correction.
-````
-
-#### What happens to this entry once the two repairs are applied
-
-Delete the two repair blocks and the paragraph introducing them, and keep
-the resolution above as a short entry in this section, the way P1–P8 are
-kept: recorded so the question is not re-opened. The entry does not move
-back to *Open* in the meantime — it is not open now; what is pending is an
-editorial correction the owner applies, not a decision the owner owes.
 
 ---
 

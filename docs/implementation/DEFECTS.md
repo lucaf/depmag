@@ -755,57 +755,6 @@ already solves it, conformance tests on every supported client adapter, a fresh
 neutral governance review, and explicit owner acceptance. None of that is done
 here, and a defect record carries the question rather than answering it.
 
-### D13 — §3.5's one-line definition is stale against A2, and ADR-0004's own note says the question is undecided
-
-A specification defect found after a resolution was written, so it is filed
-here rather than reopened on the pending list - `PENDING-DECISIONS.md`'s
-*Not tracked here* rule, and the same routing D7, D8 and D9 took. O3 records
-the decision; this records the text that has not caught up. Neither can be
-repaired from a candidate: `spec/` is refused to the implementer role, and
-`ai-governance/scripts/accept.sh` refuses a tip that alters an ADR already
-Accepted on `main`.
-
-**The defect.** §3.5 defines the two module quantities as:
-
-```text
-affected module        at least one of its packages became unreachable
-fully removed module   every one of its reachable packages became unreachable
-```
-
-Neither line names the quantity it ranges over. Read alone, "became
-unreachable" admits a first-party package, so a first-party module would be
-*affected* whenever cutting a root's entry edges disconnects one of its
-packages. That is not what the specification means anywhere else: §3.5's own
-worked example two lines below computes `packages lost from M: 1` and reads
-`M affected: yes` off it, §3.4 defines `packages lost` as `L_X` and restricts
-it to external packages, §5.1 lists `packages lost` among the third-party
-metrics, §2.3 states "Only `external` contributes to third-party surface",
-and §8.1 derives `AffectedModules()` from `PackagesLost > 0`.
-
-**Why the text is stale rather than wrong-headed.** Before ADR-0004's A2,
-`L_X` was `before - after` unrestricted, and the two readings agreed: every
-disconnected package was in `L_X` whatever its class. A2 restricted `L_X` to
-external packages and did not revisit §3.5, which had no reason to name the
-quantity while the two coincided. The line is a survivor of that state.
-
-**Second half: ADR-0004's own note.** The ADR's *Implementation notes* close
-with a bullet recording this as "deliberately not decided here", on the
-premise that §3.5's figures are aggregations "rather than definitions on
-`L_X`". The premise is false as a dichotomy - §3.5's figures are an
-aggregation *of* `L_X`, by module - and the note therefore says the ADR left
-open something A2, four appendices earlier in the same document, had closed.
-
-**Severity.** No wrong shipped answer: §13.1 step 9 implements the correct
-reading and pins it with
-`TestReentryModuleAccountingExcludesFirstPartyModules`. What the defect costs
-is a reader of §3.5 alone, or of the ADR's note alone, reaching the opposite
-conclusion - which is measured, not hypothetical: it is what this candidate
-reported through four review rounds before the owner corrected it.
-
-**Repairs are drafted, not applied.** Both are in `PENDING-DECISIONS.md`'s O3
-entry, in ADR-0004's appendix style, for the owner to apply. When they land,
-this entry moves to **Fixed** with the commit that applied them.
-
 ## Fixed
 
 ### D3 — Symlinked analysis roots were compared inconsistently
@@ -1150,3 +1099,60 @@ written down.
 
 Step 8's own use of the term — `L_X` and the identity — remains unbuilt and
 unpinned.
+
+### D13 — §3.5's one-line definition is stale against A2, and ADR-0004's own note says the question is undecided
+
+**Fixed.** Both halves: §3.5 now defines the two quantities on `L_X`, and
+ADR-0004's *Implementation notes* bullet now records that A2 decided the
+question rather than leaving it open.
+
+A specification defect found after a resolution was written, so it is filed
+here rather than reopened on the pending list - `PENDING-DECISIONS.md`'s
+*Not tracked here* rule, and the same routing D7, D8 and D9 took. O3 records
+the decision; this records the text that has not caught up. Neither can be
+repaired from a candidate: `spec/` is refused to the implementer role, and
+`ai-governance/scripts/accept.sh` refuses a tip that alters an ADR already
+Accepted on `main`.
+
+**The defect.** §3.5 defines the two module quantities as:
+
+```text
+affected module        at least one of its packages became unreachable
+fully removed module   every one of its reachable packages became unreachable
+```
+
+Neither line names the quantity it ranges over. Read alone, "became
+unreachable" admits a first-party package, so a first-party module would be
+*affected* whenever cutting a root's entry edges disconnects one of its
+packages. That is not what the specification means anywhere else: §3.5's own
+worked example two lines below computes `packages lost from M: 1` and reads
+`M affected: yes` off it, §3.4 defines `packages lost` as `L_X` and restricts
+it to external packages, §5.1 lists `packages lost` among the third-party
+metrics, §2.3 states "Only `external` contributes to third-party surface",
+and §8.1 derives `AffectedModules()` from `PackagesLost > 0`.
+
+**Why the text is stale rather than wrong-headed.** Before ADR-0004's A2,
+`L_X` was `before - after` unrestricted, and the two readings agreed: every
+disconnected package was in `L_X` whatever its class. A2 restricted `L_X` to
+external packages and did not revisit §3.5, which had no reason to name the
+quantity while the two coincided. The line is a survivor of that state.
+
+**Second half: ADR-0004's own note.** The ADR's *Implementation notes* close
+with a bullet recording this as "deliberately not decided here", on the
+premise that §3.5's figures are aggregations "rather than definitions on
+`L_X`". The premise is false as a dichotomy - §3.5's figures are an
+aggregation *of* `L_X`, by module - and the note therefore says the ADR left
+open something A2, four appendices earlier in the same document, had closed.
+
+**Severity.** No wrong shipped answer: §13.1 step 9 implements the correct
+reading and pins it with
+`TestReentryModuleAccountingExcludesFirstPartyModules`. What the defect costs
+is a reader of §3.5 alone, or of the ADR's note alone, reaching the opposite
+conclusion - which is measured, not hypothetical: it is what this candidate
+reported through four review rounds before the owner corrected it.
+
+**Both repairs are applied**, by the owner and directly on `main`: `spec/` is
+refused to a candidate and the acceptance gate refuses a tip that alters an
+Accepted ADR, so neither could enter through the normal path. They were drafted
+in `PENDING-DECISIONS.md`'s O3 entry in ADR-0004's appendix style; that entry no
+longer carries them, since applying them is what closed it.
