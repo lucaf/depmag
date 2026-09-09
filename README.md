@@ -3,9 +3,12 @@
 A target-scoped Go dependency surface, ownership, and reverse-attribution analyzer.
 
 > **Status: early implementation.** Target-scoped graph collection, ownership
-> configuration discovery, and module classification are implemented. The
-> `surface`, `impact`, and `who` analyses are not yet complete.
-> `spec/depmag_spec.md` is normative.
+> configuration discovery, module classification, and the `surface` and
+> `impact` analyses are implemented and answer today (§13.1 step 10).
+> `who` is declared by the §6.1 grammar and produces no result yet: §6.4
+> requires every `who` result to state its removal condition, and
+> removal-condition reporting is §13.1 step 12. Output is human-readable only;
+> machine-readable output is step 16. `spec/depmag_spec.md` is normative.
 
 ## The problem
 
@@ -98,9 +101,12 @@ See `LICENSE`.
 
 ## Status of open decisions
 
-Two decisions remain open and are recorded in
+One decision remains open and is recorded in
 `docs/decisions/PENDING-DECISIONS.md`:
 
-- **ADR-0003** — which packages matched by a target seed the first-party
-  closure. Blocks graph analyses downstream of `F0`.
 - **O2** — which repositories form the validation corpus. Blocks the pilot study.
+
+ADR-0003 — which packages matched by a target seed the first-party closure —
+was listed here as open after it was accepted. It is **Accepted**
+(`docs/decisions/ADR-0003-matched-packages.md`, `**Status:** Accepted`) and is
+recorded as resolved in `PENDING-DECISIONS.md`.

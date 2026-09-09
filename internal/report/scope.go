@@ -61,6 +61,19 @@ func buildContext(w io.Writer, indent string, ctx buildctx.Context) {
 // unnormalized target reaches output, which D1's collection-boundary repair
 // would not close. One field, two sinks (this one and, from step 16, the JSON
 // `target`), one repair.
+//
+// Correction, and it is a correction of this comment as ac0a593 committed it:
+// at that commit the sentence above was true of THIS function and false of the
+// binary. cmd/depmag's `who` diagnostic rendered fs.Arg(0), the raw argument,
+// so the tool had a third sink reading a different value. Measured at ac0a593
+// on internal/collect/testdata/twotargets,
+// `who "$PWD/x/../cmd/alpha" example.com/subject` echoed
+// `target: <ABS>/x/../cmd/alpha`. The strings coincide today because
+// internal/collect's Collect copies Options.Patterns into Target verbatim, so
+// nothing in the output was wrong - what was wrong was the claim that one
+// value was read in one place. whoNotBuilt now takes the *collect.Result, and
+// cmd/depmag's TestWhoEchoesTheCollectedTargetNotTheArgumentVector holds it
+// there.
 func scope(w io.Writer, r *collect.Result) {
 	fmt.Fprintln(w, "Target")
 	for _, t := range r.Target {

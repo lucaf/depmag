@@ -633,12 +633,33 @@ type TargetIdentity struct {
 	// "direct roots", over exactly that set. It is stored here, beside the
 	// package count it is the module-level view of, rather than derived in a
 	// reporter from Result.Packages: those two sets are not guaranteed equal.
-	// Result.Packages is every package the collection carries, which under a
-	// test-aware load (§10.2) and on a target whose matched packages are not
-	// all reachable from one another (testdata/matchednotreachable) is a
-	// PROPER superset of Reachable(T, G). Recomputing it there would put a
-	// second, differently-scoped answer to one question in the output beside
+	// Result.Packages is every package the collection carries, and that is a
+	// PROPER superset of Reachable(T, G). Recomputing the count there would put
+	// a second, differently-scoped answer to one question in the output beside
 	// this one, which §8.1's "One source of truth per fact" forbids.
+	//
+	// The superset claim, re-measured. An earlier version of this comment gave
+	// as its reason "a target whose matched packages are not all reachable from
+	// one another (testdata/matchednotreachable)". The claim is true; that is
+	// not what makes it true on that fixture. Measured by walking
+	// Result.Packages' own import lists from Result.MatchedPackages:
+	// matchednotreachable ./cmd/app has ONE matched package, 30 records and 2
+	// packages in Reachable(T, G), and all 28 extras are standard-library
+	// packages - the implicit runtime closure `go list -deps` attaches to any
+	// `main` (internal/abi, internal/cpu, runtime, unsafe and the rest), none
+	// of which any import edge from the seed reaches. testdata/reentry
+	// ./cmd/direct shows the identical 28. The fixture's name refers to
+	// configuration-candidate discovery, not to matched packages. A test-aware
+	// load (§10.2) widens the gap further: testseeds/app ./a under
+	// --tests=include has 127 records against 75 reachable packages.
+	//
+	// What no fixture available today shows is a difference in the MODULE sets:
+	// measured on those same three, the modules of Reachable(T, G) and the
+	// modules of Result.Packages are equal (2/2, 4/4, 1/1). The scope of this
+	// count is therefore pinned by a constructed input rather than by a
+	// fixture - internal/reach's
+	// TestImpactDistinctExternalModulesIsRestrictedToReachablePackages - and
+	// MILESTONE-0009 records the missing fixture as a follow-up.
 	//
 	// Not itself part of §3.4's identity - the identity is stated on packages
 	// - but measured in the same pass over `before`, which is the only place

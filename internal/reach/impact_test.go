@@ -988,3 +988,68 @@ func TestModuleImpactsRequiresPackagesBeforeForFullyRemoved(t *testing.T) {
 			"to lose", moduleExt2)
 	}
 }
+
+// --- Mutation coverage: the identity's DistinctExternalModules count -------
+
+// TestImpactDistinctExternalModulesIsRestrictedToReachablePackages closes the
+// mutations that survived the suite when the field was added at ee53979.
+//
+// Measured on a copy of ac0a593 extracted with `git archive`: replacing
+// `identity.DistinctExternalModules = len(externalModules)` with `= 0` left
+// all 8 packages ok, because no _test.go file read the field at any non-zero
+// value - the only assertion touching it was
+// TestStdlibContributesToNoThirdPartyMetric's `hasFigure(out, "external
+// modules:", 0)`. Scoping the count to every module of in.ModuleOf instead of
+// to the modules of `before` also survived, and produced byte-identical output
+// on all 28 targets of internal/report's render matrix.
+//
+// Both die here. The graph carries an external module reachable from Seeds
+// with TWO packages, and a second external module reachable from nothing:
+//
+//	app -> a -> a2      (a, a2 in moduleExt)
+//	extra               (moduleExt2, no edge in or out)
+//
+// so DistinctExternalPackages is 2, DistinctExternalModules is 1, and the
+// whole-collection reading would say 2. The two figures differ from each
+// other, which also kills an implementation that aliases one onto the other.
+//
+// A constructed input rather than a fixture, for the reason the sibling test
+// above gives: through Collect the two scopes coincide, because the graph
+// comes from `go list -deps <target>`. Measured at this commit over
+// internal/collect/testdata/matchednotreachable ./cmd/app, reentry
+// ./cmd/direct and testseeds/app ./a, the module set of Reachable(T, G) and
+// the module set of Result.Packages are equal on all three (2/2, 4/4, 1/1),
+// so no fixture available today separates them for this field.
+func TestImpactDistinctExternalModulesIsRestrictedToReachablePackages(t *testing.T) {
+	in := OwnerSetsInput{
+		F0: map[model.PackageID]bool{"app": true},
+		Edges: map[model.PackageID][]model.PackageID{
+			"app": {"a"},
+			"a":   {"a2"},
+		},
+		ModuleOf: map[model.PackageID]model.ModuleID{
+			"app": moduleFP, "a": moduleExt, "a2": moduleExt, "extra": moduleExt2,
+		},
+		Ownership: map[model.ModuleID]model.OwnershipClass{
+			moduleFP: model.FirstParty, moduleExt: model.External, moduleExt2: model.External,
+		},
+		Roots: []model.DirectRoot{
+			{Module: moduleExt, EntryEdges: []model.Edge{entry("app", "a")}},
+		},
+		Seeds: []model.PackageID{"app"},
+	}
+	_, id := impactOf(t, in)
+
+	if id.DistinctExternalPackages != 2 {
+		t.Errorf("DistinctExternalPackages = %d, want 2 (`a` and `a2`)", id.DistinctExternalPackages)
+	}
+	if id.DistinctExternalModules != 1 {
+		t.Errorf("DistinctExternalModules = %d, want 1: only %s has a package in "+
+			"Reachable(T, G). %s is external and known to ModuleOf, and its only package "+
+			"is reachable from nothing, so counting it would count the collection rather "+
+			"than the reachable set", id.DistinctExternalModules, moduleExt, moduleExt2)
+	}
+	if !id.Checked || !id.Holds() {
+		t.Errorf("identity: Checked = %v, Holds = %v, want both true", id.Checked, id.Holds())
+	}
+}

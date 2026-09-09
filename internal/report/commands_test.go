@@ -199,20 +199,75 @@ func TestImpactRedirectsAReachableNonRoot(t *testing.T) {
 	}
 }
 
-// TestImpactSaysWhenTheSubjectIsNotReachableAtAll keeps the redirect from
-// becoming the answer to every unknown string. A subject the target does not
-// reach is a different fact from one it reaches indirectly, and pointing the
-// user at `who` for it would send them to a command that cannot answer either.
-func TestImpactSaysWhenTheSubjectIsNotReachableAtAll(t *testing.T) {
+// TestImpactSaysWhatItCheckedForAnUnmatchedSubject keeps the redirect from
+// becoming the answer to every unknown string, and keeps the alternative from
+// asserting more than notADirectRoot measured.
+//
+// The message this replaced said "%s is not reachable from %s". It was built
+// from Owners united with OwnerlessPackages, which is the EXTERNAL projection
+// of Reachable(T, G) and nothing else, so it said that of every first-party
+// module, every unclassified `local` module and every standard-library
+// package. Measured at ac0a593 on internal/collect/testdata/localboundary/app,
+// all three printing "is not reachable from ./cmd/app": example.com/lb/tools,
+// which cmd/app/main.go imports directly; example.com/lb/app, the target's own
+// module; and example.com/lb/app/cmd/app, the matched seed package itself.
+func TestImpactSaysWhatItCheckedForAnUnmatchedSubject(t *testing.T) {
 	_, err := impactOf(t, "edgeremoval", "example.com/absent", "./cmd/app")
 	if err == nil {
-		t.Fatal("impact answered for a subject the target does not reach")
+		t.Fatal("impact answered for a subject the target does not match")
 	}
-	if !strings.Contains(err.Error(), "not reachable") {
-		t.Errorf("the diagnostic does not say the subject is unreachable: %v", err)
+	for _, want := range []string{
+		"is not a direct root of",
+		"not among the external packages or modules",
+		"were not checked",
+	} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("the diagnostic is missing %q: %v", want, err)
+		}
 	}
 	if strings.Contains(err.Error(), "depmag who") {
-		t.Errorf("an unreachable subject must not be redirected to `who`: %v", err)
+		t.Errorf("an unmatched subject must not be redirected to `who`: %v", err)
+	}
+}
+
+// TestImpactDoesNotCallALocalOrFirstPartySubjectUnreachable is the same rule
+// on the fixture that exhibits it, and is the regression guard for the
+// message above.
+//
+// localboundary/app's cmd/app/main.go imports example.com/lb/tools directly;
+// example.com/lb/app is the target's own module; example.com/lb/app/cmd/app is
+// the matched seed. None of the three is in the external projection
+// notADirectRoot can see, and none of them may be described as unreachable.
+// §6.4's "`who` under incomplete attribution" (§4.8) makes a local module a
+// legitimate subject, so telling the user it is not in the graph is the one
+// answer that is certainly wrong.
+func TestImpactDoesNotCallALocalOrFirstPartySubjectUnreachable(t *testing.T) {
+	for _, subject := range []string{
+		"example.com/lb/tools",
+		"example.com/lb/app",
+		"example.com/lb/app/cmd/app",
+	} {
+		_, err := impactOf(t, "localboundary/app", subject, "./cmd/app")
+		if err == nil {
+			t.Fatalf("%s: impact answered for a subject that is not a direct root", subject)
+		}
+		if strings.Contains(err.Error(), "not reachable") {
+			t.Errorf("%s: the diagnostic asserts unreachability it did not check: %v", subject, err)
+		}
+		if !strings.Contains(err.Error(), "is not a direct root of") {
+			t.Errorf("%s: the diagnostic does not say what it did establish: %v", subject, err)
+		}
+	}
+	// And the one fact it CAN establish without a second reachability
+	// computation: the collection carries the module, with its §4.3 class.
+	out, err := impactOf(t, "localboundary/app", "example.com/lb/tools", "./cmd/app")
+	if err == nil {
+		t.Fatalf("impact answered for a local subject:\n%s", out)
+	}
+	for _, want := range []string{"does carry a module example.com/lb/tools", "`local`"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("the diagnostic is missing %q: %v", want, err)
+		}
 	}
 }
 
@@ -291,10 +346,59 @@ func TestStdlibContributesToNoThirdPartyMetric(t *testing.T) {
 	}
 	// The permitted line, and the disclaimer that keeps it from being read as
 	// a fourth surface figure.
-	if !strings.Contains(out, "stdlib packages reachable") {
+	if !strings.Contains(out, "stdlib packages loaded") {
 		t.Errorf("§5.1's optional count line is missing:\n%s", out)
 	}
 	if !strings.Contains(out, "in no third-party metric") {
 		t.Errorf("the stdlib line does not say it is excluded (§5.1):\n%s", out)
+	}
+	// The label names the set the number is counted over. §5.1's illustrative
+	// line reads "stdlib packages reachable", and Counts.StandardPackages is
+	// not that: internal/collect's build() increments it over every record the
+	// load returned. Measured at this commit on
+	// internal/collect/testdata/testseeds/app ./a under --tests=include, the
+	// line prints 121 while the standard packages of Reachable(T, G_test)
+	// number 70; on testdata/reentry ./cmd/direct under exclude it prints 28
+	// against 0. Two differently-scoped answers to one question on one screen
+	// is what §8.1 forbids, so the label was moved to the number rather than
+	// the number to the label - the second needs a stdlib projection of
+	// Reachable(T, G) that collect.Result does not store.
+	if strings.Contains(out, "stdlib packages reachable") {
+		t.Errorf("the stdlib line claims a reachability scope Counts.StandardPackages "+
+			"is not counted over (§5.1, §8.1):\n%s", out)
+	}
+}
+
+// TestExternalModuleCountIsPinnedAtANonZeroValue is the regression guard
+// model.TargetIdentity.DistinctExternalModules did not have.
+//
+// Measured at ac0a593: `grep -rn "DistinctExternalModules" internal cmd`
+// returned six hits and none in a _test.go, and the only assertion touching
+// the rendered figure was TestStdlibContributesToNoThirdPartyMetric's
+// hasFigure(out, "external modules:", 0) - the zero case. Replacing the
+// measurement with a constant 0 left the whole suite green.
+//
+// ownerless/app is the fixture that separates the two header figures: two
+// external packages in one external module, so a rendering that showed the
+// package count under both labels, or a measurement hardcoded to zero, is
+// visible here. internal/reach's
+// TestImpactDistinctExternalModulesIsRestrictedToReachablePackages pins the
+// scope of the count; this pins that the screen shows it.
+func TestExternalModuleCountIsPinnedAtANonZeroValue(t *testing.T) {
+	res := collectTarget(t, "ownerless/app", []string{"./cmd/app"})
+	id := res.TargetIdentity()
+	if id.DistinctExternalPackages != 2 || id.DistinctExternalModules != 1 {
+		t.Fatalf("fixture drifted: %d external packages in %d external modules, want 2 in 1; "+
+			"this test needs the two figures to differ and both to be non-zero",
+			id.DistinctExternalPackages, id.DistinctExternalModules)
+	}
+	var b bytes.Buffer
+	Surface(&b, res)
+	out := b.String()
+	if !hasFigure(out, "external packages:", 2) {
+		t.Errorf("the external package count is not 2 on the screen:\n%s", out)
+	}
+	if !hasFigure(out, "external modules:", 1) {
+		t.Errorf("the external module count is not 1 on the screen:\n%s", out)
 	}
 }

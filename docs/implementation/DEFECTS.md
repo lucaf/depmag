@@ -77,6 +77,22 @@ collection boundary, now read by one sink instead of two - so a correct fix at
 that boundary still closes it everywhere, and the human echo is not a separate
 defect to file.
 
+**Correction to the paragraph above, measured at `ac0a593` and repaired after
+it.** "Read by one sink instead of two" was false of that commit. The `surface`
+and `impact` screens read `Result.Target`; `cmd/depmag`'s `who` diagnostic read
+`fs.Arg(0)`, the raw argument, at `cmd/depmag/main.go`'s dispatch. Measured on
+`internal/collect/testdata/twotargets` at `ac0a593`: `who
+"$PWD/x/../cmd/alpha" example.com/subject` echoed
+`target:  <ABS>/x/../cmd/alpha`. Nothing in that output was wrong — `Collect`
+copies `Options.Patterns` into `Target` verbatim, so the two strings coincide —
+and no second D1 instance follows from it either, because §9.4's prohibition is
+on *canonical* output and that echo is stderr at exit 2. What was false was the
+claim about how many places read the value. `whoNotBuilt` now takes the
+`*collect.Result`; `cmd/depmag`'s
+`TestWhoEchoesTheCollectedTargetNotTheArgumentVector` fails on any form that
+renders something narrower. The prior measurement above is left as it was
+taken.
+
 The severity sentence above is temporarily unobservable by its stated route
 for the same reason: with no canonical output there is no document for "two
 runs on different machines differ" to be observed on. The claim is unchanged
@@ -271,9 +287,16 @@ $ depmag surface --tests=include ./a   ->  stdlib packages reachable: 121
 $ depmag surface --tests=only    ./a   ->  stdlib packages reachable: 121
 ```
 
-`include` and `only` are still byte-identical, which is this entry's §10.2
-half — `only` is not projected — observed on a different reported count from
-the one measured above. The §10.3 half cannot be re-measured on this fixture
+`include` and `only` are still byte-identical **in their counts**, which is
+this entry's §10.2 half — `only` is not projected — observed on a different
+reported count from the one measured above.
+
+(Precision, measured with `diff` on the two rendered 22-line screens: they are
+not byte-identical as whole screens. Exactly one line differs, line 7, the
+effective build context's `tests=include` against `tests=only` — which §7.6
+requires and which no projection would change. Every count is identical. The
+earlier sentence said "byte-identical" of the screens and was true only of the
+figures.) The §10.3 half cannot be re-measured on this fixture
 through the new surface: `testseeds` reaches no external package, and every
 figure on the §6.2 screen except the stdlib line is quantified over external
 surface. Re-measuring it needs either step 16, a fixture whose external

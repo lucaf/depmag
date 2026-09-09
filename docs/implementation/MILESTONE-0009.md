@@ -80,9 +80,33 @@ filled in `internal/reach.Impact`'s existing pass over `before`, beside
 reachable-external set, and that set exists only where `before` does.
 Re-deriving it in the renderer from `collect.Result.Packages` would be a
 different set — `Packages` is everything the collection carries, a proper
-superset of `Reachable(T, G)` under a test-aware load and on
-`testdata/matchednotreachable` — and would put a second, differently-scoped
+superset of `Reachable(T, G)` — and would put a second, differently-scoped
 answer to one question on the screen beside this one (§8.1).
+
+**Corrected, with the measurement this claim was owed.** The sentence above
+first read "a proper superset … under a test-aware load and on
+`testdata/matchednotreachable`". The superset claim is true; the fixture was
+not the reason. Measured at the repair commit by walking `Result.Packages`'
+import lists from `Result.MatchedPackages`:
+
+| target | matched | records | `Reachable(T, G)` | extras |
+| --- | --- | --- | --- | --- |
+| `matchednotreachable ./cmd/app` | 1 | 30 | 2 | 28, all stdlib |
+| `reentry ./cmd/direct` | 1 | 33 | 5 | 28, all stdlib |
+| `testseeds/app ./a --tests=include` | 4 | 127 | 75 | 52 |
+
+`matchednotreachable` has ONE matched package, so nothing about its matched set
+being mutually unreachable is doing any work; its 28 extras are the implicit
+runtime closure `go list -deps` attaches to any `main`, which `reentry` shows
+identically. The test-aware load is a real second cause and is measured above.
+The fixture's name refers to configuration-candidate discovery
+(`internal/collect/collect_test.go`), not to matched packages.
+
+**And what still separates nothing.** On all three targets above the MODULE
+sets of the two scopes are equal (2/2, 4/4, 1/1), so no fixture available today
+distinguishes them for this field. Its scope is pinned by a constructed
+`reach.Impact` input instead — see *Fixtures/tests* — and the missing fixture
+is follow-up 5 below.
 
 ## Key code locations
 
@@ -184,6 +208,29 @@ collection-boundary repair would not close.
 
 D1 is not fixed here and not widened.
 
+**Correction: at `ac0a593` that constraint held in `internal/report` and not in
+`cmd/depmag`.** The `who` diagnostic rendered `fs.Arg(0)` — the raw argument —
+from the dispatch switch's default branch, with the collected result unused on
+that branch. Measured at `ac0a593` on
+`internal/collect/testdata/twotargets`: `who "$PWD/x/../cmd/alpha"
+example.com/subject` echoed `target:  <ABS>/x/../cmd/alpha`.
+
+What follows from it, and what does not. Nothing in that output was wrong:
+`Collect` copies `Options.Patterns` into `Target` verbatim
+(`internal/collect/collect.go`'s `Collect`), so the two strings coincide today.
+Nor is it a second D1 instance or a §9.4 violation — §9.4's prohibition is on
+*canonical* output, and this is stderr at exit 2. What was wrong is that four
+durable records asserted a constraint the code did not keep: `ac0a593`'s commit
+message, D1's amendment in `DEFECTS.md`, `internal/report/scope.go`'s comment,
+and this section. The three that can be edited are corrected beside their prior
+text; `ac0a593`'s message cannot be rewritten, so the correction is stated
+here and in the repair commit.
+
+`whoNotBuilt` now takes the `*collect.Result`, `who` dispatches from its own
+`case`, and `cmd/depmag`'s
+`TestWhoEchoesTheCollectedTargetNotTheArgumentVector` fails on any form that
+renders something narrower than `Result.Target`.
+
 ### §7.2 is unconditional on §6.2's table, and not required on §6.3's
 
 §7.2: "Per-root `REACH` and `SHARED` sets overlap between roots. Summing them
@@ -264,8 +311,10 @@ over all of them:
 | `TestNoScoreVocabulary` | §7.3 |
 | `TestEveryScreenCarriesItsScope` | §7.6, target from `Result.Target` and the effective context |
 | `TestScopeCarriesModfileAndOverlayIdentity` | §7.6's `-modfile`/`-overlay` clause, which no fixture supplies |
-| `TestLocalBucketIsVisibleBesideTheCountsItIsExcludedFrom` | §4.4, both the list and the "not counted above" clause |
+| `TestLocalBucketIsVisibleBesideTheCountsItIsExcludedFrom` | §4.4, both the list and the "not counted above" clause, on `surface` AND `impact` |
 | `TestRetainedIsRelabelledOverAnUnresolvedBoundary` | §4.8's exclusivity claim, with a positive arm so the negative is not vacuous |
+| `TestDisjointnessClaimMatchesTheSets` | the printed disjointness sentence, measured against `L_X` and `S_X^local` |
+| `TestReachGlossSaysWhatRuleOneMakesItMean` | ADR-0004 rule 1's gloss, against both numbers on `reentry ./cmd/direct` |
 
 **Targeted tests** (`internal/report/commands_test.go`), each naming the
 fixture that supplies the state:
@@ -286,7 +335,21 @@ fixture that supplies the state:
 - `TestModuleAccountingKeepsBothQuantities` — §3.5 on §11.3's
   `partialmodule`, where the two quantities differ (3 affected, 2 fully
   removed);
-- `TestStdlibContributesToNoThirdPartyMetric` — §5.1.
+- `TestStdlibContributesToNoThirdPartyMetric` — §5.1, including that the
+  stdlib line does not claim a reachability scope its number is not counted
+  over;
+- `TestImpactSaysWhatItCheckedForAnUnmatchedSubject` and
+  `TestImpactDoesNotCallALocalOrFirstPartySubjectUnreachable` — the redirect's
+  alternative states what it checked and asserts no unreachability, on
+  `localboundary/app`'s local module, own module and matched seed;
+- `TestExternalModuleCountIsPinnedAtANonZeroValue` — `ownerless/app` renders
+  `external packages: 2` against `external modules: 1`.
+
+**In `internal/reach/impact_test.go`:**
+
+- `TestImpactDistinctExternalModulesIsRestrictedToReachablePackages` — mutation
+  coverage for the new count's scope, on a constructed input, beside the
+  existing sibling for `DistinctExternalPackages`.
 
 **End to end through `run()`** (`cmd/depmag/main_test.go`):
 
@@ -298,10 +361,24 @@ fixture that supplies the state:
   three commands;
 - `TestSubcommandsRenderThroughRun` — the screens reach stdout and the
   redirect reaches stderr;
-- `TestDiagnosticsCarryNoMachineLocalPath` — extended to two fixtures and to
-  the success paths. With `--json` gone the human screens are the only output
-  this build produces, so they are the only remaining place a machine-local
-  path can reach a user.
+- `TestWhoEchoesTheCollectedTargetNotTheArgumentVector` and
+  `TestWhoEchoesExactlyWhatCollectRecorded` — the target comes from
+  `Result.Target`. The first is written on a two-pattern `Result`, which is
+  where the two candidate sources separate observably; §6.1's grammar gives
+  `who` one TARGET, so it is not reachable through `run()` and the test
+  measures the renderer;
+- `TestEveryDeclaredCommandHasItsOwnDispatch` — no command declared in the
+  §6.1 grammar reaches the dispatch switch's default branch;
+- `TestDiagnosticsCarryNoMachineLocalPath` — extended to **three** fixtures and
+  to the success paths. With `--json` gone the human screens are the only
+  output this build produces, so they are the only remaining place a
+  machine-local path can reach a user. `classified` was added for the one code
+  path that prints a path other than the target — `configuration()`, the
+  selected ownership file's locator — which neither of the other two fixtures
+  reaches. No leak exists there (`internal/ownership/config.go` sets `Path`
+  only when `filepath.Rel` succeeds without escaping the analysis root, and the
+  fixture renders `ownership configuration selected: .depmag.json`); what was
+  missing was anything measuring it.
 
 ## Verification
 
@@ -318,7 +395,14 @@ make check:  OK  make check
   screens.
 - **`Summary` is kept.** It renders collection-level counts §6.2 does not, and
   it lost its production caller with the bare positional form exactly as
-  `report.JSON` did. Both keep their tests.
+  `report.JSON` did. `Summary` keeps its four tests in
+  `internal/report/report_test.go`. **Correction:** this line first read "Both
+  keep their tests". `report.JSON` has none and never had any — measured,
+  `grep -rn "JSON(" --include='*_test.go' .` returns nothing and exits 1, and
+  this candidate does not touch `internal/report/report_test.go`. It is kept
+  for the reasons *Decision B* gives, which are about the shape step 16 starts
+  from, not about coverage. That it is now an untested and uncalled function is
+  follow-up 6 below.
 - **The scope block is a `Target` block rather than a title suffix.** §6.2's
   example puts the target in the title; a block loops over `Result.Target`
   without assuming it holds exactly one element, which keeps the renderer
@@ -328,6 +412,155 @@ make check:  OK  make check
   the counterfactual, and the cap keeps a real repository's screen readable.
 - **The matrix is memoized** across the property tests: re-collecting 29
   fixtures once per property measures nothing new.
+
+## Repairs after review
+
+Two independent reviews — a semantic reviewer and a code reviewer, neither
+supplied by the author — ran on the `ac0a593` diff. What follows is what their
+blocking findings changed. The corrections to statements this document itself
+made are written beside the original text above, not in place of it.
+
+### ADR-0004's `REACH` gloss, which this step was the one reserved to write
+
+ADR-0004 (Accepted) says under *Specification impact*: "**§6.2 / §7** — the
+`REACH` column's gloss, wherever it is written, must say what rule 1 makes it
+mean. Not drafted here … writing its wording before step 10 would be
+guessing," and lists it under *Acceptance*. `ac0a593` shipped the gloss the ADR
+replaced — "external packages reachable from this root".
+
+Measured at `ac0a593` on `internal/collect/testdata/reentry`, `surface
+./cmd/direct`: the row reads `corp.example/x  REACH 1`, while by import edges
+`corp.example/x -> example.com/re/f` (first-party) `-> corp.example/y ->
+corp.example/z` that root reaches three external packages. The label named the
+second number beside the first, on a fixture already in the render matrix.
+
+The ADR's own sentence is now the gloss — *external packages this root reaches
+without going back through your own code* — held in one place
+(`internal/report/surface.go`'s `reachGloss`) and printed wherever the quantity
+is documented: `surface`'s legend, `impact`'s partition block, and `impact`'s
+module table, whose header changed from "Modules reachable from this root" to
+"Modules in this root's REACH" for the same reason.
+`TestReachGlossSaysWhatRuleOneMakesItMean` pins the wording against both
+numbers on `reentry ./cmd/direct`.
+
+**§6.2's own legend in `spec/depmag_spec.md` carries the stale wording and is
+stale against §3.4 as ADR-0004 restated it.** The specification is read-only to
+an agent (`GOVERNANCE.md`), and the authority order puts an Accepted ADR above
+the spec's illustrative example, so the code follows the ADR. **This needs an
+owner-side normative update to §6.2 (and §7 wherever the column is glossed),
+and it is not something a candidate can make.**
+
+### §4.4's bucket is on both screens
+
+§4.4: "`local` exists to be seen. It is rendered on the same screen as the
+counts it is excluded from", and "A count that excludes an unclassified bucket
+must say so beside the count." Neither sentence names a command.
+
+`ac0a593` rendered the bucket on `surface` only, and the reading was encoded in
+`render_test.go`'s `strings.HasPrefix(s.name, "surface ")` skip rather than
+argued. `impact` shows four counts that exclude it — `Reachable packages`,
+`Packages lost`, `Affected modules`, `Modules fully removed`. Measured at
+`ac0a593` on `localboundary/app`, where attribution is complete and one
+unclassified local module exists: `surface ./cmd/app` named
+`example.com/lb/tools [go.work]`, while `impact ./cmd/app corp.example/e` said
+"via an unresolved local boundary  1" and never named the module. Same on
+`mixedreading/app`. §6.3's own incomplete-attribution example names it —
+"(example.com/foo)".
+
+`localBucket` is now called from both, under the counts it is excluded from so
+"(not counted above)" stays true, and the test measures both screens.
+
+This is **not** a claim about which boundary retains a given package.
+`Attribution.UnresolvedLocalBoundaries` is computed over ownerless paths only
+and is empty on `localboundary` while `RetainedViaLocal` is not; that mapping
+is undecided and is follow-up 8.
+
+### The split table's disjointness sentence was false
+
+`surface` printed §7.2's "Only LOST sets are pairwise disjoint (§3.4)" in both
+table shapes. That sentence is written for the `REACH/LOST/SHARED` table. On
+the `REACH/LOST/RETAINED/VIA-LOCAL` table it is false: `S_X^local` is pairwise
+disjoint too. `internal/reach/owners.go` builds `owners(p)` from the `R_X` sets
+alone, so `p ∈ R_X ⟹ X ∈ owners(p)`, and files `p` under `viaLocal` exactly
+when no module other than `X` owns it — so `p ∈ S_X^local ⟹ owners(p) = {X} ⟹
+p ∉ R_Y ⟹ p ∉ S_Y^local` for every `Y ≠ X`.
+
+The split table now reads "LOST and VIA-LOCAL sets are each pairwise disjoint
+(§3.4, §4.8)". `TestOverlapIsStatedWhereverReachOrSharedIsShown` actively
+required the false form on split screens and no longer does;
+`TestDisjointnessClaimMatchesTheSets` measures both families across the matrix
+instead of trusting the proof, and fails if no `RETAINED` package is ever
+shared between two roots — which would make the "do not sum" half vacuous.
+
+### `impact` no longer tells the user reachable things are unreachable
+
+`notADirectRoot` built its reachability from `Owners ∪ OwnerlessPackages`,
+which is the **external** projection of `Reachable(T, G)` and nothing else,
+then printed "%s is not reachable from %s". Measured at `ac0a593` on
+`localboundary/app`, all three printing "is not reachable from ./cmd/app":
+`example.com/lb/tools`, a module `cmd/app/main.go` imports **directly**;
+`example.com/lb/app`, the target's own module; and
+`example.com/lb/app/cmd/app`, the matched seed package itself. On
+`ownerless/app`, `example.com/ol/tools` got the same answer while `surface`
+named it as the unresolved local boundary on the reachable path. §4.8 makes a
+local module a legitimate `who` subject, so that was the one answer certainly
+wrong.
+
+The message now states what it established — not a direct root, not in the
+external projection — names the sets it looked in, and says which kinds of
+subject it did not check. It adds one thing it can measure without a second
+traversal: whether `Result.Modules` carries a module of that name, and its §4.3
+class.
+
+**It was not widened.** `Reachable(T, G)` is not stored on `collect.Result` —
+only its external projection is — so a message that positively asserted
+reachability would need a second reachability computation or a stored `before`.
+That is analysis-side (§8.3) and was left alone. `impact` on a stdlib subject
+was not re-measured and is not claimed here: no fixture `main` imports a
+standard-library package.
+
+### The stdlib line says what it counts
+
+`Counts.StandardPackages` is incremented by `internal/collect`'s `build()` over
+every record the load returned, not over `Reachable(T, G)`. The line labelled it
+"stdlib packages reachable", §5.1's illustrative spelling. Measured at the
+repair commit on `testseeds/app ./a --tests=include`: the line prints **121**
+while the standard packages of `Reachable(T, G_test)` number **70**, the other
+51 being reachable only from `a.test`, a graph node that is not a seed
+(ADR-0004 rule 4). On `reentry ./cmd/direct` and `matchednotreachable
+./cmd/app` under `exclude` it prints **28** against **0**.
+
+The label moved to the number, not the number to the label: the second reading
+needs a stdlib projection of `Reachable(T, G)` that `collect.Result` does not
+store, which is the same analysis-side change §8.3 keeps out of a reporter. It
+now reads "stdlib packages loaded: N   (every standard package the load
+carried, not a reachability figure; in no third-party metric, §5.1)". §5.1 asks
+for a count and does not require that particular one.
+
+### `who` renders the target from `Result.Target`, and dispatches from its own case
+
+See *The human target echo is inside D1* above for the full correction. `who`
+also moved out of the `switch` default: a fourth entry added to the `commands`
+map would have silently printed the `who` message, and the default now reports
+an internal error instead.
+
+### One new measured quantity, now measured by the suite
+
+`model.TargetIdentity.DistinctExternalModules` was pinned by no test at any
+non-zero value. Measured at `ac0a593`: `grep -rn "DistinctExternalModules"
+internal cmd` returned six hits, none in a `_test.go`; the only assertion
+touching the rendered figure was `hasFigure(out, "external modules:", 0)` on
+`twotargets`. Replacing the measurement with a constant `0` left all 8 packages
+`ok`. Scoping it to the whole collection instead of to `Reachable(T, G)`
+survived too, and produced byte-identical output on all 28 targets of the
+render matrix.
+
+Both mutations now fail:
+`internal/reach`'s `TestImpactDistinctExternalModulesIsRestrictedToReachablePackages`
+(a constructed input, since no fixture separates the two module scopes — see
+the corrected note above), and `internal/report`'s
+`TestExternalModuleCountIsPinnedAtANonZeroValue` on `ownerless/app`, which
+renders `external packages: 2` against `external modules: 1`.
 
 ## Known follow-ups
 
@@ -341,3 +574,33 @@ make check:  OK  make check
    refused as an unknown flag. Steps 11 and 12 give them behaviour.
 4. **§5.2 grouping is unexercised by any fixture.** Step 15's work, and it
    will need a fixture with a `golang.org/x/*` path — there is none today.
+5. **No fixture separates `Reachable(T, G)`'s module set from
+   `Result.Packages`' module set.** Measured on `matchednotreachable
+   ./cmd/app`, `reentry ./cmd/direct` and `testseeds/app ./a`: equal on all
+   three (2/2, 4/4, 1/1). `DistinctExternalModules`' scope is pinned by a
+   constructed `reach.Impact` input as a result. A fixture whose collection
+   carries an external module no path from the seeds reaches would close it.
+6. **`report.JSON` is uncalled and untested.** Measured: `grep -rn "JSON("
+   --include='*_test.go' .` returns nothing, exit 1. It is kept as the shape
+   step 16 starts from (*Decision B*), not as covered code, and step 16 is
+   where it gets both a caller and tests.
+7. **No fixture has incomplete attribution AND at least one direct root.**
+   §4.8's "`surface` still runs, still ranks the roots it can attribute" is
+   therefore exercised only on the empty ranking (`ownerless/app`, zero direct
+   roots), and §6.2's legend caveat and §4.8's Display-rules condition are
+   never separated. Reported and deliberately left open at this step; the
+   fixture is the repair.
+8. **Which unresolved boundary is responsible for a given `S_X^local`
+   retention is undecided.** `Attribution.UnresolvedLocalBoundaries` is
+   computed over ownerless paths only (`internal/reach/owners.go`) and is empty
+   on `localboundary` while `RetainedViaLocal` is not, so the two cannot be
+   joined today. §4.4's bucket names the unclassified modules; it does not
+   claim which one retains what. Going to the owner as a question.
+9. **`RETAINED` means `S_X^root` on `surface` and `S_X` on `impact`.** Each
+   legend is accurate on its own screen, so neither is a false label, but one
+   word carrying two quantities across two screens of one tool is a
+   consistency question. Reported and going to the owner; not repaired here.
+10. **`renderTargets` is not held to the testdata tree** the way
+    `internal/collect`'s `impactTargets` is. A fixture missing from the list is
+    simply not rendered. The trade-off is stated where the list is written and
+    is accepted, not overlooked.

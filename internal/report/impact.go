@@ -35,7 +35,12 @@ func (e *SubjectError) Error() string { return e.msg }
 //     "through other roots" wording used only where it is true;
 //   - §3.5's two module quantities, never collapsed into one;
 //   - §3.3's root-survival facts, reported explicitly and not as an error;
-//   - the redirect for a reachable subject that is not a direct root.
+//   - the redirect for a reachable subject that is not a direct root;
+//   - §4.4's unclassified `local` bucket, beside the four counts on this
+//     screen that exclude it - the sentence is unconditional and names no
+//     command;
+//   - ADR-0004 rule 1's gloss on REACH, which the ADR requires wherever the
+//     quantity is documented.
 //
 // §7.2's overlap statement is NOT printed here, and its absence is a reading
 // of §7.2 rather than an oversight. §7.2's rationale is that summing a column
@@ -106,6 +111,19 @@ func Impact(w io.Writer, r *collect.Result, subject string) error {
 	line("Affected modules", len(im.AffectedModules()))
 	line("Modules fully removed", len(im.FullyRemovedModules()))
 
+	// ADR-0004 rule 1's gloss, which the ADR requires "wherever the column is
+	// documented". "Reachable packages" is R_X - §6.3's own spelling for the
+	// figure - and R_X stops on re-entry to F0, so the bare label makes a
+	// plain-reachability claim the number does not answer. See reachGloss in
+	// surface.go for the measurement on testdata/reentry.
+	fmt.Fprintln(w, "\n  Reachable packages is this root's REACH:")
+	reachLegend(w, "    ", "    ")
+
+	// §4.4, on this screen too: the four counts above exclude the unclassified
+	// `local` bucket, and §4.4's sentence has no command condition on it. See
+	// localBucket's own comment for the measurement.
+	localBucket(w, r)
+
 	rootSurvival(w, im)
 	moduleTable(w, im)
 	retainedModules(w, r, im)
@@ -166,14 +184,19 @@ func rootSurvival(w io.Writer, im *model.ImpactResult) {
 func moduleTable(w io.Writer, im *model.ImpactResult) {
 	if len(im.Modules) == 0 {
 		fmt.Fprintln(w, "\nModules")
-		fmt.Fprintln(w, "  none: this root reaches no external module. Checked, and there was nothing.")
+		fmt.Fprintln(w, "  none: this root's REACH contains no external module. Checked, and")
+		fmt.Fprintln(w, "  there was nothing.")
 		return
 	}
 	width := len("MODULE")
 	for _, m := range im.Modules {
 		width = max(width, len(m.Module))
 	}
-	fmt.Fprintln(w, "\nModules reachable from this root")
+	// "Modules in this root's REACH", not "reachable from this root": the rows
+	// are scoped by R_X, which stops on re-entry to F0 (ADR-0004 rule 1), so
+	// the plain-reachability spelling would state the quantity the gloss
+	// printed above this block exists to correct.
+	fmt.Fprintln(w, "\nModules in this root's REACH")
 	fmt.Fprintf(w, "  %-*s  BEFORE  AFTER  LOST  FULLY REMOVED\n", width, "MODULE")
 	for _, m := range im.Modules {
 		removed := "no"
@@ -270,15 +293,35 @@ func packageModules(r *collect.Result) map[model.PackageID]model.ModuleID {
 	return out
 }
 
-// notADirectRoot produces §6.3's redirect, or says the subject is not
-// reachable at all.
+// notADirectRoot produces §6.3's redirect, or - for a subject outside the sets
+// this function can see - says exactly that and no more.
 //
 // "Overloading indirect subjects into `impact` would conflate two different
 // questions", so a reachable non-root subject is redirected to `who` rather
 // than answered here. The two cases are distinguished by measurement, not by
 // path shape: reachability is read off the owner sets and the ownerless list,
-// which together are exactly the external packages of Reachable(T, G) - the
+// which together are exactly the EXTERNAL packages of Reachable(T, G) - the
 // same set TargetIdentity.DistinctExternalPackages counts.
+//
+// That last word is why the final branch no longer says "is not reachable
+// from T". Owners ∪ OwnerlessPackages is the external projection of
+// Reachable(T, G) and nothing else, so a first-party module, an unclassified
+// `local` module (§4.4) or a standard-library package is absent from it while
+// being plainly reachable. Measured at the parent commit on
+// internal/collect/testdata/localboundary/app, all three printing "is not
+// reachable from ./cmd/app": `impact ./cmd/app example.com/lb/tools`, a module
+// that cmd/app/main.go imports directly; `impact ./cmd/app example.com/lb/app`,
+// the target's own module; and `impact ./cmd/app example.com/lb/app/cmd/app`,
+// the matched seed package itself. On testdata/ownerless/app,
+// `impact ./cmd/app example.com/ol/tools` said the same while `surface` on the
+// same target named that module as the unresolved local boundary on the
+// reachable path.
+//
+// Positively asserting reachability instead would need Reachable(T, G) itself,
+// which collect.Result does not store - only its external projection is kept -
+// so it is an analysis-side widening rather than a message repair. §8.3 puts
+// that outside this file. What this function CAN state exactly is which sets
+// it looked in, so it states those and stops.
 func notADirectRoot(r *collect.Result, subject string) error {
 	moduleOf := packageModules(r)
 	a := r.Attribution()
@@ -310,11 +353,37 @@ func notADirectRoot(r *collect.Result, subject string) error {
 				"Use:\n  depmag who %s %s",
 			subject, target, subject)}
 	default:
-		return &SubjectError{fmt.Sprintf(
-			"%s is not reachable from %s, so it is neither a direct root nor a subject "+
-				"this target has any surface for.\nThe analysis itself completed; the target "+
-				"reaches %d external package(s) in %d module(s).",
-			subject, target,
-			r.TargetIdentity().DistinctExternalPackages, r.TargetIdentity().DistinctExternalModules)}
+		id := r.TargetIdentity()
+		msg := fmt.Sprintf(
+			"%s is not a direct root of %s.\nIt is not among the external packages or "+
+				"modules that target reaches, and\n`impact` accepts direct roots only.\n\n"+
+				"Checked: this target's direct roots, and the %d external package(s) in %d\n"+
+				"external module(s) of its reachable set. First-party modules, unclassified\n"+
+				"`local` modules (§4.4) and standard-library packages are in none of those\n"+
+				"sets and were not checked, so this does not say the subject is absent from\n"+
+				"the graph.\n\nThe analysis itself completed.",
+			subject, target, id.DistinctExternalPackages, id.DistinctExternalModules)
+		// One thing that IS measurable without a second reachability
+		// computation: whether the collection carries a module by this name at
+		// all, and how §4.3 classified it. Read straight off r.Modules, the
+		// same slice localBucket reads.
+		if m := moduleNamed(r, model.ModuleID(subject)); m != nil {
+			msg += fmt.Sprintf(
+				"\n\nThe collection does carry a module %s, classified `%s` (§4.3).",
+				subject, m.Ownership)
+		}
+		return &SubjectError{msg}
 	}
+}
+
+// moduleNamed returns the collected module with this ID, or nil. A lookup over
+// r.Modules and nothing more: it answers "does the collection carry this
+// module", never "does the target reach it".
+func moduleNamed(r *collect.Result, id model.ModuleID) *model.Module {
+	for i := range r.Modules {
+		if r.Modules[i].ID == id {
+			return &r.Modules[i]
+		}
+	}
+	return nil
 }

@@ -50,8 +50,29 @@ func Surface(w io.Writer, r *collect.Result) {
 	// may report the count". It is placed under the surface block with the
 	// disclaimer attached, so it cannot be mistaken for one of the three
 	// figures above it.
-	fmt.Fprintf(w, "\n  stdlib packages reachable: %d   (in no third-party metric, §5.1)\n",
+	//
+	// The label says "loaded", not "reachable", because that is what the
+	// number counts: Counts.StandardPackages is incremented by
+	// internal/collect's build() over EVERY record the load returned, not over
+	// Reachable(T, G). §5.1's own illustrative line reads "stdlib packages
+	// reachable", and following it verbatim would put a reachability claim on
+	// a collection-wide count. Measured at this commit on
+	// internal/collect/testdata/testseeds/app, target ./a, --tests=include:
+	// this line prints 121 while the standard packages of Reachable(T, G_test)
+	// number 70, the other 51 being reachable only from `a.test`, a graph node
+	// that is not a seed (ADR-0004 rule 4). On testdata/reentry ./cmd/direct
+	// and testdata/matchednotreachable ./cmd/app under exclude it prints 28
+	// against 0: the implicit runtime closure `go list -deps` attaches to any
+	// `main`, which no import edge from the seeds reaches.
+	//
+	// Counting the other quantity instead would need the stdlib projection of
+	// Reachable(T, G), which collect.Result does not store - only its EXTERNAL
+	// projection is kept - so it is an analysis-side change, not a reporting
+	// one. §8.3 puts that outside this file, and §5.1 asks for a count, not
+	// for this particular count.
+	fmt.Fprintf(w, "\n  stdlib packages loaded: %d   (every standard package the load\n",
 		r.Counts.StandardPackages)
+	fmt.Fprintln(w, "    carried, not a reachability figure; in no third-party metric, §5.1)")
 
 	attribution(w, r)
 	localBucket(w, r)
@@ -95,9 +116,25 @@ func attribution(w io.Writer, r *collect.Result) {
 // screen as the counts it is excluded from, saying so.
 //
 // "A count that excludes an unclassified bucket must say so beside the count."
-// The bucket is printed directly under the three surface figures for that
-// reason, and the "(not counted above)" clause is what discharges the rule -
-// not the mere presence of the list.
+// The bucket is printed directly under the counts for that reason, and the
+// "(not counted above)" clause is what discharges the rule - not the mere
+// presence of the list.
+//
+// Called from BOTH screens. §4.4's sentence carries no command condition, and
+// `impact` shows four counts that exclude the bucket - Reachable packages,
+// Packages lost, Affected modules, Modules fully removed. Measured on
+// internal/collect/testdata/localboundary/app, `impact ./cmd/app
+// corp.example/e`: before this call the screen said "via an unresolved local
+// boundary 1" and never named example.com/lb/tools, so a reader on that screen
+// could not learn what to classify; `surface` on the same target named it.
+// Same on testdata/mixedreading/app. §6.3's own incomplete-attribution example
+// names the module - "(example.com/foo)".
+//
+// This is NOT a claim about WHICH boundary retains a given package. That
+// mapping is undecided: Attribution.UnresolvedLocalBoundaries is computed over
+// ownerless paths only and is empty on localboundary while RetainedViaLocal is
+// not. The bucket is the unclassified-local list, which is read straight off
+// r.Modules.
 //
 // Nothing is printed when the bucket is empty. §8's "empty is stated, not
 // implied" governs six named JSON lists and no others, and §4.4's own
@@ -185,6 +222,51 @@ func identityStatement(w io.Writer, id model.TargetIdentity) {
 		for _, m := range id.RootsRetainingViaLocal {
 			fmt.Fprintf(w, "      %s\n", m)
 		}
+	}
+}
+
+// reachGloss is what ADR-0004 rule 1 makes REACH mean, in the ADR's own words.
+//
+// `R_X` is frontier-stopping: the walk from X's entry edges stops on re-entry
+// to `F0`, so surface reached by going back out through first-party code is
+// attributed to the root that actually crosses the frontier there and not to
+// X. ADR-0004 (Accepted) reserved this sentence for §13.1 step 10 - "the
+// `REACH` column's gloss, wherever it is written, must say what rule 1 makes
+// it mean … writing its wording before step 10 would be guessing" - and
+// requires it "wherever the column is documented".
+//
+// Measured on internal/collect/testdata/reentry, `surface ./cmd/direct`: the
+// row for corp.example/x reads REACH 1, while by import edges
+// x -> example.com/re/f (first-party) -> corp.example/y -> corp.example/z it
+// reaches three external packages. The gloss this replaced, "external packages
+// reachable from this root", named the second number beside the first.
+//
+// §6.2's illustrative legend in spec/depmag_spec.md carries the same stale
+// wording and is stale against §3.4 as ADR-0004 restated it. The
+// specification is read-only to an agent (GOVERNANCE.md), and the authority
+// order puts an Accepted ADR above an illustrative example, so the code
+// follows the ADR and MILESTONE-0009 records that §6.2's legend needs an
+// owner-side normative update.
+// Held as rendered lines rather than as one string because it has to fit two
+// different indents - a legend column on `surface` and a block on `impact` -
+// and a sentence reflowed by hand in two places is two sentences to keep in
+// step (§16 principle 24). Tests read it back over whitespace-normalized
+// output, so the line breaks are presentation and not part of the claim.
+var reachGloss = []string{
+	"external packages this root reaches without going back through",
+	"your own code: the walk stops on re-entry to your own code",
+	"(§3.4, ADR-0004 rule 1)",
+}
+
+// reachLegend prints reachGloss with a first-line prefix and a continuation
+// indent.
+func reachLegend(w io.Writer, first, cont string) {
+	for i, l := range reachGloss {
+		if i == 0 {
+			fmt.Fprintln(w, first+l)
+			continue
+		}
+		fmt.Fprintln(w, cont+l)
 	}
 }
 
@@ -286,7 +368,7 @@ func table(w io.Writer, r *collect.Result) {
 	}
 
 	fmt.Fprintln(w)
-	fmt.Fprintln(w, "  REACH      external packages reachable from this root")
+	reachLegend(w, "  REACH      ", "             ")
 	fmt.Fprintln(w, "  LOST       packages lost if this target's direct-import edges to the root are cut")
 	if split {
 		fmt.Fprintln(w, "  RETAINED   packages that remain reachable through another direct root")
@@ -305,12 +387,26 @@ func table(w io.Writer, r *collect.Result) {
 	}
 	// §7.2, unconditional. Named columns rather than "the columns" so the
 	// sentence is checkable against the header actually printed.
+	//
+	// The disjointness half is stated per table shape, because §7.2's own
+	// sentence - "Only LOST sets are pairwise disjoint" - is written for the
+	// REACH/LOST/SHARED table and is FALSE on the split one. In the split
+	// shape S_X^local is pairwise disjoint too, by construction:
+	// internal/reach/owners.go builds owners(p) from the R_X sets alone, so
+	// p ∈ R_X implies X ∈ owners(p); it puts p in viaLocal exactly when no
+	// module other than X owns p, so p ∈ S_X^local implies owners(p) = {X},
+	// hence p ∉ R_Y and p ∉ S_Y^local for every Y ≠ X. Printing "only LOST"
+	// beside a VIA-LOCAL column asserts the negation of that.
+	//
+	// The claim is not left to the proof: TestDisjointnessClaimMatchesTheSets
+	// measures both families across the fixture matrix.
 	if split {
 		fmt.Fprintln(w, "  Rows overlap across roots; do not sum REACH or RETAINED down the columns.")
+		fmt.Fprintln(w, "  LOST and VIA-LOCAL sets are each pairwise disjoint (§3.4, §4.8).")
 	} else {
 		fmt.Fprintln(w, "  Rows overlap across roots; do not sum REACH or SHARED down the columns.")
+		fmt.Fprintln(w, "  Only LOST sets are pairwise disjoint (§3.4).")
 	}
-	fmt.Fprintln(w, "  Only LOST sets are pairwise disjoint (§3.4).")
 }
 
 // emptyTable states an empty ranking rather than leaving a blank where a table

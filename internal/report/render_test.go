@@ -9,6 +9,7 @@ import (
 
 	"github.com/lucaf/depmag/internal/buildctx"
 	"github.com/lucaf/depmag/internal/collect"
+	"github.com/lucaf/depmag/internal/model"
 )
 
 // renderTargets is one target per fixture root that Collect can analyse.
@@ -233,14 +234,29 @@ func TestOverlapIsStatedWhereverReachOrSharedIsShown(t *testing.T) {
 		case n > 1:
 			manyRows++
 		}
-		for _, want := range []string{
-			"Rows overlap across roots",
-			"do not sum",
-			"Only LOST sets are pairwise disjoint",
-		} {
+		for _, want := range []string{"Rows overlap across roots", "do not sum"} {
 			if !strings.Contains(s.out, want) {
 				t.Errorf("%s: a table shows REACH/SHARED without %q (§7.2):\n%s", s.name, want, s.out)
 			}
+		}
+		// The disjointness half is shape-dependent. §7.2's own sentence -
+		// "Only LOST sets are pairwise disjoint" - is written for the
+		// REACH/LOST/SHARED table. On the split table it is FALSE, because
+		// S_X^local is pairwise disjoint too (measured by
+		// TestDisjointnessClaimMatchesTheSets), so requiring it there is
+		// requiring a false statement. This test used to do exactly that.
+		if strings.Contains(s.out, "VIA-LOCAL") {
+			if strings.Contains(s.out, "Only LOST sets are pairwise disjoint") {
+				t.Errorf("%s: the split table claims only LOST is pairwise disjoint, "+
+					"which is false of VIA-LOCAL (§7.2, §4.8):\n%s", s.name, s.out)
+			}
+			if !strings.Contains(s.out, "LOST and VIA-LOCAL sets are each pairwise disjoint") {
+				t.Errorf("%s: the split table states no disjointness at all (§7.2):\n%s", s.name, s.out)
+			}
+			continue
+		}
+		if !strings.Contains(s.out, "Only LOST sets are pairwise disjoint") {
+			t.Errorf("%s: a REACH/LOST/SHARED table omits §7.2's sentence:\n%s", s.name, s.out)
 		}
 	}
 	// Both arms must actually have been exercised, or the unconditional half
@@ -251,6 +267,160 @@ func TestOverlapIsStatedWhereverReachOrSharedIsShown(t *testing.T) {
 	if manyRows == 0 {
 		t.Error("no multi-row table in the matrix")
 	}
+}
+
+// TestDisjointnessClaimMatchesTheSets measures the sentence the table prints
+// against the sets it is about, so the claim is not left to a proof written in
+// a comment.
+//
+// LOST is §3.4's and ADR-0004 Proposition 1's. VIA-LOCAL is the one the split
+// table used to deny: internal/reach/owners.go builds owners(p) from the R_X
+// sets alone, so p ∈ R_X implies X ∈ owners(p), and it files p under viaLocal
+// exactly when no module other than X owns p - so p ∈ S_X^local implies
+// owners(p) = {X}, hence p ∉ R_Y and p ∉ S_Y^local for every Y ≠ X.
+//
+// RETAINED is asserted NOT to be disjoint somewhere in the matrix, or the
+// "do not sum" half of §7.2 would be a warning against a thing that never
+// happens and this test would be passing on an accident.
+func TestDisjointnessClaimMatchesTheSets(t *testing.T) {
+	multiRoot, overlap := 0, 0
+	for _, s := range screens(t) {
+		if !strings.HasPrefix(s.name, "surface ") {
+			continue
+		}
+		impacts := s.res.Impact()
+		if len(impacts) < 2 {
+			continue
+		}
+		multiRoot++
+		seenLost := map[model.PackageID]model.ModuleID{}
+		seenLocal := map[model.PackageID]model.ModuleID{}
+		seenRetained := map[model.PackageID]bool{}
+		for _, im := range impacts {
+			for _, p := range im.LostPackages {
+				if other, dup := seenLost[p]; dup {
+					t.Errorf("%s: %s is LOST for both %s and %s, and the table says LOST "+
+						"sets are pairwise disjoint (§3.4)", s.name, p, other, im.Root)
+				}
+				seenLost[p] = im.Root
+			}
+			for _, p := range im.RetainedViaLocal {
+				if other, dup := seenLocal[p]; dup {
+					t.Errorf("%s: %s is VIA-LOCAL for both %s and %s, and the split table "+
+						"says VIA-LOCAL sets are pairwise disjoint (§4.8)", s.name, p, other, im.Root)
+				}
+				seenLocal[p] = im.Root
+			}
+			for _, p := range im.RetainedByRoot {
+				if seenRetained[p] {
+					overlap++
+				}
+				seenRetained[p] = true
+			}
+		}
+	}
+	if multiRoot == 0 {
+		t.Fatal("no multi-root target in the matrix; pairwise disjointness is unmeasured")
+	}
+	if overlap == 0 {
+		t.Error("no RETAINED package is shared between two roots anywhere in the matrix, " +
+			"so the 'do not sum' half of §7.2 is unmeasured and the disjointness half " +
+			"above could pass on sets that never meet")
+	}
+}
+
+// TestReachGlossSaysWhatRuleOneMakesItMean pins ADR-0004's reserved wording
+// against the set the column actually shows.
+//
+// ADR-0004 (Accepted) reserved the sentence for §13.1 step 10: "the `REACH`
+// column's gloss, wherever it is written, must say what rule 1 makes it mean …
+// writing its wording before step 10 would be guessing." The gloss it supplies
+// is *external packages this root reaches without going back through your own
+// code*.
+//
+// testdata/reentry is the fixture ADR-0004 argues on. Measured here rather
+// than quoted: corp.example/x's REACH is 1, while plain reachability from its
+// packages - which goes back out through example.com/re/f, first-party code -
+// covers three external packages. The gloss this replaced, "external packages
+// reachable from this root", named the second number beside the first.
+func TestReachGlossSaysWhatRuleOneMakesItMean(t *testing.T) {
+	res := collectTarget(t, "reentry", []string{"./cmd/direct"})
+
+	var im *model.ImpactResult
+	for i := range res.Impact() {
+		if res.Impact()[i].Root == "corp.example/x" {
+			im = &res.Impact()[i]
+		}
+	}
+	if im == nil {
+		t.Fatal("fixture drifted: corp.example/x is not a direct root of reentry ./cmd/direct")
+	}
+	if got := len(im.ReachablePackages); got != 1 {
+		t.Fatalf("REACH(corp.example/x) = %d, want 1: rule 1 stops the walk on re-entry "+
+			"to F0, and x's only external package is its own", got)
+	}
+	if got := plainExternalReach(res, im.ReachablePackages); got != 3 {
+		t.Fatalf("plain reachability from corp.example/x covers %d external packages, want 3; "+
+			"if these two numbers ever agree this fixture no longer separates the readings "+
+			"and this test measures nothing", got)
+	}
+
+	var surf, imp bytes.Buffer
+	Surface(&surf, res)
+	if err := Impact(&imp, res, "corp.example/x"); err != nil {
+		t.Fatal(err)
+	}
+	want := strings.Join(reachGloss, " ")
+	for _, s := range []screen{{"surface", surf.String(), res}, {"impact", imp.String(), res}} {
+		if !strings.Contains(flatten(s.out), flatten(want)) {
+			t.Errorf("%s: ADR-0004's gloss is not on the screen:\n%s", s.name, s.out)
+		}
+		if strings.Contains(flatten(s.out), "packages reachable from this root") {
+			t.Errorf("%s: the stale plain-reachability gloss is back:\n%s", s.name, s.out)
+		}
+	}
+}
+
+// flatten collapses every run of whitespace to one space, so a sentence can be
+// asserted independently of where it was wrapped for the column it sits in.
+func flatten(s string) string { return strings.Join(strings.Fields(s), " ") }
+
+// plainExternalReach counts the external packages reachable from a starting
+// set WITHOUT rule 1's frontier stop - the number the old gloss described.
+// Written over collect.Result.Packages, which carries every collected node's
+// import list, so it needs nothing from internal/reach.
+func plainExternalReach(r *collect.Result, from []model.PackageID) int {
+	edges := map[model.PackageID][]model.PackageID{}
+	external := map[model.PackageID]bool{}
+	class := map[model.ModuleID]model.OwnershipClass{}
+	for _, m := range r.Modules {
+		class[m.ID] = m.Ownership
+	}
+	for _, p := range r.Packages {
+		edges[p.ID] = p.Imports
+		external[p.ID] = p.Module != "" && class[p.Module] == model.External
+	}
+	seen := map[model.PackageID]bool{}
+	var walk func(model.PackageID)
+	walk = func(p model.PackageID) {
+		if seen[p] {
+			return
+		}
+		seen[p] = true
+		for _, q := range edges[p] {
+			walk(q)
+		}
+	}
+	for _, p := range from {
+		walk(p)
+	}
+	n := 0
+	for p := range seen {
+		if external[p] {
+			n++
+		}
+	}
+	return n
 }
 
 // scoreWords is §7.3's list, plus the two shapes it forbids by construction: a
@@ -330,12 +500,14 @@ func TestScopeCarriesModfileAndOverlayIdentity(t *testing.T) {
 //
 // Both halves are checked. The list alone would satisfy a reader who already
 // knows the counts exclude it; the disclaimer is what tells one who does not.
+// Over EVERY screen, not only `surface`. §4.4's sentence carries no command
+// condition, and `impact` shows four counts that exclude the bucket -
+// Reachable packages, Packages lost, Affected modules, Modules fully removed.
+// The earlier form of this test skipped every screen whose name did not begin
+// "surface ", which encoded the narrower reading rather than measuring it.
 func TestLocalBucketIsVisibleBesideTheCountsItIsExcludedFrom(t *testing.T) {
-	withLocal := 0
+	withLocal, onImpact := 0, 0
 	for _, s := range screens(t) {
-		if !strings.HasPrefix(s.name, "surface ") {
-			continue
-		}
 		locals := localModules(s)
 		if len(locals) == 0 {
 			if strings.Contains(s.out, "Unclassified local modules") {
@@ -350,8 +522,15 @@ func TestLocalBucketIsVisibleBesideTheCountsItIsExcludedFrom(t *testing.T) {
 		if !strings.Contains(s.out, "not counted above") {
 			t.Errorf("%s: the bucket does not say the counts exclude it (§4.4):\n%s", s.name, s.out)
 		}
-		if !strings.Contains(s.out, "external packages:") {
-			t.Errorf("%s: the bucket is not on the same screen as the counts (§4.4)", s.name)
+		// The counts the bucket is excluded from, named per screen: §6.2's
+		// three surface figures, §6.3's partition and module quantities.
+		counts := "external packages:"
+		if !strings.HasPrefix(s.name, "surface ") {
+			counts = "Reachable packages"
+			onImpact++
+		}
+		if !strings.Contains(s.out, counts) {
+			t.Errorf("%s: the bucket is not on the same screen as %q (§4.4)", s.name, counts)
 		}
 		for _, m := range locals {
 			if !strings.Contains(s.out, m) {
@@ -361,6 +540,10 @@ func TestLocalBucketIsVisibleBesideTheCountsItIsExcludedFrom(t *testing.T) {
 	}
 	if withLocal == 0 {
 		t.Fatal("no fixture in the matrix has an unclassified local module; §4.4 is unmeasured")
+	}
+	if onImpact == 0 {
+		t.Fatal("no `impact` screen in the matrix has an unclassified local module; §4.4 " +
+			"on that screen is unmeasured. localboundary/app and mixedreading/app supply it.")
 	}
 }
 

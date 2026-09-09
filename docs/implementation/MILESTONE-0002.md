@@ -53,6 +53,15 @@ internal/model                   ConfigRef on the result
 The summary reports which configuration was **selected**, by locator. `--json`
 carries `sources`, `path`, `digest` and `declared_rules`.
 
+**The `--json` half of that sentence describes output no build produces from
+§13.1 step 10's commit onward**, for the reason MILESTONE-0001's transcripts
+carry above and D1 and D6 carry in `DEFECTS.md`: step 10 refuses `--json` by
+name pending step 16. The four fields are unchanged in `model.ConfigRef` and
+`internal/report`'s `JSON`; nothing emits them today. The human screens do
+report the selection — `internal/report/scope.go`'s `configuration` prints the
+locator, the digest and the declared-rule count on both `surface` and
+`impact`.
+
 ## Acceptance criteria
 
 Each verifiable by a test.

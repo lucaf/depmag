@@ -118,6 +118,31 @@ GOFLAGS=-tags=oss depmag --tags enterprise exit 2, naming both sources
 depmag --json ./cmd/migrate | shasum       identical across runs
 ```
 
+**Three of those four invocations no longer run as written, from §13.1 step
+10's commit onward.** The same note D1 and D6 carry, applied here for the same
+reason: a recorded measurement whose command no longer runs, with nothing
+saying so, is what that note exists to prevent. The measurements above are left
+exactly as taken.
+
+Step 10 replaced the bare `depmag TARGET...` positional form with §6.1's
+subcommand grammar and refused `--json` by name pending step 16. Re-measured at
+the step-10 repair commit on `internal/collect/testdata/tags`:
+
+- `depmag ./cmd/nope` still exits 2, now as an unknown command rather than as a
+  target matching nothing;
+- `depmag` still exits 2, unchanged — no command, usage on stderr;
+- `GOFLAGS=-tags=oss depmag --tags enterprise` exits 2 with `"--tags" is a
+  flag, not a command; flags follow the command`, naming **neither** source.
+  The §2.2.1 behaviour this line was evidence for is intact under the new
+  grammar: `GOFLAGS=-tags=oss depmag surface --tags enterprise ./cmd/t` prints
+  `conflicting build tags: --tags says "enterprise", GOFLAGS says "oss"; both
+  change the analysed graph, so neither is chosen`. Stale transcript, not a
+  regression;
+- `depmag --json ./cmd/migrate | shasum` produces no canonical document at all:
+  `--json` before a subcommand is a flag where a command belongs, and after one
+  it is refused by name. Machine-readable output returns at step 16, and the
+  determinism this line measured cannot be re-measured until then.
+
 ## A weak test found by the review, not by the suite
 
 The `missingdep` fixture fails with *missing go.sum entry*, which happens

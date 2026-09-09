@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/lucaf/depmag/internal/collect"
 )
 
 // Exit codes are a public contract (§6.1): 0 completed, 2 could not analyse.
@@ -103,6 +105,23 @@ func TestDiagnosticsCarryNoMachineLocalPath(t *testing.T) {
 			{"impact", "./cmd/app", "corp.example/a"},
 			{"impact", "./cmd/app", "corp.example/c"},
 			{"who", "./cmd/app", "corp.example/a"},
+		}},
+		// classified is here for the one code path that prints a path other
+		// than the target: internal/report/scope.go's configuration(), which
+		// renders the selected ownership file's locator. Neither fixture above
+		// discovers a .depmag.json, so before this entry the test's stated
+		// purpose - the human screens are the only place a machine-local path
+		// can reach a user - was checked on every such place but one. No leak
+		// exists there today: internal/ownership/config.go sets ConfigRef.Path
+		// only when filepath.Rel succeeds without escaping the analysis root,
+		// and this fixture renders `ownership configuration selected:
+		// .depmag.json`. The point is that nothing was measuring it.
+		// It has no direct root, so `surface` is the screen that renders the
+		// block and `impact` there can only take the not-a-direct-root path,
+		// which is exercised too.
+		{"classified", [][]string{
+			{"surface", "./app/cmd/app"},
+			{"impact", "./app/cmd/app", "example.com/cl/sibling"},
 		}},
 	} {
 		t.Run(fx.dir, func(t *testing.T) {
@@ -215,6 +234,96 @@ func TestWhoIsRegisteredAndReadsAsUnbuiltNotRejected(t *testing.T) {
 	}
 	if !strings.Contains(rerr.String(), "takes exactly 2 argument") {
 		t.Errorf("a wrong-arity invocation must say so:\n%s", rerr.String())
+	}
+}
+
+// TestWhoEchoesTheCollectedTargetNotTheArgumentVector is the constraint
+// ac0a593's commit message claimed to satisfy and did not: "The target is
+// rendered from Result.Target and from nothing else."
+//
+// It was rendered from fs.Arg(0). Measured at ac0a593 on
+// internal/collect/testdata/twotargets,
+// `who "$PWD/x/../cmd/alpha" example.com/subject` echoed
+// `target: <ABS>/x/../cmd/alpha`. internal/collect's Collect copies
+// Options.Patterns into Result.Target verbatim, so the two strings coincide
+// today and the defect was invisible in the output - which is why no test
+// caught it. TestDiagnosticsCarryNoMachineLocalPath invokes `who` with
+// relative targets only, and TestWhoIsRegisteredAndReadsAsUnbuiltNotRejected
+// asserted only that an echo was present.
+//
+// Why the constraint matters: §9.4 requires the target normalized at the
+// collection boundary and DEFECTS.md D1 records that it is not yet.
+// Result.Target is the one field that boundary populates, so a sink reading it
+// is closed by the repair there and a sink reading the arguments back is not.
+//
+// The test is written on a Result whose Target has TWO elements, which is
+// where the two forms separate observably: collect.Options.Patterns is a slice
+// and workoutside/app is collected from two patterns, while fs.Arg(0) is one
+// string and can echo only one of them. §6.1's grammar gives `who` a single
+// TARGET argument, so this shape is not reachable through run() - and that is
+// the point. It measures the renderer, not the parser.
+func TestWhoEchoesTheCollectedTargetNotTheArgumentVector(t *testing.T) {
+	dir := fixtureDir(t, filepath.Join("workoutside", "app"))
+	patterns := []string{"./...", "../sib/..."}
+	res, err := collect.Collect(collect.Options{Dir: dir, Patterns: patterns})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Target) != 2 {
+		t.Fatalf("fixture drifted: Result.Target has %d element(s), want 2; this test "+
+			"needs a target the argument vector cannot carry", len(res.Target))
+	}
+
+	var b bytes.Buffer
+	whoNotBuilt(&b, res, "example.com/subject")
+	for _, tgt := range res.Target {
+		if !strings.Contains(b.String(), tgt) {
+			t.Errorf("the `who` echo omits Result.Target[%q]; it is rendering something "+
+				"narrower than the collected target:\n%s", tgt, b.String())
+		}
+	}
+}
+
+// TestWhoEchoesExactlyWhatCollectRecorded is the same rule through run(),
+// where the grammar allows one target and the two candidate sources therefore
+// agree today. It is a divergence guard rather than a reproduction: once D1
+// normalizes Result.Target at the collection boundary, an implementation that
+// went back to the argument vector fails here.
+func TestWhoEchoesExactlyWhatCollectRecorded(t *testing.T) {
+	dir := fixtureDir(t, "twotargets")
+	t.Chdir(dir)
+
+	res, err := collect.Collect(collect.Options{Dir: dir, Patterns: []string{"./cmd/alpha"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var out, errb bytes.Buffer
+	run([]string{"who", "./cmd/alpha", "example.com/x"}, &out, &errb)
+	for _, tgt := range res.Target {
+		if !strings.Contains(errb.String(), tgt) {
+			t.Errorf("the `who` echo does not carry Result.Target %q:\n%s", tgt, errb.String())
+		}
+	}
+}
+
+// TestEveryDeclaredCommandHasItsOwnDispatch: `who` used to be answered from
+// the switch's default branch, so a fourth entry added to the §6.1 grammar
+// would have printed the `who` diagnostic for it instead of being noticed.
+// Each declared command now has a case, and the default says so.
+func TestEveryDeclaredCommandHasItsOwnDispatch(t *testing.T) {
+	t.Chdir(fixtureDir(t, "twotargets"))
+	for name := range commands {
+		args := []string{name, "./cmd/alpha"}
+		if len(commands[name].args) == 2 {
+			args = append(args, "example.com/x")
+		}
+		var out, errb bytes.Buffer
+		run(args, &out, &errb)
+		if strings.Contains(errb.String(), "dispatches no implementation") {
+			t.Errorf("%s is declared in the §6.1 grammar and reaches the default branch:\n%s",
+				name, errb.String())
+		}
 	}
 }
 

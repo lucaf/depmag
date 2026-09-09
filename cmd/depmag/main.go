@@ -175,8 +175,16 @@ func run(args []string, stdout, stderr io.Writer) int {
 			return exitError
 		}
 		return exitOK
+	case "who":
+		whoNotBuilt(stderr, res, fs.Arg(1))
+		return exitError
 	default:
-		whoNotBuilt(stderr, fs.Arg(0), fs.Arg(1))
+		// Unreachable while `commands` and this switch agree, and that is the
+		// point of writing it out: `who` used to be answered from the default
+		// branch, so a fourth entry added to the grammar would have printed
+		// the `who` diagnostic for it instead of being noticed.
+		fmt.Fprintf(stderr, "depmag: internal error (not a user error): %q is declared in the "+
+			"§6.1 grammar but this build dispatches no implementation for it\n", name)
 		return exitError
 	}
 }
@@ -195,11 +203,28 @@ func run(args []string, stdout, stderr io.Writer) int {
 // `who` result - owners without the condition - would violate §6.4. A `who`
 // that produces no result does not violate it, so producing none is the only
 // conforming behaviour available to a build that stops at step 10.
-func whoNotBuilt(w io.Writer, target, subject string) {
+//
+// It takes the collect.Result, not the raw arguments, and that is the whole
+// reason for the signature. §9.4 requires the target to be normalized at the
+// collection boundary; DEFECTS.md D1 records that it is not yet. Result.Target
+// is the ONE field that boundary populates, so every sink reading it is closed
+// by one repair there, while a sink reading the argument vector back would be a
+// second instance the repair does not reach. The step-10 commit ac0a593 passed
+// fs.Arg(0) here while its message claimed otherwise; measured at that commit
+// on internal/collect/testdata/twotargets,
+// `who "$PWD/x/../cmd/alpha" example.com/subject` echoed the uncleaned
+// argument. The two strings coincide today - internal/collect's Collect copies
+// Options.Patterns into Target verbatim at collect.go's `Collect` - so the
+// defect was never visible in the output, only in which value was read.
+func whoNotBuilt(w io.Writer, r *collect.Result, subject string) {
 	fmt.Fprintln(w, "depmag: `who` is not built in this build. This is a missing capability,")
 	fmt.Fprintln(w, "not a rejected invocation: your command line was accepted, and the target")
 	fmt.Fprintln(w, "and build context resolved successfully.")
-	fmt.Fprintf(w, "\n  target:  %s\n  subject: %s\n", target, subject)
+	fmt.Fprintln(w, "\n  target:")
+	for _, t := range r.Target {
+		fmt.Fprintf(w, "    %s\n", t)
+	}
+	fmt.Fprintf(w, "  subject: %s\n", subject)
 	fmt.Fprintln(w, "\n§6.4 requires every `who` result to state its removal condition explicitly.")
 	fmt.Fprintln(w, "Subject auto-detection is §13.1 step 11 and removal-condition reporting is")
 	fmt.Fprintln(w, "step 12; neither is implemented, and a partial `who` result would violate")
