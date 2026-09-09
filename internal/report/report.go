@@ -31,45 +31,9 @@ func Summary(w io.Writer, r *collect.Result) {
 	fmt.Fprintf(w, "  %6d modules represented\n", c.Modules)
 	fmt.Fprintf(w, "  %6d standard library packages, not part of the surface\n", c.StandardPackages)
 
-	ctx := r.Context
-	fmt.Fprintf(w, "\n  %s/%s, cgo=%v, mode=%s, tests=%s\n",
-		ctx.GOOS, ctx.GOARCH, ctx.CGOEnabled, ctx.Mode, ctx.Tests)
-	if len(ctx.Tags) > 0 {
-		fmt.Fprintf(w, "  tags: %v\n", ctx.Tags)
-	}
-	if ctx.Workspace {
-		fmt.Fprintln(w, "  workspace mode")
-	}
-	if ctx.ModFile != nil {
-		fmt.Fprintf(w, "  modfile: %s (%s)\n", ctx.ModFile.RelPath, ctx.ModFile.Digest)
-	}
-	if ctx.Overlay != nil {
-		fmt.Fprintf(w, "  overlay: %s (%s)\n", ctx.Overlay.RelPath, ctx.Overlay.Digest)
-	}
-	fmt.Fprintf(w, "  go %s", ctx.DeclaredGo)
-	if ctx.DeclaredToolchain != "" && ctx.DeclaredToolchain != ctx.EffectiveToolchain {
-		fmt.Fprintf(w, " (declares toolchain %s)", ctx.DeclaredToolchain)
-	}
-	fmt.Fprintf(w, ", analysed with %s\n", ctx.EffectiveToolchain)
-
-	if c := r.Config; c != nil {
-		var origins []string
-		for _, src := range c.Sources {
-			if src.Owner != "" {
-				origins = append(origins, string(src.Kind)+":"+string(src.Owner))
-			} else {
-				origins = append(origins, src.Kind)
-			}
-		}
-		where := c.Path
-		if where == "" {
-			where = "outside the analysis root"
-		}
-		fmt.Fprintf(w, "\n  ownership configuration selected: %s\n", where)
-		fmt.Fprintf(w, "    reached as: %s\n", strings.Join(origins, ", "))
-		fmt.Fprintf(w, "    digest:     %s\n", c.Digest[:16])
-		fmt.Fprintf(w, "    declares:   %d rule(s)\n", len(c.DeclaredRules))
-	}
+	fmt.Fprintln(w)
+	buildContext(w, "  ", r.Context)
+	configuration(w, r)
 
 	ownership(w, r)
 	findings(w, r)
@@ -86,26 +50,44 @@ func Summary(w io.Writer, r *collect.Result) {
 	}
 }
 
-// ownership renders what the assertions did, and how much each removed.
-//
-// The per-rule figures may overlap and never sum, so the distinct total is
-// printed beside them and the caveat says which number is comparable. A figure
-// that cannot be compared with a surface count must not look like one that
-// can.
+// ownership renders the class counts, then what the assertions did.
 func ownership(w io.Writer, r *collect.Result) {
-	c := r.Classification
-	if c == nil {
+	if r.Classification == nil {
 		return
 	}
+	classCounts(w, r)
+	assertions(w, r)
+}
 
+// classCounts is how many modules fell into each class (§4.3). The `local`
+// bucket is on this line for §4.4's reason: it exists to be seen, on the same
+// screen as the counts it is excluded from.
+func classCounts(w io.Writer, r *collect.Result) {
 	by := map[model.OwnershipClass]int{}
 	for _, m := range r.Modules {
 		by[m.Ownership]++
 	}
 	fmt.Fprintf(w, "\n  ownership: %d first-party, %d external, %d local\n",
 		by[model.FirstParty], by[model.External], by[model.Local])
+}
 
-	if len(c.AppliedRules) == 0 {
+// assertions renders what the assertions did, and how much each removed.
+//
+// The per-rule figures may overlap and never sum, so the distinct total is
+// printed beside them and the caveat says which number is comparable. A figure
+// that cannot be compared with a surface count must not look like one that
+// can.
+//
+// The caveat's row-count gate below is governed by §4.6 ("What an assertion
+// excluded"), NOT by §7.2: these are per-rule EXCLUDED counts, not REACH and
+// not SHARED. DEFECTS.md D14 records that §4.6's own sentence carries no
+// row-count condition while this gate does; it is filed rather than repaired
+// here, because repairing a different normative section inside §13.1 step 10
+// would be scope creep. §6.2's table does NOT inherit this gate - see
+// surface.go, where §7.2's statement is unconditional.
+func assertions(w io.Writer, r *collect.Result) {
+	c := r.Classification
+	if c == nil || len(c.AppliedRules) == 0 {
 		return
 	}
 	fmt.Fprintln(w, "\n  Ownership assertions")

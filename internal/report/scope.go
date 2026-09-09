@@ -1,0 +1,100 @@
+package report
+
+import (
+	"fmt"
+	"io"
+	"strings"
+
+	"github.com/lucaf/depmag/internal/buildctx"
+	"github.com/lucaf/depmag/internal/collect"
+)
+
+// buildContext renders the EFFECTIVE build context (§2.2, §2.2.1) that §7.6
+// requires every result to carry - "including module mode, and the identity of
+// any -modfile or -overlay in effect".
+//
+// Extracted from Summary rather than written a second time for the §6.2/§6.3
+// screens. §7.6 is one rule over every output, and two renderings of one fact
+// are two things to keep in step; §16 principle 24 ("one source of truth per
+// fact; derive the views") applies to the rendering of a fact as much as to its
+// computation. The spelling is Summary's, unchanged, so the tool has exactly
+// one spelling of `cgo` and of `tests` across its screens - §6.2's illustrative
+// example writes `cgo=off, tests=excluded` and omits module mode entirely,
+// which §7.6 does not permit, so that example is followed for its SHAPE and
+// this function for its CONTENT.
+//
+// Every graph-affecting input of §2.2 that this build resolves is printed.
+// GOOS, GOARCH, CGO_ENABLED, tags, module mode, workspace mode, test policy,
+// modfile and overlay identity, and the toolchain group. Nothing here is
+// machine-local: FileRef carries a relative path and a digest by construction
+// (§9.4).
+func buildContext(w io.Writer, indent string, ctx buildctx.Context) {
+	fmt.Fprintf(w, "%s%s/%s, cgo=%v, mode=%s, tests=%s\n",
+		indent, ctx.GOOS, ctx.GOARCH, ctx.CGOEnabled, ctx.Mode, ctx.Tests)
+	if len(ctx.Tags) > 0 {
+		fmt.Fprintf(w, "%stags: %v\n", indent, ctx.Tags)
+	}
+	if ctx.Workspace {
+		fmt.Fprintf(w, "%sworkspace mode\n", indent)
+	}
+	if ctx.ModFile != nil {
+		fmt.Fprintf(w, "%smodfile: %s (%s)\n", indent, ctx.ModFile.RelPath, ctx.ModFile.Digest)
+	}
+	if ctx.Overlay != nil {
+		fmt.Fprintf(w, "%soverlay: %s (%s)\n", indent, ctx.Overlay.RelPath, ctx.Overlay.Digest)
+	}
+	fmt.Fprintf(w, "%sgo %s", indent, ctx.DeclaredGo)
+	if ctx.DeclaredToolchain != "" && ctx.DeclaredToolchain != ctx.EffectiveToolchain {
+		fmt.Fprintf(w, " (declares toolchain %s)", ctx.DeclaredToolchain)
+	}
+	fmt.Fprintf(w, ", analysed with %s\n", ctx.EffectiveToolchain)
+}
+
+// scope is §7.6's whole obligation on one screen: the target, then the
+// effective build context.
+//
+// The target is rendered from Result.Target and from nothing else. That field
+// is populated once, at the collection boundary, from the patterns the user
+// gave; §9.4 requires normalization there, and DEFECTS.md D1 records that it
+// does not happen yet. Re-deriving a path here - from the working directory,
+// from a matched package, from anything - would create a SECOND place the
+// unnormalized target reaches output, which D1's collection-boundary repair
+// would not close. One field, two sinks (this one and, from step 16, the JSON
+// `target`), one repair.
+func scope(w io.Writer, r *collect.Result) {
+	fmt.Fprintln(w, "Target")
+	for _, t := range r.Target {
+		fmt.Fprintf(w, "  %s\n", t)
+	}
+	fmt.Fprintln(w, "\nBuild context")
+	buildContext(w, "  ", r.Context)
+}
+
+// configuration renders which ownership assertions were in effect (§4.6,
+// §4.7): "records must carry which assertions were in effect", and a result
+// produced under an assertion is not comparable to one produced without.
+//
+// Extracted from Summary verbatim rather than re-worded for the new screens,
+// for the reason buildContext is: one fact, one spelling.
+func configuration(w io.Writer, r *collect.Result) {
+	c := r.Config
+	if c == nil {
+		return
+	}
+	var origins []string
+	for _, src := range c.Sources {
+		if src.Owner != "" {
+			origins = append(origins, src.Kind+":"+string(src.Owner))
+		} else {
+			origins = append(origins, src.Kind)
+		}
+	}
+	where := c.Path
+	if where == "" {
+		where = "outside the analysis root"
+	}
+	fmt.Fprintf(w, "\n  ownership configuration selected: %s\n", where)
+	fmt.Fprintf(w, "    reached as: %s\n", strings.Join(origins, ", "))
+	fmt.Fprintf(w, "    digest:     %s\n", c.Digest[:16])
+	fmt.Fprintf(w, "    declares:   %d rule(s)\n", len(c.DeclaredRules))
+}

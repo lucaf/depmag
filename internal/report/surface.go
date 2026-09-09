@@ -1,0 +1,334 @@
+package report
+
+import (
+	"fmt"
+	"io"
+	"sort"
+
+	"github.com/lucaf/depmag/internal/collect"
+	"github.com/lucaf/depmag/internal/model"
+)
+
+// Surface renders §6.2: the direct roots of a target ranked by marginal
+// package surface.
+//
+// It computes nothing. Every figure on the screen is read off values
+// collection already produced - Impact(), Attribution(), DirectRoots(),
+// TargetIdentity(), Counts, Context, Modules, Target - which is §8.3's
+// reporting boundary: analysis never depends on reporting, and the result
+// types are the interface between them.
+//
+// The rules this screen has to satisfy, and where each is honoured:
+//
+//   - §7.6 - target and effective build context, scope() below;
+//   - §6.2 - header counts, attribution state, table, legend, ordering;
+//   - §4.4 - the unclassified `local` bucket on the same screen as the counts
+//     it is excluded from, saying so;
+//   - §4.8 - the SHARED/RETAINED relabelling when any S_X^local is non-empty,
+//     the incomplete-attribution block, and the §3.4 identity guard;
+//   - §7.1 - LOST never without REACH and the retained side on the same row;
+//   - §7.2 - the overlap statement, UNCONDITIONALLY (see table below);
+//   - §7.3 - no score, grade, risk rating or efficiency percentage;
+//   - §5.1 - stdlib in no third-party metric, optional count line only;
+//   - §7.7 - recorded configuration findings.
+//
+// §5.2 needs nothing here beyond what is already true: no count on this screen
+// excludes or discounts `golang.org/x/*`, because no count on this screen
+// filters by module path at all. Grouping those modules for interpretation is
+// §13.1 step 15.
+func Surface(w io.Writer, r *collect.Result) {
+	fmt.Fprintln(w, "DepMag surface")
+	fmt.Fprintln(w)
+	scope(w, r)
+
+	id := r.TargetIdentity()
+	fmt.Fprintln(w, "\nDistinct third-party surface")
+	fmt.Fprintf(w, "  external packages: %5d\n", id.DistinctExternalPackages)
+	fmt.Fprintf(w, "  external modules:  %5d\n", id.DistinctExternalModules)
+	fmt.Fprintf(w, "  direct roots:      %5d\n", len(r.DirectRoots()))
+	// §5.1 permits exactly this and nothing more: "An optional summary line
+	// may report the count". It is placed under the surface block with the
+	// disclaimer attached, so it cannot be mistaken for one of the three
+	// figures above it.
+	fmt.Fprintf(w, "\n  stdlib packages reachable: %d   (in no third-party metric, §5.1)\n",
+		r.Counts.StandardPackages)
+
+	attribution(w, r)
+	localBucket(w, r)
+	identityStatement(w, id)
+	table(w, r)
+	configuration(w, r)
+	assertions(w, r)
+	findings(w, r)
+}
+
+// attribution is §4.8's ownership-attribution state.
+//
+// When it is incomplete the report says so, names the unresolved local
+// boundaries and how much surface has no root-level owner, and still ranks the
+// roots it could attribute - §4.8's Rules: "when it is false, `surface` still
+// runs, still ranks the roots it can attribute, and states on the same screen
+// how much surface it could not". Incomplete attribution is a reportable
+// state, not an error.
+func attribution(w io.Writer, r *collect.Result) {
+	a := r.Attribution()
+	fmt.Fprintln(w, "\nOwnership attribution")
+	if a.Complete {
+		fmt.Fprintln(w, "  complete")
+		return
+	}
+	fmt.Fprintln(w, "  INCOMPLETE")
+
+	fmt.Fprintln(w, "\nUnresolved local boundaries")
+	for _, m := range a.UnresolvedLocalBoundaries {
+		fmt.Fprintf(w, "  %s%s\n", m, localBasis(r, m))
+	}
+
+	fmt.Fprintln(w, "\nOwnerless external packages")
+	fmt.Fprintf(w, "  %d  (every path to them leaves the first-party closure through a\n",
+		len(a.OwnerlessPackages))
+	fmt.Fprintln(w, "      local module, so no direct root owns them)")
+	fmt.Fprintln(w, "\nResolve ownership in .depmag.json before relying on root-level rankings.")
+}
+
+// localBucket is §4.4: `local` exists to be seen, and is rendered on the same
+// screen as the counts it is excluded from, saying so.
+//
+// "A count that excludes an unclassified bucket must say so beside the count."
+// The bucket is printed directly under the three surface figures for that
+// reason, and the "(not counted above)" clause is what discharges the rule -
+// not the mere presence of the list.
+//
+// Nothing is printed when the bucket is empty. §8's "empty is stated, not
+// implied" governs six named JSON lists and no others, and §4.4's own
+// requirement is conditional on a bucket existing to exclude: with no
+// unclassified module there is no count excluding one.
+func localBucket(w io.Writer, r *collect.Result) {
+	var locals []model.Module
+	for _, m := range r.Modules {
+		if m.Ownership == model.Local {
+			locals = append(locals, m)
+		}
+	}
+	if len(locals) == 0 {
+		return
+	}
+	fmt.Fprintf(w, "\nUnclassified local modules: %d     (not counted above)\n", len(locals))
+	width := 0
+	for _, m := range locals {
+		width = max(width, len(m.ID))
+	}
+	for _, m := range locals {
+		fmt.Fprintf(w, "  %-*s  %s\n", width, m.ID, basisOf(&m))
+	}
+	fmt.Fprintln(w, "\n  Classify these in .depmag.json to include or exclude them.")
+}
+
+// localBasis annotates one unresolved boundary with why it is `local`, looking
+// the module up among the classified modules. An empty annotation rather than
+// a guess when the module is not found: this list and r.Modules come from the
+// same collection, so a miss would be a fact about the code, not about the
+// graph, and inventing a basis would hide it.
+func localBasis(r *collect.Result, id model.ModuleID) string {
+	for i := range r.Modules {
+		if r.Modules[i].ID == id {
+			return "  " + basisOf(&r.Modules[i])
+		}
+	}
+	return ""
+}
+
+// basisOf renders §4.4's bracketed provenance for an unclassified module.
+//
+// A replacement outside the analysis root carries no path at all (§9.4): the
+// fact is recorded, the directory is not, because it would identify this
+// machine and nothing else.
+func basisOf(m *model.Module) string {
+	switch m.DecidedBy {
+	case model.ByWorkspaceMember:
+		return "[go.work]"
+	case model.ByReplaceLocal:
+		if m.Replace != nil && m.Replace.RelDir != "" {
+			return "[replace -> ./" + m.Replace.RelDir + "]"
+		}
+		return "[replace -> a directory outside the analysis root]"
+	default:
+		return "[unclassified]"
+	}
+}
+
+// identityStatement reports §3.4's target-level identity and ADR-0004 rule 3's
+// guard on it.
+//
+// §4.8's Rules require the report to state WHICH clause refused when the
+// identity is not asserted, so the two clauses are reported separately and by
+// name. When the guard admits it, the identity was asserted at runtime and
+// holds - collect fails rather than returning a result where it does not - and
+// the three measured quantities are shown as the evidence for it.
+//
+// This is an identity, not a score (§7.3): it is not ranked on, no root is
+// ordered by it, and it carries no judgement about whether any number is good.
+func identityStatement(w io.Writer, id model.TargetIdentity) {
+	fmt.Fprintln(w, "\nTarget-level identity (§3.4)")
+	if id.Checked {
+		fmt.Fprintf(w, "  asserted and holds: %d distinct external packages - %d lost across roots"+
+			" = %d packages owned by two or more roots\n",
+			id.DistinctExternalPackages, id.TotalLostPackages, id.CoOwnedPackages)
+		return
+	}
+	fmt.Fprintln(w, "  not asserted; ADR-0004 rule 3's guard refused because:")
+	if id.AttributionIncomplete {
+		fmt.Fprintln(w, "    attribution is incomplete (§4.8)")
+	}
+	if len(id.RootsRetainingViaLocal) > 0 {
+		fmt.Fprintln(w, "    these roots retain surface only via an unresolved local boundary:")
+		for _, m := range id.RootsRetainingViaLocal {
+			fmt.Fprintf(w, "      %s\n", m)
+		}
+	}
+}
+
+// row is one rendered table line. It exists so the ordering (§6.2) is written
+// on the quantities the table shows, not on the model type.
+type row struct {
+	root                          model.ModuleID
+	reach, lost, byRoot, viaLocal int
+	affected, fullyRemoved        int
+}
+
+// table renders §6.2's ranking, its legend, and §7.2's overlap statement.
+//
+// Two column shapes, and §4.8's display rules decide which:
+//
+//   - every S_X^local empty - the common case - one SHARED column, and the
+//     "through other roots" label is accurate;
+//   - any S_X^local non-empty - SHARED is relabelled and the local portion is
+//     reported separately, in its own column. The "through other roots"
+//     wording is then never used anywhere on the screen, because over an
+//     unresolved boundary it would be false.
+//
+// §7.1 is satisfied in both shapes: LOST never appears without REACH and
+// without the whole retained side of the partition on the same row. In the
+// split shape the retained side is two columns rather than one, which is what
+// §4.8 asks for, and the legend states the identity in the form the columns
+// actually take.
+//
+// §7.2's statement is UNCONDITIONAL. Its sentence is "Every table that shows
+// them states this", with no row-count condition, and the reason survives a
+// one-row table: the reader cannot tell from a single row whether a second
+// analysis of the same target would add one. The per-rule caveat in
+// assertions() is gated on more than one row, and that gate is NOT copied
+// here: it belongs to §4.6, a different section over different quantities
+// (per-rule EXCLUDED counts), and DEFECTS.md D14 records that the gate is
+// wrong even there.
+//
+// §6.3's normative example carries no such statement, which is why impact.go
+// does not print one: §7.2 is quantified over tables that show REACH or
+// SHARED, and `impact` shows one root's figures as a list rather than a table
+// of rows that could be summed down a column. §6.2's example output carries
+// the statement and §6.3's omits it, and this reporter follows both.
+func table(w io.Writer, r *collect.Result) {
+	impacts := r.Impact()
+	if len(impacts) == 0 {
+		emptyTable(w, r)
+		return
+	}
+
+	split := false
+	rows := make([]row, 0, len(impacts))
+	for _, im := range impacts {
+		if len(im.RetainedViaLocal) > 0 {
+			split = true
+		}
+		rows = append(rows, row{
+			root:         im.Root,
+			reach:        len(im.ReachablePackages),
+			lost:         len(im.LostPackages),
+			byRoot:       len(im.RetainedByRoot),
+			viaLocal:     len(im.RetainedViaLocal),
+			affected:     len(im.AffectedModules()),
+			fullyRemoved: len(im.FullyRemovedModules()),
+		})
+	}
+
+	// §6.2's default ordering: LOST descending, FULL descending, root path
+	// ascending. sort.SliceStable so the third key is not relied on to break
+	// a tie the first two already left ordered.
+	sort.SliceStable(rows, func(i, j int) bool {
+		a, b := rows[i], rows[j]
+		if a.lost != b.lost {
+			return a.lost > b.lost
+		}
+		if a.fullyRemoved != b.fullyRemoved {
+			return a.fullyRemoved > b.fullyRemoved
+		}
+		return a.root < b.root
+	})
+
+	width := len("DIRECT ROOT")
+	for _, x := range rows {
+		width = max(width, len(x.root))
+	}
+
+	fmt.Fprintln(w)
+	if split {
+		fmt.Fprintf(w, "%-*s   REACH   LOST  RETAINED  VIA-LOCAL   AFF  FULL\n", width, "DIRECT ROOT")
+		for _, x := range rows {
+			fmt.Fprintf(w, "%-*s  %6d %6d  %8d  %9d  %4d  %4d\n",
+				width, x.root, x.reach, x.lost, x.byRoot, x.viaLocal, x.affected, x.fullyRemoved)
+		}
+	} else {
+		fmt.Fprintf(w, "%-*s   REACH   LOST  SHARED   AFF  FULL\n", width, "DIRECT ROOT")
+		for _, x := range rows {
+			fmt.Fprintf(w, "%-*s  %6d %6d  %6d  %4d  %4d\n",
+				width, x.root, x.reach, x.lost, x.byRoot+x.viaLocal, x.affected, x.fullyRemoved)
+		}
+	}
+
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "  REACH      external packages reachable from this root")
+	fmt.Fprintln(w, "  LOST       packages lost if this target's direct-import edges to the root are cut")
+	if split {
+		fmt.Fprintln(w, "  RETAINED   packages that remain reachable through another direct root")
+		fmt.Fprintln(w, "  VIA-LOCAL  packages that remain reachable only across an unresolved local")
+		fmt.Fprintln(w, "             boundary, which no direct root controls (§4.8)")
+	} else {
+		fmt.Fprintln(w, "  SHARED     packages that remain reachable through other roots")
+	}
+	fmt.Fprintln(w, "  AFF        modules losing at least one package")
+	fmt.Fprintln(w, "  FULL       modules losing every reachable package")
+	fmt.Fprintln(w)
+	if split {
+		fmt.Fprintln(w, "  Every row satisfies REACH = LOST + RETAINED + VIA-LOCAL.")
+	} else {
+		fmt.Fprintln(w, "  Every row satisfies REACH = LOST + SHARED.")
+	}
+	// §7.2, unconditional. Named columns rather than "the columns" so the
+	// sentence is checkable against the header actually printed.
+	if split {
+		fmt.Fprintln(w, "  Rows overlap across roots; do not sum REACH or RETAINED down the columns.")
+	} else {
+		fmt.Fprintln(w, "  Rows overlap across roots; do not sum REACH or SHARED down the columns.")
+	}
+	fmt.Fprintln(w, "  Only LOST sets are pairwise disjoint (§3.4).")
+}
+
+// emptyTable states an empty ranking rather than leaving a blank where a table
+// would be - principle 22's "checked, and there was nothing".
+//
+// Two different situations produce no rows, and they are not the same finding:
+// a target with no external surface at all has nothing to rank, while a target
+// whose every path to external code leaves the first-party closure through an
+// unresolved `local` module has surface that no root owns (§4.8). Printing one
+// message for both would report the second as the first.
+func emptyTable(w io.Writer, r *collect.Result) {
+	fmt.Fprintln(w, "\nDirect roots")
+	if r.TargetIdentity().DistinctExternalPackages == 0 {
+		fmt.Fprintln(w, "  none. This target reaches no external package at all, so there is")
+		fmt.Fprintln(w, "  no third-party surface to rank. Checked, and there was nothing.")
+		return
+	}
+	fmt.Fprintln(w, "  none. External surface is reachable, but no direct root owns any of it:")
+	fmt.Fprintln(w, "  every path to it leaves the first-party closure through an unresolved")
+	fmt.Fprintln(w, "  local module (§4.8). The boundaries are named above.")
+}

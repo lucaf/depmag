@@ -60,6 +60,28 @@ normalization at the collection boundary does not cover.
 the same analysis on different machines differ. Anything comparing canonical
 documents across machines is affected.
 
+**The reproduction above does not run from `candidate/step10-cli`'s step-10
+commit onward, and neither does the route the severity is stated on.** §13.1
+step 10 replaced the bare `depmag TARGET...` positional form with §6.1's
+subcommand grammar and refused `--json` by name, so `depmag --json
+<abs>/internal/model` is now an unknown-command error and produces no
+canonical document at all. Machine-readable output returns at §13.1 step 16;
+until then this transcript cannot be re-run as written. Nothing about the
+defect changed: `Result.Target` is still populated verbatim from the patterns
+at `internal/collect/collect.go`'s `Collect`, and §9.4 still requires
+normalization at that boundary. Measured at the step-10 commit: `depmag
+surface <abs>/internal/model` echoes the same absolute pattern into the human
+`Target` block, because that block renders `Result.Target` and nothing else.
+That is the SAME instance, not a second one - one field, populated once at the
+collection boundary, now read by one sink instead of two - so a correct fix at
+that boundary still closes it everywhere, and the human echo is not a separate
+defect to file.
+
+The severity sentence above is temporarily unobservable by its stated route
+for the same reason: with no canonical output there is no document for "two
+runs on different machines differ" to be observed on. The claim is unchanged
+and its consequence is deferred, not withdrawn.
+
 **Not in scope for ADR-0003.** That ADR neither creates nor widens this:
 `matched_packages` carries import paths only, and `Match` reports absolute
 patterns in *cleaned* form — measured, `<abs>/x/../cmd/...` yields
@@ -233,9 +255,39 @@ module is matched with tests enabled.
 results; the graph and the matched set are correct. §16 principle 7 favours
 the current direction — nothing is hidden, some things are counted twice.
 
-**Fix belongs with the reporting boundary**, which is where both rules live and
-where §6.2/§6.3 surfaces are still unbuilt. Fixtures 14 and 15 fail loudly if
-either rule is added and applied to `matched_packages` by mistake.
+**The measurement above was taken through `--json`, which does not run from
+`candidate/step10-cli`'s step-10 commit onward.** §13.1 step 10 refuses
+`--json` by name pending step 16 (see D1's note for the same consequence), so
+the two `packages_reachable` / `packages_with_module` figures cannot be read
+back the way they were read. The defect is unchanged: nothing in step 10
+touches aggregation or projection.
+
+Measured at the step-10 commit, on `internal/collect/testdata/testseeds/app`,
+target `./a`, through the new human surface:
+
+```text
+$ depmag surface --tests=exclude ./a   ->  stdlib packages reachable: 0
+$ depmag surface --tests=include ./a   ->  stdlib packages reachable: 121
+$ depmag surface --tests=only    ./a   ->  stdlib packages reachable: 121
+```
+
+`include` and `only` are still byte-identical, which is this entry's §10.2
+half — `only` is not projected — observed on a different reported count from
+the one measured above. The §10.3 half cannot be re-measured on this fixture
+through the new surface: `testseeds` reaches no external package, and every
+figure on the §6.2 screen except the stdlib line is quantified over external
+surface. Re-measuring it needs either step 16, a fixture whose external
+surface has test variants, or a test-level read of `collect.Result`.
+
+**Fix belongs with the reporting boundary**, which is where both rules live.
+The clause this sentence used to carry - "where §6.2/§6.3 surfaces are still
+unbuilt" - is stale as of §13.1 step 10: those surfaces now exist
+(`internal/report/surface.go`, `internal/report/impact.go`) and they render
+the counts as they are, inheriting this defect rather than repairing or
+narrowing it. Step 10 deliberately did NOT reject `--tests=include|only`,
+which would have been a narrowing rather than a fix. The repair is §13.1 step
+14. Fixtures 14 and 15 fail loudly if either rule is added and applied to
+`matched_packages` by mistake.
 
 ### D10 — A review that never ran and a review that found nothing are the same observation
 
@@ -765,6 +817,60 @@ prevented and the lines it costs, proof that no existing native mechanism
 already solves it, conformance tests on every supported client adapter, a fresh
 neutral governance review, and explicit owner acceptance. None of that is done
 here, and a defect record carries the question rather than answering it.
+
+### D14 — The overlap caveat on per-rule exclusions is gated on a row count §4.6 does not state
+
+`internal/report/report.go:108` prints §4.6's overlap caveat only when more
+than one rule excluded something:
+
+```go
+if len(c.ExcludedByRule) > 1 {
+	fmt.Fprintln(w, "                               rows may overlap; use the distinct total, never their sum")
+}
+```
+
+(Line number verified at `af4f92b` plus this candidate's step-10 refactor,
+which moved the gate from `report.go:126` into the extracted `assertions`
+function without changing it. Named by function as well as by line, since the
+line number is the part that rots.)
+
+§4.6 *What an assertion excluded* states the requirement with no condition
+attached:
+
+> **The per-rule sets are inclusive, may overlap, and do not sum.** Every rule
+> that claims a module is credited with it; there is no tiebreak, for the
+> reason provenance is plural. Output therefore also carries the distinct
+> total — the union — and says that the rows may overlap and must not be
+> summed
+
+"Output therefore also carries the distinct total … and says that the rows may
+overlap and must not be summed" is unconditional. The gate makes it
+conditional on there being at least two rows. The comment beside the gate
+argues the case honestly — with one row there is nothing to add up, and a
+caveat printed everywhere trains the reader to skip it — but that is an
+argument for amending §4.6, not for implementing something narrower than it
+while §4.6 stands.
+
+Note what this is **not**. It is not a §7.2 defect. §7.2 governs `REACH` and
+`SHARED`, which are per-root reachability sets; `excluded_by_rule` rows are
+per-rule EXCLUDED package and module counts, a different quantity in a
+different section. §6.2's table is governed by §7.2 and states its overlap
+caveat unconditionally, including at one row
+(`internal/report/surface.go`, `table`; pinned by
+`TestOverlapIsStatedWhereverReachOrSharedIsShown`, which asserts that both a
+one-row and a multi-row table were actually rendered). The two rules are
+independent and only one of them is broken.
+
+**Severity:** low and bounded. A single-row exclusion table shows a per-rule
+figure without saying it is not comparable with a surface count. §4.6's own
+worked example is the case that matters — overlapping rules — and that case
+has more than one row, so the gate is right about the shape it was written
+for and wrong about the rule it implements.
+
+**Filed, not fixed, deliberately.** It was found while building §13.1 step 10
+and belongs to §4.6, a section step 10 does not implement. Repairing it inside
+that step would be silent scope creep, and the repair has a real choice in it
+(print unconditionally, or amend §4.6) that is the owner's to make.
 
 ## Fixed
 

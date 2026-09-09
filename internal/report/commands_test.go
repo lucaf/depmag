@@ -1,0 +1,300 @@
+package report
+
+import (
+	"bytes"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+func surfaceOf(t *testing.T, dir string, patterns ...string) string {
+	t.Helper()
+	var b bytes.Buffer
+	Surface(&b, collectTarget(t, dir, patterns))
+	return b.String()
+}
+
+func impactOf(t *testing.T, dir, root string, patterns ...string) (string, error) {
+	t.Helper()
+	var b bytes.Buffer
+	err := Impact(&b, collectTarget(t, dir, patterns), root)
+	return b.String(), err
+}
+
+// rootOrder reads the direct-root column out of a rendered table, so ordering
+// is asserted on what the table shows rather than on the slice behind it.
+func rootOrder(out string) []string {
+	lines := strings.Split(out, "\n")
+	var order []string
+	for i, l := range lines {
+		if !strings.Contains(l, "DIRECT ROOT") || !strings.Contains(l, "LOST") {
+			continue
+		}
+		for _, row := range lines[i+1:] {
+			if strings.TrimSpace(row) == "" {
+				break
+			}
+			order = append(order, strings.Fields(row)[0])
+		}
+	}
+	return order
+}
+
+// TestSurfaceOrdersByLostThenFullThenPath is §6.2's default ordering:
+//
+//  1. LOST descending
+//  2. FULL descending
+//  3. root path ascending
+//
+// Three fixtures, one per key, because a table sorted by the wrong key alone
+// still comes out right on a fixture where the keys agree.
+//
+// Measured on the fixtures at the commit that added this test:
+// edgeremoval has LOST 1 for corp.example/b and 0 for corp.example/a, so key 1
+// alone decides and it inverts the alphabetical order - which is what makes it
+// a test of key 1 rather than of key 3. partialmodule has FULL 2 for
+// corp.example/a and 1 for corp.example/b with LOST 3 and 2, so keys 1 and 2
+// agree there. sharedmodule ties on both LOST (2, 2) and FULL (1, 1), leaving
+// key 3 as the only one that can decide.
+func TestSurfaceOrdersByLostThenFullThenPath(t *testing.T) {
+	for _, tc := range []struct {
+		dir, pattern string
+		want         []string
+		why          string
+	}{
+		{"edgeremoval", "./cmd/app",
+			[]string{"corp.example/b", "corp.example/a"},
+			"LOST descending, against alphabetical order"},
+		{"partialmodule", "./cmd/app",
+			[]string{"corp.example/a", "corp.example/b"},
+			"LOST descending"},
+		{"sharedmodule", "./cmd/app",
+			[]string{"corp.example/a", "corp.example/b"},
+			"root path ascending, both other keys tied"},
+	} {
+		t.Run(tc.dir, func(t *testing.T) {
+			out := surfaceOf(t, tc.dir, tc.pattern)
+			got := rootOrder(out)
+			if len(got) != len(tc.want) {
+				t.Fatalf("%d rows, want %d (%s):\n%s", len(got), len(tc.want), tc.why, out)
+			}
+			for i := range got {
+				if got[i] != tc.want[i] {
+					t.Fatalf("row order %v, want %v (%s, §6.2):\n%s", got, tc.want, tc.why, out)
+				}
+			}
+		})
+	}
+}
+
+// TestRootSurvivingItsOwnRemovalIsReportedNotAnError is §3.3: "After edge
+// removal, X may still be reachable through another root. This is a correct
+// and informative result, not an error condition. It must be reported
+// explicitly."
+//
+// testdata/edgeremoval's corp.example/a is the shape §7.1 exists for as well:
+// LOST 0, which is the correct answer to "what happens if I cut the direct
+// import today" and is easily misread as "this dependency is free". It is not
+// free; it is currently paid for by corp.example/b.
+func TestRootSurvivingItsOwnRemovalIsReportedNotAnError(t *testing.T) {
+	out, err := impactOf(t, "edgeremoval", "corp.example/a", "./cmd/app")
+	if err != nil {
+		t.Fatalf("a root surviving its own removal must not be an error (§3.3): %v", err)
+	}
+	for _, want := range []string{
+		"Root module still reachable",
+		"yes",
+		"Still reachable through",
+		"corp.example/b",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("§3.3 requires this reported explicitly; %q missing:\n%s", want, out)
+		}
+	}
+	// §7.1's partition, on the screen that shows the LOST 0.
+	for _, want := range []string{"Packages lost", "Reachable packages", "Retained"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("§7.1: LOST 0 shown without its partition; %q missing:\n%s", want, out)
+		}
+	}
+}
+
+// TestEmptySurfaceIsStatedNotImplied is principle 22's "checked, and there was
+// nothing" for the case where the ranking has no rows at all.
+//
+// twotargets reaches no external package, so a reader seeing a blank where a
+// table would be cannot tell an empty result from a renderer that failed.
+func TestEmptySurfaceIsStatedNotImplied(t *testing.T) {
+	out := surfaceOf(t, "twotargets", "./cmd/alpha")
+	for _, want := range []string{
+		"Direct roots",
+		"none",
+		"no external package at all",
+		"Checked, and there was nothing",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("an empty ranking must be stated; %q missing:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "DIRECT ROOT") {
+		t.Errorf("a table header with no rows under it:\n%s", out)
+	}
+}
+
+// TestOwnerlessTargetStillRanksWhatItCanAndSaysWhatItCannot is §4.8's Rules:
+// "when it is false, `surface` still runs, still ranks the roots it can
+// attribute, and states on the same screen how much surface it could not".
+//
+// testdata/ownerless supplies the state: attribution incomplete, two ownerless
+// packages behind example.com/ol/tools, and zero direct roots - so the "roots
+// it can attribute" is the empty set, and the empty ranking must not read like
+// the empty ranking of a target with no surface at all.
+func TestOwnerlessTargetStillRanksWhatItCanAndSaysWhatItCannot(t *testing.T) {
+	out := surfaceOf(t, "ownerless/app", "./cmd/app")
+	for _, want := range []string{
+		"INCOMPLETE",
+		"Unresolved local boundaries",
+		"example.com/ol/tools",
+		"Ownerless external packages",
+		"Resolve ownership in .depmag.json",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("§4.8 requires this on the same screen; %q missing:\n%s", want, out)
+		}
+	}
+	// The two empty-ranking messages must be distinguishable: this target HAS
+	// external surface, it simply has no root that owns any of it.
+	if strings.Contains(out, "no external package at all") {
+		t.Errorf("ownerless surface reported as no surface at all (§4.8):\n%s", out)
+	}
+	// §4.8's Rules again: the identity is not asserted, and the report says
+	// which clause refused.
+	if !strings.Contains(out, "attribution is incomplete") {
+		t.Errorf("the §3.4 identity guard does not name the refusing clause (§4.8):\n%s", out)
+	}
+}
+
+// TestImpactRedirectsAReachableNonRoot is §6.3: "`impact` accepts direct roots
+// only", and for a reachable module that is not one it prints the redirect.
+// "Overloading indirect subjects into `impact` would conflate two different
+// questions."
+//
+// testdata/edgeremoval's corp.example/c is reachable through corp.example/b
+// and is a direct root of nothing.
+func TestImpactRedirectsAReachableNonRoot(t *testing.T) {
+	out, err := impactOf(t, "edgeremoval", "corp.example/c", "./cmd/app")
+	if err == nil {
+		t.Fatalf("impact answered for a non-root subject:\n%s", out)
+	}
+	if out != "" {
+		t.Errorf("a redirected subject must not also print a result:\n%s", out)
+	}
+	for _, want := range []string{
+		"is reachable but is not a direct root",
+		"depmag who ./cmd/app corp.example/c",
+	} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("§6.3's redirect is missing %q: %v", want, err)
+		}
+	}
+}
+
+// TestImpactSaysWhenTheSubjectIsNotReachableAtAll keeps the redirect from
+// becoming the answer to every unknown string. A subject the target does not
+// reach is a different fact from one it reaches indirectly, and pointing the
+// user at `who` for it would send them to a command that cannot answer either.
+func TestImpactSaysWhenTheSubjectIsNotReachableAtAll(t *testing.T) {
+	_, err := impactOf(t, "edgeremoval", "example.com/absent", "./cmd/app")
+	if err == nil {
+		t.Fatal("impact answered for a subject the target does not reach")
+	}
+	if !strings.Contains(err.Error(), "not reachable") {
+		t.Errorf("the diagnostic does not say the subject is unreachable: %v", err)
+	}
+	if strings.Contains(err.Error(), "depmag who") {
+		t.Errorf("an unreachable subject must not be redirected to `who`: %v", err)
+	}
+}
+
+// TestModuleAccountingKeepsBothQuantities is §3.5: "Two distinct module
+// quantities must both be reported. Collapsing them loses information."
+//
+// testdata/partialmodule is §11.3's fixture and is built so the two differ:
+// measured at the commit that added this test, impact(corp.example/a) has 3
+// affected modules and 2 fully removed. A screen showing one number would
+// satisfy a test written against a fixture where they agree.
+func TestModuleAccountingKeepsBothQuantities(t *testing.T) {
+	out, err := impactOf(t, "partialmodule", "corp.example/a", "./cmd/app")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Affected modules", "Modules fully removed"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("§3.5 requires both quantities; %q missing:\n%s", want, out)
+		}
+	}
+	if !hasFigure(out, "Affected modules", 3) {
+		t.Errorf("want 3 affected modules:\n%s", out)
+	}
+	if !hasFigure(out, "Modules fully removed", 2) {
+		t.Errorf("want 2 fully removed modules:\n%s", out)
+	}
+	// §3.5's terminology: "unique modules" is not a metric name here, and
+	// "unique"/"sole-owned" is reserved for ownership cardinality 1.
+	if strings.Contains(out, "unique module") {
+		t.Errorf("§3.5 forbids 'unique modules' as a metric name:\n%s", out)
+	}
+	// Per-module BEFORE/AFTER, which is what makes "affected but not fully
+	// removed" readable rather than merely counted.
+	if !strings.Contains(out, "BEFORE") || !strings.Contains(out, "FULLY REMOVED") {
+		t.Errorf("the per-module accounting is not shown:\n%s", out)
+	}
+}
+
+func hasFigure(out, label string, want int) bool {
+	for _, l := range strings.Split(out, "\n") {
+		if !strings.Contains(l, label) {
+			continue
+		}
+		f := strings.Fields(l)
+		if len(f) > 0 && f[len(f)-1] == strconv.Itoa(want) {
+			return true
+		}
+	}
+	return false
+}
+
+// TestStdlibContributesToNoThirdPartyMetric is §5.1: standard-library packages
+// "are excluded from all third-party metrics", and "An optional summary line
+// may report the count".
+//
+// testdata/twotargets reaches 61 standard packages and no external package at
+// all, so a surface count that admitted stdlib could not read zero.
+func TestStdlibContributesToNoThirdPartyMetric(t *testing.T) {
+	res := collectTarget(t, "twotargets", []string{"./cmd/alpha"})
+	if res.Counts.StandardPackages == 0 {
+		t.Fatal("fixture drifted: the target reaches no standard package, so this measures nothing")
+	}
+	var b bytes.Buffer
+	Surface(&b, res)
+	out := b.String()
+
+	if res.TargetIdentity().DistinctExternalPackages != 0 {
+		t.Fatalf("fixture drifted: %d external packages, want 0",
+			res.TargetIdentity().DistinctExternalPackages)
+	}
+	if !hasFigure(out, "external packages:", 0) {
+		t.Errorf("stdlib leaked into the external package count (§5.1):\n%s", out)
+	}
+	if !hasFigure(out, "external modules:", 0) {
+		t.Errorf("stdlib leaked into the external module count (§5.1):\n%s", out)
+	}
+	// The permitted line, and the disclaimer that keeps it from being read as
+	// a fourth surface figure.
+	if !strings.Contains(out, "stdlib packages reachable") {
+		t.Errorf("§5.1's optional count line is missing:\n%s", out)
+	}
+	if !strings.Contains(out, "in no third-party metric") {
+		t.Errorf("the stdlib line does not say it is excluded (§5.1):\n%s", out)
+	}
+}

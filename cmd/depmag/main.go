@@ -2,9 +2,10 @@
 // target: which direct dependency owns it, what is shared, and what would
 // disappear if the target stopped importing it.
 //
-// This build collects the target-scoped package graph. Ownership, direct roots
-// and impact are later milestones, so the summary deliberately reports only
-// what collection can establish.
+// The grammar is §6.1's, subcommands only: "Positional-only forms are not
+// mixed with subcommand forms". The bare `depmag TARGET...` form earlier
+// builds accepted is gone with this one, and so is the `--json` collection
+// dump it printed - machine-readable output is §13.1 step 16.
 //
 // See spec/depmag_spec.md.
 package main
@@ -15,6 +16,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 
 	"github.com/lucaf/depmag/internal/buildctx"
 	"github.com/lucaf/depmag/internal/collect"
@@ -30,14 +32,62 @@ const (
 
 func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
 
+// commands is §6.1's grammar as data, so the dispatcher cannot answer a
+// command the grammar does not declare, and cannot refuse one it does.
+//
+// `who` is here with the other two deliberately. §6.1 declares three
+// subcommands; making `who` an unknown subcommand would make the specification's
+// own grammar a lie about the binary that implements it. What it does instead
+// is validate its invocation, resolve the target and the build context, and
+// then report that this build produces no `who` result - see whoNotBuilt.
+var commands = map[string]struct {
+	args  []string // positional parameter names, §6.1's spelling
+	short string
+}{
+	"surface": {[]string{"TARGET"}, "rank direct roots by marginal package surface (§6.2)"},
+	"impact":  {[]string{"TARGET", "DIRECT_ROOT"}, "marginal effect of dropping one direct root (§6.3)"},
+	"who":     {[]string{"TARGET", "MODULE_OR_PACKAGE"}, "trace an indirect subject back to its direct roots (§6.4)"},
+}
+
+func usage(w io.Writer) {
+	fmt.Fprintln(w, "usage: depmag <command> [flags] ARGS")
+	fmt.Fprintln(w, "\ncommands:")
+	for _, name := range []string{"surface", "impact", "who"} {
+		c := commands[name]
+		fmt.Fprintf(w, "  depmag %-7s %-26s %s\n", name, strings.Join(c.args, " "), c.short)
+	}
+	fmt.Fprintln(w, "\nFlags follow the command. Run `depmag <command> -h` for them.")
+}
+
 func run(args []string, stdout, stderr io.Writer) int {
+	if len(args) == 0 {
+		usage(stderr)
+		return exitError
+	}
+	name := args[0]
+	spec, known := commands[name]
+	if !known {
+		if strings.HasPrefix(name, "-") {
+			fmt.Fprintf(stderr, "depmag: %q is a flag, not a command; flags follow the command\n", name)
+		} else {
+			fmt.Fprintf(stderr, "depmag: unknown command %q\n", name)
+		}
+		usage(stderr)
+		return exitError
+	}
+
 	var (
 		f             buildctx.Flags
 		asJSON        bool
 		allowDownload bool
 		configPath    string
+		// who's own flags (§6.1). Registered so a grammatical `who`
+		// invocation is not refused as an unknown flag, which would be a
+		// rejected invocation - the thing whoNotBuilt exists to be
+		// distinguishable from. Nothing reads them in this build.
+		asModule, asPackage, perPackage, allPaths bool
 	)
-	fs := flag.NewFlagSet("depmag", flag.ContinueOnError)
+	fs := flag.NewFlagSet("depmag "+name, flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.StringVar(&f.GOOS, "goos", "", "GOOS for the analysis context")
 	fs.StringVar(&f.GOARCH, "goarch", "", "GOARCH for the analysis context")
@@ -45,18 +95,51 @@ func run(args []string, stdout, stderr io.Writer) int {
 	fs.StringVar(&f.CGO, "cgo", "", "CGO_ENABLED (0 or 1)")
 	fs.StringVar(&f.Tests, "tests", "", "exclude | include | only")
 	fs.StringVar(&configPath, "config", "", "ownership configuration file")
-	fs.BoolVar(&asJSON, "json", false, "emit the full structured result")
+	fs.BoolVar(&asJSON, "json", false, "machine-readable output (§13.1 step 16; not built)")
 	fs.BoolVar(&allowDownload, "allow-download", false,
 		"permit module and toolchain downloads; the default path performs no network access")
+	if name == "who" {
+		fs.BoolVar(&asModule, "module", false, "resolve the subject as a module path")
+		fs.BoolVar(&asPackage, "package", false, "resolve the subject as a package path")
+		fs.BoolVar(&perPackage, "packages", false, "per-package detail for a module subject")
+		fs.BoolVar(&allPaths, "all-paths", false, "every path per owner instead of one shortest")
+	}
 	fs.Usage = func() {
-		fmt.Fprintf(stderr, "usage: depmag [flags] TARGET...\n\nflags:\n")
+		fmt.Fprintf(stderr, "usage: depmag %s [flags] %s\n\nflags:\n", name, strings.Join(spec.args, " "))
 		fs.PrintDefaults()
 	}
-	if err := fs.Parse(args); err != nil {
+	if err := fs.Parse(args[1:]); err != nil {
 		return exitError
 	}
-	if fs.NArg() == 0 {
+
+	// Go's flag package stops at the first non-flag argument, so a flag typed
+	// after the positional arguments silently becomes one of them and would
+	// otherwise surface as a confusing arity error. Named for what it is.
+	for _, a := range fs.Args() {
+		if strings.HasPrefix(a, "-") {
+			fmt.Fprintf(stderr, "depmag: %q looks like a flag but follows the arguments; "+
+				"flags must precede %s\n", a, strings.Join(spec.args, " "))
+			return exitError
+		}
+	}
+	if fs.NArg() != len(spec.args) {
+		fmt.Fprintf(stderr, "depmag: %s takes exactly %d argument(s), %s; got %d\n",
+			name, len(spec.args), strings.Join(spec.args, " "), fs.NArg())
 		fs.Usage()
+		return exitError
+	}
+
+	// §6.1 declares --json on every command, so it is accepted by the parser
+	// and refused here by name. Reporting it as an unknown flag would make the
+	// grammar a lie; producing today's collection dump instead would publish a
+	// document that does not answer the command's question as a de facto
+	// interface, which step 16 would then have to break.
+	if asJSON {
+		fmt.Fprintln(stderr, "depmag: --json is not available in this build.")
+		fmt.Fprintln(stderr, "\nMachine-readable output is §13.1 step 16 and is not implemented yet.")
+		fmt.Fprintln(stderr, "The flag is part of the §6.1 grammar, which is why it is refused by")
+		fmt.Fprintln(stderr, "name here rather than reported as unknown. Human-readable output is")
+		fmt.Fprintln(stderr, "what this build produces; re-run without --json.")
 		return exitError
 	}
 
@@ -66,8 +149,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return exitError
 	}
 
+	// One TARGET pattern, not one package (ADR-0003): §6.1's grammar takes a
+	// single TARGET and collect.Options.Patterns stays a slice because one
+	// pattern still resolves to many packages.
 	res, err := collect.Collect(collect.Options{
-		Dir: dir, Patterns: fs.Args(), Flags: f,
+		Dir: dir, Patterns: []string{fs.Arg(0)}, Flags: f,
 		Config: configPath, AllowDownload: allowDownload,
 	})
 	if err != nil {
@@ -79,14 +165,44 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return exitError
 	}
 
-	if asJSON {
-		if err := report.JSON(stdout, res); err != nil {
+	switch name {
+	case "surface":
+		report.Surface(stdout, res)
+		return exitOK
+	case "impact":
+		if err := report.Impact(stdout, res, fs.Arg(1)); err != nil {
 			fmt.Fprintln(stderr, "depmag:", err)
 			return exitError
 		}
 		return exitOK
+	default:
+		whoNotBuilt(stderr, fs.Arg(0), fs.Arg(1))
+		return exitError
 	}
+}
 
-	report.Summary(stdout, res)
-	return exitOK
+// whoNotBuilt says that this build produces no `who` result, in terms a reader
+// cannot mistake for a rejected invocation.
+//
+// The two share exit code 2 - §6.1 has no third code, and inventing one would
+// be a verdict - so the difference has to be carried by the words. The
+// invocation was accepted: the grammar matched, the arity matched, the target
+// resolved and the build context resolved. What is missing is the capability.
+//
+// Why nothing partial is printed instead: §6.4 requires that "Every `who`
+// result states [the removal condition] explicitly", and removal-condition
+// reporting is §13.1 step 12, with subject auto-detection step 11. A partial
+// `who` result - owners without the condition - would violate §6.4. A `who`
+// that produces no result does not violate it, so producing none is the only
+// conforming behaviour available to a build that stops at step 10.
+func whoNotBuilt(w io.Writer, target, subject string) {
+	fmt.Fprintln(w, "depmag: `who` is not built in this build. This is a missing capability,")
+	fmt.Fprintln(w, "not a rejected invocation: your command line was accepted, and the target")
+	fmt.Fprintln(w, "and build context resolved successfully.")
+	fmt.Fprintf(w, "\n  target:  %s\n  subject: %s\n", target, subject)
+	fmt.Fprintln(w, "\n§6.4 requires every `who` result to state its removal condition explicitly.")
+	fmt.Fprintln(w, "Subject auto-detection is §13.1 step 11 and removal-condition reporting is")
+	fmt.Fprintln(w, "step 12; neither is implemented, and a partial `who` result would violate")
+	fmt.Fprintln(w, "§6.4. So this build produces none rather than a misleading one.")
+	fmt.Fprintln(w, "\n`depmag surface` and `depmag impact` are built and answer today.")
 }
