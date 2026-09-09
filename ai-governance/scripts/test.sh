@@ -98,6 +98,11 @@ for role in $CANON_ROLES; do
         echo "FAIL: Claude adapter does not reference canonical role $role" >&2
         exit 1
     }
+    canon=$ROOT/ai-governance/roles/$role.md
+    grep -F "A claim stated as measured must name what was run" "$canon" >/dev/null || {
+        echo "FAIL: canonical role $role does not carry the measured-claim rule (D11)" >&2
+        exit 1
+    }
 done
 for workflow in $CANON_WORKFLOWS; do
     adapter=$ROOT/.claude/skills/$workflow/SKILL.md
