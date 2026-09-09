@@ -298,14 +298,27 @@ func TestOverlapIsStatedWhereverReachOrSharedIsShown(t *testing.T) {
 // builds owners(p) from the R_X sets alone, so p ∈ R_X implies X ∈ owners(p),
 // and it files p under viaLocal exactly when no module other than X owns p -
 // so p ∈ S_X^local implies owners(p) = {X}, hence p ∉ R_Y and p ∉ S_Y^local
-// for every Y ≠ X. That is what the split table's sentence stands on. The
-// fixture matrix contains exactly ONE VIA-LOCAL package in total
-// (mixedreading/app ./cmd/app, corp.example/p under corp.example/a, measured
-// at 28b14e5), so no target has two roots with a non-empty S_X^local and the
-// VIA-LOCAL loop below never compares two non-empty sets. It cannot fail on
-// the shipped fixtures. It is kept as a live guard for a future fixture that
-// would violate the claim, and it is thin today; building a fixture that would
-// thicken it was out of scope for this step.
+// for every Y ≠ X. That is what the split table's sentence stands on.
+//
+// Correction: this comment said the fixture matrix contains exactly ONE
+// VIA-LOCAL package in total. ONE is the figure scoped to the 6 MULTI-ROOT
+// screens - the only ones the loop below walks. As a whole-matrix count it is
+// wrong, because that scoping silently excludes single-root localboundary.
+// Re-measured at c98835d by a throwaway test walking screens(t) over all 29
+// `surface` screens and their 20 direct roots, the matrix holds TWO VIA-LOCAL
+// packages, one in each of two fixtures:
+//
+//	surface localboundary/app ./cmd/app  1 root, corp.example/e
+//	surface mixedreading/app ./cmd/app   2 roots, corp.example/p under
+//	                                     root corp.example/a
+//
+// Both counts agree on what this loop needs, which is the load-bearing part:
+// no target has two roots EACH with a non-empty S_X^local - localboundary has
+// a single root, and only one of mixedreading's two roots carries VIA-LOCAL -
+// so the VIA-LOCAL loop below never compares two non-empty sets. It cannot
+// fail on the shipped fixtures. It is kept as a live guard for a future
+// fixture that would violate the claim, and it is thin today; building a
+// fixture that would thicken it was out of scope for this step.
 //
 // What the arm CAN assert without a new fixture is that it is not walking an
 // empty family - that VIA-LOCAL exists somewhere in the matrix at all. That
@@ -362,7 +375,9 @@ func TestDisjointnessClaimMatchesTheSets(t *testing.T) {
 	}
 	// The floor described above: not pairwise disjointness, only that the
 	// VIA-LOCAL family is non-empty on a multi-root screen, so the arm is
-	// walking something. It was 1 package at 28b14e5.
+	// walking something. Scoped to the multi-root screens this loop walks it
+	// was 1 package at 28b14e5 and is still 1 at c98835d; the whole matrix
+	// holds 2, for the reason given above the test.
 	if localSeen == 0 {
 		t.Error("no VIA-LOCAL package on any multi-root screen, so the VIA-LOCAL arm " +
 			"walked an empty family and the split table's disjointness sentence rests " +
@@ -420,18 +435,30 @@ func TestReachGlossSaysWhatRuleOneMakesItMean(t *testing.T) {
 				"through to y and z; a gloss that halts at first-party code says 1 here",
 		},
 	}
-	// The pair is the whole point: if both targets ever print the same REACH,
-	// the second stops distinguishing rule 1 from a gloss that halts at any
-	// first-party package, and this test is back to measuring one reading.
+	// The pair is the whole point: if the two targets stop being expected to
+	// differ, the second stops distinguishing rule 1 from a gloss that halts
+	// at any first-party package, and this test is back to measuring one
+	// reading. This guard reads the table's own constants, so it can only
+	// fire if an editor equalizes them; it is the per-case `got != c.reach`
+	// check below that holds the fixtures to those constants.
 	if cases[0].reach == cases[1].reach {
-		t.Fatal("the two targets no longer print different REACH figures, so they no " +
-			"longer separate rule 1 from Alternative C")
+		t.Fatal("the two targets are no longer expected to print different REACH " +
+			"figures, so they no longer separate rule 1 from Alternative C")
 	}
 
 	want := flatten(strings.Join(reachGloss, " "))
 	// Alternative C "needs no reference to F0 at all" (ADR-0004). Rule 1 is
 	// defined by that reference, so a gloss that has dropped it cannot be
 	// stating rule 1, whatever else it says.
+	//
+	// The limit of that: this guard is lexical in both directions and cannot
+	// decide whether an English sentence is true. Measured by the round-3 code
+	// review at c98835d - a semantically identical gloss written with
+	// "first-party set" instead of "closure" FAILS it, and a false Alternative
+	// C restatement that happens to contain the word "closure" PASSES it. What
+	// it does assert is narrow and accurate: the word the distinction is
+	// carried by has not been dropped. The REACH figures asserted below are
+	// what actually hold the two readings apart.
 	if !strings.Contains(want, "closure") {
 		t.Errorf("the gloss no longer names the first-party closure, so it cannot "+
 			"distinguish rule 1 from stopping at first-party code generally: %q", want)

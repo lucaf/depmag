@@ -351,7 +351,7 @@ over all of them:
 | `TestScopeCarriesModfileAndOverlayIdentity` | §7.6's `-modfile`/`-overlay` clause, which no fixture supplies |
 | `TestLocalBucketIsVisibleBesideTheCountsItIsExcludedFrom` | §4.4, both the list and the "not counted above" clause, on `surface` AND `impact` |
 | `TestRetainedIsRelabelledOverAnUnresolvedBoundary` | §4.8's exclusivity claim, with a positive arm so the negative is not vacuous |
-| `TestDisjointnessClaimMatchesTheSets` | the printed disjointness sentence, measured against `L_X` and `S_X^local` |
+| `TestDisjointnessClaimMatchesTheSets` | the printed disjointness sentence, against `L_X` and `S_X^local`. Measured for `L_X`; for `S_X^local` the arm is a live guard and not a measurement — see the correction below |
 | `TestReachGlossSaysWhatRuleOneMakesItMean` | rule 1's gloss, on the two `reentry` targets that separate it from plain reachability (`./cmd/direct`, REACH 1) and from Alternative C (`./cmd/reentry`, REACH 3) |
 
 **Targeted tests** (`internal/report/commands_test.go`), each naming the
@@ -520,11 +520,26 @@ which is the binding mandate. **Reconciling the ADR's own text is the owner's,
 and `docs/decisions/` is read-only to an agent.** Recorded, not resolved.
 
 **§6.2's own legend in `spec/depmag_spec.md` carries the stale wording and is
-stale against §3.4 as ADR-0004 restated it.** The specification is read-only to
-an agent (`GOVERNANCE.md`), and the authority order puts an Accepted ADR above
-the spec's illustrative example, so the code follows the ADR. **This needs an
-owner-side normative update to §6.2 (and §7 wherever the column is glossed),
-and it is not something a candidate can make.**
+stale against §3.4 as ADR-0004 restated it.** This is spec against spec, not an
+Accepted ADR outranking the spec: §3.4's **normative** text says packages
+outside `F0` "are expanded normally whatever their class, first-party ones
+included", because "a first-party package outside `F0` is not part of the
+region the target controls (§2.4)" — which is rule 1 and agrees with the gloss
+the code prints — while §6.2's legend is a stale **illustrative example** in the
+same document. Normative text outranks an illustrative example, and ADR-0004
+confirms rule 1 rather than overriding the specification. The specification is
+read-only to an agent (`GOVERNANCE.md`), so the code follows the higher
+authority and the legend stands uncorrected. **This needs an owner-side
+normative update to §6.2 (and §7 wherever the column is glossed), and it is not
+something a candidate can make.**
+
+**Correction (round 3).** This paragraph and the matching comment in
+`internal/report/surface.go` previously said "the authority order puts an
+Accepted ADR above the spec's illustrative example". `GOVERNANCE.md` ranks
+`spec/depmag_spec.md` **first** and Accepted ADRs **second**, so that framing
+inverted the authority order — the same defect class commit `3110697` repaired
+in D11. The substantive justification was and is sound; only the framing was
+wrong, and it is restated above as spec-versus-spec.
 
 ### §4.4's bucket is on both screens
 
@@ -570,19 +585,55 @@ would make the "do not sum" half vacuous.
 
 **Correction: this paragraph said that test "measures both families … instead
 of trusting the proof", and for the VIA-LOCAL family that is not true.**
-Re-measured over the render matrix by a throwaway test: 6 multi-root `surface`
-screens, carrying **17** LOST packages between them and exactly **one**
-VIA-LOCAL package in total (`mixedreading/app ./cmd/app`, `corp.example/p`
-under root `corp.example/a`). No target has two roots each with a non-empty
-`S_X^local`, so that loop never compares two non-empty sets and cannot fail on
-the shipped fixtures. **The split table's VIA-LOCAL sentence rests on the proof
-above, not on a measurement.** The loop is kept as a live guard against a
-future fixture that would violate it, and the comments at
+Re-measured over the render matrix by a throwaway test, **scoped to the 6
+multi-root `surface` screens that loop walks**: they carry **17** LOST packages
+between them and **one** VIA-LOCAL package (`mixedreading/app ./cmd/app`,
+`corp.example/p` under root `corp.example/a`). No target has two roots each
+with a non-empty `S_X^local`, so that loop never compares two non-empty sets
+and cannot fail on the shipped fixtures. **The split table's VIA-LOCAL sentence
+rests on the proof above, not on a measurement.** The loop is kept as a live
+guard against a future fixture that would violate it, and the comments at
 `internal/report/surface.go` and on the test itself now say so in those terms.
 What the arm can assert without a new fixture, and now does, is the weaker
 floor that the VIA-LOCAL family is non-empty somewhere in the matrix — so it is
 walking something. Building a fixture with two `S_X^local`-bearing roots was
 out of scope for this repair round and is follow-up 11.
+
+**Second correction (round 3): the replacement above was itself written without
+its scope.** As first written, four records — this paragraph, follow-up 11,
+`internal/report/surface.go` and the comment on
+`TestDisjointnessClaimMatchesTheSets` — said the fixture matrix holds **one**
+VIA-LOCAL package **in total**. One is the figure scoped to the 6 multi-root
+screens; as a whole-matrix count it is wrong, because that scoping excludes
+single-root `localboundary`. Re-measured at `c98835d` by a throwaway test
+walking `screens(t)` over all **29** `surface` screens and their **20** direct
+roots (`go test -count=1 -run … -v ./internal/report/`), and independently by
+the round-3 code and semantic reviews over `renderTargets`:
+
+| screen | roots | VIA-LOCAL |
+| --- | --- | --- |
+| `surface localboundary/app ./cmd/app` | 1 | `corp.example/e` |
+| `surface mixedreading/app ./cmd/app` | 2 | `corp.example/p` (root `corp.example/a`) |
+
+**The matrix holds TWO VIA-LOCAL packages, in two fixtures.** The same commit
+already contradicted the "one" figure: `internal/report/render_test.go` records
+"2 split tables and 12 unsplit ones", and a table splits exactly when some root
+has a non-empty `S_X^local`.
+
+**The load-bearing conclusion is unchanged and still true.** No target has two
+roots *each* with a non-empty `S_X^local` — `localboundary` has one root, and
+only one of `mixedreading`'s two roots carries VIA-LOCAL — so the arm never
+compares two non-empty sets, and withdrawing the "measured" label was right.
+
+**Provenance.** The wrong number entered through the round-2 repair brief, not
+through the implementation: the round-2 code review stated it correctly ("6
+multi-root screens … the VIA-LOCAL family has 1 in total") and the brief
+paraphrased it into "measured across the matrix … 1 package in total", dropping
+the scope. This is the fourth "number written as measured is wrong" defect in
+this candidate and the third that arrived through a correction of that same
+class. Two of the four originated in briefs. The standing rule this leaves
+behind: **a count is written with the set it was taken over, or it is not
+written.**
 
 ### `impact` no longer tells the user reachable things are unreachable
 
@@ -706,12 +757,20 @@ renders `external packages: 2` against `external modules: 1`.
     simply not rendered. The trade-off is stated where the list is written and
     is accepted, not overlooked.
 11. **No fixture gives one target two roots each with a non-empty
-    `S_X^local`.** Measured over the render matrix: 6 multi-root `surface`
-    screens, 17 LOST packages between them, and exactly one VIA-LOCAL package
-    in total. `TestDisjointnessClaimMatchesTheSets`' VIA-LOCAL arm therefore
-    never compares two non-empty sets, and the split table's VIA-LOCAL
-    disjointness sentence rests on its proof. The fixture is the repair; a new
-    fixture was out of scope for this repair round.
+    `S_X^local`.** Measured at `c98835d` over the render matrix, with both
+    scopes stated: across the **whole matrix** — 29 `surface` screens, 20
+    direct roots — there are **two** VIA-LOCAL packages, `corp.example/e` on
+    single-root `localboundary/app ./cmd/app` and `corp.example/p` under root
+    `corp.example/a` on two-root `mixedreading/app ./cmd/app`; **scoped to the
+    6 multi-root screens** the arm actually walks there is **one**, plus 17
+    LOST packages. Those two fixtures are the entire VIA-LOCAL inventory, and
+    whoever builds the missing fixture starts from both of them.
+    `TestDisjointnessClaimMatchesTheSets`' VIA-LOCAL arm therefore never
+    compares two non-empty sets, and the split table's VIA-LOCAL disjointness
+    sentence rests on its proof. The fixture is the repair; a new fixture was
+    out of scope for this repair round. (An earlier wording of this item gave
+    the multi-root figure as a whole-matrix total; see *Second correction
+    (round 3)* above.)
 12. **ADR-0004 contradicts itself about the `REACH` gloss sentence.** See
     *ADR-0004's `REACH` gloss* above. Going to the owner as a question;
     `docs/decisions/` is read-only to an agent.
@@ -719,3 +778,27 @@ renders `external packages: 2` against `external modules: 1`.
     is unqualified and false on the split table this build renders.** See
     *§7.2 is unconditional on §6.2's table* above. Going to the owner as a
     normative question; `spec/` is read-only to an agent.
+14. **Durable records cite line numbers where they should cite content, and
+    two have already gone stale inside this candidate.** D15 cited
+    `internal/model/model.go:788` for the `json:"packages_reachable"` tag; the
+    same commit that wrote the citation moved the tag to line 801. It also
+    cited `internal/collect/collect.go:617-618` for an increment that has been
+    at line 619 at every commit on this branch. A line number is invalidated by
+    any edit above it, including one in the same commit, so a line citation in
+    a record that outlives its commit is fragile by construction. Both were
+    repaired in round 3 and D15's negative claim was re-anchored to content
+    (`git log -L`), but the rest of the records were **not** swept — that was
+    deliberately out of scope for this round. The repair is a convention:
+    quote the identifying text, or name the commit the line number was measured
+    at, whenever a record has to point into code.
+15. **`TestReachGlossSaysWhatRuleOneMakesItMean`'s `strings.Contains(want,
+    "closure")` guard is lexical in both directions and cannot decide English
+    truth.** Measured by the round-3 code review at `c98835d`: a semantically
+    identical gloss written with "first-party set" instead of "closure" fails
+    the guard, and a false Alternative C restatement that happens to contain
+    the word "closure" passes it. No string test can do better, and the
+    commit's own claim for the guard is correspondingly narrow — it asserts
+    only that the word carrying the distinction has not been dropped. The
+    REACH figures the same test asserts on `./cmd/direct` (1) and
+    `./cmd/reentry` (3) are what actually hold the two readings apart. Recorded
+    as a **residual risk**, not a defect; the limit is now stated at the guard.

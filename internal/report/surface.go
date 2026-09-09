@@ -265,13 +265,21 @@ func identityStatement(w io.Writer, id model.TargetIdentity) {
 // and diverge on the second. TestReachGlossSaysWhatRuleOneMakesItMean asserts
 // both rows.
 //
-// §6.2's illustrative legend in spec/depmag_spec.md:1399 reads "external
-// packages reachable from this root", the plain-reachability wording, and is
-// stale against §3.4 as ADR-0004 restated it. The
-// specification is read-only to an agent (GOVERNANCE.md), and the authority
-// order puts an Accepted ADR above an illustrative example, so the code
-// follows the ADR and MILESTONE-0009 records that §6.2's legend needs an
-// owner-side normative update.
+// §6.2's illustrative legend in spec/depmag_spec.md reads "external packages
+// reachable from this root", the plain-reachability wording, and is stale
+// against §3.4 as ADR-0004 restated it.
+//
+// That is spec against spec, not an ADR outranking the spec. §3.4's NORMATIVE
+// text says packages outside F0 "are expanded normally whatever their class,
+// first-party ones included", because "a first-party package outside F0 is not
+// part of the region the target controls (§2.4)" - which is rule 1, and which
+// agrees with this gloss. §6.2's legend is a stale illustrative example in the
+// same document. Normative text outranks an illustrative example, and the
+// Accepted ADR confirms rule 1 rather than overriding the specification:
+// GOVERNANCE.md ranks spec/depmag_spec.md first and Accepted ADRs second, so
+// the code follows the higher authority here, it does not step over it. The
+// specification is read-only to an agent (GOVERNANCE.md), so MILESTONE-0009
+// records that §6.2's legend needs an owner-side normative update.
 // Held as rendered lines rather than as one string because it has to fit two
 // different indents - a legend column on `surface` and a block on `impact` -
 // and a sentence reflowed by hand in two places is two sentences to keep in
@@ -427,10 +435,20 @@ func table(w io.Writer, r *collect.Result) {
 	// The VIA-LOCAL half of the sentence rests on that proof. It is not
 	// confirmed by measurement, and the earlier claim here that it was is
 	// withdrawn. TestDisjointnessClaimMatchesTheSets walks both families over
-	// the fixture matrix, but measured at 28b14e5 the matrix holds 6
-	// multi-root `surface` screens carrying 17 LOST packages between them and
-	// exactly ONE VIA-LOCAL package in total (mixedreading/app ./cmd/app,
-	// corp.example/p under root corp.example/a). No target has two roots with
+	// the fixture matrix. Scoped to the 6 multi-root `surface` screens that
+	// loop walks, they carry 17 LOST packages between them and ONE VIA-LOCAL
+	// package (mixedreading/app ./cmd/app, corp.example/p under root
+	// corp.example/a), measured at 28b14e5 and unchanged at c98835d.
+	//
+	// Correction: this comment previously gave that ONE as a whole-matrix
+	// total. It is not one. Re-measured at c98835d over all 29 `surface`
+	// screens and their 20 direct roots, the matrix holds TWO VIA-LOCAL
+	// packages, in two fixtures: corp.example/e on single-root
+	// localboundary/app ./cmd/app, and corp.example/p above. Single-root
+	// localboundary is excluded by the multi-root scoping and included by a
+	// whole-matrix count, and that is the whole of the difference.
+	//
+	// Neither count touches the conclusion: no target has two roots EACH with
 	// a non-empty S_X^local, so that loop never compares two non-empty sets
 	// and cannot fail on the shipped fixtures. It is a live guard against a
 	// future fixture that would violate the claim, and it is thin today.

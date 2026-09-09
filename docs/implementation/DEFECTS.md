@@ -921,8 +921,10 @@ that step would be silent scope creep, and the repair has a real choice in it
 fmt.Fprintf(w, "  %6d packages reachable\n", c.Packages)
 ```
 
-`c` is `Result.Counts`, and `internal/collect/collect.go:617-618` increments
-`Counts.Packages` once per entry appended to `Result.Packages`, so
+`c` is `Result.Counts`, and `internal/collect/collect.go` increments
+`Counts.Packages` once per entry appended to `Result.Packages` — the adjacent
+pair `res.Packages = append(res.Packages, *p)` / `res.Counts.Packages++`, lines
+618–619 at `c98835d` — so
 `Counts.Packages == len(Result.Packages)`: every package the collection
 carries. `internal/model/model.go:636-637` — text this candidate wrote, and
 re-measured there against `testdata/matchednotreachable` — says so in as many
@@ -932,20 +934,30 @@ words:
 > PROPER superset of `Reachable(T, G)`.
 
 So the label names `Reachable(T, G)` over a set the same repository states is
-strictly larger. `model.Counts`'s JSON tag carries the same word
-(`internal/model/model.go:788`, `json:"packages_reachable"`), so the defect is
-in the name of the fact and not only in one line of prose.
+strictly larger. `model.Counts`'s JSON tag carries the same word — the
+`Packages` field of `model.Counts` in `internal/model/model.go` is tagged
+`json:"packages_reachable"` (line 801 at `c98835d`) — so the defect is in the
+name of the fact and not only in one line of prose.
 
 This is the class R5 repaired one file away, where `impact`'s "Reachable
 packages" label was scoped to `R_X`. It was found while re-reading that repair.
 
-**Not this candidate's.** Verified: `git diff af4f92b 28b14e5 --
-internal/report/report.go` does change the file (30 insertions, 48 deletions —
-step 10 extracted `buildContext`, `configuration`, `classCounts` and
-`assertions`), but the line above appears in that diff only as unchanged
-context, and `git show af4f92b:internal/report/report.go` has it at line 29
-too. The candidate did write the `model.go` sentence that makes the
+**Not this candidate's.** Measured at `c98835d`, content-anchored rather than
+by line number: `git log -L 29,29:internal/report/report.go c98835d` attributes
+the `fmt.Fprintf` above to commit `fcbebad` ("Collect the target-scoped package
+graph"), which added it, and `git merge-base --is-ancestor fcbebad af4f92b`
+succeeds — so the line predates this candidate's base and has not been touched
+since. The candidate did write the `model.go` sentence that makes the
 mislabelling legible; it did not write the label.
+
+**Correction (round 3).** This paragraph previously argued the same point from
+`git diff af4f92b 28b14e5 -- internal/report/report.go`, saying the line
+"appears in that diff only as unchanged context". It does not appear in that
+diff at all: piping that diff to `grep "packages reachable"` exits 1, because
+the line falls outside every hunk's context window. The diff does change the
+file (step 10 extracted `buildContext`, `configuration`, `classCounts` and
+`assertions`); it simply says nothing either way about this line. The `git
+log -L` evidence above is both correct and stronger, and replaces it.
 
 **Severity: low, and currently unobservable.** Measured by
 `grep -rn 'Summary(' --include='*.go'` over the worktree: the only callers of
