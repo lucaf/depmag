@@ -538,18 +538,26 @@ written** - the check existed, was not run, and would have refuted it. Round
 reading it refutes the sentence.
 
 Rounds 3, 5 and 6 each also wrote sentences into files saying the §3.5
-question was open and the owner's to decide - "only the owner can write the
-answer into it", "the decision is still open", "not one §3.4 already
-settled" - and round 7 deleted all of them once the owner ruled that A2 had
-settled it. Those are **deliberately not counted**, and the earlier draft
-that counted round 6's alone was applying a standard it did not apply to the
-other two. They are one shared misreading of §3.5 against §3.4, running
-across three rounds and four review passes, none of which challenged it; what
-would have caught it is reading two sections together and noticing that
-§3.5's worked example names the quantity §3.4 restricts. That is a reasoning
-error about authority, not a measurement nobody took, and it is filed as
-**D13** where it belongs. Counting it here would make D11 the entry for every
-error of any kind, which is what makes an entry useless.
+question was open and the owner's to decide - "the decision is still open"
+(`45173b0`, removed at `41464a6`), "not one §3.4 already settled"
+(`4d9b87b`, removed at `41464a6`), and round 3's "only the owner can write
+the answer into it" (`f0f94c5`), which round 5 removed for the OPPOSITE
+reason, that naming "the answer" pre-judged toward "no", replacing it with a
+wording that then ran to round 7. An earlier draft of this paragraph said
+round 7 deleted all three; `git log -S` on each phrase refutes that, and the
+correction is recorded here rather than made silently.
+
+Those sentences are **deliberately not counted**, and the earlier draft that
+counted round 6's alone applied a standard it did not apply to the other two.
+The ground is the standard above, applied directly: when they were written,
+ADR-0004 - an **Accepted** ADR, authority rank 2, above any agent's reading of
+the spec - recorded the question as "deliberately not decided here". A
+sentence deferring to it was not wrong when written; it was superseded when
+the owner ruled that A2 had settled the matter and that the ADR note was
+itself the error. What the rounds did miss is the §3.4/§3.5 chain, and that
+is filed as **D13**, which is the entry for a specification defect and its
+misreading. Counting it here as well would make D11 the entry for every error
+of any kind, which is what makes an entry useless.
 
 **Three mechanisms, and only one of them is what instances 1-3 describe.**
 
@@ -593,7 +601,8 @@ was taken, and taken at the right time. What is missing is the predicate. A
 count is a claim about a set, and naming the set is part of stating the
 count.
 
-**A fourth occurrence, in the commit that filed the third.** `e95bb39`'s
+**A fourth occurrence, in the commit repairing the paragraph that defines
+this mechanism.** `e95bb39`'s
 message reported "measured in BOTH metrics, runes over 80 and bytes over 80 -
 neither record and none of the three Go files gains a line under either". The
 script behind it excluded headings, and the exclusion was not stated:
