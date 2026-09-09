@@ -856,3 +856,135 @@ func TestImpactModulesIsSorted(t *testing.T) {
 		}
 	}
 }
+
+// --- moduleImpacts' two scoping guards, forced by a hand-built Attribution --
+//
+// moduleImpacts (internal/reach/impact.go) is reachable with a
+// caller-supplied Attribution that Collect would never produce, and
+// model.ImpactResult's own assertions (Assert, AssertPartition,
+// AssertCountIdentity) do not catch it: they check ReachablePackages,
+// LostPackages, RetainedByRoot and RetainedViaLocal, never Modules. The two
+// tests below force a package into one root's R_X after computing the real
+// Attribution - the same technique
+// TestImpactIdentityAssertionFiresUnderTheMixedReading uses on a different
+// field - each pinning one of moduleImpacts' two guards against a shape only
+// a forged ImpactInput can reach.
+
+// forgedModuleScopeInput is shared by both tests below: F0 = {app},
+// app -> x, x in module moduleExt (External, the one direct root). A second
+// package, "ghost", is declared in ModuleOf/Ownership under the caller-given
+// module and class but is not an edge endpoint or a seed anywhere in Edges,
+// so no real reachability walk - before or after - ever reaches it. Each test
+// appends "ghost" to R_X by hand; it is never part of the real graph.
+func forgedModuleScopeInput(ghostModule model.ModuleID, ghostClass model.OwnershipClass) OwnerSetsInput {
+	return OwnerSetsInput{
+		F0: map[model.PackageID]bool{"app": true},
+		Edges: map[model.PackageID][]model.PackageID{
+			"app": {"x"},
+		},
+		ModuleOf: map[model.PackageID]model.ModuleID{
+			"app": moduleFP, "x": moduleExt, "ghost": ghostModule,
+		},
+		Ownership: map[model.ModuleID]model.OwnershipClass{
+			moduleFP: model.FirstParty, moduleExt: model.External, ghostModule: ghostClass,
+		},
+		Roots: []model.DirectRoot{
+			{Module: moduleExt, EntryEdges: []model.Edge{entry("app", "x")}},
+		},
+		Seeds: []model.PackageID{"app"},
+	}
+}
+
+// forceGhostIntoRX takes the real Attribution OwnerSets computes on `in` and
+// appends "ghost" to root's ReachablePackages (R_X) AND RetainedByRoot
+// (S_X^root), so the forged value still satisfies AssertPartition and
+// AssertCountIdentity - R_X = L_X ∪ S_X stays true because "ghost" lands in
+// both R_X and S_X, and the count identity stays true because both sides grow
+// by one. Impact's own per-root Assert() call therefore still passes; only
+// moduleImpacts, which is not asserted (impact.go says so explicitly), can
+// still disagree with the real graph.
+func forceGhostIntoRX(t *testing.T, in OwnerSetsInput, root model.ModuleID) model.Attribution {
+	t.Helper()
+	a := OwnerSets(in)
+	for i := range a.Roots {
+		if a.Roots[i].Module != root {
+			continue
+		}
+		a.Roots[i].ReachablePackages = append(a.Roots[i].ReachablePackages, "ghost")
+		a.Roots[i].RetainedByRoot = append(a.Roots[i].RetainedByRoot, "ghost")
+	}
+	return a
+}
+
+// TestModuleImpactsExcludesANonExternalPackageForcedIntoRX pins the
+// isExternal filter in moduleImpacts' scope loop
+// (`if !ok || !isExternal(p) { continue }`). "ghost" belongs to moduleLoc,
+// classified `local`, and IS present in ModuleOf (ok == true), so a scope
+// loop that checked only `ok` would admit it; §3.5 scopes Modules to
+// EXTERNAL modules only. This is a forged input Collect cannot produce:
+// R_X only ever holds external packages from frontierReach's own contract,
+// and no real reachability walk here ever visits "ghost" at all.
+func TestModuleImpactsExcludesANonExternalPackageForcedIntoRX(t *testing.T) {
+	in := forgedModuleScopeInput(moduleLoc, model.Local)
+	forged := forceGhostIntoRX(t, in, moduleExt)
+
+	got, _, err := Impact(impactInput(in, forged))
+	if err != nil {
+		t.Fatalf("Impact: %v", err)
+	}
+	x := impactRootOf(t, got, moduleExt)
+	for _, m := range x.Modules {
+		if m.Module == moduleLoc {
+			t.Fatalf("Modules contains a row for %s (%+v): moduleLoc is classified `local`, "+
+				"not external, and must never get a row even when forced into R_X",
+				moduleLoc, m)
+		}
+	}
+	if len(x.Modules) != 1 || x.Modules[0].Module != moduleExt {
+		t.Fatalf("Modules = %v, want exactly one row, for %s", x.Modules, moduleExt)
+	}
+}
+
+// TestModuleImpactsRequiresPackagesBeforeForFullyRemoved pins moduleImpacts'
+// `FullyRemoved: b > 0 && a == 0` clause. "ghost" belongs to moduleExt2,
+// genuinely External, so it passes the isExternal filter and scopes moduleExt2
+// in - but moduleExt2 has zero packages in `before` (moduleExternalCounts
+// never counts "ghost": it is not reachable from Seeds in the real graph at
+// all), so PackagesBefore == 0. `FullyRemoved: a == 0` alone would report a
+// module that never had anything as having lost everything. This is a forged
+// input Collect cannot produce: it violates R_X ⊆ before, which moduleImpacts'
+// own doc comment says this function does not itself check.
+func TestModuleImpactsRequiresPackagesBeforeForFullyRemoved(t *testing.T) {
+	in := forgedModuleScopeInput(moduleExt2, model.External)
+	forged := forceGhostIntoRX(t, in, moduleExt)
+
+	got, _, err := Impact(impactInput(in, forged))
+	if err != nil {
+		t.Fatalf("Impact: %v", err)
+	}
+	x := impactRootOf(t, got, moduleExt)
+	var ghostRow model.ModuleImpact
+	found := false
+	for _, m := range x.Modules {
+		if m.Module == moduleExt2 {
+			ghostRow, found = m, true
+		}
+	}
+	if !found {
+		t.Fatalf("Modules has no row for %s; the forced package should still scope it in "+
+			"(it is external and in R_X)", moduleExt2)
+	}
+	if ghostRow.PackagesBefore != 0 {
+		t.Fatalf("PackagesBefore(%s) = %d, want 0: \"ghost\" is not part of the real graph "+
+			"and no other package of %s is reachable", moduleExt2, ghostRow.PackagesBefore, moduleExt2)
+	}
+	if ghostRow.FullyRemoved {
+		t.Fatalf("FullyRemoved(%s) = true, want false: PackagesBefore is 0, so %s never had "+
+			"anything to lose; FullyRemoved must require PackagesBefore > 0, not merely "+
+			"PackagesAfter == 0", moduleExt2, moduleExt2)
+	}
+	if slices.Contains(x.FullyRemovedModules(), moduleExt2) {
+		t.Fatalf("FullyRemovedModules() contains %s, want it absent: it never had a package "+
+			"to lose", moduleExt2)
+	}
+}
