@@ -1396,7 +1396,8 @@ go.opentelemetry.io/otel                   24     22       2     6     5
 github.com/hashicorp/consul/api            19     18       1    17    17
 github.com/prometheus/client_golang        38      7      31     5     4
 
-  REACH   external packages reachable from this root  (= LOST + SHARED)
+  REACH   external packages this root reaches without re-entering the
+          first-party closure (§3.4)  (= LOST + SHARED)
   LOST    packages lost if this target's direct-import edges to the root are cut
   SHARED  packages that remain reachable through other roots
           (label valid only while attribution is complete and no root has

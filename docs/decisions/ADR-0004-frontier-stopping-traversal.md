@@ -474,8 +474,12 @@ prefer it; it is not this ADR's recommendation.
   reached by going back out through the project's own code is attributed to
   the root that actually crosses the frontier there. The number is smaller and
   the sentence explaining it is longer — *external packages this root reaches
-  without going back through your own code* — and that sentence has to appear
-  wherever the column is documented (§6.2, §7).
+  without re-entering the target's first-party closure* — and a gloss to that
+  effect has to appear wherever the column is documented (§6.2, §7). The exact
+  wording is not fixed here; see Specification impact. An earlier draft of this
+  bullet said "without going back through your own code", which is Alternative
+  C's criterion, not rule 1's: on `./cmd/reentry` the walk passes through the
+  first-party package `f`, which is outside `F0`, and `REACH` is 3.
 - Re-entry graphs are rare, so most users never see the difference and the
   longer explanation is paid on every screen for a case few hit.
 - Rules 1 and 2 make `R_X` depend on `F0`, so a future change to `F0`'s seeding
