@@ -1613,7 +1613,11 @@ SHARED  71
 
 Per-root `REACH` and `SHARED` sets overlap between roots. Summing them down a column produces a number larger than the distinct target surface. Every table that shows them states this.
 
-Only `LOST` sets are pairwise disjoint (§3.4).
+`LOST` sets are pairwise disjoint (§3.4), and so are the retained-via-local
+sets wherever the `SHARED` column splits (§4.8): `S_X^local` excludes every
+package any other root reaches, so a package in one root's via-local column
+appears in no other's. `REACH` and the retained-through-another-root column
+overlap, and are what the rule above is about.
 
 ### 7.3 No scores
 
