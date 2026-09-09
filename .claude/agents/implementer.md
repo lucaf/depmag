@@ -1,10 +1,10 @@
 ---
 name: implementer
 description: Implements an already-decided DepMag change after semantics and acceptance criteria are clear.
-model: sonnet
+model: opus
 effort: high
 permissionMode: acceptEdits
-maxTurns: 60
+maxTurns: 120
 skills:
   - verify
 ---
