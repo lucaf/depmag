@@ -409,7 +409,10 @@ for the seven measured since it was not, since those seven set that field to
 "read `status`", and is the reason this entry stays open with no fix
 proposed.
 
-### D11 — Claims written down as measured without anyone running the check: twice about `go list`'s behaviour, five times as a running tally, three times as a measurement taken before the edit that invalidated it, and three times under a criterion never stated
+### D11 — Claims written down as measured without anyone running the check:
+twice about `go list`'s behaviour, five times as a running tally, three
+times as a measurement taken before the edit that invalidated it, and four
+times under a criterion never stated
 
 A governance-suite defect rather than a product one, recorded here for the
 reason D4 and D10 give: this file is what "filed separately" is allowed to
@@ -549,12 +552,24 @@ correction is recorded here rather than made silently.
 
 Those sentences are **deliberately not counted**, and the earlier draft that
 counted round 6's alone applied a standard it did not apply to the other two.
-The ground is the standard above, applied directly: when they were written,
-ADR-0004 - an **Accepted** ADR, authority rank 2, above any agent's reading of
-the spec - recorded the question as "deliberately not decided here". A
-sentence deferring to it was not wrong when written; it was superseded when
-the owner ruled that A2 had settled the matter and that the ADR note was
-itself the error. What the rounds did miss is the §3.4/§3.5 chain, and that
+The ground is the standard above, applied directly. That standard asks
+whether a check existed that would have REFUTED the sentence, and when these
+were written none did: the rank-1 text was itself in conflict - §3.5's stale
+one-line definition against §3.4's restriction and §3.5's own worked example -
+and ADR-0004, Accepted, recorded the question as "deliberately not decided
+here". Reading the sections on disk yielded a contradiction, not a
+refutation, which is why three rounds and every review pass over them landed
+on the wrong side of it. The owner's ruling is what resolved the conflict, in
+rank-1's favour; that the ADR note is itself in error follows from the ruling
+and is this repository's derivation of it (O3's Repair 2), not something the
+ruling stated.
+
+(Stated carefully because an earlier draft of this paragraph put ADR-0004
+"above any agent's reading of the spec", which inverts `GOVERNANCE.md`'s
+order - the specification is rank 1 and Accepted ADRs rank 2, and a reading
+is how rank 1 gets applied rather than a rank of its own. Left standing, a
+later session could have read this record as licensing "the ADR outranks the
+spec", which is the D13 error restated.) What the rounds did miss is the §3.4/§3.5 chain, and that
 is filed as **D13**, which is the entry for a specification defect and its
 misreading. Counting it here as well would make D11 the entry for every error
 of any kind, which is what makes an entry useless.
