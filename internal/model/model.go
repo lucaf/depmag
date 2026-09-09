@@ -625,6 +625,26 @@ type TargetIdentity struct {
 	// package the collection happens to carry.
 	DistinctExternalPackages int
 
+	// DistinctExternalModules counts the modules those packages belong to:
+	//
+	//	|{ module(p) : p ∈ Reachable(T, G), p external }|
+	//
+	// §6.2's header reports "external modules" beside "external packages" and
+	// "direct roots", over exactly that set. It is stored here, beside the
+	// package count it is the module-level view of, rather than derived in a
+	// reporter from Result.Packages: those two sets are not guaranteed equal.
+	// Result.Packages is every package the collection carries, which under a
+	// test-aware load (§10.2) and on a target whose matched packages are not
+	// all reachable from one another (testdata/matchednotreachable) is a
+	// PROPER superset of Reachable(T, G). Recomputing it there would put a
+	// second, differently-scoped answer to one question in the output beside
+	// this one, which §8.1's "One source of truth per fact" forbids.
+	//
+	// Not itself part of §3.4's identity - the identity is stated on packages
+	// - but measured in the same pass over `before`, which is the only place
+	// the set it counts exists.
+	DistinctExternalModules int
+
 	// TotalLostPackages is Σ_X |L_X| over every direct root. Summing is sound
 	// because the per-root L sets are pairwise disjoint (§3.4, ADR-0004
 	// Proposition 1); it is a sum of sizes and not the size of a union.

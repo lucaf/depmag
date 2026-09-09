@@ -244,15 +244,24 @@ func Impact(in ImpactInput) ([]model.ImpactResult, model.TargetIdentity, error) 
 		results = append(results, r)
 	}
 
+	// One pass over `before` fills every target-level quantity. The module
+	// count is measured HERE, where `before` lives, rather than in a reporter
+	// over collect.Result.Packages: see TargetIdentity.DistinctExternalModules
+	// for why those two sets are not interchangeable.
+	externalModules := map[model.ModuleID]bool{}
 	for p := range before {
 		if !isExternal(p) {
 			continue
 		}
 		identity.DistinctExternalPackages++
+		// isExternal already established that p has a module and that its
+		// class is exactly model.External, so this lookup cannot miss.
+		externalModules[in.ModuleOf[p]] = true
 		if len(in.Attribution.Owners[p]) >= 2 {
 			identity.CoOwnedPackages++
 		}
 	}
+	identity.DistinctExternalModules = len(externalModules)
 
 	identity.AttributionIncomplete = !in.Attribution.Complete
 	identity.Checked = in.Attribution.Complete && len(identity.RootsRetainingViaLocal) == 0
