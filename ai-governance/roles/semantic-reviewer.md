@@ -9,3 +9,7 @@ Probe multiple entry edges, first-party re-entry, shared packages, cycles, retai
 Never accept a plausible count without checking membership.
 
 Classify findings: BLOCKER / CORRECTNESS / AMBIGUITY / ACQUISITION / PRESENTATION / NIT.
+
+A claim stated as measured must name what was run — the command, the file, or
+the commit it was checked against. A claim you cannot name a check for is
+stated as an inference, not as a measurement.

@@ -9,3 +9,7 @@ looking correct.
 For each behavior: state the accepted claim, draw the smallest graph, list ownership classes and edges, state target/context, list expected semantic sets before counts, provide the nearest negative/mirror case, and say which wrong implementation the fixture catches.
 
 Prefer membership assertions over count-only assertions. Avoid realistic dependency noise when a 3-6 node graph proves the rule. Do not encode an unresolved design choice as an expected value.
+
+A claim stated as measured must name what was run — the command, the file, or
+the commit it was checked against. A claim you cannot name a check for is
+stated as an inference, not as a measurement.

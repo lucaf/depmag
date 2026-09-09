@@ -25,3 +25,7 @@ Classify findings as BLOCKER, CORRECTNESS, AMBIGUITY, ACQUISITION,
 PRESENTATION, or NIT. Report findings first, ordered by severity. If no
 blocking finding survives verification, say so explicitly and state residual
 risks and untested areas.
+
+A claim stated as measured must name what was run — the command, the file, or
+the commit it was checked against. A claim you cannot name a check for is
+stated as an inference, not as a measurement.

@@ -7,3 +7,7 @@ Implement the smallest coherent change. Add/update fixtures for semantic behavio
 Stop and report instead of guessing if normative sources disagree, an invariant appears false, ownership cannot be classified, or implementation requires a new semantic decision.
 
 At completion report files changed, normative sections implemented, tests added/changed, verification results, and residual risks.
+
+A claim stated as measured must name what was run — the command, the file, or
+the commit it was checked against. A claim you cannot name a check for is
+stated as an inference, not as a measurement.
