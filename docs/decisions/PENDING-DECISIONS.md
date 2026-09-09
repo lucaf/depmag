@@ -113,9 +113,9 @@ undecided. This file's *Maintenance* rule is "1. write the resolution into
 step 1 cannot be done from a candidate, since `spec/` is refused to this
 role. (Repair 2 is refused separately and for a different reason: the
 acceptance gate rejects a candidate touching an ADR already Accepted on
-`main`.) So this
-entry sits in *Resolved* with step 1 outstanding, which is a departure from
-the file's own procedure and is flagged here rather than left to be noticed.
+`main`.) So this entry sits in *Resolved* with step 1 outstanding, which is a
+departure from the file's own procedure and is flagged here rather than left
+to be noticed.
 The stale §3.5 line is filed as a specification defect in
 `docs/implementation/DEFECTS.md` D13, per this file's *Not tracked here*
 rule.

@@ -409,7 +409,7 @@ for the seven measured since it was not, since those seven set that field to
 "read `status`", and is the reason this entry stays open with no fix
 proposed.
 
-### D11 — Claims written down as measured without anyone running the check: twice about `go list`'s behaviour, five times as a running tally, three times as a measurement taken before the edit that invalidated it, and twice under a threshold never stated
+### D11 — Claims written down as measured without anyone running the check: twice about `go list`'s behaviour, five times as a running tally, three times as a measurement taken before the edit that invalidated it, and three times under a criterion never stated
 
 A governance-suite defect rather than a product one, recorded here for the
 reason D4 and D10 give: this file is what "filed separately" is allowed to
@@ -521,23 +521,35 @@ the implementation commit was followed by **six** repair commits
 - **Round 5** (`45173b0`) introduced a 100-column comment line, which
   falsified its own commit message's claim that every over-length line
   remaining was pre-existing.
-- **Round 6** (`4d9b87b`) introduced one false sentence in a file and one
-  metric-less figure in its message. The sentence, in
-  `internal/collect/moduleimpact_test.go`: "§3.5's own text does not restrict
-  the class, so this is a reading step 9 chooses ... not one §3.4 already
-  settled" - which round 7 deleted as wrong, A2 having settled it (D13). An
-  earlier draft of this bullet said round 6 introduced no false claim in a
-  file, which applied a laxer standard than the round-4 bullet four lines
-  above applies to the same shape. The figure claimed that, against
-  `1ff8d27`, "each file adds none" of `model.go`, `impact.go` and
-  `impact_test.go` over-80-column comment lines.
-  Reviewed after the fact: true counting runes (0 to 0 for `impact.go`),
-  false counting bytes (3 to 5), and the message named no metric - see the
-  third mechanism below.
+- **Round 6** (`4d9b87b`) introduced a metric-less figure in its message:
+  against `1ff8d27`, "each file adds none" of `model.go`, `impact.go` and
+  `impact_test.go` over-80-column comment lines. Reviewed after the fact:
+  true counting runes (0 to 0 for `impact.go`), false counting bytes (3 to
+  5), and the message named no metric - see the third mechanism below.
 
 So the rate is not "every round", and stating it that way was this entry's
 own first draft getting the tally wrong again - corrected here before
 committing, by running the command above rather than counting from memory.
+
+**The standard this list applies, stated because two drafts applied two.**
+A claim counts here when it was **checkable and wrong at the time it was
+written** - the check existed, was not run, and would have refuted it. Round
+4's "§6.2 says nothing" sentence qualifies: §6.2's text was on disk, and
+reading it refutes the sentence.
+
+Rounds 3, 5 and 6 each also wrote sentences into files saying the §3.5
+question was open and the owner's to decide - "only the owner can write the
+answer into it", "the decision is still open", "not one §3.4 already
+settled" - and round 7 deleted all of them once the owner ruled that A2 had
+settled it. Those are **deliberately not counted**, and the earlier draft
+that counted round 6's alone was applying a standard it did not apply to the
+other two. They are one shared misreading of §3.5 against §3.4, running
+across three rounds and four review passes, none of which challenged it; what
+would have caught it is reading two sections together and noticing that
+§3.5's worked example names the quantity §3.4 restricts. That is a reasoning
+error about authority, not a measurement nobody took, and it is filed as
+**D13** where it belongs. Counting it here would make D11 the entry for every
+error of any kind, which is what makes an entry useless.
 
 **Three mechanisms, and only one of them is what instances 1-3 describe.**
 
@@ -580,6 +592,19 @@ This is not the ordering error and not an unmeasured claim: the measurement
 was taken, and taken at the right time. What is missing is the predicate. A
 count is a claim about a set, and naming the set is part of stating the
 count.
+
+**A fourth occurrence, in the commit that filed the third.** `e95bb39`'s
+message reported "measured in BOTH metrics, runes over 80 and bytes over 80 -
+neither record and none of the three Go files gains a line under either". The
+script behind it excluded headings, and the exclusion was not stated:
+`PENDING-DECISIONS.md` gains one runes-over-80 line in that commit, the
+deliberately widened O3 heading. Naming two metrics and omitting the third
+predicate is the same defect in a more careful disguise, and it was committed
+in the paragraph defining the mechanism. Commit messages cannot be rewritten;
+this paragraph is that one's correction. Its sibling error is recorded with
+it: the same message's "Not changed, and why" says a horizontal rule "stays
+as it is", and the diff adds it - a claim about the commit's own content,
+contradicted by the commit.
 
 The second is new relative to instances 1-3, and unlike them it names a fix
 rather than a standard. Here the method was right and was actually used - the
