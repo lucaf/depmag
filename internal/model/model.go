@@ -185,9 +185,13 @@ type RootAttribution struct {
 // REACH/LOST/SHARED partition, and no evaluation of §3.4's target-level
 // identity - nor step 9's module-level affected/fully-removed accounting,
 // which is one step further removed from what this type carries than step
-// 8's own figures are, but NOT built on step 8's L_X: it is an aggregation
-// over before/after package sets and over R_X (this type's own
-// ReachablePackages), "rather than definitions on L_X" (ADR-0004). Step 6
+// 8's own figures are, and it does not consume step 8's LostPackages slice:
+// it is an aggregation over before/after package sets and over R_X (this
+// type's own ReachablePackages). That is a fact about which values flow
+// where, not about what §3.5's figures mean - they ARE L_X grouped by
+// module, which is what makes them external-only (PENDING-DECISIONS O3).
+// ADR-0004's "rather than definitions on L_X" is not cited for it: that
+// phrase is the premise of the ADR note O3 records as wrong. Step 6
 // does compute post-removal reachability, because §3.4 defines S_X on it
 // and §4.8 defines the retention split on S_X - but it computes nothing
 // else from it.

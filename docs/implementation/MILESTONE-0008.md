@@ -227,7 +227,7 @@ redundancy explicitly rather than leaving it to be noticed.
 ADR-0004's A2, and step 9 implements that decision.** An earlier draft of
 this record treated it as an open question, following ADR-0004's own
 *Implementation notes*, whose last bullet calls it "deliberately not decided
-here". That bullet is wrong about its own ADR: A2, three appendices earlier,
+here". That bullet is wrong about its own ADR: A2, four appendices earlier,
 restricted `L_X` to external packages, and §3.5's figures are read off `L_X`.
 
 The chain is entirely inside the specification. §3.4 defines
@@ -253,11 +253,15 @@ become unreachable. Pinned by
 (`internal/collect/moduleimpact_test.go`), on the `reentry ./cmd/reentry`
 target already present in `impactTargets`.
 
-**Two stale texts remain, and only the owner can repair them:** §3.5's
-one-line definition, and ADR-0004's "deliberately not decided" bullet. Both
-are drafted as proposed blocks in `docs/decisions/PENDING-DECISIONS.md`'s O3
-entry, which now records the question as RESOLVED with the repairs pending
-application. `spec/` is refused to this role, and the acceptance gate
+**The disposition, and who set it.** This record reported the question as
+open through four review rounds. The owner ruled that A2 settles it and
+directed that the ruling be checked rather than taken; it was, and it holds.
+Two stale texts remain and only the owner can repair them: §3.5's one-line
+definition, and ADR-0004's "deliberately not decided" bullet. Both are
+drafted as proposed blocks in `docs/decisions/PENDING-DECISIONS.md`'s O3
+entry, which records the question DECIDED but not yet normative, with its
+*Maintenance* step 1 outstanding; the stale text itself is filed as
+`DEFECTS.md` D13. `spec/` is refused to this role, and the acceptance gate
 separately refuses a candidate touching an ADR already Accepted on `main`,
 so neither could be applied from here.
 

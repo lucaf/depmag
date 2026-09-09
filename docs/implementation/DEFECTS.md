@@ -318,42 +318,51 @@ work; the remaining three of the ten were rate limits, which fail loudly
 one's.
 
 Two things follow that the original entry got wrong in the author's favour.
-The failure is not rare: seven in twenty-one dispatches, in the only
-milestone for which anyone has counted. And it is not caught by reading
-`status`, because these seven set `status: completed` — the field the first
-instance's handling relied on.
-The repair applied on `main` was to raise the turn budgets and split the
-reviewer model quota (`8739bd6`, `91c79df`), which removes this milestone's
-*cause*. It does not make a truncated review distinguishable from a clean
-one, so the defect stands.
+The failure is not rare: seven in twenty-one dispatches, in what was then
+the only milestone for which anyone had counted - see *A second milestone,
+counted* below, which is the second and which this sentence predates. And it
+is not caught by reading `status`, because these seven set `status:
+completed` — the field the first instance's handling relied on. The repair
+applied on `main` was to raise the turn budgets and split the reviewer model
+quota (`8739bd6`, `91c79df`), which removes this milestone's *cause*. It
+does not make a truncated review distinguishable from a clean one, so the
+defect stands.
 
-**A second milestone, counted.** Step 9 (MILESTONE-0008) is the second
-milestone for which anyone has counted, and it is counted here from this
-session's own dispatch notifications rather than from a commit message.
-Seven reviewer and implementer dispatches: **four returned
-`status: completed` having stopped at the agent's turn cap**, their whole
+**A second milestone, counted - with a caveat that limits what it shows.**
+Step 9 (MILESTONE-0008) is the second milestone anyone has counted, and it is
+counted from this session's own dispatch notifications rather than from a
+commit message, so unlike `91c79df`'s figures nothing in the repository
+reproduces it. Counted at `db02dbf`; the session was still running, so these
+are lower bounds and a later reader should expect the true figures to be
+larger, not smaller.
+
+**Four turn-cap truncations returning `status: completed`**, each whole
 `result` field a fragment of a sentence mid-task - "All clean. Now let's grep
 the diff for 'unique'", "Now Presentation item 3", "Now let's add the
 remaining follow-up items (4, 5, 6)", "`make check` passes... Now stage by
-explicit path and commit" - and **three returned `status: failed` on HTTP
-429**, two on one model's quota and one on another's after the first was
-substituted for.
+explicit path and commit". **Six HTTP 429s returning `status: failed`**,
+across three distinct quotas (a per-model limit, a weekly limit, a session
+limit) and both reviewer models. No denominator is given: dispatches that
+returned usable work were not counted at the time, and a rate this entry
+cannot support is exactly what its own subject warns against.
 
-The split matters and is the same one this entry already draws. The three
-429s are the *first instance's* shape: loud, `status` distinguishes them, and
-each cost one re-dispatch. The four truncations are the *silent* shape, and
-they confirm the paragraph above on a second, independent milestone: `status`
-read `completed` every time. What caught all four was not a field but a
-habit - checking the working tree for uncommitted changes with no commit,
-which is a proxy available for an implementer and has no analogue for a
-reviewer, whose output is prose rather than a commit.
+**The caveat is the important half.** All four truncations were *implementer*
+dispatches. The silent case this entry is about is a *reviewer* returning
+`status: completed` with nothing usable, and this milestone does not exhibit
+one: every reviewer dispatch here either returned a substantive review or
+failed loudly with a 429. So the four confirm that turn-cap truncation still
+returns `completed` on a second milestone, and they do **not** independently
+confirm the reviewer-side case `91c79df` measured. What caught all four was
+not a field but a habit - checking the working tree for uncommitted changes
+with no commit - and that proxy exists precisely because an implementer's
+work leaves a trace on disk. A reviewer's does not, which is why the
+reviewer-side case remains the one with no check at all.
 
-One of the four is worth naming separately, because it is the near-inverse of
-the others: the agent stopped one step after committing while its report was
-still being written, so the tree was clean, the commit existed, and the
-`result` field said it was about to stage and commit. Reading the field would
-have said the work was unfinished; reading the tree said it was done. Neither
-alone was sufficient, and the two disagreed.
+One of the four inverts the others and is worth naming: the agent stopped one
+step *after* committing, while its report was still being written. Its
+`result` field said it was about to stage and commit; the tree said the
+commit existed and was clean. The field said unfinished, the disk said done,
+and neither alone was right.
 
 **Why the contract does not catch it.** `GOVERNANCE.md`'s *Reviews* section
 requires that every candidate "receives a fresh independent review at
@@ -400,7 +409,7 @@ for the seven measured since it was not, since those seven set that field to
 "read `status`", and is the reason this entry stays open with no fix
 proposed.
 
-### D11 — Claims written down as measured without anyone running the check: twice about `go list`'s behaviour, five times as a running tally, and once as a measurement taken before the edit that invalidated it
+### D11 — Claims written down as measured without anyone running the check: twice about `go list`'s behaviour, five times as a running tally, three times as a measurement taken before the edit that invalidated it, and three times under a threshold never stated
 
 A governance-suite defect rather than a product one, recorded here for the
 reason D4 and D10 give: this file is what "filed separately" is allowed to
@@ -503,19 +512,27 @@ the implementation commit was followed by **six** repair commits
 - **Round 3** (`f0f94c5`) introduced an account of Go's map-iteration
   seeding and a claim about §6.2's table structure, both first appearing
   there and both false.
-- **Round 4** (`77f89ed`) introduced no false claim in the files; its
-  inaccuracies were a figure in its commit message and one understatement.
+- **Round 4** (`77f89ed`) introduced a figure in its commit message and one
+  false sentence in a file - O3's "external by §3.4's definitions rather than
+  by anything §6.2 says", which round 5 corrected, §6.2 tying `LOST` and
+  `SHARED` to an external count through `REACH`'s "(= LOST + SHARED)". An
+  earlier draft of this bullet cleared round 4 of file-level inaccuracy; that
+  was wrong.
 - **Round 5** (`45173b0`) introduced a 100-column comment line, which
   falsified its own commit message's claim that every over-length line
   remaining was pre-existing.
-- **Round 6** (`4d9b87b`) was unreviewed when this was written; the commit
-  filing this instance is where that gets checked.
+- **Round 6** (`4d9b87b`) introduced no false claim in a file. Its commit
+  message claimed that, against `1ff8d27`, "each file adds none" of
+  `model.go`, `impact.go` and `impact_test.go` over-80-column comment lines.
+  Reviewed after the fact: true counting runes (0 to 0 for `impact.go`),
+  false counting bytes (3 to 5), and the message named no metric - see the
+  third mechanism below.
 
 So the rate is not "every round", and stating it that way was this entry's
 own first draft getting the tally wrong again - corrected here before
 committing, by running the command above rather than counting from memory.
 
-**Two mechanisms, and only one of them is what instances 1-3 describe.**
+**Three mechanisms, and only one of them is what instances 1-3 describe.**
 
 *Never measured at all.* The map-seeding account, the §6.2 table structure,
 and the inference from "no fixture gives one root six or more modules" to
@@ -529,6 +546,23 @@ true when measured and false when committed: deleting a parenthetical joined
 the remainder into a 100-column line, so "every over-length comment line
 remaining is present at `1ff8d27`" described a state the edit had already
 left behind - written in the paragraph that cites this defect.
+
+*Measured, after the edit, under a threshold never stated.* Rounds 4, 5 and
+6 each reported a count of over-long comment lines, and each used a different
+criterion without naming it: bytes over 82, bytes over 80, runes over 80.
+These files carry `∩`, `⊆`, `§` and `−`, so a line can be 82 bytes and 76
+runes, and the metrics disagree by several columns per line. Round 5's
+"three ... and the two" and round 6's "each file adds none" are each true
+under one criterion and false under another, which makes them neither
+verified nor refuted as written - a reviewer re-running the check gets a
+different number and cannot tell whether the claim or the method is at fault.
+Two separate reviews raised exactly this, one round apart, each proposing the
+metric the other had not used.
+
+This is not the ordering error and not an unmeasured claim: the measurement
+was taken, and taken at the right time. What is missing is the predicate. A
+count is a claim about a set, and naming the set is part of stating the
+count.
 
 The second is new relative to instances 1-3, and unlike them it names a fix
 rather than a standard. Here the method was right and was actually used - the
@@ -654,6 +688,57 @@ prevented and the lines it costs, proof that no existing native mechanism
 already solves it, conformance tests on every supported client adapter, a fresh
 neutral governance review, and explicit owner acceptance. None of that is done
 here, and a defect record carries the question rather than answering it.
+
+### D13 — §3.5's one-line definition is stale against A2, and ADR-0004's own note says the question is undecided
+
+A specification defect found after a resolution was written, so it is filed
+here rather than reopened on the pending list - `PENDING-DECISIONS.md`'s
+*Not tracked here* rule, and the same routing D7, D8 and D9 took. O3 records
+the decision; this records the text that has not caught up. Neither can be
+repaired from a candidate: `spec/` is refused to the implementer role, and
+`ai-governance/scripts/accept.sh` refuses a tip that alters an ADR already
+Accepted on `main`.
+
+**The defect.** §3.5 defines the two module quantities as:
+
+```text
+affected module        at least one of its packages became unreachable
+fully removed module   every one of its reachable packages became unreachable
+```
+
+Neither line names the quantity it ranges over. Read alone, "became
+unreachable" admits a first-party package, so a first-party module would be
+*affected* whenever cutting a root's entry edges disconnects one of its
+packages. That is not what the specification means anywhere else: §3.5's own
+worked example two lines below computes `packages lost from M: 1` and reads
+`M affected: yes` off it, §3.4 defines `packages lost` as `L_X` and restricts
+it to external packages, §5.1 lists `packages lost` among the third-party
+metrics, §2.3 states "Only `external` contributes to third-party surface",
+and §8.1 derives `AffectedModules()` from `PackagesLost > 0`.
+
+**Why the text is stale rather than wrong-headed.** Before ADR-0004's A2,
+`L_X` was `before - after` unrestricted, and the two readings agreed: every
+disconnected package was in `L_X` whatever its class. A2 restricted `L_X` to
+external packages and did not revisit §3.5, which had no reason to name the
+quantity while the two coincided. The line is a survivor of that state.
+
+**Second half: ADR-0004's own note.** The ADR's *Implementation notes* close
+with a bullet recording this as "deliberately not decided here", on the
+premise that §3.5's figures are aggregations "rather than definitions on
+`L_X`". The premise is false as a dichotomy - §3.5's figures are an
+aggregation *of* `L_X`, by module - and the note therefore says the ADR left
+open something A2, four appendices earlier in the same document, had closed.
+
+**Severity.** No wrong shipped answer: §13.1 step 9 implements the correct
+reading and pins it with
+`TestReentryModuleAccountingExcludesFirstPartyModules`. What the defect costs
+is a reader of §3.5 alone, or of the ADR's note alone, reaching the opposite
+conclusion - which is measured, not hypothetical: it is what this candidate
+reported through four review rounds before the owner corrected it.
+
+**Repairs are drafted, not applied.** Both are in `PENDING-DECISIONS.md`'s O3
+entry, in ADR-0004's appendix style, for the owner to apply. When they land,
+this entry moves to **Fixed** with the commit that applied them.
 
 ## Fixed
 

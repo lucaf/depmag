@@ -4,11 +4,13 @@
 specification. An item listed here is not implementable until it has been
 resolved and written into the spec.
 
-**Status:** P1–P8, O1, O3 and ADR-0003 are resolved and normative. One item
+**Status:** P1–P8, O1 and ADR-0003 are resolved and normative. One item
 remains open: O2, corpus repository selection, now **partially resolved** —
 the five pilot repositories are pre-registered, the twenty confirmatory
-repositories are not chosen. O3 is resolved by ADR-0004's A2 and is recorded
-below with two stale-text repairs drafted for the owner to apply.
+repositories are not chosen. O3 is **decided but not yet normative**: the
+owner ruled that ADR-0004's A2 already settles it, and the two text repairs
+that would make the specification say so are drafted below and not applied.
+It is the one item in *Resolved* whose Maintenance step 1 is outstanding.
 
 **Not tracked here.** Defects found in the specification after a resolution
 was written are filed in `docs/implementation/DEFECTS.md`, not reopened as
@@ -63,12 +65,15 @@ reason: a validation statistic must be defined on a value the tool computes
 (`RootStillReachable`), not on a counterfactual operation the product does not
 implement. Recorded so the counterexample is not reintroduced. See §14.1.
 
----
 
-### O3 — Can a first-party module be "affected"/"fully removed"? — *resolved by A2; two text repairs pending*
+### O3 — Can a first-party module be *affected*? — decided; not yet normative
 
-**Resolved: no.** ADR-0004's A2 edit, applied at `cd7bf00` and now standing
-as `spec/depmag_spec.md` §3.4, already decides this. The chain is inside the
+**Decided: no — by the owner, not by an agent.** This was reported as an open
+AMBIGUITY through four review rounds, on the reading that §3.5's text left it
+undecided and ADR-0004 (Accepted) parked it. The owner ruled that ADR-0004's
+A2 edit - applied at `cd7bf00` and now standing as `spec/depmag_spec.md` §3.4
+- already settles it, and directed that the ruling be checked rather than
+taken. It was, and it holds. The chain is inside the
 specification and needs nothing added to it:
 
 - §3.4 defines `L_X = (before - after) ∩ external` and glosses it, at the
@@ -83,16 +88,36 @@ specification and needs nothing added to it:
   `packages lost` as the term. So §3.5's module rollup *is* `L_X` grouped by
   module.
 
+- §8.1 closes the last step structurally rather than by juxtaposition:
+  `AffectedModules() []ModuleID // PackagesLost > 0`, under "One source of
+  truth per fact. Views are derived, never stored in parallel". A first-party
+  module being affected would mean `PackagesLost` counting packages that
+  appear in no field of `ImpactResult`.
+- §2.3 states the general rule the whole chain sits on: "Only `external`
+  contributes to third-party surface."
+
 A first-party module therefore has no packages in `L_X` under any graph, so
 `packages lost from M` is zero for it, so it is never affected and never
-fully removed. §13.1 step 9's implementation is right, and no owner decision
-is outstanding.
+fully removed. §13.1 step 9's implementation is right.
+
+**What is still outstanding is normative text, not a decision.** Until
+Repair 1 lands, §3.5 read alone still admits a first-party module, and until
+Repair 2 lands an Accepted level-2 document still records the question as
+undecided. This file's *Maintenance* rule is "1. write the resolution into
+`spec/depmag_spec.md`; 2. move the item to *Resolved* in the same change" -
+step 1 cannot be done from a candidate, since `spec/` is refused to this role
+and the acceptance gate refuses a candidate touching an Accepted ADR. So this
+entry sits in *Resolved* with step 1 outstanding, which is a departure from
+the file's own procedure and is flagged here rather than left to be noticed.
+The stale §3.5 line is filed as a specification defect in
+`docs/implementation/DEFECTS.md` D13, per this file's *Not tracked here*
+rule.
 
 **What is wrong is text, in two places, both written before A2 existed.**
 §3.5's one-line definition says "at least one of its packages became
 unreachable" without naming the quantity, which read alone admits a
 first-party module; and ADR-0004's own *Implementation notes* record the
-question as undecided when A2, three appendices earlier in the same ADR,
+question as undecided when A2, four appendices earlier in the same ADR,
 had decided it. Both are drafted below in that ADR's appendix style. Neither
 is applied here: `spec/` is refused to this role, and the acceptance gate
 separately refuses a candidate that touches an ADR already Accepted on
