@@ -5,22 +5,21 @@ repositories, classes and targets *before* any collection, which is the whole
 point of §14.3: selecting targets after seeing results is the bias the
 protocol exists to prevent.
 
-**Status: registered, not yet collectable.** Every class is resolved and
-every target list is registered, but not every one is final. Four owner
-decisions listed under [Before collection](#before-collection) remain open.
-One can change row 1's target list, one the tag set rows 1, 2 and 3 are
-analysed under, and one whether row 3 carries an ownership configuration.
-The fourth is whether grpc-go's release of `protoc-gen-go-grpc` bears on row
-5's class C.
-Each must be taken before collection, because taking it after would be the
-post-hoc selection §14.3 exists to prevent. Pre-run fact 4 may also amend row 3 before
-measuring. The update of 2026-09-10 settles five things the previous status
-left open:
+**Status: registered, not yet collectable.** Every class is resolved.
+Every target list is final unless pre-run fact 4 amends row 3 before
+measuring. The questions this file left open were decided by the owner on
+2026-09-10, before collection. They are recorded under
+[Before collection](#before-collection) and where each applies. No owner
+decision is open. What remains before collection is the steps and checks
+listed there. These decisions reached this file through the coordinator of
+this change, which relayed the owner's own message; the implementer did not
+see that message. The update of 2026-09-10 settles five things the previous
+status left open:
 
 - the effective build context for all five rows, in
   [pre-run fact 5](#pre-run-facts-to-establish);
-- the toolchain the collection machine runs, recorded in pre-run fact 3 for
-  the owner to confirm;
+- the toolchain the collection machine runs, go1.27.1 with
+  `GOTOOLCHAIN=local`, confirmed by the owner (pre-run fact 3);
 - Kubernetes' vendor tree, which carries the workspace marker, in pre-run
   fact 1;
 - Consul's ownership configuration, in
@@ -462,11 +461,14 @@ At `8a1ebaa4eb27b6ba1cbfab00fd927cd7ea230606`.
   update — `README.md` and the target lists in `hack/lib/golang.sh` — singles
   out these three over the other seven; the choice is the registration's.
   §14.3 D reads *"analyze documented application targets per component"*
-  and does not say whether every documented target must be analysed. The
-  target list is not changed here. Whether it stays at three is an owner
-  decision required before collection, listed under
-  [Before collection](#before-collection); taken after, it would be post-hoc
-  target selection.
+  and does not say whether every documented target must be analysed.
+- **Decided by the owner, 2026-09-10: keep the three.**
+  `hack/lib/golang.sh:68–81` lists ten server targets. `kube-apiserver`,
+  `kubelet` and `kube-scheduler` are the control-plane and node components,
+  and the subset was fixed before measuring. The owner's reason: §14.3
+  class D asks for *"documented application targets per component"*, not
+  all of them, and a declared subset is pre-registration, whereas choosing
+  after seeing numbers is what the protocol forbids.
 
 ### Evidence for row 2 — Consul
 
@@ -488,7 +490,7 @@ At `c115f1d08666ccd319ffda35f28adea5e162b7ab`.
   other root-module mains appears in the release archive name, the
   Dockerfile's copy or the two Makefile build targets above.
   `grep -n -E 'go build|go install' .github/workflows/*.yml` finds `go build`
-  lines that name no package (`build.yml:155`, `:262`, `build-distros.yml`)
+  lines that name no package (`build.yml:155`, `build-distros.yml`)
   or name `.` (`reusable-dev-build-windows.yml:42`), and `go install` lines
   for third-party tools. That each of those builds runs from the repository
   root, and so builds the root package, is an inference; the steps were not
@@ -529,7 +531,7 @@ At `cebba8ca6c71e85a6bbac445de411690802298ac`.
 - **Release artifact.** `.goreleaser.yml:3` is `project_name: gh`. Its three
   release builds, macOS, Linux and Windows, each build `main: ./cmd/gh` into
   `binary: bin/gh` (`:29–30`, `:43–44`, `:58–59`).
-- **Makefile.** The `bin/gh` target (`Makefile:15–16`) runs `script/build`,
+- **Makefile.** The `bin/gh` target (`Makefile:16–17`) runs `script/build`,
   whose `bin/gh` rule builds `./cmd/gh` (`script/build.go:62`).
 - **README.** *Installation* (`README.md:35`) offers precompiled binaries for
   macOS, Linux and Windows (`:40`, `:48`, `:55`).
@@ -540,12 +542,15 @@ At `cebba8ca6c71e85a6bbac445de411690802298ac`.
   - **What cli ships.** The three goreleaser builds produce only `bin/gh`,
     from `./cmd/gh` (`.goreleaser.yml:29–30`, `:43–44`, `:58–59`). The
     archives add `LICENSE` and man pages to it (`:63–86`), and the deb and
-    rpm packages add man pages and shell completions (`:88–112`).
+    rpm packages add man pages and shell completions (`:88–113`).
   - **The release workflow.** `deployment.yml` has one trigger,
     `workflow_dispatch` (`:13–14`). It is the release workflow because it
-    runs goreleaser (`:64`, `:149`, `:214`) and `gh release create`
-    (`:446`). No cli workflow has a `release` or `tags` trigger, read from
-    each workflow's `on:` block.
+    runs goreleaser and `gh release create` (`:446`). The goreleaser-action
+    steps at `:64`, `:149` and `:214` only install goreleaser
+    (`install-only: true` at `:69`, `:154` and `:219`). goreleaser runs via
+    `script/release` (`:79`, `:167`, `:265`), which calls
+    `goreleaser release` (`script/release:102`). No cli workflow has a
+    `release` or `tags` trigger, read from each workflow's `on:` block.
   - **Generators, not shipped.** goreleaser's `before` hooks run
     `make manpages` (`:13`) and `make completions` (`:15`). `manpages`
     depends on `script/build` (`Makefile:31`), which is built with
@@ -559,7 +564,7 @@ At `cebba8ca6c71e85a6bbac445de411690802298ac`.
     `go.yml:35` also runs `go build -v ./cmd/gh`.
   - **The search behind this.** *Corrected 2026-09-10:* the previous text
     listed only some of this command's hits, and said the gateway appeared
-    in none; `test.sh:86–87` below contradicts that. Run from the cli root:
+    in none; `test.sh:87` below contradicts that. Run from the cli root:
 
     ```sh
     grep -rn -E '\bgo (build|run|install)\b|(^|[^a-z-])make( |$)' \
@@ -634,12 +639,11 @@ At `d2c52f09240164947994c73e544b697a878cee3c`.
   outside `./...` from the root (see [row 5](#row-5--grpc-go-c)). The root
   `go.mod` requires none of grpc-go's nested modules:
   `grep -n 'google.golang.org/grpc/' go.mod` finds nothing.
-- **Bearing on class C: not decided.** The criterion under
-  [How A and B were decided](#how-a-and-b-were-decided) decides class by the
-  executables a repository ships, and no rule for when C takes precedence is
-  registered. Whether this release bears on row 5's class C is an owner
-  decision required before collection, under
-  [Before collection](#before-collection). Row 5 is not reclassified here.
+- **Decided by the owner, 2026-09-10: class C stands.**
+  `.github/workflows/release.yml` publishes `protoc-gen-go-grpc`.
+  `protoc-gen-go-grpc` lives in its own module
+  (`cmd/protoc-gen-go-grpc/go.mod`), so it is outside the root module and
+  outside `./...`.
 
 ## Ownership configuration
 
@@ -833,6 +837,10 @@ The root `go.mod` neither replaces nor requires any of these:
 `grep -n 'hashicorp/consul/' go.mod` returns only lines 6–10 and 51–55. The
 registered list follows the directives, not the brief.
 
+**Confirmed by the owner, 2026-09-10: `api` and `sdk` are kept.** The owner's
+list came from a directory listing. The replace directives in `go.mod` are
+the right source, and the registration registers what `go.mod` names.
+
 **Why no non-replaced nested module is listed.** Neither §4.6 nor ADR-0001 or
 ADR-0002 requires a configuration to name a module outside the analysed
 graph. ADR-0002 decision 1 validates against the target-scoped graph and
@@ -867,22 +875,15 @@ No root-module `.go` file imports one either (see
 [row 3](#row-3--prometheus-b)). Whether a registered target reaches a member
 through a dependency is an analysis result, and this file does not claim it.
 
-**Whether to assert row 3's members is an owner decision required before
-collection.** With `GOWORK` unset, the four members meet the grounds
-[row 2](#row-2--consul-in-repo-modules-asserted-first-party) gives for
-Consul's modules. They are modules of the analysed repository, the build
-would take their code from directories inside it, and without an assertion
-they classify `local`. §14.2 clause 2 requires ownership configuration to be
-settled before measuring, so the response cannot wait for an observation.
-The options, none decided here:
-
-- **assert the four first-party**, as rows 1 and 2 do. Their module paths
-  would be read from line 1 of each member's `go.mod`; this file has not
-  read them for that purpose. A rule matching nothing in a target's graph
-  costs only an `unmatched_rules` finding (§4.6; ADR-0002 decision 2), as
-  row 2's paragraph on nested modules states;
-- **register no configuration for row 3**, and accept that a reached member
-  is reported `local`, with the consequences below.
+**Decided by the owner, 2026-09-10: no configuration for row 3.** Besides
+`.`, `go.work` lists four members: `./compliance`,
+`./documentation/examples/remote_storage`, `./internal/tools` and
+`./web/ui/mantine-ui/src/promql/tools` (`go.work:5–8`). The owner's reason:
+they are examples, web tooling and compliance harnesses, none owning a
+registered target, so §4.3 leaves them `local` correctly; if that makes
+attribution incomplete on any target, that is a finding to report, not a
+reason to assert around it. Row 3's ownership configuration is settled as
+none.
 
 **The trigger is any `local` module in an observation of rows 3–5** — the
 §4.4 bucket non-empty — not `ownership_complete == false`. For rows 4 and 5
@@ -1011,8 +1012,8 @@ Each is settled before the measured run, not inferred from it.
    and recorded: what was run, when, and against which `GOPROXY`. Fact 1
    settled on vendor mode for Kubernetes, so it is not expected to join them
    (an inference; see fact 1).
-3. **The toolchain. Recorded 2026-09-10, for the owner to confirm.** The
-   directives read from the clones are:
+3. **The toolchain. Confirmed by the owner, 2026-09-10: go1.27.1 with
+   `GOTOOLCHAIN=local`.** The directives read from the clones are:
 
    | Repository | Declares | Where |
    |---|---|---|
@@ -1045,8 +1046,8 @@ Each is settled before the measured run, not inferred from it.
    request on 2026-09-10. This file has not re-read that receipt.
 
    - **Registered: go1.27.1 for all five rows, run with `GOTOOLCHAIN=local`.**
-     This records what the collection machine has; the owner did not choose
-     it, and **the owner is asked to confirm it**. The host's `auto` does not
+     It records what the collection machine has, and the owner confirmed it
+     on 2026-09-10. The host's `auto` does not
      govern collection. On its default path `depmag` appends
      `GOTOOLCHAIN=local` to the environment of every Go command it runs
      (`internal/gotool/gotool.go:36–41`, applied at `:45–50` unless
@@ -1074,10 +1075,8 @@ Each is settled before the measured run, not inferred from it.
      which collection will not use. They are not re-run here. Whether
      go1.27.1 behaves the same in those shapes is not established.
 4. **`util/fuzzing/corpus_gen` under the registered tag set** — `tags=[]`,
-   unless the owner's tag decision under
-   [Before collection](#before-collection) registers Prometheus' release
-   tags. Neither option includes `fuzzing`. Confirm with `go list` that it
-   is not buildable under the tag set finally registered, per
+   as the owner decided on 2026-09-10 (pre-run fact 5). Confirm with
+   `go list` that it is not buildable under `tags=[]`, per
    [row 3](#row-3--prometheus-b).
 5. **The effective build context. Registered 2026-09-10**, by the owner's
    brief for this change, for all five rows alike, so that the observations
@@ -1112,7 +1111,7 @@ Each is settled before the measured run, not inferred from it.
      refusal in fact 1, filed as D16. Left unset, the Go command finds the
      repository's own `go.work`, the workspace stays active, `vendorPresent`
      reads the marker (`:718–719`) and the vendor tree stays in use. It is
-     also how Kubernetes builds itself: `hack/lib/golang.sh:624–625` reads
+     also how Kubernetes builds itself: `hack/lib/golang.sh:623–625` reads
      *"Turn on modules and workspaces (both are default-on)"* and then
      `unset GOWORK`.
    - **Consequence for rows 1 and 3.** Both run with a workspace active, and
@@ -1172,11 +1171,11 @@ Each is settled before the measured run, not inferred from it.
      builds.** This is an observation, not a change to the registration.
      `CGO_ENABLED=0` agrees with them. Kubernetes lists `kube-apiserver`,
      `kube-scheduler` and `kubelet` in `KUBE_STATIC_BINARIES`
-     (`hack/lib/golang.sh:326`, `:328`, `:336`) and builds those with
+     (`hack/lib/golang.sh:326`, `:328`, `:334`) and builds those with
      `CGO_ENABLED=0` (`:851`) unless `KUBE_CGO_OVERRIDES` names them
      (`:348–352`). cli's Linux release build sets `CGO_ENABLED=0`
      (`.goreleaser.yml:38`), and so does Consul's release build
-     (`.github/workflows/build.yml:142`, `:249`). Row by row, the empty tag
+     (`.github/workflows/build.yml:142`). Row by row, the empty tag
      set agrees with cli's release build, and with Consul's as far as its
      workflow text shows. It does not agree with Kubernetes' or Prometheus'.
      grpc-go's only release-triggered workflow builds a separate module and
@@ -1221,24 +1220,25 @@ Each is settled before the measured run, not inferred from it.
        `//go:build grpcnotrace`. Three files under
        `staging/src/k8s.io/apimachinery` begin `//go:build !notest`:
        `pkg/apis/meta/v1/time_fuzz.go`, `pkg/apis/meta/v1/micro_time_fuzz.go`
-       and `pkg/util/intstr/instr_fuzz.go`. The first imports
-       `sigs.k8s.io/randfill` (`:25`); the other two were not read for
-       imports. Under `tags=[]` these files are in the build, and under the
+       and `pkg/util/intstr/instr_fuzz.go`. Each imports
+       `sigs.k8s.io/randfill`: `time_fuzz.go:25`, `micro_time_fuzz.go:25`
+       and `instr_fuzz.go:22`. Under `tags=[]` these files are in the
+       build, and under the
        release tags they are not. The effect of `selinux` was not read.
        Whether a row-1 target reaches these packages is an analysis result,
        and this file does not claim it.
      - **Consul.** *Corrected 2026-09-10:* the previous text took the
        Makefile's targets for the release build. The release archive this
        file cites as §14.3 A evidence (`build.yml:362`) is built by the
-       workflow's two "Go Build" steps. Their instructions are
+       "Go Build" step of the workflow's `build` job. Its instructions are
        `go build -ldflags="$GOLDFLAGS" -o "$BIN_PATH" -trimpath -buildvcs=false`
-       (`:155`, `:262`), and their environment sets `PRODUCT_VERSION`,
-       `PRERELEASE_VERSION`, `CGO_ENABLED: "0"` and `GOLDFLAGS` (`:140–143`,
-       `:247–250`). `grep -n -i 'GOFLAGS\|GOTAGS\|-tags'` on `build.yml`
+       (`:155`), and its environment sets `PRODUCT_VERSION`,
+       `PRERELEASE_VERSION`, `CGO_ENABLED: "0"` and `GOLDFLAGS`
+       (`:140–143`). `grep -n -i 'GOFLAGS\|GOTAGS\|-tags'` on `build.yml`
        finds nothing, and `.release/ci.hcl:22–26` only dispatches to a
        `build` workflow in `crt-workflows-common`. So the release binary is
-       built with no tags as far as the workflow text shows. Both steps run
-       through `hashicorp/actions-go-build` v1.1.1 (`:144`, `:251`), whose
+       built with no tags as far as the workflow text shows. The step runs
+       through `hashicorp/actions-go-build` v1.1.1 (`:144`), whose
        internals were not read. That it adds no tags rests on the workflow
        text only. The Makefile's `dev-build` and `linux` targets are
        developer builds. They use `-tags "$(GOTAGS)"` with
@@ -1293,8 +1293,20 @@ Each is settled before the measured run, not inferred from it.
        `golang.org/x/net/trace` (`:26`). `tags=[]` leaves the switch at its
        default, with trace support in the build.
 
-     Whether rows 1, 2 and 3 keep `tags=[]` is an owner decision required
-     before collection; see [Before collection](#before-collection).
+     **Decided by the owner, 2026-09-10: `tags=[]` for all five rows,
+     uniform.** Kubernetes' release uses `selinux,notest,grpcnotrace`,
+     Prometheus' uses `netgo,builtinassets`, and Consul's release uses none
+     while its CI uses `hashicorpmetrics`. The registered context
+     deliberately matches none of them. The owner's reason: three different
+     tag sets would make the five results incomparable under §2.2.2, making
+     the pooled rate meaningless, and no tag choice matches an arbitrary
+     user's build anyway.
+
+     **Stated limitation.** Each observation describes the graph under
+     `tags=[]`. For rows 1 and 3 that graph may differ from the graph of the
+     project's release build, and for row 2 from the graph of its builds
+     that use `hashicorpmetrics`; the tag-dependent files are named above.
+     Whether it does, for a given target, is an analysis result.
 
 ## Before collection
 
@@ -1312,8 +1324,8 @@ the pilot could not run until ADR-0003 was implemented, not merely accepted.
 **Settled by the update of 2026-09-10:**
 
 - the effective build context, registered in pre-run fact 5;
-- the toolchain, go1.27.1 with `GOTOOLCHAIN=local`, recorded in pre-run fact
-  3 for the owner to confirm;
+- the toolchain, go1.27.1 with `GOTOOLCHAIN=local`, confirmed by the owner
+  (pre-run fact 3);
 - Kubernetes' vendor tree, settled in pre-run fact 1, so row 1 is expected
   to need no cache priming (an inference);
 - Consul's ownership configuration, registered in
@@ -1325,8 +1337,6 @@ the pilot could not run until ADR-0003 was implemented, not merely accepted.
 **What still stands between this file and collection:**
 
 - **this update** landing on `main`;
-- **the owner's confirmation of the toolchain** registered in pre-run fact 3,
-  go1.27.1 with `GOTOOLCHAIN=local`. No toolchain installation remains;
 - **cache priming** for rows 2–5, per pre-run fact 2, recorded;
 - **the no-`go.work`-above-`DIR` check** on the directory collection uses,
   per pre-run fact 5, recorded;
@@ -1336,56 +1346,23 @@ the pilot could not run until ADR-0003 was implemented, not merely accepted.
   fetched a SHA from GitHub yet (see [Pinned commits](#pinned-commits));
 - at collection time, before any target is analysed, **pre-run fact 4**.
 
-**Owner decisions required before collection.** Each is open, and none is
-decided here. Taking any of them after collection would be the post-hoc
-selection §14.3 forbids, so each is recorded here before collection.
+**Owner decisions, 2026-09-10.** Each question this file left open was
+decided by the owner on 2026-09-10, before collection. Each decision, with
+the owner's reason, is recorded where it applies:
 
-- **Row 1's target list.** Kubernetes documents ten server binaries, and
-  nothing read for this update selects the three registered (see
-  [Evidence for row 1](#evidence-for-row-1--kubernetes)). The options are to
-  keep the three, or to register more of the ten. The second changes row 1's
-  targets.
-- **The tag set for rows 1, 2 and 3.** All three are registered with
-  `tags=[]`, and the rows differ (see pre-run fact 5). Rows 4 and 5 need no
-  decision. cli's release build passes no tags. grpc-go's only
-  release-triggered workflow builds a separate module outside `./...`
-  without tags. The grpc-go build files that do pass tags are four
-  Dockerfiles of separate modules outside `./...`, for test apps and, by
-  inference, examples (see pre-run fact 5). `tags=[]` leaves grpc-go's
-  `grpcnotrace` switch at its default.
-  - **Kubernetes.** The release build uses `selinux`, `notest` and
-    `grpcnotrace`, assuming `DBG` is unset, which is an inference. The tags
-    decide, among other things, whether grpc's trace support, with its
-    `golang.org/x/net/trace` import, and apimachinery's `!notest` fuzz files,
-    with their `sigs.k8s.io/randfill` import, are in the build. The options
-    are to keep `tags=[]`, which matches none of the builds
-    `hack/lib/golang.sh` makes: a non-coverage build passes `selinux` and
-    `notest`, and a coverage build gives the registered targets `coverage`
-    (see pre-run fact 5). Or register `selinux,notest,grpcnotrace`, which
-    matches the release build.
-  - **Consul.** The release build shows no tags in its workflow text, which
-    agrees with `tags=[]`. The Makefile's developer builds use
-    `hashicorpmetrics`. The tag decides which go-metrics the go-metrics
-    compat package imports: armon's under `tags=[]`, hashicorp's under
-    `hashicorpmetrics`. The options are to keep `tags=[]`, which matches the
-    release build as far as its workflow text shows, or to register
-    `hashicorpmetrics`, which matches the developer builds.
-  - **Prometheus.** The release build uses `netgo` and `builtinassets`. The
-    options are to keep `tags=[]`, or to register the release tags.
-
-  Registering tags for any of the three is a registered difference from fact
-  5's "all five rows alike", and changes that row's context, not its
-  targets.
-- **Row 3's workspace members.** Assert the four first-party, or register no
-  configuration for row 3 (see
+- **Toolchain:** confirmed, go1.27.1 with `GOTOOLCHAIN=local` (pre-run
+  fact 3).
+- **Row 1's target list:** keep the three (see
+  [Evidence for row 1](#evidence-for-row-1--kubernetes)).
+- **The tag set:** `tags=[]` for all five rows, uniform, with the
+  divergence from the projects' own builds stated as a limitation (pre-run
+  fact 5).
+- **Row 3's workspace members:** no configuration (see
   [Rows 3–5](#rows-35-no-configuration-registered)).
-- **Row 5's class, given the `protoc-gen-go-grpc` release.** grpc-go
-  releases `protoc-gen-go-grpc`, a binary built from a separate module
-  outside `./...` (see [Evidence for row 5](#evidence-for-row-5--grpc-go)).
-  Does that release bear on row 5's class C? This file's criterion decides
-  class by the executables a repository ships, and registers no rule for
-  when C takes precedence. Not decided here; row 5 stays class C with
-  target `./...` unless the owner decides otherwise.
+- **Row 5's class:** class C stands (see
+  [Evidence for row 5](#evidence-for-row-5--grpc-go)).
+- **Consul's `api` and `sdk`:** kept (see
+  [row 2](#row-2--consul-in-repo-modules-asserted-first-party)).
 
 `ownership_complete == true` is required for confirmatory admission (§14.4)
 and should be recorded for the pilot too. A target whose attribution is
