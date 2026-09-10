@@ -122,8 +122,8 @@ are pre-registered in `docs/implementation/PILOT-REGISTRATION.md`, with
 targets and selection basis fixed. The class assignments of rows 2–5 were
 provisional pending a shape check that reveals no analysis result (this entry
 said three; the registration's table marked four). That check is now recorded
-there (2026-09-10): every class is resolved — rows 2 and 4 by the owner, with their §14.3 A
-evidence outstanding — and Prometheus' target list was
+there (2026-09-10): every class is resolved — rows 2 and 4 by the owner,
+with their §14.3 A evidence outstanding — and Prometheus' target list was
 corrected from two to four before any measurement.
 
 **Still open — the confirmatory corpus.** The twenty repositories are
@@ -141,8 +141,9 @@ exercises workspace-active collection on real repositories; under
 `GOWORK=off` it does not. It does not exercise §4.3.1's classification
 rule in a way that could fail, because Kubernetes asserts every sibling module
 first-party. Still fixture-only: the `local`-sibling case (unless, with a
-workspace active, a Prometheus target reaches a workspace member), a pure workspace root, a target spanning
-several workspace modules, and the workspace half of ADR-0003 rule 1. Whether
+workspace active, a Prometheus target reaches a workspace member), a pure
+workspace root, a target spanning several workspace modules, and the
+workspace half of ADR-0003 rule 1. Whether
 the confirmatory corpus must cover those is a selection constraint on the
 twenty.
 

@@ -10,8 +10,8 @@ class assignments depended on were measured on 2026-09-10 and are recorded in
 [Shape verification](#shape-verification). Every class is now resolved, and
 row 3's target list is corrected. No analysis has been run: nothing in this
 file was produced by running `depmag` or `go list` against the pilot
-repositories. The `go list` outputs cited in pre-run facts 1 and 5 come from
-scratch directories built to reproduce a shape. What still stands between this
+repositories. The `go list` and `go env` outputs cited in pre-run facts 1 and
+5 come from scratch directories built to reproduce a shape. What still stands between this
 file and collection is listed in [Before collection](#before-collection).
 
 Resolves the first half of O2 in `docs/decisions/PENDING-DECISIONS.md`. The
@@ -289,7 +289,7 @@ made before measuring, and is recorded here as one — not a change made after.
 None of the four registered packages carries a build constraint on a non-test
 file.
 
-**Why B and not D.** Row 3 has a `go.work`, and §14.3's D row reads
+**Row 3 against D.** Row 3 has a `go.work`, and §14.3's D row reads
 *"monorepo / workspace"*. The owner resolved row 3 as B with the `go.work`
 already in the shape table. The reason recorded here is the author's. The
 four other workspace members are:
@@ -305,14 +305,24 @@ so on its own it does not separate the rows. What the recorded facts do
 separate them by is the root module's dependence on its siblings:
 
 - **row 1:** the root `go.mod` requires 31 of its 33 staging modules at
-  versions and replaces all 33 with in-repo directories. `k8s.io/sample-cli-plugin`
+  versions and replaces all 33 with in-repo directories. That was checked by
+  comparing the `require` block's module paths with the `replace` list, using
+  `comm`. `k8s.io/sample-cli-plugin`
   and `k8s.io/sample-controller` are replaced but not required. The owner
   asserts all 33 first-party. This is the situation §4.7 describes, and the
   one §14.3 D's *"with ownership configuration active"* exists for;
 - **row 3:** the root `go.mod` requires none of its four workspace members,
-  so no configuration is needed to analyse the root module.
+  so under `GOWORK=off` none can enter the graph. With a workspace active, a
+  root-module package could import a member without a `require`. No
+  root-module `.go` file imports any member's import path. That was checked
+  with `grep -rln --include='*.go'` for each member path, excluding the
+  members' own directories. So no target reaches a member *directly*. Reach
+  through a dependency that imports one is not ruled out by that check, and
+  remains an analysis result.
 
-This is the author's reading, stated for these two rows only. Row 3's
+This is a fact about these two rows, stated by the author, not a reason
+that would classify other repositories. Consul (row 2) also requires and
+replaces in-repo siblings, and it is class A. Row 3's
 workspace members are handled under
 [Ownership configuration](#rows-35-no-configuration-registered).
 
@@ -493,7 +503,8 @@ Row 3's `go.work` also `use`s four other modules (listed under
 module, and the root `go.mod` requires none of them
 (`grep -nE 'github.com/prometheus/prometheus/|^[[:space:]]*compliance[[:space:]]' go.mod`
 finds nothing); one
-required at a version would be `external` (§4.3). Whether one does is an analysis result, and
+required at a version would be `external` (§4.3). Whether a registered target reaches a member, with a
+workspace active, is an analysis result, and
 this file does not claim it.
 
 **The trigger is any `local` module in an observation of rows 3–5** — the
@@ -542,7 +553,8 @@ file-exists branch, and discovery sees only the module candidate.
 **Still fixture-only:**
 
 - workspace-active collection itself, if fact 5 registers `GOWORK=off`;
-- the `local`-sibling case, unless a row-3 target reaches a workspace member;
+- the `local`-sibling case, unless, with a workspace active, a row-3 target
+  reaches a workspace member;
 - a pure workspace root;
 - a single target spanning more than one workspace module;
 - the workspace half of ADR-0003's rule 1, the rejection of `work`.
@@ -672,8 +684,10 @@ Each is settled before the measured run, not inferred from it.
      For row 1 this also decides fact 1. A `go.work` above `DIR` does not
      matter for these rows. In a scratch layout, `go env GOWORK` from a module
      with its own `go.work` beneath an outer one returned its own.
-   - **Workspace setting, rows 2, 4 and 5:** `GOWORK` must not name a file.
-     With `GOWORK` unset, a `go.work` above `DIR` is picked up. Two scratch
+   - **Workspace setting, rows 2, 4 and 5 — the author's recommendation, for
+     the owner to register or reject:** `GOWORK` must not name a file, and if
+     it stays unset, no `go.work` may sit above `DIR`. With `GOWORK` unset, a
+     `go.work` above `DIR` is picked up. Two scratch
      layouts, on go1.26.3:
      - an outer `go.work` that does not `use` the module: `go list .` failed
        with *"current directory is contained in a module that is not one of
