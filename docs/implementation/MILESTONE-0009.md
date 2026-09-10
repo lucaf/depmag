@@ -54,8 +54,12 @@ optional §5.1 stdlib line, the §4.8 attribution state, the §4.4 unclassified
 ranking table with its legend, and §7.7's recorded findings.
 
 *Since `candidate/strip-citations` the identity block prints only when the
-guard refuses, as "Totals cross-check not run, because:" and the refusing
-clause. An identity that is checked and holds is not shown.*
+guard refuses, as "Totals cross-check not run, because:" and the clause or
+clauses that refused. The two are printed independently (`identityStatement`
+in `internal/report/surface.go`), so both appear when attribution is
+incomplete and a root also has surface that survives only across an
+unresolved local boundary. An identity that is checked and holds is not
+shown.*
 
 Ordering is §6.2's: LOST descending, FULL descending, root path ascending.
 

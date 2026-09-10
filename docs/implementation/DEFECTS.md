@@ -971,6 +971,67 @@ the JSON key, or narrow the count to `Reachable(T, G)` and accept a second
 differently-scoped figure that `model.go`'s comment above argues against — and
 `packages_reachable` is a §8 emission name, which is the owner's to change.
 
+### D16 — `vendorPresent` selects vendor mode under `GOWORK=off` for a vendor tree the Go command does not use
+
+`vendorPresent` (`internal/collect/collect.go:716`) decides whether the
+analysis runs in vendor mode. With a workspace active it requires the
+`## workspace` marker that `go work vendor` writes as the first line of
+`vendor/modules.txt` (`:718–719`). Otherwise — `GOWORK=off`, or no workspace
+found — it reports vendor mode whenever that file exists (`:721–722`).
+`resolveMode` (`internal/buildctx/buildctx.go:223`) then selects `-mod=vendor`
+when `GOFLAGS` carries no `-mod` (`:224–226`).
+
+The comment above the function (`collect.go:712–714`) says the condition
+"mirrors the Go command rather than guessing at it". For a tree written by
+`go work vendor` and analysed with `GOWORK=off`, it does not.
+
+**What was measured, and by whom.** A scratch workspace of Kubernetes' shape
+was built: a root `go.mod` replacing a module that `go.work` also `use`s,
+vendored by `go work vendor`. On go1.26.3:
+
+```text
+GOWORK=off go list -mod=vendor ./cmd   fails: inconsistent vendoring …
+                                       is replaced in go.mod, but not marked
+                                       as replaced in vendor/modules.txt
+GOWORK=off go list ./cmd               succeeds, resolving the replaced module
+                                       from its directory, not from vendor/
+go list -mod=vendor ./cmd              succeeds, with the workspace active
+```
+
+That run is recorded in `PILOT-REGISTRATION.md` pre-run fact 1. It was added
+at `510be6c` and extended at `010b0f4` on `candidate/pilot-registration`, and
+it is that candidate author's scratch run. The owner reports that two
+reviewers of that candidate reproduced it independently. No record of their
+reproduction is in the repository. `git log --all -i --grep=reproduc` and
+`git grep 'inconsistent vendoring'` over every local branch find only the
+registration's own text, and `GOVERNANCE.md` keeps review transcripts out of
+the repository. The reproduction is therefore reported by the owner, and it
+is not re-measured here.
+
+Established by reading, not by running: that `depmag` itself passes
+`-mod=vendor` in this case. `depmag` was not run against the scratch tree. The
+path is `collect.go:215` (`VendorPresent: vendorPresent(root, env.GOWORK)`),
+then `buildctx.go:156`, then `:224–226`.
+
+**Severity.** No wrong figure is reported, because the run stops, and it
+stops with exit 2 on the Go command's inconsistent-vendoring error. But it
+stops on a tree the Go command lists with `GOWORK=off` when no `-mod` is
+imposed, and the error names vendoring rather than the tool's mode choice.
+Kubernetes at the pilot's pinned commit has this shape: its
+`vendor/modules.txt` begins with `## workspace` and it carries a `go.work`
+(read from the clone with `head -n 1` and `test -f`). That it fails the same
+way is an inference; it was not run.
+
+**The pilot does not hit it.** Its registered context leaves `GOWORK` unset
+(`PILOT-REGISTRATION.md`, pre-run fact 5), so Kubernetes has its workspace
+active and takes the marker branch.
+
+**Filed, not fixed.** A product defect, not a process one. The repair needs
+the Go command's actual rule for a vendor directory outside workspace mode,
+established by measurement rather than taken from this entry. That
+measurement, a regression test that fails on it, and the fix belong to a
+separate change.
+
 ## Fixed
 
 ### D3 — Symlinked analysis roots were compared inconsistently

@@ -574,9 +574,11 @@ func TestNoCitationOnScreen(t *testing.T) {
 // so. Only `surface` renders the block.
 //
 // The refusal must also say which clause refused. For the second clause that
-// means naming every root in RootsRetainingViaLocal inside the block, read
-// from the result rather than from the words, so a block that loses its root
-// list fails here. mixedreading/app ./cmd/app is the pinned instance:
+// means two things inside the block. It must give the reason, "survives only
+// across", so a block that lists roots without saying why they are listed
+// fails here. And it must name every root in RootsRetainingViaLocal, read from
+// the result rather than from the words, so a block that loses its root list
+// fails here too. mixedreading/app ./cmd/app is the pinned instance:
 // corp.example/a retains corp.example/p only across example.com/mr/tools.
 func TestTotalsCrossCheckIsMentionedOnlyWhenNotRun(t *testing.T) {
 	const heading = "Totals cross-check not run, because:"

@@ -470,5 +470,5 @@ func emptyTable(w io.Writer, r *collect.Result) {
 	}
 	fmt.Fprintln(w, "  none. External surface is reachable, but no direct root owns any of it:")
 	fmt.Fprintln(w, "  every path to it leaves first-party code your target reaches on its own,")
-	fmt.Fprintln(w, "  through an unresolved local module. The boundaries are named above.")
+	fmt.Fprintln(w, "  through a local module. The boundaries are named above.")
 }
