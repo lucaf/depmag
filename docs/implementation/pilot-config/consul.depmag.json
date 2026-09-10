@@ -1,0 +1,11 @@
+{
+  "ownership": {
+    "first_party": [
+      "github.com/hashicorp/consul/api",
+      "github.com/hashicorp/consul/envoyextensions",
+      "github.com/hashicorp/consul/proto-public",
+      "github.com/hashicorp/consul/sdk",
+      "github.com/hashicorp/consul/troubleshoot"
+    ]
+  }
+}

@@ -1,0 +1,8 @@
+direct_root	REACH	LOST	SHARED	AFF	FULL	retained_through_other_roots	retained_via_unresolved_local	root_still_reachable	still_reachable_through
+github.com/prometheus/common	64	22	42	8	7	42	0	yes	github.com/prometheus/client_golang
+k8s.io/client-go	16	16	0	6	6	0	0	no	-
+github.com/alecthomas/kingpin/v2	3	3	0	3	3	0	0	no	-
+github.com/cenkalti/backoff/v5	1	1	0	1	1	0	0	no	-
+github.com/grafana/regexp	1	1	0	1	1	0	0	no	-
+github.com/prometheus/client_golang	41	0	41	0	0	41	0	yes	github.com/prometheus/common
+go.yaml.in/yaml/v2	1	0	1	0	0	1	0	yes	github.com/prometheus/common
