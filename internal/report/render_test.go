@@ -605,6 +605,11 @@ func TestTotalsCrossCheckIsMentionedOnlyWhenNotRun(t *testing.T) {
 			block = block[:j]
 		}
 		block += "\n"
+		if len(s.res.TargetIdentity().RootsRetainingViaLocal) > 0 &&
+			!strings.Contains(block, "survives only across") {
+			t.Errorf("%s: the refusal lists roots without saying why they are listed (§4.8):\n%s",
+				s.name, block)
+		}
 		for _, root := range s.res.TargetIdentity().RootsRetainingViaLocal {
 			expected++
 			if !strings.Contains(block, "\n    "+string(root)+"\n") {

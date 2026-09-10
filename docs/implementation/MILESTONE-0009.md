@@ -53,6 +53,10 @@ optional §5.1 stdlib line, the §4.8 attribution state, the §4.4 unclassified
 `local` bucket, the §3.4 identity statement under ADR-0004 rule 3's guard, the
 ranking table with its legend, and §7.7's recorded findings.
 
+*Since `candidate/strip-citations` the identity block prints only when the
+guard refuses, as "Totals cross-check not run, because:" and the refusing
+clause. An identity that is checked and holds is not shown.*
+
 Ordering is §6.2's: LOST descending, FULL descending, root path ascending.
 
 ### §6.3 `impact`
@@ -830,8 +834,9 @@ renders `external packages: 2` against `external modules: 1`.
 
 ## Observation: REACH on a workspace member, without an ownership configuration
 
-Recorded in `candidate/strip-citations`; no action. A `go.work` member is
-`local` until an ownership configuration asserts it (§4.3). So it is not
+Recorded in `candidate/strip-citations`; no action. A `go.work` member that
+owns none of the target's matched packages is `local` until an ownership
+configuration asserts it (§4.3). So it is not
 first-party, it is not in `F0`, and rule 1's walk goes through it. A user who
 counts such a member as their own code will read the legend's "first-party
 code your target reaches on its own" as including it, and predict the wrong
@@ -840,6 +845,7 @@ number.
 Measured on a scratch copy of `mixedreading` whose `corp.example/a` imports
 only `example.com/mr/tools`: REACH(a) = 2 (`a`, and `corp.example/p` beyond
 `tools`), where that reading predicts 1. The same screen lists
-`example.com/mr/tools [go.work]` under "Unclassified local modules: 1 (not
-counted above)", which is §4.4's disclosure. This is the classification model
+`example.com/mr/tools  [go.work]` under
+`Unclassified local modules: 1     (not counted above)`, which is §4.4's
+disclosure. This is the classification model
 working as designed, not a legend defect.

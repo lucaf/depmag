@@ -104,9 +104,9 @@ func attribution(w io.Writer, r *collect.Result) {
 	}
 
 	fmt.Fprintln(w, "\nOwnerless external packages")
-	fmt.Fprintf(w, "  %d  (every path to them leaves first-party code your target reaches on\n",
+	fmt.Fprintf(w, "  %d  (every path to them leaves first-party code your target reaches\n",
 		len(a.OwnerlessPackages))
-	fmt.Fprintln(w, "      its own through a local module, so no direct root owns them)")
+	fmt.Fprintln(w, "      on its own, through a local module, so no direct root owns them)")
 	fmt.Fprintln(w, "\nResolve ownership in .depmag.json before relying on root-level rankings.")
 }
 
@@ -469,6 +469,6 @@ func emptyTable(w io.Writer, r *collect.Result) {
 		return
 	}
 	fmt.Fprintln(w, "  none. External surface is reachable, but no direct root owns any of it:")
-	fmt.Fprintln(w, "  every path to it leaves first-party code your target reaches on its own")
+	fmt.Fprintln(w, "  every path to it leaves first-party code your target reaches on its own,")
 	fmt.Fprintln(w, "  through an unresolved local module. The boundaries are named above.")
 }
