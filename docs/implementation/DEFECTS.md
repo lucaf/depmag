@@ -987,7 +987,9 @@ The comment above the function (`collect.go:712–714`) says the condition
 
 **What was measured, and by whom.** A scratch workspace of Kubernetes' shape
 was built: a root `go.mod` replacing a module that `go.work` also `use`s,
-vendored by `go work vendor`. On go1.26.3:
+vendored by `go work vendor`. On go1.26.3, a toolchain the machine that
+recorded this entry no longer has: `go version` reports go1.27.1 on
+2026-09-10, and the run is not repeated on it.
 
 ```text
 GOWORK=off go list -mod=vendor ./cmd   fails: inconsistent vendoring …
@@ -1013,14 +1015,24 @@ Established by reading, not by running: that `depmag` itself passes
 path is `collect.go:215` (`VendorPresent: vendorPresent(root, env.GOWORK)`),
 then `buildctx.go:156`, then `:224–226`.
 
-**Severity.** No wrong figure is reported, because the run stops, and it
-stops with exit 2 on the Go command's inconsistent-vendoring error. But it
-stops on a tree the Go command lists with `GOWORK=off` when no `-mod` is
-imposed, and the error names vendoring rather than the tool's mode choice.
-Kubernetes at the pilot's pinned commit has this shape: its
-`vendor/modules.txt` begins with `## workspace` and it carries a `go.work`
-(read from the clone with `head -n 1` and `test -f`). That it fails the same
-way is an inference; it was not run.
+**Severity, for the measured shape only.** In the one shape measured — a
+root `go.mod` that replaces a module `go.work` also `use`s — no wrong figure
+is reported, because the run stops. It stops with exit 2 on the Go command's
+inconsistent-vendoring error. But it stops on a tree the Go command lists
+with `GOWORK=off` when no `-mod` is imposed, and the error names vendoring
+rather than the tool's mode choice. Kubernetes at the pilot's pinned commit
+has this shape. Its `vendor/modules.txt` begins with `## workspace` and it
+carries a `go.work` (read from the clone with `head -n 1` and `test -f`).
+Its root `go.mod` replaces the same 33 staging modules its `go.work` `use`s
+(`PILOT-REGISTRATION.md`, row 1). That it fails the same way is an
+inference; it was not run.
+
+**The general case is not established.** Nothing was measured for a
+`go work vendor` tree whose root `go.mod` does not replace the workspace
+members. It is unknown whether the Go command then refuses `-mod=vendor`
+under `GOWORK=off`, or accepts it and analyses a graph other than the one
+it builds. So whether this defect can produce a wrong figure there is
+unknown too.
 
 **The pilot does not hit it.** Its registered context leaves `GOWORK` unset
 (`PILOT-REGISTRATION.md`, pre-run fact 5), so Kubernetes has its workspace

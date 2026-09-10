@@ -5,13 +5,20 @@ repositories, classes and targets *before* any collection, which is the whole
 point of §14.3: selecting targets after seeing results is the bias the
 protocol exists to prevent.
 
-**Status: registered, not yet collectable.** Every class is resolved, and
-every target list is final unless pre-run fact 4 amends row 3 before
-measuring. The update of 2026-09-10 settles four things the previous status
+**Status: registered, not yet collectable.** Every class is resolved and
+every target list is registered, but not every one is final. Three owner
+decisions listed under [Before collection](#before-collection) remain open.
+One can change row 1's target list, one the tag set rows 2 and 3 are analysed
+under, and one whether row 3 carries an ownership configuration. Each must be
+taken before collection, because taking it after would be the post-hoc
+selection §14.3 exists to prevent. Pre-run fact 4 may also amend row 3 before
+measuring. The update of 2026-09-10 settles five things the previous status
 left open:
 
 - the effective build context for all five rows, in
   [pre-run fact 5](#pre-run-facts-to-establish);
+- the toolchain the collection machine runs, recorded in pre-run fact 3 for
+  the owner to confirm;
 - Kubernetes' vendor tree, which carries the workspace marker, in pre-run
   fact 1;
 - Consul's ownership configuration, in
@@ -24,8 +31,11 @@ No analysis has been run. Nothing in this file was produced by running
 The facts this update adds were read from the owner's clones with
 `git rev-parse`, `head`, `sed`, `grep`, `find` and `test`. The `go list` and
 `go env` outputs cited in pre-run facts 1 and 5 come from scratch directories
-built to reproduce a shape. What still stands between this file and
-collection is listed in [Before collection](#before-collection).
+built to reproduce a shape, on go1.26.3, a toolchain collection will not use
+(see pre-run fact 3). The `go version` and `go env` values in facts 3 and 5
+were measured from a scratch directory outside the pilot repositories. What
+still stands between this file and collection is listed in
+[Before collection](#before-collection).
 
 Resolves the first half of O2 in `docs/decisions/PENDING-DECISIONS.md`. The
 twenty confirmatory repositories remain unchosen.
@@ -448,8 +458,10 @@ At `8a1ebaa4eb27b6ba1cbfab00fd927cd7ea230606`.
   checkout singles out these three over the other seven; the choice is the
   registration's. §14.3 D reads *"analyze documented application targets per
   component"* and does not say whether every documented target must be
-  analysed. The target list is not changed here; the question is recorded
-  under [Before collection](#before-collection).
+  analysed. The target list is not changed here. Whether it stays at three
+  is an owner decision required before collection, listed under
+  [Before collection](#before-collection); taken after, it would be post-hoc
+  target selection.
 
 ### Evidence for row 2 — Consul
 
@@ -742,15 +754,32 @@ No root-module `.go` file imports one either (see
 [row 3](#row-3--prometheus-b)). Whether a registered target reaches a member
 through a dependency is an analysis result, and this file does not claim it.
 
+**Whether to assert row 3's members is an owner decision required before
+collection.** With `GOWORK` unset, the four members meet the grounds
+[row 2](#row-2--consul-in-repo-modules-asserted-first-party) gives for
+Consul's modules. They are modules of the analysed repository, the build
+would take their code from directories inside it, and without an assertion
+they classify `local`. §14.2 clause 2 requires ownership configuration to be
+settled before measuring, so the response cannot wait for an observation.
+The options, none decided here:
+
+- **assert the four first-party**, as rows 1 and 2 do. Their module paths
+  would be read from line 1 of each member's `go.mod`; this file has not
+  read them for that purpose. A rule matching nothing in a target's graph
+  costs only an `unmatched_rules` finding (§4.6; ADR-0002 decision 2), as
+  row 2's paragraph on nested modules states;
+- **register no configuration for row 3**, and accept that a reached member
+  is reported `local`, with the consequences below.
+
 **The trigger is any `local` module in an observation of rows 3–5** — the
 §4.4 bucket non-empty — not `ownership_complete == false`. For rows 4 and 5
 it is not expected to fire. The two differ, and the first does not imply the
 second. A reached member can sit beside a direct root that also reaches the
 same external packages. Attribution is then complete while `S_X^local` is
 non-empty (§4.8), and §14.1 still has a retention via a local module to
-separate out. Such a `local` module is recorded as a finding, and any
-configuration added in response is a post-measurement change reported as
-one.
+separate out. Such a `local` module is recorded as a finding. Any
+configuration added in response to it is a post-measurement change reported
+as one.
 
 ## Recorded gaps and constraints
 
@@ -867,7 +896,7 @@ Each is settled before the measured run, not inferred from it.
    check). Each cache is primed by a network step before the measured run
    and recorded: what was run, when, and against which `GOPROXY`. Fact 1
    settled on vendor mode for Kubernetes, so it does not join them.
-3. **Two repositories declare a newer Go than the local toolchain.** The
+3. **The toolchain. Recorded 2026-09-10, for the owner to confirm.** The
    directives read from the clones are:
 
    | Repository | Declares | Where |
@@ -882,15 +911,46 @@ Each is settled before the measured run, not inferred from it.
    `toolchain` line (`grep -E '^(go|toolchain) '` on each member's `go.mod`),
    so the active workspace adds no newer requirement for row 3.
 
-   `go version` on the machine that recorded this file reports `go1.26.3`.
-   Under `GOTOOLCHAIN=local` the Go command refuses a module whose `go` line
-   exceeds the running toolchain. That is the documented toolchain rule, not
-   measured here, so rows 1 and 2 are expected not to load until a Go at
-   least that new is installed first — another pre-run network step to
-   record. cli's `toolchain` line only names a preferred toolchain, which
-   `GOTOOLCHAIN=local` does not act on (inference), so cli is not expected to
-   be blocked. Every observation's `effective_context.toolchain` states which
-   Go ran it.
+   ~~`go version` on the machine that recorded this file reports `go1.26.3`.~~
+   *Corrected 2026-09-10: no longer true.* Measured on the collection
+   machine, from a scratch directory outside the pilot repositories:
+
+   ```text
+   which -a go            one go on PATH, Homebrew's
+   go version             go version go1.27.1 darwin/arm64
+   go env GOVERSION       go1.27.1
+   go env GOTOOLCHAIN     auto
+   ```
+
+   Homebrew's Cellar directory for `go` holds only `1.27.1` (`ls`). No
+   go1.26.3 is installed. The code reviewer of `dc42f228` found the same and
+   reports, from Homebrew's install receipt, that go1.27.1 was installed on
+   request on 2026-09-10. This file has not re-read that receipt.
+
+   - **Registered: go1.27.1 for all five rows, run with `GOTOOLCHAIN=local`.**
+     This records what the collection machine has; the owner did not choose
+     it, and **the owner is asked to confirm it**. The host's `auto` does not
+     govern collection. On its default path `depmag` appends
+     `GOTOOLCHAIN=local` to the environment of every Go command it runs
+     (`internal/gotool/gotool.go:36–41`, applied at `:45–50` unless
+     `--allow-download` is given). That is read from the code, not run.
+   - **No toolchain installation remains.** Under `GOTOOLCHAIN=local` the Go
+     command refuses a module whose `go` line exceeds the running toolchain.
+     go1.27.1 is at least every `go` line above, the highest being
+     Kubernetes' `go 1.27.0`, so no row is expected to be refused. That is
+     the documented toolchain rule, not measured against the repositories.
+     cli's `toolchain go1.26.8` names an older toolchain than the one
+     running, and `GOTOOLCHAIN=local` does not act on it (inference).
+   - **One toolchain across rows.** If any row ends up collected on a
+     different toolchain — for instance because the machine's Go changes
+     before collection — the difference is registered here as accepted
+     before that row is collected, not discovered in the records. Every
+     observation's `effective_context.toolchain` states which Go ran it, and
+     reads `go1.27.1` unless such a registration exists.
+   - **Scratch observations on another toolchain.** The scratch runs cited
+     in fact 1, in fact 5 and in `DEFECTS.md` D16 were made on go1.26.3,
+     which collection will not use. They are not re-run here. Whether
+     go1.27.1 behaves the same in those shapes is not established.
 4. **`util/fuzzing/corpus_gen` under `tags=[]`** — confirm with `go list`
    that it is not buildable, per [row 3](#row-3--prometheus-b).
 5. **The effective build context. Registered 2026-09-10**, by the owner's
@@ -903,11 +963,12 @@ Each is settled before the measured run, not inferred from it.
    | GOOS | `linux` | `--goos=linux` |
    | GOARCH | `amd64` | `--goarch=amd64` |
    | CGO_ENABLED | `0` | `--cgo=0` |
-   | build tags | none, `tags=[]` | `--tags` not given |
+   | build tags | none, `tags=[]` | `--tags` not given, and no `-tags` in effective `GOFLAGS` |
    | test policy | `exclude` | `--tests=exclude` |
    | workspace | `GOWORK` unset | absent from the environment |
    | module mode | detected (§9.3) | `GOFLAGS` carries no `-mod` |
-   | toolchain | per fact 3 | recorded per observation |
+   | modfile, overlay | none | no `-modfile` or `-overlay` in effective `GOFLAGS` |
+   | toolchain | `go1.27.1`, `GOTOOLCHAIN=local` | fact 3; `depmag` sets `GOTOOLCHAIN=local` |
 
    - **Flag spelling.** §6.1 lists `--goos`, `--goarch`, `--tags`, `--cgo`
      and `--tests` with `exclude | include | only`. `cmd/depmag/main.go:92–96`
@@ -954,6 +1015,33 @@ Each is settled before the measured run, not inferred from it.
      2026-09-10, `test -e go.work` found none in the directory holding the
      owner's clones or in any of its ancestors. The check is repeated on
      whatever `DIR` collection uses, and recorded.
+   - **Condition for every row: effective `GOFLAGS` carries no `-tags`,
+     `-mod`, `-modfile` or `-overlay`.** §2.2.1 names all four as
+     graph-affecting settings `GOFLAGS` may carry. `depmag` reads the
+     effective `GOFLAGS` from `go env -json`, which includes values persisted
+     with `go env -w` (`internal/gotool/gotool.go:175–179`), and passes it to
+     the build context (`internal/collect/collect.go:210`). `parseGoflags`
+     (`internal/buildctx/buildctx.go:267`) extracts those four (`:278`).
+     With `--tags` not given, `resolveTags` (`:200–205`) records the tags
+     `GOFLAGS` carries, so a persisted `-tags=…` would record non-empty tags
+     without any flag. A `-mod` would replace vendor detection (`:156`,
+     `:223–239`). A `-modfile` or `-overlay` would be recorded by identity
+     (`:164–169`) and change the graph. That is read from the code, not run.
+     Measured on 2026-09-10 from a scratch directory outside the pilot
+     repositories:
+
+     ```text
+     go env GOFLAGS         (empty line)
+     echo "${GOFLAGS-unset}"  unset in the shell
+     ls "$(go env GOENV)"   No such file or directory
+     ```
+
+     So nothing is persisted with `go env -w`. The Go command takes `GOFLAGS`
+     from the environment and from that file, not from the working
+     directory, so the value inside the clones is expected to be the same.
+     That is an inference from its documented behaviour. The check is
+     repeated before collection, the same way as the `go.work` check, and
+     recorded.
    - **Where the registered context differs from the projects' own release
      builds.** This is an observation, not a change to the registration.
      `CGO_ENABLED=0` agrees with them. Kubernetes lists `kube-apiserver`,
@@ -968,7 +1056,9 @@ Each is settled before the measured run, not inferred from it.
      release build adds `netgo` and `builtinassets` (`.promu.yml:13–16`). So
      rows 2 and 3 are registered against a tag set other than their released
      binaries'. Whether that changes reachability is an analysis result, and
-     this file does not claim it either way.
+     this file does not claim it either way. Whether rows 2 and 3 keep
+     `tags=[]` is an owner decision required before collection; see
+     [Before collection](#before-collection).
 
 ## Before collection
 
@@ -986,6 +1076,8 @@ the pilot could not run until ADR-0003 was implemented, not merely accepted.
 **Settled by the update of 2026-09-10:**
 
 - the effective build context, registered in pre-run fact 5;
+- the toolchain, go1.27.1 with `GOTOOLCHAIN=local`, recorded in pre-run fact
+  3 for the owner to confirm;
 - Kubernetes' vendor tree, settled in pre-run fact 1, so row 1 needs no cache
   priming;
 - Consul's ownership configuration, registered in
@@ -997,22 +1089,35 @@ the pilot could not run until ADR-0003 was implemented, not merely accepted.
 **What still stands between this file and collection:**
 
 - **this update** landing on `main`;
-- **toolchain installation** for rows 1 and 2, per pre-run fact 3, and
-  **cache priming** for rows 2–5, per pre-run fact 2, each recorded;
+- **the owner's confirmation of the toolchain** registered in pre-run fact 3,
+  go1.27.1 with `GOTOOLCHAIN=local`. No toolchain installation remains;
+- **cache priming** for rows 2–5, per pre-run fact 2, recorded;
 - **the no-`go.work`-above-`DIR` check** on the directory collection uses,
   per pre-run fact 5, recorded;
+- **the `GOFLAGS` check**, per pre-run fact 5: effective `go env GOFLAGS`
+  carries no `-tags`, `-mod`, `-modfile` or `-overlay`, recorded;
 - **`scripts/clone-pilot.sh`**, if it makes the collection clones, has not
   fetched a SHA from GitHub yet (see [Pinned commits](#pinned-commits));
 - at collection time, before any target is analysed, **pre-run fact 4**.
 
-**Recorded for the owner, not decided here.** Neither changes a class or a
-target, and this file does not say whether either blocks collection:
+**Owner decisions required before collection.** Each is open, and none is
+decided here. Taking any of them after collection would be the post-hoc
+selection §14.3 forbids, so each is recorded here before collection.
 
-- row 1 registers three of the ten targets that Kubernetes documents as
-  server binaries, and nothing in the checkout selects those three (see
-  [Evidence for row 1](#evidence-for-row-1--kubernetes));
-- rows 2 and 3 are registered with `tags=[]`, while their release builds use
-  tags (see pre-run fact 5).
+- **Row 1's target list.** Kubernetes documents ten server binaries, and
+  nothing in the checkout selects the three registered (see
+  [Evidence for row 1](#evidence-for-row-1--kubernetes)). The options are to
+  keep the three, or to register more of the ten. The second changes row 1's
+  targets.
+- **The tag set for rows 2 and 3.** Both are registered with `tags=[]`, while
+  their release builds use tags: `hashicorpmetrics` for Consul, `netgo` and
+  `builtinassets` for Prometheus (see pre-run fact 5). The options are to
+  keep `tags=[]`, or to register the release tags for those rows. The second
+  is a registered difference from fact 5's "all five rows alike", and
+  changes those rows' context, not their targets.
+- **Row 3's workspace members.** Assert the four first-party, or register no
+  configuration for row 3 (see
+  [Rows 3–5](#rows-35-no-configuration-registered)).
 
 `ownership_complete == true` is required for confirmatory admission (§14.4)
 and should be recorded for the pilot too. A target whose attribution is
