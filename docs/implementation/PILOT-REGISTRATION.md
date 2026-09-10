@@ -1049,16 +1049,46 @@ Each is settled before the measured run, not inferred from it.
      (`hack/lib/golang.sh:326`, `:328`, `:336`) and builds those with
      `CGO_ENABLED=0` (`:851`) unless `KUBE_CGO_OVERRIDES` names them
      (`:348–352`). cli's Linux release build sets `CGO_ENABLED=0`
-     (`.goreleaser.yml:38`), and Consul's `dev-build` and `linux` targets set
-     it too (`Makefile:173`, `:233`). The empty tag set does not agree with
-     two of them. Consul builds with `-tags "$(GOTAGS)"` and
-     `GOTAGS ?= hashicorpmetrics` (`Makefile:29`, `:173`). Prometheus'
-     release build adds `netgo` and `builtinassets` (`.promu.yml:13–16`). So
-     rows 2 and 3 are registered against a tag set other than their released
-     binaries'. Whether that changes reachability is an analysis result, and
-     this file does not claim it either way. Whether rows 2 and 3 keep
-     `tags=[]` is an owner decision required before collection; see
-     [Before collection](#before-collection).
+     (`.goreleaser.yml:38`), and so does Consul's release build
+     (`.github/workflows/build.yml:142`, `:249`). The empty tag set agrees
+     with Consul's release build, as far as its workflow text shows, and not
+     with Prometheus'.
+     - **Consul.** *Corrected 2026-09-10:* the previous text took the
+       Makefile's targets for the release build. The release archive this
+       file cites as §14.3 A evidence (`build.yml:362`) is built by the
+       workflow's two "Go Build" steps. Their instructions are
+       `go build -ldflags="$GOLDFLAGS" -o "$BIN_PATH" -trimpath -buildvcs=false`
+       (`:155`, `:262`), and their environment sets `PRODUCT_VERSION`,
+       `PRERELEASE_VERSION`, `CGO_ENABLED: "0"` and `GOLDFLAGS` (`:140–143`,
+       `:247–250`). `grep -n -i 'GOFLAGS\|GOTAGS\|-tags'` on `build.yml`
+       finds nothing, and `.release/ci.hcl:22–26` only dispatches to a
+       `build` workflow in `crt-workflows-common`. So the release binary is
+       built with no tags as far as the workflow text shows. Both steps run
+       through `hashicorp/actions-go-build` v1.1.1 (`:144`, `:251`), whose
+       internals were not read. That it adds no tags rests on the workflow
+       text only. The Makefile's `dev-build` and `linux` targets are
+       developer builds. They use `-tags "$(GOTAGS)"` with
+       `GOTAGS ?= hashicorpmetrics` (`Makefile:29`, `:173`, `:233`).
+     - **The Consul tag changes the graph.** Consul requires
+       `github.com/hashicorp/go-metrics v0.6.0` (`go.mod:65`) and
+       `github.com/armon/go-metrics v0.4.1 // indirect` (`:157`). In
+       go-metrics v0.6.0, `compat/armon.go:4` reads
+       `//go:build armonmetrics || ignore || !hashicorpmetrics` and the file
+       imports `github.com/armon/go-metrics` (`:14`). `compat/hashicorp.go:4`
+       reads `//go:build hashicorpmetrics` and the file imports
+       `github.com/hashicorp/go-metrics` (`:14`). Those were read from the
+       local module cache's copy of that version, not checked against
+       Consul's `go.sum`. Under `tags=[]` the compat package therefore
+       imports armon's go-metrics, and under `hashicorpmetrics` it imports
+       hashicorp's. Whether a row-2 target reaches the compat package is an
+       analysis result, and this file does not claim it.
+     - **Prometheus.** Its release build adds `netgo` and `builtinassets`
+       (`.promu.yml:13–16`), so row 3 is registered against a tag set other
+       than its released binaries'. Whether that changes reachability is an
+       analysis result, and this file does not claim it either way.
+
+     Whether rows 2 and 3 keep `tags=[]` is an owner decision required
+     before collection; see [Before collection](#before-collection).
 
 ## Before collection
 
@@ -1109,12 +1139,20 @@ selection §14.3 forbids, so each is recorded here before collection.
   [Evidence for row 1](#evidence-for-row-1--kubernetes)). The options are to
   keep the three, or to register more of the ten. The second changes row 1's
   targets.
-- **The tag set for rows 2 and 3.** Both are registered with `tags=[]`, while
-  their release builds use tags: `hashicorpmetrics` for Consul, `netgo` and
-  `builtinassets` for Prometheus (see pre-run fact 5). The options are to
-  keep `tags=[]`, or to register the release tags for those rows. The second
-  is a registered difference from fact 5's "all five rows alike", and
-  changes those rows' context, not their targets.
+- **The tag set for rows 2 and 3.** Both are registered with `tags=[]`, and
+  the two rows differ (see pre-run fact 5).
+  - **Consul.** The release build shows no tags in its workflow text, which
+    agrees with `tags=[]`. The Makefile's developer builds use
+    `hashicorpmetrics`. The tag decides which go-metrics the go-metrics
+    compat package imports: armon's under `tags=[]`, hashicorp's under
+    `hashicorpmetrics`. The options are to keep `tags=[]`, which matches the
+    release build as far as its workflow text shows, or to register
+    `hashicorpmetrics`, which matches the developer builds.
+  - **Prometheus.** The release build uses `netgo` and `builtinassets`. The
+    options are to keep `tags=[]`, or to register the release tags.
+
+  Registering tags for either row is a registered difference from fact 5's
+  "all five rows alike", and changes that row's context, not its targets.
 - **Row 3's workspace members.** Assert the four first-party, or register no
   configuration for row 3 (see
   [Rows 3–5](#rows-35-no-configuration-registered)).
