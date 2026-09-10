@@ -104,9 +104,9 @@ func attribution(w io.Writer, r *collect.Result) {
 	}
 
 	fmt.Fprintln(w, "\nOwnerless external packages")
-	fmt.Fprintf(w, "  %d  (every path to them leaves the first-party closure through a\n",
+	fmt.Fprintf(w, "  %d  (every path to them leaves first-party code your target reaches on\n",
 		len(a.OwnerlessPackages))
-	fmt.Fprintln(w, "      local module, so no direct root owns them)")
+	fmt.Fprintln(w, "      its own through a local module, so no direct root owns them)")
 	fmt.Fprintln(w, "\nResolve ownership in .depmag.json before relying on root-level rankings.")
 }
 
@@ -212,7 +212,7 @@ func identityStatement(w io.Writer, id model.TargetIdentity) {
 		fmt.Fprintln(w, "  ownership attribution is incomplete")
 	}
 	if len(id.RootsRetainingViaLocal) > 0 {
-		fmt.Fprintln(w, "  these roots retain surface only across an unresolved local boundary:")
+		fmt.Fprintln(w, "  these roots have surface that survives only across an unresolved local boundary:")
 		for _, m := range id.RootsRetainingViaLocal {
 			fmt.Fprintf(w, "    %s\n", m)
 		}
@@ -266,28 +266,19 @@ func identityStatement(w io.Writer, id model.TargetIdentity) {
 // and is false on the third shape. TestReachGlossSaysWhatRuleOneMakesItMean
 // asserts the two reentry rows.
 //
-// §6.2's illustrative legend in spec/depmag_spec.md reads "external packages
-// reachable from this root", the plain-reachability wording, and is stale
-// against §3.4 as ADR-0004 restated it.
+// §6.2's illustrative legend in spec/depmag_spec.md has read "external
+// packages this root reaches without re-entering the first-party closure
+// (§3.4)" since 0a961a4, which is rule 1 in the specification's own term. The
+// screen says the same thing in plain words: "closure" is precise for an
+// implementer and jargon for a user.
 //
-// That is spec against spec, not an ADR outranking the spec. §3.4's NORMATIVE
-// text says packages outside F0 "are expanded normally whatever their class,
-// first-party ones included", because "a first-party package outside F0 is not
-// part of the region the target controls (§2.4)" - which is rule 1, and which
-// agrees with this gloss. §6.2's legend is a stale illustrative example in the
-// same document. Normative text outranks an illustrative example, and the
-// Accepted ADR confirms rule 1 rather than overriding the specification:
-// GOVERNANCE.md ranks spec/depmag_spec.md first and Accepted ADRs second, so
-// the code follows the higher authority here, it does not step over it. The
-// specification is read-only to an agent (GOVERNANCE.md), so MILESTONE-0009
-// records that §6.2's legend needs an owner-side normative update.
 // Held as rendered lines rather than as one string because it has to fit two
 // different indents - a legend column on `surface` and a block on `impact` -
 // and a sentence reflowed by hand in two places is two sentences to keep in
 // step (§16 principle 24). Tests read it back over whitespace-normalized
 // output, so the line breaks are presentation and not part of the claim.
 var reachGloss = []string{
-	"external packages this dependency reaches, on routes that never pass",
+	"external packages this root reaches, on routes that never pass",
 	"back into first-party code your target reaches on its own",
 }
 
@@ -478,6 +469,6 @@ func emptyTable(w io.Writer, r *collect.Result) {
 		return
 	}
 	fmt.Fprintln(w, "  none. External surface is reachable, but no direct root owns any of it:")
-	fmt.Fprintln(w, "  every path to it leaves the first-party closure through an unresolved")
-	fmt.Fprintln(w, "  local module. The boundaries are named above.")
+	fmt.Fprintln(w, "  every path to it leaves first-party code your target reaches on its own")
+	fmt.Fprintln(w, "  through an unresolved local module. The boundaries are named above.")
 }

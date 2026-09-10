@@ -341,7 +341,7 @@ func TestEveryDeclaredCommandDispatchesAnImplementation(t *testing.T) {
 // §6.1 declares --json on every command, and §13.1 makes JSON output step 16.
 // The flag is therefore accepted by the parser and refused by name, which is
 // what distinguishes "declared but not built" from "no such flag".
-func TestJSONIsRefusedByNameNamingTheStepThatBuildsIt(t *testing.T) {
+func TestJSONIsRefusedByNameAsNotYetBuilt(t *testing.T) {
 	t.Chdir(fixtureDir(t, "twotargets"))
 
 	for _, args := range [][]string{

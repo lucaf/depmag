@@ -177,10 +177,18 @@ echoes the target and subject that resolved, and names §6.4 and step 12.
 including the contrast case: a wrong-arity `who` must not report itself as an
 unbuilt capability.
 
+*Since `candidate/strip-citations` the message names neither: it says every
+`who` result must state its removal condition, and that removal-condition
+reporting is not implemented yet. The test asserts those words instead.*
+
 ### Decision B — `--json` is refused by name, naming step 16
 
 All three commands accept `--json` as the §6.1 flag it is, and exit 2 stating
 that machine-readable output is §13.1 step 16.
+
+*Since `candidate/strip-citations` the refusal names no step: it says
+machine-readable output is planned but not implemented yet, and that the flag
+is part of the command grammar.*
 
 Reporting it as an unknown flag would misdescribe the grammar. Emitting
 today's `collect.Result` dump from `impact` was rejected for a different
@@ -395,8 +403,9 @@ fixture that supplies the state:
   form no longer being one, `--json`, a flag after the arguments;
 - `TestWhoIsRegisteredAndReadsAsUnbuiltNotRejected` — Decision A's constraint,
   with the rejected-invocation contrast;
-- `TestJSONIsRefusedByNameNamingTheStepThatBuildsIt` — Decision B, on all
-  three commands;
+- `TestJSONIsRefusedByNameAsNotYetBuilt` — Decision B, on all three commands.
+  Named `TestJSONIsRefusedByNameNamingTheStepThatBuildsIt` until
+  `candidate/strip-citations`, when the refusal stopped naming a step;
 - `TestSubcommandsRenderThroughRun` — the screens reach stdout and the
   redirect reaches stderr;
 - `TestWhoEchoesTheCollectedTargetNotTheArgumentVector` and
@@ -508,6 +517,11 @@ REACH 3. `TestReachGlossSaysWhatRuleOneMakesItMean` now asserts **both**
 targets — the divergent one is what the finding turned on — and fails if the
 Alternative C phrasing returns or if the gloss stops naming the closure.
 
+*Since `candidate/strip-citations` the gloss reads "external packages this
+root reaches, on routes that never pass back into first-party code your target
+reaches on its own", and the check that it names the closure is deleted (see
+follow-up 15). Both REACH figures are still asserted.*
+
 **Owner-side question, beside the §6.2 one below: ADR-0004 is internally
 inconsistent about this sentence.** Three of its paragraphs disagree:
 *Negative / tradeoffs* supplies the "without going back through your own code"
@@ -532,6 +546,9 @@ read-only to an agent (`GOVERNANCE.md`), so the code follows the higher
 authority and the legend stands uncorrected. **This needs an owner-side
 normative update to §6.2 (and §7 wherever the column is glossed), and it is not
 something a candidate can make.**
+
+*Since `0a961a4` §6.2's legend reads "external packages this root reaches
+without re-entering the first-party closure (§3.4)".*
 
 **Correction (round 3).** This paragraph and the matching comment in
 `internal/report/surface.go` previously said "the authority order puts an
@@ -577,7 +594,9 @@ when no module other than `X` owns it — so `p ∈ S_X^local ⟹ owners(p) = {X
 p ∉ R_Y ⟹ p ∉ S_Y^local` for every `Y ≠ X`.
 
 The split table now reads "LOST and VIA-LOCAL sets are each pairwise disjoint
-(§3.4, §4.8)". `TestOverlapIsStatedWhereverReachOrSharedIsShown` actively
+(§3.4, §4.8)". *(Since `candidate/strip-citations` both sentences print
+without citations: "LOST and VIA-LOCAL sets are each pairwise disjoint." and
+"Only LOST sets are pairwise disjoint.")* `TestOverlapIsStatedWhereverReachOrSharedIsShown` actively
 required the false form on split screens and no longer does;
 `TestDisjointnessClaimMatchesTheSets` walks both families across the matrix,
 and fails if no `RETAINED` package is ever shared between two roots — which
@@ -679,6 +698,9 @@ store, which is the same analysis-side change §8.3 keeps out of a reporter. It
 now reads "stdlib packages loaded: N   (every standard package the load
 carried, not a reachability figure; in no third-party metric, §5.1)". §5.1 asks
 for a count and does not require that particular one.
+
+*Since `candidate/strip-citations` it reads "stdlib packages loaded: N   (not
+third-party surface)". The label still says "loaded".*
 
 ### `who` renders the target from `Result.Target`, and dispatches from its own case
 
@@ -802,3 +824,22 @@ renders `external packages: 2` against `external modules: 1`.
     REACH figures the same test asserts on `./cmd/direct` (1) and
     `./cmd/reentry` (3) are what actually hold the two readings apart. Recorded
     as a **residual risk**, not a defect; the limit is now stated at the guard.
+    **Closed by removal in `candidate/strip-citations` (`a317187`):** the owner
+    deleted the guard as a test that measured nothing. The two REACH figures
+    remain asserted.
+
+## Observation: REACH on a workspace member, without an ownership configuration
+
+Recorded in `candidate/strip-citations`; no action. A `go.work` member is
+`local` until an ownership configuration asserts it (§4.3). So it is not
+first-party, it is not in `F0`, and rule 1's walk goes through it. A user who
+counts such a member as their own code will read the legend's "first-party
+code your target reaches on its own" as including it, and predict the wrong
+number.
+
+Measured on a scratch copy of `mixedreading` whose `corp.example/a` imports
+only `example.com/mr/tools`: REACH(a) = 2 (`a`, and `corp.example/p` beyond
+`tools`), where that reading predicts 1. The same screen lists
+`example.com/mr/tools [go.work]` under "Unclassified local modules: 1 (not
+counted above)", which is §4.4's disclosure. This is the classification model
+working as designed, not a legend defect.

@@ -572,8 +572,16 @@ func TestNoCitationOnScreen(t *testing.T) {
 // §3.4 identity it is asserted at runtime and holds, and the screen says
 // nothing about it; when the guard refuses, §4.8 requires the screen to say
 // so. Only `surface` renders the block.
+//
+// The refusal must also say which clause refused. For the second clause that
+// means naming every root in RootsRetainingViaLocal inside the block, read
+// from the result rather than from the words, so a block that loses its root
+// list fails here. mixedreading/app ./cmd/app is the pinned instance:
+// corp.example/a retains corp.example/p only across example.com/mr/tools.
 func TestTotalsCrossCheckIsMentionedOnlyWhenNotRun(t *testing.T) {
-	var checked, refused int
+	const heading = "Totals cross-check not run, because:"
+	var checked, refused, expected int
+	sawPinned := false
 	for _, s := range screens(t) {
 		if !strings.HasPrefix(s.name, "surface ") {
 			continue
@@ -587,13 +595,35 @@ func TestTotalsCrossCheckIsMentionedOnlyWhenNotRun(t *testing.T) {
 			continue
 		}
 		refused++
-		if !strings.Contains(s.out, "Totals cross-check not run, because:") {
+		i := strings.Index(s.out, heading)
+		if i < 0 {
 			t.Errorf("%s: the guard refused and the screen does not say so (§4.8):\n%s", s.name, s.out)
+			continue
+		}
+		block := s.out[i:]
+		if j := strings.Index(block, "\n\n"); j >= 0 {
+			block = block[:j]
+		}
+		block += "\n"
+		for _, root := range s.res.TargetIdentity().RootsRetainingViaLocal {
+			expected++
+			if !strings.Contains(block, "\n    "+string(root)+"\n") {
+				t.Errorf("%s: the refusal does not name %s, a root retaining only across a "+
+					"local boundary (§4.8):\n%s", s.name, root, block)
+			}
+		}
+		if s.name == "surface mixedreading/app ./cmd/app" {
+			sawPinned = strings.Contains(block, "\n    corp.example/a\n")
 		}
 	}
 	if checked == 0 || refused == 0 {
 		t.Fatalf("the matrix has %d checked and %d refused `surface` screens; both halves "+
 			"need at least one", checked, refused)
+	}
+	if expected == 0 || !sawPinned {
+		t.Fatalf("the second clause is unmeasured: %d root(s) across the matrix retain only "+
+			"across a local boundary, and the mixedreading refusal naming corp.example/a is %v",
+			expected, sawPinned)
 	}
 }
 
