@@ -1,65 +1,65 @@
-direct_root	REACH	LOST	SHARED	AFF	FULL	retained_through_other_roots	retained_via_unresolved_local	root_still_reachable	still_reachable_through
-k8s.io/kube-openapi	95	43	52	17	16	52	0	no	-
-github.com/google/cel-go	81	34	47	6	4	47	0	no	-
-go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc	170	23	147	9	4	147	0	no	-
-go.etcd.io/etcd/client/v3	153	18	135	9	3	135	0	no	-
-github.com/opencontainers/selinux	15	14	1	2	2	1	0	no	-
-k8s.io/utils	24	14	10	2	1	10	0	yes	k8s.io/kube-openapi
-github.com/prometheus/client_golang	50	9	41	2	1	41	0	yes	github.com/grpc-ecosystem/go-grpc-middleware/providers/prometheus;sigs.k8s.io/apiserver-network-proxy/konnectivity-client
-golang.org/x/crypto	7	7	0	1	0	0	0	yes	github.com/coreos/go-oidc;gopkg.in/go-jose/go-jose.v2
-github.com/grpc-ecosystem/go-grpc-middleware/providers/prometheus	133	6	127	3	2	127	0	no	-
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp	30	5	25	3	2	25	0	no	-
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc	141	5	136	2	1	136	0	no	-
-sigs.k8s.io/structured-merge-diff/v7	7	5	2	1	0	2	0	yes	k8s.io/kube-openapi
-sigs.k8s.io/apiserver-network-proxy/konnectivity-client	135	4	131	1	1	131	0	no	-
-github.com/coreos/go-oidc	10	3	7	2	2	7	0	no	-
-golang.org/x/net	15	3	12	1	0	12	0	yes	github.com/gorilla/websocket;github.com/grpc-ecosystem/go-grpc-middleware/providers/prometheus;go.etcd.io/etcd/client/v3;go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;google.golang.org/grpc;sigs.k8s.io/apiserver-network-proxy/konnectivity-client
-github.com/distribution/reference	2	2	0	2	2	0	0	no	-
-github.com/fxamacker/cbor/v2	2	2	0	2	2	0	0	no	-
-github.com/fsnotify/fsnotify	3	2	1	1	1	1	0	no	-
-github.com/go-logr/zapr	13	2	11	2	1	11	0	no	-
-github.com/moby/spdystream	2	2	0	1	1	0	0	no	-
-golang.org/x/sync	2	2	0	1	1	0	0	no	-
-sigs.k8s.io/json	2	2	0	1	1	0	0	no	-
-k8s.io/klog/v2	10	2	8	1	0	8	0	yes	k8s.io/kube-openapi;k8s.io/utils;sigs.k8s.io/apiserver-network-proxy/konnectivity-client
-github.com/blang/semver/v4	1	1	0	1	1	0	0	no	-
-github.com/gorilla/websocket	3	1	2	1	1	2	0	no	-
-github.com/moby/sys/mountinfo	2	1	1	1	1	1	0	no	-
-github.com/moby/term	2	1	1	1	1	1	0	no	-
-github.com/mxk/go-flowrate	1	1	0	1	1	0	0	no	-
-github.com/pmezard/go-difflib	1	1	0	1	1	0	0	no	-
-github.com/robfig/cron/v3	1	1	0	1	1	0	0	no	-
-github.com/spf13/cobra	2	1	1	1	1	1	0	no	-
-golang.org/x/term	2	1	1	1	1	1	0	no	-
-golang.org/x/time	1	1	0	1	1	0	0	no	-
-golang.org/x/tools	1	1	0	1	1	0	0	no	-
-gopkg.in/evanphx/json-patch.v4	1	1	0	1	1	0	0	no	-
-gopkg.in/inf.v0	1	1	0	1	1	0	0	no	-
-gopkg.in/natefinch/lumberjack.v2	1	1	0	1	1	0	0	no	-
-sigs.k8s.io/yaml	2	1	1	1	1	1	0	no	-
-github.com/coreos/go-systemd/v22	2	1	1	1	0	1	0	yes	go.etcd.io/etcd/client/pkg/v3;go.etcd.io/etcd/client/v3
-golang.org/x/text	8	1	7	1	0	7	0	yes	github.com/google/cel-go;github.com/grpc-ecosystem/go-grpc-middleware/providers/prometheus;go.etcd.io/etcd/client/v3;go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;golang.org/x/net;google.golang.org/grpc;sigs.k8s.io/apiserver-network-proxy/konnectivity-client
-gopkg.in/go-jose/go-jose.v2	6	1	5	1	0	5	0	yes	github.com/coreos/go-oidc
-github.com/emicklei/go-restful/v3	2	0	2	0	0	2	0	yes	k8s.io/kube-openapi
-github.com/go-logr/logr	1	0	1	0	0	1	0	yes	github.com/go-logr/zapr;go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc;go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp;go.opentelemetry.io/otel;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;go.opentelemetry.io/otel/sdk;k8s.io/klog/v2;k8s.io/kube-openapi;k8s.io/utils;sigs.k8s.io/apiserver-network-proxy/konnectivity-client
-github.com/google/gnostic-models	33	0	33	0	0	33	0	yes	k8s.io/kube-openapi
-github.com/google/uuid	1	0	1	0	0	1	0	yes	go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;go.opentelemetry.io/otel/sdk;k8s.io/kube-openapi
-github.com/munnerz/goautoneg	1	0	1	0	0	1	0	yes	github.com/grpc-ecosystem/go-grpc-middleware/providers/prometheus;github.com/prometheus/client_golang;github.com/prometheus/common;k8s.io/kube-openapi;sigs.k8s.io/apiserver-network-proxy/konnectivity-client
-github.com/prometheus/client_model	29	0	29	0	0	29	0	yes	github.com/grpc-ecosystem/go-grpc-middleware/providers/prometheus;github.com/prometheus/client_golang;github.com/prometheus/common;sigs.k8s.io/apiserver-network-proxy/konnectivity-client
-github.com/prometheus/common	33	0	33	0	0	33	0	yes	github.com/grpc-ecosystem/go-grpc-middleware/providers/prometheus;github.com/prometheus/client_golang;sigs.k8s.io/apiserver-network-proxy/konnectivity-client
-github.com/prometheus/procfs	4	0	4	0	0	4	0	yes	github.com/grpc-ecosystem/go-grpc-middleware/providers/prometheus;github.com/prometheus/client_golang;sigs.k8s.io/apiserver-network-proxy/konnectivity-client
-github.com/spf13/pflag	1	0	1	0	0	1	0	yes	github.com/spf13/cobra
-go.etcd.io/etcd/api/v3	41	0	41	0	0	41	0	yes	go.etcd.io/etcd/client/v3
-go.etcd.io/etcd/client/pkg/v3	18	0	18	0	0	18	0	yes	go.etcd.io/etcd/client/v3
-go.opentelemetry.io/otel	24	0	24	0	0	24	0	yes	go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc;go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;go.opentelemetry.io/otel/metric;go.opentelemetry.io/otel/sdk;go.opentelemetry.io/otel/trace
-go.opentelemetry.io/otel/metric	7	0	7	0	0	7	0	yes	go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc;go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp;go.opentelemetry.io/otel;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;go.opentelemetry.io/otel/sdk
-go.opentelemetry.io/otel/sdk	35	0	35	0	0	35	0	yes	go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc
-go.opentelemetry.io/otel/trace	10	0	10	0	0	10	0	yes	go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc;go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp;go.opentelemetry.io/otel;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;go.opentelemetry.io/otel/sdk
-go.uber.org/zap	10	0	10	0	0	10	0	yes	github.com/go-logr/zapr;go.etcd.io/etcd/client/pkg/v3;go.etcd.io/etcd/client/v3
-go.yaml.in/yaml/v2	1	0	1	0	0	1	0	yes	k8s.io/kube-openapi;sigs.k8s.io/structured-merge-diff/v7;sigs.k8s.io/yaml
-golang.org/x/oauth2	2	0	2	0	0	2	0	yes	github.com/coreos/go-oidc
-golang.org/x/sys	1	0	1	0	0	1	0	yes	github.com/coreos/go-systemd/v22;github.com/fsnotify/fsnotify;github.com/grpc-ecosystem/go-grpc-middleware/providers/prometheus;github.com/moby/sys/mountinfo;github.com/moby/term;github.com/opencontainers/selinux;github.com/prometheus/client_golang;github.com/prometheus/procfs;go.etcd.io/etcd/api/v3;go.etcd.io/etcd/client/pkg/v3;go.etcd.io/etcd/client/v3;go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;go.opentelemetry.io/otel/sdk;golang.org/x/term;google.golang.org/grpc;sigs.k8s.io/apiserver-network-proxy/konnectivity-client
-google.golang.org/genproto/googleapis/api	36	0	36	0	0	36	0	yes	github.com/google/cel-go;go.etcd.io/etcd/client/v3;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc
-google.golang.org/grpc	111	0	111	0	0	111	0	yes	github.com/grpc-ecosystem/go-grpc-middleware/providers/prometheus;go.etcd.io/etcd/api/v3;go.etcd.io/etcd/client/v3;go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;sigs.k8s.io/apiserver-network-proxy/konnectivity-client
-google.golang.org/protobuf	31	0	31	0	0	31	0	yes	github.com/google/cel-go;github.com/google/gnostic-models;github.com/grpc-ecosystem/go-grpc-middleware/providers/prometheus;github.com/prometheus/client_golang;github.com/prometheus/client_model;github.com/prometheus/common;go.etcd.io/etcd/api/v3;go.etcd.io/etcd/client/v3;go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;google.golang.org/genproto/googleapis/api;google.golang.org/grpc;k8s.io/kube-openapi;sigs.k8s.io/apiserver-network-proxy/konnectivity-client
-sigs.k8s.io/randfill	2	0	2	0	0	2	0	yes	k8s.io/kube-openapi
+direct_root	REACH	LOST	SHARED	AFF	FULL	retained_through_other_roots	retained_via_unresolved_local	root_still_reachable	still_reachable_through	affected_modules	fully_removed_modules
+k8s.io/kube-openapi	95	43	52	17	16	52	0	no	-	github.com/NYTimes/gziphandler;github.com/go-openapi/jsonpointer;github.com/go-openapi/jsonreference;github.com/go-openapi/swag;github.com/go-openapi/swag/cmdutils;github.com/go-openapi/swag/conv;github.com/go-openapi/swag/fileutils;github.com/go-openapi/swag/jsonutils;github.com/go-openapi/swag/loading;github.com/go-openapi/swag/mangling;github.com/go-openapi/swag/netutils;github.com/go-openapi/swag/pools;github.com/go-openapi/swag/stringutils;github.com/go-openapi/swag/typeutils;github.com/go-openapi/swag/yamlutils;github.com/google/gnostic-models;k8s.io/kube-openapi	github.com/NYTimes/gziphandler;github.com/go-openapi/jsonpointer;github.com/go-openapi/jsonreference;github.com/go-openapi/swag;github.com/go-openapi/swag/cmdutils;github.com/go-openapi/swag/conv;github.com/go-openapi/swag/fileutils;github.com/go-openapi/swag/jsonutils;github.com/go-openapi/swag/loading;github.com/go-openapi/swag/mangling;github.com/go-openapi/swag/netutils;github.com/go-openapi/swag/pools;github.com/go-openapi/swag/stringutils;github.com/go-openapi/swag/typeutils;github.com/go-openapi/swag/yamlutils;k8s.io/kube-openapi
+github.com/google/cel-go	81	34	47	6	4	47	0	no	-	cel.dev/expr;github.com/antlr4-go/antlr/v4;github.com/google/cel-go;golang.org/x/exp;golang.org/x/text;google.golang.org/protobuf	cel.dev/expr;github.com/antlr4-go/antlr/v4;github.com/google/cel-go;golang.org/x/exp
+go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc	170	23	147	9	4	147	0	no	-	github.com/cenkalti/backoff/v5;github.com/grpc-ecosystem/grpc-gateway/v2;go.opentelemetry.io/otel/exporters/otlp/otlptrace;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;go.opentelemetry.io/proto/otlp;google.golang.org/genproto/googleapis/api;google.golang.org/genproto/googleapis/rpc;google.golang.org/grpc;google.golang.org/protobuf	github.com/cenkalti/backoff/v5;go.opentelemetry.io/otel/exporters/otlp/otlptrace;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;go.opentelemetry.io/proto/otlp
+go.etcd.io/etcd/client/v3	153	18	135	9	3	135	0	no	-	github.com/coreos/go-semver;github.com/golang/protobuf;github.com/grpc-ecosystem/grpc-gateway/v2;go.etcd.io/etcd/api/v3;go.etcd.io/etcd/client/pkg/v3;go.etcd.io/etcd/client/v3;go.uber.org/zap;google.golang.org/genproto/googleapis/api;google.golang.org/grpc	github.com/coreos/go-semver;github.com/golang/protobuf;go.etcd.io/etcd/client/v3
+github.com/opencontainers/selinux	15	14	1	2	2	1	0	no	-	github.com/cyphar/filepath-securejoin;github.com/opencontainers/selinux	github.com/cyphar/filepath-securejoin;github.com/opencontainers/selinux
+k8s.io/utils	24	14	10	2	1	10	0	yes	k8s.io/kube-openapi	github.com/davecgh/go-spew;k8s.io/utils	github.com/davecgh/go-spew
+github.com/prometheus/client_golang	50	9	41	2	1	41	0	yes	github.com/grpc-ecosystem/go-grpc-middleware/providers/prometheus;sigs.k8s.io/apiserver-network-proxy/konnectivity-client	github.com/kylelemons/godebug;github.com/prometheus/client_golang	github.com/kylelemons/godebug
+golang.org/x/crypto	7	7	0	1	0	0	0	yes	github.com/coreos/go-oidc;gopkg.in/go-jose/go-jose.v2	golang.org/x/crypto	-
+github.com/grpc-ecosystem/go-grpc-middleware/providers/prometheus	133	6	127	3	2	127	0	no	-	github.com/grpc-ecosystem/go-grpc-middleware/providers/prometheus;github.com/grpc-ecosystem/go-grpc-middleware/v2;google.golang.org/grpc	github.com/grpc-ecosystem/go-grpc-middleware/providers/prometheus;github.com/grpc-ecosystem/go-grpc-middleware/v2
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp	30	5	25	3	2	25	0	no	-	github.com/felixge/httpsnoop;go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp;go.opentelemetry.io/otel	github.com/felixge/httpsnoop;go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc	141	5	136	2	1	136	0	no	-	go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc;go.opentelemetry.io/otel	go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc
+sigs.k8s.io/structured-merge-diff/v7	7	5	2	1	0	2	0	yes	k8s.io/kube-openapi	sigs.k8s.io/structured-merge-diff/v7	-
+sigs.k8s.io/apiserver-network-proxy/konnectivity-client	135	4	131	1	1	131	0	no	-	sigs.k8s.io/apiserver-network-proxy/konnectivity-client	sigs.k8s.io/apiserver-network-proxy/konnectivity-client
+github.com/coreos/go-oidc	10	3	7	2	2	7	0	no	-	github.com/coreos/go-oidc;github.com/pquerna/cachecontrol	github.com/coreos/go-oidc;github.com/pquerna/cachecontrol
+golang.org/x/net	15	3	12	1	0	12	0	yes	github.com/gorilla/websocket;github.com/grpc-ecosystem/go-grpc-middleware/providers/prometheus;go.etcd.io/etcd/client/v3;go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;google.golang.org/grpc;sigs.k8s.io/apiserver-network-proxy/konnectivity-client	golang.org/x/net	-
+github.com/distribution/reference	2	2	0	2	2	0	0	no	-	github.com/distribution/reference;github.com/opencontainers/go-digest	github.com/distribution/reference;github.com/opencontainers/go-digest
+github.com/fxamacker/cbor/v2	2	2	0	2	2	0	0	no	-	github.com/fxamacker/cbor/v2;github.com/x448/float16	github.com/fxamacker/cbor/v2;github.com/x448/float16
+github.com/fsnotify/fsnotify	3	2	1	1	1	1	0	no	-	github.com/fsnotify/fsnotify	github.com/fsnotify/fsnotify
+github.com/go-logr/zapr	13	2	11	2	1	11	0	no	-	github.com/go-logr/logr;github.com/go-logr/zapr	github.com/go-logr/zapr
+github.com/moby/spdystream	2	2	0	1	1	0	0	no	-	github.com/moby/spdystream	github.com/moby/spdystream
+golang.org/x/sync	2	2	0	1	1	0	0	no	-	golang.org/x/sync	golang.org/x/sync
+sigs.k8s.io/json	2	2	0	1	1	0	0	no	-	sigs.k8s.io/json	sigs.k8s.io/json
+k8s.io/klog/v2	10	2	8	1	0	8	0	yes	k8s.io/kube-openapi;k8s.io/utils;sigs.k8s.io/apiserver-network-proxy/konnectivity-client	k8s.io/klog/v2	-
+github.com/blang/semver/v4	1	1	0	1	1	0	0	no	-	github.com/blang/semver/v4	github.com/blang/semver/v4
+github.com/gorilla/websocket	3	1	2	1	1	2	0	no	-	github.com/gorilla/websocket	github.com/gorilla/websocket
+github.com/moby/sys/mountinfo	2	1	1	1	1	1	0	no	-	github.com/moby/sys/mountinfo	github.com/moby/sys/mountinfo
+github.com/moby/term	2	1	1	1	1	1	0	no	-	github.com/moby/term	github.com/moby/term
+github.com/mxk/go-flowrate	1	1	0	1	1	0	0	no	-	github.com/mxk/go-flowrate	github.com/mxk/go-flowrate
+github.com/pmezard/go-difflib	1	1	0	1	1	0	0	no	-	github.com/pmezard/go-difflib	github.com/pmezard/go-difflib
+github.com/robfig/cron/v3	1	1	0	1	1	0	0	no	-	github.com/robfig/cron/v3	github.com/robfig/cron/v3
+github.com/spf13/cobra	2	1	1	1	1	1	0	no	-	github.com/spf13/cobra	github.com/spf13/cobra
+golang.org/x/term	2	1	1	1	1	1	0	no	-	golang.org/x/term	golang.org/x/term
+golang.org/x/time	1	1	0	1	1	0	0	no	-	golang.org/x/time	golang.org/x/time
+golang.org/x/tools	1	1	0	1	1	0	0	no	-	golang.org/x/tools	golang.org/x/tools
+gopkg.in/evanphx/json-patch.v4	1	1	0	1	1	0	0	no	-	gopkg.in/evanphx/json-patch.v4	gopkg.in/evanphx/json-patch.v4
+gopkg.in/inf.v0	1	1	0	1	1	0	0	no	-	gopkg.in/inf.v0	gopkg.in/inf.v0
+gopkg.in/natefinch/lumberjack.v2	1	1	0	1	1	0	0	no	-	gopkg.in/natefinch/lumberjack.v2	gopkg.in/natefinch/lumberjack.v2
+sigs.k8s.io/yaml	2	1	1	1	1	1	0	no	-	sigs.k8s.io/yaml	sigs.k8s.io/yaml
+github.com/coreos/go-systemd/v22	2	1	1	1	0	1	0	yes	go.etcd.io/etcd/client/pkg/v3;go.etcd.io/etcd/client/v3	github.com/coreos/go-systemd/v22	-
+golang.org/x/text	8	1	7	1	0	7	0	yes	github.com/google/cel-go;github.com/grpc-ecosystem/go-grpc-middleware/providers/prometheus;go.etcd.io/etcd/client/v3;go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;golang.org/x/net;google.golang.org/grpc;sigs.k8s.io/apiserver-network-proxy/konnectivity-client	golang.org/x/text	-
+gopkg.in/go-jose/go-jose.v2	6	1	5	1	0	5	0	yes	github.com/coreos/go-oidc	gopkg.in/go-jose/go-jose.v2	-
+github.com/emicklei/go-restful/v3	2	0	2	0	0	2	0	yes	k8s.io/kube-openapi	-	-
+github.com/go-logr/logr	1	0	1	0	0	1	0	yes	github.com/go-logr/zapr;go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc;go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp;go.opentelemetry.io/otel;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;go.opentelemetry.io/otel/sdk;k8s.io/klog/v2;k8s.io/kube-openapi;k8s.io/utils;sigs.k8s.io/apiserver-network-proxy/konnectivity-client	-	-
+github.com/google/gnostic-models	33	0	33	0	0	33	0	yes	k8s.io/kube-openapi	-	-
+github.com/google/uuid	1	0	1	0	0	1	0	yes	go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;go.opentelemetry.io/otel/sdk;k8s.io/kube-openapi	-	-
+github.com/munnerz/goautoneg	1	0	1	0	0	1	0	yes	github.com/grpc-ecosystem/go-grpc-middleware/providers/prometheus;github.com/prometheus/client_golang;github.com/prometheus/common;k8s.io/kube-openapi;sigs.k8s.io/apiserver-network-proxy/konnectivity-client	-	-
+github.com/prometheus/client_model	29	0	29	0	0	29	0	yes	github.com/grpc-ecosystem/go-grpc-middleware/providers/prometheus;github.com/prometheus/client_golang;github.com/prometheus/common;sigs.k8s.io/apiserver-network-proxy/konnectivity-client	-	-
+github.com/prometheus/common	33	0	33	0	0	33	0	yes	github.com/grpc-ecosystem/go-grpc-middleware/providers/prometheus;github.com/prometheus/client_golang;sigs.k8s.io/apiserver-network-proxy/konnectivity-client	-	-
+github.com/prometheus/procfs	4	0	4	0	0	4	0	yes	github.com/grpc-ecosystem/go-grpc-middleware/providers/prometheus;github.com/prometheus/client_golang;sigs.k8s.io/apiserver-network-proxy/konnectivity-client	-	-
+github.com/spf13/pflag	1	0	1	0	0	1	0	yes	github.com/spf13/cobra	-	-
+go.etcd.io/etcd/api/v3	41	0	41	0	0	41	0	yes	go.etcd.io/etcd/client/v3	-	-
+go.etcd.io/etcd/client/pkg/v3	18	0	18	0	0	18	0	yes	go.etcd.io/etcd/client/v3	-	-
+go.opentelemetry.io/otel	24	0	24	0	0	24	0	yes	go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc;go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;go.opentelemetry.io/otel/metric;go.opentelemetry.io/otel/sdk;go.opentelemetry.io/otel/trace	-	-
+go.opentelemetry.io/otel/metric	7	0	7	0	0	7	0	yes	go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc;go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp;go.opentelemetry.io/otel;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;go.opentelemetry.io/otel/sdk	-	-
+go.opentelemetry.io/otel/sdk	35	0	35	0	0	35	0	yes	go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc	-	-
+go.opentelemetry.io/otel/trace	10	0	10	0	0	10	0	yes	go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc;go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp;go.opentelemetry.io/otel;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;go.opentelemetry.io/otel/sdk	-	-
+go.uber.org/zap	10	0	10	0	0	10	0	yes	github.com/go-logr/zapr;go.etcd.io/etcd/client/pkg/v3;go.etcd.io/etcd/client/v3	-	-
+go.yaml.in/yaml/v2	1	0	1	0	0	1	0	yes	k8s.io/kube-openapi;sigs.k8s.io/structured-merge-diff/v7;sigs.k8s.io/yaml	-	-
+golang.org/x/oauth2	2	0	2	0	0	2	0	yes	github.com/coreos/go-oidc	-	-
+golang.org/x/sys	1	0	1	0	0	1	0	yes	github.com/coreos/go-systemd/v22;github.com/fsnotify/fsnotify;github.com/grpc-ecosystem/go-grpc-middleware/providers/prometheus;github.com/moby/sys/mountinfo;github.com/moby/term;github.com/opencontainers/selinux;github.com/prometheus/client_golang;github.com/prometheus/procfs;go.etcd.io/etcd/api/v3;go.etcd.io/etcd/client/pkg/v3;go.etcd.io/etcd/client/v3;go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;go.opentelemetry.io/otel/sdk;golang.org/x/term;google.golang.org/grpc;sigs.k8s.io/apiserver-network-proxy/konnectivity-client	-	-
+google.golang.org/genproto/googleapis/api	36	0	36	0	0	36	0	yes	github.com/google/cel-go;go.etcd.io/etcd/client/v3;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc	-	-
+google.golang.org/grpc	111	0	111	0	0	111	0	yes	github.com/grpc-ecosystem/go-grpc-middleware/providers/prometheus;go.etcd.io/etcd/api/v3;go.etcd.io/etcd/client/v3;go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;sigs.k8s.io/apiserver-network-proxy/konnectivity-client	-	-
+google.golang.org/protobuf	31	0	31	0	0	31	0	yes	github.com/google/cel-go;github.com/google/gnostic-models;github.com/grpc-ecosystem/go-grpc-middleware/providers/prometheus;github.com/prometheus/client_golang;github.com/prometheus/client_model;github.com/prometheus/common;go.etcd.io/etcd/api/v3;go.etcd.io/etcd/client/v3;go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;google.golang.org/genproto/googleapis/api;google.golang.org/grpc;k8s.io/kube-openapi;sigs.k8s.io/apiserver-network-proxy/konnectivity-client	-	-
+sigs.k8s.io/randfill	2	0	2	0	0	2	0	yes	k8s.io/kube-openapi	-	-

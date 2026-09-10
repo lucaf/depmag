@@ -1,33 +1,33 @@
-direct_root	REACH	LOST	SHARED	AFF	FULL	retained_through_other_roots	retained_via_unresolved_local	root_still_reachable	still_reachable_through
-google.golang.org/api	219	143	76	15	10	76	0	no	-
-k8s.io/client-go	104	88	16	18	18	16	0	no	-
-github.com/prometheus/sigv4	146	83	63	15	15	63	0	no	-
-github.com/Azure/azure-sdk-for-go/sdk/azidentity	69	33	36	7	3	36	0	no	-
-github.com/klauspost/compress	8	7	1	1	0	1	0	yes	github.com/prometheus/client_golang/exp
-github.com/stretchr/testify	6	6	0	2	2	0	0	no	-
-github.com/google/go-cmp	5	5	0	1	1	0	0	no	-
-github.com/prometheus/client_golang/exp	19	5	14	2	1	14	0	no	-
-github.com/prometheus/client_golang	46	4	42	1	0	42	0	yes	github.com/prometheus/common;github.com/prometheus/sigv4
-github.com/bboreham/go-loser	2	2	0	2	2	0	0	no	-
-github.com/grafana/regexp	2	2	0	1	1	0	0	no	-
-go.uber.org/goleak	2	2	0	1	1	0	0	no	-
-github.com/alecthomas/units	1	1	0	1	1	0	0	no	-
-github.com/cenkalti/backoff/v5	1	1	0	1	1	0	0	no	-
-github.com/dennwc/varint	1	1	0	1	1	0	0	no	-
-github.com/edsrzf/mmap-go	2	1	1	1	1	1	0	no	-
-github.com/facette/natsort	1	1	0	1	1	0	0	no	-
-github.com/golang/snappy	1	1	0	1	1	0	0	no	-
-github.com/oklog/ulid/v2	1	1	0	1	1	0	0	no	-
-github.com/prometheus/otlptranslator	1	1	0	1	1	0	0	no	-
-go.uber.org/atomic	1	1	0	1	1	0	0	no	-
-github.com/prometheus/common	64	1	63	1	0	63	0	yes	github.com/prometheus/client_golang;github.com/prometheus/sigv4
-golang.org/x/sync	1	1	0	1	0	0	0	yes	github.com/Azure/azure-sdk-for-go/sdk/azidentity
-github.com/Azure/azure-sdk-for-go/sdk/azcore	33	0	33	0	0	33	0	yes	github.com/Azure/azure-sdk-for-go/sdk/azidentity
-github.com/cespare/xxhash/v2	1	0	1	0	0	1	0	yes	github.com/prometheus/client_golang;github.com/prometheus/common;github.com/prometheus/sigv4;go.opentelemetry.io/otel;go.opentelemetry.io/otel/trace;google.golang.org/api
-github.com/google/uuid	1	0	1	0	0	1	0	yes	github.com/Azure/azure-sdk-for-go/sdk/azidentity;github.com/prometheus/common;github.com/prometheus/sigv4
-go.opentelemetry.io/otel	24	0	24	0	0	24	0	yes	go.opentelemetry.io/otel/trace;google.golang.org/api
-go.opentelemetry.io/otel/trace	9	0	9	0	0	9	0	yes	go.opentelemetry.io/otel;google.golang.org/api
-go.yaml.in/yaml/v2	1	0	1	0	0	1	0	yes	github.com/prometheus/common;github.com/prometheus/sigv4;k8s.io/client-go
-golang.org/x/oauth2	11	0	11	0	0	11	0	yes	github.com/prometheus/common;github.com/prometheus/sigv4;google.golang.org/api;k8s.io/client-go
-golang.org/x/sys	1	0	1	0	0	1	0	yes	github.com/edsrzf/mmap-go;github.com/prometheus/client_golang;github.com/prometheus/common;github.com/prometheus/sigv4;google.golang.org/api;k8s.io/client-go
-golang.org/x/text	2	0	2	0	0	2	0	yes	github.com/Azure/azure-sdk-for-go/sdk/azcore;github.com/Azure/azure-sdk-for-go/sdk/azidentity;github.com/prometheus/common;github.com/prometheus/sigv4;google.golang.org/api;k8s.io/client-go
+direct_root	REACH	LOST	SHARED	AFF	FULL	retained_through_other_roots	retained_via_unresolved_local	root_still_reachable	still_reachable_through	affected_modules	fully_removed_modules
+google.golang.org/api	219	143	76	15	10	76	0	no	-	cloud.google.com/go/auth;cloud.google.com/go/auth/oauth2adapt;github.com/felixge/httpsnoop;github.com/google/s2a-go;github.com/googleapis/enterprise-certificate-proxy;github.com/googleapis/gax-go/v2;go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp;go.opentelemetry.io/otel;go.opentelemetry.io/otel/metric;golang.org/x/crypto;golang.org/x/sys;google.golang.org/api;google.golang.org/genproto/googleapis/rpc;google.golang.org/grpc;google.golang.org/protobuf	cloud.google.com/go/auth;cloud.google.com/go/auth/oauth2adapt;github.com/felixge/httpsnoop;github.com/google/s2a-go;github.com/googleapis/enterprise-certificate-proxy;github.com/googleapis/gax-go/v2;go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp;google.golang.org/api;google.golang.org/genproto/googleapis/rpc;google.golang.org/grpc
+k8s.io/client-go	104	88	16	18	18	16	0	no	-	github.com/davecgh/go-spew;github.com/fxamacker/cbor/v2;github.com/json-iterator/go;github.com/modern-go/concurrent;github.com/modern-go/reflect2;github.com/x448/float16;golang.org/x/term;golang.org/x/time;gopkg.in/inf.v0;k8s.io/apimachinery;k8s.io/client-go;k8s.io/klog/v2;k8s.io/kube-openapi;k8s.io/utils;sigs.k8s.io/json;sigs.k8s.io/randfill;sigs.k8s.io/structured-merge-diff/v6;sigs.k8s.io/yaml	github.com/davecgh/go-spew;github.com/fxamacker/cbor/v2;github.com/json-iterator/go;github.com/modern-go/concurrent;github.com/modern-go/reflect2;github.com/x448/float16;golang.org/x/term;golang.org/x/time;gopkg.in/inf.v0;k8s.io/apimachinery;k8s.io/client-go;k8s.io/klog/v2;k8s.io/kube-openapi;k8s.io/utils;sigs.k8s.io/json;sigs.k8s.io/randfill;sigs.k8s.io/structured-merge-diff/v6;sigs.k8s.io/yaml
+github.com/prometheus/sigv4	146	83	63	15	15	63	0	no	-	github.com/aws/aws-sdk-go-v2;github.com/aws/aws-sdk-go-v2/config;github.com/aws/aws-sdk-go-v2/credentials;github.com/aws/aws-sdk-go-v2/feature/ec2/imds;github.com/aws/aws-sdk-go-v2/internal/configsources;github.com/aws/aws-sdk-go-v2/internal/endpoints/v2;github.com/aws/aws-sdk-go-v2/internal/v4a;github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding;github.com/aws/aws-sdk-go-v2/service/internal/presigned-url;github.com/aws/aws-sdk-go-v2/service/signin;github.com/aws/aws-sdk-go-v2/service/sso;github.com/aws/aws-sdk-go-v2/service/ssooidc;github.com/aws/aws-sdk-go-v2/service/sts;github.com/aws/smithy-go;github.com/prometheus/sigv4	github.com/aws/aws-sdk-go-v2;github.com/aws/aws-sdk-go-v2/config;github.com/aws/aws-sdk-go-v2/credentials;github.com/aws/aws-sdk-go-v2/feature/ec2/imds;github.com/aws/aws-sdk-go-v2/internal/configsources;github.com/aws/aws-sdk-go-v2/internal/endpoints/v2;github.com/aws/aws-sdk-go-v2/internal/v4a;github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding;github.com/aws/aws-sdk-go-v2/service/internal/presigned-url;github.com/aws/aws-sdk-go-v2/service/signin;github.com/aws/aws-sdk-go-v2/service/sso;github.com/aws/aws-sdk-go-v2/service/ssooidc;github.com/aws/aws-sdk-go-v2/service/sts;github.com/aws/smithy-go;github.com/prometheus/sigv4
+github.com/Azure/azure-sdk-for-go/sdk/azidentity	69	33	36	7	3	36	0	no	-	github.com/Azure/azure-sdk-for-go/sdk/azcore;github.com/Azure/azure-sdk-for-go/sdk/azidentity;github.com/AzureAD/microsoft-authentication-library-for-go;github.com/kylelemons/godebug;github.com/pkg/browser;golang.org/x/crypto;golang.org/x/sync	github.com/Azure/azure-sdk-for-go/sdk/azidentity;github.com/AzureAD/microsoft-authentication-library-for-go;github.com/pkg/browser
+github.com/klauspost/compress	8	7	1	1	0	1	0	yes	github.com/prometheus/client_golang/exp	github.com/klauspost/compress	-
+github.com/stretchr/testify	6	6	0	2	2	0	0	no	-	github.com/stretchr/testify;go.yaml.in/yaml/v3	github.com/stretchr/testify;go.yaml.in/yaml/v3
+github.com/google/go-cmp	5	5	0	1	1	0	0	no	-	github.com/google/go-cmp	github.com/google/go-cmp
+github.com/prometheus/client_golang/exp	19	5	14	2	1	14	0	no	-	github.com/klauspost/compress;github.com/prometheus/client_golang/exp	github.com/prometheus/client_golang/exp
+github.com/prometheus/client_golang	46	4	42	1	0	42	0	yes	github.com/prometheus/common;github.com/prometheus/sigv4	github.com/prometheus/client_golang	-
+github.com/bboreham/go-loser	2	2	0	2	2	0	0	no	-	github.com/bboreham/go-loser;golang.org/x/exp	github.com/bboreham/go-loser;golang.org/x/exp
+github.com/grafana/regexp	2	2	0	1	1	0	0	no	-	github.com/grafana/regexp	github.com/grafana/regexp
+go.uber.org/goleak	2	2	0	1	1	0	0	no	-	go.uber.org/goleak	go.uber.org/goleak
+github.com/alecthomas/units	1	1	0	1	1	0	0	no	-	github.com/alecthomas/units	github.com/alecthomas/units
+github.com/cenkalti/backoff/v5	1	1	0	1	1	0	0	no	-	github.com/cenkalti/backoff/v5	github.com/cenkalti/backoff/v5
+github.com/dennwc/varint	1	1	0	1	1	0	0	no	-	github.com/dennwc/varint	github.com/dennwc/varint
+github.com/edsrzf/mmap-go	2	1	1	1	1	1	0	no	-	github.com/edsrzf/mmap-go	github.com/edsrzf/mmap-go
+github.com/facette/natsort	1	1	0	1	1	0	0	no	-	github.com/facette/natsort	github.com/facette/natsort
+github.com/golang/snappy	1	1	0	1	1	0	0	no	-	github.com/golang/snappy	github.com/golang/snappy
+github.com/oklog/ulid/v2	1	1	0	1	1	0	0	no	-	github.com/oklog/ulid/v2	github.com/oklog/ulid/v2
+github.com/prometheus/otlptranslator	1	1	0	1	1	0	0	no	-	github.com/prometheus/otlptranslator	github.com/prometheus/otlptranslator
+go.uber.org/atomic	1	1	0	1	1	0	0	no	-	go.uber.org/atomic	go.uber.org/atomic
+github.com/prometheus/common	64	1	63	1	0	63	0	yes	github.com/prometheus/client_golang;github.com/prometheus/sigv4	github.com/prometheus/common	-
+golang.org/x/sync	1	1	0	1	0	0	0	yes	github.com/Azure/azure-sdk-for-go/sdk/azidentity	golang.org/x/sync	-
+github.com/Azure/azure-sdk-for-go/sdk/azcore	33	0	33	0	0	33	0	yes	github.com/Azure/azure-sdk-for-go/sdk/azidentity	-	-
+github.com/cespare/xxhash/v2	1	0	1	0	0	1	0	yes	github.com/prometheus/client_golang;github.com/prometheus/common;github.com/prometheus/sigv4;go.opentelemetry.io/otel;go.opentelemetry.io/otel/trace;google.golang.org/api	-	-
+github.com/google/uuid	1	0	1	0	0	1	0	yes	github.com/Azure/azure-sdk-for-go/sdk/azidentity;github.com/prometheus/common;github.com/prometheus/sigv4	-	-
+go.opentelemetry.io/otel	24	0	24	0	0	24	0	yes	go.opentelemetry.io/otel/trace;google.golang.org/api	-	-
+go.opentelemetry.io/otel/trace	9	0	9	0	0	9	0	yes	go.opentelemetry.io/otel;google.golang.org/api	-	-
+go.yaml.in/yaml/v2	1	0	1	0	0	1	0	yes	github.com/prometheus/common;github.com/prometheus/sigv4;k8s.io/client-go	-	-
+golang.org/x/oauth2	11	0	11	0	0	11	0	yes	github.com/prometheus/common;github.com/prometheus/sigv4;google.golang.org/api;k8s.io/client-go	-	-
+golang.org/x/sys	1	0	1	0	0	1	0	yes	github.com/edsrzf/mmap-go;github.com/prometheus/client_golang;github.com/prometheus/common;github.com/prometheus/sigv4;google.golang.org/api;k8s.io/client-go	-	-
+golang.org/x/text	2	0	2	0	0	2	0	yes	github.com/Azure/azure-sdk-for-go/sdk/azcore;github.com/Azure/azure-sdk-for-go/sdk/azidentity;github.com/prometheus/common;github.com/prometheus/sigv4;google.golang.org/api;k8s.io/client-go	-	-

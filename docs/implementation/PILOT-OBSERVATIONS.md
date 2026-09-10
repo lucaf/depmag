@@ -5,7 +5,9 @@ running the pilot registered in `docs/implementation/PILOT-REGISTRATION.md`
 (fixed, unmodified) against the five clones at the pinned commits. Nothing
 here amends the registration; where a run produced something worth noting
 against it, it is recorded under [Failures and anomalies](#failures-and-anomalies)
-rather than folded back into the registered targets or configuration.
+rather than folded back into the registered targets or configuration. One
+deviation from the registration's procedure, directed before collection, is
+recorded there: where the two configurations were placed.
 
 Every clone lives outside this repository, at `DIR/<name>` (`kubernetes`,
 `consul`, `prometheus`, `cli`, `grpc-go`). Raw command output, one file per
@@ -144,6 +146,24 @@ primed for fully offline resolution under the registered context. `-mod=mod`
 was not used and nothing was written into any clone (`GOFLAGS` unset,
 `-mod` never passed, so mode is resolved by vendor detection per §9.3 — see
 the per-target `mode=` values below).
+
+**How the caches were primed: not recorded.** The registration requires the
+priming step to be recorded: what was run, when, and against which
+`GOPROXY` (`PILOT-REGISTRATION.md:1029–1034`). This collection ran no
+priming step and does not know what did. The check above shows only that
+the caches were complete. What could be read afterwards:
+
+- `go env GOPROXY` reads `https://proxy.golang.org,direct`, the default,
+  and `GONOPROXY`, `GOPRIVATE` and `GONOSUMDB` are empty. That is the value
+  now, not necessarily the value when the caches were filled.
+- Of the 1428 `.zip` archives under the module cache's `cache/download`,
+  944 carry a modification time on 2026-09-10, between 15:28:48 and
+  16:11:55 (`find -newermt`, then `stat`). That the caches were primed then
+  is an inference from file times, which do not show what command wrote
+  them.
+
+The recording half of this registered precondition is therefore unmet, and
+left to the owner.
 
 ### 4. No `.depmag.json` present
 
@@ -383,6 +403,8 @@ retention, are in one tab-separated file per target under
 | `retained_through_other_roots`, `retained_via_unresolved_local` | that root's `impact` run, the `Retained` split |
 | `root_still_reachable` | `impact`, `Root module still reachable` |
 | `still_reachable_through` | `impact`, `Still reachable through`; `;`-separated, `-` when absent |
+| `affected_modules` | `impact`, `Modules in this root's REACH`: every module whose `LOST` is above 0; `;`-separated, `-` when none |
+| `fully_removed_modules` | the same table: every module whose `FULLY REMOVED` reads `yes`; `;`-separated, `-` when none |
 
 The files were produced by a parsing script run over the saved raw output,
 not typed. For every root, the same script checked the following, and found
@@ -398,7 +420,9 @@ no exception:
 - `Still reachable through` is printed exactly when `Root module still
   reachable` reads `yes`, and names only direct roots of the same target,
   never the root itself;
-- every `impact` run reports attribution `complete`.
+- every `impact` run reports attribution `complete`;
+- `affected_modules` has exactly `AFF` entries and
+  `fully_removed_modules` exactly `FULL`.
 
 **Owner sets: UNOBTAINABLE AT THIS STEP.** Neither `surface` nor `impact`
 prints them. `surface` prints `|R_X|` as `REACH`. `impact` prints a
@@ -407,18 +431,35 @@ roots it is *also reachable through*. Neither is the package membership of
 `R_X`, nor `owners(p)` (§4.8), and neither is substituted for it. The
 command that reports direct-root owners is `who` (§6.4), which this build
 does not provide. The `still_reachable_through` column is recorded as what
-`impact` prints under §3.3, not as an owner set.
+`impact` prints under §3.3, not as an owner set. §14.4 and the registration
+(`PILOT-REGISTRATION.md:1416–1417`) both require owner sets, so this is an
+open gap. The owner decides whether the pilot accepts it or waits for `who`.
 
-**§14.5 `aggregate / target`: not computed.** Rows 1 and 3 are
-multi-target, and the statistic needs a repository-aggregate surface over
-each registered target set. The brief for this step did not call for it,
-and no aggregate run was made. Whether this build's single-`TARGET` grammar
-(§6.1) can produce one for a set of three or four patterns was not
-examined.
+**§14.5 `aggregate / target`: UNOBTAINABLE WITH THIS BUILD.** The
+registration says the statistic *"is computed over the target set this
+criterion produces"* (`PILOT-REGISTRATION.md:111–113`). This collection does
+not meet that. Rows 1 and 3 are multi-target, and the statistic needs a
+surface over each registered target set. This build's `surface` takes one
+`TARGET` pattern. Given row 3's four registered patterns, from the
+prometheus clone's root under the registered context, it refuses:
+
+```text
+$ depmag surface --goos=linux --goarch=amd64 --cgo=0 --tests=exclude \
+    ./cmd/prometheus ./cmd/promtool \
+    ./documentation/examples/custom-sd/adapter-usage \
+    ./promql/promqltest/cmd/migrate
+depmag: surface takes exactly 1 argument(s), TARGET; got 4
+exit 2
+```
+
+The union cannot be built from the per-target outputs either, because they
+print counts and per-module tables, not package lists. A single pattern such
+as `./...` would name a different target set from the registered one, so it
+is not substituted.
 
 ## Failures and anomalies
 
-**None.** Every `surface` and `impact` invocation across all ten targets
+**No tool failure.** Every `surface` and `impact` invocation across all ten targets
 (591 direct roots total: 64+69+55 kubernetes, 98 consul, 105+85+7+32
 prometheus, 53 cli, 23 grpc-go) exited 0. No target showed `ownership_complete
 == false`. No row showed a `local` module. No `REACH = LOST + SHARED`
@@ -436,6 +477,37 @@ this build — is worth naming as a shape fact distinct from the spec excerpt
 read before collection; it did not block anything once the command order was
 corrected, and no command was run with the wrong order after that was
 discovered.
+
+### Deviation from the registration: configuration placement
+
+The registration places each configuration at the clone's root, as
+`DIR/kubernetes/.depmag.json` and `DIR/consul/.depmag.json`, to be found by
+discovery (`PILOT-REGISTRATION.md:717–722`, `:801–808`). This collection did
+not. The clones lie outside this candidate's writable area. The brief for
+this step, given before collection, directed that no file be written into
+them, and that the two registered configurations be committed here and
+passed with `--config`. Every row-1 and row-2 run printed
+`ownership configuration selected: outside the analysis root` and
+`reached as: explicit`.
+
+- **What is unchanged.** The bytes. Both files' sha256 equal the registered
+  digests (see [Configuration verification](#configuration-verification)).
+- **What changes.** The admission basis. The registration argues that
+  §14.4's archive clause does not apply because the file is inside the
+  analysis root (`PILOT-REGISTRATION.md:729–732`). It is now outside, so the
+  clause applies: §14.4 admits such an observation once its bytes are
+  *"archived with the observation and verified against the recorded
+  digest"* (`spec/depmag_spec.md:2725–2728`).
+  `docs/implementation/pilot-config/` is that archive, and the digests are
+  verified.
+- **What is not exercised.** Configuration discovery, including the
+  collapse of row 1's workspace and module candidates to one file, which
+  the registration lists as exercised (`PILOT-REGISTRATION.md:933–937`).
+  Whether a discovered file would have produced identical output was not
+  measured. That it would, the bytes being identical, is an inference.
+
+This deviation is recorded, not resolved. Whether it is acceptable for the
+pilot is the owner's decision.
 
 ### Wall time and run counts
 
@@ -457,10 +529,9 @@ every `impact` time for that target.
 | grpc-go `./...` | 24 | 24.2s |
 | **Total** | **601** | **931.1s (~15.5 min)** |
 
-No run was backgrounded for exceeding 60 minutes; none came close. Kubernetes
-was not in fact the slowest row per-target — consul's single target took
-longest in total wall time, because it has the most direct roots (98) of any
-single target in the corpus.
+No run exceeded 60 minutes. Consul's target took the longest in total,
+195.6s for 99 runs. `./cmd/prometheus` has more direct roots (105) and took
+123.1s for 106 runs.
 
 ## Statistic (§14.2)
 
@@ -471,12 +542,27 @@ here "`RootStillReachable = yes`" and "co-owned" coincide exactly; no root's
 classification is ambiguous or unobtainable. All ten targets have
 `ownership_complete == true`, so none is excluded from the statistic.
 
-**How a multi-target repository's rate is formed.** The spec does not say.
-This file forms each multi-target repository's rate by summing co-owned
-roots and total roots across its targets, then dividing — i.e. kubernetes'
-and prometheus' rates are computed over their pooled per-repository root
-counts, not as a mean of their per-target rates. That is a choice, stated
-here rather than silently made.
+**How a multi-target repository's rate is formed: not settled.** §14.2 asks
+for per-repository rates and does not say how several targets combine, and
+the registration does not either. The figures below sum co-owned roots and
+total roots across a repository's targets, then divide. That choice was
+made after collection, by the collector, and is not registered. Four
+readings were computed from the committed TSVs by a script, with exact
+fractions. Only rows 1 and 3 have more than one target, so rows 2, 4 and 5
+read the same under all four.
+
+| Reading | kubernetes | prometheus | application median |
+|---|---|---|---|
+| sum across targets (used below) | 95/188 = 50.53% | 95/229 = 41.48% | 50.78% |
+| mean of per-target rates | 50.67% | 41.47% | 50.84% |
+| distinct root modules, co-owned in any target | 37/73 = 50.68% | 47/107 = 43.93% | 50.85% |
+| distinct root modules, co-owned in every target | 46.58% | 39.25% | 48.80% |
+
+The two distinct-module readings need a rule for a root module retained in
+some targets and not in others. The spec gives none. That happens for 3 of
+kubernetes' 73 distinct root modules and 5 of prometheus' 107. **Every
+reading keeps every repository, and both medians, in §14.2's `> 25%` band.**
+Which reading the confirmatory corpus uses is the owner's decision.
 
 ### Per-repository roots and co-ownership
 
@@ -526,25 +612,12 @@ rate = 13 / 23 = 0.56521... ≈ 56.52%
 Also in the `> 25%` "common" band. Higher than the pooled application rate
 (48.06%) and higher than three of the four individual application rates.
 
-### Unstratified all-five figure (not the headline)
+### No figure pools row 5 with the application rows
 
-Shown only because §14.2 asks for pooled and per-repository rates and this
-number is easy to compute; it is not used as the reported result because
-§14.3 C forbids pooling a `library_aggregate` with application targets
-without stratification:
-
-```text
-Σ co-owned roots = 273 + 13 = 286
-Σ total roots     = 568 + 23 = 591
-unstratified rate = 286 / 591 = 0.48392... ≈ 48.39%
-```
-
-This is within 0.3 points of the stratified pooled application rate (48.06%)
-only because grpc-go's 23 roots are a small fraction of the 591-root corpus;
-it would not stay close if a future confirmatory corpus added more or larger
-library targets. It is reported here, labelled unstratified, for exactly
-that reason: to make it visible rather than silently folded into a headline
-number it does not deserve to be.
+§14.3 C says a `library_aggregate` is *"never pooled with application
+targets without stratification"*. §14.2's pooled rate is the application
+stratum's, above, and row 5 is reported as its own stratum. No figure
+combining the two is reported.
 
 ### Development-set carry-over (registration)
 

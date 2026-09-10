@@ -1,106 +1,106 @@
-direct_root	REACH	LOST	SHARED	AFF	FULL	retained_through_other_roots	retained_via_unresolved_local	root_still_reachable	still_reachable_through
-k8s.io/client-go	382	255	127	14	9	127	0	no	-
-google.golang.org/api	223	68	155	9	6	155	0	no	-
-github.com/open-telemetry/opentelemetry-collector-contrib/processor/deltatocumulativeprocessor	78	33	45	14	14	45	0	no	-
-github.com/Azure/azure-sdk-for-go/sdk/azidentity	69	29	40	5	3	40	0	no	-
-github.com/moby/moby/client	64	21	43	6	5	43	0	no	-
-github.com/pb33f/libopenapi	22	18	4	5	5	4	0	no	-
-github.com/outscale/osc-sdk-go/v2	20	18	2	3	3	2	0	no	-
-github.com/gophercloud/gophercloud/v2	18	18	0	1	1	0	0	no	-
-github.com/scaleway/scaleway-sdk-go	16	16	0	2	2	0	0	no	-
-github.com/hashicorp/consul/api	18	13	5	13	12	5	0	no	-
-github.com/aws/aws-sdk-go-v2/service/lightsail	60	12	48	2	1	48	0	no	-
-github.com/prometheus/alertmanager	52	11	41	5	5	41	0	no	-
-github.com/klauspost/compress	12	11	1	1	0	1	0	yes	github.com/prometheus/client_golang/exp
-github.com/oracle/oci-go-sdk/v65	11	10	1	5	4	1	0	no	-
-github.com/envoyproxy/go-control-plane/envoy	124	9	115	3	2	115	0	no	-
-go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp	172	9	163	1	1	163	0	no	-
-github.com/Code-Hex/go-generics-cache	9	8	1	1	1	1	0	no	-
-go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc	172	8	164	1	1	164	0	no	-
-github.com/prometheus/exporter-toolkit	72	6	66	5	4	66	0	no	-
-github.com/hashicorp/nomad/api	10	6	4	4	3	4	0	no	-
-github.com/linode/linodego	24	6	18	3	2	18	0	no	-
-github.com/hetznercloud/hcloud-go/v2	57	6	51	1	1	51	0	no	-
-github.com/prometheus/common	73	6	67	2	1	67	0	yes	github.com/hetznercloud/hcloud-go/v2;github.com/mwitkow/go-conntrack;github.com/prometheus/client_golang;github.com/prometheus/exporter-toolkit;github.com/prometheus/sigv4
-github.com/stackitcloud/stackit-sdk-go/core	8	6	2	1	1	2	0	no	-
-github.com/prometheus/client_golang	53	6	47	1	0	47	0	yes	github.com/hetznercloud/hcloud-go/v2;github.com/mwitkow/go-conntrack;github.com/prometheus/common;github.com/prometheus/exporter-toolkit;github.com/prometheus/sigv4
-github.com/aws/aws-sdk-go-v2/service/ecs	55	5	50	1	1	50	0	no	-
-github.com/gogo/protobuf	5	5	0	1	1	0	0	no	-
-github.com/google/go-cmp	5	5	0	1	1	0	0	no	-
-github.com/miekg/dns	7	5	2	2	1	2	0	no	-
-github.com/prometheus/client_golang/exp	19	5	14	2	1	14	0	no	-
-github.com/stretchr/testify	6	5	1	1	1	1	0	no	-
-github.com/aws/aws-sdk-go-v2/service/ec2	54	4	50	2	1	50	0	no	-
-github.com/aws/aws-sdk-go-v2/service/elasticache	52	3	49	1	1	49	0	no	-
-github.com/aws/aws-sdk-go-v2/service/kafka	50	3	47	1	1	47	0	no	-
-github.com/aws/aws-sdk-go-v2/service/rds	54	3	51	1	1	51	0	no	-
-go.uber.org/automaxprocs	3	3	0	1	1	0	0	no	-
-github.com/KimMachineGun/automemlimit	2	2	0	2	2	0	0	no	-
-github.com/felixge/fgprof	2	2	0	2	2	0	0	no	-
-github.com/Azure/azure-sdk-for-go/sdk/resourcemanager/compute/armcompute/v8	39	2	37	2	1	37	0	no	-
-github.com/digitalocean/godo	8	2	6	1	1	6	0	no	-
-github.com/fsnotify/fsnotify	3	2	1	1	1	1	0	no	-
-github.com/grafana/regexp	2	2	0	1	1	0	0	no	-
-github.com/shurcooL/httpfs	2	2	0	1	1	0	0	no	-
-go.opentelemetry.io/contrib/instrumentation/net/http/httptrace/otelhttptrace	29	2	27	1	1	27	0	no	-
-go.uber.org/goleak	2	2	0	1	1	0	0	no	-
-go.opentelemetry.io/collector/pdata	126	2	124	1	0	124	0	yes	github.com/open-telemetry/opentelemetry-collector-contrib/processor/deltatocumulativeprocessor;go.opentelemetry.io/collector/component;go.opentelemetry.io/collector/consumer;go.opentelemetry.io/collector/processor
-go.opentelemetry.io/otel	26	2	24	1	0	24	0	yes	github.com/moby/moby/client;github.com/open-telemetry/opentelemetry-collector-contrib/processor/deltatocumulativeprocessor;go.opentelemetry.io/collector/component;go.opentelemetry.io/collector/processor;go.opentelemetry.io/contrib/instrumentation/net/http/httptrace/otelhttptrace;go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp;go.opentelemetry.io/otel/exporters/otlp/otlptrace;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp;go.opentelemetry.io/otel/metric;go.opentelemetry.io/otel/sdk;go.opentelemetry.io/otel/trace;google.golang.org/api
-google.golang.org/genproto/googleapis/api	31	2	29	1	0	29	0	yes	go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp
-github.com/Azure/azure-sdk-for-go/sdk/resourcemanager/network/armnetwork/v8	38	1	37	1	1	37	0	no	-
-github.com/bboreham/go-loser	2	1	1	1	1	1	0	no	-
-github.com/dennwc/varint	1	1	0	1	1	0	0	no	-
-github.com/edsrzf/mmap-go	2	1	1	1	1	1	0	no	-
-github.com/facette/natsort	1	1	0	1	1	0	0	no	-
-github.com/go-zookeeper/zk	1	1	0	1	1	0	0	no	-
-github.com/golang/snappy	1	1	0	1	1	0	0	no	-
-github.com/ionos-cloud/sdk-go/v6	3	1	2	1	1	2	0	no	-
-github.com/kolo/xmlrpc	1	1	0	1	1	0	0	no	-
-github.com/oklog/run	1	1	0	1	1	0	0	no	-
-github.com/ovh/go-ovh	5	1	4	1	1	4	0	no	-
-github.com/prometheus/otlptranslator	1	1	0	1	1	0	0	no	-
-github.com/prometheus/sigv4	146	1	145	1	1	145	0	no	-
-github.com/vultr/govultr/v3	4	1	3	1	1	3	0	no	-
-go.uber.org/atomic	1	1	0	1	1	0	0	no	-
-k8s.io/klog	1	1	0	1	1	0	0	no	-
-github.com/Azure/azure-sdk-for-go/sdk/azcore	38	1	37	1	0	37	0	yes	github.com/Azure/azure-sdk-for-go/sdk/azidentity;github.com/Azure/azure-sdk-for-go/sdk/resourcemanager/compute/armcompute/v8;github.com/Azure/azure-sdk-for-go/sdk/resourcemanager/network/armnetwork/v8
-golang.org/x/sync	2	1	1	1	0	1	0	yes	github.com/Azure/azure-sdk-for-go/sdk/azidentity;github.com/pb33f/libopenapi;github.com/prometheus/exporter-toolkit
-github.com/alecthomas/kingpin/v2	3	0	3	0	0	3	0	yes	github.com/prometheus/common
-github.com/alecthomas/units	1	0	1	0	0	1	0	yes	github.com/alecthomas/kingpin/v2;github.com/prometheus/common
-github.com/aws/aws-sdk-go-v2	21	0	21	0	0	21	0	yes	github.com/aws/aws-sdk-go-v2/config;github.com/aws/aws-sdk-go-v2/credentials;github.com/aws/aws-sdk-go-v2/feature/ec2/imds;github.com/aws/aws-sdk-go-v2/service/ec2;github.com/aws/aws-sdk-go-v2/service/ecs;github.com/aws/aws-sdk-go-v2/service/elasticache;github.com/aws/aws-sdk-go-v2/service/kafka;github.com/aws/aws-sdk-go-v2/service/lightsail;github.com/aws/aws-sdk-go-v2/service/rds;github.com/aws/aws-sdk-go-v2/service/sts;github.com/prometheus/sigv4
-github.com/aws/aws-sdk-go-v2/config	82	0	82	0	0	82	0	yes	github.com/prometheus/sigv4
-github.com/aws/aws-sdk-go-v2/credentials	58	0	58	0	0	58	0	yes	github.com/aws/aws-sdk-go-v2/config;github.com/prometheus/sigv4
-github.com/aws/aws-sdk-go-v2/feature/ec2/imds	31	0	31	0	0	31	0	yes	github.com/aws/aws-sdk-go-v2/config;github.com/prometheus/sigv4
-github.com/aws/aws-sdk-go-v2/service/sts	56	0	56	0	0	56	0	yes	github.com/aws/aws-sdk-go-v2/config;github.com/aws/aws-sdk-go-v2/credentials;github.com/prometheus/sigv4
-github.com/aws/smithy-go	2	0	2	0	0	2	0	yes	github.com/aws/aws-sdk-go-v2;github.com/aws/aws-sdk-go-v2/config;github.com/aws/aws-sdk-go-v2/credentials;github.com/aws/aws-sdk-go-v2/feature/ec2/imds;github.com/aws/aws-sdk-go-v2/service/ec2;github.com/aws/aws-sdk-go-v2/service/ecs;github.com/aws/aws-sdk-go-v2/service/elasticache;github.com/aws/aws-sdk-go-v2/service/kafka;github.com/aws/aws-sdk-go-v2/service/lightsail;github.com/aws/aws-sdk-go-v2/service/rds;github.com/aws/aws-sdk-go-v2/service/sts;github.com/prometheus/sigv4
-github.com/cenkalti/backoff/v5	1	0	1	0	0	1	0	yes	go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp
-github.com/cespare/xxhash/v2	1	0	1	0	0	1	0	yes	github.com/hetznercloud/hcloud-go/v2;github.com/moby/moby/client;github.com/mwitkow/go-conntrack;github.com/open-telemetry/opentelemetry-collector-contrib/processor/deltatocumulativeprocessor;github.com/prometheus/client_golang;github.com/prometheus/common;github.com/prometheus/exporter-toolkit;github.com/prometheus/sigv4;go.opentelemetry.io/collector/component;go.opentelemetry.io/collector/processor;go.opentelemetry.io/contrib/instrumentation/net/http/httptrace/otelhttptrace;go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp;go.opentelemetry.io/otel;go.opentelemetry.io/otel/exporters/otlp/otlptrace;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp;go.opentelemetry.io/otel/metric;go.opentelemetry.io/otel/sdk;go.opentelemetry.io/otel/trace;google.golang.org/api
-github.com/envoyproxy/protoc-gen-validate	31	0	31	0	0	31	0	yes	github.com/envoyproxy/go-control-plane/envoy
-github.com/go-openapi/strfmt	21	0	21	0	0	21	0	yes	github.com/prometheus/alertmanager
-github.com/google/uuid	1	0	1	0	0	1	0	yes	github.com/Azure/azure-sdk-for-go/sdk/azidentity;github.com/go-openapi/strfmt;github.com/prometheus/alertmanager;github.com/prometheus/common;github.com/prometheus/exporter-toolkit;github.com/prometheus/sigv4;github.com/stackitcloud/stackit-sdk-go/core;go.opentelemetry.io/otel/exporters/otlp/otlptrace;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp;go.opentelemetry.io/otel/sdk;google.golang.org/api;k8s.io/client-go
-github.com/json-iterator/go	3	0	3	0	0	3	0	yes	github.com/open-telemetry/opentelemetry-collector-contrib/processor/deltatocumulativeprocessor;go.opentelemetry.io/collector/component;go.opentelemetry.io/collector/consumer;go.opentelemetry.io/collector/pdata;go.opentelemetry.io/collector/processor;k8s.io/api;k8s.io/apimachinery;k8s.io/client-go
-github.com/moby/moby/api	12	0	12	0	0	12	0	yes	github.com/moby/moby/client
-github.com/munnerz/goautoneg	1	0	1	0	0	1	0	yes	github.com/hetznercloud/hcloud-go/v2;github.com/mwitkow/go-conntrack;github.com/prometheus/client_golang;github.com/prometheus/common;github.com/prometheus/exporter-toolkit;github.com/prometheus/sigv4;k8s.io/client-go
-github.com/mwitkow/go-conntrack	45	0	45	0	0	45	0	yes	github.com/prometheus/common;github.com/prometheus/exporter-toolkit;github.com/prometheus/sigv4
-github.com/oklog/ulid/v2	1	0	1	0	0	1	0	yes	github.com/go-openapi/strfmt;github.com/prometheus/alertmanager
-github.com/prometheus/client_model	29	0	29	0	0	29	0	yes	github.com/hetznercloud/hcloud-go/v2;github.com/mwitkow/go-conntrack;github.com/prometheus/client_golang;github.com/prometheus/common;github.com/prometheus/exporter-toolkit;github.com/prometheus/sigv4
-go.opentelemetry.io/collector/component	32	0	32	0	0	32	0	yes	github.com/open-telemetry/opentelemetry-collector-contrib/processor/deltatocumulativeprocessor;go.opentelemetry.io/collector/processor
-go.opentelemetry.io/collector/consumer	17	0	17	0	0	17	0	yes	github.com/open-telemetry/opentelemetry-collector-contrib/processor/deltatocumulativeprocessor;go.opentelemetry.io/collector/processor
-go.opentelemetry.io/collector/processor	42	0	42	0	0	42	0	yes	github.com/open-telemetry/opentelemetry-collector-contrib/processor/deltatocumulativeprocessor
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp	31	0	31	0	0	31	0	yes	github.com/moby/moby/client;google.golang.org/api
-go.opentelemetry.io/otel/exporters/otlp/otlptrace	69	0	69	0	0	69	0	yes	go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp
-go.opentelemetry.io/otel/metric	7	0	7	0	0	7	0	yes	github.com/moby/moby/client;github.com/open-telemetry/opentelemetry-collector-contrib/processor/deltatocumulativeprocessor;go.opentelemetry.io/collector/component;go.opentelemetry.io/collector/processor;go.opentelemetry.io/contrib/instrumentation/net/http/httptrace/otelhttptrace;go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp;go.opentelemetry.io/otel;go.opentelemetry.io/otel/exporters/otlp/otlptrace;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp;go.opentelemetry.io/otel/sdk;google.golang.org/api
-go.opentelemetry.io/otel/sdk	37	0	37	0	0	37	0	yes	go.opentelemetry.io/otel/exporters/otlp/otlptrace;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp
-go.opentelemetry.io/otel/trace	10	0	10	0	0	10	0	yes	github.com/moby/moby/client;github.com/open-telemetry/opentelemetry-collector-contrib/processor/deltatocumulativeprocessor;go.opentelemetry.io/collector/component;go.opentelemetry.io/collector/processor;go.opentelemetry.io/contrib/instrumentation/net/http/httptrace/otelhttptrace;go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp;go.opentelemetry.io/otel;go.opentelemetry.io/otel/exporters/otlp/otlptrace;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp;go.opentelemetry.io/otel/sdk;google.golang.org/api
-go.yaml.in/yaml/v2	1	0	1	0	0	1	0	yes	github.com/prometheus/common;github.com/prometheus/exporter-toolkit;github.com/prometheus/sigv4;k8s.io/api;k8s.io/apimachinery;k8s.io/client-go
-go.yaml.in/yaml/v3	1	0	1	0	0	1	0	yes	github.com/open-telemetry/opentelemetry-collector-contrib/processor/deltatocumulativeprocessor;github.com/prometheus/alertmanager;github.com/stretchr/testify;k8s.io/client-go
-go.yaml.in/yaml/v4	3	0	3	0	0	3	0	yes	github.com/pb33f/libopenapi
-golang.org/x/oauth2	11	0	11	0	0	11	0	yes	github.com/digitalocean/godo;github.com/ionos-cloud/sdk-go/v6;github.com/outscale/osc-sdk-go/v2;github.com/ovh/go-ovh;github.com/prometheus/common;github.com/prometheus/exporter-toolkit;github.com/prometheus/sigv4;google.golang.org/api;k8s.io/client-go
-golang.org/x/sys	1	0	1	0	0	1	0	yes	github.com/edsrzf/mmap-go;github.com/envoyproxy/go-control-plane/envoy;github.com/fsnotify/fsnotify;github.com/hashicorp/consul/api;github.com/hetznercloud/hcloud-go/v2;github.com/miekg/dns;github.com/mwitkow/go-conntrack;github.com/oracle/oci-go-sdk/v65;github.com/prometheus/client_golang;github.com/prometheus/common;github.com/prometheus/exporter-toolkit;github.com/prometheus/sigv4;go.opentelemetry.io/collector/pdata;go.opentelemetry.io/otel/exporters/otlp/otlptrace;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp;go.opentelemetry.io/otel/sdk;google.golang.org/api;k8s.io/client-go
-golang.org/x/text	8	0	8	0	0	8	0	yes	github.com/Azure/azure-sdk-for-go/sdk/azcore;github.com/Azure/azure-sdk-for-go/sdk/azidentity;github.com/Azure/azure-sdk-for-go/sdk/resourcemanager/compute/armcompute/v8;github.com/Azure/azure-sdk-for-go/sdk/resourcemanager/network/armnetwork/v8;github.com/envoyproxy/go-control-plane/envoy;github.com/go-openapi/strfmt;github.com/hetznercloud/hcloud-go/v2;github.com/linode/linodego;github.com/prometheus/alertmanager;github.com/prometheus/common;github.com/prometheus/exporter-toolkit;github.com/prometheus/sigv4;go.opentelemetry.io/collector/pdata;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp;google.golang.org/api;k8s.io/api;k8s.io/apimachinery;k8s.io/client-go
-golang.org/x/time	1	0	1	0	0	1	0	yes	github.com/digitalocean/godo;github.com/prometheus/exporter-toolkit;k8s.io/client-go
-google.golang.org/grpc	19	0	19	0	0	19	0	yes	github.com/envoyproxy/go-control-plane/envoy;go.opentelemetry.io/collector/pdata;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp;google.golang.org/api
-google.golang.org/protobuf	30	0	30	0	0	30	0	yes	github.com/envoyproxy/go-control-plane/envoy;github.com/envoyproxy/protoc-gen-validate;github.com/hetznercloud/hcloud-go/v2;github.com/mwitkow/go-conntrack;github.com/prometheus/client_golang;github.com/prometheus/client_golang/exp;github.com/prometheus/client_model;github.com/prometheus/common;github.com/prometheus/exporter-toolkit;github.com/prometheus/sigv4;go.opentelemetry.io/collector/pdata;go.opentelemetry.io/otel/exporters/otlp/otlptrace;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp;google.golang.org/api;google.golang.org/genproto/googleapis/api;google.golang.org/grpc;k8s.io/client-go
-k8s.io/api	72	0	72	0	0	72	0	yes	k8s.io/client-go
-k8s.io/apimachinery	62	0	62	0	0	62	0	yes	k8s.io/api;k8s.io/client-go
-k8s.io/klog/v2	8	0	8	0	0	8	0	yes	k8s.io/api;k8s.io/apimachinery;k8s.io/client-go
+direct_root	REACH	LOST	SHARED	AFF	FULL	retained_through_other_roots	retained_via_unresolved_local	root_still_reachable	still_reachable_through	affected_modules	fully_removed_modules
+k8s.io/client-go	382	255	127	14	9	127	0	no	-	github.com/davecgh/go-spew;github.com/emicklei/go-restful/v3;github.com/google/gnostic-models;github.com/pmezard/go-difflib;github.com/spf13/pflag;golang.org/x/term;gopkg.in/evanphx/json-patch.v4;k8s.io/api;k8s.io/apimachinery;k8s.io/client-go;k8s.io/kube-openapi;k8s.io/utils;sigs.k8s.io/structured-merge-diff/v6;sigs.k8s.io/yaml	github.com/davecgh/go-spew;github.com/emicklei/go-restful/v3;github.com/google/gnostic-models;github.com/pmezard/go-difflib;github.com/spf13/pflag;golang.org/x/term;gopkg.in/evanphx/json-patch.v4;k8s.io/client-go;sigs.k8s.io/yaml
+google.golang.org/api	223	68	155	9	6	155	0	no	-	cloud.google.com/go/auth;cloud.google.com/go/auth/oauth2adapt;github.com/google/s2a-go;github.com/googleapis/enterprise-certificate-proxy;github.com/googleapis/gax-go/v2;golang.org/x/crypto;golang.org/x/sys;google.golang.org/api;google.golang.org/genproto/googleapis/rpc	cloud.google.com/go/auth;cloud.google.com/go/auth/oauth2adapt;github.com/google/s2a-go;github.com/googleapis/enterprise-certificate-proxy;github.com/googleapis/gax-go/v2;google.golang.org/api
+github.com/open-telemetry/opentelemetry-collector-contrib/processor/deltatocumulativeprocessor	78	33	45	14	14	45	0	no	-	github.com/gobwas/glob;github.com/knadh/koanf/maps;github.com/knadh/koanf/providers/confmap;github.com/knadh/koanf/v2;github.com/mitchellh/copystructure;github.com/mitchellh/reflectwalk;github.com/open-telemetry/opentelemetry-collector-contrib/internal/exp/metrics;github.com/open-telemetry/opentelemetry-collector-contrib/pkg/pdatautil;github.com/open-telemetry/opentelemetry-collector-contrib/processor/deltatocumulativeprocessor;github.com/puzpuzpuz/xsync/v4;go.opentelemetry.io/collector/confmap;go.opentelemetry.io/collector/consumer/xconsumer;go.opentelemetry.io/collector/pdata/pprofile;go.opentelemetry.io/collector/processor/xprocessor	github.com/gobwas/glob;github.com/knadh/koanf/maps;github.com/knadh/koanf/providers/confmap;github.com/knadh/koanf/v2;github.com/mitchellh/copystructure;github.com/mitchellh/reflectwalk;github.com/open-telemetry/opentelemetry-collector-contrib/internal/exp/metrics;github.com/open-telemetry/opentelemetry-collector-contrib/pkg/pdatautil;github.com/open-telemetry/opentelemetry-collector-contrib/processor/deltatocumulativeprocessor;github.com/puzpuzpuz/xsync/v4;go.opentelemetry.io/collector/confmap;go.opentelemetry.io/collector/consumer/xconsumer;go.opentelemetry.io/collector/pdata/pprofile;go.opentelemetry.io/collector/processor/xprocessor
+github.com/Azure/azure-sdk-for-go/sdk/azidentity	69	29	40	5	3	40	0	no	-	github.com/Azure/azure-sdk-for-go/sdk/azidentity;github.com/AzureAD/microsoft-authentication-library-for-go;github.com/kylelemons/godebug;github.com/pkg/browser;golang.org/x/crypto	github.com/Azure/azure-sdk-for-go/sdk/azidentity;github.com/AzureAD/microsoft-authentication-library-for-go;github.com/pkg/browser
+github.com/moby/moby/client	64	21	43	6	5	43	0	no	-	github.com/containerd/errdefs;github.com/containerd/errdefs/pkg;github.com/distribution/reference;github.com/docker/go-connections;github.com/moby/moby/api;github.com/moby/moby/client	github.com/containerd/errdefs;github.com/containerd/errdefs/pkg;github.com/distribution/reference;github.com/docker/go-connections;github.com/moby/moby/client
+github.com/pb33f/libopenapi	22	18	4	5	5	4	0	no	-	github.com/bahlo/generic-list-go;github.com/buger/jsonparser;github.com/pb33f/jsonpath;github.com/pb33f/libopenapi;github.com/pb33f/ordered-map/v2	github.com/bahlo/generic-list-go;github.com/buger/jsonparser;github.com/pb33f/jsonpath;github.com/pb33f/libopenapi;github.com/pb33f/ordered-map/v2
+github.com/outscale/osc-sdk-go/v2	20	18	2	3	3	2	0	no	-	github.com/aws/aws-sdk-go;github.com/jmespath/go-jmespath;github.com/outscale/osc-sdk-go/v2	github.com/aws/aws-sdk-go;github.com/jmespath/go-jmespath;github.com/outscale/osc-sdk-go/v2
+github.com/gophercloud/gophercloud/v2	18	18	0	1	1	0	0	no	-	github.com/gophercloud/gophercloud/v2	github.com/gophercloud/gophercloud/v2
+github.com/scaleway/scaleway-sdk-go	16	16	0	2	2	0	0	no	-	github.com/scaleway/scaleway-sdk-go;gopkg.in/yaml.v2	github.com/scaleway/scaleway-sdk-go;gopkg.in/yaml.v2
+github.com/hashicorp/consul/api	18	13	5	13	12	5	0	no	-	github.com/armon/go-metrics;github.com/fatih/color;github.com/hashicorp/consul/api;github.com/hashicorp/errwrap;github.com/hashicorp/go-hclog;github.com/hashicorp/go-immutable-radix;github.com/hashicorp/go-metrics;github.com/hashicorp/go-multierror;github.com/hashicorp/golang-lru;github.com/hashicorp/serf;github.com/mattn/go-colorable;github.com/mattn/go-isatty;golang.org/x/exp	github.com/armon/go-metrics;github.com/fatih/color;github.com/hashicorp/consul/api;github.com/hashicorp/errwrap;github.com/hashicorp/go-hclog;github.com/hashicorp/go-immutable-radix;github.com/hashicorp/go-metrics;github.com/hashicorp/go-multierror;github.com/hashicorp/golang-lru;github.com/hashicorp/serf;github.com/mattn/go-colorable;github.com/mattn/go-isatty
+github.com/aws/aws-sdk-go-v2/service/lightsail	60	12	48	2	1	48	0	no	-	github.com/aws/aws-sdk-go-v2/service/lightsail;github.com/aws/smithy-go	github.com/aws/aws-sdk-go-v2/service/lightsail
+github.com/prometheus/alertmanager	52	11	41	5	5	41	0	no	-	github.com/go-openapi/analysis;github.com/go-openapi/loads;github.com/go-openapi/spec;github.com/go-openapi/validate;github.com/prometheus/alertmanager	github.com/go-openapi/analysis;github.com/go-openapi/loads;github.com/go-openapi/spec;github.com/go-openapi/validate;github.com/prometheus/alertmanager
+github.com/klauspost/compress	12	11	1	1	0	1	0	yes	github.com/prometheus/client_golang/exp	github.com/klauspost/compress	-
+github.com/oracle/oci-go-sdk/v65	11	10	1	5	4	1	0	no	-	github.com/gofrs/flock;github.com/oracle/oci-go-sdk/v65;github.com/sony/gobreaker/v2;github.com/youmark/pkcs8;golang.org/x/crypto	github.com/gofrs/flock;github.com/oracle/oci-go-sdk/v65;github.com/sony/gobreaker/v2;github.com/youmark/pkcs8
+github.com/envoyproxy/go-control-plane/envoy	124	9	115	3	2	115	0	no	-	github.com/cncf/xds/go;github.com/envoyproxy/go-control-plane/envoy;google.golang.org/protobuf	github.com/cncf/xds/go;github.com/envoyproxy/go-control-plane/envoy
+go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp	172	9	163	1	1	163	0	no	-	go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp	go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp
+github.com/Code-Hex/go-generics-cache	9	8	1	1	1	1	0	no	-	github.com/Code-Hex/go-generics-cache	github.com/Code-Hex/go-generics-cache
+go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc	172	8	164	1	1	164	0	no	-	go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc	go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc
+github.com/prometheus/exporter-toolkit	72	6	66	5	4	66	0	no	-	github.com/coreos/go-systemd/v22;github.com/mdlayher/socket;github.com/mdlayher/vsock;github.com/prometheus/exporter-toolkit;golang.org/x/crypto	github.com/coreos/go-systemd/v22;github.com/mdlayher/socket;github.com/mdlayher/vsock;github.com/prometheus/exporter-toolkit
+github.com/hashicorp/nomad/api	10	6	4	4	3	4	0	no	-	github.com/gorilla/websocket;github.com/hashicorp/cronexpr;github.com/hashicorp/nomad/api;golang.org/x/net	github.com/gorilla/websocket;github.com/hashicorp/cronexpr;github.com/hashicorp/nomad/api
+github.com/linode/linodego	24	6	18	3	2	18	0	no	-	github.com/go-resty/resty/v2;github.com/linode/linodego;golang.org/x/net	github.com/go-resty/resty/v2;github.com/linode/linodego
+github.com/hetznercloud/hcloud-go/v2	57	6	51	1	1	51	0	no	-	github.com/hetznercloud/hcloud-go/v2	github.com/hetznercloud/hcloud-go/v2
+github.com/prometheus/common	73	6	67	2	1	67	0	yes	github.com/hetznercloud/hcloud-go/v2;github.com/mwitkow/go-conntrack;github.com/prometheus/client_golang;github.com/prometheus/exporter-toolkit;github.com/prometheus/sigv4	github.com/julienschmidt/httprouter;github.com/prometheus/common	github.com/julienschmidt/httprouter
+github.com/stackitcloud/stackit-sdk-go/core	8	6	2	1	1	2	0	no	-	github.com/stackitcloud/stackit-sdk-go/core	github.com/stackitcloud/stackit-sdk-go/core
+github.com/prometheus/client_golang	53	6	47	1	0	47	0	yes	github.com/hetznercloud/hcloud-go/v2;github.com/mwitkow/go-conntrack;github.com/prometheus/common;github.com/prometheus/exporter-toolkit;github.com/prometheus/sigv4	github.com/prometheus/client_golang	-
+github.com/aws/aws-sdk-go-v2/service/ecs	55	5	50	1	1	50	0	no	-	github.com/aws/aws-sdk-go-v2/service/ecs	github.com/aws/aws-sdk-go-v2/service/ecs
+github.com/gogo/protobuf	5	5	0	1	1	0	0	no	-	github.com/gogo/protobuf	github.com/gogo/protobuf
+github.com/google/go-cmp	5	5	0	1	1	0	0	no	-	github.com/google/go-cmp	github.com/google/go-cmp
+github.com/miekg/dns	7	5	2	2	1	2	0	no	-	github.com/miekg/dns;golang.org/x/net	github.com/miekg/dns
+github.com/prometheus/client_golang/exp	19	5	14	2	1	14	0	no	-	github.com/klauspost/compress;github.com/prometheus/client_golang/exp	github.com/prometheus/client_golang/exp
+github.com/stretchr/testify	6	5	1	1	1	1	0	no	-	github.com/stretchr/testify	github.com/stretchr/testify
+github.com/aws/aws-sdk-go-v2/service/ec2	54	4	50	2	1	50	0	no	-	github.com/aws/aws-sdk-go-v2;github.com/aws/aws-sdk-go-v2/service/ec2	github.com/aws/aws-sdk-go-v2/service/ec2
+github.com/aws/aws-sdk-go-v2/service/elasticache	52	3	49	1	1	49	0	no	-	github.com/aws/aws-sdk-go-v2/service/elasticache	github.com/aws/aws-sdk-go-v2/service/elasticache
+github.com/aws/aws-sdk-go-v2/service/kafka	50	3	47	1	1	47	0	no	-	github.com/aws/aws-sdk-go-v2/service/kafka	github.com/aws/aws-sdk-go-v2/service/kafka
+github.com/aws/aws-sdk-go-v2/service/rds	54	3	51	1	1	51	0	no	-	github.com/aws/aws-sdk-go-v2/service/rds	github.com/aws/aws-sdk-go-v2/service/rds
+go.uber.org/automaxprocs	3	3	0	1	1	0	0	no	-	go.uber.org/automaxprocs	go.uber.org/automaxprocs
+github.com/KimMachineGun/automemlimit	2	2	0	2	2	0	0	no	-	github.com/KimMachineGun/automemlimit;github.com/pbnjay/memory	github.com/KimMachineGun/automemlimit;github.com/pbnjay/memory
+github.com/felixge/fgprof	2	2	0	2	2	0	0	no	-	github.com/felixge/fgprof;github.com/google/pprof	github.com/felixge/fgprof;github.com/google/pprof
+github.com/Azure/azure-sdk-for-go/sdk/resourcemanager/compute/armcompute/v8	39	2	37	2	1	37	0	no	-	github.com/Azure/azure-sdk-for-go/sdk/azcore;github.com/Azure/azure-sdk-for-go/sdk/resourcemanager/compute/armcompute/v8	github.com/Azure/azure-sdk-for-go/sdk/resourcemanager/compute/armcompute/v8
+github.com/digitalocean/godo	8	2	6	1	1	6	0	no	-	github.com/digitalocean/godo	github.com/digitalocean/godo
+github.com/fsnotify/fsnotify	3	2	1	1	1	1	0	no	-	github.com/fsnotify/fsnotify	github.com/fsnotify/fsnotify
+github.com/grafana/regexp	2	2	0	1	1	0	0	no	-	github.com/grafana/regexp	github.com/grafana/regexp
+github.com/shurcooL/httpfs	2	2	0	1	1	0	0	no	-	github.com/shurcooL/httpfs	github.com/shurcooL/httpfs
+go.opentelemetry.io/contrib/instrumentation/net/http/httptrace/otelhttptrace	29	2	27	1	1	27	0	no	-	go.opentelemetry.io/contrib/instrumentation/net/http/httptrace/otelhttptrace	go.opentelemetry.io/contrib/instrumentation/net/http/httptrace/otelhttptrace
+go.uber.org/goleak	2	2	0	1	1	0	0	no	-	go.uber.org/goleak	go.uber.org/goleak
+go.opentelemetry.io/collector/pdata	126	2	124	1	0	124	0	yes	github.com/open-telemetry/opentelemetry-collector-contrib/processor/deltatocumulativeprocessor;go.opentelemetry.io/collector/component;go.opentelemetry.io/collector/consumer;go.opentelemetry.io/collector/processor	go.opentelemetry.io/collector/pdata	-
+go.opentelemetry.io/otel	26	2	24	1	0	24	0	yes	github.com/moby/moby/client;github.com/open-telemetry/opentelemetry-collector-contrib/processor/deltatocumulativeprocessor;go.opentelemetry.io/collector/component;go.opentelemetry.io/collector/processor;go.opentelemetry.io/contrib/instrumentation/net/http/httptrace/otelhttptrace;go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp;go.opentelemetry.io/otel/exporters/otlp/otlptrace;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp;go.opentelemetry.io/otel/metric;go.opentelemetry.io/otel/sdk;go.opentelemetry.io/otel/trace;google.golang.org/api	go.opentelemetry.io/otel	-
+google.golang.org/genproto/googleapis/api	31	2	29	1	0	29	0	yes	go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp	google.golang.org/genproto/googleapis/api	-
+github.com/Azure/azure-sdk-for-go/sdk/resourcemanager/network/armnetwork/v8	38	1	37	1	1	37	0	no	-	github.com/Azure/azure-sdk-for-go/sdk/resourcemanager/network/armnetwork/v8	github.com/Azure/azure-sdk-for-go/sdk/resourcemanager/network/armnetwork/v8
+github.com/bboreham/go-loser	2	1	1	1	1	1	0	no	-	github.com/bboreham/go-loser	github.com/bboreham/go-loser
+github.com/dennwc/varint	1	1	0	1	1	0	0	no	-	github.com/dennwc/varint	github.com/dennwc/varint
+github.com/edsrzf/mmap-go	2	1	1	1	1	1	0	no	-	github.com/edsrzf/mmap-go	github.com/edsrzf/mmap-go
+github.com/facette/natsort	1	1	0	1	1	0	0	no	-	github.com/facette/natsort	github.com/facette/natsort
+github.com/go-zookeeper/zk	1	1	0	1	1	0	0	no	-	github.com/go-zookeeper/zk	github.com/go-zookeeper/zk
+github.com/golang/snappy	1	1	0	1	1	0	0	no	-	github.com/golang/snappy	github.com/golang/snappy
+github.com/ionos-cloud/sdk-go/v6	3	1	2	1	1	2	0	no	-	github.com/ionos-cloud/sdk-go/v6	github.com/ionos-cloud/sdk-go/v6
+github.com/kolo/xmlrpc	1	1	0	1	1	0	0	no	-	github.com/kolo/xmlrpc	github.com/kolo/xmlrpc
+github.com/oklog/run	1	1	0	1	1	0	0	no	-	github.com/oklog/run	github.com/oklog/run
+github.com/ovh/go-ovh	5	1	4	1	1	4	0	no	-	github.com/ovh/go-ovh	github.com/ovh/go-ovh
+github.com/prometheus/otlptranslator	1	1	0	1	1	0	0	no	-	github.com/prometheus/otlptranslator	github.com/prometheus/otlptranslator
+github.com/prometheus/sigv4	146	1	145	1	1	145	0	no	-	github.com/prometheus/sigv4	github.com/prometheus/sigv4
+github.com/vultr/govultr/v3	4	1	3	1	1	3	0	no	-	github.com/vultr/govultr/v3	github.com/vultr/govultr/v3
+go.uber.org/atomic	1	1	0	1	1	0	0	no	-	go.uber.org/atomic	go.uber.org/atomic
+k8s.io/klog	1	1	0	1	1	0	0	no	-	k8s.io/klog	k8s.io/klog
+github.com/Azure/azure-sdk-for-go/sdk/azcore	38	1	37	1	0	37	0	yes	github.com/Azure/azure-sdk-for-go/sdk/azidentity;github.com/Azure/azure-sdk-for-go/sdk/resourcemanager/compute/armcompute/v8;github.com/Azure/azure-sdk-for-go/sdk/resourcemanager/network/armnetwork/v8	github.com/Azure/azure-sdk-for-go/sdk/azcore	-
+golang.org/x/sync	2	1	1	1	0	1	0	yes	github.com/Azure/azure-sdk-for-go/sdk/azidentity;github.com/pb33f/libopenapi;github.com/prometheus/exporter-toolkit	golang.org/x/sync	-
+github.com/alecthomas/kingpin/v2	3	0	3	0	0	3	0	yes	github.com/prometheus/common	-	-
+github.com/alecthomas/units	1	0	1	0	0	1	0	yes	github.com/alecthomas/kingpin/v2;github.com/prometheus/common	-	-
+github.com/aws/aws-sdk-go-v2	21	0	21	0	0	21	0	yes	github.com/aws/aws-sdk-go-v2/config;github.com/aws/aws-sdk-go-v2/credentials;github.com/aws/aws-sdk-go-v2/feature/ec2/imds;github.com/aws/aws-sdk-go-v2/service/ec2;github.com/aws/aws-sdk-go-v2/service/ecs;github.com/aws/aws-sdk-go-v2/service/elasticache;github.com/aws/aws-sdk-go-v2/service/kafka;github.com/aws/aws-sdk-go-v2/service/lightsail;github.com/aws/aws-sdk-go-v2/service/rds;github.com/aws/aws-sdk-go-v2/service/sts;github.com/prometheus/sigv4	-	-
+github.com/aws/aws-sdk-go-v2/config	82	0	82	0	0	82	0	yes	github.com/prometheus/sigv4	-	-
+github.com/aws/aws-sdk-go-v2/credentials	58	0	58	0	0	58	0	yes	github.com/aws/aws-sdk-go-v2/config;github.com/prometheus/sigv4	-	-
+github.com/aws/aws-sdk-go-v2/feature/ec2/imds	31	0	31	0	0	31	0	yes	github.com/aws/aws-sdk-go-v2/config;github.com/prometheus/sigv4	-	-
+github.com/aws/aws-sdk-go-v2/service/sts	56	0	56	0	0	56	0	yes	github.com/aws/aws-sdk-go-v2/config;github.com/aws/aws-sdk-go-v2/credentials;github.com/prometheus/sigv4	-	-
+github.com/aws/smithy-go	2	0	2	0	0	2	0	yes	github.com/aws/aws-sdk-go-v2;github.com/aws/aws-sdk-go-v2/config;github.com/aws/aws-sdk-go-v2/credentials;github.com/aws/aws-sdk-go-v2/feature/ec2/imds;github.com/aws/aws-sdk-go-v2/service/ec2;github.com/aws/aws-sdk-go-v2/service/ecs;github.com/aws/aws-sdk-go-v2/service/elasticache;github.com/aws/aws-sdk-go-v2/service/kafka;github.com/aws/aws-sdk-go-v2/service/lightsail;github.com/aws/aws-sdk-go-v2/service/rds;github.com/aws/aws-sdk-go-v2/service/sts;github.com/prometheus/sigv4	-	-
+github.com/cenkalti/backoff/v5	1	0	1	0	0	1	0	yes	go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp	-	-
+github.com/cespare/xxhash/v2	1	0	1	0	0	1	0	yes	github.com/hetznercloud/hcloud-go/v2;github.com/moby/moby/client;github.com/mwitkow/go-conntrack;github.com/open-telemetry/opentelemetry-collector-contrib/processor/deltatocumulativeprocessor;github.com/prometheus/client_golang;github.com/prometheus/common;github.com/prometheus/exporter-toolkit;github.com/prometheus/sigv4;go.opentelemetry.io/collector/component;go.opentelemetry.io/collector/processor;go.opentelemetry.io/contrib/instrumentation/net/http/httptrace/otelhttptrace;go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp;go.opentelemetry.io/otel;go.opentelemetry.io/otel/exporters/otlp/otlptrace;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp;go.opentelemetry.io/otel/metric;go.opentelemetry.io/otel/sdk;go.opentelemetry.io/otel/trace;google.golang.org/api	-	-
+github.com/envoyproxy/protoc-gen-validate	31	0	31	0	0	31	0	yes	github.com/envoyproxy/go-control-plane/envoy	-	-
+github.com/go-openapi/strfmt	21	0	21	0	0	21	0	yes	github.com/prometheus/alertmanager	-	-
+github.com/google/uuid	1	0	1	0	0	1	0	yes	github.com/Azure/azure-sdk-for-go/sdk/azidentity;github.com/go-openapi/strfmt;github.com/prometheus/alertmanager;github.com/prometheus/common;github.com/prometheus/exporter-toolkit;github.com/prometheus/sigv4;github.com/stackitcloud/stackit-sdk-go/core;go.opentelemetry.io/otel/exporters/otlp/otlptrace;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp;go.opentelemetry.io/otel/sdk;google.golang.org/api;k8s.io/client-go	-	-
+github.com/json-iterator/go	3	0	3	0	0	3	0	yes	github.com/open-telemetry/opentelemetry-collector-contrib/processor/deltatocumulativeprocessor;go.opentelemetry.io/collector/component;go.opentelemetry.io/collector/consumer;go.opentelemetry.io/collector/pdata;go.opentelemetry.io/collector/processor;k8s.io/api;k8s.io/apimachinery;k8s.io/client-go	-	-
+github.com/moby/moby/api	12	0	12	0	0	12	0	yes	github.com/moby/moby/client	-	-
+github.com/munnerz/goautoneg	1	0	1	0	0	1	0	yes	github.com/hetznercloud/hcloud-go/v2;github.com/mwitkow/go-conntrack;github.com/prometheus/client_golang;github.com/prometheus/common;github.com/prometheus/exporter-toolkit;github.com/prometheus/sigv4;k8s.io/client-go	-	-
+github.com/mwitkow/go-conntrack	45	0	45	0	0	45	0	yes	github.com/prometheus/common;github.com/prometheus/exporter-toolkit;github.com/prometheus/sigv4	-	-
+github.com/oklog/ulid/v2	1	0	1	0	0	1	0	yes	github.com/go-openapi/strfmt;github.com/prometheus/alertmanager	-	-
+github.com/prometheus/client_model	29	0	29	0	0	29	0	yes	github.com/hetznercloud/hcloud-go/v2;github.com/mwitkow/go-conntrack;github.com/prometheus/client_golang;github.com/prometheus/common;github.com/prometheus/exporter-toolkit;github.com/prometheus/sigv4	-	-
+go.opentelemetry.io/collector/component	32	0	32	0	0	32	0	yes	github.com/open-telemetry/opentelemetry-collector-contrib/processor/deltatocumulativeprocessor;go.opentelemetry.io/collector/processor	-	-
+go.opentelemetry.io/collector/consumer	17	0	17	0	0	17	0	yes	github.com/open-telemetry/opentelemetry-collector-contrib/processor/deltatocumulativeprocessor;go.opentelemetry.io/collector/processor	-	-
+go.opentelemetry.io/collector/processor	42	0	42	0	0	42	0	yes	github.com/open-telemetry/opentelemetry-collector-contrib/processor/deltatocumulativeprocessor	-	-
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp	31	0	31	0	0	31	0	yes	github.com/moby/moby/client;google.golang.org/api	-	-
+go.opentelemetry.io/otel/exporters/otlp/otlptrace	69	0	69	0	0	69	0	yes	go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp	-	-
+go.opentelemetry.io/otel/metric	7	0	7	0	0	7	0	yes	github.com/moby/moby/client;github.com/open-telemetry/opentelemetry-collector-contrib/processor/deltatocumulativeprocessor;go.opentelemetry.io/collector/component;go.opentelemetry.io/collector/processor;go.opentelemetry.io/contrib/instrumentation/net/http/httptrace/otelhttptrace;go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp;go.opentelemetry.io/otel;go.opentelemetry.io/otel/exporters/otlp/otlptrace;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp;go.opentelemetry.io/otel/sdk;google.golang.org/api	-	-
+go.opentelemetry.io/otel/sdk	37	0	37	0	0	37	0	yes	go.opentelemetry.io/otel/exporters/otlp/otlptrace;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp	-	-
+go.opentelemetry.io/otel/trace	10	0	10	0	0	10	0	yes	github.com/moby/moby/client;github.com/open-telemetry/opentelemetry-collector-contrib/processor/deltatocumulativeprocessor;go.opentelemetry.io/collector/component;go.opentelemetry.io/collector/processor;go.opentelemetry.io/contrib/instrumentation/net/http/httptrace/otelhttptrace;go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp;go.opentelemetry.io/otel;go.opentelemetry.io/otel/exporters/otlp/otlptrace;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp;go.opentelemetry.io/otel/sdk;google.golang.org/api	-	-
+go.yaml.in/yaml/v2	1	0	1	0	0	1	0	yes	github.com/prometheus/common;github.com/prometheus/exporter-toolkit;github.com/prometheus/sigv4;k8s.io/api;k8s.io/apimachinery;k8s.io/client-go	-	-
+go.yaml.in/yaml/v3	1	0	1	0	0	1	0	yes	github.com/open-telemetry/opentelemetry-collector-contrib/processor/deltatocumulativeprocessor;github.com/prometheus/alertmanager;github.com/stretchr/testify;k8s.io/client-go	-	-
+go.yaml.in/yaml/v4	3	0	3	0	0	3	0	yes	github.com/pb33f/libopenapi	-	-
+golang.org/x/oauth2	11	0	11	0	0	11	0	yes	github.com/digitalocean/godo;github.com/ionos-cloud/sdk-go/v6;github.com/outscale/osc-sdk-go/v2;github.com/ovh/go-ovh;github.com/prometheus/common;github.com/prometheus/exporter-toolkit;github.com/prometheus/sigv4;google.golang.org/api;k8s.io/client-go	-	-
+golang.org/x/sys	1	0	1	0	0	1	0	yes	github.com/edsrzf/mmap-go;github.com/envoyproxy/go-control-plane/envoy;github.com/fsnotify/fsnotify;github.com/hashicorp/consul/api;github.com/hetznercloud/hcloud-go/v2;github.com/miekg/dns;github.com/mwitkow/go-conntrack;github.com/oracle/oci-go-sdk/v65;github.com/prometheus/client_golang;github.com/prometheus/common;github.com/prometheus/exporter-toolkit;github.com/prometheus/sigv4;go.opentelemetry.io/collector/pdata;go.opentelemetry.io/otel/exporters/otlp/otlptrace;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp;go.opentelemetry.io/otel/sdk;google.golang.org/api;k8s.io/client-go	-	-
+golang.org/x/text	8	0	8	0	0	8	0	yes	github.com/Azure/azure-sdk-for-go/sdk/azcore;github.com/Azure/azure-sdk-for-go/sdk/azidentity;github.com/Azure/azure-sdk-for-go/sdk/resourcemanager/compute/armcompute/v8;github.com/Azure/azure-sdk-for-go/sdk/resourcemanager/network/armnetwork/v8;github.com/envoyproxy/go-control-plane/envoy;github.com/go-openapi/strfmt;github.com/hetznercloud/hcloud-go/v2;github.com/linode/linodego;github.com/prometheus/alertmanager;github.com/prometheus/common;github.com/prometheus/exporter-toolkit;github.com/prometheus/sigv4;go.opentelemetry.io/collector/pdata;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp;google.golang.org/api;k8s.io/api;k8s.io/apimachinery;k8s.io/client-go	-	-
+golang.org/x/time	1	0	1	0	0	1	0	yes	github.com/digitalocean/godo;github.com/prometheus/exporter-toolkit;k8s.io/client-go	-	-
+google.golang.org/grpc	19	0	19	0	0	19	0	yes	github.com/envoyproxy/go-control-plane/envoy;go.opentelemetry.io/collector/pdata;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp;google.golang.org/api	-	-
+google.golang.org/protobuf	30	0	30	0	0	30	0	yes	github.com/envoyproxy/go-control-plane/envoy;github.com/envoyproxy/protoc-gen-validate;github.com/hetznercloud/hcloud-go/v2;github.com/mwitkow/go-conntrack;github.com/prometheus/client_golang;github.com/prometheus/client_golang/exp;github.com/prometheus/client_model;github.com/prometheus/common;github.com/prometheus/exporter-toolkit;github.com/prometheus/sigv4;go.opentelemetry.io/collector/pdata;go.opentelemetry.io/otel/exporters/otlp/otlptrace;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc;go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp;google.golang.org/api;google.golang.org/genproto/googleapis/api;google.golang.org/grpc;k8s.io/client-go	-	-
+k8s.io/api	72	0	72	0	0	72	0	yes	k8s.io/client-go	-	-
+k8s.io/apimachinery	62	0	62	0	0	62	0	yes	k8s.io/api;k8s.io/client-go	-	-
+k8s.io/klog/v2	8	0	8	0	0	8	0	yes	k8s.io/api;k8s.io/apimachinery;k8s.io/client-go	-	-

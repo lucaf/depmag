@@ -1,54 +1,54 @@
-direct_root	REACH	LOST	SHARED	AFF	FULL	retained_through_other_roots	retained_via_unresolved_local	root_still_reachable	still_reachable_through
-github.com/sigstore/sigstore-go	326	171	155	57	48	155	0	no	-
-github.com/cli/go-gh/v2	126	42	84	18	15	84	0	no	-
-github.com/google/go-containerregistry	45	40	5	6	4	5	0	yes	github.com/sigstore/sigstore-go;github.com/theupdateframework/go-tuf/v2
-charm.land/huh/v2	39	14	25	7	6	25	0	no	-
-github.com/gabriel-vasile/mimetype	9	9	0	1	1	0	0	no	-
-github.com/vmihailenco/msgpack/v5	5	5	0	2	2	0	0	no	-
-github.com/microsoft/dev-tunnels	14	4	10	2	2	10	0	no	-
-github.com/shurcooL/githubv4	4	4	0	2	2	0	0	no	-
-github.com/cli/oauth	5	4	1	1	1	1	0	no	-
-github.com/zalando/go-keyring	3	3	0	2	2	0	0	no	-
-github.com/stretchr/testify	8	3	5	2	1	5	0	yes	github.com/cli/go-gh/v2
-github.com/twitchtv/twirp	3	3	0	1	1	0	0	no	-
-github.com/klauspost/compress	4	3	1	1	0	1	0	yes	github.com/google/go-containerregistry
-golang.org/x/crypto	14	3	11	2	0	11	0	yes	github.com/cli/go-gh/v2;github.com/microsoft/dev-tunnels;github.com/sigstore/sigstore-go;github.com/theupdateframework/go-tuf/v2
-github.com/briandowns/spinner	6	2	4	2	2	4	0	no	-
-github.com/opentracing/opentracing-go	2	2	0	1	1	0	0	no	-
-github.com/MakeNowJust/heredoc	1	1	0	1	1	0	0	no	-
-github.com/cenkalti/backoff/v4	1	1	0	1	1	0	0	no	-
-github.com/distribution/reference	2	1	1	1	1	1	0	no	-
-github.com/hashicorp/go-version	1	1	0	1	1	0	0	no	-
-github.com/joho/godotenv	1	1	0	1	1	0	0	no	-
-github.com/muhammadmuzzammil1998/jsonc	1	1	0	1	1	0	0	no	-
-github.com/rivo/tview	41	1	40	1	1	40	0	no	-
-github.com/spf13/cobra	2	1	1	1	1	1	0	no	-
-charm.land/bubbles/v2	25	0	25	0	0	25	0	yes	charm.land/huh/v2
-charm.land/bubbletea/v2	18	0	18	0	0	18	0	yes	charm.land/bubbles/v2;charm.land/huh/v2
-charm.land/lipgloss/v2	18	0	18	0	0	18	0	yes	charm.land/bubbles/v2;charm.land/huh/v2
-github.com/AlecAivazis/survey/v2	18	0	18	0	0	18	0	yes	github.com/cli/go-gh/v2
-github.com/atotto/clipboard	1	0	1	0	0	1	0	yes	charm.land/bubbles/v2;charm.land/huh/v2
-github.com/cenkalti/backoff/v5	1	0	1	0	0	1	0	yes	github.com/sigstore/sigstore-go;github.com/theupdateframework/go-tuf/v2
-github.com/charmbracelet/glamour	64	0	64	0	0	64	0	yes	github.com/cli/go-gh/v2
-github.com/charmbracelet/lipgloss	16	0	16	0	0	16	0	yes	github.com/charmbracelet/glamour;github.com/cli/go-gh/v2
-github.com/cli/safeexec	1	0	1	0	0	1	0	yes	github.com/cli/go-gh/v2
-github.com/digitorus/timestamp	2	0	2	0	0	2	0	yes	github.com/sigstore/sigstore-go
-github.com/gdamore/tcell/v2	40	0	40	0	0	40	0	yes	github.com/rivo/tview
-github.com/google/shlex	1	0	1	0	0	1	0	yes	github.com/cli/go-gh/v2
-github.com/google/uuid	1	0	1	0	0	1	0	yes	github.com/cli/go-gh/v2;github.com/sigstore/sigstore-go
-github.com/gorilla/websocket	1	0	1	0	0	1	0	yes	github.com/microsoft/dev-tunnels
-github.com/in-toto/attestation	31	0	31	0	0	31	0	yes	github.com/sigstore/sigstore-go
-github.com/kballard/go-shellquote	1	0	1	0	0	1	0	yes	github.com/AlecAivazis/survey/v2;github.com/cli/go-gh/v2
-github.com/mattn/go-colorable	3	0	3	0	0	3	0	yes	github.com/AlecAivazis/survey/v2;github.com/briandowns/spinner;github.com/cli/go-gh/v2;github.com/mgutz/ansi
-github.com/mattn/go-isatty	2	0	2	0	0	2	0	yes	github.com/AlecAivazis/survey/v2;github.com/briandowns/spinner;github.com/charmbracelet/glamour;github.com/charmbracelet/lipgloss;github.com/cli/go-gh/v2;github.com/mattn/go-colorable;github.com/mgutz/ansi
-github.com/mgutz/ansi	4	0	4	0	0	4	0	yes	github.com/AlecAivazis/survey/v2;github.com/cli/go-gh/v2
-github.com/sigstore/protobuf-specs	36	0	36	0	0	36	0	yes	github.com/sigstore/sigstore-go;github.com/theupdateframework/go-tuf/v2
-github.com/spf13/pflag	1	0	1	0	0	1	0	yes	github.com/spf13/cobra
-github.com/theupdateframework/go-tuf/v2	53	0	53	0	0	53	0	yes	github.com/sigstore/sigstore-go
-github.com/yuin/goldmark	7	0	7	0	0	7	0	yes	github.com/charmbracelet/glamour;github.com/cli/go-gh/v2
-golang.org/x/sync	1	0	1	0	0	1	0	yes	charm.land/bubbles/v2;charm.land/bubbletea/v2;charm.land/huh/v2;charm.land/lipgloss/v2;github.com/google/go-containerregistry;github.com/sigstore/sigstore-go
-golang.org/x/term	2	0	2	0	0	2	0	yes	github.com/AlecAivazis/survey/v2;github.com/briandowns/spinner;github.com/charmbracelet/glamour;github.com/cli/go-gh/v2;github.com/gdamore/tcell/v2;github.com/rivo/tview;github.com/sigstore/sigstore-go;github.com/theupdateframework/go-tuf/v2
-golang.org/x/text	8	0	8	0	0	8	0	yes	github.com/AlecAivazis/survey/v2;github.com/charmbracelet/glamour;github.com/cli/go-gh/v2;github.com/gdamore/tcell/v2;github.com/rivo/tview;github.com/sigstore/sigstore-go;google.golang.org/grpc
-google.golang.org/grpc	111	0	111	0	0	111	0	yes	github.com/sigstore/sigstore-go
-google.golang.org/protobuf	29	0	29	0	0	29	0	yes	github.com/in-toto/attestation;github.com/sigstore/protobuf-specs;github.com/sigstore/sigstore-go;github.com/theupdateframework/go-tuf/v2;google.golang.org/grpc
-gopkg.in/yaml.v3	1	0	1	0	0	1	0	yes	github.com/cli/go-gh/v2
+direct_root	REACH	LOST	SHARED	AFF	FULL	retained_through_other_roots	retained_via_unresolved_local	root_still_reachable	still_reachable_through	affected_modules	fully_removed_modules
+github.com/sigstore/sigstore-go	326	171	155	57	48	155	0	no	-	github.com/asaskevich/govalidator;github.com/blang/semver;github.com/cespare/xxhash/v2;github.com/cyberphone/json-canonicalization;github.com/go-logr/logr;github.com/go-logr/stdr;github.com/go-openapi/analysis;github.com/go-openapi/errors;github.com/go-openapi/jsonpointer;github.com/go-openapi/jsonreference;github.com/go-openapi/loads;github.com/go-openapi/runtime;github.com/go-openapi/runtime/server-middleware;github.com/go-openapi/spec;github.com/go-openapi/strfmt;github.com/go-openapi/swag;github.com/go-openapi/swag/cmdutils;github.com/go-openapi/swag/conv;github.com/go-openapi/swag/fileutils;github.com/go-openapi/swag/jsonname;github.com/go-openapi/swag/jsonutils;github.com/go-openapi/swag/loading;github.com/go-openapi/swag/mangling;github.com/go-openapi/swag/netutils;github.com/go-openapi/swag/pools;github.com/go-openapi/swag/stringutils;github.com/go-openapi/swag/typeutils;github.com/go-openapi/swag/yamlutils;github.com/go-openapi/validate;github.com/go-viper/mapstructure/v2;github.com/google/certificate-transparency-go;github.com/grpc-ecosystem/grpc-gateway/v2;github.com/in-toto/in-toto-golang;github.com/oklog/ulid/v2;github.com/pkg/errors;github.com/secure-systems-lab/go-securesystemslib;github.com/shibumi/go-pathspec;github.com/sigstore/protobuf-specs;github.com/sigstore/rekor;github.com/sigstore/rekor-tiles/v2;github.com/sigstore/sigstore;github.com/sigstore/sigstore-go;github.com/sigstore/timestamp-authority/v2;github.com/theupdateframework/go-tuf/v2;github.com/transparency-dev/formats;github.com/transparency-dev/merkle;go.opentelemetry.io/auto/sdk;go.opentelemetry.io/otel;go.opentelemetry.io/otel/metric;go.opentelemetry.io/otel/trace;golang.org/x/crypto;golang.org/x/mod;golang.org/x/text;google.golang.org/genproto/googleapis/api;google.golang.org/grpc;google.golang.org/protobuf;k8s.io/klog/v2	github.com/asaskevich/govalidator;github.com/blang/semver;github.com/cespare/xxhash/v2;github.com/cyberphone/json-canonicalization;github.com/go-logr/logr;github.com/go-logr/stdr;github.com/go-openapi/analysis;github.com/go-openapi/errors;github.com/go-openapi/jsonpointer;github.com/go-openapi/jsonreference;github.com/go-openapi/loads;github.com/go-openapi/runtime;github.com/go-openapi/runtime/server-middleware;github.com/go-openapi/spec;github.com/go-openapi/strfmt;github.com/go-openapi/swag;github.com/go-openapi/swag/cmdutils;github.com/go-openapi/swag/conv;github.com/go-openapi/swag/fileutils;github.com/go-openapi/swag/jsonname;github.com/go-openapi/swag/jsonutils;github.com/go-openapi/swag/loading;github.com/go-openapi/swag/mangling;github.com/go-openapi/swag/netutils;github.com/go-openapi/swag/pools;github.com/go-openapi/swag/stringutils;github.com/go-openapi/swag/typeutils;github.com/go-openapi/swag/yamlutils;github.com/go-openapi/validate;github.com/go-viper/mapstructure/v2;github.com/google/certificate-transparency-go;github.com/grpc-ecosystem/grpc-gateway/v2;github.com/in-toto/in-toto-golang;github.com/oklog/ulid/v2;github.com/pkg/errors;github.com/shibumi/go-pathspec;github.com/sigstore/rekor;github.com/sigstore/rekor-tiles/v2;github.com/sigstore/sigstore-go;github.com/sigstore/timestamp-authority/v2;github.com/transparency-dev/formats;github.com/transparency-dev/merkle;go.opentelemetry.io/auto/sdk;go.opentelemetry.io/otel;go.opentelemetry.io/otel/metric;go.opentelemetry.io/otel/trace;golang.org/x/mod;k8s.io/klog/v2
+github.com/cli/go-gh/v2	126	42	84	18	15	84	0	no	-	dario.cat/mergo;github.com/Masterminds/goutils;github.com/Masterminds/semver/v3;github.com/Masterminds/sprig/v3;github.com/cli/go-gh/v2;github.com/cli/shurcooL-graphql;github.com/henvic/httpretty;github.com/huandu/xstrings;github.com/itchyny/gojq;github.com/itchyny/timefmt-go;github.com/mitchellh/copystructure;github.com/mitchellh/reflectwalk;github.com/muesli/reflow;github.com/shopspring/decimal;github.com/spf13/cast;github.com/thlib/go-timezone-local;golang.org/x/crypto;golang.org/x/text	dario.cat/mergo;github.com/Masterminds/goutils;github.com/Masterminds/semver/v3;github.com/Masterminds/sprig/v3;github.com/cli/go-gh/v2;github.com/cli/shurcooL-graphql;github.com/henvic/httpretty;github.com/huandu/xstrings;github.com/itchyny/gojq;github.com/itchyny/timefmt-go;github.com/mitchellh/copystructure;github.com/mitchellh/reflectwalk;github.com/shopspring/decimal;github.com/spf13/cast;github.com/thlib/go-timezone-local
+github.com/google/go-containerregistry	45	40	5	6	4	5	0	yes	github.com/sigstore/sigstore-go;github.com/theupdateframework/go-tuf/v2	github.com/docker/cli;github.com/docker/docker-credential-helpers;github.com/google/go-containerregistry;github.com/klauspost/compress;github.com/opencontainers/image-spec;github.com/sirupsen/logrus	github.com/docker/cli;github.com/docker/docker-credential-helpers;github.com/opencontainers/image-spec;github.com/sirupsen/logrus
+charm.land/huh/v2	39	14	25	7	6	25	0	no	-	charm.land/bubbles/v2;charm.land/huh/v2;github.com/catppuccin/go;github.com/charmbracelet/x/exp/ordered;github.com/charmbracelet/x/exp/strings;github.com/dustin/go-humanize;github.com/mitchellh/hashstructure/v2	charm.land/huh/v2;github.com/catppuccin/go;github.com/charmbracelet/x/exp/ordered;github.com/charmbracelet/x/exp/strings;github.com/dustin/go-humanize;github.com/mitchellh/hashstructure/v2
+github.com/gabriel-vasile/mimetype	9	9	0	1	1	0	0	no	-	github.com/gabriel-vasile/mimetype	github.com/gabriel-vasile/mimetype
+github.com/vmihailenco/msgpack/v5	5	5	0	2	2	0	0	no	-	github.com/vmihailenco/msgpack/v5;github.com/vmihailenco/tagparser/v2	github.com/vmihailenco/msgpack/v5;github.com/vmihailenco/tagparser/v2
+github.com/microsoft/dev-tunnels	14	4	10	2	2	10	0	no	-	github.com/microsoft/dev-tunnels;github.com/rodaine/table	github.com/microsoft/dev-tunnels;github.com/rodaine/table
+github.com/shurcooL/githubv4	4	4	0	2	2	0	0	no	-	github.com/shurcooL/githubv4;github.com/shurcooL/graphql	github.com/shurcooL/githubv4;github.com/shurcooL/graphql
+github.com/cli/oauth	5	4	1	1	1	1	0	no	-	github.com/cli/oauth	github.com/cli/oauth
+github.com/zalando/go-keyring	3	3	0	2	2	0	0	no	-	github.com/godbus/dbus/v5;github.com/zalando/go-keyring	github.com/godbus/dbus/v5;github.com/zalando/go-keyring
+github.com/stretchr/testify	8	3	5	2	1	5	0	yes	github.com/cli/go-gh/v2	github.com/stretchr/objx;github.com/stretchr/testify	github.com/stretchr/objx
+github.com/twitchtv/twirp	3	3	0	1	1	0	0	no	-	github.com/twitchtv/twirp	github.com/twitchtv/twirp
+github.com/klauspost/compress	4	3	1	1	0	1	0	yes	github.com/google/go-containerregistry	github.com/klauspost/compress	-
+golang.org/x/crypto	14	3	11	2	0	11	0	yes	github.com/cli/go-gh/v2;github.com/microsoft/dev-tunnels;github.com/sigstore/sigstore-go;github.com/theupdateframework/go-tuf/v2	golang.org/x/crypto;golang.org/x/sys	-
+github.com/briandowns/spinner	6	2	4	2	2	4	0	no	-	github.com/briandowns/spinner;github.com/fatih/color	github.com/briandowns/spinner;github.com/fatih/color
+github.com/opentracing/opentracing-go	2	2	0	1	1	0	0	no	-	github.com/opentracing/opentracing-go	github.com/opentracing/opentracing-go
+github.com/MakeNowJust/heredoc	1	1	0	1	1	0	0	no	-	github.com/MakeNowJust/heredoc	github.com/MakeNowJust/heredoc
+github.com/cenkalti/backoff/v4	1	1	0	1	1	0	0	no	-	github.com/cenkalti/backoff/v4	github.com/cenkalti/backoff/v4
+github.com/distribution/reference	2	1	1	1	1	1	0	no	-	github.com/distribution/reference	github.com/distribution/reference
+github.com/hashicorp/go-version	1	1	0	1	1	0	0	no	-	github.com/hashicorp/go-version	github.com/hashicorp/go-version
+github.com/joho/godotenv	1	1	0	1	1	0	0	no	-	github.com/joho/godotenv	github.com/joho/godotenv
+github.com/muhammadmuzzammil1998/jsonc	1	1	0	1	1	0	0	no	-	github.com/muhammadmuzzammil1998/jsonc	github.com/muhammadmuzzammil1998/jsonc
+github.com/rivo/tview	41	1	40	1	1	40	0	no	-	github.com/rivo/tview	github.com/rivo/tview
+github.com/spf13/cobra	2	1	1	1	1	1	0	no	-	github.com/spf13/cobra	github.com/spf13/cobra
+charm.land/bubbles/v2	25	0	25	0	0	25	0	yes	charm.land/huh/v2	-	-
+charm.land/bubbletea/v2	18	0	18	0	0	18	0	yes	charm.land/bubbles/v2;charm.land/huh/v2	-	-
+charm.land/lipgloss/v2	18	0	18	0	0	18	0	yes	charm.land/bubbles/v2;charm.land/huh/v2	-	-
+github.com/AlecAivazis/survey/v2	18	0	18	0	0	18	0	yes	github.com/cli/go-gh/v2	-	-
+github.com/atotto/clipboard	1	0	1	0	0	1	0	yes	charm.land/bubbles/v2;charm.land/huh/v2	-	-
+github.com/cenkalti/backoff/v5	1	0	1	0	0	1	0	yes	github.com/sigstore/sigstore-go;github.com/theupdateframework/go-tuf/v2	-	-
+github.com/charmbracelet/glamour	64	0	64	0	0	64	0	yes	github.com/cli/go-gh/v2	-	-
+github.com/charmbracelet/lipgloss	16	0	16	0	0	16	0	yes	github.com/charmbracelet/glamour;github.com/cli/go-gh/v2	-	-
+github.com/cli/safeexec	1	0	1	0	0	1	0	yes	github.com/cli/go-gh/v2	-	-
+github.com/digitorus/timestamp	2	0	2	0	0	2	0	yes	github.com/sigstore/sigstore-go	-	-
+github.com/gdamore/tcell/v2	40	0	40	0	0	40	0	yes	github.com/rivo/tview	-	-
+github.com/google/shlex	1	0	1	0	0	1	0	yes	github.com/cli/go-gh/v2	-	-
+github.com/google/uuid	1	0	1	0	0	1	0	yes	github.com/cli/go-gh/v2;github.com/sigstore/sigstore-go	-	-
+github.com/gorilla/websocket	1	0	1	0	0	1	0	yes	github.com/microsoft/dev-tunnels	-	-
+github.com/in-toto/attestation	31	0	31	0	0	31	0	yes	github.com/sigstore/sigstore-go	-	-
+github.com/kballard/go-shellquote	1	0	1	0	0	1	0	yes	github.com/AlecAivazis/survey/v2;github.com/cli/go-gh/v2	-	-
+github.com/mattn/go-colorable	3	0	3	0	0	3	0	yes	github.com/AlecAivazis/survey/v2;github.com/briandowns/spinner;github.com/cli/go-gh/v2;github.com/mgutz/ansi	-	-
+github.com/mattn/go-isatty	2	0	2	0	0	2	0	yes	github.com/AlecAivazis/survey/v2;github.com/briandowns/spinner;github.com/charmbracelet/glamour;github.com/charmbracelet/lipgloss;github.com/cli/go-gh/v2;github.com/mattn/go-colorable;github.com/mgutz/ansi	-	-
+github.com/mgutz/ansi	4	0	4	0	0	4	0	yes	github.com/AlecAivazis/survey/v2;github.com/cli/go-gh/v2	-	-
+github.com/sigstore/protobuf-specs	36	0	36	0	0	36	0	yes	github.com/sigstore/sigstore-go;github.com/theupdateframework/go-tuf/v2	-	-
+github.com/spf13/pflag	1	0	1	0	0	1	0	yes	github.com/spf13/cobra	-	-
+github.com/theupdateframework/go-tuf/v2	53	0	53	0	0	53	0	yes	github.com/sigstore/sigstore-go	-	-
+github.com/yuin/goldmark	7	0	7	0	0	7	0	yes	github.com/charmbracelet/glamour;github.com/cli/go-gh/v2	-	-
+golang.org/x/sync	1	0	1	0	0	1	0	yes	charm.land/bubbles/v2;charm.land/bubbletea/v2;charm.land/huh/v2;charm.land/lipgloss/v2;github.com/google/go-containerregistry;github.com/sigstore/sigstore-go	-	-
+golang.org/x/term	2	0	2	0	0	2	0	yes	github.com/AlecAivazis/survey/v2;github.com/briandowns/spinner;github.com/charmbracelet/glamour;github.com/cli/go-gh/v2;github.com/gdamore/tcell/v2;github.com/rivo/tview;github.com/sigstore/sigstore-go;github.com/theupdateframework/go-tuf/v2	-	-
+golang.org/x/text	8	0	8	0	0	8	0	yes	github.com/AlecAivazis/survey/v2;github.com/charmbracelet/glamour;github.com/cli/go-gh/v2;github.com/gdamore/tcell/v2;github.com/rivo/tview;github.com/sigstore/sigstore-go;google.golang.org/grpc	-	-
+google.golang.org/grpc	111	0	111	0	0	111	0	yes	github.com/sigstore/sigstore-go	-	-
+google.golang.org/protobuf	29	0	29	0	0	29	0	yes	github.com/in-toto/attestation;github.com/sigstore/protobuf-specs;github.com/sigstore/sigstore-go;github.com/theupdateframework/go-tuf/v2;google.golang.org/grpc	-	-
+gopkg.in/yaml.v3	1	0	1	0	0	1	0	yes	github.com/cli/go-gh/v2	-	-

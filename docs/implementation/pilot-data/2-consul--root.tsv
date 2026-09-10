@@ -1,99 +1,99 @@
-direct_root	REACH	LOST	SHARED	AFF	FULL	retained_through_other_roots	retained_via_unresolved_local	root_still_reachable	still_reachable_through
-github.com/envoyproxy/go-control-plane/envoy	517	373	144	1	0	144	0	yes	github.com/envoyproxy/go-control-plane;github.com/envoyproxy/go-control-plane/contrib;github.com/envoyproxy/go-control-plane/ratelimit
-github.com/hashicorp/go-discover	740	125	615	40	33	615	0	no	-
-github.com/hashicorp/vault/api/auth/gcp	280	30	250	9	4	250	0	no	-
-github.com/envoyproxy/go-control-plane/contrib	160	27	133	1	1	133	0	no	-
-github.com/hashicorp/hcdiag	78	20	58	5	3	58	0	no	-
-github.com/fullstorydev/grpchan	133	14	119	5	3	119	0	no	-
-github.com/hashicorp/raft-wal	28	13	15	7	6	15	0	no	-
-github.com/hashicorp/go-metrics	60	12	48	6	4	48	0	yes	github.com/hashicorp/go-raftchunking;github.com/hashicorp/memberlist;github.com/hashicorp/raft;github.com/hashicorp/raft-autopilot;github.com/hashicorp/raft-boltdb/v2;github.com/hashicorp/raft-wal;github.com/hashicorp/serf
-github.com/deckarep/golang-set/v2	8	8	0	2	2	0	0	no	-
-github.com/hashicorp/vault-plugin-auth-alicloud	21	6	15	3	1	15	0	no	-
-github.com/hashicorp/vault/sdk	6	5	1	3	3	1	0	no	-
-google.golang.org/grpc	120	5	115	1	0	115	0	yes	github.com/envoyproxy/go-control-plane/contrib;github.com/envoyproxy/go-control-plane/envoy;github.com/envoyproxy/go-control-plane/ratelimit;github.com/fullstorydev/grpchan;github.com/grpc-ecosystem/go-grpc-middleware;github.com/hashi-derek/grpc-proxy;github.com/hashicorp/go-discover;github.com/hashicorp/vault/api/auth/gcp
-github.com/hashicorp/cap	33	4	29	1	1	29	0	no	-
-github.com/hashicorp/consul-awsauth	71	4	67	1	1	67	0	no	-
-github.com/hashicorp/hil	6	4	2	1	1	2	0	no	-
-github.com/prometheus/client_golang	45	4	41	1	0	41	0	yes	github.com/hashicorp/go-metrics
-github.com/olekukonko/tablewriter	3	3	0	3	3	0	0	no	-
-github.com/xeipuuv/gojsonschema	3	3	0	3	3	0	0	no	-
-github.com/hashicorp/go-immutable-radix/v2	3	3	0	2	2	0	0	no	-
-github.com/shirou/gopsutil/v3	9	3	6	3	2	6	0	yes	github.com/hashicorp/hcdiag
-github.com/aws/aws-sdk-go-v2/service/acmpca	50	3	47	1	1	47	0	no	-
-github.com/hashicorp/consul-net-rpc	5	3	2	1	1	2	0	no	-
-github.com/hashicorp/raft-boltdb/v2	17	2	15	2	2	15	0	no	-
-github.com/envoyproxy/go-control-plane/ratelimit	126	2	124	1	1	124	0	no	-
-github.com/fsnotify/fsnotify	3	2	1	1	1	1	0	no	-
-github.com/go-viper/mapstructure/v2	2	2	0	1	1	0	0	no	-
-github.com/grpc-ecosystem/go-grpc-middleware	113	2	111	1	1	111	0	no	-
-github.com/hashicorp/go-raftchunking	42	2	40	1	1	40	0	no	-
-github.com/hashicorp/serf	20	2	18	1	1	18	0	no	-
-github.com/stretchr/testify	8	2	6	2	1	6	0	yes	github.com/hashicorp/cap
-golang.org/x/exp	2	2	0	1	0	0	0	yes	github.com/hashicorp/raft-wal
-github.com/NYTimes/gziphandler	1	1	0	1	1	0	0	no	-
-github.com/armon/circbuf	1	1	0	1	1	0	0	no	-
-github.com/docker/go-connections	1	1	0	1	1	0	0	no	-
-github.com/envoyproxy/go-control-plane	60	1	59	1	1	59	0	no	-
-github.com/envoyproxy/go-control-plane/xdsmatcher	28	1	27	1	1	27	0	no	-
-github.com/golang-jwt/jwt/v5	1	1	0	1	1	0	0	no	-
-github.com/hashi-derek/grpc-proxy	113	1	112	1	1	112	0	no	-
-github.com/hashicorp/go-bexpr	1	1	0	1	1	0	0	no	-
-github.com/hashicorp/go-checkpoint	3	1	2	1	1	2	0	no	-
-github.com/hashicorp/go-connlimit	1	1	0	1	1	0	0	no	-
-github.com/hashicorp/go-memdb	3	1	2	1	1	2	0	no	-
-github.com/hashicorp/go-secure-stdlib/awsutil/v2	94	1	93	1	1	93	0	no	-
-github.com/hashicorp/go-syslog	1	1	0	1	1	0	0	no	-
-github.com/hashicorp/go-version	1	1	0	1	1	0	0	no	-
-github.com/hashicorp/raft-autopilot	13	1	12	1	1	12	0	no	-
-github.com/hashicorp/yamux	1	1	0	1	1	0	0	no	-
-github.com/mitchellh/go-testing-interface	1	1	0	1	1	0	0	no	-
-github.com/mitchellh/hashstructure	1	1	0	1	1	0	0	no	-
-github.com/mitchellh/hashstructure/v2	1	1	0	1	1	0	0	no	-
-github.com/mitchellh/pointerstructure	2	1	1	1	1	1	0	no	-
-github.com/oklog/ulid/v2	1	1	0	1	1	0	0	no	-
-github.com/patrickmn/go-cache	1	1	0	1	1	0	0	no	-
-github.com/rboyer/safeio	1	1	0	1	1	0	0	no	-
-github.com/ryanuber/columnize	1	1	0	1	1	0	0	no	-
-github.com/aliyun/alibaba-cloud-sdk-go	16	1	15	1	0	15	0	yes	github.com/hashicorp/vault-plugin-auth-alicloud
-github.com/hashicorp/go-sockaddr	3	1	2	1	0	2	0	yes	github.com/hashicorp/memberlist;github.com/hashicorp/serf;github.com/hashicorp/vault/api;github.com/hashicorp/vault/api/auth/gcp
-github.com/hashicorp/golang-lru	2	1	1	1	0	1	0	yes	github.com/hashicorp/go-immutable-radix;github.com/hashicorp/go-memdb;github.com/hashicorp/go-metrics;github.com/hashicorp/go-raftchunking;github.com/hashicorp/memberlist;github.com/hashicorp/raft;github.com/hashicorp/raft-autopilot;github.com/hashicorp/raft-boltdb/v2;github.com/hashicorp/raft-wal;github.com/hashicorp/serf
-github.com/hashicorp/hcl/v2	18	1	17	1	0	17	0	yes	github.com/hashicorp/hcdiag
-golang.org/x/crypto	2	1	1	1	0	1	0	yes	github.com/go-jose/go-jose/v3;github.com/hashicorp/cap;github.com/hashicorp/go-discover;github.com/hashicorp/hcdiag;github.com/hashicorp/vault/api/auth/gcp;github.com/mitchellh/cli
-golang.org/x/net	11	1	10	1	0	10	0	yes	github.com/envoyproxy/go-control-plane/contrib;github.com/envoyproxy/go-control-plane/envoy;github.com/envoyproxy/go-control-plane/ratelimit;github.com/fullstorydev/grpchan;github.com/grpc-ecosystem/go-grpc-middleware;github.com/hashi-derek/grpc-proxy;github.com/hashicorp/go-discover;github.com/hashicorp/memberlist;github.com/hashicorp/serf;github.com/hashicorp/vault/api;github.com/hashicorp/vault/api/auth/gcp;github.com/miekg/dns;google.golang.org/grpc;k8s.io/api;k8s.io/apimachinery;k8s.io/client-go
-golang.org/x/sync	3	1	2	1	0	2	0	yes	github.com/hashicorp/go-discover;github.com/hashicorp/raft-autopilot;github.com/hashicorp/vault/api/auth/gcp
-github.com/armon/go-radix	1	0	1	0	0	1	0	yes	github.com/hashicorp/hcdiag;github.com/mitchellh/cli
-github.com/aws/aws-sdk-go-v2	22	0	22	0	0	22	0	yes	github.com/aws/aws-sdk-go-v2/config;github.com/aws/aws-sdk-go-v2/service/acmpca;github.com/hashicorp/consul-awsauth;github.com/hashicorp/go-discover;github.com/hashicorp/go-secure-stdlib/awsutil/v2
-github.com/aws/aws-sdk-go-v2/config	81	0	81	0	0	81	0	yes	github.com/hashicorp/go-discover;github.com/hashicorp/go-secure-stdlib/awsutil/v2
-github.com/aws/smithy-go	2	0	2	0	0	2	0	yes	github.com/aws/aws-sdk-go-v2;github.com/aws/aws-sdk-go-v2/config;github.com/aws/aws-sdk-go-v2/service/acmpca;github.com/hashicorp/consul-awsauth;github.com/hashicorp/go-discover;github.com/hashicorp/go-secure-stdlib/awsutil/v2
-github.com/coreos/go-oidc/v3	6	0	6	0	0	6	0	yes	github.com/hashicorp/cap
-github.com/fatih/color	4	0	4	0	0	4	0	yes	github.com/hashicorp/cap;github.com/hashicorp/consul-awsauth;github.com/hashicorp/go-hclog;github.com/hashicorp/go-raftchunking;github.com/hashicorp/go-secure-stdlib/awsutil/v2;github.com/hashicorp/hcdiag;github.com/hashicorp/raft;github.com/hashicorp/raft-autopilot;github.com/hashicorp/raft-boltdb/v2;github.com/hashicorp/raft-wal;github.com/mitchellh/cli
-github.com/go-jose/go-jose/v3	5	0	5	0	0	5	0	yes	github.com/hashicorp/cap
-github.com/hashicorp/go-cleanhttp	1	0	1	0	0	1	0	yes	github.com/hashicorp/cap;github.com/hashicorp/consul-awsauth;github.com/hashicorp/go-checkpoint;github.com/hashicorp/go-discover;github.com/hashicorp/go-metrics;github.com/hashicorp/go-retryablehttp;github.com/hashicorp/go-secure-stdlib/awsutil/v2;github.com/hashicorp/vault/api;github.com/hashicorp/vault/api/auth/gcp
-github.com/hashicorp/go-hclog	5	0	5	0	0	5	0	yes	github.com/hashicorp/cap;github.com/hashicorp/consul-awsauth;github.com/hashicorp/go-raftchunking;github.com/hashicorp/go-secure-stdlib/awsutil/v2;github.com/hashicorp/hcdiag;github.com/hashicorp/raft;github.com/hashicorp/raft-autopilot;github.com/hashicorp/raft-boltdb/v2;github.com/hashicorp/raft-wal
-github.com/hashicorp/go-immutable-radix	2	0	2	0	0	2	0	yes	github.com/hashicorp/go-memdb;github.com/hashicorp/go-metrics;github.com/hashicorp/go-raftchunking;github.com/hashicorp/memberlist;github.com/hashicorp/raft;github.com/hashicorp/raft-autopilot;github.com/hashicorp/raft-boltdb/v2;github.com/hashicorp/raft-wal;github.com/hashicorp/serf
-github.com/hashicorp/go-multierror	2	0	2	0	0	2	0	yes	github.com/hashicorp/consul-net-rpc;github.com/hashicorp/go-discover;github.com/hashicorp/go-secure-stdlib/awsutil/v2;github.com/hashicorp/hcdiag;github.com/hashicorp/memberlist;github.com/hashicorp/serf;github.com/hashicorp/vault/api;github.com/hashicorp/vault/api/auth/gcp;github.com/mitchellh/cli
-github.com/hashicorp/go-retryablehttp	2	0	2	0	0	2	0	yes	github.com/hashicorp/consul-awsauth;github.com/hashicorp/go-discover;github.com/hashicorp/go-metrics;github.com/hashicorp/vault/api;github.com/hashicorp/vault/api/auth/gcp
-github.com/hashicorp/go-rootcerts	1	0	1	0	0	1	0	yes	github.com/hashicorp/hcdiag;github.com/hashicorp/vault/api;github.com/hashicorp/vault/api/auth/gcp
-github.com/hashicorp/go-uuid	1	0	1	0	0	1	0	yes	github.com/hashicorp/cap;github.com/hashicorp/go-checkpoint
-github.com/hashicorp/hcl	9	0	9	0	0	9	0	yes	github.com/hashicorp/vault/api;github.com/hashicorp/vault/api/auth/gcp
-github.com/hashicorp/memberlist	18	0	18	0	0	18	0	yes	github.com/hashicorp/serf
-github.com/hashicorp/raft	11	0	11	0	0	11	0	yes	github.com/hashicorp/go-raftchunking;github.com/hashicorp/raft-autopilot;github.com/hashicorp/raft-boltdb/v2;github.com/hashicorp/raft-wal
-github.com/hashicorp/vault/api	36	0	36	0	0	36	0	yes	github.com/hashicorp/vault/api/auth/gcp
-github.com/imdario/mergo	1	0	1	0	0	1	0	yes	github.com/hashicorp/go-discover
-github.com/kr/text	1	0	1	0	0	1	0	yes	github.com/hashicorp/hcdiag
-github.com/miekg/dns	7	0	7	0	0	7	0	yes	github.com/hashicorp/go-discover;github.com/hashicorp/memberlist;github.com/hashicorp/serf
-github.com/mitchellh/cli	27	0	27	0	0	27	0	yes	github.com/hashicorp/hcdiag
-github.com/mitchellh/copystructure	2	0	2	0	0	2	0	yes	github.com/hashicorp/go-raftchunking;github.com/hashicorp/hcdiag;github.com/mitchellh/cli
-github.com/mitchellh/reflectwalk	1	0	1	0	0	1	0	yes	github.com/hashicorp/go-raftchunking;github.com/hashicorp/hcdiag;github.com/hashicorp/hil;github.com/mitchellh/cli;github.com/mitchellh/copystructure
-github.com/pkg/errors	1	0	1	0	0	1	0	yes	github.com/hashicorp/go-discover;github.com/hashicorp/go-metrics
-github.com/zclconf/go-cty	9	0	9	0	0	9	0	yes	github.com/hashicorp/hcdiag;github.com/hashicorp/hcl/v2
-go.etcd.io/bbolt	5	0	5	0	0	5	0	yes	github.com/hashicorp/raft-boltdb/v2;github.com/hashicorp/raft-wal
-go.opentelemetry.io/proto/otlp	28	0	28	0	0	28	0	yes	github.com/envoyproxy/go-control-plane/envoy
-golang.org/x/oauth2	2	0	2	0	0	2	0	yes	github.com/coreos/go-oidc/v3;github.com/hashicorp/cap;github.com/hashicorp/go-discover;github.com/hashicorp/vault/api/auth/gcp;k8s.io/client-go
-golang.org/x/sys	1	0	1	0	0	1	0	yes	github.com/envoyproxy/go-control-plane/contrib;github.com/envoyproxy/go-control-plane/envoy;github.com/envoyproxy/go-control-plane/ratelimit;github.com/fatih/color;github.com/fsnotify/fsnotify;github.com/fullstorydev/grpchan;github.com/grpc-ecosystem/go-grpc-middleware;github.com/hashi-derek/grpc-proxy;github.com/hashicorp/cap;github.com/hashicorp/consul-awsauth;github.com/hashicorp/go-discover;github.com/hashicorp/go-hclog;github.com/hashicorp/go-metrics;github.com/hashicorp/go-raftchunking;github.com/hashicorp/go-secure-stdlib/awsutil/v2;github.com/hashicorp/hcdiag;github.com/hashicorp/memberlist;github.com/hashicorp/raft;github.com/hashicorp/raft-autopilot;github.com/hashicorp/raft-boltdb/v2;github.com/hashicorp/raft-wal;github.com/hashicorp/serf;github.com/hashicorp/vault/api/auth/gcp;github.com/miekg/dns;github.com/mitchellh/cli;github.com/prometheus/client_golang;github.com/shirou/gopsutil/v3;go.etcd.io/bbolt;golang.org/x/crypto;google.golang.org/grpc;k8s.io/client-go
-golang.org/x/time	1	0	1	0	0	1	0	yes	github.com/hashicorp/go-discover;github.com/hashicorp/vault/api;github.com/hashicorp/vault/api/auth/gcp;k8s.io/client-go
-google.golang.org/genproto/googleapis/rpc	30	0	30	0	0	30	0	yes	github.com/envoyproxy/go-control-plane;github.com/envoyproxy/go-control-plane/contrib;github.com/envoyproxy/go-control-plane/envoy;github.com/envoyproxy/go-control-plane/ratelimit;github.com/fullstorydev/grpchan;github.com/grpc-ecosystem/go-grpc-middleware;github.com/hashi-derek/grpc-proxy;github.com/hashicorp/go-discover;github.com/hashicorp/vault/api/auth/gcp;google.golang.org/grpc
-google.golang.org/protobuf	36	0	36	0	0	36	0	yes	github.com/envoyproxy/go-control-plane;github.com/envoyproxy/go-control-plane/contrib;github.com/envoyproxy/go-control-plane/envoy;github.com/envoyproxy/go-control-plane/ratelimit;github.com/envoyproxy/go-control-plane/xdsmatcher;github.com/fullstorydev/grpchan;github.com/grpc-ecosystem/go-grpc-middleware;github.com/hashi-derek/grpc-proxy;github.com/hashicorp/go-discover;github.com/hashicorp/go-metrics;github.com/hashicorp/go-raftchunking;github.com/hashicorp/vault/api/auth/gcp;github.com/prometheus/client_golang;go.opentelemetry.io/proto/otlp;google.golang.org/genproto/googleapis/rpc;google.golang.org/grpc;k8s.io/client-go
-k8s.io/api	56	0	56	0	0	56	0	yes	github.com/hashicorp/go-discover;k8s.io/client-go
-k8s.io/apimachinery	54	0	54	0	0	54	0	yes	github.com/hashicorp/go-discover;k8s.io/api;k8s.io/client-go
-k8s.io/client-go	335	0	335	0	0	335	0	yes	github.com/hashicorp/go-discover
+direct_root	REACH	LOST	SHARED	AFF	FULL	retained_through_other_roots	retained_via_unresolved_local	root_still_reachable	still_reachable_through	affected_modules	fully_removed_modules
+github.com/envoyproxy/go-control-plane/envoy	517	373	144	1	0	144	0	yes	github.com/envoyproxy/go-control-plane;github.com/envoyproxy/go-control-plane/contrib;github.com/envoyproxy/go-control-plane/ratelimit	github.com/envoyproxy/go-control-plane/envoy	-
+github.com/hashicorp/go-discover	740	125	615	40	33	615	0	no	-	github.com/Azure/azure-sdk-for-go;github.com/Azure/go-autorest/autorest;github.com/Azure/go-autorest/autorest/adal;github.com/Azure/go-autorest/autorest/azure/auth;github.com/Azure/go-autorest/autorest/azure/cli;github.com/Azure/go-autorest/autorest/date;github.com/Azure/go-autorest/autorest/to;github.com/Azure/go-autorest/autorest/validation;github.com/Azure/go-autorest/logger;github.com/Azure/go-autorest/tracing;github.com/aws/aws-sdk-go-v2;github.com/aws/aws-sdk-go-v2/service/ec2;github.com/aws/aws-sdk-go-v2/service/ecs;github.com/aws/smithy-go;github.com/denverdino/aliyungo;github.com/digitalocean/godo;github.com/dimchansky/utfbom;github.com/go-resty/resty/v2;github.com/golang-jwt/jwt/v4;github.com/google/go-querystring;github.com/gophercloud/gophercloud;github.com/hashicorp/go-discover;github.com/hashicorp/go-discover/provider/gce;github.com/hashicorp/mdns;github.com/hashicorp/vic;github.com/joyent/triton-go;github.com/linode/linodego;github.com/nicolai86/scaleway-sdk;github.com/packethost/packngo;github.com/renier/xmlrpc;github.com/sirupsen/logrus;github.com/softlayer/softlayer-go;github.com/spf13/pflag;github.com/tencentcloud/tencentcloud-sdk-go;github.com/vmware/govmomi;golang.org/x/crypto;golang.org/x/net;golang.org/x/text;google.golang.org/api;k8s.io/client-go	github.com/Azure/azure-sdk-for-go;github.com/Azure/go-autorest/autorest;github.com/Azure/go-autorest/autorest/adal;github.com/Azure/go-autorest/autorest/azure/auth;github.com/Azure/go-autorest/autorest/azure/cli;github.com/Azure/go-autorest/autorest/date;github.com/Azure/go-autorest/autorest/to;github.com/Azure/go-autorest/autorest/validation;github.com/Azure/go-autorest/logger;github.com/Azure/go-autorest/tracing;github.com/aws/aws-sdk-go-v2/service/ec2;github.com/aws/aws-sdk-go-v2/service/ecs;github.com/denverdino/aliyungo;github.com/digitalocean/godo;github.com/dimchansky/utfbom;github.com/go-resty/resty/v2;github.com/golang-jwt/jwt/v4;github.com/google/go-querystring;github.com/gophercloud/gophercloud;github.com/hashicorp/go-discover;github.com/hashicorp/go-discover/provider/gce;github.com/hashicorp/mdns;github.com/hashicorp/vic;github.com/joyent/triton-go;github.com/linode/linodego;github.com/nicolai86/scaleway-sdk;github.com/packethost/packngo;github.com/renier/xmlrpc;github.com/sirupsen/logrus;github.com/softlayer/softlayer-go;github.com/spf13/pflag;github.com/tencentcloud/tencentcloud-sdk-go;github.com/vmware/govmomi
+github.com/hashicorp/vault/api/auth/gcp	280	30	250	9	4	250	0	no	-	cloud.google.com/go/auth;cloud.google.com/go/iam;github.com/googleapis/gax-go/v2;github.com/hashicorp/vault/api/auth/gcp;go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc;go.opentelemetry.io/otel;google.golang.org/api;google.golang.org/genproto;google.golang.org/grpc	cloud.google.com/go/iam;github.com/hashicorp/vault/api/auth/gcp;go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc;google.golang.org/genproto
+github.com/envoyproxy/go-control-plane/contrib	160	27	133	1	1	133	0	no	-	github.com/envoyproxy/go-control-plane/contrib	github.com/envoyproxy/go-control-plane/contrib
+github.com/hashicorp/hcdiag	78	20	58	5	3	58	0	no	-	github.com/cosiner/argv;github.com/hashicorp/hcdiag;github.com/hashicorp/hcl/v2;github.com/mitchellh/go-ps;github.com/shirou/gopsutil/v3	github.com/cosiner/argv;github.com/hashicorp/hcdiag;github.com/mitchellh/go-ps
+github.com/fullstorydev/grpchan	133	14	119	5	3	119	0	no	-	github.com/bufbuild/protocompile;github.com/fullstorydev/grpchan;github.com/golang/protobuf;github.com/jhump/protoreflect;google.golang.org/protobuf	github.com/bufbuild/protocompile;github.com/fullstorydev/grpchan;github.com/jhump/protoreflect
+github.com/hashicorp/raft-wal	28	13	15	7	6	15	0	no	-	github.com/benbjohnson/immutable;github.com/coreos/etcd;github.com/coreos/go-systemd;github.com/coreos/pkg;github.com/hashicorp/raft-wal;github.com/segmentio/fasthash;golang.org/x/exp	github.com/benbjohnson/immutable;github.com/coreos/etcd;github.com/coreos/go-systemd;github.com/coreos/pkg;github.com/hashicorp/raft-wal;github.com/segmentio/fasthash
+github.com/hashicorp/go-metrics	60	12	48	6	4	48	0	yes	github.com/hashicorp/go-raftchunking;github.com/hashicorp/memberlist;github.com/hashicorp/raft;github.com/hashicorp/raft-autopilot;github.com/hashicorp/raft-boltdb/v2;github.com/hashicorp/raft-wal;github.com/hashicorp/serf	github.com/DataDog/datadog-go;github.com/circonus-labs/circonus-gometrics;github.com/circonus-labs/circonusllhist;github.com/hashicorp/go-metrics;github.com/prometheus/client_golang;github.com/tv42/httpunix	github.com/DataDog/datadog-go;github.com/circonus-labs/circonus-gometrics;github.com/circonus-labs/circonusllhist;github.com/tv42/httpunix
+github.com/deckarep/golang-set/v2	8	8	0	2	2	0	0	no	-	github.com/deckarep/golang-set/v2;go.mongodb.org/mongo-driver	github.com/deckarep/golang-set/v2;go.mongodb.org/mongo-driver
+github.com/hashicorp/vault-plugin-auth-alicloud	21	6	15	3	1	15	0	no	-	github.com/aliyun/alibaba-cloud-sdk-go;github.com/hashicorp/vault-plugin-auth-alicloud;github.com/opentracing/opentracing-go	github.com/hashicorp/vault-plugin-auth-alicloud
+github.com/hashicorp/vault/sdk	6	5	1	3	3	1	0	no	-	github.com/golang/snappy;github.com/hashicorp/vault/sdk;github.com/pierrec/lz4	github.com/golang/snappy;github.com/hashicorp/vault/sdk;github.com/pierrec/lz4
+google.golang.org/grpc	120	5	115	1	0	115	0	yes	github.com/envoyproxy/go-control-plane/contrib;github.com/envoyproxy/go-control-plane/envoy;github.com/envoyproxy/go-control-plane/ratelimit;github.com/fullstorydev/grpchan;github.com/grpc-ecosystem/go-grpc-middleware;github.com/hashi-derek/grpc-proxy;github.com/hashicorp/go-discover;github.com/hashicorp/vault/api/auth/gcp	google.golang.org/grpc	-
+github.com/hashicorp/cap	33	4	29	1	1	29	0	no	-	github.com/hashicorp/cap	github.com/hashicorp/cap
+github.com/hashicorp/consul-awsauth	71	4	67	1	1	67	0	no	-	github.com/hashicorp/consul-awsauth	github.com/hashicorp/consul-awsauth
+github.com/hashicorp/hil	6	4	2	1	1	2	0	no	-	github.com/hashicorp/hil	github.com/hashicorp/hil
+github.com/prometheus/client_golang	45	4	41	1	0	41	0	yes	github.com/hashicorp/go-metrics	github.com/prometheus/client_golang	-
+github.com/olekukonko/tablewriter	3	3	0	3	3	0	0	no	-	github.com/mattn/go-runewidth;github.com/olekukonko/tablewriter;github.com/rivo/uniseg	github.com/mattn/go-runewidth;github.com/olekukonko/tablewriter;github.com/rivo/uniseg
+github.com/xeipuuv/gojsonschema	3	3	0	3	3	0	0	no	-	github.com/xeipuuv/gojsonpointer;github.com/xeipuuv/gojsonreference;github.com/xeipuuv/gojsonschema	github.com/xeipuuv/gojsonpointer;github.com/xeipuuv/gojsonreference;github.com/xeipuuv/gojsonschema
+github.com/hashicorp/go-immutable-radix/v2	3	3	0	2	2	0	0	no	-	github.com/hashicorp/go-immutable-radix/v2;github.com/hashicorp/golang-lru/v2	github.com/hashicorp/go-immutable-radix/v2;github.com/hashicorp/golang-lru/v2
+github.com/shirou/gopsutil/v3	9	3	6	3	2	6	0	yes	github.com/hashicorp/hcdiag	github.com/shirou/gopsutil/v3;github.com/tklauser/go-sysconf;github.com/tklauser/numcpus	github.com/tklauser/go-sysconf;github.com/tklauser/numcpus
+github.com/aws/aws-sdk-go-v2/service/acmpca	50	3	47	1	1	47	0	no	-	github.com/aws/aws-sdk-go-v2/service/acmpca	github.com/aws/aws-sdk-go-v2/service/acmpca
+github.com/hashicorp/consul-net-rpc	5	3	2	1	1	2	0	no	-	github.com/hashicorp/consul-net-rpc	github.com/hashicorp/consul-net-rpc
+github.com/hashicorp/raft-boltdb/v2	17	2	15	2	2	15	0	no	-	github.com/boltdb/bolt;github.com/hashicorp/raft-boltdb/v2	github.com/boltdb/bolt;github.com/hashicorp/raft-boltdb/v2
+github.com/envoyproxy/go-control-plane/ratelimit	126	2	124	1	1	124	0	no	-	github.com/envoyproxy/go-control-plane/ratelimit	github.com/envoyproxy/go-control-plane/ratelimit
+github.com/fsnotify/fsnotify	3	2	1	1	1	1	0	no	-	github.com/fsnotify/fsnotify	github.com/fsnotify/fsnotify
+github.com/go-viper/mapstructure/v2	2	2	0	1	1	0	0	no	-	github.com/go-viper/mapstructure/v2	github.com/go-viper/mapstructure/v2
+github.com/grpc-ecosystem/go-grpc-middleware	113	2	111	1	1	111	0	no	-	github.com/grpc-ecosystem/go-grpc-middleware	github.com/grpc-ecosystem/go-grpc-middleware
+github.com/hashicorp/go-raftchunking	42	2	40	1	1	40	0	no	-	github.com/hashicorp/go-raftchunking	github.com/hashicorp/go-raftchunking
+github.com/hashicorp/serf	20	2	18	1	1	18	0	no	-	github.com/hashicorp/serf	github.com/hashicorp/serf
+github.com/stretchr/testify	8	2	6	2	1	6	0	yes	github.com/hashicorp/cap	github.com/stretchr/objx;github.com/stretchr/testify	github.com/stretchr/objx
+golang.org/x/exp	2	2	0	1	0	0	0	yes	github.com/hashicorp/raft-wal	golang.org/x/exp	-
+github.com/NYTimes/gziphandler	1	1	0	1	1	0	0	no	-	github.com/NYTimes/gziphandler	github.com/NYTimes/gziphandler
+github.com/armon/circbuf	1	1	0	1	1	0	0	no	-	github.com/armon/circbuf	github.com/armon/circbuf
+github.com/docker/go-connections	1	1	0	1	1	0	0	no	-	github.com/docker/go-connections	github.com/docker/go-connections
+github.com/envoyproxy/go-control-plane	60	1	59	1	1	59	0	no	-	github.com/envoyproxy/go-control-plane	github.com/envoyproxy/go-control-plane
+github.com/envoyproxy/go-control-plane/xdsmatcher	28	1	27	1	1	27	0	no	-	github.com/envoyproxy/go-control-plane/xdsmatcher	github.com/envoyproxy/go-control-plane/xdsmatcher
+github.com/golang-jwt/jwt/v5	1	1	0	1	1	0	0	no	-	github.com/golang-jwt/jwt/v5	github.com/golang-jwt/jwt/v5
+github.com/hashi-derek/grpc-proxy	113	1	112	1	1	112	0	no	-	github.com/hashi-derek/grpc-proxy	github.com/hashi-derek/grpc-proxy
+github.com/hashicorp/go-bexpr	1	1	0	1	1	0	0	no	-	github.com/hashicorp/go-bexpr	github.com/hashicorp/go-bexpr
+github.com/hashicorp/go-checkpoint	3	1	2	1	1	2	0	no	-	github.com/hashicorp/go-checkpoint	github.com/hashicorp/go-checkpoint
+github.com/hashicorp/go-connlimit	1	1	0	1	1	0	0	no	-	github.com/hashicorp/go-connlimit	github.com/hashicorp/go-connlimit
+github.com/hashicorp/go-memdb	3	1	2	1	1	2	0	no	-	github.com/hashicorp/go-memdb	github.com/hashicorp/go-memdb
+github.com/hashicorp/go-secure-stdlib/awsutil/v2	94	1	93	1	1	93	0	no	-	github.com/hashicorp/go-secure-stdlib/awsutil/v2	github.com/hashicorp/go-secure-stdlib/awsutil/v2
+github.com/hashicorp/go-syslog	1	1	0	1	1	0	0	no	-	github.com/hashicorp/go-syslog	github.com/hashicorp/go-syslog
+github.com/hashicorp/go-version	1	1	0	1	1	0	0	no	-	github.com/hashicorp/go-version	github.com/hashicorp/go-version
+github.com/hashicorp/raft-autopilot	13	1	12	1	1	12	0	no	-	github.com/hashicorp/raft-autopilot	github.com/hashicorp/raft-autopilot
+github.com/hashicorp/yamux	1	1	0	1	1	0	0	no	-	github.com/hashicorp/yamux	github.com/hashicorp/yamux
+github.com/mitchellh/go-testing-interface	1	1	0	1	1	0	0	no	-	github.com/mitchellh/go-testing-interface	github.com/mitchellh/go-testing-interface
+github.com/mitchellh/hashstructure	1	1	0	1	1	0	0	no	-	github.com/mitchellh/hashstructure	github.com/mitchellh/hashstructure
+github.com/mitchellh/hashstructure/v2	1	1	0	1	1	0	0	no	-	github.com/mitchellh/hashstructure/v2	github.com/mitchellh/hashstructure/v2
+github.com/mitchellh/pointerstructure	2	1	1	1	1	1	0	no	-	github.com/mitchellh/pointerstructure	github.com/mitchellh/pointerstructure
+github.com/oklog/ulid/v2	1	1	0	1	1	0	0	no	-	github.com/oklog/ulid/v2	github.com/oklog/ulid/v2
+github.com/patrickmn/go-cache	1	1	0	1	1	0	0	no	-	github.com/patrickmn/go-cache	github.com/patrickmn/go-cache
+github.com/rboyer/safeio	1	1	0	1	1	0	0	no	-	github.com/rboyer/safeio	github.com/rboyer/safeio
+github.com/ryanuber/columnize	1	1	0	1	1	0	0	no	-	github.com/ryanuber/columnize	github.com/ryanuber/columnize
+github.com/aliyun/alibaba-cloud-sdk-go	16	1	15	1	0	15	0	yes	github.com/hashicorp/vault-plugin-auth-alicloud	github.com/aliyun/alibaba-cloud-sdk-go	-
+github.com/hashicorp/go-sockaddr	3	1	2	1	0	2	0	yes	github.com/hashicorp/memberlist;github.com/hashicorp/serf;github.com/hashicorp/vault/api;github.com/hashicorp/vault/api/auth/gcp	github.com/hashicorp/go-sockaddr	-
+github.com/hashicorp/golang-lru	2	1	1	1	0	1	0	yes	github.com/hashicorp/go-immutable-radix;github.com/hashicorp/go-memdb;github.com/hashicorp/go-metrics;github.com/hashicorp/go-raftchunking;github.com/hashicorp/memberlist;github.com/hashicorp/raft;github.com/hashicorp/raft-autopilot;github.com/hashicorp/raft-boltdb/v2;github.com/hashicorp/raft-wal;github.com/hashicorp/serf	github.com/hashicorp/golang-lru	-
+github.com/hashicorp/hcl/v2	18	1	17	1	0	17	0	yes	github.com/hashicorp/hcdiag	github.com/hashicorp/hcl/v2	-
+golang.org/x/crypto	2	1	1	1	0	1	0	yes	github.com/go-jose/go-jose/v3;github.com/hashicorp/cap;github.com/hashicorp/go-discover;github.com/hashicorp/hcdiag;github.com/hashicorp/vault/api/auth/gcp;github.com/mitchellh/cli	golang.org/x/crypto	-
+golang.org/x/net	11	1	10	1	0	10	0	yes	github.com/envoyproxy/go-control-plane/contrib;github.com/envoyproxy/go-control-plane/envoy;github.com/envoyproxy/go-control-plane/ratelimit;github.com/fullstorydev/grpchan;github.com/grpc-ecosystem/go-grpc-middleware;github.com/hashi-derek/grpc-proxy;github.com/hashicorp/go-discover;github.com/hashicorp/memberlist;github.com/hashicorp/serf;github.com/hashicorp/vault/api;github.com/hashicorp/vault/api/auth/gcp;github.com/miekg/dns;google.golang.org/grpc;k8s.io/api;k8s.io/apimachinery;k8s.io/client-go	golang.org/x/net	-
+golang.org/x/sync	3	1	2	1	0	2	0	yes	github.com/hashicorp/go-discover;github.com/hashicorp/raft-autopilot;github.com/hashicorp/vault/api/auth/gcp	golang.org/x/sync	-
+github.com/armon/go-radix	1	0	1	0	0	1	0	yes	github.com/hashicorp/hcdiag;github.com/mitchellh/cli	-	-
+github.com/aws/aws-sdk-go-v2	22	0	22	0	0	22	0	yes	github.com/aws/aws-sdk-go-v2/config;github.com/aws/aws-sdk-go-v2/service/acmpca;github.com/hashicorp/consul-awsauth;github.com/hashicorp/go-discover;github.com/hashicorp/go-secure-stdlib/awsutil/v2	-	-
+github.com/aws/aws-sdk-go-v2/config	81	0	81	0	0	81	0	yes	github.com/hashicorp/go-discover;github.com/hashicorp/go-secure-stdlib/awsutil/v2	-	-
+github.com/aws/smithy-go	2	0	2	0	0	2	0	yes	github.com/aws/aws-sdk-go-v2;github.com/aws/aws-sdk-go-v2/config;github.com/aws/aws-sdk-go-v2/service/acmpca;github.com/hashicorp/consul-awsauth;github.com/hashicorp/go-discover;github.com/hashicorp/go-secure-stdlib/awsutil/v2	-	-
+github.com/coreos/go-oidc/v3	6	0	6	0	0	6	0	yes	github.com/hashicorp/cap	-	-
+github.com/fatih/color	4	0	4	0	0	4	0	yes	github.com/hashicorp/cap;github.com/hashicorp/consul-awsauth;github.com/hashicorp/go-hclog;github.com/hashicorp/go-raftchunking;github.com/hashicorp/go-secure-stdlib/awsutil/v2;github.com/hashicorp/hcdiag;github.com/hashicorp/raft;github.com/hashicorp/raft-autopilot;github.com/hashicorp/raft-boltdb/v2;github.com/hashicorp/raft-wal;github.com/mitchellh/cli	-	-
+github.com/go-jose/go-jose/v3	5	0	5	0	0	5	0	yes	github.com/hashicorp/cap	-	-
+github.com/hashicorp/go-cleanhttp	1	0	1	0	0	1	0	yes	github.com/hashicorp/cap;github.com/hashicorp/consul-awsauth;github.com/hashicorp/go-checkpoint;github.com/hashicorp/go-discover;github.com/hashicorp/go-metrics;github.com/hashicorp/go-retryablehttp;github.com/hashicorp/go-secure-stdlib/awsutil/v2;github.com/hashicorp/vault/api;github.com/hashicorp/vault/api/auth/gcp	-	-
+github.com/hashicorp/go-hclog	5	0	5	0	0	5	0	yes	github.com/hashicorp/cap;github.com/hashicorp/consul-awsauth;github.com/hashicorp/go-raftchunking;github.com/hashicorp/go-secure-stdlib/awsutil/v2;github.com/hashicorp/hcdiag;github.com/hashicorp/raft;github.com/hashicorp/raft-autopilot;github.com/hashicorp/raft-boltdb/v2;github.com/hashicorp/raft-wal	-	-
+github.com/hashicorp/go-immutable-radix	2	0	2	0	0	2	0	yes	github.com/hashicorp/go-memdb;github.com/hashicorp/go-metrics;github.com/hashicorp/go-raftchunking;github.com/hashicorp/memberlist;github.com/hashicorp/raft;github.com/hashicorp/raft-autopilot;github.com/hashicorp/raft-boltdb/v2;github.com/hashicorp/raft-wal;github.com/hashicorp/serf	-	-
+github.com/hashicorp/go-multierror	2	0	2	0	0	2	0	yes	github.com/hashicorp/consul-net-rpc;github.com/hashicorp/go-discover;github.com/hashicorp/go-secure-stdlib/awsutil/v2;github.com/hashicorp/hcdiag;github.com/hashicorp/memberlist;github.com/hashicorp/serf;github.com/hashicorp/vault/api;github.com/hashicorp/vault/api/auth/gcp;github.com/mitchellh/cli	-	-
+github.com/hashicorp/go-retryablehttp	2	0	2	0	0	2	0	yes	github.com/hashicorp/consul-awsauth;github.com/hashicorp/go-discover;github.com/hashicorp/go-metrics;github.com/hashicorp/vault/api;github.com/hashicorp/vault/api/auth/gcp	-	-
+github.com/hashicorp/go-rootcerts	1	0	1	0	0	1	0	yes	github.com/hashicorp/hcdiag;github.com/hashicorp/vault/api;github.com/hashicorp/vault/api/auth/gcp	-	-
+github.com/hashicorp/go-uuid	1	0	1	0	0	1	0	yes	github.com/hashicorp/cap;github.com/hashicorp/go-checkpoint	-	-
+github.com/hashicorp/hcl	9	0	9	0	0	9	0	yes	github.com/hashicorp/vault/api;github.com/hashicorp/vault/api/auth/gcp	-	-
+github.com/hashicorp/memberlist	18	0	18	0	0	18	0	yes	github.com/hashicorp/serf	-	-
+github.com/hashicorp/raft	11	0	11	0	0	11	0	yes	github.com/hashicorp/go-raftchunking;github.com/hashicorp/raft-autopilot;github.com/hashicorp/raft-boltdb/v2;github.com/hashicorp/raft-wal	-	-
+github.com/hashicorp/vault/api	36	0	36	0	0	36	0	yes	github.com/hashicorp/vault/api/auth/gcp	-	-
+github.com/imdario/mergo	1	0	1	0	0	1	0	yes	github.com/hashicorp/go-discover	-	-
+github.com/kr/text	1	0	1	0	0	1	0	yes	github.com/hashicorp/hcdiag	-	-
+github.com/miekg/dns	7	0	7	0	0	7	0	yes	github.com/hashicorp/go-discover;github.com/hashicorp/memberlist;github.com/hashicorp/serf	-	-
+github.com/mitchellh/cli	27	0	27	0	0	27	0	yes	github.com/hashicorp/hcdiag	-	-
+github.com/mitchellh/copystructure	2	0	2	0	0	2	0	yes	github.com/hashicorp/go-raftchunking;github.com/hashicorp/hcdiag;github.com/mitchellh/cli	-	-
+github.com/mitchellh/reflectwalk	1	0	1	0	0	1	0	yes	github.com/hashicorp/go-raftchunking;github.com/hashicorp/hcdiag;github.com/hashicorp/hil;github.com/mitchellh/cli;github.com/mitchellh/copystructure	-	-
+github.com/pkg/errors	1	0	1	0	0	1	0	yes	github.com/hashicorp/go-discover;github.com/hashicorp/go-metrics	-	-
+github.com/zclconf/go-cty	9	0	9	0	0	9	0	yes	github.com/hashicorp/hcdiag;github.com/hashicorp/hcl/v2	-	-
+go.etcd.io/bbolt	5	0	5	0	0	5	0	yes	github.com/hashicorp/raft-boltdb/v2;github.com/hashicorp/raft-wal	-	-
+go.opentelemetry.io/proto/otlp	28	0	28	0	0	28	0	yes	github.com/envoyproxy/go-control-plane/envoy	-	-
+golang.org/x/oauth2	2	0	2	0	0	2	0	yes	github.com/coreos/go-oidc/v3;github.com/hashicorp/cap;github.com/hashicorp/go-discover;github.com/hashicorp/vault/api/auth/gcp;k8s.io/client-go	-	-
+golang.org/x/sys	1	0	1	0	0	1	0	yes	github.com/envoyproxy/go-control-plane/contrib;github.com/envoyproxy/go-control-plane/envoy;github.com/envoyproxy/go-control-plane/ratelimit;github.com/fatih/color;github.com/fsnotify/fsnotify;github.com/fullstorydev/grpchan;github.com/grpc-ecosystem/go-grpc-middleware;github.com/hashi-derek/grpc-proxy;github.com/hashicorp/cap;github.com/hashicorp/consul-awsauth;github.com/hashicorp/go-discover;github.com/hashicorp/go-hclog;github.com/hashicorp/go-metrics;github.com/hashicorp/go-raftchunking;github.com/hashicorp/go-secure-stdlib/awsutil/v2;github.com/hashicorp/hcdiag;github.com/hashicorp/memberlist;github.com/hashicorp/raft;github.com/hashicorp/raft-autopilot;github.com/hashicorp/raft-boltdb/v2;github.com/hashicorp/raft-wal;github.com/hashicorp/serf;github.com/hashicorp/vault/api/auth/gcp;github.com/miekg/dns;github.com/mitchellh/cli;github.com/prometheus/client_golang;github.com/shirou/gopsutil/v3;go.etcd.io/bbolt;golang.org/x/crypto;google.golang.org/grpc;k8s.io/client-go	-	-
+golang.org/x/time	1	0	1	0	0	1	0	yes	github.com/hashicorp/go-discover;github.com/hashicorp/vault/api;github.com/hashicorp/vault/api/auth/gcp;k8s.io/client-go	-	-
+google.golang.org/genproto/googleapis/rpc	30	0	30	0	0	30	0	yes	github.com/envoyproxy/go-control-plane;github.com/envoyproxy/go-control-plane/contrib;github.com/envoyproxy/go-control-plane/envoy;github.com/envoyproxy/go-control-plane/ratelimit;github.com/fullstorydev/grpchan;github.com/grpc-ecosystem/go-grpc-middleware;github.com/hashi-derek/grpc-proxy;github.com/hashicorp/go-discover;github.com/hashicorp/vault/api/auth/gcp;google.golang.org/grpc	-	-
+google.golang.org/protobuf	36	0	36	0	0	36	0	yes	github.com/envoyproxy/go-control-plane;github.com/envoyproxy/go-control-plane/contrib;github.com/envoyproxy/go-control-plane/envoy;github.com/envoyproxy/go-control-plane/ratelimit;github.com/envoyproxy/go-control-plane/xdsmatcher;github.com/fullstorydev/grpchan;github.com/grpc-ecosystem/go-grpc-middleware;github.com/hashi-derek/grpc-proxy;github.com/hashicorp/go-discover;github.com/hashicorp/go-metrics;github.com/hashicorp/go-raftchunking;github.com/hashicorp/vault/api/auth/gcp;github.com/prometheus/client_golang;go.opentelemetry.io/proto/otlp;google.golang.org/genproto/googleapis/rpc;google.golang.org/grpc;k8s.io/client-go	-	-
+k8s.io/api	56	0	56	0	0	56	0	yes	github.com/hashicorp/go-discover;k8s.io/client-go	-	-
+k8s.io/apimachinery	54	0	54	0	0	54	0	yes	github.com/hashicorp/go-discover;k8s.io/api;k8s.io/client-go	-	-
+k8s.io/client-go	335	0	335	0	0	335	0	yes	github.com/hashicorp/go-discover	-	-

@@ -1,24 +1,24 @@
-direct_root	REACH	LOST	SHARED	AFF	FULL	retained_through_other_roots	retained_via_unresolved_local	root_still_reachable	still_reachable_through
-cloud.google.com/go/auth	133	64	69	11	8	69	0	no	-
-github.com/envoyproxy/go-control-plane/envoy	94	29	65	1	0	65	0	yes	github.com/envoyproxy/go-control-plane
-gonum.org/v1/gonum	24	24	0	1	1	0	0	no	-
-github.com/envoyproxy/go-control-plane	84	19	65	3	2	65	0	no	-
-github.com/spiffe/go-spiffe/v2	12	12	0	2	2	0	0	no	-
-go.opentelemetry.io/otel/sdk/metric	44	12	32	3	1	32	0	no	-
-golang.org/x/oauth2	11	10	1	1	1	1	0	no	-
-github.com/google/go-cmp	6	6	0	1	1	0	0	no	-
-google.golang.org/protobuf	39	4	35	1	0	35	0	yes	cloud.google.com/go/auth;github.com/cncf/xds/go;github.com/envoyproxy/go-control-plane;github.com/envoyproxy/go-control-plane/envoy;google.golang.org/genproto/googleapis/rpc
-github.com/golang/glog	3	3	0	1	1	0	0	no	-
-github.com/cncf/xds/go	45	3	42	1	0	42	0	yes	github.com/envoyproxy/go-control-plane;github.com/envoyproxy/go-control-plane/envoy
-go.opentelemetry.io/contrib/detectors/gcp	33	2	31	2	2	31	0	no	-
-golang.org/x/sync	2	2	0	1	1	0	0	no	-
-golang.org/x/net	12	2	10	1	0	10	0	yes	cloud.google.com/go/auth
-cloud.google.com/go/compute/metadata	1	0	1	0	0	1	0	yes	cloud.google.com/go/auth;go.opentelemetry.io/contrib/detectors/gcp;golang.org/x/oauth2
-github.com/cespare/xxhash/v2	1	0	1	0	0	1	0	yes	cloud.google.com/go/auth;go.opentelemetry.io/contrib/detectors/gcp;go.opentelemetry.io/otel;go.opentelemetry.io/otel/metric;go.opentelemetry.io/otel/sdk;go.opentelemetry.io/otel/sdk/metric;go.opentelemetry.io/otel/trace
-github.com/google/uuid	1	0	1	0	0	1	0	yes	go.opentelemetry.io/contrib/detectors/gcp;go.opentelemetry.io/otel/sdk;go.opentelemetry.io/otel/sdk/metric
-go.opentelemetry.io/otel	13	0	13	0	0	13	0	yes	cloud.google.com/go/auth;go.opentelemetry.io/contrib/detectors/gcp;go.opentelemetry.io/otel/metric;go.opentelemetry.io/otel/sdk;go.opentelemetry.io/otel/sdk/metric;go.opentelemetry.io/otel/trace
-go.opentelemetry.io/otel/metric	7	0	7	0	0	7	0	yes	cloud.google.com/go/auth;go.opentelemetry.io/contrib/detectors/gcp;go.opentelemetry.io/otel/sdk;go.opentelemetry.io/otel/sdk/metric
-go.opentelemetry.io/otel/sdk	30	0	30	0	0	30	0	yes	go.opentelemetry.io/contrib/detectors/gcp;go.opentelemetry.io/otel/sdk/metric
-go.opentelemetry.io/otel/trace	9	0	9	0	0	9	0	yes	cloud.google.com/go/auth;go.opentelemetry.io/contrib/detectors/gcp;go.opentelemetry.io/otel;go.opentelemetry.io/otel/sdk;go.opentelemetry.io/otel/sdk/metric
-golang.org/x/sys	1	0	1	0	0	1	0	yes	cloud.google.com/go/auth;go.opentelemetry.io/contrib/detectors/gcp;go.opentelemetry.io/otel/sdk;go.opentelemetry.io/otel/sdk/metric
-google.golang.org/genproto/googleapis/rpc	30	0	30	0	0	30	0	yes	cloud.google.com/go/auth;github.com/cncf/xds/go;github.com/envoyproxy/go-control-plane;github.com/envoyproxy/go-control-plane/envoy
+direct_root	REACH	LOST	SHARED	AFF	FULL	retained_through_other_roots	retained_via_unresolved_local	root_still_reachable	still_reachable_through	affected_modules	fully_removed_modules
+cloud.google.com/go/auth	133	64	69	11	8	69	0	no	-	cloud.google.com/go/auth;github.com/felixge/httpsnoop;github.com/google/s2a-go;github.com/googleapis/enterprise-certificate-proxy;github.com/googleapis/gax-go/v2;go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp;go.opentelemetry.io/otel;golang.org/x/crypto;golang.org/x/sys;google.golang.org/api;google.golang.org/genproto/googleapis/rpc	cloud.google.com/go/auth;github.com/felixge/httpsnoop;github.com/google/s2a-go;github.com/googleapis/enterprise-certificate-proxy;github.com/googleapis/gax-go/v2;go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp;golang.org/x/crypto;google.golang.org/api
+github.com/envoyproxy/go-control-plane/envoy	94	29	65	1	0	65	0	yes	github.com/envoyproxy/go-control-plane	github.com/envoyproxy/go-control-plane/envoy	-
+gonum.org/v1/gonum	24	24	0	1	1	0	0	no	-	gonum.org/v1/gonum	gonum.org/v1/gonum
+github.com/envoyproxy/go-control-plane	84	19	65	3	2	65	0	no	-	github.com/envoyproxy/go-control-plane;github.com/envoyproxy/go-control-plane/envoy;github.com/envoyproxy/go-control-plane/ratelimit	github.com/envoyproxy/go-control-plane;github.com/envoyproxy/go-control-plane/ratelimit
+github.com/spiffe/go-spiffe/v2	12	12	0	2	2	0	0	no	-	github.com/go-jose/go-jose/v4;github.com/spiffe/go-spiffe/v2	github.com/go-jose/go-jose/v4;github.com/spiffe/go-spiffe/v2
+go.opentelemetry.io/otel/sdk/metric	44	12	32	3	1	32	0	no	-	go.opentelemetry.io/otel;go.opentelemetry.io/otel/sdk;go.opentelemetry.io/otel/sdk/metric	go.opentelemetry.io/otel/sdk/metric
+golang.org/x/oauth2	11	10	1	1	1	1	0	no	-	golang.org/x/oauth2	golang.org/x/oauth2
+github.com/google/go-cmp	6	6	0	1	1	0	0	no	-	github.com/google/go-cmp	github.com/google/go-cmp
+google.golang.org/protobuf	39	4	35	1	0	35	0	yes	cloud.google.com/go/auth;github.com/cncf/xds/go;github.com/envoyproxy/go-control-plane;github.com/envoyproxy/go-control-plane/envoy;google.golang.org/genproto/googleapis/rpc	google.golang.org/protobuf	-
+github.com/golang/glog	3	3	0	1	1	0	0	no	-	github.com/golang/glog	github.com/golang/glog
+github.com/cncf/xds/go	45	3	42	1	0	42	0	yes	github.com/envoyproxy/go-control-plane;github.com/envoyproxy/go-control-plane/envoy	github.com/cncf/xds/go	-
+go.opentelemetry.io/contrib/detectors/gcp	33	2	31	2	2	31	0	no	-	github.com/GoogleCloudPlatform/opentelemetry-operations-go/detectors/gcp;go.opentelemetry.io/contrib/detectors/gcp	github.com/GoogleCloudPlatform/opentelemetry-operations-go/detectors/gcp;go.opentelemetry.io/contrib/detectors/gcp
+golang.org/x/sync	2	2	0	1	1	0	0	no	-	golang.org/x/sync	golang.org/x/sync
+golang.org/x/net	12	2	10	1	0	10	0	yes	cloud.google.com/go/auth	golang.org/x/net	-
+cloud.google.com/go/compute/metadata	1	0	1	0	0	1	0	yes	cloud.google.com/go/auth;go.opentelemetry.io/contrib/detectors/gcp;golang.org/x/oauth2	-	-
+github.com/cespare/xxhash/v2	1	0	1	0	0	1	0	yes	cloud.google.com/go/auth;go.opentelemetry.io/contrib/detectors/gcp;go.opentelemetry.io/otel;go.opentelemetry.io/otel/metric;go.opentelemetry.io/otel/sdk;go.opentelemetry.io/otel/sdk/metric;go.opentelemetry.io/otel/trace	-	-
+github.com/google/uuid	1	0	1	0	0	1	0	yes	go.opentelemetry.io/contrib/detectors/gcp;go.opentelemetry.io/otel/sdk;go.opentelemetry.io/otel/sdk/metric	-	-
+go.opentelemetry.io/otel	13	0	13	0	0	13	0	yes	cloud.google.com/go/auth;go.opentelemetry.io/contrib/detectors/gcp;go.opentelemetry.io/otel/metric;go.opentelemetry.io/otel/sdk;go.opentelemetry.io/otel/sdk/metric;go.opentelemetry.io/otel/trace	-	-
+go.opentelemetry.io/otel/metric	7	0	7	0	0	7	0	yes	cloud.google.com/go/auth;go.opentelemetry.io/contrib/detectors/gcp;go.opentelemetry.io/otel/sdk;go.opentelemetry.io/otel/sdk/metric	-	-
+go.opentelemetry.io/otel/sdk	30	0	30	0	0	30	0	yes	go.opentelemetry.io/contrib/detectors/gcp;go.opentelemetry.io/otel/sdk/metric	-	-
+go.opentelemetry.io/otel/trace	9	0	9	0	0	9	0	yes	cloud.google.com/go/auth;go.opentelemetry.io/contrib/detectors/gcp;go.opentelemetry.io/otel;go.opentelemetry.io/otel/sdk;go.opentelemetry.io/otel/sdk/metric	-	-
+golang.org/x/sys	1	0	1	0	0	1	0	yes	cloud.google.com/go/auth;go.opentelemetry.io/contrib/detectors/gcp;go.opentelemetry.io/otel/sdk;go.opentelemetry.io/otel/sdk/metric	-	-
+google.golang.org/genproto/googleapis/rpc	30	0	30	0	0	30	0	yes	cloud.google.com/go/auth;github.com/cncf/xds/go;github.com/envoyproxy/go-control-plane;github.com/envoyproxy/go-control-plane/envoy	-	-
