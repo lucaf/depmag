@@ -6,10 +6,12 @@ point of §14.3: selecting targets after seeing results is the bias the
 protocol exists to prevent.
 
 **Status: registered, not yet collectable.** Every class is resolved and
-every target list is registered, but not every one is final. Three owner
+every target list is registered, but not every one is final. Four owner
 decisions listed under [Before collection](#before-collection) remain open.
 One can change row 1's target list, one the tag set rows 1, 2 and 3 are
 analysed under, and one whether row 3 carries an ownership configuration.
+The fourth is whether grpc-go's release of `protoc-gen-go-grpc` bears on row
+5's class C.
 Each must be taken before collection, because taking it after would be the
 post-hoc selection §14.3 exists to prevent. Pre-run fact 4 may also amend row 3 before
 measuring. The update of 2026-09-10 settles five things the previous status
@@ -523,10 +525,30 @@ At `d2c52f09240164947994c73e544b697a878cee3c`.
   add the following import to your code"*, followed by
   `import "google.golang.org/grpc"` (`:22`). `go.mod:1` declares
   `module google.golang.org/grpc`.
-- **No release binary.** The repository root holds no Dockerfile and no
-  release configuration (`ls`). The Makefile's `build` target
-  (`Makefile:3–4`) is `go build google.golang.org/grpc/...`, which names no
-  binary.
+- **The root module ships no binary.** The repository root holds no
+  Dockerfile and no release configuration (`ls`). The Makefile's `build`
+  target (`Makefile:3–4`) is `go build google.golang.org/grpc/...`, which
+  names no binary.
+- **One release binary, from a separate module.** *Corrected 2026-09-10:*
+  the text from `dc42f22` said grpc-go ships no release binary. It rested on
+  an `ls` of the root, which does not show `.github/`.
+  `.github/workflows/release.yml` defines the job "Release
+  cmd/protoc-gen-go-grpc" (`:15`). It runs when a release is published whose
+  tag begins `cmd/protoc-gen-go-grpc/` (`:3–5`, `:17`). It builds for linux,
+  darwin and windows (`:19–24`) with `go build -trimpath` in
+  `cmd/protoc-gen-go-grpc`, passing no `-tags` (`:44–50`), and uploads the
+  archive with `gh release upload` (`:59–61`).
+  `cmd/protoc-gen-go-grpc/go.mod:1` declares
+  `module google.golang.org/grpc/cmd/protoc-gen-go-grpc`, so the binary lies
+  outside `./...` from the root (see [row 5](#row-5--grpc-go-c)). The root
+  `go.mod` requires none of grpc-go's nested modules:
+  `grep -n 'google.golang.org/grpc/' go.mod` finds nothing.
+- **Bearing on class C: not decided.** The criterion under
+  [How A and B were decided](#how-a-and-b-were-decided) decides class by the
+  executables a repository ships, and no rule for when C takes precedence is
+  registered. Whether this release bears on row 5's class C is an owner
+  decision required before collection, under
+  [Before collection](#before-collection). Row 5 is not reclassified here.
 
 ## Ownership configuration
 
@@ -1057,7 +1079,8 @@ Each is settled before the measured run, not inferred from it.
      (`.github/workflows/build.yml:142`, `:249`). Row by row, the empty tag
      set agrees with cli's release build, and with Consul's as far as its
      workflow text shows. It does not agree with Kubernetes' or Prometheus'.
-     grpc-go has no release build to compare with.
+     grpc-go's only release build is of a separate module and passes no
+     tags.
      - **Kubernetes.** *Corrected 2026-09-10:* this comparison, from
        `dc42f22` on, left Kubernetes out, which implied its release build
        agreed with `tags=[]`. It does not. `build/release.sh:35` runs
@@ -1078,8 +1101,18 @@ Each is settled before the measured run, not inferred from it.
        for a release build; `build/release.sh` was not traced for it. The
        other is that `gotags`, set in `build_binaries`, reaches
        `build_binaries_for_platform` (`:816`, called at `:1003` and `:1023`)
-       by the shell's dynamic scoping. Every build `golang.sh` makes adds
-       `selinux` and `notest`, whatever `DBG` is (`:954`).
+       by the shell's dynamic scoping. Every non-coverage build `golang.sh`
+       makes passes `selinux` and `notest`, whatever `DBG` is (`:954`,
+       through `-tags` at `:849` and `:859`). A coverage build does not. With
+       `KUBE_BUILD_WITH_COVERAGE` set, an instrumented package is built with
+       `go test -c … "${build_args[@]}" -tags coverage` (`:783`,
+       `:792–797`), and `build_args` already holds `-tags="${gotags:-}"`
+       (`:849`, `:859`). The Go command's `-tags` replaces earlier values
+       rather than appending to them. `tagsFlag.Set` starts from
+       `*v = []string{}` (`src/cmd/go/internal/work/build.go:379–393` in
+       go1.27.1's source, read, not run). All three registered targets are
+       instrumented (`KUBE_COVERAGE_INSTRUMENTED_PACKAGES`, `:340–346`), so a
+       coverage build gives them the `coverage` tag only.
      - **The Kubernetes tags change the graph.** Row 1 is analysed against
        its vendor tree (fact 1).
        `vendor/google.golang.org/grpc/trace_withtrace.go:1` reads
@@ -1132,10 +1165,17 @@ Each is settled before the measured run, not inferred from it.
        `:60`), and the Linux build sets `CGO_ENABLED=0` (`:38`). So cli's
        release build agrees with `tags=[]`, as far as the release
        configuration's text shows.
-     - **grpc-go.** Class C, with no release binary. The root holds no
-       Dockerfile or release configuration (`ls`), and the Makefile carries
-       no `-tags` (`grep -n -- '-tags' Makefile` finds nothing). There is no
-       release build to compare `tags=[]` with.
+     - **grpc-go.** *Corrected 2026-09-10:* this bullet said grpc-go has no
+       release binary. Its one release build, of `cmd/protoc-gen-go-grpc`, is
+       a separate module outside `./...`, and runs `go build -trimpath` with
+       no `-tags` (`.github/workflows/release.yml:44–50`; see
+       [Evidence for row 5](#evidence-for-row-5--grpc-go)). grpc-go's build
+       files pass no `-tags` at all:
+       `grep -rn -e '-tags' .github scripts Makefile` finds nothing. The root
+       module carries the same switch as row 1. `trace_withtrace.go:1` reads
+       `//go:build !grpcnotrace`, and the file imports
+       `golang.org/x/net/trace` (`:26`). `tags=[]` leaves the switch at its
+       default, with trace support in the build.
 
      Whether rows 1, 2 and 3 keep `tags=[]` is an owner decision required
      before collection; see [Before collection](#before-collection).
@@ -1190,18 +1230,21 @@ selection §14.3 forbids, so each is recorded here before collection.
   keep the three, or to register more of the ten. The second changes row 1's
   targets.
 - **The tag set for rows 1, 2 and 3.** All three are registered with
-  `tags=[]`, and the rows differ (see pre-run fact 5). cli agrees with
-  `tags=[]`, and grpc-go has no release build to compare with, so rows 4 and
-  5 need no decision.
+  `tags=[]`, and the rows differ (see pre-run fact 5). Rows 4 and 5 need no
+  decision. cli's release build passes no tags. grpc-go's only released
+  binary comes from a separate module outside `./...` and is built without
+  tags, and grpc-go's build files pass no `-tags`. `tags=[]` leaves grpc-go's
+  `grpcnotrace` switch at its default.
   - **Kubernetes.** The release build uses `selinux`, `notest` and
     `grpcnotrace`, assuming `DBG` is unset, which is an inference. The tags
     decide, among other things, whether grpc's trace support, with its
     `golang.org/x/net/trace` import, and apimachinery's `!notest` fuzz files,
     with their `sigs.k8s.io/randfill` import, are in the build. The options
     are to keep `tags=[]`, which matches none of the builds
-    `hack/lib/golang.sh` makes, since every one adds `selinux` and `notest`;
-    or to register `selinux,notest,grpcnotrace`, which matches the release
-    build.
+    `hack/lib/golang.sh` makes: a non-coverage build passes `selinux` and
+    `notest`, and a coverage build gives the registered targets `coverage`
+    (see pre-run fact 5). Or register `selinux,notest,grpcnotrace`, which
+    matches the release build.
   - **Consul.** The release build shows no tags in its workflow text, which
     agrees with `tags=[]`. The Makefile's developer builds use
     `hashicorpmetrics`. The tag decides which go-metrics the go-metrics
@@ -1218,6 +1261,13 @@ selection §14.3 forbids, so each is recorded here before collection.
 - **Row 3's workspace members.** Assert the four first-party, or register no
   configuration for row 3 (see
   [Rows 3–5](#rows-35-no-configuration-registered)).
+- **Row 5's class, given the `protoc-gen-go-grpc` release.** grpc-go
+  releases `protoc-gen-go-grpc`, a binary built from a separate module
+  outside `./...` (see [Evidence for row 5](#evidence-for-row-5--grpc-go)).
+  Does that release bear on row 5's class C? This file's criterion decides
+  class by the executables a repository ships, and registers no rule for
+  when C takes precedence. Not decided here; row 5 stays class C with
+  target `./...` unless the owner decides otherwise.
 
 `ownership_complete == true` is required for confirmatory admission (§14.4)
 and should be recorded for the pilot too. A target whose attribution is
