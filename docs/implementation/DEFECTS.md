@@ -1094,9 +1094,17 @@ pilot could not compute §14.5 for its rows 1 and 3.
 
 **What the fix has to decide.** For `impact` and `who` the last positional
 argument is a subject, not a pattern. Accepting several patterns therefore
-means deciding how the patterns and the subject are told apart.
-`cmd/depmag/main_test.go:229–237` pins today's arity refusal for `who`.
-Neither is decided here.
+means deciding how the patterns and the subject are told apart. That is a
+§6.1 grammar decision, and it is not decided here.
+
+**The tests that hold the single-pattern reading.**
+`cmd/depmag/main_test.go:40`, *"surface with two targets fails"*, expects
+exit 2 for `surface ./cmd/alpha ./cmd/beta`. It pins this defect. A fix
+reverses that expectation, and this entry is the record that justifies
+reversing it. The comment at `:262–264` states the same reading for `who`:
+*"§6.1's grammar gives `who` a single TARGET argument"*. `:229–237` checks
+only the wording of the refusal for too few arguments, `who ./cmd/alpha`,
+which any grammar refuses.
 
 **Filed, not fixed.** A product defect, found by the pilot. The grammar
 decision, a regression test that fails on it, and the fix belong to a

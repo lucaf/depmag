@@ -680,10 +680,10 @@ from the future confirmatory corpus. This pilot's status line applies:
 
 ## Coverage gaps and gates on the confirmatory corpus
 
-The owner settled these on 2026-09-10, after the figures above were
-collected. None of them changes a figure. Each says what the pilot did not
-exercise or could not measure, and what the confirmatory corpus therefore
-needs.
+Items 1–3 follow from the owner's decisions of 2026-09-10, made after the
+figures above were collected. Where an item goes beyond the words of a
+decision, it says so. Item 4 is recorded and unanswered. None of the four
+changes a figure.
 
 1. **Configuration discovery was never exercised on a real repository.**
    Both configured rows passed `--config`, and every run printed
@@ -691,19 +691,22 @@ needs.
    configuration discovery nor the collapse of row 1's workspace and module
    candidates to one file that the registration expected to exercise
    (`PILOT-REGISTRATION.md:933–937`). **Requirement on the confirmatory
-   corpus:** at least one observation whose configuration lies in its
-   analysis root and is found by discovery, and at least one with a
-   workspace active.
+   corpus, by the owner's decision:** configuration discovery is exercised
+   on a real repository. That is, at least one observation's configuration
+   file lies in its analysis root and is selected by discovery, not passed
+   with `--config`.
 2. **Owner sets: gated on `who`.** §14.4's per-observation record cannot be
    fully satisfied until §13.1 steps 11–13 build `who`
    ([Per-direct-root records](#per-direct-root-records)). **Gate on the
-   confirmatory corpus:** those steps are built first, or the corpus is
-   declared to omit owner sets before it is registered.
+   confirmatory corpus, by the owner's decision:** until those steps are
+   built, no confirmatory observation's per-observation record can be
+   complete.
 3. **§14.5 `aggregate / target`: blocked on D17.** The CLI refuses a
    multi-pattern target, so no repository-aggregate surface can be
-   produced. **Gate on the confirmatory corpus** for every multi-target
-   repository: D17 is fixed first, or §14.5 is declared out of scope before
-   registration.
+   produced. The owner decided that §14.5 stays
+   uncomputed here and that D17 is filed. That D17 therefore blocks §14.5 for
+   every multi-target repository of the confirmatory corpus is this record's
+   inference from that decision. It is not the owner's words.
 4. **The per-repository rate of a multi-target repository is undefined.**
    §14.2 does not say how targets combine. The four readings under
    [Statistic](#statistic-142) all stay in one band here. **Recorded and
