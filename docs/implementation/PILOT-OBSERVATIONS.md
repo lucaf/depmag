@@ -435,7 +435,8 @@ does not provide. The `still_reachable_through` column is recorded as what
 (`PILOT-REGISTRATION.md:1416–1417`) both require owner sets, so this is an
 open gap. The owner decides whether the pilot accepts it or waits for `who`.
 
-**§14.5 `aggregate / target`: UNOBTAINABLE WITH THIS BUILD.** The
+**§14.5 `aggregate / target`: not computed; the package-level aggregate is
+UNOBTAINABLE WITH THIS BUILD.** The
 registration says the statistic *"is computed over the target set this
 criterion produces"* (`PILOT-REGISTRATION.md:111–113`). This collection does
 not meet that. Rows 1 and 3 are multi-target, and the statistic needs a
@@ -452,10 +453,25 @@ depmag: surface takes exactly 1 argument(s), TARGET; got 4
 exit 2
 ```
 
-The union cannot be built from the per-target outputs either, because they
-print counts and per-module tables, not package lists. A single pattern such
-as `./...` would name a different target set from the registered one, so it
-is not substituted.
+The per-target outputs do not replace that run for all three of §6.2's
+quantities:
+
+- **External packages: not derivable.** No output lists them. Each prints
+  the count, and `impact` prints per-module counts.
+- **External modules and direct roots: derivable, not reported.** Both are
+  printed by name: modules in each `impact` run's `Modules in this root's
+  REACH` table, and roots in each `surface` table. A union across a
+  repository's targets can therefore be formed. The four-reading table
+  under [Statistic](#statistic-142) already uses the root union, 73 for
+  kubernetes and 107 for prometheus. That such a union equals what one
+  aggregate run would report is an inference: it assumes an aggregate's
+  first-party closure and reachability are the unions of the per-target
+  ones. This record does not report module- or root-level ratios as §14.5's
+  statistic. Whether a partial, derived §14.5 is acceptable is left to the
+  owner.
+
+A single pattern such as `./...` would name a different target set from the
+registered one, so it is not substituted.
 
 ## Failures and anomalies
 
