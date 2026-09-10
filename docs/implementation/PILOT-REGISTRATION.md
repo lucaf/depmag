@@ -8,10 +8,10 @@ protocol exists to prevent.
 **Status: registered, not yet collectable.** Every class is resolved and
 every target list is registered, but not every one is final. Three owner
 decisions listed under [Before collection](#before-collection) remain open.
-One can change row 1's target list, one the tag set rows 2 and 3 are analysed
-under, and one whether row 3 carries an ownership configuration. Each must be
-taken before collection, because taking it after would be the post-hoc
-selection §14.3 exists to prevent. Pre-run fact 4 may also amend row 3 before
+One can change row 1's target list, one the tag set rows 1, 2 and 3 are
+analysed under, and one whether row 3 carries an ownership configuration.
+Each must be taken before collection, because taking it after would be the
+post-hoc selection §14.3 exists to prevent. Pre-run fact 4 may also amend row 3 before
 measuring. The update of 2026-09-10 settles five things the previous status
 left open:
 
@@ -951,8 +951,12 @@ Each is settled before the measured run, not inferred from it.
      in fact 1, in fact 5 and in `DEFECTS.md` D16 were made on go1.26.3,
      which collection will not use. They are not re-run here. Whether
      go1.27.1 behaves the same in those shapes is not established.
-4. **`util/fuzzing/corpus_gen` under `tags=[]`** — confirm with `go list`
-   that it is not buildable, per [row 3](#row-3--prometheus-b).
+4. **`util/fuzzing/corpus_gen` under the registered tag set** — `tags=[]`,
+   unless the owner's tag decision under
+   [Before collection](#before-collection) registers Prometheus' release
+   tags. Neither option includes `fuzzing`. Confirm with `go list` that it
+   is not buildable under the tag set finally registered, per
+   [row 3](#row-3--prometheus-b).
 5. **The effective build context. Registered 2026-09-10**, by the owner's
    brief for this change, for all five rows alike, so that the observations
    are comparable (§2.2.2). §2.2 makes each of these part of what a result
@@ -1050,9 +1054,46 @@ Each is settled before the measured run, not inferred from it.
      `CGO_ENABLED=0` (`:851`) unless `KUBE_CGO_OVERRIDES` names them
      (`:348–352`). cli's Linux release build sets `CGO_ENABLED=0`
      (`.goreleaser.yml:38`), and so does Consul's release build
-     (`.github/workflows/build.yml:142`, `:249`). The empty tag set agrees
-     with Consul's release build, as far as its workflow text shows, and not
-     with Prometheus'.
+     (`.github/workflows/build.yml:142`, `:249`). Row by row, the empty tag
+     set agrees with cli's release build, and with Consul's as far as its
+     workflow text shows. It does not agree with Kubernetes' or Prometheus'.
+     grpc-go has no release build to compare with.
+     - **Kubernetes.** *Corrected 2026-09-10:* this comparison, from
+       `dc42f22` on, left Kubernetes out, which implied its release build
+       agreed with `tags=[]`. It does not. `build/release.sh:35` runs
+       `make cross`. The root `Makefile` is a symlink to
+       `build/root/Makefile` (`ls -l`), whose `cross` target runs
+       `hack/make-rules/cross.sh` (`:474–475`). That runs `make all` for the
+       server and node targets (`cross.sh:30`, `:32`), and `all` runs
+       `hack/make-rules/build.sh` (`build/root/Makefile:97`), which calls
+       `kube::golang::build_binaries` (`build.sh:28`; `golang.sh:924`).
+       There `hack/lib/golang.sh:954` sets
+       `gotags="selinux,notest${grpcnotrace},…"`, appending any tags
+       `GOFLAGS` carries. `:942` and `:949–950` set `grpcnotrace` to
+       `,grpcnotrace` unless `DBG=1`. The static branch that builds the three
+       registered targets passes `-tags="${gotags:-}"` (`:849`) beside the
+       `CGO_ENABLED=0` cited above (`:851`). So a release build with `DBG`
+       unset and no tags in `GOFLAGS` uses `selinux`, `notest` and
+       `grpcnotrace`. Two inferences sit in that. One is that `DBG` is unset
+       for a release build; `build/release.sh` was not traced for it. The
+       other is that `gotags`, set in `build_binaries`, reaches
+       `build_binaries_for_platform` (`:816`, called at `:1003` and `:1023`)
+       by the shell's dynamic scoping. Every build `golang.sh` makes adds
+       `selinux` and `notest`, whatever `DBG` is (`:954`).
+     - **The Kubernetes tags change the graph.** Row 1 is analysed against
+       its vendor tree (fact 1).
+       `vendor/google.golang.org/grpc/trace_withtrace.go:1` reads
+       `//go:build !grpcnotrace` and the file imports
+       `golang.org/x/net/trace` (`:26`). `trace_notrace.go:1` reads
+       `//go:build grpcnotrace`. Three files under
+       `staging/src/k8s.io/apimachinery` begin `//go:build !notest`:
+       `pkg/apis/meta/v1/time_fuzz.go`, `pkg/apis/meta/v1/micro_time_fuzz.go`
+       and `pkg/util/intstr/instr_fuzz.go`. The first imports
+       `sigs.k8s.io/randfill` (`:25`); the other two were not read for
+       imports. Under `tags=[]` these files are in the build, and under the
+       release tags they are not. The effect of `selinux` was not read.
+       Whether a row-1 target reaches these packages is an analysis result,
+       and this file does not claim it.
      - **Consul.** *Corrected 2026-09-10:* the previous text took the
        Makefile's targets for the release build. The release archive this
        file cites as §14.3 A evidence (`build.yml:362`) is built by the
@@ -1086,8 +1127,17 @@ Each is settled before the measured run, not inferred from it.
        (`.promu.yml:13–16`), so row 3 is registered against a tag set other
        than its released binaries'. Whether that changes reachability is an
        analysis result, and this file does not claim it either way.
+     - **cli.** `.goreleaser.yml` sets no tags. `grep -n -i 'tags'` on it
+       finds nothing, its three builds set only `ldflags` (`:31`, `:45`,
+       `:60`), and the Linux build sets `CGO_ENABLED=0` (`:38`). So cli's
+       release build agrees with `tags=[]`, as far as the release
+       configuration's text shows.
+     - **grpc-go.** Class C, with no release binary. The root holds no
+       Dockerfile or release configuration (`ls`), and the Makefile carries
+       no `-tags` (`grep -n -- '-tags' Makefile` finds nothing). There is no
+       release build to compare `tags=[]` with.
 
-     Whether rows 2 and 3 keep `tags=[]` is an owner decision required
+     Whether rows 1, 2 and 3 keep `tags=[]` is an owner decision required
      before collection; see [Before collection](#before-collection).
 
 ## Before collection
@@ -1139,8 +1189,19 @@ selection §14.3 forbids, so each is recorded here before collection.
   [Evidence for row 1](#evidence-for-row-1--kubernetes)). The options are to
   keep the three, or to register more of the ten. The second changes row 1's
   targets.
-- **The tag set for rows 2 and 3.** Both are registered with `tags=[]`, and
-  the two rows differ (see pre-run fact 5).
+- **The tag set for rows 1, 2 and 3.** All three are registered with
+  `tags=[]`, and the rows differ (see pre-run fact 5). cli agrees with
+  `tags=[]`, and grpc-go has no release build to compare with, so rows 4 and
+  5 need no decision.
+  - **Kubernetes.** The release build uses `selinux`, `notest` and
+    `grpcnotrace`, assuming `DBG` is unset, which is an inference. The tags
+    decide, among other things, whether grpc's trace support, with its
+    `golang.org/x/net/trace` import, and apimachinery's `!notest` fuzz files,
+    with their `sigs.k8s.io/randfill` import, are in the build. The options
+    are to keep `tags=[]`, which matches none of the builds
+    `hack/lib/golang.sh` makes, since every one adds `selinux` and `notest`;
+    or to register `selinux,notest,grpcnotrace`, which matches the release
+    build.
   - **Consul.** The release build shows no tags in its workflow text, which
     agrees with `tags=[]`. The Makefile's developer builds use
     `hashicorpmetrics`. The tag decides which go-metrics the go-metrics
@@ -1151,8 +1212,9 @@ selection §14.3 forbids, so each is recorded here before collection.
   - **Prometheus.** The release build uses `netgo` and `builtinassets`. The
     options are to keep `tags=[]`, or to register the release tags.
 
-  Registering tags for either row is a registered difference from fact 5's
-  "all five rows alike", and changes that row's context, not its targets.
+  Registering tags for any of the three is a registered difference from fact
+  5's "all five rows alike", and changes that row's context, not its
+  targets.
 - **Row 3's workspace members.** Assert the four first-party, or register no
   configuration for row 3 (see
   [Rows 3–5](#rows-35-no-configuration-registered)).
