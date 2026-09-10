@@ -123,7 +123,8 @@ targets and selection basis fixed. The class assignments of rows 2–5 were
 provisional pending a shape check that reveals no analysis result (this entry
 said three; the registration's table marked four). That check is now recorded
 there (2026-09-10): every class is resolved — rows 2 and 4 by the owner,
-with their §14.3 A evidence outstanding — and Prometheus' target list was
+with their §14.3 A evidence now recorded in the registration's row-2 and
+row-4 evidence sections — and Prometheus' target list was
 corrected from two to four before any measurement.
 
 **Still open — the confirmatory corpus.** The twenty repositories are
@@ -135,10 +136,11 @@ reported separately.
 
 ~~**Also open:** no `go.work` repository is in the pilot set, so workspace
 geometry stays fixture-only.~~ *Corrected 2026-09-10:* Kubernetes and
-Prometheus both carry a `go.work`. If the registered build context leaves
-`GOWORK` unset — undecided, pre-run fact 5 of the registration — the pilot
-exercises workspace-active collection on real repositories; under
-`GOWORK=off` it does not. It does not exercise §4.3.1's classification
+Prometheus both carry a `go.work`. The registered build context leaves
+`GOWORK` unset for all five rows (pre-run fact 5 of
+`docs/implementation/PILOT-REGISTRATION.md`), so the pilot exercises
+workspace-active collection on real repositories. It does not exercise
+§4.3.1's classification
 rule in a way that could fail, because Kubernetes asserts every sibling module
 first-party. Still fixture-only: the `local`-sibling case (unless, with a
 workspace active, a Prometheus target reaches a workspace member), a pure

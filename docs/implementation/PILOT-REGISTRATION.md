@@ -464,8 +464,14 @@ At `8a1ebaa4eb27b6ba1cbfab00fd927cd7ea230606`.
   and does not say whether every documented target must be analysed.
 - **Decided by the owner, 2026-09-10: keep the three.**
   `hack/lib/golang.sh:68–81` lists ten server targets. `kube-apiserver`,
-  `kubelet` and `kube-scheduler` are the control-plane and node components,
-  and the subset was fixed before measuring. The owner's reason: §14.3
+  `kubelet` and `kube-scheduler` are three of the control-plane and node
+  components, and the subset was fixed before measuring. They are not all of
+  them, by the owner's reasoning: `kube-proxy` is a node component
+  (`golang.sh:128`, in `node_targets`; `cmd/kube-proxy/app/server.go:106`,
+  *"The Kubernetes network proxy runs on each node"*), and
+  `kube-controller-manager` is listed with the apiserver and scheduler
+  (`golang.sh:97–99`, `:341–343`). The decision to keep three does not rest
+  on that claim. The owner's reason: §14.3
   class D asks for *"documented application targets per component"*, not
   all of them, and a declared subset is pre-registration, whereas choosing
   after seeing numbers is what the protocol forbids.
@@ -885,15 +891,28 @@ attribution incomplete on any target, that is a finding to report, not a
 reason to assert around it. Row 3's ownership configuration is settled as
 none.
 
+**A row-3 target whose attribution is incomplete is excluded from the
+statistic and reported as a finding.** The specification already settles
+it. §14.1 excludes targets with `ownership_complete == false` *"from the
+statistic rather than contributing ambiguous retentions"*
+(`spec/depmag_spec.md:2627–2629`), and §14.4 says a target whose
+attribution is incomplete is *"never partially counted"* (`:2729–2730`).
+With no configuration for row 3, exclusion is the only one of §14.4's two
+outcomes open to it. *Recorded 2026-09-10, attributed to the owner:* the
+decision above was written down incompletely, not wrongly. The
+specification supplies the resolution; this is not a new owner decision.
+
 **The trigger is any `local` module in an observation of rows 3–5** — the
 §4.4 bucket non-empty — not `ownership_complete == false`. For rows 4 and 5
 it is not expected to fire. The two differ, and the first does not imply the
 second. A reached member can sit beside a direct root that also reaches the
 same external packages. Attribution is then complete while `S_X^local` is
 non-empty (§4.8), and §14.1 still has a retention via a local module to
-separate out. Such a `local` module is recorded as a finding. Any
-configuration added in response to it is a post-measurement change reported
-as one.
+separate out. Such a `local` module is recorded as a finding. For row 3,
+configuration is not a response to it: the owner decided none, and a row-3
+target whose attribution is incomplete is excluded, as above. For rows 4 and
+5, any configuration added in response would be a post-measurement change
+reported as one.
 
 ## Recorded gaps and constraints
 
@@ -1366,7 +1385,12 @@ the owner's reason, is recorded where it applies:
 
 `ownership_complete == true` is required for confirmatory admission (§14.4)
 and should be recorded for the pilot too. A target whose attribution is
-incomplete is resolved by configuration or excluded, never partially counted.
+incomplete is never partially counted (§14.4). For rows 1, 2, 4 and 5 it is
+resolved by configuration or excluded, as §14.4 allows; a configuration
+added after measuring is a post-measurement change reported as one. For
+row 3 configuration is not an option: an incomplete row-3 target is
+excluded (§14.1) and reported as a finding (see
+[Rows 3–5](#rows-35-no-configuration-registered)).
 
 ## Per-observation record
 
