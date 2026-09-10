@@ -16,28 +16,11 @@ A target-scoped Go dependency surface, ownership, and reverse-attribution analyz
 particular binary actually reaches, which dependency is responsible for it, or
 what you would get back by dropping one.
 
-Those are different questions, and the difference is large. In a measured
-six-dependency probe, one binary reached 18 external modules while the
-repository as a whole reached 78 — a flat manifest reading would be wrong by
-more than 4× for that target.
-
-Ranking the same six dependencies by module count and by package count gives
-almost opposite answers:
-
-```
-by modules fully removed          by packages lost
-  client-go      32                 client-go     301
-  consul/api     17                 grpc           71
-  s3             11                 s3             66
-  otel            5                 otel           22
-  prometheus      4                 consul/api     18
-  grpc            2                 prometheus      7
-```
-
-`grpc` moves from last to second. Counted in modules it looks like the most
-trivial dependency in the project; counted in packages it is the sole owner of
-71 packages of third-party code.
-
+Those are different questions, and the difference is large enough to invert a
+ranking: the same dependency can look trivial counted by modules and dominant
+counted by packages, because one module can carry seventy packages and another
+can carry one.
+  
 ## What it does
 
 ```
