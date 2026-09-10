@@ -119,23 +119,30 @@ results is the specific bias the protocol exists to prevent.
 
 **Resolved — the pilot.** Five repositories covering all four §14.3 classes
 are pre-registered in `docs/implementation/PILOT-REGISTRATION.md`, with
-targets and selection basis fixed. Three class assignments are provisional
-pending a shape check that reveals no analysis result, and collection is
-blocked until that check is recorded there.
+targets and selection basis fixed. Three class assignments were provisional
+pending a shape check that reveals no analysis result. That check is now
+recorded there (2026-09-10): every class is confirmed, and Prometheus' target
+list was corrected from two to four before any measurement.
 
 **Still open — the confirmatory corpus.** The twenty repositories are
-unchosen. §14.3's pre-registered composition constrains that set, and §14.2
-clause 4 requires the five pilot repositories to be excluded from it or
-declared as development-set carry-overs — a choice that must be made before
-measuring, and that the registration records as undecided.
+unchosen. §14.3's pre-registered composition constrains that set. §14.2
+clause 4 required the five pilot repositories to be excluded from it or
+declared as development-set carry-overs, and the registration recorded that
+choice as undecided. *Decided by the owner 2026-09-10:* they are carry-overs,
+reported separately.
 
-**Also open:** no `go.work` repository is in the pilot set, so workspace
-geometry stays fixture-only. Whether the confirmatory corpus must cover it is
-a selection constraint on the twenty.
+~~**Also open:** no `go.work` repository is in the pilot set, so workspace
+geometry stays fixture-only.~~ *Corrected 2026-09-10:* Kubernetes and
+Prometheus both carry a `go.work`, so §4.3.1's workspace handling gets
+real-repository evidence. A pure workspace root and a target spanning several
+workspace modules remain fixture-only. Whether the confirmatory corpus must
+cover those is a selection constraint on the twenty.
 
 **Blocks:** the narrative-band decision that governs corpus design. It no
-longer blocks the §14.2 pilot, which is blocked instead on ADR-0003's
-implementation and on the recorded shape verification.
+longer blocks the §14.2 pilot. The pilot was blocked on ADR-0003's
+implementation, done at `fe0e850`, and on the recorded shape verification,
+now done. What remains before collection is listed in the registration's
+*Before collection* section.
 
 ---
 
