@@ -369,8 +369,8 @@ binaries; see [Evidence for row 3](#evidence-for-row-3--prometheus).
 
 Resolved by the owner. The shape facts below are consistent with A, and the
 §14.3 A evidence under [Evidence for row 4](#evidence-for-row-4--cli) records
-one released binary, the only binary its release configuration and
-workflows build.
+one released binary, `bin/gh`, the only binary its goreleaser archives and
+packages ship.
 
 - **Modules:** both `go.mod` files were checked. The second,
   `.github/codeql/tests/unsanitized-response-to-terminal/go.mod`, holds no
@@ -505,15 +505,22 @@ At `5a078d9d2e0b9a8342cdd56585306904a409511f`.
   `ENTRYPOINT [ "/bin/prometheus" ]`. `README.md:106`, under *Building from
   source* (`:65`), says the Makefile's `build` target builds *"the
   `prometheus` and `promtool` binaries"*.
-- **The two other targets have no documentary evidence, and need none.**
-  `adapter-usage` and `migrate` appear in none of `.promu.yml`,
-  `Dockerfile`, `Dockerfile.distroless`, `README.md`, `Makefile`,
-  `Makefile.common` or `.github/`: `grep -rn` for `adapter-usage` and
-  `promqltest/cmd/migrate` over them finds nothing. They are registered
-  because §14.3 B takes *all* buildable `main` packages and this
-  registration scopes that to the root module; their evidence is the shape
-  grep and the module assignment under [row 3](#row-3--prometheus-b), not a
-  document.
+- **The two other targets are documented in-repo, not released, and not
+  primaries.** *Corrected 2026-09-10:* this bullet said they had no
+  documentary evidence. Two in-repo READMEs document them:
+  `documentation/examples/custom-sd/README.md:9` and `:16` describe
+  `adapter-usage` as the example `Discoverer` implementation, and
+  `promql/promqltest/README.md:258` gives
+  `go run ./promql/promqltest/cmd/migrate/main.go` as the usage of
+  `migrate`. Neither README designates a primary. That is from
+  `grep -rn -e adapter-usage -e 'promqltest/cmd/migrate' --exclude-dir=.git
+  --exclude='*.go' .`, which finds only those three lines. Neither target
+  appears in any release configuration grepped: `.promu.yml`, `Dockerfile`,
+  `Dockerfile.distroless`, the top-level `README.md`, `Makefile`,
+  `Makefile.common` and `.github/`. They are registered because §14.3 B
+  takes *all* buildable `main` packages and this registration scopes that
+  to the root module, on the shape grep and the module assignment under
+  [row 3](#row-3--prometheus-b). Primaries and targets are unchanged.
 
 ### Evidence for row 4 — cli
 
@@ -526,14 +533,37 @@ At `cebba8ca6c71e85a6bbac445de411690802298ac`.
   whose `bin/gh` rule builds `./cmd/gh` (`script/build.go:62`).
 - **README.** *Installation* (`README.md:35`) offers precompiled binaries for
   macOS, Linux and Windows (`:40`, `:48`, `:55`).
-- **No other binary on the release path read.** `cmd/gen-docs` and the two
-  `script/` mains appear in none of the three `.goreleaser.yml` builds. In
-  `.github/workflows`, the one workflow matching a `release:` or `tags:`
-  trigger by grep, `deployment.yml`, runs goreleaser (`:64`, `:149`, `:214`).
-  The only `go build` command any workflow runs builds `./cmd/gh`
-  (`go.yml:35`); `lint.yml:74` mentions `go build` in a comment. That is
-  from `grep -n -E 'go build|go install|goreleaser|script/build'` over the
-  workflows.
+- **One shipped binary; `gen-docs` and `script/build` run as generators.**
+  *Corrected 2026-09-10:* this bullet called `deployment.yml` the one
+  workflow with a `release:` or `tags:` trigger, and said the only
+  `go build` any workflow runs builds `./cmd/gh`. Both were wrong.
+  - **What cli ships.** The three goreleaser builds produce only `bin/gh`,
+    from `./cmd/gh` (`.goreleaser.yml:29–30`, `:43–44`, `:58–59`). The
+    archives add `LICENSE` and man pages to it (`:63–86`), and the deb and
+    rpm packages add man pages and shell completions (`:88–112`).
+  - **The release workflow.** `deployment.yml` has one trigger,
+    `workflow_dispatch` (`:13–14`). It is the release workflow because it
+    runs goreleaser (`:64`, `:149`, `:214`) and `gh release create`
+    (`:446`). No cli workflow has a `release` or `tags` trigger, read from
+    each workflow's `on:` block.
+  - **Generators, not shipped.** goreleaser's `before` hooks run
+    `make manpages` (`:13`) and `make completions` (`:15`). `manpages`
+    depends on `script/build` (`Makefile:31`), which is built with
+    `go build -o $@ $<` (`Makefile:19–21`). `script/build.go:66–67` then
+    runs `go run ./cmd/gen-docs --man-page`. `completions` needs `bin/gh`,
+    which `script/build` builds (`Makefile:16–17`, `:35`).
+    `deployment.yml:81–82` runs `go run ./cmd/gen-docs --website`.
+    `go.yml:56` and `codeql.yml:60` run `make`, whose first target,
+    `bin/gh` (`Makefile:16`), builds `script/build` first. That `make` with
+    no target builds `bin/gh` is make's default-goal rule, not run.
+    `go.yml:35` also runs `go build -v ./cmd/gh`.
+  - **The search behind this.** It is from
+    `grep -rn -E '\bgo (build|run|install)\b|(^|[^a-z-])make( |$)'` over
+    `.github/workflows`, `Makefile`, `script` and `.goreleaser.yml`. Its
+    other hits are `make licenses-check` (`lint.yml:57`), third-party
+    `govulncheck` runs (`lint.yml:78`, `govulncheck.yml:26`), and prose in
+    `.github/workflows/scripts/spam-detection/eval-prompts.yml`.
+    `script/api-host-gateway/gateway` appears in none of the hits.
 
 ### Evidence for row 5 — grpc-go
 
