@@ -47,7 +47,7 @@ Five repositories, chosen to cover all four §14.3 classes.
 
 | # | Repository | Class | Targets | Selection basis | Class resolution |
 |---|---|---|---|---|---|
-| 1 | `kubernetes/kubernetes` | D — monorepo / workspace | `./cmd/kube-apiserver`, `./cmd/kubelet`, `./cmd/kube-scheduler` | documented control-plane and node components; three of the release binaries — see [evidence](#evidence-for-row-1--kubernetes) | confirmed; targets unchanged |
+| 1 | `kubernetes/kubernetes` | D — monorepo / workspace | `./cmd/kube-apiserver`, `./cmd/kubelet`, `./cmd/kube-scheduler` | three of the control-plane and node components; three of the release binaries — see [evidence](#evidence-for-row-1--kubernetes) | confirmed; targets unchanged |
 | 2 | `hashicorp/consul` | A — one clear primary executable | `.` — the root package, the `consul` binary | single documented primary binary — see [evidence](#evidence-for-row-2--consul) | resolved by the owner; §14.3 A evidence recorded — see [row 2](#row-2--consul-a) |
 | 3 | `prometheus/prometheus` | B — multiple binaries | `./cmd/prometheus`, `./cmd/promtool`, `./documentation/examples/custom-sd/adapter-usage`, `./promql/promqltest/cmd/migrate`; **primary:** `./cmd/prometheus`, `./cmd/promtool` | §14.3 B: every buildable `main` package, scoped by this registration to the root module; primaries where documentation designates them — see [evidence](#evidence-for-row-3--prometheus) | confirmed; **target list corrected from 2 to 4** — see [row 3](#row-3--prometheus-b) |
 | 4 | `cli/cli` | A — one clear primary executable | `./cmd/gh` | documented primary binary, the released artifact — see [evidence](#evidence-for-row-4--cli) | resolved by the owner; §14.3 A evidence recorded — see [row 4](#row-4--cli-a) |
@@ -897,8 +897,9 @@ it. §14.1 excludes targets with `ownership_complete == false` *"from the
 statistic rather than contributing ambiguous retentions"*
 (`spec/depmag_spec.md:2627–2629`), and §14.4 says a target whose
 attribution is incomplete is *"never partially counted"* (`:2729–2730`).
-With no configuration for row 3, exclusion is the only one of §14.4's two
-outcomes open to it. *Recorded 2026-09-10, attributed to the owner:* the
+This holds for every row, not row 3 alone; see the uniform rule under
+[Before collection](#before-collection). *Recorded 2026-09-10, attributed
+to the owner:* the
 decision above was written down incompletely, not wrongly. The
 specification supplies the resolution; this is not a new owner decision.
 
@@ -908,11 +909,11 @@ it is not expected to fire. The two differ, and the first does not imply the
 second. A reached member can sit beside a direct root that also reaches the
 same external packages. Attribution is then complete while `S_X^local` is
 non-empty (§4.8), and §14.1 still has a retention via a local module to
-separate out. Such a `local` module is recorded as a finding. For row 3,
-configuration is not a response to it: the owner decided none, and a row-3
-target whose attribution is incomplete is excluded, as above. For rows 4 and
-5, any configuration added in response would be a post-measurement change
-reported as one.
+separate out. Such a `local` module is recorded as a finding. No row adds a
+configuration in response to it: only the registered configuration counts
+for an observation, and a target whose attribution is incomplete is
+excluded and reported (see the uniform rule under
+[Before collection](#before-collection)).
 
 ## Recorded gaps and constraints
 
@@ -1384,13 +1385,27 @@ the owner's reason, is recorded where it applies:
   [row 2](#row-2--consul-in-repo-modules-asserted-first-party)).
 
 `ownership_complete == true` is required for confirmatory admission (§14.4)
-and should be recorded for the pilot too. A target whose attribution is
-incomplete is never partially counted (§14.4). For rows 1, 2, 4 and 5 it is
-resolved by configuration or excluded, as §14.4 allows; a configuration
-added after measuring is a post-measurement change reported as one. For
-row 3 configuration is not an option: an incomplete row-3 target is
-excluded (§14.1) and reported as a finding (see
-[Rows 3–5](#rows-35-no-configuration-registered)).
+and should be recorded for the pilot too.
+
+**Uniform rule for all five rows. Settled by the owner, 2026-09-10.** Only
+the registered configuration counts for an observation. Any target whose
+attribution comes back incomplete is excluded and reported. No row may add a
+configuration after measuring. This follows from what is already written
+and is nothing new:
+
+1. §14.2 clause 2 settles ownership configuration *"per repository before
+   measuring"* (`spec/depmag_spec.md:2646`);
+2. this file's digest rule requires every row-1 and row-2 observation's
+   recorded configuration digest to equal the registered one (`:727–728`,
+   `:811–812`);
+3. §14.1 excludes targets with `ownership_complete == false` *"from the
+   statistic rather than contributing ambiguous retentions"*
+   (`spec/depmag_spec.md:2627–2629`), and §14.4 says a target whose
+   attribution is incomplete is *"never partially counted"* (`:2729–2730`).
+
+A configuration added after measuring contradicts all three, whichever row
+it is added to. Rows 3, 4 and 5 have no registered configuration, so for
+them the registered configuration is none.
 
 ## Per-observation record
 
