@@ -119,10 +119,11 @@ results is the specific bias the protocol exists to prevent.
 
 **Resolved — the pilot.** Five repositories covering all four §14.3 classes
 are pre-registered in `docs/implementation/PILOT-REGISTRATION.md`, with
-targets and selection basis fixed. Three class assignments were provisional
-pending a shape check that reveals no analysis result. That check is now
-recorded there (2026-09-10): every class is confirmed, and Prometheus' target
-list was corrected from two to four before any measurement.
+targets and selection basis fixed. The class assignments of rows 2–5 were
+provisional pending a shape check that reveals no analysis result (this entry
+said three; the registration's table marked four). That check is now recorded
+there (2026-09-10): every class is confirmed, and Prometheus' target list was
+corrected from two to four before any measurement.
 
 **Still open — the confirmatory corpus.** The twenty repositories are
 unchosen. §14.3's pre-registered composition constrains that set. §14.2
@@ -133,10 +134,14 @@ reported separately.
 
 ~~**Also open:** no `go.work` repository is in the pilot set, so workspace
 geometry stays fixture-only.~~ *Corrected 2026-09-10:* Kubernetes and
-Prometheus both carry a `go.work`, so §4.3.1's workspace handling gets
-real-repository evidence. A pure workspace root and a target spanning several
-workspace modules remain fixture-only. Whether the confirmatory corpus must
-cover those is a selection constraint on the twenty.
+Prometheus both carry a `go.work`, so the pilot exercises workspace-active
+collection on real repositories. It does not exercise §4.3.1's classification
+rule in a way that could fail, because Kubernetes asserts every sibling module
+first-party. Still fixture-only: the `local`-sibling case (unless a Prometheus
+target reaches a workspace member), a pure workspace root, a target spanning
+several workspace modules, and the workspace half of ADR-0003 rule 1. Whether
+the confirmatory corpus must cover those is a selection constraint on the
+twenty.
 
 **Blocks:** the narrative-band decision that governs corpus design. It no
 longer blocks the §14.2 pilot. The pilot was blocked on ADR-0003's

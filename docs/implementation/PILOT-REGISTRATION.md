@@ -7,7 +7,7 @@ protocol exists to prevent.
 
 **Status: shape-verified, not yet collectable.** The repository shapes the
 class assignments depended on were measured on 2026-09-10 and are recorded in
-[Shape verification](#shape-verification); every class is now resolved and
+[Shape verification](#shape-verification). Every class is now resolved, and
 row 3's target list is corrected. No analysis has been run: nothing in this
 file was produced by `depmag` or by `go list`. What still stands between this
 file and collection is listed in [Before collection](#before-collection).
@@ -21,25 +21,56 @@ Five repositories, chosen to cover all four §14.3 classes.
 
 | # | Repository | Class | Targets | Selection basis | Class resolution |
 |---|---|---|---|---|---|
-| 1 | `kubernetes/kubernetes` | D — monorepo / workspace | `cmd/kube-apiserver`, `cmd/kubelet`, `cmd/kube-scheduler` | documented control-plane and node components; three of the release binaries | confirmed; targets unchanged |
-| 2 | `hashicorp/consul` | A — one clear primary executable | `consul` — the root package, pattern `.` | single documented primary binary | confirmed — see [row 2](#row-2--consul-a) |
-| 3 | `prometheus/prometheus` | B — multiple binaries | `cmd/prometheus`, `cmd/promtool`, `documentation/examples/custom-sd/adapter-usage`, `promql/promqltest/cmd/migrate`; **primary:** `cmd/prometheus`, `cmd/promtool` | §14.3 B: every buildable `main` package of the root module; primaries where documentation designates them | confirmed; **target list corrected from 2 to 4** — see [row 3](#row-3--prometheus-b) |
-| 4 | `cli/cli` | A — one clear primary executable | `cmd/gh` | documented primary binary, the released artifact | confirmed — see [row 4](#row-4--cli-a) |
+| 1 | `kubernetes/kubernetes` | D — monorepo / workspace | `./cmd/kube-apiserver`, `./cmd/kubelet`, `./cmd/kube-scheduler` | documented control-plane and node components; three of the release binaries | confirmed; targets unchanged |
+| 2 | `hashicorp/consul` | A — one clear primary executable | `.` — the root package, the `consul` binary | single documented primary binary | confirmed — see [row 2](#row-2--consul-a) |
+| 3 | `prometheus/prometheus` | B — multiple binaries | `./cmd/prometheus`, `./cmd/promtool`, `./documentation/examples/custom-sd/adapter-usage`, `./promql/promqltest/cmd/migrate`; **primary:** `./cmd/prometheus`, `./cmd/promtool` | §14.3 B: every buildable `main` package of the root module; primaries where documentation designates them | confirmed; **target list corrected from 2 to 4** — see [row 3](#row-3--prometheus-b) |
+| 4 | `cli/cli` | A — one clear primary executable | `./cmd/gh` | documented primary binary, the released artifact | confirmed — see [row 4](#row-4--cli-a) |
 | 5 | `grpc/grpc-go` | C — library | `./...`, labelled `library_aggregate` | no primary binary; the module is consumed as a library | confirmed — see [row 5](#row-5--grpc-go-c) |
 
-As first registered, rows 2–5 were marked *provisional*, row 3 listed only
-`cmd/prometheus` and `cmd/promtool`, and every row stated that its target list
-was *"fixed either way"*. The shape check made that last claim false for row
-3: §14.3 B requires *all* buildable `main` packages, and the root module holds
-four. The correction was made before any measurement, which is the condition
-under which §14.3 permits it.
+Targets are written as the patterns given from the repository root, which is
+what §14.4's `target` field records. The first registration wrote directory
+names such as `cmd/gh`; as a `go list` pattern, a bare `cmd/…` names the
+toolchain's own `cmd` tree. The packages are the same, and only the spelling
+changed.
 
-Per §14.3, a class-B repository is *"analyze all buildable `main` packages;
-designate a primary only where documentation does"*. Rows 2, 3 and 4 were
-therefore the same open question in three forms — **how many buildable `main`
-packages does this repository have** — and the answer decided both the class
-and the target list. §14.5's `aggregate / target` statistic is computed over
-exactly that set.
+As first registered, the table marked rows 2–5 *provisional* (its status line
+said three). Row 3 listed only `cmd/prometheus` and `cmd/promtool`. The
+sentence introducing the table said the target list was *"fixed either way"*.
+The shape check made that sentence false for row 3: §14.3 B requires *all*
+buildable `main` packages, and the root module holds four. The correction was
+made before any measurement. §14.3 says nothing about corrections; this file
+treats a correction made before measuring as part of the registration, and
+one made after as an amendment reported as such.
+
+### How A and B were decided
+
+~~Rows 2, 3 and 4 were therefore the same open question in three forms —
+**how many buildable `main` packages does this repository have** — and the
+answer decides both the class and the target list. Registering `cmd/gh` alone
+as class A while a second `main` package exists would understate the target
+set.~~
+
+*Corrected 2026-09-10.* That is not the criterion the resolutions below
+apply. Applied as written, it would make rows 2 and 4 class B as well.
+Consul's root module holds seven `main` packages and cli's holds four, and
+none of them is build-constrained. The criterion applied, in the owner's
+resolutions of rows 2 and 4, is:
+
+- **the class is decided by the executables the repository ships.** One clear
+  primary executable is A; several are B, following §14.3's own wording of
+  both rows;
+- **`main` packages that are build tooling, code generators, test helpers or
+  internal tools do not make a repository B;**
+- **once a repository is B, its target list is every buildable `main` package
+  of the analysed module** (§14.3 B), shipped or not. That is why row 3
+  registers `adapter-usage` and `migrate` while row 4 registers no tooling.
+
+§14.3 does not spell this criterion out. It is recorded here as the reading
+the pilot is registered under, so that it can be disputed before measurement
+rather than after. The documentation establishing what each repository ships
+is part of the selection evidence still outstanding. §14.5's
+`aggregate / target` statistic is computed over the target set this criterion
+produces.
 
 Per §14.3, class D is analysed *"with ownership configuration active"*, which
 row 1 requires; see [Ownership configuration](#ownership-configuration).
@@ -61,10 +92,14 @@ reproducible, not the bytes.
 scripts/clone-pilot.sh DIR
 ```
 
-clones each at depth 1, fetched by SHA, into `DIR/<name>`, and fails unless
-`HEAD` is exactly the registered commit afterwards. Its table must match this
-one. The SHAs and URLs above were read from the owner's clones with
-`git rev-parse HEAD` and `git remote get-url origin`.
+- **What it does:** clones each repository at depth 1, fetched by SHA, into
+  `DIR/<name>`, and fails unless `HEAD` is exactly the registered commit
+  afterwards. Its table must match this one; nothing enforces that.
+- **Provenance of this table:** the SHAs and URLs were read from the owner's
+  clones with `git rev-parse HEAD` and `git remote get-url origin`.
+- **Not yet exercised:** those clones were made by the owner, not by this
+  script. The script was exercised only against a local repository; fetching
+  a SHA from GitHub through it has not been run.
 
 ## Shape verification
 
@@ -78,8 +113,8 @@ Per repository, record:
    decides module mode under §9.3 — a vendored repository is analysed with
    `-mod=vendor`, not `-mod=readonly` — and it is part of the effective
    context recorded in every §14.4 observation.
-2. **Buildable `main` package count**, with paths. Decides class A vs B for
-   rows 2, 3 and 4, and the target list that follows from it.
+2. **Buildable `main` package count**, with paths. Decides the target list
+   of a class-B repository; see [How A and B were decided](#how-a-and-b-were-decided).
 3. **Module layout.** Number of `go.mod` files, their paths, and every
    `replace` directive pointing inside the repository. For row 1 this is what
    makes the staging modules `local` rather than first-party; for row 5 it
@@ -111,7 +146,7 @@ grep -rh '=> \./' --include=go.mod | wc -l
 grep -rl '^package main' --include='*.go' | grep -v /vendor/ | xargs -n1 dirname | sort -u | wc -l
 ```
 
-| Repository | SHA | `vendor/modules.txt` | `go.work` | `go.mod` files | in-repo `replace` | dirs declaring `package main` |
+| Repository | SHA | `vendor/modules.txt` | `go.work` | `go.mod` files | `=> ./` replace lines | dirs declaring `package main` |
 |---|---|---|---|---|---|---|
 | kubernetes | `8a1ebaa4eb27b6ba1cbfab00fd927cd7ea230606` | yes | yes | 39 | 33 | 102 |
 | consul | `c115f1d08666ccd319ffda35f28adea5e162b7ab` | no | no | 15 | 6 | 14 |
@@ -119,15 +154,22 @@ grep -rl '^package main' --include='*.go' | grep -v /vendor/ | xargs -n1 dirname
 | cli | `cebba8ca6c71e85a6bbac445de411690802298ac` | no | no | 2 | 0 | 4 |
 | grpc-go | `d2c52f09240164947994c73e544b697a878cee3c` | no | no | 10 | 0 | 93 |
 
-**The last column is not §14.3's "buildable" count.** It is a count of
-directories containing a file whose line begins `package main`, by the grep
-above. Buildability needs `go list` under the effective context and a primed
-module cache, neither of which a shape check may use. For rows 2–4 the class
-question is only "more than one?", which the grep answers. Two known
-imprecisions of that grep:
+**The replace column is not a count of in-repo replaces.** It counts lines
+matching `=> ./` in any `go.mod`. That misses the `=> ../` form a nested
+module uses to point at its parent, so it undercounts. The claim that rows
+3–5 have no filesystem replace rests on a separate grep of the root `go.mod`
+only, below.
+
+**The last column is not §14.3's "buildable" count.** It counts directories
+holding a file with a line that begins `package main`, by the grep above.
+Buildability needs `go list` under the effective context and a primed module
+cache, neither of which a shape check may use. ~~For rows 2–4 the class
+question is only "more than one?", which the grep answers.~~ *Corrected:*
+under [the criterion applied](#how-a-and-b-were-decided), the grep informs
+row 3's target list, not the class. Two known imprecisions of that grep:
 
 - `^package main` also matches `package maint`. Consul's `command/maint`
-  declares `package maint` (`grep -h '^package' command/maint/*.go`); with
+  declares `package maint` (`grep -h '^package' command/maint/*.go`). With
   `grep -rlE '^package main([[:space:]]|$)'` Consul has **13** directories, not
   14. The same stricter grep leaves the other four counts unchanged.
 - a directory is counted whatever its build constraints; row 3's
@@ -138,37 +180,57 @@ The following were established during this update by reading the same clones
 
 - **Module membership of every `main` directory**, by assigning each to its
   nearest enclosing `go.mod` from the `find` above;
-- **build constraints** on every file declaring `package main` in row 3's
-  root module and row 4, by `grep -n '^//go:build'`;
+- **build constraints** on every non-test file declaring `package main` in
+  the root modules of rows 2, 3 and 4, by `grep '^//go:build'`;
 - **`go` and `toolchain` directives** of each root `go.mod` and `go.work`, by
   `grep -E '^(go|toolchain) '`;
 - **filesystem `replace` directives** in each root `go.mod`, by
-  `grep -nE '=>[[:space:]]*(\.|/)'`: Kubernetes 33 (lines 225–257), Consul 5
-  (lines 6–10), Prometheus, cli and grpc-go none. The owner's Consul figure of
-  6 includes a sixth in the separate module
-  `internal/tools/proto-gen-rpc-glue/e2e`.
+  `grep -nE '=>[[:space:]]*(\.|/)'`:
+  - Kubernetes: 33 (lines 225–257);
+  - Consul: 5 (lines 6–10). The owner's figure of 6 includes a sixth in the
+    separate module `internal/tools/proto-gen-rpc-glue/e2e`;
+  - Prometheus, cli and grpc-go: none.
 
 ### Class resolutions
 
-Each checked against the §14.3 table.
+Each checked against the §14.3 table and against
+[the criterion applied](#how-a-and-b-were-decided).
 
 #### Row 1 — Kubernetes, D
 
-Confirmed. 39 `go.mod` files, a root `go.mod` (`module k8s.io/kubernetes`),
-and a `go.work` whose `use` list is `.` plus 33 staging modules under
+Confirmed. The root `go.mod` declares `module k8s.io/kubernetes`. The
+`go.work`'s `use` list is `.` plus 33 staging modules under
 `staging/src/k8s.io/`. That list is identical to the 33 in-repo `replace`
-targets of the root `go.mod` (the two lists extracted and compared with
-`diff`). Targets unchanged; ownership configuration active, as D requires.
+targets of the root `go.mod`; the two lists were extracted and compared with
+`diff`.
+
+The 39 `go.mod` files reconcile as:
+
+- the root;
+- the 33 staging modules;
+- `hack/tools`, `hack/tools/golangci-lint` and `hack/tools/instrumentation`;
+- two nested modules that are neither `use`d nor replaced:
+  `staging/src/k8s.io/code-generator/examples` and
+  `staging/src/k8s.io/kms/internal/plugins/_mock`.
+
+Targets unchanged; ownership configuration active, as D requires.
 
 #### Row 2 — Consul, A
 
-Confirmed. Of the 13 `main` directories, the root package `.` is the `consul`
-binary; the other twelve are protoc plugins (`internal/resource/protoc-gen-*`,
-`internal/tools/protoc-gen-*`, `internal/tools/proto-gen-rpc-glue`), test
-helpers (`test/integration/...`), and internal tools (`connect/certgen`,
-`tools/internal-grpc-proxy`). §14.3 A is *"one clear primary executable"*, and
-Consul ships one. Target `consul`, spelled as the pattern `.` from the
-repository root.
+Confirmed.
+
+- **What it ships:** the root package `.` is the `consul` binary.
+- **The other `main` directories:** twelve of the 13 are protoc plugins
+  (`internal/resource/protoc-gen-*`, `internal/tools/protoc-gen-*`,
+  `internal/tools/proto-gen-rpc-glue`), test helpers (`test/integration/...`)
+  and internal tools (`connect/certgen`, `tools/internal-grpc-proxy`).
+- **Root-module mains:** seven of the 13, none build-constrained. They are
+  `.`, `connect/certgen`, `internal/resource/protoc-gen-{deepcopy,json-shim,resource-types}`,
+  `internal/tools/protoc-gen-grpc-clone` and `tools/internal-grpc-proxy`.
+
+§14.3 A is *"one clear primary executable"*, and Consul ships one; the other
+six root-module mains are tooling, which does not make it B. Target `.`, from
+the repository root.
 
 #### Row 3 — Prometheus, B
 
@@ -200,27 +262,48 @@ util/fuzzing/corpus_gen                         excluded — see below
 belongs to the root module; only `documentation/examples/remote_storage/`
 carries its own.
 
-**`util/fuzzing/corpus_gen` is excluded as not buildable under the pilot's
-effective context.** Its only file, `main.go`, carries `//go:build fuzzing`
-at line 14, so under the empty tag set every §14.4 observation records it
-builds nothing. **This is inferred from reading the file, not measured.** It
-is confirmed with `go list` at collection time, once the module cache is
-primed and before any target is analysed. If it proves buildable under
-`tags=[]`, adding it is a pre-registration amendment made before measuring,
-and is recorded here as one — not a change made after.
+**`util/fuzzing/corpus_gen` is excluded as not buildable under an empty tag
+set.** Its only file, `main.go`, carries `//go:build fuzzing` at line 14.
+Under `tags=[]` it therefore builds nothing. **This is inferred from reading
+the file, not measured.** It is confirmed with `go list` at collection time,
+once the module cache is primed and before any target is analysed. If it
+proves buildable under `tags=[]`, adding it is a pre-registration amendment
+made before measuring, and is recorded here as one — not a change made after.
+None of the four registered packages carries a build constraint on a non-test
+file.
 
-`cmd/prometheus` and `cmd/promtool` are designated primary, which is where
-the project's documentation designates them. The specific document is part
-of the outstanding selection evidence above.
+**Why B and not D.** Row 3 has a `go.work`, and §14.3's D row reads
+*"monorepo / workspace"*. The owner resolved row 3 as B with the `go.work`
+already in the shape table. The reason recorded here is the author's. The
+four other workspace members are:
+
+- a compliance suite (`compliance`);
+- remote-storage examples (`documentation/examples/remote_storage`);
+- internal tools (`internal/tools`);
+- UI build tooling (`web/ui/mantine-ui/src/promql/tools`).
+
+No application component lies outside the root module, and every registered
+target lies in it. Row 3's workspace members are handled under
+[Ownership configuration](#rows-35-no-configuration-registered).
+
+`./cmd/prometheus` and `./cmd/promtool` are designated primary, which is
+where the project's documentation designates them. The specific document is
+part of the outstanding selection evidence.
 
 #### Row 4 — cli, A
 
-Confirmed. Both `go.mod` files were checked; the second,
-`.github/codeql/tests/unsanitized-response-to-terminal/go.mod`, holds no
-`main` package. All four `main` directories are in the root module:
-`cmd/gh`, `cmd/gen-docs`, `script` (`script/build.go`) and
-`script/api-host-gateway/gateway`, none build-constrained. `gen-docs` and the
-two `script/` entries are build tooling. Target `cmd/gh`.
+Confirmed.
+
+- **Modules:** both `go.mod` files were checked. The second,
+  `.github/codeql/tests/unsanitized-response-to-terminal/go.mod`, holds no
+  `main` package.
+- **Main packages:** all four `main` directories are in the root module:
+  `cmd/gh`, `cmd/gen-docs`, `script` (`script/build.go`) and
+  `script/api-host-gateway/gateway`, none build-constrained.
+- **Why A:** `gen-docs` and the two `script/` entries are build tooling,
+  which does not make the repository B.
+
+Target `./cmd/gh`.
 
 #### Row 5 — grpc-go, C
 
@@ -229,10 +312,18 @@ Confirmed. The nine non-root `go.mod` files are `cmd/protoc-gen-go-grpc`,
 `security/advancedtls`, `security/advancedtls/examples`, `stats/opencensus`
 and `test/tools`. `./...` does not descend into a directory holding its own
 `go.mod` — the Go command's pattern rule, not measured here — so `./...` from
-the root spans the root module only, which is what C asks for. The root module
-still contains `main` packages (`benchmark/*`, `profiling/cmd`,
-`interop/client`, `interop/server`, `interop/alts/*`, `interop/stress/*` and
-others); they are part of the `library_aggregate` as §14.3 C defines it.
+the root spans the root module only, which is what C asks for.
+
+The root module still holds 16 `main` directories, by nearest enclosing
+`go.mod`:
+
+- `benchmark/{benchmain,benchresult,client,server,worker}`;
+- `interop/{client,server,http2,fake_grpclb,grpclb_fallback,xds_federation}`;
+- `interop/alts/{client,server}`;
+- `interop/stress/{client,metrics_client}`;
+- `profiling/cmd`.
+
+They are part of the `library_aggregate` as §14.3 C defines it.
 
 ### Corrections to the shape brief
 
@@ -263,7 +354,7 @@ packages reached only through a `local` module have no direct root (§4.8).
 ### Row 1 — Kubernetes: staging modules asserted first-party
 
 **Owner decision, 2026-09-10.** The 33 staging modules reach the build as
-workspace members and through the 33 in-repo `replace` directives. Without an
+`go.work` members and through the 33 in-repo `replace` directives. Without an
 assertion they classify `local` (§4.3.1, §4.4) — the case §4.7 describes, and
 the `k8s.io/api -> first_party` assertion is the example §14.4 gives. This is
 the pre-registered configuration, in full:
@@ -310,27 +401,34 @@ the pre-registered configuration, in full:
 }
 ```
 
-- The list was generated from lines 225–257 of the root `go.mod` at the
-  pinned commit, not typed.
-- Exact module paths, deliberately. `k8s.io/*` would also claim versioned
-  external modules such as `k8s.io/klog` and `k8s.io/utils`, and would remove
-  them from the external surface. That is the §4.1 defect, and §4.6's
-  quantification would show it only after the fact.
-- The file is placed at `DIR/kubernetes/.depmag.json` before the run. There
-  it is the analysis-root candidate (workspace active) and the root of
-  `k8s.io/kubernetes`, the module owning every target's matched packages. The
-  two resolve to one file (§4.6). The clone holds no `.depmag.json` at the
-  pinned commit (`ls -a`).
-- sha256 of the block's bytes with a single trailing newline:
-  `cf00f2117ed17e4754695f75ca7b456d61b0d0bbfd57a0c520db79fa7cb20cfa`, computed
-  with `shasum -a 256` on the generated file. Every row-1 observation's
-  recorded configuration digest must equal it. Those bytes are not in the
-  upstream repository, so this block is the archive §14.4 requires for them.
+- **Provenance.** The list was generated from lines 225–257 of the root
+  `go.mod` at the pinned commit, not typed.
+- **Exact module paths, deliberately.** `k8s.io/*` would also claim versioned
+  external modules the build requires, such as `k8s.io/klog/v2` (`go.mod:104`)
+  and `k8s.io/utils` (`go.mod:119`). It would remove them from the external
+  surface — the §4.1 defect, which §4.6's quantification would show only after
+  the fact.
+- **Placement.** The file is placed at `DIR/kubernetes/.depmag.json` before
+  the run. With a workspace active, it is both the analysis-root candidate and
+  the root of `k8s.io/kubernetes`, the module owning every target's matched
+  packages. The two resolve to one file (§4.6). The clone holds no
+  `.depmag.json` at the pinned commit (`ls -a`).
+- **Digest.** sha256 of the block's bytes with a single trailing newline:
+  `cf00f2117ed17e4754695f75ca7b456d61b0d0bbfd57a0c520db79fa7cb20cfa`,
+  computed with `shasum -a 256` on the generated file. Every row-1
+  observation's recorded configuration digest must equal it.
+- **Archive.** §14.4's archive clause is written for a configuration outside
+  the analysis root, which this is not. Its reason still applies: an
+  assertion nobody else can reproduce is inadmissible, and these bytes are
+  not in the upstream repository. This block is therefore their archive.
+- **What row 1 does not test.** Because every sibling is asserted, row 1
+  does not test §4.3.1's classification rule — see
+  [Recorded gaps](#recorded-gaps-and-constraints).
 
 ### Row 2 — Consul: undecided, and blocking row 2
 
 The root `go.mod` replaces five in-repo modules (lines 6–10) that it also
-requires (lines 51–55):
+requires at versions (lines 51–55):
 
 ```text
 github.com/hashicorp/consul/api             => ./api
@@ -340,9 +438,11 @@ github.com/hashicorp/consul/sdk             => ./sdk
 github.com/hashicorp/consul/troubleshoot    => ./troubleshoot
 ```
 
-Without an assertion these classify `local`, by the same mechanism as row 1.
-Whether to assert them has not been decided. This file records it as
-undecided rather than defaulting. **Row 2 is not collected until it is.**
+Without an assertion these classify `local` by §4.3's rule that a
+filesystem `replace` outranks a version. No workspace is involved, but the
+effect on the direct-root denominator is row 1's. Whether to assert them has
+not been decided. This file records it as undecided rather than defaulting.
+**Row 2 is not collected until it is.**
 
 ### Rows 3–5: no configuration registered
 
@@ -351,14 +451,19 @@ No configuration is registered for rows 3, 4 and 5. None of their root
 `go.work`, so no `local` module is expected there. That is an inference from
 §4.3, not a measurement.
 
-Row 3's `go.work` also `use`s four other modules: `compliance`,
-`documentation/examples/remote_storage`, `internal/tools` and
-`web/ui/mantine-ui/src/promql/tools`. Each would classify `local` if a
+Row 3's `go.work` also `use`s four other modules (listed under
+[row 3](#row-3--prometheus-b)), and each would classify `local` if a
 registered target reached it. Whether one does is an analysis result, and
-this file does not claim it. If a row-3 observation reports
-`ownership_complete == false`, that is recorded as a finding. Any
-configuration added in response is a post-measurement change and is reported
-as one.
+this file does not claim it.
+
+**The trigger is any `local` module in a row-3 observation** — the §4.4
+bucket non-empty — not `ownership_complete == false`. The two differ, and the
+first does not imply the second. A reached member can sit beside a direct
+root that also reaches the same external packages. Attribution is then
+complete while `S_X^local` is non-empty (§4.8), and §14.1 still has a
+retention via a local module to separate out. Such a `local` module is
+recorded as a finding, and any configuration added in response is a
+post-measurement change reported as one.
 
 ## Recorded gaps and constraints
 
@@ -367,31 +472,51 @@ stays **fixture-only** and is not exercised by the pilot.~~
 
 *Corrected 2026-09-10: the claim was false.* Kubernetes and Prometheus both
 carry a `go.work` at the pinned commits (`test -f go.work`, owner's shape
-check), and in both the repository root is itself a `use`d module. Running
-from either root therefore runs with a workspace active. The consequence:
-**§4.3.1's workspace handling now gets real-repository evidence.** That
-covers its rule that first-party is the set of modules owning the matched
-packages, never workspace membership, and its `local`-sibling case. Row 1's 33
-staging modules are exactly such siblings, asserted first-party above.
+check), and in both the repository root is itself a `use`d module. Run from
+either root, with `GOWORK` unset and no `go.work` above `DIR`, the analysis
+has a workspace active; see pre-run fact 5.
 
-What stays fixture-only is the geometry neither repository has. That is a pure
-workspace root, and a single target spanning more than one workspace module:
-every registered target lies in one module.
+The consequence, stated narrowly. **The pilot exercises workspace-active
+collection on real repositories:**
+
+- an analysis root at a `go.work` directory;
+- `vendorPresent`'s workspace branch in row 1;
+- configuration discovery collapsing the workspace and module candidates to
+  one file.
+
+**It does not exercise §4.3.1's classification rule in a way that could
+fail.** Row 1 asserts every sibling first-party. An admitted assertion sets
+`decided_by: assertion` whatever the default class was
+(`internal/ownership/classify.go:230–237`). `excluded_by_rule` is zero for a
+module whose default is `local` or first-party alike (§4.6). So a
+`Main`-anchored classifier — the one §4.3.1 forbids — would produce the same
+row-1 records.
+
+**Still fixture-only:**
+
+- the `local`-sibling case, unless a row-3 target reaches a workspace member;
+- a pure workspace root;
+- a single target spanning more than one workspace module;
+- the workspace half of ADR-0003's rule 1, the rejection of `work`.
+
+If the confirmatory corpus is meant to cover those, that is a selection
+constraint on the twenty.
 
 This also means defect **D2** — the tool cannot run from a pure workspace
-root, `go mod edit -json` requiring a `go.mod` — does not block the pilot. The
-original reason given — *no workspace repository* — is void. The conclusion
-holds for a different one: D2 needs a *pure* workspace root, and both workspace
-repositories have a root `go.mod`, read from the clones. D2 would still block
-any pure-workspace repository added later.
+root, `go mod edit -json` requiring a `go.mod` — does not block the pilot.
+The original reason given, that the set had *no workspace repository*, is
+void. The conclusion holds for a different reason. D2 needs a *pure*
+workspace root, and both workspace repositories have a root `go.mod`, read
+from the clones. D2 would still block any pure-workspace repository added
+later.
 
 **Offline execution needs a primed module cache.** §9.2 puts the default path
 under `GOPROXY=off`, `GONOPROXY=none`, `GOSUMDB=off`, `GOTOOLCHAIN=local`, and
 a missing module then fails with a diagnostic rather than downloading. For any
-repository that does not vendor, the cache must be primed. That is a network
-step performed **before** the measured run and outside it, and the priming
-must be recorded, because a run that silently downloaded would violate the
-offline contract the observation claims to have been made under. A vendored
+repository that does not vendor, the cache must be primed: a network step
+performed **before** the measured run and outside it. The priming must be
+recorded, because a run that silently downloaded would violate the offline
+contract the observation claims to have been made under. A vendored
 repository needs no priming. Four of the five do not vendor — see
 [Pre-run facts to establish](#pre-run-facts-to-establish).
 
@@ -415,16 +540,23 @@ is itself a finding.
 
 Each is settled before the measured run, not inferred from it.
 
-1. **Kubernetes vendors *and* has a `go.work`. Open.** Under an active
-   workspace, `vendorPresent` (`internal/collect/collect.go:716`) reports
-   vendor mode only when `vendor/modules.txt` begins with the `## workspace`
-   marker that `go work vendor` writes. If Kubernetes' tree is an ordinary
-   module vendor tree, the tool analyses it with `-mod=readonly`. It then
-   needs a primed module cache despite `vendor/` existing. Which one it is has
-   not been checked. From the Kubernetes root, this settles it:
+1. **Kubernetes vendors *and* has a `go.work`. Open.** With a workspace
+   active, `vendorPresent` (`internal/collect/collect.go:716`) reports vendor
+   mode only when `vendor/modules.txt` begins with the `## workspace` marker
+   that `go work vendor` writes. With `GOWORK=off` it reports vendor mode
+   whenever the file exists.
+   - **If the tree carries the marker:** vendor mode.
+   - **If it is an ordinary module vendor tree:** under an active workspace,
+     the tool selects `-mod=readonly` and needs a primed module cache despite
+     `vendor/` existing. §9.3 warns that readonly in a vendored repository
+     analyses a different graph from the one the project builds.
+
+   Which graph the pilot records for row 1 is therefore part of the context
+   decision in fact 5. Which tree Kubernetes has has not been checked. From
+   the Kubernetes root, this settles it:
 
    ```sh
-   head -n 1 vendor/modules.txt    # "## workspace" → vendor mode; anything else → readonly, prime the cache
+   head -n 1 vendor/modules.txt    # "## workspace" or not
    ```
 
 2. **Four repositories need their module caches primed.** Consul, Prometheus,
@@ -437,33 +569,55 @@ Each is settled before the measured run, not inferred from it.
 
    | Repository | Declares | Where |
    |---|---|---|
-   | Kubernetes | `go 1.27.0` | `go.mod` and `go.work` |
+   | Kubernetes | `go 1.27.0` | `go.mod`, `go.work` |
    | Consul | `go 1.26.7` | `go.mod` |
-   | Prometheus | `go 1.26.0` | |
-   | cli | `go 1.26.0`, `toolchain go1.26.8` | |
-   | grpc-go | `go 1.25.0` | |
+   | Prometheus | `go 1.26.0` | `go.mod`, `go.work` |
+   | cli | `go 1.26.0`, `toolchain go1.26.8` | `go.mod` |
+   | grpc-go | `go 1.25.0` | `go.mod` |
 
    `go version` on the machine that recorded this file reports `go1.26.3`.
-   Under `GOTOOLCHAIN=local`, rows 1 and 2 cannot load unless a Go at least
-   that new is installed first. That is another pre-run network step to
-   record. Every observation's `effective_context.toolchain` states which Go
-   ran it.
+   Under `GOTOOLCHAIN=local` the Go command refuses a module whose `go` line
+   exceeds the running toolchain. That is the documented toolchain rule, not
+   measured here, so rows 1 and 2 are expected not to load until a Go at
+   least that new is installed first — another pre-run network step to
+   record. cli's `toolchain` line only names a preferred toolchain, which
+   `GOTOOLCHAIN=local` does not act on (inference), so cli is not expected to
+   be blocked. Every observation's `effective_context.toolchain` states which
+   Go ran it.
 4. **`util/fuzzing/corpus_gen` under `tags=[]`** — confirm with `go list`
    that it is not buildable, per [row 3](#row-3--prometheus-b).
+5. **The effective build context is not registered. Undecided.** §2.2 makes
+   GOOS, GOARCH, CGO_ENABLED, build tags, test mode, module mode and workspace
+   mode part of what a result is. §14.4 records them. Only `tags=[]` is fixed
+   above.
+   - **Defaults:** unregistered, GOOS and GOARCH default to the host's
+     (`go env`). The host that recorded this file is darwin/arm64. The
+     Kubernetes clone carries linux-only files under `pkg/kubelet`
+     (`*_linux.go`), so the row-1 graph depends on this choice. That is an
+     inference from file names, not measured.
+   - **What to register:** GOOS, GOARCH, CGO_ENABLED and test mode, for all
+     five rows alike, so that the observations are comparable (§2.2.2).
+   - **Workspace setting:** for rows 1 and 3, whether `GOWORK` is unset or
+     `off`, and that no `go.work` sits above `DIR`. For row 1 this also
+     decides fact 1.
 
 ## Before collection
 
 *Replaces the section "Blocked on", removed 2026-09-10.* That section said
 the pilot could not run until ADR-0003 was implemented, not merely accepted.
-ADR-0003 was implemented at `fe0e850` ("Implement the matched-package seed
-and the anchored-target rules", dated 2026-09-04), with its review findings
-closed at `fc3909f`. Both are ancestors of this branch
-(`git merge-base --is-ancestor`), and `matched_packages` is produced by
-`internal/collect/collect.go`.
+
+- **Implemented at:** `fe0e850` ("Implement the matched-package seed and the
+  anchored-target rules", dated 2026-09-04). Its review findings were closed
+  at `fc3909f`.
+- **Checked by:** both commits are ancestors of this branch
+  (`git merge-base --is-ancestor`).
+- **In the code:** `matched_packages` is produced by
+  `internal/collect/collect.go`.
 
 What now stands between this file and collection:
 
 - **this update** landing on `main`;
+- **the effective build context**, registered per pre-run fact 5;
 - **cache priming and toolchain installation**, per pre-run facts 1–3;
 - **Consul's ownership configuration**, undecided; it blocks row 2 only;
 - **the named selection evidence** per target, which §14.3 requires to be
