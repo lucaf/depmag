@@ -162,8 +162,28 @@ the caches were complete. What could be read afterwards:
   is an inference from file times, which do not show what command wrote
   them.
 
-The recording half of this registered precondition is therefore unmet, and
-left to the owner.
+**Settled by the owner, 2026-09-10: the offline claim is verified, and the
+priming invocation was not recorded.** The claim the precondition protects
+is that the measured run was offline. That rests on two measurements:
+
+- The `GOPROXY=off` check above resolved every registered target of the
+  four rows.
+- No `.zip` or `.mod` file under the module cache's `cache/download` is
+  newer than 16:11:56 on 2026-09-10, several hours before collection
+  (`find -newermt '2026-09-10 16:11:56'`). The collection's raw output
+  was written between 22:09:46 and 22:18:32 by file time. The only
+  later files are 12 `.info` files, each named for a main module's
+  pseudo-version. Five are the pilot repositories at their pinned commits;
+  four of those five were written between 22:07:58 and 22:14:23. Seven are
+  `depmag`'s own. No `.zip` accompanies any of them, per the
+  `find` above. That they are local version stamps rather than downloads
+  is an inference from their names.
+
+What was not recorded is the priming invocation itself: its command, its
+time and the proxy it used. The archive times and the proxy setting above
+are what could be read afterwards, and no command is reconstructed from
+them. The pilot is a development set that §14.2 says is not cited as
+evidence.
 
 ### 4. No `.depmag.json` present
 
@@ -432,8 +452,14 @@ roots it is *also reachable through*. Neither is the package membership of
 command that reports direct-root owners is `who` (§6.4), which this build
 does not provide. The `still_reachable_through` column is recorded as what
 `impact` prints under §3.3, not as an owner set. §14.4 and the registration
-(`PILOT-REGISTRATION.md:1416–1417`) both require owner sets, so this is an
-open gap. The owner decides whether the pilot accepts it or waits for `who`.
+(`PILOT-REGISTRATION.md:1416–1417`) both require owner sets. *Settled by
+the owner, 2026-09-10:* the gap is recorded and nothing is substituted.
+The consequence: §14.4's per-observation record cannot be fully satisfied
+until §13.1 steps 11–13 build `who`. Those steps are reverse ownership
+with subject auto-detection, removal-condition reporting, and shared-owner
+ownership sets (`spec/depmag_spec.md:2542–2544`). That is a gate on the
+confirmatory corpus; see
+[Coverage gaps and gates](#coverage-gaps-and-gates-on-the-confirmatory-corpus).
 
 **§14.5 `aggregate / target`: not computed; the package-level aggregate is
 UNOBTAINABLE WITH THIS BUILD.** The
@@ -467,8 +493,12 @@ quantities:
   aggregate run would report is an inference: it assumes an aggregate's
   first-party closure and reachability are the unions of the per-target
   ones. This record does not report module- or root-level ratios as §14.5's
-  statistic. Whether a partial, derived §14.5 is acceptable is left to the
-  owner.
+  statistic. *Settled by the owner, 2026-09-10:* §14.5 stays uncomputed,
+  and no partial, derived figure is reported.
+
+The refusal above is a product defect, filed as **D17** in `DEFECTS.md` and
+not fixed here. §2.1 and §4.3.1 define multi-pattern targets, and ADR-0003
+requires a multi-pattern fixture. §14.5 is blocked on it.
 
 A single pattern such as `./...` would name a different target set from the
 registered one, so it is not substituted.
@@ -522,8 +552,14 @@ passed with `--config`. Every row-1 and row-2 run printed
   Whether a discovered file would have produced identical output was not
   measured. That it would, the bytes being identical, is an inference.
 
-This deviation is recorded, not resolved. Whether it is acceptable for the
-pilot is the owner's decision.
+**Accepted by the owner, 2026-09-10.** The instruction to pass `--config`
+was the owner's, because a candidate cannot write into the clones. §14.4
+admits an archived, digest-verified configuration from outside the
+analysis root. The bytes and digests match the registration, so the figures
+are unaffected. That discovery went unexercised is not a caveat on these
+figures. It is recorded as a coverage gap, and as a requirement on the
+confirmatory corpus, under
+[Coverage gaps and gates](#coverage-gaps-and-gates-on-the-confirmatory-corpus).
 
 ### Wall time and run counts
 
@@ -641,6 +677,38 @@ All five repositories are pre-registered development-set carry-overs
 (registration, "Before collection", 2026-09-10 owner decision), not excluded
 from the future confirmatory corpus. This pilot's status line applies:
 **development set, not cited as evidence** (§14.2).
+
+## Coverage gaps and gates on the confirmatory corpus
+
+The owner settled these on 2026-09-10, after the figures above were
+collected. None of them changes a figure. Each says what the pilot did not
+exercise or could not measure, and what the confirmatory corpus therefore
+needs.
+
+1. **Configuration discovery was never exercised on a real repository.**
+   Both configured rows passed `--config`, and every run printed
+   `reached as: explicit`. The pilot therefore exercises neither ADR-0001's
+   configuration discovery nor the collapse of row 1's workspace and module
+   candidates to one file that the registration expected to exercise
+   (`PILOT-REGISTRATION.md:933–937`). **Requirement on the confirmatory
+   corpus:** at least one observation whose configuration lies in its
+   analysis root and is found by discovery, and at least one with a
+   workspace active.
+2. **Owner sets: gated on `who`.** §14.4's per-observation record cannot be
+   fully satisfied until §13.1 steps 11–13 build `who`
+   ([Per-direct-root records](#per-direct-root-records)). **Gate on the
+   confirmatory corpus:** those steps are built first, or the corpus is
+   declared to omit owner sets before it is registered.
+3. **§14.5 `aggregate / target`: blocked on D17.** The CLI refuses a
+   multi-pattern target, so no repository-aggregate surface can be
+   produced. **Gate on the confirmatory corpus** for every multi-target
+   repository: D17 is fixed first, or §14.5 is declared out of scope before
+   registration.
+4. **The per-repository rate of a multi-target repository is undefined.**
+   §14.2 does not say how targets combine. The four readings under
+   [Statistic](#statistic-142) all stay in one band here. **Recorded and
+   unanswered:** the confirmatory registration has to fix one reading before
+   collection.
 
 ---
 

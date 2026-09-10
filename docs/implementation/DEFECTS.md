@@ -1044,6 +1044,64 @@ established by measurement rather than taken from this entry. That
 measurement, a regression test that fails on it, and the fix belong to a
 separate change.
 
+### D17 — The CLI accepts one target pattern; §2.1, §4.3.1 and ADR-0003 define multi-pattern targets
+
+The command table fixes each command's positional arguments
+(`cmd/depmag/main.go:43–49`). `surface` takes `TARGET`; `impact` and `who`
+take `TARGET` and one subject. The arity check refuses any other count
+(`:125–130`). A target made of more than one pattern therefore cannot be
+given to any command.
+
+The specification and an Accepted ADR define such targets:
+
+- §2.1 applies the reserved-name rejection *"when a rejected spelling
+  appears anywhere in the argument list, not only as the sole pattern"*
+  (`spec/depmag_spec.md:115–117`);
+- §4.3.1 spells the whole-workspace case from a member directory as
+  `./... ../sibling/...` (`:729–730`), and states a per-pattern rule for
+  *"a multi-pattern target"* (`:735–737`);
+- ADR-0003 (Accepted) requires a multi-pattern fixture: *"two patterns into
+  different modules; union, deduplicated, ordered"*
+  (`docs/decisions/ADR-0003-matched-packages.md:1052–1053`).
+
+The collection layer accepts several patterns. `collect.Options.Patterns`
+is a slice, and tests pass `./...` with `../sib/...`
+(`internal/collect/firstparty_test.go:433`, `workoutside_test.go:29`).
+Only the CLI refuses. The comment at `main.go:152–154` reads §6.1's
+grammar, `depmag surface TARGET`, as a single pattern. That reading is what
+this entry disputes, and the fix has to settle it.
+
+**Measured.** Run from the prometheus clone at the pilot's pinned commit,
+under the pilot's registered context, with the binary built from `d57c2bb`:
+
+```text
+$ depmag surface --goos=linux --goarch=amd64 --cgo=0 --tests=exclude \
+    ./cmd/prometheus ./cmd/promtool \
+    ./documentation/examples/custom-sd/adapter-usage \
+    ./promql/promqltest/cmd/migrate
+depmag: surface takes exactly 1 argument(s), TARGET; got 4
+exit 2
+```
+
+The run is recorded in `PILOT-OBSERVATIONS.md`, under §14.5. The author of
+that record ran it. Two reviewers of the record report reproducing it, and
+their runs are not in the repository.
+
+**Consequence.** No multi-pattern target can be analysed. That covers the
+whole-workspace spelling §4.3.1 gives, and the repository-aggregate surface
+that §14.5's `aggregate / target` needs for a multi-target repository. The
+pilot could not compute §14.5 for its rows 1 and 3.
+
+**What the fix has to decide.** For `impact` and `who` the last positional
+argument is a subject, not a pattern. Accepting several patterns therefore
+means deciding how the patterns and the subject are told apart.
+`cmd/depmag/main_test.go:229–237` pins today's arity refusal for `who`.
+Neither is decided here.
+
+**Filed, not fixed.** A product defect, found by the pilot. The grammar
+decision, a regression test that fails on it, and the fix belong to a
+separate change.
+
 ## Fixed
 
 ### D3 — Symlinked analysis roots were compared inconsistently
