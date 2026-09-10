@@ -557,13 +557,49 @@ At `cebba8ca6c71e85a6bbac445de411690802298ac`.
     `bin/gh` (`Makefile:16`), builds `script/build` first. That `make` with
     no target builds `bin/gh` is make's default-goal rule, not run.
     `go.yml:35` also runs `go build -v ./cmd/gh`.
-  - **The search behind this.** It is from
-    `grep -rn -E '\bgo (build|run|install)\b|(^|[^a-z-])make( |$)'` over
-    `.github/workflows`, `Makefile`, `script` and `.goreleaser.yml`. Its
-    other hits are `make licenses-check` (`lint.yml:57`), third-party
-    `govulncheck` runs (`lint.yml:78`, `govulncheck.yml:26`), and prose in
-    `.github/workflows/scripts/spam-detection/eval-prompts.yml`.
-    `script/api-host-gateway/gateway` appears in none of the hits.
+  - **The search behind this.** *Corrected 2026-09-10:* the previous text
+    listed only some of this command's hits, and said the gateway appeared
+    in none; `test.sh:86–87` below contradicts that. Run from the cli root:
+
+    ```sh
+    grep -rn -E '\bgo (build|run|install)\b|(^|[^a-z-])make( |$)' \
+      .github/workflows Makefile script .goreleaser.yml
+    ```
+
+    Its output was saved in full: 52 lines. Every line is assigned below.
+    - **Release path, run by goreleaser (4 lines).** `.goreleaser.yml:13`
+      (`make manpages`) and `:15` (`make completions`), both `before`
+      hooks. `script/licenses:17` installs the third-party `go-licenses`,
+      reached through each build's `pre` hook `bash ./script/licenses`
+      (`.goreleaser.yml:24`, `:41`, `:53`). `script/gen-winres.ps1:62`
+      installs the third-party `goversioninfo`, reached through the `before`
+      hook at `.goreleaser.yml:17`, which runs `pwsh .\script\gen-winres.ps1`
+      on Windows and `echo`es it elsewhere.
+    - **Generators (5 lines).** `Makefile:21` and `:23` build `script/build`.
+      `Makefile:68`, in the `site-docs` target (`Makefile:65`), and
+      `deployment.yml:82` run `go run ./cmd/gen-docs --website`.
+      `script/build.bat:1` runs `go run script\build.go`.
+    - **CI builds (3 lines).** `go.yml:35` runs `go build -v ./cmd/gh`, and
+      `go.yml:56` and `codeql.yml:60` run `make`.
+    - **Third-party tools in CI (3 lines).** `lint.yml:57`
+      (`make licenses-check`), and `govulncheck` at `lint.yml:78` and
+      `govulncheck.yml:26`.
+    - **Test harness (2 lines).** `script/api-host-gateway/test.sh:86`
+      builds `./cmd/gh` and `:87` builds `./script/api-host-gateway/gateway`.
+      `test.sh:1–3` describe it as a black box test for `api_host` routing,
+      run inside a container, and `docs/api-host-test-harness.md:1–6` call
+      it the `api_host` test harness. The gateway is therefore a test
+      helper, which [the criterion](#how-a-and-b-were-decided) excludes from
+      deciding the class. `grep -rn -e 'test\.sh' -e 'api-host'
+      .github/workflows` prints nothing and exits 1.
+    - **Comments, prose and error text (8 lines, plus 27).**
+      `dependabot-triage.md:36`, `deployment.yml:70`, `:155` and `:240`,
+      `lint.yml:74`, `Makefile:113` (an `$(error …)` message naming
+      `make macospkg`), `script/build.go:3` (a usage comment) and
+      `test.sh:341`. The other 27 lines are prose in
+      `.github/workflows/scripts/spam-detection/eval-prompts.yml`.
+
+    Class, primary and target are unchanged.
 
 ### Evidence for row 5 — grpc-go
 
