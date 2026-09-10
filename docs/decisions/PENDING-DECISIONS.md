@@ -134,8 +134,10 @@ reported separately.
 
 ~~**Also open:** no `go.work` repository is in the pilot set, so workspace
 geometry stays fixture-only.~~ *Corrected 2026-09-10:* Kubernetes and
-Prometheus both carry a `go.work`, so the pilot exercises workspace-active
-collection on real repositories. It does not exercise §4.3.1's classification
+Prometheus both carry a `go.work`. If the registered build context leaves
+`GOWORK` unset — undecided, pre-run fact 5 of the registration — the pilot
+exercises workspace-active collection on real repositories; under
+`GOWORK=off` it does not. It does not exercise §4.3.1's classification
 rule in a way that could fail, because Kubernetes asserts every sibling module
 first-party. Still fixture-only: the `local`-sibling case (unless a Prometheus
 target reaches a workspace member), a pure workspace root, a target spanning

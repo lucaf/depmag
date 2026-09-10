@@ -30,12 +30,12 @@ while read -r name url sha; do
 	git -C "$dir" remote add origin "$url" </dev/null
 	if ! git -C "$dir" fetch -q --depth 1 origin "$sha" </dev/null ||
 		! git -C "$dir" checkout -q --detach FETCH_HEAD </dev/null; then
-		echo "clone-pilot: fetching $name at $sha failed; remove $dir before rerunning" >&2
+		echo "clone-pilot: fetching $name at $sha failed; rerun with an empty DIR" >&2
 		exit 1
 	fi
 	got=$(git -C "$dir" rev-parse HEAD </dev/null)
 	if [ "$got" != "$sha" ]; then
-		echo "clone-pilot: $name is at $got, registered $sha" >&2
+		echo "clone-pilot: $name is at $got, registered $sha; rerun with an empty DIR" >&2
 		exit 1
 	fi
 	echo "$name $sha"
