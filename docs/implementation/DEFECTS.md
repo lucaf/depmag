@@ -1102,9 +1102,12 @@ means deciding how the patterns and the subject are told apart. That is a
 exit 2 for `surface ./cmd/alpha ./cmd/beta`. It pins this defect. A fix
 reverses that expectation, and this entry is the record that justifies
 reversing it. The comment at `:262–264` states the same reading for `who`:
-*"§6.1's grammar gives `who` a single TARGET argument"*. `:229–237` checks
-only the wording of the refusal for too few arguments, `who ./cmd/alpha`,
-which any grammar refuses.
+*"§6.1's grammar gives `who` a single TARGET argument"*. `:229–237` refuses
+`who ./cmd/alpha`, which any grammar refuses. But `:235` also expects the
+message to contain *"takes exactly 2 argument"*, which is `who`'s exact
+arity under the single-pattern grammar (`main.go:49`, `:125–127`). A
+multi-pattern grammar for `who` makes that wording false, so the fix
+changes `:235` too.
 
 **Filed, not fixed.** A product defect, found by the pilot. The grammar
 decision, a regression test that fails on it, and the fix belong to a
