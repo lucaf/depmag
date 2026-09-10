@@ -551,6 +551,52 @@ func TestNoScoreVocabulary(t *testing.T) {
 	}
 }
 
+// citationMarks are the two shapes a reference to the specification or the
+// decision ledger takes in text: a section sign and an ADR number.
+var citationMarks = regexp.MustCompile(`§|ADR-`)
+
+// TestNoCitationOnScreen: no rendered screen cites the specification or an
+// ADR. Code comments and test failure messages keep their citations - they are
+// how a line is traced to the rule it satisfies - but a screen is read by
+// users. cmd/depmag's TestNoCitationInCLIOutput covers the text written
+// outside this package.
+func TestNoCitationOnScreen(t *testing.T) {
+	for _, s := range screens(t) {
+		if m := citationMarks.FindString(s.out); m != "" {
+			t.Errorf("%s: rendered output cites %q:\n%s", s.name, m, s.out)
+		}
+	}
+}
+
+// TestTotalsCrossCheckIsMentionedOnlyWhenNotRun: when the guard admits the
+// §3.4 identity it is asserted at runtime and holds, and the screen says
+// nothing about it; when the guard refuses, §4.8 requires the screen to say
+// so. Only `surface` renders the block.
+func TestTotalsCrossCheckIsMentionedOnlyWhenNotRun(t *testing.T) {
+	var checked, refused int
+	for _, s := range screens(t) {
+		if !strings.HasPrefix(s.name, "surface ") {
+			continue
+		}
+		mentioned := strings.Contains(s.out, "cross-check")
+		if s.res.TargetIdentity().Checked {
+			checked++
+			if mentioned {
+				t.Errorf("%s: the identity held and the screen still mentions the check:\n%s", s.name, s.out)
+			}
+			continue
+		}
+		refused++
+		if !strings.Contains(s.out, "Totals cross-check not run, because:") {
+			t.Errorf("%s: the guard refused and the screen does not say so (§4.8):\n%s", s.name, s.out)
+		}
+	}
+	if checked == 0 || refused == 0 {
+		t.Fatalf("the matrix has %d checked and %d refused `surface` screens; both halves "+
+			"need at least one", checked, refused)
+	}
+}
+
 // TestEveryScreenCarriesItsScope is §7.6: "Target and effective build context
 // (§2.2.1) appear in every output format, human and machine - including module
 // mode, and the identity of any -modfile or -overlay in effect."

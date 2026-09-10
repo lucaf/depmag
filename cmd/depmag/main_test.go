@@ -207,8 +207,8 @@ func TestWhoIsRegisteredAndReadsAsUnbuiltNotRejected(t *testing.T) {
 	for _, want := range []string{
 		"not built in this build",
 		"not a rejected invocation",
-		"§6.4",
-		"step 12",
+		"must state its removal condition",
+		"not implemented yet",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the `who` diagnostic must contain %q:\n%s", want, got)
@@ -357,7 +357,7 @@ func TestJSONIsRefusedByNameNamingTheStepThatBuildsIt(t *testing.T) {
 			t.Errorf("%v: --json is declared by §6.1 and must not be an unknown flag:\n%s",
 				args, errb.String())
 		}
-		for _, want := range []string{"--json is not available", "step 16"} {
+		for _, want := range []string{"--json is not available", "not implemented yet"} {
 			if !strings.Contains(errb.String(), want) {
 				t.Errorf("%v: the diagnostic must contain %q:\n%s", args, want, errb.String())
 			}
@@ -365,6 +365,63 @@ func TestJSONIsRefusedByNameNamingTheStepThatBuildsIt(t *testing.T) {
 		if out.Len() != 0 {
 			t.Errorf("%v: a refused invocation must print no result:\n%s", args, out.String())
 		}
+	}
+}
+
+// TestNoCitationInCLIOutput is internal/report's TestNoCitationOnScreen for
+// the text written in this file - usage, flag help, refusals and the `who`
+// diagnostic - which the render matrix never reaches, and which is how
+// citations reached users from here. Code comments and test failure messages
+// keep their citations; what run() prints is read by users.
+//
+// Not covered: the dispatcher's default branch, unreachable while `commands`
+// and the switch agree.
+func TestNoCitationInCLIOutput(t *testing.T) {
+	for _, fx := range []struct {
+		dir  string
+		runs [][]string
+	}{
+		{"twotargets", [][]string{
+			nil,
+			{"graph", "./cmd/alpha"},
+			{"--json", "surface", "./cmd/alpha"},
+			{"surface", "-h"},
+			{"impact", "-h"},
+			{"who", "-h"},
+			{"surface"},
+			{"surface", "./cmd/alpha", "--json"},
+			{"surface", "--tests=sometimes", "./cmd/alpha"},
+			{"surface", "./cmd/nosuch"},
+			{"surface", "./cmd/alpha"},
+			{"surface", "--json", "./cmd/alpha"},
+			{"impact", "--json", "./cmd/alpha", "example.com/x"},
+			{"who", "--json", "./cmd/alpha", "example.com/x"},
+			{"impact", "./cmd/alpha", "example.com/absent"},
+			{"who", "./cmd/alpha", "example.com/x"},
+			{"who", "./cmd/alpha"},
+		}},
+		{"edgeremoval", [][]string{
+			{"surface", "./cmd/app"},
+			{"impact", "./cmd/app", "corp.example/a"},
+			{"impact", "./cmd/app", "corp.example/c"},
+		}},
+		{"classified", [][]string{
+			{"impact", "./app/cmd/app", "example.com/cl/sibling"},
+		}},
+	} {
+		t.Run(fx.dir, func(t *testing.T) {
+			t.Chdir(fixtureDir(t, fx.dir))
+			for _, args := range fx.runs {
+				var out, errb bytes.Buffer
+				run(args, &out, &errb)
+				for _, mark := range []string{"§", "ADR-"} {
+					if strings.Contains(out.String()+errb.String(), mark) {
+						t.Errorf("%v prints a citation %q\nstdout: %s\nstderr: %s",
+							args, mark, out.String(), errb.String())
+					}
+				}
+			}
+		})
 	}
 }
 

@@ -44,9 +44,9 @@ var commands = map[string]struct {
 	args  []string // positional parameter names, §6.1's spelling
 	short string
 }{
-	"surface": {[]string{"TARGET"}, "rank direct roots by marginal package surface (§6.2)"},
-	"impact":  {[]string{"TARGET", "DIRECT_ROOT"}, "marginal effect of dropping one direct root (§6.3)"},
-	"who":     {[]string{"TARGET", "MODULE_OR_PACKAGE"}, "trace an indirect subject back to its direct roots (§6.4)"},
+	"surface": {[]string{"TARGET"}, "rank direct roots by marginal package surface"},
+	"impact":  {[]string{"TARGET", "DIRECT_ROOT"}, "marginal effect of dropping one direct root"},
+	"who":     {[]string{"TARGET", "MODULE_OR_PACKAGE"}, "trace an indirect subject back to its direct roots"},
 }
 
 func usage(w io.Writer) {
@@ -95,7 +95,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	fs.StringVar(&f.CGO, "cgo", "", "CGO_ENABLED (0 or 1)")
 	fs.StringVar(&f.Tests, "tests", "", "exclude | include | only")
 	fs.StringVar(&configPath, "config", "", "ownership configuration file")
-	fs.BoolVar(&asJSON, "json", false, "machine-readable output (§13.1 step 16; not built)")
+	fs.BoolVar(&asJSON, "json", false, "machine-readable output (not implemented yet)")
 	fs.BoolVar(&allowDownload, "allow-download", false,
 		"permit module and toolchain downloads; the default path performs no network access")
 	if name == "who" {
@@ -136,10 +136,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 	// interface, which step 16 would then have to break.
 	if asJSON {
 		fmt.Fprintln(stderr, "depmag: --json is not available in this build.")
-		fmt.Fprintln(stderr, "\nMachine-readable output is §13.1 step 16 and is not implemented yet.")
-		fmt.Fprintln(stderr, "The flag is part of the §6.1 grammar, which is why it is refused by")
-		fmt.Fprintln(stderr, "name here rather than reported as unknown. Human-readable output is")
-		fmt.Fprintln(stderr, "what this build produces; re-run without --json.")
+		fmt.Fprintln(stderr, "\nMachine-readable output is planned but not implemented yet. The flag is")
+		fmt.Fprintln(stderr, "part of the command grammar, which is why it is refused by name here")
+		fmt.Fprintln(stderr, "rather than reported as unknown. Human-readable output is what this")
+		fmt.Fprintln(stderr, "build produces; re-run without --json.")
 		return exitError
 	}
 
@@ -225,9 +225,10 @@ func whoNotBuilt(w io.Writer, r *collect.Result, subject string) {
 		fmt.Fprintf(w, "    %s\n", t)
 	}
 	fmt.Fprintf(w, "  subject: %s\n", subject)
-	fmt.Fprintln(w, "\n§6.4 requires every `who` result to state its removal condition explicitly.")
-	fmt.Fprintln(w, "Subject auto-detection is §13.1 step 11 and removal-condition reporting is")
-	fmt.Fprintln(w, "step 12; neither is implemented, and a partial `who` result would violate")
-	fmt.Fprintln(w, "§6.4. So this build produces none rather than a misleading one.")
+	fmt.Fprintln(w, "\nEvery `who` result must state its removal condition: what would have to")
+	fmt.Fprintln(w, "stop happening for the subject to become unreachable from the target.")
+	fmt.Fprintln(w, "Subject auto-detection and removal-condition reporting are planned but")
+	fmt.Fprintln(w, "not implemented yet, and a `who` result without its removal condition")
+	fmt.Fprintln(w, "would mislead. So this build produces none rather than a misleading one.")
 	fmt.Fprintln(w, "\n`depmag surface` and `depmag impact` are built and answer today.")
 }

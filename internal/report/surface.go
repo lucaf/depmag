@@ -199,7 +199,7 @@ func basisOf(m *model.Module) string {
 // identity is not asserted, so the two clauses are reported separately and by
 // name. When the guard admits it, the identity was asserted at runtime and
 // holds - collect fails rather than returning a result where it does not - and
-// the three measured quantities are shown as the evidence for it.
+// nothing is printed: the screen mentions the check only when it did not run.
 //
 // This is an identity, not a score (§7.3): it is not ranked on, no root is
 // ordered by it, and it carries no judgement about whether any number is good.
@@ -207,15 +207,14 @@ func identityStatement(w io.Writer, id model.TargetIdentity) {
 	if id.Checked {
 		return
 	}
-	fmt.Fprintln(w, "\nCross-check skipped")
-	fmt.Fprintln(w, "  the per-root figures could not be reconciled against the target totals:")
+	fmt.Fprintln(w, "\nTotals cross-check not run, because:")
 	if id.AttributionIncomplete {
-		fmt.Fprintln(w, "    ownership attribution is incomplete")
+		fmt.Fprintln(w, "  ownership attribution is incomplete")
 	}
 	if len(id.RootsRetainingViaLocal) > 0 {
-		fmt.Fprintln(w, "    these roots retain surface only across an unresolved local boundary:")
+		fmt.Fprintln(w, "  these roots retain surface only across an unresolved local boundary:")
 		for _, m := range id.RootsRetainingViaLocal {
-			fmt.Fprintf(w, "      %s\n", m)
+			fmt.Fprintf(w, "    %s\n", m)
 		}
 	}
 }
@@ -255,10 +254,17 @@ func identityStatement(w io.Writer, id model.TargetIdentity) {
 //	    F0 = {cmd/reentry}: f is first-party but OUTSIDE F0, so the walk
 //	    goes x -> f -> y -> z. Alternative C would say 1.
 //
-// One sentence has to be true of both rows, which is why it names the closure
-// rather than "your own code": the two readings coincide on the first target
-// and diverge on the second. TestReachGlossSaysWhatRuleOneMakesItMean asserts
-// both rows.
+// One sentence has to be true of both rows, and of a third shape: an
+// unresolved `local` module the target reaches is not first-party, so it is
+// not in F0 and the walk goes through it. Measured on a scratch copy of
+// testdata/mixedreading in which corp.example/a imports only the local module
+// example.com/mr/tools: REACH(a) = 2, a and the corp.example/p beyond tools.
+//
+// So the gloss says "first-party code your target reaches on its own", the
+// plain-words reading of F0. "Your own code" is Alternative C and false on the
+// second row; "the code your target reaches on its own" would take in `tools`
+// and is false on the third shape. TestReachGlossSaysWhatRuleOneMakesItMean
+// asserts the two reentry rows.
 //
 // §6.2's illustrative legend in spec/depmag_spec.md reads "external packages
 // reachable from this root", the plain-reachability wording, and is stale
@@ -400,7 +406,7 @@ func table(w io.Writer, r *collect.Result) {
 	if split {
 		fmt.Fprintln(w, "  RETAINED   packages that remain reachable through another direct root")
 		fmt.Fprintln(w, "  VIA-LOCAL  packages that remain reachable only across an unresolved local")
-		fmt.Fprintln(w, "             boundary, which no direct root controls (§4.8)")
+		fmt.Fprintln(w, "             boundary, which no direct root controls")
 	} else {
 		fmt.Fprintln(w, "  SHARED     packages that remain reachable through other roots")
 	}
@@ -449,10 +455,10 @@ func table(w io.Writer, r *collect.Result) {
 	// The LOST half is measured: 17 packages across 6 multi-root screens.
 	if split {
 		fmt.Fprintln(w, "  Rows overlap across roots; do not sum REACH or RETAINED down the columns.")
-		fmt.Fprintln(w, "  LOST and VIA-LOCAL sets are each pairwise disjoint (§3.4, §4.8).")
+		fmt.Fprintln(w, "  LOST and VIA-LOCAL sets are each pairwise disjoint.")
 	} else {
 		fmt.Fprintln(w, "  Rows overlap across roots; do not sum REACH or SHARED down the columns.")
-		fmt.Fprintln(w, "  Only LOST sets are pairwise disjoint (§3.4).")
+		fmt.Fprintln(w, "  Only LOST sets are pairwise disjoint.")
 	}
 }
 
@@ -473,5 +479,5 @@ func emptyTable(w io.Writer, r *collect.Result) {
 	}
 	fmt.Fprintln(w, "  none. External surface is reachable, but no direct root owns any of it:")
 	fmt.Fprintln(w, "  every path to it leaves the first-party closure through an unresolved")
-	fmt.Fprintln(w, "  local module (§4.8). The boundaries are named above.")
+	fmt.Fprintln(w, "  local module. The boundaries are named above.")
 }
