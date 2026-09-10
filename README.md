@@ -47,8 +47,9 @@ Three properties distinguish it from reading the manifest:
 
 **Marginal, not subtree.** Removing a dependency means cutting the imports your
 own code makes, then recomputing what is still reachable — not pretending the
-module never existed. A dependency that another dependency also pulls in costs
-you nothing to drop, and the tool says so.
+module never existed. A dependency whose whole surface other dependencies also
+reach costs you nothing to drop, and the tool says so. One whose module stays
+reachable through another dependency can still cost packages.
 
 **Ownership is explicit.** Every row is a partition: `REACH = LOST + SHARED`.
 Where a dependency's surface is currently paid for by something else, that shows
@@ -144,9 +145,13 @@ above in the same band.
 **The bands were fixed before measuring.** §14.2 defines three bands: `< 10%`
 rare, `10% – 25%` inconclusive, and `> 25%` common. Every rate above falls in
 `> 25%`. The bands were written in `7b40d43` (2026-08-27), the commit that
-defined the specification. The pilot was registered in `5b7c3b3` (2026-09-04)
-and its collection recorded in `2a594cd` (2026-09-10). The bands text has not
-changed since `7b40d43`: `git log -L '/^Bands:/,+7:spec/depmag_spec.md'` lists
+defined the specification, and an ancestor of every registration commit. The
+registration was first committed in `5b7c3b3` (2026-09-04). Its pinned commits
+and four-target Prometheus list were added in `0edf2ff`, and its build context
+in `dc42f22`, both on 2026-09-10. Its last edit is `d57c2bb` (2026-09-10
+21:35 +0200), which is also the pilot's build commit. The collection was
+recorded in `2a594cd` (2026-09-10 22:30 +0200). The bands text has not changed
+since `7b40d43`: `git log -L '/^Bands:/,+7:spec/depmag_spec.md'` lists
 no other commit.
 
 **What this does not establish.**
