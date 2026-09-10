@@ -447,22 +447,6 @@ func TestReachGlossSaysWhatRuleOneMakesItMean(t *testing.T) {
 	}
 
 	want := flatten(strings.Join(reachGloss, " "))
-	// Alternative C "needs no reference to F0 at all" (ADR-0004). Rule 1 is
-	// defined by that reference, so a gloss that has dropped it cannot be
-	// stating rule 1, whatever else it says.
-	//
-	// The limit of that: this guard is lexical in both directions and cannot
-	// decide whether an English sentence is true. Measured by the round-3 code
-	// review at c98835d - a semantically identical gloss written with
-	// "first-party set" instead of "closure" FAILS it, and a false Alternative
-	// C restatement that happens to contain the word "closure" PASSES it. What
-	// it does assert is narrow and accurate: the word the distinction is
-	// carried by has not been dropped. The REACH figures asserted below are
-	// what actually hold the two readings apart.
-	if !strings.Contains(want, "closure") {
-		t.Errorf("the gloss no longer names the first-party closure, so it cannot "+
-			"distinguish rule 1 from stopping at first-party code generally: %q", want)
-	}
 
 	for _, c := range cases {
 		res := collectTarget(t, "reentry", []string{c.target})

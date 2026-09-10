@@ -70,9 +70,7 @@ func Surface(w io.Writer, r *collect.Result) {
 	// projection is kept - so it is an analysis-side change, not a reporting
 	// one. §8.3 puts that outside this file, and §5.1 asks for a count, not
 	// for this particular count.
-	fmt.Fprintf(w, "\n  stdlib packages loaded: %d   (every standard package the load\n",
-		r.Counts.StandardPackages)
-	fmt.Fprintln(w, "    carried, not a reachability figure; in no third-party metric, §5.1)")
+	fmt.Fprintf(w, "\n  stdlib packages loaded: %d   (not third-party surface)\n", r.Counts.StandardPackages)
 
 	attribution(w, r)
 	localBucket(w, r)
@@ -206,19 +204,16 @@ func basisOf(m *model.Module) string {
 // This is an identity, not a score (§7.3): it is not ranked on, no root is
 // ordered by it, and it carries no judgement about whether any number is good.
 func identityStatement(w io.Writer, id model.TargetIdentity) {
-	fmt.Fprintln(w, "\nTarget-level identity (§3.4)")
 	if id.Checked {
-		fmt.Fprintf(w, "  asserted and holds: %d distinct external packages - %d lost across roots"+
-			" = %d packages owned by two or more roots\n",
-			id.DistinctExternalPackages, id.TotalLostPackages, id.CoOwnedPackages)
 		return
 	}
-	fmt.Fprintln(w, "  not asserted; ADR-0004 rule 3's guard refused because:")
+	fmt.Fprintln(w, "\nCross-check skipped")
+	fmt.Fprintln(w, "  the per-root figures could not be reconciled against the target totals:")
 	if id.AttributionIncomplete {
-		fmt.Fprintln(w, "    attribution is incomplete (§4.8)")
+		fmt.Fprintln(w, "    ownership attribution is incomplete")
 	}
 	if len(id.RootsRetainingViaLocal) > 0 {
-		fmt.Fprintln(w, "    these roots retain surface only via an unresolved local boundary:")
+		fmt.Fprintln(w, "    these roots retain surface only across an unresolved local boundary:")
 		for _, m := range id.RootsRetainingViaLocal {
 			fmt.Fprintf(w, "      %s\n", m)
 		}
@@ -286,10 +281,8 @@ func identityStatement(w io.Writer, id model.TargetIdentity) {
 // step (§16 principle 24). Tests read it back over whitespace-normalized
 // output, so the line breaks are presentation and not part of the claim.
 var reachGloss = []string{
-	"external packages this root reaches by paths that do not re-enter",
-	"the first-party closure of the target itself (§2.4); first-party",
-	"code outside that closure is walked through",
-	"(§3.4, ADR-0004 rule 1)",
+	"external packages this dependency reaches, on routes that never pass",
+	"back into first-party code your target reaches on its own",
 }
 
 // reachLegend prints reachGloss with a first-line prefix and a continuation

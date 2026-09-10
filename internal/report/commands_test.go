@@ -349,7 +349,7 @@ func TestStdlibContributesToNoThirdPartyMetric(t *testing.T) {
 	if !strings.Contains(out, "stdlib packages loaded") {
 		t.Errorf("§5.1's optional count line is missing:\n%s", out)
 	}
-	if !strings.Contains(out, "in no third-party metric") {
+	if !strings.Contains(out, "not third-party surface") {
 		t.Errorf("the stdlib line does not say it is excluded (§5.1):\n%s", out)
 	}
 	// The label names the set the number is counted over. §5.1's illustrative

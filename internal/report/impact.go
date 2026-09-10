@@ -65,7 +65,7 @@ func Impact(w io.Writer, r *collect.Result, subject string) error {
 	attribution(w, r)
 
 	fmt.Fprintf(w, "\nDirect import edges\n")
-	fmt.Fprintf(w, "  %s cut (§2.6)\n", plural(len(im.EntryEdgesRemoved), "first-party -> "+string(im.Root)+" package edge"))
+	fmt.Fprintf(w, "  %s cut\n", plural(len(im.EntryEdgesRemoved), "first-party -> "+string(im.Root)+" package edge"))
 	for i, e := range im.EntryEdgesRemoved {
 		if i == 10 {
 			fmt.Fprintf(w, "    ... and %d more\n", len(im.EntryEdgesRemoved)-10)
@@ -166,7 +166,7 @@ func rootSurvival(w io.Writer, im *model.ImpactResult) {
 	fmt.Fprintln(w, "\n  Still reachable through")
 	if len(im.RootOwnersAfter) == 0 {
 		fmt.Fprintln(w, "    no direct root: it survives only across a path no direct root")
-		fmt.Fprintln(w, "    controls (§4.8)")
+		fmt.Fprintln(w, "    controls")
 		return
 	}
 	for _, m := range im.RootOwnersAfter {
@@ -208,7 +208,7 @@ func moduleTable(w io.Writer, im *model.ImpactResult) {
 	}
 	fmt.Fprintln(w, "\n  BEFORE and AFTER count this TARGET's reachable external packages of the")
 	fmt.Fprintln(w, "  module, not this root's own reach: a module can keep packages that are")
-	fmt.Fprintln(w, "  reachable through another root (§3.5).")
+	fmt.Fprintln(w, "  reachable through another root.")
 }
 
 // retainedModules is §6.3's closing block: for each module this root retains,
@@ -267,7 +267,7 @@ func retainedModules(w io.Writer, r *collect.Result, im *model.ImpactResult) {
 		}
 		if viaLocal[m] {
 			fmt.Fprintln(w, "    also reachable across an unresolved local boundary, which no")
-			fmt.Fprintln(w, "    direct root controls (§4.8)")
+			fmt.Fprintln(w, "    direct root controls")
 		}
 	}
 }
@@ -359,7 +359,7 @@ func notADirectRoot(r *collect.Result, subject string) error {
 				"modules that target reaches, and\n`impact` accepts direct roots only.\n\n"+
 				"Checked: this target's direct roots, and the %d external package(s) in %d\n"+
 				"external module(s) of its reachable set. First-party modules, unclassified\n"+
-				"`local` modules (§4.4) and standard-library packages are in none of those\n"+
+				"`local` modules and standard-library packages are in none of those\n"+
 				"sets and were not checked, so this does not say the subject is absent from\n"+
 				"the graph.\n\nThe analysis itself completed.",
 			subject, target, id.DistinctExternalPackages, id.DistinctExternalModules)
@@ -369,7 +369,7 @@ func notADirectRoot(r *collect.Result, subject string) error {
 		// same slice localBucket reads.
 		if m := moduleNamed(r, model.ModuleID(subject)); m != nil {
 			msg += fmt.Sprintf(
-				"\n\nThe collection does carry a module %s, classified `%s` (§4.3).",
+				"\n\nThe collection does carry a module %s, classified `%s`.",
 				subject, m.Ownership)
 		}
 		return &SubjectError{msg}
