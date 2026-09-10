@@ -35,6 +35,9 @@ depmag impact  TARGET DIRECT_ROOT        what disappears, and what stays, if the
 depmag who     TARGET MODULE_OR_PACKAGE  which dependencies keep this indirect
                                          module reachable, and whether removing
                                          one is enough
+                                         NOT BUILT: the grammar accepts it,
+                                         then it exits 2 with "`who` is not
+                                         built in this build" (see Status)
 ```
 
 Flags go between the command and its arguments. This build refuses a flag
@@ -69,7 +72,13 @@ env -u GOWORK -u GOFLAGS depmag impact  --goos=linux --goarch=amd64 --cgo=0 --te
 The target reaches 597 external packages in 165 modules through 53 direct
 roots. Six of the 53 `surface` rows follow. The last column is `impact`'s
 answer to whether the root's own module stays reachable once the target's
-imports of it are cut.
+imports of it are cut. `surface` prints this legend for REACH beside its table
+(the `reachGloss` text in `internal/report/surface.go`):
+
+```
+  REACH      external packages this root reaches, on routes that never pass
+             back into first-party code your target reaches on its own
+```
 
 | Direct root | REACH | LOST | SHARED | AFF | FULL | Root module still reachable |
 |---|--:|--:|--:|--:|--:|---|
