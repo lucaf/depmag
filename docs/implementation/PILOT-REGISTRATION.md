@@ -9,7 +9,9 @@ protocol exists to prevent.
 class assignments depended on were measured on 2026-09-10 and are recorded in
 [Shape verification](#shape-verification). Every class is now resolved, and
 row 3's target list is corrected. No analysis has been run: nothing in this
-file was produced by `depmag` or by `go list`. What still stands between this
+file was produced by running `depmag` or `go list` against the pilot
+repositories. The `go list` outputs cited in pre-run facts 1 and 5 come from
+scratch directories built to reproduce a shape. What still stands between this
 file and collection is listed in [Before collection](#before-collection).
 
 Resolves the first half of O2 in `docs/decisions/PENDING-DECISIONS.md`. The
@@ -23,7 +25,7 @@ Five repositories, chosen to cover all four §14.3 classes.
 |---|---|---|---|---|---|
 | 1 | `kubernetes/kubernetes` | D — monorepo / workspace | `./cmd/kube-apiserver`, `./cmd/kubelet`, `./cmd/kube-scheduler` | documented control-plane and node components; three of the release binaries | confirmed; targets unchanged |
 | 2 | `hashicorp/consul` | A — one clear primary executable | `.` — the root package, the `consul` binary | single documented primary binary | resolved by the owner; §14.3 A evidence outstanding — see [row 2](#row-2--consul-a) |
-| 3 | `prometheus/prometheus` | B — multiple binaries | `./cmd/prometheus`, `./cmd/promtool`, `./documentation/examples/custom-sd/adapter-usage`, `./promql/promqltest/cmd/migrate`; **primary:** `./cmd/prometheus`, `./cmd/promtool` | §14.3 B: every buildable `main` package of the root module; primaries where documentation designates them | confirmed; **target list corrected from 2 to 4** — see [row 3](#row-3--prometheus-b) |
+| 3 | `prometheus/prometheus` | B — multiple binaries | `./cmd/prometheus`, `./cmd/promtool`, `./documentation/examples/custom-sd/adapter-usage`, `./promql/promqltest/cmd/migrate`; **primary:** `./cmd/prometheus`, `./cmd/promtool` | §14.3 B: every buildable `main` package, scoped by this registration to the root module; primaries where documentation designates them | confirmed; **target list corrected from 2 to 4** — see [row 3](#row-3--prometheus-b) |
 | 4 | `cli/cli` | A — one clear primary executable | `./cmd/gh` | documented primary binary, the released artifact | resolved by the owner; §14.3 A evidence outstanding — see [row 4](#row-4--cli-a) |
 | 5 | `grpc/grpc-go` | C — library | `./...`, labelled `library_aggregate` | no primary binary; the module is consumed as a library | confirmed — see [row 5](#row-5--grpc-go-c) |
 
@@ -37,7 +39,8 @@ As first registered, the table marked rows 2–5 *provisional* (its status line
 said three). Row 3 listed only `cmd/prometheus` and `cmd/promtool`. The
 sentence introducing the table said the target list was *"fixed either way"*.
 The shape check made that sentence false for row 3: §14.3 B requires *all*
-buildable `main` packages, and the root module holds four. The correction was
+buildable `main` packages, and the root module, to which this registration
+scopes it, holds four. The correction was
 made before any measurement. §14.3 says nothing about corrections; this file
 treats a correction made before measuring as part of the registration, and
 one made after as an amendment reported as such.
@@ -69,10 +72,12 @@ given for them. The owner did not state it as a rule. It is:
   `migrate`, but not the four mains in its other workspace modules, while row
   4 registers no tooling.
 
-D is decided before A and B. A repository whose documented application
-components span more than one module is D; A and B apply otherwise. This is
-also the author's reading of §14.3, and it is what separates row 1 from row 3
-— see [row 3](#row-3--prometheus-b).
+The criterion is written for A versus B only. No rule for when C or D takes
+precedence over A and B is registered here, and §14.3 states none. Rows 1
+and 5 rest on their registrations as the owner confirmed them. What
+separates row 1 from row 3 on the recorded facts is stated under
+[row 3](#row-3--prometheus-b). It is a fact about those two repositories, not
+a rule. Classifying the confirmatory twenty will need one.
 
 §14.3 does not spell this criterion out. It is recorded here as the reading
 the pilot is registered under, so that it can be disputed before measurement
@@ -294,8 +299,21 @@ four other workspace members are:
 - internal tools (`internal/tools`);
 - UI build tooling (`web/ui/mantine-ui/src/promql/tools`).
 
-No application component lies outside the root module, and every registered
-target lies in it. Row 3's workspace members are handled under
+Every registered target lies in the root module. But that holds for row 1
+too, whose three targets are root-module packages (no `go.mod` under `cmd/`),
+so on its own it does not separate the rows. What the recorded facts do
+separate them by is the root module's dependence on its siblings:
+
+- **row 1:** the root `go.mod` requires 31 of its 33 staging modules at
+  versions and replaces all 33 with in-repo directories. `k8s.io/sample-cli-plugin`
+  and `k8s.io/sample-controller` are replaced but not required. The owner
+  asserts all 33 first-party. This is the situation §4.7 describes, and the
+  one §14.3 D's *"with ownership configuration active"* exists for;
+- **row 3:** the root `go.mod` requires none of its four workspace members,
+  so no configuration is needed to analyse the root module.
+
+This is the author's reading, stated for these two rows only. Row 3's
+workspace members are handled under
 [Ownership configuration](#rows-35-no-configuration-registered).
 
 `./cmd/prometheus` and `./cmd/promtool` are designated primary, which is
@@ -434,8 +452,9 @@ the pre-registered configuration, in full:
   the analysis root, which this is not. Its reason still applies: an
   assertion nobody else can reproduce is inadmissible, and these bytes are
   not in the upstream repository. This block is therefore their archive.
-- **Expected findings.** Each row-1 target reaches only some staging
-  modules, so each observation records the rest as `unmatched_rules`. §4.6
+- **Expected findings.** Each row-1 target is expected to reach only some
+  staging modules — an expectation, not a measurement — so each observation
+  would record the rest as `unmatched_rules`. §4.6
   makes that a non-fatal finding and §7.7 puts it in output. It is expected,
   not a misconfiguration.
 - **What row 1 does not test.** Because every sibling is asserted, row 1
@@ -469,8 +488,12 @@ No configuration is registered for rows 3, 4 and 5. None of their root
 §4.3, not a measurement.
 
 Row 3's `go.work` also `use`s four other modules (listed under
-[row 3](#row-3--prometheus-b)), and each would classify `local` if a
-registered target reached it. Whether one does is an analysis result, and
+[row 3](#row-3--prometheus-b)). With a workspace active, each would classify
+`local` if a registered target reached it. Under `GOWORK=off` none is a main
+module, and the root `go.mod` requires none of them
+(`grep -nE 'github.com/prometheus/prometheus/|^[[:space:]]*compliance[[:space:]]' go.mod`
+finds nothing); one
+required at a version would be `external` (§4.3). Whether one does is an analysis result, and
 this file does not claim it.
 
 **The trigger is any `local` module in an observation of rows 3–5** — the
@@ -513,7 +536,7 @@ module whose default is `local` or first-party alike (§4.6). So a
 row-1 records.
 
 If fact 5 registers `GOWORK=off` instead, none of the three is exercised:
-the analysis root comes from `GOMOD`, `vendorPresent` takes its plain
+the analysis root is the main module's root (§2.2), `vendorPresent` takes its plain
 file-exists branch, and discovery sees only the module candidate.
 
 **Still fixture-only:**
@@ -580,11 +603,21 @@ Each is settled before the measured run, not inferred from it.
      is replaced in go.mod, but not marked as replaced in vendor/modules.txt`.
      The same `go list` with the workspace active succeeded. Kubernetes has 33
      such replaces. That it fails the same way is an inference; it was not run
-     against Kubernetes.
-   - **If it is an ordinary module vendor tree:** under an active workspace,
+     against Kubernetes. The refusal comes from the tool's choice of mode,
+     not the Go command's. In the same scratch tree, `GOWORK=off go list`
+     with no `-mod` flag succeeded, resolving the replaced module from its
+     directory rather than from `vendor/`. `vendorPresent`'s comment says it
+     mirrors the Go command; here it does not. That is a candidate defect for
+     the owner to file or dismiss, not recorded in `DEFECTS.md` by this
+     change.
+   - **If it is an ordinary module vendor tree, with a workspace active:**
      the tool selects `-mod=readonly` and needs a primed module cache despite
      `vendor/` existing. §9.3 warns that readonly in a vendored repository
      analyses a different graph from the one the project builds.
+   - **If it is an ordinary module vendor tree, with `GOWORK=off`:**
+     `vendorPresent` reports vendor mode because the file exists, and the
+     tool selects `-mod=vendor`. What the Go command then does was not
+     measured.
 
    Which graph the pilot records for row 1 is therefore part of the context
    decision in fact 5. Which tree Kubernetes has has not been checked. From
@@ -639,12 +672,20 @@ Each is settled before the measured run, not inferred from it.
      For row 1 this also decides fact 1. A `go.work` above `DIR` does not
      matter for these rows. In a scratch layout, `go env GOWORK` from a module
      with its own `go.work` beneath an outer one returned its own.
-   - **Workspace setting, rows 2, 4 and 5:** `GOWORK` must not be exported,
-     and no `go.work` may sit above `DIR`. In the same scratch layout, a
-     module without its own `go.work` picked up the outer one. `go list .`
-     then failed with *"current directory is contained in a module that is
-     not one of the workspace modules listed in go.work"*. That failure is
-     loud rather than silent, but it is still a failed run.
+   - **Workspace setting, rows 2, 4 and 5:** `GOWORK` must not name a file.
+     With `GOWORK` unset, a `go.work` above `DIR` is picked up. Two scratch
+     layouts, on go1.26.3:
+     - an outer `go.work` that does not `use` the module: `go list .` failed
+       with *"current directory is contained in a module that is not one of
+       the workspace modules listed in go.work"*;
+     - an outer `go.work` that `use`s the module: `go list .` succeeded, and
+       the run would proceed silently with a workspace active.
+
+     Under the first outer `go.work`, `GOWORK=off go list .` succeeded: `off`
+     neutralises it. Registering `GOWORK=off` for these rows therefore
+     removes the need to guarantee that no `go.work` sits above `DIR`. The
+     analysis root and `vendorPresent` treat `off` like an unset `GOWORK`
+     with no workspace found (`internal/collect/collect.go:694`, `:718`).
 
 ## Before collection
 
