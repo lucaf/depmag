@@ -52,7 +52,7 @@ Five repositories, chosen to cover all four §14.3 classes.
 | 2 | `hashicorp/consul` | A — one clear primary executable | `.` — the root package, the `consul` binary | single documented primary binary — see [evidence](#evidence-for-row-2--consul) | resolved by the owner; §14.3 A evidence recorded — see [row 2](#row-2--consul-a) |
 | 3 | `prometheus/prometheus` | B — multiple binaries | `./cmd/prometheus`, `./cmd/promtool`, `./documentation/examples/custom-sd/adapter-usage`, `./promql/promqltest/cmd/migrate`; **primary:** `./cmd/prometheus`, `./cmd/promtool` | §14.3 B: every buildable `main` package, scoped by this registration to the root module; primaries where documentation designates them — see [evidence](#evidence-for-row-3--prometheus) | confirmed; **target list corrected from 2 to 4** — see [row 3](#row-3--prometheus-b) |
 | 4 | `cli/cli` | A — one clear primary executable | `./cmd/gh` | documented primary binary, the released artifact — see [evidence](#evidence-for-row-4--cli) | resolved by the owner; §14.3 A evidence recorded — see [row 4](#row-4--cli-a) |
-| 5 | `grpc/grpc-go` | C — library | `./...`, labelled `library_aggregate` | no primary binary; the module is consumed as a library — see [evidence](#evidence-for-row-5--grpc-go) | confirmed — see [row 5](#row-5--grpc-go-c) |
+| 5 | `grpc/grpc-go` | C — library | `./...`, labelled `library_aggregate` | the root module ships no binary; the module is consumed as a library — see [evidence](#evidence-for-row-5--grpc-go) | confirmed — see [row 5](#row-5--grpc-go-c) |
 
 Targets are written as the patterns given from the repository root, which is
 what §14.4's `target` field records. The first registration wrote them
@@ -139,8 +139,9 @@ scripts/clone-pilot.sh DIR
 - **Provenance of this table:** the SHAs and URLs were read from the owner's
   clones with `git rev-parse HEAD` and `git remote get-url origin`. For the
   2026-09-10 update, `git rev-parse HEAD` in each clone again returned the
-  five SHAs above, so every file cited in this update was read at the pinned
-  commit.
+  five SHAs above, and `git status --porcelain` in each printed nothing. So
+  every file cited in this update was read at the pinned commit, from an
+  unmodified working tree.
 - **Not yet exercised:** those clones were made by the owner, not by this
   script. The script was exercised only against a local repository; fetching
   a SHA from GitHub through it has not been run.
@@ -265,7 +266,7 @@ Targets unchanged; ownership configuration active, as D requires.
 
 Resolved by the owner. The shape facts below are consistent with A, and the
 §14.3 A evidence under [Evidence for row 2](#evidence-for-row-2--consul)
-records one shipped binary.
+records one binary on the release path it reads.
 
 - **What it ships:** the root package `.` is the `consul` binary.
 - **The other `main` directories:** twelve of the 13 are protoc plugins
@@ -368,7 +369,8 @@ binaries; see [Evidence for row 3](#evidence-for-row-3--prometheus).
 
 Resolved by the owner. The shape facts below are consistent with A, and the
 §14.3 A evidence under [Evidence for row 4](#evidence-for-row-4--cli) records
-one released binary.
+one released binary, the only binary its release configuration and
+workflows build.
 
 - **Modules:** both `go.mod` files were checked. The second,
   `.github/codeql/tests/unsanitized-response-to-terminal/go.mod`, holds no
@@ -456,12 +458,13 @@ At `8a1ebaa4eb27b6ba1cbfab00fd927cd7ea230606`.
   `kube-apiserver`, `kubelet` and `kube-scheduler` finds nothing. The words
   "control-plane and node components" in the table are the registration's,
   not a quotation.
-- **Three of ten.** `server_targets` lists ten targets. Nothing in the
-  checkout singles out these three over the other seven; the choice is the
-  registration's. §14.3 D reads *"analyze documented application targets per
-  component"* and does not say whether every documented target must be
-  analysed. The target list is not changed here. Whether it stays at three
-  is an owner decision required before collection, listed under
+- **Three of ten.** `server_targets` lists ten targets. Nothing read for this
+  update — `README.md` and the target lists in `hack/lib/golang.sh` — singles
+  out these three over the other seven; the choice is the registration's.
+  §14.3 D reads *"analyze documented application targets per component"*
+  and does not say whether every documented target must be analysed. The
+  target list is not changed here. Whether it stays at three is an owner
+  decision required before collection, listed under
   [Before collection](#before-collection); taken after, it would be post-hoc
   target selection.
 
@@ -481,9 +484,15 @@ At `c115f1d08666ccd319ffda35f28adea5e162b7ab`.
   (`Makefile:231`) runs `go build` with no package argument (`:233`). Both
   build the package in the directory they run from, which is the root — the
   Go command's rule for an omitted package, not measured here.
-- **No other binary is shipped.** None of the six other root-module mains
-  appears in the release archive name, the Dockerfile's copy or the two
-  Makefile build targets above.
+- **No other root-module main on the release path read.** None of the six
+  other root-module mains appears in the release archive name, the
+  Dockerfile's copy or the two Makefile build targets above.
+  `grep -n -E 'go build|go install' .github/workflows/*.yml` finds `go build`
+  lines that name no package (`build.yml:155`, `:262`, `build-distros.yml`)
+  or name `.` (`reusable-dev-build-windows.yml:42`), and `go install` lines
+  for third-party tools. That each of those builds runs from the repository
+  root, and so builds the root package, is an inference; the steps were not
+  traced.
 
 ### Evidence for row 3 — Prometheus
 
@@ -497,11 +506,14 @@ At `5a078d9d2e0b9a8342cdd56585306904a409511f`.
   source* (`:65`), says the Makefile's `build` target builds *"the
   `prometheus` and `promtool` binaries"*.
 - **The two other targets have no documentary evidence, and need none.**
-  `adapter-usage` and `migrate` appear in no release configuration,
-  Dockerfile or README line found. They are registered because §14.3 B takes
-  *all* buildable `main` packages and this registration scopes that to the
-  root module; their evidence is the shape grep and the module assignment
-  under [row 3](#row-3--prometheus-b), not a document.
+  `adapter-usage` and `migrate` appear in none of `.promu.yml`,
+  `Dockerfile`, `Dockerfile.distroless`, `README.md`, `Makefile`,
+  `Makefile.common` or `.github/`: `grep -rn` for `adapter-usage` and
+  `promqltest/cmd/migrate` over them finds nothing. They are registered
+  because §14.3 B takes *all* buildable `main` packages and this
+  registration scopes that to the root module; their evidence is the shape
+  grep and the module assignment under [row 3](#row-3--prometheus-b), not a
+  document.
 
 ### Evidence for row 4 — cli
 
@@ -514,8 +526,14 @@ At `cebba8ca6c71e85a6bbac445de411690802298ac`.
   whose `bin/gh` rule builds `./cmd/gh` (`script/build.go:62`).
 - **README.** *Installation* (`README.md:35`) offers precompiled binaries for
   macOS, Linux and Windows (`:40`, `:48`, `:55`).
-- **No other binary is shipped.** `cmd/gen-docs` and the two `script/`
-  mains appear in none of the three `.goreleaser.yml` builds.
+- **No other binary on the release path read.** `cmd/gen-docs` and the two
+  `script/` mains appear in none of the three `.goreleaser.yml` builds. In
+  `.github/workflows`, the one workflow matching a `release:` or `tags:`
+  trigger by grep, `deployment.yml`, runs goreleaser (`:64`, `:149`, `:214`).
+  The only `go build` command any workflow runs builds `./cmd/gh`
+  (`go.yml:35`); `lint.yml:74` mentions `go build` in a comment. That is
+  from `grep -n -E 'go build|go install|goreleaser|script/build'` over the
+  workflows.
 
 ### Evidence for row 5 — grpc-go
 
@@ -525,10 +543,17 @@ At `d2c52f09240164947994c73e544b697a878cee3c`.
   add the following import to your code"*, followed by
   `import "google.golang.org/grpc"` (`:22`). `go.mod:1` declares
   `module google.golang.org/grpc`.
-- **The root module ships no binary.** The repository root holds no
-  Dockerfile and no release configuration (`ls`). The Makefile's `build`
-  target (`Makefile:3–4`) is `go build google.golang.org/grpc/...`, which
-  names no binary.
+- **The root module ships no binary, on the release paths read.**
+  *Corrected 2026-09-10:* this bullet said the root holds no Dockerfile and
+  no release configuration, by `ls`, which does not show `.github/`. Of the
+  nine workflows in `.github/workflows`, `release.yml` is the only one whose
+  `on:` block has a `release` trigger (`:3–5`), read from each file's `on:`
+  block. It builds `cmd/protoc-gen-go-grpc`, a separate module (next
+  bullet). `coverage.yml` runs on push and pull request, and its `upload`
+  job (`:8`) uploads to Codecov (`:22–23`). The Makefile's `build` target
+  (`Makefile:3–4`) is `go build google.golang.org/grpc/...`, which names no
+  binary. The repository holds five Dockerfiles (`find -name 'Dockerfile*'`),
+  all building separate modules outside `./...` (see pre-run fact 5).
 - **One release binary, from a separate module.** *Corrected 2026-09-10:*
   the text from `dc42f22` said grpc-go ships no release binary. It rested on
   an `ls` of the root, which does not show `.github/`.
@@ -617,8 +642,8 @@ the pre-registered configuration, in full:
   the run. The registered context leaves `GOWORK` unset (pre-run fact 5), so
   the workspace is active, and the file is both the analysis-root candidate
   and the root of `k8s.io/kubernetes`, the module owning every target's
-  matched packages. The two resolve to one file (§4.6). The clone holds no
-  `.depmag.json` at the pinned commit (`ls -a`).
+  matched packages. The two resolve to one file (§4.6). The clone's root
+  holds no `.depmag.json` at the pinned commit (`ls -a`).
 - **Digest.** sha256 of the block's bytes with a single trailing newline:
   `cf00f2117ed17e4754695f75ca7b456d61b0d0bbfd57a0c520db79fa7cb20cfa`,
   computed with `shasum -a 256` on the generated file. Recomputed on
@@ -703,8 +728,8 @@ This is the pre-registered configuration, in full:
   the root of each module owning a package matched by the target (§4.6,
   *Where the configuration lives*). Target `.` matches the root package,
   which `module github.com/hashicorp/consul` (`go.mod:1`) owns, so the one
-  candidate is the repository root. The clone holds no `.depmag.json` at the
-  pinned commit (`ls -a`).
+  candidate is the repository root. The clone's root holds no
+  `.depmag.json` at the pinned commit (`ls -a`).
 - **Digest.** sha256 of the block's bytes with a single trailing newline:
   `e435818ac9f684f0d634f407f1f3fd158c99ea9c4ebd1ad680a0bf928264cf67`,
   computed with `shasum -a 256` on the scratch file above. Every row-2
@@ -895,8 +920,9 @@ Each is settled before the measured run, not inferred from it.
      reports vendor mode because the marker is present (`:718–719`), and
      `resolveMode` (`internal/buildctx/buildctx.go:224–226`) selects
      `-mod=vendor`. Row 1 is analysed against the vendor tree the project
-     ships, and needs no module-cache priming. That is read from the code and
-     the file, not run.
+     ships. That is read from the code and the file, not run. That row 1
+     then needs no module-cache priming is an inference: vendor mode reads
+     dependencies from `vendor/`.
    - **Under `GOWORK=off`, which is not registered,** `vendorPresent` reports
      vendor mode because the file exists (`:721–722`), and the Go command is
      expected to refuse it. In a scratch workspace of the same shape — a root
@@ -917,7 +943,8 @@ Each is settled before the measured run, not inferred from it.
    Prometheus, cli and grpc-go have no `vendor/modules.txt` (owner's shape
    check). Each cache is primed by a network step before the measured run
    and recorded: what was run, when, and against which `GOPROXY`. Fact 1
-   settled on vendor mode for Kubernetes, so it does not join them.
+   settled on vendor mode for Kubernetes, so it is not expected to join them
+   (an inference; see fact 1).
 3. **The toolchain. Recorded 2026-09-10, for the owner to confirm.** The
    directives read from the clones are:
 
@@ -945,7 +972,9 @@ Each is settled before the measured run, not inferred from it.
    ```
 
    Homebrew's Cellar directory for `go` holds only `1.27.1` (`ls`). No
-   go1.26.3 is installed. The code reviewer of `dc42f228` found the same and
+   go1.26.3 was found: not on `PATH`, not in the Cellar, and not at
+   `/usr/local/go`, `/usr/local/bin/go` or `~/sdk` (`test -e`). The code
+   reviewer of `dc42f228` found the same and
    reports, from Homebrew's install receipt, that go1.27.1 was installed on
    request on 2026-09-10. This file has not re-read that receipt.
 
@@ -955,7 +984,12 @@ Each is settled before the measured run, not inferred from it.
      govern collection. On its default path `depmag` appends
      `GOTOOLCHAIN=local` to the environment of every Go command it runs
      (`internal/gotool/gotool.go:36–41`, applied at `:45–50` unless
-     `--allow-download` is given). That is read from the code, not run.
+     `--allow-download` is given). The only process `depmag` starts is at
+     `gotool.go:145`, in `Runner.run`, which passes `r.Environ` (`:147`).
+     The only `Runner` is built by `NewRunner`
+     (`internal/collect/collect.go:189`). Both come from grepping the
+     non-test code of `cmd/` and `internal/` for `exec.Command` and for
+     `Runner` construction. That is read from the code, not run.
    - **No toolchain installation remains.** Under `GOTOOLCHAIN=local` the Go
      command refuses a module whose `go` line exceeds the running toolchain.
      go1.27.1 is at least every `go` line above, the highest being
@@ -1079,8 +1113,8 @@ Each is settled before the measured run, not inferred from it.
      (`.github/workflows/build.yml:142`, `:249`). Row by row, the empty tag
      set agrees with cli's release build, and with Consul's as far as its
      workflow text shows. It does not agree with Kubernetes' or Prometheus'.
-     grpc-go's only release build is of a separate module and passes no
-     tags.
+     grpc-go's only release-triggered workflow builds a separate module and
+     passes no tags.
      - **Kubernetes.** *Corrected 2026-09-10:* this comparison, from
        `dc42f22` on, left Kubernetes out, which implied its release build
        agreed with `tags=[]`. It does not. `build/release.sh:35` runs
@@ -1161,17 +1195,33 @@ Each is settled before the measured run, not inferred from it.
        than its released binaries'. Whether that changes reachability is an
        analysis result, and this file does not claim it either way.
      - **cli.** `.goreleaser.yml` sets no tags. `grep -n -i 'tags'` on it
-       finds nothing, its three builds set only `ldflags` (`:31`, `:45`,
-       `:60`), and the Linux build sets `CGO_ENABLED=0` (`:38`). So cli's
+       finds nothing. `grep -n -i 'tags\|flags\|CGO'` matches only the three
+       builds' `ldflags:` lines (`:31`, `:45`, `:60`) and the Linux build's
+       `CGO_ENABLED=0` (`:38`). So cli's
        release build agrees with `tags=[]`, as far as the release
        configuration's text shows.
      - **grpc-go.** *Corrected 2026-09-10:* this bullet said grpc-go has no
        release binary. Its one release build, of `cmd/protoc-gen-go-grpc`, is
        a separate module outside `./...`, and runs `go build -trimpath` with
        no `-tags` (`.github/workflows/release.yml:44–50`; see
-       [Evidence for row 5](#evidence-for-row-5--grpc-go)). grpc-go's build
-       files pass no `-tags` at all:
-       `grep -rn -e '-tags' .github scripts Makefile` finds nothing. The root
+       [Evidence for row 5](#evidence-for-row-5--grpc-go)).
+       `grep -rn -e '-tags' .github scripts Makefile` finds nothing.
+       *Corrected 2026-09-10:* the text of `87d2e382` concluded from that
+       grep that grpc-go's build files pass no `-tags` at all. Four
+       Dockerfiles do, each with `go build -tags osusergo,netgo .`:
+       `interop/xds/server/Dockerfile:27`, `interop/xds/client/Dockerfile:27`,
+       `examples/features/csm_observability/server/Dockerfile:27` and
+       `examples/features/csm_observability/client/Dockerfile:28`
+       (`grep -rn -e '-tags' --include='Dockerfile*'`). All four build
+       separate modules outside `./...`: `interop/xds` (`interop/xds/go.mod:1`)
+       and `examples` (`examples/go.mod:1`). The two xds images are test
+       apps. `test/kokoro/psm-interop-build-go.sh` "Builds test app Docker
+       images and pushes them to GCR" (`:18`) from those two Dockerfiles
+       (`:31–33`). `grep -rn csm_observability` over `.github`, `test/kokoro`
+       and `scripts` finds nothing. That the two example images are examples
+       and not releases rests on their location under `examples/`, an
+       inference. The fifth Dockerfile, `interop/observability/Dockerfile`,
+       builds its own module with no tags (`:26–27`). The root
        module carries the same switch as row 1. `trace_withtrace.go:1` reads
        `//go:build !grpcnotrace`, and the file imports
        `golang.org/x/net/trace` (`:26`). `tags=[]` leaves the switch at its
@@ -1198,8 +1248,8 @@ the pilot could not run until ADR-0003 was implemented, not merely accepted.
 - the effective build context, registered in pre-run fact 5;
 - the toolchain, go1.27.1 with `GOTOOLCHAIN=local`, recorded in pre-run fact
   3 for the owner to confirm;
-- Kubernetes' vendor tree, settled in pre-run fact 1, so row 1 needs no cache
-  priming;
+- Kubernetes' vendor tree, settled in pre-run fact 1, so row 1 is expected
+  to need no cache priming (an inference);
 - Consul's ownership configuration, registered in
   [row 2](#row-2--consul-in-repo-modules-asserted-first-party); it no longer
   blocks row 2;
@@ -1225,15 +1275,17 @@ decided here. Taking any of them after collection would be the post-hoc
 selection §14.3 forbids, so each is recorded here before collection.
 
 - **Row 1's target list.** Kubernetes documents ten server binaries, and
-  nothing in the checkout selects the three registered (see
+  nothing read for this update selects the three registered (see
   [Evidence for row 1](#evidence-for-row-1--kubernetes)). The options are to
   keep the three, or to register more of the ten. The second changes row 1's
   targets.
 - **The tag set for rows 1, 2 and 3.** All three are registered with
   `tags=[]`, and the rows differ (see pre-run fact 5). Rows 4 and 5 need no
-  decision. cli's release build passes no tags. grpc-go's only released
-  binary comes from a separate module outside `./...` and is built without
-  tags, and grpc-go's build files pass no `-tags`. `tags=[]` leaves grpc-go's
+  decision. cli's release build passes no tags. grpc-go's only
+  release-triggered workflow builds a separate module outside `./...`
+  without tags. The grpc-go build files that do pass tags are four
+  Dockerfiles of separate modules outside `./...`, for test apps and, by
+  inference, examples (see pre-run fact 5). `tags=[]` leaves grpc-go's
   `grpcnotrace` switch at its default.
   - **Kubernetes.** The release build uses `selinux`, `notest` and
     `grpcnotrace`, assuming `DBG` is unset, which is an inference. The tags
