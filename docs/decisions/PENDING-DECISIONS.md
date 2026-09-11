@@ -5,11 +5,11 @@ specification. An item listed here is not implementable until it has been
 resolved and written into the spec, except O4, which the owner resolved without a spec edit.
 
 **Status:** P1–P8, O1, O3 and ADR-0003 are resolved and normative. O4 is
-resolved by the owner and not yet written into the specification. Two items
+resolved by the owner and not yet written into the specification. Three items
 remain open: O2, corpus repository selection, now **partially resolved** —
 the five pilot repositories are pre-registered, the twenty confirmatory
-repositories are not chosen — and O5, reverse imports within first-party
-code, a product question.
+repositories are not chosen — and two product questions, O5, reverse imports
+within first-party code, and O6, graph-format output.
 
 **Not tracked here.** Defects found in the specification after a resolution
 was written are filed in `docs/implementation/DEFECTS.md`, not reopened as
@@ -213,6 +213,36 @@ analysis (§2.4).
 Recorded as a question, not a plan. No command, flag or output shape is
 proposed here, and nothing is implemented. Deciding it would mean deciding
 whether §1's scope widens.
+
+### O6 — Graph-format output — *open*
+
+Should DepMag emit a graph in a format external tools can render?
+
+The graphs are already computed. The package import graph is authoritative
+(§3.1), `F0` is part of every analysis (§2.4), each direct root's entry edges
+are stored explicitly (§2.6), and `who` reads owner sets and one shortest path
+per owner off them (§6.4). Emitting one of them in an existing format should
+be cheap next to computing it. That is an estimate: nothing has been built to
+measure it. Three views are worth drawing: `impact`'s entry edges, `who`'s
+ownership set with its paths, and the `F0` frontier.
+
+The question is limited to emitting a format; rendering one is not part of
+it. §1.1 lists what DepMag "must not grow into" and closes: "Integrations may consume the output of such tools. DepMag
+does not reimplement them." A renderer is not on that list. The sentence is
+about the listed tools' output, not DepMag's, so it supports "do not
+reimplement a renderer" only by analogy and says nothing either way about
+whether DepMag should feed one.
+
+It would come after §13.1 step 16. JSON is the machine-readable surface, and
+a graph format should follow from the same semantic objects (§8.3) rather
+than be designed before them.
+
+It is ADR-sized. §6 and §8 would have to say what each view contains and at
+what granularity: packages or modules, and, under a test-aware load, variant
+nodes or the package paths §10.3 reports.
+
+Recorded as a question, not a plan. No format, flag or command is proposed
+here, and nothing is implemented.
 
 ---
 
