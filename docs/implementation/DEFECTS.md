@@ -228,7 +228,7 @@ from drifting apart.
 ### D6 — `--tests=include` and `only` report unaggregated variant counts, and `only` does not project
 
 **Open, and repaired.** Marked fixed at `997938a` and reopened after review of
-`21d85a0`. Repaired at `452c82a`, `78e82a2` and `9555bc1`. Every finding this
+`21d85a0`. Repaired at `452c82a`, `78e82a2`, `9555bc1` and `d3dfadc`. Every finding this
 entry tracks is fixed or recorded below as not surviving. It stays open for one
 reason, stated in *Status* at the end: the behaviour rests in part on rulings
 and a reading that sit below the specification and are not yet written into
@@ -347,7 +347,9 @@ after fixture equivalence with two separate loads is proven", and that is not
 proven). It aggregated each per-variant set as its image. Review of `21d85a0`
 showed that wrong (F1, F2 below), and the first repair, `452c82a`, applied
 rulings the owner has since partly withdrawn. The second repair, `78e82a2` and
-`9555bc1`, applies the owner's re-derivation against §10.2 and §10.3.
+`9555bc1`, applies the owner's re-derivation against §10.2 and §10.3. The
+third, `d3dfadc`, repairs five findings of review of `c197b76` and applies the
+owner's reversal of decision B.
 
 **What decides the behaviour, below the specification.** The specification
 is read-only to a candidate, and none of the following is written into it.
@@ -371,31 +373,49 @@ is read-only to a candidate, and none of the following is written into it.
   alone would let the parts exceed the whole. The one `--tests=only` change is
   the statement the `who` bullet requires, whether the subject is test-only or
   also present in `P_runtime`.
-- *B: `RootStillReachable` and `RootOwnersAfter` are not projected.* Both are
-  views of `after` (the two fields of `model.ImpactResult`), `after` is not
-  among §8.1's reported package sets (`R`, `L`, `S^root`, `S^local`), and §10.2
-  applies projection "to reported sets only". They stay on `G_test`, per §3.3.
-  Measured with a binary built from `9555bc1`: `impact ./app corp.example/m`
-  on `onlysurvive` prints "yes … through corp.example/r", and `impact ./...
-  corp.example/x` on `testmodes` prints "no", each identically under
-  `--tests=include` and `--tests=only`.
+- *Ownership by path.* R1 applied to a set it did not name, not a fresh
+  ruling. §4.8 defines ownerless as having no frontier-root owner and
+  `ownership_complete` as owners(p) ≠ ∅ for every reachable external p, both
+  on owners(p). Under R1 a path's owner set is the union over its variants,
+  so a path is ownerless iff no variant has an owner, and completeness is
+  evaluated per path on the same quantity. "Ownerless if any variant is"
+  would contradict §4.8's "Too narrow": a package reachable both through a
+  root and through F0 → L → E has an owner.
+- *Root survival is projected under `--tests=only`: the owner's choice.*
+  `RootStillReachable` and `RootOwnersAfter` are computed over the projected
+  `after`, with owners by path. §10.2's impact bullet projects the reported
+  package and module sets, and `RootOwnersAfter` is a module set, { Y ≠ X :
+  ∃ p ∈ after, module(p) = X, Y ∈ owners(p) }. §3.3 requires the fact to be
+  reported explicitly and does not fix its basis, so the specification
+  permits both. This reverses decision B, recorded here at `c197b76`, which
+  kept them on `G_test` on the ground that they are views of `after` and
+  `after` is not a reported set. That ground was false: the module rows were
+  already built from the projected `after`, one line below the two fields
+  that passed through unprojected.
 - *C: merges at the reporting boundary.* §10.2: "Merging happens at the
   reporting boundary and nowhere earlier". See *Item C* below.
 - *Completeness is not projected*: it is §4.8's "∀ reachable external p :
-  owners(p) ≠ ∅", a yes/no, while the ownerless packages and the boundaries on
-  the paths to them are a reported set and project. The stdlib count and the
+  owners(p) ≠ ∅", a yes/no, evaluated per path, while the ownerless packages
+  and the boundaries on the paths to them are a reported set and project.
+- *Below the specification, on the owner's ruling:* the stdlib count and the
   unclassified local modules are not projected, and no specification text
-  classifies them; that rests on the owner's ruling, below the specification.
-  The exclusion figures are not projected, and projection would change
-  nothing: `P_test_only` holds external packages (§10.1) and an excluded
-  package ends first-party (§4.6, the third clause of `excluded_by_rule`).
+  classifies them. The exclusion figures are not projected either, and here
+  the ground is the owner's condition that if always-zero holds, not
+  projecting them is an exception with a stated reason. It holds: projection
+  would zero them on every target, since `P_test_only` holds external
+  packages (§10.1) and an excluded package ends first-party (§4.6, the third
+  clause of `excluded_by_rule`). At `c197b76` this bullet said projection
+  "would change nothing"; it would zero them (on `testmodes` with
+  `assert-x.json`, 1 package as reported, 0 if projected).
 
 **Withdrawn, and not to be cited:** R3 ("`who` is projected under `--tests=only`",
 replaced by reading A); R2's constraint that every figure on one screen share
 one basis (replaced by labelling each figure with its basis); and R4's
-exemption of `RootOwnersAfter` "pending the owner's answer" (replaced by B).
-R4's other classifications are replaced by the grounds listed above. `452c82a`
-and its commit message cite all three; the code no longer does.
+exemption of `RootOwnersAfter` "pending the owner's answer" (replaced by
+decision B, itself reversed at `d3dfadc`). Decision B is withdrawn too, on
+false grounds, as above. R4's other classifications are replaced by the
+grounds listed above. `452c82a` and its commit message cite R2-R4; the code
+no longer does.
 
 **Review of `21d85a0`**, re-measured with a binary built from it: F1,
 `mixshared` (review CE2), `impact --tests=include ./... corp.example/e` printed
@@ -434,9 +454,13 @@ repair, fixed at `78e82a2`:
 
 On `f406b51`, `TestWhoIsNotProjectedUnderTestsOnly`,
 `TestWhoScreenUnderTestsOnlyIsNotProjected` and
-`TestCrossCheckAgreesWithTheTable` fail;
-`TestCrossCheckIsReadOffTheReportedSets` does not compile there, and fails at
-`78e82a2` when the reported identity is replaced by the node-level one. The
+`TestCrossCheckAgreesWithTheTable` fail. `variantmix_test.go` as committed
+does not build there - `TestCrossCheckIsReadOffTheReportedSets` and
+`TestReportedEqualsAnalysedWithoutTests` read `Reported().Identity` - so the
+run on `f406b51` used a copy with the first removed and the second's identity
+lines cut. `TestCrossCheckIsReadOffTheReportedSets` fails at `78e82a2` when
+the reported identity is replaced by the node-level one. (At `c197b76` this
+paragraph said only that one test did not compile.) The
 review also found two mutations that survived every test, both projecting
 completeness: computing `who`'s boundaries and unnamed walk over its projected
 subject, and reading surface attribution as complete when the projected
@@ -460,8 +484,13 @@ of `78e82a2` and of `9555bc1`: 28254 lines each, `cmp` identical. The harness
 sees the change: with the merges removed from the reporting view, 112 lines
 differ, all of them the `assert-x.json` exclusion figures reading 2 packages
 for 1. No screen renders `Counts.Packages` or `ModulePackages`, and no fixture
-has a standard-library variant, so the Counts half is pinned by
-`TestReportedPackageCountsAggregateVariantsByPath`, not by the render.
+has a standard-library variant, so the render does not see the Counts half.
+At `c197b76` this paragraph said `TestReportedPackageCountsAggregateVariantsByPath`
+pinned it; that test then asserted `Counts.ModulePackages` alone, and keying
+`Counts.Packages` by node ID passed every test (review of `c197b76`, finding
+5). Since `d3dfadc` it asserts `Counts.Packages`, emitted as
+`packages_reachable` at step 16, against the distinct package paths, and that
+mutation fails it: "Counts.Packages = 134, want 133 distinct package paths".
 
 **The exclusion measurement**, taken at `452c82a` by a scratch test not
 committed (`go test ./internal/collect -run TestMeasureExclusionProjection -v`
@@ -476,8 +505,8 @@ onlysurvive ./app corp.example/m     excluded [m m2]         ∩ P_test_only [] 
 mixchain ./...    corp.example/x     excluded [x]            ∩ P_test_only []  absent from runtime load []
 ```
 
-**Fixtures 14 and 15 are discriminators**, measured at `997938a` and again at
-`452c82a`: routing `matched_packages` through the aggregation fails
+**Fixtures 14 and 15 are discriminators**, measured at `997938a`, `452c82a`
+and `d3dfadc`: routing `matched_packages` through the aggregation fails
 `TestVariantIdentitySurvivesEmission`, through the projection
 `TestTestsOnlyDoesNotProjectMatchedPackages`; projecting F0 fails
 `TestFirstPartyClosureOnlyModeMembershipMatchesInclude`.
@@ -485,11 +514,13 @@ mixchain ./...    corp.example/x     excluded [x]            ∩ P_test_only [] 
 **Findings that do not survive**, each with the reason:
 
 - (a)/F4, "Modules fully removed 1" beside "Still reachable through
-  corp.example/r" on `onlysurvive` under `--tests=only`. Both sides are
-  determined by the specification: the module row is projected (§10.2's
-  impact bullet with §8.1), and root survival is a view of `after` (B). Each is
-  labelled with its basis on the screen, and what remains is legibility, not
-  correctness. `TestOnlySurviveProjectsTheModuleRow` pins both.
+  corp.example/r" on `onlysurvive` under `--tests=only`. The specification
+  permits both bases for root survival (§3.3 does not fix one); the owner
+  chose to project it, which resolves this at `d3dfadc`. The screen now reads
+  "Modules fully removed 1" beside "Root module still reachable on the
+  test-only surface: no". At `c197b76` this item said both sides were
+  determined by the specification; they were not.
+  `TestOnlySurviveProjectsTheModuleRow` pins both.
 - (b), `who`'s completeness beside projected owners: dissolved, because `who`
   projects nothing (reading A).
 - (c), the attribution block: completeness is §4.8's yes/no over reachable
@@ -499,13 +530,62 @@ mixchain ./...    corp.example/x     excluded [x]            ∩ P_test_only [] 
   after projection" holds by definition (§10.1, §4.6's third clause), and the
   six measurements above agree.
 
+**Review of `c197b76`**, fixed at `d3dfadc`. Measured with a binary built from
+`git archive d3dfadc` unless stated:
+
+1. A package reported both ownerless and owned. On `ownedvariant` (new, the
+   reviewer's graph: `localvariant` without `corp.example/x`, so `tool → l →
+   e → a` and `a_test [a.test] → y → e [a.test]`), `c197b76` printed an
+   ownerless count and "INCOMPLETE" beside `who`'s "sole owner:
+   corp.example/y", and `TestAttributionIsCompleteWhenEveryPathHasAnOwner`
+   fails there on both. `Reported.OwnerlessPackages` was the image of the
+   node-level ownerless set. Now `surface --tests=include ./...` reads
+   "complete", prints no ownerless count, and shows `corp.example/y` with
+   LOST 1 and VIA-LOCAL 1; the cross-check is not run, naming `y`. The
+   reviewer's partial fix - ownership per path, completeness per node - is a
+   mutation `TestOwnershipIsDecidedPerPath` and the screen test both fail, as
+   does the `c197b76` form. The reviewer found no test pinning this either way.
+2. The empty-table message read the unprojected node-level count. On
+   `onlyownerless` `./lib3` (new target: `lib3.go` imports
+   `example.com/oo/tools`, `lib3_test.go` only `testing`), `surface
+   --tests=only ./lib3` now ends "none. This target reaches no test-only
+   external package, so there is no test-only surface to rank. Checked, and
+   there was nothing." `TestEmptyTableUnderTestsOnlyReadsTheProjectedSurface`
+   fails on `c197b76`.
+3. Decision B reversed, above. `impact ./app corp.example/m` on `onlysurvive`:
+   under `--tests=include` "yes — cutting these edges does not remove the
+   module from the target" through `corp.example/r`, as before; under
+   `--tests=only`, which printed the same at `c197b76`, now "Root module still
+   reachable on the test-only surface: no". `impact ./... corp.example/x` on
+   `testmodes` reads "no" in both modes, as before, the only-mode heading now
+   naming the test-only surface. Root survival is no longer listed as not
+   projected. `TestOnlySurviveProjectsTheModuleRow` pinned decision B, the only
+   test that did; its expectation changes because the owner reversed the
+   decision, not to make a failing test pass. RootOwnersAfter can still be
+   empty while RootStillReachable is true in both modes: on `onlylocal` (new;
+   the test imports `corp.example/t` directly and through the local module
+   `tt`), `impact ./lib corp.example/t` reads "yes" and "no direct root" under
+   both, `TestRootSurvivesOnlyAcrossALocalBoundaryInBothModes`.
+4. The exclusion wording, corrected above and in
+   `internal/ownership/classify.go`.
+5. The Counts test, corrected above.
+
+Listed by the owner, not repaired: the exclusion merge is untested under
+`--tests=only`; the projection statement's claims about the assertion and
+unclassified-local blocks are unchecked; impact's refusal for a non-root counts
+`G_test` with no basis label while `surface` prints the projected figure;
+`ExcludedPackages()`'s comment says "by underlying path" of a set that is
+node-keyed until `ReportByPath`; `aggregateWho`'s error lacks the "internal
+invariant violated" prefix.
+
 **Status: open.** Nothing this entry tracks is unrepaired, and every finding
 above is either fixed with a test named here or does not survive. What keeps
-it open is that R1, reading A, B and the ruling on the stdlib count and the
-local bucket decide behaviour while sitting below the specification: §10.2
-and §10.3 do not yet say them, and a candidate cannot write them in. The
-second repair round has also not yet had its independent review. Internal
-error branches remain untested.
+it open is that R1 (with ownership by path), reading A, the owner's choice to
+project root survival, and the rulings on the stdlib count, the local bucket
+and the exclusion figures decide behaviour while sitting below the
+specification: §10.2 and §10.3 do not yet say them, and a candidate cannot
+write them in. The third repair round has not yet had its independent review.
+Internal error branches remain untested.
 
 ### D10 — A review that never ran and a review that found nothing are the same observation
 
