@@ -198,6 +198,12 @@ func rootSurvival(w io.Writer, im *model.ImpactResult) {
 func moduleTable(w io.Writer, im *model.ImpactResult, projected bool) {
 	if len(im.Modules) == 0 {
 		fmt.Fprintln(w, "\nModules")
+		if projected {
+			// Under --tests=only an empty REACH is an empty PROJECTED reach;
+			// the root reaches external modules, none of them test-only.
+			fmt.Fprintln(w, "  none: no package in this root's REACH is test-only surface.")
+			return
+		}
 		fmt.Fprintln(w, "  none: this root's REACH contains no external module. Checked, and")
 		fmt.Fprintln(w, "  there was nothing.")
 		return

@@ -7,70 +7,78 @@ import (
 
 	"github.com/lucaf/depmag/internal/buildctx"
 	"github.com/lucaf/depmag/internal/model"
+	"github.com/lucaf/depmag/internal/reach"
 )
 
 // Reported is what the three screens report, at the reporting boundary of
-// §10.2 and §10.3 (§13.1 step 14). Analysis runs on distinct nodes, and
-// nothing in it reads this value.
+// §10.2 and §10.3 (§13.1 step 14). Nothing in the analysis reads it.
 //
 // Two operations, and they are different:
 //
-//   - AGGREGATION (§10.3), in every mode: variants are distinct nodes during
-//     analysis, and a reported count or set merges them by underlying package
-//     path (model.Package.Path). Every model.PackageID in this value is such
-//     a path, not a node ID. The generated test main `p.test` is not a variant
-//     of `p` (§8: "a graph node, not a seed") and keeps its own path; it is
-//     first-party and in no external set here anyway.
-//   - PROJECTION (§10.2), under --tests=only alone: a reported set of external
-//     packages is intersected with P_test_only = P_test - P_runtime (§10.1),
-//     compared by underlying path. Analysis still ran on G_test.
+//   - AGGREGATION (§10.3), in every mode. Variants are distinct nodes during
+//     analysis; a reported count or set is over underlying package paths
+//     (model.Package.Path), and every model.PackageID in this value is such a
+//     path. Aggregation is not the image of each per-variant set. By the
+//     owner's ruling R1, a path is reachable iff some variant of it is:
+//     §3.2 defines `after` as a reachability set, so a path is in `after` iff
+//     some variant is, and LOST = before − after at path level holds the
+//     paths whose EVERY variant is lost. "Retained wins" follows, and the
+//     §3.4 partition and per-root LOST disjointness hold by construction
+//     (a path lost under two roots would put a variant in both node-level
+//     L sets, against Proposition 1); both are still asserted. The generated
+//     test main `p.test` is not a variant of `p` (§8: "a graph node, not a
+//     seed") and keeps its own path.
+//   - PROJECTION (§10.2), under --tests=only alone. By the owner's ruling R4
+//     the reported PACKAGE and MODULE sets of the analysis, and the counts
+//     derived from them, are intersected with P_test_only = P_test − P_runtime
+//     (§10.1), compared by underlying path. That covers R_X, L_X, the
+//     retained split, the module rows (§8.1 makes them views of the package
+//     sets, R2), the header counts, the ownerless packages and the local
+//     boundaries on the paths to them, and `who` (R3; see Result.Who).
 //
-// Neither is applied to Result.MatchedPackages, which §8, §10.2 and §10.3
-// exempt from both: it is the result's identity, not a reported measurement.
+// Not projected, each for a stated reason:
 //
-// Module figures are recomputed from the reported package sets rather than
-// aggregated from the analysed rows. §3.1: "Module-level figures are
-// aggregations over reachable packages, computed after the fact"; §3.5: both
-// module quantities "range over L_X"; §8.1: AffectedModules and
-// FullyRemovedModules are views derived from per-module package counts. So
-// under --tests=only a module's BEFORE, AFTER and LOST count its test-only
-// packages alone, and a root whose projected surface is empty has zero
-// affected and zero fully removed modules, which §10.2 requires ("still
-// listed, sorted last, with zeroes").
+//   - a yes/no (R4): ownership_complete, the totals cross-check,
+//     RootStillReachable. RootOwnersAfter, a module set, is carried as
+//     analysed too, pending the owner's answer on how R2 and R4 meet on
+//     §3.3's statement (DEFECTS.md D6);
+//   - a collection-level count or a classification list (R4): Result.Counts
+//     and the stdlib line, the unclassified local modules;
+//   - the direct roots: §10.2 lists every root of F0(G_test), a root with no
+//     projected surface included;
+//   - entry edges: neither a package nor a module set;
+//   - the ownership assertions' exclusion figures (§4.6): see
+//     internal/ownership's excludedSets and DEFECTS.md D6.
 //
-// What is NOT projected under --tests=only, because §10.2 names no projection
-// for it and literal projection would be a choice the specification does not
-// make (docs/implementation/DEFECTS.md D6 records these as open):
+// Aggregation of Result.Counts and of the exclusion figures happens where
+// those are computed, in build() and in classification, not here; both are
+// reported counts and nothing downstream reads them as analysis.
 //
-//   - the entry edges of an impact result: §10.2 projects impact's "package
-//     and module sets", and an edge set is neither;
-//   - RootStillReachable and RootOwnersAfter (§3.3), carried as analysed;
-//   - OwnerlessPackages, beside Attribution's Complete and boundaries, which
-//     are conditions of the analysis graph;
-//   - everything read straight off Result: the stdlib count, the unclassified
-//     local modules, the ownership assertions' exclusion figures.
-//
-// Those are aggregated wherever they are counts or sets of packages.
+// Result.MatchedPackages goes through neither operation: §8, §10.2 and §10.3
+// exempt it.
 type Reported struct {
-	// Projected is true under --tests=only: the package and module sets below
-	// that §10.2 projects are intersected with P_test_only.
+	// Projected is true under --tests=only.
 	Projected bool
 
-	// AnalysedExternalPackages are the external packages of Reachable(T, G),
-	// aggregated by path and never projected; AnalysedExternalModules are
-	// their modules. What a diagnostic reports as "checked".
+	// AnalysedExternalPackages are the external packages of Reachable(T, G)
+	// by underlying path, never projected (under --tests=only: P_test);
+	// AnalysedExternalModules are their modules. What a diagnostic reports as
+	// "checked".
 	AnalysedExternalPackages []model.PackageID
 	AnalysedExternalModules  []model.ModuleID
 
-	// ExternalPackages is AnalysedExternalPackages projected: under
-	// --tests=only exactly P_test_only, otherwise equal to it.
-	// ExternalModules are its modules (§3.1).
+	// ExternalPackages is AnalysedExternalPackages projected: P_test_only
+	// under --tests=only, equal to it otherwise. ExternalModules are its
+	// modules (§3.1).
 	ExternalPackages []model.PackageID
 	ExternalModules  []model.ModuleID
 
-	// OwnerlessPackages is Attribution.OwnerlessPackages aggregated by path,
-	// not projected.
-	OwnerlessPackages []model.PackageID
+	// OwnerlessPackages is Attribution.OwnerlessPackages by path, projected;
+	// UnresolvedLocalBoundaries are the `local` modules on paths to those
+	// packages (§4.8), which is Attribution's own list when nothing is
+	// projected.
+	OwnerlessPackages         []model.PackageID
+	UnresolvedLocalBoundaries []model.ModuleID
 
 	// Owners is owners(p) (§4.8) by underlying path: the union of the owner
 	// sets of every node with that path.
@@ -81,9 +89,8 @@ type Reported struct {
 	ModuleOf map[model.PackageID]model.ModuleID
 
 	// Impact is one reported impact result per direct root, in Result.Impact
-	// order. Its package sets are aggregated and, under --tests=only,
-	// projected; its entry edges are aggregated by path pair; its Modules are
-	// recomputed from the reported sets. Every element has passed Assert.
+	// order, built at path level as described above. Every element has
+	// passed Assert.
 	Impact []model.ImpactResult
 }
 
@@ -110,9 +117,6 @@ func (r *Result) InRuntimeSurface(path model.PackageID) (in, ok bool) {
 // plus ForTest classification. That optimization is adopted only after fixture
 // equivalence with two separate loads is proven." That equivalence is not
 // proven here, so the two loads are taken.
-//
-// The runtime result is exactly what --tests=exclude analyses, classification
-// included, so "external" means what it means on that screen.
 func runtimeSurface(opt Options, ctx buildctx.Context) (map[string]bool, error) {
 	ro := opt
 	ro.Flags.Tests = "exclude"
@@ -142,8 +146,9 @@ func runtimeSurface(opt Options, ctx buildctx.Context) (map[string]bool, error) 
 	return out, nil
 }
 
-// reportingView computes Reported from a finished analysis. runtime is
-// P_runtime by path under --tests=only and nil otherwise.
+// reportingView computes Reported from a finished analysis, and records
+// P_test_only on res for Result.Who. runtime is P_runtime by path under
+// --tests=only and nil otherwise.
 func reportingView(res *Result, runtime map[string]bool) (Reported, error) {
 	pathOf := make(map[model.PackageID]model.PackageID, len(res.Packages))
 	moduleOf := map[model.PackageID]model.ModuleID{}
@@ -159,17 +164,23 @@ func reportingView(res *Result, runtime map[string]bool) (Reported, error) {
 		}
 		moduleOf[path] = p.Module
 	}
-
-	projected := runtime != nil
-	aggregate := func(ids []model.PackageID) []model.PackageID {
-		return aggregateIDs(ids, pathOf)
+	paths := func(ids []model.PackageID) map[model.PackageID]bool {
+		out := make(map[model.PackageID]bool, len(ids))
+		for _, id := range ids {
+			if p, ok := pathOf[id]; ok {
+				out[p] = true
+			} else {
+				out[id] = true
+			}
+		}
+		return out
 	}
 
-	out := Reported{Projected: projected, ModuleOf: moduleOf, Owners: map[model.PackageID][]model.ModuleID{}}
+	out := Reported{Projected: runtime != nil, ModuleOf: moduleOf,
+		Owners: map[model.PackageID][]model.ModuleID{}}
 
 	// The external packages of Reachable(T, G) are exactly the owned ones and
-	// the ownerless ones (§4.8: every reachable external package either has
-	// an owner or is ownerless). Under --tests=only that is P_test.
+	// the ownerless ones (§4.8). Under --tests=only that is P_test.
 	var analysed []model.PackageID
 	owners := map[model.PackageID]map[model.ModuleID]bool{}
 	for id, os := range res.attribution.Owners {
@@ -186,104 +197,136 @@ func reportingView(res *Result, runtime map[string]bool) (Reported, error) {
 		out.Owners[p] = sortedModules(set)
 	}
 	analysed = append(analysed, res.attribution.OwnerlessPackages...)
+	before := paths(analysed)
 
-	out.AnalysedExternalPackages = aggregate(analysed)
-	out.AnalysedExternalModules = modulesOf(out.AnalysedExternalPackages, moduleOf)
-
-	// P_test_only = P_test − P_runtime (§10.1), by underlying path, and the
-	// projection is an intersection with it (§10.2) - written as one, so a
-	// set that is not external surface cannot pass through unchanged.
-	var testOnly map[string]bool
-	if projected {
-		testOnly = map[string]bool{}
-		for _, p := range out.AnalysedExternalPackages {
+	// P_test_only = P_test − P_runtime (§10.1), by path. The projection is an
+	// intersection with it (§10.2), written as one, so that a set which is
+	// not external surface cannot pass through unchanged.
+	keep := func(p model.PackageID) bool { return true }
+	if out.Projected {
+		testOnly := map[string]bool{}
+		for p := range before {
 			if !runtime[string(p)] {
 				testOnly[string(p)] = true
 			}
 		}
+		res.testOnly = testOnly
+		keep = func(p model.PackageID) bool { return testOnly[string(p)] }
 	}
-	project := func(paths []model.PackageID) []model.PackageID {
-		if !projected {
-			return paths
+	project := func(set map[model.PackageID]bool) []model.PackageID {
+		var out []model.PackageID
+		for p := range set {
+			if keep(p) {
+				out = append(out, p)
+			}
 		}
-		return projectPaths(paths, testOnly)
+		model.SortIDs(out)
+		return out
 	}
-	reportSet := func(ids []model.PackageID) []model.PackageID { return project(aggregate(ids)) }
 
-	out.ExternalPackages = project(out.AnalysedExternalPackages)
+	out.AnalysedExternalPackages = sortedPackages(before)
+	out.AnalysedExternalModules = modulesOf(out.AnalysedExternalPackages, moduleOf)
+	out.ExternalPackages = project(before)
 	out.ExternalModules = modulesOf(out.ExternalPackages, moduleOf)
-	out.OwnerlessPackages = aggregate(res.attribution.OwnerlessPackages)
 
-	beforeByModule := map[model.ModuleID]int{}
-	for _, p := range out.ExternalPackages {
-		beforeByModule[moduleOf[p]]++
+	out.OwnerlessPackages = project(paths(res.attribution.OwnerlessPackages))
+	out.UnresolvedLocalBoundaries = res.attribution.UnresolvedLocalBoundaries
+	if out.Projected {
+		var nodes []model.PackageID
+		for _, id := range res.attribution.OwnerlessPackages {
+			if keep(pathOf[id]) {
+				nodes = append(nodes, id)
+			}
+		}
+		out.UnresolvedLocalBoundaries = reach.LocalBoundariesReaching(reach.OwnerSetsInput{
+			F0:        res.graph.FirstPartyClosure,
+			Edges:     res.graph.Edges,
+			ModuleOf:  packageModules(res.Packages),
+			Ownership: moduleOwnership(res.Modules),
+			Roots:     res.directRoots,
+			Seeds:     res.MatchedPackages,
+		}, nodes)
 	}
 
+	beforeByModule := countByModule(project(before), moduleOf)
 	lostBy := map[model.PackageID]model.ModuleID{}
+	localBy := map[model.PackageID]model.ModuleID{}
 	for _, im := range res.impact {
+		// after at path level (§3.2 and ruling R1): a path survives the cut
+		// iff some variant of it does. The external nodes of `after` are
+		// those of `before` less L_X, since L_X = (before − after) ∩ external.
+		lostNode := make(map[model.PackageID]bool, len(im.LostPackages))
+		for _, id := range im.LostPackages {
+			lostNode[id] = true
+		}
+		after := map[model.PackageID]bool{}
+		for _, id := range analysed {
+			if !lostNode[id] {
+				after[pathOf[id]] = true
+			}
+		}
+		lost, reached := map[model.PackageID]bool{}, paths(im.ReachablePackages)
+		for p := range before {
+			if !after[p] {
+				lost[p] = true
+			}
+		}
+		// S_X = R_X ∩ after, split on the owner sets (§4.8) by path: retained
+		// through another root when some other root owns a variant of it.
+		byRoot, viaLocal := map[model.PackageID]bool{}, map[model.PackageID]bool{}
+		for p := range reached {
+			if !after[p] {
+				continue
+			}
+			other := false
+			for _, o := range out.Owners[p] {
+				if o != im.Root {
+					other = true
+				}
+			}
+			if other {
+				byRoot[p] = true
+			} else {
+				viaLocal[p] = true
+			}
+		}
+
 		r := model.ImpactResult{
 			Root:               im.Root,
 			EntryEdgesRemoved:  aggregateEdges(im.EntryEdgesRemoved, pathOf),
-			ReachablePackages:  reportSet(im.ReachablePackages),
-			LostPackages:       reportSet(im.LostPackages),
-			RetainedByRoot:     reportSet(im.RetainedByRoot),
-			RetainedViaLocal:   reportSet(im.RetainedViaLocal),
+			ReachablePackages:  project(reached),
+			LostPackages:       project(lost),
+			RetainedByRoot:     project(byRoot),
+			RetainedViaLocal:   project(viaLocal),
 			RootStillReachable: im.RootStillReachable,
 			RootOwnersAfter:    im.RootOwnersAfter,
 		}
-		r.Modules = moduleRows(r.ReachablePackages, r.LostPackages, beforeByModule, moduleOf)
+		r.Modules = moduleRows(r.ReachablePackages, beforeByModule,
+			countByModule(project(after), moduleOf), moduleOf)
 
-		// The partition survives projection (§10.2: "intersecting a partition
-		// with a fixed set yields a partition of the intersection"). It
-		// survives aggregation only while no package path has one variant
-		// lost and another retained, and the specification does not say which
-		// such a path would be. Checked, rather than assumed, so that case
-		// fails loudly instead of printing an unbalanced row.
+		// By construction these hold (R1); asserted so that a later change
+		// that breaks the construction fails instead of printing a row that
+		// does not balance.
 		if err := r.Assert(); err != nil {
-			return Reported{}, fmt.Errorf("reporting by package path (§10.3): %w; "+
-				"a package path with one test variant lost and another retained has no "+
-				"reported status the specification defines", err)
+			return Reported{}, fmt.Errorf("internal invariant violated (not a user error): "+
+				"reporting by package path (§10.3): %w", err)
 		}
-		// §3.4's per-root LOST disjointness, on the reported sets, for the
-		// same reason: the surface screen states it.
-		for _, p := range r.LostPackages {
-			if other, dup := lostBy[p]; dup {
-				return Reported{}, fmt.Errorf("reporting by package path (§10.3): %s is "+
-					"lost under both %s and %s; per-root LOST sets are disjoint on nodes "+
-					"(§3.4), and a path whose variants are lost under different roots has "+
-					"no reported owner the specification defines", p, other, r.Root)
+		for _, set := range []struct {
+			ps   []model.PackageID
+			seen map[model.PackageID]model.ModuleID
+			what string
+		}{{r.LostPackages, lostBy, "lost"}, {r.RetainedViaLocal, localBy, "retained only via a local boundary"}} {
+			for _, p := range set.ps {
+				if other, dup := set.seen[p]; dup {
+					return Reported{}, fmt.Errorf("internal invariant violated (not a user "+
+						"error): reported package %s is %s under both %s and %s", p, set.what, other, r.Root)
+				}
+				set.seen[p] = r.Root
 			}
-			lostBy[p] = r.Root
 		}
 		out.Impact = append(out.Impact, r)
 	}
 	return out, nil
-}
-
-// aggregateIDs is §10.3's merge: node IDs to their underlying package paths,
-// deduplicated and sorted.
-func aggregateIDs(ids []model.PackageID, pathOf map[model.PackageID]model.PackageID) []model.PackageID {
-	set := make(map[model.PackageID]bool, len(ids))
-	for _, id := range ids {
-		p, ok := pathOf[id]
-		if !ok {
-			p = id
-		}
-		set[p] = true
-	}
-	return sortedPackages(set)
-}
-
-// projectPaths is §10.2's projection of a set, already aggregated by path:
-// its intersection with P_test_only.
-func projectPaths(paths []model.PackageID, testOnly map[string]bool) []model.PackageID {
-	out := make([]model.PackageID, 0, len(paths))
-	for _, p := range paths {
-		if testOnly[string(p)] {
-			out = append(out, p)
-		}
-	}
-	return out
 }
 
 // aggregateEdges merges edges by the underlying paths of both ends.
@@ -312,28 +355,31 @@ func aggregateEdges(edges []model.Edge, pathOf map[model.PackageID]model.Package
 	return out
 }
 
-// moduleRows is §3.5's accounting recomputed over reported package sets: one
-// row per module with a package in reached, BEFORE from the reported external
-// surface, LOST from lost, AFTER as their difference. AFTER is exact because
-// lost is a subset of reached and reached of the surface, which the partition
-// assertion in the caller checks for the reported sets.
-func moduleRows(reached, lost []model.PackageID, before map[model.ModuleID]int,
+// moduleRows is §3.5's accounting over reported package sets: one row per
+// module with a package in reached, BEFORE and AFTER counted over the
+// reported `before` and `after`, never over R_X (the trap
+// internal/reach.moduleImpacts' comment describes).
+func moduleRows(reached []model.PackageID, before, after map[model.ModuleID]int,
 	moduleOf map[model.PackageID]model.ModuleID) []model.ModuleImpact {
 	scope := map[model.ModuleID]bool{}
 	for _, p := range reached {
 		scope[moduleOf[p]] = true
 	}
-	lostBy := map[model.ModuleID]int{}
-	for _, p := range lost {
-		lostBy[moduleOf[p]]++
-	}
 	out := make([]model.ModuleImpact, 0, len(scope))
 	for _, m := range sortedModules(scope) {
-		b, l := before[m], lostBy[m]
+		b, a := before[m], after[m]
 		out = append(out, model.ModuleImpact{
-			Module: m, PackagesBefore: b, PackagesAfter: b - l, PackagesLost: l,
-			FullyRemoved: b > 0 && b == l,
+			Module: m, PackagesBefore: b, PackagesAfter: a, PackagesLost: b - a,
+			FullyRemoved: b > 0 && a == 0,
 		})
+	}
+	return out
+}
+
+func countByModule(ps []model.PackageID, moduleOf map[model.PackageID]model.ModuleID) map[model.ModuleID]int {
+	out := map[model.ModuleID]int{}
+	for _, p := range ps {
+		out[moduleOf[p]]++
 	}
 	return out
 }

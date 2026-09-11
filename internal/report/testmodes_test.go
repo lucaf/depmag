@@ -179,8 +179,8 @@ func TestBlocksTheProjectionStatementExemptsReadAsUnderInclude(t *testing.T) {
 	inc, onl := renderSurface(include), renderSurface(only)
 	note := flatten(block(onl, "Test-only projection"))
 	for _, c := range []struct{ named, heading string }{
-		{"the direct roots", "direct roots:"},
-		{"ownership attribution", "Ownership attribution"},
+		{"the direct-root count", "direct roots:"},
+		{"whether ownership attribution is complete", "Ownership attribution"},
 		{"the stdlib count", "stdlib packages loaded:"},
 	} {
 		if !strings.Contains(note, c.named) {
@@ -202,7 +202,7 @@ func TestBlocksTheProjectionStatementExemptsReadAsUnderInclude(t *testing.T) {
 		}
 		note := flatten(block(ob.String(), "Test-only projection"))
 		for _, c := range []struct{ named, heading string }{
-			{"ownership attribution", "Ownership attribution"},
+			{"whether ownership attribution is complete", "Ownership attribution"},
 			{"the direct import edges", "Direct import edges"},
 			{"whether the root module is still reachable", "Root module still reachable"},
 		} {
@@ -263,5 +263,169 @@ func TestWhoUnderTestsOnlySaysWhetherTheSubjectIsTestOnly(t *testing.T) {
 		if strings.Contains(ib.String(), "Test-only") {
 			t.Errorf("who %s under --tests=include printed the test-only block:\n%s", c.subject, ib.String())
 		}
+	}
+}
+
+// firstLine returns the line after the first line containing heading, trimmed.
+func firstLine(out, heading string) string {
+	lines := strings.Split(block(out, heading), "\n")
+	if len(lines) < 2 {
+		return ""
+	}
+	return strings.TrimSpace(lines[1])
+}
+
+// Review F1 (fixture mixshared, review CE2): the plain package corp.example/e
+// is lost with e's entry edge, and its test variant survives through y and z.
+// By the owner's ruling R1 the package is retained, so the module row agrees
+// with the survival facts on the same screen. 21d85a0 printed "Modules fully
+// removed 1" and "FULLY REMOVED yes" beside "still reachable through".
+func TestImpactRetainsAPathWhoseVariantSurvives(t *testing.T) {
+	res := collectMode(t, "mixshared", []string{"./..."}, "include")
+	var b bytes.Buffer
+	if err := Impact(&b, res, "corp.example/e"); err != nil {
+		t.Fatal(err)
+	}
+	out := flatten(b.String())
+	for _, want := range []string{"Packages lost 0", "Modules fully removed 0",
+		"corp.example/e 1 1 0 no", "Still reachable through corp.example/y corp.example/z"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("impact e under --tests=include does not show %q:\n%s", want, b.String())
+		}
+	}
+	_, figs := tableRows(t, renderSurface(res), res)
+	if want := []int{1, 0, 1, 0, 0}; !equalInts(figs["corp.example/e"], want) {
+		t.Errorf("surface row e = %v, want %v", figs["corp.example/e"], want)
+	}
+}
+
+// Review F2: graphs whose variants differ in status are reported, not refused.
+// At 21d85a0 each of these exited 2.
+func TestMixedVariantTargetsAreReportedNotRefused(t *testing.T) {
+	for _, c := range []struct {
+		dir  string
+		rows map[string][]int
+	}{
+		{"mixdirect", map[string][]int{"corp.example/e": {1, 0, 1, 0, 0}, "corp.example/y": {2, 1, 1, 1, 1}}},
+		{"mixchain", map[string][]int{"corp.example/x": {1, 0, 1, 0, 0}, "corp.example/y": {2, 1, 1, 1, 1}}},
+		{"mixchainboth", map[string][]int{"corp.example/x": {1, 0, 1, 0, 0}, "corp.example/y": {2, 1, 1, 1, 1}}},
+	} {
+		res := collectMode(t, c.dir, []string{"./..."}, "include")
+		_, figs := tableRows(t, renderSurface(res), res)
+		for root, want := range c.rows {
+			if !equalInts(figs[root], want) {
+				t.Errorf("%s %s: REACH LOST SHARED AFF FULL = %v, want %v", c.dir, root, figs[root], want)
+			}
+		}
+	}
+}
+
+// Review F3 on the screen: corp.example/x is two nodes under --tests=include
+// on testmodes and one reachable package.
+func TestWhoScreenCountsAPackageNotItsVariants(t *testing.T) {
+	res := collectMode(t, "testmodes", []string{"./..."}, "include")
+	var b bytes.Buffer
+	if err := Who(&b, res, "corp.example/x", model.SubjectPackage); err != nil {
+		t.Fatal(err)
+	}
+	out := b.String()
+	if got := firstLine(out, "Reachable packages at this import path"); got != "1" {
+		t.Errorf("reachable packages = %q, want 1:\n%s", got, out)
+	}
+	if !strings.Contains(flatten(out), "corp.example/x reaches 1 package at this import path") {
+		t.Errorf("the owner's count is not 1:\n%s", out)
+	}
+}
+
+// The owner's ruling R3 on the screen: `who` under --tests=only reports the
+// subject's test-only packages. The sentence for a subject with none says
+// --tests=include reports its owners and removal condition; that is checked
+// by rendering it.
+func TestWhoScreenUnderTestsOnlyIsProjected(t *testing.T) {
+	only := collectMode(t, "testmodes", []string{"./..."}, "only")
+	include := collectMode(t, "testmodes", []string{"./..."}, "include")
+
+	var b bytes.Buffer
+	if err := Who(&b, only, "corp.example/both", model.SubjectModule); err != nil {
+		t.Fatal(err)
+	}
+	out, flat := b.String(), flatten(b.String())
+	if got := firstLine(out, "Reachable packages in this module"); got != "1" {
+		t.Errorf("who --module corp.example/both under only: %q packages, want 1:\n%s", got, out)
+	}
+	for _, want := range []string{
+		"The count, owners and paths below cover the subject's test-only packages alone.",
+		"corp.example/both reaches 1 package in this module",
+		"corp.example/only reaches 1 package in this module",
+	} {
+		if !strings.Contains(flat, want) {
+			t.Errorf("who --module corp.example/both under only does not say %q:\n%s", want, out)
+		}
+	}
+
+	b.Reset()
+	if err := Who(&b, only, "corp.example/x", model.SubjectPackage); err != nil {
+		t.Fatal(err)
+	}
+	out = b.String()
+	if got := firstLine(out, "Reachable packages at this import path"); got != "0" {
+		t.Errorf("who corp.example/x under only: %q packages, want 0:\n%s", got, out)
+	}
+	if !strings.Contains(flatten(out), "None under --tests=only: this subject adds no test-only "+
+		"surface, so it has no direct-root owners there and nothing of it to remove.") {
+		t.Errorf("who corp.example/x under only does not state the empty projection:\n%s", out)
+	}
+	var ib bytes.Buffer
+	if err := Who(&ib, include, "corp.example/x", model.SubjectPackage); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(ib.String(), "Direct-root owners\n  corp.example/x") ||
+		!strings.Contains(ib.String(), "\nRemoval condition\n  Eliminating corp.example/x's current path") {
+		t.Errorf("--tests=include does not report x's owners and removal condition:\n%s", ib.String())
+	}
+}
+
+// The owner's ruling R4 on the attribution block: under --tests=only the
+// boundaries and the ownerless count are for the test-only surface, and
+// completeness, a yes/no, is not projected. 21d85a0 listed example.com/oo/tools,
+// which is on the path to runtime surface only, and counted 2.
+func TestAttributionUnderTestsOnlyIsProjected(t *testing.T) {
+	only := renderSurface(collectMode(t, "onlyownerless/app", []string{"./..."}, "only"))
+	include := renderSurface(collectMode(t, "onlyownerless/app", []string{"./..."}, "include"))
+
+	b := block(only, "Unresolved local boundaries")
+	if !strings.Contains(b, "example.com/oo/tt") || strings.Contains(b, "example.com/oo/tools") {
+		t.Errorf("--tests=only boundaries:\n%s", b)
+	}
+	if got := firstLine(only, "Ownerless external packages"); !strings.HasPrefix(got, "1 ") {
+		t.Errorf("--tests=only ownerless count line = %q", got)
+	}
+	if !strings.Contains(flatten(only), "INCOMPLETE Completeness is stated for everything this "+
+		"target reaches with its tests. The boundaries and the count below are for the test-only surface.") {
+		t.Errorf("--tests=only does not name the two bases:\n%s", only)
+	}
+	b = block(include, "Unresolved local boundaries")
+	if !strings.Contains(b, "example.com/oo/tt") || !strings.Contains(b, "example.com/oo/tools") {
+		t.Errorf("--tests=include boundaries:\n%s", b)
+	}
+	if got := firstLine(include, "Ownerless external packages"); !strings.HasPrefix(got, "2 ") {
+		t.Errorf("--tests=include ownerless count line = %q", got)
+	}
+}
+
+// Under --tests=only an impact result with an empty projected reach says so,
+// rather than that the root reaches no external module (review, non-blocking,
+// impact.go). corp.example/x reaches corp.example/x in G_test.
+func TestImpactUnderTestsOnlyStatesAnEmptyProjectedReach(t *testing.T) {
+	res := collectMode(t, "testmodes", []string{"./..."}, "only")
+	var b bytes.Buffer
+	if err := Impact(&b, res, "corp.example/x"); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b.String(), "none: no package in this root's REACH is test-only surface.") {
+		t.Errorf("impact x under only:\n%s", b.String())
+	}
+	if strings.Contains(b.String(), "contains no external module") {
+		t.Errorf("impact x under only claims the root reaches no external module:\n%s", b.String())
 	}
 }

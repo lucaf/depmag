@@ -93,6 +93,11 @@ type Result struct {
 	// second, --tests=exclude load. Set under --tests=only and nil otherwise.
 	runtime map[string]bool
 
+	// testOnly is P_test_only (§10.1) by underlying package path, set by the
+	// reporting view under --tests=only and nil otherwise. Result.Who
+	// projects onto it.
+	testOnly map[string]bool
+
 	// matchedBy is per-pattern provenance, retained internally and NOT
 	// emitted (§8). Unexported is already invisible to encoding/json, so no
 	// tag is needed; `graph` above carries a redundant `json:"-"` and should

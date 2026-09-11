@@ -65,11 +65,12 @@ func Surface(w io.Writer, r *collect.Result) {
 	// package paths (§10.3) among EVERY record the load returned, not among
 	// Reachable(T, G).
 	//
-	// Not projected under --tests=only, and the projection statement says so.
-	// P_test_only holds external packages only (§10.1), so a literal
-	// projection would print zero on every target, and §10.2 does not say
-	// whether that, a count net of the runtime load, or the count as loaded is
-	// meant. The count as loaded is kept; DEFECTS.md D6 records the question. §5.1's own illustrative line reads "stdlib packages
+	// Not projected under --tests=only, and the projection statement says so:
+	// it is a collection-level count, and the owner's ruling R4 (recorded in
+	// DEFECTS.md D6) projects package and module sets of the analysis, not
+	// collection-level counts.
+	//
+	// §5.1's own illustrative line reads "stdlib packages
 	// reachable", and following it verbatim would put a reachability claim on
 	// a collection-wide count. Measured at this commit on
 	// internal/collect/testdata/testseeds/app, target ./a, --tests=include:
@@ -112,10 +113,21 @@ func attribution(w io.Writer, r *collect.Result) {
 		return
 	}
 	fmt.Fprintln(w, "  INCOMPLETE")
+	// Under --tests=only the boundaries and the ownerless count are projected
+	// (the owner's ruling R4: package and module sets are) while completeness
+	// is not (a yes/no is not), so the block names the two bases.
+	rep := r.Reported()
+	if rep.Projected {
+		para(w, "  ", "Completeness is stated for everything this target reaches with its "+
+			"tests. The boundaries and the count below are for the test-only surface.")
+	}
 
 	fmt.Fprintln(w, "\nUnresolved local boundaries")
-	for _, m := range a.UnresolvedLocalBoundaries {
+	for _, m := range rep.UnresolvedLocalBoundaries {
 		fmt.Fprintf(w, "  %s%s\n", m, localBasis(r, m))
+	}
+	if rep.Projected && len(rep.UnresolvedLocalBoundaries) == 0 {
+		fmt.Fprintln(w, "  none on the test-only surface")
 	}
 
 	fmt.Fprintln(w, "\nOwnerless external packages")

@@ -473,6 +473,29 @@ func unresolvedBoundaries(
 	return boundariesReaching(in, isExternal, local, ownerless)
 }
 
+// LocalBoundariesReaching names the unresolved `local` modules through which
+// some path leaves F0 without crossing an entry edge and reaches a package of
+// targets, sorted. With targets = Attribution.OwnerlessPackages it is exactly
+// Attribution.UnresolvedLocalBoundaries (§4.8). internal/collect's reporting
+// view calls it with the ownerless packages it REPORTS, so that under
+// --tests=only the boundaries listed are those on paths to the projected
+// ownerless set (§10.2) - the module set derived from that package set.
+func LocalBoundariesReaching(in OwnerSetsInput, targets []model.PackageID) []model.ModuleID {
+	if len(targets) == 0 {
+		return nil
+	}
+	class := func(id model.PackageID) model.OwnershipClass {
+		if mid, ok := in.ModuleOf[id]; ok {
+			return in.Ownership[mid]
+		}
+		return ""
+	}
+	isExternal := func(id model.PackageID) bool { return class(id) == model.External }
+	isLocal := func(id model.PackageID) bool { return class(id) == model.Local }
+	local, _ := frontierExits(in, isLocal, isExternal)
+	return boundariesReaching(in, isExternal, local, targets)
+}
+
 // frontierExits returns where a walk can leave F0 WITHOUT crossing an entry
 // edge, which is exactly where a path no direct root controls begins.
 //

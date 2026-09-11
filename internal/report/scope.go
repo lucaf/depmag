@@ -106,7 +106,8 @@ func projectionNote(w io.Writer, modules string, unprojected []string) {
 // surfaceUnprojected names the blocks of the surface screen that --tests=only
 // does not project, and only those this screen will print.
 func surfaceUnprojected(r *collect.Result) []string {
-	out := []string{"the direct roots", "ownership attribution"}
+	out := []string{"the direct-root count (every direct root is listed)",
+		"whether ownership attribution is complete"}
 	if !r.TargetIdentity().Checked {
 		out = append(out, "the totals cross-check")
 	}
@@ -116,7 +117,7 @@ func surfaceUnprojected(r *collect.Result) []string {
 
 // impactUnprojected is surfaceUnprojected for the impact screen.
 func impactUnprojected(r *collect.Result) []string {
-	out := []string{"ownership attribution", "the direct import edges",
+	out := []string{"whether ownership attribution is complete", "the direct import edges",
 		"whether the root module is still reachable and through which roots"}
 	return append(out, bucketsShown(r)...)
 }
