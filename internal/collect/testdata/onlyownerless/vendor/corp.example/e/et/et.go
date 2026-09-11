@@ -1,0 +1,3 @@
+package et
+
+func F() {}

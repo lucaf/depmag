@@ -56,21 +56,6 @@ func Who(w io.Writer, r *collect.Result, subject, kind string) error {
 	testOnly(w, rep)
 	fmt.Fprintf(w, "\nReachable packages %s\n", where)
 	fmt.Fprintf(w, "  %d\n", len(o.DistinctPackages))
-	if rep.Projected && len(o.DistinctPackages) == 0 {
-		// A subject with no test-only package has, under --tests=only, no
-		// owners and nothing to remove. §6.4 makes the removal condition
-		// mandatory, so it is stated rather than omitted.
-		fmt.Fprintln(w, "\nRemoval condition")
-		para(w, "  ", "None under --tests=only: this subject adds no test-only surface, so it has "+
-			"no direct-root owners there and nothing of it to remove. --tests=include reports "+
-			"its owners and its removal condition.")
-		directRootNote(w, r, o)
-		localBucket(w, r)
-		configuration(w, r)
-		assertions(w, r)
-		findings(w, r)
-		return nil
-	}
 
 	fmt.Fprintln(w, "\nDirect-root owners")
 	if len(o.Owners) == 0 {
@@ -315,15 +300,11 @@ func directRootNote(w io.Writer, r *collect.Result, o model.OwnershipResult) {
 // Printed in that mode alone, the only one with a runtime load to compare
 // against.
 //
-// The rest of the screen is projected (the owner's ruling R3, recorded in
-// DEFECTS.md D6): the count, the owners, their counts and their paths are
-// those of the subject's test-only packages, with ownership computed in G_test
-// as §10.2 requires. Completeness is not projected (R4: a yes/no is not), so
-// when a path to the subject is unowned the block says the INCOMPLETE line is
-// about the whole subject. internal/collect's WhoReport has the detail.
-//
-// A module subject is test-only when the runtime load reaches none of its
-// packages; one reached package makes it "also present".
+// Nothing else on the screen is projected. That is the owner's reading A of
+// §10.2's `who` bullet, recorded in DEFECTS.md D6 below the specification:
+// the subject, ownership and the removal condition come from G_test.
+// internal/collect's WhoReport gives the grounds. So every other block
+// reads as it does under --tests=include, and the block says so.
 func testOnly(w io.Writer, rep collect.WhoReport) {
 	if !rep.Projected {
 		return
@@ -342,12 +323,8 @@ func testOnly(w io.Writer, rep collect.WhoReport) {
 		para(w, "  ", "yes: the same target under --tests=exclude does not reach this package. "+
 			"It is reachable only because tests are enabled.")
 	}
-	para(w, "  ", "The count, owners and paths below cover the subject's test-only packages "+
-		"alone. Ownership is computed with tests enabled.")
-	if !o.Complete {
-		para(w, "  ", "The INCOMPLETE line and the qualified removal condition are about every "+
-			"package of the subject, test-only or not.")
-	}
+	para(w, "  ", "Nothing else on this screen is projected: the owners, counts, paths and "+
+		"removal condition read the same as under --tests=include.")
 }
 
 func joinIDs(ids []model.ModuleID) string {

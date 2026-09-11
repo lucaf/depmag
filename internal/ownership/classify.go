@@ -365,17 +365,10 @@ func excludedSets(mods []model.Module, decided []model.Module, defaults []decisi
 	// were two excluded packages (DEFECTS.md D6). A Package carrying no Path
 	// - a constructed input - is keyed by its ID, which is its path.
 	//
-	// Not projected under --tests=only: the one exception to the owner's
-	// ruling R4 that reported package sets are projected, and it has a
-	// stated reason. P_test_only holds external packages (§10.1) and every
-	// package here is first-party after classification, so the intersection
-	// is empty. Measured, not only argued - DEFECTS.md D6 names the commit
-	// and the run - with asserted modules corp.example/x, /tdep, /both and
-	// /only on testmodes, corp.example/m on onlysurvive and corp.example/x on
-	// mixchain: empty in all six. Four of those six excluded sets do hold a package the runtime
-	// load never reaches (tdep, both/testkit, only, m/m2), so an exclusion
-	// figure "net of the runtime load" would not be zero; whether that is
-	// what --tests=only should show is recorded as open in DEFECTS.md D6.
+	// Not projected under --tests=only, and projection would change nothing:
+	// P_test_only holds external packages only (§10.1), and a package here
+	// ends first-party (§4.6, the third clause of excluded_by_rule), so the
+	// intersection is empty by definition. Six runs agree (DEFECTS.md D6).
 	byModule := map[model.ModuleID][]model.PackageID{}
 	for _, p := range packages {
 		if p.Module != "" {

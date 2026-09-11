@@ -277,7 +277,7 @@ func firstLine(out, heading string) string {
 
 // Review F1 (fixture mixshared, review CE2): the plain package corp.example/e
 // is lost with e's entry edge, and its test variant survives through y and z.
-// By the owner's ruling R1 the package is retained, so the module row agrees
+// By §10.3 read with the owner's ruling R1 the package is retained, so the module row agrees
 // with the survival facts on the same screen. 21d85a0 printed "Modules fully
 // removed 1" and "FULLY REMOVED yes" beside "still reachable through".
 func TestImpactRetainsAPathWhoseVariantSurvives(t *testing.T) {
@@ -337,57 +337,85 @@ func TestWhoScreenCountsAPackageNotItsVariants(t *testing.T) {
 	}
 }
 
-// The owner's ruling R3 on the screen: `who` under --tests=only reports the
-// subject's test-only packages. The sentence for a subject with none says
-// --tests=include reports its owners and removal condition; that is checked
-// by rendering it.
-func TestWhoScreenUnderTestsOnlyIsProjected(t *testing.T) {
-	only := collectMode(t, "testmodes", []string{"./..."}, "only")
-	include := collectMode(t, "testmodes", []string{"./..."}, "include")
-
-	var b bytes.Buffer
-	if err := Who(&b, only, "corp.example/both", model.SubjectModule); err != nil {
-		t.Fatal(err)
-	}
-	out, flat := b.String(), flatten(b.String())
-	if got := firstLine(out, "Reachable packages in this module"); got != "1" {
-		t.Errorf("who --module corp.example/both under only: %q packages, want 1:\n%s", got, out)
-	}
-	for _, want := range []string{
-		"The count, owners and paths below cover the subject's test-only packages alone.",
-		"corp.example/both reaches 1 package in this module",
-		"corp.example/only reaches 1 package in this module",
+// `who` under --tests=only projects nothing (the owner's reading A, DEFECTS.md
+// D6). Each screen is the --tests=include screen plus the test-only block,
+// with the mode spelled "only" in the context line and in printed commands.
+// Review findings 1 (onlysurvive) and 3 (onlyownerless), on the screen.
+func TestWhoScreenUnderTestsOnlyIsNotProjected(t *testing.T) {
+	for _, c := range []struct {
+		dir, pattern, subject, kind, want, statement string
+	}{
+		{"onlysurvive", "./app", "corp.example/m", model.SubjectModule, "shared by 2 direct roots",
+			"no: the same target under --tests=exclude also reaches a package of this module."},
+		{"onlyownerless/app", "./...", "corp.example/e", model.SubjectPackage,
+			"INCOMPLETE — at least one path to this subject passes through an unresolved",
+			"no: the same target under --tests=exclude also reaches this package."},
+		{"onlyownerless/app", "./lib2", "corp.example/e", model.SubjectModule,
+			"Eliminating the listed root paths is necessary but may not be sufficient.",
+			"no: the same target under --tests=exclude also reaches a package of this module."},
+		{"testmodes", "./...", "corp.example/x", model.SubjectPackage, "sole owner: corp.example/x",
+			"no: the same target under --tests=exclude also reaches this package."},
 	} {
-		if !strings.Contains(flat, want) {
-			t.Errorf("who --module corp.example/both under only does not say %q:\n%s", want, out)
+		var inc, only bytes.Buffer
+		if err := Who(&inc, collectMode(t, c.dir, []string{c.pattern}, "include"), c.subject, c.kind); err != nil {
+			t.Fatal(err)
 		}
-	}
-
-	b.Reset()
-	if err := Who(&b, only, "corp.example/x", model.SubjectPackage); err != nil {
-		t.Fatal(err)
-	}
-	out = b.String()
-	if got := firstLine(out, "Reachable packages at this import path"); got != "0" {
-		t.Errorf("who corp.example/x under only: %q packages, want 0:\n%s", got, out)
-	}
-	if !strings.Contains(flatten(out), "None under --tests=only: this subject adds no test-only "+
-		"surface, so it has no direct-root owners there and nothing of it to remove.") {
-		t.Errorf("who corp.example/x under only does not state the empty projection:\n%s", out)
-	}
-	var ib bytes.Buffer
-	if err := Who(&ib, include, "corp.example/x", model.SubjectPackage); err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(ib.String(), "Direct-root owners\n  corp.example/x") ||
-		!strings.Contains(ib.String(), "\nRemoval condition\n  Eliminating corp.example/x's current path") {
-		t.Errorf("--tests=include does not report x's owners and removal condition:\n%s", ib.String())
+		if err := Who(&only, collectMode(t, c.dir, []string{c.pattern}, "only"), c.subject, c.kind); err != nil {
+			t.Fatal(err)
+		}
+		o := only.String()
+		for _, s := range []string{c.want, c.statement,
+			"Nothing else on this screen is projected: the owners, counts, paths and removal condition read the same as under --tests=include."} {
+			if !strings.Contains(flatten(o), flatten(s)) {
+				t.Errorf("%s who %s under only does not say %q:\n%s", c.dir, c.subject, s, o)
+			}
+		}
+		b := block(o, "Test-only")
+		normalised := strings.ReplaceAll(strings.Replace(o, b+"\n\n", "", 1), "tests=only", "tests=include")
+		if normalised != inc.String() {
+			t.Errorf("%s who %s: the --tests=only screen is not the include screen plus the test-only block:\n%s\n---\n%s",
+				c.dir, c.subject, normalised, inc.String())
+		}
 	}
 }
 
-// The owner's ruling R4 on the attribution block: under --tests=only the
-// boundaries and the ownerless count are for the test-only surface, and
-// completeness, a yes/no, is not projected. 21d85a0 listed example.com/oo/tools,
+// Surface under --tests=only states completeness over everything the target
+// reaches with its tests (§4.8's yes/no), while the ownerless packages and
+// their boundaries are projected (§10.2). On onlyownerless ./lib2 the
+// projected ownerless set is empty and attribution is still incomplete.
+func TestSurfaceStatesIncompletenessWithNoTestOnlyOwnerlessPackage(t *testing.T) {
+	out := renderSurface(collectMode(t, "onlyownerless/app", []string{"./lib2"}, "only"))
+	if got := firstLine(out, "Ownership attribution"); got != "INCOMPLETE" {
+		t.Errorf("attribution under --tests=only reads %q, want INCOMPLETE:\n%s", got, out)
+	}
+	if got := firstLine(out, "Unresolved local boundaries"); got != "none on the test-only surface" {
+		t.Errorf("boundaries line = %q:\n%s", got, out)
+	}
+	if got := firstLine(out, "Ownerless external packages"); !strings.HasPrefix(got, "0 ") {
+		t.Errorf("ownerless count line = %q:\n%s", got, out)
+	}
+}
+
+// Review finding 2 on the screen: the cross-check and the table beside it are
+// read off the same reported sets.
+func TestCrossCheckAgreesWithTheTable(t *testing.T) {
+	res := collectMode(t, "localvariant/app", []string{"./..."}, "include")
+	out := renderSurface(res)
+	if strings.Contains(out, "Totals cross-check not run") {
+		t.Errorf("the cross-check is refused while no reported root retains via a local boundary:\n%s", out)
+	}
+	var b bytes.Buffer
+	if err := Impact(&b, res, "corp.example/x"); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(flatten(b.String()), "through other roots 1 via unresolved local 0") {
+		t.Errorf("impact x:\n%s", b.String())
+	}
+}
+
+// The attribution block under --tests=only: the boundaries and the ownerless
+// count are a reported set and project (§10.2); completeness, a yes/no over
+// reachable external packages (§4.8), does not. 21d85a0 listed example.com/oo/tools,
 // which is on the path to runtime surface only, and counted 2.
 func TestAttributionUnderTestsOnlyIsProjected(t *testing.T) {
 	only := renderSurface(collectMode(t, "onlyownerless/app", []string{"./..."}, "only"))

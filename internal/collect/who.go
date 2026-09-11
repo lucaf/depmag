@@ -7,28 +7,30 @@ import (
 	"github.com/lucaf/depmag/internal/reach"
 )
 
-// WhoReport is a `who` result at the reporting boundary (§6.4, §8.2, §10.2,
-// §10.3).
+// WhoReport is a `who` result at the reporting boundary (§6.4, §8.2, §10.3).
 //
 // Its OwnershipResult is aggregated by underlying package path (§10.3):
 // DistinctPackages and each owner's SubjectPackagesReached count packages, not
 // variant nodes, and a shortest path names each node by its path.
 //
-// Under --tests=only it is also projected, by the owner's ruling R3: the
-// subject's reachable-package count is a reported set, and the only exemption
-// §8 states is matched_packages. DistinctPackages are then the subject's
-// packages in P_test_only, and the owners, their counts and their paths are
-// those of these packages - the module set and counts derived from the
-// projected package set (R4). Each owner is read off owners(p) as analysed in
-// G_test, which §10.2 requires "because a test-only route may pass through
-// runtime packages". Complete and UnresolvedBoundaries are not projected: they
-// are a yes/no about every path to the whole subject and the modules that
-// answer it (R4; docs/implementation/DEFECTS.md D6 records the question this
-// leaves). A subject with no test-only package has an empty result.
+// Nothing in it is projected under --tests=only. The subject, its owners, the
+// per-owner counts, the paths, completeness and the removal condition all
+// come from G_test. This is the owner's reading A, recorded in
+// docs/implementation/DEFECTS.md D6 as a reading below the specification,
+// which does not say it in words. Its grounds: §10.2's surface bullet says
+// "computed in G_test and then intersected with P_test_only" and its impact
+// bullet "projected to P_test_only", while its `who` bullet says neither and
+// computes ownership and the removal condition in G_test by name; and §8.2
+// nests SubjectPackagesReached inside Owners, so projecting DistinctPackages
+// alone would let an owner's count exceed the subject's.
+//
+// The one --tests=only addition is the statement §10.2's `who` bullet
+// requires: "The result states whether the subject is test-only or also
+// present in P_runtime." That is TestOnly.
 type WhoReport struct {
 	model.OwnershipResult
 
-	// Projected is true under --tests=only.
+	// Projected is true under --tests=only, the one mode with a runtime load.
 	Projected bool
 
 	// TestOnly, when Projected, is §10.2's statement: the runtime load
@@ -61,7 +63,7 @@ func (r *Result) WhoReport(subject, kind string) (WhoReport, error) {
 	for _, p := range r.Packages {
 		pathOf[p.ID] = p.Path
 	}
-	in := reach.WhoInput{
+	full, err := reach.Who(reach.WhoInput{
 		OwnerSetsInput: reach.OwnerSetsInput{
 			F0:        r.graph.FirstPartyClosure,
 			Edges:     r.graph.Edges,
@@ -74,38 +76,26 @@ func (r *Result) WhoReport(subject, kind string) (WhoReport, error) {
 		Attribution: r.attribution,
 		Subject:     subject,
 		Kind:        kind,
-	}
-	full, err := reach.Who(in)
+	})
 	if err != nil {
 		return WhoReport{}, err
 	}
-	if r.runtime == nil {
-		o, err := aggregateWho(full, pathOf, r.attribution.Owners, false)
-		return WhoReport{OwnershipResult: o}, err
-	}
-
-	rep := WhoReport{Projected: true, TestOnly: true}
+	rep := WhoReport{Projected: r.runtime != nil, TestOnly: r.runtime != nil}
 	for _, id := range full.DistinctPackages {
 		if r.runtime[pathOf[id]] {
 			rep.TestOnly = false
 		}
 	}
-	in.Restrict = func(id model.PackageID) bool { return r.testOnly[pathOf[id]] }
-	o, err := reach.Who(in)
-	if err != nil {
-		return WhoReport{}, err
-	}
-	rep.OwnershipResult, err = aggregateWho(o, pathOf, r.attribution.Owners, true)
+	rep.OwnershipResult, err = aggregateWho(full, pathOf, r.attribution.Owners)
 	return rep, err
 }
 
 // aggregateWho merges a `who` result's variant nodes by underlying package path
 // (§10.3) and asserts the result again. An owner's count is the number of
 // subject PATHS any of whose nodes that owner reaches, read off the same
-// owners(p) reach.Who read. allowEmpty admits the empty result of a projected
-// subject with no test-only package, which Assert would reject.
+// owners(p) reach.Who read.
 func aggregateWho(o model.OwnershipResult, pathOf map[model.PackageID]string,
-	owners map[model.PackageID][]model.ModuleID, allowEmpty bool) (model.OwnershipResult, error) {
+	owners map[model.PackageID][]model.ModuleID) (model.OwnershipResult, error) {
 	path := func(id model.PackageID) model.PackageID {
 		if p := pathOf[id]; p != "" {
 			return model.PackageID(p)
@@ -133,9 +123,6 @@ func aggregateWho(o model.OwnershipResult, pathOf map[model.PackageID]string,
 			sp[j] = path(id)
 		}
 		ow.ShortestPath = sp
-	}
-	if allowEmpty && len(o.DistinctPackages) == 0 {
-		return o, nil
 	}
 	if err := o.Assert(); err != nil {
 		return model.OwnershipResult{}, fmt.Errorf("reporting who by package path (§10.3): %w", err)

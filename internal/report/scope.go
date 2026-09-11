@@ -108,9 +108,6 @@ func projectionNote(w io.Writer, modules string, unprojected []string) {
 func surfaceUnprojected(r *collect.Result) []string {
 	out := []string{"the direct-root count (every direct root is listed)",
 		"whether ownership attribution is complete"}
-	if !r.TargetIdentity().Checked {
-		out = append(out, "the totals cross-check")
-	}
 	out = append(out, "the stdlib count")
 	return append(out, bucketsShown(r)...)
 }

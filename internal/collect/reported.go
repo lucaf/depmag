@@ -18,41 +18,48 @@ import (
 //   - AGGREGATION (§10.3), in every mode. Variants are distinct nodes during
 //     analysis; a reported count or set is over underlying package paths
 //     (model.Package.Path), and every model.PackageID in this value is such a
-//     path. Aggregation is not the image of each per-variant set. By the
-//     owner's ruling R1, a path is reachable iff some variant of it is:
-//     §3.2 defines `after` as a reachability set, so a path is in `after` iff
-//     some variant is, and LOST = before − after at path level holds the
-//     paths whose EVERY variant is lost. "Retained wins" follows, and the
-//     §3.4 partition and per-root LOST disjointness hold by construction
-//     (a path lost under two roots would put a variant in both node-level
-//     L sets, against Proposition 1); both are still asserted. The generated
-//     test main `p.test` is not a variant of `p` (§8: "a graph node, not a
-//     seed") and keeps its own path.
-//   - PROJECTION (§10.2), under --tests=only alone. By the owner's ruling R4
-//     the reported PACKAGE and MODULE sets of the analysis, and the counts
-//     derived from them, are intersected with P_test_only = P_test − P_runtime
-//     (§10.1), compared by underlying path. That covers R_X, L_X, the
-//     retained split, the module rows (§8.1 makes them views of the package
-//     sets, R2), the header counts, the ownerless packages and the local
-//     boundaries on the paths to them, and `who` (R3; see Result.Who).
+//     path. It is not the image of each per-variant set. A path is reachable
+//     iff some variant of it is: §3.2 defines `after` as a reachability set,
+//     so a path is in `after` iff some variant is, and LOST = before − after
+//     at path level holds the paths whose EVERY variant is lost ("retained
+//     wins", the owner's ruling R1 on §10.3). The §3.4 partition and per-root
+//     LOST disjointness then hold by construction - a path lost under two
+//     roots would put a variant in both node-level L sets, against
+//     Proposition 1 - and both are asserted. The generated test main `p.test`
+//     is not a variant of `p` (§8: "a graph node, not a seed") and keeps its
+//     own path. §10.2: "Merging happens at the reporting boundary and nowhere
+//     earlier", so Result.Counts and the exclusion figures are merged here
+//     too (reportingView), not where they are computed.
+//   - PROJECTION (§10.2), under --tests=only alone. "Projection is applied to
+//     reported sets only": the surface bullet intersects REACH, LOST and the
+//     retained sets with P_test_only, and the impact bullet projects "the
+//     reported package and module sets". Here that is R_X, L_X, S_X^root,
+//     S_X^local, the header's external packages and modules, the ownerless
+//     packages and the local boundaries on the paths to them. Module rows are
+//     recomputed from the projected package sets: they are views of them
+//     (§8.1: "Views are derived, never stored in parallel"; §3.1). So is the
+//     totals cross-check's list of roots retaining via a local boundary,
+//     read off the reported S_X^local.
 //
-// Not projected, each for a stated reason:
+// Not projected:
 //
-//   - a yes/no (R4): ownership_complete, the totals cross-check,
-//     RootStillReachable. RootOwnersAfter, a module set, is carried as
-//     analysed too, pending the owner's answer on how R2 and R4 meet on
-//     §3.3's statement (DEFECTS.md D6);
-//   - a collection-level count or a classification list (R4): Result.Counts
-//     and the stdlib line, the unclassified local modules;
-//   - the direct roots: §10.2 lists every root of F0(G_test), a root with no
-//     projected surface included;
-//   - entry edges: neither a package nor a module set;
-//   - the ownership assertions' exclusion figures (§4.6): see
-//     internal/ownership's excludedSets and DEFECTS.md D6.
-//
-// Aggregation of Result.Counts and of the exclusion figures happens where
-// those are computed, in build() and in classification, not here; both are
-// reported counts and nothing downstream reads them as analysis.
+//   - RootStillReachable and RootOwnersAfter (§3.3). Both are views of
+//     `after`, which is not among §8.1's reported package sets, and §10.2
+//     projects reported sets only. They stay on G_test.
+//   - ownership_complete (§4.8: "∀ reachable external p : owners(p) ≠ ∅"), a
+//     yes/no over reachable external packages, not a reported set.
+//   - the direct roots: §10.2's surface bullet lists every root of
+//     F0(G_test), "a root whose projected surface is empty" included.
+//   - entry edges: neither a package set nor a module set of §8.1.
+//   - `who`, as a whole: the owner's reading A (internal/collect's WhoReport).
+//   - the stdlib count, a collection-level count, and the unclassified local
+//     modules, a classification list. No specification text classifies them;
+//     leaving them unprojected rests on the owner's ruling, below the
+//     specification (DEFECTS.md D6).
+//   - the ownership assertions' exclusion figures (§4.6). Projection would
+//     zero them by definition: P_test_only holds external packages (§10.1)
+//     and an excluded package's final class is first-party (§4.6, third
+//     clause of excluded_by_rule).
 //
 // Result.MatchedPackages goes through neither operation: §8, §10.2 and §10.3
 // exempt it.
@@ -92,6 +99,16 @@ type Reported struct {
 	// order, built at path level as described above. Every element has
 	// passed Assert.
 	Impact []model.ImpactResult
+
+	// Identity is §3.4's target-level identity and §4.8's guard on it, over
+	// the reported sets: the cross-check a screen describes. Its
+	// RootsRetainingViaLocal are the roots whose reported S_X^local is
+	// non-empty, so the list and the table beside it are read off the same
+	// sets; Result.TargetIdentity is the node-level check the analysis
+	// asserts, which can name a root the reported table shows retaining
+	// through another root (testdata/localvariant). Where Checked is true
+	// the identity was asserted here and holds.
+	Identity model.TargetIdentity
 }
 
 // Reported exposes the reporting view (§10.2, §10.3) Collect computed.
@@ -210,7 +227,6 @@ func reportingView(res *Result, runtime map[string]bool) (Reported, error) {
 				testOnly[string(p)] = true
 			}
 		}
-		res.testOnly = testOnly
 		keep = func(p model.PackageID) bool { return testOnly[string(p)] }
 	}
 	project := func(set map[model.PackageID]bool) []model.PackageID {
@@ -325,6 +341,34 @@ func reportingView(res *Result, runtime map[string]bool) (Reported, error) {
 			}
 		}
 		out.Impact = append(out.Impact, r)
+	}
+
+	// §3.4's identity over the reported sets, under §4.8's guard: attribution
+	// complete (a yes/no, not projected) and every reported S_X^local empty.
+	// On a path it holds pointwise, as on nodes: under the guard a path with
+	// one owner is lost with that owner, and a path with two survives either
+	// cut through the other owner's variant.
+	id := &out.Identity
+	id.AttributionIncomplete = !res.attribution.Complete
+	for _, r := range out.Impact {
+		id.TotalLostPackages += len(r.LostPackages)
+		if len(r.RetainedViaLocal) > 0 {
+			id.RootsRetainingViaLocal = append(id.RootsRetainingViaLocal, r.Root)
+		}
+	}
+	id.DistinctExternalPackages = len(out.ExternalPackages)
+	id.DistinctExternalModules = len(out.ExternalModules)
+	for _, p := range out.ExternalPackages {
+		if len(out.Owners[p]) >= 2 {
+			id.CoOwnedPackages++
+		}
+	}
+	id.Checked = res.attribution.Complete && len(id.RootsRetainingViaLocal) == 0
+	if id.Checked && !id.Holds() {
+		return Reported{}, fmt.Errorf("internal invariant violated (not a user error): §3.4's "+
+			"identity fails on the reported sets where §4.8's guard admits it: %d packages - %d "+
+			"lost, against %d with two or more owners", id.DistinctExternalPackages,
+			id.TotalLostPackages, id.CoOwnedPackages)
 	}
 	return out, nil
 }

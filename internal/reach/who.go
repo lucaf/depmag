@@ -35,19 +35,6 @@ type WhoInput struct {
 	// named it.
 	Subject string
 	Kind    string
-
-	// Restrict, when non-nil, narrows the subject to its REPORTED packages
-	// after the subject has been resolved against the whole graph: under
-	// --tests=only, the packages in P_test_only (§10.2). DistinctPackages,
-	// the owners, their counts and their paths are then computed for the
-	// restricted packages, each owner read off owners(p) as analysed in
-	// G_test. Complete and UnresolvedBoundaries are not narrowed: they are a
-	// yes/no about every path to the subject and the modules that answer it,
-	// and a yes/no is not projected (the owner's ruling R4, recorded in
-	// docs/implementation/DEFECTS.md D6). A result whose restricted subject is
-	// empty carries no packages and no owners and is not Assert-ed, since
-	// Assert requires a reachable subject package.
-	Restrict func(model.PackageID) bool
 }
 
 // SubjectReason is why a subject produced no ownership result.
@@ -191,26 +178,15 @@ func Who(in WhoInput) (model.OwnershipResult, error) {
 		}
 	}
 
-	reported := subject
-	if in.Restrict != nil {
-		reported = nil
-		for _, p := range subject {
-			if in.Restrict(p) {
-				reported = append(reported, p)
-			}
-		}
-	}
-
 	out := model.OwnershipResult{
 		SubjectKind:      kind,
 		Subject:          in.Subject,
-		DistinctPackages: reported,
+		DistinctPackages: subject,
 	}
 
-	// Owners: step 6's owners(p), aggregated over the subject's reported
-	// packages.
+	// Owners: step 6's owners(p), aggregated over the subject's packages.
 	reached := map[model.ModuleID]int{}
-	for _, p := range reported {
+	for _, p := range subject {
 		for _, o := range in.Attribution.Owners[p] {
 			reached[o]++
 		}
@@ -225,8 +201,8 @@ func Who(in WhoInput) (model.OwnershipResult, error) {
 	}
 	model.SortIDs(owners)
 
-	isSubject := make(map[model.PackageID]bool, len(reported))
-	for _, p := range reported {
+	isSubject := make(map[model.PackageID]bool, len(subject))
+	for _, p := range subject {
 		isSubject[p] = true
 	}
 	for _, m := range owners {
@@ -268,9 +244,6 @@ func Who(in WhoInput) (model.OwnershipResult, error) {
 	}
 	out.Complete = len(out.UnresolvedBoundaries) == 0 && !unnamed
 
-	if len(reported) == 0 && in.Restrict != nil {
-		return out, nil
-	}
 	if err := out.Assert(); err != nil {
 		return model.OwnershipResult{}, err
 	}

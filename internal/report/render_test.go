@@ -608,7 +608,7 @@ func TestTotalsCrossCheckIsMentionedOnlyWhenNotRun(t *testing.T) {
 			continue
 		}
 		mentioned := strings.Contains(s.out, "cross-check")
-		if s.res.TargetIdentity().Checked {
+		if s.res.Reported().Identity.Checked {
 			checked++
 			if mentioned {
 				t.Errorf("%s: the identity held and the screen still mentions the check:\n%s", s.name, s.out)
@@ -626,12 +626,12 @@ func TestTotalsCrossCheckIsMentionedOnlyWhenNotRun(t *testing.T) {
 			block = block[:j]
 		}
 		block += "\n"
-		if len(s.res.TargetIdentity().RootsRetainingViaLocal) > 0 &&
+		if len(s.res.Reported().Identity.RootsRetainingViaLocal) > 0 &&
 			!strings.Contains(block, "survives only across") {
 			t.Errorf("%s: the refusal lists roots without saying why they are listed (§4.8):\n%s",
 				s.name, block)
 		}
-		for _, root := range s.res.TargetIdentity().RootsRetainingViaLocal {
+		for _, root := range s.res.Reported().Identity.RootsRetainingViaLocal {
 			expected++
 			if !strings.Contains(block, "\n    "+string(root)+"\n") {
 				t.Errorf("%s: the refusal does not name %s, a root retaining only across a "+

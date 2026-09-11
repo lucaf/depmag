@@ -41,7 +41,6 @@ func Surface(w io.Writer, r *collect.Result) {
 	fmt.Fprintln(w)
 	scope(w, r)
 
-	id := r.TargetIdentity()
 	rep := r.Reported()
 	if rep.Projected {
 		projectionNote(w, "AFF and FULL are read off those packages alone.", surfaceUnprojected(r))
@@ -66,9 +65,9 @@ func Surface(w io.Writer, r *collect.Result) {
 	// Reachable(T, G).
 	//
 	// Not projected under --tests=only, and the projection statement says so:
-	// it is a collection-level count, and the owner's ruling R4 (recorded in
-	// DEFECTS.md D6) projects package and module sets of the analysis, not
-	// collection-level counts.
+	// it is a collection-level count, not one of §10.2's reported sets. No
+	// specification text classifies it; leaving it unprojected rests on the
+	// owner's ruling, below the specification (DEFECTS.md D6).
 	//
 	// §5.1's own illustrative line reads "stdlib packages
 	// reachable", and following it verbatim would put a reachability claim on
@@ -90,7 +89,7 @@ func Surface(w io.Writer, r *collect.Result) {
 
 	attribution(w, r)
 	localBucket(w, r)
-	identityStatement(w, id)
+	identityStatement(w, rep.Identity)
 	table(w, r)
 	configuration(w, r)
 	assertions(w, r)
@@ -113,9 +112,10 @@ func attribution(w io.Writer, r *collect.Result) {
 		return
 	}
 	fmt.Fprintln(w, "  INCOMPLETE")
-	// Under --tests=only the boundaries and the ownerless count are projected
-	// (the owner's ruling R4: package and module sets are) while completeness
-	// is not (a yes/no is not), so the block names the two bases.
+	// Under --tests=only the ownerless packages and the boundaries on the
+	// paths to them are a reported set and are projected (§10.2), while
+	// completeness is §4.8's yes/no over reachable external packages and is
+	// not, so the block names the two bases.
 	rep := r.Reported()
 	if rep.Projected {
 		para(w, "  ", "Completeness is stated for everything this target reaches with its "+

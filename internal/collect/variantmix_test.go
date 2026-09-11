@@ -26,7 +26,7 @@ import (
 // exit 2, and mixshared reported e fully removed beside "still reachable
 // through y, z".
 //
-// The owner's ruling R1 decides them: a path is reachable iff some variant of
+// §10.3 with the owner's ruling R1 decides them: a path is reachable iff some variant of
 // it is, so it is lost only when EVERY variant is lost. Retained wins.
 
 func collectTests(t *testing.T, dir, pattern, tests string) *Result {
@@ -119,16 +119,23 @@ func TestReportedEqualsAnalysedWithoutTests(t *testing.T) {
 			pkgStrings(res.Attribution().OwnerlessPackages))
 		assertSet(t, tgt.dir+" boundaries", moduleStrings(rep.UnresolvedLocalBoundaries),
 			moduleStrings(res.Attribution().UnresolvedLocalBoundaries))
+		an := res.TargetIdentity()
+		if rep.Identity.Checked != an.Checked ||
+			!slices.Equal(rep.Identity.RootsRetainingViaLocal, an.RootsRetainingViaLocal) {
+			t.Errorf("%s identity: reported %+v, analysed %+v", tgt.dir, rep.Identity, an)
+		}
 	}
 	if rows < 20 {
 		t.Fatalf("only %d rows compared across the matrix", rows)
 	}
 }
 
-// Review CE4, the parts the rulings decide. Under --tests=only m's reported
-// surface is m/m2 alone, lost with m's entry edges, so the module is fully
-// removed from the test-only surface (R2). What the root-survival block says
-// beside it is the open question (a) in DEFECTS.md D6 and is not asserted.
+// Review CE4 (finding F4, which does not survive: DEFECTS.md D6). Under
+// --tests=only m's reported surface is m/m2 alone, lost with m's entry edges,
+// so the module row, a view of the projected package sets (§10.2's impact
+// bullet, §8.1), reads fully removed. Root survival is a view of `after`,
+// which is not a reported set (§3.3, §10.2), so it is G_test's in both modes:
+// still reachable, through corp.example/r.
 func TestOnlySurviveProjectsTheModuleRow(t *testing.T) {
 	res := collectTests(t, "onlysurvive", "./app", "only")
 	m := reportedRow(t, res, "corp.example/m")
@@ -138,11 +145,18 @@ func TestOnlySurviveProjectsTheModuleRow(t *testing.T) {
 	if !slices.Equal(m.Modules, want) {
 		t.Errorf("projected module rows = %+v, want %+v", m.Modules, want)
 	}
+	inc := reportedRow(t, collectTests(t, "onlysurvive", "./app", "include"), "corp.example/m")
+	for _, r := range []model.ImpactResult{inc, m} {
+		if !r.RootStillReachable || !slices.Equal(r.RootOwnersAfter, []model.ModuleID{"corp.example/r"}) {
+			t.Errorf("root survival = %v through %v, want true through corp.example/r in both modes",
+				r.RootStillReachable, r.RootOwnersAfter)
+		}
+	}
 }
 
-// Ruling R4 on the attribution sets: under --tests=only the ownerless packages
-// and the boundaries on the paths to them are projected; completeness, a
-// yes/no, is not.
+// Attribution under --tests=only: the ownerless packages and the boundaries on
+// the paths to them are a reported set and project (§10.2); completeness is a
+// yes/no over reachable external packages (§4.8) and does not.
 func TestAttributionSetsAreProjectedAndCompletenessIsNot(t *testing.T) {
 	include := collectTests(t, "onlyownerless/app", "./...", "include")
 	only := collectTests(t, "onlyownerless/app", "./...", "only")
@@ -155,6 +169,17 @@ func TestAttributionSetsAreProjectedAndCompletenessIsNot(t *testing.T) {
 		[]string{"example.com/oo/tt"})
 	if only.Attribution().Complete || include.Attribution().Complete {
 		t.Error("attribution is complete; both loads have an ownerless package")
+	}
+
+	// ./lib2: the test-only surface (corp.example/e/et) is owned, and the
+	// runtime package corp.example/e is reached only through tools. The
+	// projected ownerless set and its boundaries are empty; completeness, a
+	// yes/no over reachable external packages (§4.8), is still false.
+	lib2 := collectTests(t, "onlyownerless/app", "./lib2", "only")
+	assertSet(t, "./lib2 only ownerless", pkgStrings(lib2.Reported().OwnerlessPackages), []string{})
+	assertSet(t, "./lib2 only boundaries", moduleStrings(lib2.Reported().UnresolvedLocalBoundaries), []string{})
+	if lib2.Attribution().Complete {
+		t.Error("./lib2: attribution is complete, and corp.example/e has no owner")
 	}
 }
 
@@ -190,56 +215,95 @@ func TestWhoCountsAPackageNotItsVariants(t *testing.T) {
 	}
 }
 
-// Ruling R3: `who` under --tests=only is projected. The subject's packages are
-// its test-only ones, and the owners and their counts are those of these
-// packages; each owner is read off ownership as analysed in G_test.
-func TestWhoUnderTestsOnlyReportsTheTestOnlyPackages(t *testing.T) {
-	include, only := testmodes(t, "include"), testmodes(t, "only")
-
-	inc, err := include.WhoReport("corp.example/both", model.SubjectModule)
-	if err != nil {
-		t.Fatal(err)
-	}
-	assertSet(t, "include who both", pkgStrings(inc.DistinctPackages),
-		[]string{"corp.example/both", "corp.example/both/testkit"})
-	if inc.Projected {
-		t.Error("--tests=include produced a projected who result")
-	}
-
+// `who` under --tests=only projects nothing: the owner's reading A of §10.2's
+// `who` bullet (DEFECTS.md D6). The subject, owners, per-owner counts, paths,
+// completeness and boundaries are G_test's in both modes; only the test-only
+// statement is added. Review findings 1 (onlysurvive: 21d85a0 and f406b51
+// printed "sole owner: corp.example/m" under --tests=only, against "shared by
+// 2 direct roots") and 3 (onlyownerless: the INCOMPLETE line dropped). The
+// ./lib2 case has an owned test-only package beside a runtime package reached
+// only through a local module, so a completeness computed over the test-only
+// packages alone would read complete.
+func TestWhoIsNotProjectedUnderTestsOnly(t *testing.T) {
 	for _, c := range []struct {
-		subject, kind string
-		pkgs          []string
-		owners        map[string]int
-		testOnly      bool
+		dir, pattern, subject, kind string
+		pkgs                        []string
+		owners                      map[string]int
+		complete, testOnly          bool
 	}{
-		{"corp.example/both", model.SubjectModule, []string{"corp.example/both/testkit"},
-			map[string]int{"corp.example/both": 1, "corp.example/only": 1}, false},
-		{"corp.example/tdep", model.SubjectPackage, []string{"corp.example/tdep"},
-			map[string]int{"corp.example/tdep": 1}, true},
-		{"corp.example/x", model.SubjectPackage, []string{}, map[string]int{}, false},
+		{"onlysurvive", "./app", "corp.example/m", model.SubjectModule,
+			[]string{"corp.example/m", "corp.example/m/m2"},
+			map[string]int{"corp.example/m": 2, "corp.example/r": 1}, true, false},
+		{"onlyownerless/app", "./...", "corp.example/e", model.SubjectPackage,
+			[]string{"corp.example/e"}, map[string]int{}, false, false},
+		{"onlyownerless/app", "./lib2", "corp.example/e", model.SubjectModule,
+			[]string{"corp.example/e", "corp.example/e/et"},
+			map[string]int{"corp.example/e": 1}, false, false},
+		{"testmodes", "./...", "corp.example/both", model.SubjectModule,
+			[]string{"corp.example/both", "corp.example/both/testkit"},
+			map[string]int{"corp.example/both": 2, "corp.example/only": 1}, true, false},
+		{"testmodes", "./...", "corp.example/tdep", model.SubjectPackage,
+			[]string{"corp.example/tdep"}, map[string]int{"corp.example/tdep": 1}, true, true},
 	} {
-		w, err := only.WhoReport(c.subject, c.kind)
-		if err != nil {
-			t.Fatalf("who %s: %v", c.subject, err)
+		label := c.dir + " " + c.pattern + " " + c.subject
+		var reports []WhoReport
+		for _, tests := range []string{"include", "only"} {
+			w, err := collectTests(t, c.dir, c.pattern, tests).WhoReport(c.subject, c.kind)
+			if err != nil {
+				t.Fatalf("%s --tests=%s: %v", label, tests, err)
+			}
+			assertSet(t, label+" --tests="+tests+" subject", pkgStrings(w.DistinctPackages), c.pkgs)
+			got := map[string]int{}
+			for _, ow := range w.Owners {
+				got[string(ow.Root)] = ow.SubjectPackagesReached
+			}
+			if len(got) != len(c.owners) {
+				t.Errorf("%s --tests=%s owners = %v, want %v", label, tests, got, c.owners)
+			}
+			for o, n := range c.owners {
+				if got[o] != n {
+					t.Errorf("%s --tests=%s owners = %v, want %v", label, tests, got, c.owners)
+				}
+			}
+			if w.Complete != c.complete {
+				t.Errorf("%s --tests=%s complete = %v, want %v", label, tests, w.Complete, c.complete)
+			}
+			reports = append(reports, w)
 		}
-		if !w.Projected || w.TestOnly != c.testOnly {
-			t.Errorf("who %s: projected=%v testOnly=%v, want true, %v", c.subject, w.Projected, w.TestOnly, c.testOnly)
+		inc, only := reports[0], reports[1]
+		if !slices.Equal(moduleStrings(inc.UnresolvedBoundaries), moduleStrings(only.UnresolvedBoundaries)) {
+			t.Errorf("%s boundaries differ: include %v, only %v", label, inc.UnresolvedBoundaries, only.UnresolvedBoundaries)
 		}
-		assertSet(t, "only who "+c.subject, pkgStrings(w.DistinctPackages), c.pkgs)
-		got := map[string]int{}
-		for _, ow := range w.Owners {
-			got[string(ow.Root)] = ow.SubjectPackagesReached
-			if last := ow.ShortestPath[len(ow.ShortestPath)-1]; !slices.Contains(w.DistinctPackages, last) {
-				t.Errorf("who %s: %s's path ends at %s, not a reported subject package", c.subject, ow.Root, last)
+		for i := range inc.Owners {
+			if i < len(only.Owners) && !slices.Equal(inc.Owners[i].ShortestPath, only.Owners[i].ShortestPath) {
+				t.Errorf("%s: %s's path differs between modes", label, inc.Owners[i].Root)
 			}
 		}
-		if len(got) != len(c.owners) {
-			t.Errorf("who %s owners = %v, want %v", c.subject, got, c.owners)
+		if inc.Projected || !only.Projected || only.TestOnly != c.testOnly {
+			t.Errorf("%s: include projected=%v, only projected=%v testOnly=%v, want false, true, %v",
+				label, inc.Projected, only.Projected, only.TestOnly, c.testOnly)
 		}
-		for o, n := range c.owners {
-			if got[o] != n {
-				t.Errorf("who %s owners = %v, want %v", c.subject, got, c.owners)
-			}
-		}
+	}
+}
+
+// Review finding 2: the totals cross-check's list of roots retaining only via
+// a local boundary is read off the reported S_X^local (§8.1: views are
+// derived), not off the node-level sets. On localvariant, node e is retained
+// after x's cut only through the local module l, so the ANALYSIS lists x; the
+// path e is retained through y, which owns e's test variant, so the reported
+// table has no via-local package and the cross-check runs. f406b51 printed
+// "Totals cross-check not run" naming x beside a table with no VIA-LOCAL
+// column.
+func TestCrossCheckIsReadOffTheReportedSets(t *testing.T) {
+	res := collectTests(t, "localvariant/app", "./...", "include")
+	if got := res.TargetIdentity().RootsRetainingViaLocal; !slices.Equal(got, []model.ModuleID{"corp.example/x"}) {
+		t.Fatalf("fixture drifted: node-level roots retaining via local = %v, want [corp.example/x]", got)
+	}
+	x := reportedRow(t, res, "corp.example/x")
+	assertSet(t, "reported S_x^root", pkgStrings(x.RetainedByRoot), []string{"corp.example/e"})
+	assertSet(t, "reported S_x^local", pkgStrings(x.RetainedViaLocal), []string{})
+	id := res.Reported().Identity
+	if !id.Checked || len(id.RootsRetainingViaLocal) != 0 || !id.Holds() {
+		t.Errorf("reported identity = %+v, want checked, no root retaining via local, holding", id)
 	}
 }
