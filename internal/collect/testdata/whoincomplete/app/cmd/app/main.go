@@ -7,8 +7,11 @@
 // Subject corp.example/y is "shared by 2 direct roots", and one path to it
 // passes through an unresolved local boundary, example.com/wi/tools.
 //
-// Every TARGET-level indicator is clean here, which is what makes the fixture
-// separate §8.2's per-subject completeness from §8's Attribution. Every
+// Three TARGET-level indicators are clear here - attribution complete, no
+// boundary on an ownerless path, no retained-via-local package - which is what
+// makes the fixture separate §8.2's per-subject completeness from §8's
+// Attribution. (`surface` does still list example.com/wi/tools under
+// Unclassified local modules, as §4.4 requires of every local module.) Every
 // external package has a root owner, so ownership attribution is complete and
 // Attribution.UnresolvedLocalBoundaries is empty. Cutting a leaves y/p1
 // reachable through b, and cutting b leaves y/p1 through a, so no S_X^local is

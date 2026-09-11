@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -481,11 +482,56 @@ func TestSubcommandsRenderThroughRun(t *testing.T) {
 	if got := run([]string{"impact", "./cmd/app", "corp.example/c"}, &out, &errb); got != exitError {
 		t.Fatalf("a non-root subject exit %d, want %d", got, exitError)
 	}
-	if !strings.Contains(errb.String(), "depmag who ./cmd/app corp.example/c") {
+	if !strings.Contains(errb.String(), "depmag who --module ./cmd/app corp.example/c") {
 		t.Errorf("§6.3's redirect is missing:\n%s", errb.String())
 	}
 	if out.Len() != 0 {
 		t.Errorf("a redirected subject must not print a result:\n%s", out.String())
+	}
+}
+
+// TestImpactHintRunsAsPrinted: the `who` command impact's redirect prints must
+// answer when run. The flagless hint exited 2 on edgeremoval's corp.example/c,
+// because that name is both a module and a package and `who` refuses it as
+// ambiguous. The three cases are a module that is also a package (twice, one
+// on the fixture where a first-party package outside F0 imports it) and a
+// package that is not a module, where no flag is needed and none is printed.
+func TestImpactHintRunsAsPrinted(t *testing.T) {
+	for _, c := range []struct {
+		dir, target, subject, flag string
+	}{
+		{"edgeremoval", "./cmd/app", "corp.example/c", "--module"},
+		{"reentry", "./cmd/reentry", "corp.example/y", "--module"},
+		{"sharedmodule", "./cmd/app", "corp.example/y/p1", ""},
+	} {
+		t.Run(c.dir+" "+c.subject, func(t *testing.T) {
+			t.Chdir(fixtureDir(t, c.dir))
+			var out, errb bytes.Buffer
+			if got := run([]string{"impact", c.target, c.subject}, &out, &errb); got != exitError {
+				t.Fatalf("impact exit %d, want %d: the subject is not a direct root", got, exitError)
+			}
+			var hint []string
+			for _, l := range strings.Split(errb.String(), "\n") {
+				if f := strings.Fields(l); len(f) > 2 && f[0] == "depmag" && f[1] == "who" {
+					hint = f[1:]
+				}
+			}
+			if hint == nil {
+				t.Fatalf("no `depmag who` hint printed:\n%s", errb.String())
+			}
+			if hasFlag := slices.Contains(hint, c.flag); c.flag != "" && !hasFlag {
+				t.Errorf("hint %v omits %s", hint, c.flag)
+			}
+			if c.flag == "" && (slices.Contains(hint, "--module") || slices.Contains(hint, "--package")) {
+				t.Errorf("hint %v names a kind the subject does not need", hint)
+			}
+			out.Reset()
+			errb.Reset()
+			if got := run(hint, &out, &errb); got != exitOK {
+				t.Errorf("the printed hint `depmag %s` exits %d:\n%s",
+					strings.Join(hint, " "), got, errb.String())
+			}
+		})
 	}
 }
 

@@ -2,6 +2,7 @@ package report
 
 import (
 	"bytes"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -191,11 +192,64 @@ func TestImpactRedirectsAReachableNonRoot(t *testing.T) {
 	}
 	for _, want := range []string{
 		"is reachable but is not a direct root",
-		"depmag who ./cmd/app corp.example/c",
+		"No package of the first-party code your target reaches on its own imports it directly.",
+		// corp.example/c is also a package path, so the bare name is ambiguous
+		// to `who` and the hint must name the kind (cmd/depmag's
+		// TestImpactHintRunsAsPrinted runs it).
+		"depmag who --module ./cmd/app corp.example/c",
 	} {
-		if !strings.Contains(err.Error(), want) {
+		if !strings.Contains(flatten(err.Error()), want) {
 			t.Errorf("§6.3's redirect is missing %q: %v", want, err)
 		}
+	}
+}
+
+// TestImpactNotARootSentenceIsAboutF0 is the redirect's reason on the graph
+// where the wrong wording would be false. Under testdata/reentry ./cmd/reentry,
+// example.com/re/f is first-party but OUTSIDE F0 and imports corp.example/y,
+// whose module is not a direct root there. "No first-party package imports
+// it directly" would be false; the sentence is about the first-party code the
+// target reaches on its own, F0, and is true.
+func TestImpactNotARootSentenceIsAboutF0(t *testing.T) {
+	res := collectTarget(t, "reentry", []string{"./cmd/reentry"})
+	importedByFirstParty := false
+	for _, p := range res.Packages {
+		if p.ID == "example.com/re/f" && slices.Contains(p.Imports, "corp.example/y") {
+			importedByFirstParty = !res.FirstPartyClosure()["example.com/re/f"]
+		}
+	}
+	if !importedByFirstParty {
+		t.Fatal("fixture drifted: example.com/re/f no longer imports corp.example/y from outside F0")
+	}
+	var b bytes.Buffer
+	err := Impact(&b, res, "corp.example/y")
+	if err == nil {
+		t.Fatalf("corp.example/y answered as a direct root:\n%s", b.String())
+	}
+	for _, want := range []string{
+		"No package of the first-party code your target reaches on its own imports it directly.",
+		"depmag who --module ./cmd/reentry corp.example/y",
+	} {
+		if !strings.Contains(flatten(err.Error()), want) {
+			t.Errorf("missing %q: %v", want, err)
+		}
+	}
+	if strings.Contains(err.Error(), "your own code") {
+		t.Errorf("the reason is stated as \"your own code\", which re/f contradicts: %v", err)
+	}
+}
+
+// TestImpactNamesTheImporterColumn: the Direct import edges block's left
+// column is the importing package, and the header says so, because `who`
+// sends a direct-root subject to this block to learn which packages import it.
+func TestImpactNamesTheImporterColumn(t *testing.T) {
+	out, err := impactOf(t, "edgeremoval", "corp.example/a", "./cmd/app")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "IMPORTING PACKAGE -> PACKAGE OF corp.example/a\n    example.com/er/cmd/app -> corp.example/a\n"
+	if !strings.Contains(out, want) {
+		t.Errorf("the Direct import edges block does not name its importer column:\n%s", out)
 	}
 }
 

@@ -1,11 +1,13 @@
 package report
 
 import (
+	"errors"
 	"fmt"
 	"io"
 
 	"github.com/lucaf/depmag/internal/collect"
 	"github.com/lucaf/depmag/internal/model"
+	"github.com/lucaf/depmag/internal/reach"
 )
 
 // SubjectError reports a subject `impact` cannot answer for, carrying the text
@@ -66,6 +68,10 @@ func Impact(w io.Writer, r *collect.Result, subject string) error {
 
 	fmt.Fprintf(w, "\nDirect import edges\n")
 	fmt.Fprintf(w, "  %s cut\n", plural(len(im.EntryEdgesRemoved), "first-party -> "+string(im.Root)+" package edge"))
+	// The left column is the importing package, a member of the first-party
+	// code the target reaches on its own: the answer to "which of my packages
+	// import this root", which `who` sends a direct-root subject here for.
+	fmt.Fprintf(w, "    IMPORTING PACKAGE -> PACKAGE OF %s\n", im.Root)
 	for i, e := range im.EntryEdgesRemoved {
 		if i == 10 {
 			fmt.Fprintf(w, "    ... and %d more\n", len(im.EntryEdgesRemoved)-10)
@@ -343,15 +349,33 @@ func notADirectRoot(r *collect.Result, subject string) error {
 		target = r.Target[0]
 	}
 	switch {
+	// Why it is not a root is said in the REACH gloss's words for F0, "the
+	// first-party code your target reaches on its own". Not "your own code": a
+	// first-party package OUTSIDE F0 can import an external non-root, and on
+	// testdata/reentry under ./cmd/reentry example.com/re/f does exactly that
+	// with corp.example/y.
 	case reachableMod[model.ModuleID(subject)]:
 		return &SubjectError{fmt.Sprintf(
-			"%s is reachable but is not a direct root for %s.\n\nUse:\n  depmag who %s %s",
-			subject, target, target, subject)}
+			"%s is reachable but is not a direct root for %s.\n"+
+				"No package of the first-party code your target reaches on its own imports it\n"+
+				"directly.\n\nUse:\n  %s",
+			subject, target, whoHint(r, target, subject, model.SubjectModule))}
 	case reachablePkg[model.PackageID(subject)]:
+		// A package can be imported directly by F0 and still not be a direct
+		// root, because roots are modules; so the sentence here is about the
+		// package's module, which is true whether or not F0 imports it.
+		mod := moduleOf[model.PackageID(subject)]
+		isRoot := "is not"
+		for _, d := range r.DirectRoots() {
+			if d.Module == mod {
+				isRoot = "is"
+			}
+		}
 		return &SubjectError{fmt.Sprintf(
-			"%s is a reachable package, not a direct root, and impact accepts direct roots only.\n\n"+
-				"Use:\n  depmag who %s %s",
-			subject, target, subject)}
+			"%s is a reachable package, not a direct root, and impact accepts direct roots only.\n"+
+				"A direct root is a module. This package belongs to %s, which %s a direct\n"+
+				"root of %s.\n\nUse:\n  %s",
+			subject, mod, isRoot, target, whoHint(r, target, subject, model.SubjectPackage))}
 	default:
 		id := r.TargetIdentity()
 		msg := fmt.Sprintf(
@@ -374,6 +398,18 @@ func notADirectRoot(r *collect.Result, subject string) error {
 		}
 		return &SubjectError{msg}
 	}
+}
+
+// whoHint is the `who` command impact redirects to. It carries --module or
+// --package, the kind impact is redirecting, exactly when `who` itself would
+// refuse the bare name as ambiguous - asked of `who`'s own resolver, so the two
+// commands cannot disagree about whether a name resolves both ways.
+func whoHint(r *collect.Result, target, subject, kind string) string {
+	var se *reach.SubjectError
+	if _, err := r.Who(subject, ""); errors.As(err, &se) && se.Reason == reach.SubjectAmbiguous {
+		return fmt.Sprintf("depmag who --%s %s %s", kind, target, subject)
+	}
+	return fmt.Sprintf("depmag who %s %s", target, subject)
 }
 
 // moduleNamed returns the collected module with this ID, or nil. A lookup over

@@ -102,6 +102,7 @@ func Who(w io.Writer, r *collect.Result, subject, kind string) error {
 
 	fmt.Fprintln(w, "\nRemoval condition")
 	removalCondition(w, o, strings.Join(r.Target, " "))
+	directRootNote(w, r, o)
 
 	localBucket(w, r)
 	configuration(w, r)
@@ -183,10 +184,19 @@ func whoSubjectError(r *collect.Result, e *reach.SubjectError) error {
 			}
 		}
 	case reach.SubjectNotExternal:
-		fmt.Fprintf(&b, "%s is reachable from %s,\nbut it is %s, not external.\n",
-			e.Subject, target, notExternalNoun(e))
-		fmt.Fprintln(&b, "`who` traces third-party surface back to the direct roots that keep it")
-		fmt.Fprintln(&b, "reachable, and only external packages are third-party surface.")
+		// Refused by owner ruling (PENDING-DECISIONS O4): owners(p) is defined
+		// over R_X, which holds external packages only, so this subject has no
+		// owner set at all. Exit 0 with "no owners" would read as "no direct
+		// root owns it". The wording mirrors impact's non-root message: it
+		// names the subject's class as classification decided it, and says
+		// which question `who` answers rather than calling the subject absent.
+		fmt.Fprintf(&b, "%s is reachable from %s: %s.\n", e.Subject, target, notExternalWhat(e))
+		fmt.Fprintln(&b, "\n`who` answers which direct roots keep third-party code reachable: the")
+		fmt.Fprintln(&b, "external packages and modules the target reaches. This subject is not among")
+		fmt.Fprintln(&b, "them, so that question is not about it. That is not the same as having no")
+		fmt.Fprintln(&b, "owner: direct-root ownership is defined only for third-party code.")
+		fmt.Fprintln(&b, "\nDepMag does not answer which of your packages import your own code, a `local`")
+		fmt.Fprintln(&b, "module or the standard library.")
 		if e.Class == model.Local {
 			fmt.Fprintln(&b, "\nIts ownership is not established. Classify it in .depmag.json to include or")
 			fmt.Fprintln(&b, "exclude it.")
@@ -198,14 +208,48 @@ func whoSubjectError(r *collect.Result, e *reach.SubjectError) error {
 	return &SubjectError{b.String()}
 }
 
-func notExternalNoun(e *reach.SubjectError) string {
+// notExternalWhat names what a refused subject is, in impact's vocabulary:
+// "classified `%s`" is the phrase impact's non-root message uses for a
+// module's §4.3 class.
+func notExternalWhat(e *reach.SubjectError) string {
 	if e.Class == "" {
-		return "a package that belongs to no module (the standard library)"
+		return "it is a standard-library package, which belongs to no module"
 	}
 	if e.Kind == model.SubjectModule {
-		return fmt.Sprintf("a %s module", e.Class)
+		return fmt.Sprintf("it is a module of this target's graph, classified `%s`", e.Class)
 	}
-	return fmt.Sprintf("a package of a %s module", e.Class)
+	return fmt.Sprintf("it is a package of this target's graph, in a module classified `%s`", e.Class)
+}
+
+// directRootNote answers the question a direct-root subject raises and `who`
+// does not: which of the target's own packages import it. Those are the tails
+// of its entry edges, which `impact` lists in its Direct import edges block, so
+// this names that command rather than printing the edges a second time.
+func directRootNote(w io.Writer, r *collect.Result, o model.OwnershipResult) {
+	m := model.ModuleID(o.Subject)
+	if o.SubjectKind == model.SubjectPackage {
+		m = packageModules(r)[o.DistinctPackages[0]]
+	}
+	root := false
+	for _, d := range r.DirectRoots() {
+		if d.Module == m {
+			root = true
+		}
+	}
+	if !root {
+		return
+	}
+	target := strings.Join(r.Target, " ")
+	fmt.Fprintln(w, "\nDirect root")
+	if o.SubjectKind == model.SubjectModule {
+		fmt.Fprintf(w, "  %s is itself a direct root of %s.\n", m, target)
+	} else {
+		fmt.Fprintf(w, "  This package's module, %s, is itself a direct root of %s.\n", m, target)
+	}
+	fmt.Fprintln(w, "  To see which packages of the first-party code your target reaches on its own")
+	fmt.Fprintln(w, "  import it directly, run")
+	fmt.Fprintf(w, "\n    depmag impact %s %s\n\n", target, m)
+	fmt.Fprintln(w, "  and read its Direct import edges block.")
 }
 
 func joinIDs(ids []model.ModuleID) string {

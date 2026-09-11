@@ -725,8 +725,11 @@ const (
 // controls (§4.8, "Too narrow"): it is then not ownerless, so Attribution
 // lists no boundary for it and may well be Complete, while this result must be
 // incomplete and name the boundary. testdata/whoincomplete is that graph with
-// two root owners - every target-level indicator is clean there, and `who
-// corp.example/y` is still incomplete.
+// two root owners. There Attribution is complete, its
+// UnresolvedLocalBoundaries is empty and no root retains a package only via a
+// local boundary, and `who corp.example/y` is still incomplete. (`surface`
+// does still list example.com/wi/tools as an unclassified local module, as
+// §4.4 requires of every local module.)
 type OwnershipResult struct {
 	// SubjectKind is SubjectModule or SubjectPackage.
 	SubjectKind string

@@ -8,6 +8,7 @@ import (
 
 	"github.com/lucaf/depmag/internal/collect"
 	"github.com/lucaf/depmag/internal/model"
+	"github.com/lucaf/depmag/internal/reach"
 )
 
 func whoOut(t *testing.T, dir, subject, kind string, patterns ...string) string {
@@ -99,6 +100,88 @@ func TestWhoScreensTakeTheSpecsShapes(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestWhoRefusalSaysWhatTheSubjectIs is the owner's ruling on a reachable
+// subject that is not external (PENDING-DECISIONS O4): exit 2, saying the
+// subject IS reachable and naming its class as classification decided it,
+// that `who` answers which direct roots keep third-party code reachable, and
+// plainly that DepMag does not answer which of your packages import your own
+// code. It must never read as "not found".
+//
+// localboundary supplies a `local` module, a first-party module and a
+// first-party package. No fixture reaches a standard-library package from its
+// target, so that refusal is rendered from a constructed SubjectError.
+func TestWhoRefusalSaysWhatTheSubjectIs(t *testing.T) {
+	res := collectTarget(t, "localboundary/app", []string{"./cmd/app"})
+	for _, c := range []struct{ subject, kind, what string }{
+		{"example.com/lb/tools", model.SubjectModule,
+			"it is a module of this target's graph, classified `local`"},
+		{"example.com/lb/app", model.SubjectModule,
+			"it is a module of this target's graph, classified `first-party`"},
+		{"example.com/lb/app/cmd/app", "",
+			"it is a package of this target's graph, in a module classified `first-party`"},
+	} {
+		var b bytes.Buffer
+		err := Who(&b, res, c.subject, c.kind)
+		if err == nil {
+			t.Fatalf("%s: answered:\n%s", c.subject, b.String())
+		}
+		checkRefusal(t, c.subject, err.Error(), c.subject+" is reachable from ./cmd/app: "+c.what+".")
+	}
+
+	e := whoSubjectError(res, &reach.SubjectError{
+		Reason: reach.SubjectNotExternal, Subject: "fmt", Kind: model.SubjectPackage,
+	})
+	checkRefusal(t, "fmt", e.Error(),
+		"fmt is reachable from ./cmd/app: it is a standard-library package, which belongs to no module.")
+}
+
+func checkRefusal(t *testing.T, subject, msg, first string) {
+	t.Helper()
+	got := flatten(msg)
+	for _, want := range []string{
+		first,
+		"`who` answers which direct roots keep third-party code reachable",
+		"That is not the same as having no owner",
+		"DepMag does not answer which of your packages import your own code, a `local` module or the standard library.",
+		"The analysis itself completed.",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("%s: refusal missing %q:\n%s", subject, want, msg)
+		}
+	}
+	for _, wrong := range []string{"no package or module named", "not found", "no match", "no direct-root owner"} {
+		if strings.Contains(got, wrong) {
+			t.Errorf("%s: a reachable subject's refusal says %q:\n%s", subject, wrong, msg)
+		}
+	}
+}
+
+// TestWhoNamesImpactForADirectRootSubject: when the subject is itself a direct
+// root, or a package of one, the answer names `depmag impact T S` and its
+// Direct import edges block as where to see which of the target's own
+// packages import it. A subject that is not a root gets no such note.
+func TestWhoNamesImpactForADirectRootSubject(t *testing.T) {
+	for _, c := range []struct {
+		subject, kind string
+		note          bool
+	}{
+		{"corp.example/a", model.SubjectModule, true},
+		{"corp.example/a", model.SubjectPackage, true},
+		{"corp.example/y", "", false},
+		{"corp.example/y/p1", "", false},
+	} {
+		out := flatten(whoOut(t, "sharedmodule", c.subject, c.kind, "./cmd/app"))
+		has := strings.Contains(out, "depmag impact ./cmd/app corp.example/a and read its Direct import edges block.")
+		if has != c.note {
+			t.Errorf("who --%s %s: direct-root note shown = %v, want %v:\n%s",
+				c.kind, c.subject, has, c.note, out)
+		}
+		if !c.note && strings.Contains(out, "depmag impact") {
+			t.Errorf("who %s names impact for a subject that is not a direct root:\n%s", c.subject, out)
+		}
 	}
 }
 

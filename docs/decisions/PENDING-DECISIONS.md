@@ -4,10 +4,12 @@
 specification. An item listed here is not implementable until it has been
 resolved and written into the spec.
 
-**Status:** P1–P8, O1, O3 and ADR-0003 are resolved and normative. One item
-remains open: O2, corpus repository selection, now **partially resolved** —
+**Status:** P1–P8, O1, O3 and ADR-0003 are resolved and normative. O4 is
+resolved by the owner and not yet written into the specification. Two items
+remain open: O2, corpus repository selection, now **partially resolved** —
 the five pilot repositories are pre-registered, the twenty confirmatory
-repositories are not chosen.
+repositories are not chosen — and O5, reverse imports within first-party
+code, a product question.
 
 **Not tracked here.** Defects found in the specification after a resolution
 was written are filed in `docs/implementation/DEFECTS.md`, not reopened as
@@ -102,6 +104,36 @@ fully removed. §13.1 step 9's implementation is right.
 
 ---
 
+### O4 — `who` on a reachable subject that is not external
+
+**Decided: refused, exit 2 — by the owner**, on review of `c6c04ff`
+(`candidate/who-reverse-ownership`). §6.4's subject precedence does not
+restrict a subject's class, so a reachable first-party, `local` or
+standard-library subject had no stated outcome. The review raised it as an
+AMBIGUITY; the refusal the candidate implemented is kept.
+
+The reasoning, as the owner gave it:
+
+- `owners(p) = { X : p ∈ R_X }`, and `R_X` is a set of external packages by
+  construction (§3.4). Such a subject therefore has **no owner set at all**,
+  not an empty one.
+- §5.1 puts the standard library outside ownership rankings explicitly.
+- Exit 0 with "no owners" would be read, by a script or by a person skimming,
+  as "no direct root owns it", which is the opposite of true.
+- It matches §4.3.1, which refuses a moduleless target rather than reporting
+  zero, and `impact`'s non-root message, which names the sets it checked.
+
+The refusal says the subject is reachable, names its class as §4.3 classified
+it, says which question `who` answers, and says plainly that DepMag does not
+answer which of your packages import your own code.
+
+**Not yet in the specification.** §6.4 could gain a sentence stating this
+outcome. The owner directed that this record not edit the specification, so
+it is written here and not there, which departs from *Maintenance* below
+until that sentence is written.
+
+---
+
 ## Open
 
 The item below is unresolved, and is recorded so a reader is not left
@@ -154,6 +186,25 @@ longer blocks the §14.2 pilot. The pilot was blocked on ADR-0003's
 implementation, done at `fe0e850`, and on the recorded shape verification,
 now done. What remains before collection is listed in the registration's
 *Before collection* section.
+
+### O5 — Reverse imports within first-party code — *open*
+
+*Which of my packages import this package of mine?* Users will ask it, and a
+`who` pointed at a first-party subject is where they will ask it; O4 refuses
+that invocation.
+
+As written it is out of scope. §1 scopes DepMag to the third-party surface of
+a target, and `who` answers which direct roots keep third-party code
+reachable.
+
+What makes it a real question rather than a request to reject: the graph
+needed to answer it is already computed. The package import graph is
+authoritative (§3.1), and the first-party closure `F0` is part of every
+analysis (§2.4).
+
+Recorded as a question, not a plan. No command, flag or output shape is
+proposed here, and nothing is implemented. Deciding it would mean deciding
+whether §1's scope widens.
 
 ---
 

@@ -13,8 +13,13 @@ import (
 // who_test.go pins the same function on constructed graphs, including inputs
 // no Go build produces.
 //
-// Every expected value below was measured on the fixture by running
-// `depmag who` in it, and is not derived from the code under test.
+// Every expected value below was derived by hand from the fixture's own import
+// graph (its .go files and vendor/modules.txt) and the definitions in §3.4,
+// §4.8 and §6.4, not read off the code under test, and is therefore not called
+// measured here. The values were also compared with `depmag who` output; that
+// comparison runs the code under test, so it shows agreement, not
+// correctness. The review of c6c04ff reports re-deriving every value
+// independently, from §11.2-§11.4 and ADR-0004's F1 and Alternative B graphs.
 
 func whoOf(t *testing.T, res *Result, subject, kind string) model.OwnershipResult {
 	t.Helper()
@@ -253,8 +258,10 @@ func TestWhoRefusesAReachableSubjectThatIsNotExternal(t *testing.T) {
 // substitution would report Complete and name nothing.
 //
 //	whoincomplete  §4.8's own `who` example: two root owners and one local
-//	               path. No S_X^local is non-empty either, so every
-//	               target-level indicator is clean.
+//	               path. No S_X^local is non-empty either, so all three
+//	               target-level indicators asserted below are clear
+//	               (surface still lists tools as an unclassified local
+//	               module, which none of the three is about).
 //	localboundary  §11's "`who` subject with one root path and one local path"
 //	mixedreading   an indirect subject, whose local path starts at a
 //	               first-party package that is not a seed
@@ -318,7 +325,8 @@ func TestWhoUnownedPathMakesASubjectWithRootOwnersIncomplete(t *testing.T) {
 	for _, r := range res.Attribution().Roots {
 		if len(r.RetainedViaLocal) != 0 {
 			t.Errorf("fixture drifted: %s retains %v only via a local boundary; whoincomplete is "+
-				"meant to show a clean target and an incomplete subject", r.Module, r.RetainedViaLocal)
+				"meant to show complete target-level attribution, with no retained-via-local "+
+				"package, and an incomplete subject", r.Module, r.RetainedViaLocal)
 		}
 	}
 }
