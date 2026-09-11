@@ -40,15 +40,25 @@ import (
 //     recomputed from the projected package sets: they are views of them
 //     (§8.1: "Views are derived, never stored in parallel"; §3.1). So is the
 //     totals cross-check's list of roots retaining via a local boundary,
-//     read off the reported S_X^local.
+//     read off the reported S_X^local. So are RootStillReachable and
+//     RootOwnersAfter (§3.3), computed over the projected `after` with owners
+//     by path: RootOwnersAfter is a module set the impact bullet projects, and
+//     §3.3 requires the fact to be reported without fixing its basis. That is
+//     the owner's choice, reversing an earlier decision whose grounds - that
+//     `after` is not projected - were false, since the module rows already
+//     read the projected `after` (DEFECTS.md D6).
+//
+// OWNERSHIP BY PATH (§4.8 read with R1). owners(p) of a path is the union over
+// its variants, so a path is ownerless iff NO variant of it has an owner, and
+// ownership_complete - §4.8's "∀ reachable external p : owners(p) ≠ ∅" - is
+// evaluated per path on the same quantity. A package reachable both through a
+// root and through F0 → L → E has an owner (§4.8, "Too narrow"), whichever
+// variant the root reaches.
 //
 // Not projected:
 //
-//   - RootStillReachable and RootOwnersAfter (§3.3). Both are views of
-//     `after`, which is not among §8.1's reported package sets, and §10.2
-//     projects reported sets only. They stay on G_test.
-//   - ownership_complete (§4.8: "∀ reachable external p : owners(p) ≠ ∅"), a
-//     yes/no over reachable external packages, not a reported set.
+//   - ownership_complete, a yes/no over reachable external packages, not a
+//     reported set.
 //   - the direct roots: §10.2's surface bullet lists every root of
 //     F0(G_test), "a root whose projected surface is empty" included.
 //   - entry edges: neither a package set nor a module set of §8.1.
@@ -58,9 +68,10 @@ import (
 //     leaving them unprojected rests on the owner's ruling, below the
 //     specification (DEFECTS.md D6).
 //   - the ownership assertions' exclusion figures (§4.6). Projection would
-//     zero them by definition: P_test_only holds external packages (§10.1)
-//     and an excluded package's final class is first-party (§4.6, third
-//     clause of excluded_by_rule).
+//     zero them on every target: P_test_only holds external packages
+//     (§10.1) and an excluded package's final class is first-party (§4.6,
+//     third clause of excluded_by_rule). Not projecting them is the owner's
+//     stated exception, below the specification.
 //
 // Result.MatchedPackages goes through neither operation: §8, §10.2 and §10.3
 // exempt it.
@@ -81,10 +92,16 @@ type Reported struct {
 	ExternalPackages []model.PackageID
 	ExternalModules  []model.ModuleID
 
-	// OwnerlessPackages is Attribution.OwnerlessPackages by path, projected;
-	// UnresolvedLocalBoundaries are the `local` modules on paths to those
-	// packages (§4.8), which is Attribution's own list when nothing is
-	// projected.
+	// Complete is ownership_complete (§4.8) evaluated per path: every
+	// reachable external path has an owner. Never projected. It can be true
+	// where Attribution.Complete is false, when a package's only ownerless
+	// variant has a sibling variant a root owns (testdata/ownedvariant).
+	Complete bool
+
+	// OwnerlessPackages are the reachable external paths with no owner, none
+	// of whose variants has one, projected; UnresolvedLocalBoundaries are the
+	// `local` modules on paths to those packages (§4.8), the same list as
+	// Attribution's on a load with no test variant.
 	OwnerlessPackages         []model.PackageID
 	UnresolvedLocalBoundaries []model.ModuleID
 
@@ -270,24 +287,33 @@ func reportingView(res *Result, runtime map[string]bool) (Reported, error) {
 	out.ExternalPackages = project(before)
 	out.ExternalModules = modulesOf(out.ExternalPackages, moduleOf)
 
-	out.OwnerlessPackages = project(paths(res.attribution.OwnerlessPackages))
-	out.UnresolvedLocalBoundaries = res.attribution.UnresolvedLocalBoundaries
-	if out.Projected {
-		var nodes []model.PackageID
-		for _, id := range res.attribution.OwnerlessPackages {
-			if keep(pathOf[id]) {
-				nodes = append(nodes, id)
-			}
+	// Ownerless by path: a path is ownerless iff no variant of it has an
+	// owner, since its owner set is the union over its variants (§4.8, R1).
+	// Completeness is evaluated on the same quantity, over every reachable
+	// external path, and is not projected; the boundaries are those on paths
+	// to the reported ownerless packages.
+	ownerless := map[model.PackageID]bool{}
+	for p := range before {
+		if len(out.Owners[p]) == 0 {
+			ownerless[p] = true
 		}
-		out.UnresolvedLocalBoundaries = reach.LocalBoundariesReaching(reach.OwnerSetsInput{
-			F0:        res.graph.FirstPartyClosure,
-			Edges:     res.graph.Edges,
-			ModuleOf:  packageModules(res.Packages),
-			Ownership: moduleOwnership(res.Modules),
-			Roots:     res.directRoots,
-			Seeds:     res.MatchedPackages,
-		}, nodes)
 	}
+	out.Complete = len(ownerless) == 0
+	out.OwnerlessPackages = project(ownerless)
+	var nodes []model.PackageID
+	for _, id := range res.attribution.OwnerlessPackages {
+		if p := pathOf[id]; ownerless[p] && keep(p) {
+			nodes = append(nodes, id)
+		}
+	}
+	out.UnresolvedLocalBoundaries = reach.LocalBoundariesReaching(reach.OwnerSetsInput{
+		F0:        res.graph.FirstPartyClosure,
+		Edges:     res.graph.Edges,
+		ModuleOf:  packageModules(res.Packages),
+		Ownership: moduleOwnership(res.Modules),
+		Roots:     res.directRoots,
+		Seeds:     res.MatchedPackages,
+	}, nodes)
 
 	beforeByModule := countByModule(project(before), moduleOf)
 	lostBy := map[model.PackageID]model.ModuleID{}
@@ -332,6 +358,23 @@ func reportingView(res *Result, runtime map[string]bool) (Reported, error) {
 			}
 		}
 
+		// §3.3's two facts over the reported `after` - projected under
+		// --tests=only - with owners by path. RootOwnersAfter can be empty
+		// while RootStillReachable is true: X can survive across a local
+		// boundary no root controls (testdata/onlylocal).
+		stillReachable, ownersAfter := false, map[model.ModuleID]bool{}
+		for p := range after {
+			if !keep(p) || moduleOf[p] != im.Root {
+				continue
+			}
+			stillReachable = true
+			for _, o := range out.Owners[p] {
+				if o != im.Root {
+					ownersAfter[o] = true
+				}
+			}
+		}
+
 		r := model.ImpactResult{
 			Root:               im.Root,
 			EntryEdgesRemoved:  aggregateEdges(im.EntryEdgesRemoved, pathOf),
@@ -339,8 +382,8 @@ func reportingView(res *Result, runtime map[string]bool) (Reported, error) {
 			LostPackages:       project(lost),
 			RetainedByRoot:     project(byRoot),
 			RetainedViaLocal:   project(viaLocal),
-			RootStillReachable: im.RootStillReachable,
-			RootOwnersAfter:    im.RootOwnersAfter,
+			RootStillReachable: stillReachable,
+			RootOwnersAfter:    sortedModules(ownersAfter),
 		}
 		r.Modules = moduleRows(r.ReachablePackages, beforeByModule,
 			countByModule(project(after), moduleOf), moduleOf)
@@ -369,12 +412,13 @@ func reportingView(res *Result, runtime map[string]bool) (Reported, error) {
 	}
 
 	// §3.4's identity over the reported sets, under §4.8's guard: attribution
-	// complete (a yes/no, not projected) and every reported S_X^local empty.
+	// complete per path (a yes/no, not projected) and every reported S_X^local
+	// empty.
 	// On a path it holds pointwise, as on nodes: under the guard a path with
 	// one owner is lost with that owner, and a path with two survives either
 	// cut through the other owner's variant.
 	id := &out.Identity
-	id.AttributionIncomplete = !res.attribution.Complete
+	id.AttributionIncomplete = !out.Complete
 	for _, r := range out.Impact {
 		id.TotalLostPackages += len(r.LostPackages)
 		if len(r.RetainedViaLocal) > 0 {
@@ -388,7 +432,7 @@ func reportingView(res *Result, runtime map[string]bool) (Reported, error) {
 			id.CoOwnedPackages++
 		}
 	}
-	id.Checked = res.attribution.Complete && len(id.RootsRetainingViaLocal) == 0
+	id.Checked = out.Complete && len(id.RootsRetainingViaLocal) == 0
 	if id.Checked && !id.Holds() {
 		return Reported{}, fmt.Errorf("internal invariant violated (not a user error): §3.4's "+
 			"identity fails on the reported sets where §4.8's guard admits it: %d packages - %d "+

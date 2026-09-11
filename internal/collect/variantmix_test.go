@@ -119,6 +119,17 @@ func TestReportedEqualsAnalysedWithoutTests(t *testing.T) {
 			pkgStrings(res.Attribution().OwnerlessPackages))
 		assertSet(t, tgt.dir+" boundaries", moduleStrings(rep.UnresolvedLocalBoundaries),
 			moduleStrings(res.Attribution().UnresolvedLocalBoundaries))
+		if rep.Complete != res.Attribution().Complete {
+			t.Errorf("%s complete: reported %v, analysed %v", tgt.dir, rep.Complete, res.Attribution().Complete)
+		}
+		for i, an := range res.Impact() {
+			r := rep.Impact[i]
+			if r.RootStillReachable != an.RootStillReachable ||
+				!slices.Equal(moduleStrings(r.RootOwnersAfter), moduleStrings(an.RootOwnersAfter)) {
+				t.Errorf("%s %s survival: reported %v %v, analysed %v %v", tgt.dir, an.Root,
+					r.RootStillReachable, r.RootOwnersAfter, an.RootStillReachable, an.RootOwnersAfter)
+			}
+		}
 		an := res.TargetIdentity()
 		if rep.Identity.Checked != an.Checked ||
 			!slices.Equal(rep.Identity.RootsRetainingViaLocal, an.RootsRetainingViaLocal) {
@@ -130,12 +141,13 @@ func TestReportedEqualsAnalysedWithoutTests(t *testing.T) {
 	}
 }
 
-// Review CE4 (finding F4, which does not survive: DEFECTS.md D6). Under
+// Review CE4 and the owner's reversal of decision B (DEFECTS.md D6). Under
 // --tests=only m's reported surface is m/m2 alone, lost with m's entry edges,
-// so the module row, a view of the projected package sets (§10.2's impact
-// bullet, §8.1), reads fully removed. Root survival is a view of `after`,
-// which is not a reported set (§3.3, §10.2), so it is G_test's in both modes:
-// still reachable, through corp.example/r.
+// so the module row reads fully removed. Root survival is computed over the
+// same projected `after`: no test-only package of m survives, so it is not
+// still reachable on the test-only surface, while under --tests=include it
+// survives through corp.example/r. This test pinned the reversed decision B
+// until the owner reversed it; its expectation changes for that reason.
 func TestOnlySurviveProjectsTheModuleRow(t *testing.T) {
 	res := collectTests(t, "onlysurvive", "./app", "only")
 	m := reportedRow(t, res, "corp.example/m")
@@ -145,12 +157,58 @@ func TestOnlySurviveProjectsTheModuleRow(t *testing.T) {
 	if !slices.Equal(m.Modules, want) {
 		t.Errorf("projected module rows = %+v, want %+v", m.Modules, want)
 	}
+	if m.RootStillReachable || len(m.RootOwnersAfter) != 0 {
+		t.Errorf("--tests=only root survival = %v through %v, want false through none",
+			m.RootStillReachable, m.RootOwnersAfter)
+	}
 	inc := reportedRow(t, collectTests(t, "onlysurvive", "./app", "include"), "corp.example/m")
-	for _, r := range []model.ImpactResult{inc, m} {
-		if !r.RootStillReachable || !slices.Equal(r.RootOwnersAfter, []model.ModuleID{"corp.example/r"}) {
-			t.Errorf("root survival = %v through %v, want true through corp.example/r in both modes",
-				r.RootStillReachable, r.RootOwnersAfter)
+	if !inc.RootStillReachable || !slices.Equal(inc.RootOwnersAfter, []model.ModuleID{"corp.example/r"}) {
+		t.Errorf("--tests=include root survival = %v through %v, want true through corp.example/r",
+			inc.RootStillReachable, inc.RootOwnersAfter)
+	}
+}
+
+// model.ImpactResult's RootOwnersAfter can be empty while RootStillReachable is
+// true: X survives across a local boundary no root controls. On onlylocal ./lib
+// the test imports corp.example/t directly and through the local module tt,
+// so t survives the cut of its own entry edge only through tt. The relation
+// holds under --tests=only too, where both facts are projected.
+func TestRootSurvivesOnlyAcrossALocalBoundaryInBothModes(t *testing.T) {
+	for _, tests := range []string{"include", "only"} {
+		r := reportedRow(t, collectTests(t, "onlylocal/app", "./lib", tests), "corp.example/t")
+		if !r.RootStillReachable || len(r.RootOwnersAfter) != 0 {
+			t.Errorf("--tests=%s: root survival = %v through %v, want true through none",
+				tests, r.RootStillReachable, r.RootOwnersAfter)
 		}
+		assertSet(t, "--tests="+tests+" S_t^local", pkgStrings(r.RetainedViaLocal), []string{"corp.example/t"})
+	}
+}
+
+// Review finding 1 (c197b76): ownership by path. On ownedvariant node
+// corp.example/e is reached only through the local module l and is ownerless,
+// while its test variant is owned by corp.example/y. A path's owner set is the
+// union over its variants (R1 applied to owners(p), §4.8), so the path e is
+// owned, attribution is complete per path, and e is in y's VIA-LOCAL set.
+// c197b76 reported e ownerless and attribution incomplete beside "sole owner:
+// corp.example/y".
+func TestOwnershipIsDecidedPerPath(t *testing.T) {
+	res := collectTests(t, "ownedvariant/app", "./...", "include")
+	if res.Attribution().Complete || !slices.Contains(res.Attribution().OwnerlessPackages, "corp.example/e") {
+		t.Fatalf("fixture drifted: node corp.example/e must be ownerless in the analysis: %v",
+			res.Attribution().OwnerlessPackages)
+	}
+	rep := res.Reported()
+	if !rep.Complete {
+		t.Error("reported attribution is incomplete; every path has an owner")
+	}
+	assertSet(t, "reported ownerless", pkgStrings(rep.OwnerlessPackages), []string{})
+	assertSet(t, "reported boundaries", moduleStrings(rep.UnresolvedLocalBoundaries), []string{})
+	assertSet(t, "owners(e) by path", moduleStrings(rep.Owners["corp.example/e"]), []string{"corp.example/y"})
+	y := reportedRow(t, res, "corp.example/y")
+	assertSet(t, "reported S_y^local", pkgStrings(y.RetainedViaLocal), []string{"corp.example/e"})
+	if id := rep.Identity; id.AttributionIncomplete || id.Checked ||
+		!slices.Equal(id.RootsRetainingViaLocal, []model.ModuleID{"corp.example/y"}) {
+		t.Errorf("reported identity = %+v, want complete, not checked, y retaining via local", id)
 	}
 }
 

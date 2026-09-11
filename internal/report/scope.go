@@ -114,8 +114,7 @@ func surfaceUnprojected(r *collect.Result) []string {
 
 // impactUnprojected is surfaceUnprojected for the impact screen.
 func impactUnprojected(r *collect.Result) []string {
-	out := []string{"whether ownership attribution is complete", "the direct import edges",
-		"whether the root module is still reachable and through which roots"}
+	out := []string{"whether ownership attribution is complete", "the direct import edges"}
 	return append(out, bucketsShown(r)...)
 }
 

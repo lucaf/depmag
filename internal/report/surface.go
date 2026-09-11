@@ -13,8 +13,8 @@ import (
 // package surface.
 //
 // It computes nothing. Every figure on the screen is read off values
-// collection already produced - Reported() (§10.2, §10.3), Attribution(),
-// DirectRoots(), TargetIdentity(), Counts, Context, Modules, Target - which is §8.3's
+// collection already produced - Reported() (§10.2, §10.3), DirectRoots(),
+// Counts, Context, Modules, Target - which is §8.3's
 // reporting boundary: analysis never depends on reporting, and the result
 // types are the interface between them.
 //
@@ -105,9 +105,12 @@ func Surface(w io.Writer, r *collect.Result) {
 // how much surface it could not". Incomplete attribution is a reportable
 // state, not an error.
 func attribution(w io.Writer, r *collect.Result) {
-	a := r.Attribution()
+	// Completeness is the reporting view's: ownership_complete evaluated per
+	// package path (§4.8 on owners(p), with owners by path, R1), which is the
+	// quantity the ownerless count and boundaries below are read from.
+	rep := r.Reported()
 	fmt.Fprintln(w, "\nOwnership attribution")
-	if a.Complete {
+	if rep.Complete {
 		fmt.Fprintln(w, "  complete")
 		return
 	}
@@ -116,7 +119,6 @@ func attribution(w io.Writer, r *collect.Result) {
 	// paths to them are a reported set and are projected (§10.2), while
 	// completeness is §4.8's yes/no over reachable external packages and is
 	// not, so the block names the two bases.
-	rep := r.Reported()
 	if rep.Projected {
 		para(w, "  ", "Completeness is stated for everything this target reaches with its "+
 			"tests. The boundaries and the count below are for the test-only surface.")
@@ -508,13 +510,26 @@ func table(w io.Writer, r *collect.Result) {
 // unresolved `local` module has surface that no root owns (§4.8). Printing one
 // message for both would report the second as the first.
 func emptyTable(w io.Writer, r *collect.Result) {
+	// The reported figures (§10.2), as on the rest of the screen: under
+	// --tests=only a target with external surface can have no test-only
+	// surface at all, and the wording follows the projected figure.
+	rep := r.Reported()
 	fmt.Fprintln(w, "\nDirect roots")
-	if r.TargetIdentity().DistinctExternalPackages == 0 {
+	if len(rep.ExternalPackages) == 0 {
+		if rep.Projected {
+			fmt.Fprintln(w, "  none. This target reaches no test-only external package, so there is no")
+			fmt.Fprintln(w, "  test-only surface to rank. Checked, and there was nothing.")
+			return
+		}
 		fmt.Fprintln(w, "  none. This target reaches no external package at all, so there is")
 		fmt.Fprintln(w, "  no third-party surface to rank. Checked, and there was nothing.")
 		return
 	}
-	fmt.Fprintln(w, "  none. External surface is reachable, but no direct root owns any of it:")
+	what := "External surface"
+	if rep.Projected {
+		what = "Test-only external surface"
+	}
+	fmt.Fprintf(w, "  none. %s is reachable, but no direct root owns any of it:\n", what)
 	fmt.Fprintln(w, "  every path to it leaves first-party code your target reaches on its own,")
 	fmt.Fprintln(w, "  through a local module. The boundaries are named above.")
 }

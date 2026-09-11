@@ -201,10 +201,12 @@ func TestBlocksTheProjectionStatementExemptsReadAsUnderInclude(t *testing.T) {
 			t.Fatal(err)
 		}
 		note := flatten(block(ob.String(), "Test-only projection"))
+		if strings.Contains(note, "still reachable") {
+			t.Errorf("impact %s: root survival is projected and the statement lists it as not: %s", root, note)
+		}
 		for _, c := range []struct{ named, heading string }{
 			{"whether ownership attribution is complete", "Ownership attribution"},
 			{"the direct import edges", "Direct import edges"},
-			{"whether the root module is still reachable", "Root module still reachable"},
 		} {
 			if !strings.Contains(note, c.named) {
 				t.Errorf("impact %s: the statement does not name %q: %s", root, c.named, note)
@@ -455,5 +457,83 @@ func TestImpactUnderTestsOnlyStatesAnEmptyProjectedReach(t *testing.T) {
 	}
 	if strings.Contains(b.String(), "contains no external module") {
 		t.Errorf("impact x under only claims the root reaches no external module:\n%s", b.String())
+	}
+}
+
+// Review finding 1 on the screen: ownedvariant's path corp.example/e has an
+// owner through its test variant, so attribution is complete and there is no
+// ownerless count, and the table carries e as y's VIA-LOCAL package.
+func TestAttributionIsCompleteWhenEveryPathHasAnOwner(t *testing.T) {
+	res := collectMode(t, "ownedvariant/app", []string{"./..."}, "include")
+	out := renderSurface(res)
+	if got := firstLine(out, "Ownership attribution"); got != "complete" {
+		t.Errorf("attribution reads %q, want complete:\n%s", got, out)
+	}
+	if strings.Contains(out, "Ownerless external packages") {
+		t.Errorf("an ownerless count is printed although every path has an owner:\n%s", out)
+	}
+	_, figs := tableRows(t, out, res)
+	if got := figs["corp.example/y"]; len(got) != 6 || got[1] != 1 || got[3] != 1 {
+		t.Errorf("row y = %v, want LOST 1 and VIA-LOCAL 1", got)
+	}
+	var b bytes.Buffer
+	if err := Who(&b, res, "corp.example/e", model.SubjectPackage); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b.String(), "sole owner: corp.example/y") {
+		t.Errorf("who e:\n%s", b.String())
+	}
+}
+
+// Review finding 2: under --tests=only the empty-table message follows the
+// projected figures. onlyownerless ./lib3 reaches corp.example/e through the
+// local module tools and has no test-only external package.
+func TestEmptyTableUnderTestsOnlyReadsTheProjectedSurface(t *testing.T) {
+	out := renderSurface(collectMode(t, "onlyownerless/app", []string{"./lib3"}, "only"))
+	want := "none. This target reaches no test-only external package, so there is no " +
+		"test-only surface to rank. Checked, and there was nothing."
+	if !strings.Contains(flatten(out), want) {
+		t.Errorf("empty table under --tests=only does not say %q:\n%s", want, out)
+	}
+	if strings.Contains(out, "External surface is reachable") {
+		t.Errorf("the message describes the unprojected surface:\n%s", out)
+	}
+	if !hasFigure(out, "external packages:", 0) {
+		t.Errorf("fixture drifted: projected external packages is not 0:\n%s", out)
+	}
+}
+
+// The owner's reversal of decision B on the screen: root survival is projected
+// under --tests=only, and its heading and sentences say so.
+func TestRootSurvivalScreensStateTheirBasis(t *testing.T) {
+	for _, c := range []struct {
+		dir, pattern, root, tests string
+		want                      []string
+	}{
+		{"onlysurvive", "./app", "corp.example/m", "only",
+			[]string{"Root module still reachable on the test-only surface\n    no\n"}},
+		{"onlysurvive", "./app", "corp.example/m", "include",
+			[]string{"Root module still reachable\n    yes — cutting these edges does not remove the module from the target",
+				"Still reachable through\n    corp.example/r\n"}},
+		{"testmodes", "./...", "corp.example/x", "only",
+			[]string{"Root module still reachable on the test-only surface\n    no\n"}},
+		{"testmodes", "./...", "corp.example/x", "include",
+			[]string{"Root module still reachable\n    no\n"}},
+		{"onlylocal/app", "./lib", "corp.example/t", "only",
+			[]string{"Root module still reachable on the test-only surface\n    yes — a test-only package of it survives the cut",
+				"no direct root: its test-only packages survive only across a path no\n    direct root controls"}},
+		{"onlylocal/app", "./lib", "corp.example/t", "include",
+			[]string{"Root module still reachable\n    yes — cutting these edges does not remove the module from the target",
+				"no direct root: it survives only across a path no direct root\n    controls"}},
+	} {
+		var b bytes.Buffer
+		if err := Impact(&b, collectMode(t, c.dir, []string{c.pattern}, c.tests), c.root); err != nil {
+			t.Fatal(err)
+		}
+		for _, w := range c.want {
+			if !strings.Contains(b.String(), w) {
+				t.Errorf("%s impact --tests=%s %s does not show %q:\n%s", c.dir, c.tests, c.root, w, b.String())
+			}
+		}
 	}
 }

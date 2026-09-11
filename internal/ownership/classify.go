@@ -364,10 +364,13 @@ func excludedSets(mods []model.Module, decided []model.Module, defaults []decisi
 	// reporting boundary and nowhere earlier" (§10.2), so the merge is
 	// ReportByPath's, called by internal/collect's reporting view.
 	//
-	// Not projected under --tests=only, and projection would change nothing:
-	// P_test_only holds external packages only (§10.1), and a package here
-	// ends first-party (§4.6, the third clause of excluded_by_rule), so the
-	// intersection is empty by definition. Six runs agree (DEFECTS.md D6).
+	// Not projected under --tests=only. Projection would zero them on every
+	// target: P_test_only holds external packages only (§10.1), and a package
+	// here ends first-party (§4.6, the third clause of excluded_by_rule), so
+	// the intersection is empty by definition, and six runs agree
+	// (DEFECTS.md D6). Not projecting them is the owner's stated exception,
+	// below the specification: if always-zero holds, not projecting them is
+	// an exception with a stated reason.
 	byModule := map[model.ModuleID][]model.PackageID{}
 	for _, p := range packages {
 		if p.Module != "" {

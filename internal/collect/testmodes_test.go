@@ -326,4 +326,20 @@ func TestReportedPackageCountsAggregateVariantsByPath(t *testing.T) {
 	if res.Counts.ModulePackages != len(gotPaths) {
 		t.Errorf("Counts.ModulePackages = %d, want %d", res.Counts.ModulePackages, len(gotPaths))
 	}
+
+	// Counts.Packages, emitted as packages_reachable (§8, step 16), counts
+	// every loaded package once per underlying path: the six variant nodes
+	// above are five paths, so the count is one below the number of nodes.
+	allPaths := map[string]bool{}
+	for _, p := range res.Packages {
+		allPaths[p.Path] = true
+	}
+	if len(allPaths) != len(res.Packages)-1 {
+		t.Fatalf("fixture drifted: %d paths over %d nodes, want exactly one variant merged",
+			len(allPaths), len(res.Packages))
+	}
+	if res.Counts.Packages != len(allPaths) {
+		t.Errorf("Counts.Packages = %d, want %d distinct package paths (%d nodes)",
+			res.Counts.Packages, len(allPaths), len(res.Packages))
+	}
 }

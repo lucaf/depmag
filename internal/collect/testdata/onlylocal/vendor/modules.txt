@@ -1,0 +1,6 @@
+## workspace
+# corp.example/t v1.0.0
+## explicit; go 1.24
+corp.example/t
+# example.com/ol2/tt v0.0.0
+## explicit; go 1.24

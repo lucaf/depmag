@@ -138,7 +138,7 @@ func Impact(w io.Writer, r *collect.Result, subject string) error {
 	// localBucket's own comment for the measurement.
 	localBucket(w, r)
 
-	rootSurvival(w, im)
+	rootSurvival(w, im, rep.Projected)
 	moduleTable(w, im, rep.Projected)
 	retainedModules(w, r, im)
 
@@ -170,15 +170,34 @@ func anyRetainedViaLocal(r *collect.Result) bool {
 // empty when X survives only across a path no root controls. Collapsing them
 // into one line would describe that case as retention "through other roots",
 // which §4.8 forbids.
-func rootSurvival(w io.Writer, im *model.ImpactResult) {
-	fmt.Fprintln(w, "\n  Root module still reachable")
+//
+// Under --tests=only both are computed over the projected `after`, the
+// owner's choice recorded in DEFECTS.md D6, so the heading and each sentence
+// say that the facts are about the test-only surface: on
+// testdata/onlysurvive the module stays in the target through runtime
+// packages while no test-only package of it survives the cut.
+func rootSurvival(w io.Writer, im *model.ImpactResult, projected bool) {
+	if projected {
+		fmt.Fprintln(w, "\n  Root module still reachable on the test-only surface")
+	} else {
+		fmt.Fprintln(w, "\n  Root module still reachable")
+	}
 	if !im.RootStillReachable {
 		fmt.Fprintln(w, "    no")
 		return
 	}
-	fmt.Fprintln(w, "    yes — cutting these edges does not remove the module from the target")
+	if projected {
+		fmt.Fprintln(w, "    yes — a test-only package of it survives the cut")
+	} else {
+		fmt.Fprintln(w, "    yes — cutting these edges does not remove the module from the target")
+	}
 	fmt.Fprintln(w, "\n  Still reachable through")
 	if len(im.RootOwnersAfter) == 0 {
+		if projected {
+			fmt.Fprintln(w, "    no direct root: its test-only packages survive only across a path no")
+			fmt.Fprintln(w, "    direct root controls")
+			return
+		}
 		fmt.Fprintln(w, "    no direct root: it survives only across a path no direct root")
 		fmt.Fprintln(w, "    controls")
 		return
