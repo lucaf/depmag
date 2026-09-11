@@ -159,8 +159,9 @@ func whoSubjectError(r *collect.Result, e *reach.SubjectError) error {
 	case reach.SubjectAmbiguous:
 		fmt.Fprintf(&b, "%s is both a reachable package and a reachable module of %s,\n", e.Subject, target)
 		fmt.Fprintln(&b, "so the subject is ambiguous. Name the one you mean:")
-		fmt.Fprintf(&b, "\n  %s\n", command(r, "who", []string{"--package"}, e.Subject))
-		fmt.Fprintf(&b, "  %s\n", command(r, "who", []string{"--module"}, e.Subject))
+		fmt.Fprintf(&b, "\n%s\n", suggest(r, "  ",
+			cmdSpec{"who", []string{"--package"}, []string{e.Subject}},
+			cmdSpec{"who", []string{"--module"}, []string{e.Subject}}))
 	case reach.SubjectNotFound:
 		what := "no package or module"
 		switch e.Kind {
@@ -248,7 +249,7 @@ func directRootNote(w io.Writer, r *collect.Result, o model.OwnershipResult) {
 	}
 	fmt.Fprintln(w, "  To see which packages of the first-party code your target reaches on its own")
 	fmt.Fprintln(w, "  import it directly, run")
-	fmt.Fprintf(w, "\n    %s\n\n", command(r, "impact", nil, string(m)))
+	fmt.Fprintf(w, "\n%s\n\n", suggest(r, "    ", cmdSpec{"impact", nil, []string{string(m)}}))
 	// "Up to ten": impact's block prints ten edges and counts the rest, so a
 	// real repository's screen stays readable (MILESTONE-0009). The sentence
 	// says so rather than the cap being lifted to make a longer promise true.

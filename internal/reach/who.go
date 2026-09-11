@@ -153,7 +153,7 @@ func Who(in WhoInput) (model.OwnershipResult, error) {
 	model.SortIDs(byPath)
 	model.SortIDs(byModule)
 
-	kind, subject, err := resolveSubject(in, byPath, byModule, before)
+	kind, subject, err := resolveSubject(in, byPath, byModule, before, isExternal)
 	if err != nil {
 		return model.OwnershipResult{}, err
 	}
@@ -247,6 +247,7 @@ func resolveSubject(
 	in WhoInput,
 	byPath, byModule []model.PackageID,
 	before map[model.PackageID]bool,
+	isExternal func(model.PackageID) bool,
 ) (string, []model.PackageID, error) {
 	notFound := func(kind string, other bool) error {
 		return &SubjectError{
@@ -268,6 +269,18 @@ func resolveSubject(
 	case "":
 		switch {
 		case len(byPath) > 0 && len(byModule) > 0:
+			// Both readings exist. When neither is external, both would end in
+			// the O4 refusal (PENDING-DECISIONS), so asking the user to choose
+			// between them offers two dead ends: the name is resolved as the
+			// module it names, and Who's class check refuses it directly.
+			//
+			// Stated over every reading, so it holds whatever class each has.
+			// In practice they share one: a package belongs to the module with
+			// the longest path prefixing its own, so when module P is in the
+			// build, package P belongs to module P.
+			if !anyExternal(isExternal, byPath, byModule) {
+				return model.SubjectModule, byModule, nil
+			}
 			return "", nil, &SubjectError{Reason: SubjectAmbiguous, Subject: in.Subject}
 		case len(byPath) > 0:
 			return model.SubjectPackage, byPath, nil
@@ -280,6 +293,17 @@ func resolveSubject(
 		return "", nil, fmt.Errorf("internal error (not a user error): subject kind %q is "+
 			"neither %q nor %q", in.Kind, model.SubjectModule, model.SubjectPackage)
 	}
+}
+
+func anyExternal(isExternal func(model.PackageID) bool, sets ...[]model.PackageID) bool {
+	for _, s := range sets {
+		for _, p := range s {
+			if isExternal(p) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // near lists reachable package and module paths related to the subject by a

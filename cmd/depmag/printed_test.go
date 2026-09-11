@@ -119,16 +119,13 @@ var printContexts = []printContext{
 // command is run through run().
 //
 // A printed command fails the test if its first word is not a declared
-// subcommand, if it omits any flag of the context it was printed in, or if it
-// does not answer. "Answer" is exit 0, with one exception: exit 2 with the
-// owner-ruled refusal for a reachable subject that is not external
-// (PENDING-DECISIONS O4). `who`'s ambiguity lines print both kinds for any
-// name that is a module and a package, and for a first-party or `local` name
-// each kind resolves - correctly, in the printed context - to that refusal.
-// Nothing else is accepted: a command that dropped its context ends in "not
-// found" or "not a direct root", and fails.
+// subcommand, if it omits any flag of the context it was printed in, if it
+// does not exit 0 - a refusal included - or if the text that printed it does
+// not carry report.CommandCaveat. A printed command is a hint, not a
+// contract: the caveat says what it assumes that no flag carries, and this
+// test holds the commands to the part that flags DO carry.
 func TestEveryPrintedCommandRunsAsPromised(t *testing.T) {
-	ran, refused := map[string]int{}, map[string]int{}
+	ran := map[string]int{}
 	for _, pc := range printContexts {
 		for _, tgt := range printedTargets {
 			if pc.only != nil && !slices.Contains(pc.only, tgt.dir) {
@@ -167,8 +164,17 @@ func TestEveryPrintedCommandRunsAsPromised(t *testing.T) {
 
 				want := res.Context.Flags().Args()
 				var queue []string
+				// found queues the commands a text prints, and holds it to
+				// printing the caveat beside them.
+				found := func(text string) {
+					cmds := printedCommands(text)
+					if len(cmds) > 0 && !strings.Contains(text, report.CommandCaveat) {
+						t.Errorf("printed %q without the caveat:\n%s", cmds, text)
+					}
+					queue = append(queue, cmds...)
+				}
 				for _, text := range texts {
-					queue = append(queue, printedCommands(text)...)
+					found(text)
 				}
 				for k, v := range pc.crawlEnv {
 					t.Setenv(k, v)
@@ -194,30 +200,64 @@ func TestEveryPrintedCommandRunsAsPromised(t *testing.T) {
 					}
 					var out, errb bytes.Buffer
 					if code := run(args, &out, &errb); code != exitOK {
-						if code == exitError && strings.Contains(errb.String(), o4Refusal) {
-							refused[pc.name]++
-							continue
-						}
 						t.Errorf("printed `depmag %s` exits %d:\n%s", line, code, errb.String())
 						continue
 					}
 					ran[pc.name]++
-					queue = append(queue, printedCommands(out.String()+errb.String())...)
+					found(out.String() + errb.String())
 				}
 			})
 		}
 	}
 	for _, pc := range printContexts {
 		if ran[pc.name] == 0 {
-			t.Errorf("no printed command answered in context %s (%d reached the O4 refusal); "+
-				"the test measured nothing there", pc.name, refused[pc.name])
+			t.Errorf("no printed command answered in context %s; the test measured nothing there", pc.name)
 		}
 	}
 }
 
-// o4Refusal is a sentence only the refusal for a reachable, non-external
-// `who` subject prints (internal/report's whoSubjectError).
-const o4Refusal = "direct-root ownership is defined only for third-party code"
+// TestCaveatIsNotACommand: the caveat printed beside every suggested command
+// must not itself match the printed-command pattern.
+func TestCaveatIsNotACommand(t *testing.T) {
+	if cmds := printedCommands("  " + report.CommandCaveat + "\n"); len(cmds) != 0 {
+		t.Errorf("the caveat is read as the command(s) %q", cmds)
+	}
+}
+
+// TestWhoRefusesAnAmbiguousNonExternalNameDirectly: a name that is both a
+// reachable module and a reachable package, neither of them external, gets
+// the O4 refusal (PENDING-DECISIONS) at once - not "Name the one you mean"
+// above two commands that would each be refused. versioned asserts
+// corp.example/* first-party; example.com/lb/tools is an unclassified local
+// workspace module with a package at its own path.
+func TestWhoRefusesAnAmbiguousNonExternalNameDirectly(t *testing.T) {
+	for _, c := range []struct{ dir, target, subject, what string }{
+		{"versioned", "./cmd/v", "corp.example/auth",
+			"corp.example/auth is reachable from ./cmd/v: it is a module of this target's graph, classified `first-party`."},
+		{"localboundary/app", "./cmd/app", "example.com/lb/tools",
+			"example.com/lb/tools is reachable from ./cmd/app: it is a module of this target's graph, classified `local`."},
+	} {
+		t.Run(c.dir, func(t *testing.T) {
+			t.Chdir(fixtureDir(t, c.dir))
+			var out, errb bytes.Buffer
+			if got := run([]string{"who", c.target, c.subject}, &out, &errb); got != exitError {
+				t.Fatalf("exit %d, want %d:\n%s", got, exitError, out.String())
+			}
+			flat := strings.Join(strings.Fields(errb.String()), " ")
+			for _, want := range []string{c.what, "direct-root ownership is defined only for third-party code"} {
+				if !strings.Contains(flat, want) {
+					t.Errorf("missing %q:\n%s", want, errb.String())
+				}
+			}
+			if strings.Contains(flat, "ambiguous") || strings.Contains(flat, "Name the one you mean") {
+				t.Errorf("an all-non-external name is offered a choice:\n%s", errb.String())
+			}
+			if cmds := printedCommands(errb.String()); len(cmds) != 0 {
+				t.Errorf("the refusal suggests commands %q", cmds)
+			}
+		})
+	}
+}
 
 // driveReport renders every screen and diagnostic run() would print after
 // collecting, for every reachable subject: `who` auto-detected, --module and

@@ -178,6 +178,34 @@ func TestWhoAmbiguousSubjectDemandsAKind(t *testing.T) {
 	}
 }
 
+// TestWhoAmbiguousNonExternalNameIsRefusedDirectly: when a name is both a
+// reachable module and a reachable package and neither reading is external,
+// auto-detection refuses it under O4 (PENDING-DECISIONS) instead of reporting
+// ambiguity, since both named kinds would be refused anyway. The precondition
+// is checked first: each named kind resolves - to the refusal, not to "not
+// found" - so the name really does read both ways.
+func TestWhoAmbiguousNonExternalNameIsRefusedDirectly(t *testing.T) {
+	for _, c := range []struct {
+		fixture, target, subject string
+		class                    model.OwnershipClass
+	}{
+		{"versioned", "./cmd/v", "corp.example/auth", model.FirstParty},
+		{"localboundary/app", "./cmd/app", "example.com/lb/tools", model.Local},
+	} {
+		res := collectFixture(t, c.fixture, Options{Patterns: []string{c.target}})
+		for _, kind := range []string{model.SubjectModule, model.SubjectPackage} {
+			if e := whoErr(t, res, c.subject, kind); e.Reason != reach.SubjectNotExternal {
+				t.Fatalf("fixture drifted: who --%s %s is %q, want the refusal: the name must "+
+					"resolve both ways", kind, c.subject, e.Reason)
+			}
+		}
+		e := whoErr(t, res, c.subject, "")
+		if e.Reason != reach.SubjectNotExternal || e.Class != c.class || e.Kind != model.SubjectModule {
+			t.Errorf("who %s: %+v, want the not-external refusal for the %s module", c.subject, e, c.class)
+		}
+	}
+}
+
 // TestWhoNamedKindMustMatch: --package names a package and nothing else, and
 // saying which other kind DOES match is what lets the user recover.
 func TestWhoNamedKindMustMatch(t *testing.T) {
