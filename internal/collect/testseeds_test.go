@@ -109,13 +109,14 @@ func TestTestAwareSeedsOverARealGoListGraph(t *testing.T) {
 
 // Row 14 (§11): --tests=only must not project matched_packages.
 //
-// REGRESSION GUARD, not a discriminator. No projection code exists anywhere in
-// internal/ or cmd/ - `only` and `include` are the same code path from
-// collect.go's load selection onward - so this cannot fail against any
-// implementation reachable from today's code. It fails the moment the §10.2
-// projection is added and applied to the wrong set, which is its purpose. The
-// ADR requires the fixture; what it cannot do yet is discriminate. The mode
-// changes what is REPORTED (§10.2), never what seeded F0: matched_packages is
+// A discriminator since §13.1 step 14 added the §10.2 projection
+// (internal/collect/reported.go), which runs on every --tests=only result.
+// Measured at 997938a: routing matched_packages through that projection -
+// `res.MatchedPackages = project(res.MatchedPackages)` in reportingView -
+// fails this test with "only: matched_packages = [], want the same set as
+// include", while row 15 below still passes. Before step 14 no projection code
+// existed, and this was a regression guard that could not fail (DEFECTS.md
+// D6). The mode changes what is REPORTED (§10.2), never what seeded F0: matched_packages is
 // part of the result's identity and is explicitly exempt from the projection
 // (collect.Result doc, spec §2.4).
 //
@@ -150,11 +151,17 @@ func TestTestsOnlyDoesNotProjectMatchedPackages(t *testing.T) {
 
 // Row 15 (§11): variant identity must survive emission.
 //
-// REGRESSION GUARD, not a discriminator, for the same reason as row 14: no
-// aggregation code exists (internal/report references neither ForTest nor
-// matched_packages), so today this asserts that json.Marshal of a
-// []PackageID emits each element. It fails the moment §10.3's reporting-
-// boundary aggregation is added and wrongly applied to this set. §10.3 merges test
+// A discriminator since §13.1 step 14 added the §10.3 reporting-boundary
+// aggregation (internal/collect/reported.go). Measured at 997938a: routing
+// matched_packages through that aggregation - `res.MatchedPackages =
+// aggregate(res.MatchedPackages)` in reportingView - fails this test with
+// "example.com/app/a [example.com/app/a.test]" appearing 0 times, while row
+// 14 above still passes. Before step 14 no aggregation code existed, and this
+// was a regression guard that could not fail (DEFECTS.md D6).
+//
+// It reads json.Marshal of collect.Result. A machine-readable emitter that
+// aggregated at emission time rather than in the Result (§13.1 step 16)
+// would not be seen by it. §10.3 merges test
 // variants at the REPORTING boundary; matched_packages is explicitly exempt
 // and must carry both the base package and its .test variant as distinct
 // strings in the canonical JSON - not aggregated into one entry.

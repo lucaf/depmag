@@ -383,12 +383,13 @@ func TestFirstPartyClosureOnlyModeMembershipMatchesInclude(t *testing.T) {
 	// of F0 (spec §10.2): the membership must be identical to include's,
 	// even though what gets REPORTED from it later will be projected.
 	//
-	// REGRESSION GUARD, labelled per DEFECTS.md D6's convention: today
-	// "only" and "include" run the identical load-and-classify path all the
-	// way through collection (only the eventual REPORTING differs, and no
-	// projection code exists yet - D6), so this cannot fail against the
-	// current implementation. It exists to catch a future change that gives
-	// "only" its own graph or its own F0 computation and gets it wrong.
+	// A discriminator since §13.1 step 14. "only" now takes a second,
+	// runtime load and projects reported sets (internal/collect/reported.go),
+	// so there is projection code that could reach F0 and a second graph that
+	// could stand in for G_test. Measured at 997938a: deleting from F0, in
+	// reportingView, every member the projection drops fails this test with
+	// "F0 membership differs by mode". Before step 14 it was a regression
+	// guard that could not fail (DEFECTS.md D6).
 	include := collectFixture(t, "testseeds/app", Options{
 		Patterns: []string{"./a"},
 		Flags:    buildctx.Flags{Tests: "include"},

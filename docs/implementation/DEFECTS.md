@@ -225,111 +225,6 @@ it. Deriving the probe from the declared allowlist — as
 from drifting apart.
 
 
-### D6 — `--tests=include` and `only` report unaggregated variant counts, and `only` does not project
-
-Introduced by the ADR-0003 implementation and filed rather than fixed, because
-the repair is the next milestone's work and scoping it out on an unfiled
-promise is what D1 and D2 exist to prevent.
-
-Rule 7 requires the test-aware load, so `internal/collect/collect.go` now
-selects `ListDepsTest` whenever the mode is not `exclude`. Before that change
-both modes silently analysed `G_runtime`, which was worse. What the change
-exposes is that the two reporting rules downstream of it do not exist yet.
-
-Measured on `internal/collect/testdata/testseeds/app`, target `./a`:
-
-```text
---tests=include   packages_reachable: 127   packages_with_module: 6
---tests=only      packages_reachable: 127   packages_with_module: 6
-```
-
-Byte-identical, and the six count `a`, `a [a.test]`, `b [a.test]`,
-`s [a.test]`, `a_test [a.test]` and `a.test` as separate packages.
-
-Two normative rules are unimplemented:
-
-- **§10.3** — variants *"are aggregated by underlying package path only when a
-  count or set is reported"*. These are reported counts and they are not
-  aggregated. Confirmed by inspection: `internal/report` references neither
-  `ForTest` nor any aggregation.
-- **§10.2** — under `only`, reported sets are *"projected to `P_test_only`"*.
-  No projection exists anywhere in `internal/` or `cmd/`, so `only` and
-  `include` are the same code path from the load selection onward.
-
-`matched_packages` is correct in both modes and is not affected: §8 exempts it
-from aggregation and §10.2 exempts it from projection, which is exactly what
-fixtures 14 and 15 pin. Those two fixtures are **regression guards** today —
-with no projection or aggregation code to get wrong, neither can fail — and
-they are labelled as such where they are written.
-
-Related, same cause: `excludedSets` in `internal/ownership/classify.go` keys by
-variant ID, so `excluded_total` overcounts in the same way once an asserted
-module is matched with tests enabled.
-
-**Severity:** counts reported under `include` and `only` are wrong against
-§10.3, and `only` does not do what §10.2 says it does. No wrong ownership
-results; the graph and the matched set are correct. §16 principle 7 favours
-the current direction — nothing is hidden, some things are counted twice.
-
-**The measurement above was taken through `--json`, which does not run from
-`candidate/step10-cli`'s step-10 commit onward.** §13.1 step 10 refuses
-`--json` by name pending step 16 (see D1's note for the same consequence), so
-the two `packages_reachable` / `packages_with_module` figures cannot be read
-back the way they were read. The defect is unchanged: nothing in step 10
-touches aggregation or projection.
-
-Measured at the step-10 commit, on `internal/collect/testdata/testseeds/app`,
-target `./a`, through the new human surface:
-
-```text
-$ depmag surface --tests=exclude ./a   ->  stdlib packages reachable: 0
-$ depmag surface --tests=include ./a   ->  stdlib packages reachable: 121
-$ depmag surface --tests=only    ./a   ->  stdlib packages reachable: 121
-```
-
-`include` and `only` are still byte-identical **in their counts**, which is
-this entry's §10.2 half — `only` is not projected — observed on a different
-reported count from the one measured above.
-
-(Precision, measured with `diff` on the two rendered screens: they are
-not byte-identical as whole screens. Exactly one line differs, line 7, the
-effective build context's `tests=include` against `tests=only` — which §7.6
-requires and which no projection would change. Every count is identical. The
-earlier sentence said "byte-identical" of the screens and was true only of the
-figures.)
-
-**Correction to the sentence above: it said "22-line screens" and the screens
-are not 22 lines.** Re-measured by running
-`depmag surface --tests=include ./a` and `--tests=only ./a` in this fixture
-against builds extracted with `git archive` and counting with
-`wc -l` / `grep -c .`: at `28b14e5` each screen is **32 lines, 23 of them
-non-blank**; at `ac0a593` each is 31 lines, 22 non-blank. "22" was the
-non-blank count on a basis the sentence never stated, and it went stale inside
-the very commit that wrote it, because R5's replacement of `stdlib packages
-reachable:` with a two-line `stdlib packages loaded:` label added a line. The
-substantive claims are untouched: not byte-identical as whole screens, exactly
-one line differs, it is literally line 7, and every count is identical — all
-four re-measured at `28b14e5` here. The transcript block above is likewise a
-measurement at `ac0a593`, where that line still read `stdlib packages
-reachable:`; at `28b14e5` the same figures print under `stdlib packages
-loaded:`.
-
-The §10.3 half cannot be re-measured on this fixture
-through the new surface: `testseeds` reaches no external package, and every
-figure on the §6.2 screen except the stdlib line is quantified over external
-surface. Re-measuring it needs either step 16, a fixture whose external
-surface has test variants, or a test-level read of `collect.Result`.
-
-**Fix belongs with the reporting boundary**, which is where both rules live.
-The clause this sentence used to carry - "where §6.2/§6.3 surfaces are still
-unbuilt" - is stale as of §13.1 step 10: those surfaces now exist
-(`internal/report/surface.go`, `internal/report/impact.go`) and they render
-the counts as they are, inheriting this defect rather than repairing or
-narrowing it. Step 10 deliberately did NOT reject `--tests=include|only`,
-which would have been a narrowing rather than a fix. The repair is §13.1 step
-14. Fixtures 14 and 15 fail loudly if either rule is added and applied to
-`matched_packages` by mistake.
-
 ### D10 — A review that never ran and a review that found nothing are the same observation
 
 A governance-suite defect rather than a product one, recorded here for the
@@ -1005,6 +900,15 @@ the JSON key, or narrow the count to `Reachable(T, G)` and accept a second
 differently-scoped figure that `model.go`'s comment above argues against — and
 `packages_reachable` is a §8 emission name, which is the owner's to change.
 
+**Stale since `997938a`, for a different reason.** §13.1 step 14 aggregates
+`Result.Counts` by underlying package path (§10.3), so `Counts.Packages` is
+the number of distinct package paths in `Result.Packages`, and equals
+`len(Result.Packages)` only on a load with no test variant. On
+`testdata/testseeds/app ./a` under `--tests=include`, six module-owning nodes
+are five paths (`TestReportedPackageCountsAggregateVariantsByPath`). The
+label defect stands: on `testdata/matchednotreachable ./cmd/app`, which loads
+no test variant, nothing in this entry's argument changes.
+
 ### D16 — `vendorPresent` selects vendor mode under `GOWORK=off` for a vendor tree the Go command does not use
 
 `vendorPresent` (`internal/collect/collect.go:716`) decides whether the
@@ -1158,6 +1062,241 @@ the defect applied to any checkout reached through a symlink.
 Both operands are now canonicalized. The regression test
 `TestAnalysisRootIsFoundThroughASymlinkedWorkingDirectory` creates its own
 symlink, so the property is tested independently of host directory layout.
+
+### D6 — `--tests=include` and `only` report unaggregated variant counts, and `only` does not project
+
+**Fixed at `997938a`.** Both halves. *Fixed at `997938a`* at the end of this
+entry has the re-measurement, what pins it, and what `--tests=only`
+deliberately leaves unprojected.
+
+Introduced by the ADR-0003 implementation and filed rather than fixed, because
+the repair is the next milestone's work and scoping it out on an unfiled
+promise is what D1 and D2 exist to prevent.
+
+Rule 7 requires the test-aware load, so `internal/collect/collect.go` now
+selects `ListDepsTest` whenever the mode is not `exclude`. Before that change
+both modes silently analysed `G_runtime`, which was worse. What the change
+exposes is that the two reporting rules downstream of it do not exist yet.
+
+Measured on `internal/collect/testdata/testseeds/app`, target `./a`:
+
+```text
+--tests=include   packages_reachable: 127   packages_with_module: 6
+--tests=only      packages_reachable: 127   packages_with_module: 6
+```
+
+Byte-identical, and the six count `a`, `a [a.test]`, `b [a.test]`,
+`s [a.test]`, `a_test [a.test]` and `a.test` as separate packages.
+
+Two normative rules are unimplemented:
+
+- **§10.3** — variants *"are aggregated by underlying package path only when a
+  count or set is reported"*. These are reported counts and they are not
+  aggregated. Confirmed by inspection: `internal/report` references neither
+  `ForTest` nor any aggregation.
+- **§10.2** — under `only`, reported sets are *"projected to `P_test_only`"*.
+  No projection exists anywhere in `internal/` or `cmd/`, so `only` and
+  `include` are the same code path from the load selection onward.
+
+`matched_packages` is correct in both modes and is not affected: §8 exempts it
+from aggregation and §10.2 exempts it from projection, which is exactly what
+fixtures 14 and 15 pin. Those two fixtures were **regression guards** when
+this entry was filed — with no projection or aggregation code to get wrong,
+neither could fail — and they were labelled as such where they are written.
+Since `997938a` both can fail, and each does under the mutation recorded at
+the end of this entry; the comments where they are written now say so.
+
+Related, same cause: `excludedSets` in `internal/ownership/classify.go` keys by
+variant ID, so `excluded_total` overcounts in the same way once an asserted
+module is matched with tests enabled.
+
+**Severity:** counts reported under `include` and `only` are wrong against
+§10.3, and `only` does not do what §10.2 says it does. No wrong ownership
+results; the graph and the matched set are correct. §16 principle 7 favours
+the current direction — nothing is hidden, some things are counted twice.
+
+**The measurement above was taken through `--json`, which does not run from
+`candidate/step10-cli`'s step-10 commit onward.** §13.1 step 10 refuses
+`--json` by name pending step 16 (see D1's note for the same consequence), so
+the two `packages_reachable` / `packages_with_module` figures cannot be read
+back the way they were read. The defect is unchanged: nothing in step 10
+touches aggregation or projection.
+
+Measured at the step-10 commit, on `internal/collect/testdata/testseeds/app`,
+target `./a`, through the new human surface:
+
+```text
+$ depmag surface --tests=exclude ./a   ->  stdlib packages reachable: 0
+$ depmag surface --tests=include ./a   ->  stdlib packages reachable: 121
+$ depmag surface --tests=only    ./a   ->  stdlib packages reachable: 121
+```
+
+`include` and `only` are still byte-identical **in their counts**, which is
+this entry's §10.2 half — `only` is not projected — observed on a different
+reported count from the one measured above.
+
+(Precision, measured with `diff` on the two rendered screens: they are
+not byte-identical as whole screens. Exactly one line differs, line 7, the
+effective build context's `tests=include` against `tests=only` — which §7.6
+requires and which no projection would change. Every count is identical. The
+earlier sentence said "byte-identical" of the screens and was true only of the
+figures.)
+
+**Correction to the sentence above: it said "22-line screens" and the screens
+are not 22 lines.** Re-measured by running
+`depmag surface --tests=include ./a` and `--tests=only ./a` in this fixture
+against builds extracted with `git archive` and counting with
+`wc -l` / `grep -c .`: at `28b14e5` each screen is **32 lines, 23 of them
+non-blank**; at `ac0a593` each is 31 lines, 22 non-blank. "22" was the
+non-blank count on a basis the sentence never stated, and it went stale inside
+the very commit that wrote it, because R5's replacement of `stdlib packages
+reachable:` with a two-line `stdlib packages loaded:` label added a line. The
+substantive claims are untouched: not byte-identical as whole screens, exactly
+one line differs, it is literally line 7, and every count is identical — all
+four re-measured at `28b14e5` here. The transcript block above is likewise a
+measurement at `ac0a593`, where that line still read `stdlib packages
+reachable:`; at `28b14e5` the same figures print under `stdlib packages
+loaded:`.
+
+The §10.3 half cannot be re-measured on this fixture
+through the new surface: `testseeds` reaches no external package, and every
+figure on the §6.2 screen except the stdlib line is quantified over external
+surface. Re-measuring it needs either step 16, a fixture whose external
+surface has test variants, or a test-level read of `collect.Result`.
+
+**Fix belongs with the reporting boundary**, which is where both rules live.
+The clause this sentence used to carry - "where §6.2/§6.3 surfaces are still
+unbuilt" - is stale as of §13.1 step 10: those surfaces now exist
+(`internal/report/surface.go`, `internal/report/impact.go`) and they render
+the counts as they are, inheriting this defect rather than repairing or
+narrowing it. Step 10 deliberately did NOT reject `--tests=include|only`,
+which would have been a narrowing rather than a fix. The repair is §13.1 step
+14. Fixtures 14 and 15 fail loudly if either rule is added and applied to
+`matched_packages` by mistake.
+
+**Fixed at `997938a`**, on `candidate/step14-test-modes` (§13.1 step 14).
+
+- §10.3: every count and set the three screens report is aggregated by
+  underlying package path, in every mode. The path is read from the Go
+  command's structured `ImportMap`, where each variant's importer names the
+  source path it resolved, into `model.Package.Path`; the bracketed ID is
+  never parsed. The generated test main `p.test` carries no `ForTest`, is not
+  a variant of `p` (§8: "a graph node, not a seed"), and keeps its own path.
+  `Result.Counts` is aggregated the same way, and `excludedSets` keys by path,
+  which closes the related `excluded_total` overcount above.
+- §10.2: under `--tests=only` the reported package sets are intersected with
+  `P_test_only`, and module figures are recomputed from them. `P_runtime`
+  comes from a second, `--tests=exclude` load of the same target. §10.3's
+  last paragraph adopts a single-load derivation "only after fixture
+  equivalence with two separate loads is proven", and that is not proven
+  here.
+- `matched_packages` goes through neither.
+
+**Re-measured at `997938a`**, with a binary built from `git archive 997938a`
+(the screens name go1.27.1):
+
+```text
+testseeds/app ./a  --tests=include  external packages 0  modules 0  direct roots 0  stdlib loaded 128
+testseeds/app ./a  --tests=only     external packages 0  modules 0  direct roots 0  stdlib loaded 128
+testmodes ./...    --tests=include  external packages 6  modules 5  direct roots 5  corp.example/x REACH 1 LOST 1
+testmodes ./...    --tests=only     external packages 3  modules 3  direct roots 5
+```
+
+The base, `5730364`, printed 7 external packages and 5 modules on
+`testmodes` in both modes, with `corp.example/x` at REACH 2 and LOST 2:
+`corp.example/x [example.com/tm/app.test]` was a second package.
+
+On `testseeds` the two modes still print the same figures, and that is now
+correct rather than this defect. The target reaches no external package in
+either load, so `P_test_only` is empty and every projected figure is zero,
+and the stdlib count is not projected (below). What differs, measured with
+`diff` on the two screens, is the context line and the projection statement
+`--tests=only` prints. The six nodes listed above now count as five packages,
+since `a` and `a [a.test]` are one: `TestReportedPackageCountsAggregateVariantsByPath`.
+The `packages_reachable` figure above is not re-measured, because `--json` is
+still refused (step 16).
+
+`testdata/testmodes` is new, and is the fixture the §10.3 paragraph above
+said was needed: `corp.example/x` imports the package under test, so the test
+binary rebuilds it and a variant appears on the external surface.
+
+**What pins it.** `internal/collect/testmodes_test.go` asserts the reported
+sets by membership: P_test_only against P_test, variants distinct in the
+graph and merged when reported, a root used by both runtime and tests keeping
+its projected row, `who` finding no false owner on a test-only route through
+a runtime package, exclusions counting a variant once, and `Counts`.
+`internal/report/testmodes_test.go` reads the screens: row order and figures
+under `--tests=only`, the variant counted once under `--tests=include`, the
+blocks the projection statement exempts compared across the two modes, and
+`who`'s test-only statement checked against a `--tests=exclude` collection.
+
+Each failed before the fix. The five that use only APIs `5730364` has were
+copied into a `git archive` of it and failed there. The rest use accessors
+that commit lacks, and each fails at `997938a` under the mutation that removes
+its rule: aggregation made the identity, projection disabled, exclusions keyed
+by node, the runtime load skipped. One assertion is the exception.
+`who`'s owner set on the test-only route pins ADR-0004's frontier stop, which
+predates this fix. With the stop removed, `Collect` fails first, at §3.4's
+identity check, and the assertion is not reached.
+
+**Fixtures 14 and 15 are discriminators now.** Measured at `997938a`, one
+mutation at a time, each inside `reportingView`:
+
+- `res.MatchedPackages = project(res.MatchedPackages)` fails
+  `TestTestsOnlyDoesNotProjectMatchedPackages` with "only: matched_packages =
+  [], want the same set as include", and row 15 still passes;
+- `res.MatchedPackages = aggregate(res.MatchedPackages)` fails
+  `TestVariantIdentitySurvivesEmission`, where
+  "example.com/app/a [example.com/app/a.test]" appears 0 times, and row 14
+  still passes;
+- deleting from `F0` every member the projection drops fails
+  `TestFirstPartyClosureOnlyModeMembershipMatchesInclude` with "F0 membership
+  differs by mode".
+
+**Not projected under `--tests=only`.** Each is named on its screen as not
+projected, and each reads the same as under `--tests=include`. They are open
+questions for the owner, not defects:
+
+1. The ownership assertions' exclusion figures (§4.6). An excluded package is
+   first-party by construction and never in `P_test_only`, so projection would
+   zero them on every target. §10.2 does not say whether it applies.
+2. The stdlib count (§5.1). `P_test_only` holds external packages only
+   (§10.1), so the same holds.
+3. The unclassified local modules (§4.4). `local` is not external either, and
+   §4.4 says the bucket "exists to be seen".
+4. Ownership attribution, with the totals cross-check: `ownership_complete`,
+   the unresolved boundaries and the ownerless count. They state conditions of
+   the analysis graph. Projecting the ownerless count alone would print a
+   figure that disagrees with the condition printed beside it.
+5. `impact`'s entry edges, and whether the root survives and through which
+   roots (§3.3). §10.2 projects impact's "package and module sets", and an
+   edge set is neither. A projected "still reachable" would say "no" of a root
+   whose runtime packages survive.
+6. `who`, as a whole. §10.2 computes its ownership and removal condition in
+   `G_test` and asks the result to state whether the subject is test-only; it
+   prescribes no intersection for `who`, as it does for `surface` and
+   `impact`. That is this fix's reading, not a decision.
+
+**Two readings this fix took, stated so they can be overruled.**
+
+- Projected module figures are recomputed from the projected package sets.
+  §3.1: "Module-level figures are aggregations over reachable packages";
+  §3.5: both module quantities "range over `L_X`"; §8.1 derives the two views
+  from per-module package counts. The other reading, intersecting module sets
+  computed in `G_test` with the modules of `P_test_only`, differs on a module
+  with a runtime package lost and a test-only package retained, and can list
+  an affected module for a root whose projected surface is empty, which §10.2
+  says is shown "with zeroes". The consequence: under `--tests=only` a module
+  is fully removed when it loses every test-only package, and the screens say
+  AFF and FULL "are read off those packages alone".
+- Variants of one package path whose status differs, one lost and one
+  retained, or lost under two different roots, have no reported status the
+  specification defines. The reporting view re-asserts §3.4's partition and
+  per-root LOST disjointness on the aggregated sets and fails, exit 2, rather
+  than print a row that does not balance. Whether a real graph reaches this is
+  not measured. By construction it needs an external package that imports a
+  package under test and is reached both by a runtime path and a test path
+  that different cuts remove.
 
 ### D7 — §3.4's "exactly once" lemma is false, and `R_X`'s behaviour on re-entry is undecided
 
