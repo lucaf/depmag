@@ -657,27 +657,12 @@ func build(res *Result, raw []gotool.RawPackage, root string) error {
 		ids = append(ids, id)
 	}
 	model.SortIDs(ids)
-	// The three package counts are reported counts, so they aggregate by
-	// underlying package path (§10.3): `p` and `p [p.test]` are one package
-	// here, while every node stays distinct in Packages and in the graph.
-	// DEFECTS.md D6 measured them unaggregated. The generated test main
-	// `p.test` carries no ForTest, is not a variant of `p` (§8: "a graph
-	// node, not a seed"), and counts under its own path.
-	all, std, withModule := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	// Result.Counts is not computed here: it is a reported count, and §10.2
+	// merges variants "at the reporting boundary and nowhere earlier", so
+	// reportingView fills it.
 	for _, id := range ids {
-		p := pkgs[id]
-		res.Packages = append(res.Packages, *p)
-		all[p.Path] = true
-		switch {
-		case p.Standard:
-			std[p.Path] = true
-		case p.Module != "":
-			withModule[p.Path] = true
-		}
+		res.Packages = append(res.Packages, *pkgs[id])
 	}
-	res.Counts.Packages = len(all)
-	res.Counts.StandardPackages = len(std)
-	res.Counts.ModulePackages = len(withModule)
 
 	mids := make([]model.ModuleID, 0, len(mods))
 	for id := range mods {
@@ -687,7 +672,6 @@ func build(res *Result, raw []gotool.RawPackage, root string) error {
 	for _, id := range mids {
 		res.Modules = append(res.Modules, *mods[id])
 	}
-	res.Counts.Modules = len(mids)
 	res.graph = model.Graph{Edges: edges}
 
 	// Keyed by ID, not Path: a load error belongs to one node, and two

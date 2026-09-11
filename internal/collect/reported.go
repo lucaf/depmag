@@ -29,7 +29,8 @@ import (
 //     is not a variant of `p` (§8: "a graph node, not a seed") and keeps its
 //     own path. §10.2: "Merging happens at the reporting boundary and nowhere
 //     earlier", so Result.Counts and the exclusion figures are merged here
-//     too (reportingView), not where they are computed.
+//     too (reportingView): build() leaves Counts to it, and classification
+//     keys its exclusion sets by node until ownership's ReportByPath.
 //   - PROJECTION (§10.2), under --tests=only alone. "Projection is applied to
 //     reported sets only": the surface bullet intersects REACH, LOST and the
 //     retained sets with P_test_only, and the impact bullet projects "the
@@ -195,6 +196,30 @@ func reportingView(res *Result, runtime map[string]bool) (Reported, error) {
 
 	out := Reported{Projected: runtime != nil, ModuleOf: moduleOf,
 		Owners: map[model.PackageID][]model.ModuleID{}}
+
+	// Result.Counts and the exclusion figures are reported counts, merged by
+	// path here and nowhere earlier (§10.2, §10.3). The generated test main
+	// `p.test` counts under its own path.
+	all, std, withModule := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	for _, p := range res.Packages {
+		all[p.Path] = true
+		switch {
+		case p.Standard:
+			std[p.Path] = true
+		case p.Module != "":
+			withModule[p.Path] = true
+		}
+	}
+	res.Counts = model.Counts{Packages: len(all), ModulePackages: len(withModule),
+		Modules: len(res.Modules), StandardPackages: len(std)}
+	if res.Classification != nil {
+		res.Classification.ReportByPath(func(id model.PackageID) model.PackageID {
+			if p, ok := pathOf[id]; ok {
+				return p
+			}
+			return id
+		})
+	}
 
 	// The external packages of Reachable(T, G) are exactly the owned ones and
 	// the ownerless ones (§4.8). Under --tests=only that is P_test.

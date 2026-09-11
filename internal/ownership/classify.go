@@ -359,11 +359,10 @@ type exclusionSets struct {
 
 func excludedSets(mods []model.Module, decided []model.Module, defaults []decision,
 	claims [][]model.OwnershipRule, packages []model.Package) exclusionSets {
-	// Keyed by underlying package path, not by node ID. These sets are
-	// reported as counts, and a reported count aggregates test variants by
-	// path (§10.3): keyed by ID, `p` and `p [q.test]` of one asserted module
-	// were two excluded packages (DEFECTS.md D6). A Package carrying no Path
-	// - a constructed input - is keyed by its ID, which is its path.
+	// Keyed by node ID. These sets are reported as counts, and a reported
+	// count merges test variants by package path (§10.3) - but only "at the
+	// reporting boundary and nowhere earlier" (§10.2), so the merge is
+	// ReportByPath's, called by internal/collect's reporting view.
 	//
 	// Not projected under --tests=only, and projection would change nothing:
 	// P_test_only holds external packages only (§10.1), and a package here
@@ -372,11 +371,7 @@ func excludedSets(mods []model.Module, decided []model.Module, defaults []decisi
 	byModule := map[model.ModuleID][]model.PackageID{}
 	for _, p := range packages {
 		if p.Module != "" {
-			key := model.PackageID(p.Path)
-			if key == "" {
-				key = p.ID
-			}
-			byModule[p.Module] = append(byModule[p.Module], key)
+			byModule[p.Module] = append(byModule[p.Module], p.ID)
 		}
 	}
 
@@ -415,15 +410,42 @@ func excludedSets(mods []model.Module, decided []model.Module, defaults []decisi
 // contract forbids.
 func quantify(out *Classification, mods []model.Module, defaults []decision,
 	claims [][]model.OwnershipRule, packages []model.Package) {
-	sets := excludedSets(mods, out.Modules, defaults, claims, packages)
-	out.sets = sets
-	for _, r := range out.AppliedRules {
-		out.ExcludedByRule = append(out.ExcludedByRule, RuleExclusion{
+	out.sets = excludedSets(mods, out.Modules, defaults, claims, packages)
+	out.figures()
+}
+
+// figures reduces the exclusion sets to the figures the result carries, one
+// row per applied rule in applied-rule order, and the distinct total.
+func (c *Classification) figures() {
+	c.ExcludedByRule = []RuleExclusion{}
+	for _, r := range c.AppliedRules {
+		c.ExcludedByRule = append(c.ExcludedByRule, RuleExclusion{
 			Rule:      r,
-			Exclusion: Exclusion{Modules: len(sets.modules[r]), Packages: len(sets.packages[r])},
+			Exclusion: Exclusion{Modules: len(c.sets.modules[r]), Packages: len(c.sets.packages[r])},
 		})
 	}
-	out.ExcludedTotal = Exclusion{Modules: len(sets.allMods), Packages: len(sets.allPkgs)}
+	c.ExcludedTotal = Exclusion{Modules: len(c.sets.allMods), Packages: len(c.sets.allPkgs)}
+}
+
+// ReportByPath merges the exclusion sets by underlying package path (§10.3)
+// and recomputes the figures from them. It is called at the reporting
+// boundary, after classification: §10.2, "Merging happens at the reporting
+// boundary and nowhere earlier". pathOf maps a package ID to its underlying
+// path. Classifying and then reporting a graph with no test variant leaves
+// every figure as Classify computed it.
+func (c *Classification) ReportByPath(pathOf func(model.PackageID) model.PackageID) {
+	merge := func(set map[model.PackageID]bool) map[model.PackageID]bool {
+		out := make(map[model.PackageID]bool, len(set))
+		for p := range set {
+			out[pathOf(p)] = true
+		}
+		return out
+	}
+	for r, set := range c.sets.packages {
+		c.sets.packages[r] = merge(set)
+	}
+	c.sets.allPkgs = merge(c.sets.allPkgs)
+	c.figures()
 }
 
 func classOf(configClass string) model.OwnershipClass {
