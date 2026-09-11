@@ -20,6 +20,7 @@ import (
 
 	"github.com/lucaf/depmag/internal/buildctx"
 	"github.com/lucaf/depmag/internal/collect"
+	"github.com/lucaf/depmag/internal/model"
 	"github.com/lucaf/depmag/internal/report"
 )
 
@@ -35,11 +36,10 @@ func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
 // commands is §6.1's grammar as data, so the dispatcher cannot answer a
 // command the grammar does not declare, and cannot refuse one it does.
 //
-// `who` is here with the other two deliberately. §6.1 declares three
-// subcommands; making `who` an unknown subcommand would make the specification's
-// own grammar a lie about the binary that implements it. What it does instead
-// is validate its invocation, resolve the target and the build context, and
-// then report that this build produces no `who` result - see whoNotBuilt.
+// All three are answered. `who` takes one TARGET and one subject, as `impact`
+// does: telling several target patterns apart from a subject is the open §6.1
+// question DEFECTS.md D17 records, which this table does not settle. --packages
+// and --all-paths are accepted by the parser and refused by name - see who().
 var commands = map[string]struct {
 	args  []string // positional parameter names, §6.1's spelling
 	short string
@@ -81,10 +81,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 		asJSON        bool
 		allowDownload bool
 		configPath    string
-		// who's own flags (§6.1). Registered so a grammatical `who`
-		// invocation is not refused as an unknown flag, which would be a
-		// rejected invocation - the thing whoNotBuilt exists to be
-		// distinguishable from. Nothing reads them in this build.
+		// who's own flags (§6.1). --module and --package name the subject's
+		// kind (§6.4). --packages and --all-paths are registered so that a
+		// grammatical invocation is refused by name, not as an unknown flag,
+		// since neither is built - see who().
 		asModule, asPackage, perPackage, allPaths bool
 	)
 	fs := flag.NewFlagSet("depmag "+name, flag.ContinueOnError)
@@ -176,8 +176,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 		return exitOK
 	case "who":
-		whoNotBuilt(stderr, res, fs.Arg(1))
-		return exitError
+		return who(stdout, stderr, res, fs.Arg(1), asModule, asPackage, perPackage, allPaths)
 	default:
 		// Unreachable while `commands` and this switch agree, and that is the
 		// point of writing it out: `who` used to be answered from the default
@@ -189,46 +188,49 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 }
 
-// whoNotBuilt says that this build produces no `who` result, in terms a reader
-// cannot mistake for a rejected invocation.
+// who answers §6.4 for one subject, through report.Who.
 //
-// The two share exit code 2 - §6.1 has no third code, and inventing one would
-// be a verdict - so the difference has to be carried by the words. The
-// invocation was accepted: the grammar matched, the arity matched, the target
-// resolved and the build context resolved. What is missing is the capability.
+// --packages and --all-paths are §6.1's and are refused by name, as --json is:
+// per-package detail and exhaustive path enumeration are not built, and a
+// result that silently ignored either flag would answer a different question
+// from the one asked. They are checked here, after collection, rather than
+// beside --json above, so that the dispatcher keeps one line per command.
 //
-// Why nothing partial is printed instead: §6.4 requires that "Every `who`
-// result states [the removal condition] explicitly", and removal-condition
-// reporting is §13.1 step 12, with subject auto-detection step 11. A partial
-// `who` result - owners without the condition - would violate §6.4. A `who`
-// that produces no result does not violate it, so producing none is the only
-// conforming behaviour available to a build that stops at step 10.
+// --module and --package together name no kind at all, and are refused.
 //
-// It takes the collect.Result, not the raw arguments, and that is the whole
-// reason for the signature. §9.4 requires the target to be normalized at the
-// collection boundary; DEFECTS.md D1 records that it is not yet. Result.Target
-// is the ONE field that boundary populates, so every sink reading it is closed
-// by one repair there, while a sink reading the argument vector back would be a
-// second instance the repair does not reach. The step-10 commit ac0a593 passed
-// fs.Arg(0) here while its message claimed otherwise; measured at that commit
-// on internal/collect/testdata/twotargets,
-// `who "$PWD/x/../cmd/alpha" example.com/subject` echoed the uncleaned
-// argument. The two strings coincide today - internal/collect's Collect copies
-// Options.Patterns into Target verbatim at collect.go's `Collect` - so the
-// defect was never visible in the output, only in which value was read.
-func whoNotBuilt(w io.Writer, r *collect.Result, subject string) {
-	fmt.Fprintln(w, "depmag: `who` is not built in this build. This is a missing capability,")
-	fmt.Fprintln(w, "not a rejected invocation: your command line was accepted, and the target")
-	fmt.Fprintln(w, "and build context resolved successfully.")
-	fmt.Fprintln(w, "\n  target:")
-	for _, t := range r.Target {
-		fmt.Fprintf(w, "    %s\n", t)
+// The target is rendered from Result.Target and from nothing else: §9.4
+// requires it normalized at the collection boundary, and DEFECTS.md D1
+// records that it is not yet, so a sink reading the argument vector back
+// would be a second instance that repair does not reach (MILESTONE-0009).
+func who(stdout, stderr io.Writer, r *collect.Result, subject string,
+	asModule, asPackage, perPackage, allPaths bool) int {
+	for _, f := range []struct {
+		set  bool
+		name string
+	}{{perPackage, "--packages"}, {allPaths, "--all-paths"}} {
+		if !f.set {
+			continue
+		}
+		fmt.Fprintf(stderr, "depmag: %s is not available in this build.\n", f.name)
+		fmt.Fprintln(stderr, "\nThe flag is part of the `who` grammar, which is why it is refused by name")
+		fmt.Fprintln(stderr, "here rather than reported as unknown; it is planned but not implemented yet.")
+		fmt.Fprintf(stderr, "Re-run without %s for one shortest path per owner.\n", f.name)
+		return exitError
 	}
-	fmt.Fprintf(w, "  subject: %s\n", subject)
-	fmt.Fprintln(w, "\nEvery `who` result must state its removal condition: what would have to")
-	fmt.Fprintln(w, "stop happening for the subject to become unreachable from the target.")
-	fmt.Fprintln(w, "Subject auto-detection and removal-condition reporting are planned but")
-	fmt.Fprintln(w, "not implemented yet, and a `who` result without its removal condition")
-	fmt.Fprintln(w, "would mislead. So this build produces none rather than a misleading one.")
-	fmt.Fprintln(w, "\n`depmag surface` and `depmag impact` are built and answer today.")
+	if asModule && asPackage {
+		fmt.Fprintln(stderr, "depmag: --module and --package name different kinds of subject; give at most one")
+		return exitError
+	}
+	kind := ""
+	switch {
+	case asModule:
+		kind = model.SubjectModule
+	case asPackage:
+		kind = model.SubjectPackage
+	}
+	if err := report.Who(stdout, r, subject, kind); err != nil {
+		fmt.Fprintln(stderr, "depmag:", err)
+		return exitError
+	}
+	return exitOK
 }

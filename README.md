@@ -3,16 +3,15 @@
 A target-scoped Go dependency surface, ownership, and reverse-attribution analyzer.
 
 > **Status: early implementation.** Target-scoped graph collection, ownership
-> configuration discovery, module classification, and the `surface` and
-> `impact` analyses are implemented and answer today (§13.1 step 10).
-> `who` is declared by the §6.1 grammar and produces no result yet: the
-> invocation is accepted and exits 2 saying `who` is not built. §6.4 requires
-> every `who` result to state its removal condition, and removal-condition
-> reporting is §13.1 step 12. Output is human-readable only; `--json` is
-> refused as not implemented, and machine-readable output is step 16. Each
-> command takes exactly one target pattern: a multi-pattern target, which §2.1
-> and §4.3.1 define, is refused (`docs/implementation/DEFECTS.md`, D17).
-> `spec/depmag_spec.md` is normative.
+> configuration discovery, module classification, and the `surface`, `impact`
+> and `who` analyses are implemented and answer today (§13.1 steps 10–13).
+> `who` accepts `--module` and `--package`; its `--packages` and `--all-paths`
+> flags are refused by name as not implemented. `--tests=only` does not yet
+> project reports to test-only surface (§13.1 step 14). Output is
+> human-readable only; `--json` is refused as not implemented, and
+> machine-readable output is step 16. Each command takes exactly one target
+> pattern: a multi-pattern target, which §2.1 and §4.3.1 define, is refused
+> (`docs/implementation/DEFECTS.md`, D17). `spec/depmag_spec.md` is normative.
 
 ## The problem
 
@@ -33,12 +32,13 @@ depmag surface TARGET                    rank direct dependencies by the surface
 depmag impact  TARGET DIRECT_ROOT        what disappears, and what stays, if the
                                          target stops importing this dependency
 depmag who     TARGET MODULE_OR_PACKAGE  which dependencies keep this indirect
-                                         module reachable, and whether removing
-                                         one is enough
-                                         NOT BUILT: the grammar accepts it,
-                                         then it exits 2 with "`who` is not
-                                         built in this build" (see Status)
+                                         module or package reachable, and what
+                                         would have to stop for it to disappear
 ```
+
+A `who` subject that is both a reachable package and a reachable module, as a
+module whose root package shares its path is, is refused as ambiguous until
+`--module` or `--package` names which one is meant.
 
 Flags go between the command and its arguments. This build refuses a flag
 placed after `TARGET`.
@@ -75,6 +75,7 @@ answer to whether the root's own module stays reachable once the target's
 imports of it are cut. `surface` prints this legend for REACH beside its table
 (the `reachGloss` text in `internal/report/surface.go`):
 
+<!-- depmag-output: internal/collect/testdata/edgeremoval | surface ./cmd/app -->
 ```
   REACH      external packages this root reaches, on routes that never pass
              back into first-party code your target reaches on its own
@@ -107,6 +108,55 @@ columns, equal the pilot's record for this target,
 with the build from `d57c2bb`, and `cmd/`, `internal/` and `go.mod` do not
 differ between the two commits. The default path is offline, so the Go module
 cache must already hold the target's dependencies (§9.2).
+
+## When removing the owners is not enough
+
+`who` names the direct roots that keep a module or package reachable, and says
+what would have to stop for it to disappear. The example below is this
+repository's test fixture `internal/collect/testdata/whoincomplete`, not a real
+project. Run from its `app` directory:
+
+```
+depmag who ./cmd/app corp.example/y
+```
+
+prints, after the target and build context:
+
+<!-- depmag-output: internal/collect/testdata/whoincomplete/app | who ./cmd/app corp.example/y -->
+```
+Direct-root owners
+  corp.example/a
+    reaches 1 package in this module
+    shortest path:
+      corp.example/a
+        -> corp.example/y/p1
+  corp.example/b
+    reaches 2 packages in this module
+    shortest path:
+      corp.example/b
+        -> corp.example/y/p1
+
+  Per-owner counts overlap: the subject has 2 reachable packages in total.
+  Do not add up the counts above.
+
+Ownership
+  shared by 2 direct roots
+  INCOMPLETE — at least one path to this subject passes through an unresolved
+  local boundary (example.com/wi/tools)
+
+Removal condition
+  Eliminating the listed root paths is necessary but may not be sufficient.
+  Resolve ownership of example.com/wi/tools to determine the full condition.
+```
+
+Two direct roots own `corp.example/y`. A third path reaches it through the
+workspace module `example.com/wi/tools`, whose ownership nothing has
+established, so no direct root controls that path. Cutting both roots' imports
+would leave the module reachable, and the removal condition says so.
+`depmag surface ./cmd/app` on the same fixture reports ownership attribution
+as complete, because every package there has at least one root owner. `who`
+therefore checks every path to its subject rather than relying on that
+target-wide figure.
 
 ## What the pilot measured
 
@@ -173,8 +223,8 @@ no other commit.
 - §14.5's `aggregate / target` statistic is not computed. It needs one run
   over all of a multi-target repository's registered targets, and the CLI
   refuses a multi-pattern target (D17).
-- Owner sets, which §14.4 requires for each direct root, are not recorded,
-  because `who` is not built.
+- Owner sets, which §14.4 requires for each direct root, are not recorded.
+  The per-root files have no column for them.
 - Configuration discovery was not exercised. The two configured repositories
   were given their configuration with `--config`.
 

@@ -1,0 +1,325 @@
+package report
+
+import (
+	"bytes"
+	"sort"
+	"strings"
+	"testing"
+
+	"github.com/lucaf/depmag/internal/collect"
+	"github.com/lucaf/depmag/internal/model"
+)
+
+func whoOut(t *testing.T, dir, subject, kind string, patterns ...string) string {
+	t.Helper()
+	var b bytes.Buffer
+	if err := Who(&b, collectTarget(t, dir, patterns), subject, kind); err != nil {
+		t.Fatalf("who %s in %s: %v", subject, dir, err)
+	}
+	return b.String()
+}
+
+// The four removal-condition sentences the reporter can print. Exactly one
+// appears on every `who` screen (§6.4: "Every who result states that
+// explicitly").
+const (
+	condQualified = "Eliminating the listed root paths is necessary but may not be sufficient."
+	condNoOwner   = "No direct root's path reaches this subject, so eliminating root paths cannot remove it."
+	condShared    = "No single root is sufficient."
+	condSole      = "makes it unreachable from the selected target."
+)
+
+var conditions = []string{condQualified, condNoOwner, condShared, condSole}
+
+// TestWhoScreensTakeTheSpecsShapes pins §6.4's shared and sole-owned shapes
+// and §4.8's qualified one, in the specification's words, on the fixtures
+// whose results internal/collect's who_test.go pins.
+//
+// The shared case is §11.4's fixture, and pins its "removal condition: no
+// single path elimination removes Y" as the words a user reads, together with
+// "Y reachable packages: 2 (A reaches 1, B reaches 1)" as the distinct total
+// shown alongside the per-owner counts.
+func TestWhoScreensTakeTheSpecsShapes(t *testing.T) {
+	for _, c := range []struct {
+		name, dir, subject, kind string
+		want, absent             []string
+	}{
+		{"shared, §11.4", "sharedmodule", "corp.example/y", "",
+			[]string{
+				"Subject module corp.example/y",
+				"Reachable packages in this module 2",
+				"corp.example/a reaches 1 package in this module",
+				"corp.example/b reaches 1 package in this module",
+				"Per-owner counts overlap: the subject has 2 reachable packages in total.",
+				"shared by 2 direct roots",
+				"No single root is sufficient. Under the current graph, all paths from these " +
+					"direct roots to corp.example/y must be eliminated before the module becomes " +
+					"unreachable from ./cmd/app.",
+			},
+			[]string{"INCOMPLETE", condQualified, condSole}},
+		{"sole-owned package", "sharedmodule", "corp.example/y/p1", "",
+			[]string{
+				"Subject package corp.example/y/p1",
+				"sole owner: corp.example/a (ownership cardinality 1)",
+				"Eliminating corp.example/a's current path to this package makes it unreachable " +
+					"from the selected target.",
+				"shortest path: corp.example/a -> corp.example/y/p1",
+			},
+			[]string{"INCOMPLETE", "Per-owner counts overlap", condShared}},
+		{"shared and incomplete, §4.8", "whoincomplete/app", "corp.example/y", "",
+			[]string{
+				"shared by 2 direct roots",
+				"INCOMPLETE — at least one path to this subject passes through an unresolved " +
+					"local boundary (example.com/wi/tools)",
+				condQualified,
+				"Resolve ownership of example.com/wi/tools to determine the full condition.",
+				// The distinct total is below the sum of the counts here: 1 + 2 vs 2.
+				"corp.example/a reaches 1 package in this module",
+				"corp.example/b reaches 2 packages in this module",
+				"the subject has 2 reachable packages in total",
+			},
+			// §4.8: a condition must not read as complete when an unresolved
+			// path exists - neither of the complete shapes may appear.
+			[]string{condShared, condSole}},
+		{"no owner", "ownerless/app", "corp.example/e/sub", "",
+			[]string{"no direct-root owner", "INCOMPLETE", condNoOwner,
+				"Resolve ownership of example.com/ol/tools to determine the removal condition."},
+			[]string{condShared, condSole, condQualified}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			out := flatten(whoOut(t, c.dir, c.subject, c.kind, "./cmd/app"))
+			for _, w := range c.want {
+				if !strings.Contains(out, w) {
+					t.Errorf("missing %q:\n%s", w, out)
+				}
+			}
+			for _, a := range c.absent {
+				if strings.Contains(out, a) {
+					t.Errorf("must not contain %q:\n%s", a, out)
+				}
+			}
+		})
+	}
+}
+
+// whoSubjects is every subject `who` can answer on a target: each reachable
+// external module, named with --module, and each reachable external package
+// path, named with --package. The reachable external packages are exactly
+// owners(p) ∪ ownerless - the external projection of Reachable(T, G).
+func whoSubjects(r *collect.Result) [][2]string {
+	moduleOf, pathOf := map[model.PackageID]model.ModuleID{}, map[model.PackageID]string{}
+	for _, p := range r.Packages {
+		moduleOf[p.ID], pathOf[p.ID] = p.Module, p.Path
+	}
+	set := map[[2]string]bool{}
+	add := func(p model.PackageID) {
+		set[[2]string{model.SubjectModule, string(moduleOf[p])}] = true
+		set[[2]string{model.SubjectPackage, pathOf[p]}] = true
+	}
+	a := r.Attribution()
+	for p := range a.Owners {
+		add(p)
+	}
+	for _, p := range a.OwnerlessPackages {
+		add(p)
+	}
+	out := make([][2]string, 0, len(set))
+	for q := range set {
+		out = append(out, q)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i][0] != out[j][0] {
+			return out[i][0] < out[j][0]
+		}
+		return out[i][1] < out[j][1]
+	})
+	return out
+}
+
+func whoScreens(t *testing.T) []screen {
+	t.Helper()
+	var out []screen
+	for _, s := range screens(t) {
+		if s.who != nil {
+			out = append(out, s)
+		}
+	}
+	if len(out) < 40 {
+		t.Fatalf("only %d `who` screens across the matrix; the properties below are being "+
+			"checked on almost nothing", len(out))
+	}
+	return out
+}
+
+// TestEveryWhoScreenStatesItsRemovalCondition is §6.4's "Removal condition is
+// mandatory", over every subject of every target in the matrix, together with
+// §4.8's rule for which condition: the qualified form exactly when some path
+// to the subject is not root-owned.
+func TestEveryWhoScreenStatesItsRemovalCondition(t *testing.T) {
+	shapes := map[string]int{}
+	for _, s := range whoScreens(t) {
+		out := flatten(s.out)
+		if !strings.Contains(out, "Removal condition") {
+			t.Errorf("%s: no removal condition (§6.4):\n%s", s.name, s.out)
+		}
+		var found []string
+		for _, c := range conditions {
+			if strings.Contains(out, c) {
+				found = append(found, c)
+			}
+		}
+		if len(found) != 1 {
+			t.Errorf("%s: %d removal-condition sentences %v, want exactly one:\n%s",
+				s.name, len(found), found, s.out)
+			continue
+		}
+		o := s.who
+		want := condSole
+		switch {
+		case !o.Complete && len(o.Owners) == 0:
+			want = condNoOwner
+		case !o.Complete:
+			want = condQualified
+		case o.RequiresAllOwnershipPaths:
+			want = condShared
+		}
+		if found[0] != want {
+			t.Errorf("%s: condition %q, want %q (complete %v, %d owners):\n%s",
+				s.name, found[0], want, o.Complete, len(o.Owners), s.out)
+		}
+		if strings.Contains(out, "INCOMPLETE") == o.Complete {
+			t.Errorf("%s: INCOMPLETE shown = %v with Complete = %v (§4.8)", s.name, !o.Complete, o.Complete)
+		}
+		for _, b := range o.UnresolvedBoundaries {
+			if !strings.Contains(out, string(b)) {
+				t.Errorf("%s: boundary %s is not named (§4.8)", s.name, b)
+			}
+		}
+		shapes[want]++
+	}
+	for _, c := range conditions {
+		if shapes[c] == 0 {
+			t.Errorf("no `who` screen in the matrix takes the shape %q; that branch is unmeasured", c)
+		}
+	}
+}
+
+// unownedReach is Reachable(T, G) with EVERY direct root's entry edges cut,
+// computed here over Result.Packages rather than by internal/reach. A subject
+// package in it is reachable along a path no root controls, so eliminating
+// every root path would not remove it.
+func unownedReach(r *collect.Result) map[model.PackageID]bool {
+	cut := map[model.Edge]bool{}
+	for _, d := range r.DirectRoots() {
+		for _, e := range d.EntryEdges {
+			cut[e] = true
+		}
+	}
+	edges := map[model.PackageID][]model.PackageID{}
+	for _, p := range r.Packages {
+		edges[p.ID] = p.Imports
+	}
+	seen := map[model.PackageID]bool{}
+	stack := append([]model.PackageID(nil), r.MatchedPackages...)
+	for _, s := range stack {
+		seen[s] = true
+	}
+	for len(stack) > 0 {
+		p := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		for _, q := range edges[p] {
+			if cut[model.Edge{From: p, To: q}] || seen[q] {
+				continue
+			}
+			seen[q] = true
+			stack = append(stack, q)
+		}
+	}
+	return seen
+}
+
+// TestWhoCompletenessMatchesCuttingEveryEntryEdge checks §8.2's Complete
+// against a second, independent definition over the whole matrix: a subject
+// is complete iff none of its packages is reachable once every direct root's
+// entry edges are cut. internal/reach computes it by frontier-stopping walks
+// from where F0 is left without an entry edge; this recomputes it by plain
+// reachability over the collection's own import lists.
+//
+// It also asserts the matrix contains the case §8.2's own fields exist for -
+// a subject with a root owner, incomplete, on a target whose Attribution is
+// complete - or the agreement above could hold on a matrix where §8.2's pair
+// and Attribution's never differ.
+func TestWhoCompletenessMatchesCuttingEveryEntryEdge(t *testing.T) {
+	trap := 0
+	for _, s := range whoScreens(t) {
+		unowned := unownedReach(s.res)
+		reachable := false
+		for _, p := range s.who.DistinctPackages {
+			if unowned[p] {
+				reachable = true
+			}
+		}
+		if s.who.Complete == reachable {
+			t.Errorf("%s: Complete = %v, but a subject package %s reachable with every entry edge cut",
+				s.name, s.who.Complete, map[bool]string{true: "is", false: "is not"}[reachable])
+		}
+		if !s.who.Complete && len(s.who.Owners) > 0 && s.res.Attribution().Complete &&
+			len(s.res.Attribution().UnresolvedLocalBoundaries) == 0 {
+			trap++
+		}
+	}
+	if trap == 0 {
+		t.Error("no subject in the matrix has a root owner and an unowned path on a target whose " +
+			"Attribution is complete; whoincomplete, localboundary and mixedreading supply it")
+	}
+}
+
+// TestWhoOwnersAreTheRootsWhoseReachMeetsTheSubject: each owner and its count
+// against the per-root R_X that step 6 stores, and §6.4's overlap rule on the
+// screen - the distinct total is printed, and the overlap sentence appears
+// exactly where there is more than one count to add up.
+func TestWhoOwnersAreTheRootsWhoseReachMeetsTheSubject(t *testing.T) {
+	overlapping := 0
+	for _, s := range whoScreens(t) {
+		subject := map[model.PackageID]bool{}
+		for _, p := range s.who.DistinctPackages {
+			subject[p] = true
+		}
+		want := map[model.ModuleID]int{}
+		for _, r := range s.res.Attribution().Roots {
+			for _, p := range r.ReachablePackages {
+				if subject[p] {
+					want[r.Module]++
+				}
+			}
+		}
+		got := map[model.ModuleID]int{}
+		sum := 0
+		for _, o := range s.who.Owners {
+			got[o.Root] = o.SubjectPackagesReached
+			sum += o.SubjectPackagesReached
+		}
+		if len(got) != len(want) {
+			t.Errorf("%s: owners %v, want %v", s.name, got, want)
+		}
+		for m, n := range want {
+			if got[m] != n {
+				t.Errorf("%s: %s reaches %d subject packages, R_X says %d", s.name, m, got[m], n)
+			}
+		}
+		out := flatten(s.out)
+		if !strings.Contains(out, "Reachable packages") {
+			t.Errorf("%s: no distinct total on the screen (§6.4)", s.name)
+		}
+		if strings.Contains(out, "Per-owner counts overlap") != (len(s.who.Owners) >= 2) {
+			t.Errorf("%s: overlap sentence shown with %d owners", s.name, len(s.who.Owners))
+		}
+		if sum > len(s.who.DistinctPackages) {
+			overlapping++
+		}
+	}
+	if overlapping == 0 {
+		t.Error("no `who` subject in the matrix has per-owner counts summing past its distinct " +
+			"total, so §6.4's overlap rule is unmeasured")
+	}
+}

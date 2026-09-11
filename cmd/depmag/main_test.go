@@ -39,7 +39,7 @@ func TestExitCodes(t *testing.T) {
 		{"surface with no target fails", []string{"surface"}, exitError},
 		{"surface with two targets fails", []string{"surface", "./cmd/alpha", "./cmd/beta"}, exitError},
 		{"impact with one argument fails", []string{"impact", "./cmd/alpha"}, exitError},
-		{"who with two arguments still fails, unbuilt", []string{"who", "./cmd/alpha", "x"}, exitError},
+		{"who with an unreachable subject fails", []string{"who", "./cmd/alpha", "x"}, exitError},
 		{"json is refused", []string{"surface", "--json", "./cmd/alpha"}, exitError},
 		{"a flag after the arguments is refused", []string{"surface", "./cmd/alpha", "--json"}, exitError},
 	} {
@@ -105,6 +105,8 @@ func TestDiagnosticsCarryNoMachineLocalPath(t *testing.T) {
 			{"impact", "./cmd/app", "corp.example/a"},
 			{"impact", "./cmd/app", "corp.example/c"},
 			{"who", "./cmd/app", "corp.example/a"},
+			{"who", "--module", "./cmd/app", "corp.example/a"},
+			{"who", "--package", "./cmd/app", "corp.example/c"},
 		}},
 		// classified is here for the one code path that prints a path other
 		// than the target: internal/report/scope.go's configuration(), which
@@ -179,61 +181,64 @@ func TestDiagnosticsCarryNoMachineLocalPath(t *testing.T) {
 	}
 }
 
-// §6.1 declares three subcommands. `who` is one of them, so an invocation of
-// it is not an unknown-command error: making it one would make the grammar the
-// specification publishes a lie about the binary that implements it.
-//
-// This build produces no `who` result, because §6.4 requires every `who`
-// result to state its removal condition explicitly and removal-condition
-// reporting is §13.1 step 12. Both outcomes exit 2 - §6.1 has only 0 and 2,
-// and inventing a third code would be a verdict - so the whole difference
-// between "not built" and "rejected" is carried by the words, and this test is
-// what holds them apart.
-func TestWhoIsRegisteredAndReadsAsUnbuiltNotRejected(t *testing.T) {
-	t.Chdir(fixtureDir(t, "twotargets"))
+// TestWhoAnswersThroughRun: `who` is built. A reachable external subject
+// completes with exit 0 and prints its result, removal condition included
+// (§6.4). Every way of asking it something it cannot answer exits 2 with
+// nothing on stdout, and the words say which way it was - §6.1 has only 0 and
+// 2, so the words are the whole difference between the cases.
+func TestWhoAnswersThroughRun(t *testing.T) {
+	t.Chdir(fixtureDir(t, "sharedmodule"))
 
 	var out, errb bytes.Buffer
-	if got := run([]string{"who", "./cmd/alpha", "example.com/x"}, &out, &errb); got != exitError {
-		t.Fatalf("exit %d, want %d", got, exitError)
+	if got := run([]string{"who", "./cmd/app", "corp.example/y"}, &out, &errb); got != exitOK {
+		t.Fatalf("exit %d, want %d\nstderr: %s", got, exitOK, errb.String())
 	}
-	got := errb.String()
-
-	// Not an unknown command.
-	if strings.Contains(got, "unknown command") {
-		t.Errorf("`who` is declared by §6.1 and must not be an unknown command:\n%s", got)
-	}
-	// Says plainly that the capability is missing, not that the invocation was
-	// wrong, and says what would have to exist for it to answer.
 	for _, want := range []string{
-		"not built in this build",
-		"not a rejected invocation",
-		"must state its removal condition",
-		"not implemented yet",
+		"./cmd/app", "module corp.example/y", "shared by 2 direct roots",
+		"Removal condition", "No single root is sufficient",
 	} {
-		if !strings.Contains(got, want) {
-			t.Errorf("the `who` diagnostic must contain %q:\n%s", want, got)
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("who output missing %q:\n%s", want, out.String())
 		}
 	}
-	// The invocation really was accepted: the target and the subject came
-	// back, which is what "your command line was accepted" claims.
-	if !strings.Contains(got, "./cmd/alpha") || !strings.Contains(got, "example.com/x") {
-		t.Errorf("the diagnostic does not echo the accepted invocation:\n%s", got)
-	}
-	if out.Len() != 0 {
-		t.Errorf("a command that produces no result must print none:\n%s", out.String())
+	if errb.Len() != 0 {
+		t.Errorf("a completed `who` wrote to stderr:\n%s", errb.String())
 	}
 
-	// And the contrast it has to survive: a genuinely rejected invocation of
-	// the same command reads differently.
-	var rout, rerr bytes.Buffer
-	if got := run([]string{"who", "./cmd/alpha"}, &rout, &rerr); got != exitError {
-		t.Fatalf("wrong arity exit %d, want %d", got, exitError)
-	}
-	if strings.Contains(rerr.String(), "not built in this build") {
-		t.Errorf("a rejected invocation reports itself as an unbuilt capability:\n%s", rerr.String())
-	}
-	if !strings.Contains(rerr.String(), "takes exactly 2 argument") {
-		t.Errorf("a wrong-arity invocation must say so:\n%s", rerr.String())
+	for _, c := range []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"wrong arity", []string{"who", "./cmd/app"}, "takes exactly 2 argument"},
+		{"ambiguous subject", []string{"who", "./cmd/app", "corp.example/a"},
+			"depmag who --module ./cmd/app corp.example/a"},
+		{"both kinds named", []string{"who", "--module", "--package", "./cmd/app", "corp.example/a"},
+			"give at most one"},
+		{"--packages", []string{"who", "--packages", "./cmd/app", "corp.example/y"},
+			"--packages is not available in this build"},
+		{"--all-paths", []string{"who", "--all-paths", "./cmd/app", "corp.example/y"},
+			"--all-paths is not available in this build"},
+		{"unreachable subject", []string{"who", "./cmd/app", "example.com/absent"},
+			"no package or module named example.com/absent"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			var out, errb bytes.Buffer
+			if got := run(c.args, &out, &errb); got != exitError {
+				t.Fatalf("exit %d, want %d\nstdout: %s", got, exitError, out.String())
+			}
+			if !strings.Contains(errb.String(), c.want) {
+				t.Errorf("stderr missing %q:\n%s", c.want, errb.String())
+			}
+			for _, wrong := range []string{"flag provided but not defined", "unknown command"} {
+				if strings.Contains(errb.String(), wrong) {
+					t.Errorf("a grammatical `who` invocation reported as %q:\n%s", wrong, errb.String())
+				}
+			}
+			if out.Len() != 0 {
+				t.Errorf("a refused invocation must print no result:\n%s", out.String())
+			}
+		})
 	}
 }
 
@@ -246,22 +251,21 @@ func TestWhoIsRegisteredAndReadsAsUnbuiltNotRejected(t *testing.T) {
 // `who "$PWD/x/../cmd/alpha" example.com/subject` echoed
 // `target: <ABS>/x/../cmd/alpha`. internal/collect's Collect copies
 // Options.Patterns into Result.Target verbatim, so the two strings coincide
-// today and the defect was invisible in the output - which is why no test
-// caught it. TestDiagnosticsCarryNoMachineLocalPath invokes `who` with
-// relative targets only, and TestWhoIsRegisteredAndReadsAsUnbuiltNotRejected
-// asserted only that an echo was present.
+// today and the defect was invisible in the output.
 //
 // Why the constraint matters: §9.4 requires the target normalized at the
 // collection boundary and DEFECTS.md D1 records that it is not yet.
 // Result.Target is the one field that boundary populates, so a sink reading it
 // is closed by the repair there and a sink reading the arguments back is not.
 //
-// The test is written on a Result whose Target has TWO elements, which is
-// where the two forms separate observably: collect.Options.Patterns is a slice
-// and workoutside/app is collected from two patterns, while fs.Arg(0) is one
-// string and can echo only one of them. §6.1's grammar gives `who` a single
-// TARGET argument, so this shape is not reachable through run() - and that is
-// the point. It measures the renderer, not the parser.
+// The sink is now who(), and every line it prints, result or diagnostic, is
+// rendered by internal/report from the Result. The test is written on a Result
+// whose Target has TWO elements, which is where the two forms separate
+// observably: fs.Arg(0) is one string and can echo only one of them. §6.1's
+// grammar gives `who` a single TARGET, so this shape is not reachable through
+// run() - it measures the renderer, not the parser. workoutside reaches no
+// external package, so the subject is not found and the diagnostic is what
+// must carry both.
 func TestWhoEchoesTheCollectedTargetNotTheArgumentVector(t *testing.T) {
 	dir := fixtureDir(t, filepath.Join("workoutside", "app"))
 	patterns := []string{"./...", "../sib/..."}
@@ -274,12 +278,14 @@ func TestWhoEchoesTheCollectedTargetNotTheArgumentVector(t *testing.T) {
 			"needs a target the argument vector cannot carry", len(res.Target))
 	}
 
-	var b bytes.Buffer
-	whoNotBuilt(&b, res, "example.com/subject")
+	var out, errb bytes.Buffer
+	if got := who(&out, &errb, res, "example.com/subject", false, false, false, false); got != exitError {
+		t.Fatalf("exit %d, want %d: workoutside reaches no external package", got, exitError)
+	}
 	for _, tgt := range res.Target {
-		if !strings.Contains(b.String(), tgt) {
-			t.Errorf("the `who` echo omits Result.Target[%q]; it is rendering something "+
-				"narrower than the collected target:\n%s", tgt, b.String())
+		if !strings.Contains(errb.String(), tgt) {
+			t.Errorf("the `who` diagnostic omits Result.Target[%q]; it is rendering something "+
+				"narrower than the collected target:\n%s", tgt, errb.String())
 		}
 	}
 }
@@ -399,11 +405,27 @@ func TestNoCitationInCLIOutput(t *testing.T) {
 			{"impact", "./cmd/alpha", "example.com/absent"},
 			{"who", "./cmd/alpha", "example.com/x"},
 			{"who", "./cmd/alpha"},
+			{"who", "--packages", "./cmd/alpha", "example.com/x"},
+			{"who", "--all-paths", "./cmd/alpha", "example.com/x"},
+			{"who", "--module", "--package", "./cmd/alpha", "example.com/x"},
 		}},
 		{"edgeremoval", [][]string{
 			{"surface", "./cmd/app"},
 			{"impact", "./cmd/app", "corp.example/a"},
 			{"impact", "./cmd/app", "corp.example/c"},
+			{"who", "./cmd/app", "corp.example/c"},
+			{"who", "--module", "./cmd/app", "corp.example/c"},
+			{"who", "--package", "./cmd/app", "corp.example"},
+			{"who", "./cmd/app", "example.com/er/cmd/app"},
+		}},
+		// Every removal-condition shape that is not complete, and the local
+		// refusal: the text internal/report's matrix does not render.
+		{"localboundary/app", [][]string{
+			{"who", "--module", "./cmd/app", "corp.example/e"},
+			{"who", "--module", "./cmd/app", "example.com/lb/tools"},
+		}},
+		{"ownerless/app", [][]string{
+			{"who", "./cmd/app", "corp.example/e/sub"},
 		}},
 		{"classified", [][]string{
 			{"impact", "./app/cmd/app", "example.com/cl/sibling"},

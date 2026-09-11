@@ -176,10 +176,11 @@ type RootAttribution struct {
 // into the field names - UnresolvedLocalBoundaries here, UnresolvedBoundaries
 // there - and the two sets differ on a real graph: on
 // testdata/localboundary this type's list is empty (nothing is ownerless)
-// while `who corp.example/e` will have to name example.com/lb/tools, since a
-// path to that subject is not root-owned. That last is derived from §4.8's
-// `who` subsection and §8.2, not measured: nothing computes §8.2's quantity,
-// which is step 11/12's to build.
+// while `who --module corp.example/e` names example.com/lb/tools, since a
+// path to that subject is not root-owned. internal/reach.Who computes §8.2's
+// quantity, and internal/collect's
+// TestWhoUnownedPathMakesASubjectWithRootOwnersIncomplete measures it on that
+// graph.
 //
 // What it deliberately does NOT carry is step 8: no L_X, no
 // REACH/LOST/SHARED partition, and no evaluation of §3.4's target-level
@@ -697,6 +698,138 @@ type TargetIdentity struct {
 // is always true, because the producer asserted it.
 func (t TargetIdentity) Holds() bool {
 	return t.DistinctExternalPackages-t.TotalLostPackages == t.CoOwnedPackages
+}
+
+// Subject kinds of a `who` query (§6.4, §8.2). A kind is decided by which
+// reachable set the subject string is found in, never by its shape (§6.4:
+// "Subject kind is never inferred from path shape or slash count").
+const (
+	SubjectModule  = "module"
+	SubjectPackage = "package"
+)
+
+// OwnershipResult is §8.2's `who` result for ONE subject (§6.4, §13.1 steps
+// 11-13): which direct roots keep the subject reachable, and what would have
+// to stop happening for it to become unreachable.
+//
+// Field names are §8.2's, verbatim.
+//
+// Complete and UnresolvedBoundaries are NOT Attribution's Complete and
+// UnresolvedLocalBoundaries, and must never be filled from them. §8 declares
+// the two pairs with different scopes on purpose:
+//
+//	Attribution.UnresolvedLocalBoundaries   only boundaries on OWNERLESS paths
+//	OwnershipResult.UnresolvedBoundaries    local boundaries on UNOWNED paths
+//
+// A subject can have root owners and still be reachable along a path no root
+// controls (§4.8, "Too narrow"): it is then not ownerless, so Attribution
+// lists no boundary for it and may well be Complete, while this result must be
+// incomplete and name the boundary. testdata/whoincomplete is that graph with
+// two root owners - every target-level indicator is clean there, and `who
+// corp.example/y` is still incomplete.
+type OwnershipResult struct {
+	// SubjectKind is SubjectModule or SubjectPackage.
+	SubjectKind string
+	Subject     string
+
+	// DistinctPackages are the subject's packages reachable from the target:
+	// every reachable package of the module for a module subject, and every
+	// reachable package whose import path is the subject for a package subject
+	// (more than one only under a test-aware load, where variants are distinct
+	// nodes until the reporting boundary, §10.2). Sorted. Its size is the
+	// distinct total §6.4 requires beside the overlapping per-owner counts.
+	DistinctPackages []PackageID
+
+	// Owners are the direct roots whose owner set R_X contains at least one
+	// subject package, sorted by Root. Read off step 6's owners(p), never
+	// recomputed (§8.1's "One source of truth per fact").
+	Owners []OwnerResult
+
+	// RequiresAllOwnershipPaths is true when more than one direct root owns the
+	// subject: eliminating one owner's paths is then not enough, since every
+	// owner's path is independently a route to it (§3.7, §6.4). With exactly
+	// one owner the single path is the whole condition, and §6.4's sole-owned
+	// shape applies instead. No root subset is searched - §3.7 rules that out
+	// as 2^R - because none needs to be: every owner is required.
+	RequiresAllOwnershipPaths bool
+
+	// Complete is §8.2's "no unowned path reaches the subject": every path
+	// from the target to a subject package leaves the first-party closure
+	// through an entry edge of some direct root. When false the removal
+	// condition is qualified (§4.8, "`who` under incomplete attribution").
+	Complete bool
+
+	// UnresolvedBoundaries are §8.2's "local boundaries on unowned paths": the
+	// `local` modules through which some path to the subject leaves F0 without
+	// crossing an entry edge. Sorted. Empty whenever Complete is true.
+	UnresolvedBoundaries []ModuleID
+}
+
+// OwnerResult is one direct-root owner of a `who` subject (§8.2).
+type OwnerResult struct {
+	Root ModuleID
+
+	// SubjectPackagesReached is |R_Root ∩ DistinctPackages|. Counts OVERLAP
+	// across owners: a package with two owners is counted under both, which
+	// is why §6.4 requires the distinct total beside them.
+	SubjectPackagesReached int
+
+	// ShortestPath is one shortest path along Root's frontier-stopping walk
+	// (§3.4, ADR-0004 rule 1) from the head of one of Root's entry edges to a
+	// subject package - so it never passes back through F0, and is a path that
+	// this root's removal actually cuts. Deterministic: heads and imports are
+	// visited in package-ID order, and the first shortest path found is kept.
+	ShortestPath []PackageID
+}
+
+// Assert checks the invariants an OwnershipResult carries by construction,
+// at runtime, for the reason §3.4 gives for REACH = LOST + SHARED: a result
+// that violates one indicates an implementation fault, and reporting it would
+// be worse than failing.
+//
+// The load-bearing one is "no owner implies incomplete". The subject is
+// reachable, so some path reaches a subject package; the last edge of that
+// path with its tail in F0 either enters an external package - and then the
+// subject package is in that module's R_X, so the subject has an owner - or
+// it does not, and then that path is unowned. A subject with no owner must
+// therefore be reported incomplete, and a producer that reported it complete
+// would be telling the user that eliminating zero root paths removes it.
+func (r OwnershipResult) Assert() error {
+	if r.SubjectKind != SubjectModule && r.SubjectKind != SubjectPackage {
+		return fmt.Errorf("who result for %s: subject kind %q is neither %q nor %q (§8.2)",
+			r.Subject, r.SubjectKind, SubjectModule, SubjectPackage)
+	}
+	if len(r.DistinctPackages) == 0 {
+		return fmt.Errorf("who result for %s: no reachable subject package; a subject is "+
+			"resolved against the reachable set, so it has at least one (§6.4)", r.Subject)
+	}
+	subject := make(map[PackageID]bool, len(r.DistinctPackages))
+	for _, p := range r.DistinctPackages {
+		subject[p] = true
+	}
+	for _, o := range r.Owners {
+		if o.SubjectPackagesReached < 1 || o.SubjectPackagesReached > len(r.DistinctPackages) {
+			return fmt.Errorf("who result for %s: owner %s reaches %d subject packages, "+
+				"outside [1, %d]", r.Subject, o.Root, o.SubjectPackagesReached, len(r.DistinctPackages))
+		}
+		if len(o.ShortestPath) == 0 || !subject[o.ShortestPath[len(o.ShortestPath)-1]] {
+			return fmt.Errorf("who result for %s: owner %s's path %v does not end at a "+
+				"subject package (§6.4)", r.Subject, o.Root, o.ShortestPath)
+		}
+	}
+	if r.RequiresAllOwnershipPaths != (len(r.Owners) >= 2) {
+		return fmt.Errorf("who result for %s: RequiresAllOwnershipPaths = %v with %d owner(s)",
+			r.Subject, r.RequiresAllOwnershipPaths, len(r.Owners))
+	}
+	if len(r.Owners) == 0 && r.Complete {
+		return fmt.Errorf("who result for %s: reported complete with no direct-root owner; "+
+			"every path to a reachable subject no root owns is unowned (§4.8, §8.2)", r.Subject)
+	}
+	if r.Complete && len(r.UnresolvedBoundaries) > 0 {
+		return fmt.Errorf("who result for %s: complete, yet names unresolved boundaries %v",
+			r.Subject, r.UnresolvedBoundaries)
+	}
+	return nil
 }
 
 // Package is one node.

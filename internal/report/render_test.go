@@ -55,6 +55,7 @@ var renderTargets = []struct {
 	{"vendored", []string{"./cmd/v"}},
 	{"vendorplain", []string{"./cmd/v"}},
 	{"versioned", []string{"./cmd/v"}},
+	{"whoincomplete/app", []string{"./cmd/app"}},
 	{"workoutside/app", []string{"./...", "../sib/..."}},
 	{"workspace", []string{"./app/..."}},
 	{"wsvendor", []string{"./app/cmd/app"}},
@@ -67,6 +68,9 @@ type screen struct {
 	name string
 	out  string
 	res  *collect.Result
+
+	// who is the result a `who` screen rendered, nil on the other two.
+	who *model.OwnershipResult
 }
 
 func collectTarget(t *testing.T, dir string, patterns []string) *collect.Result {
@@ -105,14 +109,28 @@ func screens(t *testing.T) []screen {
 
 		var b bytes.Buffer
 		Surface(&b, res)
-		out = append(out, screen{"surface " + label, b.String(), res})
+		out = append(out, screen{"surface " + label, b.String(), res, nil})
 
 		for _, im := range res.Impact() {
 			var ib bytes.Buffer
 			if err := Impact(&ib, res, string(im.Root)); err != nil {
 				t.Fatalf("impact %s %s: %v", label, im.Root, err)
 			}
-			out = append(out, screen{"impact " + label + " " + string(im.Root), ib.String(), res})
+			out = append(out, screen{"impact " + label + " " + string(im.Root), ib.String(), res, nil})
+		}
+
+		// One `who` per reachable external module and package, each named
+		// by kind so an ambiguous path is still rendered both ways.
+		for _, q := range whoSubjects(res) {
+			o, err := res.Who(q[1], q[0])
+			if err != nil {
+				t.Fatalf("who --%s %s %s: %v", q[0], label, q[1], err)
+			}
+			var wb bytes.Buffer
+			if err := Who(&wb, res, q[1], q[0]); err != nil {
+				t.Fatalf("rendering who --%s %s %s: %v", q[0], label, q[1], err)
+			}
+			out = append(out, screen{"who " + label + " --" + q[0] + " " + q[1], wb.String(), res, &o})
 		}
 	}
 	cachedScreens = out
@@ -475,8 +493,8 @@ func TestReachGlossSaysWhatRuleOneMakesItMean(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, s := range []screen{
-			{c.target + " surface", surf.String(), res},
-			{c.target + " impact", imp.String(), res},
+			{c.target + " surface", surf.String(), res, nil},
+			{c.target + " impact", imp.String(), res, nil},
 		} {
 			if !strings.Contains(flatten(s.out), want) {
 				t.Errorf("%s: the REACH gloss is not on the screen:\n%s", s.name, s.out)

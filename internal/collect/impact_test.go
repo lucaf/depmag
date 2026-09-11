@@ -414,6 +414,7 @@ var impactTargets = []impactTarget{
 	{"vendored", []string{"./cmd/v"}},
 	{"vendorplain", []string{"./cmd/v"}},
 	{"versioned", []string{"./cmd/v"}},
+	{"whoincomplete/app", []string{"./cmd/app"}},
 	{"workoutside/app", []string{"./...", "../sib/..."}},
 	{"workspace", []string{"./app/..."}},
 	{"wsvendor", []string{"./app/cmd/app"}},

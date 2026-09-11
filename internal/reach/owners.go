@@ -469,7 +469,32 @@ func unresolvedBoundaries(
 	if len(ownerless) == 0 {
 		return nil
 	}
-	heads := map[model.ModuleID][]model.PackageID{}
+	local, _ := frontierExits(in, isLocal, isExternal)
+	return boundariesReaching(in, isExternal, local, ownerless)
+}
+
+// frontierExits returns where a walk can leave F0 WITHOUT crossing an entry
+// edge, which is exactly where a path no direct root controls begins.
+//
+// local groups by module the `local` heads of edges (u -> v) with u ∈ F0: the
+// candidates unresolvedBoundaries above and reach.Who both name. other is
+// every other such start - a non-external, non-F0 head that is not `local`,
+// and a seed outside F0 - which no boundary can be named for. Collect produces
+// none of those (unresolvedBoundaries' comment gives the argument and its two
+// counterexamples), so `other` is empty on every real graph; reach.Who still
+// walks it, so that its completeness condition fails closed on an input that
+// breaks that argument instead of silently reporting a subject complete.
+//
+// Shared by step 6 and `who` so the two cannot disagree about what a boundary
+// IS. What they quantify over differs, and deliberately: step 6 asks whether a
+// boundary's walk reaches an OWNERLESS package, `who` whether it reaches the
+// SUBJECT (§8's UnresolvedLocalBoundaries versus §8.2's UnresolvedBoundaries).
+func frontierExits(
+	in OwnerSetsInput,
+	isLocal func(model.PackageID) bool,
+	isExternal func(model.PackageID) bool,
+) (local map[model.ModuleID][]model.PackageID, other []model.PackageID) {
+	local = map[model.ModuleID][]model.PackageID{}
 	for u, member := range in.F0 {
 		// Read the VALUE, not merely key presence, exactly as DirectRoots
 		// does: a caller that wrote f0[p] = false to mean "not in F0" rather
@@ -478,18 +503,40 @@ func unresolvedBoundaries(
 			continue
 		}
 		for _, v := range in.Edges[u] {
-			if !isLocal(v) {
-				continue
+			switch {
+			case isLocal(v):
+				mid := in.ModuleOf[v]
+				local[mid] = append(local[mid], v)
+			case in.F0[v] || isExternal(v):
+				// Still inside F0, or an entry edge (§2.6): a root controls it.
+			default:
+				other = append(other, v)
 			}
-			mid := in.ModuleOf[v]
-			heads[mid] = append(heads[mid], v)
 		}
 	}
+	for _, s := range in.Seeds {
+		if !in.F0[s] {
+			other = append(other, s)
+		}
+	}
+	return local, other
+}
 
+// boundariesReaching names the modules of `local` whose frontier-stopping walk
+// reaches at least one package of targets, sorted. The walk is the one R_X
+// uses, for the reason unresolvedBoundaries gives: after the last crossing out
+// of F0 a path never returns to it, so the suffix from the boundary head is
+// exactly a walk of this shape.
+func boundariesReaching(
+	in OwnerSetsInput,
+	isExternal func(model.PackageID) bool,
+	local map[model.ModuleID][]model.PackageID,
+	targets []model.PackageID,
+) []model.ModuleID {
 	var out []model.ModuleID
-	for mid, hs := range heads {
+	for mid, hs := range local {
 		walk := frontierReach(hs, in.Edges, in.F0, isExternal)
-		for _, p := range ownerless {
+		for _, p := range targets {
 			if walk[p] {
 				out = append(out, mid)
 				break
