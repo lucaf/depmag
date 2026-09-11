@@ -54,6 +54,7 @@ func Who(w io.Writer, r *collect.Result, subject, kind string) error {
 	}
 	fmt.Fprintf(w, "\nReachable packages %s\n", where)
 	fmt.Fprintf(w, "  %d\n", len(o.DistinctPackages))
+	testOnly(w, r, o)
 
 	fmt.Fprintln(w, "\nDirect-root owners")
 	if len(o.Owners) == 0 {
@@ -262,7 +263,8 @@ func readingOf(kind, subject string, class model.OwnershipClass) string {
 func directRootNote(w io.Writer, r *collect.Result, o model.OwnershipResult) {
 	m := model.ModuleID(o.Subject)
 	if o.SubjectKind == model.SubjectPackage {
-		m = packageModules(r)[o.DistinctPackages[0]]
+		// DistinctPackages holds underlying package paths (§10.3).
+		m = r.Reported().ModuleOf[o.DistinctPackages[0]]
 	}
 	root := false
 	for _, d := range r.DirectRoots() {
@@ -288,6 +290,47 @@ func directRootNote(w io.Writer, r *collect.Result, o model.OwnershipResult) {
 	// says so rather than the cap being lifted to make a longer promise true.
 	fmt.Fprintln(w, "  Its Direct import edges block lists up to ten of those imports and says how")
 	fmt.Fprintln(w, "  many more there are.")
+}
+
+// testOnly is §10.2's statement for `who` under --tests=only: "The result
+// states whether the subject is test-only or also present in P_runtime."
+// Printed in that mode alone, the only one with a runtime load to compare
+// against.
+//
+// Nothing on the screen is projected. §10.2 computes ownership and the
+// removal condition in G_test, "because a test-only route may pass through
+// runtime packages and truncating those paths would produce false owners",
+// and internal/collect's Result.Who aggregates the result by package path and
+// does nothing else to it. So every other block reads as it does under
+// --tests=include, and the block says so.
+//
+// A module subject is test-only when the runtime load reaches none of its
+// packages; one reached package makes it "also present".
+func testOnly(w io.Writer, r *collect.Result, o model.OwnershipResult) {
+	also, projected := false, false
+	for _, p := range o.DistinctPackages {
+		in, ok := r.InRuntimeSurface(p)
+		projected = projected || ok
+		also = also || in
+	}
+	if !projected {
+		return
+	}
+	fmt.Fprintln(w, "\nTest-only")
+	switch {
+	case also && o.SubjectKind == model.SubjectModule:
+		para(w, "  ", "no: the same target under --tests=exclude also reaches a package of this module.")
+	case also:
+		para(w, "  ", "no: the same target under --tests=exclude also reaches this package.")
+	case o.SubjectKind == model.SubjectModule:
+		para(w, "  ", "yes: the same target under --tests=exclude reaches no package of this "+
+			"module. It is reachable only because tests are enabled.")
+	default:
+		para(w, "  ", "yes: the same target under --tests=exclude does not reach this package. "+
+			"It is reachable only because tests are enabled.")
+	}
+	para(w, "  ", "Nothing else on this screen is projected: the owners, counts, paths and "+
+		"removal condition read the same as under --tests=include.")
 }
 
 func joinIDs(ids []model.ModuleID) string {

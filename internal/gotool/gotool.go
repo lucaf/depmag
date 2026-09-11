@@ -227,10 +227,21 @@ type RawPackage struct {
 	// this field rather than on a mirror of the toolchain's normalisation
 	// (spec 2.1 stage 2, 9). Arrays merge across patterns in argument order
 	// and may repeat a pattern.
-	Match      []string `json:"Match"`
-	Imports    []string `json:"Imports"`
-	Dir        string   `json:"Dir"`
-	Root       string   `json:"Root"`
+	Match   []string `json:"Match"`
+	Imports []string `json:"Imports"`
+
+	// ImportMap maps an import path as written in this package's source to
+	// the package ID the Go command resolved it to, where the two differ.
+	// Under a test-aware load that is how a synthetic variant is named by
+	// its importers: measured on internal/collect/testdata/testseeds, the
+	// importer of "example.com/app/b [example.com/app/a.test]" records
+	// ImportMap {"example.com/app/b": "example.com/app/b [example.com/app/a.test]"}.
+	// It is the structured record of a variant's underlying package path,
+	// which §10.3 aggregates by and forbids reading off the bracketed ID.
+	ImportMap map[string]string `json:"ImportMap"`
+
+	Dir        string `json:"Dir"`
+	Root       string `json:"Root"`
 	Module     *RawModule
 	Error      *RawError
 	DepsErrors []*RawError `json:"DepsErrors"`

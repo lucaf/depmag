@@ -1,0 +1,3 @@
+package tdep
+
+func F() {}

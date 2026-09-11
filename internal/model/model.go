@@ -837,7 +837,13 @@ func (r OwnershipResult) Assert() error {
 
 // Package is one node.
 type Package struct {
-	ID       PackageID   `json:"id"`
+	ID PackageID `json:"id"`
+
+	// Path is the underlying package path, which §10.3 aggregates reported
+	// counts and sets by. It equals ID for every package except a synthetic
+	// test variant, where ID is "p [q.test]" and Path is "p": every variant
+	// of one package shares its Path. Read from the Go command's ImportMap by
+	// internal/collect, never from the bracketed ID.
 	Path     string      `json:"path"`
 	Name     string      `json:"name,omitempty"`
 	Standard bool        `json:"standard"`

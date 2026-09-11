@@ -74,10 +74,14 @@ func collectFixture(t *testing.T, name string, opt Options) *Result {
 	return res
 }
 
+// paths is the set of package NODES the collection carries, by ID. Keyed by ID
+// rather than Path since Path became the underlying package path (§10.3): a
+// test variant "p [p.test]" has Path "p", and the callers here ask whether
+// the variant node itself is present.
 func paths(r *Result) map[string]bool {
 	out := make(map[string]bool, len(r.Packages))
 	for _, p := range r.Packages {
-		out[p.Path] = true
+		out[string(p.ID)] = true
 	}
 	return out
 }

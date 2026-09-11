@@ -109,6 +109,21 @@ type Classification struct {
 	sets exclusionSets
 }
 
+// ExcludedPackages is the set behind ExcludedTotal.Packages: every package, by
+// underlying path, that an assertion moved out of the external surface. Sorted.
+//
+// It is not emitted (§8: "The sets themselves are not emitted"). It exists so
+// the distinct total can be checked by membership against a real graph, which
+// a figure alone cannot be.
+func (c *Classification) ExcludedPackages() []model.PackageID {
+	out := make([]model.PackageID, 0, len(c.sets.allPkgs))
+	for p := range c.sets.allPkgs {
+		out = append(out, p)
+	}
+	model.SortIDs(out)
+	return out
+}
+
 // decision is a module's default, before any assertion is applied.
 type decision struct {
 	basis model.Basis
@@ -344,10 +359,19 @@ type exclusionSets struct {
 
 func excludedSets(mods []model.Module, decided []model.Module, defaults []decision,
 	claims [][]model.OwnershipRule, packages []model.Package) exclusionSets {
+	// Keyed by underlying package path, not by node ID. These sets are
+	// reported as counts, and a reported count aggregates test variants by
+	// path (§10.3): keyed by ID, `p` and `p [q.test]` of one asserted module
+	// were two excluded packages (DEFECTS.md D6). A Package carrying no Path
+	// - a constructed input - is keyed by its ID, which is its path.
 	byModule := map[model.ModuleID][]model.PackageID{}
 	for _, p := range packages {
 		if p.Module != "" {
-			byModule[p.Module] = append(byModule[p.Module], p.ID)
+			key := model.PackageID(p.Path)
+			if key == "" {
+				key = p.ID
+			}
+			byModule[p.Module] = append(byModule[p.Module], key)
 		}
 	}
 

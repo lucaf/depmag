@@ -13,8 +13,8 @@ import (
 // package surface.
 //
 // It computes nothing. Every figure on the screen is read off values
-// collection already produced - Impact(), Attribution(), DirectRoots(),
-// TargetIdentity(), Counts, Context, Modules, Target - which is §8.3's
+// collection already produced - Reported() (§10.2, §10.3), Attribution(),
+// DirectRoots(), TargetIdentity(), Counts, Context, Modules, Target - which is §8.3's
 // reporting boundary: analysis never depends on reporting, and the result
 // types are the interface between them.
 //
@@ -42,9 +42,18 @@ func Surface(w io.Writer, r *collect.Result) {
 	scope(w, r)
 
 	id := r.TargetIdentity()
+	rep := r.Reported()
+	if rep.Projected {
+		projectionNote(w, "AFF and FULL are read off those packages alone.", surfaceUnprojected(r))
+	}
+	// Reported figures, from Reported(): aggregated by package path (§10.3)
+	// and, under --tests=only, projected onto the test-only surface (§10.2).
+	// TargetIdentity's own counts are over distinct analysis nodes; they are
+	// the identity's inputs, not what this screen reports. The direct-root
+	// count is not projected: §10.2 lists every root of F0(G_test).
 	fmt.Fprintln(w, "\nDistinct third-party surface")
-	fmt.Fprintf(w, "  external packages: %5d\n", id.DistinctExternalPackages)
-	fmt.Fprintf(w, "  external modules:  %5d\n", id.DistinctExternalModules)
+	fmt.Fprintf(w, "  external packages: %5d\n", len(rep.ExternalPackages))
+	fmt.Fprintf(w, "  external modules:  %5d\n", len(rep.ExternalModules))
 	fmt.Fprintf(w, "  direct roots:      %5d\n", len(r.DirectRoots()))
 	// §5.1 permits exactly this and nothing more: "An optional summary line
 	// may report the count". It is placed under the surface block with the
@@ -52,9 +61,15 @@ func Surface(w io.Writer, r *collect.Result) {
 	// figures above it.
 	//
 	// The label says "loaded", not "reachable", because that is what the
-	// number counts: Counts.StandardPackages is incremented by
-	// internal/collect's build() over EVERY record the load returned, not over
-	// Reachable(T, G). §5.1's own illustrative line reads "stdlib packages
+	// number counts: Counts.StandardPackages is the number of distinct
+	// package paths (§10.3) among EVERY record the load returned, not among
+	// Reachable(T, G).
+	//
+	// Not projected under --tests=only, and the projection statement says so.
+	// P_test_only holds external packages only (§10.1), so a literal
+	// projection would print zero on every target, and §10.2 does not say
+	// whether that, a count net of the runtime load, or the count as loaded is
+	// meant. The count as loaded is kept; DEFECTS.md D6 records the question. §5.1's own illustrative line reads "stdlib packages
 	// reachable", and following it verbatim would put a reachability claim on
 	// a collection-wide count. Measured at this commit on
 	// internal/collect/testdata/testseeds/app, target ./a, --tests=include:
@@ -105,7 +120,7 @@ func attribution(w io.Writer, r *collect.Result) {
 
 	fmt.Fprintln(w, "\nOwnerless external packages")
 	fmt.Fprintf(w, "  %d  (every path to them leaves first-party code your target reaches\n",
-		len(a.OwnerlessPackages))
+		len(r.Reported().OwnerlessPackages))
 	fmt.Fprintln(w, "      on its own, through a local module, so no direct root owns them)")
 	fmt.Fprintln(w, "\nResolve ownership in .depmag.json before relying on root-level rankings.")
 }
@@ -334,7 +349,11 @@ type row struct {
 // of rows that could be summed down a column. §6.2's example output carries
 // the statement and §6.3's omits it, and this reporter follows both.
 func table(w io.Writer, r *collect.Result) {
-	impacts := r.Impact()
+	// The reported rows (§10.3, §10.2), not the analysed ones: aggregated by
+	// package path and, under --tests=only, projected. One row per direct
+	// root either way - §10.2 lists a root whose projected surface is empty.
+	impacts := r.Reported().Impact
+	projected := r.Reported().Projected
 	if len(impacts) == 0 {
 		emptyTable(w, r)
 		return
@@ -360,8 +379,18 @@ func table(w io.Writer, r *collect.Result) {
 	// §6.2's default ordering: LOST descending, FULL descending, root path
 	// ascending. sort.SliceStable so the third key is not relied on to break
 	// a tie the first two already left ordered.
+	//
+	// Under --tests=only one key comes first. §10.2: "A root whose projected
+	// surface is empty is still listed, sorted last, with zeroes". The three
+	// keys alone would not put it last: an empty row ties with a non-empty
+	// row whose LOST and FULL are both zero, and the root path then decides.
+	// Outside --tests=only no row is empty - R_X always holds the head of an
+	// entry edge - so the key is applied there to nothing.
 	sort.SliceStable(rows, func(i, j int) bool {
 		a, b := rows[i], rows[j]
+		if projected && (a.reach == 0) != (b.reach == 0) {
+			return b.reach == 0
+		}
 		if a.lost != b.lost {
 			return a.lost > b.lost
 		}
@@ -403,6 +432,11 @@ func table(w io.Writer, r *collect.Result) {
 	}
 	fmt.Fprintln(w, "  AFF        modules losing at least one package")
 	fmt.Fprintln(w, "  FULL       modules losing every reachable package")
+	if projected {
+		// §10.2: "this dependency adds no test-only surface is a result, not
+		// an absence of one".
+		fmt.Fprintln(w, "\n  A row of zeroes is a direct root that adds no test-only surface.")
+	}
 	fmt.Fprintln(w)
 	if split {
 		fmt.Fprintln(w, "  Every row satisfies REACH = LOST + RETAINED + VIA-LOCAL.")

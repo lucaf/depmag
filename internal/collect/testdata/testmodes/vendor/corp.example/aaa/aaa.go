@@ -1,0 +1,3 @@
+package aaa
+
+func F() {}

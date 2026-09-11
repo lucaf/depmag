@@ -7,6 +7,7 @@ import (
 
 	"github.com/lucaf/depmag/internal/buildctx"
 	"github.com/lucaf/depmag/internal/collect"
+	"github.com/lucaf/depmag/internal/model"
 )
 
 // buildContext renders the EFFECTIVE build context (§2.2, §2.2.1) that §7.6
@@ -81,6 +82,79 @@ func scope(w io.Writer, r *collect.Result) {
 	}
 	fmt.Fprintln(w, "\nBuild context")
 	buildContext(w, "  ", r.Context)
+}
+
+// projectionNote is what a screen states under --tests=only (§10.2): which of
+// its figures are projected onto the test-only surface and which are not.
+// modules is the screen's own sentence about its module figures; unprojected
+// names the blocks this screen prints that are not projected.
+//
+// Every block named in unprojected reads the same as under --tests=include,
+// because each is read off the test-aware analysis or the load itself and
+// none goes through the projection (internal/collect's Reported doc comment
+// lists them). That is the sentence's claim, and it is checkable by running
+// the two modes and comparing the blocks.
+func projectionNote(w io.Writer, modules string, unprojected []string) {
+	fmt.Fprintln(w, "\nTest-only projection")
+	para(w, "  ", "Under --tests=only the package and module figures on this screen count "+
+		"test-only surface alone: the external packages this target reaches with its "+
+		"tests and does not reach under --tests=exclude. "+modules)
+	para(w, "  ", "Not projected, and the same as under --tests=include: "+
+		strings.Join(unprojected, ", ")+".")
+}
+
+// surfaceUnprojected names the blocks of the surface screen that --tests=only
+// does not project, and only those this screen will print.
+func surfaceUnprojected(r *collect.Result) []string {
+	out := []string{"the direct roots", "ownership attribution"}
+	if !r.TargetIdentity().Checked {
+		out = append(out, "the totals cross-check")
+	}
+	out = append(out, "the stdlib count")
+	return append(out, bucketsShown(r)...)
+}
+
+// impactUnprojected is surfaceUnprojected for the impact screen.
+func impactUnprojected(r *collect.Result) []string {
+	out := []string{"ownership attribution", "the direct import edges",
+		"whether the root module is still reachable and through which roots"}
+	return append(out, bucketsShown(r)...)
+}
+
+// bucketsShown names the two blocks every screen shares that are read off the
+// load and its classification: the unclassified local modules when there are
+// any (localBucket), and the ownership assertions when a rule applied
+// (assertions).
+func bucketsShown(r *collect.Result) []string {
+	var out []string
+	for _, m := range r.Modules {
+		if m.Ownership == model.Local {
+			out = append(out, "the unclassified local modules")
+			break
+		}
+	}
+	if r.Classification != nil && len(r.Classification.AppliedRules) > 0 {
+		out = append(out, "the ownership assertions")
+	}
+	return out
+}
+
+// para writes text word-wrapped to 78 columns, every line under indent.
+func para(w io.Writer, indent, text string) {
+	line := indent
+	for _, word := range strings.Fields(text) {
+		if len(line) > len(indent) && len(line)+1+len(word) > 78 {
+			fmt.Fprintln(w, line)
+			line = indent
+		}
+		if len(line) > len(indent) {
+			line += " "
+		}
+		line += word
+	}
+	if len(line) > len(indent) {
+		fmt.Fprintln(w, line)
+	}
 }
 
 // configuration renders which ownership assertions were in effect (§4.6,

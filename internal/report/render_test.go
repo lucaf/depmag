@@ -48,6 +48,7 @@ var renderTargets = []struct {
 	{"sharedmodule", []string{"./cmd/app"}},
 	{"sharedowner", []string{"./cmd/app"}},
 	{"tags", []string{"./cmd/t"}},
+	{"testmodes", []string{"./..."}},
 	{"testseeds/app", []string{"./a"}},
 	{"tooldir", []string{"./..."}},
 	{"twotargets", []string{"./cmd/alpha"}},

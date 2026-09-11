@@ -51,10 +51,14 @@ func (e *SubjectError) Error() string { return e.msg }
 // examples separate the two cases: §6.2's example output carries the statement
 // and §6.3's normative example omits it.
 func Impact(w io.Writer, r *collect.Result, subject string) error {
+	// The reported result (§10.3, §10.2): aggregated by package path and,
+	// under --tests=only, projected. See internal/collect's Reported for
+	// which of its fields are projected and which are carried as analysed.
+	rep := r.Reported()
 	var im *model.ImpactResult
-	for i := range r.Impact() {
-		if string(r.Impact()[i].Root) == subject {
-			im = &r.Impact()[i]
+	for i := range rep.Impact {
+		if string(rep.Impact[i].Root) == subject {
+			im = &rep.Impact[i]
 			break
 		}
 	}
@@ -64,6 +68,10 @@ func Impact(w io.Writer, r *collect.Result, subject string) error {
 
 	fmt.Fprintf(w, "DepMag impact — %s\n\n", im.Root)
 	scope(w, r)
+	if rep.Projected {
+		projectionNote(w, "Affected and fully removed modules are read off those packages alone.",
+			impactUnprojected(r))
+	}
 	attribution(w, r)
 
 	fmt.Fprintf(w, "\nDirect import edges\n")
@@ -131,7 +139,7 @@ func Impact(w io.Writer, r *collect.Result, subject string) error {
 	localBucket(w, r)
 
 	rootSurvival(w, im)
-	moduleTable(w, im)
+	moduleTable(w, im, rep.Projected)
 	retainedModules(w, r, im)
 
 	configuration(w, r)
@@ -145,7 +153,7 @@ func Impact(w io.Writer, r *collect.Result, subject string) error {
 // S_X^local is non-empty", the same quantifier the surface table's column
 // split uses. Read off the stored per-root split, never recomputed.
 func anyRetainedViaLocal(r *collect.Result) bool {
-	for _, im := range r.Impact() {
+	for _, im := range r.Reported().Impact {
 		if len(im.RetainedViaLocal) > 0 {
 			return true
 		}
@@ -187,7 +195,7 @@ func rootSurvival(w io.Writer, im *model.ImpactResult) {
 // A module can lose packages and survive, which is exactly what BEFORE, AFTER
 // and LOST show on one line; FULLY REMOVED is the separate question §3.5
 // insists is not the same one.
-func moduleTable(w io.Writer, im *model.ImpactResult) {
+func moduleTable(w io.Writer, im *model.ImpactResult, projected bool) {
 	if len(im.Modules) == 0 {
 		fmt.Fprintln(w, "\nModules")
 		fmt.Fprintln(w, "  none: this root's REACH contains no external module. Checked, and")
@@ -212,7 +220,15 @@ func moduleTable(w io.Writer, im *model.ImpactResult) {
 		fmt.Fprintf(w, "  %-*s  %6d  %5d  %4d  %s\n",
 			width, m.Module, m.PackagesBefore, m.PackagesAfter, m.PackagesLost, removed)
 	}
-	fmt.Fprintln(w, "\n  BEFORE and AFTER count this TARGET's reachable external packages of the")
+	// Under --tests=only the rows are recomputed from the projected sets
+	// (internal/collect's Reported), so the counted set is named as the
+	// test-only one: the unqualified sentence would be false of a module with
+	// runtime packages, which BEFORE then does not count.
+	what := "external"
+	if projected {
+		what = "test-only"
+	}
+	fmt.Fprintf(w, "\n  BEFORE and AFTER count this TARGET's reachable %s packages of the\n", what)
 	fmt.Fprintln(w, "  module, not this root's own reach: a module can keep packages that are")
 	fmt.Fprintln(w, "  reachable through another root.")
 }
@@ -229,8 +245,9 @@ func retainedModules(w io.Writer, r *collect.Result, im *model.ImpactResult) {
 	if len(im.RetainedByRoot)+len(im.RetainedViaLocal) == 0 {
 		return
 	}
-	moduleOf := packageModules(r)
-	owners := r.Attribution().Owners
+	// By underlying package path, as im's sets are (§10.3).
+	moduleOf := r.Reported().ModuleOf
+	owners := r.Reported().Owners
 
 	byRoot := map[model.ModuleID]map[model.ModuleID]bool{}
 	for _, p := range im.RetainedByRoot {
@@ -287,18 +304,6 @@ func sortedIDs(set map[model.ModuleID]bool) []model.ModuleID {
 	return out
 }
 
-// packageModules maps every collected package to its module. A view over
-// Result.Packages, built on demand and stored nowhere (§8.1).
-func packageModules(r *collect.Result) map[model.PackageID]model.ModuleID {
-	out := make(map[model.PackageID]model.ModuleID, len(r.Packages))
-	for _, p := range r.Packages {
-		if p.Module != "" {
-			out[p.ID] = p.Module
-		}
-	}
-	return out
-}
-
 // notADirectRoot produces §6.3's redirect, or - for a subject outside the sets
 // this function can see - says exactly that and no more.
 //
@@ -329,19 +334,19 @@ func packageModules(r *collect.Result) map[model.PackageID]model.ModuleID {
 // that outside this file. What this function CAN state exactly is which sets
 // it looked in, so it states those and stops.
 func notADirectRoot(r *collect.Result, subject string) error {
-	moduleOf := packageModules(r)
-	a := r.Attribution()
+	// By underlying package path (§10.3), and never projected: these are the
+	// sets the message says were checked, which under --tests=only is still
+	// everything the test-aware analysis reached.
+	rep := r.Reported()
+	moduleOf := rep.ModuleOf
 
 	reachablePkg := map[model.PackageID]bool{}
-	for p := range a.Owners {
-		reachablePkg[p] = true
-	}
-	for _, p := range a.OwnerlessPackages {
+	for _, p := range rep.AnalysedExternalPackages {
 		reachablePkg[p] = true
 	}
 	reachableMod := map[model.ModuleID]bool{}
-	for p := range reachablePkg {
-		reachableMod[moduleOf[p]] = true
+	for _, m := range rep.AnalysedExternalModules {
+		reachableMod[m] = true
 	}
 
 	target := ""
@@ -384,7 +389,7 @@ func notADirectRoot(r *collect.Result, subject string) error {
 				"root of %s.\n\nUse:\n%s",
 			subject, mod, target, suggest(r, "  ", whoHint(r, subject, model.SubjectPackage)))}
 	default:
-		id := r.TargetIdentity()
+		nPkgs, nMods := len(rep.AnalysedExternalPackages), len(rep.AnalysedExternalModules)
 		msg := fmt.Sprintf(
 			"%s is not a direct root of %s.\nIt is not among the external packages or "+
 				"modules that target reaches, and\n`impact` accepts direct roots only.\n\n"+
@@ -393,7 +398,7 @@ func notADirectRoot(r *collect.Result, subject string) error {
 				"`local` modules and standard-library packages are in none of those\n"+
 				"sets and were not checked, so this does not say the subject is absent from\n"+
 				"the graph.\n\nThe analysis itself completed.",
-			subject, target, id.DistinctExternalPackages, id.DistinctExternalModules)
+			subject, target, nPkgs, nMods)
 		// One thing that IS measurable without a second reachability
 		// computation: whether the collection carries a module by this name at
 		// all, and how §4.3 classified it. Read straight off r.Modules, the

@@ -84,6 +84,15 @@ type Result struct {
 	// per-root one, so it is stored beside the slice rather than in it.
 	identity model.TargetIdentity
 
+	// reported is the reporting view of §10.2 and §10.3: every count and set
+	// the screens show, aggregated by package path and, under --tests=only,
+	// projected. Computed after analysis and read by nothing in it.
+	reported Reported
+
+	// runtime is P_runtime (§10.1) by underlying package path, taken from a
+	// second, --tests=exclude load. Set under --tests=only and nil otherwise.
+	runtime map[string]bool
+
 	// matchedBy is per-pattern provenance, retained internally and NOT
 	// emitted (§8). Unexported is already invisible to encoding/json, so no
 	// tag is needed; `graph` above carries a redundant `json:"-"` and should
@@ -305,7 +314,9 @@ func Collect(opt Options) (*Result, error) {
 		Target: append([]string(nil), opt.Patterns...), Context: ctx, Config: cfg,
 		MatchedPackages: matchedPkgs, matchedBy: provenance,
 	}
-	build(res, raw, root)
+	if err := build(res, raw, root); err != nil {
+		return nil, err
+	}
 
 	// Graph-dependent validation runs here: after discovery, against the
 	// target-scoped graph, and before any module is classified (§9.1.1). A
@@ -492,6 +503,20 @@ func Collect(opt Options) (*Result, error) {
 		return nil, err
 	}
 
+	// Step 14 (§13.1): the reporting boundary. Analysis is finished above and
+	// ran on distinct variant nodes (§10.2); from here on, reported counts and
+	// sets merge them by package path (§10.3) and, under --tests=only, are
+	// projected onto P_test_only (§10.2). MatchedPackages is left as it is:
+	// §8 exempts it from both.
+	if ctx.Tests == "only" {
+		if res.runtime, err = runtimeSurface(opt, ctx); err != nil {
+			return nil, err
+		}
+	}
+	if res.reported, err = reportingView(res, res.runtime); err != nil {
+		return nil, err
+	}
+
 	return res, nil
 }
 
@@ -554,7 +579,12 @@ func matchedModules(matched []model.PackageID, raw []gotool.RawPackage) []owners
 
 // build turns the raw records into the canonical graph. Every machine-local
 // field is read here and dropped.
-func build(res *Result, raw []gotool.RawPackage, root string) {
+func build(res *Result, raw []gotool.RawPackage, root string) error {
+	under, err := underlyingPaths(raw)
+	if err != nil {
+		return err
+	}
+
 	pkgs := make(map[model.PackageID]*model.Package, len(raw))
 	mods := map[model.ModuleID]*model.Module{}
 	edges := make(map[model.PackageID][]model.PackageID, len(raw))
@@ -562,8 +592,22 @@ func build(res *Result, raw []gotool.RawPackage, root string) {
 	for i := range raw {
 		p := &raw[i]
 		id := model.PackageID(p.ImportPath)
+		// Path is the UNDERLYING package path (§10.3): the ID for an ordinary
+		// package, and for a synthetic test variant the import path its
+		// importers wrote, from their ImportMap. Never read off the bracketed
+		// ID, which §10.3 forbids parsing.
+		path := p.ImportPath
+		if p.ForTest != "" {
+			u, ok := under[p.ImportPath]
+			if !ok {
+				return fmt.Errorf("internal invariant violated (not a user error): test variant "+
+					"%s is named by no importer's ImportMap, so its underlying package path is "+
+					"unknown, and §10.3 forbids reading it off the bracketed ID", p.ImportPath)
+			}
+			path = u
+		}
 		pkg := &model.Package{
-			ID: id, Path: p.ImportPath, Name: p.Name,
+			ID: id, Path: path, Name: p.Name,
 			Standard: p.Standard, ForTest: p.ForTest,
 			Errors: collectErrors(p),
 		}
@@ -613,17 +657,27 @@ func build(res *Result, raw []gotool.RawPackage, root string) {
 		ids = append(ids, id)
 	}
 	model.SortIDs(ids)
+	// The three package counts are reported counts, so they aggregate by
+	// underlying package path (§10.3): `p` and `p [p.test]` are one package
+	// here, while every node stays distinct in Packages and in the graph.
+	// DEFECTS.md D6 measured them unaggregated. The generated test main
+	// `p.test` carries no ForTest, is not a variant of `p` (§8: "a graph
+	// node, not a seed"), and counts under its own path.
+	all, std, withModule := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for _, id := range ids {
 		p := pkgs[id]
 		res.Packages = append(res.Packages, *p)
-		res.Counts.Packages++
+		all[p.Path] = true
 		switch {
 		case p.Standard:
-			res.Counts.StandardPackages++
+			std[p.Path] = true
 		case p.Module != "":
-			res.Counts.ModulePackages++
+			withModule[p.Path] = true
 		}
 	}
+	res.Counts.Packages = len(all)
+	res.Counts.StandardPackages = len(std)
+	res.Counts.ModulePackages = len(withModule)
 
 	mids := make([]model.ModuleID, 0, len(mods))
 	for id := range mods {
@@ -636,12 +690,50 @@ func build(res *Result, raw []gotool.RawPackage, root string) {
 	res.Counts.Modules = len(mids)
 	res.graph = model.Graph{Edges: edges}
 
+	// Keyed by ID, not Path: a load error belongs to one node, and two
+	// variants of a package can fail differently.
 	for _, p := range res.Packages {
 		for _, e := range p.Errors {
-			res.Diagnostics = append(res.Diagnostics, p.Path+": "+e)
+			res.Diagnostics = append(res.Diagnostics, string(p.ID)+": "+e)
 		}
 	}
 	sort.Strings(res.Diagnostics)
+	return nil
+}
+
+// underlyingPaths maps every synthetic test variant's ID to the import path of
+// the package it is a rebuilt copy of (§10.3), read from the ImportMap of the
+// packages that import it.
+//
+// Every variant has an importer in the load - the test main `p.test` at least,
+// since a variant exists only because a test binary depends on it - and that
+// importer's ImportMap names the source import path the variant resolved from.
+// Measured on testdata/testseeds (./a) and testdata/testmodes (./...): every
+// variant is named, and by exactly one path. Two importers naming one variant
+// by different paths would leave the aggregation key ambiguous, so it is an
+// error rather than a choice.
+func underlyingPaths(raw []gotool.RawPackage) (map[string]string, error) {
+	variant := map[string]bool{}
+	for i := range raw {
+		if raw[i].ForTest != "" {
+			variant[raw[i].ImportPath] = true
+		}
+	}
+	out := map[string]string{}
+	for i := range raw {
+		for src, id := range raw[i].ImportMap {
+			if !variant[id] {
+				continue
+			}
+			if prev, ok := out[id]; ok && prev != src {
+				return nil, fmt.Errorf("internal invariant violated (not a user error): test "+
+					"variant %s is imported as both %s and %s, so its underlying package path "+
+					"is not unique", id, prev, src)
+			}
+			out[id] = src
+		}
+	}
+	return out, nil
 }
 
 func canonicalModule(m *gotool.RawModule, root string) *model.Module {

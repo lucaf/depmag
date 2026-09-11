@@ -1,0 +1,16 @@
+# corp.example/aaa v1.0.0
+## explicit; go 1.24
+corp.example/aaa
+# corp.example/both v1.0.0
+## explicit; go 1.24
+corp.example/both
+corp.example/both/testkit
+# corp.example/only v1.0.0
+## explicit; go 1.24
+corp.example/only
+# corp.example/tdep v1.0.0
+## explicit; go 1.24
+corp.example/tdep
+# corp.example/x v1.0.0
+## explicit; go 1.24
+corp.example/x

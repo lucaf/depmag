@@ -60,6 +60,7 @@ var printedTargets = []struct{ dir, pattern string }{
 	{"sharedmodule", "./cmd/app"},
 	{"sharedowner", "./cmd/app"},
 	{"tags", "./cmd/t"},
+	{"testmodes", "./..."},
 	{"testseeds/app", "./a"},
 	{"tooldir", "./..."},
 	{"twotargets", "./cmd/alpha"},
@@ -94,6 +95,11 @@ type printContext struct {
 var printContexts = []printContext{
 	{name: "default"},
 	{name: "tests=include", args: []string{"--tests=include"}, flags: buildctx.Flags{Tests: "include"}},
+	// --tests=only takes a second, runtime load (§10.3), so it is driven on
+	// the two fixtures whose test-aware graph differs from their runtime one,
+	// not on the whole matrix.
+	{name: "tests=only", args: []string{"--tests=only"}, flags: buildctx.Flags{Tests: "only"},
+		only: []string{"testmodes", "testseeds/app"}},
 	{name: "tags=gated", args: []string{"--tags=gated"}, flags: buildctx.Flags{Tags: "gated"},
 		only: []string{"contextroots", "tags"}},
 	{name: "GOFLAGS=-tags=gated", env: map[string]string{"GOFLAGS": "-tags=gated"},
