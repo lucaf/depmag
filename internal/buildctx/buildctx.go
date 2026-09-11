@@ -180,6 +180,43 @@ func (c Context) GoFlags() []string {
 	return out
 }
 
+// Flags is the inverse of Resolve's flag half: the command-line flags that,
+// resolved again against the same environment, reproduce this context
+// (TestFlagsRoundTrip). It carries every graph-affecting input of §2.2 that
+// depmag has a flag for - GOOS, GOARCH, CGO_ENABLED, the effective build tags
+// and the test policy - at its EFFECTIVE value, so a setting that came from
+// the environment (GOFLAGS -tags, say) is carried explicitly.
+//
+// Module mode, -modfile, -overlay, workspace mode and the toolchain are
+// graph-affecting too, but depmag has no flag for any of them (§6.1): they
+// are read from the environment and from the files on disk, and a command
+// reproduces them only by running in the same environment.
+func (c Context) Flags() Flags {
+	cgo := "0"
+	if c.CGOEnabled {
+		cgo = "1"
+	}
+	return Flags{
+		GOOS: c.GOOS, GOARCH: c.GOARCH, CGO: cgo,
+		Tags: strings.Join(c.Tags, ","), Tests: c.Tests,
+	}
+}
+
+// Args renders flags in the spelling cmd/depmag registers them, omitting any
+// that is not set. The spelling is held to the parser by the tests that run
+// every command the tool prints (cmd/depmag).
+func (f Flags) Args() []string {
+	var out []string
+	for _, kv := range [][2]string{
+		{"goos", f.GOOS}, {"goarch", f.GOARCH}, {"cgo", f.CGO}, {"tags", f.Tags}, {"tests", f.Tests},
+	} {
+		if kv[1] != "" {
+			out = append(out, "--"+kv[0]+"="+kv[1])
+		}
+	}
+	return out
+}
+
 // Environ renders the context as environment entries for the same reason.
 func (c Context) Environ() []string {
 	cgo := "0"

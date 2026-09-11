@@ -193,7 +193,8 @@ func TestWhoNamesImpactForADirectRootSubject(t *testing.T) {
 		}
 		for _, want := range []string{
 			"Direct root " + c.first,
-			"depmag impact " + c.target + " " + c.mod +
+			"depmag impact --goos=",
+			c.target + " " + c.mod +
 				" Its Direct import edges block lists up to ten of those imports and says how many more there are.",
 		} {
 			if !strings.Contains(out, want) {

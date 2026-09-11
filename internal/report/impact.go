@@ -359,7 +359,7 @@ func notADirectRoot(r *collect.Result, subject string) error {
 			"%s is reachable but is not a direct root for %s.\n"+
 				"No package of the first-party code your target reaches on its own imports it\n"+
 				"directly.\n\nUse:\n  %s",
-			subject, target, whoHint(r, target, subject, model.SubjectModule))}
+			subject, target, whoHint(r, subject, model.SubjectModule))}
 	case reachablePkg[model.PackageID(subject)]:
 		// A package can be imported directly by F0 and still not be a direct
 		// root, because roots are modules; so the sentence here is about the
@@ -374,15 +374,15 @@ func notADirectRoot(r *collect.Result, subject string) error {
 				return &SubjectError{fmt.Sprintf(
 					"%s is a reachable package, not a direct root, and impact accepts direct roots only.\n"+
 						"A direct root is a module. This package belongs to %s, which is a direct\n"+
-						"root of %s.\n\nUse:\n  depmag impact %s %s",
-					subject, mod, target, target, mod)}
+						"root of %s.\n\nUse:\n  %s",
+					subject, mod, target, command(r, "impact", nil, string(mod)))}
 			}
 		}
 		return &SubjectError{fmt.Sprintf(
 			"%s is a reachable package, not a direct root, and impact accepts direct roots only.\n"+
 				"A direct root is a module. This package belongs to %s, which is not a direct\n"+
 				"root of %s.\n\nUse:\n  %s",
-			subject, mod, target, whoHint(r, target, subject, model.SubjectPackage))}
+			subject, mod, target, whoHint(r, subject, model.SubjectPackage))}
 	default:
 		id := r.TargetIdentity()
 		msg := fmt.Sprintf(
@@ -411,12 +411,13 @@ func notADirectRoot(r *collect.Result, subject string) error {
 // --package, the kind impact is redirecting, exactly when `who` itself would
 // refuse the bare name as ambiguous - asked of `who`'s own resolver, so the two
 // commands cannot disagree about whether a name resolves both ways.
-func whoHint(r *collect.Result, target, subject, kind string) string {
+func whoHint(r *collect.Result, subject, kind string) string {
+	var flags []string
 	var se *reach.SubjectError
 	if _, err := r.Who(subject, ""); errors.As(err, &se) && se.Reason == reach.SubjectAmbiguous {
-		return fmt.Sprintf("depmag who --%s %s %s", kind, target, subject)
+		flags = []string{"--" + kind}
 	}
-	return fmt.Sprintf("depmag who %s %s", target, subject)
+	return command(r, "who", flags, subject)
 }
 
 // moduleNamed returns the collected module with this ID, or nil. A lookup over

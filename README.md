@@ -271,8 +271,11 @@ See `LICENSE`.
 
 ## Status of open decisions
 
-One decision remains open and is recorded in
+Two decisions remain open and are recorded in
 `docs/decisions/PENDING-DECISIONS.md`:
+
+- **O5**: whether DepMag should answer which of your packages import your own
+  code. It is recorded as a question, not a plan.
 
 - **O2**: which repositories form the validation corpus. It is partially
   resolved. The five pilot repositories are pre-registered and the pilot has

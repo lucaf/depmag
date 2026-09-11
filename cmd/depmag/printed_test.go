@@ -1,0 +1,320 @@
+package main
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"sort"
+	"strings"
+	"testing"
+
+	"github.com/lucaf/depmag/internal/buildctx"
+	"github.com/lucaf/depmag/internal/collect"
+	"github.com/lucaf/depmag/internal/model"
+	"github.com/lucaf/depmag/internal/report"
+)
+
+// printedCommand finds a depmag command line in anything the tool prints: the
+// word `depmag`, lower-case, at the start of a line or after whitespace or a
+// backtick, followed by a space; the command runs to the end of the line or to
+// a closing backtick. "depmag:" (the diagnostic prefix) and ".depmag.json" do
+// not match, and neither does the "DepMag" of a screen title.
+//
+// Anything it does match must be a runnable command: a match whose first word
+// is not a declared subcommand fails the test instead of being skipped.
+var printedCommand = regexp.MustCompile("(?m)(?:^|[\\s`])depmag ([^\\n`]+)")
+
+func printedCommands(text string) []string {
+	var out []string
+	for _, m := range printedCommand.FindAllStringSubmatch(text, -1) {
+		out = append(out, strings.TrimSpace(m[1]))
+	}
+	return out
+}
+
+// printedTargets is one TARGET per fixture root the CLI accepts. The CLI takes
+// a single pattern (D17), so workoutside/app is given one.
+// TestPrintedCommandsCoverEveryFixture keeps the list from drifting.
+var printedTargets = []struct{ dir, pattern string }{
+	{"assertedexternal/app", "./cmd/app"},
+	{"assertedtail/app", "./cmd/app"},
+	{"cgo", "./cmd/c"},
+	{"classified", "./app/cmd/app"},
+	{"contextroots", "./cmd/app"},
+	{"dupimport", "./cmd/app"},
+	{"edgeremoval", "./cmd/app"},
+	{"localboundary/app", "./cmd/app"},
+	{"localdownstream/app", "./cmd/app"},
+	{"localthrough/app", "./cmd/app"},
+	{"matchednotreachable", "./cmd/app"},
+	{"mixedreading/app", "./cmd/app"},
+	{"outsider", "."},
+	{"ownerless/app", "./cmd/app"},
+	{"partialmodule", "./cmd/app"},
+	{"reentry", "./cmd/direct"},
+	{"reentry", "./cmd/reentry"},
+	{"sharedmodule", "./cmd/app"},
+	{"sharedowner", "./cmd/app"},
+	{"tags", "./cmd/t"},
+	{"testseeds/app", "./a"},
+	{"tooldir", "./..."},
+	{"twotargets", "./cmd/alpha"},
+	{"twotargets", "./cmd/beta"},
+	{"vendored", "./cmd/v"},
+	{"vendorplain", "./cmd/v"},
+	{"versioned", "./cmd/v"},
+	{"whoincomplete/app", "./cmd/app"},
+	{"workoutside/app", "./..."},
+	{"workspace", "./app/..."},
+	{"wsvendor", "./app/cmd/app"},
+}
+
+var printedExcluded = map[string]string{
+	"missingdep": "collection fails offline by design, so no screen is ever printed",
+}
+
+// printContext is one effective build context the commands are driven in.
+type printContext struct {
+	name     string
+	args     []string          // flags given to the driving invocations
+	flags    buildctx.Flags    // the same flags, for the collection subjects are read from
+	env      map[string]string // environment while driving
+	crawlEnv map[string]string // environment the printed commands then run in
+	only     []string          // fixture dirs; nil means every target
+}
+
+// Every graph-affecting flag depmag has, each on a fixture where it changes
+// which direct roots exist (testdata/contextroots), plus GOFLAGS supplying the
+// tags - where the printed command must carry them on its own, and is run with
+// GOFLAGS cleared to prove it.
+var printContexts = []printContext{
+	{name: "default"},
+	{name: "tests=include", args: []string{"--tests=include"}, flags: buildctx.Flags{Tests: "include"}},
+	{name: "tags=gated", args: []string{"--tags=gated"}, flags: buildctx.Flags{Tags: "gated"},
+		only: []string{"contextroots", "tags"}},
+	{name: "GOFLAGS=-tags=gated", env: map[string]string{"GOFLAGS": "-tags=gated"},
+		crawlEnv: map[string]string{"GOFLAGS": ""}, only: []string{"contextroots"}},
+	{name: "cgo=0", args: []string{"--cgo=0"}, flags: buildctx.Flags{CGO: "0"},
+		only: []string{"contextroots", "cgo", "edgeremoval"}},
+	{name: "goos=linux", args: []string{"--goos=linux", "--goarch=amd64"},
+		flags: buildctx.Flags{GOOS: "linux", GOARCH: "amd64"}, only: []string{"contextroots", "edgeremoval"}},
+}
+
+// TestEveryPrintedCommandRunsAsPromised is the guarantee behind report's
+// command helper: every depmag command the tool prints, anywhere, answers when
+// run as printed, and carries the context of the result it was printed in.
+//
+// It does not know where commands are printed. It drives the screens and
+// diagnostics over the fixture matrix and every reachable subject, collects
+// every `depmag ...` line from what they print by pattern, and runs each one
+// through run() - then does the same to whatever THOSE print, to a fixpoint.
+// A command printed from a new place is covered as soon as that place prints.
+//
+// Subjects are driven through internal/report on one collection per target
+// and context, which is exactly what run() does after collecting; running
+// run() per subject would cost one `go list` each. Text that cmd/depmag
+// writes itself is driven through run(), once per context. Every printed
+// command is run through run().
+//
+// A printed command fails the test if its first word is not a declared
+// subcommand, if it omits any flag of the context it was printed in, or if it
+// does not answer. "Answer" is exit 0, with one exception: exit 2 with the
+// owner-ruled refusal for a reachable subject that is not external
+// (PENDING-DECISIONS O4). `who`'s ambiguity lines print both kinds for any
+// name that is a module and a package, and for a first-party or `local` name
+// each kind resolves - correctly, in the printed context - to that refusal.
+// Nothing else is accepted: a command that dropped its context ends in "not
+// found" or "not a direct root", and fails.
+func TestEveryPrintedCommandRunsAsPromised(t *testing.T) {
+	ran, refused := map[string]int{}, map[string]int{}
+	for _, pc := range printContexts {
+		for _, tgt := range printedTargets {
+			if pc.only != nil && !slices.Contains(pc.only, tgt.dir) {
+				continue
+			}
+			t.Run(pc.name+"/"+tgt.dir+" "+tgt.pattern, func(t *testing.T) {
+				dir := fixtureDir(t, tgt.dir)
+				t.Chdir(dir)
+				for k, v := range pc.env {
+					t.Setenv(k, v)
+				}
+				res, err := collect.Collect(collect.Options{
+					Dir: dir, Patterns: []string{tgt.pattern}, Flags: pc.flags,
+				})
+				if err != nil {
+					t.Fatalf("collecting: %v", err)
+				}
+
+				texts := driveReport(res)
+				if tgt.dir == "contextroots" {
+					for _, inv := range [][]string{
+						{"surface"},
+						{"who", "--packages"},
+						{"who", "--all-paths"},
+						{"who", "--module", "--package"},
+					} {
+						args := append(append(append([]string{}, inv...), pc.args...), tgt.pattern)
+						if inv[0] == "who" {
+							args = append(args, "corp.example/u")
+						}
+						var out, errb bytes.Buffer
+						run(args, &out, &errb)
+						texts = append(texts, out.String()+errb.String())
+					}
+				}
+
+				want := res.Context.Flags().Args()
+				var queue []string
+				for _, text := range texts {
+					queue = append(queue, printedCommands(text)...)
+				}
+				for k, v := range pc.crawlEnv {
+					t.Setenv(k, v)
+				}
+				seen := map[string]bool{}
+				for len(queue) > 0 {
+					line := queue[0]
+					queue = queue[1:]
+					if seen[line] {
+						continue
+					}
+					seen[line] = true
+					args := strings.Fields(line)
+					if _, ok := commands[args[0]]; !ok {
+						t.Errorf("printed `depmag %s`, which is not a depmag command line", line)
+						continue
+					}
+					for _, f := range want {
+						if !slices.Contains(args, f) {
+							t.Errorf("printed `depmag %s` omits %s, so it does not reproduce the "+
+								"context it was printed in", line, f)
+						}
+					}
+					var out, errb bytes.Buffer
+					if code := run(args, &out, &errb); code != exitOK {
+						if code == exitError && strings.Contains(errb.String(), o4Refusal) {
+							refused[pc.name]++
+							continue
+						}
+						t.Errorf("printed `depmag %s` exits %d:\n%s", line, code, errb.String())
+						continue
+					}
+					ran[pc.name]++
+					queue = append(queue, printedCommands(out.String()+errb.String())...)
+				}
+			})
+		}
+	}
+	for _, pc := range printContexts {
+		if ran[pc.name] == 0 {
+			t.Errorf("no printed command answered in context %s (%d reached the O4 refusal); "+
+				"the test measured nothing there", pc.name, refused[pc.name])
+		}
+	}
+}
+
+// o4Refusal is a sentence only the refusal for a reachable, non-external
+// `who` subject prints (internal/report's whoSubjectError).
+const o4Refusal = "direct-root ownership is defined only for third-party code"
+
+// driveReport renders every screen and diagnostic run() would print after
+// collecting, for every reachable subject: `who` auto-detected, --module and
+// --package, and `impact`, plus one unreachable subject and `surface`.
+func driveReport(res *collect.Result) []string {
+	var texts []string
+	var b bytes.Buffer
+	report.Surface(&b, res)
+	texts = append(texts, b.String())
+	for _, s := range printSubjects(res) {
+		for _, kind := range []string{"", model.SubjectModule, model.SubjectPackage} {
+			b.Reset()
+			err := report.Who(&b, res, s, kind)
+			texts = append(texts, b.String()+errText(err))
+		}
+		b.Reset()
+		err := report.Impact(&b, res, s)
+		texts = append(texts, b.String()+errText(err))
+	}
+	return texts
+}
+
+func errText(err error) string {
+	if err == nil {
+		return ""
+	}
+	return "\n" + err.Error()
+}
+
+// printSubjects is every module and every non-standard package path of
+// Reachable(T, G), computed from the collection's own import lists, one
+// standard-library package when the target reaches any, and one subject that
+// is not reachable at all.
+func printSubjects(res *collect.Result) []string {
+	edges := map[model.PackageID][]model.PackageID{}
+	pkg := map[model.PackageID]model.Package{}
+	for _, p := range res.Packages {
+		edges[p.ID], pkg[p.ID] = p.Imports, p
+	}
+	seen := map[model.PackageID]bool{}
+	stack := append([]model.PackageID(nil), res.MatchedPackages...)
+	for _, s := range stack {
+		seen[s] = true
+	}
+	for len(stack) > 0 {
+		p := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		for _, q := range edges[p] {
+			if !seen[q] {
+				seen[q] = true
+				stack = append(stack, q)
+			}
+		}
+	}
+	set := map[string]bool{"example.com/absent": true}
+	var std []string
+	for id := range seen {
+		p := pkg[id]
+		if p.Module == "" {
+			std = append(std, p.Path)
+			continue
+		}
+		set[string(p.Module)], set[p.Path] = true, true
+	}
+	if len(std) > 0 {
+		sort.Strings(std)
+		set[std[0]] = true
+	}
+	out := make([]string, 0, len(set))
+	for s := range set {
+		out = append(out, s)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// TestPrintedCommandsCoverEveryFixture: every fixture root is driven by
+// TestEveryPrintedCommandRunsAsPromised, or excluded with a reason.
+func TestPrintedCommandsCoverEveryFixture(t *testing.T) {
+	root, err := filepath.Abs(filepath.Join("..", "..", "internal", "collect", "testdata"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	covered := map[string]bool{}
+	for _, tgt := range printedTargets {
+		covered[strings.SplitN(tgt.dir, "/", 2)[0]] = true
+	}
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		if !covered[e.Name()] && printedExcluded[e.Name()] == "" {
+			t.Errorf("testdata/%s is neither driven for printed commands nor excluded with a reason", e.Name())
+		}
+	}
+}

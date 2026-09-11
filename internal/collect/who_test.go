@@ -18,7 +18,8 @@ import (
 // definitions: R_X (§3.4), owners(p) and completeness (§4.8, §8.2), subject
 // resolution and the shortest path (§6.4), and the ownership classes (§4.3).
 // They come from those definitions, not from any one section's worked
-// example. They were not read off the code under test and are not called
+// example. One exception: the refusal TestWhoRefusesAReachableSubjectThatIsNotExternal expects is owner ruling O4 (docs/decisions/PENDING-DECISIONS.md), not the spec.
+// They were not read off the code under test and are not called
 // measured. They were also compared with `depmag who` output; that comparison
 // runs the code under test, so it shows agreement, not correctness.
 

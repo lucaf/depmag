@@ -213,7 +213,7 @@ func TestWhoAnswersThroughRun(t *testing.T) {
 	}{
 		{"wrong arity", []string{"who", "./cmd/app"}, "takes exactly 2 argument"},
 		{"ambiguous subject", []string{"who", "./cmd/app", "corp.example/a"},
-			"depmag who --module ./cmd/app corp.example/a"},
+			"--module ./cmd/app corp.example/a"},
 		{"both kinds named", []string{"who", "--module", "--package", "./cmd/app", "corp.example/a"},
 			"give at most one"},
 		{"--packages", []string{"who", "--packages", "./cmd/app", "corp.example/y"},
@@ -482,7 +482,7 @@ func TestSubcommandsRenderThroughRun(t *testing.T) {
 	if got := run([]string{"impact", "./cmd/app", "corp.example/c"}, &out, &errb); got != exitError {
 		t.Fatalf("a non-root subject exit %d, want %d", got, exitError)
 	}
-	if !strings.Contains(errb.String(), "depmag who --module ./cmd/app corp.example/c") {
+	if !strings.Contains(errb.String(), "--module ./cmd/app corp.example/c") {
 		t.Errorf("§6.3's redirect is missing:\n%s", errb.String())
 	}
 	if out.Len() != 0 {
@@ -505,7 +505,8 @@ func TestImpactPackageOfARootRedirectsToImpact(t *testing.T) {
 	flat := strings.Join(strings.Fields(errb.String()), " ")
 	for _, want := range []string{
 		"A direct root is a module. This package belongs to corp.example/auth, which is a direct root of ./cmd/v.",
-		"Use: depmag impact ./cmd/v corp.example/auth",
+		"Use: depmag impact --goos=",
+		"./cmd/v corp.example/auth",
 	} {
 		if !strings.Contains(flat, want) {
 			t.Errorf("redirect missing %q:\n%s", want, errb.String())

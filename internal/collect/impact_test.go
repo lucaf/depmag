@@ -392,6 +392,7 @@ var impactTargets = []impactTarget{
 	{"assertedtail/app", []string{"./cmd/app"}},
 	{"cgo", []string{"./cmd/c"}},
 	{"classified", []string{"./app/cmd/app"}},
+	{"contextroots", []string{"./cmd/app"}},
 	{"dupimport", []string{"./cmd/app"}},
 	{"edgeremoval", []string{"./cmd/app"}},
 	{"localboundary/app", []string{"./cmd/app"}},

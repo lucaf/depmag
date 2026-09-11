@@ -1,0 +1,15 @@
+# corp.example/g v1.0.0
+## explicit; go 1.24
+corp.example/g/sub
+# corp.example/l v1.0.0
+## explicit; go 1.24
+corp.example/l/sub
+# corp.example/n v1.0.0
+## explicit; go 1.24
+corp.example/n/sub
+# corp.example/t v1.0.0
+## explicit; go 1.24
+corp.example/t/sub
+# corp.example/u v1.0.0
+## explicit; go 1.24
+corp.example/u

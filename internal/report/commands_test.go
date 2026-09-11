@@ -196,7 +196,8 @@ func TestImpactRedirectsAReachableNonRoot(t *testing.T) {
 		// corp.example/c is also a package path, so the bare name is ambiguous
 		// to `who` and the hint must name the kind (cmd/depmag's
 		// TestImpactHintRunsAsPrinted runs it).
-		"depmag who --module ./cmd/app corp.example/c",
+		"Use: depmag who --goos=",
+		"--module ./cmd/app corp.example/c",
 	} {
 		if !strings.Contains(flatten(err.Error()), want) {
 			t.Errorf("§6.3's redirect is missing %q: %v", want, err)
@@ -228,7 +229,7 @@ func TestImpactNotARootSentenceIsAboutF0(t *testing.T) {
 	}
 	for _, want := range []string{
 		"No package of the first-party code your target reaches on its own imports it directly.",
-		"depmag who --module ./cmd/reentry corp.example/y",
+		"--module ./cmd/reentry corp.example/y",
 	} {
 		if !strings.Contains(flatten(err.Error()), want) {
 			t.Errorf("missing %q: %v", want, err)
