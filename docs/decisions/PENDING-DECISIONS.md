@@ -127,6 +127,12 @@ The refusal says the subject is reachable, names its class as §4.3 classified
 it, says which question `who` answers, and says plainly that DepMag does not
 answer which of your packages import your own code.
 
+This departs from §6.4 rule 3's literal order, by the owner's rulings on
+review of `043837c` and `2029d37`: the subject's class is checked before
+ambiguity is reported. A name whose readings are all non-external is refused
+directly; a name whose readings differ in class is reported as ambiguous,
+with a command printed only for the reading that can answer.
+
 **Not yet in the specification.** §6.4 could gain a sentence stating this
 outcome. The owner directed that this record not edit the specification, so
 it is written here and not there, which departs from *Maintenance* below

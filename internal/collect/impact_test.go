@@ -399,6 +399,8 @@ var impactTargets = []impactTarget{
 	{"localdownstream/app", []string{"./cmd/app"}},
 	{"localthrough/app", []string{"./cmd/app"}},
 	{"matchednotreachable", []string{"./cmd/app"}},
+	{"mixedclass", []string{"./cmd/app"}},
+	{"mixedlocal", []string{"./cmd/app"}},
 	{"mixedreading/app", []string{"./cmd/app"}},
 	{"outsider", []string{"."}},
 	{"ownerless/app", []string{"./cmd/app"}},

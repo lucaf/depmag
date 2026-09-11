@@ -71,6 +71,14 @@ type SubjectError struct {
 	// when the subject owns no module (the standard library).
 	Class model.OwnershipClass
 
+	// BothReadings is set when the subject is both a reachable package and a
+	// reachable module and the error concerns both readings: SubjectAmbiguous,
+	// and SubjectNotExternal when the two readings' classes differ.
+	// PackageClass and ModuleClass are then each reading's class; an empty
+	// PackageClass means the package belongs to no module.
+	BothReadings              bool
+	PackageClass, ModuleClass model.OwnershipClass
+
 	// Near are reachable package and module paths either containing the
 	// subject as a path prefix or contained in it, for SubjectNotFound -
 	// §6.4's "near candidates if cheap to compute". Sorted, at most maxNear.
@@ -153,7 +161,8 @@ func Who(in WhoInput) (model.OwnershipResult, error) {
 	model.SortIDs(byPath)
 	model.SortIDs(byModule)
 
-	kind, subject, err := resolveSubject(in, byPath, byModule, before, isExternal)
+	classOnly := func(id model.PackageID) model.OwnershipClass { c, _ := class(id); return c }
+	kind, subject, err := resolveSubject(in, byPath, byModule, before, isExternal, classOnly)
 	if err != nil {
 		return model.OwnershipResult{}, err
 	}
@@ -248,6 +257,7 @@ func resolveSubject(
 	byPath, byModule []model.PackageID,
 	before map[model.PackageID]bool,
 	isExternal func(model.PackageID) bool,
+	class func(model.PackageID) model.OwnershipClass,
 ) (string, []model.PackageID, error) {
 	notFound := func(kind string, other bool) error {
 		return &SubjectError{
@@ -269,19 +279,42 @@ func resolveSubject(
 	case "":
 		switch {
 		case len(byPath) > 0 && len(byModule) > 0:
-			// Both readings exist. When neither is external, both would end in
-			// the O4 refusal (PENDING-DECISIONS), so asking the user to choose
-			// between them offers two dead ends: the name is resolved as the
-			// module it names, and Who's class check refuses it directly.
+			// Both readings exist, and their classes are read separately: each
+			// from the module the Go command attributed its packages to
+			// (ModuleOf, from each record's Module). Nothing here assumes the
+			// two agree, because they need not. The Go command places a
+			// package in the module whose directory holds its files, and a
+			// nested module's directory is excluded from its parent, so
+			// package P can belong to module Q while a module P with no
+			// package at its own root is also in the build: testdata/mixedclass
+			// (first-party package, external module) and testdata/mixedlocal
+			// (first-party package, `local` module).
 			//
-			// Stated over every reading, so it holds whatever class each has.
-			// In practice they share one: a package belongs to the module with
-			// the longest path prefixing its own, so when module P is in the
-			// build, package P belongs to module P.
-			if !anyExternal(isExternal, byPath, byModule) {
+			// The class is checked before ambiguity is reported, a departure
+			// from §6.4 rule 3's literal order that the owner ruled on (O4 in
+			// docs/decisions/PENDING-DECISIONS.md):
+			//   - both external: ambiguous, as before;
+			//   - neither external, one class: resolved as the module, and
+			//     Who's class check refuses it directly;
+			//   - neither external, two classes: refused, naming both;
+			//   - one external: ambiguous, and the reporter offers a command
+			//     for the external reading only.
+			pe, me := anyExternal(isExternal, byPath), anyExternal(isExternal, byModule)
+			pc, mc := class(byPath[0]), class(byModule[0])
+			switch {
+			case pe && me:
+				return "", nil, &SubjectError{Reason: SubjectAmbiguous, Subject: in.Subject,
+					BothReadings: true, PackageClass: pc, ModuleClass: mc}
+			case !pe && !me && pc == mc:
 				return model.SubjectModule, byModule, nil
+			case !pe && !me:
+				return "", nil, &SubjectError{Reason: SubjectNotExternal, Subject: in.Subject,
+					Kind: model.SubjectModule, Class: mc,
+					BothReadings: true, PackageClass: pc, ModuleClass: mc}
+			default:
+				return "", nil, &SubjectError{Reason: SubjectAmbiguous, Subject: in.Subject,
+					BothReadings: true, PackageClass: pc, ModuleClass: mc}
 			}
-			return "", nil, &SubjectError{Reason: SubjectAmbiguous, Subject: in.Subject}
 		case len(byPath) > 0:
 			return model.SubjectPackage, byPath, nil
 		case len(byModule) > 0:

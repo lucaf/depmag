@@ -158,10 +158,26 @@ func whoSubjectError(r *collect.Result, e *reach.SubjectError) error {
 	switch e.Reason {
 	case reach.SubjectAmbiguous:
 		fmt.Fprintf(&b, "%s is both a reachable package and a reachable module of %s,\n", e.Subject, target)
-		fmt.Fprintln(&b, "so the subject is ambiguous. Name the one you mean:")
-		fmt.Fprintf(&b, "\n%s\n", suggest(r, "  ",
-			cmdSpec{"who", []string{"--package"}, []string{e.Subject}},
-			cmdSpec{"who", []string{"--module"}, []string{e.Subject}}))
+		if e.PackageClass == model.External && e.ModuleClass == model.External {
+			fmt.Fprintln(&b, "so the subject is ambiguous. Name the one you mean:")
+			fmt.Fprintf(&b, "\n%s\n", suggest(r, "  ",
+				cmdSpec{"who", []string{"--package"}, []string{e.Subject}},
+				cmdSpec{"who", []string{"--module"}, []string{e.Subject}}))
+			break
+		}
+		// One reading is external and one is not (O4): each is named with its
+		// class, and a command is offered only for the reading that answers.
+		ext, other, otherClass := model.SubjectModule, model.SubjectPackage, e.PackageClass
+		if e.PackageClass == model.External {
+			ext, other, otherClass = model.SubjectPackage, model.SubjectModule, e.ModuleClass
+		}
+		fmt.Fprintln(&b, "so the subject is ambiguous, and only one reading is third-party code.")
+		fmt.Fprintf(&b, "\n  As a package, %s.\n", readingOf(model.SubjectPackage, e.Subject, e.PackageClass))
+		fmt.Fprintf(&b, "  As a module, %s.\n", readingOf(model.SubjectModule, e.Subject, e.ModuleClass))
+		fmt.Fprintf(&b, "\n  `who` refuses the %s reading, %s: direct-root ownership is defined\n",
+			other, otherClass)
+		fmt.Fprintf(&b, "  only for third-party code. To ask about the %s, run\n", ext)
+		fmt.Fprintf(&b, "\n%s\n", suggest(r, "  ", cmdSpec{"who", []string{"--" + ext}, []string{e.Subject}}))
 	case reach.SubjectNotFound:
 		what := "no package or module"
 		switch e.Kind {
@@ -213,6 +229,11 @@ func whoSubjectError(r *collect.Result, e *reach.SubjectError) error {
 // "classified `%s`" is the phrase impact's non-root message uses for a
 // module's §4.3 class.
 func notExternalWhat(e *reach.SubjectError) string {
+	if e.BothReadings {
+		return "it is both a package of this target's graph, " +
+			readingOf(model.SubjectPackage, e.Subject, e.PackageClass) + ", and a module of this " +
+			"target's graph, " + readingOf(model.SubjectModule, e.Subject, e.ModuleClass)
+	}
 	if e.Class == "" {
 		return "it is a standard-library package, which belongs to no module"
 	}
@@ -220,6 +241,18 @@ func notExternalWhat(e *reach.SubjectError) string {
 		return fmt.Sprintf("it is a module of this target's graph, classified `%s`", e.Class)
 	}
 	return fmt.Sprintf("it is a package of this target's graph, in a module classified `%s`", e.Class)
+}
+
+// readingOf describes one reading of a name that is both a package and a
+// module, by its class, in the vocabulary notExternalWhat uses.
+func readingOf(kind, subject string, class model.OwnershipClass) string {
+	if kind == model.SubjectModule {
+		return fmt.Sprintf("classified `%s`", class)
+	}
+	if class == "" {
+		return "which belongs to no module (the standard library)"
+	}
+	return fmt.Sprintf("in a module classified `%s`", class)
 }
 
 // directRootNote answers the question a direct-root subject raises and `who`

@@ -36,9 +36,10 @@ depmag who     TARGET MODULE_OR_PACKAGE  which dependencies keep this indirect
                                          would have to stop for it to disappear
 ```
 
-A `who` subject that is both a reachable package and a reachable module, as a
-module whose root package shares its path is, is refused as ambiguous until
-`--module` or `--package` names which one is meant.
+A `who` subject that is both a reachable package and a reachable module is
+checked by class first. If both readings are third-party, it is refused as
+ambiguous until `--module` or `--package` names one. If only one is, `who`
+says so and offers a command for that one. If neither is, the name is refused.
 
 Flags go between the command and its arguments. This build refuses a flag
 placed after `TARGET`.

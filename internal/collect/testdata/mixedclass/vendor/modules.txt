@@ -1,0 +1,6 @@
+# corp.example/a v1.0.0
+## explicit; go 1.24
+corp.example/a
+# example.com/app/lib v1.0.0
+## explicit; go 1.24
+example.com/app/lib/sub

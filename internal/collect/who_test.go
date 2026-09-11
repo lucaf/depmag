@@ -206,6 +206,64 @@ func TestWhoAmbiguousNonExternalNameIsRefusedDirectly(t *testing.T) {
 	}
 }
 
+// TestWhoReadingsOfDifferentClasses pins the only evidence in this repository
+// that a name's two readings can differ in class, and what `who` does then.
+//
+//	mixedclass  package example.com/app/lib is first-party (the main
+//	            module's lib/); module example.com/app/lib is external. Both
+//	            readings are reported, and only the module answers.
+//	mixedlocal  package example.com/ml/tools is first-party; module
+//	            example.com/ml/tools is `local`. Refused, naming both.
+//
+// Each case first checks, on the collection's own records, which module the
+// Go command attributed each reading's packages to - that attribution is
+// what makes the classes differ.
+func TestWhoReadingsOfDifferentClasses(t *testing.T) {
+	moduleOf := func(res *Result, path string) model.ModuleID {
+		for _, p := range res.Packages {
+			if p.Path == path {
+				return p.Module
+			}
+		}
+		t.Fatalf("fixture drifted: no package %s", path)
+		return ""
+	}
+
+	res := collectFixture(t, "mixedclass", Options{Patterns: []string{"./cmd/app"}})
+	if m := moduleOf(res, "example.com/app/lib"); m != "example.com/app" {
+		t.Fatalf("fixture drifted: package example.com/app/lib is in %s, want example.com/app", m)
+	}
+	if m := moduleOf(res, "example.com/app/lib/sub"); m != "example.com/app/lib" {
+		t.Fatalf("fixture drifted: package example.com/app/lib/sub is in %s, want example.com/app/lib", m)
+	}
+	e := whoErr(t, res, "example.com/app/lib", "")
+	if e.Reason != reach.SubjectAmbiguous || !e.BothReadings ||
+		e.PackageClass != model.FirstParty || e.ModuleClass != model.External {
+		t.Errorf("who example.com/app/lib: %+v, want ambiguous with a first-party package "+
+			"reading and an external module reading", e)
+	}
+	o := whoOf(t, res, "example.com/app/lib", model.SubjectModule)
+	assertSet(t, "owners of module example.com/app/lib", ownerRoots(o), []string{"corp.example/a"})
+	if e := whoErr(t, res, "example.com/app/lib", model.SubjectPackage); e.Reason != reach.SubjectNotExternal ||
+		e.Class != model.FirstParty {
+		t.Errorf("who --package example.com/app/lib: %+v, want the first-party refusal", e)
+	}
+
+	res = collectFixture(t, "mixedlocal", Options{Patterns: []string{"./cmd/app"}})
+	if m := moduleOf(res, "example.com/ml/tools"); m != "example.com/ml" {
+		t.Fatalf("fixture drifted: package example.com/ml/tools is in %s, want example.com/ml", m)
+	}
+	if m := moduleOf(res, "example.com/ml/tools/sub"); m != "example.com/ml/tools" {
+		t.Fatalf("fixture drifted: package example.com/ml/tools/sub is in %s, want example.com/ml/tools", m)
+	}
+	e = whoErr(t, res, "example.com/ml/tools", "")
+	if e.Reason != reach.SubjectNotExternal || !e.BothReadings ||
+		e.PackageClass != model.FirstParty || e.ModuleClass != model.Local {
+		t.Errorf("who example.com/ml/tools: %+v, want the refusal naming a first-party package "+
+			"reading and a `local` module reading", e)
+	}
+}
+
 // TestWhoNamedKindMustMatch: --package names a package and nothing else, and
 // saying which other kind DOES match is what lets the user recover.
 func TestWhoNamedKindMustMatch(t *testing.T) {

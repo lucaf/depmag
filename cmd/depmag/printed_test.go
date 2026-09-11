@@ -49,6 +49,8 @@ var printedTargets = []struct{ dir, pattern string }{
 	{"localdownstream/app", "./cmd/app"},
 	{"localthrough/app", "./cmd/app"},
 	{"matchednotreachable", "./cmd/app"},
+	{"mixedclass", "./cmd/app"},
+	{"mixedlocal", "./cmd/app"},
 	{"mixedreading/app", "./cmd/app"},
 	{"outsider", "."},
 	{"ownerless/app", "./cmd/app"},
@@ -102,9 +104,12 @@ var printContexts = []printContext{
 		flags: buildctx.Flags{GOOS: "linux", GOARCH: "amd64"}, only: []string{"contextroots", "edgeremoval"}},
 }
 
-// TestEveryPrintedCommandRunsAsPromised is the guarantee behind report's
-// command helper: every depmag command the tool prints, anywhere, answers when
-// run as printed, and carries the context of the result it was printed in.
+// TestEveryPrintedCommandRunsAsPromised checks the depmag commands the tool
+// prints on the paths it drives, below: each is a declared command, carries
+// the flags of the context it was printed in, sits in a text that carries the
+// caveat, and exits 0 when run from the same directory and environment. A
+// printed command is a hint, not a contract; this test does not establish
+// that every command answers in every context or on every path.
 //
 // It does not know where commands are printed. It drives the screens and
 // diagnostics over the fixture matrix and every reachable subject, collects
@@ -214,6 +219,60 @@ func TestEveryPrintedCommandRunsAsPromised(t *testing.T) {
 			t.Errorf("no printed command answered in context %s; the test measured nothing there", pc.name)
 		}
 	}
+}
+
+// TestWhoMixedClassNamesThroughRun: on mixedclass the name's package reading
+// is first-party and its module reading external, so `who` reports the
+// ambiguity, names both readings with their classes, and prints one command,
+// for the module, which answers when run. On mixedlocal neither reading is
+// external and the classes differ: the refusal names both, and no command is
+// printed.
+func TestWhoMixedClassNamesThroughRun(t *testing.T) {
+	t.Run("mixedclass", func(t *testing.T) {
+		t.Chdir(fixtureDir(t, "mixedclass"))
+		var out, errb bytes.Buffer
+		if got := run([]string{"who", "./cmd/app", "example.com/app/lib"}, &out, &errb); got != exitError {
+			t.Fatalf("exit %d, want %d:\n%s", got, exitError, out.String())
+		}
+		flat := strings.Join(strings.Fields(errb.String()), " ")
+		for _, want := range []string{
+			"so the subject is ambiguous, and only one reading is third-party code.",
+			"As a package, in a module classified `first-party`.",
+			"As a module, classified `external`.",
+			"`who` refuses the package reading, first-party: direct-root ownership is defined only for third-party code.",
+			report.CommandCaveat,
+		} {
+			if !strings.Contains(flat, want) {
+				t.Errorf("missing %q:\n%s", want, errb.String())
+			}
+		}
+		cmds := printedCommands(errb.String())
+		if len(cmds) != 1 || !slices.Contains(strings.Fields(cmds[0]), "--module") {
+			t.Fatalf("printed %q, want exactly one command, for the module reading", cmds)
+		}
+		out.Reset()
+		errb.Reset()
+		if got := run(strings.Fields(cmds[0]), &out, &errb); got != exitOK {
+			t.Errorf("the printed `depmag %s` exits %d:\n%s", cmds[0], got, errb.String())
+		}
+	})
+	t.Run("mixedlocal", func(t *testing.T) {
+		t.Chdir(fixtureDir(t, "mixedlocal"))
+		var out, errb bytes.Buffer
+		if got := run([]string{"who", "./cmd/app", "example.com/ml/tools"}, &out, &errb); got != exitError {
+			t.Fatalf("exit %d, want %d:\n%s", got, exitError, out.String())
+		}
+		flat := strings.Join(strings.Fields(errb.String()), " ")
+		want := "example.com/ml/tools is reachable from ./cmd/app: it is both a package of this " +
+			"target's graph, in a module classified `first-party`, and a module of this target's " +
+			"graph, classified `local`."
+		if !strings.Contains(flat, want) {
+			t.Errorf("missing %q:\n%s", want, errb.String())
+		}
+		if cmds := printedCommands(errb.String()); len(cmds) != 0 {
+			t.Errorf("the refusal suggests commands %q", cmds)
+		}
+	})
 }
 
 // TestCaveatIsNotACommand: the caveat printed beside every suggested command
