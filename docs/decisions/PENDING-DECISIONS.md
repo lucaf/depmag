@@ -129,9 +129,11 @@ answer which of your packages import your own code.
 
 This departs from §6.4 rule 3's literal order, by the owner's rulings on
 review of `043837c` and `2029d37`: the subject's class is checked before
-ambiguity is reported. A name whose readings are all non-external is refused
-directly; a name whose readings differ in class is reported as ambiguous,
-with a command printed only for the reading that can answer.
+ambiguity is reported. A name with no external reading is refused directly,
+naming its class, and naming each reading's class when they differ. A name
+with exactly one external reading is reported as ambiguous, with a command
+printed only for that reading. A name with both readings external is
+reported as ambiguous in §6.4's ordinary form, with a command for each.
 
 **Not yet in the specification.** §6.4 could gain a sentence stating this
 outcome. The owner directed that this record not edit the specification, so

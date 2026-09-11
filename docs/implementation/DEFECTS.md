@@ -768,37 +768,46 @@ cannot name a check for is stated as an inference, not as a measurement."
 that drops the rule fails `make check` by name rather than drifting silently.
 Applied in 47c42bc and 0ef5a78.
 
-**A fourth mechanism, which that rule does not reach.** The rule catches a
-claim stated as measured with no check named. It does not catch a claim that
-something is absent or cannot happen with no check or proof given: such a
-sentence names no measurement, so it never presents as one. On
-`candidate/who-reverse-ownership` there were three, each false, and the owner
-counts two repair rounds spent on them. (1) "No fixture reaches a
-standard-library package", in a `internal/report/who_test.go` comment and the
-author's report, at `65aa057`; refuted by both reviewers of `65aa057` (`cgo`
-and `twotargets` reach standard-library packages, as do `dupimport` and
-`testseeds` under `--tests=include`). (2) "No fixture has a package whose path
-differs from its module's while that module is a direct root", in the author's
-report at `65aa057`; found false, through `vendorplain`'s
-`corp.example/auth/jwt`, by the author's own check in the round that produced
-`f1cbe0e`, run only after the coordinator directed that such claims be
-verified - no reviewer caught it. (3) "Mixed-class ambiguity cannot occur", in
-an `internal/reach/who.go` comment and the author's report, at `2029d37`,
-resting on a false account of how the Go command assigns a package to a
-module; refuted by the semantic reviewer of `2029d37` with a build in which
-package `example.com/app/lib` is first-party and module `example.com/app/lib`
-external, now committed as `internal/collect/testdata/mixedclass`. The third
-was also the stated ground for leaving a branch unwritten, so the claim and
-the missing code were one defect. Whether the rule should extend to negative
-claims is governance work for the owner; this paragraph records the gap and
-does not change the role contracts.
-
 The other two remain open, and so does this entry. The rule is a writing
 standard, not a mechanism: an agent can still name a check it did not run, which
 is instance 1's failure exactly. What it removes is the case where no check is
 named at all, so a reader cannot tell measurement from inference. The one thing
 instance 3 settles is unchanged: "state the figure more carefully" has already
 been tried, five times, in the document that recommends against stating it.
+
+**A fourth mechanism, which that rule does not reach.** The rule catches a
+claim stated as measured with no check named. It does not catch a claim that
+something is absent or cannot happen with no check or proof given: such a
+sentence names no measurement, so it never presents as one. On
+`candidate/who-reverse-ownership` there were three, each false, and the owner
+counts two repair rounds spent on them. (1) "No fixture reaches a
+standard-library package from its target ...", in a comment in
+`internal/report/who_test.go` at `65aa057`, and in the author's report there;
+refuted by both reviewers of `65aa057` (`cgo` and `twotargets` reach
+standard-library packages, as do `dupimport` and `testseeds` under
+`--tests=include`). (2) "no fixture has a package whose path differs from its
+module's while that module is a root", in the author's report at `65aa057`
+and never in the repository; found false, through `vendorplain`'s
+`corp.example/auth/jwt`, by the author's own check in the round that produced
+`f1cbe0e`, run only after the coordinator directed that such claims be
+verified - no reviewer caught it. (3) A comment in `internal/reach/who.go` at
+`2029d37` gave a false account of why mixed classes would not arise - "a
+package belongs to the module with the longest path prefixing its own, so
+when module P is in the build, package P belongs to module P" - and a false
+reason for writing no separate mixed-class branch: the rule was "Stated over
+every reading, so it holds whatever class each has", which the author's report
+there put as "the rule is stated over every reading, so it needs none". Built
+from `2029d37` and run on a copy of `mixedclass`, `who ./cmd/app
+example.com/app/lib` printed a `--package` command that exits 2 with the O4
+refusal. The semantic reviewer of `2029d37` found this with the build now
+committed as `internal/collect/testdata/mixedclass`. As first committed at
+`795ec79`, this paragraph showed a coordinator's paraphrase, "Mixed-class
+ambiguity cannot occur", as a quotation, and ran the false account and the
+false reason together; both are corrected here - a paraphrase shown as a
+quotation, in the entry about claims made without a check, was the entry
+committing its own defect. Whether the rule should extend to negative claims
+is governance work for the owner; this paragraph records the gap and does not
+change the role contracts.
 
 ### D12 — Concurrent reviewers share the author's candidate worktree, so the candidate's own `make check` is not a quiet-tree measurement
 
