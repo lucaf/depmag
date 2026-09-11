@@ -13,13 +13,14 @@ import (
 // who_test.go pins the same function on constructed graphs, including inputs
 // no Go build produces.
 //
-// Every expected value below was derived by hand from the fixture's own import
-// graph (its .go files and vendor/modules.txt) and the definitions in §3.4,
-// §4.8 and §6.4, not read off the code under test, and is therefore not called
-// measured here. The values were also compared with `depmag who` output; that
-// comparison runs the code under test, so it shows agreement, not
-// correctness. The review of c6c04ff reports re-deriving every value
-// independently, from §11.2-§11.4 and ADR-0004's F1 and Alternative B graphs.
+// Every expected value below was derived by hand, from the fixture's own
+// import graph (its .go files and vendor/modules.txt) and the specification's
+// definitions: R_X (§3.4), owners(p) and completeness (§4.8, §8.2), subject
+// resolution and the shortest path (§6.4), and the ownership classes (§4.3).
+// They come from those definitions, not from any one section's worked
+// example. They were not read off the code under test and are not called
+// measured. They were also compared with `depmag who` output; that comparison
+// runs the code under test, so it shows agreement, not correctness.
 
 func whoOf(t *testing.T, res *Result, subject, kind string) model.OwnershipResult {
 	t.Helper()

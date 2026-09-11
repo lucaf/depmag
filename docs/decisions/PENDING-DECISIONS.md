@@ -2,7 +2,7 @@
 
 **Review input only — NOT normative.** `spec/depmag_spec.md` is the normative
 specification. An item listed here is not implementable until it has been
-resolved and written into the spec.
+resolved and written into the spec, except O4, which the owner resolved without a spec edit.
 
 **Status:** P1–P8, O1, O3 and ADR-0003 are resolved and normative. O4 is
 resolved by the owner and not yet written into the specification. Two items
@@ -30,7 +30,7 @@ how, not merely that it vanished.
 ## Resolved
 
 The following were raised by earlier spec reviews and are now settled in the
-normative specification. They are recorded here so they are not re-opened.
+normative specification, except O4, settled by the owner and not yet in it. They are recorded here so they are not re-opened.
 
 | ID | Concern | Resolution | Spec |
 |---|---|---|---|
@@ -136,8 +136,8 @@ until that sentence is written.
 
 ## Open
 
-The item below is unresolved, and is recorded so a reader is not left
-concluding it is settled. A resolution is written into
+The items below are unresolved, and are recorded so a reader is not left
+concluding they are settled. A resolution is written into
 `spec/depmag_spec.md` (see *Maintenance*).
 
 ### O2 — Pilot and corpus repository selection — *partially resolved*

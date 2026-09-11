@@ -490,6 +490,78 @@ func TestSubcommandsRenderThroughRun(t *testing.T) {
 	}
 }
 
+// TestImpactPackageOfARootRedirectsToImpact: a package whose module IS a direct
+// root is answered by `impact` on that module, so the redirect names that
+// command and not `who` - whose direct-root note would send the user straight
+// back. vendorplain's corp.example/auth/jwt is such a package: its path is not
+// its module's, and corp.example/auth is a direct root of ./cmd/v. The printed
+// command is run and must answer.
+func TestImpactPackageOfARootRedirectsToImpact(t *testing.T) {
+	t.Chdir(fixtureDir(t, "vendorplain"))
+	var out, errb bytes.Buffer
+	if got := run([]string{"impact", "./cmd/v", "corp.example/auth/jwt"}, &out, &errb); got != exitError {
+		t.Fatalf("impact exit %d, want %d: a package is not a direct root", got, exitError)
+	}
+	flat := strings.Join(strings.Fields(errb.String()), " ")
+	for _, want := range []string{
+		"A direct root is a module. This package belongs to corp.example/auth, which is a direct root of ./cmd/v.",
+		"Use: depmag impact ./cmd/v corp.example/auth",
+	} {
+		if !strings.Contains(flat, want) {
+			t.Errorf("redirect missing %q:\n%s", want, errb.String())
+		}
+	}
+	if strings.Contains(errb.String(), "depmag who") {
+		t.Errorf("a package of a direct root is sent to `who`, which sends it back:\n%s", errb.String())
+	}
+	var hint []string
+	for _, l := range strings.Split(errb.String(), "\n") {
+		if f := strings.Fields(l); len(f) > 2 && f[0] == "depmag" && f[1] == "impact" {
+			hint = f[1:]
+		}
+	}
+	if hint == nil {
+		t.Fatalf("no `depmag impact` command printed:\n%s", errb.String())
+	}
+	out.Reset()
+	errb.Reset()
+	if got := run(hint, &out, &errb); got != exitOK {
+		t.Errorf("the printed `depmag %s` exits %d:\n%s", strings.Join(hint, " "), got, errb.String())
+	}
+}
+
+// TestWhoRefusesAStandardLibrarySubjectEndToEnd is the owner's refusal (O4) on
+// a real standard-library subject, through run(): dupimport's cmd/app has a
+// test file importing `testing`, so under --tests=include the target reaches it.
+// Before this test the standard-library wording was only ever rendered from a
+// constructed SubjectError, so a resolver that misclassified a moduleless
+// package was caught by internal/reach's unit test alone.
+func TestWhoRefusesAStandardLibrarySubjectEndToEnd(t *testing.T) {
+	t.Chdir(fixtureDir(t, "dupimport"))
+	var out, errb bytes.Buffer
+	if got := run([]string{"who", "--tests", "include", "./cmd/app", "testing"}, &out, &errb); got != exitError {
+		t.Fatalf("exit %d, want %d\nstdout: %s\nstderr: %s", got, exitError, out.String(), errb.String())
+	}
+	flat := strings.Join(strings.Fields(errb.String()), " ")
+	for _, want := range []string{
+		"testing is reachable from ./cmd/app: it is a standard-library package, which belongs to no module.",
+		"`who` answers which direct roots keep third-party code reachable",
+		"DepMag does not answer which of your packages import your own code, a `local` module or the standard library.",
+	} {
+		if !strings.Contains(flat, want) {
+			t.Errorf("refusal missing %q:\n%s", want, errb.String())
+		}
+	}
+	for _, wrong := range []string{"no package or module named", "internal invariant", "classified"} {
+		if strings.Contains(flat, wrong) {
+			t.Errorf("a standard-library subject's refusal says %q:\n%s", wrong, errb.String())
+		}
+	}
+	if out.Len() != 0 {
+		t.Errorf("a refused subject must print no result:\n%s", out.String())
+	}
+}
+
 // TestImpactHintRunsAsPrinted: the `who` command impact's redirect prints must
 // answer when run. The flagless hint exited 2 on edgeremoval's corp.example/c,
 // because that name is both a module and a package and `who` refuses it as

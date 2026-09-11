@@ -111,8 +111,10 @@ func TestWhoScreensTakeTheSpecsShapes(t *testing.T) {
 // code. It must never read as "not found".
 //
 // localboundary supplies a `local` module, a first-party module and a
-// first-party package. No fixture reaches a standard-library package from its
-// target, so that refusal is rendered from a constructed SubjectError.
+// first-party package. The standard-library wording is also rendered here from
+// a constructed SubjectError, as a unit check of the renderer alone; the real
+// path is cmd/depmag's TestWhoRefusesAStandardLibrarySubjectEndToEnd, on
+// dupimport under --tests=include, whose target reaches `testing`.
 func TestWhoRefusalSaysWhatTheSubjectIs(t *testing.T) {
 	res := collectTarget(t, "localboundary/app", []string{"./cmd/app"})
 	for _, c := range []struct{ subject, kind, what string }{
@@ -165,22 +167,38 @@ func checkRefusal(t *testing.T, subject, msg, first string) {
 // packages import it. A subject that is not a root gets no such note.
 func TestWhoNamesImpactForADirectRootSubject(t *testing.T) {
 	for _, c := range []struct {
-		subject, kind string
-		note          bool
+		dir, target, subject, kind string
+		mod, first                 string // both "" when no note is expected
 	}{
-		{"corp.example/a", model.SubjectModule, true},
-		{"corp.example/a", model.SubjectPackage, true},
-		{"corp.example/y", "", false},
-		{"corp.example/y/p1", "", false},
+		{"sharedmodule", "./cmd/app", "corp.example/a", model.SubjectModule, "corp.example/a",
+			"corp.example/a is itself a direct root of ./cmd/app."},
+		{"sharedmodule", "./cmd/app", "corp.example/a", model.SubjectPackage, "corp.example/a",
+			"This package's module, corp.example/a, is itself a direct root of ./cmd/app."},
+		// The package's path differs from its module's, so only here does the
+		// package-to-module lookup decide which module the note names; on the
+		// two cases above the subject string would give the same answer.
+		// vendorplain's cmd/v imports corp.example/auth/jwt, a package of the
+		// direct root corp.example/auth.
+		{"vendorplain", "./cmd/v", "corp.example/auth/jwt", "", "corp.example/auth",
+			"This package's module, corp.example/auth, is itself a direct root of ./cmd/v."},
+		{"sharedmodule", "./cmd/app", "corp.example/y", "", "", ""},
+		{"sharedmodule", "./cmd/app", "corp.example/y/p1", "", "", ""},
 	} {
-		out := flatten(whoOut(t, "sharedmodule", c.subject, c.kind, "./cmd/app"))
-		has := strings.Contains(out, "depmag impact ./cmd/app corp.example/a and read its Direct import edges block.")
-		if has != c.note {
-			t.Errorf("who --%s %s: direct-root note shown = %v, want %v:\n%s",
-				c.kind, c.subject, has, c.note, out)
+		out := flatten(whoOut(t, c.dir, c.subject, c.kind, c.target))
+		if c.mod == "" {
+			if strings.Contains(out, "depmag impact") || strings.Contains(out, "Direct root ") {
+				t.Errorf("who %s names impact for a subject that is not a direct root:\n%s", c.subject, out)
+			}
+			continue
 		}
-		if !c.note && strings.Contains(out, "depmag impact") {
-			t.Errorf("who %s names impact for a subject that is not a direct root:\n%s", c.subject, out)
+		for _, want := range []string{
+			"Direct root " + c.first,
+			"depmag impact " + c.target + " " + c.mod +
+				" Its Direct import edges block lists up to ten of those imports and says how many more there are.",
+		} {
+			if !strings.Contains(out, want) {
+				t.Errorf("who --%s %s in %s: missing %q:\n%s", c.kind, c.subject, c.dir, want, out)
+			}
 		}
 	}
 }

@@ -223,8 +223,8 @@ func notExternalWhat(e *reach.SubjectError) string {
 
 // directRootNote answers the question a direct-root subject raises and `who`
 // does not: which of the target's own packages import it. Those are the tails
-// of its entry edges, which `impact` lists in its Direct import edges block, so
-// this names that command rather than printing the edges a second time.
+// of its entry edges, which `impact` lists, up to ten, in its Direct import
+// edges block, so this names that command rather than printing them again.
 func directRootNote(w io.Writer, r *collect.Result, o model.OwnershipResult) {
 	m := model.ModuleID(o.Subject)
 	if o.SubjectKind == model.SubjectPackage {
@@ -249,7 +249,11 @@ func directRootNote(w io.Writer, r *collect.Result, o model.OwnershipResult) {
 	fmt.Fprintln(w, "  To see which packages of the first-party code your target reaches on its own")
 	fmt.Fprintln(w, "  import it directly, run")
 	fmt.Fprintf(w, "\n    depmag impact %s %s\n\n", target, m)
-	fmt.Fprintln(w, "  and read its Direct import edges block.")
+	// "Up to ten": impact's block prints ten edges and counts the rest, so a
+	// real repository's screen stays readable (MILESTONE-0009). The sentence
+	// says so rather than the cap being lifted to make a longer promise true.
+	fmt.Fprintln(w, "  Its Direct import edges block lists up to ten of those imports and says how")
+	fmt.Fprintln(w, "  many more there are.")
 }
 
 func joinIDs(ids []model.ModuleID) string {

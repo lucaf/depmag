@@ -364,18 +364,25 @@ func notADirectRoot(r *collect.Result, subject string) error {
 		// A package can be imported directly by F0 and still not be a direct
 		// root, because roots are modules; so the sentence here is about the
 		// package's module, which is true whether or not F0 imports it.
+		//
+		// When that module IS a direct root, impact is the command that
+		// answers, so the redirect names impact on the module rather than
+		// sending the user to `who`, whose answer would send them back here.
 		mod := moduleOf[model.PackageID(subject)]
-		isRoot := "is not"
 		for _, d := range r.DirectRoots() {
 			if d.Module == mod {
-				isRoot = "is"
+				return &SubjectError{fmt.Sprintf(
+					"%s is a reachable package, not a direct root, and impact accepts direct roots only.\n"+
+						"A direct root is a module. This package belongs to %s, which is a direct\n"+
+						"root of %s.\n\nUse:\n  depmag impact %s %s",
+					subject, mod, target, target, mod)}
 			}
 		}
 		return &SubjectError{fmt.Sprintf(
 			"%s is a reachable package, not a direct root, and impact accepts direct roots only.\n"+
-				"A direct root is a module. This package belongs to %s, which %s a direct\n"+
+				"A direct root is a module. This package belongs to %s, which is not a direct\n"+
 				"root of %s.\n\nUse:\n  %s",
-			subject, mod, isRoot, target, whoHint(r, target, subject, model.SubjectPackage))}
+			subject, mod, target, whoHint(r, target, subject, model.SubjectPackage))}
 	default:
 		id := r.TargetIdentity()
 		msg := fmt.Sprintf(
