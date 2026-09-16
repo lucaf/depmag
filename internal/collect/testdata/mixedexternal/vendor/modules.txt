@@ -2,5 +2,3 @@
 # corp.example/e v1.0.0
 ## explicit; go 1.24
 corp.example/e/tools
-# corp.example/e/tools v0.0.0
-## explicit; go 1.24

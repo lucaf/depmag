@@ -209,8 +209,10 @@ func TestWhoAmbiguousNonExternalNameIsAnsweredDirectly(t *testing.T) {
 	}
 }
 
-// TestWhoReadingsOfDifferentClasses pins the only evidence in this repository
-// that a name's two readings can differ in class, and what `who` does then.
+// TestWhoReadingsOfDifferentClasses pins two cases in which a name's two
+// readings differ in class, and what `who` does then. A third,
+// testdata/mixedexternal (external package, `local` module), is tested
+// through run() in cmd/depmag's TestWhoMixedClassNamesThroughRun.
 //
 //	mixedclass  package example.com/app/lib is first-party (the main
 //	            module's lib/); module example.com/app/lib is external. Both

@@ -281,6 +281,9 @@ func TestWhoMixedClassNamesThroughRun(t *testing.T) {
 		if got := run(strings.Fields(cmds[0]), &out, &errb); got != exitOK {
 			t.Errorf("the printed `depmag %s` exits %d:\n%s", cmds[0], got, errb.String())
 		}
+		if errb.Len() != 0 {
+			t.Errorf("the printed `depmag %s` writes to stderr:\n%s", cmds[0], errb.String())
+		}
 		if !strings.Contains(out.String(), "sole owner: corp.example/e") {
 			t.Errorf("the package reading's answer does not name its owner:\n%s", out.String())
 		}

@@ -287,8 +287,9 @@ func resolveSubject(
 			// nested module's directory is excluded from its parent, so
 			// package P can belong to module Q while a module P with no
 			// package at its own root is also in the build: testdata/mixedclass
-			// (first-party package, external module) and testdata/mixedlocal
-			// (first-party package, `local` module).
+			// (first-party package, external module), testdata/mixedlocal
+			// (first-party package, `local` module) and testdata/mixedexternal
+			// (external package, `local` module).
 			//
 			// The class is checked before ambiguity is reported, a departure
 			// from §6.4 rule 3's literal order that the owner ruled on (O4 in

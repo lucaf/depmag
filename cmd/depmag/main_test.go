@@ -610,10 +610,19 @@ func TestWhoAnswersANonExternalSubjectARootPathReaches(t *testing.T) {
 		t.Fatalf("fixture drifted: no root path through example.com/ld/tools:\n%s", out.String())
 	}
 
-	for _, args := range [][]string{
-		{"--module", "./cmd/app", "example.com/ld/tools"},
-		{"--package", "./cmd/app", "example.com/ld/tools"},
+	const (
+		asModule  = "Yes, example.com/ld/tools is reachable from ./cmd/app: it is a module of this target's graph, classified `local`."
+		asPackage = "Yes, example.com/ld/tools is reachable from ./cmd/app: it is a package of this target's graph, in a module classified `local`."
+	)
+	for _, c := range []struct {
+		args              []string
+		subjectLine       string
+		want, notThisForm string
+	}{
+		{[]string{"--module", "./cmd/app", "example.com/ld/tools"}, "\nSubject\n  module example.com/ld/tools\n", asModule, asPackage},
+		{[]string{"--package", "./cmd/app", "example.com/ld/tools"}, "\nSubject\n  package example.com/ld/tools\n", asPackage, asModule},
 	} {
+		args := c.args
 		out.Reset()
 		errb.Reset()
 		if got := run(append([]string{"who"}, args...), &out, &errb); got != exitOK {
@@ -624,15 +633,26 @@ func TestWhoAnswersANonExternalSubjectARootPathReaches(t *testing.T) {
 		}
 		flat := strings.Join(strings.Fields(out.String()), " ")
 		for _, want := range []string{
-			"Yes, example.com/ld/tools is reachable from ./cmd/app:",
-			"classified `local`.",
+			c.want,
 			"This subject is not third-party code, so that question is not about it.",
+			"Direct-root ownership is defined only for third-party code",
 		} {
 			if !strings.Contains(flat, want) {
 				t.Errorf("who %v: answer missing %q:\n%s", args, want, out.String())
 			}
 		}
 		raw := out.String()
+		if !strings.Contains(raw, c.subjectLine) {
+			t.Errorf("who %v: the Subject block does not read %q:\n%s", args, c.subjectLine, raw)
+		}
+		if strings.Contains(flat, c.notThisForm) {
+			t.Errorf("who %v: the answer uses the other kind's form %q:\n%s", args, c.notThisForm, raw)
+		}
+		// The root whose path reaches the subject is named nowhere: it is not
+		// listed as an owner, and no path through it is shown.
+		if strings.Contains(raw, "corp.example/x") {
+			t.Errorf("who %v: the answer names the root corp.example/x:\n%s", args, raw)
+		}
 		for _, wrong := range []string{"Direct-root owners\n", "Removal condition\n", "Ownership\n", "Reachable packages"} {
 			if strings.Contains(raw, wrong) {
 				t.Errorf("who %v: a non-external subject's answer prints %q:\n%s", args, wrong, raw)
