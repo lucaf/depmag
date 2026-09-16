@@ -112,21 +112,23 @@ fully removed. §13.1 step 9's implementation is right.
 refusal the owner first ruled.** Not yet in the specification. O4 closes when
 the owner applies five edits drafted in `docs/implementation/DEFECTS.md` D6,
 together: E6 and E7 in §6.4, E8 in §16 (principle 16), E9 in §4.8 and E10 in
-§11. Not when the candidate implementing it lands. None of E7-E10 is optional:
+§11. Not when the candidate implementing it lands. None of E7–E10 is optional:
 E6's answer for a non-external subject states no removal condition and
 resolves an all-non-external name directly, and without the other four,
-§6.4 line 1568, principle 16, §4.8 lines 1255-1256 and §11's rows at 2328 and
+§6.4 line 1568, principle 16, §4.8 lines 1255–1256 and §11's rows at 2328 and
 2365 would each still say otherwise. D6 records the drafts, the reasons and the
 measured output.
 
 *Governance, a decision for application time.* Both earlier in-place rewrites
 of a §16 principle came through an Accepted ADR: ADR-0002 rewrote principle 10
 (`877a414`) and ADR-0003 principle 8 (`5b6d4b6`). E8 would instead land from
-this pending decision and a draft in D6. When applying E6-E10 the owner
+this pending decision and a draft in D6. When applying E6–E10 the owner
 decides whether to promote O4 to an ADR first or to apply the drafts
 directly; the drafts are the same either way, and no ADR is drafted here. The
 same decision settles where any future §11 rows for this behaviour are
-recorded.
+recorded, starting with the row D6 drafts beside E10 for a non-external
+subject on a direct root's path: into the ADR if O4 is promoted, otherwise
+applied with E10.
 
 *The first ruling, now reversed.* On review of `c6c04ff`
 (`candidate/who-reverse-ownership`) the owner kept the candidate's refusal
@@ -169,10 +171,10 @@ no longer drafts a form. A first draft had the result carry "the subject, its
 kind and its class"; the owner deleted it, because no such field can be
 defined as written. A standard-library package has no class, since §8 allows
 exactly three values (`spec/depmag_spec.md:1671`); a name read both as a
-package and as a module has two classes and two kinds; and for a module the
-class would duplicate `Module.Ownership` (`:1682`), against §8.1's "One source
-of truth per fact" (`:1940`) and principle 24 (`:2839`). The no-number
-constraint does not lapse with the form: E6 says the answer reports no
+package and as a module has two classes and two kinds when its readings
+differ in class; and for a module the class would duplicate
+`Module.Ownership` (`:1682`), against §8.1's "One source of truth per fact"
+(`:1940`) and principle 24 (`:2839`). The no-number constraint does not lapse with the form: E6 says the answer reports no
 owners, no package count and no removal condition, and no zero or empty list
 in their place, and §8.3 requires JSON to expose the same semantic objects
 the text reporter consumes (`:2001`). Whatever form step 16 chooses carries no
