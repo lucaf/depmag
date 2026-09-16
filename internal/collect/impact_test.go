@@ -400,6 +400,7 @@ var impactTargets = []impactTarget{
 	{"localthrough/app", []string{"./cmd/app"}},
 	{"matchednotreachable", []string{"./cmd/app"}},
 	{"mixedclass", []string{"./cmd/app"}},
+	{"mixedexternal/app", []string{"./cmd/app"}},
 	{"mixedlocal", []string{"./cmd/app"}},
 	{"mixchain", []string{"./..."}},
 	{"mixchainboth", []string{"./..."}},

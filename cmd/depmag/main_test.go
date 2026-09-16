@@ -590,6 +590,60 @@ func TestWhoAnswersANonExternalSubjectEndToEnd(t *testing.T) {
 	}
 }
 
+// TestWhoAnswersANonExternalSubjectARootPathReaches: a non-external subject
+// can lie on a direct root's path. On localdownstream the root corp.example/x
+// imports the `local` module example.com/ld/tools, which imports
+// corp.example/e, so §3.4's walk from x's entry edge passes through tools. The
+// subject is still in no R_X, which holds external packages only, so `who`
+// answers it as not third-party code, exit 0, with no owner, count or removal
+// condition. The precondition is read off `who`'s own path for
+// corp.example/e, so the test fails if the fixture stops putting tools on a
+// root's path.
+func TestWhoAnswersANonExternalSubjectARootPathReaches(t *testing.T) {
+	t.Chdir(fixtureDir(t, "localdownstream/app"))
+	var out, errb bytes.Buffer
+	if got := run([]string{"who", "--package", "./cmd/app", "corp.example/e"}, &out, &errb); got != exitOK {
+		t.Fatalf("precondition: who corp.example/e exits %d:\n%s", got, errb.String())
+	}
+	if !strings.Contains(strings.Join(strings.Fields(out.String()), " "),
+		"corp.example/x -> example.com/ld/tools -> corp.example/e") {
+		t.Fatalf("fixture drifted: no root path through example.com/ld/tools:\n%s", out.String())
+	}
+
+	for _, args := range [][]string{
+		{"--module", "./cmd/app", "example.com/ld/tools"},
+		{"--package", "./cmd/app", "example.com/ld/tools"},
+	} {
+		out.Reset()
+		errb.Reset()
+		if got := run(append([]string{"who"}, args...), &out, &errb); got != exitOK {
+			t.Fatalf("who %v: exit %d, want %d\nstdout: %s\nstderr: %s", args, got, exitOK, out.String(), errb.String())
+		}
+		if errb.Len() != 0 {
+			t.Errorf("who %v writes to stderr:\n%s", args, errb.String())
+		}
+		flat := strings.Join(strings.Fields(out.String()), " ")
+		for _, want := range []string{
+			"Yes, example.com/ld/tools is reachable from ./cmd/app:",
+			"classified `local`.",
+			"This subject is not third-party code, so that question is not about it.",
+		} {
+			if !strings.Contains(flat, want) {
+				t.Errorf("who %v: answer missing %q:\n%s", args, want, out.String())
+			}
+		}
+		raw := out.String()
+		for _, wrong := range []string{"Direct-root owners\n", "Removal condition\n", "Ownership\n", "Reachable packages"} {
+			if strings.Contains(raw, wrong) {
+				t.Errorf("who %v: a non-external subject's answer prints %q:\n%s", args, wrong, raw)
+			}
+		}
+		if lines := numberedLines(raw, "example.com/ld/tools"); len(lines) > 0 {
+			t.Errorf("who %v: the answer prints a number on %q:\n%s", args, lines, raw)
+		}
+	}
+}
+
 // TestWhoAnswersANonExternalSubjectUnderTestsOnlyAndAssertions is the same
 // rule through run() in the two contexts that add figures to the other
 // screens: --tests=only, and a configuration whose assertion applied.

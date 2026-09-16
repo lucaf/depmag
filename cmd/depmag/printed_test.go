@@ -50,6 +50,7 @@ var printedTargets = []struct{ dir, pattern string }{
 	{"localthrough/app", "./cmd/app"},
 	{"matchednotreachable", "./cmd/app"},
 	{"mixedclass", "./cmd/app"},
+	{"mixedexternal/app", "./cmd/app"},
 	{"mixedlocal", "./cmd/app"},
 	{"mixchain", "./..."},
 	{"mixchainboth", "./..."},
@@ -243,8 +244,47 @@ func TestEveryPrintedCommandRunsAsPromised(t *testing.T) {
 // ambiguity, names both readings with their classes, and prints one command,
 // for the module, which answers when run. On mixedlocal neither reading is
 // external and the classes differ: there is nothing to disambiguate, so `who`
-// answers with exit 0 (O4), names both readings, and prints no command.
+// answers with exit 0 (O4), names both readings, and prints no command. On
+// mixedexternal the classes are mixedclass's swapped: the package reading is
+// external and the module reading `local`, so the one command printed is for
+// the package reading, and it answers when run.
 func TestWhoMixedClassNamesThroughRun(t *testing.T) {
+	t.Run("mixedexternal", func(t *testing.T) {
+		t.Chdir(fixtureDir(t, "mixedexternal/app"))
+		var out, errb bytes.Buffer
+		if got := run([]string{"who", "./cmd/app", "corp.example/e/tools"}, &out, &errb); got != exitError {
+			t.Fatalf("exit %d, want %d:\n%s", got, exitError, out.String())
+		}
+		if out.Len() != 0 {
+			t.Errorf("an ambiguous name printed a result:\n%s", out.String())
+		}
+		flat := strings.Join(strings.Fields(errb.String()), " ")
+		for _, want := range []string{
+			"so the subject is ambiguous, and only one reading is third-party code.",
+			"As a package, in a module classified `external`.",
+			"As a module, classified `local`.",
+			"The module reading is `local`, not third-party code, so the question `who` answers is not about it.",
+			"To ask about the package, run",
+			report.CommandCaveat,
+		} {
+			if !strings.Contains(flat, want) {
+				t.Errorf("missing %q:\n%s", want, errb.String())
+			}
+		}
+		cmds := printedCommands(errb.String())
+		if len(cmds) != 1 || !slices.Contains(strings.Fields(cmds[0]), "--package") ||
+			slices.Contains(strings.Fields(cmds[0]), "--module") {
+			t.Fatalf("printed %q, want exactly one command, for the package reading", cmds)
+		}
+		out.Reset()
+		errb.Reset()
+		if got := run(strings.Fields(cmds[0]), &out, &errb); got != exitOK {
+			t.Errorf("the printed `depmag %s` exits %d:\n%s", cmds[0], got, errb.String())
+		}
+		if !strings.Contains(out.String(), "sole owner: corp.example/e") {
+			t.Errorf("the package reading's answer does not name its owner:\n%s", out.String())
+		}
+	})
 	t.Run("mixedclass", func(t *testing.T) {
 		t.Chdir(fixtureDir(t, "mixedclass"))
 		var out, errb bytes.Buffer
