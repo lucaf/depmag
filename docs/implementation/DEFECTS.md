@@ -1846,6 +1846,68 @@ changes `:235` too.
 decision, a regression test that fails on it, and the fix belong to a
 separate change.
 
+### D18 — `impact` gives no `who` redirect for a reachable module that is not external
+
+§6.3 promises a redirect for every reachable module that is not a direct
+root: *"`impact` accepts direct roots only. For a reachable module that is not
+a direct root:"*, followed by a `Use: depmag who …` block
+(`spec/depmag_spec.md:1485–1492`). The rule does not restrict the module's
+class.
+
+`impact`'s refusal, `notADirectRoot` (`internal/report/impact.go:361–438`),
+redirects to `who` only when the subject is in the reported external modules
+or packages (`reachableMod` and `reachablePkg`, built at `:368–375` from
+`AnalysedExternalModules` and `AnalysedExternalPackages`). Any other subject
+reaches the `default` branch (`:416–436`). Its message (`:418–426`) says the
+subject "is not among the external packages or modules that target reaches"
+and offers no command. A reachable first-party or `local` module is such a
+subject.
+
+**Measured** with a binary built from `d6dd741`, in
+`internal/collect/testdata/localdownstream/app`:
+
+```text
+$ depmag impact ./cmd/app example.com/ld/tools
+depmag: example.com/ld/tools is not a direct root of ./cmd/app.
+It is not among the external packages or modules that target reaches, and
+`impact` accepts direct roots only.
+…
+The collection does carry a module example.com/ld/tools, classified `local`.
+exit 2
+
+$ depmag impact ./cmd/app example.com/ld/app
+depmag: example.com/ld/app is not a direct root of ./cmd/app.
+…
+The collection does carry a module example.com/ld/app, classified `first-party`.
+exit 2
+
+$ depmag impact ./cmd/app corp.example/e
+depmag: corp.example/e is reachable but is not a direct root for ./cmd/app.
+…
+Use:
+  depmag who --goos=darwin --goarch=arm64 --cgo=1 --tests=exclude --module ./cmd/app corp.example/e
+exit 2
+```
+
+The first two are reachable modules that are not direct roots, and neither
+gets §6.3's redirect. The third, an external module, does. Since `8d5506a`,
+`who` answers a reachable non-external subject with exit 0 (O4), so the
+missing redirect would answer if printed.
+
+**Origin, as inference.** `git log -S` dates the message to `28b14e5`
+(2026-09-09). `who` was not built then: that commit's `cmd/depmag/main.go`
+reports `who` through `whoNotBuilt`. `who` shipped at `c6c04ff` (2026-09-11),
+refusing non-external subjects, and O4's reversal at `8d5506a` (2026-09-16)
+did not revisit this branch. That the redirect was scoped to the external
+sets deliberately is not recorded anywhere found. The comment at `:356–360`
+notes that `collect.Result` does not store `Reachable(T, G)`, only its external
+projection, so asserting a non-external module reachable may need an
+analysis-side change and not only a message change.
+
+**Filed, not fixed.** Found on review of `d6dd741`. It does not block D6, O4
+or §13.1 steps 15–17. A test that fails on it and the fix belong to a
+separate change.
+
 ## Fixed
 
 ### D3 — Symlinked analysis roots were compared inconsistently
