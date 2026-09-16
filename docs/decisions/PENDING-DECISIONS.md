@@ -119,9 +119,15 @@ resolves an all-non-external name directly, and without the other four,
 §6.4 line 1568, principle 16, §4.8 lines 1255–1256 and §11's rows at 2328 and
 2365 would each still say otherwise. D6 records the drafts, the reasons and the
 measured output. The further §11 row D6 drafts beside E10, for a non-external
-subject on a direct root's path, does not gate O4: no specification text
-contradicts E6 without it, so O4 can close on E6–E10 alone. The row adds a
-fixture to the matrix and lands where the governance decision below puts it.
+subject on a direct root's path, is part of the change too: §11 states that
+fixture semantics are part of the specification
+(`spec/depmag_spec.md:2313`), and `GOVERNANCE.md:83` has the specification and
+the fixtures move as one coherent semantic change, so a matrix that says
+nothing about a behaviour class §6.4 now mandates is incomplete rather than
+merely untested. O4 closes on E6–E10 and that row together. An earlier
+revision of this entry said the row did not gate O4, on the ground that no
+specification text contradicts E6 without it; that tested the wrong thing,
+since a gap in the matrix is not a contradiction in the prose.
 
 *Governance, a decision for application time.* Both earlier in-place rewrites
 of a §16 principle came through an Accepted ADR: ADR-0002 rewrote principle 10
@@ -356,12 +362,17 @@ reviewer read the current text as an ambiguity.
 *E6 and E7 are worded to survive either reading.* Both drafts, in
 `docs/implementation/DEFECTS.md` D6, distinguish a non-external subject by
 what an `R_X` can contain, not by the domain of `owners(p)`: no `R_X` can
-contain such a subject, so no direct root owns it and there are no roots over
-which to state a removal condition. Each sentence holds whether `owners(p)`
-is undefined there or empty. Earlier drafts said "such a subject has no owner
-set" (E6) and "owner sets are defined over external packages only" (E7);
-both took the first reading and would have decided this question by writing
-it into §6.4. Do not simplify either draft back toward one reading.
+contain such a subject, so there is no root to list and none over whose `R_X`
+a removal condition is stated. Each sentence holds whether `owners(p)` is
+undefined there or empty. Earlier drafts said "such a subject has no owner
+set" (E6) and "owner sets are defined over external packages only" (E7), and
+both took the first reading. A later draft of both said instead that no
+direct root owns such a subject "in §4.8's sense"; that asserts something
+about §4.8's ownership predicate for a subject §4.8 is not about, and it is
+gone as well. The code reviewer of `4ce7016` read E7's commentary, where it
+says such a subject has no owner, as taking the second reading, which is the
+reverse of the side E6's old sentence took: the two drafts leaned opposite
+ways at once. Do not simplify either draft back toward one reading.
 
 *The shipped screen already takes a side.* The non-external `who` answer
 prints "Direct-root ownership is defined only for third-party code, so this
@@ -370,11 +381,19 @@ subject has no owner set, which is not the same as having no owner."
 `localboundary/app` with `who --module ./cmd/app example.com/lb/tools`). That
 is the first reading, in user-visible text. The same reading is in code
 comments at `internal/report/who.go:231–234` and `internal/reach/who.go:50–51`,
-which are not printed. Recorded, not changed.
+which are not printed. Three tests asserted the printed wording, all written
+by this candidate at `8d5506a`: `cmd/depmag/main_test.go`'s non-external
+answer test, `internal/report/who_test.go`'s `checkNotThirdParty` and
+`cmd/depmag/printed_test.go`'s ambiguous-name test. At `6e4dcf1` each asserts
+only the half that does not take a side — "This subject is not third-party
+code, so that question is not about it." — so no test now pins a reading. The
+screen and the comments are recorded, not changed.
 
-Not decided. Deciding it means choosing a reading and saying so in §4.8; E6
-and E7 need no change either way, while the screen text above and those
-comments would need changing if the second reading were chosen.
+Not decided. Deciding it means choosing a reading and saying so in §4.8. E6
+and E7 are worded to need no change either way. What the decision does reach
+is the screen sentence and the comments above, which state the first reading
+and would have to be rewritten if the second were chosen; whether anything
+else follows is part of the decision, not settled here.
 
 ---
 
