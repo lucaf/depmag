@@ -293,6 +293,9 @@ func TestWhoMixedClassNamesThroughRun(t *testing.T) {
 		if cmds := printedCommands(out.String()); len(cmds) != 0 {
 			t.Errorf("the answer suggests commands %q", cmds)
 		}
+		if lines := numberedLines(out.String(), "example.com/ml/tools"); len(lines) > 0 {
+			t.Errorf("the answer prints a number on %q:\n%s", lines, out.String())
+		}
 	})
 }
 
@@ -334,6 +337,9 @@ func TestWhoAnswersAnAmbiguousNonExternalNameDirectly(t *testing.T) {
 			}
 			if cmds := printedCommands(out.String()); len(cmds) != 0 {
 				t.Errorf("the answer suggests commands %q", cmds)
+			}
+			if lines := numberedLines(out.String(), c.subject); len(lines) > 0 {
+				t.Errorf("the answer prints a number on %q:\n%s", lines, out.String())
 			}
 		})
 	}

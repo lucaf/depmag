@@ -2,10 +2,12 @@ package report
 
 import (
 	"bytes"
+	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
 
+	"github.com/lucaf/depmag/internal/buildctx"
 	"github.com/lucaf/depmag/internal/collect"
 	"github.com/lucaf/depmag/internal/model"
 	"github.com/lucaf/depmag/internal/reach"
@@ -146,9 +148,11 @@ func TestWhoAnswersANonExternalSubjectWithoutANumber(t *testing.T) {
 }
 
 // checkNotThirdParty holds a non-external subject's answer to what O4 now
-// requires. Every digit between the Subject heading and the configuration
-// block is a failure: the scope above and the configuration below carry the
-// result's identity, and nothing in between may read as a measurement.
+// requires. Every digit after the Subject heading is a failure, to the end of
+// the screen, except in the two lines that identify the configuration in
+// effect (its digest and its declared rule count): the build context above
+// the heading and those lines carry the result's identity, and nothing else
+// may read as a measurement.
 func checkNotThirdParty(t *testing.T, subject, out, first string) {
 	t.Helper()
 	got := flatten(out)
@@ -175,12 +179,79 @@ func checkNotThirdParty(t *testing.T, subject, out, first string) {
 			t.Errorf("%s: a non-external subject's answer prints the %q block:\n%s", subject, heading, out)
 		}
 	}
-	body := out[strings.Index(out, "\nSubject\n"):]
-	if i := strings.Index(body, "ownership configuration selected"); i >= 0 {
-		body = body[:i]
+	if lines := numberedLines(out, subject); len(lines) > 0 {
+		t.Errorf("%s: the answer prints a number on %q:\n%s", subject, lines, out)
 	}
-	if strings.ContainsAny(strings.ReplaceAll(body, subject, ""), "0123456789") {
-		t.Errorf("%s: the answer prints a number:\n%s", subject, body)
+}
+
+// numberedLines returns every line after the Subject heading that carries a
+// digit, other than the subject's own name and the configuration's digest and
+// declared rule count.
+func numberedLines(out, subject string) []string {
+	i := strings.Index(out, "\nSubject\n")
+	if i < 0 {
+		return []string{"(no Subject heading)"}
+	}
+	var bad []string
+	for _, l := range strings.Split(out[i:], "\n") {
+		f := strings.Fields(l)
+		if len(f) > 0 && (f[0] == "digest:" || (f[0] == "declares:" && len(f) == 3 && f[2] == "rule(s)")) {
+			continue
+		}
+		if strings.ContainsAny(strings.ReplaceAll(l, subject, ""), "0123456789") {
+			bad = append(bad, l)
+		}
+	}
+	return bad
+}
+
+// TestWhoNonExternalAnswerHasNoNumberUnderTestsOnlyOrAssertions extends the
+// no-number rule to the two contexts that add blocks to other screens:
+// --tests=only, where the ownership screen labels projected counts, and an
+// ownership configuration whose assertion applied, where the other screens
+// print what the assertion excluded. testmodes' assert-x.json asserts
+// corp.example/x first-party, so the subject is first-party by assertion and
+// the exclusion figure it caused ("1 module, 1 package excluded" on surface)
+// must not appear here.
+func TestWhoNonExternalAnswerHasNoNumberUnderTestsOnlyOrAssertions(t *testing.T) {
+	for _, c := range []struct {
+		dir, pattern, tests, config, subject, kind, what string
+	}{
+		{"testmodes", "./...", "only", "", "example.com/tm/app", model.SubjectPackage,
+			"it is a package of this target's graph, in a module classified `first-party`"},
+		{"dupimport", "./cmd/app", "only", "", "testing", model.SubjectPackage,
+			"it is a standard-library package, which belongs to no module"},
+		{"testmodes", "./...", "only", "assert-x.json", "corp.example/x", model.SubjectModule,
+			"it is a module of this target's graph, classified `first-party`"},
+		{"testmodes", "./...", "include", "assert-x.json", "corp.example/x", model.SubjectPackage,
+			"it is a package of this target's graph, in a module classified `first-party`"},
+	} {
+		label := c.dir + " --tests=" + c.tests + " " + c.config + " " + c.subject
+		abs, err := filepath.Abs(filepath.Join("..", "collect", "testdata", c.dir))
+		if err != nil {
+			t.Fatal(err)
+		}
+		opt := collect.Options{Dir: abs, Patterns: []string{c.pattern}, Flags: buildctx.Flags{Tests: c.tests}}
+		if c.config != "" {
+			opt.Config = filepath.Join(abs, c.config)
+		}
+		res, err := collect.Collect(opt)
+		if err != nil {
+			t.Fatalf("%s: %v", label, err)
+		}
+		if c.config != "" && (res.Classification == nil || len(res.Classification.AppliedRules) == 0 ||
+			res.Classification.ExcludedTotal.Packages == 0) {
+			t.Fatalf("fixture drifted: %s applies no assertion that excludes a package", label)
+		}
+		var b bytes.Buffer
+		if err := Who(&b, res, c.subject, c.kind); err != nil {
+			t.Fatalf("%s: %v", label, err)
+		}
+		checkNotThirdParty(t, c.subject, b.String(),
+			"Yes, "+c.subject+" is reachable from "+c.pattern+": "+c.what+".")
+		if c.config != "" && !strings.Contains(b.String(), "ownership configuration selected: "+c.config) {
+			t.Errorf("%s: the configuration in effect is not shown:\n%s", label, b.String())
+		}
 	}
 }
 

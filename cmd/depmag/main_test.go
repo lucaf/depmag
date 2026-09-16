@@ -583,12 +583,78 @@ func TestWhoAnswersANonExternalSubjectEndToEnd(t *testing.T) {
 					t.Errorf("a non-external subject's answer says %q:\n%s", wrong, out.String())
 				}
 			}
-			body := out.String()[strings.Index(out.String(), "\nSubject\n"):]
-			if strings.ContainsAny(strings.ReplaceAll(body, subject, ""), "0123456789") {
-				t.Errorf("the answer prints a number:\n%s", body)
+			if lines := numberedLines(out.String(), subject); len(lines) > 0 {
+				t.Errorf("the answer prints a number on %q:\n%s", lines, out.String())
 			}
 		})
 	}
+}
+
+// TestWhoAnswersANonExternalSubjectUnderTestsOnlyAndAssertions is the same
+// rule through run() in the two contexts that add figures to the other
+// screens: --tests=only, and a configuration whose assertion applied.
+// testmodes' assert-x.json makes corp.example/x first-party by assertion.
+func TestWhoAnswersANonExternalSubjectUnderTestsOnlyAndAssertions(t *testing.T) {
+	for _, c := range []struct {
+		dir  string
+		args []string
+		what string
+	}{
+		{"testmodes", []string{"--tests", "only", "./...", "example.com/tm/app"},
+			"Yes, example.com/tm/app is reachable from ./...: it is a package of this target's graph, in a module classified `first-party`."},
+		{"dupimport", []string{"--tests", "only", "./cmd/app", "testing"},
+			"Yes, testing is reachable from ./cmd/app: it is a standard-library package, which belongs to no module."},
+		{"testmodes", []string{"--tests", "only", "--config", "assert-x.json", "--module", "./...", "corp.example/x"},
+			"Yes, corp.example/x is reachable from ./...: it is a module of this target's graph, classified `first-party`."},
+		{"testmodes", []string{"--config", "assert-x.json", "--module", "./...", "corp.example/x"},
+			"Yes, corp.example/x is reachable from ./...: it is a module of this target's graph, classified `first-party`."},
+	} {
+		subject := c.args[len(c.args)-1]
+		t.Run(c.dir+" "+strings.Join(c.args, " "), func(t *testing.T) {
+			t.Chdir(fixtureDir(t, c.dir))
+			var out, errb bytes.Buffer
+			if got := run(append([]string{"who"}, c.args...), &out, &errb); got != exitOK {
+				t.Fatalf("exit %d, want %d\nstdout: %s\nstderr: %s", got, exitOK, out.String(), errb.String())
+			}
+			if !strings.Contains(strings.Join(strings.Fields(out.String()), " "), c.what) {
+				t.Errorf("answer missing %q:\n%s", c.what, out.String())
+			}
+			if slices.Contains(c.args, "--config") && !strings.Contains(out.String(), "ownership configuration selected: assert-x.json") {
+				t.Errorf("the configuration in effect is not shown:\n%s", out.String())
+			}
+			for _, heading := range []string{"\nTest-only\n", "\nReachable packages", "Ownership assertions\n",
+				"\nDirect-root owners\n"} {
+				if strings.Contains(out.String(), heading) {
+					t.Errorf("a non-external subject's answer prints %q:\n%s", heading, out.String())
+				}
+			}
+			if lines := numberedLines(out.String(), subject); len(lines) > 0 {
+				t.Errorf("the answer prints a number on %q:\n%s", lines, out.String())
+			}
+		})
+	}
+}
+
+// numberedLines returns every line of a `who` answer after its Subject heading
+// that carries a digit, other than the subject's own name and the two lines
+// identifying the configuration in effect (its digest and its declared rule
+// count). The build context above the heading is the result's identity too.
+func numberedLines(out, subject string) []string {
+	i := strings.Index(out, "\nSubject\n")
+	if i < 0 {
+		return []string{"(no Subject heading)"}
+	}
+	var bad []string
+	for _, l := range strings.Split(out[i:], "\n") {
+		f := strings.Fields(l)
+		if len(f) > 0 && (f[0] == "digest:" || (f[0] == "declares:" && len(f) == 3 && f[2] == "rule(s)")) {
+			continue
+		}
+		if strings.ContainsAny(strings.ReplaceAll(l, subject, ""), "0123456789") {
+			bad = append(bad, l)
+		}
+	}
+	return bad
 }
 
 // TestImpactHintRunsAsPrinted: the `who` command impact's redirect prints must
