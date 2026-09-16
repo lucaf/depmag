@@ -1,6 +1,7 @@
 package collect
 
 import (
+	"maps"
 	"slices"
 	"testing"
 
@@ -273,35 +274,44 @@ func TestWhoCountsAPackageNotItsVariants(t *testing.T) {
 	}
 }
 
-// `who` under --tests=only projects nothing: the owner's reading A of §10.2's
-// `who` bullet (DEFECTS.md D6). The subject, owners, per-owner counts, paths,
-// completeness and boundaries are G_test's in both modes; only the test-only
-// statement is added. Review findings 1 (onlysurvive: 21d85a0 and f406b51
-// printed "sole owner: corp.example/m" under --tests=only, against "shared by
-// 2 direct roots") and 3 (onlyownerless: the INCOMPLETE line dropped). The
-// ./lib2 case has an owned test-only package beside a runtime package reached
-// only through a local module, so a completeness computed over the test-only
-// packages alone would read complete.
-func TestWhoIsNotProjectedUnderTestsOnly(t *testing.T) {
+// `who` under --tests=only keeps ownership in G_test and projects the counts:
+// the owner's decision on §10.2's `who` bullet (DEFECTS.md D6, fourth round),
+// reversing reading A. The subject, owners, paths, completeness and
+// boundaries are G_test's in both modes - review findings 1 (onlysurvive:
+// 21d85a0 and f406b51 printed "sole owner: corp.example/m" under --tests=only,
+// against "shared by 2 direct roots") and 3 (onlyownerless: the INCOMPLETE line
+// dropped) stay fixed. The ./lib2 case has an owned test-only package beside a
+// runtime package reached only through a local module, so a completeness
+// computed over the test-only packages alone would read complete.
+//
+// The reported counts are projected to P_test_only. The discriminating case is
+// onlysurvive: corp.example/r owns module corp.example/m and reaches only its
+// runtime package, so its count is 0 under --tests=only and it is still an
+// owner. corp.example/tdep is a test-only subject, on which the projection
+// changes nothing: a subject §10.2 calls test-only has no package in P_runtime.
+func TestWhoProjectsCountsNotOwnershipUnderTestsOnly(t *testing.T) {
 	for _, c := range []struct {
 		dir, pattern, subject, kind string
-		pkgs                        []string
-		owners                      map[string]int
+		pkgs, projected             []string
+		owners, projectedOwners     map[string]int
 		complete, testOnly          bool
 	}{
 		{"onlysurvive", "./app", "corp.example/m", model.SubjectModule,
-			[]string{"corp.example/m", "corp.example/m/m2"},
-			map[string]int{"corp.example/m": 2, "corp.example/r": 1}, true, false},
+			[]string{"corp.example/m", "corp.example/m/m2"}, []string{"corp.example/m/m2"},
+			map[string]int{"corp.example/m": 2, "corp.example/r": 1},
+			map[string]int{"corp.example/m": 1, "corp.example/r": 0}, true, false},
 		{"onlyownerless/app", "./...", "corp.example/e", model.SubjectPackage,
-			[]string{"corp.example/e"}, map[string]int{}, false, false},
+			[]string{"corp.example/e"}, []string{}, map[string]int{}, map[string]int{}, false, false},
 		{"onlyownerless/app", "./lib2", "corp.example/e", model.SubjectModule,
-			[]string{"corp.example/e", "corp.example/e/et"},
-			map[string]int{"corp.example/e": 1}, false, false},
+			[]string{"corp.example/e", "corp.example/e/et"}, []string{"corp.example/e/et"},
+			map[string]int{"corp.example/e": 1}, map[string]int{"corp.example/e": 1}, false, false},
 		{"testmodes", "./...", "corp.example/both", model.SubjectModule,
-			[]string{"corp.example/both", "corp.example/both/testkit"},
-			map[string]int{"corp.example/both": 2, "corp.example/only": 1}, true, false},
+			[]string{"corp.example/both", "corp.example/both/testkit"}, []string{"corp.example/both/testkit"},
+			map[string]int{"corp.example/both": 2, "corp.example/only": 1},
+			map[string]int{"corp.example/both": 1, "corp.example/only": 1}, true, false},
 		{"testmodes", "./...", "corp.example/tdep", model.SubjectPackage,
-			[]string{"corp.example/tdep"}, map[string]int{"corp.example/tdep": 1}, true, true},
+			[]string{"corp.example/tdep"}, []string{"corp.example/tdep"},
+			map[string]int{"corp.example/tdep": 1}, map[string]int{"corp.example/tdep": 1}, true, true},
 	} {
 		label := c.dir + " " + c.pattern + " " + c.subject
 		var reports []WhoReport
@@ -315,16 +325,27 @@ func TestWhoIsNotProjectedUnderTestsOnly(t *testing.T) {
 			for _, ow := range w.Owners {
 				got[string(ow.Root)] = ow.SubjectPackagesReached
 			}
-			if len(got) != len(c.owners) {
+			if !maps.Equal(got, c.owners) {
 				t.Errorf("%s --tests=%s owners = %v, want %v", label, tests, got, c.owners)
-			}
-			for o, n := range c.owners {
-				if got[o] != n {
-					t.Errorf("%s --tests=%s owners = %v, want %v", label, tests, got, c.owners)
-				}
 			}
 			if w.Complete != c.complete {
 				t.Errorf("%s --tests=%s complete = %v, want %v", label, tests, w.Complete, c.complete)
+			}
+
+			// The reported counts: every subject package and G_test's count
+			// under include, the test-only ones under only - for every owner
+			// the result names, zero included.
+			wantPkgs, wantOwners := c.pkgs, c.owners
+			if tests == "only" {
+				wantPkgs, wantOwners = c.projected, c.projectedOwners
+			}
+			assertSet(t, label+" --tests="+tests+" reported subject packages", pkgStrings(w.Packages), wantPkgs)
+			reached := map[string]int{}
+			for m, n := range w.Reached {
+				reached[string(m)] = n
+			}
+			if !maps.Equal(reached, wantOwners) {
+				t.Errorf("%s --tests=%s reported owner counts = %v, want %v", label, tests, reached, wantOwners)
 			}
 			reports = append(reports, w)
 		}
@@ -332,9 +353,13 @@ func TestWhoIsNotProjectedUnderTestsOnly(t *testing.T) {
 		if !slices.Equal(moduleStrings(inc.UnresolvedBoundaries), moduleStrings(only.UnresolvedBoundaries)) {
 			t.Errorf("%s boundaries differ: include %v, only %v", label, inc.UnresolvedBoundaries, only.UnresolvedBoundaries)
 		}
+		if len(inc.Owners) != len(only.Owners) || inc.RequiresAllOwnershipPaths != only.RequiresAllOwnershipPaths {
+			t.Errorf("%s: the owner set differs between modes: include %v, only %v", label, inc.Owners, only.Owners)
+		}
 		for i := range inc.Owners {
-			if i < len(only.Owners) && !slices.Equal(inc.Owners[i].ShortestPath, only.Owners[i].ShortestPath) {
-				t.Errorf("%s: %s's path differs between modes", label, inc.Owners[i].Root)
+			if i < len(only.Owners) && (inc.Owners[i].Root != only.Owners[i].Root ||
+				!slices.Equal(inc.Owners[i].ShortestPath, only.Owners[i].ShortestPath)) {
+				t.Errorf("%s: owner %d differs between modes: %+v against %+v", label, i, inc.Owners[i], only.Owners[i])
 			}
 		}
 		if inc.Projected || !only.Projected || only.TestOnly != c.testOnly {

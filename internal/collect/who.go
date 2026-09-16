@@ -13,18 +13,21 @@ import (
 // DistinctPackages and each owner's SubjectPackagesReached count packages, not
 // variant nodes, and a shortest path names each node by its path.
 //
-// Nothing in it is projected under --tests=only. The subject, its owners, the
-// per-owner counts, the paths, completeness and the removal condition all
-// come from G_test. This is the owner's reading A, recorded in
-// docs/implementation/DEFECTS.md D6 as a reading below the specification,
-// which does not say it in words. Its grounds: §10.2's surface bullet says
-// "computed in G_test and then intersected with P_test_only" and its impact
-// bullet "projected to P_test_only", while its `who` bullet says neither and
-// computes ownership and the removal condition in G_test by name; and §8.2
-// nests SubjectPackagesReached inside Owners, so projecting DistinctPackages
-// alone would let an owner's count exceed the subject's.
+// Its OwnershipResult is never projected. Under --tests=only the subject, its
+// owners, the paths, completeness with its boundaries and the removal
+// condition all come from G_test: §10.2's `who` bullet computes ownership and
+// the removal condition there, "because a test-only route may pass through
+// runtime packages and truncating those paths would produce false owners".
+// That reason protects WHICH owners appear. It does not reach the counts, and
+// projecting a count cannot invent an owner, so the counts are projected: the
+// owner's decision, reversing reading A (DEFECTS.md D6, fourth round), which
+// projected nothing. The projected counts are carried beside the result in
+// Packages and Reached rather than written into it, because
+// OwnershipResult.Assert holds of G_test's result and a projected count can
+// be zero - on onlysurvive, corp.example/r owns module corp.example/m and
+// reaches only its runtime package.
 //
-// The one --tests=only addition is the statement §10.2's `who` bullet
+// The one other --tests=only addition is the statement §10.2's `who` bullet
 // requires: "The result states whether the subject is test-only or also
 // present in P_runtime." That is TestOnly.
 type WhoReport struct {
@@ -36,6 +39,15 @@ type WhoReport struct {
 	// TestOnly, when Projected, is §10.2's statement: the runtime load
 	// reaches no package of the subject.
 	TestOnly bool
+
+	// Packages are the subject's reported packages, by path: DistinctPackages
+	// projected to P_test_only under --tests=only, equal to it otherwise.
+	// Reached is each owner's reported count, keyed by root: the subject
+	// paths in Packages that owner reaches. Every owner of OwnershipResult has
+	// an entry, zero included. Both are intersected with the same set, so no
+	// owner's count exceeds len(Packages).
+	Packages []model.PackageID
+	Reached  map[model.ModuleID]int
 }
 
 // Who is WhoReport's ownership result. A subject `who` cannot answer for is
@@ -87,7 +99,43 @@ func (r *Result) WhoReport(subject, kind string) (WhoReport, error) {
 		}
 	}
 	rep.OwnershipResult, err = aggregateWho(full, pathOf, r.attribution.Owners)
-	return rep, err
+	if err != nil {
+		return WhoReport{}, err
+	}
+	rep.Packages, rep.Reached = projectWho(full, pathOf, r.attribution.Owners, r.runtime)
+	return rep, nil
+}
+
+// projectWho is the reported package counts of a `who` result (§10.2): the
+// subject paths in P_test_only when runtime is P_runtime by path, every
+// subject path when it is nil, and per owner the paths of those it reaches.
+// A subject is external (reach.Who refuses any other), so a subject path is in
+// P_test_only exactly when the runtime load does not reach it.
+func projectWho(o model.OwnershipResult, pathOf map[model.PackageID]string,
+	owners map[model.PackageID][]model.ModuleID, runtime map[string]bool) ([]model.PackageID, map[model.ModuleID]int) {
+	keep := map[model.PackageID]bool{}
+	reached := map[model.ModuleID]map[model.PackageID]bool{}
+	for _, id := range o.DistinctPackages {
+		p := pathOf[id]
+		if p == "" {
+			p = string(id)
+		}
+		if runtime != nil && runtime[p] {
+			continue
+		}
+		keep[model.PackageID(p)] = true
+		for _, m := range owners[id] {
+			if reached[m] == nil {
+				reached[m] = map[model.PackageID]bool{}
+			}
+			reached[m][model.PackageID(p)] = true
+		}
+	}
+	counts := make(map[model.ModuleID]int, len(o.Owners))
+	for _, ow := range o.Owners {
+		counts[ow.Root] = len(reached[ow.Root])
+	}
+	return sortedPackages(keep), counts
 }
 
 // aggregateWho merges a `who` result's variant nodes by underlying package path

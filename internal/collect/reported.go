@@ -62,7 +62,8 @@ import (
 //   - the direct roots: §10.2's surface bullet lists every root of
 //     F0(G_test), "a root whose projected surface is empty" included.
 //   - entry edges: neither a package set nor a module set of §8.1.
-//   - `who`, as a whole: the owner's reading A (internal/collect's WhoReport).
+//   - `who`'s owners, paths, completeness and removal condition (§10.2's `who`
+//     bullet). Its package counts are projected, in WhoReport.
 //   - the stdlib count, a collection-level count, and the unclassified local
 //     modules, a classification list. No specification text classifies them;
 //     leaving them unprojected rests on the owner's ruling, below the

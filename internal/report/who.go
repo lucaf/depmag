@@ -53,9 +53,14 @@ func Who(w io.Writer, r *collect.Result, subject, kind string) error {
 	if o.SubjectKind == model.SubjectPackage {
 		where = "at this import path"
 	}
+	// Under --tests=only the two counts are projected (§10.2) and say so
+	// where they are printed; nothing else on the screen is.
+	if rep.Projected {
+		where += " on the test-only surface"
+	}
 	testOnly(w, rep)
 	fmt.Fprintf(w, "\nReachable packages %s\n", where)
-	fmt.Fprintf(w, "  %d\n", len(o.DistinctPackages))
+	fmt.Fprintf(w, "  %d\n", len(rep.Packages))
 
 	fmt.Fprintln(w, "\nDirect-root owners")
 	if len(o.Owners) == 0 {
@@ -64,7 +69,7 @@ func Who(w io.Writer, r *collect.Result, subject, kind string) error {
 	}
 	for _, ow := range o.Owners {
 		fmt.Fprintf(w, "  %s\n", ow.Root)
-		fmt.Fprintf(w, "    reaches %s %s\n", plural(ow.SubjectPackagesReached, "package"), where)
+		fmt.Fprintf(w, "    reaches %s %s\n", plural(rep.Reached[ow.Root], "package"), where)
 		fmt.Fprintln(w, "    shortest path:")
 		for i, p := range ow.ShortestPath {
 			if i == 0 {
@@ -79,8 +84,12 @@ func Who(w io.Writer, r *collect.Result, subject, kind string) error {
 	// which of the two figures is the subject's size, where there is more than
 	// one count to add up.
 	if len(o.Owners) >= 2 {
-		fmt.Fprintf(w, "\n  Per-owner counts overlap: the subject has %s in total.\n",
-			plural(len(o.DistinctPackages), "reachable package"))
+		total := plural(len(rep.Packages), "reachable package")
+		if rep.Projected {
+			total += " on the test-only surface"
+		}
+		fmt.Fprintln(w)
+		para(w, "  ", "Per-owner counts overlap: the subject has "+total+" in total.")
 		fmt.Fprintln(w, "  Do not add up the counts above.")
 	}
 
@@ -300,11 +309,10 @@ func directRootNote(w io.Writer, r *collect.Result, o model.OwnershipResult) {
 // Printed in that mode alone, the only one with a runtime load to compare
 // against.
 //
-// Nothing else on the screen is projected. That is the owner's reading A of
-// §10.2's `who` bullet, recorded in DEFECTS.md D6 below the specification:
-// the subject, ownership and the removal condition come from G_test.
-// internal/collect's WhoReport gives the grounds. So every other block
-// reads as it does under --tests=include, and the block says so.
+// It also says what is projected, since the answer mixes two bases: the two
+// package counts count test-only packages alone, while the owners, paths,
+// ownership and removal condition are computed with tests and not projected
+// (internal/collect's WhoReport gives the grounds).
 func testOnly(w io.Writer, rep collect.WhoReport) {
 	if !rep.Projected {
 		return
@@ -323,8 +331,11 @@ func testOnly(w io.Writer, rep collect.WhoReport) {
 		para(w, "  ", "yes: the same target under --tests=exclude does not reach this package. "+
 			"It is reachable only because tests are enabled.")
 	}
-	para(w, "  ", "Nothing else on this screen is projected: the owners, counts, paths and "+
-		"removal condition read the same as under --tests=include.")
+	para(w, "  ", "The package counts on this screen count test-only packages alone: those "+
+		"the same target does not reach under --tests=exclude. The owners, paths, ownership "+
+		"and removal condition are not projected and read the same as under --tests=include, "+
+		"because a test-only route can pass through packages the runtime build also reaches. "+
+		"An owner stays listed when it reaches none of the test-only packages.")
 }
 
 func joinIDs(ids []model.ModuleID) string {

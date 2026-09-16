@@ -3,6 +3,7 @@ package report
 import (
 	"bytes"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -339,24 +340,37 @@ func TestWhoScreenCountsAPackageNotItsVariants(t *testing.T) {
 	}
 }
 
-// `who` under --tests=only projects nothing (the owner's reading A, DEFECTS.md
-// D6). Each screen is the --tests=include screen plus the test-only block,
-// with the mode spelled "only" in the context line and in printed commands.
-// Review findings 1 (onlysurvive) and 3 (onlyownerless), on the screen.
-func TestWhoScreenUnderTestsOnlyIsNotProjected(t *testing.T) {
+// `who` under --tests=only prints its package counts on the test-only surface
+// and everything else as under --tests=include: the owner's decision on
+// §10.2's `who` bullet (DEFECTS.md D6, fourth round). Each screen is the
+// --tests=include screen plus the test-only block, with the counts projected
+// and labelled, and the mode spelled "only" in the context line and in printed
+// commands. Review findings 1 (onlysurvive) and 3 (onlyownerless) stay fixed:
+// the ownership and removal condition lines are G_test's.
+func TestWhoScreenUnderTestsOnlyProjectsTheCountsAlone(t *testing.T) {
 	for _, c := range []struct {
 		dir, pattern, subject, kind, want, statement string
+		counts                                       []string
 	}{
 		{"onlysurvive", "./app", "corp.example/m", model.SubjectModule, "shared by 2 direct roots",
-			"no: the same target under --tests=exclude also reaches a package of this module."},
+			"no: the same target under --tests=exclude also reaches a package of this module.",
+			[]string{"Reachable packages in this module on the test-only surface 1 ",
+				"corp.example/m reaches 1 package in this module on the test-only surface",
+				"corp.example/r reaches 0 packages in this module on the test-only surface",
+				"the subject has 1 reachable package on the test-only surface in total."}},
 		{"onlyownerless/app", "./...", "corp.example/e", model.SubjectPackage,
 			"INCOMPLETE — at least one path to this subject passes through an unresolved",
-			"no: the same target under --tests=exclude also reaches this package."},
+			"no: the same target under --tests=exclude also reaches this package.",
+			[]string{"Reachable packages at this import path on the test-only surface 0 "}},
 		{"onlyownerless/app", "./lib2", "corp.example/e", model.SubjectModule,
 			"Eliminating the listed root paths is necessary but may not be sufficient.",
-			"no: the same target under --tests=exclude also reaches a package of this module."},
+			"no: the same target under --tests=exclude also reaches a package of this module.",
+			[]string{"Reachable packages in this module on the test-only surface 1 ",
+				"corp.example/e reaches 1 package in this module on the test-only surface"}},
 		{"testmodes", "./...", "corp.example/x", model.SubjectPackage, "sole owner: corp.example/x",
-			"no: the same target under --tests=exclude also reaches this package."},
+			"no: the same target under --tests=exclude also reaches this package.",
+			[]string{"Reachable packages at this import path on the test-only surface 0 ",
+				"corp.example/x reaches 0 packages at this import path on the test-only surface"}},
 	} {
 		var inc, only bytes.Buffer
 		if err := Who(&inc, collectMode(t, c.dir, []string{c.pattern}, "include"), c.subject, c.kind); err != nil {
@@ -366,19 +380,38 @@ func TestWhoScreenUnderTestsOnlyIsNotProjected(t *testing.T) {
 			t.Fatal(err)
 		}
 		o := only.String()
-		for _, s := range []string{c.want, c.statement,
-			"Nothing else on this screen is projected: the owners, counts, paths and removal condition read the same as under --tests=include."} {
-			if !strings.Contains(flatten(o), flatten(s)) {
+		for _, s := range append([]string{c.want, c.statement,
+			"The package counts on this screen count test-only packages alone",
+			"The owners, paths, ownership and removal condition are not projected and read the same as under --tests=include"},
+			c.counts...) {
+			if !strings.Contains(flatten(o), flatten(s)) && !strings.Contains(flatten(o)+" ", s) {
 				t.Errorf("%s who %s under only does not say %q:\n%s", c.dir, c.subject, s, o)
 			}
 		}
+		// Every figure aside, the screens agree: the counts are the only
+		// projected lines.
 		b := block(o, "Test-only")
 		normalised := strings.ReplaceAll(strings.Replace(o, b+"\n\n", "", 1), "tests=only", "tests=include")
-		if normalised != inc.String() {
-			t.Errorf("%s who %s: the --tests=only screen is not the include screen plus the test-only block:\n%s\n---\n%s",
-				c.dir, c.subject, normalised, inc.String())
+		normalised = countFree(strings.ReplaceAll(flatten(normalised), " on the test-only surface", ""))
+		if normalised != countFree(inc.String()) {
+			t.Errorf("%s who %s: the --tests=only screen differs from the include screen beyond its counts:\n%s\n---\n%s",
+				c.dir, c.subject, normalised, countFree(inc.String()))
 		}
 	}
+}
+
+// countFree is a `who` screen flattened, with every package count replaced by
+// N: the heading's figure, each owner's "reaches", and the overlap total.
+func countFree(screen string) string {
+	s := flatten(screen)
+	for _, re := range []*regexp.Regexp{
+		regexp.MustCompile(`(Reachable packages (?:in this module|at this import path)) \d+`),
+		regexp.MustCompile(`(reaches) \d+ packages?`),
+		regexp.MustCompile(`(the subject has) \d+ reachable packages?`),
+	} {
+		s = re.ReplaceAllString(s, "$1 N")
+	}
+	return s
 }
 
 // Surface under --tests=only states completeness over everything the target
