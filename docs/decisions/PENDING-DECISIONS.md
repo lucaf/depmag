@@ -2,11 +2,12 @@
 
 **Review input only — NOT normative.** `spec/depmag_spec.md` is the normative
 specification. An item listed here is not implementable until it has been
-resolved and written into the spec, except O4, which the owner resolved without a spec edit.
+resolved and written into the spec, except O4, which the owner has decided and
+whose specification text is drafted and not yet applied.
 
 **Status:** P1–P8, O1, O3 and ADR-0003 are resolved and normative. O4 is
-resolved by the owner and not yet written into the specification. Three items
-remain open: O2, corpus repository selection, now **partially resolved** —
+decided by the owner, reversing its first ruling, and not yet written into the
+specification. Three items remain open: O2, corpus repository selection, now **partially resolved** —
 the five pilot repositories are pre-registered, the twenty confirmatory
 repositories are not chosen — and two product questions, O5, reverse imports
 within first-party code, and O6, graph-format output.
@@ -30,7 +31,8 @@ how, not merely that it vanished.
 ## Resolved
 
 The following were raised by earlier spec reviews and are now settled in the
-normative specification, except O4, settled by the owner and not yet in it. They are recorded here so they are not re-opened.
+normative specification, except O4, decided by the owner and not yet in it.
+They are recorded here so they are not re-opened.
 
 | ID | Concern | Resolution | Spec |
 |---|---|---|---|
@@ -106,39 +108,70 @@ fully removed. §13.1 step 9's implementation is right.
 
 ### O4 — `who` on a reachable subject that is not external
 
-**Decided: refused, exit 2 — by the owner**, on review of `c6c04ff`
-(`candidate/who-reverse-ownership`). §6.4's subject precedence does not
-restrict a subject's class, so a reachable first-party, `local` or
-standard-library subject had no stated outcome. The review raised it as an
-AMBIGUITY; the refusal the candidate implemented is kept.
+**Decided: answered, exit 0, with no number — by the owner, reversing the
+refusal the owner first ruled.** Not yet in the specification. O4 closes when
+the owner applies the §6.4 text drafted as E6 in
+`docs/implementation/DEFECTS.md` D6, not when the candidate implementing it
+lands.
 
-The reasoning, as the owner gave it:
+*The first ruling, now reversed.* On review of `c6c04ff`
+(`candidate/who-reverse-ownership`) the owner kept the candidate's refusal
+with exit 2, on these grounds: `owners(p) = { X : p ∈ R_X }` and `R_X` holds
+external packages only (§3.4), so such a subject has no owner set at all;
+§5.1 puts the standard library outside ownership rankings; exit 0 with "no
+owners" would read as "no direct root owns it"; and §4.3.1 refuses a
+moduleless target rather than reporting zero.
 
-- `owners(p) = { X : p ∈ R_X }`, and `R_X` is a set of external packages by
-  construction (§3.4). Such a subject therefore has **no owner set at all**,
-  not an empty one.
-- §5.1 puts the standard library outside ownership rankings explicitly.
-- Exit 0 with "no owners" would be read, by a script or by a person skimming,
-  as "no direct root owns it", which is the opposite of true.
-- It matches §4.3.1, which refuses a moduleless target rather than reporting
-  zero, and `impact`'s non-root message, which names the sets it checked.
+*Why it is reversed.* §6.4's rules 1 and 2 are "exact reachable package
+match" and "exact reachable module match", not reachable external. A
+first-party, `local` or standard-library subject matches rule 1 or 2, so a
+refusal contradicts the precedence table, and §6.1 defines exit 2 as
+"analysis or configuration error", which a well-formed question is not. The
+first ruling's real concern, a zero read as "no owner", is met by printing no
+number, not by refusing.
 
-The refusal says the subject is reachable, names its class as §4.3 classified
-it, says which question `who` answers, and says plainly that DepMag does not
-answer which of your packages import your own code.
+*The decision.* `who` exits 0 and prints no number about the subject. The
+output states that the subject is reachable, names its class, and says that
+`who` answers which third-party dependencies keep something reachable, which
+is not a question about this subject: no owner count, no package count, no
+zero, nothing readable as a measurement. The screen keeps the scope (§7.6),
+the configuration in effect and the findings (§7.7), because an assertion can
+be what decided the class; it omits the local bucket and the assertion
+figures, which §4.4 places beside counts this screen does not have. Under
+`--tests=only` it prints no test-only statement, since `P_runtime` and
+`P_test_only` hold external packages only (§10.1).
 
-This departs from §6.4 rule 3's literal order, by the owner's rulings on
-review of `043837c` and `2029d37`: the subject's class is checked before
-ambiguity is reported. A name with no external reading is refused directly,
-naming its class, and naming each reading's class when they differ. A name
-with exactly one external reading is reported as ambiguous, with a command
-printed only for that reading. A name with both readings external is
-reported as ambiguous in §6.4's ordinary form, with a command for each.
+*The class-before-ambiguity rulings stand*, from review of `043837c` and
+`2029d37`, with the new outcome in place of the refusal: a name both of whose
+readings are non-external is answered this way directly, as the module when
+the two readings share a class and naming each reading's class when they
+differ; a name with exactly one external reading is still reported as
+ambiguous (exit 2), with a command printed only for that reading; a name with
+both readings external is ambiguous in §6.4's ordinary form.
 
-**Not yet in the specification.** §6.4 could gain a sentence stating this
-outcome. The owner directed that this record not edit the specification, so
-it is written here and not there, which departs from *Maintenance* below
-until that sentence is written.
+*Machine-readable output.* `--json` is refused by name in this build (step
+16), so nothing is implemented. The drafted text decides it: the result
+carries the subject, its kind and its class, and none of §8.2's other fields,
+so no numeric field exists to be read as zero.
+
+*Implemented at `8d5506a`.* Measured with a binary built there, each exiting
+0 with its answer on stdout:
+
+```text
+localboundary/app  who --module  ./cmd/app example.com/lb/tools        classified `local`
+localboundary/app  who --package ./cmd/app example.com/lb/tools        in a module classified `local`
+localboundary/app  who --module  ./cmd/app example.com/lb/app          classified `first-party`
+localboundary/app  who           ./cmd/app example.com/lb/app/cmd/app  in a module classified `first-party`
+dupimport          who --tests=include ./cmd/app testing               a standard-library package
+versioned          who ./cmd/v corp.example/auth                       classified `first-party` (by assertion)
+mixedlocal         who ./cmd/app example.com/ml/tools                  both readings named
+```
+
+`mixedclass`, `who ./cmd/app example.com/app/lib`, still exits 2 as
+ambiguous. `TestWhoAnswersANonExternalSubjectEndToEnd` runs the first five
+through `run()` and fails on any digit after the Subject heading; restoring
+the refusal fails it and three other tests. A standard-library subject can
+only be a package: the standard library has no module.
 
 ---
 
@@ -198,8 +231,9 @@ now done. What remains before collection is listed in the registration's
 ### O5 — Reverse imports within first-party code — *open*
 
 *Which of my packages import this package of mine?* Users will ask it, and a
-`who` pointed at a first-party subject is where they will ask it; O4 refuses
-that invocation.
+`who` pointed at a first-party subject is where they will ask it; under O4
+that invocation answers that the question `who` answers is not about the
+subject.
 
 As written it is out of scope. §1 scopes DepMag to the third-party surface of
 a target, and `who` answers which direct roots keep third-party code
