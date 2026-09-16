@@ -7,10 +7,11 @@ whose specification text is drafted and not yet applied.
 
 **Status:** P1–P8, O1, O3 and ADR-0003 are resolved and normative. O4 is
 decided by the owner, reversing its first ruling, and not yet written into the
-specification. Three items remain open: O2, corpus repository selection, now **partially resolved** —
-the five pilot repositories are pre-registered, the twenty confirmatory
-repositories are not chosen — and two product questions, O5, reverse imports
-within first-party code, and O6, graph-format output.
+specification. Four items remain open: O2, corpus repository selection, now
+**partially resolved** — the five pilot repositories are pre-registered, the
+twenty confirmatory repositories are not chosen — and three product questions,
+O5, reverse imports within first-party code, O6, graph-format output, and O7,
+the domain of `owners(p)`.
 
 **Not tracked here.** Defects found in the specification after a resolution
 was written are filed in `docs/implementation/DEFECTS.md`, not reopened as
@@ -117,7 +118,10 @@ E6's answer for a non-external subject states no removal condition and
 resolves an all-non-external name directly, and without the other four,
 §6.4 line 1568, principle 16, §4.8 lines 1255–1256 and §11's rows at 2328 and
 2365 would each still say otherwise. D6 records the drafts, the reasons and the
-measured output.
+measured output. The further §11 row D6 drafts beside E10, for a non-external
+subject on a direct root's path, does not gate O4: no specification text
+contradicts E6 without it, so O4 can close on E6–E10 alone. The row adds a
+fixture to the matrix and lands where the governance decision below puts it.
 
 *Governance, a decision for application time.* Both earlier in-place rewrites
 of a §16 principle came through an Accepted ADR: ADR-0002 rewrote principle 10
@@ -171,17 +175,18 @@ no longer drafts a form. A first draft had the result carry "the subject, its
 kind and its class"; the owner deleted it, because no such field can be
 defined as written. A standard-library package has no class, since §8 allows
 exactly three values (`spec/depmag_spec.md:1671`); a name read both as a
-package and as a module has two classes and two kinds when its readings
-differ in class; and for a module the class would duplicate
+package and as a module always has two kinds, and two classes when its
+readings differ in class; and for a module the class would duplicate
 `Module.Ownership` (`:1682`), against §8.1's "One source of truth per fact"
-(`:1940`) and principle 24 (`:2839`). The no-number constraint does not lapse with the form: E6 says the answer reports no
-owners, no package count and no removal condition, and no zero or empty list
-in their place, and §8.3 requires JSON to expose the same semantic objects
-the text reporter consumes (`:2001`). Whatever form step 16 chooses carries no
+(`:1940`) and principle 24 (`:2839`). The no-number constraint does not lapse
+with the form: E6 says the answer reports no owners, no package count and no
+removal condition, and no zero or empty list in their place, and §8.3
+requires JSON to expose the same semantic objects the text reporter consumes
+(`:2001`). Whatever form step 16 chooses carries no
 such field.
 
-*Implemented at `8d5506a`.* Measured with a binary built there, each exiting
-0 with its answer on stdout:
+*Implemented at `8d5506a`.* Measured with a binary built from `a3ef2d5`, each
+exiting 0 with its answer on stdout:
 
 ```text
 localboundary/app  who --module  ./cmd/app example.com/lb/tools        classified `local`
@@ -195,9 +200,18 @@ mixedlocal         who ./cmd/app example.com/ml/tools                  both read
 
 `mixedclass`, `who ./cmd/app example.com/app/lib`, still exits 2 as
 ambiguous. `TestWhoAnswersANonExternalSubjectEndToEnd` runs the first five
-through `run()` and fails on any digit after the Subject heading; restoring
-the refusal fails it and three other tests. A standard-library subject can
-only be a package: the standard library has no module.
+through `run()` and fails on any digit after the Subject heading. Restoring
+the refusal, in a scratch copy of `a3ef2d5` with `go test -count=1 ./...`,
+fails seven test functions: in `cmd/depmag`,
+`TestWhoAnswersANonExternalSubjectEndToEnd`,
+`TestWhoAnswersANonExternalSubjectARootPathReaches`,
+`TestWhoAnswersANonExternalSubjectUnderTestsOnlyAndAssertions`,
+`TestWhoMixedClassNamesThroughRun` (its `mixedlocal` subtest) and
+`TestWhoAnswersAnAmbiguousNonExternalNameDirectly`; in `internal/report`,
+`TestWhoAnswersANonExternalSubjectWithoutANumber` and
+`TestWhoNonExternalAnswerHasNoNumberUnderTestsOnlyOrAssertions`. A
+standard-library subject can only be a package: the standard library has no
+module.
 
 ---
 
@@ -303,6 +317,64 @@ nodes or the package paths §10.3 reports.
 
 Recorded as a question, not a plan. No format, flag or command is proposed
 here, and nothing is implemented.
+
+### O7 — The domain of `owners(p)` in §4.8 — *open*
+
+§4.8 defines the owner set and completeness on it
+(`spec/depmag_spec.md:1207` and `:1209`):
+
+```text
+owners(p) = { X : p ∈ R_X }
+
+ownership_complete  ⟺  ∀ reachable external p : owners(p) ≠ ∅
+```
+
+and then, at 1212–1213: "A package with no frontier-root owner is
+**ownerless**: every path to it leaves `F0` through an unresolved `local`
+module." `R_X` holds external packages only (§3.4,
+`spec/depmag_spec.md:420–421`). What the text does not say is which `p` 1207
+ranges over. Two readings:
+
+- **Undefined outside external packages.** `owners(p)` exists only for a
+  package some `R_X` can contain. A first-party, `local` or standard-library
+  package has no owner set at all.
+- **Defined, and empty, for every package.** The set-builder can be evaluated
+  for any `p`; for a package no `R_X` can contain, it yields `∅`.
+
+1212 is affected either way. Read literally, "a package with no frontier-root
+owner" covers every package no `R_X` contains, and its gloss, "every path to
+it leaves `F0` through an unresolved `local` module", is false for a package
+inside `F0`. So 1212 is in practice about external packages under both
+readings; they differ in whether that scope comes from 1207's domain or has
+to be read into 1212 separately.
+
+1212's definition of ownerless travels with the question, since the reading
+taken decides where its scope comes from. On review of `d6dd741` the
+semantic reviewer read a bound on the domain as an improvement and the code
+reviewer read the current text as an ambiguity.
+
+*E6 and E7 are worded to survive either reading.* Both drafts, in
+`docs/implementation/DEFECTS.md` D6, distinguish a non-external subject by
+what an `R_X` can contain, not by the domain of `owners(p)`: no `R_X` can
+contain such a subject, so no direct root owns it and there are no roots over
+which to state a removal condition. Each sentence holds whether `owners(p)`
+is undefined there or empty. Earlier drafts said "such a subject has no owner
+set" (E6) and "owner sets are defined over external packages only" (E7);
+both took the first reading and would have decided this question by writing
+it into §6.4. Do not simplify either draft back toward one reading.
+
+*The shipped screen already takes a side.* The non-external `who` answer
+prints "Direct-root ownership is defined only for third-party code, so this
+subject has no owner set, which is not the same as having no owner."
+(`internal/report/who.go:257–261`, measured at `a3ef2d5` on
+`localboundary/app` with `who --module ./cmd/app example.com/lb/tools`). That
+is the first reading, in user-visible text. The same reading is in code
+comments at `internal/report/who.go:231–234` and `internal/reach/who.go:50–51`,
+which are not printed. Recorded, not changed.
+
+Not decided. Deciding it means choosing a reading and saying so in §4.8; E6
+and E7 need no change either way, while the screen text above and those
+comments would need changing if the second reading were chosen.
 
 ---
 
