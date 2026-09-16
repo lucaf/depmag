@@ -370,7 +370,7 @@ func TestWhoAnswersAnAmbiguousNonExternalNameDirectly(t *testing.T) {
 				t.Fatalf("exit %d, want %d:\n%s", got, exitOK, errb.String())
 			}
 			flat := strings.Join(strings.Fields(out.String()), " ")
-			for _, want := range []string{c.what, "Direct-root ownership is defined only for third-party code"} {
+			for _, want := range []string{c.what, "This subject is not third-party code, so that question is not about it."} {
 				if !strings.Contains(flat, want) {
 					t.Errorf("missing %q:\n%s", want, out.String())
 				}

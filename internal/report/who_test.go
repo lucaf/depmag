@@ -160,7 +160,6 @@ func checkNotThirdParty(t *testing.T, subject, out, first string) {
 		first,
 		"`who` answers which third-party dependencies keep something reachable",
 		"This subject is not third-party code, so that question is not about it.",
-		"this subject has no owner set, which is not the same as having no owner.",
 		"DepMag does not answer which of your packages import your own code, a `local` module or the standard library.",
 	} {
 		if !strings.Contains(got, want) {

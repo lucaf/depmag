@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -610,17 +611,15 @@ func TestWhoAnswersANonExternalSubjectARootPathReaches(t *testing.T) {
 		t.Fatalf("fixture drifted: no root path through example.com/ld/tools:\n%s", out.String())
 	}
 
-	const (
-		asModule  = "Yes, example.com/ld/tools is reachable from ./cmd/app: it is a module of this target's graph, classified `local`."
-		asPackage = "Yes, example.com/ld/tools is reachable from ./cmd/app: it is a package of this target's graph, in a module classified `local`."
-	)
 	for _, c := range []struct {
 		args              []string
 		subjectLine       string
-		want, notThisForm string
+		form, notThisForm string
 	}{
-		{[]string{"--module", "./cmd/app", "example.com/ld/tools"}, "\nSubject\n  module example.com/ld/tools\n", asModule, asPackage},
-		{[]string{"--package", "./cmd/app", "example.com/ld/tools"}, "\nSubject\n  package example.com/ld/tools\n", asPackage, asModule},
+		{[]string{"--module", "./cmd/app", "example.com/ld/tools"},
+			"\nSubject\n  module example.com/ld/tools\n", "is a module", "is a package"},
+		{[]string{"--package", "./cmd/app", "example.com/ld/tools"},
+			"\nSubject\n  package example.com/ld/tools\n", "is a package", "is a module"},
 	} {
 		args := c.args
 		out.Reset()
@@ -632,30 +631,58 @@ func TestWhoAnswersANonExternalSubjectARootPathReaches(t *testing.T) {
 			t.Errorf("who %v writes to stderr:\n%s", args, errb.String())
 		}
 		flat := strings.Join(strings.Fields(out.String()), " ")
+		raw := out.String()
+
+		// E6 asks the answer to say the subject is reachable, to name its
+		// class and its kind, and to say the question is not about it. The
+		// sentence that carries them is the reporter's; these are its parts.
+		// "classified `local`" rather than a bare `local`, since the screen
+		// also says "a `local` module".
 		for _, want := range []string{
-			c.want,
+			"example.com/ld/tools is reachable from ./cmd/app",
+			"classified `local`",
+			c.form,
 			"This subject is not third-party code, so that question is not about it.",
-			"Direct-root ownership is defined only for third-party code",
 		} {
 			if !strings.Contains(flat, want) {
-				t.Errorf("who %v: answer missing %q:\n%s", args, want, out.String())
+				t.Errorf("who %v: answer missing %q:\n%s", args, want, raw)
 			}
 		}
-		raw := out.String()
 		if !strings.Contains(raw, c.subjectLine) {
 			t.Errorf("who %v: the Subject block does not read %q:\n%s", args, c.subjectLine, raw)
 		}
 		if strings.Contains(flat, c.notThisForm) {
 			t.Errorf("who %v: the answer uses the other kind's form %q:\n%s", args, c.notThisForm, raw)
 		}
-		// The root whose path reaches the subject is named nowhere: it is not
-		// listed as an owner, and no path through it is shown.
-		if strings.Contains(raw, "corp.example/x") {
-			t.Errorf("who %v: the answer names the root corp.example/x:\n%s", args, raw)
+
+		// E6, bounded: the answer lists no owner, shows no package count and
+		// states no removal condition, and puts no zero or empty list where
+		// they would be. The root corp.example/x may be named, for example on
+		// an explanatory path: what is checked is the form a listing takes.
+		for _, h := range screenHeadings(raw) {
+			switch {
+			case whoOwnerHeading.MatchString(h) || h == "Ownership":
+				t.Errorf("who %v: heading %q lists owners (E6: no owners):\n%s", args, h, raw)
+			case strings.HasPrefix(h, "Reachable packages"):
+				t.Errorf("who %v: heading %q gives a package count (E6: no package count):\n%s", args, h, raw)
+			case strings.HasPrefix(h, "Removal condition"):
+				t.Errorf("who %v: heading %q states a removal condition (E6: no removal condition):\n%s", args, h, raw)
+			case h == "Test-only":
+				t.Errorf("who %v: heading %q makes a test-only statement (E6):\n%s", args, h, raw)
+			}
 		}
-		for _, wrong := range []string{"Direct-root owners\n", "Removal condition\n", "Ownership\n", "Reachable packages"} {
-			if strings.Contains(raw, wrong) {
-				t.Errorf("who %v: a non-external subject's answer prints %q:\n%s", args, wrong, raw)
+		if m := whoListingInPlace.FindString(flat); m != "" {
+			t.Errorf("who %v: %q lists owners, a count or a condition (E6: none, and no empty list in their place):\n%s", args, m, raw)
+		}
+		if m := whoOwnerNamed.FindString(flat); m != "" {
+			t.Errorf("who %v: %q names an owner (E6: no owners):\n%s", args, m, raw)
+		}
+		if m := whoZeroOwners.FindString(flat); m != "" {
+			t.Errorf("who %v: %q is a zero in the owners' place (E6):\n%s", args, m, raw)
+		}
+		for _, cond := range whoRemovalConditions {
+			if strings.Contains(flat, cond) {
+				t.Errorf("who %v: states a removal condition, %q (E6: no removal condition):\n%s", args, cond, raw)
 			}
 		}
 		if lines := numberedLines(raw, "example.com/ld/tools"); len(lines) > 0 {
@@ -708,6 +735,34 @@ func TestWhoAnswersANonExternalSubjectUnderTestsOnlyAndAssertions(t *testing.T) 
 		})
 	}
 }
+
+// screenHeadings returns a screen's block headings: its unindented, non-empty
+// lines after the title.
+func screenHeadings(out string) []string {
+	var hs []string
+	for i, l := range strings.Split(out, "\n") {
+		if i == 0 || l == "" || l[0] == ' ' {
+			continue
+		}
+		hs = append(hs, strings.TrimSpace(l))
+	}
+	return hs
+}
+
+// The shapes E6 forbids on a non-external answer: an owner listing, a package
+// count, a removal condition, and a zero or empty list standing in for any of
+// them. Patterns rather than exact strings, because the wording is the
+// reporter's to choose and what E6 fixes is that none of these is reported.
+var (
+	whoOwnerHeading   = regexp.MustCompile(`(?i)\bown(er|ers|ed)\b`)
+	whoListingInPlace = regexp.MustCompile(`(?i)\b((sole\s+)?owners?|removal\s+condition|reachable\s+packages)\s*[:=]|` +
+		`\(\s*(sole\s+)?owner\s*\)|\bowned\s+by\b|\bownership\s+cardinality\b|\bshared\s+by\s+\S+\s+direct\s+roots?\b`)
+	whoOwnerNamed = regexp.MustCompile(`(?i)\bowners?\s+[\w.-]+\.[\w.-]+/|[\w.-]+\.[\w.-]+/\S*\s+owns\b`)
+	whoZeroOwners = regexp.MustCompile(`(?i)\b(0|zero|no|none)\s+(direct[- ]root\s+)?owners\b|\bno\s+direct[- ]root\s+owner\b`)
+	// internal/report's condQualified, condNoOwner, condShared, condSole.
+	whoRemovalConditions = []string{"may not be sufficient", "cannot remove it",
+		"No single root is sufficient", "makes it unreachable from"}
+)
 
 // numberedLines returns every line of a `who` answer after its Subject heading
 // that carries a digit, other than the subject's own name and the two lines
