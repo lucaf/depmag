@@ -110,9 +110,11 @@ fully removed. §13.1 step 9's implementation is right.
 
 **Decided: answered, exit 0, with no number — by the owner, reversing the
 refusal the owner first ruled.** Not yet in the specification. O4 closes when
-the owner applies the §6.4 text drafted as E6 in
-`docs/implementation/DEFECTS.md` D6, not when the candidate implementing it
-lands.
+the owner applies both §6.4 edits drafted in `docs/implementation/DEFECTS.md`
+D6, E6 and E7, together, not when the candidate implementing it lands. E7 is
+not optional: E6 says a non-external subject's answer reports no removal
+condition, and without E7 §6.4 line 1568 still says every `who` result states
+one. D6 records the drafts and the measured output.
 
 *The first ruling, now reversed.* On review of `c6c04ff`
 (`candidate/who-reverse-ownership`) the owner kept the candidate's refusal

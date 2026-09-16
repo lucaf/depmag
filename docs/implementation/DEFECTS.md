@@ -955,6 +955,49 @@ that reading's `--package` or `--module` form is offered. When both are
 `external`, rule 3 applies as written.
 ````
 
+*E7. §6.4 — whose removal condition is mandatory (item 6, with E6)*
+
+Current (lines 1566–1570):
+
+````text
+#### Removal condition is mandatory
+
+Listing owners is not sufficient. The user is asking what must stop happening for the dependency to disappear. Every `who` result states that explicitly.
+
+Precision: the roots themselves need not be removed. Their *paths* to the subject must be eliminated, which may happen through an upgrade or a refactor.
+````
+
+Proposed:
+
+````text
+#### Removal condition is mandatory
+
+Listing owners is not sufficient. The user is asking what must stop happening for the dependency to disappear. The condition is stated in direct roots' paths to the subject, below, and those paths are defined where owner sets are: `R_X` holds external packages (§3.4) and `owners(p)` is read off it (§4.8). Every `who` result for an external subject states that condition explicitly, including a subject no root's path reaches, whose condition says so.
+
+Precision: the roots themselves need not be removed. Their *paths* to the subject must be eliminated, which may happen through an upgrade or a refactor.
+````
+
+The rule was already bounded by its own terms: its subject is "the
+dependency", and the next paragraph makes the condition the elimination of
+roots' paths to the subject. A first-party, `local` or standard-library
+subject has no direct-root owner, so it has no such path and no condition to
+state. E7 writes that bound into the rule, in terms of where its terms are
+defined, as E4 does for the test-only statement through §10.1. E6 is not
+amended.
+
+E7 is not optional. Applying E6 without it puts a contradiction into §6.4:
+E6 says a non-external subject's answer reports no removal condition, while
+1568 would still say every `who` result states one. Measured with a binary
+built at `f8efc56`, each exiting 0: `who --tests=only --package ./...
+corp.example/tdep` on `testmodes` prints one "Removal condition" block, and
+so does `who --package ./... corp.example/e` on `onlyownerless/app`, an
+external subject no root's path reaches ("No direct root's path reaches this
+subject, so eliminating root paths cannot remove it."); `who --tests=only
+./... example.com/tm/app` on `testmodes` (first-party), `who --module
+./cmd/app example.com/lb/tools` on `localboundary/app` (`local`) and `who
+--tests=include ./cmd/app testing` on `dupimport` (standard library) print
+none.
+
 Cross-references: §6.1 needs no edit, since exit 0 is "analysis completed" and
 rules 3 and 4 keep exit 2. §8.2 needs none for E6, which itself says what the
 machine-readable result omits. §8.2 does carry one `SubjectPackagesReached`
@@ -969,7 +1012,9 @@ it open is that R1 with ownership by path, the owner's choice to project root
 survival, the projection of `who`'s counts, and the rulings on the stdlib
 count, the local bucket and the exclusion figures decide behaviour while
 sitting below the specification. D6 closes when the owner applies the
-specification text E1–E5 above, not when this candidate lands. Review of
+specification text E1–E5 above, not when this candidate lands. E6 and E7 are
+drafted here and close O4 (`docs/decisions/PENDING-DECISIONS.md`), which
+requires both applied together; applying E6 alone contradicts §6.4. Review of
 `1796274` found E4's test-only sentence unqualified against E6, now bounded
 to external subjects, and three unguarded mutations of the non-external
 `who` answer, now each caught (`7470979`). The third repair round has not had
