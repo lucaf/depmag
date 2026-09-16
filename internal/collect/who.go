@@ -109,7 +109,7 @@ func (r *Result) WhoReport(subject, kind string) (WhoReport, error) {
 // projectWho is the reported package counts of a `who` result (§10.2): the
 // subject paths in P_test_only when runtime is P_runtime by path, every
 // subject path when it is nil, and per owner the paths of those it reaches.
-// A subject is external (reach.Who refuses any other), so a subject path is in
+// A subject is external (reach.Who returns any other as a SubjectError), so a subject path is in
 // P_test_only exactly when the runtime load does not reach it.
 func projectWho(o model.OwnershipResult, pathOf map[model.PackageID]string,
 	owners map[model.PackageID][]model.ModuleID, runtime map[string]bool) ([]model.PackageID, map[model.ModuleID]int) {

@@ -295,8 +295,9 @@ func resolveSubject(
 			// docs/decisions/PENDING-DECISIONS.md):
 			//   - both external: ambiguous, as before;
 			//   - neither external, one class: resolved as the module, and
-			//     Who's class check refuses it directly;
-			//   - neither external, two classes: refused, naming both;
+			//     Who's class check reports it as not external;
+			//   - neither external, two classes: reported as not external,
+			//     naming both;
 			//   - one external: ambiguous, and the reporter offers a command
 			//     for the external reading only.
 			pe, me := anyExternal(isExternal, byPath), anyExternal(isExternal, byModule)

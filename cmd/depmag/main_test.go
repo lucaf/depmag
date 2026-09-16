@@ -531,35 +531,63 @@ func TestImpactPackageOfARootRedirectsToImpact(t *testing.T) {
 	}
 }
 
-// TestWhoRefusesAStandardLibrarySubjectEndToEnd is the owner's refusal (O4) on
-// a real standard-library subject, through run(): dupimport's cmd/app has a
-// test file importing `testing`, so under --tests=include the target reaches it.
-// Before this test the standard-library wording was only ever rendered from a
-// constructed SubjectError, so a resolver that misclassified a moduleless
-// package was caught by internal/reach's unit test alone.
-func TestWhoRefusesAStandardLibrarySubjectEndToEnd(t *testing.T) {
-	t.Chdir(fixtureDir(t, "dupimport"))
-	var out, errb bytes.Buffer
-	if got := run([]string{"who", "--tests", "include", "./cmd/app", "testing"}, &out, &errb); got != exitError {
-		t.Fatalf("exit %d, want %d\nstdout: %s\nstderr: %s", got, exitError, out.String(), errb.String())
-	}
-	flat := strings.Join(strings.Fields(errb.String()), " ")
-	for _, want := range []string{
-		"testing is reachable from ./cmd/app: it is a standard-library package, which belongs to no module.",
-		"`who` answers which direct roots keep third-party code reachable",
-		"DepMag does not answer which of your packages import your own code, a `local` module or the standard library.",
+// TestWhoAnswersANonExternalSubjectEndToEnd is the owner's decision (O4,
+// reversing the exit-2 refusal) through run(), for every class a reachable
+// subject can have besides external, as a package and, where the class has
+// modules, as a module: `local` and first-party on localboundary, and the
+// standard library, which has no module, on dupimport, whose cmd/app has a
+// test file importing `testing`, so under --tests=include the target reaches
+// it. Each exits 0, prints its answer on stdout and nothing on stderr, and
+// prints no number about the subject.
+func TestWhoAnswersANonExternalSubjectEndToEnd(t *testing.T) {
+	for _, c := range []struct {
+		dir  string
+		args []string
+		what string
+	}{
+		{"localboundary/app", []string{"--module", "./cmd/app", "example.com/lb/tools"},
+			"it is a module of this target's graph, classified `local`."},
+		{"localboundary/app", []string{"--package", "./cmd/app", "example.com/lb/tools"},
+			"it is a package of this target's graph, in a module classified `local`."},
+		{"localboundary/app", []string{"--module", "./cmd/app", "example.com/lb/app"},
+			"it is a module of this target's graph, classified `first-party`."},
+		{"localboundary/app", []string{"--package", "./cmd/app", "example.com/lb/app/cmd/app"},
+			"it is a package of this target's graph, in a module classified `first-party`."},
+		{"dupimport", []string{"--tests", "include", "./cmd/app", "testing"},
+			"it is a standard-library package, which belongs to no module."},
 	} {
-		if !strings.Contains(flat, want) {
-			t.Errorf("refusal missing %q:\n%s", want, errb.String())
-		}
-	}
-	for _, wrong := range []string{"no package or module named", "internal invariant", "classified"} {
-		if strings.Contains(flat, wrong) {
-			t.Errorf("a standard-library subject's refusal says %q:\n%s", wrong, errb.String())
-		}
-	}
-	if out.Len() != 0 {
-		t.Errorf("a refused subject must print no result:\n%s", out.String())
+		subject := c.args[len(c.args)-1]
+		t.Run(c.dir+" "+strings.Join(c.args, " "), func(t *testing.T) {
+			t.Chdir(fixtureDir(t, c.dir))
+			var out, errb bytes.Buffer
+			if got := run(append([]string{"who"}, c.args...), &out, &errb); got != exitOK {
+				t.Fatalf("exit %d, want %d\nstdout: %s\nstderr: %s", got, exitOK, out.String(), errb.String())
+			}
+			if errb.Len() != 0 {
+				t.Errorf("an answered subject writes to stderr:\n%s", errb.String())
+			}
+			flat := strings.Join(strings.Fields(out.String()), " ")
+			raw := out.String()
+			for _, want := range []string{
+				"Yes, " + subject + " is reachable from ./cmd/app: " + c.what,
+				"`who` answers which third-party dependencies keep something reachable",
+				"This subject is not third-party code, so that question is not about it.",
+			} {
+				if !strings.Contains(flat, want) {
+					t.Errorf("answer missing %q:\n%s", want, out.String())
+				}
+			}
+			for _, wrong := range []string{"no package or module named", "internal invariant",
+				"Direct-root owners\n", "Removal condition\n", "no direct-root owner", "none"} {
+				if strings.Contains(raw, wrong) {
+					t.Errorf("a non-external subject's answer says %q:\n%s", wrong, out.String())
+				}
+			}
+			body := out.String()[strings.Index(out.String(), "\nSubject\n"):]
+			if strings.ContainsAny(strings.ReplaceAll(body, subject, ""), "0123456789") {
+				t.Errorf("the answer prints a number:\n%s", body)
+			}
+		})
 	}
 }
 

@@ -196,10 +196,10 @@ func TestWhoResolvesByMembershipNotByShape(t *testing.T) {
 	}
 }
 
-// TestWhoRefusesANonExternalSubject: a package that owns no module (the
+// TestWhoReportsANonExternalSubject: a package that owns no module (the
 // standard library) and a first-party package are reachable, are reported as
 // such, and are not third-party surface.
-func TestWhoRefusesANonExternalSubject(t *testing.T) {
+func TestWhoReportsANonExternalSubject(t *testing.T) {
 	in := OwnerSetsInput{
 		F0:        map[model.PackageID]bool{"app": true, "app/lib": true},
 		Edges:     map[model.PackageID][]model.PackageID{"app": {"fmt", "app/lib"}},

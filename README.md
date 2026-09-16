@@ -39,7 +39,9 @@ depmag who     TARGET MODULE_OR_PACKAGE  which dependencies keep this indirect
 A `who` subject that is both a reachable package and a reachable module is
 checked by class first. If both readings are third-party, it is refused as
 ambiguous until `--module` or `--package` names one. If only one is, `who`
-says so and offers a command for that one. If neither is, the name is refused.
+says so and offers a command for that one. If neither is, `who` answers that
+the subject is reachable, names its class, and says that the question it
+answers is not about that subject, with no owner or package count.
 
 Flags go between the command and its arguments. This build refuses a flag
 placed after `TARGET`.

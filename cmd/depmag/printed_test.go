@@ -242,8 +242,8 @@ func TestEveryPrintedCommandRunsAsPromised(t *testing.T) {
 // is first-party and its module reading external, so `who` reports the
 // ambiguity, names both readings with their classes, and prints one command,
 // for the module, which answers when run. On mixedlocal neither reading is
-// external and the classes differ: the refusal names both, and no command is
-// printed.
+// external and the classes differ: there is nothing to disambiguate, so `who`
+// answers with exit 0 (O4), names both readings, and prints no command.
 func TestWhoMixedClassNamesThroughRun(t *testing.T) {
 	t.Run("mixedclass", func(t *testing.T) {
 		t.Chdir(fixtureDir(t, "mixedclass"))
@@ -256,7 +256,7 @@ func TestWhoMixedClassNamesThroughRun(t *testing.T) {
 			"so the subject is ambiguous, and only one reading is third-party code.",
 			"As a package, in a module classified `first-party`.",
 			"As a module, classified `external`.",
-			"`who` refuses the package reading, first-party: direct-root ownership is defined only for third-party code.",
+			"The package reading is `first-party`, not third-party code, so the question `who` answers is not about it.",
 			report.CommandCaveat,
 		} {
 			if !strings.Contains(flat, want) {
@@ -276,18 +276,22 @@ func TestWhoMixedClassNamesThroughRun(t *testing.T) {
 	t.Run("mixedlocal", func(t *testing.T) {
 		t.Chdir(fixtureDir(t, "mixedlocal"))
 		var out, errb bytes.Buffer
-		if got := run([]string{"who", "./cmd/app", "example.com/ml/tools"}, &out, &errb); got != exitError {
-			t.Fatalf("exit %d, want %d:\n%s", got, exitError, out.String())
+		if got := run([]string{"who", "./cmd/app", "example.com/ml/tools"}, &out, &errb); got != exitOK {
+			t.Fatalf("exit %d, want %d:\n%s", got, exitOK, errb.String())
 		}
-		flat := strings.Join(strings.Fields(errb.String()), " ")
-		want := "example.com/ml/tools is reachable from ./cmd/app: it is both a package of this " +
-			"target's graph, in a module classified `first-party`, and a module of this target's " +
-			"graph, classified `local`."
-		if !strings.Contains(flat, want) {
-			t.Errorf("missing %q:\n%s", want, errb.String())
+		flat := strings.Join(strings.Fields(out.String()), " ")
+		for _, want := range []string{
+			"Yes, example.com/ml/tools is reachable from ./cmd/app: it is both a package of this " +
+				"target's graph, in a module classified `first-party`, and a module of this target's " +
+				"graph, classified `local`.",
+			"The ownership of its `local` reading is not established.",
+		} {
+			if !strings.Contains(flat, want) {
+				t.Errorf("missing %q:\n%s", want, out.String())
+			}
 		}
-		if cmds := printedCommands(errb.String()); len(cmds) != 0 {
-			t.Errorf("the refusal suggests commands %q", cmds)
+		if cmds := printedCommands(out.String()); len(cmds) != 0 {
+			t.Errorf("the answer suggests commands %q", cmds)
 		}
 	})
 }
@@ -300,13 +304,13 @@ func TestCaveatIsNotACommand(t *testing.T) {
 	}
 }
 
-// TestWhoRefusesAnAmbiguousNonExternalNameDirectly: a name that is both a
-// reachable module and a reachable package, neither of them external, gets
-// the O4 refusal (PENDING-DECISIONS) at once - not "Name the one you mean"
-// above two commands that would each be refused. versioned asserts
-// corp.example/* first-party; example.com/lb/tools is an unclassified local
-// workspace module with a package at its own path.
-func TestWhoRefusesAnAmbiguousNonExternalNameDirectly(t *testing.T) {
+// TestWhoAnswersAnAmbiguousNonExternalNameDirectly: a name that is both a
+// reachable module and a reachable package, neither of them external, is
+// answered at once (O4, exit 0) - not "Name the one you mean" above two
+// commands whose answers would both be that the question is not about the
+// subject. versioned asserts corp.example/* first-party; example.com/lb/tools
+// is an unclassified local workspace module with a package at its own path.
+func TestWhoAnswersAnAmbiguousNonExternalNameDirectly(t *testing.T) {
 	for _, c := range []struct{ dir, target, subject, what string }{
 		{"versioned", "./cmd/v", "corp.example/auth",
 			"corp.example/auth is reachable from ./cmd/v: it is a module of this target's graph, classified `first-party`."},
@@ -316,20 +320,20 @@ func TestWhoRefusesAnAmbiguousNonExternalNameDirectly(t *testing.T) {
 		t.Run(c.dir, func(t *testing.T) {
 			t.Chdir(fixtureDir(t, c.dir))
 			var out, errb bytes.Buffer
-			if got := run([]string{"who", c.target, c.subject}, &out, &errb); got != exitError {
-				t.Fatalf("exit %d, want %d:\n%s", got, exitError, out.String())
+			if got := run([]string{"who", c.target, c.subject}, &out, &errb); got != exitOK {
+				t.Fatalf("exit %d, want %d:\n%s", got, exitOK, errb.String())
 			}
-			flat := strings.Join(strings.Fields(errb.String()), " ")
-			for _, want := range []string{c.what, "direct-root ownership is defined only for third-party code"} {
+			flat := strings.Join(strings.Fields(out.String()), " ")
+			for _, want := range []string{c.what, "Direct-root ownership is defined only for third-party code"} {
 				if !strings.Contains(flat, want) {
-					t.Errorf("missing %q:\n%s", want, errb.String())
+					t.Errorf("missing %q:\n%s", want, out.String())
 				}
 			}
 			if strings.Contains(flat, "ambiguous") || strings.Contains(flat, "Name the one you mean") {
-				t.Errorf("an all-non-external name is offered a choice:\n%s", errb.String())
+				t.Errorf("an all-non-external name is offered a choice:\n%s", out.String())
 			}
-			if cmds := printedCommands(errb.String()); len(cmds) != 0 {
-				t.Errorf("the refusal suggests commands %q", cmds)
+			if cmds := printedCommands(out.String()); len(cmds) != 0 {
+				t.Errorf("the answer suggests commands %q", cmds)
 			}
 		})
 	}

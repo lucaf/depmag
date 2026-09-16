@@ -36,6 +36,10 @@ func Who(w io.Writer, r *collect.Result, subject, kind string) error {
 	rep, err := r.WhoReport(subject, kind)
 	if err != nil {
 		var se *reach.SubjectError
+		if errors.As(err, &se) && se.Reason == reach.SubjectNotExternal {
+			notThirdParty(w, r, se)
+			return nil
+		}
 		if errors.As(err, &se) {
 			return whoSubjectError(r, se)
 		}
@@ -185,9 +189,9 @@ func whoSubjectError(r *collect.Result, e *reach.SubjectError) error {
 		fmt.Fprintln(&b, "so the subject is ambiguous, and only one reading is third-party code.")
 		fmt.Fprintf(&b, "\n  As a package, %s.\n", readingOf(model.SubjectPackage, e.Subject, e.PackageClass))
 		fmt.Fprintf(&b, "  As a module, %s.\n", readingOf(model.SubjectModule, e.Subject, e.ModuleClass))
-		fmt.Fprintf(&b, "\n  `who` refuses the %s reading, %s: direct-root ownership is defined\n",
-			other, otherClass)
-		fmt.Fprintf(&b, "  only for third-party code. To ask about the %s, run\n", ext)
+		fmt.Fprintf(&b, "\n  The %s reading is %s, not third-party code, so the question `who`\n",
+			other, className(otherClass))
+		fmt.Fprintf(&b, "  answers is not about it. To ask about the %s, run\n", ext)
 		fmt.Fprintf(&b, "\n%s\n", suggest(r, "  ", cmdSpec{"who", []string{"--" + ext}, []string{e.Subject}}))
 	case reach.SubjectNotFound:
 		what := "no package or module"
@@ -211,24 +215,6 @@ func whoSubjectError(r *collect.Result, e *reach.SubjectError) error {
 				fmt.Fprintf(&b, "  %s\n", n)
 			}
 		}
-	case reach.SubjectNotExternal:
-		// Refused by owner ruling (PENDING-DECISIONS O4): owners(p) is defined
-		// over R_X, which holds external packages only, so this subject has no
-		// owner set at all. Exit 0 with "no owners" would read as "no direct
-		// root owns it". The wording mirrors impact's non-root message: it
-		// names the subject's class as classification decided it, and says
-		// which question `who` answers rather than calling the subject absent.
-		fmt.Fprintf(&b, "%s is reachable from %s: %s.\n", e.Subject, target, notExternalWhat(e))
-		fmt.Fprintln(&b, "\n`who` answers which direct roots keep third-party code reachable: the")
-		fmt.Fprintln(&b, "external packages and modules the target reaches. This subject is not among")
-		fmt.Fprintln(&b, "them, so that question is not about it. That is not the same as having no")
-		fmt.Fprintln(&b, "owner: direct-root ownership is defined only for third-party code.")
-		fmt.Fprintln(&b, "\nDepMag does not answer which of your packages import your own code, a `local`")
-		fmt.Fprintln(&b, "module or the standard library.")
-		if e.Class == model.Local {
-			fmt.Fprintln(&b, "\nIts ownership is not established. Classify it in .depmag.json to include or")
-			fmt.Fprintln(&b, "exclude it.")
-		}
 	default:
 		return e
 	}
@@ -236,7 +222,71 @@ func whoSubjectError(r *collect.Result, e *reach.SubjectError) error {
 	return &SubjectError{b.String()}
 }
 
-// notExternalWhat names what a refused subject is, in impact's vocabulary:
+// notThirdParty is §6.4's answer for a reachable subject that is not external:
+// a first-party or `local` package or module, or a standard-library package.
+// Rules 1 and 2 match a reachable subject of any class, so it is a well-formed
+// question and is answered, exit 0 - the owner's decision reversing the exit-2
+// refusal (PENDING-DECISIONS O4).
+//
+// It prints no number about the subject: no owner count, no package count, no
+// zero. owners(p) is defined over R_X, which holds external packages only
+// (§3.4), so the subject has no owner set at all, and a printed "0 owners" or
+// "no direct-root owner" would read as "no direct root keeps it reachable".
+// The screen says the subject is reachable, names its class as §4.3
+// classified it, and says which question `who` answers. The scope is printed
+// (§7.6), and so are the configuration in effect, since an assertion can be
+// what decided the class, and the findings (§7.7). The local bucket and the
+// assertion figures are not: §4.4 renders the bucket beside the counts it is
+// excluded from, and this screen has none.
+func notThirdParty(w io.Writer, r *collect.Result, e *reach.SubjectError) {
+	fmt.Fprintf(w, "DepMag who — %s\n\n", e.Subject)
+	scope(w, r)
+
+	fmt.Fprintln(w, "\nSubject")
+	if e.BothReadings {
+		fmt.Fprintf(w, "  %s, as a package and as a module\n", e.Subject)
+	} else {
+		fmt.Fprintf(w, "  %s %s\n", e.Kind, e.Subject)
+	}
+
+	fmt.Fprintln(w, "\nReachable, and not third-party code")
+	para(w, "  ", fmt.Sprintf("Yes, %s is reachable from %s: %s.",
+		e.Subject, strings.Join(r.Target, " "), notExternalWhat(e)))
+
+	fmt.Fprintln(w, "\nNot a question about this subject")
+	para(w, "  ", "`who` answers which third-party dependencies keep something reachable: "+
+		"the direct roots that keep the external packages and modules of this target "+
+		"reachable. This subject is not third-party code, so that question is not about "+
+		"it. Direct-root ownership is defined only for third-party code, so this subject "+
+		"has no owner set, which is not the same as having no owner.")
+	fmt.Fprintln(w)
+	para(w, "  ", "DepMag does not answer which of your packages import your own code, a "+
+		"`local` module or the standard library.")
+	switch {
+	case e.BothReadings && (e.PackageClass == model.Local || e.ModuleClass == model.Local):
+		fmt.Fprintln(w)
+		para(w, "  ", "The ownership of its `local` reading is not established. Classify it in "+
+			".depmag.json to include or exclude it.")
+	case e.Class == model.Local:
+		fmt.Fprintln(w)
+		para(w, "  ", "Its ownership is not established. Classify it in .depmag.json to "+
+			"include or exclude it.")
+	}
+
+	configuration(w, r)
+	findings(w, r)
+}
+
+// className is a class as the screens spell it, with the standard library,
+// which has no class, named.
+func className(c model.OwnershipClass) string {
+	if c == "" {
+		return "the standard library"
+	}
+	return fmt.Sprintf("`%s`", c)
+}
+
+// notExternalWhat names what a non-external subject is, in impact's vocabulary:
 // "classified `%s`" is the phrase impact's non-root message uses for a
 // module's §4.3 class.
 func notExternalWhat(e *reach.SubjectError) string {

@@ -18,7 +18,9 @@ import (
 // definitions: R_X (§3.4), owners(p) and completeness (§4.8, §8.2), subject
 // resolution and the shortest path (§6.4), and the ownership classes (§4.3).
 // They come from those definitions, not from any one section's worked
-// example. One exception: the refusal TestWhoRefusesAReachableSubjectThatIsNotExternal expects is owner ruling O4 (docs/decisions/PENDING-DECISIONS.md), not the spec.
+// example. One exception: the outcome
+// TestWhoReportsAReachableSubjectThatIsNotExternal expects for a non-external
+// subject is owner ruling O4 (docs/decisions/PENDING-DECISIONS.md), not yet the spec.
 // They were not read off the code under test and are not called
 // measured. They were also compared with `depmag who` output; that comparison
 // runs the code under test, so it shows agreement, not correctness.
@@ -178,13 +180,14 @@ func TestWhoAmbiguousSubjectDemandsAKind(t *testing.T) {
 	}
 }
 
-// TestWhoAmbiguousNonExternalNameIsRefusedDirectly: when a name is both a
+// TestWhoAmbiguousNonExternalNameIsAnsweredDirectly: when a name is both a
 // reachable module and a reachable package and neither reading is external,
-// auto-detection refuses it under O4 (PENDING-DECISIONS) instead of reporting
-// ambiguity, since both named kinds would be refused anyway. The precondition
-// is checked first: each named kind resolves - to the refusal, not to "not
-// found" - so the name really does read both ways.
-func TestWhoAmbiguousNonExternalNameIsRefusedDirectly(t *testing.T) {
+// auto-detection reports it as not external under O4 (PENDING-DECISIONS)
+// instead of reporting ambiguity, since both named kinds would get that same
+// answer. The precondition is checked first: each named kind resolves - to the
+// not-external answer, not to "not found" - so the name really does read both
+// ways.
+func TestWhoAmbiguousNonExternalNameIsAnsweredDirectly(t *testing.T) {
 	for _, c := range []struct {
 		fixture, target, subject string
 		class                    model.OwnershipClass
@@ -195,13 +198,13 @@ func TestWhoAmbiguousNonExternalNameIsRefusedDirectly(t *testing.T) {
 		res := collectFixture(t, c.fixture, Options{Patterns: []string{c.target}})
 		for _, kind := range []string{model.SubjectModule, model.SubjectPackage} {
 			if e := whoErr(t, res, c.subject, kind); e.Reason != reach.SubjectNotExternal {
-				t.Fatalf("fixture drifted: who --%s %s is %q, want the refusal: the name must "+
+				t.Fatalf("fixture drifted: who --%s %s is %q, want not external: the name must "+
 					"resolve both ways", kind, c.subject, e.Reason)
 			}
 		}
 		e := whoErr(t, res, c.subject, "")
 		if e.Reason != reach.SubjectNotExternal || e.Class != c.class || e.Kind != model.SubjectModule {
-			t.Errorf("who %s: %+v, want the not-external refusal for the %s module", c.subject, e, c.class)
+			t.Errorf("who %s: %+v, want the not-external answer for the %s module", c.subject, e, c.class)
 		}
 	}
 }
@@ -246,7 +249,7 @@ func TestWhoReadingsOfDifferentClasses(t *testing.T) {
 	assertSet(t, "owners of module example.com/app/lib", ownerRoots(o), []string{"corp.example/a"})
 	if e := whoErr(t, res, "example.com/app/lib", model.SubjectPackage); e.Reason != reach.SubjectNotExternal ||
 		e.Class != model.FirstParty {
-		t.Errorf("who --package example.com/app/lib: %+v, want the first-party refusal", e)
+		t.Errorf("who --package example.com/app/lib: %+v, want the first-party not-external answer", e)
 	}
 
 	res = collectFixture(t, "mixedlocal", Options{Patterns: []string{"./cmd/app"}})
@@ -259,7 +262,7 @@ func TestWhoReadingsOfDifferentClasses(t *testing.T) {
 	e = whoErr(t, res, "example.com/ml/tools", "")
 	if e.Reason != reach.SubjectNotExternal || !e.BothReadings ||
 		e.PackageClass != model.FirstParty || e.ModuleClass != model.Local {
-		t.Errorf("who example.com/ml/tools: %+v, want the refusal naming a first-party package "+
+		t.Errorf("who example.com/ml/tools: %+v, want the not-external answer naming a first-party package "+
 			"reading and a `local` module reading", e)
 	}
 }
@@ -304,11 +307,11 @@ func TestWhoResolvesAgainstReachablePackagesOnly(t *testing.T) {
 	}
 }
 
-// TestWhoRefusesAReachableSubjectThatIsNotExternal: a reachable first-party or
+// TestWhoReportsAReachableSubjectThatIsNotExternal: a reachable first-party or
 // `local` subject is not third-party surface, owns no R_X membership, and is
 // reported as what it is - never as absent from the graph, which is the error
 // MILESTONE-0009 repaired in `impact`.
-func TestWhoRefusesAReachableSubjectThatIsNotExternal(t *testing.T) {
+func TestWhoReportsAReachableSubjectThatIsNotExternal(t *testing.T) {
 	res := collectFixture(t, "localboundary/app", Options{Patterns: []string{"./cmd/app"}})
 	for _, c := range []struct {
 		subject, kind string

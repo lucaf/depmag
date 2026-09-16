@@ -103,61 +103,84 @@ func TestWhoScreensTakeTheSpecsShapes(t *testing.T) {
 	}
 }
 
-// TestWhoRefusalSaysWhatTheSubjectIs is the owner's ruling on a reachable
-// subject that is not external (PENDING-DECISIONS O4): exit 2, saying the
-// subject IS reachable and naming its class as classification decided it,
-// that `who` answers which direct roots keep third-party code reachable, and
-// plainly that DepMag does not answer which of your packages import your own
-// code. It must never read as "not found".
+// TestWhoAnswersANonExternalSubjectWithoutANumber is the owner's decision on
+// a reachable subject that is not external (PENDING-DECISIONS O4, reversing
+// the exit-2 refusal): §6.4's rules 1 and 2 match a reachable subject of any
+// class, so `who` answers. The answer says the subject IS reachable, names its
+// class as classification decided it, and says that `who` answers which
+// third-party dependencies keep something reachable, which is not a question
+// about this subject. It prints no number about the subject - no owner count,
+// no package count, no zero - and none of the ownership screen's blocks.
 //
-// localboundary supplies a `local` module, a first-party module and a
-// first-party package. The standard-library wording is also rendered here from
-// a constructed SubjectError, as a unit check of the renderer alone; the real
-// path is cmd/depmag's TestWhoRefusesAStandardLibrarySubjectEndToEnd, on
-// dupimport under --tests=include, whose target reaches `testing`.
-func TestWhoRefusalSaysWhatTheSubjectIs(t *testing.T) {
+// localboundary supplies a `local` module and package and a first-party module
+// and package. The standard-library wording is also rendered here from a
+// constructed SubjectError, as a unit check of the renderer alone; the real
+// path is cmd/depmag's TestWhoAnswersANonExternalSubjectEndToEnd, on dupimport
+// under --tests=include, whose target reaches `testing`.
+func TestWhoAnswersANonExternalSubjectWithoutANumber(t *testing.T) {
 	res := collectTarget(t, "localboundary/app", []string{"./cmd/app"})
 	for _, c := range []struct{ subject, kind, what string }{
 		{"example.com/lb/tools", model.SubjectModule,
 			"it is a module of this target's graph, classified `local`"},
+		{"example.com/lb/tools", model.SubjectPackage,
+			"it is a package of this target's graph, in a module classified `local`"},
 		{"example.com/lb/app", model.SubjectModule,
 			"it is a module of this target's graph, classified `first-party`"},
 		{"example.com/lb/app/cmd/app", "",
 			"it is a package of this target's graph, in a module classified `first-party`"},
 	} {
 		var b bytes.Buffer
-		err := Who(&b, res, c.subject, c.kind)
-		if err == nil {
-			t.Fatalf("%s: answered:\n%s", c.subject, b.String())
+		if err := Who(&b, res, c.subject, c.kind); err != nil {
+			t.Fatalf("%s (kind %q): %v", c.subject, c.kind, err)
 		}
-		checkRefusal(t, c.subject, err.Error(), c.subject+" is reachable from ./cmd/app: "+c.what+".")
+		checkNotThirdParty(t, c.subject, b.String(),
+			"Yes, "+c.subject+" is reachable from ./cmd/app: "+c.what+".")
 	}
 
-	e := whoSubjectError(res, &reach.SubjectError{
+	var b bytes.Buffer
+	notThirdParty(&b, res, &reach.SubjectError{
 		Reason: reach.SubjectNotExternal, Subject: "fmt", Kind: model.SubjectPackage,
 	})
-	checkRefusal(t, "fmt", e.Error(),
-		"fmt is reachable from ./cmd/app: it is a standard-library package, which belongs to no module.")
+	checkNotThirdParty(t, "fmt", b.String(),
+		"Yes, fmt is reachable from ./cmd/app: it is a standard-library package, which belongs to no module.")
 }
 
-func checkRefusal(t *testing.T, subject, msg, first string) {
+// checkNotThirdParty holds a non-external subject's answer to what O4 now
+// requires. Every digit between the Subject heading and the configuration
+// block is a failure: the scope above and the configuration below carry the
+// result's identity, and nothing in between may read as a measurement.
+func checkNotThirdParty(t *testing.T, subject, out, first string) {
 	t.Helper()
-	got := flatten(msg)
+	got := flatten(out)
 	for _, want := range []string{
 		first,
-		"`who` answers which direct roots keep third-party code reachable",
-		"That is not the same as having no owner",
+		"`who` answers which third-party dependencies keep something reachable",
+		"This subject is not third-party code, so that question is not about it.",
+		"this subject has no owner set, which is not the same as having no owner.",
 		"DepMag does not answer which of your packages import your own code, a `local` module or the standard library.",
-		"The analysis itself completed.",
 	} {
 		if !strings.Contains(got, want) {
-			t.Errorf("%s: refusal missing %q:\n%s", subject, want, msg)
+			t.Errorf("%s: answer missing %q:\n%s", subject, want, out)
 		}
 	}
-	for _, wrong := range []string{"no package or module named", "not found", "no match", "no direct-root owner"} {
+	for _, wrong := range []string{"not found", "no match", "no direct-root owner", "sole owner",
+		"shared by", "INCOMPLETE", "none", "The analysis itself completed"} {
 		if strings.Contains(got, wrong) {
-			t.Errorf("%s: a reachable subject's refusal says %q:\n%s", subject, wrong, msg)
+			t.Errorf("%s: a non-external subject's answer says %q:\n%s", subject, wrong, out)
 		}
+	}
+	for _, heading := range []string{"Direct-root owners", "Reachable packages", "Ownership",
+		"Removal condition", "Test-only"} {
+		if strings.Contains(out, "\n"+heading+"\n") || strings.Contains(out, "\n"+heading+" ") {
+			t.Errorf("%s: a non-external subject's answer prints the %q block:\n%s", subject, heading, out)
+		}
+	}
+	body := out[strings.Index(out, "\nSubject\n"):]
+	if i := strings.Index(body, "ownership configuration selected"); i >= 0 {
+		body = body[:i]
+	}
+	if strings.ContainsAny(strings.ReplaceAll(body, subject, ""), "0123456789") {
+		t.Errorf("%s: the answer prints a number:\n%s", subject, body)
 	}
 }
 
