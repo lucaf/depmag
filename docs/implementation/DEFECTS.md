@@ -402,8 +402,8 @@ is read-only to a candidate, and none of the following is written into it.
   and the boundaries on the paths to them are a reported set and project.
 - *Below the specification, on the owner's ruling:* the stdlib count and the
   unclassified local modules are not projected, and no specification text
-  classifies them. The ground the owner gave in the fourth round is
-  contradicted by measurement; see there. The exclusion figures are not
+  classifies them. The owner's fourth-round ground was measured false and
+  replaced on review of `1796274`; see item 5 of the fourth round. The exclusion figures are not
   projected either, and here the ground is the owner's condition that if
   always-zero holds, not projecting them is an exception with a stated
   reason. It holds: projection
@@ -640,6 +640,20 @@ behaviour already shipped, each confirmed in the code. Item 6 is also O4's
    `TestWhoScreenUnderTestsOnlyProjectsTheCountsAlone` asserts the screen.
    Passing `nil` for `P_runtime` to the projection fails both, and so does
    dropping an owner whose projected count is zero.
+
+   *Two values for one field, and the half that bites.*
+   `model.OwnershipResult.Assert` requires every owner's
+   `SubjectPackagesReached` to be at least 1
+   (`internal/model/model.go:814`), while E4 below permits a projected 0
+   (`corp.example/r` above). The assertion cannot fire today: it runs on the
+   unprojected `G_test` result, and the projected count travels separately,
+   in `WhoReport.Reached` (`internal/collect/who.go:50`, filled at line 105).
+   Step 16 is where that stops being true. §8.2 has one
+   `SubjectPackagesReached` per owner, and if JSON emission writes the
+   projected value into that field and asserts the result, `Assert` refuses
+   every `--tests=only` result with an owner that reaches no test-only
+   package. Step 16 must either relax the lower bound under `--tests=only` or
+   keep the projected count out of the asserted value.
 5. *Never projected: the stdlib count, the unclassified local bucket and the
    exclusion figures* (already implemented). Confirmed at `8d5506a`: the stdlib
    count is `Counts.StandardPackages` over every loaded package (line 232),
@@ -679,23 +693,46 @@ behaviour already shipped, each confirmed in the code. Item 6 is also O4's
    ("directory prefix . does not contain modules listed in go.work"), a
    failure unrelated to test mode, and measured nothing.
 
-   *The stdlib count and the local bucket: the ground is contradicted, and not
-   drafted.* The owner's stated ground is that they do not vary with test
+   *The stdlib count and the local bucket: the first ground was false, and is
+   replaced.* The owner first gave the ground that they do not vary with test
    mode. Measured with a binary built at `be59f7d`: on `testseeds/app`,
    `surface ./a` prints "stdlib packages loaded: 0" under `--tests=exclude`
    and 128 under `include` and `only`; on `onlylocal/app`, `surface ./lib`
    prints no unclassified local module under `exclude` and "Unclassified local
-   modules: 1 / example.com/ol2/tt [go.work]" under `include` and `only`. Both
-   vary with test mode. They are equal under `include` and `only`, which share
-   one load, but so is every figure before projection, so that is not a reason
-   to leave these two unprojected. The draft below states the rule for them
-   and leaves their ground to the owner.
+   modules: 1 / example.com/ol2/tt [go.work]" under `include` and `only`. On
+   review of `1796274` the owner dropped that ground and took the reviewer's,
+   which covers all three figures and is what E5 states: projection
+   intersects with `P_test_only`, which holds external packages only, and
+   none of the three is about external packages, so projecting any of them
+   yields zero on every target. For the exclusion figures that is measured
+   in the table above. For the other two, a scratch test, not committed, run
+   in a copy of `7470979`, collected each target under `--tests=only` and
+   intersected the reported `P_test_only` with the loaded standard-library
+   package paths, and its modules with the unclassified `local` modules:
+
+   ```text
+   testseeds/app      ./a        stdlib 128, projected 0   local modules 1, projected 0
+   onlylocal/app      ./lib      stdlib 128, projected 0   local modules 1, projected 0
+   testmodes          ./...      stdlib 128, projected 0   local modules 0, projected 0
+   onlyownerless/app  ./...      stdlib 128, projected 0   local modules 2, projected 0
+   dupimport          ./cmd/app  stdlib 128, projected 0   local modules 0, projected 0
+   localvariant/app   ./...      stdlib 128, projected 0   local modules 1, projected 0
+   onlysurvive        ./app      stdlib 128, projected 0   local modules 0, projected 0
+   ```
+
+   The real output agrees: `surface --tests=only ./lib` on `onlylocal/app`
+   prints "stdlib packages loaded: 128" and the `example.com/ol2/tt` bucket,
+   and names both under "Not projected".
 6. *`who` on a reachable non-external subject: exit 0, no number.* Reverses
    O4's refusal, fixed at `8d5506a`. See O4 for the decision and the evidence.
 
 **Proposed specification text.** Each block quotes the current text exactly,
 then the proposed replacement. Line references are to `spec/depmag_spec.md` at
-`8d5506a`, unchanged since `44c1cb5`, each re-read before quoting. The owner's
+`8d5506a`, unchanged since `44c1cb5`, each re-read before quoting. The
+sections the proposed text cites were re-read at `7470979`: §10.1's set
+definitions at lines 2203–2205, §2.3's classes at 203–211, §4.4 at 772–774,
+§5.1 at 1294–1296, and §4.6's `excluded_by_rule` at 951–955 with its third
+clause at 966–968. The owner's
 §10.3 citation, 2286–2299, is right: the heading is line 2286 and the
 paragraph E1 replaces ends at 2299.
 
@@ -826,8 +863,10 @@ Proposed:
   owners appear, and projecting a count cannot add or remove an owner, so an
   owner that reaches only runtime packages of the subject stays listed with a
   count of zero. Both counts are intersected with the same set, so no owner's
-  count exceeds the subject's. The result labels the two counts as test-only
-  and states whether the subject is test-only or also present in `P_runtime`.
+  count exceeds the subject's. The result for an external subject labels the
+  two counts as test-only and states whether the subject is test-only or also
+  present in `P_runtime`: that is a statement of membership in `P_test_only`
+  or `P_runtime`, and both sets hold external packages (§10.1).
 ````
 
 *E5. §10.2 — what is never projected (item 5)*
@@ -845,22 +884,24 @@ Proposed:
 Projection is applied to reported sets only. It is never applied to the graph
 before analysis.
 
-Three reported figures are never projected, under any command:
+Three reported figures are never projected, under any command, for the
+reason given once below:
 
 - the standard-library count (§5.1);
 - the unclassified `local` modules (§4.4);
 - what each ownership assertion excluded, per rule and in total (§4.6).
 
-[Ground for the first two: not drafted. The owner's stated ground, that they
-do not vary with test mode, is contradicted by measurement (DEFECTS.md D6,
-fourth round, item 5). To be supplied by the owner.]
-
-The exclusion figures are not projected because projecting them would yield
-zero on every target: `P_test_only` holds external packages only (§10.1), and
-every package an assertion excluded has final class first-party (§4.6, the
-third clause of `excluded_by_rule`), so their intersection is empty. A target
-on which a projected exclusion figure is non-zero would falsify this. They are
-reported as under `--tests=include`.
+Projection intersects a reported set with `P_test_only`, and `P_test_only`
+holds external packages only (§10.1). None of the three figures is about
+external packages: a standard-library package belongs to no module and is
+excluded from every third-party metric (§5.1); an unclassified `local` module
+is in the class `local`, not `external` (§2.3); and every package an
+assertion excluded has final class first-party (§4.6, the third clause of
+`excluded_by_rule`). Projecting any of them would therefore yield zero, or an
+empty list, on every target, and a target on which one is non-empty after
+projection would falsify this. They are reported as under `--tests=include`.
+The unclassified `local` modules would stay on the screen regardless: §4.4
+requires them to be rendered beside the counts they are excluded from.
 ````
 
 *E6. §6.4 — a reachable subject that is not external (item 6)*
@@ -928,9 +969,10 @@ it open is that R1 with ownership by path, the owner's choice to project root
 survival, the projection of `who`'s counts, and the rulings on the stdlib
 count, the local bucket and the exclusion figures decide behaviour while
 sitting below the specification. D6 closes when the owner applies the
-specification text E1–E5 above, not when this candidate lands. E5 cannot be
-applied as drafted until the owner supplies the ground for the stdlib count
-and the local bucket. Neither the third nor the fourth repair round has had
+specification text E1–E5 above, not when this candidate lands. Review of
+`1796274` found E4's test-only sentence unqualified against E6, now bounded
+to external subjects, and three unguarded mutations of the non-external
+`who` answer, now each caught (`7470979`). The third repair round has not had
 its independent review recorded here. Internal error branches remain untested.
 
 ### D10 — A review that never ran and a review that found nothing are the same observation
