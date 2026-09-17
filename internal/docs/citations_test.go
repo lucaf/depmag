@@ -30,7 +30,10 @@ import (
 // targets are not read.
 const specPath = "spec/depmag_spec.md"
 
-// enforced fails the test; every other file under docs/ is reported.
+// enforced fails the test; every other file under docs/ is reported. Each of
+// these must exist: enforcement that disappears when a file is renamed is
+// enforcement that fails open, which is the one thing a check like this may
+// not do.
 //
 // The bound is deliberate. These two files are what the batch that broke the
 // citations rewrote. Turning the check on for the rest of docs/ is a separate
@@ -45,8 +48,19 @@ var enforced = []string{
 // citations and are never touched: DEFECTS.md D6 states that a bare number
 // there is a pre-application specification line, which is a different
 // numbering system and would fail against the applied text.
+//
+// The token is matched whole, with its delimiting backticks, one line at a
+// time. Pairing every backtick in the file instead would make the scan depend
+// on global backtick parity: one stray tick in prose would shift every span
+// boundary after it and drop the citations below it from the check, silently.
+// Measured before this was changed: a single stray backtick inserted at
+// DEFECTS.md line 1200 left 11 of 71 citations scanned and the suite green.
 var (
-	codeSpan = regexp.MustCompile("`([^`]+)`")
+	citation1Re = regexp.MustCompile("`(" +
+		`[A-Za-z0-9_./-]+\.(?:md|go|sh|json|mod|work):[0-9]+(?:[\x{2013}-][0-9]+)?` +
+		"|" +
+		`:[0-9]+(?:[\x{2013}-][0-9]+)?` +
+		")`")
 	fileCite = regexp.MustCompile(`^([A-Za-z0-9_./-]+\.(?:md|go|sh|json|mod|work)):([0-9]+)(?:[\x{2013}-]([0-9]+))?$`)
 	contCite = regexp.MustCompile(`^:([0-9]+)(?:[\x{2013}-]([0-9]+))?$`)
 
@@ -54,13 +68,14 @@ var (
 	sectionRef     = regexp.MustCompile(`§([0-9]+(?:\.[0-9]+)*)`)
 
 	// A quoted phrase immediately before the citation, allowing the
-	// punctuation that separates them: `"…" (`spec/…:N`)`.
-	quoteBefore = regexp.MustCompile(`"([^"]{4,400})"[\s'*)\x{2014},;:.\x{2013}-]*\(?\s*$`)
+	// punctuation that separates them: `"…" (`spec/…:N`)`. Curly quotes count:
+	// a record that uses them is making the same claim.
+	quoteBefore = regexp.MustCompile(`["\x{201C}\x{201D}]([^"\x{201C}\x{201D}]{4,400})["\x{201C}\x{201D}][\s'*)\x{2014},;:.\x{2013}-]*\(?\s*$`)
 	// Or immediately after: `` `spec/…:N`, "…" ``.
-	quoteAfter = regexp.MustCompile(`^[\s)*,;:\x{2014}-]{0,6}"([^"]{4,400})"`)
+	quoteAfter = regexp.MustCompile(`^[\s)*,;:\x{2014}-]{0,6}["\x{201C}\x{201D}]([^"\x{201C}\x{201D}]{4,400})["\x{201C}\x{201D}]`)
 
 	// `principle 24 (`:2938`)` — §16's numbered list, cited by number.
-	principleBefore = regexp.MustCompile(`principle ([0-9]+)[\s(]*$`)
+	principleBefore = regexp.MustCompile(`[Pp]rinciple ([0-9]+)[\s(]*$`)
 
 	squash = regexp.MustCompile(`\s+`)
 )
@@ -92,7 +107,7 @@ type anchor struct {
 func TestSpecificationCitationsAreTrue(t *testing.T) {
 	root := repoRoot(t)
 
-	spec := readLines(t, filepath.Join(root, specPath))
+	spec := readLines(t, root, specPath)
 	sections := sectionIndex(spec)
 
 	files := markdownUnderDocs(t, root)
@@ -101,8 +116,10 @@ func TestSpecificationCitationsAreTrue(t *testing.T) {
 		enforce[f] = true
 	}
 
+	seen := map[string]bool{}
 	var reportOnly []string
 	for _, rel := range files {
+		seen[rel] = true
 		cites, problems := scan(t, root, rel)
 		for _, c := range cites {
 			problems = append(problems, verify(c, spec, sections)...)
@@ -123,6 +140,12 @@ func TestSpecificationCitationsAreTrue(t *testing.T) {
 			reportOnly = append(reportOnly, "    "+p)
 		}
 	}
+	for _, rel := range enforced {
+		if !seen[rel] {
+			t.Errorf("%s is enforced but is not under docs/; the check has silently stopped "+
+				"covering it. Move the path or drop it from `enforced`, deliberately", rel)
+		}
+	}
 	if len(reportOnly) > 0 {
 		t.Logf("not enforced (DEFECTS.md D21):\n%s", strings.Join(reportOnly, "\n"))
 	}
@@ -140,69 +163,103 @@ func TestSpecificationCitationsAreTrue(t *testing.T) {
 // rather than guessed at.
 func scan(t *testing.T, root, rel string) ([]citation, []string) {
 	t.Helper()
-	return scanLines(rel, readLines(t, filepath.Join(root, rel)))
+	return scanLines(rel, readLines(t, root, rel))
 }
 
 func scanLines(rel string, lines []string) ([]citation, []string) {
-	// Fenced blocks are stripped to blank lines, keeping the line numbering.
-	// They hold command transcripts and drafted specification text, where a
-	// backtick is literal content rather than a code span.
-	body := append([]string(nil), lines...)
-	fenced := false
-	for i, l := range body {
-		if strings.HasPrefix(strings.TrimSpace(l), "```") {
-			fenced = !fenced
-			body[i] = ""
-			continue
-		}
-		if fenced {
-			body[i] = ""
-		}
-	}
-
-	text, lineAt := join(body)
+	body, problems := stripFences(rel, lines)
+	text, offsets := join(body)
 	paraOf := paragraphs(body)
 
 	var cites []citation
-	var problems []string
 	antecedent := map[int]string{} // paragraph -> most recent file cited in it
 
-	for _, m := range codeSpan.FindAllStringSubmatchIndex(text, -1) {
-		tok := text[m[2]:m[3]]
-		at := lineAt(m[0])
+	for i, line := range body {
+		at := i + 1
 		para := paraOf(at)
+		for _, m := range citation1Re.FindAllStringSubmatchIndex(line, -1) {
+			tok := line[m[2]:m[3]]
+			pos := offsets[i] + m[0]
+			end := offsets[i] + m[1]
 
-		made := func(from, to int) citation {
-			return citation{
-				file: rel, line: at, text: tok, from: from, to: to,
-				before: flatten(text[max(0, m[0]-400):m[0]]),
-				after:  flatten(text[m[1]:min(len(text), m[1]+400)]),
-				para:   paragraphText(body, at),
+			made := func(from, to int) citation {
+				return citation{
+					file: rel, line: at, text: tok, from: from, to: to,
+					before: flatten(text[max(0, pos-400):pos]),
+					after:  flatten(text[end:min(len(text), end+400)]),
+					para:   paragraphText(body, at),
+				}
 			}
-		}
 
-		if f := fileCite.FindStringSubmatch(tok); f != nil {
-			antecedent[para] = f[1]
-			if f[1] != specPath {
+			if f := fileCite.FindStringSubmatch(tok); f != nil {
+				antecedent[para] = f[1]
+				if f[1] != specPath {
+					continue
+				}
+				cites = append(cites, made(atoi(f[2]), atoiOr(f[3], f[2])))
 				continue
 			}
-			cites = append(cites, made(atoi(f[2]), atoiOr(f[3], f[2])))
-			continue
-		}
-		c := contCite.FindStringSubmatch(tok)
-		if c == nil {
-			continue
-		}
-		switch ante := antecedent[para]; ante {
-		case "":
-			problems = append(problems, fmt.Sprintf(
-				"%s:%d: `%s` continues no file citation in its paragraph; name the file it belongs to",
-				rel, at, tok))
-		case specPath:
-			cites = append(cites, made(atoi(c[1]), atoiOr(c[2], c[1])))
+			c := contCite.FindStringSubmatch(tok)
+			if c == nil {
+				continue
+			}
+			switch antecedent[para] {
+			case "":
+				problems = append(problems, fmt.Sprintf(
+					"%s:%d: `%s` continues no file citation in its paragraph; name the file it belongs to",
+					rel, at, tok))
+			case specPath:
+				cites = append(cites, made(atoi(c[1]), atoiOr(c[2], c[1])))
+			}
 		}
 	}
 	return cites, problems
+}
+
+// stripFences blanks fenced blocks, keeping the line numbering. They hold
+// command transcripts and drafted specification text, where a backtick is
+// literal content rather than a code span.
+//
+// The fence run length is tracked rather than toggled on any ``` line: a
+// record quoting a fenced block indents its own fence inside a longer one,
+// and a toggle would invert the fence state for the rest of the file and drop
+// every citation after it without a word. An unterminated fence is reported
+// for the same reason.
+func stripFences(rel string, lines []string) ([]string, []string) {
+	body := append([]string(nil), lines...)
+	var problems []string
+
+	open, openAt := 0, 0
+	var openCh byte
+	for i, l := range body {
+		t := strings.TrimSpace(l)
+		n := 0
+		if len(t) > 0 && (t[0] == '`' || t[0] == '~') {
+			ch := t[0]
+			for n < len(t) && t[n] == ch {
+				n++
+			}
+			switch {
+			case n >= 3 && open == 0:
+				open, openAt, openCh = n, i+1, ch
+				body[i] = ""
+				continue
+			case n >= 3 && ch == openCh && n >= open && strings.TrimSpace(t[n:]) == "":
+				open = 0
+				body[i] = ""
+				continue
+			}
+		}
+		if open > 0 {
+			body[i] = ""
+		}
+	}
+	if open > 0 {
+		problems = append(problems, fmt.Sprintf(
+			"%s:%d: code fence opened here is never closed; every citation below it is unscanned",
+			rel, openAt))
+	}
+	return body, problems
 }
 
 // verify checks one citation against the specification, and reports every way
@@ -237,6 +294,18 @@ func verify(c citation, spec []string, sections []section) []string {
 			"stands for, or name its section")
 		return problems
 	}
+
+	// A quoted phrase is the strongest anchor there is, and a false one is
+	// reported even when the citation's section still contains it. The
+	// section anchor is the weaker claim — the cited line is somewhere inside
+	// a section that averages a hundred lines — and it must not be allowed to
+	// suppress a quote the check has already shown is not there.
+	for _, a := range anchors {
+		if a.kind == "quote" && !a.ok {
+			bad("quotes %q, which is not in %s:%d-%d: %s", a.want, specPath, c.from, c.to, excerpt(span))
+			return problems
+		}
+	}
 	for _, a := range anchors {
 		if a.ok {
 			return nil
@@ -244,8 +313,6 @@ func verify(c citation, spec []string, sections []section) []string {
 	}
 	for _, a := range anchors {
 		switch a.kind {
-		case "quote":
-			bad("quotes %q, which is not in %s:%d-%d: %s", a.want, specPath, c.from, c.to, excerpt(span))
 		case "section":
 			bad("is cited as %s but %s:%d is in §%s", a.want, specPath, c.from, sectionOf(sections, c.from))
 		case "principle":
@@ -283,9 +350,12 @@ func anchorsFor(c citation, sections []section, spec []string, span string) []an
 			if in == s || strings.HasPrefix(in, s+".") {
 				hit = true
 			}
-			names = append(names, "§"+s)
+			names = append(names, s)
 		}
-		sort.Strings(names)
+		sortSections(names)
+		for i, s := range names {
+			names[i] = "§" + s
+		}
 		out = append(out, anchor{"section", strings.Join(names, ", "), hit})
 	}
 	return out
@@ -316,19 +386,36 @@ func sectionOf(sections []section, line int) string {
 	return sections[i-1].num
 }
 
+// sortSections orders §4.3 before §10, which a string sort does not.
+func sortSections(nums []string) {
+	sort.Slice(nums, func(i, j int) bool {
+		a, b := strings.Split(nums[i], "."), strings.Split(nums[j], ".")
+		for k := 0; k < len(a) && k < len(b); k++ {
+			if a[k] != b[k] {
+				return atoi(a[k]) < atoi(b[k])
+			}
+		}
+		return len(a) < len(b)
+	})
+}
+
 // --- text helpers -----------------------------------------------------------
 
 // normalize makes two renderings of the same sentence comparable: markdown
-// emphasis and code ticks dropped, whitespace collapsed, so a quote that wraps
-// in the record still matches a specification line that wraps elsewhere.
+// emphasis and code ticks dropped, curly quotes folded, whitespace collapsed,
+// so a quote that wraps in the record still matches a specification line that
+// wraps elsewhere.
 func normalize(s string) string {
-	s = strings.NewReplacer("`", "", "*", "", "_", "").Replace(s)
+	s = strings.NewReplacer(
+		"`", "", "*", "", "_", "",
+		"“", `"`, "”", `"`, "‘", "'", "’", "'",
+	).Replace(s)
 	return strings.TrimSpace(squash.ReplaceAllString(s, " "))
 }
 
 func flatten(s string) string { return squash.ReplaceAllString(s, " ") }
 
-func join(lines []string) (string, func(int) int) {
+func join(lines []string) (string, []int) {
 	var b strings.Builder
 	offsets := make([]int, len(lines))
 	for i, l := range lines {
@@ -336,9 +423,7 @@ func join(lines []string) (string, func(int) int) {
 		b.WriteString(l)
 		b.WriteByte('\n')
 	}
-	return b.String(), func(pos int) int {
-		return sort.Search(len(offsets), func(i int) bool { return offsets[i] > pos })
-	}
+	return b.String(), offsets
 }
 
 // paragraphs numbers the blank-line-separated blocks of a record.
@@ -371,9 +456,13 @@ func paragraphText(lines []string, line int) string {
 	return strings.Join(lines[lo:hi+1], " ")
 }
 
+// excerpt cuts on a rune boundary: the specification is full of §, — and ∧,
+// and a failure message that ends in a broken rune is a failure message
+// someone has to decode.
 func excerpt(s string) string {
-	if len(s) > 120 {
-		return s[:120] + "…"
+	r := []rune(s)
+	if len(r) > 120 {
+		return string(r[:120]) + "…"
 	}
 	return s
 }
@@ -387,11 +476,13 @@ func atoiOr(s, fallback string) int {
 	return atoi(s)
 }
 
-func readLines(t *testing.T, path string) []string {
+// readLines reads a repo-relative path and names it that way on failure: an
+// absolute path in test output identifies the machine and nothing else (§9.4).
+func readLines(t *testing.T, root, rel string) []string {
 	t.Helper()
-	b, err := os.ReadFile(path)
+	b, err := os.ReadFile(filepath.Join(root, rel))
 	if err != nil {
-		t.Fatalf("reading %s: %v", path, err)
+		t.Fatalf("reading %s: %v", rel, err)
 	}
 	return strings.Split(strings.TrimSuffix(string(b), "\n"), "\n")
 }
@@ -468,6 +559,47 @@ func TestBareContinuationsResolveToTheirOwnFile(t *testing.T) {
 	}
 }
 
+// The scan must not depend on global backtick parity, and must not lose the
+// rest of a file to a fence it misreads. Both were silent failures: the
+// citations below simply stopped being checked.
+func TestScanSurvivesStrayBackticksAndNestedFences(t *testing.T) {
+	t.Run("stray backtick", func(t *testing.T) {
+		cites, _ := scanLines("record.md", []string{
+			"A stray ` in prose.",
+			"",
+			"§10.3 at `spec/depmag_spec.md:2372`.",
+		})
+		if len(cites) != 1 {
+			t.Errorf("citations = %d, want 1: a stray backtick must not hide what follows it", len(cites))
+		}
+	})
+
+	t.Run("fence nested in a longer fence", func(t *testing.T) {
+		cites, problems := scanLines("record.md", []string{
+			"````text",
+			"```",
+			"drafted content, not a citation: `spec/depmag_spec.md:1`",
+			"```",
+			"````",
+			"",
+			"§10.3 at `spec/depmag_spec.md:2372`.",
+		})
+		if len(cites) != 1 || cites[0].from != 2372 {
+			t.Errorf("citations = %+v, want only the one outside the fence", cites)
+		}
+		if len(problems) != 0 {
+			t.Errorf("problems = %v, want none", problems)
+		}
+	})
+
+	t.Run("unterminated fence is reported", func(t *testing.T) {
+		_, problems := scanLines("record.md", []string{"```text", "content"})
+		if len(problems) != 1 || !strings.Contains(problems[0], "never closed") {
+			t.Errorf("problems = %v, want the unterminated fence reported", problems)
+		}
+	})
+}
+
 // A check that passes on a citation it cannot read is worse than none. Each
 // case here is a citation the batch's drift actually produced.
 func TestDriftedCitationsFail(t *testing.T) {
@@ -479,6 +611,10 @@ func TestDriftedCitationsFail(t *testing.T) {
 		"## 5. Category treatment",              // 5
 		"",                                      // 6
 		"The standard library is excluded.",     // 7
+		"",                                      // 8
+		"## 16. Design principles",              // 9
+		"",                                      // 10
+		"24. One source of truth per fact.",     // 11
 	}
 	sections := sectionIndex(spec)
 
@@ -490,12 +626,23 @@ func TestDriftedCitationsFail(t *testing.T) {
 		{"quote no longer at the cited line",
 			citation{from: 7, to: 7, before: `§5 says "Uncertainty resolves toward external" `},
 			"which is not in"},
+		{"a true section anchor does not suppress a false quote",
+			citation{from: 7, to: 7,
+				before: `§5 says "Uncertainty resolves toward external" `,
+				para:   `§5 says "Uncertainty resolves toward external" here.`},
+			"which is not in"},
+		{"a false quote after the citation is caught too",
+			citation{from: 7, to: 7, after: `, "Uncertainty resolves toward external"`},
+			"which is not in"},
+		{"principle number no longer at the cited line",
+			citation{from: 7, to: 7, before: `principle 24 (`},
+			"does not begin"},
 		{"citation drifted into the next section",
 			citation{from: 7, to: 7, para: "§4 governs this."},
 			"is in §5"},
 		{"citation ran off the end",
 			citation{from: 99, to: 99, para: "§4 governs this."},
-			"has 7 lines"},
+			"has 11 lines"},
 		{"citation landed on a blank line",
 			citation{from: 6, to: 6, para: "§5 governs this."},
 			"blank or a bare code fence"},
@@ -518,11 +665,33 @@ func TestDriftedCitationsFail(t *testing.T) {
 	// The mirror: a citation that is true passes on each kind of anchor.
 	for _, c := range []citation{
 		{from: 3, to: 3, before: `§4 says "Uncertainty resolves toward external" `},
+		{from: 3, to: 3, after: `, "Uncertainty resolves toward external"`},
+		{from: 11, to: 11, before: `principle 24 (`},
 		{from: 3, to: 3, para: "§4 governs this."},
 		{from: 7, to: 7, para: "§5 governs this."},
 	} {
 		if problems := verify(c, spec, sections); len(problems) != 0 {
 			t.Errorf("verify rejected a true citation %+v: %v", c, problems)
+		}
+	}
+}
+
+// Enforcement that vanishes when a file is renamed is enforcement that fails
+// open. Measured before this was added: renaming DEFECTS.md left the suite ok.
+func TestEveryEnforcedFileIsPresent(t *testing.T) {
+	root := repoRoot(t)
+	for _, rel := range enforced {
+		if _, err := os.Stat(filepath.Join(root, rel)); err != nil {
+			t.Errorf("%s is in `enforced` but is not readable: %v", rel, err)
+		}
+	}
+	found := map[string]bool{}
+	for _, rel := range markdownUnderDocs(t, root) {
+		found[rel] = true
+	}
+	for _, rel := range enforced {
+		if !found[rel] {
+			t.Errorf("%s is in `enforced` but the docs/ walk does not reach it", rel)
 		}
 	}
 }

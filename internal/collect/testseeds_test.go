@@ -241,19 +241,29 @@ func TestClauseOneIgnoresDepOnly(t *testing.T) {
 //
 // Everything above tests what DepMag makes of `go list`. This tests what `go
 // list` says, because the seed clauses are stated over Match, ForTest and
-// DepOnly and the specification records them as measured (§9). Two of the
-// three rows §9 names were measured; `app/a [a.test]`, whose DepOnly=false is
-// what keeps the package under test seeding by clause 1 rather than by an
-// accident of the other two signals, was not. A failure here is not a defect
-// in this package: the toolchain moved, and §9's paragraph and the formula
-// beside it have to be reread.
+// DepOnly and §9 records them as measured. §9 names two records, `app/b` and
+// `app/b [a.test]`. It does not name `app/a [a.test]`, whose DepOnly=false is
+// what makes the variant of the package under test satisfy clause 2 as well
+// as clause 1 - which is why it is the record that makes a clause 1 wrongly
+// filtered on DepOnly look harmless, while `app/b [a.test]` under `./...` is
+// the one such a clause 1 drops. A failure here is not a defect in this
+// package: the toolchain moved, and §9 and the formula beside it have to be
+// reread.
 //
 // Both targets appear, because the pair is what makes the two signals
-// separable: under `./a` the sibling variant carries no Match at all, while
-// under `./...` it carries one AND DepOnly.
+// separable: under `./a` the sibling-package variant `app/b [a.test]` carries
+// no Match at all, while under `./...` it carries one AND DepOnly.
+//
+// Match is compared by value, not by presence: §9's sentence is that the
+// variant carries the SAME Match as its base, and presence alone does not say
+// that.
+//
+// Measured on go1.27.1 darwin/arm64. The check matrix also runs 1.26.3 and
+// 1.26.8 (`.github/workflows/check.yml`), on which these records were not
+// measured.
 func TestSeedSignalsAsGoListReportsThem(t *testing.T) {
 	type record struct {
-		match   bool
+		match   string
 		forTest string
 		depOnly bool
 	}
@@ -262,21 +272,21 @@ func TestSeedSignalsAsGoListReportsThem(t *testing.T) {
 		want    map[string]record
 	}{
 		{"./a", map[string]record{
-			"example.com/app/a":                               {true, "", false},
-			"example.com/app/a [example.com/app/a.test]":      {true, "example.com/app/a", false},
-			"example.com/app/b [example.com/app/a.test]":      {false, "example.com/app/a", true},
-			"example.com/sib/s [example.com/app/a.test]":      {false, "example.com/app/a", true},
-			"example.com/app/a_test [example.com/app/a.test]": {false, "example.com/app/a", false},
-			"example.com/app/a.test":                          {false, "", false},
+			"example.com/app/a":                               {"./a", "", false},
+			"example.com/app/a [example.com/app/a.test]":      {"./a", "example.com/app/a", false},
+			"example.com/app/b [example.com/app/a.test]":      {"", "example.com/app/a", true},
+			"example.com/sib/s [example.com/app/a.test]":      {"", "example.com/app/a", true},
+			"example.com/app/a_test [example.com/app/a.test]": {"", "example.com/app/a", false},
+			"example.com/app/a.test":                          {"", "", false},
 		}},
 		{"./...", map[string]record{
-			"example.com/app/a":                               {true, "", false},
-			"example.com/app/b":                               {true, "", false},
-			"example.com/app/a [example.com/app/a.test]":      {true, "example.com/app/a", false},
-			"example.com/app/b [example.com/app/a.test]":      {true, "example.com/app/a", true},
-			"example.com/sib/s [example.com/app/a.test]":      {false, "example.com/app/a", true},
-			"example.com/app/a_test [example.com/app/a.test]": {false, "example.com/app/a", false},
-			"example.com/app/a.test":                          {false, "", false},
+			"example.com/app/a":                               {"./...", "", false},
+			"example.com/app/b":                               {"./...", "", false},
+			"example.com/app/a [example.com/app/a.test]":      {"./...", "example.com/app/a", false},
+			"example.com/app/b [example.com/app/a.test]":      {"./...", "example.com/app/a", true},
+			"example.com/sib/s [example.com/app/a.test]":      {"", "example.com/app/a", true},
+			"example.com/app/a_test [example.com/app/a.test]": {"", "example.com/app/a", false},
+			"example.com/app/a.test":                          {"", "", false},
 		}},
 	} {
 		t.Run(tc.pattern, func(t *testing.T) {
@@ -287,15 +297,26 @@ func TestSeedSignalsAsGoListReportsThem(t *testing.T) {
 			got := map[string]record{}
 			for _, p := range raw {
 				if strings.HasPrefix(p.ImportPath, "example.com/") {
-					got[p.ImportPath] = record{len(p.Match) != 0, p.ForTest, p.DepOnly}
+					got[p.ImportPath] = record{strings.Join(p.Match, ","), p.ForTest, p.DepOnly}
 				}
 			}
-			if len(got) != len(tc.want) {
-				t.Errorf("go list reported %d example.com records, want %d: %v", len(got), len(tc.want), got)
-			}
+			// Membership, not the count: the zero value of record is a real
+			// expectation here - `app/a.test` carries no Match, no ForTest and
+			// DepOnly=false - so a missing key would otherwise compare equal
+			// to what it should have been.
 			for path, want := range tc.want {
-				if got[path] != want {
-					t.Errorf("%s: Match-present/ForTest/DepOnly = %+v, want %+v", path, got[path], want)
+				v, ok := got[path]
+				if !ok {
+					t.Errorf("go list reported no record for %s", path)
+					continue
+				}
+				if v != want {
+					t.Errorf("%s: Match/ForTest/DepOnly = %+v, want %+v", path, v, want)
+				}
+			}
+			for path := range got {
+				if _, ok := tc.want[path]; !ok {
+					t.Errorf("go list reported an unexpected record %s: %+v", path, got[path])
 				}
 			}
 		})

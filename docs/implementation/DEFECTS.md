@@ -1287,20 +1287,29 @@ Under `./a`, which is the row's target, the variant carries no `Match`: clause
 base package is itself matched, `Match` is inherited by the variant, and clause
 1 seeds it correctly — which `TestClauseOneIgnoresDepOnly`
 (`internal/collect/testseeds_test.go:220`) pins. Adding `∧ ¬DepOnly` to clause
-1 fails that test and drops a package of a matched module out of `F0`. The
-formula and the implementation agree; the row states an outcome without naming
-the target that produces it, and the `./...` case carries no row at all.
+1 fails that test: it drops `app/b [a.test]` from `matched_packages`, 5 seeds
+to 4. `F0` is unchanged either way — `a_test [a.test]`, seeded by clause 2,
+imports that variant and both sit in the first-party module `example.com/app`,
+so the closure reaches it regardless (`internal/reach/reach.go:139–167`).
+`matched_packages` is result identity, which is what makes the difference
+observable. The formula and the implementation agree; the row states an
+outcome without naming the target that produces it, and the `./...` case
+carries no row at all.
 
-§9's paragraph measures `b` and `b [a.test]` and never `a [a.test]`, whose
-`DepOnly=false` is what keeps the package under test seeding by clause 1. Now
-measured under both targets and pinned by `TestSeedSignalsAsGoListReportsThem`
+§9 names two records, `b` and `b [a.test]`, and never `a [a.test]`. Clause 1
+reads `Match` alone, so `a [a.test]` seeds by it whatever its `DepOnly` is:
+`DepOnly=false` there makes the variant of the package under test satisfy
+clause 2 as well, which is why it is the record that makes a clause 1 wrongly
+filtered on `DepOnly` look harmless. Now measured under both targets, by
+`Match` value rather than presence, and pinned by
+`TestSeedSignalsAsGoListReportsThem`
 (`internal/collect/testseeds_test.go:254`).
 
 *Proposed specification text.* Replace §11's seed row with two:
 
 ```text
-| test-aware seeds over a real `go list` graph, target `./a` | seed clauses | `app/a` and `app/a [a.test]` seed by clause 1; `app/a_test [a.test]` by clause 2; `app/b [a.test]` and `sib/s [a.test]` do not, carrying no `Match`; `app/a.test` does not; `example.com/sib` stays `local` and its `decided_by` is not `target` |
-| the same fixture, target `./...` | clause 1 is not filtered on `DepOnly` | `app/b [a.test]` carries `Match=["./..."]` with `DepOnly=true` and seeds by clause 1; `sib/s [a.test]`, carrying no `Match`, still does not |
+| test-aware seeds over a real `go list` graph, target `./a` | seed clauses | `app/a` and `app/a [a.test]` seed by clause 1; `app/a_test [a.test]` by clause 2; `app/b [a.test]` and `sib/s [a.test]` do not, carrying no `Match` and blocked from clause 2 by `DepOnly`; `app/a.test` does not; `example.com/sib` stays `local` and its `decided_by` is not `target` |
+| the same test-aware fixture, target `./...` | clause 1 is not filtered on `DepOnly` | `app/b [a.test]` carries `Match=["./..."]`, the same value as its base package, with `DepOnly=true`, and seeds by clause 1; `sib/s [a.test]`, carrying no `Match` and `DepOnly`, still does not |
 ```
 
 **2. "Clauses 2 and 4 stand or fall together" names a clause the definition
@@ -1344,8 +1353,24 @@ emitted JSON, and at `internal/ownership/classify_test.go:468`.
 | config pattern matches nothing in this target's graph | configuration guard | recorded as an unmatched rule; the analysis succeeds |
 ```
 
+Both rows are proposed to survive. The replacement is the single-analysis
+case, in the guard group beside the two rows that are still fatal
+(`spec/depmag_spec.md:2453–2454`); §11's existing zero-match row
+(`spec/depmag_spec.md:2482`) is the two-target case, which is what makes a
+shared configuration usable. Deleting the row instead would be equally
+faithful to §4.6 and is the owner's call.
+
 **Filed, not fixed.** Applying any of the three is an owner edit to the
 normative specification.
+
+**Not repaired in this round, from the reviews of `700c034`.** §4.6
+(`spec/depmag_spec.md:1013–1014`) reads `DepOnly` as the marker of the
+not-matched kind, which `app/b [a.test]` under `./...` falsifies; it is beside
+`MatchedPackages` and in scope for the same owner edit. §8's "excluding the
+binary removes nothing from `F0`" (`spec/depmag_spec.md:1812`) is inherited
+from ADR-0003 and carried forward unchanged by point 2: if the binary were
+seeded it would itself be in `F0`, and nothing observable follows on this
+fixture. Neither is this candidate's output.
 
 ### D21 — The citation check is enforced on two files; the rest of `docs/` carries a backlog
 
@@ -1360,25 +1385,56 @@ when that file is the specification, so D6's continuations onto
 numbers in prose are not citations and are untouched, which is what D6's own
 numbering rule requires of them.
 
-It fails on `docs/implementation/DEFECTS.md` and
-`docs/decisions/PENDING-DECISIONS.md`. Both are green.
+The check is enforced on `docs/implementation/DEFECTS.md` and
+`docs/decisions/PENDING-DECISIONS.md`, and both are green. Every other file
+under `docs/` is scanned and reported.
+
+**What the check resolves to.** A quoted phrase is asserted to be in the cited
+lines, and a false one is reported even when the citation's section still
+contains it. A section anchor is the weaker claim — the cited line is
+somewhere inside the named § — and for most citations it is the only anchor
+there is: measured at this tip, of 75 citations in this file 23 carry a quote
+and 1 a principle number, leaving 51 section-only, over 79 sections averaging
+37 lines. Green therefore means every citation carries an anchor and no
+anchor is false, not that every citation is exact to the line. On the drift
+this check exists for that is enough. **Measured**: the shipped check run
+against `docs/` and `spec/` at `e8659a0`, the revision whose citations a
+reviewer found stale by reading, reports 40 problems — 34 over the 62
+citations it resolves in `DEFECTS.md` and 6 over the 9 in
+`PENDING-DECISIONS.md` — against 0 for each file at this tip. Those 40 are
+every kind the check reports, not only drift, so they are not the same set as
+the 36 the reviewer counted.
 
 **Measured** with `go test -v ./internal/docs/`: three further files under
-`docs/` carry 12 specification citations between them and fail 23 times — 3
-failures over 3 citations in `MILESTONE-0009.md`, 3 over 2 in
-`PILOT-OBSERVATIONS.md`, and 17 over 7 in `PILOT-REGISTRATION.md`. A citation
-can fail twice. The failures are of three kinds: a citation
-landed on a bare code fence, a citation whose quoted phrase is no longer in
-the cited lines, and a citation whose prose names a section that does not
-contain them. The test reports them on every run.
+`docs/` carry 12 specification citations between them and produce 21 failures
+— 3 in `MILESTONE-0009.md`, 2 in `PILOT-OBSERVATIONS.md`, 16 in
+`PILOT-REGISTRATION.md`. By kind: 9 bare `:N` continuations that name no file
+in their paragraph, 6 citations whose quoted phrase is not in the cited lines,
+3 whose prose names a section that does not contain them, 2 that landed on a
+bare code fence, and 1 with no anchor at all. The 9 continuations are the
+largest kind and are not drifted citations: they are a different repair.
+`make check` does not print any of this, because the report is a `t.Logf` on a
+passing test; `go test -v ./internal/docs/` is what shows it.
 
 **Filed, not fixed.** Widening enforcement is a repair pass over those three
 files, not a change to the check.
 
-### D22 — `go list` per-package errors are outside the specification, and what guards against them is the exit code
+**Not repaired in this round, from the reviews of `700c034`.** The check reads
+only `spec/depmag_spec.md` targets: the `internal/...` and ADR citations in
+these records, which are the larger part of the citation surface, stay
+unasserted. A `~~~` fence and a four-space indented code block are not
+stripped. `sectionIndex` reads the raw specification, so a numbered heading
+inside a fence there would create a phantom section — measured, 79 headings
+today, none inside a fence. The antecedent map records only paths whose
+extension it recognises, so an unrecognised one in the same paragraph leaves a
+following `:N` attached to the earlier file. Each of these fails loudly rather
+than silently.
+
+### D22 — `go list` per-package errors are outside the specification, and nothing states what guards against them
 
 No `Error`, `DepsErrors` or `Incomplete` appears in `spec/depmag_spec.md`, and
-`-e` is not passed (`internal/gotool/gotool.go:274`). A dependency that fails
+`-e` is not among the arguments `listDeps` builds
+(`internal/gotool/gotool.go:287–292`; the reason is stated at `:271–273`). A dependency that fails
 to load yields a record with truncated `Imports`, and a graph built from such
 records reports a smaller third-party surface than the program has — the
 under-reporting §4.1 exists to prevent: "Over-reporting third-party surface is
@@ -1399,32 +1455,59 @@ stdout: 30 records, among them
 
 The truncation is real: `example.com/absent/pkg` is a node with no imports and
 its subtree is not in the output. `Incomplete` is emitted without `-e`. What
-keeps that graph out of an analysis is the exit code — `Runner.run` returns
-the error and discards stdout (`internal/gotool/gotool.go:144`) — so DepMag
-fails rather than under-reports. `TestOfflineContractPreventsRequests`
-(`internal/collect/offline_test.go:45`) runs this fixture for another reason
-and depends on the same failure.
+keeps that graph out of an analysis is the exit code: `Runner.run` returns
+stdout *together with* the error (`internal/gotool/gotool.go:151–152`), and
+`listDeps` is what discards it (`internal/gotool/gotool.go:293–296`), so
+DepMag fails rather than under-reports. The discard is one level above the
+truncation, which is part of the point: a future caller of `run` that read
+stdout on error would get the truncated graph.
+`TestOfflineContractPreventsRequests` (`internal/collect/offline_test.go:45`)
+runs this fixture for another reason and depends on the same failure.
 
-**Explicitly unmeasured.** No case was found, within the bound of patterns the
-existing fixtures already use, in which `go list` exits 0 while a record it
-emitted carries `Error` or `DepsErrors`. Three shapes were tried at
-`2f55162`: `missingdep` itself; a package importing an absent package of its
-own module; and, under `-deps -test`, a dependency whose `_test.go` imports an
-absent package. The first two exit 1. The third exits 0 and loads nothing
-broken, because `-deps -test` loads the test files of the listed packages
-only. So the surface shrinking *silently* is not reproduced here, and is not
-claimed.
+**Not reproduced, and why the negative is more than a failed search.** No
+case was found, within the bound of patterns the existing fixtures already
+use, in which `go list` exits 0 while a record it emitted carries `Error` or
+`DepsErrors`. Three shapes were tried at `2f55162`: `missingdep` itself; a
+package importing an absent package of its own module; and, under
+`-deps -test`, a dependency whose `_test.go` imports an absent package. The
+first two exit 1. The third exits 0 and loads nothing broken, because
+`-deps -test` loads the test files of the listed packages only.
+
+The ground for the negative is the Go command's own source, read at go1.27.1
+under `$(go env GOROOT)`. Without `-e`, a root package carrying `Error` is
+dropped from the list and `base.ExitIfErrors()` runs
+(`src/cmd/go/internal/list/list.go:624–635`); the `-deps` expansion routes
+through `loadPackageList`, which records an error for every package in it
+without exiting (`:907–919`) — which is exactly the 30-records-and-exit-1
+shape measured above; and `collectDepsErrors` (`:942`) derives `DepsErrors`
+from the `Error` of an import, so a record carrying `DepsErrors` implies one
+carrying `Error`.
+On that toolchain, therefore, no `Error`- or `DepsErrors`-bearing record
+reaches a caller with exit 0. That is a source reading of one toolchain
+version, not a property the specification states or a test asserts, and it is
+the whole of the evidence for the universal below.
 
 **What is defective is that nothing states this.** The specification names
 neither the fields nor the exit code as the guard, so the protection is a
-property of one invocation rather than a rule: passing `-e`, the natural
-change when someone wants better diagnostics, removes it with nothing to fail.
-`collectErrors` (`internal/collect/collect.go:749`) already files `Error` and
-`DepsErrors` into `Package.Errors` and `Result.Diagnostics`, and under today's
-invocation no record carrying either can reach it.
+property of one invocation on one toolchain rather than a rule: passing `-e`,
+the natural change when someone wants better diagnostics, removes it with
+nothing to fail. `collectErrors` (`internal/collect/collect.go:749`) already
+files `Error` and `DepsErrors` into `Package.Errors` and `Result.Diagnostics`,
+and on the reading above no record carrying either reaches it today — so the
+one code path that would report such an error is the one path nothing can
+exercise.
 
 **Filed, not fixed.** Whether to pass `-e` and report the errors, or to state
 the exit code as the guard, is a specification decision and the owner's.
+
+**Not repaired in this round, from the reviews of `700c034`.** A reviewer ran
+seven further shapes built from patterns the existing fixtures use — a
+build-constraint-excluded directory, two package clauses in one directory, a
+broken `_test.go` on the matched package, an illegal `internal` import, an
+unvendored import under `-mod=vendor`, a workspace sibling with a broken
+package, a broken `go:embed`, an import cycle — and in every one an error
+record implied exit 1 and exit 0 implied no error record. That is consistent
+with the source reading and is not re-measured here.
 
 ## Fixed
 
