@@ -122,11 +122,11 @@ measured output. The three §11 rows D6 drafts beside E10 are part of the
 change too: §11 states that fixture semantics are part of the specification
 (`spec/depmag_spec.md:2313`), and `GOVERNANCE.md:83` has the specification and
 the fixtures move as one coherent semantic change. D6 gives the test each row
-met — a case discriminates when everything that catches its wrong rule is
-about that case, with D6 defining "its wrong rule", "catches" and "scoped" —
-and the measurements behind it. D6 also records what "about that case" is
-not: it is undefined there, and one recorded outcome turns on it. O4 closes
-on E6–E10 and those three rows together. An earlier revision of this entry said a row did not gate
+met and the measurements behind it. A test adopted earlier in the batch — a
+case needs a row when everything that catches its wrong rule is about that
+case — is recorded there as advisory: it informed the judgement, decides
+nothing, and licenses neither a row nor the deletion of any row §11 already
+carries. O4 closes on E6–E10 and those three rows together. An earlier revision of this entry said a row did not gate
 O4, on the ground that no specification text contradicts E6 without it; that
 tested the wrong thing, since a gap in the matrix is not a contradiction in
 the prose.

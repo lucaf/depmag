@@ -1344,33 +1344,49 @@ draft said ADR-0001 lists five fixtures with rows for four, and that ADR-0003
 was proposed with no specification change; both were wrong, and the pairing
 is better supported without them.)
 
-*Why these three rows and not others.* The test for whether a **new** row is
-required, adopted here on the fixture reviewer's account: a case discriminates
-when everything that catches its wrong rule is about that case. Three terms,
-so that a later session applies the same test:
+*Why these three rows.* Each row has its own reason, and they are not
+instances of one test:
 
-- *its wrong rule* is every plausible wrong rule for the case, not one. Rows
-  2 and 3 each have two, and each had to qualify on its own.
-- *catches* means the run reports a failure attributable to the case: a test
-  assertion about it, or a product invariant or exit code that only that
-  case's screens reach. Row 1's first mutation is caught partly by
-  `model.OwnershipResult.Assert`, not by an assertion; re-run with a wrong
-  rule the screen can express — owners injected into `Attribution.Owners`, so
-  the answer renders Direct-root owners, a count, ownership cardinality and a
-  removal condition at exit 0 — it is caught by the E6 shape assertions and
-  the answer-content assertions, still in exactly one test function. Both
-  forms are recorded below.
-- *scoped*: a wrong rule is stated as narrowly as the case. Row 1 qualifies
-  scoped to the on-path case and not unscoped; the unscoped form is recorded
-  below so the difference is visible.
+- **Row 1, a `local` subject on a direct root's path.** The thinnest guard in
+  the batch, measured: one mutation of the shipped rule fails exactly one test
+  function, and the cases beside it are unguarded — N1 below is one, and the
+  screen shapes that pass are another. A row is what stops that from being
+  one test's private business. §11 already carries a different question on the
+  same fixture at `spec/depmag_spec.md:2326`, "local module downstream of a
+  direct root", about attribution completeness rather than about what `who`
+  answers for such a subject.
+- **Row 2, a name whose two readings are both non-external and differ in
+  class.** E10 narrows row 2365 to "at least one reading external" and puts
+  nothing back. This row restores the coverage this batch removes.
+- **Row 3, a standard-library subject.** §2.3 classes every *module*
+  (`spec/depmag_spec.md:203`) and a standard-library package belongs to none,
+  which E6's own text now says. It is the case the specification's
+  classification machinery does not reach, and that is why E6's wording before
+  this batch amended it — "names its class as §4.3 classified it" — was
+  undefined for it (recorded in E6's amendment above, at
+  `docs/implementation/DEFECTS.md:1000`).
+- **Not on a root's path: listed, and deliberately not a row.** The matrix is
+  silent about that case on purpose, on the measurements below; the listing
+  under *Listed, not repaired* is where it lives.
 
-This is prospective. It is not a property the rows already in §11 have to
-satisfy — 2317's "no external deps | baseline", 2318, 2319 and 2362–2364 are
-plain behaviour rows — and it licenses deleting nothing. "The rest of the
-suite" means the Go test suite at the tip, `go test -count=1 ./...`. The
-measurements below were taken against it at `1188f29`, `b322cf4` and
-`e9d1906` as each was written; the test files changed at `32ccf8e`,
-`b322cf4` and since, so each measurement names the commit it was taken at.
+*The test that informed the judgement, and its standing.* Earlier in this
+batch a test was adopted and recorded as though it decided the question: a
+case needs a row when everything that catches its wrong rule is about that
+case. It is **advisory**. It informed the reasons above; it decides nothing,
+it licenses no row, and it licenses deleting no row already in §11 — 2317's
+"no external deps | baseline", 2318, 2319 and 2362–2364 are plain behaviour
+rows and would not pass it. Three terms it used are kept, because the
+measurements below are stated in them: *its wrong rule* means every plausible
+wrong rule for the case, not one; *catches* means the run reports a failure
+attributable to the case, whether through a test assertion, a product
+invariant or an exit code; and *scoped* means a wrong rule stated as narrowly
+as the case.
+
+*What was measured.* "The rest of the suite" means the Go test suite at the
+tip, `go test -count=1 ./...`. The measurements were taken at `1188f29`,
+`b322cf4`, `83a29ab` and `e9d1906` as each was written; the test files
+changed at `32ccf8e`, `b322cf4` and since, so each names the commit it was
+taken at.
 
 - *On a root's path (row 1).* The wrong rule is "an owner is any root whose
   walk reaches the subject". Scoped to the on-path case it fails exactly one
@@ -1380,15 +1396,13 @@ measurements below were taken against it at `1188f29`, `b322cf4` and
   the second writes them into `Attribution.Owners`, so the full ownership
   screen renders at exit 0, and is caught by that test's heading, shape and
   content assertions. Unscoped — every non-external subject given such
-  owners — the first form fails 11 test functions across four packages, so
-  the row qualifies on the scoped form only. Stated unscoped, the claim is
-  false.
+  owners — the first form fails 11 test functions across four packages. The
+  one-function figure is the scoped one; stated unscoped it is false.
 - *Two non-external readings differing in class (row 2).* Two wrong rules:
   applying §6.4 rule 3 literally, so the name is reported ambiguous, and
   resolving it as the module. Each fails exactly
   `TestWhoMixedClassNamesThroughRun` and `TestWhoReadingsOfDifferentClasses`,
-  and inside them only the `mixedlocal` assertions. E10 narrows row 2365 and
-  puts nothing back, so this row restores coverage this batch removes.
+  and inside them only the `mixedlocal` assertions.
 - *Standard library (row 3).* Two wrong rules, each named by the layer it is
   applied at, measured at `83a29ab`:
   - *Refused at the reporter.* `internal/report`'s `Who` passes a
@@ -1409,22 +1423,22 @@ measurements below were taken against it at `1188f29`, `b322cf4` and
     moduleless subject. Four fail: the reporter-refusal three plus
     `TestWhoAnswersANonExternalSubjectWithoutANumber`.
 
-  In every form the failing assertions name `testing` or `fmt`. Whether that
-  settles row 3 under the reading the off-path case turns on is disputed, and
-  the two readings are recorded here rather than chosen:
+  Two reviewers measured what those catchers are, and their results are
+  recorded side by side rather than reconciled, because the row's reason
+  above does not depend on either:
   - The fixture reviewer measures row 3's catchers as failing only through
-    assertions naming `testing` or `fmt` — the case's own subject — so row 3
-    qualifies under either reading, and its row is safe.
+    assertions naming `testing` or `fmt` — the case's own subject.
   - The semantic reviewer measures that every catcher of row 3 is also a
     catcher of the off-path case, and that all of them are general
     non-external tests whose tables happen to carry a `testing` or `fmt`
-    entry, so the same undefined term decides row 3 as decides the off-path
-    outcome.
-  Both agree rows 1 and 2 are safe under either reading. The owner settles
-  the term; nothing here depends on it being settled one way.
-- *Not on a root's path: no row, listed instead.* Its wrong rule is to report
-  such a subject ownerless, §4.8 read literally. Two forms, both measured at
-  `e9d1906` with `go test -count=1 ./...`:
+    entry.
+
+  The outcome is the same under both: row 3 is a row, on the reason given
+  above, and the off-path case is listed. Nothing here needs the difference
+  settled.
+- *Not on a root's path.* Its wrong rule is to report such a subject
+  ownerless, §4.8 read literally. Two forms, both measured at `e9d1906` with
+  `go test -count=1 ./...`:
   - *Scoped and faithful.* In `reach.Who`, a non-external subject that no
     root's entry-edge walk reaches is not returned as a `SubjectError`; it
     falls through with an empty owner set and `Complete` false, so the
@@ -1436,41 +1450,24 @@ measurements below were taken against it at `1188f29`, `b322cf4` and
     `TestWhoAnswersAnAmbiguousNonExternalNameDirectly`,
     `TestWhoNonExternalAnswerHasNoNumberUnderTestsOnlyOrAssertions`,
     `TestWhoReadingsOfDifferentClasses`, `TestWhoReportsANonExternalSubject`
-    and `TestWhoReportsAReachableSubjectThatIsNotExternal`. The subjects those
-    failures name are `corp.example/auth`, `corp.example/auth/jwt`,
-    `corp.example/x`, `example.com/app/lib`, `example.com/lb/app`,
-    `example.com/lb/app/cmd/app`, `example.com/lb/tools`,
-    `example.com/tm/app`, `example.com/vend`, `fmt` and `testing`.
+    and `TestWhoReportsAReachableSubjectThatIsNotExternal`.
+    `TestWhoAnswersANonExternalSubjectARootPathReaches` is not among them.
   - *Unscoped and crude.* The class check is removed outright, so every
     non-external subject falls through with `Complete` as computed and
     `OwnershipResult.Assert` trips. Eleven functions fail: the nine above plus
     `TestWhoAnswersANonExternalSubjectARootPathReaches` and
-    `TestNoCitationInCLIOutput`; the subjects gain `example.com/er/cmd/app`
-    and `example.com/ld/tools` and lose `corp.example/auth/jwt` and
-    `example.com/vend`. Function membership and subject membership both differ
-    between the forms, not only the counts.
-  - An earlier draft said the on-path test is among the catchers. It is not,
-    under the scoped form the criterion's own "scoped" term requires; it is
-    only under the unscoped one.
-  - *What the outcome now rests on.* The criterion's polarity is the one the
-    row-1 bullet above uses: a case qualifies — and a row is required — when
-    every catcher is about it. The scoped mutation changes behaviour only for
-    subjects that are themselves off-path non-external subjects, so under a
-    **broad** reading of "about that case", in which any instance of the case
-    counts, every catcher is about it and a row would be required. The
-    recorded outcome, no row, therefore rests on the **narrow** reading: that
-    a catcher counts only when it is about the subject the row itself
-    designates, and these nine are about eight other ones. Which reading
-    applies is not defined in the criterion. It is the owner's to settle, the
-    outcome stands flagged on it, and this record does not change it.
-  - Of the eleven names the scoped form's output carries, nine are what a
-    failing assertion is about: `corp.example/auth`, `corp.example/x`,
-    `example.com/app/lib`, `example.com/lb/app`,
+    `TestNoCitationInCLIOutput`. Function membership and subject membership
+    both differ between the forms, not only the counts.
+  - *The subjects.* Of the eleven names the scoped form's output carries, nine
+    are what a failing assertion is about: `corp.example/auth`,
+    `corp.example/x`, `example.com/app/lib`, `example.com/lb/app`,
     `example.com/lb/app/cmd/app`, `example.com/lb/tools`,
     `example.com/tm/app`, `fmt` and `testing`. The other two are incidental
     text in a failure message: `corp.example/auth/jwt` appears only inside a
     dumped `OwnershipResult`, and `example.com/vend` only inside a dumped
-    configuration block.
+    configuration block. The unscoped form's set gains
+    `example.com/er/cmd/app` and `example.com/ld/tools` and loses
+    `corp.example/auth/jwt` and `example.com/vend`.
 
 *The counterexample the first row rests on, and the test.* On
 `localdownstream`, `corp.example/x` imports the `local` module
@@ -1495,8 +1492,8 @@ the digit check and a literal forbidden-substring list of eight
 "sole owner", "shared by", "INCOMPLETE" and "none", which does catch the
 shipped screen's own "sole owner:" form. What it lacks is `cmd/depmag`'s
 pattern shapes: an owner named in a sentence, "owned by", a spelled or
-numeric zero, and any case-insensitivity. Measured at `1188f29` by running `./internal/report`
-alone under each: "It has zero owners.", "(0 owners)" in the title and "This
+numeric zero, and any case-insensitivity. Measured at `1188f29` by running
+`./internal/report` alone under each: "It has zero owners.", "(0 owners)" in the title and "This
 subject is owned by corp.example/x." pass there while failing in
 `cmd/depmag`. The union of the two suites is what covers the shapes below.
 
@@ -1625,6 +1622,13 @@ these blocks D6's closure, O4's, or §13.1 steps 15–17.
   path could fall under both. E6's rule 3 settles it (ambiguity is reported)
   and no fixture has such a name. Row 2365 also does not say that only the
   external reading's form is offered.
+- *A non-external `who` subject that no direct root's path reaches.* It is
+  answered exactly as one a root's path does reach, and §11 carries no row
+  for it. The matrix is silent about that case deliberately, on the
+  measurements under *What was measured* above: the wrong rule for it is
+  caught by assertions about nine other subjects across four packages, none
+  of them dedicated to it. Recorded so the silence is not read later as an
+  oversight; it is not a defect and nothing here asks for a row.
 - *N1: the E6 shape assertions never reach the both-readings screen.*
   `internal/report/who.go:246–247` renders the subject line for a name whose
   package and module readings are both non-external, and no test drives that
@@ -2746,10 +2750,23 @@ candidate's own commit, where the exit-0 answer was built. The ruling that
 filed this entry recorded it as predating the candidate; the measurement says
 otherwise, and the entry records what was measured.
 
-**Filed, not fixed.** The screen's wording is a semantic statement about a
-class, E6 and O4 both describe this answer, and O7 is open on a neighbouring
-question, so rewording it belongs with those and not with a record-keeping
-round. It does not block D6, O4, O7 or §13.1 steps 15–17.
+**Filed, not fixed — settled by the owner, and not to be revisited in this
+candidate.** Three reasons, recorded so the posture is not reopened:
+
+- the defect predates this candidate's work on the batch: the answer and its
+  wording shipped at `8d5506a`, before the drafts that describe it;
+- the replacement wording is a semantic choice, not a correction. §2.3 says a
+  `local` module's ownership is "not established"
+  (`spec/depmag_spec.md:208`) and §11 carries a row for a vendored fork
+  (`:2350`), so what the screen should say about such a subject needs its own
+  drafting and review — the same shape as D18;
+- this batch exists because the specification does not yet carry the
+  behaviour. Changing shipped, user-visible text ahead of the specification
+  inverts that order.
+
+It does not block D6, O4, O7 or §13.1 steps 15–17. The site totals above —
+seven sites in six test functions, across the two screens — stand as the
+reviews confirmed them, and are what a later repair has to move.
 
 ## Fixed
 
