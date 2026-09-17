@@ -122,8 +122,9 @@ measured output. The three §11 rows D6 drafts beside E10 are part of the
 change too: §11 states that fixture semantics are part of the specification
 (`spec/depmag_spec.md:2313`), and `GOVERNANCE.md:83` has the specification and
 the fixtures move as one coherent semantic change. D6 gives the test each row
-met — every assertion that catches the case's wrong rule is an assertion about
-that case — and the measurements behind it. O4 closes on E6–E10 and those
+met — a case discriminates when everything that catches its wrong rule is
+about that case, with D6 defining "everything", "its wrong rule" and the
+scope a rule is stated at — and the measurements behind it. O4 closes on E6–E10 and those
 three rows together. An earlier revision of this entry said a row did not gate
 O4, on the ground that no specification text contradicts E6 without it; that
 tested the wrong thing, since a gap in the matrix is not a contradiction in
