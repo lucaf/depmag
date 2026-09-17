@@ -1255,8 +1255,8 @@ symlink, so the property is tested independently of host directory layout.
 
 ### D6 — `--tests=include` and `only` report unaggregated variant counts, and `only` does not project
 
-**Fixed.** Marked fixed at `997938a` and reopened after review of
-`21d85a0`. Repaired at `452c82a`, `78e82a2`, `9555bc1`, `d3dfadc` and, on the
+**Fixed at `e8659a0`.** Previously marked fixed at `997938a` and reopened
+after review of `21d85a0`. Repaired at `452c82a`, `78e82a2`, `9555bc1`, `d3dfadc` and, on the
 owner's fourth-round rulings, `e0ab41c`. Every finding this entry tracks is
 fixed or recorded below as not surviving. What kept it open was that the
 behaviour rested on rulings sitting below the specification; the text drafted
@@ -1768,19 +1768,20 @@ behaviour already shipped, each confirmed in the code. Item 6 is also O4's
    O4's refusal, fixed at `8d5506a`. See O4 for the decision and the evidence.
 
 **Proposed specification text.** Each block quotes the current text exactly,
-then the proposed replacement. Two numbering systems meet in this section, and
-which is which is stated rather than left to the reader. The
-`Current (lines …)` markers, and every line number in this paragraph, are
+then the proposed replacement. Two numbering systems meet in this entry, and
+typography tells them apart, without exception. A **backticked** citation —
+`spec/depmag_spec.md:N`, or a bare `:N` continuing one — points at the
+specification **as applied**. A **bare** line number in prose — "line 1253",
+"lines 1881–1908", and the `Current (lines …)` markers — is
 **pre-application**: the specification at `8d5506a`, unchanged since
-`44c1cb5`, each re-read before quoting. They are kept so that each block still
-says what it replaced and where it stood. Commentary that analyses the text a
-block replaces, and any sweep recorded as run before application, cite
-pre-application numbers for the same reason: a counterfactual about what §6.4
-line 1568 *would still say* is a claim about text that no longer stands at that
-line. Every other specification citation in this entry points at the
-specification **as applied**. The sections the
-proposed text cites were re-read at `7470979`, pre-application: §10.1's set
-definitions at lines 2203–2205, §2.3's classes at 203–211, §4.4 at 772–774,
+`44c1cb5`, each re-read before quoting. The pre-application numbers are kept
+so that each block still says what it replaced and where it stood, and so that
+a counterfactual about what §6.4 line 1568 *would still say* stays a claim
+about text that no longer stands there. Stated typographically rather than by
+context, the rule needs no adjudication per citation, and a citation check can
+validate the backticked ones against the current file and skip the rest. The
+sections the proposed text cites were re-read at `7470979`, pre-application:
+§10.1's set definitions at lines 2203–2205, §2.3's classes at 203–211, §4.4 at 772–774,
 §5.1 at 1294–1296, and §4.6's `excluded_by_rule` at 951–955 with its third
 clause at 966–968. The owner's §10.3 citation, 2286–2299, is right: the
 heading is line 2286 and the paragraph E1 replaces ends at 2299.
@@ -2775,9 +2776,9 @@ What kept it open was that R1 with ownership by path, the owner's choice to
 project root survival, the projection of `who`'s counts, and the rulings on
 the stdlib count, the local bucket and the exclusion figures decided behaviour
 while sitting below the specification. D6 closed when the owner applied the
-specification text E1–E5 above. E6–E10 were drafted here and closed O4
-(`docs/decisions/PENDING-DECISIONS.md`), all five applied together with the
-three §11 rows. Review of `1796274` found E4's test-only sentence unqualified
+specification text E1–E5 above, at `e8659a0`. E6–E10 were drafted here and
+closed O4 (`docs/decisions/PENDING-DECISIONS.md`), all five applied together
+with the three §11 rows. Review of `1796274` found E4's test-only sentence unqualified
 against E6, now bounded to external subjects, and three unguarded mutations
 of the non-external `who` answer, each caught since `7470979` and re-run at
 `a3ef2d5`: printing the assertion figures fails
