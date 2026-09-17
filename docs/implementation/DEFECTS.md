@@ -1419,16 +1419,31 @@ passing test; `go test -v ./internal/docs/` is what shows it.
 **Filed, not fixed.** Widening enforcement is a repair pass over those three
 files, not a change to the check.
 
-**Not repaired in this round, from the reviews of `700c034`.** The check reads
-only `spec/depmag_spec.md` targets: the `internal/...` and ADR citations in
-these records, which are the larger part of the citation surface, stay
-unasserted. A `~~~` fence and a four-space indented code block are not
-stripped. `sectionIndex` reads the raw specification, so a numbered heading
-inside a fence there would create a phantom section — measured, 79 headings
-today, none inside a fence. The antecedent map records only paths whose
-extension it recognises, so an unrecognised one in the same paragraph leaves a
-following `:N` attached to the earlier file. Each of these fails loudly rather
-than silently.
+**Not repaired, from the two reviews of `700c034` and `7aa1db9`.** The check
+reads only `spec/depmag_spec.md` targets: the `internal/...` and ADR citations
+in these records, which are the larger part of the citation surface, stay
+unasserted. The quote anchor is positional — it reads the phrase immediately
+before or after the citation — so a quotation set a few words away, or written
+with backticks or single quotes, is not recognised and the citation falls back
+to its section anchor. A citation inside a four-space indented code block is
+scanned rather than skipped, which is noise, not a gap. Three token spellings
+are matched by nothing and reported by nothing: two citations inside one
+backticked span, a token split across a line break, and a range written with
+an em dash before this round widened it. `filepath.Ext` is case-sensitive, so
+an uppercase `.MD` rename drops a file from the walk — caught for the two
+enforced records by the presence assertion, not for the report-only ones. A
+bare `:N` that follows a non-specification citation is skipped without a word
+even when it names a specification line; that is the D6 rule working, and
+`scan`'s comment now says so.
+
+**What a drifting line number actually survives.** Measured by a reviewer at
+`7aa1db9`: inserting one line anywhere in the specification and leaving the
+records alone stales at least one citation at 2,938 of 2,953 insertion points,
+and the check catches every one. Per citation the picture is weaker — shifting
+an individual citation by ±1 to ±20 leaves 36 to 48 of the 75 in `DEFECTS.md`
+reporting nothing, because a section-only anchor is satisfied anywhere inside
+its section. Quoting the phrase a citation stands for is what closes that, one
+citation at a time.
 
 ### D22 — `go list` per-package errors are outside the specification, and nothing states what guards against them
 
