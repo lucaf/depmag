@@ -956,10 +956,16 @@ differ in class is named with each reading's class (below). It reports no
 owners, no package count and no removal condition, and no zero or empty list
 in their place. `R_X` holds external packages only (§3.4), so no `R_X` can
 contain such a subject: there is no root to list, and none over whose `R_X` a
-removal condition is stated (below). A printed zero or empty list would read
-as "no direct root keeps it reachable", which can be false: a direct root
-that imports a `local` module keeps that module reachable although no `R_X`
-contains it. Under `--tests=only` it
+removal condition is stated (below). The package count goes with them. It is
+part of `who`'s answer, and `who` is one of the three questions §1 asks about
+a target's **third-party code surface**; a first-party or `local` module does
+not contribute to that surface (§2.3), and a standard-library package is
+excluded from every metric over it (§5.1). The figure is therefore not
+reported as zero but not reported at all, because the question it is part of
+is not asked of this subject. A printed zero or empty list in any of their
+places would read as "no direct root keeps it reachable", which can be false:
+a direct root that imports a `local` module keeps that module reachable
+although no `R_X` contains it. Under `--tests=only` it
 carries no test-only statement, since `P_runtime` and `P_test_only` hold
 external packages only (§10.1).
 
@@ -1012,21 +1018,43 @@ that reading's `--package` or `--module` form is offered. When both are
   something about §4.8's ownership predicate for a subject outside its
   subject matter, so it is gone too. Do not simplify E6 back toward either
   reading; the question is O7.
-- **The ground for reporting no package count is not drafted, and E6 states
-  the rule without one.** A draft derived it from the per-owner counts: §6.4
-  shows the distinct total beside them (`spec/depmag_spec.md:1544`), and no
-  `R_X` can make a per-owner count non-zero for such a subject. That does not
-  hold: §6.4's sole-owned screen prints the count with no per-owner figure
-  beside it (`:1546–1564`), §8.2 declares `DistinctPackages` without reference
-  to owners (`:1983`), and the implementation counts the subject's reachable
-  packages of any class. The class rule does not carry it either. §6.4 labels
-  the figure "Reachable packages" and "Reachable packages from this module",
-  with no third-party qualifier, and §8.2 gives `DistinctPackages` none, so
-  the count is not characterised as a third-party surface figure that §2.3's
-  "Only `external` contributes to third-party surface" (`:211`) would exclude;
-  §4.4 shows the specification printing a count of non-external things, the
-  unclassified `local` modules. §5.1 (`:1296`) reaches the standard library
-  only. So the rule is stated and its ground is left to the owner.
+- **The ground for reporting no package count is the scope of the question,
+  not the value of the figure.** The step runs: the count is part of `who`'s
+  answer; §1 scopes all three commands, `who` included, to questions "about
+  the third-party code surface of a selected build target"
+  (`spec/depmag_spec.md:9`); a first-party or `local` module does not
+  contribute to that surface (`:211`); and a standard-library package is
+  excluded from every metric over it (`:1296`). So the answer the count is
+  part of is not asked of such a subject, and E6 has it absent rather than
+  zero — which is how E6 states the other three.
+  - §5.1 is load-bearing, not decoration: §2.3 classes every **module**
+    (`:203`), and a standard-library package belongs to none, as E6's own
+    text says. Without `:1296` the ground would have a hole exactly where O4
+    has a case, `dupimport`'s `testing`.
+  - §1's own gloss of `who`, "an indirect module or package" (`:15–16`), is
+    not cited: it carries no class, so it would reopen the argument the next
+    point closes.
+  - An earlier draft derived the count from the per-owner counts, and that is
+    withdrawn: §6.4's sole-owned screen prints the count with no per-owner
+    figure (`:1546–1564`), §8.2 declares `DistinctPackages` without reference
+    to owners (`:1983`), and the code counts the subject's reachable packages
+    of any class.
+  - That §6.4 labels the figure "Reachable packages", with no third-party
+    qualifier, proves nothing either way: §6.3 labels `impact`'s figure
+    "Reachable packages" too (`:1439`), and that one is `R_X`, external by
+    §3.4's definition (`:420`) — which `internal/report/impact.go:128–133`
+    states where it prints the label. A second rebuttal, that §4.4 has the
+    specification print a count of non-external things, is dropped: both
+    §6.4 screens have third-party subjects, so the absence of a marker on
+    them is not evidence.
+  - **Bound, and E6 keeps to it:** for a `local` subject this ground licenses
+    "outside the third-party surface", not "not third-party code". §2.3 says
+    a `local` module's ownership is "not established" (`:208`), and §11's row
+    for a local replace to a vendored fork (`:2350`) is third-party code
+    classified `local`. A §4.3 pointer was offered for this and is not cited:
+    §4.3 and §4.3.1 (`:700–730`) are about which modules are first-party, and
+    say nothing that bears on it. The shipped screen does overclaim here,
+    which is D19.
 
 Measurements in E6–E10 and D18 were re-run at `a3ef2d5` with a binary built
 from a `git archive` of it, and each held; where a claim names another commit,
@@ -1218,40 +1246,107 @@ example.com/ml/tools` on `mixedlocal` exit 0 with no disambiguation demanded;
 `who ./cmd/app example.com/app/lib` on `mixedclass` exits 2, "so the subject
 is ambiguous, and only one reading is third-party code."
 
-*A further §11 row, drafted with E10.* Not an E-number: where it lands depends
-on O4's governance decision. If O4 is promoted to an ADR, the row goes into
-that ADR; otherwise it is applied with E10.
+*Three further §11 rows, drafted with E10.* Not E-numbers: the specification
+edits E6–E10 make are the drafts above, and these are the matrix rows that
+change with them.
 
 ````text
-| non-external `who` subject on a direct root's path | `R_X` membership | answered as not third-party code, exit 0; no owners, package count or removal condition |
+| non-external `who` subject on a direct root's path | `R_X` membership | answered outside the third-party surface, exit 0; no owners, package count or removal condition |
+| `who` name whose package and module readings are both non-external and differ in class | subject resolution | answered outside the third-party surface, exit 0, without demanding a kind; each reading named with its class |
+| standard-library `who` subject | subject class | answered outside the third-party surface, exit 0; named as belonging to no module |
 ````
 
-Its purpose label is new. The row is about membership in `R_X`, not about
-lying on a root's path: the path is what makes the case sharp, since a root's
-walk reaches the subject and no `R_X` can contain it. It is the
-counterexample E7's commentary rests on. On `localdownstream`,
-`corp.example/x` imports the `local` module `example.com/ld/tools`, so a
-root's path passes through the subject. At `65132ff` nothing tested it:
-giving such a subject owners in `reach.Who`, in a scratch copy of that
-commit, made `who --module ./cmd/app example.com/ld/tools` exit 2 ("owner
-corp.example/x reaches 0 subject packages, outside [1, 1]") where it exits 0,
-and `internal/reach`, `internal/collect`, `internal/report` and `cmd/depmag`
-all passed. `TestWhoAnswersANonExternalSubjectARootPathReaches`
-(`cmd/depmag/main_test.go:603–692`) reads the root's path off `who
-corp.example/e` as a precondition, then checks each answer: that it says the
-subject is reachable from the target, names the class as "classified
-`local`", names its own kind and not the other's, and that it carries none of
-the shapes E6 forbids — a heading that lists owners, gives a package count,
-states a removal condition or makes a test-only statement, and, in the text,
-an owner listing, an owner name, a zero in the owners' place or a
-removal-condition sentence. The root may be named: an explanatory path
-through it is not a listing. At `a3ef2d5` the owners mutation gave the same
-exit 2; re-run at `6e4dcf1` it still fails this test through the exit code
-and nothing else. Five mutations of the answer, measured at `6e4dcf1` by
-running this test alone: "Owners: none", "It has zero owners.", "(0 owners)"
-in the title, a "Reachable packages / 0" block and a removal-condition
-sentence each fail it, while "No direct root owns it, although
-corp.example/x keeps it reachable." passes.
+Each row's fixture exists: `localdownstream` (`example.com/ld/tools`, which
+`corp.example/x`'s path reaches), `mixedlocal` (`example.com/ml/tools`, a
+first-party package reading and a `local` module reading) and `dupimport`
+(`testing` under `--tests=include`). None is new. The first row's purpose
+label is new: the case is about membership in `R_X`, not about lying on a
+root's path, which is what makes it sharp. The rows say "outside the
+third-party surface" rather than "not third-party code", for the reason E6's
+`local` bound gives above; the screen's own wording is D19.
+
+*Where the rows go.* The ADR lists the required fixtures **and** §11 receives
+the rows; it is not a choice between them. The precedent is that pairing
+rather than a one-to-one mapping: ADR-0001 lists five required fixtures
+(`docs/decisions/ADR-0001-ownership-configuration-discovery.md:334–340`) and
+§11 carries rows for four of them (`spec/depmag_spec.md:2370–2373`), the
+fifth, a single module with no configuration, having none. ADR-0003 is the
+closer analogue: proposed with no specification change, and at acceptance
+`5b6d4b6` added 31 table rows to the specification. ADR-0004 is not a
+counterexample; it says of its own fixtures "Specified, not built"
+(`docs/decisions/ADR-0004-frontier-stopping-traversal.md:760`) and gives the
+reason. So if O4 is promoted, the ADR lists these three and §11 still
+receives them; if it is applied directly, they land with E10.
+
+*Why these three rows and not others.* The test for whether a **new** row is
+required, adopted here on the fixture reviewer's account: a case discriminates
+when every assertion that catches its wrong rule is an assertion about that
+case. This is prospective. It is not a property the rows already in §11 have
+to satisfy — 2317's "no external deps | baseline", 2318, 2319 and 2362–2364
+are plain behaviour rows — and it licenses deleting nothing. "The rest of the
+suite" means the Go test suite at the tip, `go test -count=1 ./...`, and the
+measurements below are against it at `b997118` plus this round's test changes.
+
+- *On a root's path (row 1).* The wrong rule is "an owner is any root whose
+  walk reaches the subject". Scoped to the on-path case it fails exactly one
+  test function, `TestWhoAnswersANonExternalSubjectARootPathReaches`;
+  unscoped — every non-external subject given such owners — it fails 11
+  across four packages, so the drafted row qualifies on the scoped form
+  only. Stated unscoped, the claim is false.
+- *Two non-external readings differing in class (row 2).* Two wrong rules:
+  applying §6.4 rule 3 literally, so the name is reported ambiguous, and
+  resolving it as the module. Each fails exactly
+  `TestWhoMixedClassNamesThroughRun` and `TestWhoReadingsOfDifferentClasses`,
+  and inside them only the `mixedlocal` assertions. E10 narrows row 2365 and
+  puts nothing back, so this row restores coverage this batch removes.
+- *Standard library (row 3).* Two wrong rules: refusing the subject with
+  exit 2, and naming it by the class §4.3 gave it, which is empty. The first
+  fails three test functions and the second four, in both cases only through
+  assertions about `testing` or `fmt`.
+- *Not on a root's path: no row, listed instead.* Its wrong rule — reporting
+  such a subject ownerless, §4.8 read literally — fails 10 test functions
+  across four packages, on six different subjects. The case is already held
+  by assertions that are not about it.
+
+*The counterexample the first row rests on, and the test.* On
+`localdownstream`, `corp.example/x` imports the `local` module
+`example.com/ld/tools`, so a root's path passes through the subject and no
+`R_X` can contain it. `TestWhoAnswersANonExternalSubjectARootPathReaches`
+(`cmd/depmag/main_test.go:603–692`) reads that path off `who corp.example/e`
+as a precondition, then checks each answer: that it says the subject is
+reachable from the target, names the class as "classified `local`", names its
+own kind and not the other's, and that it carries none of the shapes E6
+forbids. Two assertions carry that. The screen's block headings must all come
+from the five a non-external answer prints, measured on thirteen screens —
+every class, both kinds, under `--tests=only` and with an applied
+configuration — so a block E6 does not allow fails whatever it is called. And
+the text must contain no owner listing, owner name, zero in the owners' place
+or removal-condition sentence. The root may be named: an explanatory path
+through it is not a listing.
+
+Measured by mutating the answer and running the test, at `b997118` plus this
+round's test changes: an "Owners: none" block, "It has zero owners.",
+"(0 owners)" in the title, a "Reachable packages / 0" block, a
+removal-condition sentence, a root listed under a heading that avoids the
+word owner ("Kept reachable by"), a count block spelled "Reachable packages /
+none", "corp.example/x is its sole owner." and "Its sole owner is
+corp.example/x." each fail it — nine shapes, each measured. Two forms pass:
+"No direct root owns it, although corp.example/x keeps it reachable.", which
+is the explanatory path the boundary deliberately allows, and "This subject
+has no owner.", which stays open for the reason O7 gives: an assertion that
+caught it would fire on the shipped screen's own sentence under either
+reading of §4.8, so closing it would mean rewording the screen or pinning a
+reading. That is the boundary's price, not an oversight. The `reach.Who`
+owners mutation is caught by the exit code, not by these shapes.
+
+The answer's affirmative marker is checked elsewhere, and this test does not
+repeat it: measured the same way, turning "Yes," into "No," at
+`internal/report/who.go:253` fails `TestWhoAnswersANonExternalSubjectEndToEnd`,
+`TestWhoAnswersANonExternalSubjectUnderTestsOnlyAndAssertions`,
+`TestWhoMixedClassNamesThroughRun` (its `mixedlocal` subtest) and, in
+`internal/report`, `TestWhoAnswersANonExternalSubjectWithoutANumber` and
+`TestWhoNonExternalAnswerHasNoNumberUnderTestsOnlyOrAssertions` — five test
+functions, none of them this one.
 
 *E6 through E10 are applied together.* Applying E6 without the other four puts
 contradictions into the specification: §6.4 line 1568 would still say every
@@ -1348,6 +1443,13 @@ these blocks D6's closure, O4's, or §13.1 steps 15–17.
   path could fall under both. E6's rule 3 settles it (ambiguity is reported)
   and no fixture has such a name. Row 2365 also does not say that only the
   external reading's form is offered.
+- *The removal-condition strings in `cmd/depmag/main_test.go` are copies.*
+  `internal/report`'s `condQualified`, `condNoOwner`, `condShared` and
+  `condSole` (`internal/report/who_test.go:29–32`) are constants in that
+  package's test file, so `cmd/depmag`, which is `package main`, cannot import
+  them; tying the two would mean moving the strings into product code. They
+  are duplicated instead, and a reworded removal condition would silently stop
+  being checked there. Listed, with the reason.
 - *Untested nearby cases, for information:* a first-party package outside `F0`
   on a root's path (`reentry`'s `example.com/re/f`) as a `who` subject, a
   `local` package reading beside an external module reading, and a
@@ -2351,6 +2453,55 @@ analysis-side reason and is out of date with it. A fix has not been built, so
 **Filed, not fixed.** Found on review of `d6dd741`. It does not block D6, O4
 or §13.1 steps 15–17. A test that fails on it and the fix belong to a
 separate change.
+
+### D19 — the non-external `who` answer calls a `local` subject "not third-party code"
+
+`who`'s answer for a reachable non-external subject heads a block "Reachable,
+and not third-party code" (`internal/report/who.go:252`) and states "This
+subject is not third-party code, so that question is not about it" (`:259`).
+For a first-party package or module and for a standard-library package that
+holds. For a `local` one it is not established: §2.3 defines the class as
+"resolves to a directory; ownership not established"
+(`spec/depmag_spec.md:208`), and §11's row for a local replace to a vendored
+fork (`:2350`) is exactly a case where the subject is third-party code that
+`who` classifies `local`. The specification licenses "outside the third-party
+surface" — `local` does not contribute to it (`:211`) — and not the stronger
+claim.
+
+**Measured** with a binary built from `b997118`, in
+`internal/collect/testdata/localboundary/app`:
+
+```text
+$ depmag who --module ./cmd/app example.com/lb/tools
+…
+Reachable, and not third-party code
+  Yes, example.com/lb/tools is reachable from ./cmd/app: it is a module of
+  this target's graph, classified `local`.
+
+Not a question about this subject
+  … This subject is not third-party code, so that question is not about it. …
+exit 0
+```
+
+The class line beneath the heading is right; the heading and the sentence
+overclaim. `mixedlocal`'s answer, whose `local` reading is one of two, carries
+the same sentence.
+
+**Pinned by four tests**, measured at `b997118`:
+`cmd/depmag/main_test.go:575` and `:645`, `cmd/depmag/printed_test.go:373`
+and `internal/report/who_test.go:162`. Each covers at least one `local`
+subject — `example.com/lb/tools` in three of them, `example.com/ld/tools` in
+the fourth — so repairing the wording changes those assertions too.
+
+**Origin.** Not inherited: `git log -L` puts both lines at `8d5506a`, this
+candidate's own commit, where the exit-0 answer was built. The ruling that
+filed this entry recorded it as predating the candidate; the measurement says
+otherwise, and the entry records what was measured.
+
+**Filed, not fixed.** The screen's wording is a semantic statement about a
+class, E6 and O4 both describe this answer, and O7 is open on a neighbouring
+question, so rewording it belongs with those and not with a record-keeping
+round. It does not block D6, O4, O7 or §13.1 steps 15–17.
 
 ## Fixed
 

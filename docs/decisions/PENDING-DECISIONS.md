@@ -118,27 +118,28 @@ E6's answer for a non-external subject states no removal condition and
 resolves an all-non-external name directly, and without the other four,
 §6.4 line 1568, principle 16, §4.8 lines 1255–1256 and §11's rows at 2328 and
 2365 would each still say otherwise. D6 records the drafts, the reasons and the
-measured output. The further §11 row D6 drafts beside E10, for a non-external
-subject on a direct root's path, is part of the change too: §11 states that
-fixture semantics are part of the specification
+measured output. The three §11 rows D6 drafts beside E10 are part of the
+change too: §11 states that fixture semantics are part of the specification
 (`spec/depmag_spec.md:2313`), and `GOVERNANCE.md:83` has the specification and
-the fixtures move as one coherent semantic change, so a matrix that says
-nothing about a behaviour class §6.4 now mandates is incomplete rather than
-merely untested. O4 closes on E6–E10 and that row together. An earlier
-revision of this entry said the row did not gate O4, on the ground that no
-specification text contradicts E6 without it; that tested the wrong thing,
-since a gap in the matrix is not a contradiction in the prose.
+the fixtures move as one coherent semantic change. D6 gives the test each row
+met — every assertion that catches the case's wrong rule is an assertion about
+that case — and the measurements behind it. O4 closes on E6–E10 and those
+three rows together. An earlier revision of this entry said a row did not gate
+O4, on the ground that no specification text contradicts E6 without it; that
+tested the wrong thing, since a gap in the matrix is not a contradiction in
+the prose.
 
 *Governance, a decision for application time.* Both earlier in-place rewrites
 of a §16 principle came through an Accepted ADR: ADR-0002 rewrote principle 10
 (`877a414`) and ADR-0003 principle 8 (`5b6d4b6`). E8 would instead land from
 this pending decision and a draft in D6. When applying E6–E10 the owner
 decides whether to promote O4 to an ADR first or to apply the drafts
-directly; the drafts are the same either way, and no ADR is drafted here. The
-same decision settles where any future §11 rows for this behaviour are
-recorded, starting with the row D6 drafts beside E10 for a non-external
-subject on a direct root's path: into the ADR if O4 is promoted, otherwise
-applied with E10.
+directly; the drafts are the same either way, and no ADR is drafted here. It
+does not settle whether §11 receives the three rows D6 drafts beside E10: an
+ADR lists the fixtures it requires **and** the rows land in §11. D6 records
+the precedent for that pairing, ADR-0001, ADR-0003 and ADR-0004. If O4 is
+promoted, the ADR lists the three and §11 still receives them; if the drafts
+are applied directly, the rows land with E10.
 
 *The first ruling, now reversed.* On review of `c6c04ff`
 (`candidate/who-reverse-ownership`) the owner kept the candidate's refusal
@@ -388,6 +389,22 @@ answer test, `internal/report/who_test.go`'s `checkNotThirdParty` and
 only the half that does not take a side — "This subject is not third-party
 code, so that question is not about it." — so no test now pins a reading. The
 screen and the comments are recorded, not changed.
+
+*The rider is deliberately unpinned.* The sentence that takes the side is the
+tail, "Direct-root ownership is defined only for third-party code, so this
+subject has no owner set, which is not the same as having no owner"
+(`internal/report/who.go:260–261`). Measured at `b997118` plus this round's
+test changes, with `go test -count=1 ./...`: deleting it leaves the suite
+green, and so does replacing it with the other reading, "Its owner set is
+empty, which is not the same as having no owner set." Nothing asks for it, and
+E6 asks for nothing like it, so pinning it would either change nothing or
+impose a requirement with no specification behind it — which is the kind of
+ruling-below-the-specification D6 stays open for. It stays unpinned until O7
+is answered; then the sentence has a ground and a pin, or it goes. (An earlier
+note said an exact-substring pin would not catch rewording within a reading.
+It would. What it could not do is survive the flip: an assertion that both
+readings pass is a pin on the reading-neutral tail, which is a wording pin,
+not a semantic one. Moot, and recorded so it is not re-derived.)
 
 Not decided. Deciding it means choosing a reading and saying so in §4.8. E6
 and E7 are worded to need no change either way. What the decision does reach
