@@ -225,1538 +225,6 @@ it. Deriving the probe from the declared allowlist — as
 from drifting apart.
 
 
-### D6 — `--tests=include` and `only` report unaggregated variant counts, and `only` does not project
-
-**Fixed.** Marked fixed at `997938a` and reopened after review of
-`21d85a0`. Repaired at `452c82a`, `78e82a2`, `9555bc1`, `d3dfadc` and, on the
-owner's fourth-round rulings, `e0ab41c`. Every finding this entry tracks is
-fixed or recorded below as not surviving. What kept it open was that the
-behaviour rested on rulings sitting below the specification; the text drafted
-below, under *Proposed specification text*, has been applied by the owner,
-which is what closed this entry. Two structural repairs are outstanding: this
-entry still sits under *Open* rather than *Fixed*, and the blocks below are
-still written as proposals against pre-application line numbers.
-
-Introduced by the ADR-0003 implementation and filed rather than fixed, because
-the repair is the next milestone's work and scoping it out on an unfiled
-promise is what D1 and D2 exist to prevent.
-
-Rule 7 requires the test-aware load, so `internal/collect/collect.go` now
-selects `ListDepsTest` whenever the mode is not `exclude`. Before that change
-both modes silently analysed `G_runtime`, which was worse. What the change
-exposes is that the two reporting rules downstream of it do not exist yet.
-
-Measured on `internal/collect/testdata/testseeds/app`, target `./a`:
-
-```text
---tests=include   packages_reachable: 127   packages_with_module: 6
---tests=only      packages_reachable: 127   packages_with_module: 6
-```
-
-Byte-identical, and the six count `a`, `a [a.test]`, `b [a.test]`,
-`s [a.test]`, `a_test [a.test]` and `a.test` as separate packages.
-
-Two normative rules are unimplemented:
-
-- **§10.3** — variants *"are aggregated by underlying package path only when a
-  count or set is reported"*. These are reported counts and they are not
-  aggregated. Confirmed by inspection: `internal/report` references neither
-  `ForTest` nor any aggregation.
-- **§10.2** — under `only`, reported sets are *"projected to `P_test_only`"*.
-  No projection exists anywhere in `internal/` or `cmd/`, so `only` and
-  `include` are the same code path from the load selection onward.
-
-`matched_packages` is correct in both modes and is not affected: §8 exempts it
-from aggregation and §10.2 exempts it from projection, which is exactly what
-fixtures 14 and 15 pin. Those two fixtures were **regression guards** when
-this entry was filed — with no projection or aggregation code to get wrong,
-neither could fail — and they were labelled as such where they are written.
-Since `997938a` both can fail, and each does under the mutation recorded at
-the end of this entry; the comments where they are written now say so.
-
-Related, same cause: `excludedSets` in `internal/ownership/classify.go` keys by
-variant ID, so `excluded_total` overcounts in the same way once an asserted
-module is matched with tests enabled.
-
-**Severity:** counts reported under `include` and `only` are wrong against
-§10.3, and `only` does not do what §10.2 says it does. No wrong ownership
-results; the graph and the matched set are correct. §16 principle 7 favours
-the current direction — nothing is hidden, some things are counted twice.
-
-**The measurement above was taken through `--json`, which does not run from
-`candidate/step10-cli`'s step-10 commit onward.** §13.1 step 10 refuses
-`--json` by name pending step 16 (see D1's note for the same consequence), so
-the two `packages_reachable` / `packages_with_module` figures cannot be read
-back the way they were read. The defect is unchanged: nothing in step 10
-touches aggregation or projection.
-
-Measured at the step-10 commit, on `internal/collect/testdata/testseeds/app`,
-target `./a`, through the new human surface:
-
-```text
-$ depmag surface --tests=exclude ./a   ->  stdlib packages reachable: 0
-$ depmag surface --tests=include ./a   ->  stdlib packages reachable: 121
-$ depmag surface --tests=only    ./a   ->  stdlib packages reachable: 121
-```
-
-`include` and `only` are still byte-identical **in their counts**, which is
-this entry's §10.2 half — `only` is not projected — observed on a different
-reported count from the one measured above.
-
-(Precision, measured with `diff` on the two rendered screens: they are
-not byte-identical as whole screens. Exactly one line differs, line 7, the
-effective build context's `tests=include` against `tests=only` — which §7.6
-requires and which no projection would change. Every count is identical. The
-earlier sentence said "byte-identical" of the screens and was true only of the
-figures.)
-
-**Correction to the sentence above: it said "22-line screens" and the screens
-are not 22 lines.** Re-measured by running
-`depmag surface --tests=include ./a` and `--tests=only ./a` in this fixture
-against builds extracted with `git archive` and counting with
-`wc -l` / `grep -c .`: at `28b14e5` each screen is **32 lines, 23 of them
-non-blank**; at `ac0a593` each is 31 lines, 22 non-blank. "22" was the
-non-blank count on a basis the sentence never stated, and it went stale inside
-the very commit that wrote it, because R5's replacement of `stdlib packages
-reachable:` with a two-line `stdlib packages loaded:` label added a line. The
-substantive claims are untouched: not byte-identical as whole screens, exactly
-one line differs, it is literally line 7, and every count is identical — all
-four re-measured at `28b14e5` here. The transcript block above is likewise a
-measurement at `ac0a593`, where that line still read `stdlib packages
-reachable:`; at `28b14e5` the same figures print under `stdlib packages
-loaded:`.
-
-The §10.3 half cannot be re-measured on this fixture
-through the new surface: `testseeds` reaches no external package, and every
-figure on the §6.2 screen except the stdlib line is quantified over external
-surface. Re-measuring it needs either step 16, a fixture whose external
-surface has test variants, or a test-level read of `collect.Result`.
-
-**Fix belongs with the reporting boundary**, which is where both rules live.
-The clause this sentence used to carry - "where §6.2/§6.3 surfaces are still
-unbuilt" - is stale as of §13.1 step 10: those surfaces now exist
-(`internal/report/surface.go`, `internal/report/impact.go`) and they render
-the counts as they are, inheriting this defect rather than repairing or
-narrowing it. Step 10 deliberately did NOT reject `--tests=include|only`,
-which would have been a narrowing rather than a fix. The repair is §13.1 step
-14. Fixtures 14 and 15 fail loudly if either rule is added and applied to
-`matched_packages` by mistake.
-
-**History.** `997938a` read each variant's underlying path from the Go
-command's `ImportMap` into `model.Package.Path`, aggregated reported sets,
-projected them under `--tests=only`, and took `P_runtime` from a second
-`--tests=exclude` load (§10.3's last paragraph adopts a single load "only
-after fixture equivalence with two separate loads is proven", and that is not
-proven). It aggregated each per-variant set as its image. Review of `21d85a0`
-showed that wrong (F1, F2 below), and the first repair, `452c82a`, applied
-rulings the owner has since partly withdrawn. The second repair, `78e82a2` and
-`9555bc1`, applies the owner's re-derivation against §10.2 and §10.3. The
-third, `d3dfadc`, repairs five findings of review of `c197b76` and applies the
-owner's reversal of decision B. The fourth, `e0ab41c`, applies the owner's
-reversal of reading A.
-
-**What decides the behaviour, below the specification.** The specification
-is read-only to a candidate, and none of the following is written into it.
-
-- *R1, retained wins (stands).* §10.3 aggregates "by underlying package path"
-  and §3.2 defines `after` as a reachability set, so a path is in `after` iff
-  some variant of it is, and it is lost only when every variant is lost. The
-  §3.4 partition and per-root LOST disjointness then hold by construction and
-  are asserted (`internal/collect/reported.go`).
-- *Module rows derive from the projected package sets (stands).* §10.2's
-  impact bullet projects "the reported package and module sets", and §8.1:
-  "Views are derived, never stored in parallel".
-- *Reading A, reversed by the owner at `e0ab41c`; see the fourth round below.*
-  It read: `who` projects nothing under `--tests=only`. A reading, not a
-  quotation: the specification does not say it in words, and it sits below
-  the specification while the specification still permits alternatives (the
-  owner groups it with R1, O4 and §14.5). Grounds: §10.2's surface bullet says
-  "computed in `G_test` and then intersected with `P_test_only`" and its impact
-  bullet "projected to `P_test_only`"; its `who` bullet says neither and names
-  ownership and the removal condition as computed in `G_test`; and §8.2 puts
-  `SubjectPackagesReached` inside `Owners`, so projecting `DistinctPackages`
-  alone would let the parts exceed the whole. The one `--tests=only` change is
-  the statement the `who` bullet requires, whether the subject is test-only or
-  also present in `P_runtime`.
-- *Ownership by path.* R1 applied to a set it did not name, not a fresh
-  ruling. §4.8 defines ownerless as having no frontier-root owner and
-  `ownership_complete` as owners(p) ≠ ∅ for every reachable external p, both
-  on owners(p). Under R1 a path's owner set is the union over its variants,
-  so a path is ownerless iff no variant has an owner, and completeness is
-  evaluated per path on the same quantity. "Ownerless if any variant is"
-  would contradict §4.8's "Too narrow": a package reachable both through a
-  root and through F0 → L → E has an owner.
-- *Root survival is projected under `--tests=only`: the owner's choice.*
-  `RootStillReachable` and `RootOwnersAfter` are computed over the projected
-  `after`, with owners by path. §10.2's impact bullet projects the reported
-  package and module sets, and `RootOwnersAfter` is a module set, { Y ≠ X :
-  ∃ p ∈ after, module(p) = X, Y ∈ owners(p) }. §3.3 requires the fact to be
-  reported explicitly and does not fix its basis, so the specification
-  permits both. This reverses decision B, recorded here at `c197b76`, which
-  kept them on `G_test` on the ground that they are views of `after` and
-  `after` is not a reported set. That ground was false: the module rows were
-  already built from the projected `after`, one line below the two fields
-  that passed through unprojected.
-- *C: merges at the reporting boundary.* §10.2: "Merging happens at the
-  reporting boundary and nowhere earlier". See *Item C* below.
-- *Completeness is not projected*: it is §4.8's "∀ reachable external p :
-  owners(p) ≠ ∅", a yes/no, evaluated per path, while the ownerless packages
-  and the boundaries on the paths to them are a reported set and project.
-- *Below the specification, on the owner's ruling:* the stdlib count and the
-  unclassified local modules are not projected, and no specification text
-  classifies them. The owner's fourth-round ground was measured false and
-  replaced on review of `1796274`; see item 5 of the fourth round. The exclusion figures are not
-  projected either, and here the ground is the owner's condition that if
-  always-zero holds, not projecting them is an exception with a stated
-  reason. It holds: projection
-  would zero them on every target, since `P_test_only` holds external
-  packages (§10.1) and an excluded package ends first-party (§4.6, the third
-  clause of `excluded_by_rule`). At `c197b76` this bullet said projection
-  "would change nothing"; it would zero them (on `testmodes` with
-  `assert-x.json`, 1 package as reported, 0 if projected).
-
-**Withdrawn, and not to be cited:** reading A (reversed at `e0ab41c`: `who`'s
-package counts are projected); R3 ("`who` is projected under `--tests=only`",
-replaced by reading A); R2's constraint that every figure on one screen share
-one basis (replaced by labelling each figure with its basis); and R4's
-exemption of `RootOwnersAfter` "pending the owner's answer" (replaced by
-decision B, itself reversed at `d3dfadc`). Decision B is withdrawn too, on
-false grounds, as above. R4's other classifications are replaced by the
-grounds listed above. `452c82a` and its commit message cite R2-R4; the code
-no longer does.
-
-**Review of `21d85a0`**, re-measured with a binary built from it: F1,
-`mixshared` (review CE2), `impact --tests=include ./... corp.example/e` printed
-"Modules fully removed 1" beside "Still reachable through corp.example/y,
-corp.example/z"; F2, `mixdirect`, `mixchain` and `mixchainboth` (CE1, A1, A2)
-exited 2 under `--tests=include`; F3, no test covered `who`'s aggregation; F4,
-`onlysurvive` (CE4), below. F1-F3 are fixed at `452c82a` by R1 and new tests;
-`TestRetainedWinsWhenVariantsOfOnePathDiffer`,
-`TestImpactRetainsAPathWhoseVariantSurvives` and
-`TestMixedVariantTargetsAreReportedNotRefused` fail on `21d85a0`, and
-`TestWhoCountsAPackageNotItsVariants` and
-`TestWhoScreenCountsAPackageNotItsVariants` fail at `452c82a` when `who`
-returns its unaggregated result.
-
-**Review of `f406b51`**, each reproduced with a binary built from it before
-repair, fixed at `78e82a2`:
-
-1. `onlysurvive`: `who --tests=only --module ./app corp.example/m` printed
-   "sole owner: corp.example/m" and a single-root removal condition, where
-   `--tests=include` prints "shared by 2 direct roots". The cause was `who`'s
-   projection, withdrawn R3; reading A removes it.
-2. `localvariant` (new; `cmd/tool` imports `x` and the local module `l`, both
-   import `e`, `e` imports `app/a`, `a_test` imports `y`, `y` imports `e`):
-   `surface --tests=include ./...` printed "Totals cross-check not run …
-   survives only across an unresolved local boundary: corp.example/x" while
-   its table had no VIA-LOCAL column and `impact … corp.example/x` said "via
-   unresolved local 0". Cause, confirmed in the code: the list was
-   `TargetIdentity.RootsRetainingViaLocal`, built from the node-level
-   `S_X^local` (`internal/reach/impact.go`), where node `e` survives the cut of
-   `x` only through `l`; at path level `e` is retained through `y`, which owns
-   its test variant. The cross-check is now computed on the reported sets, and
-   its path-level identity asserted when §4.8's guard admits it.
-3. `onlyownerless/app`: `who --tests=only --package ./... corp.example/e`
-   dropped the INCOMPLETE line that `--tests=include` prints naming
-   `example.com/oo/tools`. Same cause as 1.
-
-On `f406b51`, `TestWhoIsNotProjectedUnderTestsOnly`,
-`TestWhoScreenUnderTestsOnlyIsNotProjected` and
-`TestCrossCheckAgreesWithTheTable` fail. `variantmix_test.go` as committed
-does not build there - `TestCrossCheckIsReadOffTheReportedSets` and
-`TestReportedEqualsAnalysedWithoutTests` read `Reported().Identity` - so the
-run on `f406b51` used a copy with the first removed and the second's identity
-lines cut. `TestCrossCheckIsReadOffTheReportedSets` fails at `78e82a2` when
-the reported identity is replaced by the node-level one. (At `c197b76` this
-paragraph said only that one test did not compile.) The
-review also found two mutations that survived every test, both projecting
-completeness: computing `who`'s boundaries and unnamed walk over its projected
-subject, and reading surface attribution as complete when the projected
-ownerless set is empty. The first targets code `78e82a2` deletes; applied to
-`f406b51` it fails `TestWhoIsNotProjectedUnderTestsOnly` and
-`TestWhoScreenUnderTestsOnlyIsNotProjected`, and its equivalent at `78e82a2`
-(completeness forced true when every test-only subject package is owned)
-fails the first of them on `onlyownerless` `./...` and `./lib2`. The second,
-applied at `78e82a2`, fails
-`TestSurfaceStatesIncompletenessWithNoTestOnlyOwnerlessPackage` on the new
-`./lib2` target, whose test-only package is owned and whose runtime package is
-reached only through a local module.
-
-**Item C, at `9555bc1`.** `build()` no longer fills `Result.Counts` and
-classification keys its exclusion sets by node; the reporting view merges
-both by path. A scratch harness (not committed) rendered `surface`, `impact`
-for every root and `who` for every reachable external subject in both kinds,
-under all three modes, on all 42 printed-command targets plus `testmodes` with
-`assert-x.json` (129 sections, no collection failed), in `git archive` copies
-of `78e82a2` and of `9555bc1`: 28254 lines each, `cmp` identical. The harness
-sees the change: with the merges removed from the reporting view, 112 lines
-differ, all of them the `assert-x.json` exclusion figures reading 2 packages
-for 1. No screen renders `Counts.Packages` or `ModulePackages`, and no fixture
-has a standard-library variant, so the render does not see the Counts half.
-At `c197b76` this paragraph said `TestReportedPackageCountsAggregateVariantsByPath`
-pinned it; that test then asserted `Counts.ModulePackages` alone, and keying
-`Counts.Packages` by node ID passed every test (review of `c197b76`, finding
-5). Since `d3dfadc` it asserts `Counts.Packages`, emitted as
-`packages_reachable` at step 16, against the distinct package paths, and that
-mutation fails it: "Counts.Packages = 134, want 133 distinct package paths".
-
-**The exclusion measurement**, taken at `452c82a` by a scratch test not
-committed (`go test ./internal/collect -run TestMeasureExclusionProjection -v`
-in a `git archive` of it), asserting one module first-party at a time:
-
-```text
-testmodes ./...   corp.example/x     excluded [x]            ∩ P_test_only []  absent from runtime load []
-testmodes ./...   corp.example/tdep  excluded [tdep]         ∩ P_test_only []  absent from runtime load [tdep]
-testmodes ./...   corp.example/both  excluded [both testkit] ∩ P_test_only []  absent from runtime load [testkit]
-testmodes ./...   corp.example/only  excluded [only]         ∩ P_test_only []  absent from runtime load [only]
-onlysurvive ./app corp.example/m     excluded [m m2]         ∩ P_test_only []  absent from runtime load [m2]
-mixchain ./...    corp.example/x     excluded [x]            ∩ P_test_only []  absent from runtime load []
-```
-
-**Fixtures 14 and 15 are discriminators**, measured at `997938a`, `452c82a`
-and `d3dfadc`: routing `matched_packages` through the aggregation fails
-`TestVariantIdentitySurvivesEmission`, through the projection
-`TestTestsOnlyDoesNotProjectMatchedPackages`; projecting F0 fails
-`TestFirstPartyClosureOnlyModeMembershipMatchesInclude`.
-
-**Findings that do not survive**, each with the reason:
-
-- (a)/F4, "Modules fully removed 1" beside "Still reachable through
-  corp.example/r" on `onlysurvive` under `--tests=only`. The specification
-  permits both bases for root survival (§3.3 does not fix one); the owner
-  chose to project it, which resolves this at `d3dfadc`. The screen now reads
-  "Modules fully removed 1" beside "Root module still reachable on the
-  test-only surface: no". At `c197b76` this item said both sides were
-  determined by the specification; they were not.
-  `TestOnlySurviveProjectsTheModuleRow` pins both.
-- (b), `who`'s completeness beside projected owners: dissolved, because `who`
-  projects nothing (reading A).
-- (c), the attribution block: completeness is §4.8's yes/no over reachable
-  external packages, not a reported set, while the ownerless set is a
-  reported set and projects. The screen labels both.
-- (d), exclusion figures net of the runtime load: not a finding. "Always zero
-  after projection" holds by definition (§10.1, §4.6's third clause), and the
-  six measurements above agree.
-
-**Review of `c197b76`**, fixed at `d3dfadc`. Measured with a binary built from
-`git archive d3dfadc` unless stated:
-
-1. A package reported both ownerless and owned. On `ownedvariant` (new, the
-   reviewer's graph: `localvariant` without `corp.example/x`, so `tool → l →
-   e → a` and `a_test [a.test] → y → e [a.test]`), `c197b76` printed an
-   ownerless count and "INCOMPLETE" beside `who`'s "sole owner:
-   corp.example/y", and `TestAttributionIsCompleteWhenEveryPathHasAnOwner`
-   fails there on both. `Reported.OwnerlessPackages` was the image of the
-   node-level ownerless set. Now `surface --tests=include ./...` reads
-   "complete", prints no ownerless count, and shows `corp.example/y` with
-   LOST 1 and VIA-LOCAL 1; the cross-check is not run, naming `y`. The
-   reviewer's partial fix - ownership per path, completeness per node - is a
-   mutation `TestOwnershipIsDecidedPerPath` and the screen test both fail, as
-   does the `c197b76` form. The reviewer found no test pinning this either way.
-2. The empty-table message read the unprojected node-level count. On
-   `onlyownerless` `./lib3` (new target: `lib3.go` imports
-   `example.com/oo/tools`, `lib3_test.go` only `testing`), `surface
-   --tests=only ./lib3` now ends "none. This target reaches no test-only
-   external package, so there is no test-only surface to rank. Checked, and
-   there was nothing." `TestEmptyTableUnderTestsOnlyReadsTheProjectedSurface`
-   fails on `c197b76`.
-3. Decision B reversed, above. `impact ./app corp.example/m` on `onlysurvive`:
-   under `--tests=include` "yes — cutting these edges does not remove the
-   module from the target" through `corp.example/r`, as before; under
-   `--tests=only`, which printed the same at `c197b76`, now "Root module still
-   reachable on the test-only surface: no". `impact ./... corp.example/x` on
-   `testmodes` reads "no" in both modes, as before, the only-mode heading now
-   naming the test-only surface. Root survival is no longer listed as not
-   projected. `TestOnlySurviveProjectsTheModuleRow` pinned decision B, the only
-   test that did; its expectation changes because the owner reversed the
-   decision, not to make a failing test pass. RootOwnersAfter can still be
-   empty while RootStillReachable is true in both modes: on `onlylocal` (new;
-   the test imports `corp.example/t` directly and through the local module
-   `tt`), `impact ./lib corp.example/t` reads "yes" and "no direct root" under
-   both, `TestRootSurvivesOnlyAcrossALocalBoundaryInBothModes`.
-4. The exclusion wording, corrected above and in
-   `internal/ownership/classify.go`.
-5. The Counts test, corrected above.
-
-Listed by the owner, not repaired: the exclusion merge is untested under
-`--tests=only`; the projection statement's claims about the assertion and
-unclassified-local blocks are unchecked; impact's refusal for a non-root counts
-`G_test` with no basis label while `surface` prints the projected figure;
-`ExcludedPackages()`'s comment says "by underlying path" of a set that is
-node-keyed until `ReportByPath`; `aggregateWho`'s error lacks the "internal
-invariant violated" prefix.
-
-**Fourth round: the owner's rulings on the specification text.** The owner
-ruled on six edits to `spec/depmag_spec.md`, supplying the decisions and no
-wording. Two reverse shipped behaviour and are implemented here; four record
-behaviour already shipped, each confirmed in the code. Item 6 is also O4's
-(`docs/decisions/PENDING-DECISIONS.md`).
-
-1. *A path is lost only if every variant of it is lost* (R1, already
-   implemented). Confirmed in `internal/collect/reported.go` at `a3ef2d5`:
-   `after` is built by path (`after[pathOf[id]] = true` for every analysed node
-   not in the node-level `LostPackages`, line 333) and a path is lost when it is
-   not in it (line 339). On `mixshared`, `depmag impact --tests=include ./...
-   corp.example/e` prints "Packages lost 0", "Modules fully removed 0" and
-   "Still reachable through corp.example/y corp.example/z".
-2. *A path's owners are the union over its variants* (already implemented).
-   Confirmed at `a3ef2d5`: owner sets are merged by path (line 253), a path is
-   ownerless when its merged set is empty (line 299), and completeness is read
-   off that (line 302). On `ownedvariant/app`, `surface --tests=include ./...`
-   prints "Ownership attribution complete".
-3. *Root survival and `RootOwnersAfter` are projected under `--tests=only`: the
-   owner's choice* (already implemented at `d3dfadc`). Confirmed at `a3ef2d5`:
-   both are read off the path-level `after` restricted by `keep`, the
-   projection (lines 368 and 371). On `onlysurvive`, `impact --tests=include
-   ./app corp.example/m` prints "Root module still reachable / yes — cutting
-   these edges does not remove the module from the target", and under
-   `--tests=only` "Root module still reachable on the test-only surface / no".
-   The owner's reason, for the specification: `only` narrows everything to
-   what tests add; the whole-build answer is what `--tests=include` is for.
-4. *`who`'s counts are projected; its owners and removal condition are not.*
-   Reverses reading A, fixed at `e0ab41c`. The reason §10.2 gives for keeping
-   ownership in `G_test` - "truncating those paths would produce false owners"
-   - protects which owners appear; it does not reach the counts, and projecting
-   a count cannot invent an owner. `WhoReport` carries `Packages` and `Reached`
-   beside an unprojected `OwnershipResult`, whose `Assert` requires every
-   owner's count to be at least 1 and so cannot hold a projected zero.
-   Measured with a binary built from `a3ef2d5`: on `onlysurvive`,
-   `who --tests=only --module ./app corp.example/m` prints "Reachable packages
-   in this module on the test-only surface 1", `corp.example/m` "reaches 1
-   package" and `corp.example/r` "reaches 0 packages", and "shared by 2 direct
-   roots"; under `--tests=include` it prints 2, 2 and 1 and the same owners.
-   On `testmodes`, `who --tests=only --package ./... corp.example/x` prints 0
-   and "sole owner: corp.example/x"; `--module corp.example/both` prints 1,
-   with `both` and `only` at 1 each; `--package corp.example/tdep` prints 1.
-
-   The brief asked for a fixture in which "a test-only `who` subject has an
-   owner whose reached set includes runtime packages". Read literally, none
-   can exist: a subject §10.2 calls test-only has no package in `P_runtime`,
-   so no owner of it reaches a runtime package of it, and projection leaves
-   its counts unchanged (`corp.example/tdep` above). The discriminating case
-   is a `--tests=only` subject with packages on both sides, which `onlysurvive`
-   (`corp.example/m`) and `testmodes` (`corp.example/both`) already are, so no
-   fixture was added. `TestWhoProjectsCountsNotOwnershipUnderTestsOnly` asserts
-   the owner set, paths, completeness and boundaries unchanged between
-   `include` and `only` and the counts projected, on those and on `tdep`;
-   `TestWhoScreenUnderTestsOnlyProjectsTheCountsAlone` asserts the screen.
-   Measured at `a3ef2d5`: passing `nil` for `P_runtime` to the projection
-   fails both. The other mutation drops from `WhoReport.Owners` every owner
-   whose projected count is zero; it fails
-   `TestWhoProjectsCountsNotOwnershipUnderTestsOnly`, and then panics rather
-   than failing, in both `internal/report` and `cmd/depmag`:
-   `internal/report/who.go`'s `removalCondition` indexes `Owners[0]` on a
-   result whose owners it emptied, in
-   `TestWhoUnderTestsOnlySaysWhetherTheSubjectIsTestOnly` and in
-   `TestEveryPrintedCommandRunsAsPromised` (`localvariant` under
-   `--tests=only`). The panic stops each package before its other tests run,
-   so what it demonstrates is that the mutation is caught, not which tests
-   catch it.
-
-   *Two values for one field, and the half that bites.*
-   `model.OwnershipResult.Assert` requires every owner's
-   `SubjectPackagesReached` to be at least 1
-   (`internal/model/model.go:814`), while E4 below permits a projected 0
-   (`corp.example/r` above). The assertion cannot fire today: it runs on the
-   unprojected `G_test` result, and the projected count travels separately,
-   in `WhoReport.Reached` (`internal/collect/who.go:50`, filled at line 105).
-   Step 16 is where that stops being true. §8.2 has one
-   `SubjectPackagesReached` per owner, and if JSON emission writes the
-   projected value into that field and asserts the result, `Assert` refuses
-   every `--tests=only` result with an owner that reaches no test-only
-   package. Step 16 must either relax the lower bound under `--tests=only` or
-   keep the projected count out of the asserted value.
-5. *Never projected: the stdlib count, the unclassified local bucket and the
-   exclusion figures* (already implemented). Confirmed at `a3ef2d5`: the stdlib
-   count is `Counts.StandardPackages` over every loaded package (line 232),
-   the local bucket is `localBucket` over `r.Modules`
-   (`internal/report/surface.go`), and the exclusion figures are merged by path
-   (line 234) with no projection. On `testmodes`,
-   `surface --tests=only --config assert-x.json ./...` lists "the stdlib count,
-   the ownership assertions" as not projected and prints "corp.example/x
-   first-party (1 module, 1 package excluded)".
-
-   *The exclusion figures: the ground holds, measured.* A scratch test, not
-   committed, first run at `be59f7d` and re-run at `a3ef2d5` with the same
-   results, collected each target under
-   `--tests=only` and intersected `ExcludedPackages()` with the projected
-   `Reported().ExternalPackages`. It covered the six targets of the
-   measurement at `452c82a` above, plus every fixture carrying a
-   configuration:
-
-   ```text
-   testmodes ./...          corp.example/x      excluded 1  ∩ P_test_only 0  test-only without the assertion []
-   testmodes ./...          corp.example/tdep   excluded 1  ∩ P_test_only 0  test-only without the assertion [tdep]
-   testmodes ./...          corp.example/both   excluded 2  ∩ P_test_only 0  test-only without the assertion [both/testkit]
-   testmodes ./...          corp.example/only   excluded 1  ∩ P_test_only 0  test-only without the assertion [only]
-   onlysurvive ./app        corp.example/m      excluded 2  ∩ P_test_only 0  test-only without the assertion [m/m2]
-   mixchain ./...           corp.example/x      excluded 1  ∩ P_test_only 0  test-only without the assertion []
-   testmodes ./...          assert-x.json       excluded 1  ∩ P_test_only 0  test-only without the assertion []
-   classified ./app/cmd/app .depmag.json        excluded 0  ∩ P_test_only 0  test-only without the assertion []
-   versioned ./...          .depmag.json        excluded 2  ∩ P_test_only 0  test-only without the assertion []
-   versioned ./cmd/v        .depmag.json        excluded 2  ∩ P_test_only 0  test-only without the assertion []
-   matchednotreachable/dep  .depmag.json        excluded 0  ∩ P_test_only 0  test-only without the assertion []
-   ```
-
-   Zero on all eleven. The last column shows the zero is not vacuous: in four
-   runs the excluded packages would have been test-only surface had the
-   module not been asserted, and projection would still report 0. A twelfth,
-   `assertedtail ./...`, did not load in the fixture's own directory
-   ("directory prefix . does not contain modules listed in go.work"), a
-   failure unrelated to test mode, and measured nothing.
-
-   *The stdlib count and the local bucket: the first ground was false, and is
-   replaced.* The owner first gave the ground that they do not vary with test
-   mode. Measured with a binary built from `a3ef2d5`: on `testseeds/app`,
-   `surface ./a` prints "stdlib packages loaded: 0" under `--tests=exclude`
-   and 128 under `include` and `only`; on `onlylocal/app`, `surface ./lib`
-   prints no unclassified local module under `exclude` and "Unclassified local
-   modules: 1 / example.com/ol2/tt [go.work]" under `include` and `only`. On
-   review of `1796274` the owner dropped that ground and took the reviewer's,
-   which covers all three figures and is what E5 states: projection
-   intersects with `P_test_only`, which holds external packages only, and
-   none of the three is about external packages, so projecting any of them
-   yields zero on every target. For the exclusion figures that is measured
-   in the table above. For the other two, a scratch test, not committed, run
-   in a copy of `7470979` and re-run at `a3ef2d5` with the same results,
-   collected each target under `--tests=only` and
-   intersected the reported `P_test_only` with the loaded standard-library
-   package paths, and its modules with the unclassified `local` modules:
-
-   ```text
-   testseeds/app      ./a        stdlib 128, projected 0   local modules 1, projected 0
-   onlylocal/app      ./lib      stdlib 128, projected 0   local modules 1, projected 0
-   testmodes          ./...      stdlib 128, projected 0   local modules 0, projected 0
-   onlyownerless/app  ./...      stdlib 128, projected 0   local modules 2, projected 0
-   dupimport          ./cmd/app  stdlib 128, projected 0   local modules 0, projected 0
-   localvariant/app   ./...      stdlib 128, projected 0   local modules 1, projected 0
-   onlysurvive        ./app      stdlib 128, projected 0   local modules 0, projected 0
-   ```
-
-   The real output agrees: `surface --tests=only ./lib` on `onlylocal/app`
-   prints "stdlib packages loaded: 128" and the `example.com/ol2/tt` bucket,
-   and names both under "Not projected".
-6. *`who` on a reachable non-external subject: exit 0, no number.* Reverses
-   O4's refusal, fixed at `8d5506a`. See O4 for the decision and the evidence.
-
-**Proposed specification text.** Each block quotes the current text exactly,
-then the proposed replacement. Two numbering systems meet in this section, and
-which is which is stated rather than left to the reader. The
-`Current (lines …)` markers, and every line number in this paragraph, are
-**pre-application**: the specification at `8d5506a`, unchanged since
-`44c1cb5`, each re-read before quoting. They are kept so that each block still
-says what it replaced and where it stood. Every other specification citation
-in this entry points at the specification **as applied**. The sections the
-proposed text cites were re-read at `7470979`, pre-application: §10.1's set
-definitions at lines 2203–2205, §2.3's classes at 203–211, §4.4 at 772–774,
-§5.1 at 1294–1296, and §4.6's `excluded_by_rule` at 951–955 with its third
-clause at 966–968. The owner's §10.3 citation, 2286–2299, is right: the
-heading is line 2286 and the paragraph E1 replaces ends at 2299.
-
-*E1. §10.3 — a path's status under aggregation (item 1)*
-
-Current (lines 2297–2299):
-
-````text
-These are distinct nodes during analysis and are aggregated by underlying
-package path only when a count or set is reported (§10.2). Classification uses
-the structured `ForTest` field, never parsing of bracketed display names.
-````
-
-Proposed:
-
-````text
-These are distinct nodes during analysis and are aggregated by underlying
-package path only when a count or set is reported (§10.2). Classification uses
-the structured `ForTest` field, never parsing of bracketed display names.
-
-Aggregation decides a path's status from its variants, and retained wins. A
-path is reachable when some variant of it is reachable, and it is in `after`
-when some variant of it survives the cut, since §3.2 defines `after` as a
-reachability set. A path is therefore lost only when every variant of it is
-lost. No path is reported both lost and retained, and the §3.4 partition and
-the pairwise disjointness of `LOST` hold for paths because they hold for the
-variant nodes: a path lost under two roots would put a reachable variant in
-both roots' `L` sets. A path's owner set is merged the same way (§4.8).
-````
-
-*E2. §4.8 — ownership of a path (item 2)*
-
-Current (lines 1204–1215):
-
-````text
-The correct definition is stated on the owner sets the tool already computes:
-
-```text
-owners(p) = { X : p ∈ R_X }
-
-ownership_complete  ⟺  ∀ reachable external p : owners(p) ≠ ∅
-```
-
-A package with no frontier-root owner is **ownerless**: every path to it
-leaves `F0` through an unresolved `local` module. Only the local boundaries
-lying on ownerless paths are reported as unresolved; a `local` module sitting
-downstream of a root is not a boundary and is not listed.
-````
-
-Proposed:
-
-````text
-The correct definition is stated on the owner sets the tool already computes:
-
-```text
-owners(p) = { X : p ∈ R_X }
-
-ownership_complete  ⟺  ∀ reachable external p : owners(p) ≠ ∅
-```
-
-A package with no frontier-root owner is **ownerless**: every path to it
-leaves `F0` through an unresolved `local` module. Only the local boundaries
-lying on ownerless paths are reported as unresolved; a `local` module sitting
-downstream of a root is not a boundary and is not listed.
-
-Under a test-aware load one package can be several variant nodes (§10.3), and
-`p` above is the package path, not the node. A path's owners are the union of
-the owners of its variants. A path is ownerless only when no variant of it has
-an owner, and `ownership_complete` is judged on those merged owner sets, one
-per reachable external package path. A variant reached only through a `local`
-module does not make its package ownerless when another variant of the same
-package has a root owner: that is the "too narrow" case above, with the two
-routes arriving at different variants of one package.
-````
-
-*E3. §10.2 — `impact` under `--tests=only` (item 3)*
-
-Current (lines 2260–2263):
-
-````text
-- **`impact`** — entry edges are removed from `G_test`. The reported package
-  and module sets are projected to `P_test_only`. The partition is preserved
-  under projection, since intersecting a partition with a fixed set yields a
-  partition of the intersection.
-````
-
-Proposed:
-
-````text
-- **`impact`** — entry edges are removed from `G_test`. The reported package
-  and module sets are projected to `P_test_only`. The partition is preserved
-  under projection, since intersecting a partition with a fixed set yields a
-  partition of the intersection. Whether the root module is still reachable
-  after the cut, and through which other roots (§3.3), are read off the
-  projected `after` as well, like the module rows. That is a choice, not a
-  consequence of the rest of this section: §3.3 requires the facts to be
-  reported and does not fix their basis. It is made because `only` narrows
-  everything `impact` reports to what tests add; whether the module survives
-  anywhere in the test-aware build is what `--tests=include` answers. The
-  output says that these facts are about the test-only surface.
-````
-
-*E4. §10.2 — `who` under `--tests=only` (item 4)*
-
-Current (lines 2264–2268):
-
-````text
-- **`who`** — the subject is resolved against `G_test`. Ownership and the
-  removal condition are computed in `G_test`, because a test-only route may
-  pass through runtime packages and truncating those paths would produce false
-  owners. The result states whether the subject is test-only or also present
-  in `P_runtime`.
-````
-
-Proposed:
-
-````text
-- **`who`** — the subject is resolved against `G_test`. "Ownership" here means
-  which direct roots own the subject and what follows from that: the owners,
-  one shortest path per owner, the removal condition, and whether that
-  condition is complete, with the boundaries that make it incomplete. It does
-  not mean the package counts. Ownership in this sense is computed in `G_test`
-  and is not projected, because a test-only route may pass through runtime
-  packages and truncating those paths would produce false owners. The package
-  counts are projected: the subject's distinct package count and each owner's
-  `SubjectPackagesReached` (§8.2) count only the subject's packages in
-  `P_test_only`. The reason for keeping ownership in `G_test` protects which
-  owners appear, and projecting a count cannot add or remove an owner, so an
-  owner that reaches only runtime packages of the subject stays listed with a
-  count of zero. Both counts are intersected with the same set, so no owner's
-  count exceeds the subject's. The result for an external subject labels the
-  two counts as test-only and states whether the subject is test-only or also
-  present in `P_runtime`: that is a statement of membership in `P_test_only`
-  or `P_runtime`, and both sets hold external packages (§10.1).
-````
-
-*E5. §10.2 — what is never projected (item 5)*
-
-Current (lines 2270–2271):
-
-````text
-Projection is applied to reported sets only. It is never applied to the graph
-before analysis.
-````
-
-Proposed:
-
-````text
-Projection is applied to reported sets only. It is never applied to the graph
-before analysis.
-
-Three reported figures are never projected, under any command, for the
-reason given once below:
-
-- the standard-library count (§5.1);
-- the unclassified `local` modules (§4.4);
-- what each ownership assertion excluded, per rule and in total (§4.6).
-
-Projection intersects a reported set with `P_test_only`, and `P_test_only`
-holds external packages only (§10.1). None of the three figures is about
-external packages: a standard-library package belongs to no module and is
-excluded from every third-party metric (§5.1); an unclassified `local` module
-is in the class `local`, not `external` (§2.3); and every package an
-assertion excluded has final class first-party (§4.6, the third clause of
-`excluded_by_rule`). Projecting any of them would therefore yield zero, or an
-empty list, on every target, and a target on which one is non-empty after
-projection would falsify this. They are reported as under `--tests=include`.
-The unclassified `local` modules would stay on the screen regardless: §4.4
-requires them to be rendered beside the counts they are excluded from.
-````
-
-*E6. §6.4 — a reachable subject that is not external (item 6)*
-
-Current (lines 1505–1512):
-
-````text
-Subject resolution precedence:
-
-```text
-1. exact reachable package match   -> package query
-2. exact reachable module match    -> module query
-3. both match                      -> report ambiguity, require --package / --module
-4. no match                        -> error, with near candidates if cheap to compute
-```
-````
-
-Proposed:
-
-````text
-Subject resolution precedence:
-
-```text
-1. exact reachable package match   -> package query
-2. exact reachable module match    -> module query
-3. both match                      -> report ambiguity, require --package / --module
-4. no match                        -> error, with near candidates if cheap to compute
-```
-
-Rules 1 and 2 match a reachable subject of any class. A first-party package or
-module, a package or module of an unclassified `local` module, and a
-standard-library package are all reachable matches, and asking about one is a
-well-formed question, not an error. `who` answers it and exits 0 (§6.1). The
-answer states that the subject is reachable, says what it is, and says that
-`who` answers which third-party dependencies keep something reachable, which
-is not a question about this subject. For a package or a module, what it is
-means the class §4.3 gave the module. A standard-library package, which
-belongs to no module §4.3 classifies, is named as a standard-library package
-that belongs to no module, and a name whose package and module readings
-differ in class is named with each reading's class (below). It reports no
-owners, no package count and no removal condition, and no zero or empty list
-in their place. `R_X` holds external packages only (§3.4), so no `R_X` can
-contain such a subject: there is no root to list, and none over whose `R_X` a
-removal condition is stated (below). A zero or an empty list in either place
-would read as "no direct root keeps it reachable", which can be false: a
-direct root that imports a `local` module keeps that module reachable
-although no `R_X` contains it.
-
-The package count is absent for a different reason. It is a figure of the
-third-party code surface, which is what §1 scopes all three commands to; a
-first-party or `local` module does not contribute to that surface (§2.3), and
-a standard-library package is excluded from every metric over it (§5.1). The
-question the user asked is well formed and is answered; what the count would
-measure is not part of that answer. Reported as zero it would say instead
-that none of the subject is reachable, which the answer's own first line
-denies.
-
-Under `--tests=only` the answer carries no test-only statement, since
-`P_runtime` and `P_test_only` hold external packages only (§10.1).
-
-Rule 3 is applied after the class of each reading is known. When both readings
-match and neither is `external`, there is nothing to choose between: if the
-two readings have one class the subject is answered as a module, as above,
-and if their classes differ the answer names each reading with its class.
-When exactly one reading is `external`, the ambiguity is reported and only
-that reading's `--package` or `--module` form is offered. When both are
-`external`, rule 3 applies as written.
-````
-
-*E6 is amended* on the owner's final ruling for the batch, after review of
-`d6dd741`, and again on review of `4ce7016`. Three changes:
-
-- The sentence *"The machine-readable result carries the subject, its kind and
-  its class, and none of §8.2's other fields"* is deleted, not narrowed. A
-  standard-library package has no class: §8 allows exactly three values,
-  `"first-party" | "external" | "local"` (`spec/depmag_spec.md:1719`), and
-  `reach.SubjectError.Class` is left empty for it
-  (`internal/reach/who.go:70–72`). A name whose package and module readings
-  differ in class has two classes, and "its kind" has the same problem. For a
-  module the field would duplicate `Module.Ownership`
-  (`spec/depmag_spec.md:1730`), against §8.1's "One source of truth per fact"
-  (`:1988`) and principle 24 (`:2938`). The machine-readable form is left
-  undecided, to step 16 (O4); the no-number constraint is not (see
-  *Cross-references*).
-- *"names its class as §4.3 classified it"* was undefined for the standard
-  library, since §4.3 classifies modules. The replacement text says what the
-  screen prints, measured with a binary built from `a3ef2d5`, each exiting 0:
-  `who --tests=include ./cmd/app testing` on `dupimport` prints "Yes, testing
-  is reachable from ./cmd/app: it is a standard-library package, which belongs
-  to no module."; `who ./cmd/app example.com/ml/tools` on `mixedlocal` prints
-  the subject line "example.com/ml/tools, as a package and as a module" and
-  "it is both a package of this target's graph, in a module classified
-  `first-party`, and a module of this target's graph, classified `local`.";
-  `who ./cmd/v corp.example/auth` on `versioned` prints "it is a module of
-  this target's graph, classified `first-party`."
-- The reason for reporting no owners, condition or zero no longer reads
-  *"`owners(p)` is defined over `R_X`, which holds external packages only
-  (§3.4), so such a subject has no owner set"*. That sentence holds only if
-  `owners(p)` at §4.8 line 1207 is undefined outside external packages; if it
-  is defined and empty there, the subject has an owner set, the empty one. The
-  replacement rests on what an `R_X` can contain, as E7's does, and that no
-  `R_X` can contain such a subject follows from §3.4 alone. A zero would read
-  as "no direct root keeps it reachable", and on `localdownstream` the root
-  `corp.example/x` keeps the `local` module `example.com/ld/tools` reachable
-  (E7's commentary gives the path). A draft of this reason also said that no
-  direct root owns such a subject "in §4.8's sense"; that phrasing asserts
-  something about §4.8's ownership predicate for a subject outside its
-  subject matter, so it is gone too. Do not simplify E6 back toward either
-  reading; the question is O7.
-- **The ground for reporting no package count is what the figure measures,
-  not what its value would be.** The step runs: the count is a figure of the
-  third-party code surface, which is what `who` reports on for an external
-  subject; §1 scopes all three commands, `who` included, to questions "about
-  the third-party code surface of a selected build target"
-  (`spec/depmag_spec.md:9`); a first-party or `local` module does not
-  contribute to that surface (`:211`); and a standard-library package is
-  excluded from every metric over it (`:1305`). So the count is a figure of a
-  surface this subject is outside, and E6 has it absent rather than zero —
-  which is how E6 states the other three. The question the user asked is
-  still answered; the count is not part of that answer.
-  - §5.1 is load-bearing, not decoration: §2.3 classes every **module**
-    (`:203`), and a standard-library package belongs to none, as E6's own
-    text says. Without `:1305` the ground would have a hole exactly where O4
-    has a case, `dupimport`'s `testing`.
-  - §1's own gloss of `who`, "an indirect module or package" (`:15–16`), is
-    not cited: it carries no class, so it would reopen the argument the next
-    point closes.
-  - An earlier draft derived the count from the per-owner counts, and that is
-    withdrawn: §6.4's sole-owned screen prints the count with no per-owner
-    figure (`:1594–1612`), §8.2 declares `DistinctPackages` without reference
-    to owners (`:2031`), and the code counts the subject's reachable packages
-    of any class.
-  - That §6.4 labels the figure "Reachable packages", with no third-party
-    qualifier, proves nothing either way: §6.3 labels `impact`'s figure
-    "Reachable packages" too (`spec/depmag_spec.md:1448`), and that one is
-    `R_X`, external by §3.4's definition (`:420`) — which
-    `internal/report/impact.go:128–133` states where it prints the label.
-  - A second rebuttal, that §4.4 has the specification print a count of
-    non-external things, is dropped. It does not answer the objection: §4.4's
-    bucket is rendered beside the counts it is excluded from
-    (`spec/depmag_spec.md:774`), which makes it a label on someone else's
-    figures rather than a figure inside `who`'s answer. An earlier draft gave
-    the §6.3 point's reason for dropping it, which was the wrong reason.
-  - **Bound, and E6 keeps to it:** for a `local` subject this ground licenses
-    "outside the third-party surface", not "not third-party code". §4.3's
-    classification table gives the basis for `replace` into a directory
-    inside the repository as "may be own code, may be a vendored fork"
-    (`spec/depmag_spec.md:622`), and §4.2 says of the same case "This is a
-    fork of external code living inside the repository" (`:613`); §2.3 calls
-    the class "ownership not established" (`:208`), and §11 carries a row for
-    a local replace to a vendored fork (`:2445`). An earlier draft of this
-    bullet dismissed §4.3 as bearing nothing on the point; that check was run
-    on lines inside §4.3.1 (`:700–730`), not on §4.3, which spans `:615–679`,
-    and it was wrong. The shipped screen overclaims here, which is D19.
-
-Measurements in E6–E10 and D18 were re-run at `a3ef2d5` with a binary built
-from a `git archive` of it, and each held; where a claim names another commit,
-it was measured there and is stated as history. The product code has not
-moved under any of it. `git diff --name-status d6dd741..HEAD` lists, outside
-`docs/` and `*_test.go`: one comment change in `internal/reach/who.go`, and
-the seven files of the `mixedexternal` fixture under
-`internal/collect/testdata/`, added at `acf85e8` and trimmed at `a3ef2d5`.
-Nothing else in `internal/` or `cmd/` changed.
-
-*E7. §6.4 — whose removal condition is mandatory (item 6; applied with E6, E8, E9 and E10)*
-
-Current (lines 1566–1570):
-
-````text
-#### Removal condition is mandatory
-
-Listing owners is not sufficient. The user is asking what must stop happening for the dependency to disappear. Every `who` result states that explicitly.
-
-Precision: the roots themselves need not be removed. Their *paths* to the subject must be eliminated, which may happen through an upgrade or a refactor.
-````
-
-Proposed:
-
-````text
-#### Removal condition is mandatory
-
-Listing owners is not sufficient. The user is asking what must stop happening for the dependency to disappear. Every `who` result for an external subject states that explicitly, including one that no `R_X` contains, whose condition is qualified (§4.8). `R_X` holds external packages only (§3.4), so an external subject is one an `R_X` can contain, whether or not any does, and its condition is stated over the roots whose `R_X` contains it. A first-party, `local` or standard-library subject is one no `R_X` can contain, so there are no such roots, and its answer states no condition (subject resolution, above).
-
-Precision: the roots themselves need not be removed. Their *paths* to the subject must be eliminated, which may happen through an upgrade or a refactor.
-````
-
-The rule's subject is "the dependency", and the next paragraph makes the
-condition the elimination of roots' paths to the subject. What keeps a
-first-party, `local` or standard-library subject outside it is not the outcome
-of looking for roots: no `R_X` contains an ownerless external subject either,
-and that subject still gets a removal condition, qualified (§4.8). It is what
-an `R_X` can contain. `R_X` is the external packages reached from
-`X`'s entry edges (`spec/depmag_spec.md:420–421`), a restriction §3.4 states
-and justifies (`:427–433`); `owners(p) = { X : p ∈ R_X }` is read off it
-(`:1207`); `ownership_complete` quantifies over reachable external packages
-(`:1209`); and `who` shows one path per owner (`:1622`). An ownerless external
-subject is one an `R_X` could contain and none does. A first-party, `local` or
-standard-library subject is one no `R_X` can contain, so there are no roots
-over which to state a condition. That distinction is on what an `R_X` can
-contain, not on the domain of `owners(p)`, and it holds whichever way 1207 is
-read for a package outside every `R_X`: as undefined, or as defined and empty.
-It was worded that way deliberately, and the question is O7
-(`docs/decisions/PENDING-DECISIONS.md`). The draft at `65132ff` said
-instead that "owner sets are defined over external packages only" and that
-such a subject "lies outside the set owner sets are defined over". Both
-phrases take the first reading, that `owners(p)` is undefined outside
-external packages, and would have decided O7 by writing it into §6.4; that is
-why they were replaced, and why neither should be restored. A first draft of
-this paragraph went on "so it has no such path"; that does not follow, and is
-cut. §3.4's walk expands packages outside `F0` whatever their class
-(`:438–442`), and on `localdownstream/app`, `who
---package ./cmd/app corp.example/e` prints the shortest path `corp.example/x
--> example.com/ld/tools -> corp.example/e`, through the `local` module. E7
-writes the bound into the rule, in terms of what an `R_X` can contain, as E4
-does for the test-only statement through §10.1; placing it in the rule
-keeps it beside E4's fix, which bounds a sentence for the same kind of reason.
-E6 is amended in this batch (above); E7 does not depend on the amended
-sentences.
-
-*E8. §16 — principle 16 (applied with E6, E7, E9 and E10)*
-
-Current (lines 2828–2829):
-
-````text
-16. `who` accepts module and package subjects, always states the removal
-    condition, and qualifies it when an unowned path exists.
-````
-
-Proposed:
-
-````text
-16. `who` accepts module and package subjects. For an external subject it
-    always states the removal condition, and qualifies it when an unowned path
-    exists.
-````
-
-Only the removal-condition clause is bounded. *"Accepts module and package
-subjects"* stays unbounded: bounding it would restore the refusal O4
-reversed. Principle 16 is a §16 principle, and both earlier in-place
-rewrites of one came through an Accepted ADR; see the governance note in O4.
-
-*E9. §4.8 — `who` under incomplete attribution (applied with E6, E7, E8 and E10)*
-
-Current (lines 1255–1256):
-
-````text
-When the subject has any reachable path that is not root-owned, `who` states
-it, and its removal condition is explicitly qualified:
-````
-
-Proposed:
-
-````text
-When an external subject has any reachable path that is not root-owned, `who`
-states it, and its removal condition is explicitly qualified:
-````
-
-Nothing around the sentence scopes it. The heading at line 1253, *"`who` under
-incomplete attribution"*, names `who` and no class. The Rules at 1274 do not
-either: 1274 never mentions `who`, and it defines the target-wide figure
-(`ownership_complete` is false iff some reachable external package is
-ownerless), while `who` judges completeness per subject (§8.2,
-`spec/depmag_spec.md:2036`, "no unowned path reaches the subject"). The two
-differ on a real graph, measured with a binary built from `a3ef2d5` on
-`whoincomplete/app`: `surface ./...`
-prints "Ownership attribution / complete", and `who ./... corp.example/y`
-prints "INCOMPLETE — at least one path to this subject passes through an
-unresolved" and "Eliminating the listed root paths is necessary but may not be
-sufficient.", both exiting 0. The semantic and code reviewers lean to the
-wider extent, reading the bound as applying to the whole subsection
-(1253–1270) rather than to the sentence; the edit is identical either way,
-since 1255–1256 is the subsection's only statement of whom it covers.
-
-*E10. §11 — two fixture rows (applied with E6, E7, E8 and E9)*
-
-Fixture semantics are part of the specification (`spec/depmag_spec.md:2408`),
-so a row that contradicts E6 puts the matrix and §6.4 out of step.
-
-Current (line 2328):
-
-````text
-| `who` subject with one root path and one local path | ownership completeness | removal condition reported as necessary-but-maybe-insufficient |
-````
-
-Proposed:
-
-````text
-| external `who` subject with one root path and one local path | ownership completeness | removal condition reported as necessary-but-maybe-insufficient |
-````
-
-Current (line 2365):
-
-````text
-| ambiguous module/package subject | subject resolution | explicit disambiguation demanded |
-````
-
-Proposed:
-
-````text
-| ambiguous module/package subject, at least one reading external | subject resolution | explicit disambiguation demanded |
-````
-
-Row 2328 is the §11 row for the text E9 bounds (§4.8, 1255–1256), so it is
-kept and bounded to an external subject; left unbounded it would disagree with
-E9. Row 2365 is bounded to "at least one reading external", not to an
-external subject: `mixedclass`, whose package reading is first-party and
-module reading external, is still reported as ambiguous and must stay in the
-row.
-
-Which tests hold row 2365, measured at `a3ef2d5` by mutating
-`internal/reach/who.go`'s `resolveSubject` in scratch copies and running
-`go test -count=1 ./...`. With two external readings resolving as the module
-instead of being reported as ambiguous, seven test functions fail:
-`TestWhoAmbiguousSubjectDemandsAKind` (`internal/collect/who_test.go:169`,
-whose comment at 163–165 names the row), `TestWhoResolvesByMembershipNotByShape`
-(`internal/reach/who_test.go:131`), `TestWhoAnswersThroughRun`
-(`cmd/depmag/main_test.go:191`, its "ambiguous subject" case),
-`TestSubcommandsRenderThroughRun` (`:456`), `TestImpactHintRunsAsPrinted`
-(`:800`, its `edgeremoval` and `reentry` subtests),
-`TestImpactRedirectsAReachableNonRoot` and `TestImpactNotARootSentenceIsAboutF0`
-(`internal/report/commands_test.go:185` and `:214`). The last four hold it
-indirectly: `impact`'s redirect adds `--module` exactly when `who` reports the
-bare name as ambiguous. With one external reading resolving as that reading
-instead, three fail: `TestWhoReadingsOfDifferentClasses`
-(`internal/collect/who_test.go:226`, `mixedclass`) and
-`TestWhoMixedClassNamesThroughRun`'s `mixedclass` and `mixedexternal` subtests
-(`cmd/depmag/printed_test.go:291` and `:252`).
-
-Until `acf85e8` no fixture had an external package reading beside a
-non-external module reading, the case the new bound exists for, and the branch
-that offers `--package` for it (`internal/report/who.go:187–188`) ran 0 times
-under `go test -coverpkg=./internal/report` at `65132ff`. `mixedexternal`
-constructs it: package `corp.example/e/tools` is in the vendored external
-module `corp.example/e`, and module `corp.example/e/tools` is a workspace
-member with no root package, so `local`. The `mixedexternal` subtest runs
-`who ./cmd/app corp.example/e/tools`, which exits 2 as ambiguous with one
-command, for `--package`, and runs that command, which exits 0 with nothing
-on stderr. At `a3ef2d5` the block `who.go:187.4,188.1` has count 1, and making
-the branch offer `--module` fails that subtest and nothing else.
-
-E6's rule 3 answers a name whose readings are all non-external. Measured with
-a binary built from `a3ef2d5`: `who ./cmd/v corp.example/auth` on `versioned`,
-`who ./cmd/app example.com/lb/tools` on `localboundary/app` and `who ./cmd/app
-example.com/ml/tools` on `mixedlocal` exit 0 with no disambiguation demanded;
-`who ./cmd/app example.com/app/lib` on `mixedclass` exits 2, "so the subject
-is ambiguous, and only one reading is third-party code."
-
-*Three further §11 rows, drafted with E10.* Not E-numbers: the specification
-edits E6–E10 make are the drafts above, and these are the matrix rows that
-change with them.
-
-````text
-| `local` `who` subject on a direct root's path | `R_X` membership | answered outside the third-party surface, exit 0; no owners, package count or removal condition |
-| `who` name whose package and module readings are both non-external and differ in class | subject resolution | answered outside the third-party surface, exit 0, without demanding a kind; each reading named with its class |
-| standard-library `who` subject, under `--tests=include` or `--tests=only` | subject class | answered outside the third-party surface, exit 0; named as belonging to no module |
-````
-
-Each row's fixture exists: `localdownstream` (`example.com/ld/tools`, which
-`corp.example/x`'s path reaches), `mixedlocal` (`example.com/ml/tools`, a
-first-party package reading and a `local` module reading) and `dupimport`
-(`testing`). None is new. Three things the rows say deliberately:
-
-- The first row says `local`, not "non-external". A standard-library package
-  on a root's path satisfies the broader wording and misses the case: what
-  makes this one sharp is a subject whose class leaves its ownership open
-  while a root's walk runs through it. §11 already names that shape at
-  `spec/depmag_spec.md:2421`, "local module downstream of a direct root", on
-  the same fixture and for a different purpose and invariant. Rows sharing a
-  fixture is ordinary: `spec/depmag_spec.md:2459` and `:2460` are both on
-  `sharedmodule`, and their tests name those rows —
-  `TestWhoPackageQueryIsExactPackageOwnership`
-  (`internal/collect/who_test.go:124–130`) and
-  `TestWhoAmbiguousSubjectDemandsAKind` (`:163–170`).
-  `spec/depmag_spec.md:2458` is on
-  `sharedmodule` too, but that mapping is inferred: its test,
-  `TestWhoSharedOwnerFixture` (`internal/collect/who_test.go:96–97`), cites
-  §11.4 rather than the row. `spec/depmag_spec.md:2457`, next to them, is on
-  `partialmodule` (`internal/collect/who_test.go:152`).
-- The third row names the flags, as §11's neighbouring rows do
-  (`spec/depmag_spec.md:2436`, `:2437`), because the case is not buildable
-  without them: measured at `e9d1906` in `dupimport`,
-  `who ./cmd/app testing` exits 2 — the runtime load does not reach
-  `testing` — while `who --tests=include ./cmd/app testing` and
-  `who --tests=only ./cmd/app testing` exit 0. A row a reader cannot build
-  from its own fixture column is not a row.
-- The rows say "outside the third-party surface" rather than "not third-party
-  code", for the reason E6's `local` bound gives above. For the
-  standard-library row that licenses less than the screen delivers: §5.1
-  (`spec/depmag_spec.md:1305`) does support the stronger claim there, and the
-  screen makes it.
-  The uniform phrase is kept so that one row does not appear to license, for
-  `local`, what only the standard-library case earns; the screen's own
-  wording is D19.
-
-*Where the rows go.* The ADR lists the required fixtures **and** §11 receives
-the rows; it is not a choice between them. The precedent is that pairing,
-not a fixture-for-row mapping, and the counts differ. Counting top-level
-bullets — `awk 'NR>=336 && NR<=362 && /^- /'
-docs/decisions/ADR-0001-ownership-configuration-discovery.md | wc -l` — the
-ADR lists 20 required fixtures, and §11 carries 14 rows for them at
-`spec/depmag_spec.md:2468–2481`. The arithmetic that reconciles the two:
-
-- two bullets have no row — ADR `:340`, a single module with no
-  configuration, and ADR `:360`, a configuration outside the repository, for
-  which `spec/depmag_spec.md:2481` is not it, being the verbatim row for the
-  different bullet at ADR `:358`;
-- four bullets collapse into one row: ADR `:345–348`, the four
-  discovered-`.depmag.json` error cases — unreadable, a directory, invalid
-  JSON, a malformed pattern — are `spec/depmag_spec.md:2477` together. (The
-  `--config` error bullet is ADR `:344` and has its own row,
-  `spec/depmag_spec.md:2476`.)
-- two more collapse into one: ADR `:341` and `:354`, both about `--config`
-  naming the discovered candidate, are `spec/depmag_spec.md:2473`, whose
-  outcome column merges them as "accepted; `sources` records both origins".
-
-So 20 − 2 = 18 bullets with a row, less 3 for the first collapse and 1 for
-the second: 14. Two earlier drafts of this paragraph gave other figures and
-a third left the arithmetic open by one; this states the counting rule and
-closes it. ADR-0003 is the same pairing and
-the closest analogue: it has a *Specification impact* section
-(`docs/decisions/ADR-0003-matched-packages.md:961`) and its own *Required
-fixtures* (`:1048`), and at acceptance `5b6d4b6` added 21 §11 rows, as that
-commit's own message says. ADR-0004 is not a counterexample; it says of its
-own fixtures "Specified, not built"
-(`docs/decisions/ADR-0004-frontier-stopping-traversal.md:760`) and gives the
-reason. So if O4 is promoted, the ADR lists these three and §11 still
-receives them; if it is applied directly, they land with E10. (An earlier
-draft said ADR-0001 lists five fixtures with rows for four, and that ADR-0003
-was proposed with no specification change; both were wrong, and the pairing
-is better supported without them.)
-
-*Why these three rows.* Each row has its own reason, and they are not
-instances of one test:
-
-- **Row 1, a `local` subject on a direct root's path.** The thinnest guard in
-  the batch, measured: one mutation of the shipped rule fails exactly one test
-  function, and the cases beside it are unguarded — N1 below is one, and the
-  screen shapes that pass are another. A row is what stops that from being
-  one test's private business. §11 already carries a different question on the
-  same fixture at `spec/depmag_spec.md:2421`, "local module downstream of a
-  direct root", about attribution completeness rather than about what `who`
-  answers for such a subject.
-- **Row 2, a name whose two readings are both non-external and differ in
-  class.** E10 narrows row 2365 to "at least one reading external" and puts
-  nothing back. This row restores the coverage this batch removes.
-- **Row 3, a standard-library subject.** §2.3 classes every *module*
-  (`spec/depmag_spec.md:203`) and a standard-library package belongs to none,
-  which E6's own text now says. It is the case the specification's
-  classification machinery does not reach, and that is why E6's wording before
-  this batch amended it — "names its class as §4.3 classified it" — was
-  undefined for it (recorded in E6's amendment above, at
-  `docs/implementation/DEFECTS.md:1000`).
-- **Not on a root's path: listed, and deliberately not a row.** The matrix is
-  silent about that case on purpose, on the measurements below; the listing
-  under *Listed, not repaired* is where it lives.
-
-*The test that informed the judgement, and its standing.* Earlier in this
-batch a test was adopted and recorded as though it decided the question: a
-case needs a row when everything that catches its wrong rule is about that
-case. It is **advisory**. It informed the reasons above; it decides nothing,
-it licenses no row, and it licenses deleting no row already in §11 — 2317's
-"no external deps | baseline", 2318, 2319 and 2362–2364 are plain behaviour
-rows and would not pass it. Three terms it used are kept, because the
-measurements below are stated in them: *its wrong rule* means every plausible
-wrong rule for the case, not one; *catches* means the run reports a failure
-attributable to the case, whether through a test assertion, a product
-invariant or an exit code; and *scoped* means a wrong rule stated as narrowly
-as the case.
-
-*What was measured.* "The rest of the suite" means the Go test suite at the
-tip, `go test -count=1 ./...`. The measurements were taken at `1188f29`,
-`b322cf4`, `83a29ab` and `e9d1906` as each was written; the test files
-changed at `32ccf8e`, `b322cf4` and since, so each names the commit it was
-taken at.
-
-- *On a root's path (row 1).* The wrong rule is "an owner is any root whose
-  walk reaches the subject". Scoped to the on-path case it fails exactly one
-  test function, `TestWhoAnswersANonExternalSubjectARootPathReaches`, in two
-  forms: the first returns the subject with those owners and is caught
-  through `model.OwnershipResult.Assert` and the test's exit-0 expectation;
-  the second writes them into `Attribution.Owners`, so the full ownership
-  screen renders at exit 0, and is caught by that test's heading, shape and
-  content assertions. Unscoped — every non-external subject given such
-  owners — the first form fails 11 test functions across four packages. The
-  one-function figure is the scoped one; stated unscoped it is false.
-- *Two non-external readings differing in class (row 2).* Two wrong rules:
-  applying §6.4 rule 3 literally, so the name is reported ambiguous, and
-  resolving it as the module. Each fails exactly
-  `TestWhoMixedClassNamesThroughRun` and `TestWhoReadingsOfDifferentClasses`,
-  and inside them only the `mixedlocal` assertions.
-- *Standard library (row 3).* Two wrong rules, each named by the layer it is
-  applied at, measured at `83a29ab`:
-  - *Refused at the reporter.* `internal/report`'s `Who` passes a
-    `SubjectNotExternal` error on to `whoSubjectError` when the subject's
-    class is empty, so a standard-library subject exits 2. Three test
-    functions fail: `TestWhoAnswersANonExternalSubjectEndToEnd`,
-    `TestWhoAnswersANonExternalSubjectUnderTestsOnlyAndAssertions` and
-    `TestWhoNonExternalAnswerHasNoNumberUnderTestsOnlyOrAssertions`.
-  - *Refused at the resolver.* `reach.Who`'s class check returns
-    `SubjectNotFound` for a subject with no module. Four fail: those three
-    and `TestWhoReportsANonExternalSubject`, through
-    `internal/reach/who_test.go:217`, which asserts the not-external reason
-    for `fmt`. Applied here rather than at the reporter, the same wrong rule
-    is caught once more; the layer has to be named for the figure to mean
-    anything.
-  - *Named by the class §4.3 gave it*, which is empty:
-    `internal/report`'s `notExternalWhat` takes its general branch for a
-    moduleless subject. Four fail: the reporter-refusal three plus
-    `TestWhoAnswersANonExternalSubjectWithoutANumber`.
-
-  Two reviewers measured what those catchers are, and their results are
-  recorded side by side rather than reconciled, because the row's reason
-  above does not depend on either:
-  - The fixture reviewer measures row 3's catchers as failing only through
-    assertions naming `testing` or `fmt` — the case's own subject.
-  - The semantic reviewer measures that every catcher of row 3 is also a
-    catcher of the off-path case, and that all of them are general
-    non-external tests whose tables happen to carry a `testing` or `fmt`
-    entry.
-
-  The outcome is the same under both: row 3 is a row, on the reason given
-  above, and the off-path case is listed. Nothing here needs the difference
-  settled.
-- *Not on a root's path.* Its wrong rule is to report such a subject
-  ownerless, §4.8 read literally. Two forms, both measured at `e9d1906` with
-  `go test -count=1 ./...`:
-  - *Scoped and faithful.* In `reach.Who`, a non-external subject that no
-    root's entry-edge walk reaches is not returned as a `SubjectError`; it
-    falls through with an empty owner set and `Complete` false, so the
-    ownerless screen renders. Nine test functions fail:
-    `TestWhoAmbiguousNonExternalNameIsAnsweredDirectly`,
-    `TestWhoAnswersANonExternalSubjectEndToEnd`,
-    `TestWhoAnswersANonExternalSubjectUnderTestsOnlyAndAssertions`,
-    `TestWhoAnswersANonExternalSubjectWithoutANumber`,
-    `TestWhoAnswersAnAmbiguousNonExternalNameDirectly`,
-    `TestWhoNonExternalAnswerHasNoNumberUnderTestsOnlyOrAssertions`,
-    `TestWhoReadingsOfDifferentClasses`, `TestWhoReportsANonExternalSubject`
-    and `TestWhoReportsAReachableSubjectThatIsNotExternal`.
-    `TestWhoAnswersANonExternalSubjectARootPathReaches` is not among them.
-  - *Unscoped and crude.* The class check is removed outright, so every
-    non-external subject falls through with `Complete` as computed and
-    `OwnershipResult.Assert` trips. Eleven functions fail: the nine above plus
-    `TestWhoAnswersANonExternalSubjectARootPathReaches` and
-    `TestNoCitationInCLIOutput`. Function membership and subject membership
-    both differ between the forms, not only the counts.
-  - *The subjects.* Of the eleven names the scoped form's output carries, nine
-    are what a failing assertion is about: `corp.example/auth`,
-    `corp.example/x`, `example.com/app/lib`, `example.com/lb/app`,
-    `example.com/lb/app/cmd/app`, `example.com/lb/tools`,
-    `example.com/tm/app`, `fmt` and `testing`. The other two are incidental
-    text in a failure message: `corp.example/auth/jwt` appears only inside a
-    dumped `OwnershipResult`, and `example.com/vend` only inside a dumped
-    configuration block. The unscoped form's set gains
-    `example.com/er/cmd/app` and `example.com/ld/tools` and loses
-    `corp.example/auth/jwt` and `example.com/vend`.
-
-*The counterexample the first row rests on, and the test.* On
-`localdownstream`, `corp.example/x` imports the `local` module
-`example.com/ld/tools`, so a root's path passes through the subject and no
-`R_X` can contain it. `TestWhoAnswersANonExternalSubjectARootPathReaches`
-(`cmd/depmag/main_test.go:603–687`) reads that path off `who corp.example/e`
-as a precondition, then checks each answer: that it says the subject is
-reachable from the target, names the class as "classified `local`", names its
-own kind and not the other's, and that it carries none of the shapes E6
-forbids. Two assertions carry that. The screen's **unindented** block
-headings must all come from the five a non-external answer prints, measured
-on thirteen screens — every class, both kinds, under `--tests=only` and with
-an applied configuration — so an unindented block E6 does not allow fails
-whatever it is called. And the text must contain no owner listing, owner
-name, zero in the owners' place or removal-condition sentence. The root may
-be named: an explanatory path through it is not a listing.
-
-The two files do not draw the same boundary, and the record should not imply
-they do. `internal/report`'s `checkNotThirdParty` has the heading membership,
-the digit check and a literal forbidden-substring list of eight
-(`internal/report/who_test.go:170–171`), among them "no direct-root owner",
-"sole owner", "shared by", "INCOMPLETE" and "none", which does catch the
-shipped screen's own "sole owner:" form. What it lacks is `cmd/depmag`'s
-pattern shapes: an owner named in a sentence, "owned by", a spelled or
-numeric zero, and any case-insensitivity. Measured at `1188f29` by running
-`./internal/report` alone under each: "It has zero owners.", "(0 owners)" in the title and "This
-subject is owned by corp.example/x." pass there while failing in
-`cmd/depmag`. The union of the two suites is what covers the shapes below.
-
-Measured by mutating the answer and running the test, at `b997118` with the
-test changes `32ccf8e` then carried: an "Owners: none" block, "It has zero
-owners.", "(0 owners)" in the title, a "Reachable packages / 0" block, a
-removal-condition sentence, a root listed under a heading that avoids the
-word owner ("Kept reachable by"), a count block spelled "Reachable packages /
-none", "corp.example/x is its sole owner." and "Its sole owner is
-corp.example/x." each fail it — nine shapes, each measured. Three forms
-pass, and each is a stated limit rather than an oversight:
-
-- "No direct root owns it, although corp.example/x keeps it reachable." is
-  the explanatory path the boundary deliberately allows.
-- "This subject has no owner." stays open for the reason O7 gives: an
-  assertion that caught it would fire on the shipped screen's own sentence
-  under either reading of §4.8, so closing it would mean rewording the screen
-  or pinning a reading.
-- An **indented** listing passes both files: measured at `1188f29`, a block
-  printed as "  Kept reachable by" over "    corp.example/x" leaves the whole
-  suite green, and so does prose that names the root and spells its count as
-  a word. The boundary is unindented-block membership plus the text patterns,
-  not indentation-blind.
-
-The answer's affirmative marker is checked elsewhere, and this test does not
-repeat it: measured the same way, turning "Yes," into "No," at
-`internal/report/who.go:253` fails `TestWhoAnswersANonExternalSubjectEndToEnd`,
-`TestWhoAnswersANonExternalSubjectUnderTestsOnlyAndAssertions`,
-`TestWhoMixedClassNamesThroughRun` (its `mixedlocal` subtest) and, in
-`internal/report`, `TestWhoAnswersANonExternalSubjectWithoutANumber` and
-`TestWhoNonExternalAnswerHasNoNumberUnderTestsOnlyOrAssertions` — five test
-functions, none of them this one.
-
-*E6 through E10 are applied together.* Applying E6 without the other four puts
-contradictions into the specification: §6.4 line 1568 would still say every
-`who` result states a removal condition (E7), principle 16 would say `who`
-always states it (E8), §4.8 would say the condition is qualified for any
-subject with a path that is not root-owned (E9), and §11 would still demand
-disambiguation for every ambiguous name (E10), while E6's answer for a
-non-external subject reports no condition and resolves an all-non-external
-name directly. Two of them escape a phrase search: principle 16's phrase is
-split across 2828–2829, and 1568 says "states that" without the words
-"removal condition". The other two do not: `grep -in 'removal condition'
-spec/depmag_spec.md` finds 1256 (with 1566, 2328 and others), and `grep -in
-ambigu` finds 2365. Measured with a binary built from `a3ef2d5`, each exiting
-0: `who --tests=only --package ./... corp.example/tdep` on `testmodes` prints one
-"Removal condition" block, and so does `who --package ./... corp.example/e`
-on `onlyownerless/app`, an external subject with an empty owner set ("No
-direct root's path reaches this subject, so eliminating root paths cannot
-remove it."); `who --tests=only ./... example.com/tm/app` on `testmodes`
-(first-party), `who --module ./cmd/app example.com/lb/tools` on
-`localboundary/app` (`local`) and `who --tests=include ./cmd/app testing` on
-`dupimport` (standard library) print none.
-
-Cross-references: §6.1 needs no edit, since exit 0 is "analysis completed" and
-rules 3 and 4 keep exit 2. §8.2 needs none for E6, and the reason is not that
-E6 describes the machine-readable result: with its machine-readable sentence
-deleted, E6 describes no machine-readable form at all. The no-number
-guarantee still reaches one. E6's sentence *"It reports no owners, no package
-count and no removal condition, and no zero or empty list in their place"* is
-not specific to the screen, and §8.3 requires that "JSON exposes the same
-semantic objects the text reporter consumes" (`spec/depmag_spec.md:2049`).
-So a JSON form of the answer, whatever step 16 decides, carries no owner,
-count or removal-condition field, zero or empty. The form is undecided (O4);
-the constraint is not. §8.2 does carry one `SubjectPackagesReached` per owner,
-and under E4 its reported value is projected under `--tests=only`; its
-emission at step 16 has to carry that projected value. §5.1's "ownership
-rankings" already exclude the standard library. Not drafted: §14.5's
-per-target aggregate, which the owner has left undecided.
-
-*Swept by reading.* The first sweep for text contradicting E6 read §6.1,
-§8.2, §5.1 and §14.5, and missed principle 16, 1568, 1255 and both §11 rows.
-Only principle 16 and 1568 escape a phrase search (above). 1255 and the §11
-rows at 2328 and 2365 do not, so the §11 miss is not explained by what
-searching can find: a search for "removal condition" or "ambigu" would have
-found them. Principle 16 is the case that only reading finds. The final sweep
-read, and found no contradiction beyond E7–E10, in:
-§4.8 lines 1253–1256 (the heading and the sentence E9 bounds); §4.4 lines
-772–774, whose heading, *"The `local` bucket is always visible"*, is a low
-ambiguity against E6's answer, which omits the bucket, resolved by 774's
-"rendered on the same screen as the counts it is excluded from", since the
-answer has no counts; §4.6 lines 972–985 (the per-rule exclusion rows, which
-the answer does not print); §8 lines 1881–1908 (*"Empty is stated, not
-implied"*, which governs six classification lists and no `who` field); and
-§6.3 line 1485, where the sweep found D18, a defect in `impact` and not a
-contradiction with E6. §11's rows at 2331 and 2356 ("exclusion counted and
-displayed", "exclusion count displayed") were read too: a low ambiguity
-against E6's answer, which does not print the assertion figures, and no
-contradiction, since both rows are about the surface the assertion changes,
-not about `who`'s answer for a non-external subject.
-
-*Governance.* Whether E8, a rewrite of a §16 principle, may be applied from a
-pending decision and this draft, or needs O4 promoted to an ADR first, is a
-decision the owner takes at application time. It is recorded in O4, which also
-decides where any future §11 rows for this behaviour go.
-
-**Listed, not repaired**, on the owner's final ruling for the batch. None of
-these blocks D6's closure, O4's, or §13.1 steps 15–17.
-
-- *README.* `README.md:34–36` and `:117–118` say unconditionally that `who`
-  says what would have to stop for a subject to disappear, and `:9–10` says
-  `--tests=only` does not yet project, which is stale since step 14. The
-  README is not in conflict with the specification: it is documentation,
-  outside `GOVERNANCE.md`'s authority order (lines 9–16), and `README.md:14`
-  says the specification is normative, so it can be out of date without
-  contradicting it. `README.md:39–44` already documents the O4 behaviour the
-  specification does not yet carry (`8d5506a`), and `:42–44`'s "names its
-  class" has the same standard-library problem E6 had. Its own entry, not this
-  batch.
-- *§4.8's domain of `owners(p)` (line 1207) and its definition of ownerless
-  (line 1212).* Moved to O7 in `docs/decisions/PENDING-DECISIONS.md`, which
-  records both readings, why E6 and E7 are worded to survive either, and the
-  shipped screen's text. Not decided here.
-- *The vendored workspace fixtures' `vendor/modules.txt`.* Measured at
-  `6e4dcf1`: `GOFLAGS= GOPROXY=off go list -m all` fails with "can't compute
-  'all' using the vendor directory" in `localboundary/app`,
-  `localdownstream/app` and `mixedexternal/app` alike, since a `vendor/`
-  selects vendor mode. Whether the checked-in files are what `go work vendor`
-  writes is not measurable here: in a scratch copy `go work vendor` stops at
-  "module lookup disabled by GOPROXY=off". A reviewer reports they are not,
-  and that is recorded as unverified. The pattern predates this batch;
-  `mixedexternal`'s file lists one external module and no workspace member,
-  where `localboundary`'s also lists its workspace member. Its own item.
-- *Row 2365 and the drafted `R_X`-membership row share an edge case.* A name
-  with one external reading and a non-external reading that lies on a root's
-  path could fall under both. E6's rule 3 settles it (ambiguity is reported)
-  and no fixture has such a name. Row 2365 also does not say that only the
-  external reading's form is offered.
-- *A non-external `who` subject that no direct root's path reaches.* It is
-  answered exactly as one a root's path does reach, and §11 carries no row
-  for it. The matrix is silent about that case deliberately, on the
-  measurements under *What was measured* above: the wrong rule for it is
-  caught by assertions about nine other subjects across four packages, none
-  of them dedicated to it. Recorded so the silence is not read later as an
-  oversight; it is not a defect and nothing here asks for a row.
-- *N1: the E6 shape assertions never reach the both-readings screen.*
-  `internal/report/who.go:246–247` renders the subject line for a name whose
-  package and module readings are both non-external, and no test drives that
-  screen through those assertions: `whoNonExternalHeadings` runs only on
-  `localdownstream`'s two single-reading screens, `checkNotThirdParty` is
-  never called with a both-readings subject, and
-  `cmd/depmag/printed_test.go:319–342`, which does render it, checks the
-  class sentence, the `local` note, that no command is printed, and digits.
-  Measured at `1188f29`: an unindented "Kept reachable by / corp.example/x"
-  block guarded by `if e.BothReadings` leaves `go test -count=1 ./...` green.
-  That is precisely the case row 2 is about. One call into
-  `checkNotThirdParty` from a both-readings subject would close it; whether
-  to is the owner's call, not this round's.
-- *The removal-condition strings in `cmd/depmag/main_test.go` are copies.*
-  `internal/report`'s `condQualified`, `condNoOwner`, `condShared` and
-  `condSole` (`internal/report/who_test.go:30–33`) are constants in that
-  package's test file, so `cmd/depmag`, which is `package main`, cannot import
-  them; tying the two would mean moving the strings into product code. They
-  are duplicated instead, and a reworded removal condition would silently stop
-  being checked there. Listed, with the reason. The five-heading set added at
-  `32ccf8e` is duplicated the same way — `cmd/depmag/main_test.go:759–760` and
-  `internal/report/who_test.go:198–199` — but fails loudly rather than
-  silently: a renamed heading fails both copies at once, which is how D19's
-  heading half was measured.
-- *Untested nearby cases, for information:* a first-party package outside `F0`
-  on a root's path (`reentry`'s `example.com/re/f`) as a `who` subject, a
-  `local` package reading beside an external module reading, and a
-  standard-library package on a direct root's path as a `who` subject.
-- *D17's citations into `cmd/depmag/main_test.go`*
-  (`cmd/depmag/main_test.go:40`, `:229–237`, `:235` and `:262–264`) do not
-  resolve to what D17 describes, and none of that is this batch's doing. All
-  four already failed to resolve at the branch base `be59f7d`: `:40` is "an
-  unknown test policy fails" rather than the two-target row D17 means, the
-  message it quotes, "takes exactly 2 argument", is at `:214`, `:235` is an
-  unrelated `strings.Contains` line, `:262–264` is a comment, and the phrase
-  D17 quotes as `who`'s grammar, "TARGET argument", does not occur in the
-  file anywhere on this branch. They resolved at `d0260d3`, an ancestor of
-  `main`. Lines 1–300 of that file are byte-identical at `6e4dcf1` and at the
-  tip, so this batch moved none of them. An earlier draft said `:40` broke
-  before the batch and the rest with it; both halves of that split were
-  wrong. Not this candidate's text, and not repaired here.
-- *D18*, filed separately: `impact` gives no `who` redirect for a reachable
-  non-external module, against §6.3 lines 1485–1492.
-- *Exit 2 for a name with exactly one external reading.* The behaviour is
-  defined, in O4 (`docs/decisions/PENDING-DECISIONS.md:164–170`, the clause
-  itself at 168–169), and is not restated here. What is open is narrower:
-  whether exit 2 fits a well-formed question, since §6.1 defines 2 as
-  "analysis or configuration error" (`spec/depmag_spec.md:1375`), the argument
-  that reversed O4. It arrived in `795ec79` and `mixedclass` tests it, so it
-  is a design question, not a missing test. It may deserve its own pending
-  decision; none is opened here. The drafts do not leave it open at no cost:
-  E6's rule-3 paragraph and E10's row 2365 both write today's behaviour, one
-  external reading reported as ambiguous with exit 2, into the specification.
-  The specification has to state a behaviour, and answering the question the
-  other way later means changing both drafts.
-- *Four test holes in the no-number guard*, from review of `f8efc56`, each
-  confirmed by reading and by breaking it in a scratch copy of `a3ef2d5`,
-  where the full `go test -count=1 ./...` stayed green under each of the four
-  breaks below. Line numbers are at the tip. Every citation beneath was
-  already stale at `1188f29`, and the shifts are spread over the batch rather
-  than caused by one commit: the digit-check line moved in
-  `internal/report/who_test.go` from 200 to 222 at `32ccf8e`, to 225 at
-  `b322cf4` and to 226 since, and in `cmd/depmag/main_test.go` from 782 to
-  786 at `32ccf8e` and to 787 since:
-  1. stderr is asserted empty after a `who` answer in four places only:
-     `cmd/depmag/main_test.go:206–208` (the external `corp.example/y` on
-     `sharedmodule`, default context), `:567–569` (non-external subjects, in
-     the default context and, for `testing` on `dupimport`, under
-     `--tests=include`) and `:630–632` (`example.com/ld/tools`, default
-     context), and in `cmd/depmag/printed_test.go:284–286`, after the command
-     `mixedexternal`'s answer prints. Elsewhere `errb` is read only to print it
-     on failure: `main_test.go:693–732`, under `--tests=only` and with a
-     configuration, and `printed_test.go:319–342` (`mixedlocal`) and
-     `:359–389` (`versioned`, `localboundary`), both in the default
-     context. So stderr is unchecked for those names in the default context
-     too, and for every subject under `--tests=only` or with a configuration.
-     Broken by writing "depmag: 0 owners" to stderr whenever `--tests=only`
-     or a configuration is in effect, for every subject.
-  2. the check looks for digits only (`main_test.go:787`,
-     `internal/report/who_test.go:226`), so a number in words passes. Broken
-     by appending "It has zero owners." to the answer. Since `6e4dcf1` the
-     item-7 test catches that particular string, through the shapes E6
-     forbids; the digit check itself is unchanged.
-  3. the check starts at `"\nSubject\n"` (`main_test.go:777`,
-     `who_test.go:216`), so the title and the lines above it are unchecked.
-     Broken by printing "(0 owners)" in the title, which the item-7 test now
-     catches and the other answers' tests still do not.
-  4. any line whose first field is `digest:` is skipped whole
-     (`main_test.go:784`, `who_test.go:223`). Broken by appending "(0 owners)"
-     to the digest line.
-- *Stale comments.* `internal/report/who.go:22–23` ("the removal condition, on
-  EVERY result"); `internal/report/who_test.go:26–28` (exactly one removal
-  condition "on every `who` screen") and `:326–329` (`whoSubjects` as "every
-  subject `who` can answer", external only); `internal/collect/who_test.go:221`
-  ("Refused, naming both"), `:163–165` (§11's row and §6.4 rule 3 quoted
-  unbounded), `:344–346` (§4.8's 1255–1256 quoted unbounded) and `:358` (§11's
-  row 2328 named unbounded); `internal/report/who.go:235–236` ("names its
-  class as §4.3 classified it", with the standard-library problem E6 had).
-  `docs/implementation/MILESTONE-0009.md:749–751` says `--all-paths`,
-  `--packages`, `--module` and `--package` are read by nothing; the last two
-  now resolve the subject's kind, and the first two are refused by name.
-
-**Status: closed.** Every finding this entry tracks is fixed with a test named
-here, does not survive, or is listed above as not repaired and not blocking.
-What kept it open was that R1 with ownership by path, the owner's choice to
-project root survival, the projection of `who`'s counts, and the rulings on
-the stdlib count, the local bucket and the exclusion figures decided behaviour
-while sitting below the specification. D6 closed when the owner applied the
-specification text E1–E5 above. E6–E10 were drafted here and closed O4
-(`docs/decisions/PENDING-DECISIONS.md`), all five applied together with the
-three §11 rows. Review of `1796274` found E4's test-only sentence unqualified
-against E6, now bounded to external subjects, and three unguarded mutations
-of the non-external `who` answer, each caught since `7470979` and re-run at
-`a3ef2d5`: printing the assertion figures fails
-`TestWhoNonExternalAnswerHasNoNumberUnderTestsOnlyOrAssertions`,
-`TestWhoAnswersANonExternalSubjectUnderTestsOnlyAndAssertions` and
-`TestWhoAnswersAnAmbiguousNonExternalNameDirectly`; a projected count block
-fails the first two; a count on the both-readings subject line fails
-`TestWhoMixedClassNamesThroughRun/mixedlocal`. Two residuals are recorded
-rather than repaired: the third repair round's independent review is not
-recorded here, and internal error branches remain untested.
-
 ### D10 — A review that never ran and a review that found nothing are the same observation
 
 A governance-suite defect rather than a product one, recorded here for the
@@ -2784,6 +1252,1542 @@ the defect applied to any checkout reached through a symlink.
 Both operands are now canonicalized. The regression test
 `TestAnalysisRootIsFoundThroughASymlinkedWorkingDirectory` creates its own
 symlink, so the property is tested independently of host directory layout.
+
+### D6 — `--tests=include` and `only` report unaggregated variant counts, and `only` does not project
+
+**Fixed.** Marked fixed at `997938a` and reopened after review of
+`21d85a0`. Repaired at `452c82a`, `78e82a2`, `9555bc1`, `d3dfadc` and, on the
+owner's fourth-round rulings, `e0ab41c`. Every finding this entry tracks is
+fixed or recorded below as not surviving. What kept it open was that the
+behaviour rested on rulings sitting below the specification; the text drafted
+below, under *Proposed specification text*, has been applied by the owner,
+which is what closed this entry. One structural repair is outstanding: the
+proposed specification text below is a historical record of an applied change
+and belongs in an ADR rather than inside a defect entry.
+
+Introduced by the ADR-0003 implementation and filed rather than fixed, because
+the repair is the next milestone's work and scoping it out on an unfiled
+promise is what D1 and D2 exist to prevent.
+
+Rule 7 requires the test-aware load, so `internal/collect/collect.go` now
+selects `ListDepsTest` whenever the mode is not `exclude`. Before that change
+both modes silently analysed `G_runtime`, which was worse. What the change
+exposes is that the two reporting rules downstream of it do not exist yet.
+
+Measured on `internal/collect/testdata/testseeds/app`, target `./a`:
+
+```text
+--tests=include   packages_reachable: 127   packages_with_module: 6
+--tests=only      packages_reachable: 127   packages_with_module: 6
+```
+
+Byte-identical, and the six count `a`, `a [a.test]`, `b [a.test]`,
+`s [a.test]`, `a_test [a.test]` and `a.test` as separate packages.
+
+Two normative rules are unimplemented:
+
+- **§10.3** — variants *"are aggregated by underlying package path only when a
+  count or set is reported"*. These are reported counts and they are not
+  aggregated. Confirmed by inspection: `internal/report` references neither
+  `ForTest` nor any aggregation.
+- **§10.2** — under `only`, reported sets are *"projected to `P_test_only`"*.
+  No projection exists anywhere in `internal/` or `cmd/`, so `only` and
+  `include` are the same code path from the load selection onward.
+
+`matched_packages` is correct in both modes and is not affected: §8 exempts it
+from aggregation and §10.2 exempts it from projection, which is exactly what
+fixtures 14 and 15 pin. Those two fixtures were **regression guards** when
+this entry was filed — with no projection or aggregation code to get wrong,
+neither could fail — and they were labelled as such where they are written.
+Since `997938a` both can fail, and each does under the mutation recorded at
+the end of this entry; the comments where they are written now say so.
+
+Related, same cause: `excludedSets` in `internal/ownership/classify.go` keys by
+variant ID, so `excluded_total` overcounts in the same way once an asserted
+module is matched with tests enabled.
+
+**Severity:** counts reported under `include` and `only` are wrong against
+§10.3, and `only` does not do what §10.2 says it does. No wrong ownership
+results; the graph and the matched set are correct. §16 principle 7 favours
+the current direction — nothing is hidden, some things are counted twice.
+
+**The measurement above was taken through `--json`, which does not run from
+`candidate/step10-cli`'s step-10 commit onward.** §13.1 step 10 refuses
+`--json` by name pending step 16 (see D1's note for the same consequence), so
+the two `packages_reachable` / `packages_with_module` figures cannot be read
+back the way they were read. The defect is unchanged: nothing in step 10
+touches aggregation or projection.
+
+Measured at the step-10 commit, on `internal/collect/testdata/testseeds/app`,
+target `./a`, through the new human surface:
+
+```text
+$ depmag surface --tests=exclude ./a   ->  stdlib packages reachable: 0
+$ depmag surface --tests=include ./a   ->  stdlib packages reachable: 121
+$ depmag surface --tests=only    ./a   ->  stdlib packages reachable: 121
+```
+
+`include` and `only` are still byte-identical **in their counts**, which is
+this entry's §10.2 half — `only` is not projected — observed on a different
+reported count from the one measured above.
+
+(Precision, measured with `diff` on the two rendered screens: they are
+not byte-identical as whole screens. Exactly one line differs, line 7, the
+effective build context's `tests=include` against `tests=only` — which §7.6
+requires and which no projection would change. Every count is identical. The
+earlier sentence said "byte-identical" of the screens and was true only of the
+figures.)
+
+**Correction to the sentence above: it said "22-line screens" and the screens
+are not 22 lines.** Re-measured by running
+`depmag surface --tests=include ./a` and `--tests=only ./a` in this fixture
+against builds extracted with `git archive` and counting with
+`wc -l` / `grep -c .`: at `28b14e5` each screen is **32 lines, 23 of them
+non-blank**; at `ac0a593` each is 31 lines, 22 non-blank. "22" was the
+non-blank count on a basis the sentence never stated, and it went stale inside
+the very commit that wrote it, because R5's replacement of `stdlib packages
+reachable:` with a two-line `stdlib packages loaded:` label added a line. The
+substantive claims are untouched: not byte-identical as whole screens, exactly
+one line differs, it is literally line 7, and every count is identical — all
+four re-measured at `28b14e5` here. The transcript block above is likewise a
+measurement at `ac0a593`, where that line still read `stdlib packages
+reachable:`; at `28b14e5` the same figures print under `stdlib packages
+loaded:`.
+
+The §10.3 half cannot be re-measured on this fixture
+through the new surface: `testseeds` reaches no external package, and every
+figure on the §6.2 screen except the stdlib line is quantified over external
+surface. Re-measuring it needs either step 16, a fixture whose external
+surface has test variants, or a test-level read of `collect.Result`.
+
+**Fix belongs with the reporting boundary**, which is where both rules live.
+The clause this sentence used to carry - "where §6.2/§6.3 surfaces are still
+unbuilt" - is stale as of §13.1 step 10: those surfaces now exist
+(`internal/report/surface.go`, `internal/report/impact.go`) and they render
+the counts as they are, inheriting this defect rather than repairing or
+narrowing it. Step 10 deliberately did NOT reject `--tests=include|only`,
+which would have been a narrowing rather than a fix. The repair is §13.1 step
+14. Fixtures 14 and 15 fail loudly if either rule is added and applied to
+`matched_packages` by mistake.
+
+**History.** `997938a` read each variant's underlying path from the Go
+command's `ImportMap` into `model.Package.Path`, aggregated reported sets,
+projected them under `--tests=only`, and took `P_runtime` from a second
+`--tests=exclude` load (§10.3's last paragraph adopts a single load "only
+after fixture equivalence with two separate loads is proven", and that is not
+proven). It aggregated each per-variant set as its image. Review of `21d85a0`
+showed that wrong (F1, F2 below), and the first repair, `452c82a`, applied
+rulings the owner has since partly withdrawn. The second repair, `78e82a2` and
+`9555bc1`, applies the owner's re-derivation against §10.2 and §10.3. The
+third, `d3dfadc`, repairs five findings of review of `c197b76` and applies the
+owner's reversal of decision B. The fourth, `e0ab41c`, applies the owner's
+reversal of reading A.
+
+**What decides the behaviour, below the specification.** The specification
+is read-only to a candidate, and none of the following is written into it.
+
+- *R1, retained wins (stands).* §10.3 aggregates "by underlying package path"
+  and §3.2 defines `after` as a reachability set, so a path is in `after` iff
+  some variant of it is, and it is lost only when every variant is lost. The
+  §3.4 partition and per-root LOST disjointness then hold by construction and
+  are asserted (`internal/collect/reported.go`).
+- *Module rows derive from the projected package sets (stands).* §10.2's
+  impact bullet projects "the reported package and module sets", and §8.1:
+  "Views are derived, never stored in parallel".
+- *Reading A, reversed by the owner at `e0ab41c`; see the fourth round below.*
+  It read: `who` projects nothing under `--tests=only`. A reading, not a
+  quotation: the specification does not say it in words, and it sits below
+  the specification while the specification still permits alternatives (the
+  owner groups it with R1, O4 and §14.5). Grounds: §10.2's surface bullet says
+  "computed in `G_test` and then intersected with `P_test_only`" and its impact
+  bullet "projected to `P_test_only`"; its `who` bullet says neither and names
+  ownership and the removal condition as computed in `G_test`; and §8.2 puts
+  `SubjectPackagesReached` inside `Owners`, so projecting `DistinctPackages`
+  alone would let the parts exceed the whole. The one `--tests=only` change is
+  the statement the `who` bullet requires, whether the subject is test-only or
+  also present in `P_runtime`.
+- *Ownership by path.* R1 applied to a set it did not name, not a fresh
+  ruling. §4.8 defines ownerless as having no frontier-root owner and
+  `ownership_complete` as owners(p) ≠ ∅ for every reachable external p, both
+  on owners(p). Under R1 a path's owner set is the union over its variants,
+  so a path is ownerless iff no variant has an owner, and completeness is
+  evaluated per path on the same quantity. "Ownerless if any variant is"
+  would contradict §4.8's "Too narrow": a package reachable both through a
+  root and through F0 → L → E has an owner.
+- *Root survival is projected under `--tests=only`: the owner's choice.*
+  `RootStillReachable` and `RootOwnersAfter` are computed over the projected
+  `after`, with owners by path. §10.2's impact bullet projects the reported
+  package and module sets, and `RootOwnersAfter` is a module set, { Y ≠ X :
+  ∃ p ∈ after, module(p) = X, Y ∈ owners(p) }. §3.3 requires the fact to be
+  reported explicitly and does not fix its basis, so the specification
+  permits both. This reverses decision B, recorded here at `c197b76`, which
+  kept them on `G_test` on the ground that they are views of `after` and
+  `after` is not a reported set. That ground was false: the module rows were
+  already built from the projected `after`, one line below the two fields
+  that passed through unprojected.
+- *C: merges at the reporting boundary.* §10.2: "Merging happens at the
+  reporting boundary and nowhere earlier". See *Item C* below.
+- *Completeness is not projected*: it is §4.8's "∀ reachable external p :
+  owners(p) ≠ ∅", a yes/no, evaluated per path, while the ownerless packages
+  and the boundaries on the paths to them are a reported set and project.
+- *Below the specification, on the owner's ruling:* the stdlib count and the
+  unclassified local modules are not projected, and no specification text
+  classifies them. The owner's fourth-round ground was measured false and
+  replaced on review of `1796274`; see item 5 of the fourth round. The exclusion figures are not
+  projected either, and here the ground is the owner's condition that if
+  always-zero holds, not projecting them is an exception with a stated
+  reason. It holds: projection
+  would zero them on every target, since `P_test_only` holds external
+  packages (§10.1) and an excluded package ends first-party (§4.6, the third
+  clause of `excluded_by_rule`). At `c197b76` this bullet said projection
+  "would change nothing"; it would zero them (on `testmodes` with
+  `assert-x.json`, 1 package as reported, 0 if projected).
+
+**Withdrawn, and not to be cited:** reading A (reversed at `e0ab41c`: `who`'s
+package counts are projected); R3 ("`who` is projected under `--tests=only`",
+replaced by reading A); R2's constraint that every figure on one screen share
+one basis (replaced by labelling each figure with its basis); and R4's
+exemption of `RootOwnersAfter` "pending the owner's answer" (replaced by
+decision B, itself reversed at `d3dfadc`). Decision B is withdrawn too, on
+false grounds, as above. R4's other classifications are replaced by the
+grounds listed above. `452c82a` and its commit message cite R2-R4; the code
+no longer does.
+
+**Review of `21d85a0`**, re-measured with a binary built from it: F1,
+`mixshared` (review CE2), `impact --tests=include ./... corp.example/e` printed
+"Modules fully removed 1" beside "Still reachable through corp.example/y,
+corp.example/z"; F2, `mixdirect`, `mixchain` and `mixchainboth` (CE1, A1, A2)
+exited 2 under `--tests=include`; F3, no test covered `who`'s aggregation; F4,
+`onlysurvive` (CE4), below. F1-F3 are fixed at `452c82a` by R1 and new tests;
+`TestRetainedWinsWhenVariantsOfOnePathDiffer`,
+`TestImpactRetainsAPathWhoseVariantSurvives` and
+`TestMixedVariantTargetsAreReportedNotRefused` fail on `21d85a0`, and
+`TestWhoCountsAPackageNotItsVariants` and
+`TestWhoScreenCountsAPackageNotItsVariants` fail at `452c82a` when `who`
+returns its unaggregated result.
+
+**Review of `f406b51`**, each reproduced with a binary built from it before
+repair, fixed at `78e82a2`:
+
+1. `onlysurvive`: `who --tests=only --module ./app corp.example/m` printed
+   "sole owner: corp.example/m" and a single-root removal condition, where
+   `--tests=include` prints "shared by 2 direct roots". The cause was `who`'s
+   projection, withdrawn R3; reading A removes it.
+2. `localvariant` (new; `cmd/tool` imports `x` and the local module `l`, both
+   import `e`, `e` imports `app/a`, `a_test` imports `y`, `y` imports `e`):
+   `surface --tests=include ./...` printed "Totals cross-check not run …
+   survives only across an unresolved local boundary: corp.example/x" while
+   its table had no VIA-LOCAL column and `impact … corp.example/x` said "via
+   unresolved local 0". Cause, confirmed in the code: the list was
+   `TargetIdentity.RootsRetainingViaLocal`, built from the node-level
+   `S_X^local` (`internal/reach/impact.go`), where node `e` survives the cut of
+   `x` only through `l`; at path level `e` is retained through `y`, which owns
+   its test variant. The cross-check is now computed on the reported sets, and
+   its path-level identity asserted when §4.8's guard admits it.
+3. `onlyownerless/app`: `who --tests=only --package ./... corp.example/e`
+   dropped the INCOMPLETE line that `--tests=include` prints naming
+   `example.com/oo/tools`. Same cause as 1.
+
+On `f406b51`, `TestWhoIsNotProjectedUnderTestsOnly`,
+`TestWhoScreenUnderTestsOnlyIsNotProjected` and
+`TestCrossCheckAgreesWithTheTable` fail. `variantmix_test.go` as committed
+does not build there - `TestCrossCheckIsReadOffTheReportedSets` and
+`TestReportedEqualsAnalysedWithoutTests` read `Reported().Identity` - so the
+run on `f406b51` used a copy with the first removed and the second's identity
+lines cut. `TestCrossCheckIsReadOffTheReportedSets` fails at `78e82a2` when
+the reported identity is replaced by the node-level one. (At `c197b76` this
+paragraph said only that one test did not compile.) The
+review also found two mutations that survived every test, both projecting
+completeness: computing `who`'s boundaries and unnamed walk over its projected
+subject, and reading surface attribution as complete when the projected
+ownerless set is empty. The first targets code `78e82a2` deletes; applied to
+`f406b51` it fails `TestWhoIsNotProjectedUnderTestsOnly` and
+`TestWhoScreenUnderTestsOnlyIsNotProjected`, and its equivalent at `78e82a2`
+(completeness forced true when every test-only subject package is owned)
+fails the first of them on `onlyownerless` `./...` and `./lib2`. The second,
+applied at `78e82a2`, fails
+`TestSurfaceStatesIncompletenessWithNoTestOnlyOwnerlessPackage` on the new
+`./lib2` target, whose test-only package is owned and whose runtime package is
+reached only through a local module.
+
+**Item C, at `9555bc1`.** `build()` no longer fills `Result.Counts` and
+classification keys its exclusion sets by node; the reporting view merges
+both by path. A scratch harness (not committed) rendered `surface`, `impact`
+for every root and `who` for every reachable external subject in both kinds,
+under all three modes, on all 42 printed-command targets plus `testmodes` with
+`assert-x.json` (129 sections, no collection failed), in `git archive` copies
+of `78e82a2` and of `9555bc1`: 28254 lines each, `cmp` identical. The harness
+sees the change: with the merges removed from the reporting view, 112 lines
+differ, all of them the `assert-x.json` exclusion figures reading 2 packages
+for 1. No screen renders `Counts.Packages` or `ModulePackages`, and no fixture
+has a standard-library variant, so the render does not see the Counts half.
+At `c197b76` this paragraph said `TestReportedPackageCountsAggregateVariantsByPath`
+pinned it; that test then asserted `Counts.ModulePackages` alone, and keying
+`Counts.Packages` by node ID passed every test (review of `c197b76`, finding
+5). Since `d3dfadc` it asserts `Counts.Packages`, emitted as
+`packages_reachable` at step 16, against the distinct package paths, and that
+mutation fails it: "Counts.Packages = 134, want 133 distinct package paths".
+
+**The exclusion measurement**, taken at `452c82a` by a scratch test not
+committed (`go test ./internal/collect -run TestMeasureExclusionProjection -v`
+in a `git archive` of it), asserting one module first-party at a time:
+
+```text
+testmodes ./...   corp.example/x     excluded [x]            ∩ P_test_only []  absent from runtime load []
+testmodes ./...   corp.example/tdep  excluded [tdep]         ∩ P_test_only []  absent from runtime load [tdep]
+testmodes ./...   corp.example/both  excluded [both testkit] ∩ P_test_only []  absent from runtime load [testkit]
+testmodes ./...   corp.example/only  excluded [only]         ∩ P_test_only []  absent from runtime load [only]
+onlysurvive ./app corp.example/m     excluded [m m2]         ∩ P_test_only []  absent from runtime load [m2]
+mixchain ./...    corp.example/x     excluded [x]            ∩ P_test_only []  absent from runtime load []
+```
+
+**Fixtures 14 and 15 are discriminators**, measured at `997938a`, `452c82a`
+and `d3dfadc`: routing `matched_packages` through the aggregation fails
+`TestVariantIdentitySurvivesEmission`, through the projection
+`TestTestsOnlyDoesNotProjectMatchedPackages`; projecting F0 fails
+`TestFirstPartyClosureOnlyModeMembershipMatchesInclude`.
+
+**Findings that do not survive**, each with the reason:
+
+- (a)/F4, "Modules fully removed 1" beside "Still reachable through
+  corp.example/r" on `onlysurvive` under `--tests=only`. The specification
+  permits both bases for root survival (§3.3 does not fix one); the owner
+  chose to project it, which resolves this at `d3dfadc`. The screen now reads
+  "Modules fully removed 1" beside "Root module still reachable on the
+  test-only surface: no". At `c197b76` this item said both sides were
+  determined by the specification; they were not.
+  `TestOnlySurviveProjectsTheModuleRow` pins both.
+- (b), `who`'s completeness beside projected owners: dissolved, because `who`
+  projects nothing (reading A).
+- (c), the attribution block: completeness is §4.8's yes/no over reachable
+  external packages, not a reported set, while the ownerless set is a
+  reported set and projects. The screen labels both.
+- (d), exclusion figures net of the runtime load: not a finding. "Always zero
+  after projection" holds by definition (§10.1, §4.6's third clause), and the
+  six measurements above agree.
+
+**Review of `c197b76`**, fixed at `d3dfadc`. Measured with a binary built from
+`git archive d3dfadc` unless stated:
+
+1. A package reported both ownerless and owned. On `ownedvariant` (new, the
+   reviewer's graph: `localvariant` without `corp.example/x`, so `tool → l →
+   e → a` and `a_test [a.test] → y → e [a.test]`), `c197b76` printed an
+   ownerless count and "INCOMPLETE" beside `who`'s "sole owner:
+   corp.example/y", and `TestAttributionIsCompleteWhenEveryPathHasAnOwner`
+   fails there on both. `Reported.OwnerlessPackages` was the image of the
+   node-level ownerless set. Now `surface --tests=include ./...` reads
+   "complete", prints no ownerless count, and shows `corp.example/y` with
+   LOST 1 and VIA-LOCAL 1; the cross-check is not run, naming `y`. The
+   reviewer's partial fix - ownership per path, completeness per node - is a
+   mutation `TestOwnershipIsDecidedPerPath` and the screen test both fail, as
+   does the `c197b76` form. The reviewer found no test pinning this either way.
+2. The empty-table message read the unprojected node-level count. On
+   `onlyownerless` `./lib3` (new target: `lib3.go` imports
+   `example.com/oo/tools`, `lib3_test.go` only `testing`), `surface
+   --tests=only ./lib3` now ends "none. This target reaches no test-only
+   external package, so there is no test-only surface to rank. Checked, and
+   there was nothing." `TestEmptyTableUnderTestsOnlyReadsTheProjectedSurface`
+   fails on `c197b76`.
+3. Decision B reversed, above. `impact ./app corp.example/m` on `onlysurvive`:
+   under `--tests=include` "yes — cutting these edges does not remove the
+   module from the target" through `corp.example/r`, as before; under
+   `--tests=only`, which printed the same at `c197b76`, now "Root module still
+   reachable on the test-only surface: no". `impact ./... corp.example/x` on
+   `testmodes` reads "no" in both modes, as before, the only-mode heading now
+   naming the test-only surface. Root survival is no longer listed as not
+   projected. `TestOnlySurviveProjectsTheModuleRow` pinned decision B, the only
+   test that did; its expectation changes because the owner reversed the
+   decision, not to make a failing test pass. RootOwnersAfter can still be
+   empty while RootStillReachable is true in both modes: on `onlylocal` (new;
+   the test imports `corp.example/t` directly and through the local module
+   `tt`), `impact ./lib corp.example/t` reads "yes" and "no direct root" under
+   both, `TestRootSurvivesOnlyAcrossALocalBoundaryInBothModes`.
+4. The exclusion wording, corrected above and in
+   `internal/ownership/classify.go`.
+5. The Counts test, corrected above.
+
+Listed by the owner, not repaired: the exclusion merge is untested under
+`--tests=only`; the projection statement's claims about the assertion and
+unclassified-local blocks are unchecked; impact's refusal for a non-root counts
+`G_test` with no basis label while `surface` prints the projected figure;
+`ExcludedPackages()`'s comment says "by underlying path" of a set that is
+node-keyed until `ReportByPath`; `aggregateWho`'s error lacks the "internal
+invariant violated" prefix.
+
+**Fourth round: the owner's rulings on the specification text.** The owner
+ruled on six edits to `spec/depmag_spec.md`, supplying the decisions and no
+wording. Two reverse shipped behaviour and are implemented here; four record
+behaviour already shipped, each confirmed in the code. Item 6 is also O4's
+(`docs/decisions/PENDING-DECISIONS.md`).
+
+1. *A path is lost only if every variant of it is lost* (R1, already
+   implemented). Confirmed in `internal/collect/reported.go` at `a3ef2d5`:
+   `after` is built by path (`after[pathOf[id]] = true` for every analysed node
+   not in the node-level `LostPackages`, line 333) and a path is lost when it is
+   not in it (line 339). On `mixshared`, `depmag impact --tests=include ./...
+   corp.example/e` prints "Packages lost 0", "Modules fully removed 0" and
+   "Still reachable through corp.example/y corp.example/z".
+2. *A path's owners are the union over its variants* (already implemented).
+   Confirmed at `a3ef2d5`: owner sets are merged by path (line 253), a path is
+   ownerless when its merged set is empty (line 299), and completeness is read
+   off that (line 302). On `ownedvariant/app`, `surface --tests=include ./...`
+   prints "Ownership attribution complete".
+3. *Root survival and `RootOwnersAfter` are projected under `--tests=only`: the
+   owner's choice* (already implemented at `d3dfadc`). Confirmed at `a3ef2d5`:
+   both are read off the path-level `after` restricted by `keep`, the
+   projection (lines 368 and 371). On `onlysurvive`, `impact --tests=include
+   ./app corp.example/m` prints "Root module still reachable / yes — cutting
+   these edges does not remove the module from the target", and under
+   `--tests=only` "Root module still reachable on the test-only surface / no".
+   The owner's reason, for the specification: `only` narrows everything to
+   what tests add; the whole-build answer is what `--tests=include` is for.
+4. *`who`'s counts are projected; its owners and removal condition are not.*
+   Reverses reading A, fixed at `e0ab41c`. The reason §10.2 gives for keeping
+   ownership in `G_test` - "truncating those paths would produce false owners"
+   - protects which owners appear; it does not reach the counts, and projecting
+   a count cannot invent an owner. `WhoReport` carries `Packages` and `Reached`
+   beside an unprojected `OwnershipResult`, whose `Assert` requires every
+   owner's count to be at least 1 and so cannot hold a projected zero.
+   Measured with a binary built from `a3ef2d5`: on `onlysurvive`,
+   `who --tests=only --module ./app corp.example/m` prints "Reachable packages
+   in this module on the test-only surface 1", `corp.example/m` "reaches 1
+   package" and `corp.example/r` "reaches 0 packages", and "shared by 2 direct
+   roots"; under `--tests=include` it prints 2, 2 and 1 and the same owners.
+   On `testmodes`, `who --tests=only --package ./... corp.example/x` prints 0
+   and "sole owner: corp.example/x"; `--module corp.example/both` prints 1,
+   with `both` and `only` at 1 each; `--package corp.example/tdep` prints 1.
+
+   The brief asked for a fixture in which "a test-only `who` subject has an
+   owner whose reached set includes runtime packages". Read literally, none
+   can exist: a subject §10.2 calls test-only has no package in `P_runtime`,
+   so no owner of it reaches a runtime package of it, and projection leaves
+   its counts unchanged (`corp.example/tdep` above). The discriminating case
+   is a `--tests=only` subject with packages on both sides, which `onlysurvive`
+   (`corp.example/m`) and `testmodes` (`corp.example/both`) already are, so no
+   fixture was added. `TestWhoProjectsCountsNotOwnershipUnderTestsOnly` asserts
+   the owner set, paths, completeness and boundaries unchanged between
+   `include` and `only` and the counts projected, on those and on `tdep`;
+   `TestWhoScreenUnderTestsOnlyProjectsTheCountsAlone` asserts the screen.
+   Measured at `a3ef2d5`: passing `nil` for `P_runtime` to the projection
+   fails both. The other mutation drops from `WhoReport.Owners` every owner
+   whose projected count is zero; it fails
+   `TestWhoProjectsCountsNotOwnershipUnderTestsOnly`, and then panics rather
+   than failing, in both `internal/report` and `cmd/depmag`:
+   `internal/report/who.go`'s `removalCondition` indexes `Owners[0]` on a
+   result whose owners it emptied, in
+   `TestWhoUnderTestsOnlySaysWhetherTheSubjectIsTestOnly` and in
+   `TestEveryPrintedCommandRunsAsPromised` (`localvariant` under
+   `--tests=only`). The panic stops each package before its other tests run,
+   so what it demonstrates is that the mutation is caught, not which tests
+   catch it.
+
+   *Two values for one field, and the half that bites.*
+   `model.OwnershipResult.Assert` requires every owner's
+   `SubjectPackagesReached` to be at least 1
+   (`internal/model/model.go:814`), while E4 below permits a projected 0
+   (`corp.example/r` above). The assertion cannot fire today: it runs on the
+   unprojected `G_test` result, and the projected count travels separately,
+   in `WhoReport.Reached` (`internal/collect/who.go:50`, filled at line 105).
+   Step 16 is where that stops being true. §8.2 has one
+   `SubjectPackagesReached` per owner, and if JSON emission writes the
+   projected value into that field and asserts the result, `Assert` refuses
+   every `--tests=only` result with an owner that reaches no test-only
+   package. Step 16 must either relax the lower bound under `--tests=only` or
+   keep the projected count out of the asserted value.
+5. *Never projected: the stdlib count, the unclassified local bucket and the
+   exclusion figures* (already implemented). Confirmed at `a3ef2d5`: the stdlib
+   count is `Counts.StandardPackages` over every loaded package (line 232),
+   the local bucket is `localBucket` over `r.Modules`
+   (`internal/report/surface.go`), and the exclusion figures are merged by path
+   (line 234) with no projection. On `testmodes`,
+   `surface --tests=only --config assert-x.json ./...` lists "the stdlib count,
+   the ownership assertions" as not projected and prints "corp.example/x
+   first-party (1 module, 1 package excluded)".
+
+   *The exclusion figures: the ground holds, measured.* A scratch test, not
+   committed, first run at `be59f7d` and re-run at `a3ef2d5` with the same
+   results, collected each target under
+   `--tests=only` and intersected `ExcludedPackages()` with the projected
+   `Reported().ExternalPackages`. It covered the six targets of the
+   measurement at `452c82a` above, plus every fixture carrying a
+   configuration:
+
+   ```text
+   testmodes ./...          corp.example/x      excluded 1  ∩ P_test_only 0  test-only without the assertion []
+   testmodes ./...          corp.example/tdep   excluded 1  ∩ P_test_only 0  test-only without the assertion [tdep]
+   testmodes ./...          corp.example/both   excluded 2  ∩ P_test_only 0  test-only without the assertion [both/testkit]
+   testmodes ./...          corp.example/only   excluded 1  ∩ P_test_only 0  test-only without the assertion [only]
+   onlysurvive ./app        corp.example/m      excluded 2  ∩ P_test_only 0  test-only without the assertion [m/m2]
+   mixchain ./...           corp.example/x      excluded 1  ∩ P_test_only 0  test-only without the assertion []
+   testmodes ./...          assert-x.json       excluded 1  ∩ P_test_only 0  test-only without the assertion []
+   classified ./app/cmd/app .depmag.json        excluded 0  ∩ P_test_only 0  test-only without the assertion []
+   versioned ./...          .depmag.json        excluded 2  ∩ P_test_only 0  test-only without the assertion []
+   versioned ./cmd/v        .depmag.json        excluded 2  ∩ P_test_only 0  test-only without the assertion []
+   matchednotreachable/dep  .depmag.json        excluded 0  ∩ P_test_only 0  test-only without the assertion []
+   ```
+
+   Zero on all eleven. The last column shows the zero is not vacuous: in four
+   runs the excluded packages would have been test-only surface had the
+   module not been asserted, and projection would still report 0. A twelfth,
+   `assertedtail ./...`, did not load in the fixture's own directory
+   ("directory prefix . does not contain modules listed in go.work"), a
+   failure unrelated to test mode, and measured nothing.
+
+   *The stdlib count and the local bucket: the first ground was false, and is
+   replaced.* The owner first gave the ground that they do not vary with test
+   mode. Measured with a binary built from `a3ef2d5`: on `testseeds/app`,
+   `surface ./a` prints "stdlib packages loaded: 0" under `--tests=exclude`
+   and 128 under `include` and `only`; on `onlylocal/app`, `surface ./lib`
+   prints no unclassified local module under `exclude` and "Unclassified local
+   modules: 1 / example.com/ol2/tt [go.work]" under `include` and `only`. On
+   review of `1796274` the owner dropped that ground and took the reviewer's,
+   which covers all three figures and is what E5 states: projection
+   intersects with `P_test_only`, which holds external packages only, and
+   none of the three is about external packages, so projecting any of them
+   yields zero on every target. For the exclusion figures that is measured
+   in the table above. For the other two, a scratch test, not committed, run
+   in a copy of `7470979` and re-run at `a3ef2d5` with the same results,
+   collected each target under `--tests=only` and
+   intersected the reported `P_test_only` with the loaded standard-library
+   package paths, and its modules with the unclassified `local` modules:
+
+   ```text
+   testseeds/app      ./a        stdlib 128, projected 0   local modules 1, projected 0
+   onlylocal/app      ./lib      stdlib 128, projected 0   local modules 1, projected 0
+   testmodes          ./...      stdlib 128, projected 0   local modules 0, projected 0
+   onlyownerless/app  ./...      stdlib 128, projected 0   local modules 2, projected 0
+   dupimport          ./cmd/app  stdlib 128, projected 0   local modules 0, projected 0
+   localvariant/app   ./...      stdlib 128, projected 0   local modules 1, projected 0
+   onlysurvive        ./app      stdlib 128, projected 0   local modules 0, projected 0
+   ```
+
+   The real output agrees: `surface --tests=only ./lib` on `onlylocal/app`
+   prints "stdlib packages loaded: 128" and the `example.com/ol2/tt` bucket,
+   and names both under "Not projected".
+6. *`who` on a reachable non-external subject: exit 0, no number.* Reverses
+   O4's refusal, fixed at `8d5506a`. See O4 for the decision and the evidence.
+
+**Proposed specification text.** Each block quotes the current text exactly,
+then the proposed replacement. Two numbering systems meet in this section, and
+which is which is stated rather than left to the reader. The
+`Current (lines …)` markers, and every line number in this paragraph, are
+**pre-application**: the specification at `8d5506a`, unchanged since
+`44c1cb5`, each re-read before quoting. They are kept so that each block still
+says what it replaced and where it stood. Commentary that analyses the text a
+block replaces, and any sweep recorded as run before application, cite
+pre-application numbers for the same reason: a counterfactual about what §6.4
+line 1568 *would still say* is a claim about text that no longer stands at that
+line. Every other specification citation in this entry points at the
+specification **as applied**. The sections the
+proposed text cites were re-read at `7470979`, pre-application: §10.1's set
+definitions at lines 2203–2205, §2.3's classes at 203–211, §4.4 at 772–774,
+§5.1 at 1294–1296, and §4.6's `excluded_by_rule` at 951–955 with its third
+clause at 966–968. The owner's §10.3 citation, 2286–2299, is right: the
+heading is line 2286 and the paragraph E1 replaces ends at 2299.
+
+*E1. §10.3 — a path's status under aggregation (item 1)*
+
+Current (lines 2297–2299):
+
+````text
+These are distinct nodes during analysis and are aggregated by underlying
+package path only when a count or set is reported (§10.2). Classification uses
+the structured `ForTest` field, never parsing of bracketed display names.
+````
+
+Proposed:
+
+````text
+These are distinct nodes during analysis and are aggregated by underlying
+package path only when a count or set is reported (§10.2). Classification uses
+the structured `ForTest` field, never parsing of bracketed display names.
+
+Aggregation decides a path's status from its variants, and retained wins. A
+path is reachable when some variant of it is reachable, and it is in `after`
+when some variant of it survives the cut, since §3.2 defines `after` as a
+reachability set. A path is therefore lost only when every variant of it is
+lost. No path is reported both lost and retained, and the §3.4 partition and
+the pairwise disjointness of `LOST` hold for paths because they hold for the
+variant nodes: a path lost under two roots would put a reachable variant in
+both roots' `L` sets. A path's owner set is merged the same way (§4.8).
+````
+
+*E2. §4.8 — ownership of a path (item 2)*
+
+Current (lines 1204–1215):
+
+````text
+The correct definition is stated on the owner sets the tool already computes:
+
+```text
+owners(p) = { X : p ∈ R_X }
+
+ownership_complete  ⟺  ∀ reachable external p : owners(p) ≠ ∅
+```
+
+A package with no frontier-root owner is **ownerless**: every path to it
+leaves `F0` through an unresolved `local` module. Only the local boundaries
+lying on ownerless paths are reported as unresolved; a `local` module sitting
+downstream of a root is not a boundary and is not listed.
+````
+
+Proposed:
+
+````text
+The correct definition is stated on the owner sets the tool already computes:
+
+```text
+owners(p) = { X : p ∈ R_X }
+
+ownership_complete  ⟺  ∀ reachable external p : owners(p) ≠ ∅
+```
+
+A package with no frontier-root owner is **ownerless**: every path to it
+leaves `F0` through an unresolved `local` module. Only the local boundaries
+lying on ownerless paths are reported as unresolved; a `local` module sitting
+downstream of a root is not a boundary and is not listed.
+
+Under a test-aware load one package can be several variant nodes (§10.3), and
+`p` above is the package path, not the node. A path's owners are the union of
+the owners of its variants. A path is ownerless only when no variant of it has
+an owner, and `ownership_complete` is judged on those merged owner sets, one
+per reachable external package path. A variant reached only through a `local`
+module does not make its package ownerless when another variant of the same
+package has a root owner: that is the "too narrow" case above, with the two
+routes arriving at different variants of one package.
+````
+
+*E3. §10.2 — `impact` under `--tests=only` (item 3)*
+
+Current (lines 2260–2263):
+
+````text
+- **`impact`** — entry edges are removed from `G_test`. The reported package
+  and module sets are projected to `P_test_only`. The partition is preserved
+  under projection, since intersecting a partition with a fixed set yields a
+  partition of the intersection.
+````
+
+Proposed:
+
+````text
+- **`impact`** — entry edges are removed from `G_test`. The reported package
+  and module sets are projected to `P_test_only`. The partition is preserved
+  under projection, since intersecting a partition with a fixed set yields a
+  partition of the intersection. Whether the root module is still reachable
+  after the cut, and through which other roots (§3.3), are read off the
+  projected `after` as well, like the module rows. That is a choice, not a
+  consequence of the rest of this section: §3.3 requires the facts to be
+  reported and does not fix their basis. It is made because `only` narrows
+  everything `impact` reports to what tests add; whether the module survives
+  anywhere in the test-aware build is what `--tests=include` answers. The
+  output says that these facts are about the test-only surface.
+````
+
+*E4. §10.2 — `who` under `--tests=only` (item 4)*
+
+Current (lines 2264–2268):
+
+````text
+- **`who`** — the subject is resolved against `G_test`. Ownership and the
+  removal condition are computed in `G_test`, because a test-only route may
+  pass through runtime packages and truncating those paths would produce false
+  owners. The result states whether the subject is test-only or also present
+  in `P_runtime`.
+````
+
+Proposed:
+
+````text
+- **`who`** — the subject is resolved against `G_test`. "Ownership" here means
+  which direct roots own the subject and what follows from that: the owners,
+  one shortest path per owner, the removal condition, and whether that
+  condition is complete, with the boundaries that make it incomplete. It does
+  not mean the package counts. Ownership in this sense is computed in `G_test`
+  and is not projected, because a test-only route may pass through runtime
+  packages and truncating those paths would produce false owners. The package
+  counts are projected: the subject's distinct package count and each owner's
+  `SubjectPackagesReached` (§8.2) count only the subject's packages in
+  `P_test_only`. The reason for keeping ownership in `G_test` protects which
+  owners appear, and projecting a count cannot add or remove an owner, so an
+  owner that reaches only runtime packages of the subject stays listed with a
+  count of zero. Both counts are intersected with the same set, so no owner's
+  count exceeds the subject's. The result for an external subject labels the
+  two counts as test-only and states whether the subject is test-only or also
+  present in `P_runtime`: that is a statement of membership in `P_test_only`
+  or `P_runtime`, and both sets hold external packages (§10.1).
+````
+
+*E5. §10.2 — what is never projected (item 5)*
+
+Current (lines 2270–2271):
+
+````text
+Projection is applied to reported sets only. It is never applied to the graph
+before analysis.
+````
+
+Proposed:
+
+````text
+Projection is applied to reported sets only. It is never applied to the graph
+before analysis.
+
+Three reported figures are never projected, under any command, for the
+reason given once below:
+
+- the standard-library count (§5.1);
+- the unclassified `local` modules (§4.4);
+- what each ownership assertion excluded, per rule and in total (§4.6).
+
+Projection intersects a reported set with `P_test_only`, and `P_test_only`
+holds external packages only (§10.1). None of the three figures is about
+external packages: a standard-library package belongs to no module and is
+excluded from every third-party metric (§5.1); an unclassified `local` module
+is in the class `local`, not `external` (§2.3); and every package an
+assertion excluded has final class first-party (§4.6, the third clause of
+`excluded_by_rule`). Projecting any of them would therefore yield zero, or an
+empty list, on every target, and a target on which one is non-empty after
+projection would falsify this. They are reported as under `--tests=include`.
+The unclassified `local` modules would stay on the screen regardless: §4.4
+requires them to be rendered beside the counts they are excluded from.
+````
+
+*E6. §6.4 — a reachable subject that is not external (item 6)*
+
+Current (lines 1505–1512):
+
+````text
+Subject resolution precedence:
+
+```text
+1. exact reachable package match   -> package query
+2. exact reachable module match    -> module query
+3. both match                      -> report ambiguity, require --package / --module
+4. no match                        -> error, with near candidates if cheap to compute
+```
+````
+
+Proposed:
+
+````text
+Subject resolution precedence:
+
+```text
+1. exact reachable package match   -> package query
+2. exact reachable module match    -> module query
+3. both match                      -> report ambiguity, require --package / --module
+4. no match                        -> error, with near candidates if cheap to compute
+```
+
+Rules 1 and 2 match a reachable subject of any class. A first-party package or
+module, a package or module of an unclassified `local` module, and a
+standard-library package are all reachable matches, and asking about one is a
+well-formed question, not an error. `who` answers it and exits 0 (§6.1). The
+answer states that the subject is reachable, says what it is, and says that
+`who` answers which third-party dependencies keep something reachable, which
+is not a question about this subject. For a package or a module, what it is
+means the class §4.3 gave the module. A standard-library package, which
+belongs to no module §4.3 classifies, is named as a standard-library package
+that belongs to no module, and a name whose package and module readings
+differ in class is named with each reading's class (below). It reports no
+owners, no package count and no removal condition, and no zero or empty list
+in their place. `R_X` holds external packages only (§3.4), so no `R_X` can
+contain such a subject: there is no root to list, and none over whose `R_X` a
+removal condition is stated (below). A zero or an empty list in either place
+would read as "no direct root keeps it reachable", which can be false: a
+direct root that imports a `local` module keeps that module reachable
+although no `R_X` contains it.
+
+The package count is absent for a different reason. It is a figure of the
+third-party code surface, which is what §1 scopes all three commands to; a
+first-party or `local` module does not contribute to that surface (§2.3), and
+a standard-library package is excluded from every metric over it (§5.1). The
+question the user asked is well formed and is answered; what the count would
+measure is not part of that answer. Reported as zero it would say instead
+that none of the subject is reachable, which the answer's own first line
+denies.
+
+Under `--tests=only` the answer carries no test-only statement, since
+`P_runtime` and `P_test_only` hold external packages only (§10.1).
+
+Rule 3 is applied after the class of each reading is known. When both readings
+match and neither is `external`, there is nothing to choose between: if the
+two readings have one class the subject is answered as a module, as above,
+and if their classes differ the answer names each reading with its class.
+When exactly one reading is `external`, the ambiguity is reported and only
+that reading's `--package` or `--module` form is offered. When both are
+`external`, rule 3 applies as written.
+````
+
+*E6 is amended* on the owner's final ruling for the batch, after review of
+`d6dd741`, and again on review of `4ce7016`. Three changes:
+
+- The sentence *"The machine-readable result carries the subject, its kind and
+  its class, and none of §8.2's other fields"* is deleted, not narrowed. A
+  standard-library package has no class: §8 allows exactly three values,
+  `"first-party" | "external" | "local"` (`spec/depmag_spec.md:1719`), and
+  `reach.SubjectError.Class` is left empty for it
+  (`internal/reach/who.go:70–72`). A name whose package and module readings
+  differ in class has two classes, and "its kind" has the same problem. For a
+  module the field would duplicate `Module.Ownership`
+  (`spec/depmag_spec.md:1730`), against §8.1's "One source of truth per fact"
+  (`:1988`) and principle 24 (`:2938`). The machine-readable form is left
+  undecided, to step 16 (O4); the no-number constraint is not (see
+  *Cross-references*).
+- *"names its class as §4.3 classified it"* was undefined for the standard
+  library, since §4.3 classifies modules. The replacement text says what the
+  screen prints, measured with a binary built from `a3ef2d5`, each exiting 0:
+  `who --tests=include ./cmd/app testing` on `dupimport` prints "Yes, testing
+  is reachable from ./cmd/app: it is a standard-library package, which belongs
+  to no module."; `who ./cmd/app example.com/ml/tools` on `mixedlocal` prints
+  the subject line "example.com/ml/tools, as a package and as a module" and
+  "it is both a package of this target's graph, in a module classified
+  `first-party`, and a module of this target's graph, classified `local`.";
+  `who ./cmd/v corp.example/auth` on `versioned` prints "it is a module of
+  this target's graph, classified `first-party`."
+- The reason for reporting no owners, condition or zero no longer reads
+  *"`owners(p)` is defined over `R_X`, which holds external packages only
+  (§3.4), so such a subject has no owner set"*. That sentence holds only if
+  `owners(p)` at §4.8 line 1207 is undefined outside external packages; if it
+  is defined and empty there, the subject has an owner set, the empty one. The
+  replacement rests on what an `R_X` can contain, as E7's does, and that no
+  `R_X` can contain such a subject follows from §3.4 alone. A zero would read
+  as "no direct root keeps it reachable", and on `localdownstream` the root
+  `corp.example/x` keeps the `local` module `example.com/ld/tools` reachable
+  (E7's commentary gives the path). A draft of this reason also said that no
+  direct root owns such a subject "in §4.8's sense"; that phrasing asserts
+  something about §4.8's ownership predicate for a subject outside its
+  subject matter, so it is gone too. Do not simplify E6 back toward either
+  reading; the question is O7.
+- **The ground for reporting no package count is what the figure measures,
+  not what its value would be.** The step runs: the count is a figure of the
+  third-party code surface, which is what `who` reports on for an external
+  subject; §1 scopes all three commands, `who` included, to questions "about
+  the third-party code surface of a selected build target"
+  (`spec/depmag_spec.md:9`); a first-party or `local` module does not
+  contribute to that surface (`:211`); and a standard-library package is
+  excluded from every metric over it (`:1305`). So the count is a figure of a
+  surface this subject is outside, and E6 has it absent rather than zero —
+  which is how E6 states the other three. The question the user asked is
+  still answered; the count is not part of that answer.
+  - §5.1 is load-bearing, not decoration: §2.3 classes every **module**
+    (`:203`), and a standard-library package belongs to none, as E6's own
+    text says. Without `:1305` the ground would have a hole exactly where O4
+    has a case, `dupimport`'s `testing`.
+  - §1's own gloss of `who`, "an indirect module or package" (`:15–16`), is
+    not cited: it carries no class, so it would reopen the argument the next
+    point closes.
+  - An earlier draft derived the count from the per-owner counts, and that is
+    withdrawn: §6.4's sole-owned screen prints the count with no per-owner
+    figure (`:1594–1612`), §8.2 declares `DistinctPackages` without reference
+    to owners (`:2031`), and the code counts the subject's reachable packages
+    of any class.
+  - That §6.4 labels the figure "Reachable packages", with no third-party
+    qualifier, proves nothing either way: §6.3 labels `impact`'s figure
+    "Reachable packages" too (`spec/depmag_spec.md:1448`), and that one is
+    `R_X`, external by §3.4's definition (`:420`) — which
+    `internal/report/impact.go:128–133` states where it prints the label.
+  - A second rebuttal, that §4.4 has the specification print a count of
+    non-external things, is dropped. It does not answer the objection: §4.4's
+    bucket is rendered beside the counts it is excluded from
+    (`spec/depmag_spec.md:774`), which makes it a label on someone else's
+    figures rather than a figure inside `who`'s answer. An earlier draft gave
+    the §6.3 point's reason for dropping it, which was the wrong reason.
+  - **Bound, and E6 keeps to it:** for a `local` subject this ground licenses
+    "outside the third-party surface", not "not third-party code". §4.3's
+    classification table gives the basis for `replace` into a directory
+    inside the repository as "may be own code, may be a vendored fork"
+    (`spec/depmag_spec.md:622`), and §4.2 says of the same case "This is a
+    fork of external code living inside the repository" (`:613`); §2.3 calls
+    the class "ownership not established" (`:208`), and §11 carries a row for
+    a local replace to a vendored fork (`:2445`). An earlier draft of this
+    bullet dismissed §4.3 as bearing nothing on the point; that check was run
+    on lines inside §4.3.1 (`:700–730`), not on §4.3, which spans `:615–679`,
+    and it was wrong. The shipped screen overclaims here, which is D19.
+
+Measurements in E6–E10 and D18 were re-run at `a3ef2d5` with a binary built
+from a `git archive` of it, and each held; where a claim names another commit,
+it was measured there and is stated as history. The product code has not
+moved under any of it. `git diff --name-status d6dd741..HEAD` lists, outside
+`docs/` and `*_test.go`: one comment change in `internal/reach/who.go`, and
+the seven files of the `mixedexternal` fixture under
+`internal/collect/testdata/`, added at `acf85e8` and trimmed at `a3ef2d5`.
+Nothing else in `internal/` or `cmd/` changed.
+
+*E7. §6.4 — whose removal condition is mandatory (item 6; applied with E6, E8, E9 and E10)*
+
+Current (lines 1566–1570):
+
+````text
+#### Removal condition is mandatory
+
+Listing owners is not sufficient. The user is asking what must stop happening for the dependency to disappear. Every `who` result states that explicitly.
+
+Precision: the roots themselves need not be removed. Their *paths* to the subject must be eliminated, which may happen through an upgrade or a refactor.
+````
+
+Proposed:
+
+````text
+#### Removal condition is mandatory
+
+Listing owners is not sufficient. The user is asking what must stop happening for the dependency to disappear. Every `who` result for an external subject states that explicitly, including one that no `R_X` contains, whose condition is qualified (§4.8). `R_X` holds external packages only (§3.4), so an external subject is one an `R_X` can contain, whether or not any does, and its condition is stated over the roots whose `R_X` contains it. A first-party, `local` or standard-library subject is one no `R_X` can contain, so there are no such roots, and its answer states no condition (subject resolution, above).
+
+Precision: the roots themselves need not be removed. Their *paths* to the subject must be eliminated, which may happen through an upgrade or a refactor.
+````
+
+The rule's subject is "the dependency", and the next paragraph makes the
+condition the elimination of roots' paths to the subject. What keeps a
+first-party, `local` or standard-library subject outside it is not the outcome
+of looking for roots: no `R_X` contains an ownerless external subject either,
+and that subject still gets a removal condition, qualified (§4.8). It is what
+an `R_X` can contain. `R_X` is the external packages reached from
+`X`'s entry edges (`spec/depmag_spec.md:420–421`), a restriction §3.4 states
+and justifies (`:427–433`); `owners(p) = { X : p ∈ R_X }` is read off it
+(`:1207`); `ownership_complete` quantifies over reachable external packages
+(`:1209`); and `who` shows one path per owner (`:1622`). An ownerless external
+subject is one an `R_X` could contain and none does. A first-party, `local` or
+standard-library subject is one no `R_X` can contain, so there are no roots
+over which to state a condition. That distinction is on what an `R_X` can
+contain, not on the domain of `owners(p)`, and it holds whichever way 1207 is
+read for a package outside every `R_X`: as undefined, or as defined and empty.
+It was worded that way deliberately, and the question is O7
+(`docs/decisions/PENDING-DECISIONS.md`). The draft at `65132ff` said
+instead that "owner sets are defined over external packages only" and that
+such a subject "lies outside the set owner sets are defined over". Both
+phrases take the first reading, that `owners(p)` is undefined outside
+external packages, and would have decided O7 by writing it into §6.4; that is
+why they were replaced, and why neither should be restored. A first draft of
+this paragraph went on "so it has no such path"; that does not follow, and is
+cut. §3.4's walk expands packages outside `F0` whatever their class
+(`:438–442`), and on `localdownstream/app`, `who
+--package ./cmd/app corp.example/e` prints the shortest path `corp.example/x
+-> example.com/ld/tools -> corp.example/e`, through the `local` module. E7
+writes the bound into the rule, in terms of what an `R_X` can contain, as E4
+does for the test-only statement through §10.1; placing it in the rule
+keeps it beside E4's fix, which bounds a sentence for the same kind of reason.
+E6 is amended in this batch (above); E7 does not depend on the amended
+sentences.
+
+*E8. §16 — principle 16 (applied with E6, E7, E9 and E10)*
+
+Current (lines 2828–2829):
+
+````text
+16. `who` accepts module and package subjects, always states the removal
+    condition, and qualifies it when an unowned path exists.
+````
+
+Proposed:
+
+````text
+16. `who` accepts module and package subjects. For an external subject it
+    always states the removal condition, and qualifies it when an unowned path
+    exists.
+````
+
+Only the removal-condition clause is bounded. *"Accepts module and package
+subjects"* stays unbounded: bounding it would restore the refusal O4
+reversed. Principle 16 is a §16 principle, and both earlier in-place
+rewrites of one came through an Accepted ADR; see the governance note in O4.
+
+*E9. §4.8 — `who` under incomplete attribution (applied with E6, E7, E8 and E10)*
+
+Current (lines 1255–1256):
+
+````text
+When the subject has any reachable path that is not root-owned, `who` states
+it, and its removal condition is explicitly qualified:
+````
+
+Proposed:
+
+````text
+When an external subject has any reachable path that is not root-owned, `who`
+states it, and its removal condition is explicitly qualified:
+````
+
+Nothing around the sentence scopes it. The heading at line 1253, *"`who` under
+incomplete attribution"*, names `who` and no class. The Rules at 1274 do not
+either: 1274 never mentions `who`, and it defines the target-wide figure
+(`ownership_complete` is false iff some reachable external package is
+ownerless), while `who` judges completeness per subject (§8.2,
+`spec/depmag_spec.md:2036`, "no unowned path reaches the subject"). The two
+differ on a real graph, measured with a binary built from `a3ef2d5` on
+`whoincomplete/app`: `surface ./...`
+prints "Ownership attribution / complete", and `who ./... corp.example/y`
+prints "INCOMPLETE — at least one path to this subject passes through an
+unresolved" and "Eliminating the listed root paths is necessary but may not be
+sufficient.", both exiting 0. The semantic and code reviewers lean to the
+wider extent, reading the bound as applying to the whole subsection
+(1253–1270) rather than to the sentence; the edit is identical either way,
+since 1255–1256 is the subsection's only statement of whom it covers.
+
+*E10. §11 — two fixture rows (applied with E6, E7, E8 and E9)*
+
+Fixture semantics are part of the specification (`spec/depmag_spec.md:2408`),
+so a row that contradicts E6 puts the matrix and §6.4 out of step.
+
+Current (line 2328):
+
+````text
+| `who` subject with one root path and one local path | ownership completeness | removal condition reported as necessary-but-maybe-insufficient |
+````
+
+Proposed:
+
+````text
+| external `who` subject with one root path and one local path | ownership completeness | removal condition reported as necessary-but-maybe-insufficient |
+````
+
+Current (line 2365):
+
+````text
+| ambiguous module/package subject | subject resolution | explicit disambiguation demanded |
+````
+
+Proposed:
+
+````text
+| ambiguous module/package subject, at least one reading external | subject resolution | explicit disambiguation demanded |
+````
+
+Row 2328 is the §11 row for the text E9 bounds (§4.8, 1255–1256), so it is
+kept and bounded to an external subject; left unbounded it would disagree with
+E9. Row 2365 is bounded to "at least one reading external", not to an
+external subject: `mixedclass`, whose package reading is first-party and
+module reading external, is still reported as ambiguous and must stay in the
+row.
+
+Which tests hold row 2365, measured at `a3ef2d5` by mutating
+`internal/reach/who.go`'s `resolveSubject` in scratch copies and running
+`go test -count=1 ./...`. With two external readings resolving as the module
+instead of being reported as ambiguous, seven test functions fail:
+`TestWhoAmbiguousSubjectDemandsAKind` (`internal/collect/who_test.go:169`,
+whose comment at 163–165 names the row), `TestWhoResolvesByMembershipNotByShape`
+(`internal/reach/who_test.go:131`), `TestWhoAnswersThroughRun`
+(`cmd/depmag/main_test.go:191`, its "ambiguous subject" case),
+`TestSubcommandsRenderThroughRun` (`:456`), `TestImpactHintRunsAsPrinted`
+(`:800`, its `edgeremoval` and `reentry` subtests),
+`TestImpactRedirectsAReachableNonRoot` and `TestImpactNotARootSentenceIsAboutF0`
+(`internal/report/commands_test.go:185` and `:214`). The last four hold it
+indirectly: `impact`'s redirect adds `--module` exactly when `who` reports the
+bare name as ambiguous. With one external reading resolving as that reading
+instead, three fail: `TestWhoReadingsOfDifferentClasses`
+(`internal/collect/who_test.go:226`, `mixedclass`) and
+`TestWhoMixedClassNamesThroughRun`'s `mixedclass` and `mixedexternal` subtests
+(`cmd/depmag/printed_test.go:291` and `:252`).
+
+Until `acf85e8` no fixture had an external package reading beside a
+non-external module reading, the case the new bound exists for, and the branch
+that offers `--package` for it (`internal/report/who.go:187–188`) ran 0 times
+under `go test -coverpkg=./internal/report` at `65132ff`. `mixedexternal`
+constructs it: package `corp.example/e/tools` is in the vendored external
+module `corp.example/e`, and module `corp.example/e/tools` is a workspace
+member with no root package, so `local`. The `mixedexternal` subtest runs
+`who ./cmd/app corp.example/e/tools`, which exits 2 as ambiguous with one
+command, for `--package`, and runs that command, which exits 0 with nothing
+on stderr. At `a3ef2d5` the block `who.go:187.4,188.1` has count 1, and making
+the branch offer `--module` fails that subtest and nothing else.
+
+E6's rule 3 answers a name whose readings are all non-external. Measured with
+a binary built from `a3ef2d5`: `who ./cmd/v corp.example/auth` on `versioned`,
+`who ./cmd/app example.com/lb/tools` on `localboundary/app` and `who ./cmd/app
+example.com/ml/tools` on `mixedlocal` exit 0 with no disambiguation demanded;
+`who ./cmd/app example.com/app/lib` on `mixedclass` exits 2, "so the subject
+is ambiguous, and only one reading is third-party code."
+
+*Three further §11 rows, drafted with E10.* Not E-numbers: the specification
+edits E6–E10 make are the drafts above, and these are the matrix rows that
+change with them.
+
+````text
+| `local` `who` subject on a direct root's path | `R_X` membership | answered outside the third-party surface, exit 0; no owners, package count or removal condition |
+| `who` name whose package and module readings are both non-external and differ in class | subject resolution | answered outside the third-party surface, exit 0, without demanding a kind; each reading named with its class |
+| standard-library `who` subject, under `--tests=include` or `--tests=only` | subject class | answered outside the third-party surface, exit 0; named as belonging to no module |
+````
+
+Each row's fixture exists: `localdownstream` (`example.com/ld/tools`, which
+`corp.example/x`'s path reaches), `mixedlocal` (`example.com/ml/tools`, a
+first-party package reading and a `local` module reading) and `dupimport`
+(`testing`). None is new. Three things the rows say deliberately:
+
+- The first row says `local`, not "non-external". A standard-library package
+  on a root's path satisfies the broader wording and misses the case: what
+  makes this one sharp is a subject whose class leaves its ownership open
+  while a root's walk runs through it. §11 already names that shape at
+  `spec/depmag_spec.md:2421`, "local module downstream of a direct root", on
+  the same fixture and for a different purpose and invariant. Rows sharing a
+  fixture is ordinary: `spec/depmag_spec.md:2459` and `:2460` are both on
+  `sharedmodule`, and their tests name those rows —
+  `TestWhoPackageQueryIsExactPackageOwnership`
+  (`internal/collect/who_test.go:124–130`) and
+  `TestWhoAmbiguousSubjectDemandsAKind` (`:163–170`).
+  `spec/depmag_spec.md:2458` is on
+  `sharedmodule` too, but that mapping is inferred: its test,
+  `TestWhoSharedOwnerFixture` (`internal/collect/who_test.go:96–97`), cites
+  §11.4 rather than the row. `spec/depmag_spec.md:2457`, next to them, is on
+  `partialmodule` (`internal/collect/who_test.go:152`).
+- The third row names the flags, as §11's neighbouring rows do
+  (`spec/depmag_spec.md:2436`, `:2437`), because the case is not buildable
+  without them: measured at `e9d1906` in `dupimport`,
+  `who ./cmd/app testing` exits 2 — the runtime load does not reach
+  `testing` — while `who --tests=include ./cmd/app testing` and
+  `who --tests=only ./cmd/app testing` exit 0. A row a reader cannot build
+  from its own fixture column is not a row.
+- The rows say "outside the third-party surface" rather than "not third-party
+  code", for the reason E6's `local` bound gives above. For the
+  standard-library row that licenses less than the screen delivers: §5.1
+  (`spec/depmag_spec.md:1305`) does support the stronger claim there, and the
+  screen makes it.
+  The uniform phrase is kept so that one row does not appear to license, for
+  `local`, what only the standard-library case earns; the screen's own
+  wording is D19.
+
+*Where the rows go.* The ADR lists the required fixtures **and** §11 receives
+the rows; it is not a choice between them. The precedent is that pairing,
+not a fixture-for-row mapping, and the counts differ. Counting top-level
+bullets — `awk 'NR>=336 && NR<=362 && /^- /'
+docs/decisions/ADR-0001-ownership-configuration-discovery.md | wc -l` — the
+ADR lists 20 required fixtures, and §11 carries 14 rows for them at
+`spec/depmag_spec.md:2468–2481`. The arithmetic that reconciles the two:
+
+- two bullets have no row — ADR `:340`, a single module with no
+  configuration, and ADR `:360`, a configuration outside the repository, for
+  which `spec/depmag_spec.md:2481` is not it, being the verbatim row for the
+  different bullet at ADR `:358`;
+- four bullets collapse into one row: ADR `:345–348`, the four
+  discovered-`.depmag.json` error cases — unreadable, a directory, invalid
+  JSON, a malformed pattern — are `spec/depmag_spec.md:2477` together. (The
+  `--config` error bullet is ADR `:344` and has its own row,
+  `spec/depmag_spec.md:2476`.)
+- two more collapse into one: ADR `:341` and `:354`, both about `--config`
+  naming the discovered candidate, are `spec/depmag_spec.md:2473`, whose
+  outcome column merges them as "accepted; `sources` records both origins".
+
+So 20 − 2 = 18 bullets with a row, less 3 for the first collapse and 1 for
+the second: 14. Two earlier drafts of this paragraph gave other figures and
+a third left the arithmetic open by one; this states the counting rule and
+closes it. ADR-0003 is the same pairing and
+the closest analogue: it has a *Specification impact* section
+(`docs/decisions/ADR-0003-matched-packages.md:961`) and its own *Required
+fixtures* (`:1048`), and at acceptance `5b6d4b6` added 21 §11 rows, as that
+commit's own message says. ADR-0004 is not a counterexample; it says of its
+own fixtures "Specified, not built"
+(`docs/decisions/ADR-0004-frontier-stopping-traversal.md:760`) and gives the
+reason. So if O4 is promoted, the ADR lists these three and §11 still
+receives them; if it is applied directly, they land with E10. (An earlier
+draft said ADR-0001 lists five fixtures with rows for four, and that ADR-0003
+was proposed with no specification change; both were wrong, and the pairing
+is better supported without them.)
+
+*Why these three rows.* Each row has its own reason, and they are not
+instances of one test:
+
+- **Row 1, a `local` subject on a direct root's path.** The thinnest guard in
+  the batch, measured: one mutation of the shipped rule fails exactly one test
+  function, and the cases beside it are unguarded — N1 below is one, and the
+  screen shapes that pass are another. A row is what stops that from being
+  one test's private business. §11 already carries a different question on the
+  same fixture at `spec/depmag_spec.md:2421`, "local module downstream of a
+  direct root", about attribution completeness rather than about what `who`
+  answers for such a subject.
+- **Row 2, a name whose two readings are both non-external and differ in
+  class.** E10 narrows row 2365 to "at least one reading external" and puts
+  nothing back. This row restores the coverage this batch removes.
+- **Row 3, a standard-library subject.** §2.3 classes every *module*
+  (`spec/depmag_spec.md:203`) and a standard-library package belongs to none,
+  which E6's own text now says. It is the case the specification's
+  classification machinery does not reach, and that is why E6's wording before
+  this batch amended it — "names its class as §4.3 classified it" — was
+  undefined for it (recorded in E6's amendment above, at
+  `docs/implementation/DEFECTS.md:1000`).
+- **Not on a root's path: listed, and deliberately not a row.** The matrix is
+  silent about that case on purpose, on the measurements below; the listing
+  under *Listed, not repaired* is where it lives.
+
+*The test that informed the judgement, and its standing.* Earlier in this
+batch a test was adopted and recorded as though it decided the question: a
+case needs a row when everything that catches its wrong rule is about that
+case. It is **advisory**. It informed the reasons above; it decides nothing,
+it licenses no row, and it licenses deleting no row already in §11 — 2317's
+"no external deps | baseline", 2318, 2319 and 2362–2364 are plain behaviour
+rows and would not pass it. Three terms it used are kept, because the
+measurements below are stated in them: *its wrong rule* means every plausible
+wrong rule for the case, not one; *catches* means the run reports a failure
+attributable to the case, whether through a test assertion, a product
+invariant or an exit code; and *scoped* means a wrong rule stated as narrowly
+as the case.
+
+*What was measured.* "The rest of the suite" means the Go test suite at the
+tip, `go test -count=1 ./...`. The measurements were taken at `1188f29`,
+`b322cf4`, `83a29ab` and `e9d1906` as each was written; the test files
+changed at `32ccf8e`, `b322cf4` and since, so each names the commit it was
+taken at.
+
+- *On a root's path (row 1).* The wrong rule is "an owner is any root whose
+  walk reaches the subject". Scoped to the on-path case it fails exactly one
+  test function, `TestWhoAnswersANonExternalSubjectARootPathReaches`, in two
+  forms: the first returns the subject with those owners and is caught
+  through `model.OwnershipResult.Assert` and the test's exit-0 expectation;
+  the second writes them into `Attribution.Owners`, so the full ownership
+  screen renders at exit 0, and is caught by that test's heading, shape and
+  content assertions. Unscoped — every non-external subject given such
+  owners — the first form fails 11 test functions across four packages. The
+  one-function figure is the scoped one; stated unscoped it is false.
+- *Two non-external readings differing in class (row 2).* Two wrong rules:
+  applying §6.4 rule 3 literally, so the name is reported ambiguous, and
+  resolving it as the module. Each fails exactly
+  `TestWhoMixedClassNamesThroughRun` and `TestWhoReadingsOfDifferentClasses`,
+  and inside them only the `mixedlocal` assertions.
+- *Standard library (row 3).* Two wrong rules, each named by the layer it is
+  applied at, measured at `83a29ab`:
+  - *Refused at the reporter.* `internal/report`'s `Who` passes a
+    `SubjectNotExternal` error on to `whoSubjectError` when the subject's
+    class is empty, so a standard-library subject exits 2. Three test
+    functions fail: `TestWhoAnswersANonExternalSubjectEndToEnd`,
+    `TestWhoAnswersANonExternalSubjectUnderTestsOnlyAndAssertions` and
+    `TestWhoNonExternalAnswerHasNoNumberUnderTestsOnlyOrAssertions`.
+  - *Refused at the resolver.* `reach.Who`'s class check returns
+    `SubjectNotFound` for a subject with no module. Four fail: those three
+    and `TestWhoReportsANonExternalSubject`, through
+    `internal/reach/who_test.go:217`, which asserts the not-external reason
+    for `fmt`. Applied here rather than at the reporter, the same wrong rule
+    is caught once more; the layer has to be named for the figure to mean
+    anything.
+  - *Named by the class §4.3 gave it*, which is empty:
+    `internal/report`'s `notExternalWhat` takes its general branch for a
+    moduleless subject. Four fail: the reporter-refusal three plus
+    `TestWhoAnswersANonExternalSubjectWithoutANumber`.
+
+  Two reviewers measured what those catchers are, and their results are
+  recorded side by side rather than reconciled, because the row's reason
+  above does not depend on either:
+  - The fixture reviewer measures row 3's catchers as failing only through
+    assertions naming `testing` or `fmt` — the case's own subject.
+  - The semantic reviewer measures that every catcher of row 3 is also a
+    catcher of the off-path case, and that all of them are general
+    non-external tests whose tables happen to carry a `testing` or `fmt`
+    entry.
+
+  The outcome is the same under both: row 3 is a row, on the reason given
+  above, and the off-path case is listed. Nothing here needs the difference
+  settled.
+- *Not on a root's path.* Its wrong rule is to report such a subject
+  ownerless, §4.8 read literally. Two forms, both measured at `e9d1906` with
+  `go test -count=1 ./...`:
+  - *Scoped and faithful.* In `reach.Who`, a non-external subject that no
+    root's entry-edge walk reaches is not returned as a `SubjectError`; it
+    falls through with an empty owner set and `Complete` false, so the
+    ownerless screen renders. Nine test functions fail:
+    `TestWhoAmbiguousNonExternalNameIsAnsweredDirectly`,
+    `TestWhoAnswersANonExternalSubjectEndToEnd`,
+    `TestWhoAnswersANonExternalSubjectUnderTestsOnlyAndAssertions`,
+    `TestWhoAnswersANonExternalSubjectWithoutANumber`,
+    `TestWhoAnswersAnAmbiguousNonExternalNameDirectly`,
+    `TestWhoNonExternalAnswerHasNoNumberUnderTestsOnlyOrAssertions`,
+    `TestWhoReadingsOfDifferentClasses`, `TestWhoReportsANonExternalSubject`
+    and `TestWhoReportsAReachableSubjectThatIsNotExternal`.
+    `TestWhoAnswersANonExternalSubjectARootPathReaches` is not among them.
+  - *Unscoped and crude.* The class check is removed outright, so every
+    non-external subject falls through with `Complete` as computed and
+    `OwnershipResult.Assert` trips. Eleven functions fail: the nine above plus
+    `TestWhoAnswersANonExternalSubjectARootPathReaches` and
+    `TestNoCitationInCLIOutput`. Function membership and subject membership
+    both differ between the forms, not only the counts.
+  - *The subjects.* Of the eleven names the scoped form's output carries, nine
+    are what a failing assertion is about: `corp.example/auth`,
+    `corp.example/x`, `example.com/app/lib`, `example.com/lb/app`,
+    `example.com/lb/app/cmd/app`, `example.com/lb/tools`,
+    `example.com/tm/app`, `fmt` and `testing`. The other two are incidental
+    text in a failure message: `corp.example/auth/jwt` appears only inside a
+    dumped `OwnershipResult`, and `example.com/vend` only inside a dumped
+    configuration block. The unscoped form's set gains
+    `example.com/er/cmd/app` and `example.com/ld/tools` and loses
+    `corp.example/auth/jwt` and `example.com/vend`.
+
+*The counterexample the first row rests on, and the test.* On
+`localdownstream`, `corp.example/x` imports the `local` module
+`example.com/ld/tools`, so a root's path passes through the subject and no
+`R_X` can contain it. `TestWhoAnswersANonExternalSubjectARootPathReaches`
+(`cmd/depmag/main_test.go:603–687`) reads that path off `who corp.example/e`
+as a precondition, then checks each answer: that it says the subject is
+reachable from the target, names the class as "classified `local`", names its
+own kind and not the other's, and that it carries none of the shapes E6
+forbids. Two assertions carry that. The screen's **unindented** block
+headings must all come from the five a non-external answer prints, measured
+on thirteen screens — every class, both kinds, under `--tests=only` and with
+an applied configuration — so an unindented block E6 does not allow fails
+whatever it is called. And the text must contain no owner listing, owner
+name, zero in the owners' place or removal-condition sentence. The root may
+be named: an explanatory path through it is not a listing.
+
+The two files do not draw the same boundary, and the record should not imply
+they do. `internal/report`'s `checkNotThirdParty` has the heading membership,
+the digit check and a literal forbidden-substring list of eight
+(`internal/report/who_test.go:170–171`), among them "no direct-root owner",
+"sole owner", "shared by", "INCOMPLETE" and "none", which does catch the
+shipped screen's own "sole owner:" form. What it lacks is `cmd/depmag`'s
+pattern shapes: an owner named in a sentence, "owned by", a spelled or
+numeric zero, and any case-insensitivity. Measured at `1188f29` by running
+`./internal/report` alone under each: "It has zero owners.", "(0 owners)" in the title and "This
+subject is owned by corp.example/x." pass there while failing in
+`cmd/depmag`. The union of the two suites is what covers the shapes below.
+
+Measured by mutating the answer and running the test, at `b997118` with the
+test changes `32ccf8e` then carried: an "Owners: none" block, "It has zero
+owners.", "(0 owners)" in the title, a "Reachable packages / 0" block, a
+removal-condition sentence, a root listed under a heading that avoids the
+word owner ("Kept reachable by"), a count block spelled "Reachable packages /
+none", "corp.example/x is its sole owner." and "Its sole owner is
+corp.example/x." each fail it — nine shapes, each measured. Three forms
+pass, and each is a stated limit rather than an oversight:
+
+- "No direct root owns it, although corp.example/x keeps it reachable." is
+  the explanatory path the boundary deliberately allows.
+- "This subject has no owner." stays open for the reason O7 gives: an
+  assertion that caught it would fire on the shipped screen's own sentence
+  under either reading of §4.8, so closing it would mean rewording the screen
+  or pinning a reading.
+- An **indented** listing passes both files: measured at `1188f29`, a block
+  printed as "  Kept reachable by" over "    corp.example/x" leaves the whole
+  suite green, and so does prose that names the root and spells its count as
+  a word. The boundary is unindented-block membership plus the text patterns,
+  not indentation-blind.
+
+The answer's affirmative marker is checked elsewhere, and this test does not
+repeat it: measured the same way, turning "Yes," into "No," at
+`internal/report/who.go:253` fails `TestWhoAnswersANonExternalSubjectEndToEnd`,
+`TestWhoAnswersANonExternalSubjectUnderTestsOnlyAndAssertions`,
+`TestWhoMixedClassNamesThroughRun` (its `mixedlocal` subtest) and, in
+`internal/report`, `TestWhoAnswersANonExternalSubjectWithoutANumber` and
+`TestWhoNonExternalAnswerHasNoNumberUnderTestsOnlyOrAssertions` — five test
+functions, none of them this one.
+
+*E6 through E10 are applied together.* Applying E6 without the other four puts
+contradictions into the specification: §6.4 line 1568 would still say every
+`who` result states a removal condition (E7), principle 16 would say `who`
+always states it (E8), §4.8 would say the condition is qualified for any
+subject with a path that is not root-owned (E9), and §11 would still demand
+disambiguation for every ambiguous name (E10), while E6's answer for a
+non-external subject reports no condition and resolves an all-non-external
+name directly. Two of them escape a phrase search: principle 16's phrase is
+split across 2828–2829, and 1568 says "states that" without the words
+"removal condition". The other two do not: `grep -in 'removal condition'
+spec/depmag_spec.md` finds 1256 (with 1566, 2328 and others), and `grep -in
+ambigu` finds 2365. Measured with a binary built from `a3ef2d5`, each exiting
+0: `who --tests=only --package ./... corp.example/tdep` on `testmodes` prints one
+"Removal condition" block, and so does `who --package ./... corp.example/e`
+on `onlyownerless/app`, an external subject with an empty owner set ("No
+direct root's path reaches this subject, so eliminating root paths cannot
+remove it."); `who --tests=only ./... example.com/tm/app` on `testmodes`
+(first-party), `who --module ./cmd/app example.com/lb/tools` on
+`localboundary/app` (`local`) and `who --tests=include ./cmd/app testing` on
+`dupimport` (standard library) print none.
+
+Cross-references: §6.1 needs no edit, since exit 0 is "analysis completed" and
+rules 3 and 4 keep exit 2. §8.2 needs none for E6, and the reason is not that
+E6 describes the machine-readable result: with its machine-readable sentence
+deleted, E6 describes no machine-readable form at all. The no-number
+guarantee still reaches one. E6's sentence *"It reports no owners, no package
+count and no removal condition, and no zero or empty list in their place"* is
+not specific to the screen, and §8.3 requires that "JSON exposes the same
+semantic objects the text reporter consumes" (`spec/depmag_spec.md:2049`).
+So a JSON form of the answer, whatever step 16 decides, carries no owner,
+count or removal-condition field, zero or empty. The form is undecided (O4);
+the constraint is not. §8.2 does carry one `SubjectPackagesReached` per owner,
+and under E4 its reported value is projected under `--tests=only`; its
+emission at step 16 has to carry that projected value. §5.1's "ownership
+rankings" already exclude the standard library. Not drafted: §14.5's
+per-target aggregate, which the owner has left undecided.
+
+*Swept by reading.* The first sweep for text contradicting E6 read §6.1,
+§8.2, §5.1 and §14.5, and missed principle 16, 1568, 1255 and both §11 rows.
+Only principle 16 and 1568 escape a phrase search (above). 1255 and the §11
+rows at 2328 and 2365 do not, so the §11 miss is not explained by what
+searching can find: a search for "removal condition" or "ambigu" would have
+found them. Principle 16 is the case that only reading finds. The final sweep
+read, and found no contradiction beyond E7–E10, in:
+§4.8 lines 1253–1256 (the heading and the sentence E9 bounds); §4.4 lines
+772–774, whose heading, *"The `local` bucket is always visible"*, is a low
+ambiguity against E6's answer, which omits the bucket, resolved by 774's
+"rendered on the same screen as the counts it is excluded from", since the
+answer has no counts; §4.6 lines 972–985 (the per-rule exclusion rows, which
+the answer does not print); §8 lines 1881–1908 (*"Empty is stated, not
+implied"*, which governs six classification lists and no `who` field); and
+§6.3 line 1485, where the sweep found D18, a defect in `impact` and not a
+contradiction with E6. §11's rows at 2331 and 2356 ("exclusion counted and
+displayed", "exclusion count displayed") were read too: a low ambiguity
+against E6's answer, which does not print the assertion figures, and no
+contradiction, since both rows are about the surface the assertion changes,
+not about `who`'s answer for a non-external subject.
+
+*Governance.* Whether E8, a rewrite of a §16 principle, may be applied from a
+pending decision and this draft, or needs O4 promoted to an ADR first, is a
+decision the owner takes at application time. It is recorded in O4, which also
+decides where any future §11 rows for this behaviour go.
+
+**Listed, not repaired**, on the owner's final ruling for the batch. None of
+these blocks D6's closure, O4's, or §13.1 steps 15–17.
+
+- *README.* `README.md:34–36` and `:117–118` say unconditionally that `who`
+  says what would have to stop for a subject to disappear, and `:9–10` says
+  `--tests=only` does not yet project, which is stale since step 14. The
+  README is not in conflict with the specification: it is documentation,
+  outside `GOVERNANCE.md`'s authority order (lines 9–16), and `README.md:14`
+  says the specification is normative, so it can be out of date without
+  contradicting it. `README.md:39–44` already documents the O4 behaviour the
+  specification does not yet carry (`8d5506a`), and `:42–44`'s "names its
+  class" has the same standard-library problem E6 had. Its own entry, not this
+  batch.
+- *§4.8's domain of `owners(p)` (line 1207) and its definition of ownerless
+  (line 1212).* Moved to O7 in `docs/decisions/PENDING-DECISIONS.md`, which
+  records both readings, why E6 and E7 are worded to survive either, and the
+  shipped screen's text. Not decided here.
+- *The vendored workspace fixtures' `vendor/modules.txt`.* Measured at
+  `6e4dcf1`: `GOFLAGS= GOPROXY=off go list -m all` fails with "can't compute
+  'all' using the vendor directory" in `localboundary/app`,
+  `localdownstream/app` and `mixedexternal/app` alike, since a `vendor/`
+  selects vendor mode. Whether the checked-in files are what `go work vendor`
+  writes is not measurable here: in a scratch copy `go work vendor` stops at
+  "module lookup disabled by GOPROXY=off". A reviewer reports they are not,
+  and that is recorded as unverified. The pattern predates this batch;
+  `mixedexternal`'s file lists one external module and no workspace member,
+  where `localboundary`'s also lists its workspace member. Its own item.
+- *Row 2365 and the drafted `R_X`-membership row share an edge case.* A name
+  with one external reading and a non-external reading that lies on a root's
+  path could fall under both. E6's rule 3 settles it (ambiguity is reported)
+  and no fixture has such a name. Row 2365 also does not say that only the
+  external reading's form is offered.
+- *A non-external `who` subject that no direct root's path reaches.* It is
+  answered exactly as one a root's path does reach, and §11 carries no row
+  for it. The matrix is silent about that case deliberately, on the
+  measurements under *What was measured* above: the wrong rule for it is
+  caught by assertions about nine other subjects across four packages, none
+  of them dedicated to it. Recorded so the silence is not read later as an
+  oversight; it is not a defect and nothing here asks for a row.
+- *N1: the E6 shape assertions never reach the both-readings screen.*
+  `internal/report/who.go:246–247` renders the subject line for a name whose
+  package and module readings are both non-external, and no test drives that
+  screen through those assertions: `whoNonExternalHeadings` runs only on
+  `localdownstream`'s two single-reading screens, `checkNotThirdParty` is
+  never called with a both-readings subject, and
+  `cmd/depmag/printed_test.go:319–342`, which does render it, checks the
+  class sentence, the `local` note, that no command is printed, and digits.
+  Measured at `1188f29`: an unindented "Kept reachable by / corp.example/x"
+  block guarded by `if e.BothReadings` leaves `go test -count=1 ./...` green.
+  That is precisely the case row 2 is about. One call into
+  `checkNotThirdParty` from a both-readings subject would close it; whether
+  to is the owner's call, not this round's.
+- *The removal-condition strings in `cmd/depmag/main_test.go` are copies.*
+  `internal/report`'s `condQualified`, `condNoOwner`, `condShared` and
+  `condSole` (`internal/report/who_test.go:30–33`) are constants in that
+  package's test file, so `cmd/depmag`, which is `package main`, cannot import
+  them; tying the two would mean moving the strings into product code. They
+  are duplicated instead, and a reworded removal condition would silently stop
+  being checked there. Listed, with the reason. The five-heading set added at
+  `32ccf8e` is duplicated the same way — `cmd/depmag/main_test.go:759–760` and
+  `internal/report/who_test.go:198–199` — but fails loudly rather than
+  silently: a renamed heading fails both copies at once, which is how D19's
+  heading half was measured.
+- *Untested nearby cases, for information:* a first-party package outside `F0`
+  on a root's path (`reentry`'s `example.com/re/f`) as a `who` subject, a
+  `local` package reading beside an external module reading, and a
+  standard-library package on a direct root's path as a `who` subject.
+- *D17's citations into `cmd/depmag/main_test.go`*
+  (`cmd/depmag/main_test.go:40`, `:229–237`, `:235` and `:262–264`) do not
+  resolve to what D17 describes, and none of that is this batch's doing. All
+  four already failed to resolve at the branch base `be59f7d`: `:40` is "an
+  unknown test policy fails" rather than the two-target row D17 means, the
+  message it quotes, "takes exactly 2 argument", is at `:214`, `:235` is an
+  unrelated `strings.Contains` line, `:262–264` is a comment, and the phrase
+  D17 quotes as `who`'s grammar, "TARGET argument", does not occur in the
+  file anywhere on this branch. They resolved at `d0260d3`, an ancestor of
+  `main`. Lines 1–300 of that file are byte-identical at `6e4dcf1` and at the
+  tip, so this batch moved none of them. An earlier draft said `:40` broke
+  before the batch and the rest with it; both halves of that split were
+  wrong. Not this candidate's text, and not repaired here.
+- *D18*, filed separately: `impact` gives no `who` redirect for a reachable
+  non-external module, against §6.3 lines 1485–1492.
+- *Exit 2 for a name with exactly one external reading.* The behaviour is
+  defined, in O4 (`docs/decisions/PENDING-DECISIONS.md:164–170`, the clause
+  itself at 168–169), and is not restated here. What is open is narrower:
+  whether exit 2 fits a well-formed question, since §6.1 defines 2 as
+  "analysis or configuration error" (`spec/depmag_spec.md:1375`), the argument
+  that reversed O4. It arrived in `795ec79` and `mixedclass` tests it, so it
+  is a design question, not a missing test. It may deserve its own pending
+  decision; none is opened here. The drafts do not leave it open at no cost:
+  E6's rule-3 paragraph and E10's row 2365 both write today's behaviour, one
+  external reading reported as ambiguous with exit 2, into the specification.
+  The specification has to state a behaviour, and answering the question the
+  other way later means changing both drafts.
+- *Four test holes in the no-number guard*, from review of `f8efc56`, each
+  confirmed by reading and by breaking it in a scratch copy of `a3ef2d5`,
+  where the full `go test -count=1 ./...` stayed green under each of the four
+  breaks below. Line numbers are at the tip. Every citation beneath was
+  already stale at `1188f29`, and the shifts are spread over the batch rather
+  than caused by one commit: the digit-check line moved in
+  `internal/report/who_test.go` from 200 to 222 at `32ccf8e`, to 225 at
+  `b322cf4` and to 226 since, and in `cmd/depmag/main_test.go` from 782 to
+  786 at `32ccf8e` and to 787 since:
+  1. stderr is asserted empty after a `who` answer in four places only:
+     `cmd/depmag/main_test.go:206–208` (the external `corp.example/y` on
+     `sharedmodule`, default context), `:567–569` (non-external subjects, in
+     the default context and, for `testing` on `dupimport`, under
+     `--tests=include`) and `:630–632` (`example.com/ld/tools`, default
+     context), and in `cmd/depmag/printed_test.go:284–286`, after the command
+     `mixedexternal`'s answer prints. Elsewhere `errb` is read only to print it
+     on failure: `main_test.go:693–732`, under `--tests=only` and with a
+     configuration, and `printed_test.go:319–342` (`mixedlocal`) and
+     `:359–389` (`versioned`, `localboundary`), both in the default
+     context. So stderr is unchecked for those names in the default context
+     too, and for every subject under `--tests=only` or with a configuration.
+     Broken by writing "depmag: 0 owners" to stderr whenever `--tests=only`
+     or a configuration is in effect, for every subject.
+  2. the check looks for digits only (`main_test.go:787`,
+     `internal/report/who_test.go:226`), so a number in words passes. Broken
+     by appending "It has zero owners." to the answer. Since `6e4dcf1` the
+     item-7 test catches that particular string, through the shapes E6
+     forbids; the digit check itself is unchanged.
+  3. the check starts at `"\nSubject\n"` (`main_test.go:777`,
+     `who_test.go:216`), so the title and the lines above it are unchecked.
+     Broken by printing "(0 owners)" in the title, which the item-7 test now
+     catches and the other answers' tests still do not.
+  4. any line whose first field is `digest:` is skipped whole
+     (`main_test.go:784`, `who_test.go:223`). Broken by appending "(0 owners)"
+     to the digest line.
+- *Stale comments.* `internal/report/who.go:22–23` ("the removal condition, on
+  EVERY result"); `internal/report/who_test.go:26–28` (exactly one removal
+  condition "on every `who` screen") and `:326–329` (`whoSubjects` as "every
+  subject `who` can answer", external only); `internal/collect/who_test.go:221`
+  ("Refused, naming both"), `:163–165` (§11's row and §6.4 rule 3 quoted
+  unbounded), `:344–346` (§4.8's 1255–1256 quoted unbounded) and `:358` (§11's
+  row 2328 named unbounded); `internal/report/who.go:235–236` ("names its
+  class as §4.3 classified it", with the standard-library problem E6 had).
+  `docs/implementation/MILESTONE-0009.md:749–751` says `--all-paths`,
+  `--packages`, `--module` and `--package` are read by nothing; the last two
+  now resolve the subject's kind, and the first two are refused by name.
+
+**Status: closed.** Every finding this entry tracks is fixed with a test named
+here, does not survive, or is listed above as not repaired and not blocking.
+What kept it open was that R1 with ownership by path, the owner's choice to
+project root survival, the projection of `who`'s counts, and the rulings on
+the stdlib count, the local bucket and the exclusion figures decided behaviour
+while sitting below the specification. D6 closed when the owner applied the
+specification text E1–E5 above. E6–E10 were drafted here and closed O4
+(`docs/decisions/PENDING-DECISIONS.md`), all five applied together with the
+three §11 rows. Review of `1796274` found E4's test-only sentence unqualified
+against E6, now bounded to external subjects, and three unguarded mutations
+of the non-external `who` answer, each caught since `7470979` and re-run at
+`a3ef2d5`: printing the assertion figures fails
+`TestWhoNonExternalAnswerHasNoNumberUnderTestsOnlyOrAssertions`,
+`TestWhoAnswersANonExternalSubjectUnderTestsOnlyAndAssertions` and
+`TestWhoAnswersAnAmbiguousNonExternalNameDirectly`; a projected count block
+fails the first two; a count on the both-readings subject line fails
+`TestWhoMixedClassNamesThroughRun/mixedlocal`. Two residuals are recorded
+rather than repaired: the third repair round's independent review is not
+recorded here, and internal error branches remain untested.
 
 ### D7 — §3.4's "exactly once" lemma is false, and `R_X`'s behaviour on re-entry is undecided
 
