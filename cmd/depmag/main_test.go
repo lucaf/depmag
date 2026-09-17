@@ -753,8 +753,9 @@ var (
 	// thirteen screens - every class, both kinds, under --tests=only and with
 	// an applied configuration. An UNINDENTED block outside this set fails
 	// here whatever it is called, which is how a listing under a heading that
-	// avoids the word "owner" is caught. An indented one is not a heading and
-	// is not caught: see DEFECTS.md D6, the boundary's price.
+	// avoids the word "owner" is caught. An indented one is not a heading, so
+	// this check does not see it; the patterns below still read it, since they
+	// run on the flattened text. DEFECTS.md D6 records what passes both.
 	whoNonExternalHeadings = []string{"Target", "Build context", "Subject",
 		"Reachable, and not third-party code", "Not a question about this subject"}
 	whoListingInPlace = regexp.MustCompile(`(?i)\b((sole\s+)?owners?|removal\s+condition|reachable\s+packages)\s*[:=]|` +

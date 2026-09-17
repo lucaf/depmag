@@ -176,10 +176,11 @@ func checkNotThirdParty(t *testing.T, subject, out, first string) {
 	// Heading membership rather than a list of forbidden names: an UNINDENTED
 	// block outside the set fails here whatever it is called, which is how a
 	// listing under a heading that avoids the word "owner" is caught. An
-	// indented one is not a heading and is not caught, and this file has no
-	// equivalent of cmd/depmag's owner-shape patterns: see DEFECTS.md D6. The
-	// set is measured, at `b997118`, on every non-external screen this suite
-	// renders.
+	// indented one is not a heading, so this check does not see it; what the
+	// substring list above catches of it is exact-case and short of
+	// cmd/depmag's owner-shape patterns. DEFECTS.md D6 records the difference
+	// and what passes both. The set is measured, at `b997118`, on every
+	// non-external screen this suite renders.
 	for _, h := range screenHeadings(out) {
 		if !slices.Contains(nonExternalHeadings, h) {
 			t.Errorf("%s: heading %q is not one this answer may print, %q:\n%s",
