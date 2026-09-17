@@ -2,12 +2,11 @@
 
 **Review input only — NOT normative.** `spec/depmag_spec.md` is the normative
 specification. An item listed here is not implementable until it has been
-resolved and written into the spec, except O4, which the owner has decided and
-whose specification text is drafted and not yet applied.
+resolved and written into the spec.
 
-**Status:** P1–P8, O1, O3 and ADR-0003 are resolved and normative. O4 is
-decided by the owner, reversing its first ruling, and not yet written into the
-specification. Four items remain open: O2, corpus repository selection, now
+**Status:** P1–P8, O1, O3, O4 and ADR-0003 are resolved and normative. O4's
+specification text — E6–E10 with the three §11 rows — is applied. Four items
+remain open: O2, corpus repository selection, now
 **partially resolved** — the five pilot repositories are pre-registered, the
 twenty confirmatory repositories are not chosen — and three product questions,
 O5, reverse imports within first-party code, O6, graph-format output, and O7,
@@ -32,8 +31,8 @@ how, not merely that it vanished.
 ## Resolved
 
 The following were raised by earlier spec reviews and are now settled in the
-normative specification, except O4, decided by the owner and not yet in it.
-They are recorded here so they are not re-opened.
+normative specification, O4 included. They are recorded here so they are not
+re-opened.
 
 | ID | Concern | Resolution | Spec |
 |---|---|---|---|
@@ -121,7 +120,7 @@ resolves an all-non-external name directly, and without the other four,
 otherwise. D6 records the drafts, the reasons and the
 measured output. The three §11 rows D6 drafts beside E10 are part of the
 change too: §11 states that fixture semantics are part of the specification
-(`spec/depmag_spec.md:2313`), and `GOVERNANCE.md:83` has the specification and
+(`spec/depmag_spec.md:2408`), and `GOVERNANCE.md:83` has the specification and
 the fixtures move as one coherent semantic change. D6 gives the test each row
 met and the measurements behind it. A test adopted earlier in the batch — a
 case needs a row when everything that catches its wrong rule is about that
@@ -184,15 +183,15 @@ both readings external is ambiguous in §6.4's ordinary form.
 no longer drafts a form. A first draft had the result carry "the subject, its
 kind and its class"; the owner deleted it, because no such field can be
 defined as written. A standard-library package has no class, since §8 allows
-exactly three values (`spec/depmag_spec.md:1671`); a name read both as a
+exactly three values (`spec/depmag_spec.md:1719`); a name read both as a
 package and as a module always has two kinds, and two classes when its
 readings differ in class; and for a module the class would duplicate
-`Module.Ownership` (`:1682`), against §8.1's "One source of truth per fact"
-(`:1940`) and principle 24 (`:2839`). The no-number constraint does not lapse
+`Module.Ownership` (`:1730`), against §8.1's "One source of truth per fact"
+(`:1988`) and principle 24 (`:2938`). The no-number constraint does not lapse
 with the form: E6 says the answer reports no owners, no package count and no
 removal condition, and no zero or empty list in their place, and §8.3
 requires JSON to expose the same semantic objects the text reporter consumes
-(`:2001`). Whatever form step 16 chooses carries no
+(`:2049`). Whatever form step 16 chooses carries no
 such field.
 
 *Implemented at `8d5506a`.* Measured with a binary built from `a3ef2d5`, each

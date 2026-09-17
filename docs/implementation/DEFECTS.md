@@ -227,13 +227,15 @@ from drifting apart.
 
 ### D6 — `--tests=include` and `only` report unaggregated variant counts, and `only` does not project
 
-**Open, and repaired.** Marked fixed at `997938a` and reopened after review of
+**Fixed.** Marked fixed at `997938a` and reopened after review of
 `21d85a0`. Repaired at `452c82a`, `78e82a2`, `9555bc1`, `d3dfadc` and, on the
 owner's fourth-round rulings, `e0ab41c`. Every finding this entry tracks is
-fixed or recorded below as not surviving. It stays open for one reason, stated
-in *Status* at the end: the behaviour rests on rulings that sit below the
-specification. Their specification text is drafted below, under *Proposed
-specification text*, and is not yet applied.
+fixed or recorded below as not surviving. What kept it open was that the
+behaviour rested on rulings sitting below the specification; the text drafted
+below, under *Proposed specification text*, has been applied by the owner,
+which is what closed this entry. Two structural repairs are outstanding: this
+entry still sits under *Open* rather than *Fixed*, and the blocks below are
+still written as proposals against pre-application line numbers.
 
 Introduced by the ADR-0003 implementation and filed rather than fixed, because
 the repair is the next milestone's work and scoping it out on an unfiled
@@ -738,14 +740,18 @@ behaviour already shipped, each confirmed in the code. Item 6 is also O4's
    O4's refusal, fixed at `8d5506a`. See O4 for the decision and the evidence.
 
 **Proposed specification text.** Each block quotes the current text exactly,
-then the proposed replacement. Line references are to `spec/depmag_spec.md` at
-`8d5506a`, unchanged since `44c1cb5`, each re-read before quoting. The
-sections the proposed text cites were re-read at `7470979`: §10.1's set
+then the proposed replacement. Two numbering systems meet in this section, and
+which is which is stated rather than left to the reader. The
+`Current (lines …)` markers, and every line number in this paragraph, are
+**pre-application**: the specification at `8d5506a`, unchanged since
+`44c1cb5`, each re-read before quoting. They are kept so that each block still
+says what it replaced and where it stood. Every other specification citation
+in this entry points at the specification **as applied**. The sections the
+proposed text cites were re-read at `7470979`, pre-application: §10.1's set
 definitions at lines 2203–2205, §2.3's classes at 203–211, §4.4 at 772–774,
 §5.1 at 1294–1296, and §4.6's `excluded_by_rule` at 951–955 with its third
-clause at 966–968. The owner's
-§10.3 citation, 2286–2299, is right: the heading is line 2286 and the
-paragraph E1 replaces ends at 2299.
+clause at 966–968. The owner's §10.3 citation, 2286–2299, is right: the
+heading is line 2286 and the paragraph E1 replaces ends at 2299.
 
 *E1. §10.3 — a path's status under aggregation (item 1)*
 
@@ -988,13 +994,13 @@ that reading's `--package` or `--module` form is offered. When both are
 - The sentence *"The machine-readable result carries the subject, its kind and
   its class, and none of §8.2's other fields"* is deleted, not narrowed. A
   standard-library package has no class: §8 allows exactly three values,
-  `"first-party" | "external" | "local"` (`spec/depmag_spec.md:1671`), and
+  `"first-party" | "external" | "local"` (`spec/depmag_spec.md:1719`), and
   `reach.SubjectError.Class` is left empty for it
   (`internal/reach/who.go:70–72`). A name whose package and module readings
   differ in class has two classes, and "its kind" has the same problem. For a
   module the field would duplicate `Module.Ownership`
-  (`spec/depmag_spec.md:1682`), against §8.1's "One source of truth per fact"
-  (`:1940`) and principle 24 (`:2839`). The machine-readable form is left
+  (`spec/depmag_spec.md:1730`), against §8.1's "One source of truth per fact"
+  (`:1988`) and principle 24 (`:2938`). The machine-readable form is left
   undecided, to step 16 (O4); the no-number constraint is not (see
   *Cross-references*).
 - *"names its class as §4.3 classified it"* was undefined for the standard
@@ -1029,25 +1035,25 @@ that reading's `--package` or `--module` form is offered. When both are
   the third-party code surface of a selected build target"
   (`spec/depmag_spec.md:9`); a first-party or `local` module does not
   contribute to that surface (`:211`); and a standard-library package is
-  excluded from every metric over it (`:1296`). So the count is a figure of a
+  excluded from every metric over it (`:1305`). So the count is a figure of a
   surface this subject is outside, and E6 has it absent rather than zero —
   which is how E6 states the other three. The question the user asked is
   still answered; the count is not part of that answer.
   - §5.1 is load-bearing, not decoration: §2.3 classes every **module**
     (`:203`), and a standard-library package belongs to none, as E6's own
-    text says. Without `:1296` the ground would have a hole exactly where O4
+    text says. Without `:1305` the ground would have a hole exactly where O4
     has a case, `dupimport`'s `testing`.
   - §1's own gloss of `who`, "an indirect module or package" (`:15–16`), is
     not cited: it carries no class, so it would reopen the argument the next
     point closes.
   - An earlier draft derived the count from the per-owner counts, and that is
     withdrawn: §6.4's sole-owned screen prints the count with no per-owner
-    figure (`:1546–1564`), §8.2 declares `DistinctPackages` without reference
-    to owners (`:1983`), and the code counts the subject's reachable packages
+    figure (`:1594–1612`), §8.2 declares `DistinctPackages` without reference
+    to owners (`:2031`), and the code counts the subject's reachable packages
     of any class.
   - That §6.4 labels the figure "Reachable packages", with no third-party
     qualifier, proves nothing either way: §6.3 labels `impact`'s figure
-    "Reachable packages" too (`spec/depmag_spec.md:1439`), and that one is
+    "Reachable packages" too (`spec/depmag_spec.md:1448`), and that one is
     `R_X`, external by §3.4's definition (`:420`) — which
     `internal/report/impact.go:128–133` states where it prints the label.
   - A second rebuttal, that §4.4 has the specification print a count of
@@ -1063,7 +1069,7 @@ that reading's `--package` or `--module` form is offered. When both are
     (`spec/depmag_spec.md:622`), and §4.2 says of the same case "This is a
     fork of external code living inside the repository" (`:613`); §2.3 calls
     the class "ownership not established" (`:208`), and §11 carries a row for
-    a local replace to a vendored fork (`:2350`). An earlier draft of this
+    a local replace to a vendored fork (`:2445`). An earlier draft of this
     bullet dismissed §4.3 as bearing nothing on the point; that check was run
     on lines inside §4.3.1 (`:700–730`), not on §4.3, which spans `:615–679`,
     and it was wrong. The shipped screen overclaims here, which is D19.
@@ -1108,7 +1114,7 @@ an `R_X` can contain. `R_X` is the external packages reached from
 `X`'s entry edges (`spec/depmag_spec.md:420–421`), a restriction §3.4 states
 and justifies (`:427–433`); `owners(p) = { X : p ∈ R_X }` is read off it
 (`:1207`); `ownership_complete` quantifies over reachable external packages
-(`:1209`); and `who` shows one path per owner (`:1574`). An ownerless external
+(`:1209`); and `who` shows one path per owner (`:1622`). An ownerless external
 subject is one an `R_X` could contain and none does. A first-party, `local` or
 standard-library subject is one no `R_X` can contain, so there are no roots
 over which to state a condition. That distinction is on what an `R_X` can
@@ -1175,7 +1181,7 @@ incomplete attribution"*, names `who` and no class. The Rules at 1274 do not
 either: 1274 never mentions `who`, and it defines the target-wide figure
 (`ownership_complete` is false iff some reachable external package is
 ownerless), while `who` judges completeness per subject (§8.2,
-`spec/depmag_spec.md:1988`, "no unowned path reaches the subject"). The two
+`spec/depmag_spec.md:2036`, "no unowned path reaches the subject"). The two
 differ on a real graph, measured with a binary built from `a3ef2d5` on
 `whoincomplete/app`: `surface ./...`
 prints "Ownership attribution / complete", and `who ./... corp.example/y`
@@ -1188,7 +1194,7 @@ since 1255–1256 is the subsection's only statement of whom it covers.
 
 *E10. §11 — two fixture rows (applied with E6, E7, E8 and E9)*
 
-Fixture semantics are part of the specification (`spec/depmag_spec.md:2313`),
+Fixture semantics are part of the specification (`spec/depmag_spec.md:2408`),
 so a row that contradicts E6 puts the matrix and §6.4 out of step.
 
 Current (line 2328):
@@ -1279,20 +1285,20 @@ first-party package reading and a `local` module reading) and `dupimport`
   on a root's path satisfies the broader wording and misses the case: what
   makes this one sharp is a subject whose class leaves its ownership open
   while a root's walk runs through it. §11 already names that shape at
-  `spec/depmag_spec.md:2326`, "local module downstream of a direct root", on
+  `spec/depmag_spec.md:2421`, "local module downstream of a direct root", on
   the same fixture and for a different purpose and invariant. Rows sharing a
-  fixture is ordinary: `spec/depmag_spec.md:2364` and `:2365` are both on
+  fixture is ordinary: `spec/depmag_spec.md:2459` and `:2460` are both on
   `sharedmodule`, and their tests name those rows —
   `TestWhoPackageQueryIsExactPackageOwnership`
   (`internal/collect/who_test.go:124–130`) and
   `TestWhoAmbiguousSubjectDemandsAKind` (`:163–170`).
-  `spec/depmag_spec.md:2363` is on
+  `spec/depmag_spec.md:2458` is on
   `sharedmodule` too, but that mapping is inferred: its test,
   `TestWhoSharedOwnerFixture` (`internal/collect/who_test.go:96–97`), cites
-  §11.4 rather than the row. `spec/depmag_spec.md:2362`, next to them, is on
+  §11.4 rather than the row. `spec/depmag_spec.md:2457`, next to them, is on
   `partialmodule` (`internal/collect/who_test.go:152`).
 - The third row names the flags, as §11's neighbouring rows do
-  (`spec/depmag_spec.md:2341`, `:2342`), because the case is not buildable
+  (`spec/depmag_spec.md:2436`, `:2437`), because the case is not buildable
   without them: measured at `e9d1906` in `dupimport`,
   `who ./cmd/app testing` exits 2 — the runtime load does not reach
   `testing` — while `who --tests=include ./cmd/app testing` and
@@ -1301,7 +1307,7 @@ first-party package reading and a `local` module reading) and `dupimport`
 - The rows say "outside the third-party surface" rather than "not third-party
   code", for the reason E6's `local` bound gives above. For the
   standard-library row that licenses less than the screen delivers: §5.1
-  (`spec/depmag_spec.md:1296`) does support the stronger claim there, and the
+  (`spec/depmag_spec.md:1305`) does support the stronger claim there, and the
   screen makes it.
   The uniform phrase is kept so that one row does not appear to license, for
   `local`, what only the standard-library case earns; the screen's own
@@ -1313,19 +1319,19 @@ not a fixture-for-row mapping, and the counts differ. Counting top-level
 bullets — `awk 'NR>=336 && NR<=362 && /^- /'
 docs/decisions/ADR-0001-ownership-configuration-discovery.md | wc -l` — the
 ADR lists 20 required fixtures, and §11 carries 14 rows for them at
-`spec/depmag_spec.md:2370–2383`. The arithmetic that reconciles the two:
+`spec/depmag_spec.md:2468–2481`. The arithmetic that reconciles the two:
 
 - two bullets have no row — ADR `:340`, a single module with no
   configuration, and ADR `:360`, a configuration outside the repository, for
-  which `spec/depmag_spec.md:2383` is not it, being the verbatim row for the
+  which `spec/depmag_spec.md:2481` is not it, being the verbatim row for the
   different bullet at ADR `:358`;
 - four bullets collapse into one row: ADR `:345–348`, the four
   discovered-`.depmag.json` error cases — unreadable, a directory, invalid
-  JSON, a malformed pattern — are `spec/depmag_spec.md:2379` together. (The
+  JSON, a malformed pattern — are `spec/depmag_spec.md:2477` together. (The
   `--config` error bullet is ADR `:344` and has its own row,
-  `spec/depmag_spec.md:2378`.)
+  `spec/depmag_spec.md:2476`.)
 - two more collapse into one: ADR `:341` and `:354`, both about `--config`
-  naming the discovered candidate, are `spec/depmag_spec.md:2375`, whose
+  naming the discovered candidate, are `spec/depmag_spec.md:2473`, whose
   outcome column merges them as "accepted; `sources` records both origins".
 
 So 20 − 2 = 18 bullets with a row, less 3 for the first collapse and 1 for
@@ -1352,7 +1358,7 @@ instances of one test:
   function, and the cases beside it are unguarded — N1 below is one, and the
   screen shapes that pass are another. A row is what stops that from being
   one test's private business. §11 already carries a different question on the
-  same fixture at `spec/depmag_spec.md:2326`, "local module downstream of a
+  same fixture at `spec/depmag_spec.md:2421`, "local module downstream of a
   direct root", about attribution completeness rather than about what `who`
   answers for such a subject.
 - **Row 2, a name whose two readings are both non-external and differ in
@@ -1555,7 +1561,7 @@ deleted, E6 describes no machine-readable form at all. The no-number
 guarantee still reaches one. E6's sentence *"It reports no owners, no package
 count and no removal condition, and no zero or empty list in their place"* is
 not specific to the screen, and §8.3 requires that "JSON exposes the same
-semantic objects the text reporter consumes" (`spec/depmag_spec.md:2001`).
+semantic objects the text reporter consumes" (`spec/depmag_spec.md:2049`).
 So a JSON form of the answer, whatever step 16 decides, carries no owner,
 count or removal-condition field, zero or empty. The form is undecided (O4);
 the constraint is not. §8.2 does carry one `SubjectPackagesReached` per owner,
@@ -1676,7 +1682,7 @@ these blocks D6's closure, O4's, or §13.1 steps 15–17.
   defined, in O4 (`docs/decisions/PENDING-DECISIONS.md:164–170`, the clause
   itself at 168–169), and is not restated here. What is open is narrower:
   whether exit 2 fits a well-formed question, since §6.1 defines 2 as
-  "analysis or configuration error" (`spec/depmag_spec.md:1366`), the argument
+  "analysis or configuration error" (`spec/depmag_spec.md:1375`), the argument
   that reversed O4. It arrived in `795ec79` and `mixedclass` tests it, so it
   is a design question, not a missing test. It may deserve its own pending
   decision; none is opened here. The drafts do not leave it open at no cost:
@@ -2582,7 +2588,7 @@ separate change.
 §6.3 promises a redirect for every reachable module that is not a direct
 root: *"`impact` accepts direct roots only. For a reachable module that is not
 a direct root:"*, followed by a `Use: depmag who …` block
-(`spec/depmag_spec.md:1485–1492`). The rule does not restrict the module's
+(`spec/depmag_spec.md:1494–1501`). The rule does not restrict the module's
 class.
 
 `impact`'s refusal, `notADirectRoot` (`internal/report/impact.go:361–438`),
@@ -2682,7 +2688,7 @@ holds. For a `local` one it is not established: §2.3 defines the class as
 `replace` into a directory inside the repository as "may be own code, may be
 a vendored fork" (`:622`), and §4.2 says of that case "This is a fork of
 external code living inside the repository" (`:613`); and §11 carries a row
-for a local replace to a vendored fork (`:2350`). The specification licenses
+for a local replace to a vendored fork (`:2445`). The specification licenses
 "outside the third-party surface" — `local` does not contribute to it
 (`:211`) — and not the stronger claim.
 
@@ -2757,7 +2763,7 @@ candidate.** Three reasons, recorded so the posture is not reopened:
 - the replacement wording is a semantic choice, not a correction. §2.3 says a
   `local` module's ownership is "not established"
   (`spec/depmag_spec.md:208`) and §11 carries a row for a vendored fork
-  (`:2350`), so what the screen should say about such a subject needs its own
+  (`:2445`), so what the screen should say about such a subject needs its own
   drafting and review — the same shape as D18;
 - this batch exists because the specification does not yet carry the
   behaviour. Changing shipped, user-visible text ahead of the specification
