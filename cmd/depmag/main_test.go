@@ -660,15 +660,10 @@ func TestWhoAnswersANonExternalSubjectARootPathReaches(t *testing.T) {
 		// they would be. The root corp.example/x may be named, for example on
 		// an explanatory path: what is checked is the form a listing takes.
 		for _, h := range screenHeadings(raw) {
-			switch {
-			case whoOwnerHeading.MatchString(h) || h == "Ownership":
-				t.Errorf("who %v: heading %q lists owners (E6: no owners):\n%s", args, h, raw)
-			case strings.HasPrefix(h, "Reachable packages"):
-				t.Errorf("who %v: heading %q gives a package count (E6: no package count):\n%s", args, h, raw)
-			case strings.HasPrefix(h, "Removal condition"):
-				t.Errorf("who %v: heading %q states a removal condition (E6: no removal condition):\n%s", args, h, raw)
-			case h == "Test-only":
-				t.Errorf("who %v: heading %q makes a test-only statement (E6):\n%s", args, h, raw)
+			if !slices.Contains(whoNonExternalHeadings, h) {
+				t.Errorf("who %v: heading %q is not one this answer may print, %q "+
+					"(E6: no owners, no package count, no removal condition, no test-only "+
+					"statement):\n%s", args, h, whoNonExternalHeadings, raw)
 			}
 		}
 		if m := whoListingInPlace.FindString(flat); m != "" {
@@ -754,10 +749,19 @@ func screenHeadings(out string) []string {
 // them. Patterns rather than exact strings, because the wording is the
 // reporter's to choose and what E6 fixes is that none of these is reported.
 var (
-	whoOwnerHeading   = regexp.MustCompile(`(?i)\bown(er|ers|ed)\b`)
+	// The headings the non-external answer prints, measured at `b997118` on
+	// thirteen screens - every class, both kinds, under --tests=only and with
+	// an applied configuration. A heading outside this set is a block E6 does
+	// not allow, whatever it is called: a listing under a heading that avoids
+	// the word "owner" fails here rather than passing the patterns below.
+	whoNonExternalHeadings = []string{"Target", "Build context", "Subject",
+		"Reachable, and not third-party code", "Not a question about this subject"}
 	whoListingInPlace = regexp.MustCompile(`(?i)\b((sole\s+)?owners?|removal\s+condition|reachable\s+packages)\s*[:=]|` +
 		`\(\s*(sole\s+)?owner\s*\)|\bowned\s+by\b|\bownership\s+cardinality\b|\bshared\s+by\s+\S+\s+direct\s+roots?\b`)
-	whoOwnerNamed = regexp.MustCompile(`(?i)\bowners?\s+[\w.-]+\.[\w.-]+/|[\w.-]+\.[\w.-]+/\S*\s+owns\b`)
+	whoOwnerNamed = regexp.MustCompile(`(?i)\bowners?\s+[\w.-]+\.[\w.-]+/|[\w.-]+\.[\w.-]+/\S*\s+owns\b|` +
+		`\bis\s+owned\s+by\b|` +
+		`[\w.-]+\.[\w.-]+/\S*\s+is\s+(its|the|this\s+subject's)\s+((sole|only|an?|shared)\s+)?owner\b|` +
+		`\b(its|the|this\s+subject's)\s+((sole|only|shared)\s+)?owner\s+is\s+[\w.-]+\.[\w.-]+/`)
 	whoZeroOwners = regexp.MustCompile(`(?i)\b(0|zero|no|none)\s+(direct[- ]root\s+)?owners\b|\bno\s+direct[- ]root\s+owner\b`)
 	// internal/report's condQualified, condNoOwner, condShared, condSole.
 	whoRemovalConditions = []string{"may not be sufficient", "cannot remove it",

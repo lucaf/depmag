@@ -3,6 +3,7 @@ package report
 import (
 	"bytes"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -172,15 +173,36 @@ func checkNotThirdParty(t *testing.T, subject, out, first string) {
 			t.Errorf("%s: a non-external subject's answer says %q:\n%s", subject, wrong, out)
 		}
 	}
-	for _, heading := range []string{"Direct-root owners", "Reachable packages", "Ownership",
-		"Removal condition", "Test-only"} {
-		if strings.Contains(out, "\n"+heading+"\n") || strings.Contains(out, "\n"+heading+" ") {
-			t.Errorf("%s: a non-external subject's answer prints the %q block:\n%s", subject, heading, out)
+	// Heading membership rather than a list of forbidden names: a block E6
+	// does not allow fails here whatever it is called, including a listing
+	// under a heading that avoids the word "owner". The set is measured, at
+	// `b997118`, on every non-external screen this suite renders.
+	for _, h := range screenHeadings(out) {
+		if !slices.Contains(nonExternalHeadings, h) {
+			t.Errorf("%s: heading %q is not one this answer may print, %q:\n%s",
+				subject, h, nonExternalHeadings, out)
 		}
 	}
 	if lines := numberedLines(out, subject); len(lines) > 0 {
 		t.Errorf("%s: the answer prints a number on %q:\n%s", subject, lines, out)
 	}
+}
+
+// nonExternalHeadings are the block headings a non-external answer prints:
+// its unindented, non-empty lines after the title. The configuration and
+// findings blocks are indented and are not headings.
+var nonExternalHeadings = []string{"Target", "Build context", "Subject",
+	"Reachable, and not third-party code", "Not a question about this subject"}
+
+func screenHeadings(out string) []string {
+	var hs []string
+	for i, l := range strings.Split(out, "\n") {
+		if i == 0 || l == "" || l[0] == ' ' {
+			continue
+		}
+		hs = append(hs, strings.TrimSpace(l))
+	}
+	return hs
 }
 
 // numberedLines returns every line after the Subject heading that carries a
