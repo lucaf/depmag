@@ -1731,16 +1731,15 @@ these blocks D6's closure, O4's, or §13.1 steps 15–17.
   `--packages`, `--module` and `--package` are read by nothing; the last two
   now resolve the subject's kind, and the first two are refused by name.
 
-**Status: open.** Every finding this entry tracks is fixed with a test named
+**Status: closed.** Every finding this entry tracks is fixed with a test named
 here, does not survive, or is listed above as not repaired and not blocking.
-What keeps it open is that R1 with ownership by path, the owner's choice to
+What kept it open was that R1 with ownership by path, the owner's choice to
 project root survival, the projection of `who`'s counts, and the rulings on
-the stdlib count, the local bucket and the exclusion figures decide behaviour
-while sitting below the specification. D6 closes when the owner applies the
-specification text E1–E5 above, not when this candidate lands. E6–E10 are
-drafted here and close O4 (`docs/decisions/PENDING-DECISIONS.md`), which
-requires all five applied together; applying E6 alone contradicts §6.4, §16,
-§4.8 and §11. Review of `1796274` found E4's test-only sentence unqualified
+the stdlib count, the local bucket and the exclusion figures decided behaviour
+while sitting below the specification. D6 closed when the owner applied the
+specification text E1–E5 above. E6–E10 were drafted here and closed O4
+(`docs/decisions/PENDING-DECISIONS.md`), all five applied together with the
+three §11 rows. Review of `1796274` found E4's test-only sentence unqualified
 against E6, now bounded to external subjects, and three unguarded mutations
 of the non-external `who` answer, each caught since `7470979` and re-run at
 `a3ef2d5`: printing the assertion figures fails
@@ -1748,9 +1747,9 @@ of the non-external `who` answer, each caught since `7470979` and re-run at
 `TestWhoAnswersANonExternalSubjectUnderTestsOnlyAndAssertions` and
 `TestWhoAnswersAnAmbiguousNonExternalNameDirectly`; a projected count block
 fails the first two; a count on the both-readings subject line fails
-`TestWhoMixedClassNamesThroughRun/mixedlocal`. The third
-repair round has not had its independent review recorded here. Internal
-error branches remain untested.
+`TestWhoMixedClassNamesThroughRun/mixedlocal`. Two residuals are recorded
+rather than repaired: the third repair round's independent review is not
+recorded here, and internal error branches remain untested.
 
 ### D10 — A review that never ran and a review that found nothing are the same observation
 

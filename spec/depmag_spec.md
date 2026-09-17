@@ -1214,6 +1214,15 @@ leaves `F0` through an unresolved `local` module. Only the local boundaries
 lying on ownerless paths are reported as unresolved; a `local` module sitting
 downstream of a root is not a boundary and is not listed.
 
+Under a test-aware load one package can be several variant nodes (§10.3), and
+`p` above is the package path, not the node. A path's owners are the union of
+the owners of its variants. A path is ownerless only when no variant of it has
+an owner, and `ownership_complete` is judged on those merged owner sets, one
+per reachable external package path. A variant reached only through a `local`
+module does not make its package ownerless when another variant of the same
+package has a root owner: that is the "too narrow" case above, with the two
+routes arriving at different variants of one package.
+
 #### `SHARED` is not "shared with other roots" when boundaries exist
 
 `S_X` is defined as `R_X ∩ after` — X's reachable surface that survives
@@ -1252,8 +1261,8 @@ Display rules:
 
 #### `who` under incomplete attribution
 
-When the subject has any reachable path that is not root-owned, `who` states
-it, and its removal condition is explicitly qualified:
+When an external subject has any reachable path that is not root-owned, `who`
+states it, and its removal condition is explicitly qualified:
 
 ```text
 Ownership
@@ -1511,6 +1520,45 @@ Subject resolution precedence:
 4. no match                        -> error, with near candidates if cheap to compute
 ```
 
+Rules 1 and 2 match a reachable subject of any class. A first-party package or
+module, a package or module of an unclassified `local` module, and a
+standard-library package are all reachable matches, and asking about one is a
+well-formed question, not an error. `who` answers it and exits 0 (§6.1). The
+answer states that the subject is reachable, says what it is, and says that
+`who` answers which third-party dependencies keep something reachable, which
+is not a question about this subject. For a package or a module, what it is
+means the class §4.3 gave the module. A standard-library package, which
+belongs to no module §4.3 classifies, is named as a standard-library package
+that belongs to no module, and a name whose package and module readings
+differ in class is named with each reading's class (below). It reports no
+owners, no package count and no removal condition, and no zero or empty list
+in their place. `R_X` holds external packages only (§3.4), so no `R_X` can
+contain such a subject: there is no root to list, and none over whose `R_X` a
+removal condition is stated (below). A zero or an empty list in either place
+would read as "no direct root keeps it reachable", which can be false: a
+direct root that imports a `local` module keeps that module reachable
+although no `R_X` contains it.
+
+The package count is absent for a different reason. It is a figure of the
+third-party code surface, which is what §1 scopes all three commands to; a
+first-party or `local` module does not contribute to that surface (§2.3), and
+a standard-library package is excluded from every metric over it (§5.1). The
+question the user asked is well formed and is answered; what the count would
+measure is not part of that answer. Reported as zero it would say instead
+that none of the subject is reachable, which the answer's own first line
+denies.
+
+Under `--tests=only` the answer carries no test-only statement, since
+`P_runtime` and `P_test_only` hold external packages only (§10.1).
+
+Rule 3 is applied after the class of each reading is known. When both readings
+match and neither is `external`, there is nothing to choose between: if the
+two readings have one class the subject is answered as a module, as above,
+and if their classes differ the answer names each reading with its class.
+When exactly one reading is `external`, the ambiguity is reported and only
+that reading's `--package` or `--module` form is offered. When both are
+`external`, rule 3 applies as written.
+
 Subject kind is never inferred from path shape or slash count.
 
 Both forms are required because security findings name a module while traces name a package or symbol.
@@ -1565,7 +1613,7 @@ Removal condition
 
 #### Removal condition is mandatory
 
-Listing owners is not sufficient. The user is asking what must stop happening for the dependency to disappear. Every `who` result states that explicitly.
+Listing owners is not sufficient. The user is asking what must stop happening for the dependency to disappear. Every `who` result for an external subject states that explicitly, including one that no `R_X` contains, whose condition is qualified (§4.8). `R_X` holds external packages only (§3.4), so an external subject is one an `R_X` can contain, whether or not any does, and its condition is stated over the roots whose `R_X` contains it. A first-party, `local` or standard-library subject is one no `R_X` can contain, so there are no such roots, and its answer states no condition (subject resolution, above).
 
 Precision: the roots themselves need not be removed. Their *paths* to the subject must be eliminated, which may happen through an upgrade or a refactor.
 
@@ -2260,15 +2308,53 @@ Command semantics under `--tests=only`:
 - **`impact`** — entry edges are removed from `G_test`. The reported package
   and module sets are projected to `P_test_only`. The partition is preserved
   under projection, since intersecting a partition with a fixed set yields a
-  partition of the intersection.
-- **`who`** — the subject is resolved against `G_test`. Ownership and the
-  removal condition are computed in `G_test`, because a test-only route may
-  pass through runtime packages and truncating those paths would produce false
-  owners. The result states whether the subject is test-only or also present
-  in `P_runtime`.
+  partition of the intersection. Whether the root module is still reachable
+  after the cut, and through which other roots (§3.3), are read off the
+  projected `after` as well, like the module rows. That is a choice, not a
+  consequence of the rest of this section: §3.3 requires the facts to be
+  reported and does not fix their basis. It is made because `only` narrows
+  everything `impact` reports to what tests add; whether the module survives
+  anywhere in the test-aware build is what `--tests=include` answers. The
+  output says that these facts are about the test-only surface.
+- **`who`** — the subject is resolved against `G_test`. "Ownership" here means
+  which direct roots own the subject and what follows from that: the owners,
+  one shortest path per owner, the removal condition, and whether that
+  condition is complete, with the boundaries that make it incomplete. It does
+  not mean the package counts. Ownership in this sense is computed in `G_test`
+  and is not projected, because a test-only route may pass through runtime
+  packages and truncating those paths would produce false owners. The package
+  counts are projected: the subject's distinct package count and each owner's
+  `SubjectPackagesReached` (§8.2) count only the subject's packages in
+  `P_test_only`. The reason for keeping ownership in `G_test` protects which
+  owners appear, and projecting a count cannot add or remove an owner, so an
+  owner that reaches only runtime packages of the subject stays listed with a
+  count of zero. Both counts are intersected with the same set, so no owner's
+  count exceeds the subject's. The result for an external subject labels the
+  two counts as test-only and states whether the subject is test-only or also
+  present in `P_runtime`: that is a statement of membership in `P_test_only`
+  or `P_runtime`, and both sets hold external packages (§10.1).
 
 Projection is applied to reported sets only. It is never applied to the graph
 before analysis.
+
+Three reported figures are never projected, under any command, for the
+reason given once below:
+
+- the standard-library count (§5.1);
+- the unclassified `local` modules (§4.4);
+- what each ownership assertion excluded, per rule and in total (§4.6).
+
+Projection intersects a reported set with `P_test_only`, and `P_test_only`
+holds external packages only (§10.1). None of the three figures is about
+external packages: a standard-library package belongs to no module and is
+excluded from every third-party metric (§5.1); an unclassified `local` module
+is in the class `local`, not `external` (§2.3); and every package an
+assertion excluded has final class first-party (§4.6, the third clause of
+`excluded_by_rule`). Projecting any of them would therefore yield zero, or an
+empty list, on every target, and a target on which one is non-empty after
+projection would falsify this. They are reported as under `--tests=include`.
+The unclassified `local` modules would stay on the screen regardless: §4.4
+requires them to be rendered beside the counts they are excluded from.
 
 #### Variant identity is preserved during analysis
 
@@ -2298,6 +2384,15 @@ These are distinct nodes during analysis and are aggregated by underlying
 package path only when a count or set is reported (§10.2). Classification uses
 the structured `ForTest` field, never parsing of bracketed display names.
 
+Aggregation decides a path's status from its variants, and retained wins. A
+path is reachable when some variant of it is reachable, and it is in `after`
+when some variant of it survives the cut, since §3.2 defines `after` as a
+reachability set. A path is therefore lost only when every variant of it is
+lost. No path is reported both lost and retained, and the §3.4 partition and
+the pairwise disjointness of `LOST` hold for paths because they hold for the
+variant nodes: a path lost under two roots would put a reachable variant in
+both roots' `L` sets. A path's owner set is merged the same way (§4.8).
+
 `matched_packages` is the stated exception: it is emitted at variant identity
 and is **not** aggregated here (§8). It is part of the result's identity rather
 than a reported count, and aggregating it would erase the distinction between
@@ -2325,7 +2420,7 @@ Fixture semantics are part of the specification. The matrix must be green before
 | local module on the only path to external code | attribution completeness | package is ownerless; `ownership_complete=false` |
 | local module downstream of a direct root | attribution completeness | package is root-owned; `ownership_complete=true`; boundary not listed |
 | package reachable via a root and via a local boundary | shared split | owned, but appears in `S_X^local`; SHARED not labelled "through other roots" |
-| `who` subject with one root path and one local path | ownership completeness | removal condition reported as necessary-but-maybe-insufficient |
+| external `who` subject with one root path and one local path | ownership completeness | removal condition reported as necessary-but-maybe-insufficient |
 | `impact` under incomplete attribution | command behaviour | runs; `LOST` valid; retained split shown; condition stated |
 | local boundary resolved by config | attribution completeness | `ownership_complete=true`, roots fully attributed |
 | versioned module asserted first-party | ownership assertion | leaves external surface; exclusion counted and displayed |
@@ -2362,7 +2457,10 @@ Fixture semantics are part of the specification. The matrix must be green before
 | reverse sole-owned module | `who` | one owner |
 | reverse shared module | `who` | all owners shown, all paths required |
 | reverse package query | `who` package mode | exact package ownership |
-| ambiguous module/package subject | subject resolution | explicit disambiguation demanded |
+| ambiguous module/package subject, at least one reading external | subject resolution | explicit disambiguation demanded |
+| `local` `who` subject on a direct root's path | `R_X` membership | answered outside the third-party surface, exit 0; no owners, package count or removal condition |
+| `who` name whose package and module readings are both non-external and differ in class | subject resolution | answered outside the third-party surface, exit 0, without demanding a kind; each reading named with its class |
+| standard-library `who` subject, under `--tests=include` or `--tests=only` | subject class | answered outside the third-party surface, exit 0; named as belonging to no module |
 | build tags | build context | graph changes with tags |
 | cgo / GOOS-specific dependency | build context | reachability follows context |
 | absolute paths in `go list` output | canonicalization | no machine-local path in canonical output |
@@ -2825,8 +2923,9 @@ Vulnerability and binary-size integrations consume external tool output and anno
     surviving path is root-owned.
 14. Target scoping is core semantics, not a filter.
 15. Per-root reachable and retained sets overlap across roots; never imply additivity.
-16. `who` accepts module and package subjects, always states the removal
-    condition, and qualifies it when an unowned path exists.
+16. `who` accepts module and package subjects. For an external subject it
+    always states the removal condition, and qualifies it when an unowned path
+    exists.
 17. Expose shared ownership rather than searching root subsets.
 18. Every analysis mode computes on a real graph; `--tests=only` is a
     projection of reported sets, never a graph.

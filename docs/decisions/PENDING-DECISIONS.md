@@ -110,14 +110,15 @@ fully removed. §13.1 step 9's implementation is right.
 ### O4 — `who` on a reachable subject that is not external
 
 **Decided: answered, exit 0, with no number — by the owner, reversing the
-refusal the owner first ruled.** Not yet in the specification. O4 closes when
-the owner applies five edits drafted in `docs/implementation/DEFECTS.md` D6,
-together: E6 and E7 in §6.4, E8 in §16 (principle 16), E9 in §4.8 and E10 in
-§11. Not when the candidate implementing it lands. None of E7–E10 is optional:
+refusal the owner first ruled. Applied and closed.** O4 closed when the owner
+applied five edits drafted in `docs/implementation/DEFECTS.md` D6, together:
+E6 and E7 in §6.4, E8 in §16 (principle 16), E9 in §4.8 and E10 in §11, with
+the three §11 rows D6 drafts beside E10. None of E7–E10 is optional:
 E6's answer for a non-external subject states no removal condition and
 resolves an all-non-external name directly, and without the other four,
 §6.4 line 1568, principle 16, §4.8 lines 1255–1256 and §11's rows at 2328 and
-2365 would each still say otherwise. D6 records the drafts, the reasons and the
+2365 — line numbers as they stood before this batch — would each have said
+otherwise. D6 records the drafts, the reasons and the
 measured output. The three §11 rows D6 drafts beside E10 are part of the
 change too: §11 states that fixture semantics are part of the specification
 (`spec/depmag_spec.md:2313`), and `GOVERNANCE.md:83` has the specification and
@@ -126,7 +127,7 @@ met and the measurements behind it. A test adopted earlier in the batch — a
 case needs a row when everything that catches its wrong rule is about that
 case — is recorded there as advisory: it informed the judgement, decides
 nothing, and licenses neither a row nor the deletion of any row §11 already
-carries. O4 closes on E6–E10 and those three rows together. An earlier revision of this entry said a row did not gate
+carries. O4 closed on E6–E10 and those three rows together. An earlier revision of this entry said a row did not gate
 O4, on the ground that no specification text contradicts E6 without it; that
 tested the wrong thing, since a gap in the matrix is not a contradiction in
 the prose.
