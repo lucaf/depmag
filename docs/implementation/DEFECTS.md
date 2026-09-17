@@ -1059,6 +1059,13 @@ a direct root:"*, followed by a `Use: depmag who …` block
 (`spec/depmag_spec.md:1494–1501`). The rule does not restrict the module's
 class.
 
+With §6.4 applied, that redirect resolves rather than dead-ends, and this is
+the entry's ground. §6.4 says rules 1 and 2 "match a reachable subject of any
+class", and that for such a subject `who` "answers it and exits 0"
+(`spec/depmag_spec.md:1523–1526`). A redirect to a command that refused the
+subject would be worth little; a redirect to one that answers it is an answer
+`impact` withholds.
+
 `impact`'s refusal, `notADirectRoot` (`internal/report/impact.go:361–438`),
 redirects to `who` only when the subject is in the reported external modules
 or packages (`reachableMod` and `reachablePkg`, built at `:368–375` from
@@ -1095,9 +1102,7 @@ exit 2
 ```
 
 The first two are reachable modules that are not direct roots, and neither
-gets §6.3's redirect. The third, an external module, does. Since `8d5506a`,
-`who` answers a reachable non-external subject with exit 0 (O4), so the
-missing redirect would answer if printed.
+gets §6.3's redirect. The third, an external module, does.
 
 Two further instances, measured the same way, each exiting 2 with no `Use:`
 block: `impact ./cmd/app example.com/lb/tools` in `localboundary/app` (the
@@ -1149,8 +1154,18 @@ separate change.
 `who`'s answer for a reachable non-external subject heads a block "Reachable,
 and not third-party code" (`internal/report/who.go:252`) and states "This
 subject is not third-party code, so that question is not about it" (`:259`).
-For a first-party package or module and for a standard-library package that
-holds. For a `local` one it is not established: §2.3 defines the class as
+
+§6.4 specifies what that answer says, and the phrase the screen prints is not
+it. As applied, the answer "states that the subject is reachable, says what it
+is, and says that `who` answers which third-party dependencies keep something
+reachable, which is not a question about this subject"
+(`spec/depmag_spec.md:1527–1529`). It places the subject outside the question,
+not outside third-party code, and it is the stronger evidence here: it
+specifies this very screen, where §2.3 and §4.3 specify the class.
+
+For a first-party package or module and for a standard-library package the
+screen's stronger claim holds anyway. For a `local` one it is not established:
+§2.3 defines the class as
 "resolves to a directory; ownership not established"
 (`spec/depmag_spec.md:208`); §4.3's classification table gives the basis for a
 `replace` into a directory inside the repository as "may be own code, may be
@@ -1240,6 +1255,176 @@ candidate.** Three reasons, recorded so the posture is not reopened:
 It does not block D6, O4, O7 or §13.1 steps 15–17. The site totals above —
 seven sites in six test functions, across the two screens — stand as the
 reviews confirmed them, and are what a later repair has to move.
+
+### D20 — Three defects in and beside the `MatchedPackages` definition
+
+`spec/` is read-only in a candidate session, so this entry proposes text and
+does not apply it. All three sit in or beside §8's `MatchedPackages`
+definition (`spec/depmag_spec.md:1793–1814`).
+
+**1. The seed row does not name its target, and the case it must be read
+against has no row.**
+
+Raised as clause 1 missing `∧ ¬DepOnly`: §9 records `example.com/app/b
+[a.test]` carrying `Match` with `DepOnly=true`
+(`spec/depmag_spec.md:2069–2073`), while §11's seed row
+(`spec/depmag_spec.md:2503`) requires that node not to seed.
+
+Both are true, because they are measured under different targets. **Measured**
+at `2f55162` on go1.27.1 darwin/arm64, in
+`internal/collect/testdata/testseeds/app`:
+
+```text
+$ go list -deps -test -json ./a
+example.com/app/b [example.com/app/a.test]   Match=null       DepOnly=true
+
+$ go list -deps -test -json ./...
+example.com/app/b [example.com/app/a.test]   Match=["./..."]  DepOnly=true
+```
+
+Under `./a`, which is the row's target, the variant carries no `Match`: clause
+1 does not reach it and clause 2 is blocked by `DepOnly`. Under `./...` its
+base package is itself matched, `Match` is inherited by the variant, and clause
+1 seeds it correctly — which `TestClauseOneIgnoresDepOnly`
+(`internal/collect/testseeds_test.go:220`) pins. Adding `∧ ¬DepOnly` to clause
+1 fails that test and drops a package of a matched module out of `F0`. The
+formula and the implementation agree; the row states an outcome without naming
+the target that produces it, and the `./...` case carries no row at all.
+
+§9's paragraph measures `b` and `b [a.test]` and never `a [a.test]`, whose
+`DepOnly=false` is what keeps the package under test seeding by clause 1. Now
+measured under both targets and pinned by `TestSeedSignalsAsGoListReportsThem`
+(`internal/collect/testseeds_test.go:254`).
+
+*Proposed specification text.* Replace §11's seed row with two:
+
+```text
+| test-aware seeds over a real `go list` graph, target `./a` | seed clauses | `app/a` and `app/a [a.test]` seed by clause 1; `app/a_test [a.test]` by clause 2; `app/b [a.test]` and `sib/s [a.test]` do not, carrying no `Match`; `app/a.test` does not; `example.com/sib` stays `local` and its `decided_by` is not `target` |
+| the same fixture, target `./...` | clause 1 is not filtered on `DepOnly` | `app/b [a.test]` carries `Match=["./..."]` with `DepOnly=true` and seeds by clause 1; `sib/s [a.test]`, carrying no `Match`, still does not |
+```
+
+**2. "Clauses 2 and 4 stand or fall together" names a clause the definition
+does not have.**
+
+§8's definition has two clauses (`spec/depmag_spec.md:1802–1803`), and the
+sentence at `spec/depmag_spec.md:1811` cites a fourth. ADR-0003 numbers the
+formula rule 3 and the binary exclusion rule 4, and closes rule 4 with "The
+two rules stand or fall together"
+(`docs/decisions/ADR-0003-matched-packages.md:694`). §8 merged rule 4 into rule
+3's prose and kept the source's numbering.
+
+*Proposed specification text.* For §8's sentence at `spec/depmag_spec.md:1811`:
+
+```text
+// The generated test binary `<pkg>.test` carries neither Match nor ForTest
+// and is a graph node, not a seed. That exclusion and clause 2 stand or fall
+// together: excluding the binary removes nothing from F0 only because clause
+// 2 already seeds the variants.
+```
+
+**3. The zero-match configuration row contradicts §4.6 and §11's own zero-match
+row.**
+
+§4.6 lists "a pattern matching no module in this target's graph"
+(`spec/depmag_spec.md:897`) under **Recorded at classification, not fatal**
+(`spec/depmag_spec.md:893`), and §11 states the outcome as "both analyses
+succeed; the second records it unmatched" (`spec/depmag_spec.md:2482`). The
+row at `spec/depmag_spec.md:2452` says *rejected*.
+
+The implementation records. `classify` files an unmatched pattern in
+`Findings.UnmatchedRules` (`internal/ownership/classify.go:274`) and no path
+rejects one; pinned over a real `go list` graph at
+`internal/collect/classify_test.go:122`, which asserts
+`"unmatched_rules":[{"class":"external","pattern":"absent.example/*"}]` in the
+emitted JSON, and at `internal/ownership/classify_test.go:468`.
+
+*Proposed specification text.* For §11's row at `spec/depmag_spec.md:2452`:
+
+```text
+| config pattern matches nothing in this target's graph | configuration guard | recorded as an unmatched rule; the analysis succeeds |
+```
+
+**Filed, not fixed.** Applying any of the three is an owner edit to the
+normative specification.
+
+### D21 — The citation check is enforced on two files; the rest of `docs/` carries a backlog
+
+`TestSpecificationCitationsAreTrue` (`internal/docs/citations_test.go`)
+validates every backticked `spec/depmag_spec.md:N` citation under `docs/`: the
+cited lines must exist, must not be blank or a bare code fence, and must carry
+what the citation claims — a quoted phrase that is in them, a `§` containing
+them, or the §16 principle number they name. A bare `:N` continuation resolves
+to the nearest preceding file citation in its paragraph and is validated only
+when that file is the specification, so D6's continuations onto
+`internal/collect/who_test.go` are not read as specification lines. Bare line
+numbers in prose are not citations and are untouched, which is what D6's own
+numbering rule requires of them.
+
+It fails on `docs/implementation/DEFECTS.md` and
+`docs/decisions/PENDING-DECISIONS.md`. Both are green.
+
+**Measured** with `go test -v ./internal/docs/`: three further files under
+`docs/` carry 12 specification citations between them and fail 23 times — 3
+failures over 3 citations in `MILESTONE-0009.md`, 3 over 2 in
+`PILOT-OBSERVATIONS.md`, and 17 over 7 in `PILOT-REGISTRATION.md`. A citation
+can fail twice. The failures are of three kinds: a citation
+landed on a bare code fence, a citation whose quoted phrase is no longer in
+the cited lines, and a citation whose prose names a section that does not
+contain them. The test reports them on every run.
+
+**Filed, not fixed.** Widening enforcement is a repair pass over those three
+files, not a change to the check.
+
+### D22 — `go list` per-package errors are outside the specification, and what guards against them is the exit code
+
+No `Error`, `DepsErrors` or `Incomplete` appears in `spec/depmag_spec.md`, and
+`-e` is not passed (`internal/gotool/gotool.go:274`). A dependency that fails
+to load yields a record with truncated `Imports`, and a graph built from such
+records reports a smaller third-party surface than the program has — the
+under-reporting §4.1 exists to prevent: "Over-reporting third-party surface is
+a nuisance. Under-reporting it is a defect" (`spec/depmag_spec.md:600`).
+
+**Measured** at `2f55162` on go1.27.1 darwin/arm64, in the existing fixture
+`internal/collect/testdata/missingdep`, whose `go.mod` requires a module that
+does not exist:
+
+```text
+$ GOFLAGS=-mod=mod GOPROXY=off go list -deps -json ./...
+exit 1
+stderr: main.go:3:8: module lookup disabled by GOPROXY=off
+stdout: 30 records, among them
+  example.com/absent/pkg   no Imports, Error set, Incomplete true
+  example.com/missingdep   Imports ["example.com/absent/pkg"], DepsErrors 1, Incomplete true
+```
+
+The truncation is real: `example.com/absent/pkg` is a node with no imports and
+its subtree is not in the output. `Incomplete` is emitted without `-e`. What
+keeps that graph out of an analysis is the exit code — `Runner.run` returns
+the error and discards stdout (`internal/gotool/gotool.go:144`) — so DepMag
+fails rather than under-reports. `TestOfflineContractPreventsRequests`
+(`internal/collect/offline_test.go:45`) runs this fixture for another reason
+and depends on the same failure.
+
+**Explicitly unmeasured.** No case was found, within the bound of patterns the
+existing fixtures already use, in which `go list` exits 0 while a record it
+emitted carries `Error` or `DepsErrors`. Three shapes were tried at
+`2f55162`: `missingdep` itself; a package importing an absent package of its
+own module; and, under `-deps -test`, a dependency whose `_test.go` imports an
+absent package. The first two exit 1. The third exits 0 and loads nothing
+broken, because `-deps -test` loads the test files of the listed packages
+only. So the surface shrinking *silently* is not reproduced here, and is not
+claimed.
+
+**What is defective is that nothing states this.** The specification names
+neither the fields nor the exit code as the guard, so the protection is a
+property of one invocation rather than a rule: passing `-e`, the natural
+change when someone wants better diagnostics, removes it with nothing to fail.
+`collectErrors` (`internal/collect/collect.go:749`) already files `Error` and
+`DepsErrors` into `Package.Errors` and `Result.Diagnostics`, and under today's
+invocation no record carrying either can reach it.
+
+**Filed, not fixed.** Whether to pass `-e` and report the errors, or to state
+the exit code as the guard, is a specification decision and the owner's.
 
 ## Fixed
 
@@ -2227,8 +2412,9 @@ since 1255–1256 is the subsection's only statement of whom it covers.
 
 *E10. §11 — two fixture rows (applied with E6, E7, E8 and E9)*
 
-Fixture semantics are part of the specification (`spec/depmag_spec.md:2408`),
-so a row that contradicts E6 puts the matrix and §6.4 out of step.
+Fixture semantics are part of the specification (§11,
+`spec/depmag_spec.md:2408`), so a row that contradicts E6 puts the matrix and
+§6.4 out of step.
 
 Current (line 2328):
 
@@ -2354,18 +2540,24 @@ docs/decisions/ADR-0001-ownership-configuration-discovery.md | wc -l` — the
 ADR lists 20 required fixtures, and §11 carries 14 rows for them at
 `spec/depmag_spec.md:2468–2481`. The arithmetic that reconciles the two:
 
-- two bullets have no row — ADR `:340`, a single module with no
-  configuration, and ADR `:360`, a configuration outside the repository, for
-  which `spec/depmag_spec.md:2481` is not it, being the verbatim row for the
-  different bullet at ADR `:358`;
-- four bullets collapse into one row: ADR `:345–348`, the four
-  discovered-`.depmag.json` error cases — unreadable, a directory, invalid
-  JSON, a malformed pattern — are `spec/depmag_spec.md:2477` together. (The
-  `--config` error bullet is ADR `:344` and has its own row,
-  `spec/depmag_spec.md:2476`.)
-- two more collapse into one: ADR `:341` and `:354`, both about `--config`
-  naming the discovered candidate, are `spec/depmag_spec.md:2473`, whose
-  outcome column merges them as "accepted; `sources` records both origins".
+- two bullets have no row —
+  `docs/decisions/ADR-0001-ownership-configuration-discovery.md:340`, a single
+  module with no configuration, and `:360`, a configuration outside the
+  repository. `:358` is a third, different bullet, and §11's
+  `spec/depmag_spec.md:2481` is the verbatim row for that one, not for either
+  of these;
+- four bullets collapse into one row:
+  `docs/decisions/ADR-0001-ownership-configuration-discovery.md:345–348`, the
+  four discovered-`.depmag.json` error cases — unreadable, a directory,
+  invalid JSON, a malformed pattern — with `:344`, the `--config` error
+  bullet, kept separate. §11 carries the four as `spec/depmag_spec.md:2477`
+  together, and gives the `--config` bullet its own row,
+  `spec/depmag_spec.md:2476`;
+- two more collapse into one:
+  `docs/decisions/ADR-0001-ownership-configuration-discovery.md:341` and
+  `:354`, both about `--config` naming the discovered candidate, are §11's
+  `spec/depmag_spec.md:2473`, whose outcome column merges them as "accepted;
+  `sources` records both origins".
 
 So 20 − 2 = 18 bullets with a row, less 3 for the first collapse and 1 for
 the second: 14. Two earlier drafts of this paragraph gave other figures and

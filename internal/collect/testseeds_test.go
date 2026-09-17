@@ -2,9 +2,11 @@ package collect
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/lucaf/depmag/internal/buildctx"
+	"github.com/lucaf/depmag/internal/gotool"
 	"github.com/lucaf/depmag/internal/model"
 )
 
@@ -232,5 +234,70 @@ func TestClauseOneIgnoresDepOnly(t *testing.T) {
 	// Match at all and clause 2 is blocked by DepOnly.
 	if got["example.com/sib/s [example.com/app/a.test]"] {
 		t.Error("example.com/sib/s [a.test] is seeded; it carries no Match and is DepOnly")
+	}
+}
+
+// The three signals rule 3 reads, asserted on the records themselves.
+//
+// Everything above tests what DepMag makes of `go list`. This tests what `go
+// list` says, because the seed clauses are stated over Match, ForTest and
+// DepOnly and the specification records them as measured (§9). Two of the
+// three rows §9 names were measured; `app/a [a.test]`, whose DepOnly=false is
+// what keeps the package under test seeding by clause 1 rather than by an
+// accident of the other two signals, was not. A failure here is not a defect
+// in this package: the toolchain moved, and §9's paragraph and the formula
+// beside it have to be reread.
+//
+// Both targets appear, because the pair is what makes the two signals
+// separable: under `./a` the sibling variant carries no Match at all, while
+// under `./...` it carries one AND DepOnly.
+func TestSeedSignalsAsGoListReportsThem(t *testing.T) {
+	type record struct {
+		match   bool
+		forTest string
+		depOnly bool
+	}
+	for _, tc := range []struct {
+		pattern string
+		want    map[string]record
+	}{
+		{"./a", map[string]record{
+			"example.com/app/a":                               {true, "", false},
+			"example.com/app/a [example.com/app/a.test]":      {true, "example.com/app/a", false},
+			"example.com/app/b [example.com/app/a.test]":      {false, "example.com/app/a", true},
+			"example.com/sib/s [example.com/app/a.test]":      {false, "example.com/app/a", true},
+			"example.com/app/a_test [example.com/app/a.test]": {false, "example.com/app/a", false},
+			"example.com/app/a.test":                          {false, "", false},
+		}},
+		{"./...", map[string]record{
+			"example.com/app/a":                               {true, "", false},
+			"example.com/app/b":                               {true, "", false},
+			"example.com/app/a [example.com/app/a.test]":      {true, "example.com/app/a", false},
+			"example.com/app/b [example.com/app/a.test]":      {true, "example.com/app/a", true},
+			"example.com/sib/s [example.com/app/a.test]":      {false, "example.com/app/a", true},
+			"example.com/app/a_test [example.com/app/a.test]": {false, "example.com/app/a", false},
+			"example.com/app/a.test":                          {false, "", false},
+		}},
+	} {
+		t.Run(tc.pattern, func(t *testing.T) {
+			raw, err := gotool.NewRunner(fixture(t, "testseeds/app"), false).ListDepsTest(tc.pattern)
+			if err != nil {
+				t.Fatalf("go list -deps -test -json %s: %v", tc.pattern, err)
+			}
+			got := map[string]record{}
+			for _, p := range raw {
+				if strings.HasPrefix(p.ImportPath, "example.com/") {
+					got[p.ImportPath] = record{len(p.Match) != 0, p.ForTest, p.DepOnly}
+				}
+			}
+			if len(got) != len(tc.want) {
+				t.Errorf("go list reported %d example.com records, want %d: %v", len(got), len(tc.want), got)
+			}
+			for path, want := range tc.want {
+				if got[path] != want {
+					t.Errorf("%s: Match-present/ForTest/DepOnly = %+v, want %+v", path, got[path], want)
+				}
+			}
+		})
 	}
 }
