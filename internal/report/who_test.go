@@ -173,10 +173,13 @@ func checkNotThirdParty(t *testing.T, subject, out, first string) {
 			t.Errorf("%s: a non-external subject's answer says %q:\n%s", subject, wrong, out)
 		}
 	}
-	// Heading membership rather than a list of forbidden names: a block E6
-	// does not allow fails here whatever it is called, including a listing
-	// under a heading that avoids the word "owner". The set is measured, at
-	// `b997118`, on every non-external screen this suite renders.
+	// Heading membership rather than a list of forbidden names: an UNINDENTED
+	// block outside the set fails here whatever it is called, which is how a
+	// listing under a heading that avoids the word "owner" is caught. An
+	// indented one is not a heading and is not caught, and this file has no
+	// equivalent of cmd/depmag's owner-shape patterns: see DEFECTS.md D6. The
+	// set is measured, at `b997118`, on every non-external screen this suite
+	// renders.
 	for _, h := range screenHeadings(out) {
 		if !slices.Contains(nonExternalHeadings, h) {
 			t.Errorf("%s: heading %q is not one this answer may print, %q:\n%s",

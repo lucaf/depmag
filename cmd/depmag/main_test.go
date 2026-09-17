@@ -751,15 +751,15 @@ func screenHeadings(out string) []string {
 var (
 	// The headings the non-external answer prints, measured at `b997118` on
 	// thirteen screens - every class, both kinds, under --tests=only and with
-	// an applied configuration. A heading outside this set is a block E6 does
-	// not allow, whatever it is called: a listing under a heading that avoids
-	// the word "owner" fails here rather than passing the patterns below.
+	// an applied configuration. An UNINDENTED block outside this set fails
+	// here whatever it is called, which is how a listing under a heading that
+	// avoids the word "owner" is caught. An indented one is not a heading and
+	// is not caught: see DEFECTS.md D6, the boundary's price.
 	whoNonExternalHeadings = []string{"Target", "Build context", "Subject",
 		"Reachable, and not third-party code", "Not a question about this subject"}
 	whoListingInPlace = regexp.MustCompile(`(?i)\b((sole\s+)?owners?|removal\s+condition|reachable\s+packages)\s*[:=]|` +
 		`\(\s*(sole\s+)?owner\s*\)|\bowned\s+by\b|\bownership\s+cardinality\b|\bshared\s+by\s+\S+\s+direct\s+roots?\b`)
 	whoOwnerNamed = regexp.MustCompile(`(?i)\bowners?\s+[\w.-]+\.[\w.-]+/|[\w.-]+\.[\w.-]+/\S*\s+owns\b|` +
-		`\bis\s+owned\s+by\b|` +
 		`[\w.-]+\.[\w.-]+/\S*\s+is\s+(its|the|this\s+subject's)\s+((sole|only|an?|shared)\s+)?owner\b|` +
 		`\b(its|the|this\s+subject's)\s+((sole|only|shared)\s+)?owner\s+is\s+[\w.-]+\.[\w.-]+/`)
 	whoZeroOwners = regexp.MustCompile(`(?i)\b(0|zero|no|none)\s+(direct[- ]root\s+)?owners\b|\bno\s+direct[- ]root\s+owner\b`)
