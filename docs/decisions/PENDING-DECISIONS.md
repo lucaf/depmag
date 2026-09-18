@@ -120,7 +120,7 @@ resolves an all-non-external name directly, and without the other four,
 otherwise. D6 records the drafts, the reasons and the
 measured output. The three §11 rows D6 drafts beside E10 are part of the
 change too: §11 states that fixture semantics are part of the specification
-(`spec/depmag_spec.md:2429`), and `GOVERNANCE.md:83` has the specification and
+(`spec/depmag_spec.md:2438`), and `GOVERNANCE.md:83` has the specification and
 the fixtures move as one coherent semantic change. D6 gives the test each row
 met and the measurements behind it. A test adopted earlier in the batch — a
 case needs a row when everything that catches its wrong rule is about that
@@ -183,15 +183,15 @@ both readings external is ambiguous in §6.4's ordinary form.
 no longer drafts a form. A first draft had the result carry "the subject, its
 kind and its class"; the owner deleted it, because no such field can be
 defined as written. A standard-library package has no class, since §8 allows
-exactly three values (`spec/depmag_spec.md:1722`); a name read both as a
+exactly three values (`spec/depmag_spec.md:1731`); a name read both as a
 package and as a module always has two kinds, and two classes when its
 readings differ in class; and for a module the class would duplicate
-`Module.Ownership` (`:1733`), against §8.1's "One source of truth per fact"
-(`:1992`) and principle 24 (`:2960`). The no-number constraint does not lapse
+`Module.Ownership` (`:1742`), against §8.1's "One source of truth per fact"
+(`:2001`) and principle 24 (`:2970`). The no-number constraint does not lapse
 with the form: E6 says the answer reports no owners, no package count and no
 removal condition, and no zero or empty list in their place, and §8.3
 requires JSON to expose the same semantic objects the text reporter consumes
-(`:2053`). Whatever form step 16 chooses carries no
+(`:2062`). Whatever form step 16 chooses carries no
 such field.
 
 *Implemented at `8d5506a`.* Measured with a binary built from `a3ef2d5`, each

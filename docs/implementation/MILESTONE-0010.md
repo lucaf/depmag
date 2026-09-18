@@ -1,7 +1,7 @@
 # MILESTONE-0010 — Category grouping
 
 **Date:** 2026-09-18
-**Status:** partial — every count has a verdict; §5.2's proposed text is the owner's to apply
+**Status:** complete — every count has a verdict, and §5.2's text is applied
 
 Implements §13.1 step 15: §5.2's grouping of `golang.org/x/*` modules for
 interpretation. Presentation only; no count, set or JSON field changes.
@@ -200,20 +200,21 @@ the owner's ruling, on three grounds, the third decisive:
 which holds an external module count. It prints nowhere today. It needs a
 verdict when `Summary` acquires a caller, likely step 16.
 
-## Proposed specification text (not applied)
+## Specification text, applied by the owner
 
-§5.2, after "Grouping changes presentation only. …":
+§5.2 now carries the grouped counts, after "Grouping changes presentation
+only. …". The applied text states the CRITERION as well as the enumeration,
+which this draft did not: the grouped counts are the standalone module counts
+of the third-party surface, and a per-root table cell, an inline count in a
+sentence, a per-subject owner cardinality and the unclassified-local bucket are
+named as not grouped. The enumeration alone would have left the next screen a
+list to extend and no rule to apply, which is what cost this step three rounds.
 
-> The grouped counts are `surface`'s external-module and direct-root counts
-> and `impact`'s affected and fully-removed module counts, each split over
-> the set that produced it. A module is in the group when
-> `golang.org/x/*` matches its path under §4.6's pattern rule. The group is
-> shown when empty. The per-root table cells are not split. The breakdown
-> must sum to the count it sits under, asserted at runtime as §3.4's identity
-> is.
-
-§11 row `golang.org/x/*`: name the fixture, `testdata/xgroup`, if the matrix
-takes fixture names.
+§11 gained a row for the case `xgroup` already constructs and the matrix did
+not name: a module path adjacent to the group prefix, `golang.org/xyz`, counted
+in other external. This draft instead proposed naming the fixture in the
+existing row; that was not taken, because §11's first column carries
+descriptions and never `testdata/` paths.
 
 ## Known follow-ups (not acted on)
 

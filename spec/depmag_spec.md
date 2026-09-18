@@ -1332,6 +1332,15 @@ Affected modules: 4
 
 Grouping changes presentation only. It never changes a count, and it never implies a risk judgement.
 
+The grouped counts are the standalone module counts of the third-party surface:
+`surface`'s external-module and direct-root counts and `impact`'s affected and
+fully-removed module counts, each split over the set that produced it. A module
+is in the group when `golang.org/x/*` matches its path under §4.6's pattern
+rule. The group is shown when empty. A per-root table cell, an inline count in
+a sentence, a per-subject owner cardinality and the unclassified-local bucket
+are not grouped. The breakdown must sum to the count it sits under, asserted at
+runtime as §3.4's identity is.
+
 ---
 
 ## 6. Commands
@@ -2475,6 +2484,7 @@ Fixture semantics are part of the specification. The matrix must be green before
 | config pattern not aligned to a path boundary | configuration guard | rejected |
 | staging-module monorepo | ownership at scale | large `local` bucket without config; correct surface with config |
 | `golang.org/x/*` | grouping | counted external, grouped separately |
+| a module path adjacent to the group prefix | grouping | `golang.org/xyz` counted in other external |
 | reverse sole-owned module | `who` | one owner |
 | reverse shared module | `who` | all owners shown, all paths required |
 | reverse package query | `who` package mode | exact package ownership |
