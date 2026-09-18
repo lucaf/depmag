@@ -1595,7 +1595,7 @@ on both fixtures, and, on `partialdep` alone, under `-e` combined with
 rejecting every non-standard record that has no module. `-e` on `listDeps`'s
 arguments reaches both loads; the test runs each fixture under the runtime
 load and under `--tests=include`, so `-e` on the test-aware load alone fails
-it too — **measured** at the tip that adds this sentence, on both fixtures'
+it too — **measured** at `ec3b421`, on both fixtures'
 `tests-include` cases, where it previously failed nothing. Each case asserts
 the command string of its own load, which is the only one of the four
 assertions that catches `include` running the runtime load. It asserts its
