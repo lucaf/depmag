@@ -14,6 +14,106 @@ exactly as a stale pending-decisions list does.
 
 ---
 
+## Proposed specification text
+
+Every block a candidate proposes for `spec/` is kept here, so the owner applies
+them in one pass. Line ranges are against `e348028`; applying bottom-up, S4
+first, keeps each range valid. The replacement text is in the fence. A block
+leaves this section when it is applied.
+
+**S1 — §4.6, the `DepOnly` sentence.** Closes D20. Replaces
+`spec/depmag_spec.md:1013–1016`; only the first two sentences change, and the
+new text agrees with §11's two seed rows (`spec/depmag_spec.md:2503–2504`).
+
+```text
+Matched, not reachable. `go list -deps` returns both kinds of package, and
+which is which is `MatchedPackages` as §8 defines it, read from `Match` and
+`ForTest`. `DepOnly` alone does not separate them: under `./...` a test
+variant such as `example.com/app/b [a.test]` carries its base package's
+`Match` with `DepOnly=true` and is matched (§9, §11). Deriving candidates from
+reachable packages would make every dependency's configuration a candidate,
+including modules in the module cache that the user does not control.
+```
+
+**S2 — §8 and §11, canonical package order.** §8's `matched_packages`
+requires "canonical package order" (`spec/depmag_spec.md:1963–1964`) and
+nothing defines it. **Measured** at `e348028` on go1.27.1 darwin/arm64: the
+order is deterministic, ascending bytewise on the variant-identity
+`PackageID`. `matchedPackages` collects the seeds in a map and sorts the
+unique keys with `<` (`internal/collect/target.go:292`), and nothing reorders
+them before emission. `go test -count=20 -run
+TestMatchedPackagesAreInCanonicalOrder ./internal/collect/` passes 60 of 60
+subtests; that test (`internal/collect/target_test.go:564`) pins the order. On
+`testseeds/app`, target `./...`, tests `include`, the marshalled field is
+`["example.com/app/a", "example.com/app/a [example.com/app/a.test]",
+"example.com/app/a_test [example.com/app/a.test]", "example.com/app/b",
+"example.com/app/b [example.com/app/a.test]"]`.
+
+§11's "in canonical order" (`spec/depmag_spec.md:2501`) is the same rule over
+the same set: the row is §11's matched-set fixture, ADR-0003's required
+fixture 2, "union, deduplicated, ordered"
+(`docs/decisions/ADR-0003-matched-packages.md:1052–1053`). It is not §8's
+*Canonical rule order* (`spec/depmag_spec.md:1860–1863`), which orders
+configuration rules.
+
+Replaces §8 at `spec/depmag_spec.md:1963–1964`:
+
+```text
+The matched set enters canonical JSON as `matched_packages`, in canonical
+package order — ascending by `PackageID` at variant identity, compared byte
+by byte — and is **never empty in a successful result**. That is an
+```
+
+Replaces the §11 row at `spec/depmag_spec.md:2501`:
+
+```text
+| two patterns into different modules | matched set | union, deduplicated, in canonical package order (§8) |
+```
+
+**S3 — §9, the exit code as the guard.** Closes D22. Replaces
+`spec/depmag_spec.md:2063–2067`, the paragraph unchanged and a paragraph
+added after it:
+
+```text
+`go list -deps -json` provides, per package: `ImportPath`, `Imports`, `Deps`,
+`Standard`, `Match`, `DepOnly`, `ForTest`, and a `Module` pointer carrying
+path, version, and replacement state. That is sufficient for the package
+graph, the stdlib/external split, package-to-module mapping, the matched set
+(§8), and ownership classification.
+
+**A failed load is not analysed.** `go list` is run without `-e`, and a
+non-zero exit is the guard against a truncated graph. A `go list` that exits
+non-zero can still print records, among them a package that failed to load,
+with its `Imports` cut short and its dependencies absent; analysing them
+would under-report third-party surface, which §4.1 calls a defect. So on a
+non-zero exit DepMag reads none of the output and exits 2 with no result.
+Passing `-e`, or reading the output of a failed invocation, changes this rule,
+and the change must state what guards against the truncated graph instead.
+```
+
+**S4 — §9, the toolchain floor.** Replaces
+`spec/depmag_spec.md:2080–2083`. The current sentence says the minimum Go
+version emitting `Match` "is established by the CI matrix", which a matrix
+cannot do: it never runs below its lowest cell. The floor in
+`.github/workflows/check.yml` is the `go` directive in `go.mod`, `1.26.3`, a
+build floor. `Match` is asserted by value on real `go list` records by
+`TestSeedSignalsAsGoListReportsThem`
+(`internal/collect/testseeds_test.go:264`), which `make check` runs on every
+cell. **Measured** only the `1.27.1` cell, locally at `e348028`; the `1.26.3`
+and `1.26.8` cells are what CI confirms, and their results were not read here.
+
+```text
+**Toolchain floor.** DepMag supports Go 1.26.3 and later. That floor is the
+`go` directive of DepMag's own `go.mod`, since no older toolchain can build
+it; it is not a property of `go list`. The CI matrix runs the floor, the
+latest patch of its minor and the current stable release, and on each it
+asserts `Match` on real `go list` records, so a green run confirms `Match` on
+every toolchain the matrix names. The first Go version to emit `Match` is not
+established here. The failure direction is safe: with `Match` absent every
+pattern is reported unresolved and the tool exits 2 — a total outage rather
+than a wrong result.
+```
+
 ## Open
 
 ### D1 — Absolute path reaches the canonical `target` field
@@ -1256,122 +1356,6 @@ It does not block D6, O4, O7 or §13.1 steps 15–17. The site totals above —
 seven sites in six test functions, across the two screens — stand as the
 reviews confirmed them, and are what a later repair has to move.
 
-### D20 — Three defects in and beside the `MatchedPackages` definition
-
-`spec/` is read-only in a candidate session, so this entry proposes text and
-does not apply it. All three sit in or beside §8's `MatchedPackages`
-definition (`spec/depmag_spec.md:1793–1814`).
-
-**1. The seed row does not name its target, and the case it must be read
-against has no row.**
-
-Raised as clause 1 missing `∧ ¬DepOnly`: §9 records `example.com/app/b
-[a.test]` carrying `Match` with `DepOnly=true`
-(`spec/depmag_spec.md:2069–2073`), while §11's seed row
-(`spec/depmag_spec.md:2503`) requires that node not to seed.
-
-Both are true, because they are measured under different targets. **Measured**
-at `2f55162` on go1.27.1 darwin/arm64, in
-`internal/collect/testdata/testseeds/app`:
-
-```text
-$ go list -deps -test -json ./a
-example.com/app/b [example.com/app/a.test]   Match=null       DepOnly=true
-
-$ go list -deps -test -json ./...
-example.com/app/b [example.com/app/a.test]   Match=["./..."]  DepOnly=true
-```
-
-Under `./a`, which is the row's target, the variant carries no `Match`: clause
-1 does not reach it and clause 2 is blocked by `DepOnly`. Under `./...` its
-base package is itself matched, `Match` is inherited by the variant, and clause
-1 seeds it correctly — which `TestClauseOneIgnoresDepOnly`
-(`internal/collect/testseeds_test.go:220`) pins. Adding `∧ ¬DepOnly` to clause
-1 fails that test: it drops `app/b [a.test]` from `matched_packages`, 5 seeds
-to 4. `F0` is unchanged either way — `a_test [a.test]`, seeded by clause 2,
-imports that variant and both sit in the first-party module `example.com/app`,
-so the closure reaches it regardless (`internal/reach/reach.go:139–167`).
-`matched_packages` is result identity, which is what makes the difference
-observable. The formula and the implementation agree; the row states an
-outcome without naming the target that produces it, and the `./...` case
-carries no row at all.
-
-§9 names two records, `b` and `b [a.test]`, and never `a [a.test]`. Clause 1
-reads `Match` alone, so `a [a.test]` seeds by it whatever its `DepOnly` is:
-`DepOnly=false` there makes the variant of the package under test satisfy
-clause 2 as well, which is why it is the record that makes a clause 1 wrongly
-filtered on `DepOnly` look harmless. Now measured under both targets, by
-`Match` value rather than presence, and pinned by
-`TestSeedSignalsAsGoListReportsThem`
-(`internal/collect/testseeds_test.go:254`).
-
-*Proposed specification text.* Replace §11's seed row with two:
-
-```text
-| test-aware seeds over a real `go list` graph, target `./a` | seed clauses | `app/a` and `app/a [a.test]` seed by clause 1; `app/a_test [a.test]` by clause 2; `app/b [a.test]` and `sib/s [a.test]` do not, carrying no `Match` and blocked from clause 2 by `DepOnly`; `app/a.test` does not; `example.com/sib` stays `local` and its `decided_by` is not `target` |
-| the same test-aware fixture, target `./...` | clause 1 is not filtered on `DepOnly` | `app/b [a.test]` carries `Match=["./..."]`, the same value as its base package, with `DepOnly=true`, and seeds by clause 1; `sib/s [a.test]`, carrying no `Match` and `DepOnly`, still does not |
-```
-
-**2. "Clauses 2 and 4 stand or fall together" names a clause the definition
-does not have.**
-
-§8's definition has two clauses (`spec/depmag_spec.md:1802–1803`), and the
-sentence at `spec/depmag_spec.md:1811` cites a fourth. ADR-0003 numbers the
-formula rule 3 and the binary exclusion rule 4, and closes rule 4 with "The
-two rules stand or fall together"
-(`docs/decisions/ADR-0003-matched-packages.md:694`). §8 merged rule 4 into rule
-3's prose and kept the source's numbering.
-
-*Proposed specification text.* For §8's sentence at `spec/depmag_spec.md:1811`:
-
-```text
-// The generated test binary `<pkg>.test` carries neither Match nor ForTest
-// and is a graph node, not a seed. That exclusion and clause 2 stand or fall
-// together: excluding the binary removes nothing from F0 only because clause
-// 2 already seeds the variants.
-```
-
-**3. The zero-match configuration row contradicts §4.6 and §11's own zero-match
-row.**
-
-§4.6 lists "a pattern matching no module in this target's graph"
-(`spec/depmag_spec.md:897`) under **Recorded at classification, not fatal**
-(`spec/depmag_spec.md:893`), and §11 states the outcome as "both analyses
-succeed; the second records it unmatched" (`spec/depmag_spec.md:2482`). The
-row at `spec/depmag_spec.md:2452` says *rejected*.
-
-The implementation records. `classify` files an unmatched pattern in
-`Findings.UnmatchedRules` (`internal/ownership/classify.go:274`) and no path
-rejects one; pinned over a real `go list` graph at
-`internal/collect/classify_test.go:122`, which asserts
-`"unmatched_rules":[{"class":"external","pattern":"absent.example/*"}]` in the
-emitted JSON, and at `internal/ownership/classify_test.go:468`.
-
-*Proposed specification text.* For §11's row at `spec/depmag_spec.md:2452`:
-
-```text
-| config pattern matches nothing in this target's graph | configuration guard | recorded as an unmatched rule; the analysis succeeds |
-```
-
-Both rows are proposed to survive. The replacement is the single-analysis
-case, in the guard group beside the two rows that are still fatal
-(`spec/depmag_spec.md:2453–2454`); §11's existing zero-match row
-(`spec/depmag_spec.md:2482`) is the two-target case, which is what makes a
-shared configuration usable. Deleting the row instead would be equally
-faithful to §4.6 and is the owner's call.
-
-**Filed, not fixed.** Applying any of the three is an owner edit to the
-normative specification.
-
-**Not repaired in this round, from the reviews of `700c034`.** §4.6
-(`spec/depmag_spec.md:1013–1014`) reads `DepOnly` as the marker of the
-not-matched kind, which `app/b [a.test]` under `./...` falsifies; it is beside
-`MatchedPackages` and in scope for the same owner edit. §8's "excluding the
-binary removes nothing from `F0`" (`spec/depmag_spec.md:1812`) is inherited
-from ADR-0003 and carried forward unchanged by point 2: if the binary were
-seeded it would itself be in `F0`, and nothing observable follows on this
-fixture. Neither is this candidate's output.
-
 ### D21 — The citation check is enforced on two files; the rest of `docs/` carries a backlog
 
 `TestSpecificationCitationsAreTrue` (`internal/docs/citations_test.go`)
@@ -1504,16 +1488,29 @@ the whole of the evidence for the universal below.
 
 **What is defective is that nothing states this.** The specification names
 neither the fields nor the exit code as the guard, so the protection is a
-property of one invocation on one toolchain rather than a rule: passing `-e`,
-the natural change when someone wants better diagnostics, removes it with
-nothing to fail. `collectErrors` (`internal/collect/collect.go:749`) already
-files `Error` and `DepsErrors` into `Package.Errors` and `Result.Diagnostics`,
-and on the reading above no record carrying either reaches it today — so the
-one code path that would report such an error is the one path nothing can
-exercise.
+property of one invocation rather than a rule. `collectErrors`
+(`internal/collect/collect.go:749`) already files `Error` and `DepsErrors`
+into `Package.Errors` and `Result.Diagnostics`, and on the reading above no
+record carrying either reaches it today — so the one code path that would
+report such an error is the one path nothing can exercise.
 
-**Filed, not fixed.** Whether to pass `-e` and report the errors, or to state
-the exit code as the guard, is a specification decision and the owner's.
+**What `-e` does.** **Measured** at `e348028` on go1.27.1 darwin/arm64, with
+`-e` added to `listDeps`'s arguments and reverted: `depmag surface .` in
+`missingdep` exits 0 and prints `external packages: 0` and attribution
+`complete`, for a program that imports a third-party package.
+`TestABrokenDependencyFailsTheRunAndPrintsNoAnalysis`
+(`cmd/depmag/failedload_test.go:25`) fails under that change on both of its
+assertions, exit code and empty stdout; it passes at this tip. It also asserts
+its precondition — that `go list` exits non-zero *and* prints records, one of
+them `Incomplete` — so it cannot pass on a fixture that gives the guard
+nothing to discard.
+
+**Decided, text drafted, closes when applied.** The owner ruled to state the
+exit code as the guard and not to pass `-e`: it is the §4.1-safe direction, it
+states what is already true rather than changing behaviour, and it is
+reversible with evidence if the §14 corpus shows a meaningful fraction of
+repositories cannot be analysed at all. Block S3 under *Proposed specification
+text* above carries the §9 text.
 
 **Not repaired in this round, from the reviews of `700c034`.** A reviewer ran
 seven further shapes built from patterns the existing fixtures use — a
@@ -3469,3 +3466,59 @@ refused to a candidate and the acceptance gate refuses a tip that alters an
 Accepted ADR, so neither could enter through the normal path. They were drafted
 in `PENDING-DECISIONS.md`'s O3 entry in ADR-0004's appendix style; that entry no
 longer carries them, since applying them is what closed it.
+
+### D20 — Three defects in and beside the `MatchedPackages` definition
+
+**Fixed at `e348028`**, where the owner applied the three specification edits
+this entry drafted. One item remained and is carried by block S1 under
+*Proposed specification text* above: §4.6 reads `DepOnly` as the marker of the
+not-matched kind (`spec/depmag_spec.md:1013–1014`), which `app/b [a.test]`
+under `./...` falsifies. D20 is closed when S1 is applied.
+
+**1. The seed row did not name its target, and the case it had to be read
+against had no row.**
+
+Raised as clause 1 missing `∧ ¬DepOnly`: §9 records `example.com/app/b
+[a.test]` carrying `Match` with `DepOnly=true`
+(`spec/depmag_spec.md:2069–2073`), while §11's seed row required that node not
+to seed.
+
+Both were true, because they are measured under different targets.
+**Measured** at `2f55162` on go1.27.1 darwin/arm64, in
+`internal/collect/testdata/testseeds/app`:
+
+```text
+$ go list -deps -test -json ./a
+example.com/app/b [example.com/app/a.test]   Match=null       DepOnly=true
+
+$ go list -deps -test -json ./...
+example.com/app/b [example.com/app/a.test]   Match=["./..."]  DepOnly=true
+```
+
+Under `./a` the variant carries no `Match`: clause 1 does not reach it and
+clause 2 is blocked by `DepOnly`. Under `./...` its base package is itself
+matched, `Match` is inherited by the variant, and clause 1 seeds it correctly —
+which `TestClauseOneIgnoresDepOnly` (`internal/collect/testseeds_test.go:220`)
+pins. Adding `∧ ¬DepOnly` to clause 1 fails that test: it drops `app/b
+[a.test]` from `matched_packages`, 5 seeds to 4. The record `app/a [a.test]`,
+which §9 does not name, is pinned under both targets by `Match` value by
+`TestSeedSignalsAsGoListReportsThem` (`internal/collect/testseeds_test.go:264`).
+§11 now carries one row per target (`spec/depmag_spec.md:2503–2504`).
+
+**2. "Clauses 2 and 4 stand or fall together" named a clause the definition
+does not have.** §8's definition has two clauses; ADR-0003 numbers the binary
+exclusion rule 4 (`docs/decisions/ADR-0003-matched-packages.md:694`). §8 now
+names the exclusion directly (`spec/depmag_spec.md:1810–1813`).
+
+**3. The zero-match configuration row said *rejected*,** against §4.6, which
+lists "a pattern matching no module in this target's graph"
+(`spec/depmag_spec.md:897`) as recorded and not fatal, and against the
+implementation, which files an unmatched rule
+(`internal/ownership/classify.go:274`), pinned at
+`internal/collect/classify_test.go:122`. §11's row now says so
+(`spec/depmag_spec.md:2452`).
+
+**Not carried, and not this candidate's output.** §8's "excluding the binary
+removes nothing from `F0`" (`spec/depmag_spec.md:1812`) is inherited from
+ADR-0003: if the binary were seeded it would itself be in `F0`, and nothing
+observable follows on this fixture.
