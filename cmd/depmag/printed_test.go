@@ -66,6 +66,7 @@ var printedTargets = []struct{ dir, pattern string }{
 	{"onlysurvive", "./app"},
 	{"ownerless/app", "./cmd/app"},
 	{"ownedvariant/app", "./..."},
+	{"partialdepfixed", "."},
 	{"partialmodule", "./cmd/app"},
 	{"reentry", "./cmd/direct"},
 	{"reentry", "./cmd/reentry"},
@@ -88,6 +89,7 @@ var printedTargets = []struct{ dir, pattern string }{
 
 var printedExcluded = map[string]string{
 	"missingdep": "collection fails offline by design, so no screen is ever printed",
+	"partialdep": "a dependency fails to load by design, so no screen is ever printed",
 }
 
 // printContext is one effective build context the commands are driven in.

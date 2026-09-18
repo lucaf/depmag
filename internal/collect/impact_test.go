@@ -416,6 +416,7 @@ var impactTargets = []impactTarget{
 	{"onlysurvive", []string{"./app"}},
 	{"ownerless/app", []string{"./cmd/app"}},
 	{"ownedvariant/app", []string{"./..."}},
+	{"partialdepfixed", []string{"."}},
 	{"partialmodule", []string{"./cmd/app"}},
 	{"reentry", []string{"./cmd/direct"}},
 	{"reentry", []string{"./cmd/reentry"}},
@@ -442,6 +443,8 @@ var impactTargets = []impactTarget{
 var impactFixturesWithNoTarget = map[string]string{
 	"missingdep": "its purpose is that collection fails offline with a missing module " +
 		"(§9.2); there is no successful Result to read an impact row off",
+	"partialdep": "its purpose is that collection fails when a dependency fails to " +
+		"load (§9); there is no successful Result to read an impact row off",
 }
 
 // TestEveryFixtureRootIsCoveredOrExcluded keeps the claim "on every fixture"

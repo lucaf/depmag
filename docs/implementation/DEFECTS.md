@@ -17,18 +17,20 @@ exactly as a stale pending-decisions list does.
 ## Proposed specification text
 
 Every block a candidate proposes for `spec/` is kept here, so the owner applies
-them in one pass. Line ranges are against `e348028`; applying bottom-up, S4
-first, keeps each range valid. The replacement text is in the fence. A block
-leaves this section when it is applied.
+them in one pass. Line ranges are against `e348028`, and stay valid only if the
+edits are applied in descending line order: S2's §11 row (2501), S4
+(2080–2083), S3 (2063–2067), S2's §8 sentence (1963–1964), S1 (1013–1016). The
+replacement text is in the fence. A block leaves this section when it is
+applied.
 
 **S1 — §4.6, the `DepOnly` sentence.** Closes D20. Replaces
-`spec/depmag_spec.md:1013–1016`; only the first two sentences change, and the
+`spec/depmag_spec.md:1013–1016`; only the second sentence changes, and the
 new text agrees with §11's two seed rows (`spec/depmag_spec.md:2503–2504`).
 
 ```text
 Matched, not reachable. `go list -deps` returns both kinds of package, and
-which is which is `MatchedPackages` as §8 defines it, read from `Match` and
-`ForTest`. `DepOnly` alone does not separate them: under `./...` a test
+which is which is `MatchedPackages` as §8 defines it, read from `Match`,
+`ForTest` and `DepOnly`. `DepOnly` alone does not separate them: under `./...` a test
 variant such as `example.com/app/b [a.test]` carries its base package's
 `Match` with `DepOnly=true` and is matched (§9, §11). Deriving candidates from
 reachable packages would make every dependency's configuration a candidate,
@@ -86,7 +88,8 @@ non-zero exit is the guard against a truncated graph. A `go list` that exits
 non-zero can still print records, among them a package that failed to load,
 with its `Imports` cut short and its dependencies absent; analysing them
 would under-report third-party surface, which §4.1 calls a defect. So on a
-non-zero exit DepMag reads none of the output and exits 2 with no result.
+non-zero exit DepMag reads none of the records `go list` printed on standard
+output, and exits 2 with no result.
 Passing `-e`, or reading the output of a failed invocation, changes this rule,
 and the change must state what guards against the truncated graph instead.
 ```
@@ -96,20 +99,23 @@ and the change must state what guards against the truncated graph instead.
 version emitting `Match` "is established by the CI matrix", which a matrix
 cannot do: it never runs below its lowest cell. The floor in
 `.github/workflows/check.yml` is the `go` directive in `go.mod`, `1.26.3`, a
-build floor. `Match` is asserted by value on real `go list` records by
+floor on the toolchain that builds DepMag. DepMag invokes the `go` on `PATH`
+and checks no version of it (`internal/gotool/gotool.go:50`), so whether that
+toolchain has a minimum is undecided, and the text leaves it so. `Match` is asserted by value on real `go list` records by
 `TestSeedSignalsAsGoListReportsThem`
 (`internal/collect/testseeds_test.go:264`), which `make check` runs on every
 cell. **Measured** only the `1.27.1` cell, locally at `e348028`; the `1.26.3`
 and `1.26.8` cells are what CI confirms, and their results were not read here.
 
 ```text
-**Toolchain floor.** DepMag supports Go 1.26.3 and later. That floor is the
+**Toolchain floor.** DepMag is built with Go 1.26.3 or later: that is the
 `go` directive of DepMag's own `go.mod`, since no older toolchain can build
-it; it is not a property of `go list`. The CI matrix runs the floor, the
-latest patch of its minor and the current stable release, and on each it
-asserts `Match` on real `go list` records, so a green run confirms `Match` on
-every toolchain the matrix names. The first Go version to emit `Match` is not
-established here. The failure direction is safe: with `Match` absent every
+it. It is a floor on the toolchain that builds DepMag, not on the toolchain
+DepMag invokes. The CI matrix runs the Go versions
+`.github/workflows/check.yml` names, and on each asserts `Match` on real
+`go list` records, so a green run confirms `Match` on those versions and no
+others. Neither the first Go version to emit `Match` nor a minimum for the
+invoked toolchain is established here. The failure direction is safe: with `Match` absent every
 pattern is reported unresolved and the tool exits 2 — a total outage rather
 than a wrong result.
 ```
@@ -1494,16 +1500,25 @@ into `Package.Errors` and `Result.Diagnostics`, and on the reading above no
 record carrying either reaches it today — so the one code path that would
 report such an error is the one path nothing can exercise.
 
-**What `-e` does.** **Measured** at `e348028` on go1.27.1 darwin/arm64, with
-`-e` added to `listDeps`'s arguments and reverted: `depmag surface .` in
-`missingdep` exits 0 and prints `external packages: 0` and attribution
-`complete`, for a program that imports a third-party package.
-`TestABrokenDependencyFailsTheRunAndPrintsNoAnalysis`
-(`cmd/depmag/failedload_test.go:25`) fails under that change on both of its
-assertions, exit code and empty stdout; it passes at this tip. It also asserts
-its precondition — that `go list` exits non-zero *and* prints records, one of
-them `Incomplete` — so it cannot pass on a fixture that gives the guard
-nothing to discard.
+**What `-e` does.** `missingdep` fails by a missing module, so its broken
+record has no module and no `Imports`, and nothing in it is cut short. The
+fixture `internal/collect/testdata/partialdep` shows the truncation itself: a
+vendored external package `example.com/ext/q` with one malformed file prints
+with its module, `Imports` of `[example.com/ext2/r]`, and `example.com/ext2/s`
+absent; its repaired mirror `partialdepfixed` loads both. **Measured** on
+go1.27.1 darwin/arm64 with `-e` added to `listDeps`'s arguments and reverted,
+at the tip that adds this paragraph: `depmag surface .` exits 0, printing
+`external packages: 3` in `partialdep` against 4 in `partialdepfixed`, and
+`external packages: 0` with attribution `complete` in `missingdep`.
+`go test -run TestABrokenDependencyFailsTheRunAndPrintsNoAnalysis
+./cmd/depmag/` (`cmd/depmag/failedload_test.go:34`) fails under that change
+on both fixtures, and also under `-e` combined with rejecting every
+non-standard record that has no module. It asserts its precondition by
+membership — non-zero exit, the broken record, its `Imports`, the absent
+package present in the mirror — so it cannot pass on a fixture that gives the
+guard nothing to discard. `TestMissingDependencyFailsOfflineWithoutDownloading`
+(`internal/collect/collect_test.go:131`) also fails on `missingdep` under
+`-e`; its subject is the offline contract.
 
 **Decided, text drafted, closes when applied.** The owner ruled to state the
 exit code as the guard and not to pass `-e`: it is the §4.1-safe direction, it

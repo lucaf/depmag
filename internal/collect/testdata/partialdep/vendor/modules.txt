@@ -1,0 +1,8 @@
+# example.com/ext v1.0.0
+## explicit; go 1.24
+example.com/ext/p
+example.com/ext/q
+# example.com/ext2 v1.0.0
+## explicit; go 1.24
+example.com/ext2/r
+example.com/ext2/s
