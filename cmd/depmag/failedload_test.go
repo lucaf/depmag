@@ -31,7 +31,28 @@ import (
 // nothing. The subject is the observable result - exit 2, no analysis on
 // stdout, and a diagnostic naming the `go list` failure. Passing `-e` makes
 // `go list` exit 0 on both fixtures and fails this test on both.
+//
+// Both loads, because the rule covers every `go list` the tool runs and the
+// runtime case alone left `-e` on the test-aware load failing nothing. Each
+// case asserts the command string of ITS load: a common prefix such as `go
+// list -deps` would still name the command actually run, and would stop
+// telling the two loads apart.
+//
+// What the test-aware case does NOT establish: neither fixture has a
+// `_test.go`, so `go list -deps -test` returns the same graph as `go list
+// -deps` here - same records, same exit. It covers the load path, the flag
+// plumbing and the diagnostic, not a graph that differs under `-test`. A
+// fixture failing only under the test-aware load is unwritten (DEFECTS.md
+// D22).
 func TestABrokenDependencyFailsTheRunAndPrintsNoAnalysis(t *testing.T) {
+	loads := []struct {
+		name string
+		args []string
+		cmd  string // the go list the diagnostic must name
+	}{
+		{"runtime", []string{"surface", "."}, "go list -deps -json"},
+		{"tests-include", []string{"surface", "--tests=include", "."}, "go list -deps -test -json"},
+	}
 	for _, tc := range []struct {
 		fixture string
 		mode    string // the -mod the default path selects for this fixture
@@ -44,58 +65,62 @@ func TestABrokenDependencyFailsTheRunAndPrintsNoAnalysis(t *testing.T) {
 			"example.com/ext2/s", "partialdepfixed"},
 		{"missingdep", "readonly", "example.com/absent/pkg", nil, "", ""},
 	} {
-		t.Run(tc.fixture, func(t *testing.T) {
-			dir := fixtureDir(t, tc.fixture)
+		for _, ld := range loads {
+			t.Run(tc.fixture+"/"+ld.name, func(t *testing.T) {
+				dir := fixtureDir(t, tc.fixture)
+				withTests := ld.name == "tests-include"
 
-			// Precondition: a non-zero exit with the truncated graph on stdout.
-			code, recs := goListDeps(t, dir, tc.mode)
-			if code == 0 {
-				t.Fatalf("go list must exit non-zero on a broken dependency")
-			}
-			b, ok := recs[tc.broken]
-			if !ok || !b.hasError {
-				t.Fatalf("go list must print %s carrying Error; got %v", tc.broken, ok)
-			}
-			if !slices.Equal(b.imports, tc.imports) {
-				t.Fatalf("%s: Imports = %v, want %v", tc.broken, b.imports, tc.imports)
-			}
-			if tc.absent != "" {
-				if _, ok := recs[tc.absent]; ok {
-					t.Fatalf("%s is in the broken graph; the fixture no longer truncates it", tc.absent)
+				// Precondition: a non-zero exit with the truncated graph on stdout.
+				code, recs := goListDeps(t, dir, tc.mode, withTests)
+				if code == 0 {
+					t.Fatalf("go list must exit non-zero on a broken dependency")
 				}
-				code, fixed := goListDeps(t, fixtureDir(t, tc.mirror), tc.mode)
-				if code != 0 {
-					t.Fatalf("the repaired mirror %s must load; go list exit %d", tc.mirror, code)
+				b, ok := recs[tc.broken]
+				if !ok || !b.hasError {
+					t.Fatalf("go list must print %s carrying Error; got %v", tc.broken, ok)
 				}
-				for _, p := range []string{tc.broken, tc.absent} {
-					if r, ok := fixed[p]; !ok || r.hasError {
-						t.Fatalf("the repaired mirror must load %s cleanly", p)
+				if !slices.Equal(b.imports, tc.imports) {
+					t.Fatalf("%s: Imports = %v, want %v", tc.broken, b.imports, tc.imports)
+				}
+				if tc.absent != "" {
+					if _, ok := recs[tc.absent]; ok {
+						t.Fatalf("%s is in the broken graph; the fixture no longer truncates it", tc.absent)
+					}
+					code, fixed := goListDeps(t, fixtureDir(t, tc.mirror), tc.mode, withTests)
+					if code != 0 {
+						t.Fatalf("the repaired mirror %s must load; go list exit %d", tc.mirror, code)
+					}
+					for _, p := range []string{tc.broken, tc.absent} {
+						if r, ok := fixed[p]; !ok || r.hasError {
+							t.Fatalf("the repaired mirror must load %s cleanly", p)
+						}
 					}
 				}
-			}
 
-			// Subject.
-			wd, err := os.Getwd()
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := os.Chdir(dir); err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() { _ = os.Chdir(wd) })
+				// Subject.
+				wd, err := os.Getwd()
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Chdir(dir); err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(func() { _ = os.Chdir(wd) })
 
-			var out, errb bytes.Buffer
-			if got := run([]string{"surface", "."}, &out, &errb); got != exitError {
-				t.Errorf("exit %d, want %d: a graph that failed to load was analysed\nstdout: %s",
-					got, exitError, out.String())
-			}
-			if out.Len() != 0 {
-				t.Errorf("a failed load must print no analysis; got %q", out.String())
-			}
-			if !strings.Contains(errb.String(), "go list -deps -json") {
-				t.Errorf("the diagnostic must name the failed go list; got %q", errb.String())
-			}
-		})
+				var out, errb bytes.Buffer
+				if got := run(ld.args, &out, &errb); got != exitError {
+					t.Errorf("exit %d, want %d: a graph that failed to load was analysed\nstdout: %s",
+						got, exitError, out.String())
+				}
+				if out.Len() != 0 {
+					t.Errorf("a failed load must print no analysis; got %q", out.String())
+				}
+				if !strings.Contains(errb.String(), ld.cmd) {
+					t.Errorf("the diagnostic must name %q, the failed go list of this load; got %q",
+						ld.cmd, errb.String())
+				}
+			})
+		}
 	}
 }
 
@@ -104,13 +129,20 @@ type listRecord struct {
 	hasError bool
 }
 
-// goListDeps runs `go list -deps -json .` in dir under the default path's
-// offline environment and the given -mod, and returns its exit code and the
-// records it printed, keyed by import path.
-func goListDeps(t *testing.T, dir, mode string) (int, map[string]listRecord) {
+// goListDeps runs `go list -deps [-test] -json .` in dir under the default
+// path's offline environment and the given -mod, and returns its exit code and
+// the records it printed, keyed by import path. Keying by import path is sound
+// under -test only because these fixtures have no _test.go, so no bracketed
+// variant is generated.
+func goListDeps(t *testing.T, dir, mode string, withTests bool) (int, map[string]listRecord) {
 	t.Helper()
 	r := gotool.NewRunner(dir, false)
-	cmd := exec.Command(r.Bin, "list", "-deps", "-json", ".")
+	args := []string{"list", "-deps"}
+	if withTests {
+		args = append(args, "-test")
+	}
+	args = append(args, "-json", ".")
+	cmd := exec.Command(r.Bin, args...)
 	cmd.Dir, cmd.Env = dir, append(r.Environ, "GOFLAGS=-mod="+mode)
 	var stdout bytes.Buffer
 	cmd.Stdout = &stdout

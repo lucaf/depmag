@@ -1590,12 +1590,21 @@ at `bbab1de`: `depmag surface .` exits 0, printing
 `external packages: 3` in `partialdep` against 4 in `partialdepfixed`, and
 `external packages: 0` with attribution `complete` in `missingdep`.
 `go test -run TestABrokenDependencyFailsTheRunAndPrintsNoAnalysis
-./cmd/depmag/` (`cmd/depmag/failedload_test.go:34`) fails under that change
+./cmd/depmag/` (`cmd/depmag/failedload_test.go:47`) fails under that change
 on both fixtures, and, on `partialdep` alone, under `-e` combined with
-rejecting every non-standard record that has no module. It asserts its precondition by
-membership — non-zero exit, the broken record, its `Imports`, the absent
-package present in the mirror — so it cannot pass on a fixture that gives the
-guard nothing to discard. `TestMissingDependencyFailsOfflineWithoutDownloading`
+rejecting every non-standard record that has no module. `-e` on `listDeps`'s
+arguments reaches both loads; the test runs each fixture under the runtime
+load and under `--tests=include`, so `-e` on the test-aware load alone fails
+it too — **measured** at the tip that adds this sentence, on both fixtures'
+`tests-include` cases, where it previously failed nothing. Each case asserts
+the command string of its own load, which is the only one of the four
+assertions that catches `include` running the runtime load. It asserts its
+precondition by membership — non-zero exit, the broken record, its `Imports`,
+the absent package present in the mirror — so it cannot pass on a fixture that
+gives the guard nothing to discard. Neither fixture has a `_test.go`, so the
+test-aware case covers the load path, the flag plumbing and the diagnostic,
+not a graph that differs under `-test`; no fixture fails only under the
+test-aware load. `TestMissingDependencyFailsOfflineWithoutDownloading`
 (`internal/collect/collect_test.go:131`) also fails on `missingdep` under
 `-e`; its subject is the offline contract.
 
