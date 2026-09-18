@@ -1,7 +1,7 @@
 # MILESTONE-0010 — Category grouping
 
 **Date:** 2026-09-18
-**Status:** completed
+**Status:** partial — one printed count awaits an owner verdict (*Sweep*)
 
 Implements §13.1 step 15: §5.2's grouping of `golang.org/x/*` modules for
 interpretation. Presentation only; no count, set or JSON field changes.
@@ -39,7 +39,7 @@ impact    Affected modules          3
 - **Runtime assertion.** `splitModules` (`internal/report/category.go`)
   counts the split over the distinct members of the set the screen counts
   and returns an error unless group + other equals the total the screen
-  prints. It runs before the screen writes anything. At both call sites the
+  prints. It runs before the screen writes anything. At every call site (two in `surface`, two in `impact`) the
   total and the set are the same slice, so on today's code it can fail only
   on a duplicate member; a split whose total and set both come from the wrong
   set balances, and the fixture test is what catches that (below).
@@ -68,8 +68,8 @@ impact    Affected modules          3
     root's `impact` screen. (§7.2's rule names `REACH` and `SHARED`, not
     AFF/FULL, so it is not relied on.)
   - `who` `shared by N direct roots` (owner ruling): every owner is already
-    named, with its package count, under *Direct-root owners* three lines
-    above; on `xgroup` one of the two is `golang.org/x/text`. §5.2 groups for
+    named, with its package count, under *Direct-root owners*, higher on the
+    same screen; on `xgroup` one of the two is `golang.org/x/text`. §5.2 groups for
     interpretation, and there is nothing left to interpret.
   - `Unclassified local modules` (owner ruling): §5.2's modules "are external
     modules", and a `local` module is not external (§2.3); §4.4 places the
@@ -113,6 +113,13 @@ Registered in `impactTargets`, `renderTargets`, `printedTargets` and the
 - `TestEveryGroupedCountBalancesOnEveryScreen` — every `surface` screen of the
   render matrix has two grouped counts, every `impact` screen two, every `who`
   none; each balances; the matrix shows both an empty and a non-empty group.
+- `TestProjectionNoteSaysWhichSetEachSplitIsOver` — on `xgroup` under
+  `--tests=only`, `surface`'s projected sentence names the external-modules
+  split and not the direct roots, its not-projected sentence names the
+  direct-root split, and `impact`'s names its splits. Three note mutants
+  (fixture review at c011418: wording reverted, direct roots claimed
+  projected, `impact`'s clause dropped) passed `go test ./...` there; each
+  now fails this test.
 - `TestImpactRetainsAPathWhoseVariantSurvives` (`mixshared`,
   `--tests=include`, `impact corp.example/e`) — grouped counts pinned at
   0 = 0 + 0 twice. A split read from the analysed result outside
@@ -163,7 +170,8 @@ non-test files, `grep -n 'plural('` for counts rendered through `plural`, and
 | surface.go:456, :462 | AFF / FULL table cells | excluded |
 | report.go:97, :101 (`plural`) | per-rule / total excluded modules | excluded (ruling's ground applied, above) |
 | impact.go:267 | per-module BEFORE / AFTER / LOST | package counts of one named module |
-| surface.go:62, :117, :166; who.go:67; impact.go:110-133 `line()`; who.go:76, :91 (`plural`) | package counts | not module counts |
+| surface.go:62, :117, :166; who.go:67; impact.go:110-133 `line()`; who.go:76, :91 (`plural`); surface.go:456, :462 REACH / LOST / SHARED / RETAINED / VIA-LOCAL cells | package counts | not module counts |
+| who.go:103, :105 | the 0- and 1-owner branches (`no direct-root owner`, `sole owner: … (ownership cardinality 1)`) | no count printed; the owner is named |
 | impact.go:92 (`plural`) | direct-import edges cut | not a module count |
 | scope.go:183; impact.go:99 | rule count, truncation | not module counts |
 | category.go:57 | the assertion's own error | not a screen count |

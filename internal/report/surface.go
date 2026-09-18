@@ -32,8 +32,8 @@ import (
 //   - §7.3 - no score, grade, risk rating or efficiency percentage;
 //   - §5.1 - stdlib in no third-party metric, optional count line only;
 //   - §7.7 - recorded configuration findings;
-//   - §5.2 - `golang.org/x/*` grouped under the external-module count, see
-//     below.
+//   - §5.2 - `golang.org/x/*` grouped under the external-module and
+//     direct-root counts, see below.
 //
 // The error is §5.2's balance assertion (splitModules) and nothing else;
 // every other figure was asserted inside Collect.
