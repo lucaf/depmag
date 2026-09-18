@@ -103,9 +103,11 @@ printed is 1"); replacing the matcher with
 `strings.HasPrefix(m, "golang.org/x")` fails
 `TestGroupingUsesThePatternBoundary` (`golang.org/xyz`, `golang.org/x-net`)
 and the fixture test (exclude split 2 + 1). Added after the fixture review:
-taking `impact`'s split and total both from the analysed `r.Impact()` entry
-passed all of `go test ./...` at e9cf7ce; it now fails the fixture test
-(`impact --tests=only corp.example/c: grouped [[3 1 2] [2 0 2]]`).
+taking `impact`'s split and its total from the analysed `r.Impact()` entry,
+printed counts left projected, passed all of `go test ./...` at e9cf7ce. At
+2d985d8 it fails the fixture test with `grouped [[0 1 2] [0 0 2]]`; taking
+the printed counts from the analysed entry too fails it with
+`[[3 1 2] [2 0 2]]` (fresh fixture review at 2d985d8).
 
 ## Verification
 

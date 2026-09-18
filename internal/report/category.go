@@ -9,9 +9,10 @@ import (
 
 // groupPattern is §5.2's one grouped category, matched by §4.6's pattern rule
 // (MatchesPattern in internal/ownership, imported here as `pattern` because
-// this package already declares a function named ownership): the prefix itself or the prefix followed by `/`,
-// never mid-element, so golang.org/xyz is not in it. Exactly one prefix: §5.2,
-// §11's fixture row and principle 20 name this one and no other.
+// this package already declares a function named ownership): the prefix
+// itself or the prefix followed by `/`, never mid-element, so golang.org/xyz
+// is not in it. Exactly one prefix: §5.2, §11's fixture row and principle 20
+// name this one and no other.
 const groupPattern = "golang.org/x/*"
 
 // otherExternal labels the rest of the modules a grouped count counts.
