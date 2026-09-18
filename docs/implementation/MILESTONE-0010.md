@@ -1,7 +1,7 @@
 # MILESTONE-0010 — Category grouping
 
 **Date:** 2026-09-18
-**Status:** partial — one printed count awaits an owner verdict (*Sweep*)
+**Status:** partial — every count has a verdict; §5.2's proposed text is the owner's to apply
 
 Implements §13.1 step 15: §5.2's grouping of `golang.org/x/*` modules for
 interpretation. Presentation only; no count, set or JSON field changes.
@@ -67,8 +67,8 @@ impact    Affected modules          3
 - **Counts not split** — the verdicts are in *Sweep* below; the grounds:
   - `surface` table AFF/FULL cells: per-root cells, not standalone counts, and
     a split would double two columns; the same figures are split on each
-    root's `impact` screen. (§7.2's rule names `REACH` and `SHARED`, not
-    AFF/FULL, so it is not relied on.)
+    root's `impact` screen. (§7.2 is not a ground: it names `REACH` and
+    `SHARED` only, and `AFF` overlaps across roots — `DEFECTS.md` D23.)
   - `who` `shared by N direct roots` (owner ruling): every owner is already
     named, with its package count, under *Direct-root owners*, higher on the
     same screen; on `xgroup` one of the two is `golang.org/x/text`. §5.2 groups for
@@ -180,13 +180,21 @@ non-test files, `grep -n 'plural('` for counts rendered through `plural`, and
 | scope.go:183; impact.go:99 | rule count, truncation | not module counts |
 | category.go:57 | the assertion's own error | not a screen count |
 | report.go:29-32, :42, :45, :70 | `Summary` / `classCounts` | dead: `Summary` has no caller (D15) |
-| impact.go:443 | not-a-direct-root diagnostic, "N external module(s)" | **no verdict — owner** |
+| impact.go:443 | not-a-direct-root diagnostic, "N external module(s)" | excluded (owner ruling) |
 
 `impact.go:443` is `notADirectRoot`'s message for a subject outside the
 checked sets: "the %d external package(s) in %d external module(s) of its
-reachable set" (`AnalysedExternalModules`, never projected). It is an
-external module count whose members are not named, printed in a diagnostic
-rather than on a screen. No ruling covers it; unchanged.
+reachable set" (`AnalysedExternalModules`, never projected). Not split, by
+the owner's ruling, on three grounds, the third decisive:
+
+- it states the extent of a search, not an inventory; the next sentence names
+  what was not checked;
+- its module count is paired with a package count in the same clause, and
+  package counts are not split;
+- decisive: it is not §5.2's shape. §5.2's example is a standalone count with
+  a breakdown beneath it; this is an inline number in a prose sentence on an
+  error path, with nowhere to put a breakdown, and a breakdown would say
+  nothing about why the subject was not found.
 
 `report.go:70` prints `ownership: %d first-party, %d external, %d local`,
 which holds an external module count. It prints nowhere today. It needs a
@@ -216,16 +224,42 @@ takes fixture names.
 2. §5.2's example uses `Label: N` with a colon; `impact` prints its counts in
    its existing aligned-column style without colons. Presentation; recorded so
    the difference is not re-found as a defect.
-3. §7.2 names `REACH` and `SHARED` as the columns that overlap and do not
-   sum. AFF also overlaps across roots, and §7.2 does not name it: on
-   `xgroup ./...` `golang.org/x/text` is in both roots' AFF (`surface` at
-   33e75c6: `corp.example/c` AFF 3, `golang.org/x/text` AFF 1). The step-15
-   brief stated AFF/FULL were already governed by §7.2.
+3. `AFF` overlaps across roots and §7.2 does not name it: filed as
+   `DEFECTS.md` D23, with the `xgroup` measurement.
 4. `cmd/depmag/printed_test.go`: the `--tests=only` context's comment says it
    is "driven on the two fixtures" whose test-aware graph differs; its list
    held eight before this step and nine now.
 5. `report.go:70` (at 9f5733d), `ownership: %d first-party, %d external,
    %d local`: an external module count with no §5.2 verdict. Trigger:
    `Summary` acquiring a caller, likely step 16.
-6. `impact.go:443` (at 9f5733d), the not-a-direct-root diagnostic's
-   external module count: no verdict, owner (see *Sweep*).
+6. `TestProjectionNoteSaysWhichSetEachSplitIsOver` rejects any "root" in
+   the projected sentence (lower-cased), but a wording that claims the
+   direct-root split is projected without the word "root" ("and the other
+   split") passes. Pinning the exact sentence would close it; not done, for
+   the cost `DEFECTS.md` D19 measured of pinning product sentences verbatim —
+   "Seven sites in six test functions" to reword one printed sentence, plus a
+   helper-signature change, measured at `1188f29` (at `14097d1`,
+   `grep -n "not third-party code"` over the test files finds eight lines,
+   the extra being `cmd/depmag/printed_test.go:305`, the same format for a
+   first-party reading). A related listing is in D6's listed items
+   (`DEFECTS.md`, under *Fixed*; find it by `condQualified`):
+   `cmd/depmag/main_test.go` duplicates `internal/report`'s removal-condition
+   strings, which package `main` cannot import, so "a reworded removal
+   condition would silently stop being checked there".
+7. A `replace`d `golang.org/x` module. §4.6 matches "on the module path as
+   recorded, before any `replace` is applied" (spec §4.6, its last rule), and
+   `category.go` inherits §4.6's boundary rule by calling `MatchesPattern`;
+   which path reaches it depends on the caller's module set. Measured at
+   `14097d1` on two scratch copies of `xgroup` (not committed):
+   - `replace golang.org/x/text => example.com/fork/text v1.0.0` (`go list -m`
+     confirms it in effect): `surface ./...` prints external modules
+     3 = 1 + 2 and direct roots 2 = 1 + 1, the table naming
+     `golang.org/x/text` — grouped under its recorded path.
+   - `replace golang.org/x/text => ./fork/text`: the module is `local`;
+     external modules 2 = 0 + 2, direct roots 1 = 0 + 1, and it is listed
+     under *Unclassified local modules* `[replace -> ./fork/text]` — the case
+     the local-bucket exclusion names.
+
+   §5.2 says nothing of `replace`. The proposed text's "under §4.6's pattern
+   rule" would carry §4.6's "before any `replace`" with it, which is what the
+   first case measures.

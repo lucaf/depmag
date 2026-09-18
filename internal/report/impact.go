@@ -438,6 +438,10 @@ func notADirectRoot(r *collect.Result, subject string) error {
 			subject, mod, target, suggest(r, "  ", whoHint(r, subject, model.SubjectPackage)))}
 	default:
 		nPkgs, nMods := len(rep.AnalysedExternalPackages), len(rep.AnalysedExternalModules)
+		// nMods is not split (§5.2), by the owner's step-15 ruling: it states
+		// where the search looked, not how much surface the target carries;
+		// it is paired with a package count that is not split; and it is an
+		// inline number in a sentence, not §5.2's count-with-breakdown shape.
 		msg := fmt.Sprintf(
 			"%s is not a direct root of %s.\nIt is not among the external packages or "+
 				"modules that target reaches, and\n`impact` accepts direct roots only.\n\n"+

@@ -1329,6 +1329,39 @@ reporting nothing, because a section-only anchor is satisfied anywhere inside
 its section. Quoting the phrase a citation stands for is what closes that, one
 citation at a time.
 
+### D23 — §7.2 does not name `AFF`, and `AFF` overlaps across roots
+
+§7.2's rule names two columns: "Per-root `REACH` and `SHARED` sets overlap
+between roots" (`spec/depmag_spec.md:1665`). The `surface` table also shows
+`AFF` per root, and `AFF` sets overlap too. The legend beneath it says "do not
+sum REACH or SHARED down the columns" and nothing about `AFF`, so a reader is
+free to sum a column that overlaps.
+
+**Measured** at `14097d1` with a binary built from it, in
+`internal/collect/testdata/xgroup`:
+
+```text
+$ depmag surface ./...
+DIRECT ROOT         REACH   LOST  SHARED   AFF  FULL
+corp.example/c          3      3       0     3     2
+golang.org/x/text       1      1       0     1     0
+  Rows overlap across roots; do not sum REACH or SHARED down the columns.
+```
+
+`depmag impact ./... corp.example/c` and `depmag impact ./...
+golang.org/x/text` both list `golang.org/x/text` with `LOST 1`, so it is
+affected under both roots: the `AFF` column sums to 4 over 3 distinct
+affected modules.
+
+`FULL` is not shown to overlap. That it cannot is an inference from §3.4's
+pairwise-disjoint `LOST` sets, not a measurement.
+
+A specification gap, not an implementation defect: the screen follows §7.2
+as written. Filed from §13.1 step 15, where the brief first gave §7.2 as a
+ground for not splitting the `AFF`/`FULL` cells; that ground is withdrawn,
+and the exclusion stands on the cells not being standalone counts
+(`docs/implementation/MILESTONE-0010.md`).
+
 ## Fixed
 
 ### D3 — Symlinked analysis roots were compared inconsistently
