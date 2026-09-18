@@ -106,7 +106,8 @@ func projectionNote(w io.Writer, modules string, unprojected []string) {
 // surfaceUnprojected names the blocks of the surface screen that --tests=only
 // does not project, and only those this screen will print.
 func surfaceUnprojected(r *collect.Result) []string {
-	out := []string{"the direct-root count (every direct root is listed)",
+	out := []string{"the direct-root count and the " + groupPattern + " split under it (every " +
+		"direct root is listed)",
 		"whether ownership attribution is complete"}
 	out = append(out, "the stdlib count")
 	return append(out, bucketsShown(r)...)

@@ -297,6 +297,13 @@ func TestImpactRetainsAPathWhoseVariantSurvives(t *testing.T) {
 			t.Errorf("impact e under --tests=include does not show %q:\n%s", want, b.String())
 		}
 	}
+	// §5.2 under --tests=include (step 15): each split balances against the
+	// reported count. A split read from the analysed result prints
+	// Affected modules 0 = 0 + 1 here.
+	if got := groupedCounts(t, b.String()); len(got) != 2 ||
+		got[0] != [3]int{0, 0, 0} || got[1] != [3]int{0, 0, 0} {
+		t.Errorf("impact e under --tests=include: grouped %v, want 0 = 0 + 0 twice", got)
+	}
 	_, figs := tableRows(t, renderSurface(t, res), res)
 	if want := []int{1, 0, 1, 0, 0}; !equalInts(figs["corp.example/e"], want) {
 		t.Errorf("surface row e = %v, want %v", figs["corp.example/e"], want)

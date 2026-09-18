@@ -95,7 +95,8 @@ func groupedCounts(t *testing.T, out string) [][3]int {
 
 // TestEveryGroupedCountBalancesOnEveryScreen is §5.2's "It never changes a
 // count", read off the rendered text of the whole matrix: every surface
-// screen splits its external-module count, every impact screen its two module
+// screen splits its external-module and direct-root counts, every impact
+// screen its two module
 // counts, each split sums to the count above it, and the group line is
 // printed at zero too (the owner's ruling for step 15). `who` carries none;
 // whether its owner count should is open (MILESTONE-0010).
@@ -106,7 +107,7 @@ func TestEveryGroupedCountBalancesOnEveryScreen(t *testing.T) {
 		want := 0
 		switch {
 		case strings.HasPrefix(s.name, "surface "):
-			want = 1
+			want = 2
 		case strings.HasPrefix(s.name, "impact "):
 			want = 2
 		}
@@ -152,9 +153,11 @@ func TestGoXIsCountedExternalAndGroupedSeparately(t *testing.T) {
 		t.Fatalf("fixture drifted: %d external modules %v, want c, x/text, xyz",
 			len(rep.ExternalModules), rep.ExternalModules)
 	}
-	if got := groupedCounts(t, renderSurface(t, res)); len(got) != 1 || got[0] != [3]int{3, 1, 2} {
+	if got := groupedCounts(t, renderSurface(t, res)); len(got) != 2 ||
+		got[0] != [3]int{3, 1, 2} || got[1] != [3]int{2, 1, 1} {
 		t.Errorf("surface --tests=exclude: grouped %v, want external modules 3 = 1 + 2 "+
-			"(golang.org/x/text; corp.example/c, golang.org/xyz)", got)
+			"(golang.org/x/text; corp.example/c, golang.org/xyz) and direct roots "+
+			"2 = 1 + 1 (golang.org/x/text; corp.example/c)", got)
 	}
 
 	// corp.example/c loses c, xyz and x/text/unicode; x/text keeps its root
@@ -176,8 +179,13 @@ func TestGoXIsCountedExternalAndGroupedSeparately(t *testing.T) {
 		t.Fatalf("fixture drifted: analysed %v, projected %v; want four analysed and "+
 			"golang.org/x/sync alone projected", orep.AnalysedExternalModules, orep.ExternalModules)
 	}
-	if got := groupedCounts(t, renderSurface(t, only)); len(got) != 1 || got[0] != [3]int{1, 1, 0} {
-		t.Errorf("surface --tests=only: grouped %v, want the projected 1 = 1 + 0", got)
+	// Two denominators on one screen: external modules are projected
+	// (golang.org/x/sync alone), direct roots are not (§10.2 lists every root
+	// of F0(G_test): c, x/sync, x/text).
+	if got := groupedCounts(t, renderSurface(t, only)); len(got) != 2 ||
+		got[0] != [3]int{1, 1, 0} || got[1] != [3]int{3, 2, 1} {
+		t.Errorf("surface --tests=only: grouped %v, want the projected 1 = 1 + 0 and "+
+			"the unprojected direct roots 3 = 2 + 1", got)
 	}
 	// The split an implementation over the analysed set would compute, 2 + 2,
 	// does not balance against the projected count, and the assertion says so.

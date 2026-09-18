@@ -45,13 +45,22 @@ func Surface(w io.Writer, r *collect.Result) error {
 	if err != nil {
 		return err
 	}
+	roots := make([]model.ModuleID, 0, len(r.DirectRoots()))
+	for _, d := range r.DirectRoots() {
+		roots = append(roots, d.Module)
+	}
+	rootSplit, err := splitModules("surface direct roots", len(r.DirectRoots()), roots)
+	if err != nil {
+		return err
+	}
 
 	fmt.Fprintln(w, "DepMag surface")
 	fmt.Fprintln(w)
 	scope(w, r)
 
 	if rep.Projected {
-		projectionNote(w, "AFF and FULL are read off those packages alone.", surfaceUnprojected(r))
+		projectionNote(w, "AFF and FULL, and the "+groupPattern+" split under external modules, "+
+			"are read off those packages alone.", surfaceUnprojected(r))
 	}
 	// Reported figures, from Reported(): aggregated by package path (§10.3)
 	// and, under --tests=only, projected onto the test-only surface (§10.2).
@@ -63,7 +72,12 @@ func Surface(w io.Writer, r *collect.Result) error {
 	fmt.Fprintf(w, "  external modules:  %5d\n", len(rep.ExternalModules))
 	// §5.2: grouped for interpretation, not filtered. The count above is
 	// unchanged, the two lines under it sum to it (asserted in splitModules),
-	// and both are over the same, projected set.
+	// and each split is over the set that produced the count it sits under:
+	// here the projected external modules, below the unprojected direct roots.
+	// Under --tests=only the two therefore have different denominators on one
+	// screen (on testdata/xgroup, 1 = 1 + 0 and 3 = 2 + 1), and the projection
+	// note says which set each split is over (surface.go's projectionNote
+	// call, surfaceUnprojected).
 	//
 	// The group is printed at zero too, by the owner's ruling for step 15, on
 	// the ground §8 gives for `[]` - principle 22's "checked, and there was
@@ -72,17 +86,19 @@ func Surface(w io.Writer, r *collect.Result) error {
 	// and not this line (see localBucket). Reversible if the §14 corpus shows
 	// the zero line is noise.
 	//
-	// Only this count is split. The table's AFF and FULL are per-root cells,
+	// These two counts are split, and no other on this screen; the full sweep
+	// of printed counts and each verdict is in MILESTONE-0010. The table's AFF
+	// and FULL are per-root cells,
 	// not standalone counts, and splitting them would double two columns; the
 	// same two figures are split on each root's `impact` screen, where they
 	// stand alone. (§7.2's no-summing rule names REACH and SHARED, not AFF and
 	// FULL, so it is not relied on here.) The package count is not a module
-	// count, and §5.2 groups modules. The direct-root count below is a count
-	// of external modules and is not split: whether it is is open for an owner
-	// ruling (docs/implementation/MILESTONE-0010.md, open item).
+	// count, and §5.2 groups modules.
 	fmt.Fprintf(w, "    %s:  %5d\n", groupPattern, split.group)
 	fmt.Fprintf(w, "    %s:  %5d\n", otherExternal, split.other)
 	fmt.Fprintf(w, "  direct roots:      %5d\n", len(r.DirectRoots()))
+	fmt.Fprintf(w, "    %s:  %5d\n", groupPattern, rootSplit.group)
+	fmt.Fprintf(w, "    %s:  %5d\n", otherExternal, rootSplit.other)
 	// §5.1 permits exactly this and nothing more: "An optional summary line
 	// may report the count". It is placed under the surface block with the
 	// disclaimer attached, so it cannot be mistaken for one of the three
@@ -207,6 +223,10 @@ func localBucket(w io.Writer, r *collect.Result) {
 	if len(locals) == 0 {
 		return
 	}
+	// Not split (§5.2), by the owner's step-15 ruling: §5.2's modules "are
+	// external modules", and a `local` module is not external (§2.3) - which
+	// is why this line stands outside the counts. A golang.org/x module can
+	// land here through a `replace` to a directory, so this is a decision.
 	fmt.Fprintf(w, "\nUnclassified local modules: %d     (not counted above)\n", len(locals))
 	width := 0
 	for _, m := range locals {

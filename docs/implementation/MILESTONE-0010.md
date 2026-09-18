@@ -15,12 +15,15 @@ interpretation. Presentation only; no count, set or JSON field changes.
 
 ## Implemented
 
-Three standalone module counts carry a breakdown directly beneath them:
+Four standalone module counts carry a breakdown directly beneath them:
 
 ```text
 surface   external modules:      3
             golang.org/x/*:      1
             other external:      2
+          direct roots:          2
+            golang.org/x/*:      1
+            other external:      1
 
 impact    Affected modules          3
             golang.org/x/*          1
@@ -39,22 +42,44 @@ impact    Affected modules          3
   prints. It runs before the screen writes anything. At both call sites the
   total and the set are the same slice, so on today's code it can fail only
   on a duplicate member; a split whose total and set both come from the wrong
-  set balances, and the fixture test is what catches that (below). `Surface` therefore now returns `error`;
-  `cmd/depmag` maps it to exit 2 like `impact`'s errors. No panic, for the
-  reason `internal/collect`'s F0 assertion gives.
-- **`--tests=only`.** Every split is over the set its count prints: the
-  projected `Reported().ExternalModules` and the projected `ImpactResult`'s
-  module views.
+  set balances, and the fixture test is what catches that (below).
+  `Surface` therefore now returns `error`; `cmd/depmag` maps it to exit 2
+  like `impact`'s errors. No panic, for the reason `internal/collect`'s F0
+  assertion gives.
+- **Which set each split is over** is the set that produced its count:
+  - `surface` external modules: `Reported().ExternalModules`, projected
+    under `--tests=only`;
+  - `surface` direct roots: `DirectRoots()`, never projected (§10.2 lists
+    every root of F0(G_test));
+  - `impact` affected / fully removed: the reported `ImpactResult`'s module
+    views, projected under `--tests=only`.
+
+  Under `--tests=only` the two `surface` splits therefore have different
+  denominators on one screen (`xgroup`: 1 = 1 + 0 and 3 = 2 + 1). The
+  projection note names which set each is over: the direct-root split among
+  what is not projected, the external-modules split among what is. `impact`'s
+  note names its two splits as projected.
 
 ## Decisions
 
-- **Screens not split.** The `surface` table's AFF/FULL cells: per-root
-  cells, not standalone counts, and a split would double two columns; the same
-  figures are split on each root's `impact` screen. (§7.2's rule names `REACH`
-  and `SHARED`, not AFF/FULL, so it is not relied on.) The
-  per-module table on `impact`: rows are single named modules. The package
-  count on `surface`: §5.2 groups modules. Two module counts are neither
-  split nor excluded with a reason: see *Open item*.
+- **Counts not split** — the verdicts are in *Sweep* below; the grounds:
+  - `surface` table AFF/FULL cells: per-root cells, not standalone counts, and
+    a split would double two columns; the same figures are split on each
+    root's `impact` screen. (§7.2's rule names `REACH` and `SHARED`, not
+    AFF/FULL, so it is not relied on.)
+  - `who` `shared by N direct roots` (owner ruling): every owner is already
+    named, with its package count, under *Direct-root owners* three lines
+    above; on `xgroup` one of the two is `golang.org/x/text`. §5.2 groups for
+    interpretation, and there is nothing left to interpret.
+  - `Unclassified local modules` (owner ruling): §5.2's modules "are external
+    modules", and a `local` module is not external (§2.3); §4.4 places the
+    bucket outside the counts ("(not counted above)"). A `golang.org/x/*`
+    module can land there through a `replace` to a directory, so this is a
+    decision, not a vacuous case.
+  - Assertions block, excluded-module counts: the ruling's ground for the
+    local bucket, applied by this candidate — an excluded module's final
+    class is first-party (§4.6, `excluded_by_rule`), so it is not external.
+  - `impact`'s per-module table: rows are single named modules.
 - **Empty group printed** (owner ruling): `golang.org/x/*: 0` is shown. Ground:
   principle 22 as §8 applies it to `[]` — a suppressed zero is
   indistinguishable from a grouping this version does not do. By analogy
@@ -86,10 +111,16 @@ Registered in `impactTargets`, `renderTargets`, `printedTargets` and the
 - `TestGroupingUsesThePatternBoundary` — §4.6 boundary and one-prefix scope.
 - `TestUnbalancedSplitIsAnError` — larger set, smaller set, duplicate member.
 - `TestEveryGroupedCountBalancesOnEveryScreen` — every `surface` screen of the
-  render matrix has one grouped count, every `impact` screen two, every `who`
+  render matrix has two grouped counts, every `impact` screen two, every `who`
   none; each balances; the matrix shows both an empty and a non-empty group.
+- `TestImpactRetainsAPathWhoseVariantSurvives` (`mixshared`,
+  `--tests=include`, `impact corp.example/e`) — grouped counts pinned at
+  0 = 0 + 0 twice. A split read from the analysed result outside
+  `--tests=only` (fixture review's M2f) passed `go test ./...` at 2d985d8;
+  it now fails there with `grouped [[0 0 1] [0 0 0]]`.
 - `TestGoXIsCountedExternalAndGroupedSeparately` — §11's row on `xgroup`:
-  `golang.org/*` modules classified external; exclude 3 = 1 + 2; impact
+  `golang.org/*` modules classified external; exclude 3 = 1 + 2 and direct
+  roots 2 = 1 + 1; `--tests=only` direct roots 3 = 2 + 1 (unprojected); impact
   `corp.example/c` 3 = 1 + 2 and 2 = 0 + 2; `--tests=only` surface 1 = 1 + 0,
   impact `golang.org/x/sync` 1 = 1 + 0 twice, impact `corp.example/c`
   0 = 0 + 0 twice (analysed: 3 and 2); a split over the analysed modules
@@ -115,28 +146,47 @@ the printed counts from the analysed entry too fails it with
 make check: OK at 33e75c6
 ```
 
-## Open item (owner ruling needed)
+## Sweep of printed counts
 
-Semantic review at e9cf7ce, rated AMBIGUITY (blocking): §5.2 does not say
-which counts it groups, and two printed module counts are outside the three
-this step splits:
+Every count `internal/report` prints, at 9f5733d (lines at that commit, each
+named by content). Found with `grep -n '%[0-9-]*d\|line('` over the
+non-test files, `grep -n 'plural('` for counts rendered through `plural`, and
+`grep -n 'Itoa\|Sprint(\|%v'` for any other path (none is a count).
 
-- `surface` `direct roots: N` — direct roots are external modules. On
-  `xgroup ./...`: 2 under exclude (one is `golang.org/x/text`), 3 under
-  `--tests=only` (two are `golang.org/x/*`).
-- `who --module` `shared by N direct roots` (`internal/report/who.go`). On
-  `xgroup ./...`, `who --module golang.org/x/text`: 2.
+| Site at 9f5733d | Count | Verdict |
+|---|---|---|
+| surface.go:63 | `external modules` | splits |
+| surface.go:85 | `direct roots` | splits (owner ruling) |
+| impact.go:109 `line()`, called :143, :146 | `Affected modules`, `Modules fully removed` | splits |
+| surface.go:210 | `Unclassified local modules` | excluded (owner ruling) |
+| who.go:107 | `shared by N direct roots` | excluded (owner ruling) |
+| surface.go:456, :462 | AFF / FULL table cells | excluded |
+| report.go:97, :101 (`plural`) | per-rule / total excluded modules | excluded (ruling's ground applied, above) |
+| impact.go:267 | per-module BEFORE / AFTER / LOST | package counts of one named module |
+| surface.go:62, :117, :166; who.go:67; impact.go:110-133 `line()`; who.go:76, :91 (`plural`) | package counts | not module counts |
+| impact.go:92 (`plural`) | direct-import edges cut | not a module count |
+| scope.go:183; impact.go:99 | rule count, truncation | not module counts |
+| category.go:57 | the assertion's own error | not a screen count |
+| report.go:29-32, :42, :45, :70 | `Summary` / `classCounts` | dead: `Summary` has no caller (D15) |
+| impact.go:443 | not-a-direct-root diagnostic, "N external module(s)" | **no verdict — owner** |
 
-The step-15 brief listed three standalone module counts and said `who`
-prints none. Splitting or excluding these two is the ruling asked for; the
-code splits neither.
+`impact.go:443` is `notADirectRoot`'s message for a subject outside the
+checked sets: "the %d external package(s) in %d external module(s) of its
+reachable set" (`AnalysedExternalModules`, never projected). It is an
+external module count whose members are not named, printed in a diagnostic
+rather than on a screen. No ruling covers it; unchanged.
+
+`report.go:70` prints `ownership: %d first-party, %d external, %d local`,
+which holds an external module count. It prints nowhere today. It needs a
+verdict when `Summary` acquires a caller, likely step 16.
 
 ## Proposed specification text (not applied)
 
 §5.2, after "Grouping changes presentation only. …":
 
-> The grouped counts are `surface`'s external-module count and `impact`'s
-> affected and fully-removed module counts. A module is in the group when
+> The grouped counts are `surface`'s external-module and direct-root counts
+> and `impact`'s affected and fully-removed module counts, each split over
+> the set that produced it. A module is in the group when
 > `golang.org/x/*` matches its path under §4.6's pattern rule. The group is
 > shown when empty. The per-root table cells are not split. The breakdown
 > must sum to the count it sits under, asserted at runtime as §3.4's identity
@@ -162,3 +212,8 @@ takes fixture names.
 4. `cmd/depmag/printed_test.go`: the `--tests=only` context's comment says it
    is "driven on the two fixtures" whose test-aware graph differs; its list
    held eight before this step and nine now.
+5. `report.go:70` (at 9f5733d), `ownership: %d first-party, %d external,
+   %d local`: an external module count with no §5.2 verdict. Trigger:
+   `Summary` acquiring a caller, likely step 16.
+6. `impact.go:443` (at 9f5733d), the not-a-direct-root diagnostic's
+   external module count: no verdict, owner (see *Sweep*).

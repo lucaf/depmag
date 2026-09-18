@@ -104,6 +104,9 @@ func Who(w io.Writer, r *collect.Result, subject, kind string) error {
 	case 1:
 		fmt.Fprintf(w, "  sole owner: %s   (ownership cardinality 1)\n", o.Owners[0].Root)
 	default:
+		// Not split (§5.2), by the owner's step-15 ruling: every owner is
+		// already named, with its package count, under the direct-root owners
+		// above, so a split has nothing left to interpret.
 		fmt.Fprintf(w, "  shared by %d direct roots\n", len(o.Owners))
 	}
 	if !o.Complete {

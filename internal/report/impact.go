@@ -83,7 +83,8 @@ func Impact(w io.Writer, r *collect.Result, subject string) error {
 	fmt.Fprintf(w, "DepMag impact — %s\n\n", im.Root)
 	scope(w, r)
 	if rep.Projected {
-		projectionNote(w, "Affected and fully removed modules are read off those packages alone.",
+		projectionNote(w, "Affected and fully removed modules, and the "+groupPattern+
+			" splits under them, are read off those packages alone.",
 			impactUnprojected(r))
 	}
 	attribution(w, r)
