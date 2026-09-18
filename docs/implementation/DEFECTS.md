@@ -1329,116 +1329,6 @@ reporting nothing, because a section-only anchor is satisfied anywhere inside
 its section. Quoting the phrase a citation stands for is what closes that, one
 citation at a time.
 
-### D22 — `go list` per-package errors are outside the specification, and nothing states what guards against them
-
-No `Error`, `DepsErrors` or `Incomplete` appears in `spec/depmag_spec.md`, and
-`-e` is not among the arguments `listDeps` builds
-(`internal/gotool/gotool.go:287–292`; the reason is stated at `:271–273`). A dependency that fails
-to load yields a record with truncated `Imports`, and a graph built from such
-records reports a smaller third-party surface than the program has — the
-under-reporting §4.1 exists to prevent: "Over-reporting third-party surface is
-a nuisance. Under-reporting it is a defect" (`spec/depmag_spec.md:600`).
-
-**Measured** at `2f55162` on go1.27.1 darwin/arm64, in the existing fixture
-`internal/collect/testdata/missingdep`, whose `go.mod` requires a module that
-does not exist:
-
-```text
-$ GOFLAGS=-mod=mod GOPROXY=off go list -deps -json ./...
-exit 1
-stderr: main.go:3:8: module lookup disabled by GOPROXY=off
-stdout: 30 records, among them
-  example.com/absent/pkg   no Imports, Error set, Incomplete true
-  example.com/missingdep   Imports ["example.com/absent/pkg"], DepsErrors 1, Incomplete true
-```
-
-The truncation is real: `example.com/absent/pkg` is a node with no imports and
-its subtree is not in the output. `Incomplete` is emitted without `-e`. What
-keeps that graph out of an analysis is the exit code: `Runner.run` returns
-stdout *together with* the error (`internal/gotool/gotool.go:151–152`), and
-`listDeps` is what discards it (`internal/gotool/gotool.go:293–296`), so
-DepMag fails rather than under-reports. The discard is one level above the
-truncation, which is part of the point: a future caller of `run` that read
-stdout on error would get the truncated graph.
-`TestOfflineContractPreventsRequests` (`internal/collect/offline_test.go:45`)
-runs this fixture for another reason and depends on the same failure.
-
-**Not reproduced, and why the negative is more than a failed search.** No
-case was found, within the bound of patterns the existing fixtures already
-use, in which `go list` exits 0 while a record it emitted carries `Error` or
-`DepsErrors`. Three shapes were tried at `2f55162`: `missingdep` itself; a
-package importing an absent package of its own module; and, under
-`-deps -test`, a dependency whose `_test.go` imports an absent package. The
-first two exit 1. The third exits 0 and loads nothing broken, because
-`-deps -test` loads the test files of the listed packages only.
-
-The ground for the negative is the Go command's own source, read at go1.27.1
-under `$(go env GOROOT)`. Without `-e`, a root package carrying `Error` is
-dropped from the list and `base.ExitIfErrors()` runs
-(`src/cmd/go/internal/list/list.go:624–635`); the `-deps` expansion routes
-through `loadPackageList`, which records an error for every package in it
-without exiting (`:907–919`) — which is exactly the 30-records-and-exit-1
-shape measured above; and `collectDepsErrors` (`:942`) derives `DepsErrors`
-from the `Error` of an import, so a record carrying `DepsErrors` implies one
-carrying `Error`.
-On that toolchain, therefore, no `Error`- or `DepsErrors`-bearing record
-reaches a caller with exit 0. That is a source reading of one toolchain
-version, not a property the specification states or a test asserts, and it is
-the whole of the evidence for the universal below.
-
-**What is defective is that nothing states this.** The specification names
-neither the fields nor the exit code as the guard, so the protection is a
-property of one invocation rather than a rule. `collectErrors`
-(`internal/collect/collect.go:749`) already files `Error` and `DepsErrors`
-into `Package.Errors` and `Result.Diagnostics`, and on the reading above no
-record carrying either reaches it today — so the one code path that would
-report such an error is the one path nothing can exercise.
-
-**What `-e` does.** `missingdep` fails by a missing module, so its broken
-record has no module and no `Imports`, and nothing in it is cut short. The
-fixture `internal/collect/testdata/partialdep` shows the truncation itself: a
-vendored external package `example.com/ext/q` with one malformed file prints
-with its module, `Imports` of `[example.com/ext2/r]`, and `example.com/ext2/s`
-absent; its repaired mirror `partialdepfixed` loads both. **Measured** on
-go1.27.1 darwin/arm64 with `-e` added to `listDeps`'s arguments and reverted,
-at `bbab1de`: `depmag surface .` exits 0, printing
-`external packages: 3` in `partialdep` against 4 in `partialdepfixed`, and
-`external packages: 0` with attribution `complete` in `missingdep`.
-`go test -run TestABrokenDependencyFailsTheRunAndPrintsNoAnalysis
-./cmd/depmag/` (`cmd/depmag/failedload_test.go:47`) fails under that change
-on both fixtures, and, on `partialdep` alone, under `-e` combined with
-rejecting every non-standard record that has no module. `-e` on `listDeps`'s
-arguments reaches both loads; the test runs each fixture under the runtime
-load and under `--tests=include`, so `-e` on the test-aware load alone fails
-it too — **measured** at `ec3b421`, on both fixtures'
-`tests-include` cases, where it previously failed nothing. Each case asserts
-the command string of its own load, which is the only one of the four
-assertions that catches `include` running the runtime load. It asserts its
-precondition by membership — non-zero exit, the broken record, its `Imports`,
-the absent package present in the mirror — so it cannot pass on a fixture that
-gives the guard nothing to discard. Neither fixture has a `_test.go`, so the
-test-aware case covers the load path, the flag plumbing and the diagnostic,
-not a graph that differs under `-test`; no fixture fails only under the
-test-aware load. `TestMissingDependencyFailsOfflineWithoutDownloading`
-(`internal/collect/collect_test.go:131`) also fails on `missingdep` under
-`-e`; its subject is the offline contract.
-
-**Fixed.** The owner ruled to state the exit code as the guard and not to pass
-`-e`: it is the §4.1-safe direction, it states what is already true rather than
-changing behaviour, and it is reversible with evidence if the §14 corpus shows
-a meaningful fraction of repositories cannot be analysed at all. §9 now carries
-that rule (`spec/depmag_spec.md:2073`). This entry still sits under *Open*; the
-move to *Fixed* is outstanding.
-
-**Not repaired in this round, from the reviews of `700c034`.** A reviewer ran
-seven further shapes built from patterns the existing fixtures use — a
-build-constraint-excluded directory, two package clauses in one directory, a
-broken `_test.go` on the matched package, an illegal `internal` import, an
-unvendored import under `-mod=vendor`, a workspace sibling with a broken
-package, a broken `go:embed`, an import cycle — and in every one an error
-record implied exit 1 and exit 0 implied no error record. That is consistent
-with the source reading and is not re-measured here.
-
 ## Fixed
 
 ### D3 — Symlinked analysis roots were compared inconsistently
@@ -3440,3 +3330,124 @@ implementation, which files an unmatched rule
 removes nothing from `F0`" (`spec/depmag_spec.md:1815`) is inherited from
 ADR-0003: if the binary were seeded it would itself be in `F0`, and nothing
 observable follows on this fixture.
+### D22 — `go list` per-package errors are outside the specification, and nothing states what guards against them
+
+No `Error`, `DepsErrors` or `Incomplete` appears in `spec/depmag_spec.md`, and
+`-e` is not among the arguments `listDeps` builds
+(`internal/gotool/gotool.go:287–292`; the reason is stated at `:271–273`). A dependency that fails
+to load yields a record with truncated `Imports`, and a graph built from such
+records reports a smaller third-party surface than the program has — the
+under-reporting §4.1 exists to prevent: "Over-reporting third-party surface is
+a nuisance. Under-reporting it is a defect" (`spec/depmag_spec.md:600`).
+
+**Measured** at `2f55162` on go1.27.1 darwin/arm64, in the existing fixture
+`internal/collect/testdata/missingdep`, whose `go.mod` requires a module that
+does not exist:
+
+```text
+$ GOFLAGS=-mod=mod GOPROXY=off go list -deps -json ./...
+exit 1
+stderr: main.go:3:8: module lookup disabled by GOPROXY=off
+stdout: 30 records, among them
+  example.com/absent/pkg   no Imports, Error set, Incomplete true
+  example.com/missingdep   Imports ["example.com/absent/pkg"], DepsErrors 1, Incomplete true
+```
+
+The truncation is real: `example.com/absent/pkg` is a node with no imports and
+its subtree is not in the output. `Incomplete` is emitted without `-e`. What
+keeps that graph out of an analysis is the exit code: `Runner.run` returns
+stdout *together with* the error (`internal/gotool/gotool.go:151–152`), and
+`listDeps` is what discards it (`internal/gotool/gotool.go:293–296`), so
+DepMag fails rather than under-reports. The discard is one level above the
+truncation, which is part of the point: a future caller of `run` that read
+stdout on error would get the truncated graph.
+`TestOfflineContractPreventsRequests` (`internal/collect/offline_test.go:45`)
+runs this fixture for another reason and depends on the same failure.
+
+**Not reproduced, and why the negative is more than a failed search.** No
+case was found, within the bound of patterns the existing fixtures already
+use, in which `go list` exits 0 while a record it emitted carries `Error` or
+`DepsErrors`. Three shapes were tried at `2f55162`: `missingdep` itself; a
+package importing an absent package of its own module; and, under
+`-deps -test`, a dependency whose `_test.go` imports an absent package. The
+first two exit 1. The third exits 0 and loads nothing broken, because
+`-deps -test` loads the test files of the listed packages only.
+
+The ground for the negative is the Go command's own source, read at go1.27.1
+under `$(go env GOROOT)`. Without `-e`, a root package carrying `Error` is
+dropped from the list and `base.ExitIfErrors()` runs
+(`src/cmd/go/internal/list/list.go:624–635`); the `-deps` expansion routes
+through `loadPackageList`, which records an error for every package in it
+without exiting (`:907–919`) — which is exactly the 30-records-and-exit-1
+shape measured above; and `collectDepsErrors` (`:942`) derives `DepsErrors`
+from the `Error` of an import, so a record carrying `DepsErrors` implies one
+carrying `Error`.
+On that toolchain, therefore, no `Error`- or `DepsErrors`-bearing record
+reaches a caller with exit 0. That is a source reading of one toolchain
+version, not a property the specification states or a test asserts, and it is
+the whole of the evidence for the universal below.
+
+**What is defective is that nothing states this.** The specification names
+neither the fields nor the exit code as the guard, so the protection is a
+property of one invocation rather than a rule. `collectErrors`
+(`internal/collect/collect.go:749`) already files `Error` and `DepsErrors`
+into `Package.Errors` and `Result.Diagnostics`, and on the reading above no
+record carrying either reaches it today — so the one code path that would
+report such an error is the one path nothing can exercise.
+
+**What `-e` does.** `missingdep` fails by a missing module, so its broken
+record has no module and no `Imports`, and nothing in it is cut short. The
+fixture `internal/collect/testdata/partialdep` shows the truncation itself: a
+vendored external package `example.com/ext/q` with one malformed file prints
+with its module, `Imports` of `[example.com/ext2/r]`, and `example.com/ext2/s`
+absent; its repaired mirror `partialdepfixed` loads both. **Measured** on
+go1.27.1 darwin/arm64 with `-e` added to `listDeps`'s arguments and reverted,
+at `bbab1de`: `depmag surface .` exits 0, printing
+`external packages: 3` in `partialdep` against 4 in `partialdepfixed`, and
+`external packages: 0` with attribution `complete` in `missingdep`.
+`go test -run TestABrokenDependencyFailsTheRunAndPrintsNoAnalysis
+./cmd/depmag/` (`cmd/depmag/failedload_test.go:47`) fails under that change
+on both fixtures, and, on `partialdep` alone, under `-e` combined with
+rejecting every non-standard record that has no module. `-e` on `listDeps`'s
+arguments reaches both loads; the test runs each fixture under the runtime
+load and under `--tests=include`, so `-e` on the test-aware load alone fails
+it too — **measured** at `ec3b421`, on both fixtures'
+`tests-include` cases, where it previously failed nothing. Each case asserts
+the command string of its own load, which is the only one of the four
+assertions that catches `include` running the runtime load. It asserts its
+precondition by membership — non-zero exit, the broken record, its `Imports`,
+the absent package present in the mirror — so it cannot pass on a fixture that
+gives the guard nothing to discard. Neither fixture has a `_test.go`, so the
+test-aware case covers the load path, the flag plumbing and the diagnostic,
+not a graph that differs under `-test`; no fixture fails only under the
+test-aware load. `TestMissingDependencyFailsOfflineWithoutDownloading`
+(`internal/collect/collect_test.go:131`) also fails on `missingdep` under
+`-e`; its subject is the offline contract.
+
+**Fixed.** The owner ruled to state the exit code as the guard and not to pass
+`-e`: it is the §4.1-safe direction, it states what is already true rather than
+changing behaviour, and it is reversible with evidence if the §14 corpus shows
+a meaningful fraction of repositories cannot be analysed at all. §9 now carries
+that rule (`spec/depmag_spec.md:2073`).
+
+**Not repaired in this round, from the reviews of `700c034`.** A reviewer ran
+seven further shapes built from patterns the existing fixtures use — a
+build-constraint-excluded directory, two package clauses in one directory, a
+broken `_test.go` on the matched package, an illegal `internal` import, an
+unvendored import under `-mod=vendor`, a workspace sibling with a broken
+package, a broken `go:embed`, an import cycle — and in every one an error
+record implied exit 1 and exit 0 implied no error record. That is consistent
+with the source reading and is not re-measured here.
+
+**The shape that looks like a counterexample and is not.** On review of the
+applied text a reviewer measured five shapes on go1.27.1 darwin/arm64 under
+`GOPROXY=off`. Four truncate and each exits non-zero: an unresolvable import
+(60 records), build constraints excluding every file (30), and a syntax error
+inside the import block (0). The fifth is a syntax error *after* the import
+block: exit 0, 189 records, and the graph complete, `Imports` intact. `go list`
+needs only the import block, so a compile error past it leaves the graph whole.
+That is why a zero exit means *not truncated* rather than merely *no error*,
+and why the rule is not luckier than it reads. The same reviewer measured `-e`
+turning the first shape into exit 0 over the same 60 records, which is the
+hazard §9 now names.
+

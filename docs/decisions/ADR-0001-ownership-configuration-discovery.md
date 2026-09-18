@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-08-27
 **Accepted:** 2026-08-27, by explicit human instruction
+**Amended:** 2026-09-18 — the matched/reachable distinction now defers to
+specification §8's `MatchedPackages`; `DepOnly` alone no longer defines it.
 
 Resolves **O1** in `PENDING-DECISIONS.md`.
 
