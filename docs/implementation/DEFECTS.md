@@ -30,7 +30,7 @@ contradicts ADR-0001 without them; D22 closes when S3 is applied. S2 and S4
 carry their own measurement here and close no entry.
 
 **S1 — §4.6, the `DepOnly` sentence.** Closes D20. Replaces
-`spec/depmag_spec.md:1013–1016`; only the second sentence changes, and the
+`spec/depmag_spec.md:1013–1016`; the second sentence is replaced by two, and the
 new text agrees with §11's two seed rows (`spec/depmag_spec.md:2503–2504`).
 
 ```text
@@ -96,8 +96,9 @@ with its `Imports` cut short and its dependencies absent; analysing them
 would under-report third-party surface, which §4.1 calls a defect. So on a
 non-zero exit DepMag reads none of the records `go list` printed on standard
 output, and exits 2 with no result.
-Passing `-e`, or reading the output of a failed invocation, changes this rule,
-and the change must state what guards against the truncated graph instead.
+Passing `-e`, or reading the records a failed invocation printed, changes this
+rule, and the change must state what guards against the truncated graph
+instead.
 ```
 
 **S4 — §9, the toolchain floor.** Replaces
@@ -1585,13 +1586,13 @@ vendored external package `example.com/ext/q` with one malformed file prints
 with its module, `Imports` of `[example.com/ext2/r]`, and `example.com/ext2/s`
 absent; its repaired mirror `partialdepfixed` loads both. **Measured** on
 go1.27.1 darwin/arm64 with `-e` added to `listDeps`'s arguments and reverted,
-at the tip that adds this paragraph: `depmag surface .` exits 0, printing
+at `bbab1de`: `depmag surface .` exits 0, printing
 `external packages: 3` in `partialdep` against 4 in `partialdepfixed`, and
 `external packages: 0` with attribution `complete` in `missingdep`.
 `go test -run TestABrokenDependencyFailsTheRunAndPrintsNoAnalysis
 ./cmd/depmag/` (`cmd/depmag/failedload_test.go:34`) fails under that change
-on both fixtures, and also under `-e` combined with rejecting every
-non-standard record that has no module. It asserts its precondition by
+on both fixtures, and, on `partialdep` alone, under `-e` combined with
+rejecting every non-standard record that has no module. It asserts its precondition by
 membership — non-zero exit, the broken record, its `Imports`, the absent
 package present in the mirror — so it cannot pass on a fixture that gives the
 guard nothing to discard. `TestMissingDependencyFailsOfflineWithoutDownloading`
