@@ -101,7 +101,7 @@ and the fixture test (exclude split 2 + 1).
 ## Verification
 
 ```text
-make check: see the candidate report for the tip it was run at.
+make check: OK at 33e75c6
 ```
 
 ## Proposed specification text (not applied)
@@ -128,9 +128,10 @@ takes fixture names.
    its existing aligned-column style without colons. Presentation; recorded so
    the difference is not re-found as a defect.
 3. §7.2 names `REACH` and `SHARED` as the columns that overlap and do not
-   sum. AFF and FULL also overlap across roots (a module can be affected by
-   two roots) and §7.2 does not name them; the step-15 brief stated they were
-   already governed by it.
+   sum. AFF also overlaps across roots, and §7.2 does not name it: on
+   `xgroup ./...` `golang.org/x/text` is in both roots' AFF (`surface` at
+   33e75c6: `corp.example/c` AFF 3, `golang.org/x/text` AFF 1). The step-15
+   brief stated AFF/FULL were already governed by §7.2.
 4. `cmd/depmag/printed_test.go`: the `--tests=only` context's comment says it
    is "driven on the two fixtures" whose test-aware graph differs; its list
    held eight before this step and nine now.
