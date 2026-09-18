@@ -1010,10 +1010,13 @@ C =  .depmag.json at the analysis root, when a workspace is active
 candidate roots from the same set §4.3.1 derives the first-party modules from,
 so the two cannot disagree about what the target matched.
 
-Matched, not reachable. `go list -deps` returns both and marks the second kind
-`DepOnly`. Deriving candidates from reachable packages would make every
-dependency's configuration a candidate, including modules in the module cache
-that the user does not control.
+Matched, not reachable. `go list -deps` returns both kinds of package, and
+which is which is `MatchedPackages` as §8 defines it, read from `Match`,
+`ForTest` and `DepOnly`. `DepOnly` alone does not separate them: under `./...` a test
+variant such as `example.com/app/b [a.test]` carries its base package's
+`Match` with `DepOnly=true` and is matched (§9, §11). Deriving candidates from
+reachable packages would make every dependency's configuration a candidate,
+including modules in the module cache that the user does not control.
 
 Candidates are resolved and checked for containment, then deduplicated:
 
@@ -1961,7 +1964,8 @@ which is not the same as one that declares nothing.
 #### `matched_packages`
 
 The matched set enters canonical JSON as `matched_packages`, in canonical
-package order, and is **never empty in a successful result**. That is an
+package order — ascending by `PackageID` at variant identity, compared byte
+by byte — and is **never empty in a successful result**. That is an
 assertable runtime invariant alongside `REACH = LOST + SHARED` (§3.4), not a
 formatting convention, so the *empty is stated, not implied* rule above does
 not govern it: an empty `matched_packages` is a defect, not a value.
@@ -2066,6 +2070,17 @@ path, version, and replacement state. That is sufficient for the package
 graph, the stdlib/external split, package-to-module mapping, the matched set
 (§8), and ownership classification.
 
+**A failed load is not analysed.** `go list` is run without `-e`, and a
+non-zero exit is the guard against a truncated graph. A `go list` that exits
+non-zero can still print records, among them a package that failed to load,
+with its `Imports` cut short and its dependencies absent; analysing them
+would under-report third-party surface, which §4.1 calls a defect. So on a
+non-zero exit DepMag reads none of the records `go list` printed on standard
+output, and exits 2 with no result.
+Passing `-e`, or reading the records a failed invocation printed, changes this
+rule, and the change must state what guards against the truncated graph
+instead.
+
 `Match` and `DepOnly` are both load-bearing and neither substitutes for the
 other: `Match` is inherited by a synthetic variant and `DepOnly` is not.
 Measured under `./...`, `example.com/app/b` carries `Match=["./..."]` with
@@ -2077,10 +2092,16 @@ not the string the user typed. Every spelling that reaches a reserved name
 reports that reserved name, whatever route it took, which is why §2.1's stage 2
 is anchored on it rather than on a mirror of the toolchain's normalisation.
 
-**Toolchain floor.** The minimum Go version whose `go list -json` emits
-`Match` is established by the CI matrix and stated here. The failure direction
-is safe: with `Match` absent every pattern is reported unresolved and the tool
-exits 2 — a total outage rather than a wrong result.
+**Toolchain floor.** DepMag is built with Go 1.26.3 or later: that is the
+`go` directive of DepMag's own `go.mod`, since no older toolchain can build
+it. It is a floor on the toolchain that builds DepMag, not on the toolchain
+DepMag invokes. The CI matrix runs the Go versions
+`.github/workflows/check.yml` names, and on each asserts `Match` on real
+`go list` records, so a green run confirms `Match` on those versions and no
+others. Neither the first Go version to emit `Match` nor a minimum for the
+invoked toolchain is established here. The failure direction is safe: with `Match` absent every
+pattern is reported unresolved and the tool exits 2 — a total outage rather
+than a wrong result.
 
 ### 9.1 `go list -m all` is not on the default path
 
@@ -2498,7 +2519,7 @@ Fixture semantics are part of the specification. The matrix must be green before
 | an analysis with no findings and no applied rule | emission | `applied_rules`, `unmatched_rules` and `overlapping` all present as `[]` |
 | a configuration declaring nothing | emission | `config` present, `declared_rules` present as `[]` |
 | matched vs depended | matched set | two packages in one module, one matched and one only a dependency; only the first seeds `F0` |
-| two patterns into different modules | matched set | union, deduplicated, in canonical order |
+| two patterns into different modules | matched set | union, deduplicated, in canonical package order (§8) |
 | overlapping patterns | matched set | an intersecting resolution appears once |
 | test-aware seeds over a real `go list` graph, target `./a` | seed clauses | `app/a` and `app/a [a.test]` seed by clause 1; `app/a_test [a.test]` by clause 2; `app/b [a.test]` and `sib/s [a.test]` do not, carrying no `Match` and blocked from clause 2 by `DepOnly`; `app/a.test` does not; `example.com/sib` stays `local` and its `decided_by` is not `target` |
 | the same test-aware fixture, target `./...` | clause 1 is not filtered on `DepOnly` | `app/b [a.test]` carries `Match=["./..."]`, the same value as its base package, with `DepOnly=true`, and seeds by clause 1; `sib/s [a.test]`, carrying no `Match` and `DepOnly`, still does not |

@@ -58,8 +58,10 @@ Neither is acceptable. The first hides an assertion; the second blocks an
 analysis over a file that is irrelevant to it.
 
 The distinction that resolves it is between packages **matched** by the target
-and packages **reachable** from it. `go list -deps` returns both, and marks the
-second kind `DepOnly`. Measured on the workspace fixture:
+and packages **reachable** from it. `go list -deps` returns both. On a load
+without `-test` the reachable-only kind is exactly the records marked
+`DepOnly`; under `-test` it is not, because a test variant can carry `Match`
+with `DepOnly` (specification §9). Measured on the workspace fixture:
 
 ```text
 go list -deps -json ./app/...
@@ -84,7 +86,7 @@ C =  .depmag.json at the root of the active workspace, if any
      target
 ```
 
-"Matched" means the `go list -deps` records **not** marked `DepOnly`. Reachable
+"Matched" means `MatchedPackages` as specification §8 defines it. Reachable
 dependencies are never candidates.
 
 Candidates are canonicalised with `realpath` and deduplicated. Then:
@@ -305,9 +307,12 @@ decided it.
 
 - A genuine multi-module analysis with two intentional configurations cannot
   run until a human resolves it. That is deliberate, but it is friction.
-- Discovery depends on `DepOnly`, a `go list` field. If its meaning changed,
-  candidate selection would change with it. A fixture asserts the distinction
-  so the change would fail loudly rather than silently.
+- Discovery depends on `Match`, `ForTest` and `DepOnly`, the `go list` fields
+  §8's `MatchedPackages` reads. If their meaning changed, candidate selection
+  could change with it. What fails loudly is the test-aware seed fixture of
+  specification §11, whose test asserts all three fields on real `go list`
+  records, `Match` by value. The matched-vs-reachable fixture asserts only the
+  module-level outcome on a load without `-test`.
 - Candidates are known only after acquisition, so a malformed configuration is
   reported after `go list` has run rather than before.
 
@@ -363,8 +368,8 @@ Nothing to migrate: no configuration is read today.
 
 ## Implementation notes
 
-`DepOnly` is the structured signal for "reachable but not matched"; the
-bracketed display form of a package is never parsed.
+`Match`, `ForTest` and `DepOnly` are the structured signals for "matched"
+(specification §8); the bracketed display form of a package is never parsed.
 
 Containment is checked with `realpath` against the candidate root, not by
 string prefix — the same normalisation the repository's own guard needed after

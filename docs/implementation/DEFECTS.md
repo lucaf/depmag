@@ -14,198 +14,6 @@ exactly as a stale pending-decisions list does.
 
 ---
 
-## Proposed specification text
-
-Every block a candidate proposes for `spec/` or for an Accepted ADR is kept
-here, so the owner applies them in one pass. Line ranges are against
-`e348028`, and stay valid only if each file's edits are applied in descending
-line order. In `spec/depmag_spec.md`: S2's §11 row (2501), S4 (2080–2083), S3
-(2063–2067), S2's §8 sentence (1963–1964), S1 (1013–1016). In
-`docs/decisions/ADR-0001-ownership-configuration-discovery.md`: A4 (366–367),
-A3 (308–310), A2 (87–88), A1 (60–62). The replacement text is in the fence. A
-block leaves this section when it is applied.
-
-What closes on what: D20 closes when S1 and A1–A4 are applied, since S1
-contradicts ADR-0001 without them; D22 closes when S3 is applied. S2 and S4
-carry their own measurement here and close no entry.
-
-**S1 — §4.6, the `DepOnly` sentence.** Closes D20. Replaces
-`spec/depmag_spec.md:1013–1016`; the second sentence is replaced by two, and the
-new text agrees with §11's two seed rows (`spec/depmag_spec.md:2503–2504`).
-
-```text
-Matched, not reachable. `go list -deps` returns both kinds of package, and
-which is which is `MatchedPackages` as §8 defines it, read from `Match`,
-`ForTest` and `DepOnly`. `DepOnly` alone does not separate them: under `./...` a test
-variant such as `example.com/app/b [a.test]` carries its base package's
-`Match` with `DepOnly=true` and is matched (§9, §11). Deriving candidates from
-reachable packages would make every dependency's configuration a candidate,
-including modules in the module cache that the user does not control.
-```
-
-**S2 — §8 and §11, canonical package order.** §8's `matched_packages`
-requires "canonical package order" (`spec/depmag_spec.md:1963–1964`) and
-nothing defines it. **Measured** at `e348028` on go1.27.1 darwin/arm64: the
-order is deterministic, ascending bytewise on the variant-identity
-`PackageID`. `matchedPackages` collects the seeds in a map and sorts the
-unique keys with `<` (`internal/collect/target.go:292`), and nothing reorders
-them before emission. `go test -count=20 -run
-TestMatchedPackagesAreInCanonicalOrder ./internal/collect/` passes 60 of 60
-subtests; that test (`internal/collect/target_test.go:564`) pins the order. On
-`testseeds/app`, target `./...`, tests `include`, the marshalled field is
-`["example.com/app/a", "example.com/app/a [example.com/app/a.test]",
-"example.com/app/a_test [example.com/app/a.test]", "example.com/app/b",
-"example.com/app/b [example.com/app/a.test]"]`.
-
-§11's "in canonical order" (`spec/depmag_spec.md:2501`) is the same rule over
-the same set: the row is §11's matched-set fixture, ADR-0003's required
-fixture 2, "union, deduplicated, ordered"
-(`docs/decisions/ADR-0003-matched-packages.md:1052–1053`). It is not §8's
-*Canonical rule order* (`spec/depmag_spec.md:1860–1863`), which orders
-configuration rules.
-
-Replaces §8 at `spec/depmag_spec.md:1963–1964`:
-
-```text
-The matched set enters canonical JSON as `matched_packages`, in canonical
-package order — ascending by `PackageID` at variant identity, compared byte
-by byte — and is **never empty in a successful result**. That is an
-```
-
-Replaces the §11 row at `spec/depmag_spec.md:2501`:
-
-```text
-| two patterns into different modules | matched set | union, deduplicated, in canonical package order (§8) |
-```
-
-**S3 — §9, the exit code as the guard.** Closes D22. Replaces
-`spec/depmag_spec.md:2063–2067`, the paragraph unchanged and a paragraph
-added after it:
-
-```text
-`go list -deps -json` provides, per package: `ImportPath`, `Imports`, `Deps`,
-`Standard`, `Match`, `DepOnly`, `ForTest`, and a `Module` pointer carrying
-path, version, and replacement state. That is sufficient for the package
-graph, the stdlib/external split, package-to-module mapping, the matched set
-(§8), and ownership classification.
-
-**A failed load is not analysed.** `go list` is run without `-e`, and a
-non-zero exit is the guard against a truncated graph. A `go list` that exits
-non-zero can still print records, among them a package that failed to load,
-with its `Imports` cut short and its dependencies absent; analysing them
-would under-report third-party surface, which §4.1 calls a defect. So on a
-non-zero exit DepMag reads none of the records `go list` printed on standard
-output, and exits 2 with no result.
-Passing `-e`, or reading the records a failed invocation printed, changes this
-rule, and the change must state what guards against the truncated graph
-instead.
-```
-
-**S4 — §9, the toolchain floor.** Replaces
-`spec/depmag_spec.md:2080–2083`. The current sentence says the minimum Go
-version emitting `Match` "is established by the CI matrix", which a matrix
-cannot do: it never runs below its lowest cell. The floor in
-`.github/workflows/check.yml` is the `go` directive in `go.mod`, `1.26.3`, a
-floor on the toolchain that builds DepMag. DepMag invokes the `go` on `PATH`
-and checks no version of it (`internal/gotool/gotool.go:50`), so whether that
-toolchain has a minimum is undecided, and the text leaves it so. `Match` is asserted by value on real `go list` records by
-`TestSeedSignalsAsGoListReportsThem`
-(`internal/collect/testseeds_test.go:264`), which `make check` runs on every
-cell. **Measured** only the `1.27.1` cell, locally at `e348028`; the `1.26.3`
-and `1.26.8` cells are what CI confirms, and their results were not read here.
-
-```text
-**Toolchain floor.** DepMag is built with Go 1.26.3 or later: that is the
-`go` directive of DepMag's own `go.mod`, since no older toolchain can build
-it. It is a floor on the toolchain that builds DepMag, not on the toolchain
-DepMag invokes. The CI matrix runs the Go versions
-`.github/workflows/check.yml` names, and on each asserts `Match` on real
-`go list` records, so a green run confirms `Match` on those versions and no
-others. Neither the first Go version to emit `Match` nor a minimum for the
-invoked toolchain is established here. The failure direction is safe: with `Match` absent every
-pattern is reported unresolved and the tool exits 2 — a total outage rather
-than a wrong result.
-```
-
-**A — ADR-0001, four sites that read `DepOnly` as the matched/reachable
-signal.** ADR-0001 is Accepted, so the gate refuses a candidate change to it.
-Needed with S1: all four say what S1 corrects.
-
-*Measured* at `bbab1de` on go1.27.1 darwin/arm64, running `go list -deps -json`
-and `go list -deps -test -json` over every target in `impactTargets`
-(`internal/collect/impact_test.go:390`), 94 loads, plus `testseeds/app` under
-`./...` and a scratch two-module case whose `a_test` imports `other/o`, which
-imports `a`, under `./a example.com/other/o`. ADR-0001's rule (records not
-`DepOnly`) was compared with §8's `MatchedPackages`:
-
-- no base package — `ForTest` empty — carries `Match` with `DepOnly=true`;
-- every record carrying `Match` with `DepOnly=true` is a test variant whose
-  base carries the same `Match` with `DepOnly=false`, in the same module,
-  including the cross-module `example.com/other/o [example.com/m/a.test]`;
-- on every load without `-test` the two package sets are equal; on 15 of the
-  47 test-aware loads they differ, and in every one of the 15 the only
-  difference is the generated `<pkg>.test` binary, which the ADR rule adds.
-  No `Match`-and-`DepOnly` record occurs over `impactTargets` at all: the two
-  in the sweep are the `testseeds/app` and scratch loads above, and they are
-  what the first two bullets rest on. The ADR rule drops those two;
-- the module sets are equal on every load.
-
-Candidate discovery reads only the module set, so it was never wrong; the ADR
-names the wrong package set. The Go command's source agrees: `DepOnly` is
-`!cmdline[p]` (`src/cmd/go/internal/list/list.go:753`, `:778` at go1.27.1),
-and the command-line set holds the matched packages and their test packages.
-
-The mechanism A3 replaces claims "a fixture asserts the distinction". The
-fixture is `matchednotreachable`, pinned by
-`TestCandidatesComeFromMatchedNotReachablePackages`
-(`internal/collect/collect_test.go:512`). It does not assert what the ADR
-says: it asserts that a reachable, unmatched module's configuration is not
-selected, on a load without `-test`, where the two rules agree, and it reads
-no `DepOnly`. It passes at `bbab1de`, and still passes with clause 2's
-`¬DepOnly` removed from `matchedPackages`; eleven test-aware tests in
-`internal/collect` fail under that change, `TestTestAwareSeedsOverARealGoListGraph`
-among them. The test A3 names is `TestSeedSignalsAsGoListReportsThem`
-(`internal/collect/testseeds_test.go:264`), which asserts `Match` by value and
-`ForTest` and `DepOnly` on every non-stdlib record of `testseeds/app` under
-both `./a` and `./...`, membership checked in both directions. §11's two rows
-state `Match` and `DepOnly` and not `ForTest`, which is why A3 speaks of the
-fixture's test rather than of the rows.
-
-*A1* replaces ADR-0001 lines 60–62:
-
-```text
-The distinction that resolves it is between packages **matched** by the target
-and packages **reachable** from it. `go list -deps` returns both. On a load
-without `-test` the reachable-only kind is exactly the records marked
-`DepOnly`; under `-test` it is not, because a test variant can carry `Match`
-with `DepOnly` (specification §9). Measured on the workspace fixture:
-```
-
-*A2* replaces lines 87–88, the definition:
-
-```text
-"Matched" means `MatchedPackages` as specification §8 defines it. Reachable
-dependencies are never candidates.
-```
-
-*A3* replaces lines 308–310, the risk note:
-
-```text
-- Discovery depends on `Match`, `ForTest` and `DepOnly`, the `go list` fields
-  §8's `MatchedPackages` reads. If their meaning changed, candidate selection
-  could change with it. What fails loudly is the test-aware seed fixture of
-  specification §11, whose test asserts all three fields on real `go list`
-  records, `Match` by value. The matched-vs-reachable fixture asserts only the
-  module-level outcome on a load without `-test`.
-```
-
-*A4* replaces lines 366–367:
-
-```text
-`Match`, `ForTest` and `DepOnly` are the structured signals for "matched"
-(specification §8); the bracketed display form of a package is never parsed.
-```
-
 ## Open
 
 ### D1 — Absolute path reaches the canonical `target` field
@@ -1248,13 +1056,13 @@ separate change.
 §6.3 promises a redirect for every reachable module that is not a direct
 root: *"`impact` accepts direct roots only. For a reachable module that is not
 a direct root:"*, followed by a `Use: depmag who …` block
-(`spec/depmag_spec.md:1494–1501`). The rule does not restrict the module's
+(`spec/depmag_spec.md:1497–1504`). The rule does not restrict the module's
 class.
 
 With §6.4 applied, that redirect resolves rather than dead-ends, and this is
 the entry's ground. §6.4 says rules 1 and 2 "match a reachable subject of any
 class", and that for such a subject `who` "answers it and exits 0"
-(`spec/depmag_spec.md:1523–1526`). A redirect to a command that refused the
+(`spec/depmag_spec.md:1526–1529`). A redirect to a command that refused the
 subject would be worth little; a redirect to one that answers it is an answer
 `impact` withholds.
 
@@ -1351,7 +1159,7 @@ subject is not third-party code, so that question is not about it" (`:259`).
 it. As applied, the answer "states that the subject is reachable, says what it
 is, and says that `who` answers which third-party dependencies keep something
 reachable, which is not a question about this subject"
-(`spec/depmag_spec.md:1527–1529`). It places the subject outside the question,
+(`spec/depmag_spec.md:1530–1532`). It places the subject outside the question,
 not outside third-party code, and it is the stronger evidence here: it
 specifies this very screen, where §2.3 and §4.3 specify the class.
 
@@ -1363,7 +1171,7 @@ screen's stronger claim holds anyway. For a `local` one it is not established:
 `replace` into a directory inside the repository as "may be own code, may be
 a vendored fork" (`:622`), and §4.2 says of that case "This is a fork of
 external code living inside the repository" (`:613`); and §11 carries a row
-for a local replace to a vendored fork (`:2445`). The specification licenses
+for a local replace to a vendored fork (`:2466`). The specification licenses
 "outside the third-party surface" — `local` does not contribute to it
 (`:211`) — and not the stronger claim.
 
@@ -1438,7 +1246,7 @@ candidate.** Three reasons, recorded so the posture is not reopened:
 - the replacement wording is a semantic choice, not a correction. §2.3 says a
   `local` module's ownership is "not established"
   (`spec/depmag_spec.md:208`) and §11 carries a row for a vendored fork
-  (`:2445`), so what the screen should say about such a subject needs its own
+  (`:2466`), so what the screen should say about such a subject needs its own
   drafting and review — the same shape as D18;
 - this batch exists because the specification does not yet carry the
   behaviour. Changing shipped, user-visible text ahead of the specification
@@ -1615,12 +1423,12 @@ test-aware load. `TestMissingDependencyFailsOfflineWithoutDownloading`
 (`internal/collect/collect_test.go:131`) also fails on `missingdep` under
 `-e`; its subject is the offline contract.
 
-**Decided, text drafted, closes when applied.** The owner ruled to state the
-exit code as the guard and not to pass `-e`: it is the §4.1-safe direction, it
-states what is already true rather than changing behaviour, and it is
-reversible with evidence if the §14 corpus shows a meaningful fraction of
-repositories cannot be analysed at all. Block S3 under *Proposed specification
-text* above carries the §9 text.
+**Fixed.** The owner ruled to state the exit code as the guard and not to pass
+`-e`: it is the §4.1-safe direction, it states what is already true rather than
+changing behaviour, and it is reversible with evidence if the §14 corpus shows
+a meaningful fraction of repositories cannot be analysed at all. §9 now carries
+that rule (`spec/depmag_spec.md:2073`). This entry still sits under *Open*; the
+move to *Fixed* is outstanding.
 
 **Not repaired in this round, from the reviews of `700c034`.** A reviewer ran
 seven further shapes built from patterns the existing fixtures use — a
@@ -2417,13 +2225,13 @@ that reading's `--package` or `--module` form is offered. When both are
 - The sentence *"The machine-readable result carries the subject, its kind and
   its class, and none of §8.2's other fields"* is deleted, not narrowed. A
   standard-library package has no class: §8 allows exactly three values,
-  `"first-party" | "external" | "local"` (`spec/depmag_spec.md:1719`), and
+  `"first-party" | "external" | "local"` (`spec/depmag_spec.md:1722`), and
   `reach.SubjectError.Class` is left empty for it
   (`internal/reach/who.go:70–72`). A name whose package and module readings
   differ in class has two classes, and "its kind" has the same problem. For a
   module the field would duplicate `Module.Ownership`
-  (`spec/depmag_spec.md:1730`), against §8.1's "One source of truth per fact"
-  (`:1988`) and principle 24 (`:2939`). The machine-readable form is left
+  (`spec/depmag_spec.md:1733`), against §8.1's "One source of truth per fact"
+  (`:1992`) and principle 24 (`:2960`). The machine-readable form is left
   undecided, to step 16 (O4); the no-number constraint is not (see
   *Cross-references*).
 - *"names its class as §4.3 classified it"* was undefined for the standard
@@ -2458,25 +2266,25 @@ that reading's `--package` or `--module` form is offered. When both are
   the third-party code surface of a selected build target"
   (`spec/depmag_spec.md:9`); a first-party or `local` module does not
   contribute to that surface (`:211`); and a standard-library package is
-  excluded from every metric over it (`:1305`). So the count is a figure of a
+  excluded from every metric over it (`:1308`). So the count is a figure of a
   surface this subject is outside, and E6 has it absent rather than zero —
   which is how E6 states the other three. The question the user asked is
   still answered; the count is not part of that answer.
   - §5.1 is load-bearing, not decoration: §2.3 classes every **module**
     (`:203`), and a standard-library package belongs to none, as E6's own
-    text says. Without `:1305` the ground would have a hole exactly where O4
+    text says. Without `:1308` the ground would have a hole exactly where O4
     has a case, `dupimport`'s `testing`.
   - §1's own gloss of `who`, "an indirect module or package" (`:15–16`), is
     not cited: it carries no class, so it would reopen the argument the next
     point closes.
   - An earlier draft derived the count from the per-owner counts, and that is
     withdrawn: §6.4's sole-owned screen prints the count with no per-owner
-    figure (`:1594–1612`), §8.2 declares `DistinctPackages` without reference
-    to owners (`:2031`), and the code counts the subject's reachable packages
+    figure (`:1597–1615`), §8.2 declares `DistinctPackages` without reference
+    to owners (`:2035`), and the code counts the subject's reachable packages
     of any class.
   - That §6.4 labels the figure "Reachable packages", with no third-party
     qualifier, proves nothing either way: §6.3 labels `impact`'s figure
-    "Reachable packages" too (`spec/depmag_spec.md:1448`), and that one is
+    "Reachable packages" too (`spec/depmag_spec.md:1451`), and that one is
     `R_X`, external by §3.4's definition (`:420`) — which
     `internal/report/impact.go:128–133` states where it prints the label.
   - A second rebuttal, that §4.4 has the specification print a count of
@@ -2492,7 +2300,7 @@ that reading's `--package` or `--module` form is offered. When both are
     (`spec/depmag_spec.md:622`), and §4.2 says of the same case "This is a
     fork of external code living inside the repository" (`:613`); §2.3 calls
     the class "ownership not established" (`:208`), and §11 carries a row for
-    a local replace to a vendored fork (`:2445`). An earlier draft of this
+    a local replace to a vendored fork (`:2466`). An earlier draft of this
     bullet dismissed §4.3 as bearing nothing on the point; that check was run
     on lines inside §4.3.1 (`:700–730`), not on §4.3, which spans `:615–679`,
     and it was wrong. The shipped screen overclaims here, which is D19.
@@ -2536,8 +2344,8 @@ and that subject still gets a removal condition, qualified (§4.8). It is what
 an `R_X` can contain. `R_X` is the external packages reached from
 `X`'s entry edges (`spec/depmag_spec.md:420–421`), a restriction §3.4 states
 and justifies (`:427–433`); `owners(p) = { X : p ∈ R_X }` is read off it
-(`:1207`); `ownership_complete` quantifies over reachable external packages
-(`:1209`); and `who` shows one path per owner (`:1622`). An ownerless external
+(`:1210`); `ownership_complete` quantifies over reachable external packages
+(`:1212`); and `who` shows one path per owner (`:1625`). An ownerless external
 subject is one an `R_X` could contain and none does. A first-party, `local` or
 standard-library subject is one no `R_X` can contain, so there are no roots
 over which to state a condition. That distinction is on what an `R_X` can
@@ -2604,7 +2412,7 @@ incomplete attribution"*, names `who` and no class. The Rules at 1274 do not
 either: 1274 never mentions `who`, and it defines the target-wide figure
 (`ownership_complete` is false iff some reachable external package is
 ownerless), while `who` judges completeness per subject (§8.2,
-`spec/depmag_spec.md:2036`, "no unowned path reaches the subject"). The two
+`spec/depmag_spec.md:2040`, "no unowned path reaches the subject"). The two
 differ on a real graph, measured with a binary built from `a3ef2d5` on
 `whoincomplete/app`: `surface ./...`
 prints "Ownership attribution / complete", and `who ./... corp.example/y`
@@ -2618,7 +2426,7 @@ since 1255–1256 is the subsection's only statement of whom it covers.
 *E10. §11 — two fixture rows (applied with E6, E7, E8 and E9)*
 
 Fixture semantics are part of the specification (§11,
-`spec/depmag_spec.md:2408`), so a row that contradicts E6 puts the matrix and
+`spec/depmag_spec.md:2429`), so a row that contradicts E6 puts the matrix and
 §6.4 out of step.
 
 Current (line 2328):
@@ -2709,20 +2517,20 @@ first-party package reading and a `local` module reading) and `dupimport`
   on a root's path satisfies the broader wording and misses the case: what
   makes this one sharp is a subject whose class leaves its ownership open
   while a root's walk runs through it. §11 already names that shape at
-  `spec/depmag_spec.md:2421`, "local module downstream of a direct root", on
+  `spec/depmag_spec.md:2442`, "local module downstream of a direct root", on
   the same fixture and for a different purpose and invariant. Rows sharing a
-  fixture is ordinary: `spec/depmag_spec.md:2459` and `:2460` are both on
+  fixture is ordinary: `spec/depmag_spec.md:2480` and `:2481` are both on
   `sharedmodule`, and their tests name those rows —
   `TestWhoPackageQueryIsExactPackageOwnership`
   (`internal/collect/who_test.go:124–130`) and
   `TestWhoAmbiguousSubjectDemandsAKind` (`:163–170`).
-  `spec/depmag_spec.md:2458` is on
+  `spec/depmag_spec.md:2479` is on
   `sharedmodule` too, but that mapping is inferred: its test,
   `TestWhoSharedOwnerFixture` (`internal/collect/who_test.go:96–97`), cites
-  §11.4 rather than the row. `spec/depmag_spec.md:2457`, next to them, is on
+  §11.4 rather than the row. `spec/depmag_spec.md:2478`, next to them, is on
   `partialmodule` (`internal/collect/who_test.go:152`).
 - The third row names the flags, as §11's neighbouring rows do
-  (`spec/depmag_spec.md:2436`, `:2437`), because the case is not buildable
+  (`spec/depmag_spec.md:2457`, `:2458`), because the case is not buildable
   without them: measured at `e9d1906` in `dupimport`,
   `who ./cmd/app testing` exits 2 — the runtime load does not reach
   `testing` — while `who --tests=include ./cmd/app testing` and
@@ -2731,7 +2539,7 @@ first-party package reading and a `local` module reading) and `dupimport`
 - The rows say "outside the third-party surface" rather than "not third-party
   code", for the reason E6's `local` bound gives above. For the
   standard-library row that licenses less than the screen delivers: §5.1
-  (`spec/depmag_spec.md:1305`) does support the stronger claim there, and the
+  (`spec/depmag_spec.md:1308`) does support the stronger claim there, and the
   screen makes it.
   The uniform phrase is kept so that one row does not appear to license, for
   `local`, what only the standard-library case earns; the screen's own
@@ -2743,25 +2551,25 @@ not a fixture-for-row mapping, and the counts differ. Counting top-level
 bullets — `awk 'NR>=336 && NR<=362 && /^- /'
 docs/decisions/ADR-0001-ownership-configuration-discovery.md | wc -l` — the
 ADR lists 20 required fixtures, and §11 carries 14 rows for them at
-`spec/depmag_spec.md:2468–2481`. The arithmetic that reconciles the two:
+`spec/depmag_spec.md:2489–2502`. The arithmetic that reconciles the two:
 
 - two bullets have no row —
   `docs/decisions/ADR-0001-ownership-configuration-discovery.md:340`, a single
   module with no configuration, and `:360`, a configuration outside the
   repository. `:358` is a third, different bullet, and §11's
-  `spec/depmag_spec.md:2481` is the verbatim row for that one, not for either
+  `spec/depmag_spec.md:2502` is the verbatim row for that one, not for either
   of these;
 - four bullets collapse into one row:
   `docs/decisions/ADR-0001-ownership-configuration-discovery.md:345–348`, the
   four discovered-`.depmag.json` error cases — unreadable, a directory,
   invalid JSON, a malformed pattern — with `:344`, the `--config` error
-  bullet, kept separate. §11 carries the four as `spec/depmag_spec.md:2477`
+  bullet, kept separate. §11 carries the four as `spec/depmag_spec.md:2498`
   together, and gives the `--config` bullet its own row,
-  `spec/depmag_spec.md:2476`;
+  `spec/depmag_spec.md:2497`;
 - two more collapse into one:
   `docs/decisions/ADR-0001-ownership-configuration-discovery.md:341` and
   `:354`, both about `--config` naming the discovered candidate, are §11's
-  `spec/depmag_spec.md:2473`, whose outcome column merges them as "accepted;
+  `spec/depmag_spec.md:2494`, whose outcome column merges them as "accepted;
   `sources` records both origins".
 
 So 20 − 2 = 18 bullets with a row, less 3 for the first collapse and 1 for
@@ -2788,7 +2596,7 @@ instances of one test:
   function, and the cases beside it are unguarded — N1 below is one, and the
   screen shapes that pass are another. A row is what stops that from being
   one test's private business. §11 already carries a different question on the
-  same fixture at `spec/depmag_spec.md:2421`, "local module downstream of a
+  same fixture at `spec/depmag_spec.md:2442`, "local module downstream of a
   direct root", about attribution completeness rather than about what `who`
   answers for such a subject.
 - **Row 2, a name whose two readings are both non-external and differ in
@@ -2991,7 +2799,7 @@ deleted, E6 describes no machine-readable form at all. The no-number
 guarantee still reaches one. E6's sentence *"It reports no owners, no package
 count and no removal condition, and no zero or empty list in their place"* is
 not specific to the screen, and §8.3 requires that "JSON exposes the same
-semantic objects the text reporter consumes" (`spec/depmag_spec.md:2049`).
+semantic objects the text reporter consumes" (`spec/depmag_spec.md:2053`).
 So a JSON form of the answer, whatever step 16 decides, carries no owner,
 count or removal-condition field, zero or empty. The form is undecided (O4);
 the constraint is not. §8.2 does carry one `SubjectPackagesReached` per owner,
@@ -3112,7 +2920,7 @@ these blocks D6's closure, O4's, or §13.1 steps 15–17.
   defined, in O4 (`docs/decisions/PENDING-DECISIONS.md:164–170`, the clause
   itself at 168–169), and is not restated here. What is open is narrower:
   whether exit 2 fits a well-formed question, since §6.1 defines 2 as
-  "analysis or configuration error" (`spec/depmag_spec.md:1375`), the argument
+  "analysis or configuration error" (`spec/depmag_spec.md:1378`), the argument
   that reversed O4. It arrived in `795ec79` and `mixedclass` tests it, so it
   is a design question, not a missing test. It may deserve its own pending
   decision; none is opened here. The drafts do not leave it open at no cost:
@@ -3579,19 +3387,18 @@ longer carries them, since applying them is what closed it.
 
 ### D20 — Three defects in and beside the `MatchedPackages` definition
 
-**Fixed at `e348028`**, where the owner applied the three specification edits
-this entry drafted. One item remained and is carried by block S1 under
-*Proposed specification text* above: §4.6 reads `DepOnly` as the marker of the
-not-matched kind (`spec/depmag_spec.md:1013–1014`), which `app/b [a.test]`
-under `./...` falsifies. D20 is closed when S1 and ADR-0001's A1–A4 are
-applied.
+**Fixed.** The owner applied the three specification edits this entry drafted
+at `e348028`. The fourth — §4.6 reading `DepOnly` as the marker of the
+not-matched kind, which `app/b [a.test]` under `./...` falsifies — was applied
+with ADR-0001's A1–A4 in the commit that closed this entry. §4.6 now defers to
+§8's `MatchedPackages` (`spec/depmag_spec.md:1013`).
 
 **1. The seed row did not name its target, and the case it had to be read
 against had no row.**
 
 Raised as clause 1 missing `∧ ¬DepOnly`: §9 records `example.com/app/b
 [a.test]` carrying `Match` with `DepOnly=true`
-(`spec/depmag_spec.md:2069–2073`), while §11's seed row required that node not
+(`spec/depmag_spec.md:2084–2088`), while §11's seed row required that node not
 to seed.
 
 Both were true, because they are measured under different targets.
@@ -3614,12 +3421,12 @@ pins. Adding `∧ ¬DepOnly` to clause 1 fails that test: it drops `app/b
 [a.test]` from `matched_packages`, 5 seeds to 4. The record `app/a [a.test]`,
 which §9 does not name, is pinned under both targets by `Match` value by
 `TestSeedSignalsAsGoListReportsThem` (`internal/collect/testseeds_test.go:264`).
-§11 now carries one row per target (`spec/depmag_spec.md:2503–2504`).
+§11 now carries one row per target (`spec/depmag_spec.md:2524–2525`).
 
 **2. "Clauses 2 and 4 stand or fall together" named a clause the definition
 does not have.** §8's definition has two clauses; ADR-0003 numbers the binary
 exclusion rule 4 (`docs/decisions/ADR-0003-matched-packages.md:694`). §8 now
-names the exclusion directly (`spec/depmag_spec.md:1810–1813`).
+names the exclusion directly (`spec/depmag_spec.md:1813–1816`).
 
 **3. The zero-match configuration row said *rejected*,** against §4.6, which
 lists "a pattern matching no module in this target's graph"
@@ -3627,9 +3434,9 @@ lists "a pattern matching no module in this target's graph"
 implementation, which files an unmatched rule
 (`internal/ownership/classify.go:274`), pinned at
 `internal/collect/classify_test.go:122`. §11's row now says so
-(`spec/depmag_spec.md:2452`).
+(`spec/depmag_spec.md:2473`).
 
 **Not carried, and not this candidate's output.** §8's "excluding the binary
-removes nothing from `F0`" (`spec/depmag_spec.md:1812`) is inherited from
+removes nothing from `F0`" (`spec/depmag_spec.md:1815`) is inherited from
 ADR-0003: if the binary were seeded it would itself be in `F0`, and nothing
 observable follows on this fixture.
