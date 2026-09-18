@@ -39,9 +39,11 @@ impact    Affected modules          3
 - **Runtime assertion.** `splitModules` (`internal/report/category.go`)
   counts the split over the distinct members of the set the screen counts
   and returns an error unless group + other equals the total the screen
-  prints. It runs before the screen writes anything. At every call site (two in `surface`, two in `impact`) the
-  total and the set are the same slice, so on today's code it can fail only
-  on a duplicate member; a split whose total and set both come from the wrong
+  prints. It runs before the screen writes anything. At every call site (two in `surface`,
+  two in `impact`) the total is the length of the set's own source - the same
+  slice, or for direct roots `len(DirectRoots())` beside a slice built one
+  element per root - so on today's code it can fail only on a duplicate
+  member; a split whose total and set both come from the wrong
   set balances, and the fixture test is what catches that (below).
   `Surface` therefore now returns `error`; `cmd/depmag` maps it to exit 2
   like `impact`'s errors. No panic, for the reason `internal/collect`'s F0
@@ -119,7 +121,9 @@ Registered in `impactTargets`, `renderTargets`, `printedTargets` and the
   direct-root split, and `impact`'s names its splits. Three note mutants
   (fixture review at c011418: wording reverted, direct roots claimed
   projected, `impact`'s clause dropped) passed `go test ./...` there; each
-  now fails this test.
+  now fails this test. So does the direct-roots claim spelled "direct-root
+  count" (fresh review at 4ae30da: passed there, the check matched only
+  "direct root").
 - `TestImpactRetainsAPathWhoseVariantSurvives` (`mixshared`,
   `--tests=include`, `impact corp.example/e`) — grouped counts pinned at
   0 = 0 + 0 twice. A split read from the analysed result outside
@@ -171,7 +175,7 @@ non-test files, `grep -n 'plural('` for counts rendered through `plural`, and
 | report.go:97, :101 (`plural`) | per-rule / total excluded modules | excluded (ruling's ground applied, above) |
 | impact.go:267 | per-module BEFORE / AFTER / LOST | package counts of one named module |
 | surface.go:62, :117, :166; who.go:67; impact.go:110-133 `line()`; who.go:76, :91 (`plural`); surface.go:456, :462 REACH / LOST / SHARED / RETAINED / VIA-LOCAL cells | package counts | not module counts |
-| who.go:103, :105 | the 0- and 1-owner branches (`no direct-root owner`, `sole owner: … (ownership cardinality 1)`) | no count printed; the owner is named |
+| who.go:103, :105 | the 0- and 1-owner branches (`no direct-root owner`, `sole owner: … (ownership cardinality 1)`) | no count printed; the 1-owner line names its owner |
 | impact.go:92 (`plural`) | direct-import edges cut | not a module count |
 | scope.go:183; impact.go:99 | rule count, truncation | not module counts |
 | category.go:57 | the assertion's own error | not a screen count |

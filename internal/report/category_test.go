@@ -229,7 +229,8 @@ func TestProjectionNoteSaysWhichSetEachSplitIsOver(t *testing.T) {
 	if want := "the " + groupPattern + " split under external modules"; !strings.Contains(projected, want) {
 		t.Errorf("surface: the projected sentence does not name %q: %s", want, projected)
 	}
-	if strings.Contains(projected, "direct root") {
+	// "root", not "direct root": the screen's own term is "direct-root count".
+	if strings.Contains(projected, "root") {
 		t.Errorf("surface: the projected sentence names the direct roots: %s", projected)
 	}
 	if want := "the direct-root count and the " + groupPattern + " split under it"; !strings.Contains(unprojected, want) {
