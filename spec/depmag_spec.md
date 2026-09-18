@@ -1808,9 +1808,9 @@ type Graph struct {
 // imports is reported ownerless under §4.8 while being attributable.
 //
 // The generated test binary `<pkg>.test` carries neither Match nor ForTest
-// and is a graph node, not a seed. Clauses 2 and 4 stand or fall together:
-// excluding the binary removes nothing from F0 only because clause 2 already
-// seeds the variants.
+// and is a graph node, not a seed. That exclusion and clause 2 stand or fall
+// together: excluding the binary removes nothing from F0 only because clause
+// 2 already seeds the variants.
 type MatchedPackages []PackageID
 
 // Per-pattern provenance — which pattern matched which package — is retained
@@ -2449,7 +2449,7 @@ Fixture semantics are part of the specification. The matrix must be green before
 | config promotes local → first-party | configuration | promoted modules leave external surface; assertion recorded |
 | config promotes local → external | configuration | promoted modules enter external surface |
 | config asserts a versioned module first-party | ownership assertion | leaves external surface; exclusion count displayed |
-| config pattern matches nothing | configuration guard | rejected |
+| config pattern matches nothing in this target's graph | configuration guard | recorded as an unmatched rule; the analysis succeeds |
 | config pattern matches under both `first_party` and `external` | configuration guard | rejected as conflicting |
 | config pattern not aligned to a path boundary | configuration guard | rejected |
 | staging-module monorepo | ownership at scale | large `local` bucket without config; correct surface with config |
@@ -2500,7 +2500,8 @@ Fixture semantics are part of the specification. The matrix must be green before
 | matched vs depended | matched set | two packages in one module, one matched and one only a dependency; only the first seeds `F0` |
 | two patterns into different modules | matched set | union, deduplicated, in canonical order |
 | overlapping patterns | matched set | an intersecting resolution appears once |
-| test-aware seeds over a real `go list` graph | seed clauses | `app/a` and `app/a [a.test]` seed by clause 1; `app/a_test [a.test]` by clause 2; `app/b [a.test]` and `sib/s [a.test]` do not; `app/a.test` does not; `example.com/sib` stays `local` and its `decided_by` is not `target` |
+| test-aware seeds over a real `go list` graph, target `./a` | seed clauses | `app/a` and `app/a [a.test]` seed by clause 1; `app/a_test [a.test]` by clause 2; `app/b [a.test]` and `sib/s [a.test]` do not, carrying no `Match` and blocked from clause 2 by `DepOnly`; `app/a.test` does not; `example.com/sib` stays `local` and its `decided_by` is not `target` |
+| the same test-aware fixture, target `./...` | clause 1 is not filtered on `DepOnly` | `app/b [a.test]` carries `Match=["./..."]`, the same value as its base package, with `DepOnly=true`, and seeds by clause 1; `sib/s [a.test]`, carrying no `Match` and `DepOnly`, still does not |
 | `all` as the target | reserved name | exit 2; with the rule removed the same fixture reports `2 first-party, 0 external` |
 | `all/`, `all/.`, `all///`, `x/../all` | Clean-equivalence | each exits 2 **with the reserved-name diagnostic**; paired with `./x/../all`, which cleans to a path and fails instead as an unresolved pattern, that pattern named |
 | `std/`, `cmd/`, `tool/`, `work/` | Clean-equivalence, all names | each exits 2 with the reserved-name diagnostic; asserting the diagnostic and not the exit code, since under an `all`-only implementation `std/` still exits 2 via the no-module rule and `tool/` via zero-match, while `work/` collapses and exits 0 |

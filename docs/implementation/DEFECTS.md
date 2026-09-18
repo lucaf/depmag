@@ -2316,7 +2316,7 @@ that reading's `--package` or `--module` form is offered. When both are
   differ in class has two classes, and "its kind" has the same problem. For a
   module the field would duplicate `Module.Ownership`
   (`spec/depmag_spec.md:1730`), against §8.1's "One source of truth per fact"
-  (`:1988`) and principle 24 (`:2938`). The machine-readable form is left
+  (`:1988`) and principle 24 (`:2939`). The machine-readable form is left
   undecided, to step 16 (O4); the no-number constraint is not (see
   *Cross-references*).
 - *"names its class as §4.3 classified it"* was undefined for the standard

@@ -187,7 +187,7 @@ exactly three values (`spec/depmag_spec.md:1719`); a name read both as a
 package and as a module always has two kinds, and two classes when its
 readings differ in class; and for a module the class would duplicate
 `Module.Ownership` (`:1730`), against §8.1's "One source of truth per fact"
-(`:1988`) and principle 24 (`:2938`). The no-number constraint does not lapse
+(`:1988`) and principle 24 (`:2939`). The no-number constraint does not lapse
 with the form: E6 says the answer reports no owners, no package count and no
 removal condition, and no zero or empty list in their place, and §8.3
 requires JSON to expose the same semantic objects the text reporter consumes
