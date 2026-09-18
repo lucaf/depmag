@@ -36,9 +36,10 @@ func collectMode(t *testing.T, dir string, patterns []string, tests string) *col
 	return res
 }
 
-func renderSurface(res *collect.Result) string {
+func renderSurface(t *testing.T, res *collect.Result) string {
+	t.Helper()
 	var b bytes.Buffer
-	Surface(&b, res)
+	mustSurface(t, &b, res)
 	return b.String()
 }
 
@@ -98,7 +99,7 @@ func equalInts(a, b []int) bool {
 // and FULL 0, so §6.2's three keys alone put aaa first by path.
 func TestSurfaceUnderTestsOnlyReportsTheTestOnlySurface(t *testing.T) {
 	res := collectMode(t, "testmodes", []string{"./..."}, "only")
-	out := renderSurface(res)
+	out := renderSurface(t, res)
 
 	for _, want := range []struct {
 		label string
@@ -137,7 +138,7 @@ func TestSurfaceUnderTestsOnlyReportsTheTestOnlySurface(t *testing.T) {
 // printed REACH 2 and LOST 2 for this row and 7 external packages.
 func TestSurfaceUnderTestsIncludeCountsAPackageNotItsVariants(t *testing.T) {
 	res := collectMode(t, "testmodes", []string{"./..."}, "include")
-	out := renderSurface(res)
+	out := renderSurface(t, res)
 	_, figs := tableRows(t, out, res)
 	if want := []int{1, 1, 0, 1, 1}; !equalInts(figs["corp.example/x"], want) {
 		t.Errorf("corp.example/x: REACH LOST SHARED AFF FULL = %v, want %v", figs["corp.example/x"], want)
@@ -177,7 +178,7 @@ func TestBlocksTheProjectionStatementExemptsReadAsUnderInclude(t *testing.T) {
 	include := collectMode(t, "testmodes", []string{"./..."}, "include")
 	only := collectMode(t, "testmodes", []string{"./..."}, "only")
 
-	inc, onl := renderSurface(include), renderSurface(only)
+	inc, onl := renderSurface(t, include), renderSurface(t, only)
 	note := flatten(block(onl, "Test-only projection"))
 	for _, c := range []struct{ named, heading string }{
 		{"the direct-root count", "direct roots:"},
@@ -296,7 +297,7 @@ func TestImpactRetainsAPathWhoseVariantSurvives(t *testing.T) {
 			t.Errorf("impact e under --tests=include does not show %q:\n%s", want, b.String())
 		}
 	}
-	_, figs := tableRows(t, renderSurface(res), res)
+	_, figs := tableRows(t, renderSurface(t, res), res)
 	if want := []int{1, 0, 1, 0, 0}; !equalInts(figs["corp.example/e"], want) {
 		t.Errorf("surface row e = %v, want %v", figs["corp.example/e"], want)
 	}
@@ -314,7 +315,7 @@ func TestMixedVariantTargetsAreReportedNotRefused(t *testing.T) {
 		{"mixchainboth", map[string][]int{"corp.example/x": {1, 0, 1, 0, 0}, "corp.example/y": {2, 1, 1, 1, 1}}},
 	} {
 		res := collectMode(t, c.dir, []string{"./..."}, "include")
-		_, figs := tableRows(t, renderSurface(res), res)
+		_, figs := tableRows(t, renderSurface(t, res), res)
 		for root, want := range c.rows {
 			if !equalInts(figs[root], want) {
 				t.Errorf("%s %s: REACH LOST SHARED AFF FULL = %v, want %v", c.dir, root, figs[root], want)
@@ -419,7 +420,7 @@ func countFree(screen string) string {
 // their boundaries are projected (§10.2). On onlyownerless ./lib2 the
 // projected ownerless set is empty and attribution is still incomplete.
 func TestSurfaceStatesIncompletenessWithNoTestOnlyOwnerlessPackage(t *testing.T) {
-	out := renderSurface(collectMode(t, "onlyownerless/app", []string{"./lib2"}, "only"))
+	out := renderSurface(t, collectMode(t, "onlyownerless/app", []string{"./lib2"}, "only"))
 	if got := firstLine(out, "Ownership attribution"); got != "INCOMPLETE" {
 		t.Errorf("attribution under --tests=only reads %q, want INCOMPLETE:\n%s", got, out)
 	}
@@ -435,7 +436,7 @@ func TestSurfaceStatesIncompletenessWithNoTestOnlyOwnerlessPackage(t *testing.T)
 // read off the same reported sets.
 func TestCrossCheckAgreesWithTheTable(t *testing.T) {
 	res := collectMode(t, "localvariant/app", []string{"./..."}, "include")
-	out := renderSurface(res)
+	out := renderSurface(t, res)
 	if strings.Contains(out, "Totals cross-check not run") {
 		t.Errorf("the cross-check is refused while no reported root retains via a local boundary:\n%s", out)
 	}
@@ -453,8 +454,8 @@ func TestCrossCheckAgreesWithTheTable(t *testing.T) {
 // reachable external packages (§4.8), does not. 21d85a0 listed example.com/oo/tools,
 // which is on the path to runtime surface only, and counted 2.
 func TestAttributionUnderTestsOnlyIsProjected(t *testing.T) {
-	only := renderSurface(collectMode(t, "onlyownerless/app", []string{"./..."}, "only"))
-	include := renderSurface(collectMode(t, "onlyownerless/app", []string{"./..."}, "include"))
+	only := renderSurface(t, collectMode(t, "onlyownerless/app", []string{"./..."}, "only"))
+	include := renderSurface(t, collectMode(t, "onlyownerless/app", []string{"./..."}, "include"))
 
 	b := block(only, "Unresolved local boundaries")
 	if !strings.Contains(b, "example.com/oo/tt") || strings.Contains(b, "example.com/oo/tools") {
@@ -498,7 +499,7 @@ func TestImpactUnderTestsOnlyStatesAnEmptyProjectedReach(t *testing.T) {
 // ownerless count, and the table carries e as y's VIA-LOCAL package.
 func TestAttributionIsCompleteWhenEveryPathHasAnOwner(t *testing.T) {
 	res := collectMode(t, "ownedvariant/app", []string{"./..."}, "include")
-	out := renderSurface(res)
+	out := renderSurface(t, res)
 	if got := firstLine(out, "Ownership attribution"); got != "complete" {
 		t.Errorf("attribution reads %q, want complete:\n%s", got, out)
 	}
@@ -522,7 +523,7 @@ func TestAttributionIsCompleteWhenEveryPathHasAnOwner(t *testing.T) {
 // projected figures. onlyownerless ./lib3 reaches corp.example/e through the
 // local module tools and has no test-only external package.
 func TestEmptyTableUnderTestsOnlyReadsTheProjectedSurface(t *testing.T) {
-	out := renderSurface(collectMode(t, "onlyownerless/app", []string{"./lib3"}, "only"))
+	out := renderSurface(t, collectMode(t, "onlyownerless/app", []string{"./lib3"}, "only"))
 	want := "none. This target reaches no test-only external package, so there is no " +
 		"test-only surface to rank. Checked, and there was nothing."
 	if !strings.Contains(flatten(out), want) {

@@ -42,7 +42,9 @@ func (e *SubjectError) Error() string { return e.msg }
 //     screen that exclude it - the sentence is unconditional and names no
 //     command;
 //   - ADR-0004 rule 1's gloss on REACH, which the ADR requires wherever the
-//     quantity is documented.
+//     quantity is documented;
+//   - §5.2's `golang.org/x/*` grouping under both module counts, whose
+//     balance assertion is the one error returned for a direct-root subject.
 //
 // §7.2's overlap statement is NOT printed here, and its absence is a reading
 // of §7.2 rather than an oversight. §7.2's rationale is that summing a column
@@ -64,6 +66,18 @@ func Impact(w io.Writer, r *collect.Result, subject string) error {
 	}
 	if im == nil {
 		return notADirectRoot(r, subject)
+	}
+	// §5.2's grouping of the two module counts, asserted to balance before
+	// anything is written (splitModules). Read off im, the reported and under
+	// --tests=only projected result, which is what the two counts print.
+	affected, fully := im.AffectedModules(), im.FullyRemovedModules()
+	affectedSplit, err := splitModules("impact affected modules", len(affected), affected)
+	if err != nil {
+		return err
+	}
+	fullySplit, err := splitModules("impact modules fully removed", len(fully), fully)
+	if err != nil {
+		return err
 	}
 
 	fmt.Fprintf(w, "DepMag impact — %s\n\n", im.Root)
@@ -122,8 +136,16 @@ func Impact(w io.Writer, r *collect.Result, subject string) error {
 	// §3.5: both module quantities, never collapsed. "Affected" and "fully
 	// removed" are §3.5's own terms; "unique modules" is deliberately not used
 	// anywhere, since §3.5 reserves "unique" for ownership cardinality 1.
-	line("Affected modules", len(im.AffectedModules()))
-	line("Modules fully removed", len(im.FullyRemovedModules()))
+	//
+	// §5.2: each is grouped for interpretation under it, never filtered, the
+	// group printed at zero too; see Surface for both rulings. The per-module
+	// table below is not split: its rows are single modules, already named.
+	line("Affected modules", len(affected))
+	line("  "+groupPattern, affectedSplit.group)
+	line("  "+otherExternal, affectedSplit.other)
+	line("Modules fully removed", len(fully))
+	line("  "+groupPattern, fullySplit.group)
+	line("  "+otherExternal, fullySplit.other)
 
 	// ADR-0004 rule 1's gloss, which the ADR requires "wherever the column is
 	// documented". "Reachable packages" is R_X - §6.3's own spelling for the

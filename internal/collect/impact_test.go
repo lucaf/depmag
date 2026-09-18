@@ -435,6 +435,7 @@ var impactTargets = []impactTarget{
 	{"workoutside/app", []string{"./...", "../sib/..."}},
 	{"workspace", []string{"./app/..."}},
 	{"wsvendor", []string{"./app/cmd/app"}},
+	{"xgroup", []string{"./..."}},
 }
 
 // impactFixturesWithNoTarget names the fixture roots deliberately absent from

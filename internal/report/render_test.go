@@ -60,6 +60,7 @@ var renderTargets = []struct {
 	{"workoutside/app", []string{"./...", "../sib/..."}},
 	{"workspace", []string{"./app/..."}},
 	{"wsvendor", []string{"./app/cmd/app"}},
+	{"xgroup", []string{"./..."}},
 }
 
 // screen is one rendered output together with the collection behind it, so a
@@ -109,7 +110,7 @@ func screens(t *testing.T) []screen {
 		label := tgt.dir + " " + strings.Join(tgt.patterns, " ")
 
 		var b bytes.Buffer
-		Surface(&b, res)
+		mustSurface(t, &b, res)
 		out = append(out, screen{"surface " + label, b.String(), res, nil})
 
 		for _, im := range res.Impact() {
@@ -489,7 +490,7 @@ func TestReachGlossSaysWhatRuleOneMakesItMean(t *testing.T) {
 		}
 
 		var surf, imp bytes.Buffer
-		Surface(&surf, res)
+		mustSurface(t, &surf, res)
 		if err := Impact(&imp, res, "corp.example/x"); err != nil {
 			t.Fatal(err)
 		}
@@ -697,7 +698,7 @@ func TestScopeCarriesModfileAndOverlayIdentity(t *testing.T) {
 	res.Context.Overlay = &buildctx.FileRef{RelPath: "overlay.json", Digest: "0ver1ay0"}
 
 	var b bytes.Buffer
-	Surface(&b, res)
+	mustSurface(t, &b, res)
 	for _, want := range []string{"go.alt.mod", "d1d1d1d1", "overlay.json", "0ver1ay0"} {
 		if !strings.Contains(b.String(), want) {
 			t.Errorf("§7.6 requires -modfile and -overlay identity on every screen; %q missing:\n%s",

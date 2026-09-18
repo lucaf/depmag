@@ -214,7 +214,7 @@ func Classify(in Input) (*Classification, error) {
 	claims := make([][]model.OwnershipRule, len(mods))
 	for i, m := range mods {
 		for _, r := range in.Rules {
-			if matchesPattern(r.Pattern, m.Path) {
+			if MatchesPattern(r.Pattern, m.Path) {
 				claims[i] = append(claims[i], r)
 			}
 		}
@@ -458,10 +458,13 @@ func classOf(configClass string) model.OwnershipClass {
 	return model.External
 }
 
-// matchesPattern applies the language of §4.6: an exact module path, or a
+// MatchesPattern applies the language of §4.6: an exact module path, or a
 // terminal prefix with one trailing /* which matches the prefix itself or the
 // prefix followed by a path separator. It never matches mid-element.
-func matchesPattern(pattern, modulePath string) bool {
+//
+// Exported for internal/report, whose §5.2 grouping matches `golang.org/x/*`
+// by this same rule.
+func MatchesPattern(pattern, modulePath string) bool {
 	prefix, ok := strings.CutSuffix(pattern, "/*")
 	if !ok {
 		return pattern == modulePath

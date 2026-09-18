@@ -1,0 +1,136 @@
+# MILESTONE-0010 — Category grouping
+
+**Date:** 2026-09-18
+**Status:** completed
+
+Implements §13.1 step 15: §5.2's grouping of `golang.org/x/*` modules for
+interpretation. Presentation only; no count, set or JSON field changes.
+
+## Normative sources
+
+- `spec/depmag_spec.md` §5.2, §3.4 (runtime assertion precedent), §4.6 (the
+  `/*` pattern rule), §8 *Empty is stated, not implied* (by analogy, below),
+  §10.2 (`--tests=only` projection), §11 row `golang.org/x/*`, §16 principles
+  20, 22, 24.
+
+## Implemented
+
+Three standalone module counts carry a breakdown directly beneath them:
+
+```text
+surface   external modules:      3
+            golang.org/x/*:      1
+            other external:      2
+
+impact    Affected modules          3
+            golang.org/x/*          1
+            other external          2
+          Modules fully removed     2
+            golang.org/x/*          0
+            other external          2
+```
+
+- **Membership** is §4.6's `/*` rule, reused rather than restated:
+  `ownership.MatchesPattern` (exported by this step). `golang.org/xyz` and
+  `golang.org/x-net` are other external.
+- **Runtime assertion.** `splitModules` (`internal/report/category.go`)
+  counts the split over the distinct members of the set the screen counts
+  and returns an error unless group + other equals the printed total. It runs
+  before the screen writes anything. `Surface` therefore now returns `error`;
+  `cmd/depmag` maps it to exit 2 like `impact`'s errors. No panic, for the
+  reason `internal/collect`'s F0 assertion gives.
+- **`--tests=only`.** Every split is over the set its count prints: the
+  projected `Reported().ExternalModules` and the projected `ImpactResult`'s
+  module views.
+
+## Decisions
+
+- **Screens not split.** The `surface` table's AFF/FULL cells: per-root
+  cells, not standalone counts, and a split would double two columns; the same
+  figures are split on each root's `impact` screen. (§7.2's rule names `REACH`
+  and `SHARED`, not AFF/FULL, so it is not relied on.) The
+  per-module table on `impact`: rows are single named modules. `who`: prints
+  no module count. The package count on `surface`: §5.2 groups modules.
+- **Empty group printed** (owner ruling): `golang.org/x/*: 0` is shown. Ground:
+  principle 22 as §8 applies it to `[]` — a suppressed zero is
+  indistinguishable from a grouping this version does not do. By analogy
+  only: §8's rule governs six JSON lists (the reading `localBucket` already
+  relies on to suppress an empty `local` bucket). Reversible if the §14
+  corpus shows the zero line is noise.
+- **One prefix.** `google.golang.org/*`, `gopkg.in/*`, `github.com/golang/*`
+  are other external; `TestGroupingUsesThePatternBoundary` pins them there,
+  so widening is a visible test change. No widening is proposed here.
+- **No JSON field.** §5.2 is presentation; a grouped field would be a second
+  source of truth for something derivable from module paths (principle 24).
+  JSON is step 16.
+
+## Fixtures/tests
+
+`internal/collect/testdata/xgroup`, target `./...`, vendored:
+
+```text
+cmd/app -> app -> corp.example/c -> golang.org/x/text/unicode, golang.org/xyz
+               -> golang.org/x/text
+app_test.go    -> golang.org/x/sync/errgroup      (test-only)
+```
+
+Registered in `impactTargets`, `renderTargets`, `printedTargets` and the
+`--tests=only` print context.
+
+`internal/report/category_test.go`:
+
+- `TestGroupingUsesThePatternBoundary` — §4.6 boundary and one-prefix scope.
+- `TestUnbalancedSplitIsAnError` — larger set, smaller set, duplicate member.
+- `TestEveryGroupedCountBalancesOnEveryScreen` — every `surface` screen of the
+  render matrix has one grouped count, every `impact` screen two, every `who`
+  none; each balances; the matrix shows both an empty and a non-empty group.
+- `TestGoXIsCountedExternalAndGroupedSeparately` — §11's row on `xgroup`:
+  `golang.org/*` modules classified external; exclude 3 = 1 + 2; impact
+  `corp.example/c` 3 = 1 + 2 and 2 = 0 + 2; `--tests=only` 1 = 1 + 0 while a
+  split over the analysed modules (2 + 2) fails the assertion.
+
+Mutations, run by hand at this step's first commit and reverted: splitting
+`surface` over `AnalysedExternalModules` fails
+`TestGoXIsCountedExternalAndGroupedSeparately` with the assertion's own error
+("golang.org/x/* 2 + other external 2 = 4 distinct modules, but the count
+printed is 1"); replacing the matcher with
+`strings.HasPrefix(m, "golang.org/x")` fails
+`TestGroupingUsesThePatternBoundary` (`golang.org/xyz`, `golang.org/x-net`)
+and the fixture test (exclude split 2 + 1).
+
+## Verification
+
+```text
+make check: see the candidate report for the tip it was run at.
+```
+
+## Proposed specification text (not applied)
+
+§5.2, after "Grouping changes presentation only. …":
+
+> The grouped counts are `surface`'s external-module count and `impact`'s
+> affected and fully-removed module counts. A module is in the group when
+> `golang.org/x/*` matches its path under §4.6's pattern rule. The group is
+> shown when empty. The per-root table cells are not split. The breakdown
+> must sum to the count it sits under, asserted at runtime as §3.4's identity
+> is.
+
+§11 row `golang.org/x/*`: name the fixture, `testdata/xgroup`, if the matrix
+takes fixture names.
+
+## Known follow-ups (not acted on)
+
+1. §5.1's illustrative line reads `stdlib packages reachable: 119`; the tool
+   prints `stdlib packages loaded: N   (not third-party surface)`
+   (`internal/report/surface.go`, deliberate, reasoned in the comment above
+   that line). A spec edit, outside this step.
+2. §5.2's example uses `Label: N` with a colon; `impact` prints its counts in
+   its existing aligned-column style without colons. Presentation; recorded so
+   the difference is not re-found as a defect.
+3. §7.2 names `REACH` and `SHARED` as the columns that overlap and do not
+   sum. AFF and FULL also overlap across roots (a module can be affected by
+   two roots) and §7.2 does not name them; the step-15 brief stated they were
+   already governed by it.
+4. `cmd/depmag/printed_test.go`: the `--tests=only` context's comment says it
+   is "driven on the two fixtures" whose test-aware graph differs; its list
+   held eight before this step and nine now.

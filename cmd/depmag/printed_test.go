@@ -85,6 +85,7 @@ var printedTargets = []struct{ dir, pattern string }{
 	{"workoutside/app", "./..."},
 	{"workspace", "./app/..."},
 	{"wsvendor", "./app/cmd/app"},
+	{"xgroup", "./..."},
 }
 
 var printedExcluded = map[string]string{
@@ -113,7 +114,7 @@ var printContexts = []printContext{
 	// the two fixtures whose test-aware graph differs from their runtime one,
 	// not on the whole matrix.
 	{name: "tests=only", args: []string{"--tests=only"}, flags: buildctx.Flags{Tests: "only"},
-		only: []string{"testmodes", "testseeds/app", "onlysurvive", "onlyownerless/app", "mixshared", "localvariant/app", "ownedvariant/app", "onlylocal/app"}},
+		only: []string{"testmodes", "testseeds/app", "onlysurvive", "onlyownerless/app", "mixshared", "localvariant/app", "ownedvariant/app", "onlylocal/app", "xgroup"}},
 	{name: "tags=gated", args: []string{"--tags=gated"}, flags: buildctx.Flags{Tags: "gated"},
 		only: []string{"contextroots", "tags"}},
 	{name: "GOFLAGS=-tags=gated", env: map[string]string{"GOFLAGS": "-tags=gated"},
@@ -396,8 +397,8 @@ func TestWhoAnswersAnAmbiguousNonExternalNameDirectly(t *testing.T) {
 func driveReport(res *collect.Result) []string {
 	var texts []string
 	var b bytes.Buffer
-	report.Surface(&b, res)
-	texts = append(texts, b.String())
+	err := report.Surface(&b, res)
+	texts = append(texts, b.String()+errText(err))
 	for _, s := range printSubjects(res) {
 		for _, kind := range []string{"", model.SubjectModule, model.SubjectPackage} {
 			b.Reset()

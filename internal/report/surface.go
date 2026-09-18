@@ -30,18 +30,25 @@ import (
 //   - §7.2 - the overlap statement, UNCONDITIONALLY (see table below);
 //   - §7.3 - no score, grade, risk rating or efficiency percentage;
 //   - §5.1 - stdlib in no third-party metric, optional count line only;
-//   - §7.7 - recorded configuration findings.
+//   - §7.7 - recorded configuration findings;
+//   - §5.2 - `golang.org/x/*` grouped under the external-module count, see
+//     below.
 //
-// §5.2 needs nothing here beyond what is already true: no count on this screen
-// excludes or discounts `golang.org/x/*`, because no count on this screen
-// filters by module path at all. Grouping those modules for interpretation is
-// §13.1 step 15.
-func Surface(w io.Writer, r *collect.Result) {
+// The error is §5.2's balance assertion (splitModules) and nothing else;
+// every other figure was asserted inside Collect.
+func Surface(w io.Writer, r *collect.Result) error {
+	rep := r.Reported()
+	// Computed before anything is written, so a split that does not balance
+	// prints no half screen.
+	split, err := splitModules("surface external modules", len(rep.ExternalModules), rep.ExternalModules)
+	if err != nil {
+		return err
+	}
+
 	fmt.Fprintln(w, "DepMag surface")
 	fmt.Fprintln(w)
 	scope(w, r)
 
-	rep := r.Reported()
 	if rep.Projected {
 		projectionNote(w, "AFF and FULL are read off those packages alone.", surfaceUnprojected(r))
 	}
@@ -53,6 +60,25 @@ func Surface(w io.Writer, r *collect.Result) {
 	fmt.Fprintln(w, "\nDistinct third-party surface")
 	fmt.Fprintf(w, "  external packages: %5d\n", len(rep.ExternalPackages))
 	fmt.Fprintf(w, "  external modules:  %5d\n", len(rep.ExternalModules))
+	// §5.2: grouped for interpretation, not filtered. The count above is
+	// unchanged, the two lines under it sum to it (asserted in splitModules),
+	// and both are over the same, projected set.
+	//
+	// The group is printed at zero too, by the owner's ruling for step 15, on
+	// the ground §8 gives for `[]` - principle 22's "checked, and there was
+	// nothing", where an absent line is indistinguishable from a grouping this
+	// version does not do. By analogy only: §8's rule governs six JSON lists
+	// and not this line (see localBucket). Reversible if the §14 corpus shows
+	// the zero line is noise.
+	//
+	// Only this count is split. The table's AFF and FULL are per-root cells,
+	// not standalone counts, and splitting them would double two columns; the
+	// same two figures are split on each root's `impact` screen, where they
+	// stand alone. (§7.2's no-summing rule names REACH and SHARED, not AFF and
+	// FULL, so it is not relied on here.) The package count is not a module
+	// count, and §5.2 groups modules.
+	fmt.Fprintf(w, "    %s:  %5d\n", groupPattern, split.group)
+	fmt.Fprintf(w, "    %s:  %5d\n", otherExternal, split.other)
 	fmt.Fprintf(w, "  direct roots:      %5d\n", len(r.DirectRoots()))
 	// §5.1 permits exactly this and nothing more: "An optional summary line
 	// may report the count". It is placed under the surface block with the
@@ -94,6 +120,7 @@ func Surface(w io.Writer, r *collect.Result) {
 	configuration(w, r)
 	assertions(w, r)
 	findings(w, r)
+	return nil
 }
 
 // attribution is §4.8's ownership-attribution state.

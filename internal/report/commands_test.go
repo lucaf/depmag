@@ -11,7 +11,7 @@ import (
 func surfaceOf(t *testing.T, dir string, patterns ...string) string {
 	t.Helper()
 	var b bytes.Buffer
-	Surface(&b, collectTarget(t, dir, patterns))
+	mustSurface(t, &b, collectTarget(t, dir, patterns))
 	return b.String()
 }
 
@@ -386,7 +386,7 @@ func TestStdlibContributesToNoThirdPartyMetric(t *testing.T) {
 		t.Fatal("fixture drifted: the target reaches no standard package, so this measures nothing")
 	}
 	var b bytes.Buffer
-	Surface(&b, res)
+	mustSurface(t, &b, res)
 	out := b.String()
 
 	if res.TargetIdentity().DistinctExternalPackages != 0 {
@@ -448,7 +448,7 @@ func TestExternalModuleCountIsPinnedAtANonZeroValue(t *testing.T) {
 			id.DistinctExternalPackages, id.DistinctExternalModules)
 	}
 	var b bytes.Buffer
-	Surface(&b, res)
+	mustSurface(t, &b, res)
 	out := b.String()
 	if !hasFigure(out, "external packages:", 2) {
 		t.Errorf("the external package count is not 2 on the screen:\n%s", out)

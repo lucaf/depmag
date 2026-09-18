@@ -167,7 +167,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 	switch name {
 	case "surface":
-		report.Surface(stdout, res)
+		if err := report.Surface(stdout, res); err != nil {
+			fmt.Fprintln(stderr, "depmag:", err)
+			return exitError
+		}
 		return exitOK
 	case "impact":
 		if err := report.Impact(stdout, res, fs.Arg(1)); err != nil {
