@@ -12,7 +12,8 @@ import (
 // Surface renders §6.2: the direct roots of a target ranked by marginal
 // package surface.
 //
-// It computes nothing. Every figure on the screen is read off values
+// It computes nothing but §5.2's grouping (splitModules), a presentation of a
+// count already computed. Every other figure on the screen is read off values
 // collection already produced - Reported() (§10.2, §10.3), DirectRoots(),
 // Counts, Context, Modules, Target - which is §8.3's
 // reporting boundary: analysis never depends on reporting, and the result
@@ -76,7 +77,9 @@ func Surface(w io.Writer, r *collect.Result) error {
 	// same two figures are split on each root's `impact` screen, where they
 	// stand alone. (§7.2's no-summing rule names REACH and SHARED, not AFF and
 	// FULL, so it is not relied on here.) The package count is not a module
-	// count, and §5.2 groups modules.
+	// count, and §5.2 groups modules. The direct-root count below is a count
+	// of external modules and is not split: whether it is is open for an owner
+	// ruling (docs/implementation/MILESTONE-0010.md, open item).
 	fmt.Fprintf(w, "    %s:  %5d\n", groupPattern, split.group)
 	fmt.Fprintf(w, "    %s:  %5d\n", otherExternal, split.other)
 	fmt.Fprintf(w, "  direct roots:      %5d\n", len(r.DirectRoots()))

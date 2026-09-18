@@ -25,7 +25,7 @@ func (e *SubjectError) Error() string { return e.msg }
 // Impact renders §6.3: the marginal effect of ceasing direct imports of ONE
 // direct root.
 //
-// Like Surface it computes nothing. Every figure is read off the
+// Like Surface it computes nothing but §5.2's grouping. Every figure is read off the
 // model.ImpactResult collection already built and asserted (§3.4's partition
 // and §8.1's count identity fire inside Collect, not here).
 //

@@ -97,8 +97,8 @@ func groupedCounts(t *testing.T, out string) [][3]int {
 // count", read off the rendered text of the whole matrix: every surface
 // screen splits its external-module count, every impact screen its two module
 // counts, each split sums to the count above it, and the group line is
-// printed at zero too (the owner's ruling for step 15). `who` prints no
-// module count and carries none.
+// printed at zero too (the owner's ruling for step 15). `who` carries none;
+// whether its owner count should is open (MILESTONE-0010).
 func TestEveryGroupedCountBalancesOnEveryScreen(t *testing.T) {
 	sawZero, sawGroup := false, false
 	for _, s := range screens(t) {
@@ -191,5 +191,17 @@ func TestGoXIsCountedExternalAndGroupedSeparately(t *testing.T) {
 	if got := groupedCounts(t, b.String()); len(got) != 2 ||
 		got[0] != [3]int{1, 1, 0} || got[1] != [3]int{1, 1, 0} {
 		t.Errorf("impact --tests=only golang.org/x/sync: grouped %v, want 1 = 1 + 0 twice", got)
+	}
+	// corp.example/c reaches no test-only package, so its projected module
+	// counts are zero while its analysed ones are 3 and 2. A split taken with
+	// its total from the analysed result balances and prints 0 = 1 + 2 or
+	// 3 = 1 + 2; only the projected one prints zeroes throughout.
+	b.Reset()
+	if err := Impact(&b, only, "corp.example/c"); err != nil {
+		t.Fatal(err)
+	}
+	if got := groupedCounts(t, b.String()); len(got) != 2 ||
+		got[0] != [3]int{0, 0, 0} || got[1] != [3]int{0, 0, 0} {
+		t.Errorf("impact --tests=only corp.example/c: grouped %v, want 0 = 0 + 0 twice:\n%s", got, b.String())
 	}
 }

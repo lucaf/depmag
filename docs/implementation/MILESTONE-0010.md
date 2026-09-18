@@ -35,8 +35,11 @@ impact    Affected modules          3
   `golang.org/x-net` are other external.
 - **Runtime assertion.** `splitModules` (`internal/report/category.go`)
   counts the split over the distinct members of the set the screen counts
-  and returns an error unless group + other equals the printed total. It runs
-  before the screen writes anything. `Surface` therefore now returns `error`;
+  and returns an error unless group + other equals the total the screen
+  prints. It runs before the screen writes anything. At both call sites the
+  total and the set are the same slice, so on today's code it can fail only
+  on a duplicate member; a split whose total and set both come from the wrong
+  set balances, and the fixture test is what catches that (below). `Surface` therefore now returns `error`;
   `cmd/depmag` maps it to exit 2 like `impact`'s errors. No panic, for the
   reason `internal/collect`'s F0 assertion gives.
 - **`--tests=only`.** Every split is over the set its count prints: the
@@ -49,8 +52,9 @@ impact    Affected modules          3
   cells, not standalone counts, and a split would double two columns; the same
   figures are split on each root's `impact` screen. (§7.2's rule names `REACH`
   and `SHARED`, not AFF/FULL, so it is not relied on.) The
-  per-module table on `impact`: rows are single named modules. `who`: prints
-  no module count. The package count on `surface`: §5.2 groups modules.
+  per-module table on `impact`: rows are single named modules. The package
+  count on `surface`: §5.2 groups modules. Two module counts are neither
+  split nor excluded with a reason: see *Open item*.
 - **Empty group printed** (owner ruling): `golang.org/x/*: 0` is shown. Ground:
   principle 22 as §8 applies it to `[]` — a suppressed zero is
   indistinguishable from a grouping this version does not do. By analogy
@@ -86,8 +90,10 @@ Registered in `impactTargets`, `renderTargets`, `printedTargets` and the
   none; each balances; the matrix shows both an empty and a non-empty group.
 - `TestGoXIsCountedExternalAndGroupedSeparately` — §11's row on `xgroup`:
   `golang.org/*` modules classified external; exclude 3 = 1 + 2; impact
-  `corp.example/c` 3 = 1 + 2 and 2 = 0 + 2; `--tests=only` 1 = 1 + 0 while a
-  split over the analysed modules (2 + 2) fails the assertion.
+  `corp.example/c` 3 = 1 + 2 and 2 = 0 + 2; `--tests=only` surface 1 = 1 + 0,
+  impact `golang.org/x/sync` 1 = 1 + 0 twice, impact `corp.example/c`
+  0 = 0 + 0 twice (analysed: 3 and 2); a split over the analysed modules
+  (2 + 2) against the projected total fails the assertion.
 
 Mutations, run by hand at this step's first commit and reverted: splitting
 `surface` over `AnalysedExternalModules` fails
@@ -96,13 +102,32 @@ Mutations, run by hand at this step's first commit and reverted: splitting
 printed is 1"); replacing the matcher with
 `strings.HasPrefix(m, "golang.org/x")` fails
 `TestGroupingUsesThePatternBoundary` (`golang.org/xyz`, `golang.org/x-net`)
-and the fixture test (exclude split 2 + 1).
+and the fixture test (exclude split 2 + 1). Added after the fixture review:
+taking `impact`'s split and total both from the analysed `r.Impact()` entry
+passed all of `go test ./...` at e9cf7ce; it now fails the fixture test
+(`impact --tests=only corp.example/c: grouped [[3 1 2] [2 0 2]]`).
 
 ## Verification
 
 ```text
 make check: OK at 33e75c6
 ```
+
+## Open item (owner ruling needed)
+
+Semantic review at e9cf7ce, rated AMBIGUITY (blocking): §5.2 does not say
+which counts it groups, and two printed module counts are outside the three
+this step splits:
+
+- `surface` `direct roots: N` — direct roots are external modules. On
+  `xgroup ./...`: 2 under exclude (one is `golang.org/x/text`), 3 under
+  `--tests=only` (two are `golang.org/x/*`).
+- `who --module` `shared by N direct roots` (`internal/report/who.go`). On
+  `xgroup ./...`, `who --module golang.org/x/text`: 2.
+
+The step-15 brief listed three standalone module counts and said `who`
+prints none. Splitting or excluding these two is the ruling asked for; the
+code splits neither.
 
 ## Proposed specification text (not applied)
 
