@@ -143,8 +143,11 @@ imports `a`, under `./a example.com/other/o`. ADR-0001's rule (records not
   base carries the same `Match` with `DepOnly=false`, in the same module,
   including the cross-module `example.com/other/o [example.com/m/a.test]`;
 - on every load without `-test` the two package sets are equal; on 15 of the
-  47 test-aware loads they differ, the ADR rule adding the generated
-  `<pkg>.test` binary and, where one exists, dropping the variant;
+  47 test-aware loads they differ, and in every one of the 15 the only
+  difference is the generated `<pkg>.test` binary, which the ADR rule adds.
+  No `Match`-and-`DepOnly` record occurs over `impactTargets` at all: the two
+  in the sweep are the `testseeds/app` and scratch loads above, and they are
+  what the first two bullets rest on. The ADR rule drops those two;
 - the module sets are equal on every load.
 
 Candidate discovery reads only the module set, so it was never wrong; the ADR
@@ -161,7 +164,12 @@ selected, on a load without `-test`, where the two rules agree, and it reads
 no `DepOnly`. It passes at `bbab1de`, and still passes with clause 2's
 `¬DepOnly` removed from `matchedPackages`; eleven test-aware tests in
 `internal/collect` fail under that change, `TestTestAwareSeedsOverARealGoListGraph`
-among them.
+among them. The test A3 names is `TestSeedSignalsAsGoListReportsThem`
+(`internal/collect/testseeds_test.go:264`), which asserts `Match` by value and
+`ForTest` and `DepOnly` on every non-stdlib record of `testseeds/app` under
+both `./a` and `./...`, membership checked in both directions. §11's two rows
+state `Match` and `DepOnly` and not `ForTest`, which is why A3 speaks of the
+fixture's test rather than of the rows.
 
 *A1* replaces ADR-0001 lines 60–62:
 
@@ -176,8 +184,7 @@ with `DepOnly` (specification §9). Measured on the workspace fixture:
 *A2* replaces lines 87–88, the definition:
 
 ```text
-"Matched" means `MatchedPackages` as specification §8 defines it, and a
-candidate is the root of a module owning one of those packages. Reachable
+"Matched" means `MatchedPackages` as specification §8 defines it. Reachable
 dependencies are never candidates.
 ```
 
@@ -186,10 +193,10 @@ dependencies are never candidates.
 ```text
 - Discovery depends on `Match`, `ForTest` and `DepOnly`, the `go list` fields
   §8's `MatchedPackages` reads. If their meaning changed, candidate selection
-  could change with it. The test-aware seed fixture of specification §11
-  asserts each field's role, so such a change fails loudly; the
-  matched-vs-reachable fixture asserts only the module-level outcome on a load
-  without `-test`.
+  could change with it. What fails loudly is the test-aware seed fixture of
+  specification §11, whose test asserts all three fields on real `go list`
+  records, `Match` by value. The matched-vs-reachable fixture asserts only the
+  module-level outcome on a load without `-test`.
 ```
 
 *A4* replaces lines 366–367:
