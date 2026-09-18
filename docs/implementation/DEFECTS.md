@@ -16,12 +16,18 @@ exactly as a stale pending-decisions list does.
 
 ## Proposed specification text
 
-Every block a candidate proposes for `spec/` is kept here, so the owner applies
-them in one pass. Line ranges are against `e348028`, and stay valid only if the
-edits are applied in descending line order: S2's §11 row (2501), S4
-(2080–2083), S3 (2063–2067), S2's §8 sentence (1963–1964), S1 (1013–1016). The
-replacement text is in the fence. A block leaves this section when it is
-applied.
+Every block a candidate proposes for `spec/` or for an Accepted ADR is kept
+here, so the owner applies them in one pass. Line ranges are against
+`e348028`, and stay valid only if each file's edits are applied in descending
+line order. In `spec/depmag_spec.md`: S2's §11 row (2501), S4 (2080–2083), S3
+(2063–2067), S2's §8 sentence (1963–1964), S1 (1013–1016). In
+`docs/decisions/ADR-0001-ownership-configuration-discovery.md`: A4 (366–367),
+A3 (308–310), A2 (87–88), A1 (60–62). The replacement text is in the fence. A
+block leaves this section when it is applied.
+
+What closes on what: D20 closes when S1 and A1–A4 are applied, since S1
+contradicts ADR-0001 without them; D22 closes when S3 is applied. S2 and S4
+carry their own measurement here and close no entry.
 
 **S1 — §4.6, the `DepOnly` sentence.** Closes D20. Replaces
 `spec/depmag_spec.md:1013–1016`; only the second sentence changes, and the
@@ -118,6 +124,78 @@ others. Neither the first Go version to emit `Match` nor a minimum for the
 invoked toolchain is established here. The failure direction is safe: with `Match` absent every
 pattern is reported unresolved and the tool exits 2 — a total outage rather
 than a wrong result.
+```
+
+**A — ADR-0001, four sites that read `DepOnly` as the matched/reachable
+signal.** ADR-0001 is Accepted, so the gate refuses a candidate change to it.
+Needed with S1: all four say what S1 corrects.
+
+*Measured* at `bbab1de` on go1.27.1 darwin/arm64, running `go list -deps -json`
+and `go list -deps -test -json` over every target in `impactTargets`
+(`internal/collect/impact_test.go:390`), 94 loads, plus `testseeds/app` under
+`./...` and a scratch two-module case whose `a_test` imports `other/o`, which
+imports `a`, under `./a example.com/other/o`. ADR-0001's rule (records not
+`DepOnly`) was compared with §8's `MatchedPackages`:
+
+- no base package — `ForTest` empty — carries `Match` with `DepOnly=true`;
+- every record carrying `Match` with `DepOnly=true` is a test variant whose
+  base carries the same `Match` with `DepOnly=false`, in the same module,
+  including the cross-module `example.com/other/o [example.com/m/a.test]`;
+- on every load without `-test` the two package sets are equal; on 15 of the
+  47 test-aware loads they differ, the ADR rule adding the generated
+  `<pkg>.test` binary and, where one exists, dropping the variant;
+- the module sets are equal on every load.
+
+Candidate discovery reads only the module set, so it was never wrong; the ADR
+names the wrong package set. The Go command's source agrees: `DepOnly` is
+`!cmdline[p]` (`src/cmd/go/internal/list/list.go:753`, `:778` at go1.27.1),
+and the command-line set holds the matched packages and their test packages.
+
+The mechanism A3 replaces claims "a fixture asserts the distinction". The
+fixture is `matchednotreachable`, pinned by
+`TestCandidatesComeFromMatchedNotReachablePackages`
+(`internal/collect/collect_test.go:512`). It does not assert what the ADR
+says: it asserts that a reachable, unmatched module's configuration is not
+selected, on a load without `-test`, where the two rules agree, and it reads
+no `DepOnly`. It passes at `bbab1de`, and still passes with clause 2's
+`¬DepOnly` removed from `matchedPackages`; eleven test-aware tests in
+`internal/collect` fail under that change, `TestTestAwareSeedsOverARealGoListGraph`
+among them.
+
+*A1* replaces ADR-0001 lines 60–62:
+
+```text
+The distinction that resolves it is between packages **matched** by the target
+and packages **reachable** from it. `go list -deps` returns both. On a load
+without `-test` the reachable-only kind is exactly the records marked
+`DepOnly`; under `-test` it is not, because a test variant can carry `Match`
+with `DepOnly` (specification §9). Measured on the workspace fixture:
+```
+
+*A2* replaces lines 87–88, the definition:
+
+```text
+"Matched" means `MatchedPackages` as specification §8 defines it, and a
+candidate is the root of a module owning one of those packages. Reachable
+dependencies are never candidates.
+```
+
+*A3* replaces lines 308–310, the risk note:
+
+```text
+- Discovery depends on `Match`, `ForTest` and `DepOnly`, the `go list` fields
+  §8's `MatchedPackages` reads. If their meaning changed, candidate selection
+  could change with it. The test-aware seed fixture of specification §11
+  asserts each field's role, so such a change fails loudly; the
+  matched-vs-reachable fixture asserts only the module-level outcome on a load
+  without `-test`.
+```
+
+*A4* replaces lines 366–367:
+
+```text
+`Match`, `ForTest` and `DepOnly` are the structured signals for "matched"
+(specification §8); the bracketed display form of a package is never parsed.
 ```
 
 ## Open
@@ -3488,7 +3566,8 @@ longer carries them, since applying them is what closed it.
 this entry drafted. One item remained and is carried by block S1 under
 *Proposed specification text* above: §4.6 reads `DepOnly` as the marker of the
 not-matched kind (`spec/depmag_spec.md:1013–1014`), which `app/b [a.test]`
-under `./...` falsifies. D20 is closed when S1 is applied.
+under `./...` falsifies. D20 is closed when S1 and ADR-0001's A1–A4 are
+applied.
 
 **1. The seed row did not name its target, and the case it had to be read
 against had no row.**
