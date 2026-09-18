@@ -143,7 +143,7 @@ the printed counts from the analysed entry too fails it with
 ## Verification
 
 ```text
-make check: OK at 33e75c6
+make check: OK at 33e75c6; OK at 7794a5d after the step-15 ruling
 ```
 
 ## Sweep of printed counts
