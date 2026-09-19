@@ -58,8 +58,9 @@ every result carries: `schema_version`, `target`, `effective_context` (§2.2.1,
 modules owning a matched package), `modules`, and §4.8's `ownership_complete`,
 `unresolved_local_boundaries` and `ownerless_external_packages`. A module
 record carries §4.6's `module`, `class`, `decided_by` and `rules`, its
-`version`, and `replace`: for a module replacement its `path` and `version`,
-for a directory its `rel_dir` (§9.4) and `outside_analysis_root`. The payload
+`version`, and `replace`, whose four fields are always present: a module
+replacement sets `path` and `version`, a directory sets `rel_dir` (§9.4) and
+`outside_analysis_root`, and the other two are `null`. The payload
 is the command's own, under the key `surface`, `impact` or `who`. A field §8,
 §8.1 or §8.2 declares is named, where emitted, by the snake_case spelling of
 its name unless this specification names it otherwise.
@@ -68,15 +69,19 @@ A result's identity is its `target`, `effective_context`, `matched_packages`,
 `first_party_modules` and the configuration's `digest`. `schema_version` is
 one integer for the whole document, whatever the command. It says what shape
 a document has, not whether two results are comparable: two documents with
-the same `schema_version` are still incomparable when their identities differ,
-under §2.2.2 for a graph-affecting input such as GOOS or an overlay digest,
-under §4.3.1 for the first-party set and under §4.7 for the assertions.
-Comparability is read from the identity, never from the version.
+the same `schema_version` are still incomparable when their identities differ
+as §2.2.2 rules for `effective_context`, where a toolchain difference is a
+warning and not an incompatibility, as §4.3.1 rules for the first-party set
+and as §4.7 rules for the assertions. Comparability is read from the
+identity, never from the version.
 
 Every list is emitted, `[]` when empty, except `module.rules` (§8) and the
 lists a `not_third_party` answer does not carry (below). A field with no
 value is `null`, not omitted: an unversioned module's `version`, an
-unreplaced module's `replace`, a standard-library package's `module`. Package
+unreplaced module's `replace`, a standard-library package's `module`. The
+exceptions are §8's own omissions, `config`, its `path` and a source's
+`owner`, and `test_only` (below); a `not_third_party` answer carries only its
+own fields. Package
 lists are in canonical package order (§8), module lists in module-path order,
 `roots` and `owners` by root, module rows by module, edges by tail then head,
 and `shortest_path` in path order.
@@ -92,8 +97,10 @@ may stand for several variant nodes. Apart from a `not_third_party` reading's
 belongs to, and an `impact` payload carries no owner sets. What those screens
 read beyond their payload is in the `surface` document with the same identity
 (§8.3): a package's module and variants from `packages`, matched on `path`,
-and, for a package the payload lists, `owners(p)` as the roots whose
-`reachable_packages` contain `p` (§4.8).
+and, for a package in a payload's `reachable_packages`, `lost_packages`,
+`retained_by_root`, `retained_via_local` or `distinct_packages`, `owners(p)`
+as the roots whose `reachable_packages` contain `p` (§4.8). The join does not
+reach an entry edge's ends or a `shortest_path`, which are not projected.
 
 The `surface` payload carries `packages`, §6.2's `external_modules` count
 under §14.4's name, and under `roots` one row per direct root, in `root`
@@ -127,8 +134,10 @@ is emitted as its set or, where its set is not, as its count. Beyond those
 three, a view is emitted when deriving it from the document would restate a
 rule of this specification, as §3.5's predicates are, and not when it is a
 union or a count of what the document already carries. So `external_modules`
-is emitted, since an ownerless package's module is in no document, and the
-target's external package count is not: it is the distinct packages of the
+is emitted, since which packages are ownerless is in no document (§4.8 emits
+their count) and recovering them restates reachability, under `--tests=only`
+from a `P_runtime` no document carries; and the target's external package
+count is not: it is the distinct packages of the
 rows' `reachable_packages` plus `ownerless_external_packages`. §5.2's grouping
 is presentation and is not emitted.
 
@@ -292,6 +301,7 @@ The owner also ruled on review of `2127a89`:
   §4.3.1 (`spec/depmag_spec.md:718-719`): an assertion can make a module
   first-party without its owning a matched package, so the set is not
   recoverable from `class` or `decided_by`.
+
 Not ruled by the owner, and corrected twice by this candidate:
 
 - **§14.4's target figures.** The first revision said `external_packages`
@@ -303,8 +313,16 @@ Not ruled by the owner, and corrected twice by this candidate:
   `ownerless_external_packages`, since owned and ownerless packages partition
   the external set: 141 of 141 runs in the code review, 123 of 123 in the
   semantic review, including every incomplete run. `external_modules` is not
-  derivable when an ownerless package exists, because its module is in no
-  document (9 runs). So `external_modules` is emitted and the package count
+  derivable from the rows when an ownerless package exists (9 runs). Round 3
+  corrected the reason given: the ownerless package's module IS in
+  `packages` (every record carries one; 18 of 18 ownerless paths in the code
+  review, 13 of 13 in the semantic review). What no document carries is
+  which packages are ownerless, since §4.8 emits only their count;
+  recovering them restates reachability (a walk over `packages[].imports`
+  rebuilt `external_modules` in 94 of 94 and 80 of 80 exclude/include runs),
+  and under `--tests=only` needs `P_runtime`. If `ownerless_external_packages`
+  ever became a list (plain list 3), `external_modules` would become a join
+  and, by the same rule, stop being emitted. So `external_modules` is emitted and the package count
   is not, by the text's own views rule, the same ground on which the
   direct-root count is not emitted. The earlier record line implying an
   owner ruling here was wrong: the addendum did not rule on it.
@@ -352,7 +370,7 @@ naming rule unless given.
 | `Projected` | not emitted | `effective_context.tests` determines it |
 | `AnalysedExternalPackages`, `AnalysedExternalModules` | not emitted | mine: read only by `impact`'s not-a-direct-root message, which exits 2 and writes no document |
 | `ExternalPackages` | not emitted | mine: its count is the distinct packages of the rows' `reachable_packages` plus `ownerless_external_packages`, in every state (round 2) |
-| `ExternalModules` | payload `surface.external_modules`, a count | mine: §6.2's header prints it, §14.4 names it, and an ownerless package's module is in no document |
+| `ExternalModules` | payload `surface.external_modules`, a count | mine: §6.2's header prints it, §14.4 names it, and deriving it needs which packages are ownerless, which no document carries (round 3) |
 | `Complete` | envelope `ownership_complete` | §4.8 (correction 5) |
 | `OwnerlessPackages` | envelope `ownerless_external_packages`, a count | §4.8 fixes a count |
 | `UnresolvedLocalBoundaries` | envelope `unresolved_local_boundaries` | §4.8 |
@@ -533,9 +551,11 @@ repairs:
   claims only that `all_paths_root_owned` can be false where
   `ownership_complete` is true.
 - **The `owners(p)` join under `--tests=only`** (semantic): wrong for a
-  package not in the projected sets (21 of 41 `--tests=only` runs). It is now
-  limited to packages the payload lists, where the reviewer measured 0
-  mismatches.
+  package not in the projected sets (21 of 41 `--tests=only` runs). It was
+  limited to packages the payload lists. That was still wrong (round 3): see
+  there. This entry said the reviewer measured 0 mismatches for it; the
+  round-2 harness had checked only the projected sets, so that claim was
+  never measured for everything a payload lists.
 - **Self-contradiction on modules in payloads** (semantic). Reworded around
   the `not_third_party` reading's `module`.
 - **The rows list had no key** (semantic). It is `roots`; `direct_roots`
@@ -548,6 +568,41 @@ repairs:
   workspace member set are added under *Decide before part 2*.
 
 Non-blocking round-2 findings are on the plain list.
+
+**Round 3**, at `e6b8111`, fresh, scoped to the round-2 repairs. Both
+reviews confirmed the external package derivation (141 of 141 and 120 of 120
+runs, by set membership in the second), the `--tests=only` list against
+`internal/collect/reported.go:366-388`, the boundaries sentence, the `who`
+sentence, `roots`, the `Replacement.Path` row and the part-2 gate. Blocking
+findings and their repairs:
+
+- **The `owners(p)` join still reached unprojected packages** (both). Entry
+  edges' ends and `shortest_path` are listed by payloads and not projected;
+  under `--tests=only` the join gave wrong owners for 36 of 129 edge ends and
+  170 of 570 path packages (semantic review), 0 under exclude and include.
+  The join is now limited to the five reported package sets, where both
+  reviews found 0 mismatches (`distinct_packages` 280 of 280), and the text
+  says it does not reach edges or paths. This also stops it returning ∅ for
+  a first-party or `local` package on a path, which would have taken O7's
+  second reading.
+- **The `null` rule named no exceptions** (both). It now names §8's own
+  omissions (`config`, `config.path`, a source's `owner`), `test_only`, and
+  says a `not_third_party` answer carries only its own fields. `replace` has
+  four fields, always present, with the unused two `null`.
+- **Comparability contradicted §2.2.2 on the toolchain** (semantic). The
+  identity still includes all of `effective_context`, because joins need
+  equality; comparability now defers to §2.2.2, where a toolchain difference
+  is a warning.
+- **The reason for emitting `external_modules` was false** (both). See
+  *Corrections to the ruling*.
+
+Non-blocking round-3 findings, not acted on: "does not say which module a
+package belongs to" is loose for a module subject's `distinct_packages` and
+an entry edge's head, and "no owner sets" sits beside `root_owners_after`;
+the identity's `target` and `matched_packages` have no comparability ground
+cited, while §14.5 compares results across targets. The missing blank line
+before "Not ruled by the owner" (it rendered that paragraph inside the
+owner's bullet) was fixed, being the confusion the correction removes.
 
 ## Application
 
