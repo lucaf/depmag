@@ -2,8 +2,8 @@
 
 **Date:** 2026-09-19
 **Status:** proposed — specification text below, not applied; no code.
-**Part 2 gate:** part 2 does not start until the `modules` name collision
-(*Decide before part 2*, below) is settled.
+**Part 2 gate:** part 2 does not start until the three items under *Decide
+before part 2* are settled.
 
 §13.1 step 16, part 1: §8's emission rules. `spec/` is read-only to this
 candidate, so the text is proposed here for the owner to apply.
@@ -58,40 +58,47 @@ every result carries: `schema_version`, `target`, `effective_context` (§2.2.1,
 modules owning a matched package), `modules`, and §4.8's `ownership_complete`,
 `unresolved_local_boundaries` and `ownerless_external_packages`. A module
 record carries §4.6's `module`, `class`, `decided_by` and `rules`, its
-`version`, and for a replaced module `replace`: `path` and `version` for a
-module replacement, `rel_dir` (§9.4) or `outside_analysis_root` for a
-directory. The payload is the command's own, under the key `surface`, `impact` or `who`. A field §8,
-§8.1 or §8.2 declares is emitted under the snake_case spelling of its name
-unless this specification names it otherwise.
+`version`, and `replace`: for a module replacement its `path` and `version`,
+for a directory its `rel_dir` (§9.4) and `outside_analysis_root`. The payload
+is the command's own, under the key `surface`, `impact` or `who`. A field §8,
+§8.1 or §8.2 declares is named, where emitted, by the snake_case spelling of
+its name unless this specification names it otherwise.
 
-`schema_version` is one integer for the whole document, whatever the command.
-It says what shape a document has, not whether two results are comparable:
-two documents with the same `schema_version` are still incomparable under
-§2.2.2 when a graph-affecting input differs, such as GOOS or an overlay
-digest, and under §4.7 when their assertions differ. Comparability is read
-from what identifies the result, `target`, `effective_context`,
-`matched_packages` and the configuration's `digest`, never from the version.
+A result's identity is its `target`, `effective_context`, `matched_packages`,
+`first_party_modules` and the configuration's `digest`. `schema_version` is
+one integer for the whole document, whatever the command. It says what shape
+a document has, not whether two results are comparable: two documents with
+the same `schema_version` are still incomparable when their identities differ,
+under §2.2.2 for a graph-affecting input such as GOOS or an overlay digest,
+under §4.3.1 for the first-party set and under §4.7 for the assertions.
+Comparability is read from the identity, never from the version.
 
-Every list is emitted, `[]` when empty, except `module.rules` (§8). Package
+Every list is emitted, `[]` when empty, except `module.rules` (§8) and the
+lists a `not_third_party` answer does not carry (below). A field with no
+value is `null`, not omitted: an unversioned module's `version`, an
+unreplaced module's `replace`, a standard-library package's `module`. Package
 lists are in canonical package order (§8), module lists in module-path order,
-rows by `root`, edges by tail then head, and `shortest_path` in path order.
+`roots` and `owners` by root, module rows by module, edges by tail then head,
+and `shortest_path` in path order.
 
 `modules` is in the envelope because classification is stated module-first.
 `packages` is in the `surface` payload only. It is the graph: every package
 record the load returned, each with `id`, `path`, `module`, `standard`,
-`imports` and, for a test variant, `for_test` (§10.3), at variant identity like `matched_packages` and, like the graph, never projected (§10.2).
-Every other package identifier in a payload is an underlying package path
-(§10.3), which may stand for several variant nodes. An `impact` or `who`
-payload carries no package's module and no `owners(p)`. What those screens
-read beyond their payload is in the `surface` document of the same target and
-context (§8.3): a package's module and variants from `packages`, matched on
-`path`, and `owners(p)` as the roots whose `reachable_packages` contain `p`
-(§4.8).
+`imports` and `for_test` (§10.3), at variant identity like
+`matched_packages` and, like the graph, never projected (§10.2). Every other
+package identifier in a payload is an underlying package path (§10.3), which
+may stand for several variant nodes. Apart from a `not_third_party` reading's
+`module`, an `impact` or `who` payload does not say which module a package
+belongs to, and an `impact` payload carries no owner sets. What those screens
+read beyond their payload is in the `surface` document with the same identity
+(§8.3): a package's module and variants from `packages`, matched on `path`,
+and, for a package the payload lists, `owners(p)` as the roots whose
+`reachable_packages` contain `p` (§4.8).
 
-The `surface` payload carries `packages`, §6.2's `external_packages` and
-`external_modules` counts under §14.4's names, and one row per direct root, in
-`root` order (§6.2's ordering and §10.2's "sorted last" order the table):
-`root`, `reachable_packages`, `lost_packages`, `retained_by_root`,
+The `surface` payload carries `packages`, §6.2's `external_modules` count
+under §14.4's name, and under `roots` one row per direct root, in `root`
+order (§6.2's ordering and §10.2's "sorted last" order the table): `root`,
+`reachable_packages`, `lost_packages`, `retained_by_root`,
 `retained_via_local`, `shared`, `affected_modules` and
 `fully_removed_modules`, the per-root quantities of §14.4. The `impact`
 payload is the same row for the named root, with what the table does not
@@ -100,10 +107,13 @@ show: `entry_edges_removed`, each edge `{ from, to }` with its tail in `F0`
 `root_still_reachable` and `root_owners_after`.
 
 Under `--tests=only` the reported sets are projected (§10.2): the rows, the
-module rows, `external_packages`, `external_modules`,
-`unresolved_local_boundaries` and `ownerless_external_packages`.
-`ownership_complete` is not; it is judged on everything the target reaches
-with its tests.
+module rows, `external_modules`, `root_still_reachable`, `root_owners_after`
+and `ownerless_external_packages`, and `unresolved_local_boundaries` holds
+the boundaries on paths to the projected ownerless packages.
+`ownership_complete` is not projected; it is judged on everything the target
+reaches with its tests. Nor is `entry_edges_removed`: it names the cut, made
+in `G_test`, so a root can carry edges beside an empty projected
+`reachable_packages`.
 
 `affected_modules` and `fully_removed_modules` are derived from the per-module
 accounting by §3.5's two predicates, presented for the reader rather than
@@ -116,8 +126,11 @@ names `SHARED` a reported quantity beside `REACH` and `LOST`; each of the three
 is emitted as its set or, where its set is not, as its count. Beyond those
 three, a view is emitted when deriving it from the document would restate a
 rule of this specification, as §3.5's predicates are, and not when it is a
-union or a count of lists already present. §5.2's grouping is presentation
-and is not emitted.
+union or a count of what the document already carries. So `external_modules`
+is emitted, since an ownerless package's module is in no document, and the
+target's external package count is not: it is the distinct packages of the
+rows' `reachable_packages` plus `ownerless_external_packages`. §5.2's grouping
+is presentation and is not emitted.
 
 `REACH = LOST + SHARED` is not restated. §3.4 requires the producer to assert
 it at runtime, and a run that fails the assertion writes no document; restated,
@@ -132,11 +145,11 @@ document carries a caveat against summing them: only the `impact` payload
 carries module rows, for one root, so rows of two roots never share a
 document.
 
-Module paths are the join key between documents: `root`, `module`, the module
-lists and a module `subject` are all module paths, and a package `subject`
-matches `path` in `packages`. A module path names one module within one
-analysis; across documents it can name different versions, and each
-document's module record gives its `version`.
+Module paths are the join key between documents with the same identity:
+`root`, `module`, the module lists and a module `subject` are all module
+paths, and a package `subject` matches `path` in `packages`. A module path
+names one module within one analysis; across other documents it can name
+different versions, and each document's module record gives its `version`.
 
 The `who` payload has two shapes, told apart by `answer`, which every `who`
 payload carries:
@@ -150,10 +163,9 @@ payload carries:
   `all_paths_root_owned` and `unowned_path_boundaries`. They are about paths
   to this subject, while §4.8's `ownership_complete` and
   `unresolved_local_boundaries`, in the same envelope, are about ownerless
-  packages in the target, and the two can differ: a subject with root owners
-  can also be reached along a path that leaves `F0` through a `local` module
-  (§4.8, "Too narrow"), and then has `all_paths_root_owned` false beside
-  `ownership_complete` true.
+  packages in the target. A subject with root owners can still be reachable
+  along a path no root controls (§4.8, "Too narrow"), so `all_paths_root_owned`
+  can be false where `ownership_complete` is true.
 - `"not_third_party"`: a reachable subject that is not external (§6.4). It
   carries `subject` and `readings`, one per reading the answer names, package
   first: `{ "kind": "package", "module": M }`, with `M` null for a
@@ -274,18 +286,28 @@ review of `2127a89`; each is recorded with what showed it.
    undecided*). O7 is the domain of `owners(p)`; the shape takes no side on
    it, since a non-external subject has no owner field at all.
 
-Two further items the owner ruled on review of `2127a89`:
+The owner also ruled on review of `2127a89`:
 
 - **`first_party_modules` is accepted** as a correctness repair against
   §4.3.1 (`spec/depmag_spec.md:718-719`): an assertion can make a module
   first-party without its owning a matched package, so the set is not
   recoverable from `class` or `decided_by`.
-- **§14.4's target figures.** An earlier revision said `external_packages`
-  and `external_modules` were not derivable under `--tests=only`. Both
-  reviewers measured them derivable whenever attribution is complete. They
-  are not derivable under incomplete attribution, where the ownerless
-  packages are only a count; the `surface` screen prints them in every state
-  (§6.2), so the sweep below emits them.
+Not ruled by the owner, and corrected twice by this candidate:
+
+- **§14.4's target figures.** The first revision said `external_packages`
+  and `external_modules` were not derivable under `--tests=only`; round 1
+  showed both derivable under complete attribution. The second said neither
+  was derivable under incomplete attribution, and on that ground emitted
+  both; round 2 showed that half false. The external package count is always
+  the distinct packages of the rows' `reachable_packages` plus
+  `ownerless_external_packages`, since owned and ownerless packages partition
+  the external set: 141 of 141 runs in the code review, 123 of 123 in the
+  semantic review, including every incomplete run. `external_modules` is not
+  derivable when an ownerless package exists, because its module is in no
+  document (9 runs). So `external_modules` is emitted and the package count
+  is not, by the text's own views rule, the same ground on which the
+  direct-root count is not emitted. The earlier record line implying an
+  owner ruling here was wrong: the addendum did not rule on it.
 
 ## Field sweep
 
@@ -329,7 +351,8 @@ naming rule unless given.
 |---|---|---|
 | `Projected` | not emitted | `effective_context.tests` determines it |
 | `AnalysedExternalPackages`, `AnalysedExternalModules` | not emitted | mine: read only by `impact`'s not-a-direct-root message, which exits 2 and writes no document |
-| `ExternalPackages`, `ExternalModules` | payload `surface.external_packages`, `surface.external_modules`, counts | mine: §6.2's header prints them in every state, §14.4 names them as counts, and they are not derivable under incomplete attribution |
+| `ExternalPackages` | not emitted | mine: its count is the distinct packages of the rows' `reachable_packages` plus `ownerless_external_packages`, in every state (round 2) |
+| `ExternalModules` | payload `surface.external_modules`, a count | mine: §6.2's header prints it, §14.4 names it, and an ownerless package's module is in no document |
 | `Complete` | envelope `ownership_complete` | §4.8 (correction 5) |
 | `OwnerlessPackages` | envelope `ownerless_external_packages`, a count | §4.8 fixes a count |
 | `UnresolvedLocalBoundaries` | envelope `unresolved_local_boundaries` | §4.8 |
@@ -342,13 +365,14 @@ naming rule unless given.
 `AttributionIncomplete` and `RootsRetainingViaLocal` are what `surface`
 prints, and only when the check did not run
 (`internal/report/surface.go`, `identityStatement`). Not emitted, mine: the
-first two are `ownership_complete` and the rows whose `retained_via_local` is
+last two are `ownership_complete` and the rows whose `retained_via_local` is
 non-empty, a negation and a filter of fields present, and `Checked` is their
 conjunction. `DistinctExternalPackages`, `DistinctExternalModules`,
 `TotalLostPackages` and `CoOwnedPackages` are the identity's inputs and are
 printed nowhere. Not emitted, on ruling 6's ground: the identity is an
 assertion about the producer, not a quantity for the consumer.
-`DistinctExternalModules` equals `surface.external_modules`, which is.
+`DistinctExternalModules` equals `surface.external_modules`, which is
+emitted; `DistinctExternalPackages` equals the derivable package count.
 
 ### `model.Module`, `model.Replacement`, `model.Package`
 
@@ -362,12 +386,13 @@ assertion about the producer, not a quantity for the consumer.
 | `Module.Main` | not emitted | mine: principle 9, "Go's `Main` flag never decides one"; emitting it invites the reading §4.3.1 forbids, and `first_party_modules` carries what it is mistaken for |
 | `Module.GoVersion` | not emitted | mine: no rule or screen reads a dependency's `go` directive; the main module's is in `effective_context` |
 | `Module.Replace` | `replace` | mine: §4.4's bucket prints the replacement (`[replace -> ./dir]`), so §8.3 needs it |
-| `Replacement.Path`, `.Version`, `.RelDir` | `path`, `version`, `rel_dir` | mine; `rel_dir` is already relative (§9.4) |
+| `Replacement.Path`, `.Version` | `path`, `version`, for a module replacement only | mine. For a directory replacement `Path` holds the path as written in `go.mod` (`internal/collect/collect.go:729`), which can be absolute: emitting it would break §9.4 (round 2, measured on a scratch `replace … => /abs/…`) |
+| `Replacement.RelDir` | `rel_dir` | mine; already relative (§9.4) |
 | `Replacement.External` | `outside_analysis_root` | mine: the code's tag `external_local` reads as the class `external`; the field means the directory is outside the analysis root |
 | `Package.ID` | `id` | needed: `imports` and `for_test` refer to it |
 | `Package.Path`, `.Module`, `.Imports` | `path`, `module`, `imports` | §8's `Package` |
 | `Package.Standard` | `standard` | mine: §5.1's exclusion needs it, and an empty `module` does not say standard library on its own |
-| `Package.ForTest` | `for_test`, variants only | §10.3's structured signal |
+| `Package.ForTest` | `for_test`, `null` except on a test variant | §10.3's structured signal |
 | `Package.Name` | not emitted | mine: no rule or screen reads it |
 | `Package.Errors` | not emitted | **owner**, with `Diagnostics` |
 
@@ -424,12 +449,26 @@ out; the text says load errors are not emitted, which the owner can reverse.
 
 ## Decide before part 2
 
-**`impact.modules` beside the envelope's `modules`.** §8.1's field name,
+1. **`impact.modules` beside the envelope's `modules`.** §8.1's field name,
 used as fixed, puts two different `modules` keys in one `impact` document:
 module records at the top, per-module accounting under `impact`. Renaming is
 cheap before a consumer exists and expensive after. Not changed in this
-round, on the owner's instruction; part 2 does not start until it is
-settled.
+round, on the owner's instruction.
+2. **`target` normalization, `DEFECTS.md` D1 (open).** `Result.Target`
+   copies the typed pattern verbatim, so an absolute pattern reaches the
+   field; D1 records that it becomes live again at step 16. Implementing the
+   envelope's `target` from today's type puts a machine-local path into
+   canonical output (§9.4). Raised blocking by round 2's code review. The
+   owner put `target`'s list-versus-string shape on the plain list; this is
+   a different question, the path's normalization, and it gates part 2.
+3. **`workspace` is a bool; §2.2 counts its module set.** `effective_context`
+   records whether a workspace is in effect (`internal/buildctx/buildctx.go:52`),
+   while §2.2 lists "go.work in effect, and its module set" as
+   graph-affecting. The identity sentence makes `effective_context` part of
+   a consumer's comparability check, so two workspaces with different
+   members would read as comparable. An inference from §2.2 and the type, not
+   measured. Raised blocking by round 2's code review; the subkey names stay
+   on the plain list, as ruled.
 
 ## Review rounds
 
@@ -467,8 +506,48 @@ measurement reproduced in both. Blocking findings and their repairs, at
   and "a path that leaves `F0` through a `local` module".
 - **The insert's size** (semantic). Re-measured under *Application*.
 
-**Round 2**, fresh, on the repairs and the findings they answer: see the
-review notes in the commit that follows it.
+**Round 2**, at `e79462d`, fresh, scoped to the repairs and the findings
+they answer: a code review and a semantic review. Blocking findings and their
+repairs:
+
+- **`external_packages` is derivable in every state** (both). It is no
+  longer emitted; `external_modules` is. See *Corrections to the ruling*.
+- **Cross-document joins omitted the configuration** (code) **and
+  comparability omitted the first-party set** (semantic). The text now
+  defines a result's identity once (`target`, `effective_context`,
+  `matched_packages`, `first_party_modules`, the configuration's `digest`)
+  and uses it for both comparability and joins. The code review's
+  counterexample: `sharedowner ./cmd/app` with and without a first-party
+  assertion for `corp.example/b` has equal target, context and matched
+  packages, and a join across them labels a first-party module as a root.
+- **`--tests=only` list incomplete** (code). `root_still_reachable` and
+  `root_owners_after` are added as projected, and `entry_edges_removed` is
+  stated as not projected, with why (measured by the reviewer on
+  `testmodes ./... --tests=only`: a root with 0 projected reach and 2 edges).
+- **What projecting `unresolved_local_boundaries` means** (semantic). §10.2's
+  literal intersection would empty it on every target; the text now says it
+  holds the boundaries on paths to the projected ownerless packages, which
+  is what `internal/collect/reported.go:304-317` computes.
+- **The `who` example still general** (semantic). Two scratch fixtures broke
+  both halves. The sentence now uses §4.8's "path no root controls" and
+  claims only that `all_paths_root_owned` can be false where
+  `ownership_complete` is true.
+- **The `owners(p)` join under `--tests=only`** (semantic): wrong for a
+  package not in the projected sets (21 of 41 `--tests=only` runs). It is now
+  limited to packages the payload lists, where the reviewer measured 0
+  mismatches.
+- **Self-contradiction on modules in payloads** (semantic). Reworded around
+  the `not_third_party` reading's `module`.
+- **The rows list had no key** (semantic). It is `roots`; `direct_roots`
+  would collide with §14.4's count.
+- **Empty scalars** (code). A field with no value is `null`, not omitted,
+  matching the reading's `module: null`.
+- **`Replacement.Path` in the sweep** (both). Conditional on a module
+  replacement, as the text already had it.
+- **The part-2 gate** (code). `target`'s normalization (D1) and the
+  workspace member set are added under *Decide before part 2*.
+
+Non-blocking round-2 findings are on the plain list.
 
 ## Application
 
@@ -481,9 +560,8 @@ One commit over four files: the spec, `DEFECTS.md`,
    `buildctx.Context` emits `cgo_enabled`, `effective_toolchain`, omits
    empty `tags` and absent `modfile`; §14.4's observation uses `cgo`,
    `toolchain`, `tags: []`, `modfile: null`. `Result.Target` is a list,
-   §14.4's `target` a string. §2.2 lists workspace mode as "go.work in
-   effect, and its module set"; the code records a bool, and the
-   comparability sentence now makes it a consumer contract.
+   §14.4's `target` a string. (The workspace member set and `target`'s
+   normalization are gating items, above.)
 2. **`packages` carries unreachable records.** On `matchednotreachable
    ./cmd/app`, 30 records against 2 reachable packages, 28 of them the
    runtime's standard-library closure (`internal/model/model.go`,
@@ -506,6 +584,29 @@ One commit over four files: the spec, `DEFECTS.md`,
      that O4's screen omits; the owner should confirm the uniform envelope.
    - `impact` carries edges and `who` carries paths, so neither is free of
      the graph; part 2 should not reintroduce "not about the graph".
-6. **Standing rules and prose cap** are conventions of the owner's prompts.
+6. **Non-blocking round-2 findings.**
+   - "Go's `Main` flag, which decides nothing": `ownership/classify.go:299`
+     reads `Main` to pick the `workspace-member` basis. "Decides no class
+     (principle 9)" would be exact.
+   - §10.3's "`matched_packages` is the stated exception" (`:2426`) becomes
+     incomplete once `packages` is at variant identity; it could be amended
+     in the same apply.
+   - Load errors: `DEFECTS.md` D22 records that no record carrying `Error` or
+     `DepsErrors` reaches an exit-0 run on go1.27.1, and `Diagnostics` was
+     empty on all 141 successful runs of the code review. The owner decision
+     under *Needs an owner decision* is therefore about a state that today
+     only exits 2.
+   - Under `--tests=only`, a `shortest_path` can end outside the projected
+     `distinct_packages` (`onlysurvive`, `who --module corp.example/m`), the
+     other `OwnershipResult.Assert` invariant projection breaks.
+   - `who`'s direct-root note (`internal/report/who.go:326-358`) is not
+     among the listed joins; the retained-modules derivation arguably
+     restates §4.8, so the views rule reaches it.
+   - "Nothing else is emitted" would exclude future `--all-paths` and
+     `--packages` data; those flags are refused today.
+   - The sweep leaves out `buildctx.Context`/`FileRef` and the
+     `Classification`/`ConfigRef` subtypes, all emitted under §8's names or
+     the plain list's subkeys.
+7. **Standing rules and prose cap** are conventions of the owner's prompts.
    The substitutes applied — a count is written with the set it was taken
    over, and a measured claim names what was run — are confirmed.
