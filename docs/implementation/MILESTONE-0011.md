@@ -61,10 +61,11 @@ record carries §4.6's `module`, `class`, `decided_by` and `rules`, its
 `version`, and `replace`, which is `null` on a module that is not replaced
 and otherwise has `path`, `version`, `rel_dir` and `outside_analysis_root`.
 A module replacement sets `path` and `version`. A directory replacement never
-sets `path`, which the Go command reports as written and which can be
-absolute (§9.4). It sets `outside_analysis_root`, true exactly when the
-directory lies outside the analysis root, and `rel_dir`, relative to that
-root, only when it lies inside. A field the replacement does not set is
+sets `path`: the Go command reports the replacement path as written, and it
+can be absolute, which §9.4 keeps out of canonical output. It sets
+`outside_analysis_root`, true exactly when the directory lies outside the
+analysis root, and `rel_dir`, relative to that root, when and only when it
+lies inside. A field the replacement does not set is
 `null`, so `outside_analysis_root` is a boolean on a directory replacement
 and `null` on a module one. The payload is the command's own, under the key
 `surface`, `impact` or `who`. A field §8,
@@ -413,8 +414,8 @@ emitted; `DistinctExternalPackages` equals the derivable package count.
 | `Module.GoVersion` | not emitted | mine: no rule or screen reads a dependency's `go` directive; the main module's is in `effective_context` |
 | `Module.Replace` | `replace` | mine: §4.4's bucket prints the replacement (`[replace -> ./dir]`), so §8.3 needs it |
 | `Replacement.Path`, `.Version` | `path`, `version`, set by a module replacement, `null` otherwise | mine. For a directory replacement `Path` holds the path as written in `go.mod` (`internal/collect/collect.go:729`), which can be absolute: emitting it would break §9.4 (round 2, measured on a scratch `replace … => /abs/…`) |
-| `Replacement.RelDir` | `rel_dir`, set for a directory inside the analysis root, `null` outside it | mine; already relative to the analysis root, and the code records no path outside it (round 4, measured on a scratch `replace … => <abs path outside the root>`: `RelDir` empty, `External` true, and the screen prints "a directory outside the analysis root"). The boundary is the analysis root, not §9.4's repository: see *Needs an owner decision* |
-| `Replacement.External` | `outside_analysis_root`, true exactly when a directory replacement's directory is outside the analysis root | mine; the code's tag `external_local` reads as the class `external` |
+| `Replacement.RelDir` | `rel_dir`, set for a directory inside the analysis root, `null` outside it | mine; already relative to the analysis root, and canonical output carries no path outside it — the model keeps one (`Replacement.Path`, the row above), the screen prints none (`internal/report/surface.go:265-268`). The boundary is the analysis root, not §9.4's repository: see *Needs an owner decision* |
+| `Replacement.External` | `outside_analysis_root`, true exactly when a directory replacement's directory is outside the analysis root | mine; the code's tag `external_local` reads as the class `external`. The code does not yet compute that predicate: a directory inside the root whose relative path begins with `..` is recorded as outside it, filed as `DEFECTS.md` D24 and repaired in part 2 |
 | `Package.ID` | `id` | needed: `imports` and `for_test` refer to it |
 | `Package.Path`, `.Module`, `.Imports` | `path`, `module`, `imports` | §8's `Package` |
 | `Package.Standard` | `standard` | mine: §5.1's exclusion needs it, and an empty `module` does not say standard library on its own |
@@ -664,6 +665,37 @@ replacement shapes against `internal/collect/collect.go:729-743` and
   replacement could take `path` from an absolute `Replacement.Path`. The
   divergence itself is now under *Needs an owner decision*.
 
+**Round 6**, at `ac9788d`, fresh, scoped to the round-5 repair. Both reviews
+rated round 5's finding resolved: the text no longer attributes the boundary
+to §9.4, the owner-decision entry states the divergence accurately, and the
+semantic review strengthened the measurement by making the scratch monorepo a
+real git repository, where the screen still prints "a directory outside the
+analysis root". Both rated one new finding blocking:
+
+- **"true exactly when the directory lies outside the analysis root" is false
+  of the code.** `internal/collect/collect.go:736` tests
+  `!strings.HasPrefix(rel, "..")`, so a directory *inside* the root whose
+  relative path merely begins with `..` is recorded as outside it. Reproduced
+  by this candidate at `ac9788d` before filing: a scratch module holding both
+  `..cache/x` and `plain/x`, replaced by `./..cache/x` and `./plain/x`, prints
+  "a directory outside the analysis root" for the first and `./plain/x` for
+  the second. The rule in the text is the right one and the code does not meet
+  it, so the text stands and the gap is filed as `DEFECTS.md` D24, with the
+  one-line test its own comment already describes; the sweep row for
+  `Replacement.External` names D24, so part 2 inherits it knowingly. Repairing
+  it here would be code, which part 1 does not change.
+
+Non-blocking round-6 findings, not acted on: the sweep row said "the code
+records no path outside it" while the row above says the model keeps
+`Replacement.Path` — reworded to "canonical output carries no path", which is
+what the screen does; the round-4 entry still states "which §9.4 requires"
+without a superseded marker; `spec/depmag_spec.md:1747` is a second site
+pinning the inside/outside distinction to §9.4, which an owner amending the
+boundary would also touch; `internal/collect/replace_test.go`'s three cases
+start at `:36`, not `:38`; `model.Replacement`'s `omitempty` tags mean part 2
+needs a dedicated emission type rather than marshalling the model; and the
+`rel_dir` clause stated only a necessary condition, now "when and only when".
+
 Non-blocking round-5 findings, not acted on: the record's round-4 entry says
 deferring to §2.2.2 dropped §10.2's rule, while §2.2's graph-affecting list
 already carries the test policy, so naming §10.2 is a precision improvement
@@ -696,7 +728,11 @@ owner's bullet) was fixed, being the confusion the correction removes.
 ## Application
 
 One commit over four files: the spec, `DEFECTS.md`,
-`PENDING-DECISIONS.md` and this record. The insert's size and the citation count are measured on the final text, after round 2, and recorded here then.
+`PENDING-DECISIONS.md` and this record. Edit 2 carries the apply-time
+condition under *Needs an owner decision*: applied as it stands, the
+specification holds two boundaries for a replaced directory, §9.4's
+repository and §8.4's analysis root, so either §9.4 moves to the analysis
+root in the same commit or the text and the behaviour change together. The insert's size and the citation count are measured on the final text, after round 2, and recorded here then.
 
 ## Plain list
 

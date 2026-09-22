@@ -1362,6 +1362,47 @@ ground for not splitting the `AFF`/`FULL` cells; that ground is withdrawn,
 and the exclusion stands on the cells not being standalone counts
 (`docs/implementation/MILESTONE-0010.md`).
 
+### D24 — A replaced directory inside the analysis root is recorded as outside it when its relative path begins with `..`
+
+`internal/collect/collect.go:736` decides the boundary with
+`!strings.HasPrefix(rel, "..")` over `filepath.Rel(root, m.Replace.Dir)`. That
+test rejects any relative path whose first component merely *begins* with
+`..`, not only one that leaves the root. A directory named `..cache` inside the
+analysis root is then recorded as outside it: `Replacement.RelDir` stays empty
+and `External` is set, so the one machine-independent path the result could
+carry is dropped and §4.4's bucket says the opposite of where the directory is.
+
+**Measured** at `ac9788d` on go1.27.1 darwin/arm64, with a binary built from
+that commit, in a scratch module (not committed) whose analysis root holds both
+`..cache/x` and `plain/x`, each a module, with
+`replace corp.example/x => ./..cache/x` and
+`replace corp.example/y => ./plain/x`:
+
+```text
+$ depmag surface ./...
+Unclassified local modules: 2     (not counted above)
+  corp.example/x  [replace -> a directory outside the analysis root]
+  corp.example/y  [replace -> ./plain/x]
+```
+
+`go list -m -json corp.example/x` reports `Replace.Dir` inside the root, so the
+directory is there; only the prefix test says otherwise. Both round-6 reviews
+reproduced the same case independently.
+
+The effect is conservative — a path is withheld, never leaked — which is why
+it survived: §9.4 requires that "These must be stripped or normalized at the
+collection boundary and must never reach canonical output"
+(`spec/depmag_spec.md:2254`), and withholding one satisfies that. What it
+breaks is the other direction, the in-repository display §9.4 asks for.
+
+Found from §13.1 step 16 part 1, where `docs/implementation/MILESTONE-0011.md`
+proposes that a document's `outside_analysis_root` be true exactly when the
+directory lies outside the analysis root. That rule is right and this code does
+not meet it, so part 2 carries the repair: `rel == ".." ||
+strings.HasPrefix(rel, ".."+string(filepath.Separator))` is the test the
+comment beside it already describes. Not repaired here, because step 16 part 1
+changes no code.
+
 ## Fixed
 
 ### D3 — Symlinked analysis roots were compared inconsistently
