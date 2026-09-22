@@ -1,7 +1,8 @@
 # MILESTONE-0011 — JSON emission rules
 
 **Date:** 2026-09-19
-**Status:** proposed — specification text below, not applied; no code.
+**Status:** proposed — specification text below, not applied; no code. Seven
+review rounds; the seventh, at `6cdb677`, was clean on both sides.
 **Part 2 gate:** part 2 does not start until the three items under *Decide
 before part 2* are settled.
 
@@ -685,6 +686,30 @@ analysis root". Both rated one new finding blocking:
   `Replacement.External` names D24, so part 2 inherits it knowingly. Repairing
   it here would be code, which part 1 does not change.
 
+**Round 7**, at `6cdb677`, fresh, scoped to the D24 filing and the three
+wording changes beside it. Both reviews rated round 6's finding resolved and
+found nothing blocking. Both reproduced D24 independently, on their own
+fixtures rather than this candidate's, and the code review ran the one-line
+repair D24 proposes against `go test ./...` in a scratch export: every package
+passes, and the rebuilt binary prints `[replace -> ./..cache/x]`. The semantic
+review added a control this candidate had not measured — `./sub/..deep/z`,
+where `..` is not the first component, is handled correctly — so the defect is
+exactly what D24's heading says.
+
+Non-blocking round-7 findings, not acted on: D24 is stronger than filed, and
+both reviews said so — `spec/depmag_spec.md:2267` ("In-repository `replace`
+targets are displayed as repository-relative paths") is accepted text that the
+`..cache` case already breaks, so the repair does not wait on the §9.4
+boundary decision; the `Replacement.RelDir` sweep row does not name D24
+although the same branch breaks its direction too; D24 states its repair as
+the outside test, which reads as inverted against the code's `if`; one
+sentence in D24 rests on the round-6 reviews rather than on a run; the
+`Application` paragraph is over the wrap; and a symlinked replacement
+directory (`./link` pointing outside the root) makes "outside the analysis
+root" turn on a lexical-versus-real-path reading even after D24 is repaired,
+which ADR-0001 decides the other way for configuration discovery — undecided,
+untested, and part 2's to choose.
+
 Non-blocking round-6 findings, not acted on: the sweep row said "the code
 records no path outside it" while the row above says the model keeps
 `Replacement.Path` — reworded to "canonical output carries no path", which is
@@ -728,7 +753,15 @@ owner's bullet) was fixed, being the confusion the correction removes.
 ## Application
 
 One commit over four files: the spec, `DEFECTS.md`,
-`PENDING-DECISIONS.md` and this record. Edit 2 carries the apply-time
+`PENDING-DECISIONS.md` and this record. Measured on the final text at
+`6cdb677`, by applying both edits to an export of it: edit 1 adds no line,
+edit 2 is 158 lines with its leading blank, the specification goes from 2,985
+to 3,143 lines, and 25 citations past `:2062` move — the 24 of the two
+enforced records plus D24's own. `go test ./internal/docs` passes on the
+applied export, and so does `make check`. The script that performs it,
+including the re-pinning and this record's applied wording, is
+`apply.py` in this session's scratchpad; it is not committed, and
+re-running it needs only the record and the specification. Edit 2 carries the apply-time
 condition under *Needs an owner decision*: applied as it stands, the
 specification holds two boundaries for a replaced directory, §9.4's
 repository and §8.4's analysis root, so either §9.4 moves to the analysis
