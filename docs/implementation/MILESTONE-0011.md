@@ -58,31 +58,37 @@ every result carries: `schema_version`, `target`, `effective_context` (§2.2.1,
 modules owning a matched package), `modules`, and §4.8's `ownership_complete`,
 `unresolved_local_boundaries` and `ownerless_external_packages`. A module
 record carries §4.6's `module`, `class`, `decided_by` and `rules`, its
-`version`, and `replace`, whose four fields are always present: a module
-replacement sets `path` and `version`, a directory sets `rel_dir` (§9.4) and
-`outside_analysis_root`, and the other two are `null`. The payload
+`version`, and `replace`, which is `null` on a module that is not replaced
+and otherwise has `path`, `version`, `rel_dir` and `outside_analysis_root`.
+A module replacement sets `path` and `version`. A directory replacement sets
+`outside_analysis_root`, with `rel_dir` when the directory is inside the
+analysis root and no path at all when it is outside, which §9.4 requires. A
+field the replacement does not set is `null`, so `outside_analysis_root` is
+a boolean on a directory replacement and `null` on a module one. The payload
 is the command's own, under the key `surface`, `impact` or `who`. A field §8,
 §8.1 or §8.2 declares is named, where emitted, by the snake_case spelling of
 its name unless this specification names it otherwise.
 
 A result's identity is its `target`, `effective_context`, `matched_packages`,
-`first_party_modules` and the configuration's `digest`. `schema_version` is
-one integer for the whole document, whatever the command. It says what shape
-a document has, not whether two results are comparable: two documents with
-the same `schema_version` are still incomparable when their identities differ
-as §2.2.2 rules for `effective_context`, where a toolchain difference is a
-warning and not an incompatibility, as §4.3.1 rules for the first-party set
-and as §4.7 rules for the assertions. Comparability is read from the
-identity, never from the version.
+`first_party_modules` and the configuration's `digest`. A join between
+documents, below, needs their identities equal field for field.
+Comparability is the weaker relation, and the sections that rule it are
+§2.2.2 for `effective_context`'s graph-affecting inputs, where a toolchain
+difference is a warning, never silently ignored but not a hard
+incompatibility; §10.2 for its `tests` policy, one mode against another;
+§4.3.1 for the first-party set; and §4.7 for the assertions.
+`schema_version` is one integer for the whole document, whatever the
+command. It says what shape a document has, and never that two results are
+comparable.
 
 Every list is emitted, `[]` when empty, except `module.rules` (§8) and the
 lists a `not_third_party` answer does not carry (below). A field with no
 value is `null`, not omitted: an unversioned module's `version`, an
 unreplaced module's `replace`, a standard-library package's `module`. The
-exceptions are §8's own omissions, `config`, its `path` and a source's
-`owner`, and `test_only` (below); a `not_third_party` answer carries only its
-own fields. Package
-lists are in canonical package order (§8), module lists in module-path order,
+exceptions are `config` and its `path`, omitted by §8, a source's `owner`,
+which §8 sets only on a module source, and `test_only` (below); a
+`not_third_party` answer carries only its own fields. Package lists are in
+canonical package order (§8), module lists in module-path order,
 `roots` and `owners` by root, module rows by module, edges by tail then head,
 and `shortest_path` in path order.
 
@@ -201,8 +207,8 @@ over `internal` and `cmd` finds none). It is replaced, not promoted: `Result`
 carries `packages` into every document, holds no payload (an `impact` payload
 is one row selected by an operand and a `who` payload is computed from a
 subject, after collection), and carries `counts` and `diagnostics`, which a
-document does not emit (*Field sweep*). A Result with no payload is never encoded: every command that
-exits 0 has exactly one payload, and a subject `impact` or `who` cannot answer
+document does not emit (*Field sweep*). A Result with no payload is never
+encoded: every command that exits 0 has exactly one payload, and a subject `impact` or `who` cannot answer
 exits 2 and writes nothing.
 
 
@@ -322,8 +328,8 @@ Not ruled by the owner, and corrected twice by this candidate:
   rebuilt `external_modules` in 94 of 94 and 80 of 80 exclude/include runs),
   and under `--tests=only` needs `P_runtime`. If `ownerless_external_packages`
   ever became a list (plain list 3), `external_modules` would become a join
-  and, by the same rule, stop being emitted. So `external_modules` is emitted and the package count
-  is not, by the text's own views rule, the same ground on which the
+  and, by the same rule, stop being emitted. So `external_modules` is
+  emitted and the package count is not, by the text's own views rule, the same ground on which the
   direct-root count is not emitted. The earlier record line implying an
   owner ruling here was wrong: the addendum did not rule on it.
 
@@ -404,9 +410,9 @@ emitted; `DistinctExternalPackages` equals the derivable package count.
 | `Module.Main` | not emitted | mine: principle 9, "Go's `Main` flag never decides one"; emitting it invites the reading §4.3.1 forbids, and `first_party_modules` carries what it is mistaken for |
 | `Module.GoVersion` | not emitted | mine: no rule or screen reads a dependency's `go` directive; the main module's is in `effective_context` |
 | `Module.Replace` | `replace` | mine: §4.4's bucket prints the replacement (`[replace -> ./dir]`), so §8.3 needs it |
-| `Replacement.Path`, `.Version` | `path`, `version`, for a module replacement only | mine. For a directory replacement `Path` holds the path as written in `go.mod` (`internal/collect/collect.go:729`), which can be absolute: emitting it would break §9.4 (round 2, measured on a scratch `replace … => /abs/…`) |
-| `Replacement.RelDir` | `rel_dir` | mine; already relative (§9.4) |
-| `Replacement.External` | `outside_analysis_root` | mine: the code's tag `external_local` reads as the class `external`; the field means the directory is outside the analysis root |
+| `Replacement.Path`, `.Version` | `path`, `version`, set by a module replacement, `null` otherwise | mine. For a directory replacement `Path` holds the path as written in `go.mod` (`internal/collect/collect.go:729`), which can be absolute: emitting it would break §9.4 (round 2, measured on a scratch `replace … => /abs/…`) |
+| `Replacement.RelDir` | `rel_dir`, set for a directory inside the analysis root, `null` outside it | mine; already relative, and §9.4 gives an out-of-root target no path (round 4, measured on a scratch `replace … => <abs path outside the root>`: `RelDir` empty, `External` true, and the screen prints "a directory outside the analysis root") |
+| `Replacement.External` | `outside_analysis_root`, a boolean on a directory replacement | mine; the code's tag `external_local` reads as the class `external` |
 | `Package.ID` | `id` | needed: `imports` and `for_test` refer to it |
 | `Package.Path`, `.Module`, `.Imports` | `path`, `module`, `imports` | §8's `Package` |
 | `Package.Standard` | `standard` | mine: §5.1's exclusion needs it, and an empty `module` does not say standard library on its own |
@@ -588,13 +594,52 @@ findings and their repairs:
 - **The `null` rule named no exceptions** (both). It now names §8's own
   omissions (`config`, `config.path`, a source's `owner`), `test_only`, and
   says a `not_third_party` answer carries only its own fields. `replace` has
-  four fields, always present, with the unused two `null`.
+  four fields, always present, with the unused ones `null`; round 4 found
+  that wording false for a directory outside the analysis root.
 - **Comparability contradicted §2.2.2 on the toolchain** (semantic). The
   identity still includes all of `effective_context`, because joins need
   equality; comparability now defers to §2.2.2, where a toolchain difference
   is a warning.
 - **The reason for emitting `external_modules` was false** (both). See
   *Corrections to the ruling*.
+
+**Round 4**, at `d6402db`, fresh, scoped to the round-3 repairs. Both reviews
+resolved the `owners(p)` join (the five sets measured 0 mismatches, while the
+excluded edge ends and paths still mismatch 36 of 129 and 170 of 570 under
+`--tests=only`, so the restriction is exactly the broken set), the
+`external_modules` reason (13 of 13 and 18 of 18 ownerless paths carry a
+module in `packages`; the walk rebuilds the set in 80 of 80 and 94 of 94
+exclude/include runs) and the null rule's exception list. Two blocking
+findings, both repaired here:
+
+- **`replace` has three shapes, not two** (both). A directory replacement
+  outside the analysis root carries no path at all: `RelDir` is empty and
+  `External` true (`internal/collect/collect.go:735-743`,
+  `internal/collect/replace_test.go:56-63`), which §9.4 requires, and the
+  semantic review measured it on a scratch `replace … => <abs path outside
+  the root>`, where the screen prints "a directory outside the analysis
+  root". The text said a directory sets `rel_dir`, which would have left
+  part 2 taking `rel_dir` from `Replacement.Path` — the §9.4 leak the sweep
+  row exists to prevent. No fixture in the render matrix produces that
+  shape. The text now states the three shapes and what `outside_analysis_root`
+  is on each.
+- **Joins and comparability were the same relation** (both). The identity
+  includes the toolchain, which §2.2.2 rules a warning, so "incomparable when
+  identities differ" both contradicted §2.2.2 and left a join across a
+  toolchain bump undecided; and deferring wholesale to §2.2.2 dropped §10.2's
+  rule that two test modes are not comparable. The text now says a join needs
+  identities equal field for field, and names comparability as the weaker
+  relation with the section that rules each part: §2.2.2, §10.2, §4.3.1,
+  §4.7.
+
+Non-blocking round-4 findings, not acted on: `subject` is a third unprojected
+package identifier and is named in neither the join's list nor its exclusion;
+the sweep row for `Reported.Owners` still states the join in its unbounded
+form; "which are not projected" gives only the `--tests=only` half of why
+edges and paths are excluded, since under the other modes such a join returns
+∅ for a package that is not external; `internal/buildctx/buildctx.go:43-45`
+records the opposite identity convention from §8.4's and becomes stale on
+apply, and it is not among the four files of the apply.
 
 Non-blocking round-3 findings, not acted on: "does not say which module a
 package belongs to" is loose for a module subject's `distinct_packages` and
