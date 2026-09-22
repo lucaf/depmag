@@ -60,12 +60,14 @@ modules owning a matched package), `modules`, and §4.8's `ownership_complete`,
 record carries §4.6's `module`, `class`, `decided_by` and `rules`, its
 `version`, and `replace`, which is `null` on a module that is not replaced
 and otherwise has `path`, `version`, `rel_dir` and `outside_analysis_root`.
-A module replacement sets `path` and `version`. A directory replacement sets
-`outside_analysis_root`, with `rel_dir` when the directory is inside the
-analysis root and no path at all when it is outside, which §9.4 requires. A
-field the replacement does not set is `null`, so `outside_analysis_root` is
-a boolean on a directory replacement and `null` on a module one. The payload
-is the command's own, under the key `surface`, `impact` or `who`. A field §8,
+A module replacement sets `path` and `version`. A directory replacement never
+sets `path`, which the Go command reports as written and which can be
+absolute (§9.4). It sets `outside_analysis_root`, true exactly when the
+directory lies outside the analysis root, and `rel_dir`, relative to that
+root, only when it lies inside. A field the replacement does not set is
+`null`, so `outside_analysis_root` is a boolean on a directory replacement
+and `null` on a module one. The payload is the command's own, under the key
+`surface`, `impact` or `who`. A field §8,
 §8.1 or §8.2 declares is named, where emitted, by the snake_case spelling of
 its name unless this specification names it otherwise.
 
@@ -411,8 +413,8 @@ emitted; `DistinctExternalPackages` equals the derivable package count.
 | `Module.GoVersion` | not emitted | mine: no rule or screen reads a dependency's `go` directive; the main module's is in `effective_context` |
 | `Module.Replace` | `replace` | mine: §4.4's bucket prints the replacement (`[replace -> ./dir]`), so §8.3 needs it |
 | `Replacement.Path`, `.Version` | `path`, `version`, set by a module replacement, `null` otherwise | mine. For a directory replacement `Path` holds the path as written in `go.mod` (`internal/collect/collect.go:729`), which can be absolute: emitting it would break §9.4 (round 2, measured on a scratch `replace … => /abs/…`) |
-| `Replacement.RelDir` | `rel_dir`, set for a directory inside the analysis root, `null` outside it | mine; already relative, and §9.4 gives an out-of-root target no path (round 4, measured on a scratch `replace … => <abs path outside the root>`: `RelDir` empty, `External` true, and the screen prints "a directory outside the analysis root") |
-| `Replacement.External` | `outside_analysis_root`, a boolean on a directory replacement | mine; the code's tag `external_local` reads as the class `external` |
+| `Replacement.RelDir` | `rel_dir`, set for a directory inside the analysis root, `null` outside it | mine; already relative to the analysis root, and the code records no path outside it (round 4, measured on a scratch `replace … => <abs path outside the root>`: `RelDir` empty, `External` true, and the screen prints "a directory outside the analysis root"). The boundary is the analysis root, not §9.4's repository: see *Needs an owner decision* |
+| `Replacement.External` | `outside_analysis_root`, true exactly when a directory replacement's directory is outside the analysis root | mine; the code's tag `external_local` reads as the class `external` |
 | `Package.ID` | `id` | needed: `imports` and `for_test` refer to it |
 | `Package.Path`, `.Module`, `.Imports` | `path`, `module`, `imports` | §8's `Package` |
 | `Package.Standard` | `standard` | mine: §5.1's exclusion needs it, and an empty `module` does not say standard library on its own |
@@ -463,6 +465,19 @@ emitted; `DistinctExternalPackages` equals the derivable package count.
   condition's prose: presentation. Not emitted.
 
 ### Needs an owner decision
+
+**§9.4's boundary for a replaced directory.** §9.4 rules on the repository —
+in-repository targets are displayed as repository-relative paths,
+out-of-repository targets without a path — while `internal/collect`'s
+boundary is the analysis root (`collect.go:735-743`), and the two differ for
+a second module of the same repository: round 5 measured a scratch monorepo
+whose `svc` module carries `replace corp.example/shared => ../shared`, where
+the screen prints "a directory outside the analysis root" although `../shared`
+is in the repository and machine-independent. The proposed text states the
+analysis root and attributes it to nothing, so applying it leaves both
+boundaries in the specification. Either §9.4 is amended to the analysis root
+in the same apply, or the behaviour changes and this text with it. Not taken
+by this candidate: it is a §9.4 change, outside step 16.
 
 **Load errors (`Package.Errors`, `Result.Diagnostics`).** A package that
 failed to load is a fact about the analysis, which is why collection records
@@ -631,6 +646,35 @@ findings, both repaired here:
   identities equal field for field, and names comparability as the weaker
   relation with the section that rules each part: §2.2.2, §10.2, §4.3.1,
   §4.7.
+
+**Round 5**, at `6a366a2`, fresh, scoped to the round-4 repairs. The code
+review found nothing blocking and confirmed both repairs against the code,
+`make check` included; the semantic review confirmed the join-versus-
+comparability split against §2.2.2, §10.2, §4.3.1 and §4.7, and the three
+replacement shapes against `internal/collect/collect.go:729-743` and
+`internal/collect/replace_test.go:38-63`, and rated one finding blocking:
+
+- **"which §9.4 requires" is false for an in-repository directory outside
+  the analysis root.** Measured on a scratch monorepo (`replace
+  corp.example/shared => ../shared` from a sibling module): the code records
+  no path, while §9.4 would display a repository-relative one. The text no
+  longer attributes the rule to §9.4, states the analysis root as the
+  boundary and says a directory replacement never sets `path` — which also
+  closes the misread both reviews raised, where an inside-root directory
+  replacement could take `path` from an absolute `Replacement.Path`. The
+  divergence itself is now under *Needs an owner decision*.
+
+Non-blocking round-5 findings, not acted on: the record's round-4 entry says
+deferring to §2.2.2 dropped §10.2's rule, while §2.2's graph-affecting list
+already carries the test policy, so naming §10.2 is a precision improvement
+rather than a repair; the round-4 entry gives its numbers without naming the
+run they came from, and the code review reproduced them from round 3's saved
+output; the round-2 entry's superseded wording is not marked as the round-3
+entry's is; `declared_go` and `declared_toolchain` are in `effective_context`
+but not in §2.2's list, so comparability does not rule them; two record lines
+are still over the wrap; no committed fixture produces the out-of-root
+replacement shape, and part 2 will need one (`replace x => ../x` from a
+module subdirectory produces it with no machine-local path).
 
 Non-blocking round-4 findings, not acted on: `subject` is a third unprojected
 package identifier and is named in neither the join's list nor its exclusion;
