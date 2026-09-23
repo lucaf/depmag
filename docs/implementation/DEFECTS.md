@@ -156,9 +156,9 @@ to absolute patterns alone.
 three questions above open and names them. The ruling's words applied
 literally — a filesystem pattern "is rendered against the analysis root rather
 than the working directory" — would re-base a relative pattern and so settle
-the first, so the proposal says only that a pattern, *where* it is rendered, is
-rendered against the analysis root, and that an absolute one never reaches
-`target` as typed. The text specifies behaviour that does not exist yet; this
+the first, so the proposal says only that a pattern which is re-based is
+re-based to the analysis root, and that an absolute one never reaches
+`target`. The text specifies behaviour that does not exist yet; this
 entry stays open. Re-measured at `de3c880` with a binary built from it:
 `depmag surface <abs>/internal/model` prints `<abs>/internal/model` under
 `Target`, exit 0.
@@ -1689,17 +1689,22 @@ true and becomes a second ruling rather than a label; and `ADR-0001:367`. The
 
 **Proposed** on `candidate/ninefour-reword` against `de3c880`; the owner
 applies it. All eight sites name the analysis root, each in place. §9.4's
-clause that the path of a target outside the root "appears only in
-diagnostics" is kept verbatim, because ADR-0001 forbids it — "An absolute path
-never appears in output"
-(`docs/decisions/ADR-0001-ownership-configuration-discovery.md:215`) — and
-which governs is not this ruling's question. ADR-0001's amendment rewords its
-two uses of the repository and records where that rule does not hold.
+clause that the path of a `replace` target outside the root "appears only in
+diagnostics" is kept verbatim. Read as permitting that path, it conflicts with
+ADR-0001's rule read as covering all output — "An absolute path never appears
+in output" (`docs/decisions/ADR-0001-ownership-configuration-discovery.md:215`)
+— and which readings hold is not this ruling's question. ADR-0001's amendment
+rewords the two sites where it named the repository instead of the analysis
+root, and records where that rule does not hold. The apply also edits this
+file and `PENDING-DECISIONS.md`: specification citations below §9.4's new
+paragraph move by two, and quotes of the superseded wording are replaced; a
+records patch is supplied with the proposal.
 
 **The §2.2 edit is separate.** It pins "its module set" in §2.2's list of
-graph-affecting inputs to the members' module paths, not their directories,
-which §4.3.1 keeps out of output ("never emitted verbatim (§9.4)",
-`spec/depmag_spec.md:710`). It is a different section answering a different
+graph-affecting inputs to the members' module paths, not their directories:
+a member outside the analysis root has no path inside it, and always
+has a module path (`docs/decisions/ADR-0001-ownership-configuration-discovery.md:170`,
+"OUTSIDE it"). It is a different section answering a different
 question: if it or the reword stalls, the other proceeds. The code records a
 bool, `Workspace` (`internal/buildctx/buildctx.go:52`), so like D1's text it
 specifies behaviour that does not exist yet.
@@ -2925,7 +2930,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:2551`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:2556`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
