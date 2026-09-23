@@ -1344,17 +1344,18 @@ untouched, which is what D6's own numbering rule requires of them.
   with neither fails, as an unanchored specification citation does. In a Go
   file the span is nearly always the symbol, written as the line spells it.
   Comment markers and string concatenation are folded before comparing.
-- **A file citation followed by "at `<commit>`"** is a claim about that
-  commit and is read there with `git show`; a `:N` continuing it shares the
-  commit. Wherever there is an object store, a commit it does not have
-  fails. Two checkouts have none to read from, and in each a pin is counted,
-  not failed, and the summary line says how many and why: a shallow clone,
-  such as the CI checkout ("shallow clone"), and a `git archive` export,
-  which is where an apply is verified ("no repository"). So outside a full
-  clone, "`make check` passes" asserts nothing about pinned citations; the
-  author's `make check` and the acceptance gate, both with full history, are
-  where a pin is asserted. A specification citation is always read at the
-  tip: a pin after one is not read.
+- **A file citation followed by "at `<commit>`"** is a claim about that commit
+  and is read there with `git show`; a `:N` continuing it shares the commit. In
+  a full clone, a commit it does not have fails. Two checkouts cannot read a
+  pinned commit, and in each a pin is counted, not failed: a shallow clone, such
+  as the CI checkout ("shallow clone"), and a checkout with no `.git` at all,
+  such as the `git archive` export an apply is verified in ("no repository").
+  The summary line, which `go test -v` prints and `make check` does not, says
+  how many and why. Any other reason a pin cannot be read, a blobless partial
+  clone's among them, fails. So in a depth-1 clone or an export, "`make check`
+  passes" asserts nothing about pinned citations; the author's `make check` and
+  the acceptance gate, both with full history, are where a pin is asserted. A
+  specification citation is always read at the tip: a pin after one is not read.
 
 The check is enforced on `docs/implementation/DEFECTS.md` and
 `docs/decisions/PENDING-DECISIONS.md`, and both are green. Every other file
@@ -2893,7 +2894,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:2519`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:2520`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
@@ -3205,12 +3206,12 @@ these blocks D6's closure, O4's, or §13.1 steps 15–17.
   are a comment (holds at both), and the phrase D17 quotes as `who`'s grammar,
   "TARGET argument", does not occur in the file anywhere on this branch (holds
   at both). They resolved at `d0260d3`, an ancestor of `main`. Lines 1–300 of
-  that file are byte-identical at `6e4dcf1` and at the tip this item was written
-  at, `25454a3`, so this batch moved none of them. An earlier draft said line 40
-  broke before the batch and the rest with it; both halves of that split were
-  wrong. Not this candidate's text, and not repaired here. D17's citations were
-  re-pointed when the citation check was extended to code, and the check holds
-  them now; the line numbers in this item are the ones D17 then carried.
+  that file are byte-identical at `6e4dcf1` and at the tip this sentence was
+  written at, `25454a3`, so this batch moved none of them. An earlier draft said
+  line 40 broke before the batch and the rest with it; both halves of that split
+  were wrong. Not this candidate's text, and not repaired here. D17's citations
+  were re-pointed when the citation check was extended to code, and the check
+  holds them now; the line numbers in this item are the ones D17 then carried.
 - *D18*, filed separately: `impact` gives no `who` redirect for a reachable
   non-external module, against §6.3 lines 1485–1492.
 - *Exit 2 for a name with exactly one external reading.* The behaviour is

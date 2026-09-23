@@ -214,7 +214,8 @@ type checked struct {
 	unchecked   map[string][]string // pinned citations not readable here, by why; see readAt
 }
 
-// The two reasons a pinned citation can go unread, and the only two. Each is
+// The two reasons a pinned citation can go unread, and the only two resolve
+// accepts: any other reason a reader gives fails the citation. Each is
 // a place where the check cannot assert, not a place where it found the
 // citation true or false, so each is counted and said, never folded into
 // either outcome.
@@ -553,8 +554,9 @@ type tree struct {
 // at all, such as a `git archive` export, which is where an apply is verified.
 // Both are counted and reported, not failed: failing them would make the
 // check red for reasons unrelated to what is being verified, and a check
-// nobody can keep green is switched off. Anywhere with an object store, a
-// commit that cannot be read fails. The full-history runs — the author's
+// nobody can keep green is switched off. In a full clone, a commit that cannot
+// be read fails, and so does any other checkout's unreadable pin, a blobless
+// partial clone's among them. The full-history runs — the author's
 // `make check` and the acceptance gate — are where a pinned citation is
 // asserted.
 type absentCommit struct{ why string }
@@ -681,6 +683,10 @@ func (tr *tree) resolve(c citation) (target string, lines []string, problem, unr
 	}
 	l, err := tr.readAt(c.pin, target)
 	if a, absent := err.(absentCommit); absent {
+		if a.why != unreadShallow && a.why != unreadNoRepo {
+			return fail("is pinned to %s, which cannot be read for a reason this check does not "+
+				"excuse: %s", c.pin, a.why)
+		}
 		return "", nil, "", a.why
 	}
 	if err != nil {
@@ -1580,16 +1586,21 @@ func TestPinnedCitationsAreReadAtTheirCommit(t *testing.T) {
 		"`old` (`p.go:1` at `0000000`).",
 		"",
 		"`now` (`p.go:1` at `abc1234`).",
+		"",
+		"`old` (`p.go:1` at `1111111`).",
 	}, nil, nil, tr)
-	if n := len(got.files); n != 6 {
-		t.Fatalf("file citations = %d, want 6", n)
+	if n := len(got.files); n != 7 {
+		t.Fatalf("file citations = %d, want 7", n)
 	}
-	if u := got.unchecked[unreadShallow]; len(u) != 1 || !strings.Contains(u[0], "0000000") {
+	if u := got.unchecked[unreadShallow]; len(got.unchecked) != 1 || len(u) != 1 || !strings.Contains(u[0], "0000000") {
 		t.Errorf("unchecked = %v, want the one pinned to an absent commit", got.unchecked)
 	}
+	// A reason resolve does not know is a failure, not a third excuse.
 	p := got.all()
-	if len(p) != 1 || !strings.Contains(p[0], "record.md:9") || !strings.Contains(p[0], "at abc1234") {
-		t.Errorf("problems = %v, want exactly the false claim about abc1234 on line 9", p)
+	if len(p) != 2 || !strings.Contains(p[0], "record.md:9") || !strings.Contains(p[0], "at abc1234") ||
+		!strings.Contains(p[1], "record.md:11") || !strings.Contains(p[1], "does not excuse") {
+		t.Errorf("problems = %v, want the false claim about abc1234 on line 9 and the unexcused "+
+			"unreadable pin on line 11", p)
 	}
 }
 
@@ -1599,9 +1610,14 @@ func TestPinnedCitationsAreReadAtTheirCommit(t *testing.T) {
 func TestReadAtReadsTheRepository(t *testing.T) {
 	root := repoRoot(t)
 	tr := repoTree(t, root)
+	// Decided as readAt decides it, by the checkout: asking git would find
+	// an enclosing repository around an export and run this test there.
+	if _, err := os.Lstat(filepath.Join(root, ".git")); err != nil {
+		t.Skip("this checkout is not a repository")
+	}
 	head, err := exec.Command("git", "-C", root, "rev-parse", "HEAD").Output()
 	if err != nil {
-		t.Skip("not a git checkout")
+		t.Fatalf("a checkout with .git where git cannot name HEAD: %v", err)
 	}
 	l, err := tr.readAt(strings.TrimSpace(string(head)), "go.mod")
 	if err != nil || len(l) == 0 || !strings.HasPrefix(l[0], "module ") {
@@ -1613,7 +1629,9 @@ func TestReadAtReadsTheRepository(t *testing.T) {
 	} else if _, absent := err.(absentCommit); absent {
 		t.Errorf("readAt of a missing path said absentCommit; it must fail")
 	}
-	// A missing commit is excused only in a shallow clone. Measured on
+	// In a repository, a missing commit is excused only in a shallow clone.
+	// The no-repository case is TestPinnedCitationsInEachKindOfCheckout's.
+	// Measured on
 	// review: before this, any failure of the lookup was excused, so a
 	// mistyped pin on a false line passed a full-history `make check`.
 	out, _ := exec.Command("git", "-C", root, "rev-parse", "--is-shallow-repository").Output()
@@ -1669,13 +1687,20 @@ func TestPinnedCitationsInEachKindOfCheckout(t *testing.T) {
 		t.Skip("this checkout is shallow, so it cannot make a full clone")
 	}
 	base := t.TempDir()
-	full, shallow, export := filepath.Join(base, "full"), filepath.Join(base, "shallow"), filepath.Join(base, "export")
+	// The export is unpacked inside a repository of its own, as it would be
+	// under any checkout: a probe that asked git whether it is in one would be
+	// answered by the enclosing repository, and must not be.
+	outer := filepath.Join(base, "outer")
+	full, shallow, export := filepath.Join(base, "full"), filepath.Join(base, "shallow"), filepath.Join(outer, "export")
 	for _, args := range [][]string{
 		{"clone", "-q", "file://" + root, full},
 		{"clone", "-q", "--depth", "1", "file://" + root, shallow},
+		{"init", "-q", outer},
 	} {
-		if out, err := exec.Command("git", args...).CombinedOutput(); err != nil {
-			t.Fatalf("git %s: %v\n%s", args[1], err, out)
+		// git's own output is not printed: it names the temporary and the
+		// checkout's absolute paths.
+		if err := exec.Command("git", args...).Run(); err != nil {
+			t.Fatalf("git %s: %v", args[0], err)
 		}
 	}
 	if err := os.Mkdir(export, 0o755); err != nil {
@@ -1698,30 +1723,38 @@ func TestPinnedCitationsInEachKindOfCheckout(t *testing.T) {
 		t.Fatalf("tar: %v", err)
 	}
 
+	// Pins and unread pins are compared as sets of `file:line: token`, not
+	// counted: the identity is that the unread ones ARE the pinned ones.
 	type result struct {
 		problems []string
-		pins     int
-		unread   map[string]int
+		pins     []string
+		unread   map[string][]string
 		noCommit checked // a record whose one pin names no commit
 	}
 	run := func(dir string) result {
 		spec := readLines(t, dir, specPath)
 		sections := sectionIndex(spec)
 		tr := repoTree(t, dir)
-		r := result{unread: map[string]int{}}
+		r := result{unread: map[string][]string{}}
 		for _, rel := range enforced {
 			got := collectProblems(rel, readLines(t, dir, rel), spec, sections, tr)
 			r.problems = append(r.problems, got.all()...)
 			for _, c := range got.files {
 				if c.pin != "" {
-					r.pins++
+					r.pins = append(r.pins, fmt.Sprintf("%s:%d: `%s`", c.file, c.line, c.text))
 				}
 			}
 			for why, u := range got.unchecked {
-				r.unread[why] += len(u)
+				for _, m := range u {
+					r.unread[why] = append(r.unread[why], strings.SplitN(m, " is pinned", 2)[0])
+				}
 			}
 		}
 		sort.Strings(r.problems)
+		sort.Strings(r.pins)
+		for why := range r.unread {
+			sort.Strings(r.unread[why])
+		}
 		r.noCommit = collectProblems("record.md", []string{
 			"`module` (`go.mod:1` at `0000000000000000000000000000000000000000`).",
 		}, spec, sections, tr)
@@ -1729,7 +1762,7 @@ func TestPinnedCitationsInEachKindOfCheckout(t *testing.T) {
 	}
 	f, sh, ex := run(full), run(shallow), run(export)
 
-	if f.pins == 0 {
+	if len(f.pins) == 0 {
 		t.Fatal("the enforced records carry no pinned citation, so nothing here is exercised")
 	}
 	for name, r := range map[string]result{"shallow": sh, "export": ex} {
@@ -1737,34 +1770,35 @@ func TestPinnedCitationsInEachKindOfCheckout(t *testing.T) {
 			t.Errorf("%s reports problems the full clone does not, or misses some:\n%s\nfull clone:\n%s",
 				name, strings.Join(r.problems, "\n"), strings.Join(f.problems, "\n"))
 		}
-		if r.pins != f.pins {
-			t.Errorf("%s scanned %d pins, the full clone %d", name, r.pins, f.pins)
+		if strings.Join(r.pins, "\n") != strings.Join(f.pins, "\n") {
+			t.Errorf("%s scanned pins %v, the full clone %v", name, r.pins, f.pins)
 		}
 	}
+	// The whole map, not the two known keys: an unread pin under any other
+	// reason is one no summary line would show.
 	for name, c := range map[string]struct {
 		r    result
-		want map[string]int
+		want map[string][]string
 	}{
-		"full clone": {f, map[string]int{}},
-		"shallow":    {sh, map[string]int{unreadShallow: f.pins}},
-		"export":     {ex, map[string]int{unreadNoRepo: f.pins}},
+		"full clone": {f, map[string][]string{}},
+		"shallow":    {sh, map[string][]string{unreadShallow: f.pins}},
+		"export":     {ex, map[string][]string{unreadNoRepo: f.pins}},
 	} {
-		for _, why := range []string{unreadShallow, unreadNoRepo} {
-			if c.r.unread[why] != c.want[why] {
-				t.Errorf("%s: %d pins unread as %q, want %d (of %d pins)",
-					name, c.r.unread[why], why, c.want[why], f.pins)
-			}
+		if fmt.Sprint(c.r.unread) != fmt.Sprint(c.want) {
+			t.Errorf("%s: unread pins %v, want %v", name, c.r.unread, c.want)
 		}
 	}
 
-	if p := f.noCommit.all(); len(p) != 1 || !strings.Contains(p[0], "is not a commit in this repository") {
+	if p := f.noCommit.all(); len(p) != 1 || len(f.noCommit.unchecked) != 0 ||
+		!strings.Contains(p[0], "is not a commit in this repository") {
 		t.Errorf("full clone: a pin to no commit gave problems %v, want it failed", p)
 	}
 	for name, c := range map[string]struct {
 		r   result
 		why string
 	}{"shallow": {sh, unreadShallow}, "export": {ex, unreadNoRepo}} {
-		if p := c.r.noCommit.all(); len(p) != 0 || len(c.r.noCommit.unchecked[c.why]) != 1 {
+		if p := c.r.noCommit.all(); len(p) != 0 || len(c.r.noCommit.unchecked) != 1 ||
+			len(c.r.noCommit.unchecked[c.why]) != 1 {
 			t.Errorf("%s: a pin to no commit gave problems %v, unchecked %v; want it counted as %q",
 				name, p, c.r.noCommit.unchecked, c.why)
 		}
@@ -1777,8 +1811,11 @@ func memTree(files map[string][]string) *tree {
 	tr := &tree{byBase: map[string][]string{}}
 	tr.read = func(rel string) ([]string, bool) { l, ok := files[rel]; return l, ok }
 	tr.readAt = func(commit, rel string) ([]string, error) {
-		if commit == "0000000" {
+		switch commit {
+		case "0000000":
 			return nil, absentCommit{unreadShallow}
+		case "1111111":
+			return nil, absentCommit{"partial clone"}
 		}
 		if l, ok := files[commit+":"+rel]; ok {
 			return l, nil
