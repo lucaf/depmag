@@ -1,5 +1,6 @@
-// Package docs holds no code. It carries the check that keeps the
-// specification citations in the companion records true.
+// Package docs holds no code. It carries the check that keeps the line
+// citations in the companion records true: citations of the specification,
+// and citations of the repository's own code and records.
 //
 // A record that cites `spec/depmag_spec.md:1802` is making a claim about a
 // line of another file, and nothing kept the two in step: one insertion into
@@ -16,6 +17,7 @@ package docs
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path"
 	"path/filepath"
 	"regexp"
@@ -25,10 +27,10 @@ import (
 	"testing"
 )
 
-// The specification is the only cited file this check validates. Citations to
-// Go files, to ADRs and to the records themselves are parsed — they have to
-// be, because they are what a bare `:N` continuation can attach to — but their
-// targets are not read.
+// The specification is cited by section, so its citations are checked against
+// its section index as well as its text. Every other cited file — Go code,
+// scripts, ADRs, the records themselves — is resolved in the repository and
+// checked against its own lines: see verifyFile.
 const specPath = "spec/depmag_spec.md"
 
 // enforced fails the test; every other file under docs/ is reported. Each of
@@ -92,7 +94,9 @@ type citation struct {
 	file     string // record it appears in, repo-relative
 	line     int    // line of the record it appears on
 	text     string // the backticked token, verbatim
-	from, to int    // the specification line range it names
+	target   string // the cited file as written, cleaned; see resolve
+	pin      string // the commit it is a claim about, or "" for the tip; see pinAfter
+	from, to int    // the line range it names
 	before   string // prose immediately before it, whitespace flattened
 	after    string // prose immediately after it
 	para     string // the whole paragraph it sits in
@@ -114,6 +118,7 @@ func TestSpecificationCitationsAreTrue(t *testing.T) {
 
 	spec := readLines(t, root, specPath)
 	sections := sectionIndex(spec)
+	tr := repoTree(t, root)
 
 	files := markdownUnderDocs(t, root)
 	enforce := map[string]bool{}
@@ -126,21 +131,29 @@ func TestSpecificationCitationsAreTrue(t *testing.T) {
 	var reportOnly []string
 	for _, rel := range files {
 		seen[rel] = true
-		cites, problems := collectProblems(rel, readLines(t, root, rel), spec, sections)
+		got := collectProblems(rel, readLines(t, root, rel), spec, sections, tr)
 		if enforce[rel] {
 			enforcedSeen++
-			if len(cites) == 0 {
+			if len(got.spec) == 0 {
 				t.Errorf("%s: no specification citations found; the scanner has stopped seeing them", rel)
 			}
-			for _, p := range problems {
+			if len(got.files) == 0 {
+				t.Errorf("%s: no file citations found; the scanner has stopped seeing them", rel)
+			}
+			for _, p := range append(got.problems["spec"], got.problems["scan"]...) {
 				t.Errorf("%s", p)
 			}
-			t.Logf("%s: %d specification citations, %d problems", rel, len(cites), len(problems))
+			t.Logf("%s: %s", rel, summary(got))
+			for _, p := range append(got.problems["code"], got.problems["record"]...) {
+				t.Logf("    report only until repaired: %s", p)
+			}
+			for _, u := range got.unchecked {
+				t.Logf("    %s", u)
+			}
 			continue
 		}
-		reportOnly = append(reportOnly, fmt.Sprintf("%s: %d specification citations, %d would fail",
-			rel, len(cites), len(problems)))
-		for _, p := range problems {
+		reportOnly = append(reportOnly, fmt.Sprintf("%s: %s", rel, summary(got)))
+		for _, p := range got.all() {
 			reportOnly = append(reportOnly, "    "+p)
 		}
 	}
@@ -165,12 +178,60 @@ func TestSpecificationCitationsAreTrue(t *testing.T) {
 // Without it, "the check has teeth" was a property of the current data rather
 // than of anything asserted: measured, emptying `enforced` or deleting the
 // verify call left every test in this file passing.
-func collectProblems(rel string, lines, spec []string, sections []section) ([]citation, []string) {
+func collectProblems(rel string, lines, spec []string, sections []section, tr *tree) checked {
 	cites, problems := scanLines(rel, lines)
+	out := checked{problems: map[string][]string{"scan": problems}}
 	for _, c := range cites {
-		problems = append(problems, verify(c, spec, sections)...)
+		if c.target == specPath {
+			out.spec = append(out.spec, c)
+			out.problems["spec"] = append(out.problems["spec"], verify(c, spec, sections)...)
+			continue
+		}
+		cl := classOf(c.target)
+		out.files = append(out.files, c)
+		target, lines, problem := tr.resolve(c)
+		if problem == errAbsentCommit {
+			out.unchecked = append(out.unchecked, fmt.Sprintf(
+				"%s:%d: `%s` is pinned to %s, which this clone does not have; not checked",
+				c.file, c.line, c.text, c.pin))
+			continue
+		}
+		if problem != "" {
+			out.problems[cl] = append(out.problems[cl], problem)
+			continue
+		}
+		c.target = target
+		out.problems[cl] = append(out.problems[cl], verifyFile(c, lines)...)
 	}
-	return cites, problems
+	return out
+}
+
+// checked is one record's result. Problems are kept by class so that the
+// report says which kind of citation a record's backlog is made of: "spec",
+// "code" (Go files and scripts), "record" (every other cited file), and
+// "scan" (continuations with no antecedent, and fences).
+type checked struct {
+	spec, files []citation
+	problems    map[string][]string
+	unchecked   []string // pinned to a commit this clone lacks; see resolve
+}
+
+var classes = []string{"spec", "code", "record", "scan"}
+
+func (c checked) all() []string {
+	var out []string
+	for _, cl := range classes {
+		out = append(out, c.problems[cl]...)
+	}
+	return out
+}
+
+func classOf(target string) string {
+	switch path.Ext(target) {
+	case ".go", ".sh":
+		return "code"
+	}
+	return "record"
 }
 
 // scan resolves every backticked citation in one record.
@@ -182,10 +243,9 @@ func collectProblems(rel string, lines, spec []string, sections []section) ([]ci
 // internal/collect/who_test.go. Validating the second kind against the
 // specification would report failures that are not there. A continuation with
 // no file citation before it in its paragraph is unresolved, and is reported
-// rather than guessed at. There is a third outcome, and it is silent by
-// design: a `:N` that follows a non-specification citation is skipped without
-// a word, even when the line it names is a specification line, because the
-// rule that makes D6 checkable is what the record means by it.
+// rather than guessed at. A `:N` that follows a Go-file citation is a Go-file
+// citation, even when the line it names is also a specification line, because
+// the rule that makes D6 checkable is what the record means by it.
 func scan(t *testing.T, root, rel string) ([]citation, []string) {
 	t.Helper()
 	return scanLines(rel, readLines(t, root, rel))
@@ -198,6 +258,8 @@ func scanLines(rel string, lines []string) ([]citation, []string) {
 
 	var cites []citation
 	antecedent := map[int]string{} // paragraph -> most recent file cited in it
+	named := map[int][]string{}    // paragraph -> every path cited in it, in order
+	pinned := map[int]string{}     // paragraph -> the commit its antecedent is pinned to
 
 	for i, line := range body {
 		at := i + 1
@@ -208,12 +270,17 @@ func scanLines(rel string, lines []string) ([]citation, []string) {
 			end := offsets[i] + m[1]
 
 			made := func(from, to int) citation {
-				return citation{
-					file: rel, line: at, text: tok, from: from, to: to,
+				c := citation{
+					file: rel, line: at, text: tok, target: antecedent[para], from: from, to: to,
 					before: flatten(strings.ToValidUTF8(text[max(0, pos-400):pos], "")),
 					after:  flatten(strings.ToValidUTF8(text[end:min(len(text), end+400)], "")),
 					para:   paragraphText(body, at),
+					pin:    pinned[para],
 				}
+				if p := pinAfter.FindStringSubmatch(c.after); p != nil {
+					c.pin = p[1]
+				}
+				return c
 			}
 
 			if f := fileCite.FindStringSubmatch(tok); f != nil {
@@ -221,25 +288,25 @@ func scanLines(rel string, lines []string) ([]citation, []string) {
 				// `spec//depmag_spec.md:9` name the specification, and a raw
 				// string compare would skip them - and, worse, leave every
 				// bare `:N` after them in the paragraph skipped too.
-				antecedent[para] = path.Clean(f[1])
-				if antecedent[para] != specPath {
-					continue
-				}
-				cites = append(cites, made(atoi(f[2]), atoiOr(f[3], f[2])))
+				antecedent[para] = sameParagraph(path.Clean(f[1]), named[para])
+				named[para] = append(named[para], antecedent[para])
+				pinned[para] = ""
+				c := made(atoi(f[2]), atoiOr(f[3], f[2]))
+				pinned[para] = c.pin
+				cites = append(cites, c)
 				continue
 			}
 			c := contCite.FindStringSubmatch(tok)
 			if c == nil {
 				continue
 			}
-			switch antecedent[para] {
-			case "":
+			if antecedent[para] == "" {
 				problems = append(problems, fmt.Sprintf(
 					"%s:%d: `%s` continues no file citation in its paragraph; name the file it belongs to",
 					rel, at, tok))
-			case specPath:
-				cites = append(cites, made(atoi(c[1]), atoiOr(c[2], c[1])))
+				continue
 			}
+			cites = append(cites, made(atoi(c[1]), atoiOr(c[2], c[1])))
 		}
 	}
 	return cites, problems
@@ -420,6 +487,255 @@ func anchorsFor(c citation, sections []section, spec []string, span string) []an
 		out = append(out, anchor{"section", strings.Join(names, ", "), hit})
 	}
 	return out
+}
+
+// summary is one record's line in the report: citations per class, and how
+// many problems each class has.
+func summary(c checked) string {
+	code := 0
+	for _, f := range c.files {
+		if classOf(f.target) == "code" {
+			code++
+		}
+	}
+	return fmt.Sprintf("%d spec citations, %d code, %d record; problems: %d spec, %d code, %d record, %d scan; "+
+		"%d pinned to a commit this clone lacks",
+		len(c.spec), code, len(c.files)-code,
+		len(c.problems["spec"]), len(c.problems["code"]), len(c.problems["record"]), len(c.problems["scan"]),
+		len(c.unchecked))
+}
+
+// --- file citations ---------------------------------------------------------
+
+// sameParagraph resolves a bare basename against the paths already cited in
+// its paragraph. The records write `internal/report/who_test.go:226` and then,
+// a clause later, `who_test.go:216`; three packages have a who_test.go, and the
+// paragraph is what says which one. The nearest earlier match wins.
+func sameParagraph(written string, earlier []string) string {
+	if strings.Contains(written, "/") {
+		return written
+	}
+	for i := len(earlier) - 1; i >= 0; i-- {
+		if path.Base(earlier[i]) == written {
+			return earlier[i]
+		}
+	}
+	return written
+}
+
+// tree is what a file citation is resolved against: a reader for
+// repo-relative paths at the tip and at a commit, and every basename in the
+// repository outside testdata/ and vendor/, which hold fixtures and copies
+// whose names repeat by design.
+type tree struct {
+	read   func(rel string) ([]string, bool)
+	readAt func(commit, rel string) ([]string, error)
+	byBase map[string][]string
+}
+
+// errAbsentCommit is what readAt returns, and resolve passes on, when the
+// commit a citation is pinned to is not in this clone. A shallow CI checkout
+// has none of them. That is reported and not failed: failing it would make the
+// check red wherever history is short, and a check nobody can keep green is
+// switched off. The full-history runs — the author's `make check` and the
+// acceptance gate — are where a pinned citation is asserted.
+const errAbsentCommit = "absent commit"
+
+type absentCommit struct{}
+
+func (absentCommit) Error() string { return errAbsentCommit }
+
+func repoTree(t *testing.T, root string) *tree {
+	t.Helper()
+	tr := &tree{byBase: map[string][]string{}}
+	cache := map[string][]string{}
+	tr.read = func(rel string) ([]string, bool) {
+		if l, ok := cache[rel]; ok {
+			return l, true
+		}
+		b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
+		if err != nil {
+			return nil, false
+		}
+		l := strings.Split(strings.TrimSuffix(string(b), "\n"), "\n")
+		cache[rel] = l
+		return l, true
+	}
+	tr.readAt = func(commit, rel string) ([]string, error) {
+		if exec.Command("git", "-C", root, "cat-file", "-e", commit+"^{commit}").Run() != nil {
+			return nil, absentCommit{}
+		}
+		b, err := exec.Command("git", "-C", root, "show", commit+":"+rel).Output()
+		if err != nil {
+			return nil, fmt.Errorf("%s is not in %s", rel, commit)
+		}
+		return strings.Split(strings.TrimSuffix(string(b), "\n"), "\n"), nil
+	}
+	err := filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			switch d.Name() {
+			case ".git", "testdata", "vendor":
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		rel, err := filepath.Rel(root, p)
+		if err != nil {
+			return err
+		}
+		rel = filepath.ToSlash(rel)
+		tr.byBase[path.Base(rel)] = append(tr.byBase[path.Base(rel)], rel)
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("walking the repository: %v", err)
+	}
+	return tr
+}
+
+// resolve finds the file a citation names. A path is read as written. A bare
+// basename the paragraph did not settle (sameParagraph) is read at the root,
+// and otherwise must name exactly one file in the repository: an ambiguous one
+// is reported rather than guessed at, for the same reason an orphan `:N` is.
+//
+// A pinned citation is read at its commit. Its basename, if it is one, is
+// resolved against today's tree: a file that has since moved is cited by its
+// path.
+func (tr *tree) resolve(c citation) (string, []string, string) {
+	fail := func(format string, args ...any) (string, []string, string) {
+		return "", nil, fmt.Sprintf("%s:%d: `%s`: ", c.file, c.line, c.text) + fmt.Sprintf(format, args...)
+	}
+	target := c.target
+	if _, ok := tr.read(target); !ok {
+		if strings.Contains(target, "/") && c.pin == "" {
+			return fail("names %s, which is not in the repository", target)
+		}
+		if !strings.Contains(target, "/") {
+			switch hits := tr.byBase[target]; len(hits) {
+			case 0:
+				return fail("names %s, which is not in the repository", target)
+			case 1:
+				target = hits[0]
+			default:
+				return fail("names %s, which is ambiguous (%s); give its path, or cite it by path "+
+					"earlier in the paragraph", target, strings.Join(hits, ", "))
+			}
+		}
+	}
+	if c.pin == "" {
+		l, _ := tr.read(target)
+		return target, l, ""
+	}
+	l, err := tr.readAt(c.pin, target)
+	if _, absent := err.(absentCommit); absent {
+		return "", nil, errAbsentCommit
+	}
+	if err != nil {
+		return fail("is pinned to %s, but %v", c.pin, err)
+	}
+	return target, l, ""
+}
+
+var (
+	// A code span immediately before the citation: `vendorPresent`
+	// (`internal/collect/collect.go:716`), or (`name`, `path:N`).
+	spanBefore = regexp.MustCompile("`([^`]{2,200})`[\\s,]*\\(?\\s*$")
+	// Or immediately after it, alone in parentheses: `collect.go:215`
+	// (`VendorPresent: vendorPresent(root, env.GOWORK)`).
+	spanAfter = regexp.MustCompile("^\\s*\\(`([^`]{2,200})`\\)")
+	// `path:N` at `abc1234`: a claim about the file as it stood at that
+	// commit, which a record makes when it describes code that has since
+	// changed. A bare `:N` continuing a pinned citation shares its pin.
+	pinAfter = regexp.MustCompile("^\\s*at `([0-9a-f]{7,40})`")
+	// A span that is itself a citation or a commit is not a claim about the
+	// cited line.
+	notAnAnchor = regexp.MustCompile(`^(?:[0-9a-f]{7,40}|[A-Za-z0-9_./-]*:[0-9]+(?:[\x{2013}\x{2014}-][0-9]+)?)$`)
+)
+
+// verifyFile checks one citation of a repository file other than the
+// specification. There is no section to name in a Go file, so the anchors are
+// what the record quotes: a phrase in double quotes, or the code span it
+// attaches the citation to, which for a Go file is nearly always the symbol.
+// A citation with neither fails, exactly as an unanchored specification
+// citation does.
+func verifyFile(c citation, lines []string) []string {
+	var problems []string
+	bad := func(format string, args ...any) {
+		problems = append(problems, fmt.Sprintf("%s:%d: `%s`: ", c.file, c.line, c.text)+
+			fmt.Sprintf(format, args...))
+	}
+	name := c.target
+	if c.pin != "" {
+		name += " at " + c.pin
+	}
+	if c.from < 1 || c.to > len(lines) || c.from > c.to {
+		bad("names lines %d-%d; %s has %d lines", c.from, c.to, name, len(lines))
+		return problems
+	}
+	empty := true
+	for _, l := range lines[c.from-1 : c.to] {
+		t := strings.TrimSpace(l)
+		if t != "" && t != "}" && t != ")" && t != "//" &&
+			!strings.HasPrefix(t, "```") && !strings.HasPrefix(t, "~~~") {
+			empty = false
+			break
+		}
+	}
+	if empty {
+		bad("names lines %d-%d of %s, which are blank, a lone brace or bare code fences", c.from, c.to, name)
+		return problems
+	}
+
+	span := normalize(strings.Join(lines[c.from-1:c.to], " "))
+	anchors := fileAnchorsFor(c, span)
+	if len(anchors) == 0 {
+		bad("is unanchored: nothing beside it quotes the cited lines or names a symbol on them. " +
+			"Quote the phrase it stands for, or put the symbol in a code span before it")
+		return problems
+	}
+	for _, a := range anchors {
+		if !a.ok {
+			bad("is tied to %q, which is not in lines %d-%d of %s: %s", a.want, c.from, c.to, name, excerpt(span))
+		}
+	}
+	return problems
+}
+
+func fileAnchorsFor(c citation, span string) []anchor {
+	var out []anchor
+	if q := quoteBefore.FindStringSubmatch(c.before); q != nil {
+		out = append(out, anchor{"quote", q[1], strings.Contains(span, normalize(q[1]))})
+	} else if q := quoteAfter.FindStringSubmatch(c.after); q != nil {
+		out = append(out, anchor{"quote", q[1], strings.Contains(span, normalize(q[1]))})
+	}
+	for _, m := range []*regexp.Regexp{spanBefore, spanAfter} {
+		src := c.before
+		if m == spanAfter {
+			src = c.after
+		}
+		s := m.FindStringSubmatch(src)
+		if s == nil || notAnAnchor.MatchString(s[1]) {
+			continue
+		}
+		out = append(out, anchor{"symbol", s[1], containsSymbol(span, s[1])})
+	}
+	return out
+}
+
+// containsSymbol accepts a qualified name by its last element: the record
+// writes `reach.Who`, and the line declares `func (r *Reach) Who(`.
+func containsSymbol(span, sym string) bool {
+	n := normalize(sym)
+	if strings.Contains(span, n) {
+		return true
+	}
+	if i := strings.LastIndex(n, "."); i >= 0 && i+1 < len(n) {
+		return strings.Contains(span, n[i+1:])
+	}
+	return false
 }
 
 // --- specification sections -------------------------------------------------
@@ -614,7 +930,9 @@ func TestBareContinuationsResolveToTheirOwnFile(t *testing.T) {
 
 	var got []int
 	for _, c := range cites {
-		got = append(got, c.from)
+		if c.target == specPath {
+			got = append(got, c.from)
+		}
 	}
 	if len(got) != 2 || got[0] != 2372 || got[1] != 2374 {
 		t.Errorf("resolved specification citations = %v, want [2372 2374]: the Go-file "+
@@ -892,10 +1210,14 @@ func TestEveryEnforcedFileIsPresent(t *testing.T) {
 	// between a scanner that has stopped seeing citations and a green suite.
 	spec := readLines(t, root, specPath)
 	sections := sectionIndex(spec)
+	tr := repoTree(t, root)
 	for _, rel := range enforced {
-		cites, _ := collectProblems(rel, readLines(t, root, rel), spec, sections)
-		if len(cites) == 0 {
+		got := collectProblems(rel, readLines(t, root, rel), spec, sections, tr)
+		if len(got.spec) == 0 {
 			t.Errorf("%s yields no specification citations; the scan no longer reaches it", rel)
+		}
+		if len(got.files) == 0 {
+			t.Errorf("%s yields no file citations; the scan no longer reaches them", rel)
 		}
 	}
 }
@@ -923,7 +1245,7 @@ func TestARecordOfFalseCitationsIsReported(t *testing.T) {
 	}
 	sections := sectionIndex(spec)
 
-	cites, problems := collectProblems("record.md", []string{
+	got := collectProblems("record.md", []string{
 		"§5 says \"Uncertainty resolves toward external\" (`spec/depmag_spec.md:7`).",
 		"",
 		"§4 governs `spec/depmag_spec.md:7`.",
@@ -936,12 +1258,21 @@ func TestARecordOfFalseCitationsIsReported(t *testing.T) {
 		"",
 		"A paragraph opening with a bare `:3`.",
 		"",
+		"`vendorPresent` (`p.go:1`), `vendorPresent` (`p.go:2`), `p.go:1`, `p.go:9`.",
+		"",
+		"`vendorPresent` (`who_test.go:1`), `vendorPresent` (`absent/p.go:1`).",
+		"",
 		"```",
 		"§4 at `spec/depmag_spec.md:3`",
 		"```",
-	}, spec, sections)
+	}, spec, sections, memTree(map[string][]string{
+		"p.go":          {"func vendorPresent() bool {", "}"},
+		"a/who_test.go": {"x"},
+		"b/who_test.go": {"x"},
+	}))
+	problems := got.all()
 
-	if len(cites) == 0 {
+	if len(got.spec) == 0 {
 		t.Fatal("no citations resolved; the scan is not reaching this record at all")
 	}
 	for _, want := range []string{
@@ -951,6 +1282,11 @@ func TestARecordOfFalseCitationsIsReported(t *testing.T) {
 		"blank or bare code fences",  // landed on nothing
 		"continues no file citation", // orphan continuation
 		"sits inside the code fence", // swallowed by a fence
+		"lone brace",                 // code citation landed on nothing
+		"is unanchored: nothing",     // code citation with nothing checkable
+		"has 2 lines",                // code citation ran off the end
+		"is ambiguous",               // basename naming several files
+		"not in the repository",      // file that is not there
 	} {
 		found := false
 		for _, p := range problems {
@@ -984,4 +1320,179 @@ func TestTheEnforcedSetIsWhatItClaims(t *testing.T) {
 			t.Errorf("%s has left `enforced`; the check no longer covers it", rel)
 		}
 	}
+}
+
+// A bare basename names the file the paragraph already cited by path; failing
+// that, the one file in the repository with that name. Three packages have a
+// who_test.go, so without the paragraph there is nothing to choose by, and
+// that is reported rather than guessed at.
+func TestBareBasenamesResolveByParagraphThenByRepository(t *testing.T) {
+	src := []string{"func TestA(t *testing.T) {", "}"}
+	tr := memTree(map[string][]string{
+		"internal/report/who_test.go":  src,
+		"internal/collect/who_test.go": src,
+		"cmd/depmag/main.go":           src,
+	})
+	cites, problems := scanLines("record.md", []string{
+		"`TestA` (`internal/report/who_test.go:1`) and `TestA` (`who_test.go:1`).",
+		"",
+		"`TestA` (`main.go:1`).",
+		"",
+		"`TestA` (`who_test.go:1`).",
+		"",
+		"`TestA` (`gone.go:1`).",
+	})
+	if len(problems) != 0 {
+		t.Fatalf("scan problems: %v", problems)
+	}
+	var got []string
+	for _, c := range cites {
+		target, _, problem := tr.resolve(c)
+		got = append(got, target+"|"+problem)
+	}
+	for i, want := range []string{
+		"internal/report/who_test.go|",
+		"internal/report/who_test.go|",
+		"cmd/depmag/main.go|",
+		"|ambiguous",
+		"|not in the repository",
+	} {
+		if i >= len(got) {
+			t.Fatalf("resolved %d citations, want 5", len(got))
+		}
+		w := strings.Split(want, "|")
+		g := strings.SplitN(got[i], "|", 2)
+		if g[0] != w[0] || !strings.Contains(g[1], w[1]) || (w[1] == "" && g[1] != "") {
+			t.Errorf("citation %d resolved to %q, want %q", i, got[i], want)
+		}
+	}
+}
+
+// A code citation is held to what it quotes or the symbol it names, and fails
+// with neither, as a specification citation fails with no anchor.
+func TestDriftedCodeCitationsFail(t *testing.T) {
+	src := []string{
+		"package p",                      // 1
+		"",                               // 2
+		"// vendorPresent mirrors it.",   // 3
+		"func vendorPresent() bool {",    // 4
+		"\treturn true",                  // 5
+		"}",                              // 6
+		"func (r *Reach) Who() error {",  // 7
+		`	fmt.Println("Not a question")`, // 8
+	}
+	cases := []struct {
+		name string
+		c    citation
+		want string
+	}{
+		{"symbol drifted off its line", citation{from: 6, to: 6, before: "`vendorPresent` ("}, "lone brace"},
+		{"symbol no longer on the cited line", citation{from: 5, to: 5, before: "`vendorPresent` ("}, "is tied to"},
+		{"code span after it no longer on the line", citation{from: 5, to: 5, after: " (`vendorPresent()`)"}, "is tied to"},
+		{"quote no longer on the line", citation{from: 5, to: 5, before: `"Not a question" (`}, "is tied to"},
+		{"ran off the end", citation{from: 99, to: 99, before: "`vendorPresent` ("}, "has 8 lines"},
+		{"a line and nothing checkable", citation{from: 4, to: 4}, "unanchored"},
+		{"a citation or a commit in the span is not an anchor", citation{from: 4, to: 4, before: "`a3ef2d5` ("}, "unanchored"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.c.target = "p.go"
+			problems := verifyFile(tc.c, src)
+			if len(problems) == 0 || !strings.Contains(problems[0], tc.want) {
+				t.Errorf("verifyFile said %v, want a failure mentioning %q", problems, tc.want)
+			}
+		})
+	}
+	for _, c := range []citation{
+		{from: 4, to: 4, before: "`vendorPresent` ("},
+		{from: 4, to: 4, before: "(`vendorPresent`, "},
+		{from: 3, to: 4, after: " (`func vendorPresent() bool`)"},
+		{from: 8, to: 8, before: `"Not a question" (`},
+		// A qualified name is accepted by its last element.
+		{from: 7, to: 7, before: "`reach.Who` ("},
+	} {
+		c.target = "p.go"
+		if problems := verifyFile(c, src); len(problems) != 0 {
+			t.Errorf("verifyFile rejected a true citation %+v: %v", c, problems)
+		}
+	}
+}
+
+// A citation pinned to a commit is read at that commit, and so is a bare `:N`
+// continuing it. A commit the clone does not have is reported, not failed.
+func TestPinnedCitationsAreReadAtTheirCommit(t *testing.T) {
+	then := []string{"func old() {", "}", "func older() {"}
+	tr := memTree(map[string][]string{
+		"p.go":                 {"func now() {"},
+		"abc1234:p.go":         then,
+		"abc1234:old/moved.go": then,
+	})
+	got := collectProblems("record.md", []string{
+		"`old` (`p.go:1` at `abc1234`), and `older` (`:3`).",
+		"",
+		"`old` (`old/moved.go:1` at `abc1234`).",
+		"",
+		"`now` (`p.go:1`).",
+		"",
+		"`old` (`p.go:1` at `0000000`).",
+		"",
+		"`now` (`p.go:1` at `abc1234`).",
+	}, nil, nil, tr)
+	if n := len(got.files); n != 6 {
+		t.Fatalf("file citations = %d, want 6", n)
+	}
+	if len(got.unchecked) != 1 || !strings.Contains(got.unchecked[0], "0000000") {
+		t.Errorf("unchecked = %v, want the one pinned to an absent commit", got.unchecked)
+	}
+	p := got.all()
+	if len(p) != 1 || !strings.Contains(p[0], "record.md:9") || !strings.Contains(p[0], "at abc1234") {
+		t.Errorf("problems = %v, want exactly the false claim about abc1234 on line 9", p)
+	}
+}
+
+// The git plumbing behind pins, on the one commit every clone has. A readAt
+// that fails for any reason other than an absent commit fails every pinned
+// citation; one that reports every commit absent passes them all unread.
+func TestReadAtReadsTheRepository(t *testing.T) {
+	root := repoRoot(t)
+	tr := repoTree(t, root)
+	head, err := exec.Command("git", "-C", root, "rev-parse", "HEAD").Output()
+	if err != nil {
+		t.Skip("not a git checkout")
+	}
+	l, err := tr.readAt(strings.TrimSpace(string(head)), "go.mod")
+	if err != nil || len(l) == 0 || !strings.HasPrefix(l[0], "module ") {
+		t.Errorf("readAt(HEAD, go.mod) = %.1q, %v", l, err)
+	}
+	if _, err := tr.readAt("0000000000000000000000000000000000000000", "go.mod"); err == nil {
+		t.Error("readAt accepted a commit that does not exist")
+	} else if _, absent := err.(absentCommit); !absent {
+		t.Errorf("readAt of a missing commit said %v, want absentCommit", err)
+	}
+}
+
+// memTree is a repository of the given files, for tests that must not depend
+// on the real one.
+func memTree(files map[string][]string) *tree {
+	tr := &tree{byBase: map[string][]string{}}
+	tr.read = func(rel string) ([]string, bool) { l, ok := files[rel]; return l, ok }
+	tr.readAt = func(commit, rel string) ([]string, error) {
+		if commit == "0000000" {
+			return nil, absentCommit{}
+		}
+		if l, ok := files[commit+":"+rel]; ok {
+			return l, nil
+		}
+		return nil, fmt.Errorf("%s is not in %s", rel, commit)
+	}
+	for rel := range files {
+		if strings.Contains(rel, ":") {
+			continue
+		}
+		tr.byBase[path.Base(rel)] = append(tr.byBase[path.Base(rel)], rel)
+	}
+	for _, v := range tr.byBase {
+		sort.Strings(v)
+	}
+	return tr
 }
