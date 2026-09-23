@@ -1267,7 +1267,7 @@ running `go test -count=1 ./...`. The sentence and the heading are pinned
 separately, and this candidate added the heading's pins:
 
 - The **sentence** (`This subject is not third-party code`,
-  `internal/report/who.go:262`) is asserted at four sites —
+  `internal/report/who.go:262–263`) is asserted at four sites —
   `This subject is not third-party code` (`cmd/depmag/main_test.go:575` and
   `:645`, `cmd/depmag/printed_test.go:376` and
   `internal/report/who_test.go:163`) —
@@ -1331,20 +1331,26 @@ untouched, which is what D6's own numbering rule requires of them.
   holds.
 - **Any other cited file** — Go code, scripts, ADRs, the records themselves
   — is resolved in the repository. A bare basename resolves to the file its
-  paragraph already cited by path, then to the one file of that name outside
-  `testdata/` and `vendor/`; an ambiguous or absent one is reported. The
+  paragraph already cited by path, then to that name at the repository root,
+  then to the one file of that name outside `testdata/` and `vendor/`; an
+  ambiguous or absent one is reported. A bare `README.md:N` here resolves at
+  the root, although five files in the repository have that name. Only `.md`,
+  `.go`, `.sh`, `.json`, `.mod` and `.work` targets are read: a citation of
+  `Makefile` or a `.yml` file is matched by nothing and reported by nothing. The
   cited lines must exist and not be blank, a lone brace or a bare fence, and
   the citation must carry a quoted phrase or a code span found in them: the
   span immediately before it, which also covers an unbroken run of citations
   after it, or the one opening a parenthesis immediately after it. A citation
   with neither fails, as an unanchored specification citation does. In a Go
-  file the span is nearly always the symbol. Comment markers and string
-  concatenation are folded before comparing.
-- **A citation followed by "at `<commit>`"** is a claim about that commit and
-  is read there with `git show`; a `:N` continuing it shares the commit. A
-  clone without that commit, such as a shallow CI checkout, logs it as not
-  checked instead of failing, so a pinned citation is asserted by the
-  full-history runs: the author's `make check` and the acceptance gate.
+  file the span is nearly always the symbol, written as the line spells it.
+  Comment markers and string concatenation are folded before comparing.
+- **A file citation followed by "at `<commit>`"** is a claim about that
+  commit and is read there with `git show`; a `:N` continuing it shares the
+  commit. A commit the repository does not have fails, except in a shallow
+  clone, such as the CI checkout, which logs it as not checked; so a pinned
+  citation is asserted by the full-history runs, the author's `make check`
+  and the acceptance gate. A specification citation is always read at the
+  tip: a pin after one is not read.
 
 The check is enforced on `docs/implementation/DEFECTS.md` and
 `docs/decisions/PENDING-DECISIONS.md`, and both are green. Every other file
@@ -1352,9 +1358,9 @@ under `docs/` is scanned and reported per file and per class.
 
 **The backlog, one item.** Measured with
 `go test -v -run TestSpecificationCitationsAreTrue ./internal/docs/` in the
-change that enforced the two records for code: 257 problems in six files —
+change that enforced the two records for code: 259 problems in six files —
 `MILESTONE-0007.md` 5 (code), `MILESTONE-0009.md` 5 (3 spec, 2 code),
-`MILESTONE-0010.md` 4 (code), `MILESTONE-0011.md` 52 (11 spec, 23 code,
+`MILESTONE-0010.md` 4 (code), `MILESTONE-0011.md` 54 (11 spec, 25 code,
 1 record, 17 continuations with no file before them),
 `PILOT-OBSERVATIONS.md` 11 (2 spec, 3 code, 6 record) and
 `PILOT-REGISTRATION.md` 180 (7 spec, 105 code, 59 record, 9 continuations).
@@ -1366,16 +1372,21 @@ test.
 **Filed, not fixed.** Widening enforcement is a repair pass over those six
 files, not a change to the check.
 
-**What green means.** Every citation carries an anchor and no anchor is
-false, not that every citation is exact to the line: a section anchor holds
-anywhere inside its section, and a code span anywhere inside a cited range.
+**What green means.** Every citation carries an anchor and no anchor is false,
+not that every citation is exact to the line: a section anchor holds anywhere
+inside its section, and a code span anywhere inside a cited range. On the drift
+the check exists for that is enough: the check as it stood before code was read,
+run against `docs/` and `spec/` at `e8659a0` — the revision whose citations a
+reviewer found stale by reading — reports 40 problems, 34 over the 62
+specification citations then in this file and 6 over the 9 in
+`PENDING-DECISIONS.md`. Those 40 are every kind it reports, not only drift.
 Measured by a reviewer at `7aa1db9`, before code was read: inserting one line
 anywhere in the specification stales at least one citation at 2,938 of 2,953
 insertion points, and the check catches every one; shifting an individual
 citation by ±1 to ±20 left 36 to 48 of the 75 then in this file reporting
-nothing, because a section-only anchor is satisfied anywhere inside its
-section. Quoting the phrase a citation stands for is what closes that, one
-citation at a time.
+nothing, because a section-only anchor is satisfied anywhere inside its section.
+Quoting the phrase a citation stands for is what closes that, one citation at a
+time.
 
 **Not repaired, from the reviews of `700c034` and `7aa1db9`.** The quote
 anchor is positional — it reads the phrase immediately before or after the
@@ -2146,10 +2157,11 @@ behaviour already shipped, each confirmed in the code. Item 6 is also O4's
    `internal/model/model.go:814`), while E4 below permits a projected 0
    (`corp.example/r` above). The assertion cannot fire today: it runs on the
    unprojected `G_test` result, and the projected count travels separately, in
-   `WhoReport.Reached` (`internal/collect/who.go:50`, filled at line 105). Step
-   16 is where that stops being true. §8.2 has one `SubjectPackagesReached` per
-   owner, and if JSON emission writes the projected value into that field and
-   asserts the result, `Assert` refuses every `--tests=only` result with an
+   `WhoReport.Reached` (`Reached map[model.ModuleID]int`,
+   `internal/collect/who.go:50`, filled at line 105). Step 16 is where that
+   stops being true. §8.2 has one `SubjectPackagesReached` per owner, and if
+   JSON emission writes the projected value into that field and asserts the
+   result, `Assert` refuses every `--tests=only` result with an
    owner that reaches no test-only package. Step 16 must either relax the lower
    bound under `--tests=only` or keep the projected count out of the asserted
    value.
@@ -2872,7 +2884,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:2498`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:2510`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
@@ -3103,16 +3115,17 @@ decides where any future §11 rows for this behaviour go.
 **Listed, not repaired**, on the owner's final ruling for the batch. None of
 these blocks D6's closure, O4's, or §13.1 steps 15–17.
 
-- *README.* `what would` (`README.md:34–36` and `:117–118`) say unconditionally
-  that `who` says what would have to stop for a subject to disappear, and
-  `:9–10` (`does not yet`) says `--tests=only` does not yet project, which is
-  stale since step 14. The README is not in conflict with the specification: it
-  is documentation, outside `GOVERNANCE.md`'s authority order (lines 9–16), and
-  `README.md:14` (`is normative`) says the specification is normative, so it can
-  be out of date without contradicting it. `README.md:39–44` (`checked by class
-  first`) already documents the O4 behaviour the specification does not yet
-  carry (`8d5506a`), and `:42–44` (`names its class`) has the same
-  standard-library problem E6 had. Its own entry, not this batch.
+- *README.* Two passages (`what would`, `README.md:34–36` and `:117–118`) say
+  unconditionally that `who` says what would have to stop for a subject to
+  disappear, and `:9–10` (`does not yet`) says `--tests=only` does not yet
+  project, which is stale since step 14. The README is not in conflict with the
+  specification: it is documentation, outside `GOVERNANCE.md`'s authority order
+  (lines 9–16), and `README.md:14` (`is normative`) says the specification is
+  normative, so it can be out of date without contradicting it.
+  `README.md:39–44` (`checked by class first`) already documents the O4
+  behaviour the specification does not yet carry (`8d5506a`), and `:42–44`
+  (`names its class`) has the same standard-library problem E6 had. Its own
+  entry, not this batch.
 - *§4.8's domain of `owners(p)` (line 1207) and its definition of ownerless
   (line 1212).* Moved to O7 in `docs/decisions/PENDING-DECISIONS.md`, which
   records both readings, why E6 and E7 are worded to survive either, and the

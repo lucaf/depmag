@@ -16,6 +16,7 @@ package docs
 
 import (
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path"
@@ -66,10 +67,6 @@ var (
 		")`")
 	fileCite = regexp.MustCompile(`^([A-Za-z0-9_./-]+\.(?:md|go|sh|json|mod|work)):([0-9]+)(?:[\x{2013}\x{2014}-]([0-9]+))?$`)
 	contCite = regexp.MustCompile(`^:([0-9]+)(?:[\x{2013}\x{2014}-]([0-9]+))?$`)
-
-	// A specification citation, matched anywhere on a line. It is what the
-	// fence stripper looks for in the lines it blanks: see stripFences.
-	specCite = regexp.MustCompile("`" + `spec/depmag_spec\.md:[0-9]+`)
 
 	sectionHeading = regexp.MustCompile(`^#{2,6}\s+([0-9]+(?:\.[0-9]+)*)\.?\s`)
 	sectionRef     = regexp.MustCompile(`§([0-9]+(?:\.[0-9]+)*)`)
@@ -331,8 +328,9 @@ func scanLines(rel string, lines []string) ([]citation, []string) {
 // nothing reported.
 //
 // Two backstops, because getting the parse right is not the same as being sure
-// of it. An unterminated fence is reported. And a specification citation found
-// inside a fenced block is reported: the records put none there, so this fires
+// of it. An unterminated fence is reported. And a backticked citation of any
+// file found inside a fenced block is reported: the records put none there,
+// so this fires
 // on exactly the case where a misread fence has swallowed prose that was being
 // checked. That is what makes a partial, silent loss of coverage loud - the
 // `len(cites) == 0` guard only ever caught the total one.
@@ -369,9 +367,9 @@ func stripFences(rel string, lines []string) ([]string, []string) {
 			}
 		}
 		if open > 0 {
-			if specCite.MatchString(l) {
+			if citation1Re.MatchString(l) {
 				problems = append(problems, fmt.Sprintf(
-					"%s:%d: a specification citation sits inside the code fence opened at line %d, "+
+					"%s:%d: a citation sits inside the code fence opened at line %d, "+
 						"so nothing checks it. If that fence is not meant to be open here, every "+
 						"citation under it has silently left the check", rel, i+1, openAt))
 			}
@@ -538,8 +536,8 @@ type tree struct {
 }
 
 // errAbsentCommit is what readAt returns, and resolve passes on, when the
-// commit a citation is pinned to is not in this clone. A shallow CI checkout
-// has none of them. That is reported and not failed: failing it would make the
+// commit a citation is pinned to is not in this clone and the clone is
+// shallow. A shallow CI checkout has none of them. That is reported and not failed: failing it would make the
 // check red wherever history is short, and a check nobody can keep green is
 // switched off. The full-history runs — the author's `make check` and the
 // acceptance gate — are where a pinned citation is asserted.
@@ -552,32 +550,10 @@ func (absentCommit) Error() string { return errAbsentCommit }
 func repoTree(t *testing.T, root string) *tree {
 	t.Helper()
 	tr := &tree{byBase: map[string][]string{}}
-	cache := map[string][]string{}
-	tr.read = func(rel string) ([]string, bool) {
-		if l, ok := cache[rel]; ok {
-			return l, true
-		}
-		b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
-		if err != nil {
-			return nil, false
-		}
-		l := strings.Split(strings.TrimSuffix(string(b), "\n"), "\n")
-		cache[rel] = l
-		return l, true
-	}
-	tr.readAt = func(commit, rel string) ([]string, error) {
-		if exec.Command("git", "-C", root, "cat-file", "-e", commit+"^{commit}").Run() != nil {
-			return nil, absentCommit{}
-		}
-		b, err := exec.Command("git", "-C", root, "show", commit+":"+rel).Output()
-		if err != nil {
-			return nil, fmt.Errorf("%s is not in %s", rel, commit)
-		}
-		return strings.Split(strings.TrimSuffix(string(b), "\n"), "\n"), nil
-	}
+	repoTreeReaders(tr, root)
 	err := filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
 		if err != nil {
-			return err
+			return relErr(root, p, err)
 		}
 		if d.IsDir() {
 			switch d.Name() {
@@ -598,6 +574,56 @@ func repoTree(t *testing.T, root string) *tree {
 		t.Fatalf("walking the repository: %v", err)
 	}
 	return tr
+}
+
+// relErr names a walk failure by its repo-relative path. The error the walk
+// hands over carries the absolute one, and no machine-local path belongs in
+// output (GOVERNANCE.md, Verification).
+func relErr(root, p string, err error) error {
+	rel, rerr := filepath.Rel(root, p)
+	if rerr != nil {
+		rel = "?"
+	}
+	if pe, ok := err.(*fs.PathError); ok {
+		err = pe.Err
+	}
+	return fmt.Errorf("%s: %v", filepath.ToSlash(rel), err)
+}
+
+// repoTreeReaders gives tr the two readers over the checkout at root: the
+// working tree, and git's object store for a pinned commit.
+func repoTreeReaders(tr *tree, root string) {
+	cache := map[string][]string{}
+	tr.read = func(rel string) ([]string, bool) {
+		if l, ok := cache[rel]; ok {
+			return l, true
+		}
+		b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
+		if err != nil {
+			return nil, false
+		}
+		l := strings.Split(strings.TrimSuffix(string(b), "\n"), "\n")
+		cache[rel] = l
+		return l, true
+	}
+	tr.readAt = func(commit, rel string) ([]string, error) {
+		if exec.Command("git", "-C", root, "cat-file", "-e", commit+"^{commit}").Run() != nil {
+			// Absent is excused only where history is known to be cut
+			// short. In a full clone a missing commit is a mistyped or
+			// rebased-away pin, and git failing to run at all is a check
+			// that cannot run: both fail rather than pass unread.
+			shallow, err := exec.Command("git", "-C", root, "rev-parse", "--is-shallow-repository").Output()
+			if err == nil && strings.TrimSpace(string(shallow)) == "true" {
+				return nil, absentCommit{}
+			}
+			return nil, fmt.Errorf("%s is not a commit in this repository", commit)
+		}
+		b, err := exec.Command("git", "-C", root, "show", commit+":"+rel).Output()
+		if err != nil {
+			return nil, fmt.Errorf("%s is not in %s", rel, commit)
+		}
+		return strings.Split(strings.TrimSuffix(string(b), "\n"), "\n"), nil
+	}
 }
 
 // resolve finds the file a citation names. A path is read as written. A bare
@@ -757,17 +783,13 @@ func fileAnchorsFor(c citation, span string) []anchor {
 	return out
 }
 
-// containsSymbol accepts a qualified name by its last element: the record
-// writes `reach.Who`, and the line declares `func (r *Reach) Who(`.
+// containsSymbol is plain containment. An earlier form accepted `reach.Who`
+// by its last element, and measured on review that let `§4.8` pass on any line
+// holding an 8; `README.md` has the same shape as `reach.Who`, so no rule
+// on the span's spelling separates them. A record names the symbol as the
+// line spells it.
 func containsSymbol(span, sym string) bool {
-	n := normalize(sym)
-	if strings.Contains(span, n) {
-		return true
-	}
-	if i := strings.LastIndex(n, "."); i >= 0 && i+1 < len(n) {
-		return strings.Contains(span, n[i+1:])
-	}
-	return false
+	return strings.Contains(span, normalize(sym))
 }
 
 // --- specification sections -------------------------------------------------
@@ -913,7 +935,7 @@ func markdownUnderDocs(t *testing.T, root string) []string {
 	var out []string
 	err := filepath.WalkDir(filepath.Join(root, "docs"), func(path string, d os.DirEntry, err error) error {
 		if err != nil {
-			return err
+			return relErr(root, path, err)
 		}
 		if d.IsDir() || filepath.Ext(path) != ".md" {
 			return nil
@@ -1098,6 +1120,18 @@ func TestScanSurvivesStrayBackticksAndMisreadFences(t *testing.T) {
 	t.Run("a citation inside a fence is reported", func(t *testing.T) {
 		_, problems := scanLines("record.md", []string{
 			"```", "§10.3 at `spec/depmag_spec.md:2372`.", "```",
+		})
+		if len(problems) != 1 || !strings.Contains(problems[0], "sits inside the code fence") {
+			t.Errorf("problems=%v, want the fenced citation reported", problems)
+		}
+	})
+
+	// Code citations are enforced too, so a fence that swallows one is the
+	// same silent loss. Measured on review: before this, only specification
+	// citations were looked for here.
+	t.Run("a code citation inside a fence is reported", func(t *testing.T) {
+		_, problems := scanLines("record.md", []string{
+			"```", "`vendorPresent` (`p.go:2`).", "```",
 		})
 		if len(problems) != 1 || !strings.Contains(problems[0], "sits inside the code fence") {
 			t.Errorf("problems=%v, want the fenced citation reported", problems)
@@ -1419,6 +1453,7 @@ func TestDriftedCodeCitationsFail(t *testing.T) {
 		"}",                              // 6
 		"func (r *Reach) Who() error {",  // 7
 		`	fmt.Println("Not a question")`, // 8
+		"	x := 8 // md",                  // 9
 	}
 	cases := []struct {
 		name string
@@ -1429,9 +1464,12 @@ func TestDriftedCodeCitationsFail(t *testing.T) {
 		{"symbol no longer on the cited line", citation{from: 5, to: 5, before: "`vendorPresent` ("}, "is tied to"},
 		{"code span after it no longer on the line", citation{from: 5, to: 5, after: " (`vendorPresent()`)"}, "is tied to"},
 		{"quote no longer on the line", citation{from: 5, to: 5, before: `"Not a question" (`}, "is tied to"},
-		{"ran off the end", citation{from: 99, to: 99, before: "`vendorPresent` ("}, "has 8 lines"},
+		{"ran off the end", citation{from: 99, to: 99, before: "`vendorPresent` ("}, "has 9 lines"},
 		{"a line and nothing checkable", citation{from: 4, to: 4}, "unanchored"},
 		{"a citation or a commit in the span is not an anchor", citation{from: 4, to: 4, before: "`a3ef2d5` ("}, "unanchored"},
+		{"a section number is not a qualified name", citation{from: 9, to: 9, before: "`§4.8` ("}, "is tied to"},
+		{"a file name is not a qualified name", citation{from: 9, to: 9, before: "`README.md` ("}, "is tied to"},
+		{"a qualified name is not read by its last element", citation{from: 7, to: 7, before: "`reach.Who` ("}, "is tied to"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1447,8 +1485,6 @@ func TestDriftedCodeCitationsFail(t *testing.T) {
 		{from: 4, to: 4, before: "(`vendorPresent`, "},
 		{from: 3, to: 4, after: " (`func vendorPresent() bool`)"},
 		{from: 8, to: 8, before: `"Not a question" (`},
-		// A qualified name is accepted by its last element.
-		{from: 7, to: 7, before: "`reach.Who` ("},
 	} {
 		c.target = "p.go"
 		if problems := verifyFile(c, src); len(problems) != 0 {
@@ -1550,10 +1586,38 @@ func TestReadAtReadsTheRepository(t *testing.T) {
 	if err != nil || len(l) == 0 || !strings.HasPrefix(l[0], "module ") {
 		t.Errorf("readAt(HEAD, go.mod) = %.1q, %v", l, err)
 	}
-	if _, err := tr.readAt("0000000000000000000000000000000000000000", "go.mod"); err == nil {
+	// A path the commit does not have is a false pin, never an absent one.
+	if _, err := tr.readAt(strings.TrimSpace(string(head)), "no/such/file.go"); err == nil {
+		t.Error("readAt accepted a path that is not in the commit")
+	} else if _, absent := err.(absentCommit); absent {
+		t.Errorf("readAt of a missing path said absentCommit; it must fail")
+	}
+	// A missing commit is excused only in a shallow clone. Measured on
+	// review: before this, any failure of the lookup was excused, so a
+	// mistyped pin on a false line passed a full-history `make check`.
+	out, _ := exec.Command("git", "-C", root, "rev-parse", "--is-shallow-repository").Output()
+	shallow := strings.TrimSpace(string(out)) == "true"
+	_, err = tr.readAt("0000000000000000000000000000000000000000", "go.mod")
+	_, absent := err.(absentCommit)
+	switch {
+	case err == nil:
 		t.Error("readAt accepted a commit that does not exist")
+	case absent != shallow:
+		t.Errorf("readAt of a missing commit said %v in a clone with shallow=%v", err, shallow)
+	}
+
+	// And the shallow side, on a depth-1 clone of this repository: a commit
+	// the clone lacks is excused there, which is what keeps CI green.
+	dir := t.TempDir()
+	if exec.Command("git", "clone", "-q", "--depth", "1", "file://"+root, dir).Run() != nil {
+		t.Skip("cannot make a shallow clone here")
+	}
+	thin := &tree{}
+	repoTreeReaders(thin, dir)
+	if _, err := thin.readAt("0000000000000000000000000000000000000000", "go.mod"); err == nil {
+		t.Error("shallow readAt accepted a commit that does not exist")
 	} else if _, absent := err.(absentCommit); !absent {
-		t.Errorf("readAt of a missing commit said %v, want absentCommit", err)
+		t.Errorf("shallow readAt of a missing commit said %v, want absentCommit", err)
 	}
 }
 
