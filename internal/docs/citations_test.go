@@ -141,13 +141,10 @@ func TestSpecificationCitationsAreTrue(t *testing.T) {
 			if len(got.files) == 0 {
 				t.Errorf("%s: no file citations found; the scanner has stopped seeing them", rel)
 			}
-			for _, p := range append(got.problems["spec"], got.problems["scan"]...) {
+			for _, p := range got.all() {
 				t.Errorf("%s", p)
 			}
 			t.Logf("%s: %s", rel, summary(got))
-			for _, p := range append(got.problems["code"], got.problems["record"]...) {
-				t.Logf("    report only until repaired: %s", p)
-			}
 			for _, u := range got.unchecked {
 				t.Logf("    %s", u)
 			}

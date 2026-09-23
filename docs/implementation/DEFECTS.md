@@ -12,6 +12,10 @@ fixed, move it to **Fixed** with the commit that fixed it and the test that
 pins it; a defect list that outlives its fixes misleads the next session
 exactly as a stale pending-decisions list does.
 
+An entry states no count of anything in this file unless it names the commit
+the count was taken at: the next edit to the file makes an unpinned one
+false, and nothing re-measures it.
+
 ---
 
 ## Open
@@ -135,22 +139,24 @@ directory; a pattern that is not a filesystem path passes through unchanged.
   unavailable, because §8.4 makes `target` part of result identity.
 
 **Known collisions, if relative patterns are re-based.** `Result.Target` is not
-only echoed: `internal/report/command.go:59` splices it into runnable command
-lines the tool prints, and `cmd/depmag/printed_test.go:153`
-`TestEveryPrintedCommandRunsAsPromised` runs each printed command after
-`t.Chdir` and requires exit 0, with `:471` keeping that fixture list from being
-pruned. Measured at `221c48d`: of the `printedTargets` fixtures, 15 sit below a
-`go.work` and 12 of those print a command. `README.md:159` names one such
-command in prose no test covers. Normalization must run after resolution, since
-patterns are resolved with the working directory as `Dir`. None of these
-collisions arises if the fix is scoped to absolute patterns alone.
+only echoed: `internal/report/command.go:59` (`r.Target...`) splices it into
+runnable command lines the tool prints, and
+`TestEveryPrintedCommandRunsAsPromised` (`cmd/depmag/printed_test.go:153`) runs
+each printed command after `t.Chdir` and requires exit 0, with
+`TestPrintedCommandsCoverEveryFixture` (`:471`) keeping that fixture list from
+being pruned. Measured at `221c48d`: of the `printedTargets` fixtures, 15 sit
+below a `go.work` and 12 of those print a command. `README.md:159` (`depmag
+surface ./cmd/app`) names one such command in prose no test covers.
+Normalization must run after resolution, since patterns are resolved with the
+working directory as `Dir`. None of these collisions arises if the fix is scoped
+to absolute patterns alone.
 
 ### D2 — The tool cannot run from a pure workspace root
 
 `(*gotool.Runner).Directives` invokes `go mod edit -json` unconditionally
-(`internal/gotool/gotool.go:202`). That subcommand requires a `go.mod`, which
-a pure workspace root — a directory holding `go.work` and no `go.mod` — does
-not have.
+(`r.run("mod", "edit", "-json")`, `internal/gotool/gotool.go:202`). That
+subcommand requires a `go.mod`, which a pure workspace root — a directory
+holding `go.work` and no `go.mod` — does not have.
 
 Measured: from such a root, the tool fails with `go mod edit -json: go.mod
 file not found`. From a member directory it runs normally.
@@ -832,8 +838,8 @@ here, and a defect record carries the question rather than answering it.
 
 ### D14 — The overlap caveat on per-rule exclusions is gated on a row count §4.6 does not state
 
-`internal/report/report.go:108` prints §4.6's overlap caveat only when more
-than one rule excluded something:
+`internal/report/report.go:108` (`len(c.ExcludedByRule) > 1`) prints §4.6's
+overlap caveat only when more than one rule excluded something:
 
 ```go
 if len(c.ExcludedByRule) > 1 {
@@ -842,7 +848,8 @@ if len(c.ExcludedByRule) > 1 {
 ```
 
 (Line number verified at `af4f92b` plus this candidate's step-10 refactor,
-which moved the gate from `report.go:126` into the extracted `assertions`
+which moved the gate from `report.go:126` (`len(c.ExcludedByRule) > 1`) at
+`af4f92b` into the extracted `assertions`
 function without changing it. Named by function as well as by line, since the
 line number is the part that rots.)
 
@@ -886,7 +893,7 @@ that step would be silent scope creep, and the repair has a real choice in it
 
 ### D15 — `Summary` labels `Counts.Packages` "packages reachable", and that set is a proper superset of `Reachable(T, G)`
 
-`internal/report/report.go:29` prints:
+`internal/report/report.go:29` (`packages reachable`) prints:
 
 ```go
 fmt.Fprintf(w, "  %6d packages reachable\n", c.Packages)
@@ -895,11 +902,10 @@ fmt.Fprintf(w, "  %6d packages reachable\n", c.Packages)
 `c` is `Result.Counts`, and `internal/collect/collect.go` increments
 `Counts.Packages` once per entry appended to `Result.Packages` — the adjacent
 pair `res.Packages = append(res.Packages, *p)` / `res.Counts.Packages++`, lines
-618–619 at `c98835d` — so
-`Counts.Packages == len(Result.Packages)`: every package the collection
-carries. `internal/model/model.go:636-637` — text this candidate wrote, and
-re-measured there against `testdata/matchednotreachable` — says so in as many
-words:
+618–619 at `c98835d` — so `Counts.Packages == len(Result.Packages)`: every
+package the collection carries. `internal/model/model.go:637-638` (`PROPER
+superset of Reachable(T, G)`) — text this candidate wrote, and re-measured there
+against `testdata/matchednotreachable` — says so in as many words:
 
 > `Result.Packages` is every package the collection carries, and that is a
 > PROPER superset of `Reachable(T, G)`.
@@ -953,16 +959,16 @@ no test variant, nothing in this entry's argument changes.
 
 ### D16 — `vendorPresent` selects vendor mode under `GOWORK=off` for a vendor tree the Go command does not use
 
-`vendorPresent` (`internal/collect/collect.go:716`) decides whether the
-analysis runs in vendor mode. With a workspace active it requires the
-`## workspace` marker that `go work vendor` writes as the first line of
-`vendor/modules.txt` (`:718–719`). Otherwise — `GOWORK=off`, or no workspace
-found — it reports vendor mode whenever that file exists (`:721–722`).
-`resolveMode` (`internal/buildctx/buildctx.go:223`) then selects `-mod=vendor`
-when `GOFLAGS` carries no `-mod` (`:224–226`).
+`vendorPresent` (`internal/collect/collect.go:792`) decides whether the analysis
+runs in vendor mode. With a workspace active it requires the `## workspace`
+marker that `go work vendor` writes as the first line of `vendor/modules.txt`
+(`hasWorkspaceMarker`, `:794–795`). Otherwise — `GOWORK=off`, or no workspace
+found — it reports vendor mode whenever that file exists (`os.Stat(modules)`,
+`:797–798`). `resolveMode` (`internal/buildctx/buildctx.go:260`) then selects
+`-mod=vendor` when `GOFLAGS` carries no `-mod` (`envMod == ""`, `:261–263`).
 
-The comment above the function (`collect.go:712–714`) says the condition
-"mirrors the Go command rather than guessing at it". For a tree written by
+The comment above the function says the condition "mirrors the Go command
+rather than guessing at it" (`collect.go:788`). For a tree written by
 `go work vendor` and analysed with `GOWORK=off`, it does not.
 
 **What was measured, and by whom.** A scratch workspace of Kubernetes' shape
@@ -992,8 +998,8 @@ is not re-measured here.
 
 Established by reading, not by running: that `depmag` itself passes
 `-mod=vendor` in this case. `depmag` was not run against the scratch tree. The
-path is `collect.go:215` (`VendorPresent: vendorPresent(root, env.GOWORK)`),
-then `buildctx.go:156`, then `:224–226`.
+path is `collect.go:224` (`VendorPresent: vendorPresent(root, env.GOWORK)`),
+then `buildctx.go:156` (`resolveMode`), then `:261–263` (`envMod == ""`).
 
 **Severity, for the measured shape only.** In the one shape measured — a
 root `go.mod` that replaces a module `go.work` also `use`s — no wrong figure
@@ -1026,11 +1032,11 @@ separate change.
 
 ### D17 — The CLI accepts one target pattern; §2.1, §4.3.1 and ADR-0003 define multi-pattern targets
 
-The command table fixes each command's positional arguments
-(`cmd/depmag/main.go:43–49`). `surface` takes `TARGET`; `impact` and `who`
-take `TARGET` and one subject. The arity check refuses any other count
-(`:125–130`). A target made of more than one pattern therefore cannot be
-given to any command.
+The command table fixes each command's positional arguments (`commands`,
+`cmd/depmag/main.go:43–49`). `surface` takes `TARGET`; `impact` and `who` take
+`TARGET` and one subject. The arity check refuses any other count (`fs.NArg() !=
+len(spec.args)`, `:125–130`). A target made of more than one pattern therefore
+cannot be given to any command.
 
 The specification and an Accepted ADR define such targets:
 
@@ -1044,12 +1050,15 @@ The specification and an Accepted ADR define such targets:
   different modules; union, deduplicated, ordered"*
   (`docs/decisions/ADR-0003-matched-packages.md:1052–1053`).
 
-The collection layer accepts several patterns. `collect.Options.Patterns`
-is a slice, and tests pass `./...` with `../sib/...`
-(`internal/collect/firstparty_test.go:433`, `workoutside_test.go:29`).
-Only the CLI refuses. The comment at `main.go:152–154` reads §6.1's
-grammar, `depmag surface TARGET`, as a single pattern. That reading is what
-this entry disputes, and the fix has to settle it.
+The collection layer accepts several patterns. `collect.Options.Patterns` is a
+slice, and tests pass `./...` with `../sib/...`:
+`TestFirstPartyClosureSeedsFromBothMatchedModules`
+(`internal/collect/firstparty_test.go:432–434`) and
+`TestExplicitMemberPatternsExcludeTheOutsideMember`
+(`workoutside_test.go:27–29`). Only the CLI refuses. The comment at
+`main.go:152–154` (`One TARGET pattern, not one package`) reads §6.1's grammar,
+`depmag surface TARGET`, as a single pattern. That reading is what this entry
+disputes, and the fix has to settle it.
 
 **Measured.** Run from the prometheus clone at the pilot's pinned commit,
 under the pilot's registered context, with the binary built from `d57c2bb`:
@@ -1078,16 +1087,18 @@ means deciding how the patterns and the subject are told apart. That is a
 §6.1 grammar decision, and it is not decided here.
 
 **The tests that hold the single-pattern reading.**
-`cmd/depmag/main_test.go:40`, *"surface with two targets fails"*, expects
+`cmd/depmag/main_test.go:42`, *"surface with two targets fails"*, expects
 exit 2 for `surface ./cmd/alpha ./cmd/beta`. It pins this defect. A fix
 reverses that expectation, and this entry is the record that justifies
-reversing it. The comment at `:262–264` states the same reading for `who`:
-*"§6.1's grammar gives `who` a single TARGET argument"*. `:229–237` refuses
-`who ./cmd/alpha`, which any grammar refuses. But `:235` also expects the
-message to contain *"takes exactly 2 argument"*, which is `who`'s exact
-arity under the single-pattern grammar (`main.go:49`, `:125–127`). A
-multi-pattern grammar for `who` makes that wording false, so the fix
-changes `:235` too.
+reversing it. The comment at `:266–267`, *"§6.1's grammar gives `who` a
+single TARGET"*, states the same reading for `who`. The case `wrong arity`
+(`:215`) refuses `who ./cmd/app`, which any grammar refuses, and also expects
+the message to contain *"takes exactly 2 argument"*, which is `who`'s exact
+arity under the single-pattern grammar: the table gives `who` two arguments
+(`MODULE_OR_PACKAGE`, `main.go:49`) and the arity check refuses any other
+count (`fs.NArg() != len(spec.args)`, `:125–127`). A multi-pattern grammar
+for `who` makes that wording false, so the fix changes that case
+(`wrong arity`, `main_test.go:215`) too.
 
 **Filed, not fixed.** A product defect, found by the pilot. The grammar
 decision, a regression test that fails on it, and the fix belong to a
@@ -1108,11 +1119,12 @@ class", and that for such a subject `who` "answers it and exits 0"
 subject would be worth little; a redirect to one that answers it is an answer
 `impact` withholds.
 
-`impact`'s refusal, `notADirectRoot` (`internal/report/impact.go:361–438`),
+`impact`'s refusal, `notADirectRoot` (`internal/report/impact.go:384–465`),
 redirects to `who` only when the subject is in the reported external modules
-or packages (`reachableMod` and `reachablePkg`, built at `:368–375` from
+or packages (`reachableMod` and `reachablePkg`, `:391–398`, built from
 `AnalysedExternalModules` and `AnalysedExternalPackages`). Any other subject
-reaches the `default` branch (`:416–436`). Its message (`:418–426`) says the
+reaches the branch `default` (`:439–464`). Its message
+(`is not a direct root of`, `:445–452`) says the
 subject "is not among the external packages or modules that target reaches"
 and offers no command. A reachable first-party or `local` module is such a
 subject.
@@ -1164,10 +1176,10 @@ No test demonstrates the defect. `TestImpactDoesNotCallALocalOrFirstPartySubject
 and checks what the message says it established, not whether it redirects.
 
 **Origin.** The third-party limit is older than the message. At `ac0a593`
-(2026-09-09), which built the CLI, `notADirectRoot` built its reachable
-packages from the attribution's owned and ownerless packages, which are
-external, and redirected for a module or a package among them
-(`internal/report/impact.go:303–311` there). `git log -S` dates the
+(2026-09-09), which built the CLI, `notADirectRoot` built its reachable packages
+from the attribution's owned and ownerless packages, which are external, and
+redirected for a module or a package among them (`reachablePkg`,
+`internal/report/impact.go:303–311` at `ac0a593`). `git log -S` dates the
 current message to `28b14e5` (2026-09-09), whose commit message records the
 limit as a choice: "It is not widened: Reachable(T, G) is not stored on
 collect.Result, so asserting reachability would be an analysis-side change
@@ -1177,15 +1189,15 @@ collect.Result, so asserting reachability would be an analysis-side change
 
 That reason no longer holds, and the fix looks message-side. Since `c6c04ff`,
 `reach.Who` resolves a subject against reachability over every class
-(`reach.Who`'s `reachableFrom(in.Seeds, in.Edges, nil)`, at
-`internal/reach/who.go:142` there), and since `65aa057` (2026-09-11) `impact`
-asks it: `whoHint` calls `r.Who(subject, "")`
-(`internal/report/impact.go:447`). Measured at `a3ef2d5`, `who` resolves every
-subject above as reachable. The
-default branch could ask `r.Who` whether a non-external module is reachable
-before it falls back. The comment at `impact.go:356–360` still gives the
-analysis-side reason and is out of date with it. A fix has not been built, so
-"message-side" is an inference from those two facts, not a measurement.
+(`reach.Who`'s `reachableFrom(in.Seeds, in.Edges, nil)`,
+`internal/reach/who.go:142` at `c6c04ff`), and since `65aa057` (2026-09-11)
+`impact` asks it: `whoHint` calls `r.Who(subject, "")`
+(`internal/report/impact.go:474`). Measured at `a3ef2d5`, `who` resolves every
+subject above as reachable. The default branch could ask `r.Who` whether a
+non-external module is reachable before it falls back. The comment at
+`impact.go:379–383` (`an analysis-side widening`) still gives the analysis-side
+reason and is out of date with it. A fix has not been built, so "message-side"
+is an inference from those two facts, not a measurement.
 
 **Filed, not fixed.** Found on review of `d6dd741`. It does not block D6, O4
 or §13.1 steps 15–17. A test that fails on it and the fix belong to a
@@ -1194,8 +1206,8 @@ separate change.
 ### D19 — the non-external `who` answer calls a `local` subject "not third-party code"
 
 `who`'s answer for a reachable non-external subject heads a block "Reachable,
-and not third-party code" (`internal/report/who.go:252`) and states "This
-subject is not third-party code, so that question is not about it" (`:259`).
+and not third-party code" (`internal/report/who.go:255`) and states "This
+subject is not third-party code, so that question is not about it" (`:262–263`).
 
 §6.4 specifies what that answer says, and the phrase the screen prints is not
 it. As applied, the answer "states that the subject is reachable, says what it
@@ -1238,13 +1250,15 @@ the same sentence.
 
 **A second site, on another screen.** The ambiguous-name screen prints "The
 %s reading is %s, not third-party code, so the question `who` answers is not
-about it" (`internal/report/who.go:192–193`), which makes the same claim of a
+about it" (`not third-party code, so the question`,
+`internal/report/who.go:195–197`), which makes the same claim of a
 `local` reading. Measured with a binary built from `e9d1906`, run in
 `internal/collect/testdata/mixedexternal/app` — from the fixture root
 `./cmd/app` matches no package and the exit-2 message is a different one —
 `who ./cmd/app corp.example/e/tools` prints "The module reading is `local`,
 not third-party code, …" and exits 2. It is pinned
-verbatim at `cmd/depmag/printed_test.go:266`, and rewording it fails
+verbatim at `cmd/depmag/printed_test.go:269` (`The module reading is`), and
+rewording it fails
 `TestWhoMixedClassNamesThroughRun` and nothing else, measured the same way.
 Both sites are in scope here: one defect, two places that say it.
 
@@ -1252,28 +1266,32 @@ Both sites are in scope here: one defect, two places that say it.
 running `go test -count=1 ./...`. The sentence and the heading are pinned
 separately, and this candidate added the heading's pins:
 
-- The **sentence** (`internal/report/who.go:259`) is asserted at four sites —
-  `cmd/depmag/main_test.go:575` and `:645`,
-  `cmd/depmag/printed_test.go:373` and `internal/report/who_test.go:163` —
+- The **sentence** (`This subject is not third-party code`,
+  `internal/report/who.go:262`) is asserted at four sites —
+  `This subject is not third-party code` (`cmd/depmag/main_test.go:575` and
+  `:645`, `cmd/depmag/printed_test.go:376` and
+  `internal/report/who_test.go:163`) —
   and rewording it fails five test functions, since the last site is in the
   shared helper `checkNotThirdParty`, which two functions call.
-- The **heading** (`internal/report/who.go:252`) is asserted at two sites, the
+- The **heading** (`Reachable, and not third-party code`,
+  `internal/report/who.go:255`) is asserted at two sites, the
   heading-membership lists added at `32ccf8e`:
-  `cmd/depmag/main_test.go:759–760` and
-  `internal/report/who_test.go:198–199`. Rewording it fails three test
+  `Reachable, and not third-party code` (`cmd/depmag/main_test.go:759–760` and
+  `internal/report/who_test.go:198–199`). Rewording it fails three test
   functions, all of them already in the five. `git grep "Reachable, and not
   third-party code" b997118 -- '*_test.go'` has no matches, so before this
   batch the heading half of this defect was unpinned; this round raised the
   repair's cost.
-- The second site adds one more, `cmd/depmag/printed_test.go:266`, and one
+- The second site adds one more, `cmd/depmag/printed_test.go:269`
+  (`The module reading is`), and one
   more function, `TestWhoMixedClassNamesThroughRun`, which is not among the
   five. **Seven sites in six test functions** for the defect as a whole.
-- The repair is not string-for-string either: `checkNotThirdParty` asserts
-  the same sentence for `local`, first-party and standard-library subjects
-  (`internal/report/who_test.go:160–166`), as does the table at
-  `cmd/depmag/main_test.go:572–576`, so a repair that says something
-  different for a `local` subject needs a per-subject expected string and a
-  helper-signature change.
+- The repair is not string-for-string either: `checkNotThirdParty` asserts the
+  same sentence for `local`, first-party and standard-library subjects (`This
+  subject is not third-party code`, `internal/report/who_test.go:160–166`), as
+  does the table at `cmd/depmag/main_test.go:572–576` (`This subject is not
+  third-party code`), so a repair that says something different for a `local`
+  subject needs a per-subject expected string and a helper-signature change.
 
 **Origin.** Not inherited: `git log -L` puts both lines at `8d5506a`, this
 candidate's own commit, where the exit-0 answer was built. The ruling that
@@ -1300,76 +1318,87 @@ reviews confirmed them, and are what a later repair has to move.
 
 ### D21 — The citation check is enforced on two files; the rest of `docs/` carries a backlog
 
-`TestSpecificationCitationsAreTrue` (`internal/docs/citations_test.go`)
-validates every backticked `spec/depmag_spec.md:N` citation under `docs/`: the
-cited lines must exist, must not be blank or a bare code fence, and must carry
-what the citation claims — a quoted phrase that is in them, a `§` containing
-them, or the §16 principle number they name. A bare `:N` continuation resolves
-to the nearest preceding file citation in its paragraph and is validated only
-when that file is the specification, so D6's continuations onto
-`internal/collect/who_test.go` are not read as specification lines. Bare line
-numbers in prose are not citations and are untouched, which is what D6's own
-numbering rule requires of them.
+`TestSpecificationCitationsAreTrue` (`internal/docs/citations_test.go`) reads
+every backticked `path:N`, `path:N–M` and bare `:N` under `docs/`. A bare
+`:N` continues the nearest file citation before it in its paragraph, and one
+with none is reported. Bare line numbers in prose are not citations and are
+untouched, which is what D6's own numbering rule requires of them.
+
+- **A specification citation** must name lines that exist and are not blank
+  or a bare code fence, and must carry what the record claims about them: a
+  quoted phrase that is in them, a `§` containing them, or the §16 principle
+  number they name. A false quote is reported even when the section anchor
+  holds.
+- **Any other cited file** — Go code, scripts, ADRs, the records themselves
+  — is resolved in the repository. A bare basename resolves to the file its
+  paragraph already cited by path, then to the one file of that name outside
+  `testdata/` and `vendor/`; an ambiguous or absent one is reported. The
+  cited lines must exist and not be blank, a lone brace or a bare fence, and
+  the citation must carry a quoted phrase or a code span found in them: the
+  span immediately before it, which also covers an unbroken run of citations
+  after it, or the one opening a parenthesis immediately after it. A citation
+  with neither fails, as an unanchored specification citation does. In a Go
+  file the span is nearly always the symbol. Comment markers and string
+  concatenation are folded before comparing.
+- **A citation followed by "at `<commit>`"** is a claim about that commit and
+  is read there with `git show`; a `:N` continuing it shares the commit. A
+  clone without that commit, such as a shallow CI checkout, logs it as not
+  checked instead of failing, so a pinned citation is asserted by the
+  full-history runs: the author's `make check` and the acceptance gate.
 
 The check is enforced on `docs/implementation/DEFECTS.md` and
 `docs/decisions/PENDING-DECISIONS.md`, and both are green. Every other file
-under `docs/` is scanned and reported.
+under `docs/` is scanned and reported per file and per class.
 
-**What the check resolves to.** A quoted phrase is asserted to be in the cited
-lines, and a false one is reported even when the citation's section still
-contains it. A section anchor is the weaker claim — the cited line is
-somewhere inside the named § — and for most citations it is the only anchor
-there is: measured at this tip, of 75 citations in this file 23 carry a quote
-and 1 a principle number, leaving 51 section-only, over 79 sections averaging
-37 lines. Green therefore means every citation carries an anchor and no
-anchor is false, not that every citation is exact to the line. On the drift
-this check exists for that is enough. **Measured**: the shipped check run
-against `docs/` and `spec/` at `e8659a0`, the revision whose citations a
-reviewer found stale by reading, reports 40 problems — 34 over the 62
-citations it resolves in `DEFECTS.md` and 6 over the 9 in
-`PENDING-DECISIONS.md` — against 0 for each file at this tip. Those 40 are
-every kind the check reports, not only drift, so they are not the same set as
-the 36 the reviewer counted.
+**The backlog, one item.** Measured with
+`go test -v -run TestSpecificationCitationsAreTrue ./internal/docs/` in the
+change that enforced the two records for code: 257 problems in six files —
+`MILESTONE-0007.md` 5 (code), `MILESTONE-0009.md` 5 (3 spec, 2 code),
+`MILESTONE-0010.md` 4 (code), `MILESTONE-0011.md` 52 (11 spec, 23 code,
+1 record, 17 continuations with no file before them),
+`PILOT-OBSERVATIONS.md` 11 (2 spec, 3 code, 6 record) and
+`PILOT-REGISTRATION.md` 180 (7 spec, 105 code, 59 record, 9 continuations).
+`MILESTONE-0009.md`, `MILESTONE-0011.md` and the two pilot records were
+already failing on specification citations before code was read. `make check`
+does not print any of this, because the report is a `t.Logf` on a passing
+test.
 
-**Measured** with `go test -v ./internal/docs/`: three further files under
-`docs/` carry 12 specification citations between them and produce 21 failures
-— 3 in `MILESTONE-0009.md`, 2 in `PILOT-OBSERVATIONS.md`, 16 in
-`PILOT-REGISTRATION.md`. By kind: 9 bare `:N` continuations that name no file
-in their paragraph, 6 citations whose quoted phrase is not in the cited lines,
-3 whose prose names a section that does not contain them, 2 that landed on a
-bare code fence, and 1 with no anchor at all. The 9 continuations are the
-largest kind and are not drifted citations: they are a different repair.
-`make check` does not print any of this, because the report is a `t.Logf` on a
-passing test; `go test -v ./internal/docs/` is what shows it.
-
-**Filed, not fixed.** Widening enforcement is a repair pass over those three
+**Filed, not fixed.** Widening enforcement is a repair pass over those six
 files, not a change to the check.
 
-**Not repaired, from the two reviews of `700c034` and `7aa1db9`.** The check
-reads only `spec/depmag_spec.md` targets: the `internal/...` and ADR citations
-in these records, which are the larger part of the citation surface, stay
-unasserted. The quote anchor is positional — it reads the phrase immediately
-before or after the citation — so a quotation set a few words away, or written
-with backticks or single quotes, is not recognised and the citation falls back
-to its section anchor. A citation inside a four-space indented code block is
-scanned rather than skipped, which is noise, not a gap. Three token spellings
-are matched by nothing and reported by nothing: two citations inside one
-backticked span, a token split across a line break, and a range written with
-an em dash before this round widened it. `filepath.Ext` is case-sensitive, so
-an uppercase `.MD` rename drops a file from the walk — caught for the two
-enforced records by the presence assertion, not for the report-only ones. A
-bare `:N` that follows a non-specification citation is skipped without a word
-even when it names a specification line; that is the D6 rule working, and
-`scan`'s comment now says so.
-
-**What a drifting line number actually survives.** Measured by a reviewer at
-`7aa1db9`: inserting one line anywhere in the specification and leaving the
-records alone stales at least one citation at 2,938 of 2,953 insertion points,
-and the check catches every one. Per citation the picture is weaker — shifting
-an individual citation by ±1 to ±20 leaves 36 to 48 of the 75 in `DEFECTS.md`
-reporting nothing, because a section-only anchor is satisfied anywhere inside
-its section. Quoting the phrase a citation stands for is what closes that, one
+**What green means.** Every citation carries an anchor and no anchor is
+false, not that every citation is exact to the line: a section anchor holds
+anywhere inside its section, and a code span anywhere inside a cited range.
+Measured by a reviewer at `7aa1db9`, before code was read: inserting one line
+anywhere in the specification stales at least one citation at 2,938 of 2,953
+insertion points, and the check catches every one; shifting an individual
+citation by ±1 to ±20 left 36 to 48 of the 75 then in this file reporting
+nothing, because a section-only anchor is satisfied anywhere inside its
+section. Quoting the phrase a citation stands for is what closes that, one
 citation at a time.
+
+**Not repaired, from the reviews of `700c034` and `7aa1db9`.** The quote
+anchor is positional — it reads the phrase immediately before or after the
+citation — so a quotation set a few words away, or in single quotes, is not
+recognised. A citation inside a four-space indented code block is scanned
+rather than skipped, which is noise, not a gap. Two token spellings are
+matched by nothing and reported by nothing: two citations inside one
+backticked span, and a token split across a line break. `filepath.Ext` is
+case-sensitive, so an uppercase `.MD` rename drops a file from the walk —
+caught for the two enforced records by the presence assertion, not for the
+report-only ones.
+
+**Two gaps, named and not closed.**
+
+- *A cross-reference by name inside a record.* D24 points at D25's *The
+  predicate, measured at four sites* by its heading, and nothing checks that
+  the heading still exists. A line citation into a record is checked; a
+  reference to a heading by name is not.
+- *Prompts.* A citation in a prompt or a review request is not a file in the
+  repository, and no check can read it. The mitigation is to quote the cited
+  line beside the number. The owner reports that two stale citations were
+  caught that way in the session that asked for this extension; that is
+  relayed, not measured here.
 
 ### D23 — §7.2 does not name `AFF`, and `AFF` overlaps across roots
 
@@ -1406,8 +1435,8 @@ and the exclusion stands on the cells not being standalone counts
 
 ### D24 — A replaced directory inside the analysis root is recorded as outside it when its relative path begins with `..`
 
-`internal/collect/collect.go:736` decides the boundary with
-`!strings.HasPrefix(rel, "..")` over `filepath.Rel(root, m.Replace.Dir)`. That
+The boundary is decided with `!strings.HasPrefix(rel, "..")` over
+`filepath.Rel(root, m.Replace.Dir)` (`internal/collect/collect.go:736`). That
 test rejects any relative path whose first component merely *begins* with
 `..`, not only one that leaves the root. A directory named `..cache` inside the
 analysis root is then recorded as outside it: `Replacement.RelDir` stays empty
@@ -1472,7 +1501,8 @@ specification.
 The other reading is not written for `replace` targets at all. §2.2 defines
 the analysis root as "a local base for rendering paths", whose "absolute value
 is never recorded" (`spec/depmag_spec.md:157-161`), and `internal/collect`
-renders replacement paths against it (`internal/collect/collect.go:735-743`).
+renders replacement paths against it
+(`m.Replace.Dir`, `internal/collect/collect.go:735-743`).
 §4.6 states that pattern for the configuration's own path, which is
 "relative to the analysis root, only when the file is inside it"
 (`spec/depmag_spec.md:1080`).
@@ -1482,14 +1512,15 @@ renders replacement paths against it (`internal/collect/collect.go:735-743`).
 §4.2 at `spec/depmag_spec.md:613`; §4.3 at `:622`, `:623` and `:643`; §4.5 at
 `:794`; §9.4 at `:2426`; and §11 at `:2633` and `:2635`.
 
-Two corrections to this entry's earlier survey, which said "five further
-places" and named line 1747. That line is **not** a site: in §8 it reads "the
+Two corrections to this entry's earlier survey, which said "five further places"
+and named line 1747. That line is **not** a site: in §8 it reads "the
 inside/outside distinction is a display concern (§9.4) and"
 (`spec/depmag_spec.md:1747`), deferring by reference, so it needs no edit. And
 §4.5's scaffolding heuristic, which may "propose" a classification and never
-apply one (`spec/depmag_spec.md:794`), **is** one and was missed. Beyond the specification the wording also sits at
-`docs/decisions/ADR-0001-ownership-configuration-discovery.md:367` and at
-`internal/collect/replace_test.go:49`, `:57`.
+apply one (`spec/depmag_spec.md:794`), **is** one and was missed. Beyond the
+specification the wording also sits in an ADR and a test (`the repository`,
+`docs/decisions/ADR-0001-ownership-configuration-discovery.md:367`,
+`internal/collect/replace_test.go:49` and `:57`).
 
 ## The two directions, measured
 
@@ -1606,9 +1637,9 @@ internal/ownership/config.go:313    the configuration's diagnostic locator
 internal/buildctx/buildctx.go:294   a GOFLAGS-named file's recorded path
 ```
 
-All four reject any relative path whose first component merely begins with
-`..`. `internal/ownership/config.go:278` in the same file already has the
-correct form. D24's stated repair applies unchanged to all four; this entry
+All four reject any relative path whose first component merely begins with `..`.
+`internal/ownership/config.go:278` (`rel != ".."`) in the same file already has
+the correct form. D24's stated repair applies unchanged to all four; this entry
 records the scope, and D24's finding is untouched.
 
 ## What remains
@@ -1627,12 +1658,13 @@ Two defects on one path, found while verifying D25.
 
 **The resolution mismatch.** The Go command resolves an `-overlay` named in
 `GOFLAGS` against the working directory; `internal/buildctx/buildctx.go:284-290`
-joins it to the analysis root. In a workspace member directory the two differ,
-so DepMag fails on an overlay the toolchain accepts.
+(`filepath.Join(root, p)`) joins it to the analysis root. In a workspace member
+directory the two differ, so DepMag fails on an overlay the toolchain accepts.
 
 **The leak.** The resulting diagnostic carries the absolute path unreplaced.
-`internal/gotool/gotool.go:85-93` `sanitize` substitutes only the runner's
-directory and `$HOME`, and `buildctx.go:290` does not route through it at all.
+`sanitize` (`internal/gotool/gotool.go:85-93`) substitutes only the runner's
+directory and `$HOME`, and `buildctx.go:290` (`named in GOFLAGS`) does not
+route through it at all.
 
 Measured at `221c48d` on go1.27.1 darwin/arm64 with a binary built from that
 commit, from a workspace member directory holding `ov.json`, the analysis root
@@ -1660,8 +1692,8 @@ completion criterion that no machine-local path enters output. Recorded this
 way because the distinction decides the repair: a fix aimed at §9.4's
 collection boundary would not touch this path.
 
-**The guard cannot catch it.** `cmd/depmag/main_test.go:80`
-`TestDiagnosticsCarryNoMachineLocalPath` needles the fixture directory, its
+**The guard cannot catch it.** `TestDiagnosticsCarryNoMachineLocalPath`
+(`cmd/depmag/main_test.go:80`) needles the fixture directory, its
 resolved form and `$HOME`. A path that is none of those is invisible to it by
 construction, so the gap is the needle set, not a missing assertion.
 
@@ -2110,17 +2142,17 @@ behaviour already shipped, each confirmed in the code. Item 6 is also O4's
 
    *Two values for one field, and the half that bites.*
    `model.OwnershipResult.Assert` requires every owner's
-   `SubjectPackagesReached` to be at least 1
-   (`internal/model/model.go:814`), while E4 below permits a projected 0
+   `SubjectPackagesReached` to be at least 1 (`SubjectPackagesReached < 1`,
+   `internal/model/model.go:814`), while E4 below permits a projected 0
    (`corp.example/r` above). The assertion cannot fire today: it runs on the
-   unprojected `G_test` result, and the projected count travels separately,
-   in `WhoReport.Reached` (`internal/collect/who.go:50`, filled at line 105).
-   Step 16 is where that stops being true. §8.2 has one
-   `SubjectPackagesReached` per owner, and if JSON emission writes the
-   projected value into that field and asserts the result, `Assert` refuses
-   every `--tests=only` result with an owner that reaches no test-only
-   package. Step 16 must either relax the lower bound under `--tests=only` or
-   keep the projected count out of the asserted value.
+   unprojected `G_test` result, and the projected count travels separately, in
+   `WhoReport.Reached` (`internal/collect/who.go:50`, filled at line 105). Step
+   16 is where that stops being true. §8.2 has one `SubjectPackagesReached` per
+   owner, and if JSON emission writes the projected value into that field and
+   asserts the result, `Assert` refuses every `--tests=only` result with an
+   owner that reaches no test-only package. Step 16 must either relax the lower
+   bound under `--tests=only` or keep the projected count out of the asserted
+   value.
 5. *Never projected: the stdlib count, the unclassified local bucket and the
    exclusion figures* (already implemented). Confirmed at `a3ef2d5`: the stdlib
    count is `Counts.StandardPackages` over every loaded package (line 232),
@@ -2455,8 +2487,8 @@ that reading's `--package` or `--module` form is offered. When both are
   its class, and none of §8.2's other fields"* is deleted, not narrowed. A
   standard-library package has no class: §8 allows exactly three values,
   `"first-party" | "external" | "local"` (`spec/depmag_spec.md:1731`), and
-  `reach.SubjectError.Class` is left empty for it
-  (`internal/reach/who.go:70–72`). A name whose package and module readings
+  `reach.SubjectError.Class` is left empty for it (`Class`,
+  `internal/reach/who.go:70–72`). A name whose package and module readings
   differ in class has two classes, and "its kind" has the same problem. For a
   module the field would duplicate `Module.Ownership`
   (`spec/depmag_spec.md:1742`), against §8.1's "One source of truth per fact"
@@ -2515,7 +2547,8 @@ that reading's `--package` or `--module` form is offered. When both are
     qualifier, proves nothing either way: §6.3 labels `impact`'s figure
     "Reachable packages" too (`spec/depmag_spec.md:1460`), and that one is
     `R_X`, external by §3.4's definition (`:420`) — which
-    `internal/report/impact.go:128–133` states where it prints the label.
+    `internal/report/impact.go:151–156` (`Reachable packages is this root's
+    REACH`) states where it prints the label.
   - A second rebuttal, that §4.4 has the specification print a count of
     non-external things, is dropped. It does not answer the objection: §4.4's
     bucket is rendered beside the counts it is excluded from
@@ -2699,18 +2732,19 @@ whose comment at 163–165 names the row), `TestWhoResolvesByMembershipNotByShap
 (`cmd/depmag/main_test.go:191`, its "ambiguous subject" case),
 `TestSubcommandsRenderThroughRun` (`:456`), `TestImpactHintRunsAsPrinted`
 (`:800`, its `edgeremoval` and `reentry` subtests),
-`TestImpactRedirectsAReachableNonRoot` and `TestImpactNotARootSentenceIsAboutF0`
-(`internal/report/commands_test.go:185` and `:214`). The last four hold it
+`TestImpactRedirectsAReachableNonRoot` (`internal/report/commands_test.go:185`)
+and `TestImpactNotARootSentenceIsAboutF0` (`:214`). The last four hold it
 indirectly: `impact`'s redirect adds `--module` exactly when `who` reports the
 bare name as ambiguous. With one external reading resolving as that reading
 instead, three fail: `TestWhoReadingsOfDifferentClasses`
 (`internal/collect/who_test.go:226`, `mixedclass`) and
-`TestWhoMixedClassNamesThroughRun`'s `mixedclass` and `mixedexternal` subtests
-(`cmd/depmag/printed_test.go:291` and `:252`).
+`TestWhoMixedClassNamesThroughRun`'s subtests `mixedclass`
+(`cmd/depmag/printed_test.go:294`) and `mixedexternal` (`:255`).
 
 Until `acf85e8` no fixture had an external package reading beside a
 non-external module reading, the case the new bound exists for, and the branch
-that offers `--package` for it (`internal/report/who.go:187–188`) ran 0 times
+that offers `--package` for it (`model.SubjectPackage, model.SubjectModule`,
+`internal/report/who.go:187–188` at `65132ff`) ran 0 times
 under `go test -coverpkg=./internal/report` at `65132ff`. `mixedexternal`
 constructs it: package `corp.example/e/tools` is in the vendored external
 module `corp.example/e`, and module `corp.example/e/tools` is a workspace
@@ -2783,39 +2817,40 @@ ADR lists 20 required fixtures, and §11 carries 14 rows for them at
 `spec/depmag_spec.md:2658–2671`. The arithmetic that reconciles the two:
 
 - two bullets have no row —
-  `docs/decisions/ADR-0001-ownership-configuration-discovery.md:340`, a single
-  module with no configuration, and `:360`, a configuration outside the
-  repository. `:358` is a third, different bullet, and §11's
-  `spec/depmag_spec.md:2671` is the verbatim row for that one, not for either
-  of these;
+  `docs/decisions/ADR-0001-ownership-configuration-discovery.md:347` (`single
+  module, no config`), a single module with no configuration, and `:367`
+  (`config outside the repository`), a configuration outside the repository.
+  `:365` (`outside the analysis root`) is a third, different bullet, and §11's
+  `spec/depmag_spec.md:2671` is the verbatim row for that one, not for either of
+  these;
 - four bullets collapse into one row:
-  `docs/decisions/ADR-0001-ownership-configuration-discovery.md:345–348`, the
-  four discovered-`.depmag.json` error cases — unreadable, a directory,
-  invalid JSON, a malformed pattern — with `:344`, the `--config` error
+  `docs/decisions/ADR-0001-ownership-configuration-discovery.md:352–355`
+  (`discovered .depmag.json`), the four discovered-`.depmag.json` error
+  cases — unreadable, a directory, invalid JSON, a malformed pattern — with
+  `:351` (`missing / unreadable / malformed JSON`), the `--config` error
   bullet, kept separate. §11 carries the four as `spec/depmag_spec.md:2667`
   together, and gives the `--config` bullet its own row,
   `spec/depmag_spec.md:2666`;
-- two more collapse into one:
-  `docs/decisions/ADR-0001-ownership-configuration-discovery.md:341` and
-  `:354`, both about `--config` naming the discovered candidate, are §11's
+- two more collapse into one: `discovered candidate`
+  (`docs/decisions/ADR-0001-ownership-configuration-discovery.md:348` and
+  `:361`), both about `--config` naming the discovered candidate, are §11's
   `spec/depmag_spec.md:2663`, whose outcome column merges them as "accepted;
   `sources` records both origins".
 
-So 20 − 2 = 18 bullets with a row, less 3 for the first collapse and 1 for
-the second: 14. Two earlier drafts of this paragraph gave other figures and
-a third left the arithmetic open by one; this states the counting rule and
-closes it. ADR-0003 is the same pairing and
-the closest analogue: it has a *Specification impact* section
-(`docs/decisions/ADR-0003-matched-packages.md:961`) and its own *Required
-fixtures* (`:1048`), and at acceptance `5b6d4b6` added 21 §11 rows, as that
-commit's own message says. ADR-0004 is not a counterexample; it says of its
-own fixtures "Specified, not built"
+So 20 − 2 = 18 bullets with a row, less 3 for the first collapse and 1 for the
+second: 14. Two earlier drafts of this paragraph gave other figures and a third
+left the arithmetic open by one; this states the counting rule and closes it.
+ADR-0003 is the same pairing and the closest analogue: it has a section
+`Specification impact` (`docs/decisions/ADR-0003-matched-packages.md:961`) and
+its own `Required fixtures` (`:1048`), and at acceptance `5b6d4b6` added 21 §11
+rows, as that commit's own message says. ADR-0004 is not a counterexample; it
+says of its own fixtures "Specified, not built"
 (`docs/decisions/ADR-0004-frontier-stopping-traversal.md:760`) and gives the
-reason. So if O4 is promoted, the ADR lists these three and §11 still
-receives them; if it is applied directly, they land with E10. (An earlier
-draft said ADR-0001 lists five fixtures with rows for four, and that ADR-0003
-was proposed with no specification change; both were wrong, and the pairing
-is better supported without them.)
+reason. So if O4 is promoted, the ADR lists these three and §11 still receives
+them; if it is applied directly, they land with E10. (An earlier draft said
+ADR-0001 lists five fixtures with rows for four, and that ADR-0003 was proposed
+with no specification change; both were wrong, and the pairing is better
+supported without them.)
 
 *Why these three rows.* Each row has its own reason, and they are not
 instances of one test:
@@ -2836,8 +2871,8 @@ instances of one test:
   which E6's own text now says. It is the case the specification's
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
-  undefined for it (recorded in E6's amendment above, at
-  `docs/implementation/DEFECTS.md:1000`).
+  undefined for it (recorded in E6's amendment above,
+  `docs/implementation/DEFECTS.md:2498`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
@@ -2887,7 +2922,8 @@ taken at.
   - *Refused at the resolver.* `reach.Who`'s class check returns
     `SubjectNotFound` for a subject with no module. Four fail: those three
     and `TestWhoReportsANonExternalSubject`, through
-    `internal/reach/who_test.go:217`, which asserts the not-external reason
+    `internal/reach/who_test.go:217` (`want not external`), which asserts the
+    not-external reason
     for `fmt`. Applied here rather than at the reporter, the same wrong rule
     is caught once more; the layer has to be named for the figure to mean
     anything.
@@ -2960,15 +2996,15 @@ be named: an explanatory path through it is not a listing.
 
 The two files do not draw the same boundary, and the record should not imply
 they do. `internal/report`'s `checkNotThirdParty` has the heading membership,
-the digit check and a literal forbidden-substring list of eight
-(`internal/report/who_test.go:170–171`), among them "no direct-root owner",
-"sole owner", "shared by", "INCOMPLETE" and "none", which does catch the
-shipped screen's own "sole owner:" form. What it lacks is `cmd/depmag`'s
-pattern shapes: an owner named in a sentence, "owned by", a spelled or
-numeric zero, and any case-insensitivity. Measured at `1188f29` by running
-`./internal/report` alone under each: "It has zero owners.", "(0 owners)" in the title and "This
-subject is owned by corp.example/x." pass there while failing in
-`cmd/depmag`. The union of the two suites is what covers the shapes below.
+the digit check and a literal forbidden-substring list of eight (`sole owner`,
+`internal/report/who_test.go:170–171`), among them "no direct-root owner", "sole
+owner", "shared by", "INCOMPLETE" and "none", which does catch the shipped
+screen's own "sole owner:" form. What it lacks is `cmd/depmag`'s pattern shapes:
+an owner named in a sentence, "owned by", a spelled or numeric zero, and any
+case-insensitivity. Measured at `1188f29` by running `./internal/report` alone
+under each: "It has zero owners.", "(0 owners)" in the title and "This subject
+is owned by corp.example/x." pass there while failing in `cmd/depmag`. The union
+of the two suites is what covers the shapes below.
 
 Measured by mutating the answer and running the test, at `b997118` with the
 test changes `32ccf8e` then carried: an "Owners: none" block, "It has zero
@@ -2993,7 +3029,8 @@ pass, and each is a stated limit rather than an oversight:
 
 The answer's affirmative marker is checked elsewhere, and this test does not
 repeat it: measured the same way, turning "Yes," into "No," at
-`internal/report/who.go:253` fails `TestWhoAnswersANonExternalSubjectEndToEnd`,
+`internal/report/who.go:256` (`Yes, %s is reachable`) fails
+`TestWhoAnswersANonExternalSubjectEndToEnd`,
 `TestWhoAnswersANonExternalSubjectUnderTestsOnlyAndAssertions`,
 `TestWhoMixedClassNamesThroughRun` (its `mixedlocal` subtest) and, in
 `internal/report`, `TestWhoAnswersANonExternalSubjectWithoutANumber` and
@@ -3066,16 +3103,16 @@ decides where any future §11 rows for this behaviour go.
 **Listed, not repaired**, on the owner's final ruling for the batch. None of
 these blocks D6's closure, O4's, or §13.1 steps 15–17.
 
-- *README.* `README.md:34–36` and `:117–118` say unconditionally that `who`
-  says what would have to stop for a subject to disappear, and `:9–10` says
-  `--tests=only` does not yet project, which is stale since step 14. The
-  README is not in conflict with the specification: it is documentation,
-  outside `GOVERNANCE.md`'s authority order (lines 9–16), and `README.md:14`
-  says the specification is normative, so it can be out of date without
-  contradicting it. `README.md:39–44` already documents the O4 behaviour the
-  specification does not yet carry (`8d5506a`), and `:42–44`'s "names its
-  class" has the same standard-library problem E6 had. Its own entry, not this
-  batch.
+- *README.* `what would` (`README.md:34–36` and `:117–118`) say unconditionally
+  that `who` says what would have to stop for a subject to disappear, and
+  `:9–10` (`does not yet`) says `--tests=only` does not yet project, which is
+  stale since step 14. The README is not in conflict with the specification: it
+  is documentation, outside `GOVERNANCE.md`'s authority order (lines 9–16), and
+  `README.md:14` (`is normative`) says the specification is normative, so it can
+  be out of date without contradicting it. `README.md:39–44` (`checked by class
+  first`) already documents the O4 behaviour the specification does not yet
+  carry (`8d5506a`), and `:42–44` (`names its class`) has the same
+  standard-library problem E6 had. Its own entry, not this batch.
 - *§4.8's domain of `owners(p)` (line 1207) and its definition of ownerless
   (line 1212).* Moved to O7 in `docs/decisions/PENDING-DECISIONS.md`, which
   records both readings, why E6 and E7 are worded to survive either, and the
@@ -3103,12 +3140,14 @@ these blocks D6's closure, O4's, or §13.1 steps 15–17.
   of them dedicated to it. Recorded so the silence is not read later as an
   oversight; it is not a defect and nothing here asks for a row.
 - *N1: the E6 shape assertions never reach the both-readings screen.*
-  `internal/report/who.go:246–247` renders the subject line for a name whose
+  `internal/report/who.go:249–250` (`e.BothReadings`) renders the subject line
+  for a name whose
   package and module readings are both non-external, and no test drives that
   screen through those assertions: `whoNonExternalHeadings` runs only on
   `localdownstream`'s two single-reading screens, `checkNotThirdParty` is
   never called with a both-readings subject, and
-  `cmd/depmag/printed_test.go:319–342`, which does render it, checks the
+  `cmd/depmag/printed_test.go:322–345` (`mixedlocal`), which does render it,
+  checks the
   class sentence, the `local` note, that no command is printed, and digits.
   Measured at `1188f29`: an unindented "Kept reachable by / corp.example/x"
   block guarded by `if e.BothReadings` leaves `go test -count=1 ./...` green.
@@ -3122,41 +3161,46 @@ these blocks D6's closure, O4's, or §13.1 steps 15–17.
   them; tying the two would mean moving the strings into product code. They
   are duplicated instead, and a reworded removal condition would silently stop
   being checked there. Listed, with the reason. The five-heading set added at
-  `32ccf8e` is duplicated the same way — `cmd/depmag/main_test.go:759–760` and
-  `internal/report/who_test.go:198–199` — but fails loudly rather than
+  `32ccf8e` is duplicated the same way — `Reachable, and not third-party code`
+  (`cmd/depmag/main_test.go:759–760` and `internal/report/who_test.go:198–199`)
+  — but fails loudly rather than
   silently: a renamed heading fails both copies at once, which is how D19's
   heading half was measured.
 - *Untested nearby cases, for information:* a first-party package outside `F0`
   on a root's path (`reentry`'s `example.com/re/f`) as a `who` subject, a
   `local` package reading beside an external module reading, and a
   standard-library package on a direct root's path as a `who` subject.
-- *D17's citations into `cmd/depmag/main_test.go`*
-  (`cmd/depmag/main_test.go:40`, `:229–237`, `:235` and `:262–264`) do not
-  resolve to what D17 describes, and none of that is this batch's doing. All
-  four already failed to resolve at the branch base `be59f7d`: `:40` is "an
-  unknown test policy fails" rather than the two-target row D17 means, the
-  message it quotes, "takes exactly 2 argument", is at `:214`, `:235` is an
-  unrelated `strings.Contains` line, `:262–264` is a comment, and the phrase
+- *D17's citations into `cmd/depmag/main_test.go`* (lines 40, 229–237, 235
+  and 262–264) do not resolve to what D17 describes, and none of that is this
+  batch's doing. All four already failed to resolve at the branch base
+  `be59f7d`: line 40 is "an unknown test policy fails" rather than the
+  two-target row D17 means, the message it quotes, "takes exactly 2
+  argument", is at line 214, line 235 is an unrelated `strings.Contains`
+  line, lines 262–264 are a comment, and the phrase
   D17 quotes as `who`'s grammar, "TARGET argument", does not occur in the
   file anywhere on this branch. They resolved at `d0260d3`, an ancestor of
   `main`. Lines 1–300 of that file are byte-identical at `6e4dcf1` and at the
-  tip, so this batch moved none of them. An earlier draft said `:40` broke
+  tip, so this batch moved none of them. An earlier draft said line 40 broke
   before the batch and the rest with it; both halves of that split were
-  wrong. Not this candidate's text, and not repaired here.
+  wrong. Not this candidate's text, and not repaired here. D17's citations
+  were re-pointed when the citation check was extended to code, and the
+  check holds them now; the line numbers in this item are the ones D17 then
+  carried.
 - *D18*, filed separately: `impact` gives no `who` redirect for a reachable
   non-external module, against §6.3 lines 1485–1492.
 - *Exit 2 for a name with exactly one external reading.* The behaviour is
-  defined, in O4 (`docs/decisions/PENDING-DECISIONS.md:164–170`, the clause
-  itself at 168–169), and is not restated here. What is open is narrower:
-  whether exit 2 fits a well-formed question, since §6.1 defines 2 as
-  "analysis or configuration error" (`spec/depmag_spec.md:1387`), the argument
-  that reversed O4. It arrived in `795ec79` and `mixedclass` tests it, so it
-  is a design question, not a missing test. It may deserve its own pending
-  decision; none is opened here. The drafts do not leave it open at no cost:
-  E6's rule-3 paragraph and E10's row 2365 both write today's behaviour, one
-  external reading reported as ambiguous with exit 2, into the specification.
-  The specification has to state a behaviour, and answering the question the
-  other way later means changing both drafts.
+  defined, in O4 (`class-before-ambiguity`,
+  `docs/decisions/PENDING-DECISIONS.md:173–179`, the clause itself at 177–178),
+  and is not restated here. What is open is narrower: whether exit 2 fits a
+  well-formed question, since §6.1 defines 2 as "analysis or configuration
+  error" (`spec/depmag_spec.md:1387`), the argument that reversed O4. It arrived
+  in `795ec79` and `mixedclass` tests it, so it is a design question, not a
+  missing test. It may deserve its own pending decision; none is opened here.
+  The drafts do not leave it open at no cost: E6's rule-3 paragraph and E10's
+  row 2365 both write today's behaviour, one external reading reported as
+  ambiguous with exit 2, into the specification. The specification has to state
+  a behaviour, and answering the question the other way later means changing
+  both drafts.
 - *Four test holes in the no-number guard*, from review of `f8efc56`, each
   confirmed by reading and by breaking it in a scratch copy of `a3ef2d5`,
   where the full `go test -count=1 ./...` stayed green under each of the four
@@ -3167,42 +3211,46 @@ these blocks D6's closure, O4's, or §13.1 steps 15–17.
   `b322cf4` and to 226 since, and in `cmd/depmag/main_test.go` from 782 to
   786 at `32ccf8e` and to 787 since:
   1. stderr is asserted empty after a `who` answer in four places only:
-     `cmd/depmag/main_test.go:206–208` (the external `corp.example/y` on
-     `sharedmodule`, default context), `:567–569` (non-external subjects, in
-     the default context and, for `testing` on `dupimport`, under
-     `--tests=include`) and `:630–632` (`example.com/ld/tools`, default
-     context), and in `cmd/depmag/printed_test.go:284–286`, after the command
+     `cmd/depmag/main_test.go:206–208` (`errb.Len() != 0`, the external
+     `corp.example/y` on `sharedmodule`, default context), `:567–569`
+     (`errb.Len() != 0`, non-external subjects, in the default context and, for
+     `testing` on `dupimport`, under `--tests=include`) and `:630–632`
+     (`errb.Len() != 0`, `example.com/ld/tools`, default context), and in
+     `cmd/depmag/printed_test.go:287–289` (`errb.Len() != 0`), after the command
      `mixedexternal`'s answer prints. Elsewhere `errb` is read only to print it
-     on failure: `main_test.go:693–732`, under `--tests=only` and with a
-     configuration, and `printed_test.go:319–342` (`mixedlocal`) and
-     `:359–389` (`versioned`, `localboundary`), both in the default
-     context. So stderr is unchecked for those names in the default context
-     too, and for every subject under `--tests=only` or with a configuration.
-     Broken by writing "depmag: 0 owners" to stderr whenever `--tests=only`
-     or a configuration is in effect, for every subject.
-  2. the check looks for digits only (`main_test.go:787`,
-     `internal/report/who_test.go:226`), so a number in words passes. Broken
+     on failure: `TestWhoAnswersANonExternalSubjectUnderTestsOnlyAndAssertions`
+     (`main_test.go:693–732`), under `--tests=only` and with a configuration,
+     and `printed_test.go:322–345` (`mixedlocal`) and `:362–392` (`versioned`,
+     `localboundary`), both in the default context. So stderr is unchecked for
+     those names in the default context too, and for every subject under
+     `--tests=only` or with a configuration. Broken by writing "depmag: 0
+     owners" to stderr whenever `--tests=only` or a configuration is in effect,
+     for every subject.
+  2. the check looks for digits only (`strings.ContainsAny`, `main_test.go:787`
+     and `internal/report/who_test.go:226`), so a number in words passes. Broken
      by appending "It has zero owners." to the answer. Since `6e4dcf1` the
-     item-7 test catches that particular string, through the shapes E6
-     forbids; the digit check itself is unchanged.
-  3. the check starts at `"\nSubject\n"` (`main_test.go:777`,
+     item-7 test catches that particular string, through the shapes E6 forbids;
+     the digit check itself is unchanged.
+  3. the check starts at `"\nSubject\n"` (`main_test.go:777` and
      `who_test.go:216`), so the title and the lines above it are unchecked.
      Broken by printing "(0 owners)" in the title, which the item-7 test now
      catches and the other answers' tests still do not.
-  4. any line whose first field is `digest:` is skipped whole
-     (`main_test.go:784`, `who_test.go:223`). Broken by appending "(0 owners)"
-     to the digest line.
+  4. any line whose first field is `digest:` is skipped whole (`f[0] ==
+     "digest:"`, `main_test.go:784` and `who_test.go:223`). Broken by appending
+     "(0 owners)" to the digest line.
 - *Stale comments.* `internal/report/who.go:22–23` ("the removal condition, on
-  EVERY result"); `internal/report/who_test.go:26–28` (exactly one removal
-  condition "on every `who` screen") and `:326–329` (`whoSubjects` as "every
+  EVERY result"); `internal/report/who_test.go:26–28` ("on every `who` screen",
+  exactly one removal condition) and `:326–329` (`whoSubjects`, as "every
   subject `who` can answer", external only); `internal/collect/who_test.go:221`
-  ("Refused, naming both"), `:163–165` (§11's row and §6.4 rule 3 quoted
-  unbounded), `:344–346` (§4.8's 1255–1256 quoted unbounded) and `:358` (§11's
-  row 2328 named unbounded); `internal/report/who.go:235–236` ("names its
-  class as §4.3 classified it", with the standard-library problem E6 had).
-  `docs/implementation/MILESTONE-0009.md:749–751` says `--all-paths`,
-  `--packages`, `--module` and `--package` are read by nothing; the last two
-  now resolve the subject's kind, and the first two are refused by name.
+  ("Refused, naming both"), `:163–165` (`TestWhoAmbiguousSubjectDemandsAKind`,
+  §11's row and §6.4 rule 3 quoted unbounded), `:344–346` (`§4.8`, its 1255–1256
+  quoted unbounded) and `:358` (`localboundary`, §11's row 2328 named
+  unbounded); `internal/report/who.go:238–239` ("names its class as §4.3
+  classified it", with the standard-library problem E6 had).
+  `docs/implementation/MILESTONE-0009.md:749–751` (`read by nothing`) says
+  `--all-paths`, `--packages`, `--module` and `--package` are read by nothing;
+  the last two now resolve the subject's kind, and the first two are refused by
+  name.
 
 **Status: closed.** Every finding this entry tracks is fixed with a test named
 here, does not survive, or is listed above as not repaired and not blocking.
@@ -3654,16 +3702,17 @@ which §9 does not name, is pinned under both targets by `Match` value by
 
 **2. "Clauses 2 and 4 stand or fall together" named a clause the definition
 does not have.** §8's definition has two clauses; ADR-0003 numbers the binary
-exclusion rule 4 (`docs/decisions/ADR-0003-matched-packages.md:694`). §8 now
+exclusion rule 4 (`docs/decisions/ADR-0003-matched-packages.md:694`,
+"The two rules stand or fall together"). §8 now
 names the exclusion directly (`spec/depmag_spec.md:1822–1825`).
 
 **3. The zero-match configuration row said *rejected*,** against §4.6, which
 lists "a pattern matching no module in this target's graph"
 (`spec/depmag_spec.md:897`) as recorded and not fatal, and against the
-implementation, which files an unmatched rule
-(`internal/ownership/classify.go:274`), pinned at
-`internal/collect/classify_test.go:122`. §11's row now says so
-(`spec/depmag_spec.md:2641`).
+implementation, which files an unmatched rule (`Findings.UnmatchedRules`,
+`internal/ownership/classify.go:274`), pinned at
+`internal/collect/classify_test.go:122` (`unmatched_rules`). §11's row now says
+so (`spec/depmag_spec.md:2641`).
 
 **Not carried, and not this candidate's output.** §8's "excluding the binary
 removes nothing from `F0`" (`spec/depmag_spec.md:1824`) is inherited from
@@ -3673,7 +3722,8 @@ observable follows on this fixture.
 
 No `Error`, `DepsErrors` or `Incomplete` appears in `spec/depmag_spec.md`, and
 `-e` is not among the arguments `listDeps` builds
-(`internal/gotool/gotool.go:287–292`; the reason is stated at `:271–273`). A dependency that fails
+(`"list", "-deps"`, `internal/gotool/gotool.go:287–292`; the reason is
+stated at `:271–273`, "-e is deliberately not used"). A dependency that fails
 to load yields a record with truncated `Imports`, and a graph built from such
 records reports a smaller third-party surface than the program has — the
 under-reporting §4.1 exists to prevent: "Over-reporting third-party surface is
@@ -3695,8 +3745,10 @@ stdout: 30 records, among them
 The truncation is real: `example.com/absent/pkg` is a node with no imports and
 its subtree is not in the output. `Incomplete` is emitted without `-e`. What
 keeps that graph out of an analysis is the exit code: `Runner.run` returns
-stdout *together with* the error (`internal/gotool/gotool.go:151–152`), and
-`listDeps` is what discards it (`internal/gotool/gotool.go:293–296`), so
+stdout *together with* the error
+(`return stdout.Bytes(), &Error`, `internal/gotool/gotool.go:151–152`), and
+`listDeps` is what discards it
+(`return nil, err`, `internal/gotool/gotool.go:293–296`), so
 DepMag fails rather than under-reports. The discard is one level above the
 truncation, which is part of the point: a future caller of `run` that read
 stdout on error would get the truncated graph.
@@ -3715,10 +3767,11 @@ first two exit 1. The third exits 0 and loads nothing broken, because
 The ground for the negative is the Go command's own source, read at go1.27.1
 under `$(go env GOROOT)`. Without `-e`, a root package carrying `Error` is
 dropped from the list and `base.ExitIfErrors()` runs
-(`src/cmd/go/internal/list/list.go:624–635`); the `-deps` expansion routes
-through `loadPackageList`, which records an error for every package in it
-without exiting (`:907–919`) — which is exactly the 30-records-and-exit-1
-shape measured above; and `collectDepsErrors` (`:942`) derives `DepsErrors`
+(`src/cmd/go/internal/list/list.go`, lines 624–635); the `-deps` expansion
+routes through `loadPackageList`, which records an error for every package
+in it without exiting (lines 907–919) — which is exactly the
+30-records-and-exit-1 shape measured above; and `collectDepsErrors`
+(line 942) derives `DepsErrors`
 from the `Error` of an import, so a record carrying `DepsErrors` implies one
 carrying `Error`.
 On that toolchain, therefore, no `Error`- or `DepsErrors`-bearing record
@@ -3745,7 +3798,9 @@ at `bbab1de`: `depmag surface .` exits 0, printing
 `external packages: 3` in `partialdep` against 4 in `partialdepfixed`, and
 `external packages: 0` with attribution `complete` in `missingdep`.
 `go test -run TestABrokenDependencyFailsTheRunAndPrintsNoAnalysis
-./cmd/depmag/` (`cmd/depmag/failedload_test.go:47`) fails under that change
+./cmd/depmag/`
+(`TestABrokenDependencyFailsTheRunAndPrintsNoAnalysis`,
+`cmd/depmag/failedload_test.go:47`) fails under that change
 on both fixtures, and, on `partialdep` alone, under `-e` combined with
 rejecting every non-standard record that has no module. `-e` on `listDeps`'s
 arguments reaches both loads; the test runs each fixture under the runtime

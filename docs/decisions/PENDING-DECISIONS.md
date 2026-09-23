@@ -120,7 +120,8 @@ resolves an all-non-external name directly, and without the other four,
 otherwise. D6 records the drafts, the reasons and the
 measured output. The three §11 rows D6 drafts beside E10 are part of the
 change too: §11 states that fixture semantics are part of the specification
-(`spec/depmag_spec.md:2597`), and `GOVERNANCE.md:83` has the specification and
+(`spec/depmag_spec.md:2597`), and `GOVERNANCE.md:83`
+(`one coherent semantic change`) has the specification and
 the fixtures move as one coherent semantic change. D6 gives the test each row
 met and the measurements behind it. A test adopted earlier in the batch — a
 case needs a row when everything that catches its wrong rule is about that
@@ -377,25 +378,26 @@ says such a subject has no owner, as taking the second reading, which is the
 reverse of the side E6's old sentence took: the two drafts leaned opposite
 ways at once. Do not simplify either draft back toward one reading.
 
-*The shipped screen already takes a side.* The non-external `who` answer
-prints "Direct-root ownership is defined only for third-party code, so this
-subject has no owner set, which is not the same as having no owner."
-(`internal/report/who.go:257–261`, measured at `a3ef2d5` on
-`localboundary/app` with `who --module ./cmd/app example.com/lb/tools`). That
-is the first reading, in user-visible text. The same reading is in code
-comments at `internal/report/who.go:231–234` and `internal/reach/who.go:50–51`,
-which are not printed. Three tests asserted the printed wording, all written
-by this candidate at `8d5506a`: `cmd/depmag/main_test.go`'s non-external
-answer test, `internal/report/who_test.go`'s `checkNotThirdParty` and
+*The shipped screen already takes a side.* The non-external `who` answer prints
+"Direct-root ownership is defined only for third-party code, so this subject has
+no owner set, which is not the same as having no owner."
+(`internal/report/who.go:257–261` at `a3ef2d5`, measured there on
+`localboundary/app` with `who --module ./cmd/app example.com/lb/tools`). That is
+the first reading, in user-visible text. The same reading is in code comments,
+`no owner set` (`internal/report/who.go:234–237` and
+`internal/reach/who.go:50–51`), which are not printed. Three tests asserted the
+printed wording, all written by this candidate at `8d5506a`:
+`cmd/depmag/main_test.go`'s non-external answer test,
+`internal/report/who_test.go`'s `checkNotThirdParty` and
 `cmd/depmag/printed_test.go`'s ambiguous-name test. At `6e4dcf1` each asserts
-only the half that does not take a side — "This subject is not third-party
-code, so that question is not about it." — so no test now pins a reading. The
-screen and the comments are recorded, not changed.
+only the half that does not take a side — "This subject is not third-party code,
+so that question is not about it." — so no test now pins a reading. The screen
+and the comments are recorded, not changed.
 
 *The rider is deliberately unpinned.* The sentence that takes the side is the
 tail, "Direct-root ownership is defined only for third-party code, so this
 subject has no owner set, which is not the same as having no owner"
-(`internal/report/who.go:260–261`). Measured at `b997118` plus this round's
+(`internal/report/who.go:263–264`). Measured at `b997118` plus this round's
 test changes, with `go test -count=1 ./...`: deleting it leaves the suite
 green, and so does replacing it with the other reading, "Its owner set is
 empty, which is not the same as having no owner set." Nothing asks for it, and
