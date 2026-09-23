@@ -1668,9 +1668,10 @@ func TestReadAtReadsTheRepository(t *testing.T) {
 // A pinned citation is asserted in a full clone, and counted as unchecked,
 // by reason, in the two checkouts that cannot read it: a shallow clone that
 // lacks the commit (the CI checkout lacks every one) and a checkout with no
-// .git, such as a `git archive` export (where an apply is verified). Measured before the export case was split out: an
-// export reported every pin in the enforced records as a false citation,
-// while a shallow clone counted the same pins as unchecked and passed.
+// .git, such as a `git archive` export (where an apply is verified).
+// Measured before the export case was split out: an export reported every
+// pin in the enforced records as a false citation, while a shallow clone
+// counted the same pins as unchecked and passed.
 //
 // All three are built from HEAD and put through the path the real run takes.
 // The assertions are identities, not counts: a count of today's pins breaks
@@ -1685,7 +1686,7 @@ func TestReadAtReadsTheRepository(t *testing.T) {
 //     counted, with the checkout's reason, in the other two.
 func TestPinnedCitationsInEachKindOfCheckout(t *testing.T) {
 	root := repoRoot(t)
-	if _, err := os.Lstat(filepath.Join(root, ".git")); err != nil {
+	if _, err := os.Lstat(filepath.Join(root, ".git")); errors.Is(err, fs.ErrNotExist) {
 		t.Skip("this checkout is not a repository, so it cannot make the other two")
 	}
 	if out, _ := exec.Command("git", "-C", root, "rev-parse", "--is-shallow-repository").Output(); strings.TrimSpace(string(out)) == "true" {
@@ -1707,10 +1708,35 @@ func TestPinnedCitationsInEachKindOfCheckout(t *testing.T) {
 		{"-C", outer, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false",
 			"commit", "-q", "--allow-empty", "-m", "outer"},
 	} {
-		// git's own output is not printed: it names the temporary and the
+		// Hooks off, as launch.sh, accept.sh and test.sh run git. And the
+		// ambient GIT_DIR, GIT_WORK_TREE and GIT_INDEX_FILE removed, so that
+		// the commit above lands in `outer` and nowhere else. That is defence
+		// in depth, not a live risk: this project's tests never run in a hook
+		// context (GOVERNANCE.md, Verification) and no client hooks are
+		// installed. A test that writes git state still should not inherit a
+		// pointer to someone else's repository.
+		cmd := exec.Command("git", append([]string{"-c", "core.hooksPath=/dev/null"}, args...)...)
+		for _, kv := range os.Environ() {
+			switch strings.SplitN(kv, "=", 2)[0] {
+			case "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE":
+				continue
+			}
+			cmd.Env = append(cmd.Env, kv)
+		}
+		// Named by subcommand only. git's own output is not printed, and
+		// neither are the arguments: both carry the temporary and the
 		// checkout's absolute paths.
-		if err := exec.Command("git", args...).Run(); err != nil {
-			t.Fatalf("git %s: %v", strings.Join(args[:min(len(args), 2)], " "), err)
+		if err := cmd.Run(); err != nil {
+			sub := "?"
+			for i := 0; i < len(args); i++ {
+				if args[i] == "-C" || args[i] == "-c" {
+					i++
+					continue
+				}
+				sub = args[i]
+				break
+			}
+			t.Fatalf("git %s: %v", sub, err)
 		}
 	}
 	if err := os.Mkdir(export, 0o755); err != nil {
