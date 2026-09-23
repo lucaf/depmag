@@ -16,7 +16,8 @@ candidate, so the text is proposed here for the owner to apply.
   (`:921-929`), §4.8's fields (`:1182-1186`), §8's views (`:1900-1915`) and
   their reasoning (`:1919-1922`, `:1935-1939`), *Empty is stated, not
   implied* (`:1941-1968`), §2.2.2, §3.3-§3.5, §6.4, §7.1 (`:1670`), §7.7,
-  §9.4, §10.2, §10.3, §14.4 (`:2825-2849`), §16 principle 24.
+  §9.4, §10.2, §10.3, §14.4 (`spec/depmag_spec.md:2825-2849`), §16
+  principle 24.
 - Line numbers at `cc065f4`. Principles are cited by number.
 
 ## Proposed specification text
@@ -468,7 +469,7 @@ emitted; `DistinctExternalPackages` equals the derivable package count.
 | `Module.GoVersion` | not emitted | mine: no rule or screen reads a dependency's `go` directive; the main module's is in `effective_context` |
 | `Module.Replace` | `replace` | mine: §4.4's bucket prints the replacement (`[replace -> ./dir]`), so §8.3 needs it |
 | `Replacement.Path`, `.Version` | `path`, `version`, set by a module replacement, `null` otherwise | mine. For a directory replacement `Path` holds the path as written in `go.mod` (`internal/collect/collect.go:729`), which can be absolute: emitting it would break §9.4 (round 2, measured on a scratch `replace … => /abs/…`) |
-| `Replacement.RelDir` | `rel_dir`, the displayed relative path, `null` where none is displayed | mine; the model keeps a path either way (`Replacement.Path`, the row above) and the screen prints one only from `RelDir` (`internal/report/surface.go:265-268`). Which replacements get one is §9.4's, and §9.4 and §2.2 disagree about it: `DEFECTS.md` D25 |
+| `Replacement.RelDir` | `rel_dir`, the relative path canonical output displays, without the `./` the screen adds, `null` where none is displayed | mine; the model keeps a path either way (`Replacement.Path`, the row above) and the screen prints one only from `RelDir` (`internal/report/surface.go:265-268`). Which replacements get one is §9.4's, and §9.4 and §2.2 disagree about it: `DEFECTS.md` D25 |
 | `Replacement.External` | `path_withheld`, true where canonical output carries no path for the replacement | mine, renamed for legibility: the code's tag `external_local` reads as the class `external`. The name states the observable fact and takes no side in D25, which decides which replacements it is true of. Emitted rather than derived from a `path` and a `rel_dir` both `null`, which would restate §8.4's own shape rule. The code does not compute the predicate the two readings share either: `DEFECTS.md` D24, whose repair belongs to part 2 |
 | `Package.ID` | `id` | needed: `imports` and `for_test` refer to it |
 | `Package.Path`, `.Module`, `.Imports` | `path`, `module`, `imports` | §8's `Package` |
@@ -779,8 +780,14 @@ two findings blocking, and a third came from one side:
 **Round 9**, at `bfacea0`, fresh, scoped to the round-8 repairs. The code
 review found nothing blocking and reproduced every measurement — D24, both
 D25 directions, the apply and its breakdown — on its own fixtures, and
-checked the citation check's teeth by perturbing all eight D25 citations by
-one line, each of which the checker caught. The semantic review rated four
+checked the citation check's teeth. Round 10 re-took that measurement and it
+is narrower than round 9 recorded: D25 carries eleven specification citations
+under the checker's antecedent rule, and a one-line perturbation of each is
+caught for eight and missed for three — `:622-623`,
+`spec/depmag_spec.md:157-161` and `spec/depmag_spec.md:2511-2512`, all
+multi-line spans whose quoted anchor stays inside the shifted window. Both
+round-10 reviews measured the same three, independently. So a multi-line span
+can drift silently, which is on the plain list. The semantic review rated four
 findings blocking, all in wording rather than in what was decided, and all
 repaired here:
 
@@ -800,15 +807,47 @@ repaired here:
   the field is true of, as *Decide before part 2* and the sweep row already
   did.
 
+**Round 10**, at `050f52b`, fresh, scoped to the round-9 repairs. Both
+reviews rated all four sound — the restated ruling 1, the conditional §9.4
+attribution, `rel_dir`'s spelling (reproduced against
+`internal/collect/collect.go:736-737`, `internal/report/surface.go:266` and
+`internal/collect/replace_test.go:49-54`), and the unified
+meaning-versus-extension wording — and confirmed that §8.4 names no boundary:
+one boundary-flavoured word, "absolute", in the whole block. Both rated two
+findings blocking, and both were measurements of mine rather than rules:
+
+- **The citation count was taken before the commit that carried it.** The
+  record said 37 with a 30 + 7 split; at that tip the script moves 38, the
+  extra being the citation the same commit added. Re-measured here per file,
+  with the figure stated as of a tip and the stable half named, since the
+  record's own half moves with any citation a later edit adds.
+- **"All eight D25 citations, each caught" was false.** D25 carries eleven,
+  and three multi-line spans survive a one-line perturbation with the check
+  green, because the quoted anchor stays inside the shifted window. Both
+  reviews measured the same three. The sentence now says what was measured,
+  and the fail-open is on the plain list.
+
+Non-blocking round-10 findings, acted on where they were my own wrong
+numbers: the sweep row called `rel_dir` "the displayed relative path" where
+§8.4 now excludes the `./`; two of this record's citations were unanchored,
+so the apply left them stale, and both are file-qualified now; and the
+"two further sites" of round 9 are three, one of which uses the word. Not
+acted on: the wrap count in the round-9 entry is short by one or two,
+depending on whether a heading counts; `filepath.Rel(root, root)` yields
+`"."`, so a replacement pointing at the analysis root itself would display
+`./.`, which is pre-existing and part 2's; and `apply.py` is not committed,
+so every number describing it rests on a script in a scratchpad.
+
 Non-blocking round-9 findings, acted on in one case: the apply left this
 record's own seven spec citations stale, which no check would have caught
 (D21), so `apply.py` now re-pins this file too and *Re-measured for the
 apply* reports both halves. Not acted on: D25's second direction rests on
 `git rev-parse` as the reading of "repository", and a containment reading
 would remove that direction and the remedy clause resting on it; two further
-sites carry the repository wording (`spec/depmag_spec.md:794`, and the
-example outputs at `:785` and `:1170`), which strengthen the survey rather
-than change it; "the six sites above" counts `:1747`, which refers to §4.3's
+sites bear on the repository wording — `spec/depmag_spec.md:794` uses it, and
+the example outputs at `spec/depmag_spec.md:785` and
+`spec/depmag_spec.md:1170` display a relative path for a replaced directory —
+which strengthen the survey rather than change it; "the six sites above" counts `:1747`, which refers to §4.3's
 rows rather than using the word itself; the gate item and D24 together mean
 D24's repair waits on D25 in schedule though not in ground; the sweep's
 legend still defines an "owner" verdict no row now uses; §8.4 uses "canonical
@@ -896,15 +935,29 @@ there.
 Taken on the final text, by applying both edits to a copy of the working tree
 at the tip below and running the checks there: edit 1 adds no line; edit 2 is
 159 lines with its leading blank; the specification goes from 2,985 to 3,144
-lines; and 37 citations past `:2062` move — 30 in the two enforced records
-(24 carried there before step 16, 2 in D24, 4 in D25) and 7 in this record,
-which the apply re-pins as well although no check enforces it (D21).
-`go test ./internal/docs` passes on the applied copy, and so does `make
-check`. The copy needs `git init` before `make check`, because
+lines; and the citations past `:2062` move. Three files carry them, and the
+script reports the count per file, which is the figure to compare against on
+the day: 30 in the two enforced records — 28 in `DEFECTS.md`, of which D24
+has 2 and D25 4, and 2 in `PENDING-DECISIONS.md` — and, at this tip, 11 in
+this record, which the apply re-pins although no check enforces them (D21).
+The record's own figure moves with any citation a later edit adds, so it is
+stated as of a tip rather than as a property of the change; the enforced 30
+is the stable half. Seven further citations past `:2062`, in
+`PILOT-OBSERVATIONS.md` and `PILOT-REGISTRATION.md`, are not re-pinned: they
+already fail the report-only check today, so the apply makes nothing true
+become false. `go test ./internal/docs` passes on the applied copy, and so
+does `make check`. The copy needs `git init` before `make check`, because
 `check-governance` refuses to run outside a repository.
 
 ## Plain list
 
+0. **A multi-line citation span can drift without the check catching it.**
+   The citation check anchors a citation on one adjacent quoted phrase, and
+   on a span the phrase stays inside a window shifted by one line. Measured
+   in round 10, twice independently: of D25's eleven citations, the three
+   multi-line spans survive a one-line perturbation with `make check` green.
+   It affects any record the check enforces, not this change; repairing it
+   belongs to whoever takes up `DEFECTS.md` D21.
 1. **Build-context names and `target`'s type disagree with §14.4.**
    `buildctx.Context` emits `cgo_enabled`, `effective_toolchain`, omits
    empty `tags` and absent `modfile`; §14.4's observation uses `cgo`,
@@ -937,7 +990,8 @@ check`. The copy needs `git init` before `make check`, because
    - "Go's `Main` flag, which decides nothing": `ownership/classify.go:299`
      reads `Main` to pick the `workspace-member` basis. "Decides no class
      (principle 9)" would be exact.
-   - §10.3's "`matched_packages` is the stated exception" (`:2426`) becomes
+   - §10.3's "`matched_packages` is the stated exception"
+     (`spec/depmag_spec.md:2426`) becomes
      incomplete once `packages` is at variant identity; it could be amended
      in the same apply.
    - Load errors: `DEFECTS.md` D22 records that no record carrying `Error` or
