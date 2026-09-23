@@ -1,8 +1,8 @@
 # MILESTONE-0011 — JSON emission rules
 
 **Date:** 2026-09-19
-**Status:** proposed — specification text below, not applied; no code. Seven
-review rounds; the seventh, at `6cdb677`, was clean on both sides.
+**Status:** proposed — specification text below, not applied; no code. The
+review rounds and what each cost are under *Review rounds*.
 **Part 2 gate:** part 2 does not start until the four items under *Decide
 before part 2* are settled.
 
@@ -822,10 +822,43 @@ findings blocking, and both were measurements of mine rather than rules:
   with the figure stated as of a tip and the stable half named, since the
   record's own half moves with any citation a later edit adds.
 - **"All eight D25 citations, each caught" was false.** D25 carries eleven,
-  and three multi-line spans survive a one-line perturbation with the check
+  and three multi-line spans survive a `+1` perturbation with the check
   green, because the quoted anchor stays inside the shifted window. Both
   reviews measured the same three. The sentence now says what was measured,
-  and the fail-open is on the plain list.
+  and the fail-open is on the plain list, where round 11 widened it.
+
+**Round 11**, at `a32cd85`, fresh, scoped to the round-10 re-measurements.
+The code review found nothing blocking and reproduced every figure by running
+it: the per-file split, D24's and D25's shares, the seven pilot citations,
+the eleven-and-three perturbation result, and `make check` on both the tip and
+the applied copy. It also checked what the apply does to the cited text rather
+than to the check's verdict: of 121 citations in the three re-pinned files,
+exactly one lands on different text, edit 1's own target, which the apply
+re-words. The semantic review rated four findings blocking, all in the form of
+the measurements rather than in the figures, and all repaired here:
+
+- **Plain-list item 0 mis-scoped the fail-open.** The weakest anchor is not
+  the span but the citation whose only anchor is a section reference. Item 0
+  now says so, with this candidate's own sweep beside the reviews': of the 92
+  citations in the two enforced records, a `+1` shift is caught for 54 and
+  missed for 38, 20 of them single-line.
+- **"The script reports the count per file" was false** — it printed running
+  totals, so two of its three lines disagreed with the record on the day.
+  `apply.py` now prints the per-file figure.
+- **"At this tip" named no commit.** The figures are stated at `a32cd85`, the
+  commit before the line, and the day's run is named as the number to trust.
+- **"The enforced 30 is the stable half" was false.** Measured over this
+  branch: 24, 25, 27, 30, 30, 30 against this record's 0, 1, 7, 7, 8, 11. The
+  enforced half moves whenever D24 or D25 gains a citation, which is this
+  candidate's own writing. Both halves are now given the same way.
+
+Non-blocking round-11 findings, acted on in one case: the round-10 entry said
+"two further sites" while naming three, corrected here. Not acted on: the
+same entry calls two repaired citations "unanchored" where one was unanchored
+and the other silently resolved against a Go file; this commit adds four
+report-only failures to this record, which no check enforces (D21); the
+direction of a perturbation is now named in item 0 but not in the round-9
+entry; and the wrap count stays as it is.
 
 Non-blocking round-10 findings, acted on where they were my own wrong
 numbers: the sweep row called `rel_dir` "the displayed relative path" where
@@ -847,7 +880,8 @@ would remove that direction and the remedy clause resting on it; two further
 sites bear on the repository wording — `spec/depmag_spec.md:794` uses it, and
 the example outputs at `spec/depmag_spec.md:785` and
 `spec/depmag_spec.md:1170` display a relative path for a replaced directory —
-which strengthen the survey rather than change it; "the six sites above" counts `:1747`, which refers to §4.3's
+which strengthen the survey rather than change it — three sites, not the two
+the sentence still counts; "the six sites above" counts `:1747`, which refers to §4.3's
 rows rather than using the word itself; the gate item and D24 together mean
 D24's repair waits on D25 in schedule though not in ground; the sweep's
 legend still defines an "owner" verdict no row now uses; §8.4 uses "canonical
@@ -935,14 +969,16 @@ there.
 Taken on the final text, by applying both edits to a copy of the working tree
 at the tip below and running the checks there: edit 1 adds no line; edit 2 is
 159 lines with its leading blank; the specification goes from 2,985 to 3,144
-lines; and the citations past `:2062` move. Three files carry them, and the
-script reports the count per file, which is the figure to compare against on
-the day: 30 in the two enforced records — 28 in `DEFECTS.md`, of which D24
-has 2 and D25 4, and 2 in `PENDING-DECISIONS.md` — and, at this tip, 11 in
-this record, which the apply re-pins although no check enforces them (D21).
-The record's own figure moves with any citation a later edit adds, so it is
-stated as of a tip rather than as a property of the change; the enforced 30
-is the stable half. Seven further citations past `:2062`, in
+lines; and the citations past `:2062` move. The script re-pins three files
+and prints how many it moved in each, which is what to compare against on the
+day. Measured at `a32cd85`, the commit before this line was written: 28 in
+`DEFECTS.md`, of which D24 has 2 and D25 4; 2 in `PENDING-DECISIONS.md`; and
+11 in this record, which the apply re-pins although no check enforces them
+(D21). No figure here is stable against this candidate's own edits, the
+enforced half included, since D24 and D25 are its writing: over this branch
+the enforced half ran 24, 25, 27, 30, 30, 30 and this record's 0, 1, 7, 7, 8,
+11. So the number to trust is the one the script prints on the day; these are
+what it printed one commit ago. Seven further citations past `:2062`, in
 `PILOT-OBSERVATIONS.md` and `PILOT-REGISTRATION.md`, are not re-pinned: they
 already fail the report-only check today, so the apply makes nothing true
 become false. `go test ./internal/docs` passes on the applied copy, and so
@@ -951,13 +987,20 @@ does `make check`. The copy needs `git init` before `make check`, because
 
 ## Plain list
 
-0. **A multi-line citation span can drift without the check catching it.**
-   The citation check anchors a citation on one adjacent quoted phrase, and
-   on a span the phrase stays inside a window shifted by one line. Measured
-   in round 10, twice independently: of D25's eleven citations, the three
-   multi-line spans survive a one-line perturbation with `make check` green.
-   It affects any record the check enforces, not this change; repairing it
-   belongs to whoever takes up `DEFECTS.md` D21.
+0. **A citation can drift a line without the check catching it, and spans
+   are not the main case.** The check reports a problem only when the
+   anchors it found all fail. A citation whose only anchor is a section
+   reference is checked for nothing narrower than "is that line still in
+   that section", which is around a hundred lines; a multi-line span keeps
+   its quoted anchor inside a window shifted by one. Measured by shifting
+   each citation of the two enforced records up one line in a scratch copy
+   and running the check's own `collectProblems`: of 92 citations, 54 are
+   caught and 38 are not — 20 of them single-line, 18 spans. The direction
+   matters and the figure is for a shift of `+1`; `:622-623` in D25, for
+   one, is caught at `-1` and not at `+1`. Both round-11 reviews measured
+   the same shape on their own sweeps. It affects any record the check
+   enforces, not this change; repairing it belongs to whoever takes up
+   `DEFECTS.md` D21.
 1. **Build-context names and `target`'s type disagree with §14.4.**
    `buildctx.Context` emits `cgo_enabled`, `effective_toolchain`, omits
    empty `tags` and absent `modfile`; §14.4's observation uses `cgo`,
