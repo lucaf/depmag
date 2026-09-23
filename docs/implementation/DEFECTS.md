@@ -1347,10 +1347,13 @@ untouched, which is what D6's own numbering rule requires of them.
 - **A file citation followed by "at `<commit>`"** is a claim about that commit
   and is read there with `git show`; a `:N` continuing it shares the commit. In
   a full clone, a commit it does not have fails. Two checkouts cannot read a
-  pinned commit, and in each a pin is counted, not failed: a shallow clone, such
-  as the CI checkout ("shallow clone"), and a checkout with no `.git` at all,
+  pinned commit, and there a pin is counted, not failed: a shallow clone that
+  lacks the commit ("shallow clone"; the CI checkout, at depth 1, lacks every
+  one, while a deeper clone reads and asserts the pins it holds), and a checkout
+  with no `.git` at all,
   such as the `git archive` export an apply is verified in ("no repository").
-  The summary line, which `go test -v` prints and `make check` does not, says
+  The summary line, which `go test -v` prints and a passing `make check` does
+  not, says
   how many and why. Any other reason a pin cannot be read, a blobless partial
   clone's among them, fails. So in a depth-1 clone or an export, "`make check`
   passes" asserts nothing about pinned citations; the author's `make check` and
@@ -2894,7 +2897,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:2520`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:2523`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
