@@ -20,7 +20,7 @@ HAVE_GO := $(wildcard go.mod)
 FIND_EXCLUDE := -not -path './vendor/*' -not -path '*/vendor/*' \
                 -not -path './testdata/*' -not -path '*/testdata/*'
 
-.PHONY: check check-go check-nonexec check-fmt check-vet check-test check-governance check-enforcement help
+.PHONY: check check-go check-nonexec check-fmt check-vet check-yaml check-test check-governance check-enforcement help
 
 ## check: everything. What CI and the agent completion adapters run.
 ##
@@ -65,14 +65,14 @@ check-go: check-fmt check-vet check-test
 ## when the agent invokes it through the Bash tool. Codex is documented the
 ## same way and expected to behave the same; that was not measured here.
 ##
-## Of the four targets only check-test executes candidate code. check-fmt
-## parses, check-vet compiles without running, and check-governance runs
+## Of the five targets only check-test executes candidate code. check-fmt
+## parses, check-vet compiles without running, check-yaml reads text, and check-governance runs
 ## authority-owned scripts.
 ##
 ## This also reorders which failure surfaces first, deliberately: `check`
 ## stops at its first failing goal, so a broken test used to hide a broken
 ## governance suite and now does not.
-check-nonexec: check-fmt check-vet check-governance
+check-nonexec: check-fmt check-vet check-yaml check-governance
 
 ## check-fmt: gofmt, excluding fixture and vendored trees.
 check-fmt:
@@ -96,6 +96,24 @@ else
 	@$(GO) vet ./... || { echo "FAIL check-vet"; exit 1; }
 	@echo "ok  check-vet"
 endif
+
+## check-yaml: no tabs in workflow YAML.
+##
+## YAML forbids tabs for indentation. A tab makes GitHub
+## Actions refuse to parse the workflow, so the checks stop
+## running rather than fail -- the one failure mode CI
+## cannot report on itself.
+##
+## awk, not grep: BSD grep has no -P, and a grep line ending
+## in || echo ok prints the reassurance when the tool itself
+## errors. awk exits non-zero only when it matched.
+##
+## FNR, not NR: NR counts across every file in the glob, so a
+## second workflow would make the reported line wrong.
+check-yaml:
+	@awk '/\t/{print FILENAME ":" FNR ": tab in YAML"; b=1} END{exit b}' \
+		.github/workflows/*.yml || { echo "FAIL check-yaml"; exit 1; }
+	@echo "ok  check-yaml"
 
 ## check-test: go test. The module-state invariant is enforced by `check`,
 ##             around the whole sequence, so it is not repeated here.
