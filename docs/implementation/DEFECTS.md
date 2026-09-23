@@ -1372,9 +1372,10 @@ analysis root is then recorded as outside it: `Replacement.RelDir` stays empty
 and `External` is set, so the one machine-independent path the result could
 carry is dropped and §4.4's bucket says the opposite of where the directory is.
 
-**Measured** at `ac9788d` on go1.27.1 darwin/arm64, with a binary built from
-that commit, in a scratch module (not committed) whose analysis root holds both
-`..cache/x` and `plain/x`, each a module, with
+**Measured** at `9b298eb` on go1.27.1 darwin/arm64, with a binary built from
+that commit, in a scratch git repository (not committed) whose analysis root
+is the repository root and holds both `..cache/x` and `plain/x`, each a
+module and each committed, with
 `replace corp.example/x => ./..cache/x` and
 `replace corp.example/y => ./plain/x`:
 
@@ -1385,9 +1386,9 @@ Unclassified local modules: 2     (not counted above)
   corp.example/y  [replace -> ./plain/x]
 ```
 
-`go list -m -json corp.example/x` reports `Replace.Dir` inside the root, so the
-directory is there; only the prefix test says otherwise. Both round-6 reviews
-reproduced the same case independently.
+`go list -m -json corp.example/x` reports `Replace.Dir` inside the root, and
+`git rev-parse --show-toplevel` from that directory returns the analysis root,
+so it is inside both; only the prefix test says otherwise.
 
 The effect is conservative — a path is withheld, never leaked — which is why
 it survived: §9.4 requires that "These must be stripped or normalized at the
@@ -1410,7 +1411,7 @@ Found from §13.1 step 16 part 1
 record has to say whether a path was displayed. The repair is
 `rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator))`, the
 test the comment beside it already describes. Not repaired there, because step
-16 part 1 changes no code.
+16 part 1 changes no code; part 2 carries the repair.
 
 ### D25 — §9.4 and §2.2 disagree about which replaced directories are shown with a path
 
@@ -1424,20 +1425,38 @@ a path in canonical output; the path appears only in diagnostics"
 specification, and the purpose the sentence states is met by any path that
 says nothing about the machine.
 
-§2.2 defines the analysis root as "a local base for rendering paths", whose
-"absolute value is never recorded" (`spec/depmag_spec.md:157-161`).
-`internal/collect` renders replacement paths against it
-(`internal/collect/collect.go:735-743`), which is that defined term used for
-its stated purpose. §8's `Module` comment pins the same distinction to §9.4 a
-second time, in §8's `Module` comment: "the inside/outside distinction is a
-display concern (§9.4) and" (`spec/depmag_spec.md:1747`), continuing "does not
-split the enum" on the line below.
+That reading is written in five further places, so §9.4's sentence is not a
+lone slip: "In-repository and out-of-repository `replace` targets receive the
+same class. Only their display differs" (`spec/depmag_spec.md:643`); §4.3's
+two classification rows, "`replace` → directory inside repository" and
+"outside repository" (`:622-623`), which are the two rows §8's `Module`
+comment means by "the inside/outside distinction is a display concern (§9.4)
+and" (`:1747`, continuing "does not split the enum" on the line below); §4.2's
+"Treating in-repository `replace` targets as first-party would erase it from
+the audit surface" (`:613`); and §11's two required fixtures, "local replace
+inside repository" (`:2474`) and "local replace outside repository"
+(`spec/depmag_spec.md:2476`).
 
-The two differ for a module of the same repository that lies outside the
-analysis root. **Measured** at `cc82983` on go1.27.1 darwin/arm64, with a
-binary built from that commit, on a scratch git repository (not committed)
-holding two committed modules, `svc` and `shared`, where `svc/go.mod` carries
-`replace corp.example/shared => ../shared` and `svc` is the analysis root:
+The other reading is not written for `replace` targets at all. §2.2 defines
+the analysis root as "a local base for rendering paths", whose "absolute value
+is never recorded" (`spec/depmag_spec.md:157-161`), and `internal/collect`
+renders replacement paths against it (`internal/collect/collect.go:735-743`) —
+the defined term used for its stated purpose, but a choice the specification
+does not state here. §8 does state that pattern for other path-bearing
+fields: a configuration's `path` is "relative to the analysis root, and is
+omitted entirely when the" (`spec/depmag_spec.md:1853`) file lies outside it,
+and §4.6's listing of the same field reads "relative to the analysis root,
+only when the file is inside it" (`spec/depmag_spec.md:1080`). §11 requires
+fixtures for a configuration "outside the analysis root"
+(`spec/depmag_spec.md:2511-2512`).
+
+The two differ in both directions, and both are measured at `9b298eb` on
+go1.27.1 darwin/arm64 with a binary built from that commit, on scratch git
+repositories (not committed).
+
+A module of one repository, outside the analysis root. Two committed modules,
+`svc` and `shared`, one repository, `svc/go.mod` carrying
+`replace corp.example/shared => ../shared`, `svc` the analysis root:
 
 ```text
 $ depmag surface ./...
@@ -1445,16 +1464,34 @@ Unclassified local modules: 1     (not counted above)
   corp.example/shared  [replace -> a directory outside the analysis root]
 ```
 
-Under §9.4 that target is in-repository and would be displayed as
-`../shared`, which is machine-independent; under §2.2's root it is outside and
-carries no path. What changes in canonical output is one field of one module
-record: the §4.4 bucket's line, and the replacement record §13.1 step 16 emits
-— a displayed relative path under the first reading, no path under the second.
+§9.4 would display it, as a repository-relative path — `shared`, the
+repository root being the parent here, not the analysis-root-relative
+`../shared` the go.mod states. The code displays nothing.
 
-Neither side is repaired here. Moving the code to §9.4's reading would need
-"repository" defined, and a VCS lookup the tool does not do; moving §9.4 to
-the analysis root would settle the question by editing the sentence that
-states the other reading. GOVERNANCE.md forbids both as silent repairs.
+A separate repository inside the analysis root. An app repository whose root
+is the analysis root, with `thirdparty/lib` a git repository of its own,
+ignored by the app's `.gitignore`, replaced by `./thirdparty/lib`:
+
+```text
+$ depmag surface ./...
+Unclassified local modules: 1     (not counted above)
+  corp.example/lib  [replace -> ./thirdparty/lib]
+```
+
+`git rev-parse --show-toplevel` differs between the two directories, so the
+target is out-of-repository, which §9.4 says is "displayed without a path in
+canonical output". The code displays one.
+
+What changes in canonical output is the §4.4 bucket's line and, once §13.1
+step 16 lands, two fields of one module record: the displayed relative path
+and the boolean beside it.
+
+Neither side is repaired here. Moving the code to §9.4's reading needs
+"repository" defined and a repository root discovered, which the tool does not
+do today and which the second measurement shows would start withholding paths
+it now displays. Moving the specification to the analysis root is not one
+sentence: the six sites above all carry the repository wording, and editing only §9.4's sentence would leave the
+specification holding both boundaries. GOVERNANCE.md forbids either as a silent repair.
 
 §8.4's emission rule, proposed in `docs/implementation/MILESTONE-0011.md`,
 defers to §9.4 rather than restating either reading, and names the field for

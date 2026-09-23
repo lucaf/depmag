@@ -62,12 +62,14 @@ record carries §4.6's `module`, `class`, `decided_by` and `rules`, its
 `version`, and `replace`, which is `null` on a module that is not replaced
 and otherwise has `path`, `version`, `rel_dir` and `path_withheld`. A module
 replacement sets `path` and `version`. A directory replacement never sets
-`path`, which the Go command reports as written and which can be absolute. It
-sets `rel_dir`, the relative path §9.4 displays, or `path_withheld` true
-where canonical output carries none. Which of the two a replacement gets is
-§9.4's rule and is not restated here. A field the replacement does not set is
-`null`, so `path_withheld` is a boolean on a directory replacement and `null`
-on a module one. The payload is the command's own, under the key `surface`,
+`path`, which the Go command reports as written and which can be absolute,
+and which §9.4 keeps out of canonical output. It always carries
+`path_withheld`: false where canonical output displays a path for it, and
+`rel_dir` is then that path; true where canonical output displays none, and
+`rel_dir` is then `null`. Which of the two a replacement gets is §9.4's rule
+and is not restated here. Every other field it does not set is `null`, so
+`path_withheld` is a boolean on a directory replacement and `null` on a
+module one. The payload is the command's own, under the key `surface`,
 `impact` or `who`. A field §8,
 §8.1 or §8.2 declares is named, where emitted, by the snake_case spelling of
 its name unless this specification names it otherwise.
@@ -351,22 +353,25 @@ Three changes and three confirmations, on review of `cc82983`.
    a boundary claim, and `path_withheld` states the observable fact: canonical
    output carries no path for this replacement. Option (b), no field at all,
    is available — `rel_dir` and `path` both `null` inside a `replace` object
-   identify the case — but deriving it restates §9.4's rule, and the views
-   rule emits a view that needs a rule while withholding one that needs only
-   arithmetic on what is present. That is the sharper ground, because §8's own
-   sentence does not quite reach: the owner cited it as `:1957`, and the
+   identify the case — but deriving it restates §8.4's own shape rule, which
+   field is `null` in which shape, and the views rule withholds only a union
+   or a count of what the document carries, which two null tests are not.
+   (An earlier revision said the derivation restates §9.4's rule. It does
+   not: a consumer reading two nulls learns that this replacement got no
+   path, not which directories get one, and both round-8 reviews said so.)
+   §8's own sentence does not reach the question: the owner cited it as `:1957`, and the
    sentence — "`[]` is the reassurance of principle 22 … while an absent field
    is indistinguishable from a field this version does not produce" — is at
-   `spec/depmag_spec.md:1966-1968`, `:1957` being `excluded_total`'s
-   paragraph. It is about an ABSENT field, and §8.4 emits `null` rather than
+   `spec/depmag_spec.md:1966-1968`; `:1957` is the blank line above
+   `excluded_total`'s paragraph. It is about an ABSENT field, and §8.4 emits `null` rather than
    omitting, so the ambiguity it names does not arise. The reading holds for
    the case it is about; it does not decide this one, and the views rule does.
 2. **The divergence is filed, neither side repaired:** `DEFECTS.md` D25, as
    two definitions inside the specification disagreeing. It carries both
-   readings, what each changes in canonical output, the measurement on a real
-   two-module repository, `spec/depmag_spec.md:1747` as the second site
-   pinning the distinction to §9.4, and the reason neither side may be moved
-   silently.
+   readings, a measurement of each direction on real git repositories, the
+   survey of where each reading is written — five further §9.4-side sites
+   beyond `spec/depmag_spec.md:1747`, and the analysis-root pattern §8 uses
+   for other path fields — and the reason neither side may be moved silently.
 3. **D24 is re-anchored.** It now stands on §9.4's own "In-repository
    `replace` targets are displayed as repository-relative paths"
    (`spec/depmag_spec.md:2267`) rather than on §8.4's deleted rule, and says
@@ -374,7 +379,10 @@ Three changes and three confirmations, on review of `cc82983`.
 4. **Load errors stay unemitted**, on §9's "A failed load is not analysed"
    (`spec/depmag_spec.md:2082`) rather than on ruling 6, with the two triggers
    that reopen it recorded. The owner's citation was `:2073`; the sentence is
-   at `:2082`, and `:2073` is a line of §9's `go list` command block.
+   at `:2082`, and `:2073` is a line of §9's `go list` command block. A third
+   trigger, from round 8: D22's guard rests on one toolchain's source, so a
+   toolchain that returns such a record on a zero exit reopens it without
+   either of the other two.
 5. **A `not_third_party` reading carries its module, not its class.** Not
    reversed.
 6. **The part-2 gate is four items**, D25 included: the field's meaning is
@@ -405,7 +413,7 @@ naming rule unless given.
 | `Findings` | envelope `findings` | §7.7, §8's views (correction 5) |
 | `MatchedPackages` | envelope `matched_packages` | §8 |
 | (new) | envelope `first_party_modules` | owner-accepted, §4.3.1 |
-| `Diagnostics` | not emitted | **owner**: see *Needs an owner decision* |
+| `Diagnostics` | not emitted | §9's failed-load rule, confirmed by the owner: see *Settled by the owner, recorded here* |
 | `graph.Edges` | payload `surface.packages[].imports` | the graph, ruling 1b |
 | `graph.FirstPartyClosure` | not emitted | mine: §8 gives `F0` no emission rule and no screen reports it; whether to emit a graph view is O6 |
 | `directRoots` | payload rows' `root`; `impact.entry_edges_removed` | ruling 7a; the reported, path-merged edges |
@@ -459,13 +467,13 @@ emitted; `DistinctExternalPackages` equals the derivable package count.
 | `Module.Replace` | `replace` | mine: §4.4's bucket prints the replacement (`[replace -> ./dir]`), so §8.3 needs it |
 | `Replacement.Path`, `.Version` | `path`, `version`, set by a module replacement, `null` otherwise | mine. For a directory replacement `Path` holds the path as written in `go.mod` (`internal/collect/collect.go:729`), which can be absolute: emitting it would break §9.4 (round 2, measured on a scratch `replace … => /abs/…`) |
 | `Replacement.RelDir` | `rel_dir`, the displayed relative path, `null` where none is displayed | mine; the model keeps a path either way (`Replacement.Path`, the row above) and the screen prints one only from `RelDir` (`internal/report/surface.go:265-268`). Which replacements get one is §9.4's, and §9.4 and §2.2 disagree about it: `DEFECTS.md` D25 |
-| `Replacement.External` | `path_withheld`, true where canonical output carries no path for the replacement | mine, renamed for legibility: the code's tag `external_local` reads as the class `external`. The name states the observable fact and takes no side in D25, which is what decides when it is true. Deriving it instead from a `path` and a `rel_dir` both `null` would restate §9.4's rule, which the views rule above emits rather than derives |
+| `Replacement.External` | `path_withheld`, true where canonical output carries no path for the replacement | mine, renamed for legibility: the code's tag `external_local` reads as the class `external`. The name states the observable fact and takes no side in D25, which decides which replacements it is true of. Emitted rather than derived from a `path` and a `rel_dir` both `null`, which would restate §8.4's own shape rule. The code does not compute the predicate the two readings share either: `DEFECTS.md` D24, whose repair belongs to part 2 |
 | `Package.ID` | `id` | needed: `imports` and `for_test` refer to it |
 | `Package.Path`, `.Module`, `.Imports` | `path`, `module`, `imports` | §8's `Package` |
 | `Package.Standard` | `standard` | mine: §5.1's exclusion needs it, and an empty `module` does not say standard library on its own |
 | `Package.ForTest` | `for_test`, `null` except on a test variant | §10.3's structured signal |
 | `Package.Name` | not emitted | mine: no rule or screen reads it |
-| `Package.Errors` | not emitted | **owner**, with `Diagnostics` |
+| `Package.Errors` | not emitted | with `Diagnostics`, above |
 
 ### `model.ImpactResult`, `model.ModuleImpact`, `model.Edge`
 
@@ -549,8 +557,9 @@ round, on the owner's instruction.
    renders against, and the two differ for a module of the same repository
    outside the root. §8.4 defers to §9.4 and names the field for the
    observable fact, so the decision can be taken without renaming anything —
-   but what `path_withheld` is true of is exactly what D25 leaves open, so
-   part 2 cannot implement that field first. The owner's ruling.
+   but which replacements `path_withheld` is true of is exactly what D25
+   leaves open — its meaning is settled, its extension is not — so part 2
+   cannot implement that field first. The owner's ruling.
 
 ## Review rounds
 
@@ -705,7 +714,8 @@ replacement shapes against `internal/collect/collect.go:729-743` and
   boundary and says a directory replacement never sets `path` — which also
   closes the misread both reviews raised, where an inside-root directory
   replacement could take `path` from an absolute `Replacement.Path`. The
-  divergence itself is now under *Needs an owner decision*.
+  divergence itself is now `DEFECTS.md` D25 (the owner's final ruling 2);
+  this round it was recorded under a section since retitled.
 
 **Round 6**, at `ac9788d`, fresh, scoped to the round-5 repair. Both reviews
 rated round 5's finding resolved: the text no longer attributes the boundary
@@ -736,6 +746,44 @@ passes, and the rebuilt binary prints `[replace -> ./..cache/x]`. The semantic
 review added a control this candidate had not measured — `./sub/..deep/z`,
 where `..` is not the first component, is handled correctly — so the defect is
 exactly what D24's heading says.
+
+**Round 8**, at `9b298eb`, fresh, scoped to the three final rulings. Both
+reviews reproduced D25 and D24 on their own fixtures, re-measured the apply
+numbers independently, and confirmed the citations except `:1957`. Both rated
+two findings blocking, and a third came from one side:
+
+- **§8.4 contradicted itself on `path_withheld`** (both). The boundary rewrite
+  left "sets `rel_dir` … or `path_withheld` true" beside "so `path_withheld`
+  is a boolean on a directory replacement": under the first a displayed
+  replacement leaves the field `null`, which §8.4's own discriminator reads as
+  a module replacement. The field is now total — false where a path is
+  displayed, true where none is — and `rel_dir` is stated against it.
+- **D25's survey of the specification was wrong, and its remedy insufficient**
+  (semantic). The repository reading is written in five more places than
+  `spec/depmag_spec.md:1747`, including `:643` ("Only their display differs"),
+  §4.3's two rows at `:622-623` — which is what `:1747` means by the
+  inside/outside distinction — `:613`, and §11's two required fixtures.
+  Editing §9.4's sentence alone would have left the specification holding both
+  boundaries, which is what ruling 1 removed §8.4's boundary to prevent. D25
+  now carries that survey, the §8 sites that use the analysis-root pattern for
+  other path fields, and a second measured direction: a separate repository
+  nested inside the analysis root is displayed with a path today although
+  §9.4 calls it out-of-repository. Both directions are re-measured here on
+  real git repositories, and D24's fixture is now one too.
+- **The sweep lost its pointer to D24** (code), and with it the only statement
+  of who repairs it. Both are restored: the `path_withheld` row names D24, and
+  D24 says part 2 carries the repair.
+
+Non-blocking round-8 findings, not acted on: `path_withheld: false` sits
+beside `path: null` on every displayed directory replacement, which is the one
+place the new name misleads; the round-4 and round-6 entries still describe
+`outside_analysis_root` and "the analysis root as the boundary" without a
+superseded marker; D25 states the cost of the §9.4 reading without measuring
+what a repository lookup would cost; and three added lines are over the wrap.
+The grounds corrected this round — the derivation restating §8.4's shape rule
+rather than §9.4's, the load-error third trigger, `:1957` being a blank line,
+and the meaning-versus-extension wording — are in *The owner's final rulings*
+and *Decide before part 2*.
 
 Non-blocking round-7 findings, not acted on: D24 is stronger than filed, and
 both reviews said so — `spec/depmag_spec.md:2267` ("In-repository `replace`
@@ -806,10 +854,12 @@ there.
 
 Taken on the final text, by applying both edits to a copy of the working tree
 at the tip below and running the checks there: edit 1 adds no line; edit 2 is
-157 lines with its leading blank; the specification goes from 2,985 to 3,142
-lines; and 27 citations past `:2062` move — the 24 of the two enforced records
-before this round, plus D24's and D25's. `go test ./internal/docs` passes on
-the applied copy, and so does `make check`.
+159 lines with its leading blank; the specification goes from 2,985 to 3,144
+lines; and 30 citations past `:2062` move. The breakdown: 24 that the two
+enforced records carried before step 16, 2 in D24 and 4 in D25.
+`go test ./internal/docs` passes on the applied copy, and so does `make
+check`. The copy needs `git init` before `make check`, because
+`check-governance` refuses to run outside a repository.
 
 ## Plain list
 
@@ -851,7 +901,7 @@ the applied copy, and so does `make check`.
    - Load errors: `DEFECTS.md` D22 records that no record carrying `Error` or
      `DepsErrors` reaches an exit-0 run on go1.27.1, and `Diagnostics` was
      empty on all 141 successful runs of the code review. The owner decision
-     under *Needs an owner decision* is therefore about a state that today
+     under *Settled by the owner, recorded here* is therefore about a state that today
      only exits 2.
    - Under `--tests=only`, a `shortest_path` can end outside the projected
      `distinct_packages` (`onlysurvive`, `who --module corp.example/m`), the
