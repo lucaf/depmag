@@ -847,10 +847,10 @@ the measurements rather than in the figures, and all repaired here:
   `apply.py` now prints the per-file figure.
 - **"At this tip" named no commit.** The figures are stated at `a32cd85`, the
   commit before the line, and the day's run is named as the number to trust.
-- **"The enforced 30 is the stable half" was false.** Measured over this
-  branch: 24, 25, 27, 30, 30, 30 against this record's 0, 1, 7, 7, 8, 11. The
-  enforced half moves whenever D24 or D25 gains a citation, which is this
-  candidate's own writing. Both halves are now given the same way.
+- **"The enforced 30 is the stable half" was false.** Both series are now
+  given per commit under *Re-measured for the apply*. The enforced half
+  moves whenever D24 or D25 gains a citation, which is this candidate's own
+  writing: the six it gained on this branch are D24's 2 and D25's 4.
 
 Non-blocking round-11 findings, acted on in one case: the round-10 entry said
 "two further sites" while naming three, corrected here. Not acted on: the
@@ -859,6 +859,37 @@ and the other silently resolved against a Go file; this commit adds four
 report-only failures to this record, which no check enforces (D21); the
 direction of a perturbation is now named in item 0 but not in the round-9
 entry; and the wrap count stays as it is.
+
+**Round 12**, at `94de08a`, fresh, scoped to the round-11 repairs. Both
+reviews reproduced the apply, its per-file output, the 121-citation
+before-and-after comparison of cited text, and `make check` on the tip and on
+the applied copy. Both rated the same two findings blocking, and the code
+review three more:
+
+- **The sweep's figures were each one too high.** The two enforced records
+  hold 91 specification citations, not 92; a `+1` shift is caught for 54 and
+  missed for 37, 19 of them single-line. This candidate's harness matched
+  tokens by position on the line, so it counted a `GOVERNANCE.md` citation
+  the check never reads. Both reviews measured 91/54/37 independently.
+- **"The check reports a problem only when the anchors it found all fail"
+  was false.** It reports a false quote even where the section anchor holds,
+  which its own comment states and a test pins, and it catches a blanked
+  range before consulting an anchor. Item 0 now says what the check does.
+- **The split by shape did not carry the claim** (code). Missing is explained
+  by anchor kind, not by line shape: of the 37 missed, 19 are single-line
+  with a section anchor only, 13 are spans with a section anchor only, and 5
+  are spans that keep a live quote. Repairing the span window alone would
+  catch none. Item 0 gives that breakdown.
+- **"This commit adds four report-only failures"** was the delta across two
+  commits (code); it is five added and one removed since round 10.
+- **The two series named no commits** (code), the defect round 11 had just
+  repaired one bullet earlier. Both are now given per commit.
+
+Non-blocking round-12 findings, not acted on: "around a hundred lines" came
+from the check's own comment and is replaced by the measured range; the
+round-11 entry's "these are what it printed one commit ago" was true of
+today's script run against that tree, which the sentence now says; and this
+record's own report-only failures grow again with item 0's `:622-623`.
 
 Non-blocking round-10 findings, acted on where they were my own wrong
 numbers: the sweep row called `rel_dir` "the displayed relative path" where
@@ -976,9 +1007,12 @@ day. Measured at `a32cd85`, the commit before this line was written: 28 in
 11 in this record, which the apply re-pins although no check enforces them
 (D21). No figure here is stable against this candidate's own edits, the
 enforced half included, since D24 and D25 are its writing: over this branch
-the enforced half ran 24, 25, 27, 30, 30, 30 and this record's 0, 1, 7, 7, 8,
-11. So the number to trust is the one the script prints on the day; these are
-what it printed one commit ago. Seven further citations past `:2062`, in
+the enforced half ran 24 through `ac9788d`, 25 at `6cdb677` and `cc82983`,
+27 at `9b298eb`, and 30 from `bfacea0` on, while this record's ran 0 through
+`6cdb677`, 1 at `cc82983`, 7 at `9b298eb` and `bfacea0`, 8 at `050f52b` and
+11 from `a32cd85`. So the number to trust is the one the script prints on
+the day; the figures above are what today's script prints against
+`a32cd85`'s tree. Seven further citations past `:2062`, in
 `PILOT-OBSERVATIONS.md` and `PILOT-REGISTRATION.md`, are not re-pinned: they
 already fail the report-only check today, so the apply makes nothing true
 become false. `go test ./internal/docs` passes on the applied copy, and so
