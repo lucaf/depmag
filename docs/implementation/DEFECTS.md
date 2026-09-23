@@ -1334,7 +1334,7 @@ untouched, which is what D6's own numbering rule requires of them.
   paragraph already cited by path, then to that name at the repository root,
   then to the one file of that name outside `testdata/` and `vendor/`; an
   ambiguous or absent one is reported. A bare `README.md:N` here resolves at
-  the root, although five files in the repository have that name. Only `.md`,
+  the root, although five files outside `testdata/` have that name. Only `.md`,
   `.go`, `.sh`, `.json`, `.mod` and `.work` targets are read: a citation of
   `Makefile` or a `.yml` file is matched by nothing and reported by nothing. The
   cited lines must exist and not be blank, a lone brace or a bare fence, and
@@ -1357,8 +1357,8 @@ The check is enforced on `docs/implementation/DEFECTS.md` and
 under `docs/` is scanned and reported per file and per class.
 
 **The backlog, one item.** Measured with
-`go test -v -run TestSpecificationCitationsAreTrue ./internal/docs/` in the
-change that enforced the two records for code: 259 problems in six files —
+`go test -v -run TestSpecificationCitationsAreTrue ./internal/docs/` at
+`250cb96`: 259 problems in six files —
 `MILESTONE-0007.md` 5 (code), `MILESTONE-0009.md` 5 (3 spec, 2 code),
 `MILESTONE-0010.md` 4 (code), `MILESTONE-0011.md` 54 (11 spec, 25 code,
 1 record, 17 continuations with no file before them),
@@ -1375,18 +1375,17 @@ files, not a change to the check.
 **What green means.** Every citation carries an anchor and no anchor is false,
 not that every citation is exact to the line: a section anchor holds anywhere
 inside its section, and a code span anywhere inside a cited range. On the drift
-the check exists for that is enough: the check as it stood before code was read,
-run against `docs/` and `spec/` at `e8659a0` — the revision whose citations a
-reviewer found stale by reading — reports 40 problems, 34 over the 62
-specification citations then in this file and 6 over the 9 in
-`PENDING-DECISIONS.md`. Those 40 are every kind it reports, not only drift.
-Measured by a reviewer at `7aa1db9`, before code was read: inserting one line
-anywhere in the specification stales at least one citation at 2,938 of 2,953
-insertion points, and the check catches every one; shifting an individual
-citation by ±1 to ±20 left 36 to 48 of the 75 then in this file reporting
-nothing, because a section-only anchor is satisfied anywhere inside its section.
-Quoting the phrase a citation stands for is what closes that, one citation at a
-time.
+the check exists for that is enough: the check as it stood at `687b318`, before
+code was read, run against `docs/` and `spec/` at `e8659a0` — the revision whose
+citations a reviewer found stale by reading — reports 40 problems, 34 over the
+62 specification citations then in this file and 6 over the 9 in
+`PENDING-DECISIONS.md`. Those 40 are of five kinds, not only drift. Measured by
+a reviewer at `7aa1db9`, before code was read: inserting one line anywhere in
+the specification stales at least one citation at 2,938 of 2,953 insertion
+points, and the check catches every one; shifting an individual citation by ±1
+to ±20 left 36 to 48 of the 75 then in this file reporting nothing, because a
+section-only anchor is satisfied anywhere inside its section. Quoting the phrase
+a citation stands for is what closes that, one citation at a time.
 
 **Not repaired, from the reviews of `700c034` and `7aa1db9`.** The quote
 anchor is positional — it reads the phrase immediately before or after the
@@ -2884,7 +2883,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:2510`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:2509`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
