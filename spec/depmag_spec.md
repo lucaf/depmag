@@ -1897,7 +1897,7 @@ Two, not three: a rule that matches a module applies to it, whether or not
 another rule matches it too. There is no state in which a matching rule fails
 to apply.
 
-The machine-readable result presents:
+The machine-readable result presents the following; §8.4 gives the rest of the document:
 
 ```text
 config.declared_rules          [ { class, pattern } ]   canonical rule order
@@ -2060,6 +2060,165 @@ type OwnerResult struct {
 ### 8.3 Reporting boundary
 
 Analysis never depends on reporting. Result types are the interface between them, and terminal formatting never leaks into the model. JSON exposes the same semantic objects the text reporter consumes.
+
+### 8.4 Machine-readable documents
+
+This section completes the machine-readable result whose classification views
+§8 lists under *Derived views*.
+
+`--json` writes one document, and only when the command exits 0. A run that
+exits 2 writes none, so no document holds a partial or unbalanced result.
+
+A document is one envelope and exactly one payload. The envelope carries what
+every result carries: `schema_version`, `target`, `effective_context` (§2.2.1,
+§7.6), `config` (absent when none was selected, §8), `classification`,
+`findings` (§7.7), `matched_packages`, `first_party_modules` (§4.3.1's set, the
+modules owning a matched package), `modules`, and §4.8's `ownership_complete`,
+`unresolved_local_boundaries` and `ownerless_external_packages`. A module
+record carries §4.6's `module`, `class`, `decided_by` and `rules`, its
+`version`, and `replace`, which is `null` on a module that is not replaced
+and otherwise has `path`, `version`, `rel_dir` and `path_withheld`. A module
+replacement sets `path` and `version`. A directory replacement never sets
+`path`, which the Go command reports as written and which §9.4 keeps out of
+canonical output where it is absolute. It always carries `path_withheld`:
+false where canonical output displays a path for it, and `rel_dir` is then
+that path, relative and without a leading `./`; true where canonical output
+displays none, and `rel_dir` is then `null`. Which of the two a replacement
+gets is §9.4's rule and is not restated here. Every other field it does not
+set is `null`, so `path_withheld` is a boolean on a directory replacement and
+`null` on a module one. The payload is the command's own, under the key
+`surface`, `impact` or `who`. A field §8, §8.1 or §8.2 declares is named,
+where emitted, by the snake_case spelling of
+its name unless this specification names it otherwise.
+
+A result's identity is its `target`, `effective_context`, `matched_packages`,
+`first_party_modules` and the configuration's `digest`. A join between
+documents, below, needs their identities equal field for field.
+Comparability is the weaker relation, and the sections that rule it are
+§2.2.2 for `effective_context`'s graph-affecting inputs, where a toolchain
+difference is a warning, never silently ignored but not a hard
+incompatibility; §10.2 for its `tests` policy, one mode against another;
+§4.3.1 for the first-party set; and §4.7 for the assertions.
+`schema_version` is one integer for the whole document, whatever the
+command. It says what shape a document has, and never that two results are
+comparable.
+
+Every list is emitted, `[]` when empty, except `module.rules` (§8) and the
+lists a `not_third_party` answer does not carry (below). A field with no
+value is `null`, not omitted: an unversioned module's `version`, an
+unreplaced module's `replace`, a standard-library package's `module`. The
+exceptions are `config` and its `path`, omitted by §8, a source's `owner`,
+which §8 sets only on a module source, and `test_only` (below); a
+`not_third_party` answer carries only its own fields. Package lists are in
+canonical package order (§8), module lists in module-path order,
+`roots` and `owners` by root, module rows by module, edges by tail then head,
+and `shortest_path` in path order.
+
+`modules` is in the envelope because classification is stated module-first.
+`packages` is in the `surface` payload only. It is the graph: every package
+record the load returned, each with `id`, `path`, `module`, `standard`,
+`imports` and `for_test` (§10.3), at variant identity like
+`matched_packages` and, like the graph, never projected (§10.2). Every other
+package identifier in a payload is an underlying package path (§10.3), which
+may stand for several variant nodes. Apart from a `not_third_party` reading's
+`module`, an `impact` or `who` payload does not say which module a package
+belongs to, and an `impact` payload carries no owner sets. What those screens
+read beyond their payload is in the `surface` document with the same identity
+(§8.3): a package's module and variants from `packages`, matched on `path`,
+and, for a package in a payload's `reachable_packages`, `lost_packages`,
+`retained_by_root`, `retained_via_local` or `distinct_packages`, `owners(p)`
+as the roots whose `reachable_packages` contain `p` (§4.8). The join does not
+reach an entry edge's ends or a `shortest_path`, which are not projected.
+
+The `surface` payload carries `packages`, §6.2's `external_modules` count
+under §14.4's name, and under `roots` one row per direct root, in `root`
+order (§6.2's ordering and §10.2's "sorted last" order the table): `root`,
+`reachable_packages`, `lost_packages`, `retained_by_root`,
+`retained_via_local`, `shared`, `affected_modules` and
+`fully_removed_modules`, the per-root quantities of §14.4. The `impact`
+payload is the same row for the named root, with what the table does not
+show: `entry_edges_removed`, each edge `{ from, to }` with its tail in `F0`
+(§2.6); `modules`, §3.5's per-module accounting; and §3.3's
+`root_still_reachable` and `root_owners_after`.
+
+Under `--tests=only` the reported sets are projected (§10.2): the rows, the
+module rows, `external_modules`, `root_still_reachable`, `root_owners_after`
+and `ownerless_external_packages`, and `unresolved_local_boundaries` holds
+the boundaries on paths to the projected ownerless packages.
+`ownership_complete` is not projected; it is judged on everything the target
+reaches with its tests. Nor is `entry_edges_removed`: it names the cut, made
+in `G_test`, so a root can carry edges beside an empty projected
+`reachable_packages`.
+
+`affected_modules` and `fully_removed_modules` are derived from the per-module
+accounting by §3.5's two predicates, presented for the reader rather than
+stored twice (§16 principle 24): a consumer recomputing them restates §3.5,
+and a wrong restatement fails silently. `SharedPackages()` is not emitted. It
+is the union of `retained_by_root` and `retained_via_local`, so it saves no
+rule, and a third list beside them invites the addition that `excluded_by_rule`
+withholds its sets to prevent. Its count, `shared`, is emitted, because §3.4
+names `SHARED` a reported quantity beside `REACH` and `LOST`; each of the three
+is emitted as its set or, where its set is not, as its count. Beyond those
+three, a view is emitted when deriving it from the document would restate a
+rule of this specification, as §3.5's predicates are, and not when it is a
+union or a count of what the document already carries. So `external_modules`
+is emitted, since which packages are ownerless is in no document (§4.8 emits
+their count) and recovering them restates reachability, under `--tests=only`
+from a `P_runtime` no document carries; and the target's external package
+count is not: it is the distinct packages of the
+rows' `reachable_packages` plus `ownerless_external_packages`. §5.2's grouping
+is presentation and is not emitted.
+
+`REACH = LOST + SHARED` is not restated. §3.4 requires the producer to assert
+it at runtime, and a run that fails the assertion writes no document; restated,
+it would ask the consumer to re-verify what the producer has enforced. §7.1 is
+a display rule and does not reach a document. `shared` is a quantity §3.4
+names; the equation is an assertion about the producer.
+
+A module row's `packages_before` and `packages_after` count the target's
+reported external packages of that module, its test-only ones under
+`--tests=only`, before and after the cut, not the root's own reach (§3.5). No
+document carries a caveat against summing them: only the `impact` payload
+carries module rows, for one root, so rows of two roots never share a
+document.
+
+Module paths are the join key between documents with the same identity:
+`root`, `module`, the module lists and a module `subject` are all module
+paths, and a package `subject` matches `path` in `packages`. A module path
+names one module within one analysis; across other documents it can name
+different versions, and each document's module record gives its `version`.
+
+The `who` payload has two shapes, told apart by `answer`, which every `who`
+payload carries:
+
+- `"owners"`: an external subject. §8.2's result as reported, with
+  `subject_kind` and `subject`. Under `--tests=only`, `distinct_packages` and
+  each owner's `subject_packages_reached` are projected (§10.2), so an owner
+  can reach 0, and `test_only` states whether no package of the subject is in
+  `P_runtime`; in other modes `test_only` is omitted, as `effective_context`
+  determines. §8.2's `Complete` and `UnresolvedBoundaries` are emitted as
+  `all_paths_root_owned` and `unowned_path_boundaries`. They are about paths
+  to this subject, while §4.8's `ownership_complete` and
+  `unresolved_local_boundaries`, in the same envelope, are about ownerless
+  packages in the target. A subject with root owners can still be reachable
+  along a path no root controls (§4.8, "Too narrow"), so `all_paths_root_owned`
+  can be false where `ownership_complete` is true.
+- `"not_third_party"`: a reachable subject that is not external (§6.4). It
+  carries `subject` and `readings`, one per reading the answer names, package
+  first: `{ "kind": "package", "module": M }`, with `M` null for a
+  standard-library package, which belongs to no module, or
+  `{ "kind": "module" }`. A reading's class is its module's `class` in
+  `modules`, not repeated here (§16 principle 24). It carries no owners, no
+  package count and no removal condition, and no zero or empty list in their
+  place (§6.4).
+
+`answer` is the discriminator, not `subject_kind`: a name whose two readings
+differ in class has no single kind.
+
+Nothing else is emitted: not `F0`, the per-pattern provenance (§8), the
+analysis-level results the reported ones are built from (§10.3), Go's `Main`
+flag, which decides nothing (§4.3.1), or the Go command's load errors, whose
+text is not normalized (§9.4).
 
 ---
 

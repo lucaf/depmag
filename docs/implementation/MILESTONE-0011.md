@@ -1,13 +1,15 @@
 # MILESTONE-0011 — JSON emission rules
 
 **Date:** 2026-09-19
-**Status:** proposed — specification text below, not applied; no code. The
-review rounds and what each cost are under *Review rounds*.
+**Status:** applied — §8.4 and §8's forward reference are in the
+specification; no code. The review rounds and what each cost are under
+*Review rounds*. Part 2, the implementation, has not started.
 **Part 2 gate:** part 2 does not start until the four items under *Decide
 before part 2* are settled.
 
-§13.1 step 16, part 1: §8's emission rules. `spec/` is read-only to this
-candidate, so the text is proposed here for the owner to apply.
+§13.1 step 16, part 1: §8's emission rules. The text below is
+what the owner applied; `spec/depmag_spec.md` §8.4 is authoritative wherever
+the two differ.
 
 ## Normative sources
 
@@ -16,15 +18,17 @@ candidate, so the text is proposed here for the owner to apply.
   (`:921-929`), §4.8's fields (`:1182-1186`), §8's views (`:1900-1915`) and
   their reasoning (`:1919-1922`, `:1935-1939`), *Empty is stated, not
   implied* (`:1941-1968`), §2.2.2, §3.3-§3.5, §6.4, §7.1 (`:1670`), §7.7,
-  §9.4, §10.2, §10.3, §14.4 (`spec/depmag_spec.md:2825-2849`), §16
+  §9.4, §10.2, §10.3, §14.4 (`spec/depmag_spec.md:2984-3008`), §16
   principle 24.
 - Line numbers at `cc065f4`. Principles are cited by number.
 
-## Proposed specification text
+## Specification text, applied by the owner
 
-Two edits. Every name fixed by §4.6, §4.8 or §8's views is used as fixed.
+Two edits, both applied. Every name fixed by §4.6, §4.8 or §8's views is
+used as fixed.
 
-**Edit 1**, `spec/depmag_spec.md:1900`, in place, no line added. The line
+**Edit 1**, `spec/depmag_spec.md:1900` before the apply, in place, no line
+added. The line
 that opens §8's list of views,
 
 ```text
@@ -41,7 +45,8 @@ so a reader arriving at §8's views finds the rest, and §8.4's first sentence
 points back. Both directions are needed: §8's views are where the existing
 emission rules are read.
 
-**Edit 2**, a new subsection after §8.3 (after `spec/depmag_spec.md:2062`).
+**Edit 2**, a new subsection after §8.3 (after `spec/depmag_spec.md:2062`,
+before the apply).
 Its size and the citations it moves are measured under *Application*.
 
 ```markdown
@@ -377,12 +382,12 @@ Three changes and three confirmations, on review of `cc82983`.
    for other path fields — and the reason neither side may be moved silently.
 3. **D24 is re-anchored.** It now stands on §9.4's own "In-repository
    `replace` targets are displayed as repository-relative paths"
-   (`spec/depmag_spec.md:2267`) rather than on §8.4's deleted rule, and says
+   (`spec/depmag_spec.md:2426`) rather than on §8.4's deleted rule, and says
    that D25 reaches the same `if` without pre-empting it.
 4. **Load errors stay unemitted**, on §9's "A failed load is not analysed"
-   (`spec/depmag_spec.md:2082`) rather than on ruling 6, with the two triggers
-   that reopen it recorded. The owner's citation was `:2073`; the sentence is
-   at `:2082`, and `:2073` is a line of §9's `go list` command block. A third
+   (`spec/depmag_spec.md:2241`) rather than on ruling 6, with the two triggers
+   that reopen it recorded. The owner's citation was `:2232`; the sentence is
+   at `:2241`, and `:2232` is a line of §9's `go list` command block. A third
    trigger, from round 8: D22's guard rests on one toolchain's source, so a
    toolchain that returns such a record on a zero exit reopens it without
    either of the other two.
@@ -524,7 +529,7 @@ emitted; `DistinctExternalPackages` equals the derivable package count.
 
 **Load errors (`Package.Errors`, `Result.Diagnostics`) — confirmed by the
 owner, not emitted.** The ground is §9's "A failed load is not analysed"
-(`spec/depmag_spec.md:2082`): on a non-zero `go list` exit DepMag "reads none
+(`spec/depmag_spec.md:2241`): on a non-zero `go list` exit DepMag "reads none
 of the records `go list` printed on standard output, and exits 2 with no
 result", so a document never carries a load error to begin with. `DEFECTS.md`
 D22 records the same guard. The text's closing sentence also notes that the
@@ -784,7 +789,7 @@ checked the citation check's teeth. Round 10 re-took that measurement and it
 is narrower than round 9 recorded: D25 carries eleven specification citations
 under the checker's antecedent rule, and a one-line perturbation of each is
 caught for eight and missed for three — `:622-623`,
-`spec/depmag_spec.md:157-161` and `spec/depmag_spec.md:2511-2512`, all
+`spec/depmag_spec.md:157-161` and `spec/depmag_spec.md:2670-2671`, all
 multi-line spans whose quoted anchor stays inside the shifted window. Both
 round-10 reviews measured the same three, independently. So a multi-line span
 can drift silently, which is on the plain list. The semantic review rated four
@@ -795,7 +800,7 @@ repaired here:
   commit after §8.4 stopped saying it. Ruling 1 now states the total field.
 - **§8.4 said §9.4 keeps the replacement `path` out of canonical output**,
   without qualification. §9.4's exclusion is of machine-local absolute paths
-  (`spec/depmag_spec.md:2254-2265`), and a relative as-written path is not
+  (`spec/depmag_spec.md:2413-2424`), and a relative as-written path is not
   one: the clause is now conditional, as the sweep row already was.
 - **"`rel_dir` is then that path"** left its spelling open: canonical output
   prints `./plain/x` while the recorded value is `plain/x`
@@ -930,7 +935,7 @@ and the meaning-versus-extension wording — are in *The owner's final rulings*
 and *Decide before part 2*.
 
 Non-blocking round-7 findings, not acted on: D24 is stronger than filed, and
-both reviews said so — `spec/depmag_spec.md:2267` ("In-repository `replace`
+both reviews said so — `spec/depmag_spec.md:2426` ("In-repository `replace`
 targets are displayed as repository-relative paths") is accepted text that the
 `..cache` case already breaks, so the repair does not wait on the §9.4
 boundary decision; the `Replacement.RelDir` sweep row does not name D24
@@ -1082,7 +1087,7 @@ first, because `check-governance` refuses to run outside a repository.
      reads `Main` to pick the `workspace-member` basis. "Decides no class
      (principle 9)" would be exact.
    - §10.3's "`matched_packages` is the stated exception"
-     (`spec/depmag_spec.md:2426`) becomes
+     (`spec/depmag_spec.md:2585`) becomes
      incomplete once `packages` is at variant identity; it could be amended
      in the same apply.
    - Load errors: `DEFECTS.md` D22 records that no record carrying `Error` or
