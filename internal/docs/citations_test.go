@@ -22,6 +22,7 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"sort"
 	"strconv"
@@ -1567,8 +1568,9 @@ func TestCodeAnchorShapes(t *testing.T) {
 }
 
 // A citation pinned to a commit is read at that commit, and so is a bare `:N`
-// continuing it. A commit the reader reports unreadable here is counted, not
-// failed; which commits those are is TestPinnedCitationsInEachKindOfCheckout's.
+// continuing it. A commit the reader reports unreadable for one of the two
+// excused reasons is counted, not failed; any other reason fails. Which
+// commits those are is TestPinnedCitationsInEachKindOfCheckout's.
 func TestPinnedCitationsAreReadAtTheirCommit(t *testing.T) {
 	then := []string{"func old() {", "}", "func older() {"}
 	tr := memTree(map[string][]string{
@@ -1588,19 +1590,22 @@ func TestPinnedCitationsAreReadAtTheirCommit(t *testing.T) {
 		"`now` (`p.go:1` at `abc1234`).",
 		"",
 		"`old` (`p.go:1` at `1111111`).",
+		"",
+		"`old` (`p.go:1` at `2222222`).",
 	}, nil, nil, tr)
-	if n := len(got.files); n != 7 {
-		t.Fatalf("file citations = %d, want 7", n)
+	if n := len(got.files); n != 8 {
+		t.Fatalf("file citations = %d, want 8", n)
 	}
 	if u := got.unchecked[unreadShallow]; len(got.unchecked) != 1 || len(u) != 1 || !strings.Contains(u[0], "0000000") {
 		t.Errorf("unchecked = %v, want the one pinned to an absent commit", got.unchecked)
 	}
 	// A reason resolve does not know is a failure, not a third excuse.
 	p := got.all()
-	if len(p) != 2 || !strings.Contains(p[0], "record.md:9") || !strings.Contains(p[0], "at abc1234") ||
-		!strings.Contains(p[1], "record.md:11") || !strings.Contains(p[1], "does not excuse") {
-		t.Errorf("problems = %v, want the false claim about abc1234 on line 9 and the unexcused "+
-			"unreadable pin on line 11", p)
+	if len(p) != 3 || !strings.Contains(p[0], "record.md:9") || !strings.Contains(p[0], "at abc1234") ||
+		!strings.Contains(p[1], "record.md:11") || !strings.Contains(p[1], "does not excuse") ||
+		!strings.Contains(p[2], "record.md:13") || !strings.Contains(p[2], "does not excuse") {
+		t.Errorf("problems = %v, want the false claim about abc1234 on line 9 and the two "+
+			"unexcused unreadable pins on lines 11 and 13", p)
 	}
 }
 
@@ -1612,7 +1617,7 @@ func TestReadAtReadsTheRepository(t *testing.T) {
 	tr := repoTree(t, root)
 	// Decided as readAt decides it, by the checkout: asking git would find
 	// an enclosing repository around an export and run this test there.
-	if _, err := os.Lstat(filepath.Join(root, ".git")); err != nil {
+	if _, err := os.Lstat(filepath.Join(root, ".git")); errors.Is(err, fs.ErrNotExist) {
 		t.Skip("this checkout is not a repository")
 	}
 	head, err := exec.Command("git", "-C", root, "rev-parse", "HEAD").Output()
@@ -1660,10 +1665,10 @@ func TestReadAtReadsTheRepository(t *testing.T) {
 	}
 }
 
-// A pinned citation is asserted wherever there is an object store to read
-// it from, and counted as unchecked, by reason, in the two places there is
-// not: a shallow clone (the CI checkout) and a `git archive` export (where an
-// apply is verified). Measured before the export case was split out: an
+// A pinned citation is asserted in a full clone, and counted as unchecked,
+// by reason, in the two checkouts that cannot read it: a shallow clone that
+// lacks the commit (the CI checkout lacks every one) and a checkout with no
+// .git, such as a `git archive` export (where an apply is verified). Measured before the export case was split out: an
 // export reported every pin in the enforced records as a false citation,
 // while a shallow clone counted the same pins as unchecked and passed.
 //
@@ -1696,15 +1701,20 @@ func TestPinnedCitationsInEachKindOfCheckout(t *testing.T) {
 		{"clone", "-q", "file://" + root, full},
 		{"clone", "-q", "--depth", "1", "file://" + root, shallow},
 		{"init", "-q", outer},
+		// With a commit, so that a probe asking for HEAD is answered by it
+		// too. Measured on review: with an unborn HEAD, `git rev-parse HEAD`
+		// — this file's probe before — failed there and passed every test.
+		{"-C", outer, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false",
+			"commit", "-q", "--allow-empty", "-m", "outer"},
 	} {
 		// git's own output is not printed: it names the temporary and the
 		// checkout's absolute paths.
 		if err := exec.Command("git", args...).Run(); err != nil {
-			t.Fatalf("git %s: %v", args[0], err)
+			t.Fatalf("git %s: %v", strings.Join(args[:min(len(args), 2)], " "), err)
 		}
 	}
 	if err := os.Mkdir(export, 0o755); err != nil {
-		t.Fatal(err)
+		t.Fatal(relErr(base, export, err))
 	}
 	archive := exec.Command("git", "-C", root, "archive", "--format=tar", "HEAD")
 	untar := exec.Command("tar", "-x", "-C", export)
@@ -1784,7 +1794,7 @@ func TestPinnedCitationsInEachKindOfCheckout(t *testing.T) {
 		"shallow":    {sh, map[string][]string{unreadShallow: f.pins}},
 		"export":     {ex, map[string][]string{unreadNoRepo: f.pins}},
 	} {
-		if fmt.Sprint(c.r.unread) != fmt.Sprint(c.want) {
+		if !reflect.DeepEqual(c.r.unread, c.want) {
 			t.Errorf("%s: unread pins %v, want %v", name, c.r.unread, c.want)
 		}
 	}
@@ -1816,6 +1826,8 @@ func memTree(files map[string][]string) *tree {
 			return nil, absentCommit{unreadShallow}
 		case "1111111":
 			return nil, absentCommit{"partial clone"}
+		case "2222222":
+			return nil, absentCommit{"offline"}
 		}
 		if l, ok := files[commit+":"+rel]; ok {
 			return l, nil
