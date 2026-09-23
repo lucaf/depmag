@@ -13,3 +13,9 @@ Classify findings: BLOCKER / CORRECTNESS / AMBIGUITY / ACQUISITION / PRESENTATIO
 A claim stated as measured must name what was run — the command, the file, or
 the commit it was checked against. A claim you cannot name a check for is
 stated as an inference, not as a measurement.
+
+A claim relayed from another session names that session or record as its source
+and is marked relayed; it is not restated as your own measurement.
+
+Proposed specification text whose reported hash is unchanged since a round that
+reviewed it is not reviewed again; say it was skipped and why.

@@ -33,7 +33,12 @@ jobs:
           - '1.26.8'  # latest patch of that minor
           - '1.27.1'  # current stable
     steps:
+      # Full history: the citation check reads pinned citations at the commit
+      # they name, and a shallow checkout counts them unchecked rather than
+      # asserting them.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-go@v5
         with:
           go-version: ${{ matrix.go }}
