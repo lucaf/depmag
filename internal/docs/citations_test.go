@@ -607,6 +607,41 @@ func relErr(root, p string, err error) error {
 	return fmt.Errorf("%s: %v", filepath.ToSlash(rel), err)
 }
 
+// gitCommand is git as this project's scripts run it: launch.sh, accept.sh
+// and test.sh each wrap every git call in the file, not only the ones that
+// write, and so does this one. Hooks are off. The ambient GIT_DIR,
+// GIT_WORK_TREE and GIT_INDEX_FILE are removed, so that `-C` or the working
+// directory alone says which repository is meant. That is defence in depth,
+// not a live risk: this project's tests never run in a hook context
+// (GOVERNANCE.md, Verification), and no client hooks are installed. A test
+// still should not inherit ambient pointers to someone else's repository,
+// least of all one that writes git state, as the three-checkout test does.
+func gitCommand(args ...string) *exec.Cmd {
+	cmd := exec.Command("git", append([]string{"-c", "core.hooksPath=/dev/null"}, args...)...)
+	for _, kv := range os.Environ() {
+		switch strings.SplitN(kv, "=", 2)[0] {
+		case "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE":
+			continue
+		}
+		cmd.Env = append(cmd.Env, kv)
+	}
+	return cmd
+}
+
+// gitSubcommand names a git invocation in a failure message. Only the
+// subcommand: git's own output is not printed, and neither are the
+// arguments, since both carry temporary and checkout absolute paths.
+func gitSubcommand(args []string) string {
+	for i := 0; i < len(args); i++ {
+		if args[i] == "-C" || args[i] == "-c" {
+			i++
+			continue
+		}
+		return args[i]
+	}
+	return "?"
+}
+
 // repoTreeReaders gives tr the two readers over the checkout at root: the
 // working tree, and git's object store for a pinned commit.
 func repoTreeReaders(tr *tree, root string) {
@@ -630,18 +665,18 @@ func repoTreeReaders(tr *tree, root string) {
 		if _, err := os.Lstat(filepath.Join(root, ".git")); errors.Is(err, fs.ErrNotExist) {
 			return nil, absentCommit{unreadNoRepo}
 		}
-		if exec.Command("git", "-C", root, "cat-file", "-e", commit+"^{commit}").Run() != nil {
+		if gitCommand("-C", root, "cat-file", "-e", commit+"^{commit}").Run() != nil {
 			// Absent is excused only where history is known to be cut
 			// short. In a full clone a missing commit is a mistyped or
 			// rebased-away pin, and git failing to run at all is a check
 			// that cannot run: both fail rather than pass unread.
-			shallow, err := exec.Command("git", "-C", root, "rev-parse", "--is-shallow-repository").Output()
+			shallow, err := gitCommand("-C", root, "rev-parse", "--is-shallow-repository").Output()
 			if err == nil && strings.TrimSpace(string(shallow)) == "true" {
 				return nil, absentCommit{unreadShallow}
 			}
 			return nil, fmt.Errorf("%s is not a commit in this repository", commit)
 		}
-		b, err := exec.Command("git", "-C", root, "show", commit+":"+rel).Output()
+		b, err := gitCommand("-C", root, "show", commit+":"+rel).Output()
 		if err != nil {
 			return nil, fmt.Errorf("%s is not in %s", rel, commit)
 		}
@@ -1620,7 +1655,7 @@ func TestReadAtReadsTheRepository(t *testing.T) {
 	if _, err := os.Lstat(filepath.Join(root, ".git")); errors.Is(err, fs.ErrNotExist) {
 		t.Skip("this checkout is not a repository")
 	}
-	head, err := exec.Command("git", "-C", root, "rev-parse", "HEAD").Output()
+	head, err := gitCommand("-C", root, "rev-parse", "HEAD").Output()
 	if err != nil {
 		t.Fatalf("a checkout with .git where git cannot name HEAD: %v", err)
 	}
@@ -1639,7 +1674,7 @@ func TestReadAtReadsTheRepository(t *testing.T) {
 	// Measured on
 	// review: before this, any failure of the lookup was excused, so a
 	// mistyped pin on a false line passed a full-history `make check`.
-	out, _ := exec.Command("git", "-C", root, "rev-parse", "--is-shallow-repository").Output()
+	out, _ := gitCommand("-C", root, "rev-parse", "--is-shallow-repository").Output()
 	shallow := strings.TrimSpace(string(out)) == "true"
 	_, err = tr.readAt("0000000000000000000000000000000000000000", "go.mod")
 	_, absent := err.(absentCommit)
@@ -1653,7 +1688,7 @@ func TestReadAtReadsTheRepository(t *testing.T) {
 	// And the shallow side, on a depth-1 clone of this repository: a commit
 	// the clone lacks is excused there, which is what keeps CI green.
 	dir := t.TempDir()
-	if exec.Command("git", "clone", "-q", "--depth", "1", "file://"+root, dir).Run() != nil {
+	if gitCommand("clone", "-q", "--depth", "1", "file://"+root, dir).Run() != nil {
 		t.Skip("cannot make a shallow clone here")
 	}
 	thin := &tree{}
@@ -1689,7 +1724,7 @@ func TestPinnedCitationsInEachKindOfCheckout(t *testing.T) {
 	if _, err := os.Lstat(filepath.Join(root, ".git")); errors.Is(err, fs.ErrNotExist) {
 		t.Skip("this checkout is not a repository, so it cannot make the other two")
 	}
-	if out, _ := exec.Command("git", "-C", root, "rev-parse", "--is-shallow-repository").Output(); strings.TrimSpace(string(out)) == "true" {
+	if out, _ := gitCommand("-C", root, "rev-parse", "--is-shallow-repository").Output(); strings.TrimSpace(string(out)) == "true" {
 		t.Skip("this checkout is shallow, so it cannot make a full clone")
 	}
 	base := t.TempDir()
@@ -1708,41 +1743,14 @@ func TestPinnedCitationsInEachKindOfCheckout(t *testing.T) {
 		{"-C", outer, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false",
 			"commit", "-q", "--allow-empty", "-m", "outer"},
 	} {
-		// Hooks off, as launch.sh, accept.sh and test.sh run git. And the
-		// ambient GIT_DIR, GIT_WORK_TREE and GIT_INDEX_FILE removed, so that
-		// the commit above lands in `outer` and nowhere else. That is defence
-		// in depth, not a live risk: this project's tests never run in a hook
-		// context (GOVERNANCE.md, Verification) and no client hooks are
-		// installed. A test that writes git state still should not inherit a
-		// pointer to someone else's repository.
-		cmd := exec.Command("git", append([]string{"-c", "core.hooksPath=/dev/null"}, args...)...)
-		for _, kv := range os.Environ() {
-			switch strings.SplitN(kv, "=", 2)[0] {
-			case "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE":
-				continue
-			}
-			cmd.Env = append(cmd.Env, kv)
-		}
-		// Named by subcommand only. git's own output is not printed, and
-		// neither are the arguments: both carry the temporary and the
-		// checkout's absolute paths.
-		if err := cmd.Run(); err != nil {
-			sub := "?"
-			for i := 0; i < len(args); i++ {
-				if args[i] == "-C" || args[i] == "-c" {
-					i++
-					continue
-				}
-				sub = args[i]
-				break
-			}
-			t.Fatalf("git %s: %v", sub, err)
+		if err := gitCommand(args...).Run(); err != nil {
+			t.Fatalf("git %s: %v", gitSubcommand(args), err)
 		}
 	}
 	if err := os.Mkdir(export, 0o755); err != nil {
 		t.Fatal(relErr(base, export, err))
 	}
-	archive := exec.Command("git", "-C", root, "archive", "--format=tar", "HEAD")
+	archive := gitCommand("-C", root, "archive", "--format=tar", "HEAD")
 	untar := exec.Command("tar", "-x", "-C", export)
 	pipe, err := archive.StdoutPipe()
 	if err != nil {
