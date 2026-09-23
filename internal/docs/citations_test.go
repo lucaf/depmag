@@ -87,7 +87,7 @@ var (
 	squash = regexp.MustCompile(`\s+`)
 )
 
-// citation is one resolved reference from a record into the specification,
+// citation is one resolved reference from a record into another file,
 // carried with the prose around it so that what it claims can be recovered
 // without locating the token a second time.
 type citation struct {
@@ -104,7 +104,8 @@ type citation struct {
 
 // anchor is a claim the record makes about the cited lines, recoverable by
 // machine: a quoted phrase, the section the prose names, or a §16 principle
-// number. A citation with no anchor states a line number and nothing that can
+// number for the specification; a quoted phrase or a code span for any other
+// file (see fileAnchorsFor). A citation with no anchor states a line number and nothing that can
 // be checked against it, so it fails too — an unanchored citation is exactly
 // the one that rots without a signal.
 type anchor struct {
@@ -268,12 +269,18 @@ func scanLines(rel string, lines []string) ([]citation, []string) {
 			tok := line[m[2]:m[3]]
 			pos := offsets[i] + m[0]
 			end := offsets[i] + m[1]
+			// The prose either side stops at the paragraph: a heading or the
+			// last sentence of the paragraph above is not a claim about this
+			// citation, and read as one it anchored D15's first citation to
+			// the entry's title.
+			first, last := paragraphLines(body, at)
+			lo, hi := offsets[first], offsets[last]+len(body[last])
 
 			made := func(from, to int) citation {
 				c := citation{
 					file: rel, line: at, text: tok, target: antecedent[para], from: from, to: to,
-					before: flatten(strings.ToValidUTF8(text[max(0, pos-400):pos], "")),
-					after:  flatten(strings.ToValidUTF8(text[end:min(len(text), end+400)], "")),
+					before: flatten(strings.ToValidUTF8(text[max(lo, pos-400):pos], "")),
+					after:  flatten(strings.ToValidUTF8(text[end:min(hi, end+400)], "")),
 					para:   paragraphText(body, at),
 					pin:    pinned[para],
 				}
@@ -641,15 +648,27 @@ func (tr *tree) resolve(c citation) (string, []string, string) {
 
 var (
 	// A code span immediately before the citation: `vendorPresent`
-	// (`internal/collect/collect.go:716`), or (`name`, `path:N`).
-	spanBefore = regexp.MustCompile("`([^`]{2,200})`[\\s,]*\\(?\\s*$")
-	// Or immediately after it, alone in parentheses: `collect.go:215`
+	// (`internal/collect/collect.go:716`), or (`name`, `path:N`). It also
+	// anchors every citation in an unbroken run after it, so a list of sites
+	// is written once: `name` (`a.go:1` and `:2`, `b.go:3`).
+	spanBefore = regexp.MustCompile("`([^`]{2,200})`" +
+		"(?:(?:[\\s,()]*(?:and\\s+)?`[A-Za-z0-9_./-]*:[0-9]+(?:[\\x{2013}\\x{2014}-][0-9]+)?`(?:\\s+at\\s+`[0-9a-f]{7,40}`)?)+" +
+		"[\\s,]*(?:and\\s+)?|[\\s,]*)\\(?\\s*$")
+	// Or immediately after it, first in parentheses: `collect.go:215`
 	// (`VendorPresent: vendorPresent(root, env.GOWORK)`).
-	spanAfter = regexp.MustCompile("^\\s*\\(`([^`]{2,200})`\\)")
-	// `path:N` at `abc1234`: a claim about the file as it stood at that
+	spanAfter = regexp.MustCompile("^\\s*\\(`([^`]{2,200})`[,)]")
+	// A quote after it may open a parenthesis: `who.go:22` ("…").
+	codeQuoteAfter = regexp.MustCompile(`^[\s()*,;:\x{2014}-]{0,6}["\x{201C}\x{201D}]([^"\x{201C}\x{201D}]{4,400})["\x{201C}\x{201D}]`)
+	// A quote before it, but not one that closes another citation's
+	// parenthesis: in `a.go:1` ("…"), `b.go:2`, the quote is a.go's.
+	codeQuoteBefore = regexp.MustCompile(`["\x{201C}\x{201D}]([^"\x{201C}\x{201D}]{4,400})["\x{201C}\x{201D}][\s'*\x{2014},;:.\x{2013}-]*\(?\s*$`)
+	pinOnly         = regexp.MustCompile("^\\s*at `[0-9a-f]{7,40}`")
+	// `path:N` at `abc1234`, or `path:N` (`symbol`) at `abc1234`: a claim
+	// about the file as it stood at that
 	// commit, which a record makes when it describes code that has since
 	// changed. A bare `:N` continuing a pinned citation shares its pin.
-	pinAfter = regexp.MustCompile("^\\s*at `([0-9a-f]{7,40})`")
+	pinAfter = regexp.MustCompile("^(?:\\s*\\(`[^`]{2,200}`\\))?\\s*at `([0-9a-f]{7,40})`")
+	goConcat = regexp.MustCompile(`"\s*\+\s*"`)
 	// A span that is itself a citation or a commit is not a claim about the
 	// cited line.
 	notAnAnchor = regexp.MustCompile(`^(?:[0-9a-f]{7,40}|[A-Za-z0-9_./-]*:[0-9]+(?:[\x{2013}\x{2014}-][0-9]+)?)$`)
@@ -689,7 +708,15 @@ func verifyFile(c citation, lines []string) []string {
 		return problems
 	}
 
-	span := normalize(strings.Join(lines[c.from-1:c.to], " "))
+	// A Go comment wraps with `//` at the start of each line, and a phrase
+	// quoted from it runs across that marker.
+	var text []string
+	for _, l := range lines[c.from-1 : c.to] {
+		text = append(text, strings.TrimPrefix(strings.TrimSpace(l), "//"))
+	}
+	// And a string the source breaks across lines, "…is not about "+ "it.",
+	// is quoted in a record as the one sentence it prints.
+	span := normalize(goConcat.ReplaceAllString(strings.Join(text, " "), ""))
 	anchors := fileAnchorsFor(c, span)
 	if len(anchors) == 0 {
 		bad("is unanchored: nothing beside it quotes the cited lines or names a symbol on them. " +
@@ -704,17 +731,25 @@ func verifyFile(c citation, lines []string) []string {
 	return problems
 }
 
+// The quote after the citation is read first, and a quote before it only
+// when no parenthesis closes between them. Code citations are listed as
+// `a.go:1` ("…"); `b.go:2` ("…"), and there the quote before the second
+// citation belongs to the first.
 func fileAnchorsFor(c citation, span string) []anchor {
 	var out []anchor
-	if q := quoteBefore.FindStringSubmatch(c.before); q != nil {
+	after := c.after
+	if p := pinOnly.FindStringIndex(after); p != nil {
+		after = after[p[1]:]
+	}
+	if q := codeQuoteAfter.FindStringSubmatch(after); q != nil {
 		out = append(out, anchor{"quote", q[1], strings.Contains(span, normalize(q[1]))})
-	} else if q := quoteAfter.FindStringSubmatch(c.after); q != nil {
+	} else if q := codeQuoteBefore.FindStringSubmatch(c.before); q != nil {
 		out = append(out, anchor{"quote", q[1], strings.Contains(span, normalize(q[1]))})
 	}
 	for _, m := range []*regexp.Regexp{spanBefore, spanAfter} {
 		src := c.before
 		if m == spanAfter {
-			src = c.after
+			src = after
 		}
 		s := m.FindStringSubmatch(src)
 		if s == nil || notAnAnchor.MatchString(s[1]) {
@@ -827,6 +862,13 @@ func paragraphs(lines []string) func(int) int {
 }
 
 func paragraphText(lines []string, line int) string {
+	lo, hi := paragraphLines(lines, line)
+	return strings.Join(lines[lo:hi+1], " ")
+}
+
+// paragraphLines gives the 0-based first and last line of the paragraph
+// holding the 1-based line.
+func paragraphLines(lines []string, line int) (int, int) {
 	lo := line - 1
 	for lo > 0 && strings.TrimSpace(lines[lo-1]) != "" {
 		lo--
@@ -835,7 +877,7 @@ func paragraphText(lines []string, line int) string {
 	for hi+1 < len(lines) && strings.TrimSpace(lines[hi+1]) != "" {
 		hi++
 	}
-	return strings.Join(lines[lo:hi+1], " ")
+	return lo, hi
 }
 
 // excerpt cuts on a rune boundary: the specification is full of §, — and ∧,
@@ -1414,6 +1456,53 @@ func TestDriftedCodeCitationsFail(t *testing.T) {
 		c.target = "p.go"
 		if problems := verifyFile(c, src); len(problems) != 0 {
 			t.Errorf("verifyFile rejected a true citation %+v: %v", c, problems)
+		}
+	}
+}
+
+// The anchor shapes the records use, each of which a narrower reading got
+// wrong while the backlog was repaired: an anchor read across a paragraph
+// break, a quote read from the previous citation's parenthesis, a sentence
+// the source splits into concatenated strings, a comment phrase that wraps
+// across `//`, and one anchor standing for a run of citations.
+func TestCodeAnchorShapes(t *testing.T) {
+	tr := memTree(map[string][]string{
+		"a.go": {
+			`	fmt.Println("This subject is not about "+`, // 1
+			`		"it.")`,                          // 2
+			"	// The condition mirrors the Go",  // 3
+			"	// command rather than guessing.", // 4
+			"	x := errb.Len() != 0",             // 5
+			"	y := errb.Len() != 0",             // 6
+			"	other()",                          // 7
+		},
+	})
+	check := func(record ...string) []string {
+		return collectProblems("record.md", record, nil, nil, tr).all()
+	}
+	for name, record := range map[string][]string{
+		"concatenated string":    {`It prints "This subject is not about it." (` + "`a.go:1–2`)."},
+		"wrapped comment":        {`It "mirrors the Go command rather than guessing" (` + "`a.go:3–4`)."},
+		"run of citations":       {"`errb.Len() != 0` (`a.go:5` and `:6`)."},
+		"quote after, in parens": {"`a.go:1–2` (\"This subject is not about it\"), then more."},
+	} {
+		if p := check(record...); len(p) != 0 {
+			t.Errorf("%s: a true citation failed: %v", name, p)
+		}
+	}
+	for name, c := range map[string]struct {
+		record []string
+		want   string
+	}{
+		"run with one false member":      {[]string{"`errb.Len() != 0` (`a.go:5` and `:7`)."}, "is tied to"},
+		"anchor above a paragraph break": {[]string{"`errb.Len() != 0`", "", "`a.go:7`."}, "unanchored"},
+		"quote closing another citation": {[]string{
+			"`a.go:1–2` (\"This subject is not about it\"); `a.go:7`."}, "unanchored"},
+		"and without a run": {[]string{"`errb.Len() != 0`, and `a.go:7`."}, "unanchored"},
+	} {
+		p := check(c.record...)
+		if len(p) != 1 || !strings.Contains(p[0], c.want) {
+			t.Errorf("%s: problems = %v, want one mentioning %q", name, p, c.want)
 		}
 	}
 }
