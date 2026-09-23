@@ -1455,6 +1455,9 @@ record has to say whether a path was displayed. The repair is
 test the comment beside it already describes. Not repaired there, because step
 16 part 1 changes no code; part 2 carries the repair.
 
+D25's *The predicate, measured at four sites* records this predicate at four
+sites; this entry names one.
+
 ### D25 — §9.4 and §2.2 disagree about which replaced directories are shown with a path — **RULED**
 
 Two definitions inside the specification, not the specification against the
@@ -1588,6 +1591,25 @@ what §2.2 requires of two checkouts. A usable digest needs a definition under
 which it is stable across ordinary editing, and it is not obvious one exists.
 The idea is recorded here with that obstacle; the collapse of fork and upstream
 checkout into one module path is a standing cost.
+
+## The predicate, measured at four sites
+
+Found while verifying this ruling, and recorded here because the ruling makes
+this predicate the boundary predicate. D24 states the defect and names one
+site; the scope is wider. Measured at `c16e691` with
+`grep -rn 'HasPrefix(rel, "\.\.")' --include='*.go' .`, excluding tests:
+
+```text
+internal/collect/collect.go:736     the replaced directory (D24's site)
+internal/ownership/config.go:246    the configuration's recorded path
+internal/ownership/config.go:313    the configuration's diagnostic locator
+internal/buildctx/buildctx.go:294   a GOFLAGS-named file's recorded path
+```
+
+All four reject any relative path whose first component merely begins with
+`..`. `internal/ownership/config.go:278` in the same file already has the
+correct form. D24's stated repair applies unchanged to all four; this entry
+records the scope, and D24's finding is untouched.
 
 ## What remains
 
