@@ -3,7 +3,7 @@
 **Date:** 2026-09-19
 **Status:** proposed — specification text below, not applied; no code. Seven
 review rounds; the seventh, at `6cdb677`, was clean on both sides.
-**Part 2 gate:** part 2 does not start until the three items under *Decide
+**Part 2 gate:** part 2 does not start until the four items under *Decide
 before part 2* are settled.
 
 §13.1 step 16, part 1: §8's emission rules. `spec/` is read-only to this
@@ -60,16 +60,15 @@ modules owning a matched package), `modules`, and §4.8's `ownership_complete`,
 `unresolved_local_boundaries` and `ownerless_external_packages`. A module
 record carries §4.6's `module`, `class`, `decided_by` and `rules`, its
 `version`, and `replace`, which is `null` on a module that is not replaced
-and otherwise has `path`, `version`, `rel_dir` and `outside_analysis_root`.
-A module replacement sets `path` and `version`. A directory replacement never
-sets `path`: the Go command reports the replacement path as written, and it
-can be absolute, which §9.4 keeps out of canonical output. It sets
-`outside_analysis_root`, true exactly when the directory lies outside the
-analysis root, and `rel_dir`, relative to that root, when and only when it
-lies inside. A field the replacement does not set is
-`null`, so `outside_analysis_root` is a boolean on a directory replacement
-and `null` on a module one. The payload is the command's own, under the key
-`surface`, `impact` or `who`. A field §8,
+and otherwise has `path`, `version`, `rel_dir` and `path_withheld`. A module
+replacement sets `path` and `version`. A directory replacement never sets
+`path`, which the Go command reports as written and which can be absolute. It
+sets `rel_dir`, the relative path §9.4 displays, or `path_withheld` true
+where canonical output carries none. Which of the two a replacement gets is
+§9.4's rule and is not restated here. A field the replacement does not set is
+`null`, so `path_withheld` is a boolean on a directory replacement and `null`
+on a module one. The payload is the command's own, under the key `surface`,
+`impact` or `who`. A field §8,
 §8.1 or §8.2 declares is named, where emitted, by the snake_case spelling of
 its name unless this specification names it otherwise.
 
@@ -337,6 +336,50 @@ Not ruled by the owner, and corrected twice by this candidate:
   direct-root count is not emitted. The earlier record line implying an
   owner ruling here was wrong: the addendum did not rule on it.
 
+## The owner's final rulings
+
+Three changes and three confirmations, on review of `cc82983`.
+
+1. **§8.4 carries no path boundary, in its prose or its field names.** The
+   text now says a directory replacement sets `rel_dir`, the relative path
+   §9.4 displays, or `path_withheld` where canonical output carries none, and
+   that which of the two it gets is §9.4's rule, not restated here. Writing
+   either boundary into §8.4 would have settled `DEFECTS.md` D25 as a side
+   effect of a JSON edit.
+   *The name.* Option (a), a neutral name, on the owner's lean. The rename
+   away from the code's `external_local` was always a legibility repair, not
+   a boundary claim, and `path_withheld` states the observable fact: canonical
+   output carries no path for this replacement. Option (b), no field at all,
+   is available — `rel_dir` and `path` both `null` inside a `replace` object
+   identify the case — but deriving it restates §9.4's rule, and the views
+   rule emits a view that needs a rule while withholding one that needs only
+   arithmetic on what is present. That is the sharper ground, because §8's own
+   sentence does not quite reach: the owner cited it as `:1957`, and the
+   sentence — "`[]` is the reassurance of principle 22 … while an absent field
+   is indistinguishable from a field this version does not produce" — is at
+   `spec/depmag_spec.md:1966-1968`, `:1957` being `excluded_total`'s
+   paragraph. It is about an ABSENT field, and §8.4 emits `null` rather than
+   omitting, so the ambiguity it names does not arise. The reading holds for
+   the case it is about; it does not decide this one, and the views rule does.
+2. **The divergence is filed, neither side repaired:** `DEFECTS.md` D25, as
+   two definitions inside the specification disagreeing. It carries both
+   readings, what each changes in canonical output, the measurement on a real
+   two-module repository, `spec/depmag_spec.md:1747` as the second site
+   pinning the distinction to §9.4, and the reason neither side may be moved
+   silently.
+3. **D24 is re-anchored.** It now stands on §9.4's own "In-repository
+   `replace` targets are displayed as repository-relative paths"
+   (`spec/depmag_spec.md:2267`) rather than on §8.4's deleted rule, and says
+   that D25 reaches the same `if` without pre-empting it.
+4. **Load errors stay unemitted**, on §9's "A failed load is not analysed"
+   (`spec/depmag_spec.md:2082`) rather than on ruling 6, with the two triggers
+   that reopen it recorded. The owner's citation was `:2073`; the sentence is
+   at `:2082`, and `:2073` is a line of §9's `go list` command block.
+5. **A `not_third_party` reading carries its module, not its class.** Not
+   reversed.
+6. **The part-2 gate is four items**, D25 included: the field's meaning is
+   what D25 leaves open.
+
 ## Field sweep
 
 Every field of every type a document is built from, at `2127a89`, with one
@@ -415,8 +458,8 @@ emitted; `DistinctExternalPackages` equals the derivable package count.
 | `Module.GoVersion` | not emitted | mine: no rule or screen reads a dependency's `go` directive; the main module's is in `effective_context` |
 | `Module.Replace` | `replace` | mine: §4.4's bucket prints the replacement (`[replace -> ./dir]`), so §8.3 needs it |
 | `Replacement.Path`, `.Version` | `path`, `version`, set by a module replacement, `null` otherwise | mine. For a directory replacement `Path` holds the path as written in `go.mod` (`internal/collect/collect.go:729`), which can be absolute: emitting it would break §9.4 (round 2, measured on a scratch `replace … => /abs/…`) |
-| `Replacement.RelDir` | `rel_dir`, set for a directory inside the analysis root, `null` outside it | mine; already relative to the analysis root, and canonical output carries no path outside it — the model keeps one (`Replacement.Path`, the row above), the screen prints none (`internal/report/surface.go:265-268`). The boundary is the analysis root, not §9.4's repository: see *Needs an owner decision* |
-| `Replacement.External` | `outside_analysis_root`, true exactly when a directory replacement's directory is outside the analysis root | mine; the code's tag `external_local` reads as the class `external`. The code does not yet compute that predicate: a directory inside the root whose relative path begins with `..` is recorded as outside it, filed as `DEFECTS.md` D24 and repaired in part 2 |
+| `Replacement.RelDir` | `rel_dir`, the displayed relative path, `null` where none is displayed | mine; the model keeps a path either way (`Replacement.Path`, the row above) and the screen prints one only from `RelDir` (`internal/report/surface.go:265-268`). Which replacements get one is §9.4's, and §9.4 and §2.2 disagree about it: `DEFECTS.md` D25 |
+| `Replacement.External` | `path_withheld`, true where canonical output carries no path for the replacement | mine, renamed for legibility: the code's tag `external_local` reads as the class `external`. The name states the observable fact and takes no side in D25, which is what decides when it is true. Deriving it instead from a `path` and a `rel_dir` both `null` would restate §9.4's rule, which the views rule above emits rather than derives |
 | `Package.ID` | `id` | needed: `imports` and `for_test` refer to it |
 | `Package.Path`, `.Module`, `.Imports` | `path`, `module`, `imports` | §8's `Package` |
 | `Package.Standard` | `standard` | mine: §5.1's exclusion needs it, and an empty `module` does not say standard library on its own |
@@ -466,27 +509,18 @@ emitted; `DistinctExternalPackages` equals the derivable package count.
 - Projection notes, legends, caveats, suggested commands and the removal
   condition's prose: presentation. Not emitted.
 
-### Needs an owner decision
+### Settled by the owner, recorded here
 
-**§9.4's boundary for a replaced directory.** §9.4 rules on the repository —
-in-repository targets are displayed as repository-relative paths,
-out-of-repository targets without a path — while `internal/collect`'s
-boundary is the analysis root (`collect.go:735-743`), and the two differ for
-a second module of the same repository: round 5 measured a scratch monorepo
-whose `svc` module carries `replace corp.example/shared => ../shared`, where
-the screen prints "a directory outside the analysis root" although `../shared`
-is in the repository and machine-independent. The proposed text states the
-analysis root and attributes it to nothing, so applying it leaves both
-boundaries in the specification. Either §9.4 is amended to the analysis root
-in the same apply, or the behaviour changes and this text with it. Not taken
-by this candidate: it is a §9.4 change, outside step 16.
-
-**Load errors (`Package.Errors`, `Result.Diagnostics`).** A package that
-failed to load is a fact about the analysis, which is why collection records
-it. But the text is the Go command's verbatim, not normalized, and can carry
-machine-local paths (§9.4, principle 27). Emitting it needs a normalized form
-or a decision that the fact alone (which packages failed) is emitted. Left
-out; the text says load errors are not emitted, which the owner can reverse.
+**Load errors (`Package.Errors`, `Result.Diagnostics`) — confirmed by the
+owner, not emitted.** The ground is §9's "A failed load is not analysed"
+(`spec/depmag_spec.md:2082`): on a non-zero `go list` exit DepMag "reads none
+of the records `go list` printed on standard output, and exits 2 with no
+result", so a document never carries a load error to begin with. `DEFECTS.md`
+D22 records the same guard. The text's closing sentence also notes that the
+error text is the Go command's verbatim and can carry machine-local paths
+(§9.4, principle 27). Two things reopen this: a change that emits a document
+on a failed load, and normalization of the Go command's error text. Either
+makes the question live again.
 
 ## Decide before part 2
 
@@ -510,6 +544,13 @@ round, on the owner's instruction.
    members would read as comparable. An inference from §2.2 and the type, not
    measured. Raised blocking by round 2's code review; the subkey names stay
    on the plain list, as ruled.
+4. **Where the boundary runs for a replaced directory, `DEFECTS.md` D25.**
+   §9.4 rules on the repository, §2.2's analysis root is what the code
+   renders against, and the two differ for a module of the same repository
+   outside the root. §8.4 defers to §9.4 and names the field for the
+   observable fact, so the decision can be taken without renaming anything —
+   but what `path_withheld` is true of is exactly what D25 leaves open, so
+   part 2 cannot implement that field first. The owner's ruling.
 
 ## Review rounds
 
@@ -753,19 +794,22 @@ owner's bullet) was fixed, being the confusion the correction removes.
 ## Application
 
 One commit over four files: the spec, `DEFECTS.md`,
-`PENDING-DECISIONS.md` and this record. Measured on the final text at
-`6cdb677`, by applying both edits to an export of it: edit 1 adds no line,
-edit 2 is 158 lines with its leading blank, the specification goes from 2,985
-to 3,143 lines, and 25 citations past `:2062` move — the 24 of the two
-enforced records plus D24's own. `go test ./internal/docs` passes on the
-applied export, and so does `make check`. The script that performs it,
-including the re-pinning and this record's applied wording, is
-`apply.py` in this session's scratchpad; it is not committed, and
-re-running it needs only the record and the specification. Edit 2 carries the apply-time
-condition under *Needs an owner decision*: applied as it stands, the
-specification holds two boundaries for a replaced directory, §9.4's
-repository and §8.4's analysis root, so either §9.4 moves to the analysis
-root in the same commit or the text and the behaviour change together. The insert's size and the citation count are measured on the final text, after round 2, and recorded here then.
+`PENDING-DECISIONS.md` and this record. The measurement is under
+*Re-measured for the apply*, below. The script that performs it, including
+the re-pinning and this record's applied wording, is `apply.py` in this
+session's scratchpad; it is not committed, and re-running it needs only the
+record and the specification. §8.4 no longer states a boundary, so applying
+it puts no second boundary in the specification: D25 records the one already
+there.
+
+### Re-measured for the apply
+
+Taken on the final text, by applying both edits to a copy of the working tree
+at the tip below and running the checks there: edit 1 adds no line; edit 2 is
+157 lines with its leading blank; the specification goes from 2,985 to 3,142
+lines; and 27 citations past `:2062` move — the 24 of the two enforced records
+before this round, plus D24's and D25's. `go test ./internal/docs` passes on
+the applied copy, and so does `make check`.
 
 ## Plain list
 

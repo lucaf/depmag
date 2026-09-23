@@ -1393,15 +1393,74 @@ The effect is conservative — a path is withheld, never leaked — which is why
 it survived: §9.4 requires that "These must be stripped or normalized at the
 collection boundary and must never reach canonical output"
 (`spec/depmag_spec.md:2254`), and withholding one satisfies that. What it
-breaks is the other direction, the in-repository display §9.4 asks for.
+breaks is the other direction: "In-repository `replace` targets are displayed
+as repository-relative paths" (`spec/depmag_spec.md:2267`, §9.4). A directory
+named `..cache` inside the analysis root is inside the repository too, so that
+sentence requires a path for it, and it gets none.
 
-Found from §13.1 step 16 part 1, where `docs/implementation/MILESTONE-0011.md`
-proposes that a document's `outside_analysis_root` be true exactly when the
-directory lies outside the analysis root. That rule is right and this code does
-not meet it, so part 2 carries the repair: `rel == ".." ||
-strings.HasPrefix(rel, ".."+string(filepath.Separator))` is the test the
-comment beside it already describes. Not repaired here, because step 16 part 1
-changes no code.
+This defect stands on that §9.4 sentence alone and does not wait on D25, the disagreement
+about where the boundary runs: the `..cache` directory is inside the root and
+inside the repository, so both readings require a path here. D25 does reach
+the same `if` — it is the line that decides which replacements get a path at
+all — so whoever repairs this one states the predicate the code computes, and
+leaves which directories fall on which side to D25.
+
+Found from §13.1 step 16 part 1
+(`docs/implementation/MILESTONE-0011.md`), where a document's replacement
+record has to say whether a path was displayed. The repair is
+`rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator))`, the
+test the comment beside it already describes. Not repaired there, because step
+16 part 1 changes no code.
+
+### D25 — §9.4 and §2.2 disagree about which replaced directories are shown with a path
+
+Two definitions inside the specification, not the specification against the
+code.
+
+§9.4 rules on the repository: "In-repository `replace` targets are displayed
+as repository-relative paths. Out-of-repository targets are displayed without
+a path in canonical output; the path appears only in diagnostics"
+(`spec/depmag_spec.md:2267`). "Repository" is not defined anywhere in the
+specification, and the purpose the sentence states is met by any path that
+says nothing about the machine.
+
+§2.2 defines the analysis root as "a local base for rendering paths", whose
+"absolute value is never recorded" (`spec/depmag_spec.md:157-161`).
+`internal/collect` renders replacement paths against it
+(`internal/collect/collect.go:735-743`), which is that defined term used for
+its stated purpose. §8's `Module` comment pins the same distinction to §9.4 a
+second time, in §8's `Module` comment: "the inside/outside distinction is a
+display concern (§9.4) and" (`spec/depmag_spec.md:1747`), continuing "does not
+split the enum" on the line below.
+
+The two differ for a module of the same repository that lies outside the
+analysis root. **Measured** at `cc82983` on go1.27.1 darwin/arm64, with a
+binary built from that commit, on a scratch git repository (not committed)
+holding two committed modules, `svc` and `shared`, where `svc/go.mod` carries
+`replace corp.example/shared => ../shared` and `svc` is the analysis root:
+
+```text
+$ depmag surface ./...
+Unclassified local modules: 1     (not counted above)
+  corp.example/shared  [replace -> a directory outside the analysis root]
+```
+
+Under §9.4 that target is in-repository and would be displayed as
+`../shared`, which is machine-independent; under §2.2's root it is outside and
+carries no path. What changes in canonical output is one field of one module
+record: the §4.4 bucket's line, and the replacement record §13.1 step 16 emits
+— a displayed relative path under the first reading, no path under the second.
+
+Neither side is repaired here. Moving the code to §9.4's reading would need
+"repository" defined, and a VCS lookup the tool does not do; moving §9.4 to
+the analysis root would settle the question by editing the sentence that
+states the other reading. GOVERNANCE.md forbids both as silent repairs.
+
+§8.4's emission rule, proposed in `docs/implementation/MILESTONE-0011.md`,
+defers to §9.4 rather than restating either reading, and names the field for
+the observable fact — whether a path was displayed — so this decision can be
+taken without renaming it. Until it is taken, §13.1 step 16 part 2 cannot
+implement that field: what it means is exactly what is undecided.
 
 ## Fixed
 
