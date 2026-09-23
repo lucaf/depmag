@@ -103,6 +103,48 @@ and its consequence is deferred, not withdrawn.
 patterns in *cleaned* form — measured, `<abs>/x/../cmd/...` yields
 `Match=["<abs>/cmd/..."]` — so rule 5's comparison is unaffected either way.
 
+## The fix, ruled
+
+**Accepted as drafted** by the owner, together with D25's ruling. §9.4's
+normalization extends to `target`: each pattern that denotes a filesystem
+location is rendered against the analysis root rather than the working
+directory; a pattern that is not a filesystem path passes through unchanged.
+
+**What this deliberately does not settle**, and what therefore depends on it:
+
+- **Whether relative patterns are re-based at all.** This defect stands on
+  §9.4's rule that machine-local absolute paths "must be stripped or normalized
+  at the collection boundary and must never reach canonical output"
+  (`spec/depmag_spec.md:2413`). A pattern such as `../sibling/...` carries
+  nothing machine-local, so re-basing it is a separate question. The reason to
+  re-base it is that `target` is part of a result's identity and a join between
+  documents "needs their identities equal field for field"
+  (`spec/depmag_spec.md:2094-2096`): measured at `221c48d`, the same analysis
+  run from two member directories produces byte-identical output except the
+  target line. Read strictly, §2.1's canonical form is "the canonical form the
+  toolchain reports for it in `Match`" (`spec/depmag_spec.md:74-75`), and
+  `Match` keeps the prefix — which cuts against re-basing.
+- **Which spelling carries the rendering.** A second ruling, constrained by the
+  same §2.1 sentence. The bare form is a different pattern from the prefixed
+  one: measured, `depmag surface "sibling/..."` from a member directory reports
+  that the target matches no package, while `../sibling/...` resolves.
+- **A target that legitimately resolves outside the analysis root.** Measured
+  at `221c48d`: from a workspace member directory, `depmag surface ../above/...`
+  exits 0 where `go.work` names a member above the analysis root. §4.6's answer
+  for configurations — withhold the path, identify the thing another way — is
+  unavailable, because §8.4 makes `target` part of result identity.
+
+**Known collisions, if relative patterns are re-based.** `Result.Target` is not
+only echoed: `internal/report/command.go:59` splices it into runnable command
+lines the tool prints, and `cmd/depmag/printed_test.go:153`
+`TestEveryPrintedCommandRunsAsPromised` runs each printed command after
+`t.Chdir` and requires exit 0, with `:471` keeping that fixture list from being
+pruned. Measured at `221c48d`: of the `printedTargets` fixtures, 15 sit below a
+`go.work` and 12 of those print a command. `README.md:159` names one such
+command in prose no test covers. Normalization must run after resolution, since
+patterns are resolved with the working directory as `Dir`. None of these
+collisions arises if the fix is scoped to absolute patterns alone.
+
 ### D2 — The tool cannot run from a pure workspace root
 
 `(*gotool.Runner).Directives` invokes `go mod edit -json` unconditionally
@@ -1413,7 +1455,7 @@ record has to say whether a path was displayed. The repair is
 test the comment beside it already describes. Not repaired there, because step
 16 part 1 changes no code; part 2 carries the repair.
 
-### D25 — §9.4 and §2.2 disagree about which replaced directories are shown with a path
+### D25 — §9.4 and §2.2 disagree about which replaced directories are shown with a path — **RULED**
 
 Two definitions inside the specification, not the specification against the
 code.
@@ -1422,83 +1464,187 @@ code.
 as repository-relative paths. Out-of-repository targets are displayed without
 a path in canonical output; the path appears only in diagnostics"
 (`spec/depmag_spec.md:2426`). "Repository" is not defined anywhere in the
-specification, and the purpose the sentence states is met by any path that
-says nothing about the machine.
-
-That reading is written in five further places, so §9.4's sentence is not a
-lone slip: "In-repository and out-of-repository `replace` targets receive the
-same class. Only their display differs" (`spec/depmag_spec.md:643`); §4.3's
-two classification rows, "`replace` → directory inside repository" and
-"outside repository" (`:622-623`), which are the two rows §8's `Module`
-comment means by "the inside/outside distinction is a display concern (§9.4)
-and" (`:1747`, continuing "does not split the enum" on the line below); §4.2's
-"Treating in-repository `replace` targets as first-party would erase it from
-the audit surface" (`:613`); and §11's two required fixtures, "local replace
-inside repository" (`:2633`) and "local replace outside repository"
-(`spec/depmag_spec.md:2635`).
+specification.
 
 The other reading is not written for `replace` targets at all. §2.2 defines
 the analysis root as "a local base for rendering paths", whose "absolute value
 is never recorded" (`spec/depmag_spec.md:157-161`), and `internal/collect`
-renders replacement paths against it (`internal/collect/collect.go:735-743`) —
-the defined term used for its stated purpose, but a choice the specification
-does not state here. §8 does state that pattern for other path-bearing
-fields: a configuration's `path` is "relative to the analysis root, and is
-omitted entirely when the" (`spec/depmag_spec.md:1853`) file lies outside it,
-and §4.6's listing of the same field reads "relative to the analysis root,
-only when the file is inside it" (`spec/depmag_spec.md:1080`). §11 requires
-fixtures for a configuration "outside the analysis root"
-(`spec/depmag_spec.md:2670-2671`).
+renders replacement paths against it (`internal/collect/collect.go:735-743`).
+§4.6 states that pattern for the configuration's own path, which is
+"relative to the analysis root, only when the file is inside it"
+(`spec/depmag_spec.md:1080`).
 
-The two differ in both directions, and both are measured at `9b298eb` on
-go1.27.1 darwin/arm64 with a binary built from that commit, on scratch git
-repositories (not committed).
+**The repository wording sits at eight specification sites**, measured with
+`grep -n -iE 'in-repository|out-of-repository|inside repository|outside repository|repository-relative|inside the repository|outside the repository'`:
+§4.2 at `spec/depmag_spec.md:613`; §4.3 at `:622`, `:623` and `:643`; §4.5 at
+`:794`; §9.4 at `:2426`; and §11 at `:2633` and `:2635`.
 
-A module of one repository, outside the analysis root. Two committed modules,
-`svc` and `shared`, one repository, `svc/go.mod` carrying
+Two corrections to this entry's earlier survey, which said "five further
+places" and named line 1747. That line is **not** a site: in §8 it reads "the
+inside/outside distinction is a display concern (§9.4) and"
+(`spec/depmag_spec.md:1747`), deferring by reference, so it needs no edit. And
+§4.5's scaffolding heuristic, which may "propose" a classification and never
+apply one (`spec/depmag_spec.md:794`), **is** one and was missed. Beyond the specification the wording also sits at
+`docs/decisions/ADR-0001-ownership-configuration-discovery.md:367` and at
+`internal/collect/replace_test.go:49`, `:57`.
+
+## The two directions, measured
+
+Both at `221c48d` on go1.27.1 darwin/arm64 with a binary built from that
+commit, on scratch git repositories (not committed).
+
+**A module of one repository, outside the analysis root.** Two committed
+modules, `svc` and `shared`, one repository, `svc/go.mod` carrying
 `replace corp.example/shared => ../shared`, `svc` the analysis root:
 
 ```text
 $ depmag surface ./...
-Unclassified local modules: 1     (not counted above)
   corp.example/shared  [replace -> a directory outside the analysis root]
 ```
 
-§9.4 would display it, as a repository-relative path — `shared`, the
-repository root being the parent here, not the analysis-root-relative
-`../shared` the go.mod states. The code displays nothing.
+§9.4 would display it as a repository-relative path, `shared`. The code
+displays nothing. The same divergence appears whenever the analysis root is
+not the repository root, workspace or not: re-measured with `go.work` in a
+subdirectory and the replace target above it, the output is identical.
 
-A separate repository inside the analysis root. An app repository whose root
-is the analysis root, with `thirdparty/lib` a git repository of its own,
+**A separate repository inside the analysis root.** An app repository whose
+root is the analysis root, with `thirdparty/lib` a git repository of its own,
 ignored by the app's `.gitignore`, replaced by `./thirdparty/lib`:
 
 ```text
 $ depmag surface ./...
-Unclassified local modules: 1     (not counted above)
   corp.example/lib  [replace -> ./thirdparty/lib]
 ```
 
 `git rev-parse --show-toplevel` differs between the two directories, so the
-target is out-of-repository, which §9.4 says is "displayed without a path in
-canonical output". The code displays one.
+target is out-of-repository, which §9.4 says is displayed without a path. The
+code displays one.
 
-What changes in canonical output is the §4.4 bucket's line and, once §13.1
-step 16 lands, two fields of one module record: the displayed relative path
-and the boolean beside it.
+## The ruling
 
-Neither side is repaired here. Moving the code to §9.4's reading needs
-"repository" defined and a repository root discovered, which the tool does not
-do today and which the second measurement shows would start withholding paths
-it now displays. Moving the specification to the analysis root is not one
-sentence: the six sites above all carry the repository wording, and editing only §9.4's sentence would leave the
-specification holding both boundaries. GOVERNANCE.md forbids either as a silent repair.
+**Adopt the analysis root and reword §9.4.** Ruled by the owner at rev 4 of
+the candidate proposal.
 
-§8.4's emission rule, proposed in `docs/implementation/MILESTONE-0011.md`,
-defers to §9.4 rather than restating either reading, and names the field for
-the observable fact — whether a path was displayed — so this decision can be
-taken without renaming it. Until it is taken, §13.1 step 16 part 2 cannot
-implement that field: which replacements it is true of is exactly what is
-undecided.
+**The case rests on a single ground:** it adds no input and no inference, the
+base being derived from inputs already recorded (`spec/depmag_spec.md:157-159`,
+"a local base for rendering paths, derived from inputs already recorded"). An
+earlier draft offered three; two were withdrawn under review. A reader who
+finds only that sentence has the whole case, not a summary.
+
+**Withdrawn, and no record may inherit it:** the claim that the competing
+option — walking up for a `.git` marker — forces either invoking `git` or
+reimplementing the `gitdir:` indirection. A walk testing for a `.git` entry of
+any type suffices, and Go's own `vcsGitRoot` does exactly that
+(`$(go env GOROOT)/src/cmd/go/internal/vcs/vcs.go:570`, "identifies a Git root
+by the presence of a .git directory or a .git worktree file"). The conflict
+with "The Go toolchain is the only external process invoked"
+(`spec/depmag_spec.md:46`) that this entry's candidate charged that option with
+**does not exist**.
+
+**Two costs against the git option, not three.** Both options edit §9.4 — one
+deletes the undefined term, one defines it — so "not edit-free" is the price of
+admission for either, not a cost of the git option. What remains:
+
+- **The marker.** No other VCS carries it, and no exported tree carries it at
+  all. Measured at `221c48d`: `git archive --format=tar HEAD` of this
+  repository, extracted, contains no `.git` entry, and `git rev-parse
+  --show-toplevel` in it fails. The owner records three such exports made in
+  the ruling session, for the §8.4 apply, the §5.2 text check and a step-15
+  candidate build; that count is the owner's, the property is measured here.
+  Under the git option §9.4's rule would be undefined in precisely the kind of
+  tree used to check §9.4 compliance.
+- **The start rule.** Where the walk begins has to be specified, and a walk
+  from the replaced directory trivially contains its own start.
+
+**Against the analysis root:** a directory replacement is identified by module
+path alone, so a fork and an upstream checkout collapse.
+
+**Why that decides it — two forms, recorded as what each is.**
+
+*The stronger form, offered as a reading of `spec/depmag_spec.md:160-161` and
+not as a quotation.* That sentence requires "two checkouts of one repository at
+different locations must remain comparable". Under the git option the rule is
+defined for a clone and undefined for an export of the same source, so the
+rendering depends on how the tree was obtained — the failure that sentence
+exists to forbid. The hedge is real: "checkout" most naturally means a clone at
+a different path, and an archive export is a copy rather than a checkout, so
+§2.2 does not literally reach it.
+
+*The form that needs no reading.* The git option's failure mode is that the
+rule is **undefined** for legitimate trees; the analysis root's is that a
+distinction is **lost**. An undefined rule yields output that differs by how
+the tree was obtained. A lost distinction yields less information,
+consistently. §4.1's direction is about under-reporting and neither option
+under-reports, so it is not borrowed here — but the same instinct prefers the
+uniform failure to the one that varies with the checkout.
+
+**The cost may be permanent, and is recorded as a standing cost, not a pending
+repair.** A content digest is not a repair available later. §4.6 digests a
+file, and its digest is "full sha256 of the bytes read"
+(`spec/depmag_spec.md:1081`); a directory replacement is a live working tree
+whose contents change on every edit, so a content digest would make two results
+of the same checkout incomparable across a whitespace fix — the opposite of
+what §2.2 requires of two checkouts. A usable digest needs a definition under
+which it is stable across ordinary editing, and it is not obvious one exists.
+The idea is recorded here with that obstacle; the collapse of fork and upstream
+checkout into one module path is a standing cost.
+
+## What remains
+
+The reword itself. It is specification and Accepted-ADR work, which a governed
+candidate may not perform: the eight sites above, of which only §9.4's
+"In-repository `replace` targets are displayed as repository-relative paths"
+(`spec/depmag_spec.md:2426`) states a display rule; §4.3's second sentence,
+"Only their display differs" (`spec/depmag_spec.md:643`), which stops being
+true and becomes a second ruling rather than a label; and `ADR-0001:367`. The
+§8 line quoted above needs no edit.
+
+### D26 — A `GOFLAGS` overlay is resolved against the analysis root, and the failure prints an absolute path
+
+Two defects on one path, found while verifying D25.
+
+**The resolution mismatch.** The Go command resolves an `-overlay` named in
+`GOFLAGS` against the working directory; `internal/buildctx/buildctx.go:284-290`
+joins it to the analysis root. In a workspace member directory the two differ,
+so DepMag fails on an overlay the toolchain accepts.
+
+**The leak.** The resulting diagnostic carries the absolute path unreplaced.
+`internal/gotool/gotool.go:85-93` `sanitize` substitutes only the runner's
+directory and `$HOME`, and `buildctx.go:290` does not route through it at all.
+
+Measured at `221c48d` on go1.27.1 darwin/arm64 with a binary built from that
+commit, from a workspace member directory holding `ov.json`, the analysis root
+being its parent:
+
+```text
+$ GOFLAGS=-overlay=ov.json depmag surface ./...
+depmag: reading ov.json named in GOFLAGS: open
+  /private/tmp/claude-501/d25/shapeC/ov.json: no such file or directory
+$ GOFLAGS=-overlay=ov.json go list ./...
+example.com/app                                        (exit 0)
+```
+
+**Which authority this violates, and which it does not.** The owner's ruling
+naming D25 called this "a live §9.4 violation". It is live and it is measured,
+but §9.4 is not the authority: that section governs canonical output — "These
+must be stripped or normalized at the collection boundary and must never reach
+canonical output" (`spec/depmag_spec.md:2413`) — and its own rule expressly
+contemplates a diagnostic carrying a path, since for an out-of-repository
+target "the path appears only in diagnostics" (`spec/depmag_spec.md:2426`).
+This path is neither a `go list -json` field nor canonical output. What it does
+violate is `ADR-0001:215`, "An absolute path never appears in output, on any
+path, success or failure", which is Accepted authority, and GOVERNANCE.md:165's
+completion criterion that no machine-local path enters output. Recorded this
+way because the distinction decides the repair: a fix aimed at §9.4's
+collection boundary would not touch this path.
+
+**The guard cannot catch it.** `cmd/depmag/main_test.go:80`
+`TestDiagnosticsCarryNoMachineLocalPath` needles the fixture directory, its
+resolved form and `$HOME`. A path that is none of those is invisible to it by
+construction, so the gap is the needle set, not a missing assertion.
+
+**Severity:** ADR-0001:215 is false at this tip on at least this path, and the
+completion criterion is checked by a test that cannot see the failure.
 
 ## Fixed
 
