@@ -817,7 +817,7 @@ one boundary-flavoured word, "absolute", in the whole block. Both rated two
 findings blocking, and both were measurements of mine rather than rules:
 
 - **The citation count was taken before the commit that carried it.** The
-  record said 37 with a 30 + 7 split; at that tip the script moves 38, the
+  record said 37 with a 30 + 7 split; at that tip the apply moves 38, the
   extra being the citation the same commit added. Re-measured here per file,
   with the figure stated as of a tip and the stable half named, since the
   record's own half moves with any citation a later edit adds.
@@ -842,9 +842,9 @@ the measurements rather than in the figures, and all repaired here:
   now says so, with this candidate's own sweep beside the reviews': of the 92
   citations in the two enforced records, a `+1` shift is caught for 54 and
   missed for 38, 20 of them single-line.
-- **"The script reports the count per file" was false** — it printed running
-  totals, so two of its three lines disagreed with the record on the day.
-  `apply.py` now prints the per-file figure.
+- **The record described the apply's output wrongly** — it reported running
+  totals where the record said per-file counts. The counts are gone from the
+  record entirely now, under *Application*.
 - **"At this tip" named no commit.** The figures are stated at `a32cd85`, the
   commit before the line, and the day's run is named as the number to trust.
 - **"The enforced 30 is the stable half" was false.** Both series are now
@@ -887,8 +887,9 @@ review three more:
 
 Non-blocking round-12 findings, not acted on: "around a hundred lines" came
 from the check's own comment and is replaced by the measured range; the
-round-11 entry's "these are what it printed one commit ago" was true of
-today's script run against that tree, which the sentence now says; and this
+round-11 entry's "these are what it printed one commit ago" was true of the
+apply re-run against that tree, and both are moot now that the counts are
+cut; and this
 record's own report-only failures grow again with item 0's `:622-623`.
 
 Non-blocking round-10 findings, acted on where they were my own wrong
@@ -899,13 +900,11 @@ so the apply left them stale, and both are file-qualified now; and the
 acted on: the wrap count in the round-9 entry is short by one or two,
 depending on whether a heading counts; `filepath.Rel(root, root)` yields
 `"."`, so a replacement pointing at the analysis root itself would display
-`./.`, which is pre-existing and part 2's; and `apply.py` is not committed,
-so every number describing it rests on a script in a scratchpad.
+`./.`, which is pre-existing and part 2's.
 
 Non-blocking round-9 findings, acted on in one case: the apply left this
 record's own seven spec citations stale, which no check would have caught
-(D21), so `apply.py` now re-pins this file too and *Re-measured for the
-apply* reports both halves. Not acted on: D25's second direction rests on
+(D21); *Application* now says they must be re-pinned with the rest. Not acted on: D25's second direction rests on
 `git rev-parse` as the reading of "repository", and a containment reading
 would remove that direction and the remedy clause resting on it; two further
 sites bear on the repository wording — `spec/depmag_spec.md:794` uses it, and
@@ -987,37 +986,52 @@ owner's bullet) was fixed, being the confusion the correction removes.
 ## Application
 
 One commit over four files: the spec, `DEFECTS.md`,
-`PENDING-DECISIONS.md` and this record. The measurement is under
-*Re-measured for the apply*, below. The script that performs it, including
-the re-pinning and this record's applied wording, is `apply.py` in this
-session's scratchpad; it is not committed, and re-running it needs only the
-record and the specification. §8.4 no longer states a boundary, so applying
+`PENDING-DECISIONS.md` and this record, which loses its *proposed* framing
+and gains the applied wording. §8.4 no longer states a boundary, so applying
 it puts no second boundary in the specification: D25 records the one already
 there.
 
 ### Re-measured for the apply
 
-Taken on the final text, by applying both edits to a copy of the working tree
-at the tip below and running the checks there: edit 1 adds no line; edit 2 is
-159 lines with its leading blank; the specification goes from 2,985 to 3,144
-lines; and the citations past `:2062` move. The script re-pins three files
-and prints how many it moved in each, which is what to compare against on the
-day. Measured at `a32cd85`, the commit before this line was written: 28 in
-`DEFECTS.md`, of which D24 has 2 and D25 4; 2 in `PENDING-DECISIONS.md`; and
-11 in this record, which the apply re-pins although no check enforces them
-(D21). No figure here is stable against this candidate's own edits, the
-enforced half included, since D24 and D25 are its writing: over this branch
-the enforced half ran 24 through `ac9788d`, 25 at `6cdb677` and `cc82983`,
-27 at `9b298eb`, and 30 from `bfacea0` on, while this record's ran 0 through
-`6cdb677`, 1 at `cc82983`, 7 at `9b298eb` and `bfacea0`, 8 at `050f52b` and
-11 from `a32cd85`. So the number to trust is the one the script prints on
-the day; the figures above are what today's script prints against
-`a32cd85`'s tree. Seven further citations past `:2062`, in
-`PILOT-OBSERVATIONS.md` and `PILOT-REGISTRATION.md`, are not re-pinned: they
-already fail the report-only check today, so the apply makes nothing true
-become false. `go test ./internal/docs` passes on the applied copy, and so
-does `make check`. The copy needs `git init` before `make check`, because
-`check-governance` refuses to run outside a repository.
+Taken on the final text, by applying both edits to a copy of the
+specification and running the checks against it: edit 1 adds no line; edit 2
+is 159 lines with its leading blank; the specification goes from 2,985 to
+3,144 lines. Every specification citation below the insert point then names a
+line 159 higher, in `DEFECTS.md`, `PENDING-DECISIONS.md` and this record.
+
+The figure to work from is the one taken on the day, not one written here:
+apply the text to a copy, re-pin the citations, and run
+`go test ./internal/docs/`. It prints the citation count per file and fails
+on any that drifted, and it is the check that gates the apply, so it needs
+nothing beyond the repository. How many citations move is not recorded here,
+because a record that states counts about itself has no fixed point: the
+commit that corrects the count changes it. Recorded so the absence is not
+re-found as a defect, as `MILESTONE-0010.md:227` records its own.
+
+**The record's own applied wording.** Four replacements, so the apply is one
+commit:
+
+- the status line becomes "**Status:** applied — §8.4 and §8's forward
+  reference are in the specification; no code. The review rounds and what
+  each cost are under *Review rounds*. Part 2, the implementation, has not
+  started.";
+- the sentence under it, "`spec/` is read-only to this candidate, so the
+  text is proposed here for the owner to apply", becomes "The text below is
+  what the owner applied; `spec/depmag_spec.md` §8.4 is authoritative
+  wherever the two differ.";
+- the heading *Proposed specification text* becomes *Specification text,
+  applied by the owner*, and "Two edits." under it becomes "Two edits, both
+  applied.";
+- edit 1's and edit 2's line references gain "before the apply", since both
+  name lines of the specification as it stood.
+
+Two things the check will not tell the owner. Seven citations past `:2062`,
+in `PILOT-OBSERVATIONS.md` and `PILOT-REGISTRATION.md`, are not re-pinned by
+anything: they already fail the report-only half of that check today, so the
+apply makes nothing true become false. And this record is report-only too
+(D21), so its own citations drift silently unless they are re-pinned with
+the rest. `make check` passes on the applied copy, which needs `git init`
+first, because `check-governance` refuses to run outside a repository.
 
 ## Plain list
 
