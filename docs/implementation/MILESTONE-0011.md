@@ -62,16 +62,16 @@ record carries §4.6's `module`, `class`, `decided_by` and `rules`, its
 `version`, and `replace`, which is `null` on a module that is not replaced
 and otherwise has `path`, `version`, `rel_dir` and `path_withheld`. A module
 replacement sets `path` and `version`. A directory replacement never sets
-`path`, which the Go command reports as written and which can be absolute,
-and which §9.4 keeps out of canonical output. It always carries
-`path_withheld`: false where canonical output displays a path for it, and
-`rel_dir` is then that path; true where canonical output displays none, and
-`rel_dir` is then `null`. Which of the two a replacement gets is §9.4's rule
-and is not restated here. Every other field it does not set is `null`, so
-`path_withheld` is a boolean on a directory replacement and `null` on a
-module one. The payload is the command's own, under the key `surface`,
-`impact` or `who`. A field §8,
-§8.1 or §8.2 declares is named, where emitted, by the snake_case spelling of
+`path`, which the Go command reports as written and which §9.4 keeps out of
+canonical output where it is absolute. It always carries `path_withheld`:
+false where canonical output displays a path for it, and `rel_dir` is then
+that path, relative and without a leading `./`; true where canonical output
+displays none, and `rel_dir` is then `null`. Which of the two a replacement
+gets is §9.4's rule and is not restated here. Every other field it does not
+set is `null`, so `path_withheld` is a boolean on a directory replacement and
+`null` on a module one. The payload is the command's own, under the key
+`surface`, `impact` or `who`. A field §8, §8.1 or §8.2 declares is named,
+where emitted, by the snake_case spelling of
 its name unless this specification names it otherwise.
 
 A result's identity is its `target`, `effective_context`, `matched_packages`,
@@ -343,9 +343,11 @@ Not ruled by the owner, and corrected twice by this candidate:
 Three changes and three confirmations, on review of `cc82983`.
 
 1. **§8.4 carries no path boundary, in its prose or its field names.** The
-   text now says a directory replacement sets `rel_dir`, the relative path
-   §9.4 displays, or `path_withheld` where canonical output carries none, and
-   that which of the two it gets is §9.4's rule, not restated here. Writing
+   text now says a directory replacement always carries `path_withheld`,
+   false where canonical output displays a path for it and true where it
+   displays none, with `rel_dir` carrying that path in the first case and
+   `null` in the second, and that which of the two a replacement gets is
+   §9.4's rule, not restated here. Writing
    either boundary into §8.4 would have settled `DEFECTS.md` D25 as a side
    effect of a JSON edit.
    *The name.* Option (a), a neutral name, on the owner's lean. The rename
@@ -385,8 +387,8 @@ Three changes and three confirmations, on review of `cc82983`.
    either of the other two.
 5. **A `not_third_party` reading carries its module, not its class.** Not
    reversed.
-6. **The part-2 gate is four items**, D25 included: the field's meaning is
-   what D25 leaves open.
+6. **The part-2 gate is four items**, D25 included: which replacements
+   `path_withheld` is true of is what D25 leaves open.
 
 ## Field sweep
 
@@ -774,6 +776,45 @@ two findings blocking, and a third came from one side:
   of who repairs it. Both are restored: the `path_withheld` row names D24, and
   D24 says part 2 carries the repair.
 
+**Round 9**, at `bfacea0`, fresh, scoped to the round-8 repairs. The code
+review found nothing blocking and reproduced every measurement — D24, both
+D25 directions, the apply and its breakdown — on its own fixtures, and
+checked the citation check's teeth by perturbing all eight D25 citations by
+one line, each of which the checker caught. The semantic review rated four
+findings blocking, all in wording rather than in what was decided, and all
+repaired here:
+
+- **The rulings section still described §8.4's old exclusive "or"**, one
+  commit after §8.4 stopped saying it. Ruling 1 now states the total field.
+- **§8.4 said §9.4 keeps the replacement `path` out of canonical output**,
+  without qualification. §9.4's exclusion is of machine-local absolute paths
+  (`spec/depmag_spec.md:2254-2265`), and a relative as-written path is not
+  one: the clause is now conditional, as the sweep row already was.
+- **"`rel_dir` is then that path"** left its spelling open: canonical output
+  prints `./plain/x` while the recorded value is `plain/x`
+  (`internal/collect/collect.go:737`, `internal/report/surface.go:266`,
+  `internal/collect/replace_test.go:52-54`). The text now says relative and
+  without a leading `./`.
+- **The meaning-versus-extension correction had landed in one of three
+  places.** Ruling 6 and D25's closing sentence now say which replacements
+  the field is true of, as *Decide before part 2* and the sweep row already
+  did.
+
+Non-blocking round-9 findings, acted on in one case: the apply left this
+record's own seven spec citations stale, which no check would have caught
+(D21), so `apply.py` now re-pins this file too and *Re-measured for the
+apply* reports both halves. Not acted on: D25's second direction rests on
+`git rev-parse` as the reading of "repository", and a containment reading
+would remove that direction and the remedy clause resting on it; two further
+sites carry the repository wording (`spec/depmag_spec.md:794`, and the
+example outputs at `:785` and `:1170`), which strengthen the survey rather
+than change it; "the six sites above" counts `:1747`, which refers to §4.3's
+rows rather than using the word itself; the gate item and D24 together mean
+D24's repair waits on D25 in schedule though not in ground; the sweep's
+legend still defines an "owner" verdict no row now uses; §8.4 uses "canonical
+output", which the specification nowhere defines; and five lines are over the
+wrap.
+
 Non-blocking round-8 findings, not acted on: `path_withheld: false` sits
 beside `path: null` on every displayed directory replacement, which is the one
 place the new name misleads; the round-4 and round-6 entries still describe
@@ -855,8 +896,9 @@ there.
 Taken on the final text, by applying both edits to a copy of the working tree
 at the tip below and running the checks there: edit 1 adds no line; edit 2 is
 159 lines with its leading blank; the specification goes from 2,985 to 3,144
-lines; and 30 citations past `:2062` move. The breakdown: 24 that the two
-enforced records carried before step 16, 2 in D24 and 4 in D25.
+lines; and 37 citations past `:2062` move — 30 in the two enforced records
+(24 carried there before step 16, 2 in D24, 4 in D25) and 7 in this record,
+which the apply re-pins as well although no check enforces it (D21).
 `go test ./internal/docs` passes on the applied copy, and so does `make
 check`. The copy needs `git init` before `make check`, because
 `check-governance` refuses to run outside a repository.

@@ -1497,7 +1497,8 @@ specification holding both boundaries. GOVERNANCE.md forbids either as a silent 
 defers to §9.4 rather than restating either reading, and names the field for
 the observable fact — whether a path was displayed — so this decision can be
 taken without renaming it. Until it is taken, §13.1 step 16 part 2 cannot
-implement that field: what it means is exactly what is undecided.
+implement that field: which replacements it is true of is exactly what is
+undecided.
 
 ## Fixed
 
