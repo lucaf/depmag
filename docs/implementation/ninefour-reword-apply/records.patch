@@ -66,12 +66,13 @@
  
  The other reading is not written for `replace` targets at all. §2.2 defines
  the analysis root as "a local base for rendering paths", whose "absolute value
-@@ -1547,10 +1547,10 @@
+@@ -1547,10 +1547,11 @@
  "relative to the analysis root, only when the file is inside it"
  (`spec/depmag_spec.md:1080`).
  
 -**The repository wording sits at eight specification sites**, measured with
-+**The repository wording sat at eight specification sites** before the reword, measured with
++**The repository wording sat at eight specification sites** before the
++reword, measured with
  `grep -n -iE 'in-repository|out-of-repository|inside repository|outside repository|repository-relative|inside the repository|outside the repository'`:
  §4.2 at `spec/depmag_spec.md:613`; §4.3 at `:622`, `:623` and `:643`; §4.5 at
 -`:794`; §9.4 at `:2426`; and §11 at `:2633` and `:2635`.
@@ -79,7 +80,7 @@
  
  Two corrections to this entry's earlier survey, which said "five further places"
  and named line 1747. That line is **not** a site: in §8 it reads "the
-@@ -1558,8 +1558,8 @@
+@@ -1558,8 +1559,8 @@
  (`spec/depmag_spec.md:1747`), deferring by reference, so it needs no edit. And
  §4.5's scaffolding heuristic, which may "propose" a classification and never
  apply one (`spec/depmag_spec.md:794`), **is** one and was missed. Beyond the
@@ -90,7 +91,7 @@
  `internal/collect/replace_test.go:49` and `:57`).
  
  ## The two directions, measured
-@@ -1684,26 +1684,23 @@
+@@ -1684,26 +1685,23 @@
  
  ## What remains
  
@@ -133,7 +134,7 @@
  
  **The §2.2 edit is separate.** It pins "its module set" in §2.2's list of
  graph-affecting inputs to the members' module paths, not their directories:
-@@ -2555,7 +2552,7 @@
+@@ -2555,7 +2553,7 @@
    differ in class has two classes, and "its kind" has the same problem. For a
    module the field would duplicate `Module.Ownership`
    (`spec/depmag_spec.md:1742`), against §8.1's "One source of truth per fact"
@@ -142,7 +143,7 @@
    undecided, to step 16 (O4); the no-number constraint is not (see
    *Cross-references*).
  - *"names its class as §4.3 classified it"* was undefined for the standard
-@@ -2621,11 +2618,11 @@
+@@ -2621,11 +2619,11 @@
    - **Bound, and E6 keeps to it:** for a `local` subject this ground licenses
      "outside the third-party surface", not "not third-party code". §4.3's
      classification table gives the basis for `replace` into a directory
@@ -158,7 +159,7 @@
      bullet dismissed §4.3 as bearing nothing on the point; that check was run
      on lines inside §4.3.1 (`:700–730`), not on §4.3, which spans `:615–679`,
      and it was wrong. The shipped screen overclaims here, which is D19.
-@@ -2751,7 +2748,7 @@
+@@ -2751,7 +2749,7 @@
  *E10. §11 — two fixture rows (applied with E6, E7, E8 and E9)*
  
  Fixture semantics are part of the specification (§11,
@@ -167,7 +168,7 @@
  §6.4 out of step.
  
  Current (line 2328):
-@@ -2843,20 +2840,20 @@
+@@ -2843,20 +2841,20 @@
    on a root's path satisfies the broader wording and misses the case: what
    makes this one sharp is a subject whose class leaves its ownership open
    while a root's walk runs through it. §11 already names that shape at
@@ -193,8 +194,8 @@
    without them: measured at `e9d1906` in `dupimport`,
    `who ./cmd/app testing` exits 2 — the runtime load does not reach
    `testing` — while `who --tests=include ./cmd/app testing` and
-@@ -2877,27 +2874,27 @@
- bullets — `awk 'NR>=336 && NR<=362 && /^- /'
+@@ -2877,27 +2875,27 @@
+ bullets — `awk 'NR>=343 && NR<=369 && /^- /'
  docs/decisions/ADR-0001-ownership-configuration-discovery.md | wc -l` — the
  ADR lists 20 required fixtures, and §11 carries 14 rows for them at
 -`spec/depmag_spec.md:2658–2671`. The arithmetic that reconciles the two:
@@ -204,7 +205,7 @@
    `docs/decisions/ADR-0001-ownership-configuration-discovery.md:347` (`single
    module, no config`), a single module with no configuration, and `:367`
 -  (`config outside the repository`), a configuration outside the repository.
-+  (`config outside the analysis root`), a configuration outside the analysis root.
++  (`config outside the analysis root`), a configuration outside that root.
    `:365` (`outside the analysis root`) is a third, different bullet, and §11's
 -  `spec/depmag_spec.md:2671` is the verbatim row for that one, not for either of
 +  `spec/depmag_spec.md:2673` is the verbatim row for that one, not for either of
@@ -227,7 +228,7 @@
    `sources` records both origins".
  
  So 20 − 2 = 18 bullets with a row, less 3 for the first collapse and 1 for the
-@@ -2923,7 +2920,7 @@
+@@ -2923,7 +2921,7 @@
    function, and the cases beside it are unguarded — N1 below is one, and the
    screen shapes that pass are another. A row is what stops that from being
    one test's private business. §11 already carries a different question on the
@@ -236,16 +237,16 @@
    direct root", about attribution completeness rather than about what `who`
    answers for such a subject.
  - **Row 2, a name whose two readings are both non-external and differ in
-@@ -2935,7 +2932,7 @@
+@@ -2935,7 +2933,7 @@
    classification machinery does not reach, and that is why E6's wording before
    this batch amended it — "names its class as §4.3 classified it" — was
    undefined for it (recorded in E6's amendment above,
 -  `docs/implementation/DEFECTS.md:2561`, "was undefined for the standard").
-+  `docs/implementation/DEFECTS.md:2558`, "was undefined for the standard").
++  `docs/implementation/DEFECTS.md:2559`, "was undefined for the standard").
  - **Not on a root's path: listed, and deliberately not a row.** The matrix is
    silent about that case on purpose, on the measurements below; the listing
    under *Listed, not repaired* is where it lives.
-@@ -3765,7 +3762,7 @@
+@@ -3765,7 +3763,7 @@
  [a.test]` from `matched_packages`, 5 seeds to 4. The record `app/a [a.test]`,
  which §9 does not name, is pinned under both targets by `Match` value by
  `TestSeedSignalsAsGoListReportsThem` (`internal/collect/testseeds_test.go:264`).
@@ -254,7 +255,7 @@
  
  **2. "Clauses 2 and 4 stand or fall together" named a clause the definition
  does not have.** §8's definition has two clauses; ADR-0003 numbers the binary
-@@ -3779,7 +3776,7 @@
+@@ -3779,7 +3777,7 @@
  implementation, which files an unmatched rule (`Findings.UnmatchedRules`,
  `internal/ownership/classify.go:274`), pinned at
  `internal/collect/classify_test.go:122` (`unmatched_rules`). §11's row now says

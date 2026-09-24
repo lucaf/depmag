@@ -47,10 +47,10 @@
 +Under that one boundary the fixture at line 367 is subsumed by those at lines
 +363-366: a configuration outside the analysis root is reached either through a
 +workspace `use` or through `--config`, and each has its own fixture. The
-+redundancy is not new. This record used "the repository" and "the analysis
-+root" for one boundary from its acceptance, so the difference in words hid a
-+redundancy rather than marking a distinction. The fixture is reworded, not
-+removed: it records a decision that was made.
++redundancy is not new. In its locators and fixtures this record used "the
++repository" and "the analysis root" for one boundary from its acceptance, so
++the difference in words hid a redundancy rather than marking a distinction.
++The fixture is reworded, not removed: it records a decision that was made.
 +
 +"An absolute path never appears in output, on any path, success or failure"
 +is kept as the rule. Read as covering all output, it does not hold at
