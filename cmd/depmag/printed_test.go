@@ -538,9 +538,10 @@ func TestPrintedCommandsCoverEveryFixture(t *testing.T) {
 // directory other than the root it exited 2. Its target is now rendered
 // against the working directory: a typed absolute pattern becomes relative to
 // it, including with a leading `..` for a target outside its subtree, and a
-// typed relative one is unchanged. Each printed line must be the display form
-// of the vector recorded for it, carry that rendering, print no absolute path
-// (ADR-0001), and run from where it was typed.
+// typed relative one is unchanged. Each recorded vector must be printed as its
+// display form and each printed command line must be a recorded one; each
+// must carry that rendering, print no absolute path (ADR-0001), and run from
+// where it was typed.
 //
 // The last case is a workspace member whose directory name holds a space, built
 // in a temporary directory: the printed line must quote the target, so that
@@ -585,6 +586,15 @@ func TestAPrintedCommandRunsWhereItWasTyped(t *testing.T) {
 			if strings.Contains(text, root) {
 				t.Errorf("an absolute path reached output:\n%s", text)
 			}
+			recorded := map[string]bool{}
+			for _, c := range cmds {
+				recorded[report.CommandLine(c)] = true
+			}
+			for _, m := range printedCommands(text) {
+				if !recorded["depmag "+m] {
+					t.Errorf("printed `depmag %s`, which is not a recorded command", m)
+				}
+			}
 			for _, c := range cmds {
 				line := report.CommandLine(c)
 				if !strings.Contains(text, line) {
@@ -606,6 +616,7 @@ func TestAPrintedCommandRunsWhereItWasTyped(t *testing.T) {
 // with its `app` member renamed `my app`, and returns its `tools` member. No
 // path under testdata holds a space; this one exists only for the test.
 func spacedWorkspace(t *testing.T) string {
+	t.Helper()
 	src := fixtureDir(t, "assertedexternal")
 	dst := filepath.Join(t.TempDir(), "ws")
 	err := filepath.WalkDir(src, func(p string, d os.DirEntry, err error) error {
