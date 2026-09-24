@@ -132,6 +132,11 @@ directory; a pattern that is not a filesystem path passes through unchanged.
   same §2.1 sentence. The bare form is a different pattern from the prefixed
   one: measured, `depmag surface "sibling/..."` from a member directory reports
   that the target matches no package, while `../sibling/...` resolves.
+  Validity constrains it too: the analysis root's own `<root>/...`, rendered
+  bare, is `...`, which §2.1 rejects as an unanchored wildcard
+  (`spec/depmag_spec.md:101`, "no literal anchor"). Measured at `cad2e9d`
+  from the repository root: `depmag surface "$PWD/..."` exits 0, `depmag
+  surface ...` exits 2 with "target is an unanchored wildcard: ...".
 - **A target that legitimately resolves outside the analysis root.** Measured
   at `221c48d`: from a workspace member directory, `depmag surface ../above/...`
   exits 0 where `go.work` names a member above the analysis root. §4.6's answer
@@ -2930,7 +2935,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:2556`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:2561`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.

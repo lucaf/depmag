@@ -5,12 +5,13 @@ specification. An item listed here is not implementable until it has been
 resolved and written into the spec.
 
 **Status:** P1–P8, O1, O3, O4 and ADR-0003 are resolved and normative. O4's
-specification text — E6–E10 with the three §11 rows — is applied. Four items
+specification text — E6–E10 with the three §11 rows — is applied. Five items
 remain open: O2, corpus repository selection, now
 **partially resolved** — the five pilot repositories are pre-registered, the
-twenty confirmatory repositories are not chosen — and three product questions,
-O5, reverse imports within first-party code, O6, graph-format output, and O7,
-the domain of `owners(p)`.
+twenty confirmatory repositories are not chosen — and four product questions,
+O5, reverse imports within first-party code, O6, graph-format output, O7,
+the domain of `owners(p)`, and O8, the reach of ADR-0001's absolute-path rule
+against §9.4's diagnostics clause.
 
 **Not tracked here.** Defects found in the specification after a resolution
 was written are filed in `docs/implementation/DEFECTS.md`, not reopened as
@@ -414,6 +415,25 @@ and E7 are worded to need no change either way. What the decision does reach
 is the screen sentence and the comments above, which state the first reading
 and would have to be rewritten if the second were chosen; whether anything
 else follows is part of the decision, not settled here.
+
+### O8 — How far ADR-0001's absolute-path rule reaches, and what §9.4's diagnostics clause allows — *open*
+
+ADR-0001 states "An absolute path never appears in output, on any path,
+success or failure"
+(`docs/decisions/ADR-0001-ownership-configuration-discovery.md:215`). §9.4
+says of a `replace` target outside the analysis root that "the path appears
+only in diagnostics" (`spec/depmag_spec.md:2426`). Two questions:
+
+- **How far the rule reaches.** It sits among the configuration locators, and
+  it says "on any path". Read as covering all output, it does not hold today:
+  `DEFECTS.md` D1 and D26 each put an absolute path into output.
+- **What §9.4's clause does.** Read as permitting that path in a diagnostic, it
+  conflicts with the rule read as covering all output. Read as a limit — the
+  path nowhere but diagnostics — it does not, and printing it nowhere satisfies
+  both.
+
+Neither is settled. The §9.4 reword kept the clause verbatim and ADR-0001's
+amendment records the conflict, so that neither edit settles either question.
 
 ---
 
