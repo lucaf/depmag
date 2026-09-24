@@ -896,7 +896,6 @@ func TestTheBuildContextNamesTheWorkspaceMembers(t *testing.T) {
 	}
 }
 
-
 // TestAPrintedCommandCarriesTheTypedTarget is DEFECTS.md D30: a printed
 // command carried Result.Target, rendered against the analysis root, and from
 // a directory other than the root it exited 2. It now carries the target as
