@@ -56,8 +56,8 @@ func TestAnAbsoluteTargetIsRenderedAgainstTheAnalysisRoot(t *testing.T) {
 // path passes through unchanged (§9.4).
 //
 // No relative pattern is asserted here, deliberately. Whether one is re-based,
-// and how it is spelled, are open (§9.4, DEFECTS.md D1), and a row pinning
-// today's as-typed value would settle them in a fixture.
+// and how it is spelled, are open (§9.4); tests already on main expect the
+// as-typed value, and DEFECTS.md D1 names them. This one adds no such row.
 func TestAnImportPathTargetPassesThrough(t *testing.T) {
 	for _, tc := range []struct{ fixture, pattern string }{
 		{"twotargets", "example.com/twotargets/cmd/..."},

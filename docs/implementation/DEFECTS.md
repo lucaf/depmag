@@ -194,7 +194,21 @@ records `./sib/...`; from the root, `./sib/...` records `./sib/...` and
 `../sib/...` exits 2. One analysis carries a different `target` by working
 directory and spelling, and a `target` of `../sib/...` cannot be re-run or
 compared without knowing where it was typed. That holds until the first
-question is ruled. No test pins a relative pattern's recorded value.
+question is ruled. This candidate's tests assert no relative pattern's
+recorded value, but tests already on `main` expect one as typed. Measured at
+`b26d7be`, in a scratch export whose `Collect` joins every `.`, `..`, `./`- or
+`../`-prefixed pattern to the working directory before `renderTarget`: `go test
+./cmd/depmag/ ./internal/report/ ./internal/collect/` fails
+`TestEveryPrintedCommandRunsAsPromised`, `TestImpactNotARootSentenceIsAboutF0`,
+`TestImpactRedirectsAReachableNonRoot`,
+`TestWhoAnswersANonExternalSubjectARootPathReaches`,
+`TestWhoAnswersANonExternalSubjectEndToEnd`,
+`TestWhoAnswersANonExternalSubjectWithoutANumber`,
+`TestWhoAnswersAnAmbiguousNonExternalNameDirectly`,
+`TestWhoMixedClassNamesThroughRun`, `TestWhoNamesImpactForADirectRootSubject`,
+`TestWhoNonExternalAnswerHasNoNumberUnderTestsOnlyOrAssertions` and
+`TestWhoScreensTakeTheSpecsShapes`. Ruling the first question for re-basing
+changes their expectations.
 
 **An absolute pattern outside the analysis root** keeps the prefix before its
 `..`, and the one rule applies whatever lies there. Measured at `74d42d9`:
@@ -2885,7 +2899,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:2511`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:2525`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
