@@ -1561,15 +1561,22 @@ $ GOFLAGS=-overlay=<abs>/outside/ov.json depmag surface ./...
 (exit 0)
 ```
 
-In the second run the digest withholds the path and the error prints it
-beside the digest.
+In the second run the locator's hash withholds the path and the error prints
+it beside the hash.
 
 **Waits on O8.** Whether an absolute path in a diagnostic is a defect is how
 far "An absolute path never appears in output, on any path, success or
 failure" (`docs/decisions/ADR-0001-ownership-configuration-discovery.md:215`)
 reaches, which `PENDING-DECISIONS.md` O8 leaves open, as for D26. The path
 is against GOVERNANCE.md:165's completion criterion either way. The blank
-path prints no path, so O8 does not reach that half; it is presentation.
+path prints no path, so O8 does not reach that half. It is presentation on
+the premise that withholding the path is right, and no specification sentence
+states that premise: §2.2.1's "recorded by identity (canonical relative path
+and content digest), never by absolute path" (`spec/depmag_spec.md:184-185`) is
+silent on a file outside the analysis root. What pins the withholding is
+`cfe0bf4`'s test, `{"../o.json", ""}` (`internal/buildctx/buildctx_test.go:119`).
+What `effective_context` carries for such a file in a document is also
+undecided: MILESTONE-0011's field sweep leaves `buildctx.FileRef` out.
 
 ### D28 — A replacement whose directory is the analysis root is shown as `./.`
 
@@ -2768,7 +2775,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:2394`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:2401`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
@@ -3763,8 +3770,9 @@ refused as a directory before the predicate runs.
 
 **Why it existed.** Four copies of one predicate, one of them negated, are
 the defect generator rather than the defect: three copies had drifted from
-`within`, and the fix still leaves four. Part 2 replaces them with one helper
-returning `(rel, inside)`, and the helper is what gets pinned. `within` is
+`within`, and the fix still leaves four. On the owner's ruling, part 2
+replaces them with one helper returning `(rel, inside)`, and the helper is
+what gets pinned. `within` is
 unpinned, on purpose: measured by the code review of `34878dc` and relayed
 here, reverting `within`'s `rel != ".."` (`internal/ownership/config.go:278`)
 to the prefix form leaves the ownership tests passing. A pin on a function

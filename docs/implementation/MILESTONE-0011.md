@@ -563,8 +563,9 @@ round, on the owner's instruction.
 4. **Where the boundary runs for a replaced directory, `DEFECTS.md` D25.**
    Settled at `cf275dc`: the analysis root. Before it, §9.4 ruled on the
    repository, §2.2's analysis root was what the code rendered against, and
-   the two differed for a module of the same repository outside the root. §8.4 defers to §9.4 and names the field for the
-   observable fact, so the decision can be taken without renaming anything —
+   the two differed for a module of the same repository outside the root.
+   §8.4 defers to §9.4 and names the field for the observable fact, so the
+   decision can be taken without renaming anything —
    but which replacements `path_withheld` is true of was exactly what D25
    left open — its meaning was settled, its extension was not — so part 2
    could not implement that field first. The owner's ruling.
