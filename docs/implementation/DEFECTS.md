@@ -4224,12 +4224,15 @@ field is not a trade to make.
 containing a space pasted into a shell as two arguments and exited 2. No
 fixture held a space, so no test drove the case; `strings.Fields`, which the
 printed-command tests split each line with, would have failed on one rather
-than passed. (The ruling that asked for this change described the old test as
-unable to observe the failure; review measured that it would have observed it,
-and the record states that.) `command` now returns the argument vector, the
-printed line is derived from it for display and single-quoted for a POSIX
-shell (`report.CommandLine`), and the tests run the vectors
-`report.CommandRecorder` receives rather than parsing a quoted line. The
+than passed. The ruling that asked for this change described the old test as
+unable to observe the failure it exists to prevent, D4's and D10's vacuity
+shape; review measured that it would have observed it, and the owner has
+since withdrawn that description. The restructure stands on a different
+ground: a test that executes a vector cannot be broken by how the vector is
+quoted for display. `command` now returns the argument vector, the printed
+line is derived from it for display and single-quoted for a POSIX shell
+(`report.CommandLine`), and the tests run the vectors `report.CommandRecorder`
+receives rather than parsing a quoted line. The
 printed-command test holds every `depmag ...` line it finds by pattern to be
 the display form of a recorded vector, and
 `TestAPrintedCommandRunsWhereItWasTyped` drives a workspace member whose
