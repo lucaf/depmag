@@ -168,15 +168,16 @@ entry stays open. Re-measured at `de3c880` with a binary built from it:
 `depmag surface <abs>/internal/model` prints `<abs>/internal/model` under
 `Target`, exit 0.
 
-**The absolute half, implemented** on `candidate/d1-workspace` at `1512b03`.
+**The absolute half, implemented** on `candidate/d1-workspace`.
 `renderTarget` (`internal/collect/target.go`) renders an absolute pattern
 against the analysis root in the anchored `./`-prefixed form. That spelling is
-the owner's ruling in the session that set this step, which is conversational
-and below the specification; the amendment to §9.4's second open question is
-proposed, not applied. The root itself renders as `.`, because `./` cleans to
-`.` — the §11 row, "`./` yields `Match=["."]` with the prefix dropped"
+the owner's ruling in the session that set this step: conversational, below
+the specification, which still lists it as §9.4's second open question. The
+amendment is proposed in that candidate's completion report and is not in the
+repository. The root itself renders as `.`, because `./` cleans to `.` — the
+§11 row, "`./` yields `Match=["."]` with the prefix dropped"
 (`spec/depmag_spec.md:2709`). Relative and import-path patterns pass through
-unchanged. Measured at `1512b03` with a binary built from it: from the
+unchanged. Measured at `74d42d9` with a binary built from it: from the
 repository root, `depmag surface <abs>/internal/model` prints
 `./internal/model` under `Target`, exit 0; on
 `internal/collect/testdata/twotargets`, `depmag surface "$PWD/..."` prints
@@ -186,31 +187,27 @@ questions §9.4 names.
 
 **A relative pattern kept as typed leaves `target` non-portable.** It is
 resolved against the working directory, so read from any other directory it
-names different packages or none. Measured at `1512b03` on
+names different packages or none. Measured at `74d42d9` on
 `internal/collect/testdata/workoutside`: from `app`, `depmag surface
 ../sib/...` records `../sib/...` and `depmag surface "$PWD/../sib/..."`
 records `./sib/...`; from the root, `./sib/...` records `./sib/...` and
 `../sib/...` exits 2. One analysis carries a different `target` by working
 directory and spelling, and a `target` of `../sib/...` cannot be re-run or
 compared without knowing where it was typed. That holds until the first
-question is ruled.
+question is ruled. No test pins a relative pattern's recorded value.
 
 **An absolute pattern outside the analysis root** keeps the prefix before its
-`..`: measured at `1512b03`, from `workoutside/app`, `depmag surface
-"$PWD/../../outsider/..."` records `./../outsider/...`, exit 0. That is the
-third question's case; the rendering is what the one rule gives, not a ruling
-on it.
+`..`, and the one rule applies whatever lies there. Measured at `74d42d9`:
+from `workoutside/app`, `depmag surface "$PWD/../../outsider/..."` records
+`./../outsider/...`, exit 0; from a module `proj` beside a module cache
+`modcache` in a scratch tree, `depmag surface "$GOMODCACHE/corp.example/dep@v1.0.0/p"`
+records `./../modcache/corp.example/dep@v1.0.0/p`, exit 0. The second is a
+module-cache location, which §9.4 excludes from canonical output, spelled
+relative to this machine's layout. Both are the third question's case; the
+rendering is what the one rule gives, not a ruling on it.
 
 **Correction to "None of these collisions arises if the fix is scoped to
-absolute patterns alone", above, measured at `1512b03`.** No `printedTargets`
-entry changes, because every one is typed relative. But a printed command
-carries `Result.Target`, and a rendered absolute target is relative to the
-analysis root, not to the directory `report.CommandCaveat` names. On
-`internal/collect/testdata/assertedexternal/app`, `depmag who "$PWD/cmd/app"
-example.com/ae/tools` prints a `who` command whose target is `./app/cmd/app`;
-run from the same directory it exits 2, "target matches no package:
-./app/cmd/app". `TestEveryPrintedCommandRunsAsPromised` types no absolute
-pattern and does not reach this.
+absolute patterns alone", above.** It is false; filed as D30.
 
 ### D2 — The tool cannot run from a pure workspace root
 
@@ -1692,6 +1689,29 @@ content hash, `hex.EncodeToString(sum[:])` (`internal/ownership/config.go:243`);
 by reading, the path hash reaches only the locator, which the read and parse
 errors and `ConflictError` print.
 
+### D30 — A printed command carries a target rendered against the analysis root
+
+`report.CommandCaveat` says "Run from this directory", and
+`internal/report/command.go` splices `Result.Target` into every command the
+tool prints. Since D1's absolute half, an absolute target is recorded relative
+to the analysis root, so from any other directory the printed command names
+a different path.
+
+Measured at `74d42d9` with a binary built from it. On
+`internal/collect/testdata/assertedexternal/app` (a workspace member),
+`depmag who "$PWD/cmd/app" example.com/ae/tools` prints a `who` command whose
+target is `./app/cmd/app`; run from the same directory it exits 2, "target
+matches no package: ./app/cmd/app". On `internal/collect/testdata/sharedmodule/cmd`
+(no `go.work`), `depmag impact "$PWD/app" corp.example/y` prints a `who`
+command whose target is `./cmd/app`, and it exits 2 the same way. Before D1's
+absolute half the command carried the absolute path and ran.
+
+`TestEveryPrintedCommandRunsAsPromised` types no absolute pattern, so it does
+not reach this; no `printedTargets` entry changes. How a printed command spells
+its target is not settled anywhere, and re-basing relative patterns (D1's
+first question) would extend this to every relative target typed away from
+the root.
+
 ## Fixed
 
 ### D3 — Symlinked analysis roots were compared inconsistently
@@ -2865,7 +2885,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:2491`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:2511`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
