@@ -2874,7 +2874,7 @@ first-party package reading and a `local` module reading) and `dupimport`
 *Where the rows go.* The ADR lists the required fixtures **and** §11 receives
 the rows; it is not a choice between them. The precedent is that pairing,
 not a fixture-for-row mapping, and the counts differ. Counting top-level
-bullets — `awk 'NR>=336 && NR<=362 && /^- /'
+bullets — `awk 'NR>=343 && NR<=369 && /^- /'
 docs/decisions/ADR-0001-ownership-configuration-discovery.md | wc -l` — the
 ADR lists 20 required fixtures, and §11 carries 14 rows for them at
 `spec/depmag_spec.md:2658–2671`. The arithmetic that reconciles the two:
@@ -3257,7 +3257,7 @@ these blocks D6's closure, O4's, or §13.1 steps 15–17.
   non-external module, against §6.3 lines 1485–1492.
 - *Exit 2 for a name with exactly one external reading.* The behaviour is
   defined, in O4 (`class-before-ambiguity`,
-  `docs/decisions/PENDING-DECISIONS.md:173–179`, the clause itself at 177–178),
+  `docs/decisions/PENDING-DECISIONS.md:174–180`, the clause itself at 178–179),
   and is not restated here. What is open is narrower: whether exit 2 fits a
   well-formed question, since §6.1 defines 2 as "analysis or configuration
   error" (`spec/depmag_spec.md:1387`), the argument that reversed O4. It arrived

@@ -421,7 +421,7 @@ else follows is part of the decision, not settled here.
 ADR-0001 states "An absolute path never appears in output, on any path,
 success or failure"
 (`docs/decisions/ADR-0001-ownership-configuration-discovery.md:215`). §9.4
-says of a `replace` target outside the analysis root that "the path appears
+says of a `replace` target it displays without a path that "the path appears
 only in diagnostics" (`spec/depmag_spec.md:2426`). Two questions:
 
 - **How far the rule reaches.** It sits among the configuration locators, and
@@ -432,8 +432,9 @@ only in diagnostics" (`spec/depmag_spec.md:2426`). Two questions:
   path nowhere but diagnostics — it does not, and printing it nowhere satisfies
   both.
 
-Neither is settled. The §9.4 reword kept the clause verbatim and ADR-0001's
-amendment records the conflict, so that neither edit settles either question.
+Neither is settled. The §9.4 reword proposed with D25 keeps the clause
+verbatim, and the ADR-0001 amendment proposed with it records the conflict, so
+that neither edit settles either question.
 
 ---
 
