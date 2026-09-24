@@ -1,0 +1,63 @@
+--- a/docs/decisions/ADR-0001-ownership-configuration-discovery.md
++++ b/docs/decisions/ADR-0001-ownership-configuration-discovery.md
+@@ -3,8 +3,8 @@
+ **Status:** Accepted
+ **Date:** 2026-08-27
+ **Accepted:** 2026-08-27, by explicit human instruction
+-**Amended:** 2026-09-18 — the matched/reachable distinction now defers to
+-specification §8's `MatchedPackages`; `DepOnly` alone no longer defines it.
++**Amended:** 2026-09-18 — the matched/reachable distinction defers to §8's
++`MatchedPackages`, not `DepOnly` alone; 2026-09-24 — the analysis root (below).
+ 
+ Resolves **O1** in `PENDING-DECISIONS.md`.
+ 
+@@ -161,8 +161,8 @@
+ 
+ ### Portable locators
+ 
+-"Repository-relative" is not defined for every candidate. A workspace `use`
+-directive may name a module outside the `go.work` directory, verified:
++"Relative to the analysis root" is not defined for every candidate. A workspace
++`use` directive may name a module outside the `go.work` directory, verified:
+ 
+ ```text
+ go.work at work/            use ./app, ../outside/lib
+@@ -364,7 +364,7 @@
+   with no `path`, identified by its `sources` entry and digest
+ - `--config` outside the analysis root → no `path` and no `owner`; identified
+   by kind and digest alone
+-- config outside the repository → origin and digest recorded, no path
++- config outside the analysis root → origin and digest recorded, no path
+ - matched vs reachable: a dependency carrying `.depmag.json` in the module
+   cache is never a candidate
+ 
+@@ -390,3 +390,29 @@
+ move of O1 from Open to Resolved in `PENDING-DECISIONS.md`. All applied in one
+ commit, so no session sees the decision accepted without the specification that
+ carries it.
++
++## Amendment — the analysis root, not the repository
++
++Two sites named the repository where this record otherwise names the analysis
++root, which is also where §9.4 draws its boundary (`DEFECTS.md` D25):
++*Portable locators* opened with "Repository-relative" although its fixture
++shows a module outside the analysis root, not outside a repository; and one
++fixture read "config outside the repository". Both now name the analysis root.
++
++Under that one boundary the fixture at line 367 is subsumed by those at lines
++363-366: a configuration outside the analysis root is reached either through a
++workspace `use` or through `--config`, and each has its own fixture. The
++redundancy is not new. This record used "the repository" and "the analysis
++root" for one boundary from its acceptance, so the difference in words hid a
++redundancy rather than marking a distinction. The fixture is reworded, not
++removed: it records a decision that was made.
++
++"An absolute path never appears in output, on any path, success or failure"
++is kept as the rule. Read as covering all output, it does not hold at
++`de3c880`: `DEFECTS.md` D1 puts an absolute pattern into the `Target` block
++and D26 puts one into a `GOFLAGS` diagnostic. §9.4 says the path of a
++`replace` target outside the analysis root "appears only in diagnostics".
++Read as permitting that path in a diagnostic, it conflicts with this rule read
++as covering all output; read as a limit, it does not. This amendment leaves
++both questions open: this rule's scope, and whether §9.4's clause permits or
++only limits (`PENDING-DECISIONS.md` O8).

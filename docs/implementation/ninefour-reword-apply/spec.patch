@@ -1,0 +1,73 @@
+--- a/spec/depmag_spec.md
++++ b/spec/depmag_spec.md
+@@ -149,7 +149,7 @@
+ module mode          (readonly | vendor | mod)
+ modfile identity     (-modfile)
+ overlay identity     (-overlay)
+-workspace mode       (go.work in effect, and its module set)
++workspace mode       (go.work in effect, and its members' module paths)
+ test policy
+ Go toolchain version
+ ```
+@@ -610,7 +610,7 @@
+ replace github.com/vendor/lib => ./third_party/lib
+ ```
+ 
+-This is a fork of external code living inside the repository. Treating in-repository `replace` targets as first-party would erase it from the audit surface.
++This is a fork of external code living inside the analysis root (§2.2). Treating `replace` targets inside the analysis root as first-party would erase it from the audit surface.
+ 
+ ### 4.3 Classification rules
+ 
+@@ -619,8 +619,8 @@
+ | **target-owning module** | `first-party` | see §4.3.1 |
+ | module resolved at a version | `external` | provenance is objective; see below |
+ | other `go.work` workspace module | `local` | workspace membership ≠ ownership |
+-| `replace` → directory inside repository | `local` | may be own code, may be a vendored fork |
+-| `replace` → directory outside repository | `local` | same, plus path-leakage risk |
++| `replace` → directory inside the analysis root | `local` | may be own code, may be a vendored fork |
++| `replace` → directory outside the analysis root | `local` | same, plus path-leakage risk |
+ | module matched by explicit configuration | as configured | recorded as a user assertion |
+ 
+ Only the first two rows are decided by inference. Everything else is `local`
+@@ -640,7 +640,7 @@
+ this specification measures **third-party code surface**, an explicit
+ assertion may reclassify such a module (§4.6). No inference may.
+ 
+-In-repository and out-of-repository `replace` targets receive the same class. Only their display differs. An in-repository `replace` is *more* likely to be vendored external code than an out-of-repository one, so it cannot be the more permissive case.
++`replace` targets inside and outside the analysis root (§2.2) receive the same class. The two rows above differ only in which side of that root the directory lies on, so which row a replacement falls in never changes its class. That side decides whether canonical output displays a path for the replacement (§9.4). A `replace` target inside the analysis root is *more* likely to be vendored external code than one outside it, so it cannot be the more permissive case.
+ 
+ #### Defaults are ordered
+ 
+@@ -791,7 +791,7 @@
+ 
+ ### 4.5 Heuristics suggest; they do not decide
+ 
+-A heuristic — shared path prefix, directory inside the repository, module absent from any proxy — may **propose** a classification in configuration scaffolding output. It may not apply one.
++A heuristic — shared path prefix, directory inside the analysis root, module absent from any proxy — may **propose** a classification in configuration scaffolding output. It may not apply one.
+ 
+ The difference between a suggestion a user accepted and an inference the tool made is the difference between an auditable number and a merely plausible one.
+ 
+@@ -2423,8 +2423,10 @@
+ timestamps
+ ```
+ 
+-In-repository `replace` targets are displayed as repository-relative paths. Out-of-repository targets are displayed without a path in canonical output; the path appears only in diagnostics.
++A `replace` target inside the analysis root (§2.2) is displayed as a path relative to it. A `replace` target outside the analysis root is displayed without a path in canonical output; the path appears only in diagnostics.
+ 
++The same normalization covers `target` (§8.4). A pattern that is not a filesystem path passes through unchanged. A filesystem-path pattern that is re-based is re-based to the analysis root, and an absolute pattern never reaches `target`. Three questions are not settled here: whether a relative pattern is re-based to the analysis root or kept as typed; which spelling a rendered pattern takes, given §2.1's canonical form; and a pattern that resolves outside the analysis root, for which §4.6's withholding is unavailable because `target` is part of result identity (§8.4).
++
+ ---
+ 
+ ## 10. Test-only surface
+@@ -2630,9 +2632,9 @@
+ | low-lost / high-shared root | reassurance case | small marginal impact despite large subtree |
+ | partially shrinking module | module semantics | affected ≠ fully removed |
+ | multiple binaries | target isolation | root set differs by target |
+-| local replace inside repository | ownership inference | classified `local`, never silently first-party |
++| local replace inside the analysis root | ownership inference | classified `local`, never silently first-party |
+ | local replace to a vendored fork | under-reporting guard | classified `local`, listed as unclassified |
+-| local replace outside repository | ownership inference | classified `local`, absolute path never emitted |
++| local replace outside the analysis root | ownership inference | classified `local`, absolute path never emitted |
+ | `go.work` workspace, target in one module | ownership inference | only the target-owning module is first-party; siblings are `local` despite `Main=true` |
+ | `go.work` workspace, target spanning two modules | first-party set | both owning modules first-party; other members `local`; set recorded in the result |
+ | config promotes local → first-party | configuration | promoted modules leave external surface; assertion recorded |
