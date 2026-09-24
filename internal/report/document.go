@@ -23,11 +23,12 @@ import (
 const SchemaVersion = 1
 
 // The document is built from the types below rather than by encoding
-// collect.Result or the model types. Result carries `packages` into every
-// document and holds no payload, and the model's tags omit where §8.4 says
-// `null` (MILESTONE-0011, *`report.JSON` and a Result with no payload*). Each
-// type here states one piece of §8.4's shape, so the shape is read in this
-// file and nowhere else.
+// collect.Result, model.Module, model.Replacement or model.Package. Result
+// carries `packages` into every document and holds no payload, and those model
+// types' tags omit where §8.4 says `null` (MILESTONE-0011, *`report.JSON` and a
+// Result with no payload*). The small model types whose tags are §8's own
+// names - OwnershipRule, ConfigSource, OverlappingMatch,
+// ClassificationFindings - are encoded as they are.
 
 // envelope is what every result carries (§8.4), in §8.4's order.
 type envelope struct {
@@ -55,6 +56,13 @@ type envelope struct {
 // contextDoc is `effective_context` (§2.2.1, §7.6). The subkey names are
 // buildctx.Context's; §8.4 does not name them, and MILESTONE-0011's plain list
 // records that §14.4's observation spells two of them differently.
+//
+// DeclaredGo and DeclaredToolchain are not emitted. They are read from the
+// go.mod enclosing the working directory, so one analysis records different
+// values depending on where the caller stood - in a workspace, the directive
+// of a module that is not analysed at all - and `effective_context` is part
+// of a result's identity (§8.4). Which module's directive a multi-module
+// analysis declares is not decided (MILESTONE-0012, open items).
 type contextDoc struct {
 	GOOS               string      `json:"goos"`
 	GOARCH             string      `json:"goarch"`
@@ -65,8 +73,6 @@ type contextDoc struct {
 	Tests              string      `json:"tests"`
 	ModFile            *fileRefDoc `json:"modfile"`
 	Overlay            *fileRefDoc `json:"overlay"`
-	DeclaredGo         *string     `json:"declared_go"`
-	DeclaredToolchain  *string     `json:"declared_toolchain"`
 	EffectiveToolchain *string     `json:"effective_toolchain"`
 }
 
@@ -202,7 +208,7 @@ func newEnvelope(r *collect.Result) (envelope, error) {
 		Config:           newConfigDoc(r.Config),
 		Findings: model.ClassificationFindings{
 			UnmatchedRules: list(r.Findings.UnmatchedRules),
-			Overlapping:    list(r.Findings.Overlapping),
+			Overlapping:    make([]model.OverlappingMatch, 0, len(r.Findings.Overlapping)),
 		},
 		MatchedPackages:           sortedCopy(r.MatchedPackages),
 		FirstPartyModules:         firstPartyModules(r),
@@ -211,9 +217,14 @@ func newEnvelope(r *collect.Result) (envelope, error) {
 		UnresolvedLocalBoundaries: sortedCopy(rep.UnresolvedLocalBoundaries),
 		OwnerlessExternalPackages: len(rep.OwnerlessPackages),
 	}
-	for i, o := range env.Findings.Overlapping {
-		env.Findings.Overlapping[i].Rules = list(o.Rules)
+	// Copied, not aliased: a reporter does not write into the Result (§8.3).
+	for _, o := range r.Findings.Overlapping {
+		env.Findings.Overlapping = append(env.Findings.Overlapping,
+			model.OverlappingMatch{Module: o.Module, Rules: list(o.Rules)})
 	}
+	sort.SliceStable(env.Findings.Overlapping, func(i, j int) bool {
+		return env.Findings.Overlapping[i].Module < env.Findings.Overlapping[j].Module
+	})
 	if c := r.Classification; c != nil {
 		env.Classification.AppliedRules = list(c.AppliedRules)
 		env.Classification.ExcludedByRule = make([]ruleExclusionDoc, 0, len(c.ExcludedByRule))
@@ -238,8 +249,6 @@ func newContextDoc(c buildctx.Context) contextDoc {
 		Tests:              c.Tests,
 		ModFile:            newFileRefDoc(c.ModFile),
 		Overlay:            newFileRefDoc(c.Overlay),
-		DeclaredGo:         orNull(c.DeclaredGo),
-		DeclaredToolchain:  orNull(c.DeclaredToolchain),
 		EffectiveToolchain: orNull(c.EffectiveToolchain),
 	}
 }

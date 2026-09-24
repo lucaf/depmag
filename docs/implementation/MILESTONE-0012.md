@@ -15,17 +15,22 @@
 
 - `internal/report/document.go`: `SurfaceJSON` builds the document from
   emission types that state §8.4's shape, and encodes it in full before
-  writing, so a failure writes nothing. Nothing encodes `collect.Result` or a
-  model type.
+  writing, so a failure writes nothing. `collect.Result`, `model.Module`,
+  `model.Replacement` and `model.Package` are not encoded; the model types
+  whose tags are §8's names (`OwnershipRule`, `ConfigSource`,
+  `OverlappingMatch`, `ClassificationFindings`) are.
 - `report.JSON` is deleted (below).
 - `cmd/depmag`: `surface --json` writes the document; `impact --json` and
   `who --json` are refused by name until their payloads exist.
 - `collect.Result`'s `json:"context"` renamed `effective_context`, §8.4's
   name. Result is no longer the document; the rename keeps its tag from
   contradicting the specification.
-- Fixture `internal/collect/testdata/replacewithheld`: one directory
-  replacement inside the analysis root, one outside it, for §8.4's two
+- Fixture `internal/collect/testdata/replacewithheld`: directory
+  replacements inside the analysis root, two of them spelled so the go.mod
+  text is not the displayed path, and one outside it, for §8.4's two
   directory shapes. Round 5 of MILESTONE-0011 recorded that none existed.
+- Fixture `internal/collect/testdata/replacemodule`: a module replacement,
+  resolved offline from `vendor/`.
 
 The envelope and payload fields are §8.4's list. The `surface` rows are
 `Reported().Impact` (MILESTONE-0011 correction 1), so they are aggregated by
@@ -33,9 +38,22 @@ path and projected under `--tests=only`; `packages` is `Result.Packages`,
 unprojected.
 
 `effective_context` carries `buildctx.Context`'s subkey names, with `tags`
-and `workspace` as `[]` when empty and `modfile`, `overlay` and the three
-toolchain strings as `null` without a value. `target` is `Result.Target`, a
-list, as §9.4 leaves it.
+and `workspace` as `[]` when empty and `modfile`, `overlay` and
+`effective_toolchain` as `null` without a value. `target` is `Result.Target`,
+a list, as §9.4 leaves it: a relative pattern is kept as typed, so the same
+analysis run from two directories carries two `target` values and its
+documents do not join (below, open items).
+
+## Stopped
+
+`declared_go` and `declared_toolchain`, `buildctx.Context` fields, are not
+emitted. `gotool.Directives()` reads them from the go.mod enclosing the
+working directory. Measured with a binary built from this change in
+`internal/collect/testdata/workspace`: `surface --json ./app/...` from the
+workspace root writes `"declared_go": "1.26.3"`, this repository's own
+go.mod, and the same analysis from `app` writes `"1.24"`. `effective_context`
+is identity (§8.4), and which module's directive a multi-module analysis
+declares is decided nowhere; §2.2's list names one toolchain version.
 
 ## `schema_version`
 
@@ -47,24 +65,33 @@ version must not be read as saying otherwise.
 ## Why `report.JSON` is replaced, not promoted
 
 A bare `Result` carries `packages`, the whole graph, into every document.
-Measured at `bccb5b5` plus this change, by a harness deleted after the run
-(`json.Marshal`, unindented), on a scratch module built as MILESTONE-0011
-describes, from go1.27.1's `src/cmd/vendor` tree (306 package records, 8
-direct roots): envelope 2,285 bytes, `packages` 69,981, all `surface` rows
-6,480, `surface` document 78,801, envelope plus its largest row 3,871. The
+Measured on the candidate's repaired tree (the commit carrying this line), by a harness deleted after the run
+(`json.Marshal` of the envelope, `packages`, the rows and the document,
+unindented), on a scratch module: go1.27.1's `src/cmd/vendor` copied as
+`vendor/`, its `src/cmd/go.mod` require blocks under `module example.com/tv`,
+and a `main` blank-importing `github.com/google/pprof/driver`,
+`golang.org/x/arch/x86/x86asm`, `golang.org/x/build/relnote`,
+`golang.org/x/mod/modfile`, `golang.org/x/sync/semaphore`,
+`golang.org/x/telemetry`, `golang.org/x/term` and
+`golang.org/x/tools/go/analysis/unitchecker` (306 package records, 8 direct
+roots). Envelope 2,238 bytes, `packages` 69,981, all `surface` rows
+6,480, `surface` document 78,754, envelope plus its largest row 3,824. The
 last is a lower bound on an `impact` document, which step 3 builds.
 
 Relayed from the part-1 candidate, not measured here: on the same module,
 `packages` 66,314 against a "largest `impact` document 4,529"
 (`docs/implementation/MILESTONE-0011.md:241-242`). The same harness encoding `Result.Packages` through the
-model's `omitempty` tags gives 66,309 on this build, so the gap to 69,981 is
-§8.4's `null` and `[]` fields.
+model's `omitempty` tags gives 66,309 on this build. The gap to 69,981 is
+net: §8.4's `null` and `[]` fields added, the model's `name` dropped.
 
 ## Field sweep, reconciled
 
 MILESTONE-0011's sweep has 69 table rows (counted over its *Field sweep*
-tables). Each verdict matches §8.4 as applied. Two fields exist in the code
-that the sweep, drawn at `2127a89`, does not list:
+tables). Each verdict matches §8.4 as applied, except that
+`Context`'s row sends all of it to `effective_context` and two of its fields
+are now stopped (above). The sweep never listed `buildctx.Context`'s fields
+(its plain list 6). Two fields exist in the types it does list, drawn at
+`2127a89`, that it does not:
 
 - `collect.Result.invoked`, added for DEFECTS.md D30: not emitted. It is what
   the user typed and where, for printed commands; `target` is the identity.
@@ -98,6 +125,51 @@ for one root, so step 3 extends it rather than drawing a second one.
   against a module first-party by assertion (`versioned`); both directory
   replacement shapes and the module one; variant identity; no machine-local
   path; determinism.
+- The same file: `onlyownerless/app` under `include` and `only` for the
+  envelope's projection; a configuration outside the root declaring nothing;
+  `versioned` with its target-owning module asserted first-party; an
+  absolute replacement path inside a temporary root; the key set of every
+  record kind, and `null` against `""`.
 - `cmd/depmag/json_test.go`: one document on exit 0, none on exit 2.
   `cmd/depmag/main_test.go`: `impact` and `who` refuse `--json` by name.
-  `replacewithheld` joins the printed-commands matrix.
+  `replacewithheld` and `replacemodule` join the printed-commands matrix.
+
+## Review round
+
+One round at `2bf3a9f`: semantic, code and fixture reviews, fresh. Blocking
+findings and what was done:
+
+- `declared_go` varies with the working directory (semantic): stopped, above.
+- `target` emits a value on §9.4's two open questions (semantic): not
+  stopped; open item 1, for the owner.
+- The envelope's values, its `--tests=only` rules, `null` against `""`, the
+  six empty lists, `rel_dir` against the go.mod text, `first_party_modules`
+  against `decided_by`, and the module replacement had no test that could fail
+  (code, fixture): each now has one, and each reviewer's surviving mutation
+  was re-run against it and fails.
+- `path_withheld` depends on how the working directory is spelled (fixture):
+  older than this change, open item 4.
+
+## Open items
+
+1. **`target`, §9.4's open questions.** A relative pattern is kept as typed,
+   so one analysis from two directories carries two identities. Emitted
+   anyway: §2.1 and §7.6 require the target in every output, so the field
+   cannot be withheld. The owner's ruling on §9.4 settles it.
+2. **`effective_context` subkeys against §14.4** (`cgo_enabled`/`cgo`,
+   `effective_toolchain`/`toolchain`), MILESTONE-0011 plain list 1, now
+   published under `schema_version` 1.
+3. **`declared_go`, `declared_toolchain`**: which module's directive a
+   multi-module analysis declares. The text screen still prints them.
+4. **`path_withheld` and symlinks.** `canonicalModule` compares the root and
+   `Replace.Dir` as strings, so an absolute replacement path flips between
+   withheld and displayed with the working directory's spelling (`/tmp`
+   against `/private/tmp`); a symlinked replacement directory is read
+   lexically. One decision, left by MILESTONE-0011 round 7 to part 2, and
+   not taken here.
+5. **`FileRef` digests** are 16 hex characters where `config.digest` is a
+   full sha256.
+6. **`Counts` not emitted.** DEFECTS.md D15 and D6 expect step 16 to ship
+   `packages_reachable`; §8.4 emits no count, so that trigger never fires.
+7. **`collect.Result`'s remaining tags** and the collect tests marshalling it
+   no longer describe any output.

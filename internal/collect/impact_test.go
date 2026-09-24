@@ -419,7 +419,7 @@ var impactTargets = []impactTarget{
 	{"partialdepfixed", []string{"."}},
 	{"partialmodule", []string{"./cmd/app"}},
 	{"reentry", []string{"./cmd/direct"}},
-	{"reentry", []string{"./cmd/reentry"}},
+	{"reentry", []string{"./cmd/reentry"}}, {"replacemodule", []string{"./cmd/app"}}, {"replacewithheld/app", []string{"./cmd/app"}},
 	{"sharedmodule", []string{"./cmd/app"}},
 	{"sharedowner", []string{"./cmd/app"}},
 	{"tags", []string{"./cmd/t"}},

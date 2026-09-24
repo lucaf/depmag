@@ -139,7 +139,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "depmag: --json is not available for %s in this build.\n", name)
 		fmt.Fprintln(stderr, "\nMachine-readable output is implemented for surface only; the flag is part")
 		fmt.Fprintln(stderr, "of the command grammar, which is why it is refused by name here rather than")
-		fmt.Fprintf(stderr, "reported as unknown. Re-run without --json, or run `depmag surface --json`.\n")
+		fmt.Fprintf(stderr, "reported as unknown. Re-run without --json, or use `depmag surface --json TARGET`.\n")
 		return exitError
 	}
 

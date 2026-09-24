@@ -49,11 +49,25 @@ func documents(t *testing.T) []document {
 		{"testmodes", "./...", "only"},
 		{"testseeds/app", "./a", "include"},
 		{"testseeds/app", "./a", "only"},
+		{"onlyownerless/app", "./...", "include"},
+		{"onlyownerless/app", "./...", "only"},
+		{"onlyownerless/app", "./lib2", "only"},
+		{"ownedvariant/app", "./...", "include"},
 		{"replacewithheld/app", "./cmd/app", "exclude"},
+		{"replacemodule", "./cmd/app", "exclude"},
 	} {
 		res := collectWith(t, m.dir, []string{m.pattern}, buildctx.Flags{Tests: m.tests})
 		out = append(out, encode(t, "surface "+m.dir+" "+m.pattern+" --tests="+m.tests, res))
 	}
+	// A configuration outside the analysis root that declares nothing (§8,
+	// §11): `path` omitted, the explicit source without `owner`, and every
+	// classification list `[]`. And one asserting a target-owning module
+	// first-party, which leaves it in first_party_modules with decided_by
+	// assertion (§4.3: "applied, changes nothing").
+	empty := writeConfig(t, `{"ownership":{}}`)
+	out = append(out, encode(t, "surface twotargets ./cmd/alpha --config <empty, outside>",
+		collectConfig(t, "twotargets", "./cmd/alpha", empty)))
+	out = append(out, encode(t, "surface versioned ./cmd/v <target module asserted>", assertedVend(t)))
 	cachedDocuments = out
 	return out
 }
@@ -67,6 +81,73 @@ func collectWith(t *testing.T, dir string, patterns []string, f buildctx.Flags) 
 	res, err := collect.Collect(collect.Options{Dir: abs, Patterns: patterns, Flags: f})
 	if err != nil {
 		t.Fatalf("collecting %s %v: %v", dir, patterns, err)
+	}
+	return res
+}
+
+// configDir holds the configurations documents() writes, outside every
+// fixture's analysis root; TestNoMachineLocalPathInADocument checks it.
+var configDir string
+
+func writeConfig(t *testing.T, body string) string {
+	t.Helper()
+	if configDir == "" {
+		dir, err := os.MkdirTemp("", "depmag-config")
+		if err != nil {
+			t.Fatal(err)
+		}
+		configDir = dir
+	}
+	f, err := os.CreateTemp(configDir, "*.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if _, err := f.WriteString(body); err != nil {
+		t.Fatal(err)
+	}
+	return f.Name()
+}
+
+func collectConfig(t *testing.T, dir, pattern, config string) *collect.Result {
+	t.Helper()
+	abs, err := filepath.Abs(filepath.Join("..", "collect", "testdata", dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := collect.Collect(collect.Options{Dir: abs, Patterns: []string{pattern}, Config: config})
+	if err != nil {
+		t.Fatalf("collecting %s %s --config: %v", dir, pattern, err)
+	}
+	return res
+}
+
+// assertedVend is `versioned` with its configuration replaced by one asserting
+// the target-owning module example.com/vend first-party. A copy, because an
+// explicit --config beside the fixture's own .depmag.json is refused (§4.6).
+func assertedVend(t *testing.T) *collect.Result {
+	t.Helper()
+	src, err := filepath.Abs(filepath.Join("..", "collect", "testdata", "versioned"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dst, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.CopyFS(dst, os.DirFS(src)); err != nil {
+		t.Fatal(err)
+	}
+	cfg := filepath.Join(dst, ".depmag.json")
+	if err := os.Chmod(cfg, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(cfg, []byte(`{"ownership":{"first_party":["example.com/vend"]}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	res, err := collect.Collect(collect.Options{Dir: dst, Patterns: []string{"./cmd/v"}})
+	if err != nil {
+		t.Fatal(err)
 	}
 	return res
 }
@@ -189,7 +270,9 @@ func TestEveryListIsEmittedAndEveryFieldIsPresent(t *testing.T) {
 	moduleKeys := []string{"module", "class", "decided_by", "version", "replace"}
 	packageKeys := []string{"id", "path", "module", "standard", "imports", "for_test"}
 	contextKeys := []string{"goos", "goarch", "cgo_enabled", "tags", "module_mode", "workspace",
-		"tests", "modfile", "overlay", "declared_go", "declared_toolchain", "effective_toolchain"}
+		"tests", "modfile", "overlay", "effective_toolchain"}
+	rowKeys := []string{"root", "reachable_packages", "lost_packages", "retained_by_root",
+		"retained_via_local", "shared", "affected_modules", "fully_removed_modules"}
 
 	var walk func(name, key string, v any)
 	walk = func(name, key string, v any) {
@@ -209,10 +292,15 @@ func TestEveryListIsEmittedAndEveryFieldIsPresent(t *testing.T) {
 		}
 	}
 	has := func(name, what string, m map[string]any, keys []string) {
-		for _, k := range keys {
-			if _, ok := m[k]; !ok {
-				t.Errorf("%s: a %s record has no %q: %v", name, what, k, m)
-			}
+		var got []string
+		for k := range m {
+			got = append(got, k)
+		}
+		want := append([]string{}, keys...)
+		sort.Strings(got)
+		sort.Strings(want)
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: a %s record has keys %v, want exactly %v", name, what, got, want)
 		}
 	}
 	for _, d := range documents(t) {
@@ -222,9 +310,45 @@ func TestEveryListIsEmittedAndEveryFieldIsPresent(t *testing.T) {
 		}
 		walk(d.name, "", doc)
 		has(d.name, "effective_context", doc["effective_context"].(map[string]any), contextKeys)
+		has(d.name, "classification", doc["classification"].(map[string]any),
+			[]string{"applied_rules", "excluded_by_rule", "excluded_total"})
+		has(d.name, "excluded_total", doc["classification"].(map[string]any)["excluded_total"].(map[string]any),
+			[]string{"modules", "packages"})
+		has(d.name, "findings", doc["findings"].(map[string]any), []string{"unmatched_rules", "overlapping"})
+		if c, ok := doc["config"].(map[string]any); ok {
+			// §8: `path` is omitted when the file lies outside the analysis
+			// root, and a source's `owner` is set only on a module source.
+			keys := []string{"sources", "digest", "declared_rules"}
+			if d.res.Config.Path != "" {
+				keys = append(keys, "path")
+			}
+			has(d.name, "config", c, keys)
+			for _, src := range c["sources"].([]any) {
+				src := src.(map[string]any)
+				_, owner := src["owner"]
+				if owner != (src["kind"] == "module") {
+					t.Errorf("%s: config source %v: owner is set exactly on a module source (§8)", d.name, src)
+				}
+			}
+		}
+		for _, r := range doc["surface"].(map[string]any)["roots"].([]any) {
+			has(d.name, "row", r.(map[string]any), rowKeys)
+		}
+		version := map[string]string{}
+		for _, m := range d.res.Modules {
+			version[m.Path] = m.Version
+		}
 		for _, m := range doc["modules"].([]any) {
 			m := m.(map[string]any)
-			has(d.name, "module", m, moduleKeys)
+			keys := moduleKeys
+			if m["decided_by"] == "assertion" {
+				keys = append(append([]string{}, moduleKeys...), "rules")
+			}
+			has(d.name, "module", m, keys)
+			// An unversioned module's version is null, not "" (§8.4).
+			if v := version[m["module"].(string)]; (v == "") != (m["version"] == nil) || (v != "" && m["version"] != v) {
+				t.Errorf("%s: module %v has version %#v, want %q or null when unversioned", d.name, m["module"], m["version"], v)
+			}
 			_, hasRules := m["rules"]
 			if hasRules != (m["decided_by"] == "assertion") {
 				t.Errorf("%s: module %v carries rules=%v with decided_by %v; rules are present "+
@@ -235,7 +359,12 @@ func TestEveryListIsEmittedAndEveryFieldIsPresent(t *testing.T) {
 			}
 		}
 		for _, p := range doc["surface"].(map[string]any)["packages"].([]any) {
-			has(d.name, "package", p.(map[string]any), packageKeys)
+			p := p.(map[string]any)
+			has(d.name, "package", p, packageKeys)
+			// A standard-library package's module is null, not "" (§8.4).
+			if p["standard"] == true && p["module"] != nil {
+				t.Errorf("%s: standard package %v has module %#v, want null", d.name, p["id"], p["module"])
+			}
 		}
 	}
 }
@@ -394,6 +523,20 @@ func TestFirstPartyModulesAreTheModulesOwningAMatchedPackage(t *testing.T) {
 	if !slices.Equal(doc.FirstPartyModules, want) {
 		t.Errorf("first_party_modules = %v, want %v", doc.FirstPartyModules, want)
 	}
+
+	// The other direction: a target-owning module asserted first-party has
+	// decided_by assertion (§4.3: "applied, changes nothing") and is still in
+	// the set, so the set is not the modules decided by target either.
+	res = assertedVend(t)
+	doc = decode(t, encode(t, "versioned asserted", res))
+	for _, m := range res.Modules {
+		if m.Path == "example.com/vend" && m.DecidedBy != model.ByAssertion {
+			t.Fatalf("example.com/vend decided_by %q, want assertion; the case measures nothing", m.DecidedBy)
+		}
+	}
+	if !slices.Equal(doc.FirstPartyModules, []string{"example.com/vend"}) {
+		t.Errorf("first_party_modules = %v, want [example.com/vend]", doc.FirstPartyModules)
+	}
 }
 
 // §8.4's two directory-replacement shapes, on a fixture carrying both: inside
@@ -413,9 +556,11 @@ func TestDirectoryReplacementShapes(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]string{
-		"example.com/rw":     `null`,
-		"example.com/rw/dep": `{"path":null,"version":null,"rel_dir":"dep","path_withheld":false}`,
-		"example.com/rwout":  `{"path":null,"version":null,"rel_dir":null,"path_withheld":true}`,
+		"example.com/rw":      `null`,
+		"example.com/rw/dep":  `{"path":null,"version":null,"rel_dir":"dep","path_withheld":false}`,
+		"example.com/rw/dep2": `{"path":null,"version":null,"rel_dir":"dep2","path_withheld":false}`,
+		"example.com/rw/dep3": `{"path":null,"version":null,"rel_dir":"dep3","path_withheld":false}`,
+		"example.com/rwout":   `{"path":null,"version":null,"rel_dir":null,"path_withheld":true}`,
 	}
 	if len(doc.Modules) != len(want) {
 		t.Fatalf("%d modules, want %d", len(doc.Modules), len(want))
@@ -432,37 +577,94 @@ func TestDirectoryReplacementShapes(t *testing.T) {
 }
 
 // A module replacement sets `path` and `version`, and leaves the directory
-// fields null (§8.4). No fixture resolves one offline, so the record is built
-// from the model value collection would produce.
+// fields null (§8.4), on a vendored fixture the Go command resolves offline.
 func TestModuleReplacementShape(t *testing.T) {
-	docs, err := moduleDocs([]model.Module{{
-		ID: "example.com/old", Path: "example.com/old", Version: "v1.0.0",
-		Ownership: model.External, DecidedBy: model.ByVersion,
-		Replace: &model.Replacement{Path: "example.com/new", Version: "v2.0.0"},
-	}})
+	res := collectWith(t, "replacemodule", []string{"./cmd/app"}, buildctx.Flags{})
+	var doc struct {
+		Modules []struct {
+			Module  string          `json:"module"`
+			Replace json.RawMessage `json:"replace"`
+		} `json:"modules"`
+	}
+	if err := json.Unmarshal(encode(t, "replacemodule", res).blob, &doc); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{
+		"example.com/a":  `{"path":"example.com/b","version":"v1.2.0","rel_dir":null,"path_withheld":null}`,
+		"example.com/rm": `null`,
+	}
+	if len(doc.Modules) != len(want) {
+		t.Fatalf("%d modules, want %d", len(doc.Modules), len(want))
+	}
+	for _, m := range doc.Modules {
+		var got bytes.Buffer
+		if err := json.Compact(&got, m.Replace); err != nil {
+			t.Fatal(err)
+		}
+		if got.String() != want[m.Module] {
+			t.Errorf("%s: replace = %s, want %s", m.Module, got.String(), want[m.Module])
+		}
+	}
+}
+
+// A directory replacement written in go.mod as an absolute path inside the
+// analysis root: `rel_dir` is the path relative to the root, and the absolute
+// path as written reaches no document (§8.4, §9.4). Built in a temporary
+// directory because the fixture would have to commit a machine-local path.
+// The directory is resolved first: DEFECTS.md-style string comparison of an
+// unresolved and a resolved spelling is a separate open item (MILESTONE-0012).
+func TestAbsoluteReplacementInsideTheRootIsRelative(t *testing.T) {
+	root, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	blob, err := json.Marshal(docs[0])
+	dep := filepath.Join(root, "dep")
+	for path, body := range map[string]string{
+		"go.mod": "module example.com/abs\n\ngo 1.24\n\nrequire example.com/abs/dep v0.0.0\n\n" +
+			"replace example.com/abs/dep => " + dep + "\n",
+		"main.go":    "package main\n\nimport \"example.com/abs/dep\"\n\nfunc main() { dep.D() }\n",
+		"dep/go.mod": "module example.com/abs/dep\n\ngo 1.24\n",
+		"dep/d.go":   "package dep\n\nfunc D() {}\n",
+	} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(root, path)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, path), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	res, err := collect.Collect(collect.Options{Dir: root, Patterns: []string{"."}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `{"module":"example.com/old","class":"external","decided_by":"version","version":"v1.0.0",` +
-		`"replace":{"path":"example.com/new","version":"v2.0.0","rel_dir":null,"path_withheld":null}}`
-	if string(blob) != want {
-		t.Errorf("got  %s\nwant %s", blob, want)
+	blob := encode(t, "absolute replace", res).blob
+	if bytes.Contains(blob, []byte(root)) {
+		t.Errorf("the document carries the absolute replacement path %s", root)
+	}
+	want := `"replace": {
+        "path": null,
+        "version": null,
+        "rel_dir": "dep",
+        "path_withheld": false
+      }`
+	if !bytes.Contains(blob, []byte(want)) {
+		t.Errorf("example.com/abs/dep's replace is not rel_dir \"dep\":\n%s", blob)
 	}
 }
 
 // A directory replacement collection recorded no location for fits no §8.4
-// shape, and writes no document rather than guess one.
+// shape, and writes nothing rather than guess one.
 func TestUnlocatedDirectoryReplacementWritesNoDocument(t *testing.T) {
-	_, err := moduleDocs([]model.Module{{
+	r := &collect.Result{Modules: []model.Module{{
 		ID: "example.com/x", Path: "example.com/x", Ownership: model.Local,
 		DecidedBy: model.ByVersion, Replace: &model.Replacement{Path: "../x"},
-	}})
-	if err == nil {
+	}}}
+	var b bytes.Buffer
+	if err := SurfaceJSON(&b, r); err == nil {
 		t.Fatal("a directory replacement with neither rel_dir nor path_withheld was encoded")
+	}
+	if b.Len() != 0 {
+		t.Errorf("a failed encoding wrote %d bytes", b.Len())
 	}
 }
 
@@ -509,11 +711,10 @@ func count(s []string, v string) int {
 	return n
 }
 
-// §8.4: `modules`, `first_party_modules` and every list above are the same
-// under every test mode except the reported ones; `packages` is never
-// projected. Under --tests=only the rows are projected while the graph is not:
-// the `only` document's `packages` equals the `include` document's.
-func TestPackagesAreNotProjected(t *testing.T) {
+// §8.4: the graph and the identity are not projected. On testmodes the
+// `only` document's `packages`, `matched_packages`, `first_party_modules` and
+// `modules` equal the `include` document's, while its rows are projected.
+func TestGraphAndIdentityAreNotProjected(t *testing.T) {
 	inc := decode(t, encode(t, "include", collectWith(t, "testmodes", []string{"./..."}, buildctx.Flags{Tests: "include"})))
 	only := decode(t, encode(t, "only", collectWith(t, "testmodes", []string{"./..."}, buildctx.Flags{Tests: "only"})))
 	if !reflect.DeepEqual(inc.Surface.Packages, only.Surface.Packages) {
@@ -521,6 +722,12 @@ func TestPackagesAreNotProjected(t *testing.T) {
 	}
 	if !slices.Equal(inc.MatchedPackages, only.MatchedPackages) {
 		t.Error("matched_packages differ between include and only; it is identity, not projected")
+	}
+	if !slices.Equal(inc.FirstPartyModules, only.FirstPartyModules) {
+		t.Error("first_party_modules differ between include and only; it is identity, not projected")
+	}
+	if !reflect.DeepEqual(inc.Modules, only.Modules) {
+		t.Error("modules differ between include and only; module records are not projected")
 	}
 }
 
@@ -538,7 +745,12 @@ func TestNoMachineLocalPathInADocument(t *testing.T) {
 			needles = append(needles, real)
 		}
 	}
-	for _, d := range documents(t) {
+	docs := documents(t)
+	needles = append(needles, configDir)
+	if real, err := filepath.EvalSymlinks(configDir); err == nil {
+		needles = append(needles, real)
+	}
+	for _, d := range docs {
 		for _, n := range needles {
 			if n != "" && n != "/" && bytes.Contains(d.blob, []byte(n)) {
 				t.Errorf("%s: the document contains a machine-local path: %s", d.name, n)
@@ -558,6 +770,194 @@ func TestDocumentIsDeterministic(t *testing.T) {
 		}
 		if !bytes.Equal(first, d.blob) {
 			t.Fatal("the document differs between equivalent runs")
+		}
+	}
+}
+
+// The envelope and the package records carry the Result's values, not only
+// its shape: target and effective context (§7.6), configuration,
+// classification and findings (§7.7), each module's class and provenance, and
+// each package record. Compared field by field against the collection behind
+// every document.
+func TestEnvelopeCarriesTheResult(t *testing.T) {
+	type rules = []model.OwnershipRule
+	for _, d := range documents(t) {
+		var doc struct {
+			Target           []string `json:"target"`
+			EffectiveContext struct {
+				GOOS               string          `json:"goos"`
+				GOARCH             string          `json:"goarch"`
+				CGOEnabled         bool            `json:"cgo_enabled"`
+				Tags               []string        `json:"tags"`
+				ModuleMode         string          `json:"module_mode"`
+				Workspace          []string        `json:"workspace"`
+				Tests              string          `json:"tests"`
+				ModFile            json.RawMessage `json:"modfile"`
+				Overlay            json.RawMessage `json:"overlay"`
+				EffectiveToolchain *string         `json:"effective_toolchain"`
+			} `json:"effective_context"`
+			Config *struct {
+				Sources       []model.ConfigSource `json:"sources"`
+				Path          string               `json:"path"`
+				Digest        string               `json:"digest"`
+				DeclaredRules rules                `json:"declared_rules"`
+			} `json:"config"`
+			Classification struct {
+				AppliedRules   rules `json:"applied_rules"`
+				ExcludedByRule []struct {
+					Rule     model.OwnershipRule `json:"rule"`
+					Modules  int                 `json:"modules"`
+					Packages int                 `json:"packages"`
+				} `json:"excluded_by_rule"`
+				ExcludedTotal struct {
+					Modules  int `json:"modules"`
+					Packages int `json:"packages"`
+				} `json:"excluded_total"`
+			} `json:"classification"`
+			Findings model.ClassificationFindings `json:"findings"`
+			Modules  []struct {
+				Module    string `json:"module"`
+				Class     string `json:"class"`
+				DecidedBy string `json:"decided_by"`
+				Rules     rules  `json:"rules"`
+			} `json:"modules"`
+			Surface struct {
+				Packages []struct {
+					ID       string   `json:"id"`
+					Path     string   `json:"path"`
+					Module   *string  `json:"module"`
+					Standard bool     `json:"standard"`
+					Imports  []string `json:"imports"`
+					ForTest  *string  `json:"for_test"`
+				} `json:"packages"`
+			} `json:"surface"`
+		}
+		if err := json.Unmarshal(d.blob, &doc); err != nil {
+			t.Fatalf("%s: %v", d.name, err)
+		}
+		r := d.res
+		c := r.Context
+		errorf := func(what string, got, want any) {
+			t.Errorf("%s: %s = %v, want %v", d.name, what, got, want)
+		}
+
+		if !slices.Equal(doc.Target, r.Target) {
+			errorf("target", doc.Target, r.Target)
+		}
+		ec := doc.EffectiveContext
+		if ec.GOOS != c.GOOS || ec.GOARCH != c.GOARCH || ec.CGOEnabled != c.CGOEnabled ||
+			ec.ModuleMode != string(c.Mode) || ec.Tests != c.Tests {
+			errorf("effective_context", ec, c)
+		}
+		if !slices.Equal(ec.Tags, list(c.Tags)) || !slices.Equal(ec.Workspace, list(c.Workspace)) {
+			errorf("effective_context tags/workspace", [][]string{ec.Tags, ec.Workspace}, [][]string{c.Tags, c.Workspace})
+		}
+		if (ec.EffectiveToolchain == nil) != (c.EffectiveToolchain == "") ||
+			(ec.EffectiveToolchain != nil && *ec.EffectiveToolchain != c.EffectiveToolchain) {
+			errorf("effective_toolchain", ec.EffectiveToolchain, c.EffectiveToolchain)
+		}
+		if (string(ec.ModFile) == "null") != (c.ModFile == nil) || (string(ec.Overlay) == "null") != (c.Overlay == nil) {
+			errorf("modfile/overlay", []string{string(ec.ModFile), string(ec.Overlay)}, []any{c.ModFile, c.Overlay})
+		}
+
+		switch {
+		case (doc.Config == nil) != (r.Config == nil):
+			errorf("config present", doc.Config != nil, r.Config != nil)
+		case r.Config != nil:
+			if doc.Config.Path != r.Config.Path || doc.Config.Digest != r.Config.Digest ||
+				!reflect.DeepEqual(doc.Config.Sources, r.Config.Sources) ||
+				!reflect.DeepEqual(doc.Config.DeclaredRules, list(r.Config.DeclaredRules)) {
+				errorf("config", *doc.Config, *r.Config)
+			}
+		}
+
+		cl := r.Classification
+		if !reflect.DeepEqual(doc.Classification.AppliedRules, list(cl.AppliedRules)) {
+			errorf("applied_rules", doc.Classification.AppliedRules, cl.AppliedRules)
+		}
+		if len(doc.Classification.ExcludedByRule) != len(cl.ExcludedByRule) {
+			errorf("excluded_by_rule", doc.Classification.ExcludedByRule, cl.ExcludedByRule)
+		} else {
+			for i, e := range cl.ExcludedByRule {
+				g := doc.Classification.ExcludedByRule[i]
+				if g.Rule != e.Rule || g.Modules != e.Modules || g.Packages != e.Packages {
+					errorf("excluded_by_rule", g, e)
+				}
+			}
+		}
+		if tot := doc.Classification.ExcludedTotal; tot.Modules != cl.ExcludedTotal.Modules || tot.Packages != cl.ExcludedTotal.Packages {
+			errorf("excluded_total", tot, cl.ExcludedTotal)
+		}
+
+		wantFindings := model.ClassificationFindings{UnmatchedRules: list(r.Findings.UnmatchedRules),
+			Overlapping: list(r.Findings.Overlapping)}
+		if !reflect.DeepEqual(doc.Findings, wantFindings) {
+			errorf("findings", doc.Findings, wantFindings)
+		}
+
+		if len(doc.Modules) != len(r.Modules) {
+			errorf("modules", len(doc.Modules), len(r.Modules))
+		}
+		byPath := map[string]model.Module{}
+		for _, m := range r.Modules {
+			byPath[m.Path] = m
+		}
+		for _, m := range doc.Modules {
+			w, ok := byPath[m.Module]
+			if !ok || m.Class != string(w.Ownership) || m.DecidedBy != string(w.DecidedBy) ||
+				!reflect.DeepEqual(m.Rules, w.Rules) {
+				errorf("module "+m.Module, m, w)
+			}
+		}
+
+		if len(doc.Surface.Packages) != len(r.Packages) {
+			errorf("packages", len(doc.Surface.Packages), len(r.Packages))
+			continue
+		}
+		for i, p := range r.Packages {
+			g := doc.Surface.Packages[i]
+			mod := ""
+			if g.Module != nil {
+				mod = *g.Module
+			}
+			ft := ""
+			if g.ForTest != nil {
+				ft = *g.ForTest
+			}
+			if g.ID != string(p.ID) || g.Path != p.Path || mod != string(p.Module) ||
+				g.Standard != p.Standard || ft != p.ForTest || !slices.Equal(g.Imports, strs(list(p.Imports))) {
+				errorf("package "+string(p.ID), g, p)
+			}
+		}
+	}
+}
+
+// §7.7, the machine-readable half, on the document: a recorded finding and
+// the exclusion figures reach what --json writes.
+func TestFindingsAndExclusionFiguresReachTheDocument(t *testing.T) {
+	for _, c := range []struct {
+		dir, pattern string
+		want         []string
+	}{
+		{"classified", "./app/cmd/app", []string{
+			`"unmatched_rules": [
+      {
+        "class": "external",
+        "pattern": "absent.example/*"
+      }
+    ]`}},
+		{"versioned", "./cmd/v", []string{
+			`"excluded_total": {
+      "modules": 1,
+      "packages": 2
+    }`,
+			`"decided_by": "assertion"`}},
+	} {
+		blob := encode(t, c.dir, collectTarget(t, c.dir, []string{c.pattern})).blob
+		for _, w := range c.want {
+			if !bytes.Contains(blob, []byte(w)) {
+				t.Errorf("%s: the document does not carry %s", c.dir, w)
+			}
 		}
 	}
 }

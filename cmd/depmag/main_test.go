@@ -78,9 +78,9 @@ func TestZeroMatchExplainsTargetScoping(t *testing.T) {
 // absolute path of the analysed directory into the diagnostic, and the
 // success-path test could not see it.
 func TestDiagnosticsCarryNoMachineLocalPath(t *testing.T) {
-	// Two fixtures, because with --json gone the human screens are the ONLY
-	// output this build produces and they are therefore the only place a
-	// machine-local path can still reach a user. twotargets reaches no
+	// Two fixtures. `surface --json`'s document is checked for machine-local
+	// paths in internal/report (TestNoMachineLocalPathInADocument); these are
+	// the human screens and the diagnostics beside them. twotargets reaches no
 	// external package, so `impact` there can only fail; edgeremoval has two
 	// direct roots and is what exercises the success path of `impact` and the
 	// fully populated success path of `surface` - the module table, the
