@@ -1524,6 +1524,77 @@ construction, so the gap is the needle set, not a missing assertion.
 at least this path at `221c48d`, and the completion criterion is checked by a
 test that cannot see the failure.
 
+### D27 — A configuration read error prints an absolute path, and an overlay outside the root prints a blank one
+
+Two paths, filed as one entry on the owner's ruling. Both found by the code
+review of `34878dc`; the measurement below is this entry's own.
+
+**The read error.** `load` wraps the read error under the configuration's
+locator, `fmt.Errorf("%s: %w", describe(r, analysisRoot), err)`
+(`internal/ownership/config.go:232`). The locator withholds the path of a
+configuration outside the analysis root; the wrapped `*PathError` prints it
+anyway, inside the root or out.
+
+**The blank path.** An `-overlay` or `-modfile` file outside the analysis root
+is recorded with an empty path and its digest, and the build-context block
+prints the empty path as it is: `overlay: %s (%s)`
+(`internal/report/scope.go:45`), and `modfile: %s (%s)` (`:42`). Nothing says
+why the path is missing, where the configuration block says
+`outside the analysis root` (`internal/report/scope.go:179`).
+
+Measured at `6f40195` on go1.27.1 darwin/arm64 with a binary built from that
+commit, in a scratch git module (not committed) that is the analysis root,
+with `outside/` beside it. `<abs>` redacts the scratch directory, the same
+string on every line:
+
+```text
+$ chmod 000 locked.json
+$ depmag surface --config locked.json ./...
+depmag: --config:locked.json: open <abs>/app/locked.json: permission denied
+(exit 2)
+$ chmod 000 <abs>/outside/locked.json
+$ depmag surface --config <abs>/outside/locked.json ./...
+depmag: --config:c1c6001d: open <abs>/outside/locked.json: permission denied
+(exit 2)
+$ GOFLAGS=-overlay=<abs>/outside/ov.json depmag surface ./...
+  overlay:  (c1d6e504ebc120c1)
+(exit 0)
+```
+
+In the second run the digest withholds the path and the error prints it
+beside the digest.
+
+**Waits on O8.** Whether an absolute path in a diagnostic is a defect is how
+far "An absolute path never appears in output, on any path, success or
+failure" (`docs/decisions/ADR-0001-ownership-configuration-discovery.md:215`)
+reaches, which `PENDING-DECISIONS.md` O8 leaves open, as for D26. The path
+is against GOVERNANCE.md:165's completion criterion either way. The blank
+path prints no path, so O8 does not reach that half; it is presentation.
+
+### D28 — A replacement whose directory is the analysis root is shown as `./.`
+
+When the replaced directory is the analysis root itself, `filepath.Rel`
+gives `.`, `RelDir` records it, and the screen prefixes `./`:
+`"[replace -> ./" + m.Replace.RelDir + "]"` (`internal/report/surface.go:266`).
+Older than D24's fix, by reading: `.` passed the prefix test before
+`cfe0bf4` and passes the component test after it.
+
+Measured at `6f40195` on go1.27.1 darwin/arm64 with a binary built from that
+commit, in a scratch git repository (not committed): `go.work` at its root
+with `use ./app`, a `go.mod` for `corp.example/x` at the root, and
+`app/go.mod` carrying `replace corp.example/x => ../`. `go list -m -json
+corp.example/x` reports `Replace.Path` `.` and `Replace.Dir` the analysis
+root.
+
+```text
+$ depmag surface ./app/...
+  corp.example/x  [replace -> ./.]
+```
+
+No rule is broken: §9.4 asks for a path relative to the analysis root, and
+`./.` is one. §8.4's `rel_dir`, "relative and without a leading `./`"
+(`spec/depmag_spec.md:2085`), would carry `.`. Presentation only.
+
 ## Fixed
 
 ### D3 — Symlinked analysis roots were compared inconsistently
@@ -2697,7 +2768,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:2323`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:2394`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
@@ -3690,6 +3761,26 @@ Read, not measured: `rel == ".."` is reachable only at the replaced
 directory. At the other three, a path naming the analysis root's parent is
 refused as a directory before the predicate runs.
 
+**Why it existed.** Four copies of one predicate, one of them negated, are
+the defect generator rather than the defect: three copies had drifted from
+`within`, and the fix still leaves four. Part 2 replaces them with one helper
+returning `(rel, inside)`, and the helper is what gets pinned. `within` is
+unpinned, on purpose: measured by the code review of `34878dc` and relayed
+here, reverting `within`'s `rel != ".."` (`internal/ownership/config.go:278`)
+to the prefix form leaves the ownership tests passing. A pin on a function
+part 2 deletes would ship to be removed.
+
+**Also for part 2**, test hygiene from the same reviews, relayed: the
+beside-root `--config` case asserts only that the locator does not contain
+`--config:../`, so an absolute path there would pass; the new `buildctx` test
+reads `got.Overlay` without a nil guard; and a `--config` failure message
+prints the absolute `tc.path`.
+
+**Scope, corrected.** The owner's brief named the `buildctx` site the
+`GOFLAGS` overlay site. The same `fileRef` also serves `-modfile`,
+`fileRef(o.Root, gf["modfile"])` (`internal/buildctx/buildctx.go:164`), so the
+fix covers both. The new test exercises the overlay only.
+
 The boundary was decided with `!strings.HasPrefix(rel, "..")` over
 `filepath.Rel(root, m.Replace.Dir)` (`internal/collect/collect.go:736` at
 `cf275dc`). That test rejected any relative path whose first component merely
@@ -3888,8 +3979,8 @@ checkout into one module path is a standing cost.
 ## The predicate, measured at four sites
 
 Found while verifying this ruling, and recorded here because the ruling makes
-this predicate the boundary predicate. D24 states the defect and names one
-site; the scope is wider. Measured at `c16e691` with
+this predicate the boundary predicate. D24 stated the defect and named one
+site; the scope was wider. Measured at `c16e691` with
 `grep -rn 'HasPrefix(rel, "\.\.")' --include='*.go' .`, excluding tests:
 
 ```text
@@ -3899,10 +3990,10 @@ internal/ownership/config.go:313    the configuration's diagnostic locator
 internal/buildctx/buildctx.go:294   a GOFLAGS-named file's recorded path
 ```
 
-All four reject any relative path whose first component merely begins with `..`.
-`internal/ownership/config.go:278` (`rel != ".."`) in the same file already has
-the correct form. D24's stated repair applies unchanged to all four; this entry
-records the scope, and D24's finding is untouched.
+All four rejected any relative path whose first component merely began with
+`..`. `internal/ownership/config.go:278` (`rel != ".."`) in the same file
+already had the correct form. D24's stated repair applied unchanged to all
+four; this entry recorded the scope, and left D24's finding untouched.
 
 ## What remains
 

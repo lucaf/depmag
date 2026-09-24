@@ -380,9 +380,9 @@ Three changes and three confirmations, on review of `cc82983`.
    survey of where each reading is written — five further §9.4-side sites
    beyond `spec/depmag_spec.md:1747`, and the analysis-root pattern §8 uses
    for other path fields — and the reason neither side may be moved silently.
-3. **D24 is re-anchored.** It now stands on §9.4's own "In-repository
-   `replace` targets are displayed as repository-relative paths"
-   (`spec/depmag_spec.md:2426`) rather than on §8.4's deleted rule, and says
+3. **D24 is re-anchored.** It then stood on §9.4's own "In-repository
+   `replace` targets are displayed as repository-relative paths", the
+   wording `cf275dc` replaced, rather than on §8.4's deleted rule, and said
    that D25 reaches the same `if` without pre-empting it.
 4. **Load errors stay unemitted**, on §9's "A failed load is not analysed"
    (`spec/depmag_spec.md:2241`) rather than on ruling 6, with the two triggers
@@ -394,7 +394,7 @@ Three changes and three confirmations, on review of `cc82983`.
 5. **A `not_third_party` reading carries its module, not its class.** Not
    reversed.
 6. **The part-2 gate is four items**, D25 included: which replacements
-   `path_withheld` is true of is what D25 leaves open.
+   `path_withheld` is true of is what D25 left open until `cf275dc`.
 
 ## Field sweep
 
@@ -474,8 +474,8 @@ emitted; `DistinctExternalPackages` equals the derivable package count.
 | `Module.GoVersion` | not emitted | mine: no rule or screen reads a dependency's `go` directive; the main module's is in `effective_context` |
 | `Module.Replace` | `replace` | mine: §4.4's bucket prints the replacement (`[replace -> ./dir]`), so §8.3 needs it |
 | `Replacement.Path`, `.Version` | `path`, `version`, set by a module replacement, `null` otherwise | mine. For a directory replacement `Path` holds the path as written in `go.mod` (`internal/collect/collect.go:729`), which can be absolute: emitting it would break §9.4 (round 2, measured on a scratch `replace … => /abs/…`) |
-| `Replacement.RelDir` | `rel_dir`, the relative path canonical output displays, without the `./` the screen adds, `null` where none is displayed | mine; the model keeps a path either way (`Replacement.Path`, the row above) and the screen prints one only from `RelDir` (`internal/report/surface.go:265-268`). Which replacements get one is §9.4's, and §9.4 and §2.2 disagree about it: `DEFECTS.md` D25 |
-| `Replacement.External` | `path_withheld`, true where canonical output carries no path for the replacement | mine, renamed for legibility: the code's tag `external_local` reads as the class `external`. The name states the observable fact and takes no side in D25, which decides which replacements it is true of. Emitted rather than derived from a `path` and a `rel_dir` both `null`, which would restate §8.4's own shape rule. The code does not compute the predicate the two readings share either: `DEFECTS.md` D24, whose repair belongs to part 2 |
+| `Replacement.RelDir` | `rel_dir`, the relative path canonical output displays, without the `./` the screen adds, `null` where none is displayed | mine; the model keeps a path either way (`Replacement.Path`, the row above) and the screen prints one only from `RelDir` (`internal/report/surface.go:265-268`). Which replacements get one is §9.4's, and §9.4 and §2.2 disagreed about it until `cf275dc`: `DEFECTS.md` D25 |
+| `Replacement.External` | `path_withheld`, true where canonical output carries no path for the replacement | mine, renamed for legibility: the code's tag `external_local` reads as the class `external`. The name states the observable fact and takes no side in D25, which decides which replacements it is true of. Emitted rather than derived from a `path` and a `rel_dir` both `null`, which would restate §8.4's own shape rule. The code did not compute the predicate the two readings share either: `DEFECTS.md` D24, fixed at `cfe0bf4` |
 | `Package.ID` | `id` | needed: `imports` and `for_test` refer to it |
 | `Package.Path`, `.Module`, `.Imports` | `path`, `module`, `imports` | §8's `Package` |
 | `Package.Standard` | `standard` | mine: §5.1's exclusion needs it, and an empty `module` does not say standard library on its own |
@@ -554,20 +554,20 @@ round, on the owner's instruction.
    a different question, the path's normalization, and it gates part 2.
 3. **`workspace` is a bool; §2.2 counts its module set.** `effective_context`
    records whether a workspace is in effect (`internal/buildctx/buildctx.go:52`),
-   while §2.2 lists "go.work in effect, and its module set" as
+   while §2.2 lists "go.work in effect, and its members' module paths" as
    graph-affecting. The identity sentence makes `effective_context` part of
    a consumer's comparability check, so two workspaces with different
    members would read as comparable. An inference from §2.2 and the type, not
    measured. Raised blocking by round 2's code review; the subkey names stay
    on the plain list, as ruled.
 4. **Where the boundary runs for a replaced directory, `DEFECTS.md` D25.**
-   §9.4 rules on the repository, §2.2's analysis root is what the code
-   renders against, and the two differ for a module of the same repository
-   outside the root. §8.4 defers to §9.4 and names the field for the
+   Settled at `cf275dc`: the analysis root. Before it, §9.4 ruled on the
+   repository, §2.2's analysis root was what the code rendered against, and
+   the two differed for a module of the same repository outside the root. §8.4 defers to §9.4 and names the field for the
    observable fact, so the decision can be taken without renaming anything —
-   but which replacements `path_withheld` is true of is exactly what D25
-   leaves open — its meaning is settled, its extension is not — so part 2
-   cannot implement that field first. The owner's ruling.
+   but which replacements `path_withheld` is true of was exactly what D25
+   left open — its meaning was settled, its extension was not — so part 2
+   could not implement that field first. The owner's ruling.
 
 ## Review rounds
 
