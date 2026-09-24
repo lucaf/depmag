@@ -491,9 +491,9 @@ emitted; `DistinctExternalPackages` equals the derivable package count.
 | `SharedPackages()` | not emitted; `shared` count is | ruling 3 |
 | `AffectedModules()`, `FullyRemovedModules()` | rows and `impact` | ruling 3 |
 | `EntryEdgesRemoved` | `impact` only | ruling 7a: the `impact` screen prints them, §8.3 |
-| `Modules` | `impact.modules` only | ruling 1a; the name is *Decide before part 2* |
+| `Modules` | `impact.module_impact` only | ruling 1a; renamed under *Decide before part 2*, item 1 |
 | `RootStillReachable`, `RootOwnersAfter` | `impact` only | ruling 1a; §3.3 |
-| `ModuleImpact` (all five) | `impact.modules[]` | §8.1 declares them as fields, redundancy included |
+| `ModuleImpact` (all five) | `impact.module_impact[]` | §8.1 declares them as fields, redundancy included |
 | `Edge.From`, `.To` | `from`, `to` | ruling 7a |
 
 ### `collect.WhoReport`, `model.OwnershipResult`, `model.OwnerResult`, `reach.SubjectError`
@@ -544,7 +544,19 @@ makes the question live again.
 used as fixed, puts two different `modules` keys in one `impact` document:
 module records at the top, per-module accounting under `impact`. Renaming is
 cheap before a consumer exists and expensive after. Not changed in this
-round, on the owner's instruction.
+round, on the owner's instruction. Settled since: `module_impact`, stated
+beside §8.1's `Modules` as §8.4 states its other renamed fields. The pair is
+redundant on purpose: §8.4 derives two views from "the per-module
+accounting" (`spec/depmag_spec.md:2153-2154`) and §8.1 derives the same two
+from `Modules` (`:2030-2031`), so the two names were already one field. The
+owner kept the link so a reader meeting the key need not infer which it is. It is a
+singular key on a list, on purpose: `impacted_modules`
+mis-describes the rows that carry zero lost packages, and the singular reads
+as the per-module impact data rather than a count of modules. The rename
+moved no spec line: the rewrap fits the two lines it replaced
+(`spec/depmag_spec.md:2141-2142`). That holds for this wording only; a later
+rewording of those two lines that adds one shifts every citation below it.
+The lines this item adds shift the rest of this file; nothing cites it by line.
 2. **`target` normalization, `DEFECTS.md` D1 (open).** `Result.Target`
    copies the typed pattern verbatim, so an absolute pattern reaches the
    field; D1 records that it becomes live again at step 16. Implementing the
