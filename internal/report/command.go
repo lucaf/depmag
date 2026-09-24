@@ -37,9 +37,9 @@ const NoCommand = "(No command can be suggested here: the target cannot be writt
 
 // CommandRecorder, when set, receives the argument vector of every command a
 // screen or diagnostic prints, after the word `depmag`. It exists so that
-// cmd/depmag's tests run what was printed without parsing the printed line:
-// a test that split the line on whitespace could not observe the one failure
-// it existed to catch, a path with a space in it. Nil outside those tests.
+// cmd/depmag's tests run what was printed without parsing the printed line,
+// which is quoted for a shell (CommandLine) and so is not split on whitespace
+// into the vector it shows. Nil outside those tests.
 var CommandRecorder func(argv []string)
 
 // suggest renders a block of suggested commands, one per line under indent,

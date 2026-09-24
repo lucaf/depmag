@@ -225,7 +225,7 @@ rendering is what the one rule gives, not a ruling on it.
 
 **Correction to "None of these collisions arises if the fix is scoped to
 absolute patterns alone", above.** It is false; filed as D30, fixed at
-`1ae603b`.
+`8e90175`.
 
 ### D2 — The tool cannot run from a pure workspace root
 
@@ -3246,7 +3246,7 @@ these blocks D6's closure, O4's, or §13.1 steps 15–17.
   than caused by one commit: the digit-check line moved in
   `internal/report/who_test.go` from 200 to 222 at `32ccf8e`, to 225 at
   `b322cf4` and to 226 since, and in `cmd/depmag/main_test.go` from 782 to
-  786 at `32ccf8e` and to 787 since:
+  786 at `32ccf8e`, to 787 until `8e90175` and to 789 since:
   1. stderr is asserted empty after a `who` answer in four places only:
      `cmd/depmag/main_test.go:206–208` (`errb.Len() != 0`, the external
      `corp.example/y` on `sharedmodule`, default context), `:569–571`
@@ -4204,8 +4204,10 @@ only one of the three that someone executes.
 
 `target` and a printed command's target are two facts, not one stored twice
 (§16 principle 24): what identifies the analysis, and what runs where the user
-stands. They differ exactly when a typed pattern is absolute and the working
-directory is not the analysis root. The first ruling said they coincide only
+stands. They differ when a typed pattern is absolute and the working directory
+is not the analysis root; at the root they differ only in spelling for an
+absolute pattern outside it, which `target` spells `./../x` and a command
+`../x`. The first ruling said they coincide only
 when the caller stood at the analysis root; review measured at `8ea863b` that
 this is false both ways, and the record states the measured condition. The
 messages of `1ae603b` and `47b68b9` call this a "carve-out from principle
@@ -4218,20 +4220,25 @@ rejected because `$PWD/...` is what a script writes, and it runs today at
 exit 0: turning a working invocation into an error to save one unexported
 field is not a trade to make.
 
-**The printed-command test could not see a space.**
-`TestEveryPrintedCommandRunsAsPromised` split each printed line with
-`strings.Fields`, so a target containing a space would pass as two arguments
-it never promised — D4's and D10's shape, a check unable to observe the failure
-it exists for. `command` now returns the argument vector, the printed line is
-derived from it for display and single-quoted for a POSIX shell
-(`report.CommandLine`), and the tests run the vectors `report.CommandRecorder`
-receives, never a parsed line. The test still holds every `depmag ...` line it
-finds by pattern to be the display form of a recorded vector.
+**A printed target with a space.** The printed line was unquoted, so a target
+containing a space pasted into a shell as two arguments and exited 2. No
+fixture held a space, so no test drove the case; `strings.Fields`, which the
+printed-command tests split each line with, would have failed on one rather
+than passed. (The ruling that asked for this change described the old test as
+unable to observe the failure; review measured that it would have observed it,
+and the record states that.) `command` now returns the argument vector, the
+printed line is derived from it for display and single-quoted for a POSIX
+shell (`report.CommandLine`), and the tests run the vectors
+`report.CommandRecorder` receives rather than parsing a quoted line. The
+printed-command test holds every `depmag ...` line it finds by pattern to be
+the display form of a recorded vector, and
+`TestAPrintedCommandRunsWhereItWasTyped` drives a workspace member whose
+directory holds a space and requires the printed line to quote it.
 
 Measured at `8e90175` with a binary built from it: the two invocations above
 print `who` commands whose target is `./cmd/app` and `./app`; from
 `assertedexternal/tools`, `depmag who "$PWD/../app/cmd/app"
-example.com/ae/tools` prints one whose target is `../app/cmd/app`, and it
+example.com/ae/tools` prints two whose target is `../app/cmd/app`, and each
 exits 0 there; in `sharedmodule/cmd`, `depmag who --module "$PWD/app"
 corp.example/a` exits 0 and its direct-root block prints `depmag impact ...
 ./app corp.example/a`. Pinned by `TestAPrintedCommandRunsWhereItWasTyped`.

@@ -148,11 +148,11 @@ var printContexts = []printContext{
 // argument vector of every command they print from report.CommandRecorder,
 // and runs each one through run() - then does the same to whatever THOSE
 // print, to a fixpoint. A command printed from a new place is covered as soon
-// as that place prints. It never parses a printed line: splitting one on
-// whitespace could not observe a path with a space in it, which is the
-// failure this test exists to catch. It does hold every `depmag ...` line the
-// pattern finds to be the display form of a recorded command, so nothing
-// prints a command this test does not run.
+// as that place prints. It never parses a printed line, which is quoted for a
+// shell and so no longer splits on whitespace into the vector it shows. It
+// does hold every `depmag ...` line the pattern finds to be the display form
+// of a recorded command, so nothing prints a command this test does not run.
+// TestAPrintedCommandRunsWhereItWasTyped drives a path with a space.
 //
 // Subjects are driven through internal/report on one collection per target
 // and context, which is exactly what run() does after collecting; running
@@ -323,10 +323,10 @@ func TestWhoMixedClassNamesThroughRun(t *testing.T) {
 		out.Reset()
 		errb.Reset()
 		if got := run(cmds[0], &out, &errb); got != exitOK {
-			t.Errorf("the printed `depmag %s` exits %d:\n%s", cmds[0], got, errb.String())
+			t.Errorf("the printed `%s` exits %d:\n%s", report.CommandLine(cmds[0]), got, errb.String())
 		}
 		if errb.Len() != 0 {
-			t.Errorf("the printed `depmag %s` writes to stderr:\n%s", cmds[0], errb.String())
+			t.Errorf("the printed `%s` writes to stderr:\n%s", report.CommandLine(cmds[0]), errb.String())
 		}
 		if !strings.Contains(out.String(), "sole owner: corp.example/e") {
 			t.Errorf("the package reading's answer does not name its owner:\n%s", out.String())
@@ -358,7 +358,7 @@ func TestWhoMixedClassNamesThroughRun(t *testing.T) {
 		out.Reset()
 		errb.Reset()
 		if got := run(cmds[0], &out, &errb); got != exitOK {
-			t.Errorf("the printed `depmag %s` exits %d:\n%s", cmds[0], got, errb.String())
+			t.Errorf("the printed `%s` exits %d:\n%s", report.CommandLine(cmds[0]), got, errb.String())
 		}
 	})
 	t.Run("mixedlocal", func(t *testing.T) {
@@ -538,47 +538,98 @@ func TestPrintedCommandsCoverEveryFixture(t *testing.T) {
 // directory other than the root it exited 2. Its target is now rendered
 // against the working directory: a typed absolute pattern becomes relative to
 // it, including with a leading `..` for a target outside its subtree, and a
-// typed relative one is unchanged. Each command must carry that rendering,
-// print no absolute path (ADR-0001), and run from where it was typed.
+// typed relative one is unchanged. Each printed line must be the display form
+// of the vector recorded for it, carry that rendering, print no absolute path
+// (ADR-0001), and run from where it was typed.
+//
+// The last case is a workspace member whose directory name holds a space, built
+// in a temporary directory: the printed line must quote the target, so that
+// pasting it into a POSIX shell passes the vector that is run.
 func TestAPrintedCommandRunsWhereItWasTyped(t *testing.T) {
+	fixture := func(name string) func(*testing.T) string {
+		return func(t *testing.T) string { return fixtureDir(t, name) }
+	}
 	for _, tc := range []struct {
-		dir  string
-		args func(dir string) []string
-		want string
+		name   string
+		dir    func(*testing.T) string
+		args   func(dir string) []string
+		want   string
+		quoted string // the target as the printed line must show it
 	}{
-		{filepath.Join("assertedexternal", "app"), func(dir string) []string {
+		{"absolute below", fixture(filepath.Join("assertedexternal", "app")), func(dir string) []string {
 			return []string{"who", filepath.Join(dir, "cmd", "app"), "example.com/ae/tools"}
-		}, "./cmd/app"},
-		{filepath.Join("assertedexternal", "tools"), func(dir string) []string {
+		}, "./cmd/app", " ./cmd/app "},
+		{"absolute outside", fixture(filepath.Join("assertedexternal", "tools")), func(dir string) []string {
 			return []string{"who", filepath.Join(dir, "..", "app", "cmd", "app"), "example.com/ae/tools"}
-		}, "../app/cmd/app"},
-		{filepath.Join("assertedexternal", "app"), func(string) []string {
+		}, "../app/cmd/app", " ../app/cmd/app "},
+		{"relative", fixture(filepath.Join("assertedexternal", "app")), func(string) []string {
 			return []string{"who", "./cmd/app", "example.com/ae/tools"}
-		}, "./cmd/app"},
-		{filepath.Join("sharedmodule", "cmd"), func(dir string) []string {
+		}, "./cmd/app", " ./cmd/app "},
+		{"plain module", fixture(filepath.Join("sharedmodule", "cmd")), func(dir string) []string {
 			return []string{"impact", filepath.Join(dir, "app"), "corp.example/y"}
-		}, "./app"},
+		}, "./app", " ./app "},
+		{"space", spacedWorkspace, func(dir string) []string {
+			return []string{"who", filepath.Join(dir, "..", "my app", "cmd", "app"), "example.com/ae/tools"}
+		}, "../my app/cmd/app", " '../my app/cmd/app' "},
 	} {
-		t.Run(tc.dir+" "+tc.want, func(t *testing.T) {
-			dir := fixtureDir(t, tc.dir)
+		t.Run(tc.name, func(t *testing.T) {
+			dir := tc.dir(t)
+			root := filepath.Dir(dir)
 			t.Chdir(dir)
 			var out, errb bytes.Buffer
 			cmds := recording(func() { run(tc.args(dir), &out, &errb) })
+			text := out.String() + errb.String()
 			if len(cmds) == 0 {
-				t.Fatalf("fixture drifted: no command printed:\n%s%s", out.String(), errb.String())
+				t.Fatalf("fixture drifted: no command printed:\n%s", text)
 			}
-			if root := fixtureDir(t, "."); strings.Contains(out.String()+errb.String(), root) {
-				t.Errorf("an absolute path reached output:\n%s%s", out.String(), errb.String())
+			if strings.Contains(text, root) {
+				t.Errorf("an absolute path reached output:\n%s", text)
 			}
 			for _, c := range cmds {
-				if !slices.Contains(c, tc.want) {
-					t.Errorf("printed `%s` does not carry the target %s", report.CommandLine(c), tc.want)
+				line := report.CommandLine(c)
+				if !strings.Contains(text, line) {
+					t.Errorf("recorded `%s`, which is not what was printed:\n%s", line, text)
+				}
+				if !slices.Contains(c, tc.want) || !strings.Contains(line, tc.quoted) {
+					t.Errorf("printed `%s` does not carry the target %s as %q", line, tc.want, tc.quoted)
 				}
 				var o, e bytes.Buffer
 				if got := run(c, &o, &e); got != exitOK {
-					t.Errorf("printed `%s` exits %d from where it was typed:\n%s", report.CommandLine(c), got, e.String())
+					t.Errorf("printed `%s` exits %d from where it was typed:\n%s", line, got, e.String())
 				}
 			}
 		})
 	}
+}
+
+// spacedWorkspace copies testdata/assertedexternal into a temporary directory
+// with its `app` member renamed `my app`, and returns its `tools` member. No
+// path under testdata holds a space; this one exists only for the test.
+func spacedWorkspace(t *testing.T) string {
+	src := fixtureDir(t, "assertedexternal")
+	dst := filepath.Join(t.TempDir(), "ws")
+	err := filepath.WalkDir(src, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(src, p)
+		if first, _, _ := strings.Cut(filepath.ToSlash(rel), "/"); first == "app" {
+			rel = filepath.Join("my app", strings.TrimPrefix(rel, "app"))
+		}
+		if d.IsDir() {
+			return os.MkdirAll(filepath.Join(dst, rel), 0o755)
+		}
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		if rel == "go.work" {
+			b = []byte(strings.Replace(string(b), "./app", `"./my app"`, 1))
+		}
+		return os.WriteFile(filepath.Join(dst, rel), b, 0o644)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return filepath.Join(dst, "tools")
 }

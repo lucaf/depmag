@@ -875,9 +875,11 @@ type invocation struct {
 }
 
 func newInvocation(dir string, patterns []string) invocation {
-	if dir == "" {
-		// The Go command runs in the process's directory when Dir is empty.
-		dir, _ = os.Getwd()
+	// The Go command runs in the process's directory when Dir is empty, and
+	// resolves a relative Dir against it; filepath.Abs does both, so an
+	// absolute pattern can be related to it.
+	if abs, err := filepath.Abs(dir); err == nil {
+		dir = abs
 	}
 	return invocation{patterns: append([]string(nil), patterns...), dir: dir}
 }

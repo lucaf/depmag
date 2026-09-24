@@ -141,13 +141,15 @@ func TestAWorkspaceUsingNoModuleIsRefused(t *testing.T) {
 // yields no command rather than an absolute one.
 func TestACommandTargetIsRenderedAgainstTheWorkingDirectory(t *testing.T) {
 	sep := string(filepath.Separator)
-	dir := filepath.Join(sep+"w", "mod", "app")
+	base := t.TempDir() // absolute on every platform, volume included
+	dir := filepath.Join(base, "mod", "app")
 	for _, tc := range []struct{ typed, want string }{
 		{filepath.Join(dir, "cmd", "app"), "./cmd/app"},
 		{dir + sep + "...", "./..."},
 		{dir, "."},
-		{filepath.Join(sep+"w", "mod", "sib") + sep + "...", "../sib/..."},
-		{filepath.Join(sep+"w", "mod") + sep + "...", "../..."},
+		{filepath.Join(base, "mod"), ".."},
+		{filepath.Join(base, "mod", "sib") + sep + "...", "../sib/..."},
+		{filepath.Join(base, "mod") + sep + "...", "../..."},
 		{"../sib/...", "../sib/..."},
 		{"./cmd/app/", "./cmd/app/"},
 		{"example.com/x/...", "example.com/x/..."},
@@ -163,5 +165,21 @@ func TestACommandTargetIsRenderedAgainstTheWorkingDirectory(t *testing.T) {
 	}
 	if got, ok := renderAgainst("relative", []string{filepath.Join(dir, "cmd")}); ok {
 		t.Errorf("an absolute pattern against a directory Rel cannot relate it to rendered %q", got)
+	}
+}
+
+// TestARelativeDirStillRendersACommandTarget: Options.Dir may be relative, and
+// the Go command resolves it against the process's directory. The command
+// target is rendered against that same directory, so an absolute pattern
+// still has a runnable relative form rather than none.
+func TestARelativeDirStillRendersACommandTarget(t *testing.T) {
+	dir := fixture(t, "twotargets")
+	t.Chdir(dir)
+	res, err := Collect(Options{Dir: ".", Patterns: []string{filepath.Join(dir, "cmd", "alpha")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := res.CommandTarget(); !ok || !slices.Equal(got, []string{"./cmd/alpha"}) {
+		t.Errorf("CommandTarget = %q (ok %v), want [./cmd/alpha]", got, ok)
 	}
 }
