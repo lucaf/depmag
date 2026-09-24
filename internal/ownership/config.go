@@ -243,7 +243,7 @@ func load(r resolved, analysisRoot string) (*model.ConfigRef, error) {
 		Digest:        hex.EncodeToString(sum[:]),
 		DeclaredRules: rules,
 	}
-	if rel, err := filepath.Rel(analysisRoot, r.real); err == nil && !strings.HasPrefix(rel, "..") {
+	if rel, err := filepath.Rel(analysisRoot, r.real); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		ref.Path = filepath.ToSlash(rel)
 	}
 	return ref, nil
@@ -310,7 +310,7 @@ func describe(r resolved, analysisRoot string) string {
 	case "module":
 		return "module:" + string(s[0].Owner) + ":" + FileName
 	default:
-		if rel, err := filepath.Rel(analysisRoot, r.real); err == nil && !strings.HasPrefix(rel, "..") {
+		if rel, err := filepath.Rel(analysisRoot, r.real); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 			return "--config:" + filepath.ToSlash(rel)
 		}
 		sum := sha256.Sum256([]byte(r.real))

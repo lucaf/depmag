@@ -101,6 +101,36 @@ func TestOverlayAndModfileBecomePortableIdentities(t *testing.T) {
 	}
 }
 
+// A file under a directory whose name begins with `..` is inside the root and
+// keeps its path; one beside the root keeps only its digest (DEFECTS.md D24).
+func TestADotDotPrefixedDirectoryIsInsideTheRoot(t *testing.T) {
+	base := t.TempDir()
+	root := filepath.Join(base, "root")
+	for _, p := range []string{filepath.Join(root, "..cache", "o.json"), filepath.Join(base, "o.json")} {
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(`{"Replace":{}}`), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct{ overlay, want string }{
+		{"..cache/o.json", "..cache/o.json"},
+		{"../o.json", ""},
+	} {
+		got, err := Resolve(Flags{}, Observed{GOFLAGS: "-overlay=" + tc.overlay, Root: root})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Overlay.RelPath != tc.want {
+			t.Errorf("-overlay=%s: RelPath = %q, want %q", tc.overlay, got.Overlay.RelPath, tc.want)
+		}
+		if got.Overlay.Digest == "" {
+			t.Errorf("-overlay=%s: no digest", tc.overlay)
+		}
+	}
+}
+
 func TestContextRendersItselfBackOntoTheGoCommand(t *testing.T) {
 	c := Context{GOOS: "linux", GOARCH: "amd64", CGOEnabled: true,
 		Mode: ModeVendor, Tags: []string{"a", "b"}}

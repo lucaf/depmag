@@ -61,6 +61,24 @@ func TestAModuleReplacementKeepsItsVersionAndDropsTheCacheDirectory(t *testing.T
 			},
 			wantExt: true,
 		},
+		// A name that begins with `..` is not a step out of the root
+		// (DEFECTS.md D24).
+		{
+			name: "directory replacement inside the analysis root whose name begins with ..",
+			raw: &gotool.RawModule{
+				Path: "example.com/x", Version: "v1.0.0",
+				Replace: &gotool.RawModule{Path: "./..cache/x", Dir: root + "/..cache/x"},
+			},
+			wantRelDir: "..cache/x",
+		},
+		{
+			name: "directory replacement by the parent of the analysis root",
+			raw: &gotool.RawModule{
+				Path: "example.com/x", Version: "v1.0.0",
+				Replace: &gotool.RawModule{Path: "..", Dir: "/"},
+			},
+			wantExt: true,
+		},
 	}
 
 	for _, tc := range cases {

@@ -291,7 +291,7 @@ func fileRef(root, p string) (*FileRef, error) {
 	}
 	sum := sha256.Sum256(data)
 	rel, err := filepath.Rel(root, abs)
-	if err != nil || strings.HasPrefix(rel, "..") {
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		// Outside the analysis root: the digest still identifies it, the
 		// path would only identify this machine.
 		rel = ""

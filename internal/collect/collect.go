@@ -733,7 +733,7 @@ func canonicalModule(m *gotool.RawModule, root string) *model.Module {
 		// it is machine-local, and reading it as a local replacement would
 		// take an ordinary versioned dependency out of the external surface.
 		if m.Replace.Version == "" && m.Replace.Dir != "" {
-			if rel, err := filepath.Rel(root, m.Replace.Dir); err == nil && !strings.HasPrefix(rel, "..") {
+			if rel, err := filepath.Rel(root, m.Replace.Dir); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 				r.RelDir = filepath.ToSlash(rel)
 			} else {
 				// Outside the analysis root. The fact is recorded, the path is
