@@ -50,10 +50,11 @@ func suggest(r *collect.Result, indent string, specs ...cmdSpec) string {
 // the flags the user happened to type - then any flags the caller adds, then
 // the target as the user typed it (Result.Invoked), then the operands.
 //
-// Not Result.Target: that is rendered against the analysis root, so from any
-// other directory the command names a different path and exits 2 (DEFECTS.md
-// D30). A printed command is help for the person reading it, nearer a
-// diagnostic than a result field (§9.4); Target is result identity.
+// Not Result.Target: an absolute pattern there is rendered against the
+// analysis root, so from any other directory the command names a different
+// path and exits 2 (DEFECTS.md D30). A printed command is help for the person
+// reading it; Target is result identity. Whether a printed command on a
+// stdout screen may carry a typed machine-local path is open (D30).
 //
 // cmd/depmag's TestEveryPrintedCommandRunsAsPromised runs every command the
 // tool prints, found by pattern, in several contexts.

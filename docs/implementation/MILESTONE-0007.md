@@ -347,12 +347,12 @@ defect here: step 8 consumes step 6's output directly.
 7. **Four mutants remain unpinned across `internal/reach/impact.go` and
    `internal/collect/collect.go`, confirmed still open by review and recorded
    rather than attempted this round:**
-   (A) reversing `results` before `return` (`impact.go:233`); (B) reversing
-   `identity.RootsRetainingViaLocal` (`impact.go:205`) - the structural twin
+   (A) reversing `results` before `return` (`impact.go:233` at `b03a35e`); (B) reversing
+   `identity.RootsRetainingViaLocal` (`impact.go:205` at `b03a35e`) - the structural twin
    of the `RootOwnersAfter` sort gap this round closed, since no test here
    produces a multi-element value either, confirmed by instrumenting `Impact`
    to panic on `len > 1` and running the whole suite; (C) collapsing the "no
-   entry edges for attributed root" guard (`impact.go:129-135`); (E)
+   entry edges for attributed root" guard (`impact.go:129-135` at `b03a35e`); (E)
    discarding `reach.Impact`'s error in `collect.go:474-484` at `b03a35e`. Left for a
    future round rather than closed alongside this one's two, to keep that
    round's diff reviewable on its own. The letters are the ones this list was

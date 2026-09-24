@@ -100,12 +100,12 @@ type Result struct {
 	matchedBy map[model.PackageID][]string
 
 	// invoked is the target as the user typed it, which the commands the tool
-	// prints carry (Invoked). Target is the target rendered against the
-	// analysis root, which identifies the analysis (§8.4, DEFECTS.md D1).
+	// prints carry (Invoked). Target renders an absolute pattern against the
+	// analysis root and identifies the analysis (§8.4, DEFECTS.md D1).
 	// They are two facts, not one stored twice (§16 principle 24): what the
-	// user invoked, and what identifies the analysis. They coincide only when
-	// the caller stood at the analysis root. Unexported for matchedBy's
-	// reason: needed inside the process, not part of the document.
+	// user invoked, and what identifies the analysis. They differ exactly when
+	// a typed pattern is absolute, wherever the caller stood. Unexported for
+	// matchedBy's reason: needed inside the process, not part of the document.
 	invoked []string
 }
 
@@ -868,7 +868,8 @@ func workspaceMembers(runner *gotool.Runner, gowork string, allowDownload bool) 
 }
 
 // Invoked is the target as the user typed it, for the commands the tool
-// prints: a printed command must run from where the user stands, and Target,
-// rendered against the analysis root, does not when they stand elsewhere
-// (DEFECTS.md D30). Anything identifying the analysis reads Target.
+// prints: a printed command must run from where the user stands, and an
+// absolute pattern in Target, rendered against the analysis root, does not
+// when they stand elsewhere (DEFECTS.md D30). Anything identifying the
+// analysis reads Target.
 func (r *Result) Invoked() []string { return r.invoked }

@@ -921,7 +921,11 @@ func TestAPrintedCommandCarriesTheTypedTarget(t *testing.T) {
 			if len(cmds) == 0 {
 				t.Fatalf("fixture drifted: no command printed:\n%s%s", out.String(), errb.String())
 			}
+			abs := filepath.Join(dir, filepath.FromSlash(tc.sub))
 			for _, c := range cmds {
+				if !strings.Contains(c, " "+abs+" ") {
+					t.Errorf("printed `depmag %s` does not carry the typed target %s", c, abs)
+				}
 				var o, e bytes.Buffer
 				if got := run(strings.Fields(c), &o, &e); got != exitOK {
 					t.Errorf("printed `depmag %s` exits %d from where it was typed:\n%s", c, got, e.String())

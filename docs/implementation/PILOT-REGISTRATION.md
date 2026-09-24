@@ -942,7 +942,7 @@ clones; it is not measured.
 **It does not exercise §4.3.1's classification rule in a way that could
 fail.** Row 1 asserts every sibling first-party. An admitted assertion sets
 `decided_by: assertion` whatever the default class was
-(`internal/ownership/classify.go:230–237`). `excluded_by_rule` is zero for a
+(`internal/ownership/classify.go:230–237` at `43ac07a`). `excluded_by_rule` is zero for a
 module whose default is `local` or first-party alike (§4.6). So a
 `Main`-anchored classifier — the one §4.3.1 forbids — would produce the same
 row-1 records.
@@ -1011,7 +1011,7 @@ Each is settled before the measured run, not inferred from it.
      then needs no module-cache priming is an inference: vendor mode reads
      dependencies from `vendor/`.
    - **Under `GOWORK=off`, which is not registered,** `vendorPresent` reports
-     vendor mode because the file exists (`:721–722`), and the Go command is
+     vendor mode because the file exists (`internal/collect/collect.go:721–722` at `dc42f22`), and the Go command is
      expected to refuse it. In a scratch workspace of the same shape — a root
      `go.mod` replacing a module that `go.work` also `use`s, vendored by
      `go work vendor` — `GOWORK=off go list -mod=vendor ./cmd` failed on
@@ -1074,7 +1074,7 @@ Each is settled before the measured run, not inferred from it.
      `--allow-download` is given). The only process `depmag` starts is at
      `gotool.go:145`, in `Runner.run`, which passes `r.Environ` (`:147`).
      The only `Runner` is built by `NewRunner`
-     (`internal/collect/collect.go:189`). Both come from grepping the
+     (`internal/collect/collect.go:189` at `597ada1`). Both come from grepping the
      non-test code of `cmd/` and `internal/` for `exec.Command` and for
      `Runner` construction. That is read from the code, not run.
    - **No toolchain installation remains.** Under `GOTOOLCHAIN=local` the Go

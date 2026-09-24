@@ -1713,9 +1713,10 @@ The collection's `go list` runs with `GOFLAGS` replaced by
 `buildctx.Context.GoFlags()` (`internal/collect/collect.go`, the `listRunner`
 lines), which carries only `-mod` and `-tags`. An `-overlay` named in the
 effective `GOFLAGS` is read, digested and recorded, and then not passed on.
-The result names an input the analysis did not use: against §2.2.1, where an
-overlay is graph-affecting, and §9.3's "Non-graph-affecting `GOFLAGS` entries
-are preserved".
+The result names an input the analysis did not use, against §2.2.1, where an
+overlay is graph-affecting. By reading, not measured: because `GoFlags()`
+replaces `GOFLAGS` wholesale, non-graph-affecting entries are dropped too,
+against §9.3's "Non-graph-affecting `GOFLAGS` entries are preserved".
 
 Measured at `1ae603b` with a binary built from it, on a copy of
 `internal/collect/testdata/twotargets` with an overlay replacing
@@ -1723,7 +1724,7 @@ Measured at `1ae603b` with a binary built from it, on a copy of
 `compress/gzip`: `GOFLAGS=-overlay=ov.json go list -deps ./cmd/alpha` lists
 `example.com/twotargets/internal/onlybeta` and `compress/gzip`;
 `GOFLAGS=-overlay=ov.json depmag surface ./cmd/alpha` prints
-`overlay: ov.json (0ddcb116d22cef6c)` and `stdlib packages loaded: 59`, the
+`overlay: ov.json (<digest>)` and `stdlib packages loaded: 59`, the
 count it prints with no overlay. Reproduced first by a code reviewer of
 `b26d7be`, at `de84965` and `b26d7be`, so it is on `main`.
 
@@ -2904,7 +2905,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:2530`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:2531`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
@@ -4176,14 +4177,19 @@ exit 2 from the same directory; on `internal/collect/testdata/sharedmodule/cmd`
 (no `go.work`), `depmag impact "$PWD/app" corp.example/y` printed a `who`
 command with target `./cmd/app`, exit 2 the same way.
 
-`target` is result identity (§8.4) and must not depend on where the caller
-stood. A printed command is help, runnable by the person reading it, nearer a
-diagnostic than a result field (§9.4). `Result` now keeps the typed patterns
+`target` is result identity (§8.4), and an absolute pattern in it is rendered
+so that it does not depend on where the caller stood; whether a relative one
+is re-based stays D1's open question. A printed command is help, runnable by
+the person reading it. `Result` now keeps the typed patterns
 in an unexported field, `invoked`, on `matchedBy`'s precedent (not emitted,
 no tag), and `command` splices `Result.Invoked()`. The two fields are not one
 fact stored twice (§16 principle 24): the typed form is what the user invoked,
-the rendered form is what identifies the analysis, and they coincide only
-when the caller stood at the analysis root.
+the rendered form is what identifies the analysis, and they differ exactly
+when a typed pattern is absolute, wherever the caller stood. (The ruling as
+given said they coincide only when the caller stood at the analysis root;
+measured at `8ea863b` by review, an absolute target typed at the root differs
+and a relative one typed below it coincides, so the record states the measured
+condition.)
 
 **Rejected: refusing an absolute target.** That is D17's shape — reject rather
 than normalise — and it would make the second field unnecessary. It is
@@ -4193,5 +4199,19 @@ field is not a trade to make.
 
 Measured at `1ae603b`: both invocations above now print commands carrying the
 absolute target as typed, and each exits 0 from the directory it was typed
-in. Pinned by `TestAPrintedCommandCarriesTheTypedTarget`.
+in. Pinned by `TestAPrintedCommandCarriesTheTypedTarget`. This also closes
+the printed-command collision D1's "Known collisions, if relative patterns are
+re-based" paragraph describes: re-basing `Target` no longer reaches a printed
+command.
+
+**Open: a typed machine-local path on a stdout screen.** A printed command now
+carries an absolute target as typed, and `who`'s direct-root block prints one
+on stdout at exit 0. Measured by review at `8ea863b`: in
+`internal/collect/testdata/sharedmodule/cmd`, `depmag who --module "$PWD/app"
+corp.example/a` exits 0 and prints a `depmag impact` command carrying the
+absolute path. §9.4 and §16 principle 27 exclude machine-local paths from
+canonical output, and this repository's records have read a stdout screen at
+exit 0 as canonical. Whether a printed command falls under that is for the
+owner. `main` prints the absolute path in the Target block too, so this is
+not a regression against `main`.
 

@@ -201,10 +201,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 //
 // --module and --package together name no kind at all, and are refused.
 //
-// The target is rendered from Result.Target and from nothing else: §9.4
-// requires it normalized at the collection boundary, where DEFECTS.md D1's
-// repair renders an absolute pattern, so a sink reading the argument vector
-// back would be a second instance that repair does not reach (MILESTONE-0009).
+// The target on this screen is Result.Target: §9.4 requires it normalized at
+// the collection boundary, where DEFECTS.md D1's repair renders an absolute
+// pattern. Only a printed command carries the typed argument, through
+// Result.Invoked (D30); nothing else reads the argument back (MILESTONE-0009).
 func who(stdout, stderr io.Writer, r *collect.Result, subject string,
 	asModule, asPackage, perPackage, allPaths bool) int {
 	for _, f := range []struct {
