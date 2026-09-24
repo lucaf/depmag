@@ -1602,6 +1602,52 @@ No rule is broken: §9.4 asks for a path relative to the analysis root, and
 `./.` is one. §8.4's `rel_dir`, "relative and without a leading `./`"
 (`spec/depmag_spec.md:2085`), would carry `.`. Presentation only.
 
+### D29 — The `--config` locator outside the analysis root hashes the path, not the file
+
+ADR-0001 defines `digest` as "full sha256 of the bytes read"
+(`docs/decisions/ADR-0001-ownership-configuration-discovery.md:181`), and the
+locator carries it where the file is outside the root:
+"`--config:<relative path, or the digest when outside the analysis root>`"
+(`:212`). The code hashes the absolute path instead,
+`sha256.Sum256([]byte(r.real))` (`internal/ownership/config.go:316`), and
+prints four bytes of it. Code against Accepted authority. Found by the
+semantic review of `0d4a1e1`; the measurement below is this entry's own.
+
+Measured at `4a2e562` on go1.27.1 darwin/arm64 with a binary built from that
+commit, in a scratch git module (not committed) that is the analysis root,
+with `one/` and `two/` beside it, each holding `c.json` with the same invalid
+bytes. `<abs>` redacts the scratch directory:
+
+```text
+$ depmag surface --config <abs>/one/c.json ./...
+depmag: --config:c8907a5b: not a valid configuration: unexpected EOF
+$ depmag surface --config <abs>/two/c.json ./...
+depmag: --config:c0f692c5: not a valid configuration: unexpected EOF
+$ printf '{"x"' > <abs>/one/c.json      (different bytes, same place)
+$ depmag surface --config <abs>/one/c.json ./...
+depmag: --config:c8907a5b: not a valid configuration: unexpected EOF
+```
+
+`printf '%s' <real path> | shasum -a 256` gives `c8907a5b…` for `one/c.json`
+and `c0f692c5…` for `two/c.json`.
+
+**Derived from what it withholds.** The digest exists to identify the file
+without saying where it sits. A hash of the path is a stable fingerprint of
+exactly the withheld path: not readable, and not the substitute the ADR
+specifies.
+
+**It breaks comparability.** The same bytes at two locations get two
+locators, and the same place with different bytes keeps one. §2.2 asks the
+opposite: "two checkouts of one repository at different locations must remain
+comparable" (`spec/depmag_spec.md:160-161`).
+
+**Not a dependency on O8.** O8 asks how far ADR-0001's absolute-path rule
+reaches and whether a diagnostic may carry a path. Neither answer makes a hash
+of the path the digest :181 defines. The recorded `ConfigRef.Digest` is the
+content hash, `hex.EncodeToString(sum[:])` (`internal/ownership/config.go:243`);
+by reading, the path hash reaches only the locator, which the read and parse
+errors and `ConflictError` print.
+
 ## Fixed
 
 ### D3 — Symlinked analysis roots were compared inconsistently
@@ -2775,7 +2821,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:2401`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:2447`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
