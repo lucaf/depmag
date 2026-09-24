@@ -203,8 +203,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 //
 // The target on this screen is Result.Target: §9.4 requires it normalized at
 // the collection boundary, where DEFECTS.md D1's repair renders an absolute
-// pattern. Only a printed command carries the typed argument, through
-// Result.Invoked (D30); nothing else reads the argument back (MILESTONE-0009).
+// pattern. A printed command renders the typed argument against the working
+// directory (Result.CommandTarget, D30); nothing else on this screen reads it.
 func who(stdout, stderr io.Writer, r *collect.Result, subject string,
 	asModule, asPackage, perPackage, allPaths bool) int {
 	for _, f := range []struct {

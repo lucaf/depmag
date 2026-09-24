@@ -867,10 +867,6 @@ func workspaceMembers(runner *gotool.Runner, gowork string, allowDownload bool) 
 	return members, nil
 }
 
-// Invoked is the target as the user typed it. Nothing printed carries it
-// raw: a printed command carries CommandTarget.
-func (r *Result) Invoked() []string { return r.invoked.patterns }
-
 // invocation is what the user typed and the working directory it was typed
 // in, which the patterns were resolved against (Options.Dir).
 type invocation struct {

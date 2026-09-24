@@ -4164,8 +4164,9 @@ specifies behaviour that does not exist yet.
 
 ### D30 — A printed command carried a target rendered against the analysis root
 
-**Fixed at `1ae603b`,** on the owner's ruling: the printed command carries
-what the user typed; `target` carries what is portable.
+**Fixed at `8e90175`,** on the owner's second ruling, which reversed the
+first ruling's mechanism and kept its goal: a printed command runs where the
+reader stands.
 
 Since D1's absolute half, `Result.Target` is rendered against the analysis
 root, and `internal/report/command.go` spliced it into every command the tool
@@ -4177,19 +4178,39 @@ exit 2 from the same directory; on `internal/collect/testdata/sharedmodule/cmd`
 (no `go.work`), `depmag impact "$PWD/app" corp.example/y` printed a `who`
 command with target `./cmd/app`, exit 2 the same way.
 
-`target` is result identity (§8.4), and an absolute pattern in it is rendered
-so that it does not depend on where the caller stood; whether a relative one
-is re-based stays D1's open question. A printed command is help, runnable by
-the person reading it. `Result` now keeps the typed patterns
-in an unexported field, `invoked`, on `matchedBy`'s precedent (not emitted,
-no tag), and `command` splices `Result.Invoked()`. The two fields are not one
-fact stored twice (§16 principle 24): the typed form is what the user invoked,
-the rendered form is what identifies the analysis, and they differ exactly
-when a typed pattern is absolute, wherever the caller stood. (The ruling as
-given said they coincide only when the caller stood at the analysis root;
-measured at `8ea863b` by review, an absolute target typed at the root differs
-and a relative one typed below it coincides, so the record states the measured
-condition.)
+**The first fix, at `1ae603b`,** had the command carry the patterns as typed.
+It ran, but a typed absolute path then reached output, on stdout at exit 0 in
+`who`'s direct-root block, against ADR-0001's "An absolute path never appears
+in output" (`docs/decisions/ADR-0001-ownership-configuration-discovery.md:215`).
+
+**The fix.** A printed command's target is rendered against the working
+directory the target was typed in (`collect.Result.CommandTarget`). A typed
+relative pattern is already relative to it and is unchanged; a typed absolute
+one is rendered: `./` before a path below the directory, `.` for the
+directory itself, and a leading `..` kept for a path outside its subtree.
+`..` holds no wildcard, so it is a literal first element and anchored under
+§2.1; `TestACommandTargetIsRenderedAgainstTheWorkingDirectory` puts each
+rendering through stage 1. Where `filepath.Rel` cannot relate the pattern to
+the directory — on Windows, another volume — no runnable command exists, and
+`report.NoCommand` is printed in place of the block rather than an absolute
+path. `Result` keeps the typed patterns and the directory in the unexported
+`invoked`, on `matchedBy`'s precedent (not emitted, no tag).
+
+Three bases, and why: `target` is rendered against the analysis root because
+it is identity and must not vary by caller for an absolute pattern; a
+`replace` directory is displayed against it for the same reason (§2.2, §9.4); a
+printed command is rendered against the working directory because it is the
+only one of the three that someone executes.
+
+`target` and a printed command's target are two facts, not one stored twice
+(§16 principle 24): what identifies the analysis, and what runs where the user
+stands. They differ exactly when a typed pattern is absolute and the working
+directory is not the analysis root. The first ruling said they coincide only
+when the caller stood at the analysis root; review measured at `8ea863b` that
+this is false both ways, and the record states the measured condition. The
+messages of `1ae603b` and `47b68b9` call this a "carve-out from principle
+24"; it is not one, and a commit message cannot be corrected without
+rewriting history, so it is corrected here.
 
 **Rejected: refusing an absolute target.** That is D17's shape — reject rather
 than normalise — and it would make the second field unnecessary. It is
@@ -4197,21 +4218,23 @@ rejected because `$PWD/...` is what a script writes, and it runs today at
 exit 0: turning a working invocation into an error to save one unexported
 field is not a trade to make.
 
-Measured at `1ae603b`: both invocations above now print commands carrying the
-absolute target as typed, and each exits 0 from the directory it was typed
-in. Pinned by `TestAPrintedCommandCarriesTheTypedTarget`. This also closes
-the printed-command collision D1's "Known collisions, if relative patterns are
-re-based" paragraph describes: re-basing `Target` no longer reaches a printed
-command.
+**The printed-command test could not see a space.**
+`TestEveryPrintedCommandRunsAsPromised` split each printed line with
+`strings.Fields`, so a target containing a space would pass as two arguments
+it never promised — D4's and D10's shape, a check unable to observe the failure
+it exists for. `command` now returns the argument vector, the printed line is
+derived from it for display and single-quoted for a POSIX shell
+(`report.CommandLine`), and the tests run the vectors `report.CommandRecorder`
+receives, never a parsed line. The test still holds every `depmag ...` line it
+finds by pattern to be the display form of a recorded vector.
 
-**Open: a typed machine-local path on a stdout screen.** A printed command now
-carries an absolute target as typed, and `who`'s direct-root block prints one
-on stdout at exit 0. Measured by review at `8ea863b`: in
-`internal/collect/testdata/sharedmodule/cmd`, `depmag who --module "$PWD/app"
-corp.example/a` exits 0 and prints a `depmag impact` command carrying the
-absolute path. §9.4 and §16 principle 27 exclude machine-local paths from
-canonical output, and this repository's records have read a stdout screen at
-exit 0 as canonical. Whether a printed command falls under that is for the
-owner. `main` prints the absolute path in the Target block too, so this is
-not a regression against `main`.
-
+Measured at `8e90175` with a binary built from it: the two invocations above
+print `who` commands whose target is `./cmd/app` and `./app`; from
+`assertedexternal/tools`, `depmag who "$PWD/../app/cmd/app"
+example.com/ae/tools` prints one whose target is `../app/cmd/app`, and it
+exits 0 there; in `sharedmodule/cmd`, `depmag who --module "$PWD/app"
+corp.example/a` exits 0 and its direct-root block prints `depmag impact ...
+./app corp.example/a`. Pinned by `TestAPrintedCommandRunsWhereItWasTyped`.
+This also closes the printed-command collision in D1's "Known collisions, if
+relative patterns are re-based": re-basing `Target` no longer reaches a
+printed command.
