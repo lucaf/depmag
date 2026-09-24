@@ -1,0 +1,3 @@
+package rwout
+
+func O() {}

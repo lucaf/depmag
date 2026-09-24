@@ -2,11 +2,11 @@
 //
 // Reporting depends on results; analysis never depends on reporting (spec
 // §8.3). Terminal formatting stays here so the collected graph can be consumed
-// by later analysis, and by tests, without going through a renderer.
+// by later analysis, and by tests, without going through a renderer. The --json
+// document is built in document.go.
 package report
 
 import (
-	"encoding/json"
 	"fmt"
 	"io"
 	"strings"
@@ -151,13 +151,4 @@ func class(configClass string) model.OwnershipClass {
 		return model.FirstParty
 	}
 	return model.External
-}
-
-// JSON emits the full structured result. Deterministic and machine-neutral:
-// the collector sorts every slice and strips every local path, so equivalent
-// runs are byte-identical and a result is portable between machines.
-func JSON(w io.Writer, r *collect.Result) error {
-	enc := json.NewEncoder(w)
-	enc.SetIndent("", "  ")
-	return enc.Encode(r)
 }

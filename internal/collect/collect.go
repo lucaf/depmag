@@ -23,10 +23,10 @@ import (
 )
 
 // Result is one collection: what was analysed, under what context, and what
-// was found. It is the unit that later analysis reads and that --json emits.
+// was found. Later analysis reads it; the --json document is built from it.
 type Result struct {
 	Target   []string         `json:"target"`
-	Context  buildctx.Context `json:"context"`
+	Context  buildctx.Context `json:"effective_context"`
 	Packages []model.Package  `json:"packages"`
 	Modules  []model.Module   `json:"modules"`
 	Counts   model.Counts     `json:"counts"`

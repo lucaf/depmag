@@ -5,7 +5,7 @@
 // The grammar is §6.1's, subcommands only: "Positional-only forms are not
 // mixed with subcommand forms". The bare `depmag TARGET...` form earlier
 // builds accepted is gone with this one, and so is the `--json` collection
-// dump it printed - machine-readable output is §13.1 step 16.
+// dump it printed. Machine-readable output is §8.4's documents, `surface` only.
 //
 // See spec/depmag_spec.md.
 package main
@@ -95,7 +95,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	fs.StringVar(&f.CGO, "cgo", "", "CGO_ENABLED (0 or 1)")
 	fs.StringVar(&f.Tests, "tests", "", "exclude | include | only")
 	fs.StringVar(&configPath, "config", "", "ownership configuration file")
-	fs.BoolVar(&asJSON, "json", false, "machine-readable output (not implemented yet)")
+	fs.BoolVar(&asJSON, "json", false, "machine-readable output (surface only in this build)")
 	fs.BoolVar(&allowDownload, "allow-download", false,
 		"permit module and toolchain downloads; the default path performs no network access")
 	if name == "who" {
@@ -129,17 +129,17 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return exitError
 	}
 
-	// §6.1 declares --json on every command, so it is accepted by the parser
-	// and refused here by name. Reporting it as an unknown flag would make the
-	// grammar a lie; producing today's collection dump instead would publish a
-	// document that does not answer the command's question as a de facto
-	// interface, which step 16 would then have to break.
-	if asJSON {
-		fmt.Fprintln(stderr, "depmag: --json is not available in this build.")
-		fmt.Fprintln(stderr, "\nMachine-readable output is planned but not implemented yet. The flag is")
-		fmt.Fprintln(stderr, "part of the command grammar, which is why it is refused by name here")
-		fmt.Fprintln(stderr, "rather than reported as unknown. Human-readable output is what this")
-		fmt.Fprintln(stderr, "build produces; re-run without --json.")
+	// §6.1 declares --json on every command, so it is accepted by the parser.
+	// `surface` answers it (§8.4). `impact` and `who` refuse it by name until
+	// their payloads exist, the rest of §13.1 step 16. Reporting it as an
+	// unknown flag would make the grammar a lie, and writing a document
+	// without the command's payload would break §8.4's "exactly one payload".
+	// Refused before collection, so a refusal runs no `go list`.
+	if asJSON && name != "surface" {
+		fmt.Fprintf(stderr, "depmag: --json is not available for %s in this build.\n", name)
+		fmt.Fprintln(stderr, "\nMachine-readable output is implemented for surface only; the flag is part")
+		fmt.Fprintln(stderr, "of the command grammar, which is why it is refused by name here rather than")
+		fmt.Fprintf(stderr, "reported as unknown. Re-run without --json, or run `depmag surface --json`.\n")
 		return exitError
 	}
 
@@ -167,7 +167,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 	switch name {
 	case "surface":
-		if err := report.Surface(stdout, res); err != nil {
+		if err := surface(stdout, res, asJSON); err != nil {
 			fmt.Fprintln(stderr, "depmag:", err)
 			return exitError
 		}
@@ -236,4 +236,12 @@ func who(stdout, stderr io.Writer, r *collect.Result, subject string,
 		return exitError
 	}
 	return exitOK
+}
+
+// surface writes §6.2's screen, or with --json §8.4's `surface` document.
+func surface(w io.Writer, r *collect.Result, asJSON bool) error {
+	if asJSON {
+		return report.SurfaceJSON(w, r)
+	}
+	return report.Surface(w, r)
 }

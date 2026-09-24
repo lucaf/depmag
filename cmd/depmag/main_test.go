@@ -42,7 +42,7 @@ func TestExitCodes(t *testing.T) {
 		{"surface with two targets fails", []string{"surface", "./cmd/alpha", "./cmd/beta"}, exitError},
 		{"impact with one argument fails", []string{"impact", "./cmd/alpha"}, exitError},
 		{"who with an unreachable subject fails", []string{"who", "./cmd/alpha", "x"}, exitError},
-		{"json is refused", []string{"surface", "--json", "./cmd/alpha"}, exitError},
+		{"surface --json completes", []string{"surface", "--json", "./cmd/alpha"}, exitOK},
 		{"a flag after the arguments is refused", []string{"surface", "./cmd/alpha", "--json"}, exitError},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -347,13 +347,13 @@ func TestEveryDeclaredCommandDispatchesAnImplementation(t *testing.T) {
 }
 
 // §6.1 declares --json on every command, and §13.1 makes JSON output step 16.
-// The flag is therefore accepted by the parser and refused by name, which is
-// what distinguishes "declared but not built" from "no such flag".
-func TestJSONIsRefusedByNameAsNotYetBuilt(t *testing.T) {
+// `surface` answers it (json_test.go). `impact` and `who` accept it in the
+// parser and refuse it by name until their payloads exist, which is what
+// distinguishes "declared but not built" from "no such flag".
+func TestJSONIsRefusedByNameWhereNotYetBuilt(t *testing.T) {
 	t.Chdir(fixtureDir(t, "twotargets"))
 
 	for _, args := range [][]string{
-		{"surface", "--json", "./cmd/alpha"},
 		{"impact", "--json", "./cmd/alpha", "example.com/x"},
 		{"who", "--json", "./cmd/alpha", "example.com/x"},
 	} {
@@ -365,7 +365,7 @@ func TestJSONIsRefusedByNameAsNotYetBuilt(t *testing.T) {
 			t.Errorf("%v: --json is declared by §6.1 and must not be an unknown flag:\n%s",
 				args, errb.String())
 		}
-		for _, want := range []string{"--json is not available", "not implemented yet"} {
+		for _, want := range []string{"--json is not available for " + args[0], "surface only"} {
 			if !strings.Contains(errb.String(), want) {
 				t.Errorf("%v: the diagnostic must contain %q:\n%s", args, want, errb.String())
 			}

@@ -80,7 +80,7 @@ var printedTargets = []struct{ dir, pattern string }{
 	{"partialdepfixed", "."},
 	{"partialmodule", "./cmd/app"},
 	{"reentry", "./cmd/direct"},
-	{"reentry", "./cmd/reentry"},
+	{"reentry", "./cmd/reentry"}, {"replacewithheld/app", "./cmd/app"},
 	{"sharedmodule", "./cmd/app"},
 	{"sharedowner", "./cmd/app"},
 	{"tags", "./cmd/t"},
