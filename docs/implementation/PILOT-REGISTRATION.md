@@ -932,7 +932,7 @@ repositories:**
 
 - an analysis root at a `go.work` directory, in rows 1 and 3;
 - `vendorPresent`'s workspace branch in row 1
-  (`internal/collect/collect.go:718–719`);
+  (`internal/collect/collect.go:718–719` at `dc42f22`);
 - configuration discovery collapsing the workspace and module candidates to
   one file, in row 1.
 
@@ -1003,9 +1003,9 @@ Each is settled before the measured run, not inferred from it.
    marker `go work vendor` writes, so the tree is a workspace vendor tree.
    `go.work` is at the root (`test -f go.work`).
    - **Under the registered context** (fact 5, `GOWORK` unset) the workspace
-     is active. `vendorPresent` (`internal/collect/collect.go:716`) then
-     reports vendor mode because the marker is present (`:718–719`), and
-     `resolveMode` (`internal/buildctx/buildctx.go:224–226`) selects
+     is active. `vendorPresent` (`internal/collect/collect.go:716` at `dc42f22`) then
+     reports vendor mode because the marker is present (`:718–719` at `dc42f22`), and
+     `resolveMode` (`internal/buildctx/buildctx.go:224–226` at `dc42f22`) selects
      `-mod=vendor`. Row 1 is analysed against the vendor tree the project
      ships. That is read from the code and the file, not run. That row 1
      then needs no module-cache priming is an inference: vendor mode reads
@@ -1119,14 +1119,14 @@ Each is settled before the measured run, not inferred from it.
      and `--tests` with `exclude | include | only`. `cmd/depmag/main.go:92–96`
      defines the same five, and gives `--cgo` as *"CGO_ENABLED (0 or 1)"*.
    - **Module mode.** With no `-mod` in `GOFLAGS`, `resolveMode`
-     (`internal/buildctx/buildctx.go:223–229`) takes the mode from vendor
+     (`internal/buildctx/buildctx.go:223–229` at `dc42f22`) takes the mode from vendor
      detection. Row 1 is therefore expected in vendor mode (fact 1), and
      rows 2–5, which have no `vendor/modules.txt`, in readonly mode. That
      expectation is read from the code, not measured.
    - **Why `GOWORK` is unset and not `off`.** Kubernetes' vendor tree was
      written by `go work vendor` (fact 1). Under `GOWORK=off`,
      `vendorPresent` takes its plain file-exists branch
-     (`internal/collect/collect.go:721–722`) and the tool forces
+     (`internal/collect/collect.go:721–722` at `dc42f22`) and the tool forces
      `-mod=vendor` on a tree that module-mode Go does not read — the scratch
      refusal in fact 1, filed as D16. Left unset, the Go command finds the
      repository's own `go.work`, the workspace stays active, `vendorPresent`
@@ -1164,10 +1164,10 @@ Each is settled before the measured run, not inferred from it.
      `-mod`, `-modfile` or `-overlay`.** §2.2.1 names all four as
      graph-affecting settings `GOFLAGS` may carry. `depmag` reads the
      effective `GOFLAGS` from `go env -json`, which includes values persisted
-     with `go env -w` (`internal/gotool/gotool.go:175–179`), and passes it to
-     the build context (`internal/collect/collect.go:210`). `parseGoflags`
-     (`internal/buildctx/buildctx.go:267`) extracts those four (`:278`).
-     With `--tags` not given, `resolveTags` (`:200–205`) records the tags
+     with `go env -w` (`internal/gotool/gotool.go:175–179` at `c362739`), and passes it to
+     the build context (`internal/collect/collect.go:210` at `c362739`). `parseGoflags`
+     (`internal/buildctx/buildctx.go:267` at `c362739`) extracts those four (`:278` at `c362739`).
+     With `--tags` not given, `resolveTags` (`:200–205` at `c362739`) records the tags
      `GOFLAGS` carries, so a persisted `-tags=…` would record non-empty tags
      without any flag. A `-mod` would replace vendor detection (`:156`,
      `:223–239`). A `-modfile` or `-overlay` would be recorded by identity

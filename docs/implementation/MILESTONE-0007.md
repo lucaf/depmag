@@ -353,7 +353,7 @@ defect here: step 8 consumes step 6's output directly.
    produces a multi-element value either, confirmed by instrumenting `Impact`
    to panic on `len > 1` and running the whole suite; (C) collapsing the "no
    entry edges for attributed root" guard (`impact.go:129-135`); (E)
-   discarding `reach.Impact`'s error in `collect.go:474-484`. Left for a
+   discarding `reach.Impact`'s error in `collect.go:474-484` at `b03a35e`. Left for a
    future round rather than closed alongside this one's two, to keep that
    round's diff reviewable on its own. The letters are the ones this list was
    filed with, so (D)'s slot is empty rather than reused; four is the length of

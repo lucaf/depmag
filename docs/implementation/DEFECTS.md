@@ -205,9 +205,13 @@ recorded value, but tests already on `main` expect one as typed. Measured at
 `TestWhoAnswersANonExternalSubjectWithoutANumber`,
 `TestWhoAnswersAnAmbiguousNonExternalNameDirectly` and
 `TestWhoMixedClassNamesThroughRun`, each typing its pattern from a workspace
-member directory. (Under a symbolically linked export path five more fail,
-because `Options.Dir` and the analysis root then differ in spelling; that is
-the scratch patch's artifact, not re-basing.)
+member directory. (Under a symbolically linked export path five more fail —
+`TestImpactNotARootSentenceIsAboutF0`, `TestImpactRedirectsAReachableNonRoot`,
+`TestWhoNamesImpactForADirectRootSubject`,
+`TestWhoNonExternalAnswerHasNoNumberUnderTestsOnlyOrAssertions` and
+`TestWhoScreensTakeTheSpecsShapes` — because `Options.Dir` and the analysis
+root then differ in spelling; that is the scratch patch's artifact, not
+re-basing.)
 
 **An absolute pattern outside the analysis root** keeps the prefix before its
 `..`, and the one rule applies whatever lies there. Measured at `74d42d9`:
@@ -220,7 +224,8 @@ relative to this machine's layout. Both are the third question's case; the
 rendering is what the one rule gives, not a ruling on it.
 
 **Correction to "None of these collisions arises if the fix is scoped to
-absolute patterns alone", above.** It is false; filed as D30.
+absolute patterns alone", above.** It is false; filed as D30, fixed at
+`1ae603b`.
 
 ### D2 — The tool cannot run from a pure workspace root
 
@@ -1702,28 +1707,29 @@ content hash, `hex.EncodeToString(sum[:])` (`internal/ownership/config.go:243`);
 by reading, the path hash reaches only the locator, which the read and parse
 errors and `ConflictError` print.
 
-### D30 — A printed command carries a target rendered against the analysis root
+### D31 — A `GOFLAGS` overlay is recorded in the build context and never takes effect
 
-`report.CommandCaveat` says "Run from this directory", and
-`internal/report/command.go` splices `Result.Target` into every command the
-tool prints. Since D1's absolute half, an absolute target is recorded relative
-to the analysis root, so from any other directory the printed command names
-a different path.
+The collection's `go list` runs with `GOFLAGS` replaced by
+`buildctx.Context.GoFlags()` (`internal/collect/collect.go`, the `listRunner`
+lines), which carries only `-mod` and `-tags`. An `-overlay` named in the
+effective `GOFLAGS` is read, digested and recorded, and then not passed on.
+The result names an input the analysis did not use: against §2.2.1, where an
+overlay is graph-affecting, and §9.3's "Non-graph-affecting `GOFLAGS` entries
+are preserved".
 
-Measured at `74d42d9` with a binary built from it. On
-`internal/collect/testdata/assertedexternal/app` (a workspace member),
-`depmag who "$PWD/cmd/app" example.com/ae/tools` prints a `who` command whose
-target is `./app/cmd/app`; run from the same directory it exits 2, "target
-matches no package: ./app/cmd/app". On `internal/collect/testdata/sharedmodule/cmd`
-(no `go.work`), `depmag impact "$PWD/app" corp.example/y` prints a `who`
-command whose target is `./cmd/app`, and it exits 2 the same way. Before D1's
-absolute half the command carried the absolute path and ran.
+Measured at `1ae603b` with a binary built from it, on a copy of
+`internal/collect/testdata/twotargets` with an overlay replacing
+`cmd/alpha/main.go` by a file importing `internal/onlybeta`, which imports
+`compress/gzip`: `GOFLAGS=-overlay=ov.json go list -deps ./cmd/alpha` lists
+`example.com/twotargets/internal/onlybeta` and `compress/gzip`;
+`GOFLAGS=-overlay=ov.json depmag surface ./cmd/alpha` prints
+`overlay: ov.json (0ddcb116d22cef6c)` and `stdlib packages loaded: 59`, the
+count it prints with no overlay. Reproduced first by a code reviewer of
+`b26d7be`, at `de84965` and `b26d7be`, so it is on `main`.
 
-`TestEveryPrintedCommandRunsAsPromised` types no absolute pattern, so it does
-not reach this; no `printedTargets` entry changes. How a printed command spells
-its target is not settled anywhere, and re-basing relative patterns (D1's
-first question) would extend this to every relative target typed away from
-the root.
+The same environment reaches the workspace member read, so a `-modfile` that
+the Go command refuses in workspace mode is recorded without effect (relayed
+from that review, not re-measured).
 
 ## Fixed
 
@@ -2898,7 +2904,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:2524`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:2530`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
@@ -4154,3 +4160,38 @@ has a module path (`docs/decisions/ADR-0001-ownership-configuration-discovery.md
 question: if it or the reword stalls, the other proceeds. The code records a
 bool, `Workspace` (`internal/buildctx/buildctx.go:52`), so like D1's text it
 specifies behaviour that does not exist yet.
+
+### D30 — A printed command carried a target rendered against the analysis root
+
+**Fixed at `1ae603b`,** on the owner's ruling: the printed command carries
+what the user typed; `target` carries what is portable.
+
+Since D1's absolute half, `Result.Target` is rendered against the analysis
+root, and `internal/report/command.go` spliced it into every command the tool
+prints beneath `report.CommandCaveat`, "Run from this directory". From any
+other directory the command named a different path. Measured at `74d42d9`: on
+`internal/collect/testdata/assertedexternal/app`, `depmag who "$PWD/cmd/app"
+example.com/ae/tools` printed a `who` command with target `./app/cmd/app`,
+exit 2 from the same directory; on `internal/collect/testdata/sharedmodule/cmd`
+(no `go.work`), `depmag impact "$PWD/app" corp.example/y` printed a `who`
+command with target `./cmd/app`, exit 2 the same way.
+
+`target` is result identity (§8.4) and must not depend on where the caller
+stood. A printed command is help, runnable by the person reading it, nearer a
+diagnostic than a result field (§9.4). `Result` now keeps the typed patterns
+in an unexported field, `invoked`, on `matchedBy`'s precedent (not emitted,
+no tag), and `command` splices `Result.Invoked()`. The two fields are not one
+fact stored twice (§16 principle 24): the typed form is what the user invoked,
+the rendered form is what identifies the analysis, and they coincide only
+when the caller stood at the analysis root.
+
+**Rejected: refusing an absolute target.** That is D17's shape — reject rather
+than normalise — and it would make the second field unnecessary. It is
+rejected because `$PWD/...` is what a script writes, and it runs today at
+exit 0: turning a working invocation into an error to save one unexported
+field is not a trade to make.
+
+Measured at `1ae603b`: both invocations above now print commands carrying the
+absolute target as typed, and each exits 0 from the directory it was typed
+in. Pinned by `TestAPrintedCommandCarriesTheTypedTarget`.
+

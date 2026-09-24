@@ -746,7 +746,7 @@ real git repository, where the screen still prints "a directory outside the
 analysis root". Both rated one new finding blocking:
 
 - **"true exactly when the directory lies outside the analysis root" is false
-  of the code.** `internal/collect/collect.go:736` tests
+  of the code.** `internal/collect/collect.go:736` at `6cdb677` tests
   `!strings.HasPrefix(rel, "..")`, so a directory *inside* the root whose
   relative path merely begins with `..` is recorded as outside it. Reproduced
   by this candidate at `ac9788d` before filing: a scratch module holding both
