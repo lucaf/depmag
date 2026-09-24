@@ -56,7 +56,7 @@ func buildContext(w io.Writer, indent string, ctx buildctx.Context) {
 //
 // The target is rendered from Result.Target and from nothing else. That field
 // is populated once, at the collection boundary, from the patterns the user
-// gave; §9.4 requires normalization there, DEFECTS.md D1's repair does it for
+// gave; §9.4 requires normalization there. DEFECTS.md D1's repair does it for
 // an absolute pattern. Re-deriving a path here - from the working directory,
 // from a matched package, from anything - would create a SECOND place the
 // unnormalized target reaches output, which D1's collection-boundary repair

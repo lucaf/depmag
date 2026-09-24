@@ -116,9 +116,8 @@ type Observed struct {
 	DeclaredGo         string
 	DeclaredToolchain  string
 
-	Root             string   // analysis root, for relative paths and digests
-	VendorPresent    bool     // vendor/modules.txt exists beside go.mod
-	WorkspaceModules []string // the main modules' paths, when GOWORK names a go.work
+	Root          string // analysis root, for relative paths and digests
+	VendorPresent bool   // vendor/modules.txt exists beside go.mod
 }
 
 // Resolve merges flags with the observed environment.
@@ -141,7 +140,7 @@ func Resolve(f Flags, o Observed) (Context, error) {
 		GOOS:               goos,
 		GOARCH:             goarch,
 		Tests:              pick(f.Tests, "exclude"),
-		Workspace:          workspaceModules(o.GOWORK, o.WorkspaceModules),
+		Workspace:          []string{}, // internal/collect records the members
 		DeclaredGo:         o.DeclaredGo,
 		DeclaredToolchain:  o.DeclaredToolchain,
 		EffectiveToolchain: o.EffectiveToolchain,
@@ -346,18 +345,7 @@ func pick(preferred, fallback string) string {
 // Workspace is §2.2's workspace mode, "go.work in effect, and its members'
 // module paths": module paths, not member directories, which are §9.4's. It
 // is in module-path order, the order §8.4 gives module lists, and empty when
-// no go.work is in effect. A go.work in effect always has a member here:
-// internal/collect refuses one that uses no module.
+// no go.work is in effect. Resolve leaves it empty; internal/collect reads
+// the members after Resolve and refuses a go.work that uses no module, so a
+// go.work in effect always has a member here.
 func (c Context) InWorkspace() bool { return len(c.Workspace) > 0 }
-
-// workspaceModules is Workspace's value: the members' module paths, sorted,
-// when a go.work is in effect, and otherwise empty. Empty, not nil:
-// internal/collect's TestEmptyClassificationListsAreEmitted refuses a null.
-func workspaceModules(gowork string, modules []string) []string {
-	if gowork == "" || gowork == "off" {
-		return []string{}
-	}
-	out := append([]string{}, modules...)
-	sort.Strings(out)
-	return out
-}

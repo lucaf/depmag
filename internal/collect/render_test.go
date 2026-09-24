@@ -1,9 +1,14 @@
 package collect
 
 import (
+	"errors"
+	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
+
+	"github.com/lucaf/depmag/internal/buildctx"
 )
 
 // TestAnAbsoluteTargetIsRenderedAgainstTheAnalysisRoot is DEFECTS.md D1's
@@ -47,15 +52,15 @@ func TestAnAbsoluteTargetIsRenderedAgainstTheAnalysisRoot(t *testing.T) {
 	}
 }
 
-// TestARelativeOrImportPathTargetPassesThrough: a pattern that is not a
-// filesystem path passes through unchanged (§9.4), and whether a relative one
-// is re-based is open (DEFECTS.md D1), so it is kept as typed. `../sib/...`
-// typed from a member directory is the case re-basing would change.
-func TestARelativeOrImportPathTargetPassesThrough(t *testing.T) {
+// TestAnImportPathTargetPassesThrough: a pattern that is not a filesystem
+// path passes through unchanged (§9.4).
+//
+// No relative pattern is asserted here, deliberately. Whether one is re-based,
+// and how it is spelled, are open (§9.4, DEFECTS.md D1), and a row pinning
+// today's as-typed value would settle them in a fixture.
+func TestAnImportPathTargetPassesThrough(t *testing.T) {
 	for _, tc := range []struct{ fixture, pattern string }{
-		{"twotargets", "./cmd/alpha/"},
 		{"twotargets", "example.com/twotargets/cmd/..."},
-		{"workoutside/app", "../sib/..."},
 	} {
 		res := collectFixture(t, tc.fixture, Options{Patterns: []string{tc.pattern}})
 		if !slices.Equal(res.Target, []string{tc.pattern}) {
@@ -79,5 +84,49 @@ func TestWorkspaceIdentityIsItsMembersModulePaths(t *testing.T) {
 	res = collectFixture(t, "twotargets", Options{Patterns: []string{"./cmd/alpha"}})
 	if res.Context.InWorkspace() {
 		t.Errorf("no go.work, but Workspace = %q", res.Context.Workspace)
+	}
+
+	// GOWORK=off turns the workspace off although go.work is on disk.
+	t.Setenv("GOWORK", "off")
+	res = collectFixture(t, "workoutside/app", Options{Patterns: []string{"./..."}})
+	if res.Context.InWorkspace() {
+		t.Errorf("GOWORK=off, but Workspace = %q", res.Context.Workspace)
+	}
+}
+
+// TestAWorkspaceConflictIsNamedByBothSources is §2.2.1 in workspace mode: a
+// conflict is rejected naming both sources. The members were first read under
+// the inherited GOFLAGS, before Resolve, and the Go command's own refusal of
+// -mod=mod in workspace mode replaced this diagnostic.
+func TestAWorkspaceConflictIsNamedByBothSources(t *testing.T) {
+	t.Setenv("GOFLAGS", "-mod=mod")
+	_, err := Collect(Options{Dir: fixture(t, "wsvendor"), Patterns: []string{"./app/cmd/app"}})
+	var ce *buildctx.ConflictError
+	if !errors.As(err, &ce) {
+		t.Fatalf("error = %v, want a *buildctx.ConflictError", err)
+	}
+}
+
+// TestAWorkspaceUsingNoModuleIsRefused: an empty member list would read as no
+// workspace. Measured, `go list -m -json` there reports only the synthetic
+// command-line-arguments, which carries no go.mod.
+func TestAWorkspaceUsingNoModuleIsRefused(t *testing.T) {
+	dir := t.TempDir()
+	for name, body := range map[string]string{
+		"go.work":  "go 1.22\n",
+		"m/go.mod": "module example.com/m\n\ngo 1.22\n",
+		"m/m.go":   "package m\n",
+	} {
+		p := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, err := Collect(Options{Dir: filepath.Join(dir, "m"), Patterns: []string{"."}})
+	if err == nil || !strings.Contains(err.Error(), "uses no module") {
+		t.Errorf("error = %v, want the refusal of a go.work that uses no module", err)
 	}
 }

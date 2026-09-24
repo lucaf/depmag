@@ -856,18 +856,40 @@ func TestAnAbsoluteTargetReachesNoScreen(t *testing.T) {
 	dir := fixtureDir(t, "twotargets")
 	t.Chdir(dir)
 	abs := filepath.Join(dir, "cmd", "alpha")
-	for _, args := range [][]string{
-		{"surface", abs},
-		{"who", abs, "example.com/x"},
+	for _, tc := range []struct {
+		args []string
+		exit int
+	}{
+		{[]string{"surface", abs}, exitOK},
+		// twotargets reaches no external package: the diagnostic echoes it.
+		{[]string{"who", abs, "example.com/x"}, exitError},
 	} {
+		args := tc.args
 		var out, errb bytes.Buffer
-		run(args, &out, &errb)
+		if got := run(args, &out, &errb); got != tc.exit {
+			t.Errorf("%s: exit %d, want %d", args[0], got, tc.exit)
+		}
 		text := out.String() + errb.String()
 		if strings.Contains(text, dir) {
 			t.Errorf("%s: an absolute path reached output:\n%s", args[0], text)
 		}
-		if !strings.Contains(text, "./cmd/alpha") {
+		if !strings.Contains(text, " ./cmd/alpha") {
 			t.Errorf("%s: the rendered target ./cmd/alpha is missing:\n%s", args[0], text)
 		}
+	}
+}
+
+// TestTheBuildContextNamesTheWorkspaceMembers is §7.6's human half for §2.2's
+// workspace mode: the members' module paths, in module-path order, which on
+// workoutside differs from go.work's use order.
+func TestTheBuildContextNamesTheWorkspaceMembers(t *testing.T) {
+	t.Chdir(fixtureDir(t, filepath.Join("workoutside", "app")))
+	var out, errb bytes.Buffer
+	if got := run([]string{"surface", "./..."}, &out, &errb); got != exitOK {
+		t.Fatalf("exit %d: %s", got, errb.String())
+	}
+	want := "workspace: example.com/wo/app, example.com/wo/outsider, example.com/wo/sib\n"
+	if !strings.Contains(out.String(), want) {
+		t.Errorf("the build context does not carry %q:\n%s", want, out.String())
 	}
 }

@@ -1020,16 +1020,16 @@ no test variant, nothing in this entry's argument changes.
 
 ### D16 — `vendorPresent` selects vendor mode under `GOWORK=off` for a vendor tree the Go command does not use
 
-`vendorPresent` (`internal/collect/collect.go:801`) decides whether the analysis
+`vendorPresent` (`internal/collect/collect.go:802`) decides whether the analysis
 runs in vendor mode. With a workspace active it requires the `## workspace`
 marker that `go work vendor` writes as the first line of `vendor/modules.txt`
-(`hasWorkspaceMarker`, `:803–804`). Otherwise — `GOWORK=off`, or no workspace
+(`hasWorkspaceMarker`, `:804–805`). Otherwise — `GOWORK=off`, or no workspace
 found — it reports vendor mode whenever that file exists (`os.Stat(modules)`,
-`:806–807`). `resolveMode` (`internal/buildctx/buildctx.go:261`) then selects
-`-mod=vendor` when `GOFLAGS` carries no `-mod` (`envMod == ""`, `:262–264`).
+`:807–808`). `resolveMode` (`internal/buildctx/buildctx.go:260`) then selects
+`-mod=vendor` when `GOFLAGS` carries no `-mod` (`envMod == ""`, `:261–263`).
 
 The comment above the function says the condition "mirrors the Go command
-rather than guessing at it" (`collect.go:797`). For a tree written by
+rather than guessing at it" (`collect.go:798`). For a tree written by
 `go work vendor` and analysed with `GOWORK=off`, it does not.
 
 **What was measured, and by whom.** A scratch workspace of Kubernetes' shape
@@ -1059,8 +1059,8 @@ is not re-measured here.
 
 Established by reading, not by running: that `depmag` itself passes
 `-mod=vendor` in this case. `depmag` was not run against the scratch tree. The
-path is `collect.go:229` (`VendorPresent: vendorPresent(root, env.GOWORK)`),
-then `buildctx.go:157` (`resolveMode`), then `:262–264` (`envMod == ""`).
+path is `collect.go:224` (`VendorPresent: vendorPresent(root, env.GOWORK)`),
+then `buildctx.go:156` (`resolveMode`), then `:261–263` (`envMod == ""`).
 
 **Severity, for the measured shape only.** In the one shape measured — a
 root `go.mod` that replaces a module `go.work` also `use`s — no wrong figure
@@ -1522,13 +1522,13 @@ and the exclusion stands on the cells not being standalone counts
 Two defects on one path, found while verifying D25.
 
 **The resolution mismatch.** The Go command resolves an `-overlay` named in
-`GOFLAGS` against the working directory; `internal/buildctx/buildctx.go:285-291`
+`GOFLAGS` against the working directory; `internal/buildctx/buildctx.go:284-290`
 (`filepath.Join(root, p)`) joins it to the analysis root. In a workspace member
 directory the two differ, so DepMag fails on an overlay the toolchain accepts.
 
 **The leak.** The resulting diagnostic carries the absolute path unreplaced.
 `sanitize` (`internal/gotool/gotool.go:85-93`) substitutes only the runner's
-directory and `$HOME`, and `buildctx.go:291` (`named in GOFLAGS`) does not
+directory and `$HOME`, and `buildctx.go:290` (`named in GOFLAGS`) does not
 route through it at all.
 
 Measured at `221c48d` on go1.27.1 darwin/arm64 with a binary built from that
@@ -3779,7 +3779,7 @@ the whole of the evidence for the universal below.
 **What is defective is that nothing states this.** The specification names
 neither the fields nor the exit code as the guard, so the protection is a
 property of one invocation rather than a rule. `collectErrors`
-(`internal/collect/collect.go:758`) already files `Error` and `DepsErrors`
+(`internal/collect/collect.go:759`) already files `Error` and `DepsErrors`
 into `Package.Errors` and `Result.Diagnostics`, and on the reading above no
 record carrying either reaches it today — so the one code path that would
 report such an error is the one path nothing can exercise.
@@ -3848,7 +3848,7 @@ hazard §9 now names.
 sites* records now test the first path component, as `within`'s
 `rel != ".."` (`internal/ownership/config.go:278`) does. The one that fires
 when the path is outside takes that test negated: `rel == ".."`
-(`internal/buildctx/buildctx.go:295`). Pinned by
+(`internal/buildctx/buildctx.go:294`). Pinned by
 `TestAModuleReplacementKeepsItsVersionAndDropsTheCacheDirectory`
 (`internal/collect/replace_test.go`) and by
 `TestADotDotPrefixedDirectoryIsInsideTheRoot` in `internal/buildctx` and
@@ -3876,7 +3876,7 @@ prints the absolute `tc.path`.
 
 **Scope, corrected.** The owner's brief named the `buildctx` site the
 `GOFLAGS` overlay site. The same `fileRef` also serves `-modfile`,
-`fileRef(o.Root, gf["modfile"])` (`internal/buildctx/buildctx.go:165`), so the
+`fileRef(o.Root, gf["modfile"])` (`internal/buildctx/buildctx.go:164`), so the
 fix covers both. The new test exercises the overlay only.
 
 The boundary was decided with `!strings.HasPrefix(rel, "..")` over
@@ -3952,7 +3952,7 @@ The other reading is not written for `replace` targets at all. §2.2 defines
 the analysis root as "a local base for rendering paths", whose "absolute value
 is never recorded" (`spec/depmag_spec.md:157-161`), and `internal/collect`
 renders replacement paths against it
-(`m.Replace.Dir`, `internal/collect/collect.go:744-752`).
+(`m.Replace.Dir`, `internal/collect/collect.go:745-753`).
 §4.6 states that pattern for the configuration's own path, which is
 "relative to the analysis root, only when the file is inside it"
 (`spec/depmag_spec.md:1080`).
@@ -4082,10 +4082,10 @@ site; the scope was wider. Measured at `c16e691` with
 `grep -rn 'HasPrefix(rel, "\.\.")' --include='*.go' .`, excluding tests:
 
 ```text
-internal/collect/collect.go:745     the replaced directory (D24's site)
+internal/collect/collect.go:736     the replaced directory (D24's site)
 internal/ownership/config.go:246    the configuration's recorded path
 internal/ownership/config.go:313    the configuration's diagnostic locator
-internal/buildctx/buildctx.go:295   a GOFLAGS-named file's recorded path
+internal/buildctx/buildctx.go:294   a GOFLAGS-named file's recorded path
 ```
 
 All four rejected any relative path whose first component merely began with

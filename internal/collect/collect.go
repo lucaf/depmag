@@ -211,17 +211,12 @@ func Collect(opt Options) (*Result, error) {
 		return nil, describe(err, opt.AllowDownload)
 	}
 
-	members, err := workspaceMembers(runner, env.GOWORK, opt.AllowDownload)
-	if err != nil {
-		return nil, err
-	}
 	observed := buildctx.Observed{
 		GOOS: env.GOOS, GOARCH: env.GOARCH, CGOEnabled: env.CGOEnabled,
 		ExplicitGOOS:       os.Getenv("GOOS"),
 		ExplicitGOARCH:     os.Getenv("GOARCH"),
 		ExplicitCGOEnabled: os.Getenv("CGO_ENABLED"),
 		GOWORK:             env.GOWORK, GOFLAGS: env.GOFLAGS,
-		WorkspaceModules:   members,
 		EffectiveToolchain: env.GOVERSION,
 		DeclaredGo:         directives.Go,
 		DeclaredToolchain:  directives.Toolchain,
@@ -238,6 +233,12 @@ func Collect(opt Options) (*Result, error) {
 	// what was measured cannot drift apart.
 	listRunner := runner.With(ctx.Environ()...)
 	listRunner = listRunner.With("GOFLAGS=" + strings.Join(ctx.GoFlags(), " "))
+	// After Resolve, under the resolved context: read first, under the
+	// inherited GOFLAGS, the Go command refused a §2.2.1 conflict before
+	// Resolve could name both sources.
+	if ctx.Workspace, err = workspaceMembers(listRunner, env.GOWORK, opt.AllowDownload); err != nil {
+		return nil, err
+	}
 
 	// Every mode computes on a real graph (§10.2): `exclude` on G_runtime,
 	// `include` and `only` on G_test. `only` differs from `include` only in
@@ -838,11 +839,13 @@ func describe(err error, allowDownload bool) error {
 
 // workspaceMembers reads the members' module paths, part of workspace mode's
 // identity (§2.2), from the Go command and never from go.work's directories
-// (§4.3.1). A go.work in effect that uses no module is refused: its empty
-// list would read as no workspace (buildctx.Context.InWorkspace).
+// (§4.3.1), in module-path order (§8.4). A go.work in effect that uses no
+// module is refused: its empty list would read as no workspace
+// (buildctx.Context.InWorkspace). Empty, not nil, outside a workspace:
+// TestEmptyClassificationListsAreEmitted refuses a null.
 func workspaceMembers(runner *gotool.Runner, gowork string, allowDownload bool) ([]string, error) {
 	if gowork == "" || gowork == "off" {
-		return nil, nil
+		return []string{}, nil
 	}
 	members, err := runner.MainModules()
 	if err != nil {
@@ -851,5 +854,6 @@ func workspaceMembers(runner *gotool.Runner, gowork string, allowDownload bool) 
 	if len(members) == 0 {
 		return nil, fmt.Errorf("go.work is in effect but uses no module")
 	}
+	sort.Strings(members)
 	return members, nil
 }
