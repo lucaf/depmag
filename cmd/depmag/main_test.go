@@ -851,7 +851,9 @@ func fixtureDir(t *testing.T, name string) string {
 // TestAnAbsoluteTargetReachesNoScreen is DEFECTS.md D1's reproduction through
 // the binary's own sinks: `depmag surface <abs>/cmd/alpha` printed the
 // absolute pattern under Target. Both the surface screen and the `who` echo
-// must now carry the rendered `./cmd/alpha` and no absolute path.
+// must now carry the rendered `./cmd/alpha` and no absolute path. Neither
+// prints a command here; a printed command carries the typed target instead
+// (TestAPrintedCommandCarriesTheTypedTarget).
 func TestAnAbsoluteTargetReachesNoScreen(t *testing.T) {
 	dir := fixtureDir(t, "twotargets")
 	t.Chdir(dir)
@@ -891,5 +893,41 @@ func TestTheBuildContextNamesTheWorkspaceMembers(t *testing.T) {
 	want := "workspace: example.com/wo/app, example.com/wo/outsider, example.com/wo/sib\n"
 	if !strings.Contains(out.String(), want) {
 		t.Errorf("the build context does not carry %q:\n%s", want, out.String())
+	}
+}
+
+
+// TestAPrintedCommandCarriesTheTypedTarget is DEFECTS.md D30: a printed
+// command carried Result.Target, rendered against the analysis root, and from
+// a directory other than the root it exited 2. It now carries the target as
+// typed, and each command printed for an absolute target typed away from the
+// root must run from where it was typed - in a workspace member and in a
+// plain module's subdirectory.
+func TestAPrintedCommandCarriesTheTypedTarget(t *testing.T) {
+	for _, tc := range []struct {
+		dir, sub string
+		args     func(abs string) []string
+	}{
+		{filepath.Join("assertedexternal", "app"), "cmd/app",
+			func(abs string) []string { return []string{"who", abs, "example.com/ae/tools"} }},
+		{filepath.Join("sharedmodule", "cmd"), "app",
+			func(abs string) []string { return []string{"impact", abs, "corp.example/y"} }},
+	} {
+		t.Run(tc.dir, func(t *testing.T) {
+			dir := fixtureDir(t, tc.dir)
+			t.Chdir(dir)
+			var out, errb bytes.Buffer
+			run(tc.args(filepath.Join(dir, filepath.FromSlash(tc.sub))), &out, &errb)
+			cmds := printedCommands(out.String() + errb.String())
+			if len(cmds) == 0 {
+				t.Fatalf("fixture drifted: no command printed:\n%s%s", out.String(), errb.String())
+			}
+			for _, c := range cmds {
+				var o, e bytes.Buffer
+				if got := run(strings.Fields(c), &o, &e); got != exitOK {
+					t.Errorf("printed `depmag %s` exits %d from where it was typed:\n%s", c, got, e.String())
+				}
+			}
+		})
 	}
 }

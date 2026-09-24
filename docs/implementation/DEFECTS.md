@@ -144,7 +144,7 @@ directory; a pattern that is not a filesystem path passes through unchanged.
   unavailable, because §8.4 makes `target` part of result identity.
 
 **Known collisions, if relative patterns are re-based.** `Result.Target` is not
-only echoed: `internal/report/command.go:59` (`r.Target...`) splices it into
+only echoed: `internal/report/command.go:59` at `221c48d` (`r.Target...`) splices it into
 runnable command lines the tool prints, and
 `TestEveryPrintedCommandRunsAsPromised` (`cmd/depmag/printed_test.go:153`) runs
 each printed command after `t.Chdir` and requires exit 0, with
@@ -1030,16 +1030,16 @@ no test variant, nothing in this entry's argument changes.
 
 ### D16 — `vendorPresent` selects vendor mode under `GOWORK=off` for a vendor tree the Go command does not use
 
-`vendorPresent` (`internal/collect/collect.go:802`) decides whether the analysis
+`vendorPresent` (`internal/collect/collect.go:811`) decides whether the analysis
 runs in vendor mode. With a workspace active it requires the `## workspace`
 marker that `go work vendor` writes as the first line of `vendor/modules.txt`
-(`hasWorkspaceMarker`, `:804–805`). Otherwise — `GOWORK=off`, or no workspace
+(`hasWorkspaceMarker`, `:813–814`). Otherwise — `GOWORK=off`, or no workspace
 found — it reports vendor mode whenever that file exists (`os.Stat(modules)`,
-`:807–808`). `resolveMode` (`internal/buildctx/buildctx.go:260`) then selects
+`:816–817`). `resolveMode` (`internal/buildctx/buildctx.go:260`) then selects
 `-mod=vendor` when `GOFLAGS` carries no `-mod` (`envMod == ""`, `:261–263`).
 
 The comment above the function says the condition "mirrors the Go command
-rather than guessing at it" (`collect.go:798`). For a tree written by
+rather than guessing at it" (`collect.go:807`). For a tree written by
 `go work vendor` and analysed with `GOWORK=off`, it does not.
 
 **What was measured, and by whom.** A scratch workspace of Kubernetes' shape
@@ -1069,7 +1069,7 @@ is not re-measured here.
 
 Established by reading, not by running: that `depmag` itself passes
 `-mod=vendor` in this case. `depmag` was not run against the scratch tree. The
-path is `collect.go:224` (`VendorPresent: vendorPresent(root, env.GOWORK)`),
+path is `collect.go:233` (`VendorPresent: vendorPresent(root, env.GOWORK)`),
 then `buildctx.go:156` (`resolveMode`), then `:261–263` (`envMod == ""`).
 
 **Severity, for the measured shape only.** In the one shape measured — a
@@ -3812,7 +3812,7 @@ the whole of the evidence for the universal below.
 **What is defective is that nothing states this.** The specification names
 neither the fields nor the exit code as the guard, so the protection is a
 property of one invocation rather than a rule. `collectErrors`
-(`internal/collect/collect.go:759`) already files `Error` and `DepsErrors`
+(`internal/collect/collect.go:768`) already files `Error` and `DepsErrors`
 into `Package.Errors` and `Result.Diagnostics`, and on the reading above no
 record carrying either reaches it today — so the one code path that would
 report such an error is the one path nothing can exercise.
@@ -3985,7 +3985,7 @@ The other reading is not written for `replace` targets at all. §2.2 defines
 the analysis root as "a local base for rendering paths", whose "absolute value
 is never recorded" (`spec/depmag_spec.md:157-161`), and `internal/collect`
 renders replacement paths against it
-(`m.Replace.Dir`, `internal/collect/collect.go:745-753`).
+(`m.Replace.Dir`, `internal/collect/collect.go:754-762`).
 §4.6 states that pattern for the configuration's own path, which is
 "relative to the analysis root, only when the file is inside it"
 (`spec/depmag_spec.md:1080`).

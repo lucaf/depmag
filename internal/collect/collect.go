@@ -98,6 +98,15 @@ type Result struct {
 	// tag is needed; `graph` above carries a redundant `json:"-"` and should
 	// not be copied.
 	matchedBy map[model.PackageID][]string
+
+	// invoked is the target as the user typed it, which the commands the tool
+	// prints carry (Invoked). Target is the target rendered against the
+	// analysis root, which identifies the analysis (§8.4, DEFECTS.md D1).
+	// They are two facts, not one stored twice (§16 principle 24): what the
+	// user invoked, and what identifies the analysis. They coincide only when
+	// the caller stood at the analysis root. Unexported for matchedBy's
+	// reason: needed inside the process, not part of the document.
+	invoked []string
 }
 
 // Graph exposes the adjacency of the collected packages, and F0 once
@@ -321,7 +330,7 @@ func Collect(opt Options) (*Result, error) {
 		return nil, err
 	}
 	res := &Result{
-		Target: target, Context: ctx, Config: cfg,
+		Target: target, invoked: append([]string(nil), opt.Patterns...), Context: ctx, Config: cfg,
 		MatchedPackages: matchedPkgs, matchedBy: provenance,
 	}
 	if err := build(res, raw, root); err != nil {
@@ -857,3 +866,9 @@ func workspaceMembers(runner *gotool.Runner, gowork string, allowDownload bool) 
 	sort.Strings(members)
 	return members, nil
 }
+
+// Invoked is the target as the user typed it, for the commands the tool
+// prints: a printed command must run from where the user stands, and Target,
+// rendered against the analysis root, does not when they stand elsewhere
+// (DEFECTS.md D30). Anything identifying the analysis reads Target.
+func (r *Result) Invoked() []string { return r.invoked }

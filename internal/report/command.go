@@ -48,7 +48,12 @@ func suggest(r *collect.Result, indent string, specs ...cmdSpec) string {
 // It carries the result's EFFECTIVE build context (§2.2.1, §7.6) as flags -
 // buildctx.Context.Flags, derived from the context the result records, not
 // the flags the user happened to type - then any flags the caller adds, then
-// the target as Result.Target records it, then the operands.
+// the target as the user typed it (Result.Invoked), then the operands.
+//
+// Not Result.Target: that is rendered against the analysis root, so from any
+// other directory the command names a different path and exits 2 (DEFECTS.md
+// D30). A printed command is help for the person reading it, nearer a
+// diagnostic than a result field (§9.4); Target is result identity.
 //
 // cmd/depmag's TestEveryPrintedCommandRunsAsPromised runs every command the
 // tool prints, found by pattern, in several contexts.
@@ -56,7 +61,7 @@ func command(r *collect.Result, name string, flags []string, operands ...string)
 	parts := []string{"depmag", name}
 	parts = append(parts, r.Context.Flags().Args()...)
 	parts = append(parts, flags...)
-	parts = append(parts, r.Target...)
+	parts = append(parts, r.Invoked()...)
 	parts = append(parts, operands...)
 	return strings.Join(parts, " ")
 }
