@@ -1,5 +1,5 @@
 diff --git a/docs/implementation/MILESTONE-0011.md b/docs/implementation/MILESTONE-0011.md
-index 5015418..71dd2ab 100644
+index c91dab8..537652f 100644
 --- a/docs/implementation/MILESTONE-0011.md
 +++ b/docs/implementation/MILESTONE-0011.md
 @@ -491,9 +491,9 @@ emitted; `DistinctExternalPackages` equals the derivable package count.
@@ -20,8 +20,8 @@ index 5015418..71dd2ab 100644
  cheap before a consumer exists and expensive after. Not changed in this
 -round, on the owner's instruction.
 +round, on the owner's instruction. Settled since: `module_impact`, stated
-+beside §8.1's `Modules` as §8.4 states its other renamed fields. It is the
-+only singular key on a list in §8.4, on purpose: `impacted_modules`
++beside §8.1's `Modules` as §8.4 states its other renamed fields. It is a
++singular key on a list, on purpose: `impacted_modules`
 +mis-describes the rows that carry zero lost packages, and the singular reads
 +as the per-module impact data rather than a count of modules. The rename
 +moved no spec line: the rewrap fits the two lines it replaced
