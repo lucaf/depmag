@@ -26,7 +26,7 @@ import (
 func TestAVendoredWorkspaceIsAnalysedFromItsVendorDirectory(t *testing.T) {
 	res := collectFixture(t, "wsvendor", Options{Patterns: []string{"./app/cmd/app"}})
 
-	if !res.Context.Workspace {
+	if !res.Context.InWorkspace() {
 		t.Fatal("go.work present but workspace not recorded")
 	}
 	if res.Context.Mode != "vendor" {

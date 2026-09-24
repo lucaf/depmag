@@ -307,3 +307,30 @@ func (r *Runner) listDeps(withTests bool, patterns []string) ([]RawPackage, erro
 	}
 	return pkgs, nil
 }
+
+// MainModules reports the module paths of the main modules, in the order the
+// Go command lists them: in workspace mode, every `use`d module (§4.3.1).
+//
+// Only records with a go.mod are kept. Measured on a go.work with no `use`
+// directive, `go list -m -json` reports one main module, the synthetic
+// `command-line-arguments`, which carries no GoMod and is no member.
+func (r *Runner) MainModules() ([]string, error) {
+	out, err := r.run("list", "-m", "-json")
+	if err != nil {
+		return nil, err
+	}
+	dec := json.NewDecoder(bytes.NewReader(out))
+	var paths []string
+	for {
+		var m RawModule
+		if err := dec.Decode(&m); err == io.EOF {
+			break
+		} else if err != nil {
+			return nil, fmt.Errorf("decoding go list -m: %w", err)
+		}
+		if m.Main && m.GoMod != "" {
+			paths = append(paths, m.Path)
+		}
+	}
+	return paths, nil
+}

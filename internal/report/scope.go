@@ -35,8 +35,8 @@ func buildContext(w io.Writer, indent string, ctx buildctx.Context) {
 	if len(ctx.Tags) > 0 {
 		fmt.Fprintf(w, "%stags: %v\n", indent, ctx.Tags)
 	}
-	if ctx.Workspace {
-		fmt.Fprintf(w, "%sworkspace mode\n", indent)
+	if ctx.InWorkspace() {
+		fmt.Fprintf(w, "%sworkspace: %s\n", indent, strings.Join(ctx.Workspace, ", "))
 	}
 	if ctx.ModFile != nil {
 		fmt.Fprintf(w, "%smodfile: %s (%s)\n", indent, ctx.ModFile.RelPath, ctx.ModFile.Digest)
@@ -56,8 +56,8 @@ func buildContext(w io.Writer, indent string, ctx buildctx.Context) {
 //
 // The target is rendered from Result.Target and from nothing else. That field
 // is populated once, at the collection boundary, from the patterns the user
-// gave; §9.4 requires normalization there, and DEFECTS.md D1 records that it
-// does not happen yet. Re-deriving a path here - from the working directory,
+// gave; §9.4 requires normalization there, DEFECTS.md D1's repair does it for
+// an absolute pattern. Re-deriving a path here - from the working directory,
 // from a matched package, from anything - would create a SECOND place the
 // unnormalized target reaches output, which D1's collection-boundary repair
 // would not close. One field, two sinks (this one and, from step 16, the JSON
@@ -69,8 +69,8 @@ func buildContext(w io.Writer, indent string, ctx buildctx.Context) {
 // so the tool had a third sink reading a different value. Measured at ac0a593
 // on internal/collect/testdata/twotargets,
 // `who "$PWD/x/../cmd/alpha" example.com/subject` echoed
-// `target: <ABS>/x/../cmd/alpha`. The strings coincide today because
-// internal/collect's Collect copies Options.Patterns into Target verbatim, so
+// `target: <ABS>/x/../cmd/alpha`. The strings coincided at that commit because
+// internal/collect's Collect copied Options.Patterns into Target verbatim, so
 // nothing in the output was wrong - what was wrong was the claim that one
 // value was read in one place. whoNotBuilt now takes the *collect.Result, and
 // cmd/depmag's TestWhoEchoesTheCollectedTargetNotTheArgumentVector holds it

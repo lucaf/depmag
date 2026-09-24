@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"path/filepath"
 	"sort"
 	"strings"
 
@@ -97,6 +98,40 @@ func cleanPattern(p string) string {
 		c = "./" + c
 	}
 	return c
+}
+
+// renderTarget is §9.4's normalization of `target` at the collection boundary
+// (DEFECTS.md D1): an absolute filesystem-path pattern is rendered against the
+// analysis root, and every other pattern passes through unchanged.
+//
+// The rendered spelling is the anchored `./`-prefixed form, in the canonical
+// form the toolchain reports for it in Match (§2.1), which is cleanPattern's.
+// Bare, the root's own `<root>/...` would be `...`, an unanchored wildcard.
+// The one place the prefix drops is the root itself: `./` cleans to `.`, the
+// §11 fixture row "`./` yields `Match=["."]` with the prefix dropped".
+//
+// A RELATIVE pattern is not re-based: whether it should be is open (§9.4), so
+// it is kept as typed. It runs after resolution, because patterns are resolved
+// with the working directory as Dir.
+//
+// A pattern filepath.Rel cannot render (on Windows, another volume) is an
+// error rather than passed through: an absolute pattern never reaches
+// `target` (§9.4).
+func renderTarget(root string, patterns []string) ([]string, error) {
+	out := make([]string, len(patterns))
+	for i, p := range patterns {
+		out[i] = p
+		if !filepath.IsAbs(p) {
+			continue
+		}
+		rel, err := filepath.Rel(root, p)
+		if err != nil {
+			// The pattern is not quoted: it is a machine-local absolute path.
+			return nil, fmt.Errorf("target pattern %d cannot be rendered against the analysis root", i+1)
+		}
+		out[i] = cleanPattern("./" + filepath.ToSlash(rel))
+	}
+	return out, nil
 }
 
 // isAbsPattern reports whether a pattern names a location absolutely, on

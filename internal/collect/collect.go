@@ -211,12 +211,17 @@ func Collect(opt Options) (*Result, error) {
 		return nil, describe(err, opt.AllowDownload)
 	}
 
+	members, err := workspaceMembers(runner, env.GOWORK, opt.AllowDownload)
+	if err != nil {
+		return nil, err
+	}
 	observed := buildctx.Observed{
 		GOOS: env.GOOS, GOARCH: env.GOARCH, CGOEnabled: env.CGOEnabled,
 		ExplicitGOOS:       os.Getenv("GOOS"),
 		ExplicitGOARCH:     os.Getenv("GOARCH"),
 		ExplicitCGOEnabled: os.Getenv("CGO_ENABLED"),
 		GOWORK:             env.GOWORK, GOFLAGS: env.GOFLAGS,
+		WorkspaceModules:   members,
 		EffectiveToolchain: env.GOVERSION,
 		DeclaredGo:         directives.Go,
 		DeclaredToolchain:  directives.Toolchain,
@@ -302,7 +307,7 @@ func Collect(opt Options) (*Result, error) {
 
 	cfg, err := ownership.Discover(ownership.Options{
 		AnalysisRoot:    root,
-		WorkspaceActive: ctx.Workspace,
+		WorkspaceActive: ctx.InWorkspace(),
 		MatchedModules:  matched,
 		Explicit:        opt.Config,
 	})
@@ -310,8 +315,12 @@ func Collect(opt Options) (*Result, error) {
 		return nil, err
 	}
 
+	target, err := renderTarget(root, opt.Patterns)
+	if err != nil {
+		return nil, err
+	}
 	res := &Result{
-		Target: append([]string(nil), opt.Patterns...), Context: ctx, Config: cfg,
+		Target: target, Context: ctx, Config: cfg,
 		MatchedPackages: matchedPkgs, matchedBy: provenance,
 	}
 	if err := build(res, raw, root); err != nil {
@@ -334,7 +343,7 @@ func Collect(opt Options) (*Result, error) {
 		Modules:   res.Modules,
 		Packages:  res.Packages,
 		Matched:   owned,
-		Workspace: ctx.Workspace,
+		Workspace: ctx.InWorkspace(),
 		Rules:     rules,
 	})
 	if err != nil {
@@ -825,4 +834,22 @@ func describe(err error, allowDownload bool) error {
 			"re-run with --allow-download to fetch it", err)
 	}
 	return err
+}
+
+// workspaceMembers reads the members' module paths, part of workspace mode's
+// identity (§2.2), from the Go command and never from go.work's directories
+// (§4.3.1). A go.work in effect that uses no module is refused: its empty
+// list would read as no workspace (buildctx.Context.InWorkspace).
+func workspaceMembers(runner *gotool.Runner, gowork string, allowDownload bool) ([]string, error) {
+	if gowork == "" || gowork == "off" {
+		return nil, nil
+	}
+	members, err := runner.MainModules()
+	if err != nil {
+		return nil, describe(err, allowDownload)
+	}
+	if len(members) == 0 {
+		return nil, fmt.Errorf("go.work is in effect but uses no module")
+	}
+	return members, nil
 }

@@ -473,7 +473,7 @@ emitted; `DistinctExternalPackages` equals the derivable package count.
 | `Module.Main` | not emitted | mine: principle 9, "Go's `Main` flag never decides one"; emitting it invites the reading §4.3.1 forbids, and `first_party_modules` carries what it is mistaken for |
 | `Module.GoVersion` | not emitted | mine: no rule or screen reads a dependency's `go` directive; the main module's is in `effective_context` |
 | `Module.Replace` | `replace` | mine: §4.4's bucket prints the replacement (`[replace -> ./dir]`), so §8.3 needs it |
-| `Replacement.Path`, `.Version` | `path`, `version`, set by a module replacement, `null` otherwise | mine. For a directory replacement `Path` holds the path as written in `go.mod` (`internal/collect/collect.go:729`), which can be absolute: emitting it would break §9.4 (round 2, measured on a scratch `replace … => /abs/…`) |
+| `Replacement.Path`, `.Version` | `path`, `version`, set by a module replacement, `null` otherwise | mine. For a directory replacement `Path` holds the path as written in `go.mod` (`internal/collect/collect.go:738`), which can be absolute: emitting it would break §9.4 (round 2, measured on a scratch `replace … => /abs/…`) |
 | `Replacement.RelDir` | `rel_dir`, the relative path canonical output displays, without the `./` the screen adds, `null` where none is displayed | mine; the model keeps a path either way (`Replacement.Path`, the row above) and the screen prints one only from `RelDir` (`internal/report/surface.go:265-268`). Which replacements get one is §9.4's, and §9.4 and §2.2 disagreed about it until `cf275dc`: `DEFECTS.md` D25 |
 | `Replacement.External` | `path_withheld`, true where canonical output carries no path for the replacement | mine, renamed for legibility: the code's tag `external_local` reads as the class `external`. The name states the observable fact and takes no side in D25, which decides which replacements it is true of. Emitted rather than derived from a `path` and a `rel_dir` both `null`, which would restate §8.4's own shape rule. The code did not compute the predicate the two readings share either: `DEFECTS.md` D24, fixed at `cfe0bf4` |
 | `Package.ID` | `id` | needed: `imports` and `for_test` refer to it |
@@ -702,7 +702,7 @@ findings, both repaired here:
 
 - **`replace` has three shapes, not two** (both). A directory replacement
   outside the analysis root carries no path at all: `RelDir` is empty and
-  `External` true (`internal/collect/collect.go:735-743`,
+  `External` true (`internal/collect/collect.go:744-752`,
   `internal/collect/replace_test.go:56-63`), which §9.4 requires, and the
   semantic review measured it on a scratch `replace … => <abs path outside
   the root>`, where the screen prints "a directory outside the analysis
@@ -724,7 +724,7 @@ findings, both repaired here:
 review found nothing blocking and confirmed both repairs against the code,
 `make check` included; the semantic review confirmed the join-versus-
 comparability split against §2.2.2, §10.2, §4.3.1 and §4.7, and the three
-replacement shapes against `internal/collect/collect.go:729-743` and
+replacement shapes against `internal/collect/collect.go:738-752` and
 `internal/collect/replace_test.go:38-63`, and rated one finding blocking:
 
 - **"which §9.4 requires" is false for an in-repository directory outside
@@ -746,7 +746,7 @@ real git repository, where the screen still prints "a directory outside the
 analysis root". Both rated one new finding blocking:
 
 - **"true exactly when the directory lies outside the analysis root" is false
-  of the code.** `internal/collect/collect.go:736` tests
+  of the code.** `internal/collect/collect.go:745` tests
   `!strings.HasPrefix(rel, "..")`, so a directory *inside* the root whose
   relative path merely begins with `..` is recorded as outside it. Reproduced
   by this candidate at `ac9788d` before filing: a scratch module holding both
@@ -817,7 +817,7 @@ repaired here:
   one: the clause is now conditional, as the sweep row already was.
 - **"`rel_dir` is then that path"** left its spelling open: canonical output
   prints `./plain/x` while the recorded value is `plain/x`
-  (`internal/collect/collect.go:737`, `internal/report/surface.go:266`,
+  (`internal/collect/collect.go:746`, `internal/report/surface.go:266`,
   `internal/collect/replace_test.go:52-54`). The text now says relative and
   without a leading `./`.
 - **The meaning-versus-extension correction had landed in one of three
@@ -828,7 +828,7 @@ repaired here:
 **Round 10**, at `050f52b`, fresh, scoped to the round-9 repairs. Both
 reviews rated all four sound — the restated ruling 1, the conditional §9.4
 attribution, `rel_dir`'s spelling (reproduced against
-`internal/collect/collect.go:736-737`, `internal/report/surface.go:266` and
+`internal/collect/collect.go:745-746`, `internal/report/surface.go:266` and
 `internal/collect/replace_test.go:49-54`), and the unified
 meaning-versus-extension wording — and confirmed that §8.4 names no boundary:
 one boundary-flavoured word, "absolute", in the whole block. Both rated two

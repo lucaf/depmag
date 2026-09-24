@@ -251,12 +251,12 @@ func TestWhoAnswersThroughRun(t *testing.T) {
 // It was rendered from fs.Arg(0). Measured at ac0a593 on
 // internal/collect/testdata/twotargets,
 // `who "$PWD/x/../cmd/alpha" example.com/subject` echoed
-// `target: <ABS>/x/../cmd/alpha`. internal/collect's Collect copies
-// Options.Patterns into Result.Target verbatim, so the two strings coincide
-// today and the defect was invisible in the output.
+// `target: <ABS>/x/../cmd/alpha`. internal/collect's Collect then copied
+// Options.Patterns into Result.Target verbatim, so the two strings coincided
+// and the defect was invisible in the output.
 //
 // Why the constraint matters: §9.4 requires the target normalized at the
-// collection boundary and DEFECTS.md D1 records that it is not yet.
+// collection boundary, where DEFECTS.md D1's repair renders an absolute one.
 // Result.Target is the one field that boundary populates, so a sink reading it
 // is closed by the repair there and a sink reading the arguments back is not.
 //
@@ -293,10 +293,10 @@ func TestWhoEchoesTheCollectedTargetNotTheArgumentVector(t *testing.T) {
 }
 
 // TestWhoEchoesExactlyWhatCollectRecorded is the same rule through run(),
-// where the grammar allows one target and the two candidate sources therefore
-// agree today. It is a divergence guard rather than a reproduction: once D1
-// normalizes Result.Target at the collection boundary, an implementation that
-// went back to the argument vector fails here.
+// where the grammar allows one target. Its pattern is relative, which D1's
+// repair keeps as typed, so the two candidate sources agree here; an absolute
+// pattern separates them, and TestAnAbsoluteTargetReachesNoScreen is where an
+// implementation that went back to the argument vector fails.
 func TestWhoEchoesExactlyWhatCollectRecorded(t *testing.T) {
 	dir := fixtureDir(t, "twotargets")
 	t.Chdir(dir)
@@ -846,4 +846,28 @@ func fixtureDir(t *testing.T, name string) string {
 		t.Fatalf("building the fixture path: %v", err)
 	}
 	return abs
+}
+
+// TestAnAbsoluteTargetReachesNoScreen is DEFECTS.md D1's reproduction through
+// the binary's own sinks: `depmag surface <abs>/cmd/alpha` printed the
+// absolute pattern under Target. Both the surface screen and the `who` echo
+// must now carry the rendered `./cmd/alpha` and no absolute path.
+func TestAnAbsoluteTargetReachesNoScreen(t *testing.T) {
+	dir := fixtureDir(t, "twotargets")
+	t.Chdir(dir)
+	abs := filepath.Join(dir, "cmd", "alpha")
+	for _, args := range [][]string{
+		{"surface", abs},
+		{"who", abs, "example.com/x"},
+	} {
+		var out, errb bytes.Buffer
+		run(args, &out, &errb)
+		text := out.String() + errb.String()
+		if strings.Contains(text, dir) {
+			t.Errorf("%s: an absolute path reached output:\n%s", args[0], text)
+		}
+		if !strings.Contains(text, "./cmd/alpha") {
+			t.Errorf("%s: the rendered target ./cmd/alpha is missing:\n%s", args[0], text)
+		}
+	}
 }

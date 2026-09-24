@@ -228,7 +228,7 @@ func TestContextDetection(t *testing.T) {
 
 	t.Run("workspace is detected", func(t *testing.T) {
 		res := collectFixture(t, "workspace", Options{Patterns: []string{"./app/..."}})
-		if !res.Context.Workspace {
+		if !res.Context.InWorkspace() {
 			t.Error("go.work present but workspace not recorded")
 		}
 	})
