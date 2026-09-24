@@ -1,0 +1,15 @@
+diff --git a/spec/depmag_spec.md b/spec/depmag_spec.md
+index 728bedb..f42b522 100644
+--- a/spec/depmag_spec.md
++++ b/spec/depmag_spec.md
+@@ -2138,8 +2138,8 @@ order (§6.2's ordering and §10.2's "sorted last" order the table): `root`,
+ `fully_removed_modules`, the per-root quantities of §14.4. The `impact`
+ payload is the same row for the named root, with what the table does not
+ show: `entry_edges_removed`, each edge `{ from, to }` with its tail in `F0`
+-(§2.6); `modules`, §3.5's per-module accounting; and §3.3's
+-`root_still_reachable` and `root_owners_after`.
++(§2.6); §3.5's per-module accounting, §8.1's `Modules`, emitted as
++`module_impact`; and §3.3's `root_still_reachable` and `root_owners_after`.
+ 
+ Under `--tests=only` the reported sets are projected (§10.2): the rows, the
+ module rows, `external_modules`, `root_still_reachable`, `root_owners_after`
