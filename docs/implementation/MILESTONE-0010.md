@@ -241,7 +241,7 @@ descriptions and never `testdata/` paths.
    "Seven sites in six test functions" to reword one printed sentence, plus a
    helper-signature change, measured at `1188f29` (at `14097d1`,
    `grep -n "not third-party code"` over the test files finds eight lines,
-   the extra being `cmd/depmag/printed_test.go:305`, the same format for a
+   the extra being `cmd/depmag/printed_test.go:348`, the same format for a
    first-party reading). A related listing is in D6's listed items
    (`DEFECTS.md`, under *Fixed*; find it by `condQualified`):
    `cmd/depmag/main_test.go` duplicates `internal/report`'s removal-condition

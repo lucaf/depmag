@@ -500,7 +500,9 @@ func TestSubcommandsRenderThroughRun(t *testing.T) {
 func TestImpactPackageOfARootRedirectsToImpact(t *testing.T) {
 	t.Chdir(fixtureDir(t, "vendorplain"))
 	var out, errb bytes.Buffer
-	if got := run([]string{"impact", "./cmd/v", "corp.example/auth/jwt"}, &out, &errb); got != exitError {
+	var got int
+	cmds := recording(func() { got = run([]string{"impact", "./cmd/v", "corp.example/auth/jwt"}, &out, &errb) })
+	if got != exitError {
 		t.Fatalf("impact exit %d, want %d: a package is not a direct root", got, exitError)
 	}
 	flat := strings.Join(strings.Fields(errb.String()), " ")
@@ -517,9 +519,9 @@ func TestImpactPackageOfARootRedirectsToImpact(t *testing.T) {
 		t.Errorf("a package of a direct root is sent to `who`, which sends it back:\n%s", errb.String())
 	}
 	var hint []string
-	for _, l := range strings.Split(errb.String(), "\n") {
-		if f := strings.Fields(l); len(f) > 2 && f[0] == "depmag" && f[1] == "impact" {
-			hint = f[1:]
+	for _, c := range cmds {
+		if c[0] == "impact" {
+			hint = c
 		}
 	}
 	if hint == nil {
@@ -808,13 +810,15 @@ func TestImpactHintRunsAsPrinted(t *testing.T) {
 		t.Run(c.dir+" "+c.subject, func(t *testing.T) {
 			t.Chdir(fixtureDir(t, c.dir))
 			var out, errb bytes.Buffer
-			if got := run([]string{"impact", c.target, c.subject}, &out, &errb); got != exitError {
+			var got int
+			cmds := recording(func() { got = run([]string{"impact", c.target, c.subject}, &out, &errb) })
+			if got != exitError {
 				t.Fatalf("impact exit %d, want %d: the subject is not a direct root", got, exitError)
 			}
 			var hint []string
-			for _, l := range strings.Split(errb.String(), "\n") {
-				if f := strings.Fields(l); len(f) > 2 && f[0] == "depmag" && f[1] == "who" {
-					hint = f[1:]
+			for _, cmd := range cmds {
+				if cmd[0] == "who" {
+					hint = cmd
 				}
 			}
 			if hint == nil {
@@ -852,8 +856,8 @@ func fixtureDir(t *testing.T, name string) string {
 // the binary's own sinks: `depmag surface <abs>/cmd/alpha` printed the
 // absolute pattern under Target. Both the surface screen and the `who` echo
 // must now carry the rendered `./cmd/alpha` and no absolute path. Neither
-// prints a command here; a printed command carries the typed target instead
-// (TestAPrintedCommandCarriesTheTypedTarget).
+// prints a command here; a printed command carries its own rendering
+// (TestAPrintedCommandRunsWhereItWasTyped).
 func TestAnAbsoluteTargetReachesNoScreen(t *testing.T) {
 	dir := fixtureDir(t, "twotargets")
 	t.Chdir(dir)
@@ -893,44 +897,5 @@ func TestTheBuildContextNamesTheWorkspaceMembers(t *testing.T) {
 	want := "workspace: example.com/wo/app, example.com/wo/outsider, example.com/wo/sib\n"
 	if !strings.Contains(out.String(), want) {
 		t.Errorf("the build context does not carry %q:\n%s", want, out.String())
-	}
-}
-
-// TestAPrintedCommandCarriesTheTypedTarget is DEFECTS.md D30: a printed
-// command carried Result.Target, rendered against the analysis root, and from
-// a directory other than the root it exited 2. It now carries the target as
-// typed, and each command printed for an absolute target typed away from the
-// root must run from where it was typed - in a workspace member and in a
-// plain module's subdirectory.
-func TestAPrintedCommandCarriesTheTypedTarget(t *testing.T) {
-	for _, tc := range []struct {
-		dir, sub string
-		args     func(abs string) []string
-	}{
-		{filepath.Join("assertedexternal", "app"), "cmd/app",
-			func(abs string) []string { return []string{"who", abs, "example.com/ae/tools"} }},
-		{filepath.Join("sharedmodule", "cmd"), "app",
-			func(abs string) []string { return []string{"impact", abs, "corp.example/y"} }},
-	} {
-		t.Run(tc.dir, func(t *testing.T) {
-			dir := fixtureDir(t, tc.dir)
-			t.Chdir(dir)
-			var out, errb bytes.Buffer
-			run(tc.args(filepath.Join(dir, filepath.FromSlash(tc.sub))), &out, &errb)
-			cmds := printedCommands(out.String() + errb.String())
-			if len(cmds) == 0 {
-				t.Fatalf("fixture drifted: no command printed:\n%s%s", out.String(), errb.String())
-			}
-			abs := filepath.Join(dir, filepath.FromSlash(tc.sub))
-			for _, c := range cmds {
-				if !strings.Contains(c, " "+abs+" ") {
-					t.Errorf("printed `depmag %s` does not carry the typed target %s", c, abs)
-				}
-				var o, e bytes.Buffer
-				if got := run(strings.Fields(c), &o, &e); got != exitOK {
-					t.Errorf("printed `depmag %s` exits %d from where it was typed:\n%s", c, got, e.String())
-				}
-			}
-		})
 	}
 }

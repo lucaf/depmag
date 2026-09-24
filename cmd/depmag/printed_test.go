@@ -26,6 +26,17 @@ import (
 // is not a declared subcommand fails the test instead of being skipped.
 var printedCommand = regexp.MustCompile("(?m)(?:^|[\\s`])depmag ([^\\n`]+)")
 
+// recording runs f and returns the argument vector of every command it
+// prints, as report.CommandRecorder receives them.
+func recording(f func()) [][]string {
+	var got [][]string
+	prev := report.CommandRecorder
+	report.CommandRecorder = func(argv []string) { got = append(got, argv) }
+	defer func() { report.CommandRecorder = prev }()
+	f()
+	return got
+}
+
 func printedCommands(text string) []string {
 	var out []string
 	for _, m := range printedCommand.FindAllStringSubmatch(text, -1) {
@@ -133,10 +144,15 @@ var printContexts = []printContext{
 // that every command answers in every context or on every path.
 //
 // It does not know where commands are printed. It drives the screens and
-// diagnostics over the fixture matrix and every reachable subject, collects
-// every `depmag ...` line from what they print by pattern, and runs each one
-// through run() - then does the same to whatever THOSE print, to a fixpoint.
-// A command printed from a new place is covered as soon as that place prints.
+// diagnostics over the fixture matrix and every reachable subject, takes the
+// argument vector of every command they print from report.CommandRecorder,
+// and runs each one through run() - then does the same to whatever THOSE
+// print, to a fixpoint. A command printed from a new place is covered as soon
+// as that place prints. It never parses a printed line: splitting one on
+// whitespace could not observe a path with a space in it, which is the
+// failure this test exists to catch. It does hold every `depmag ...` line the
+// pattern finds to be the display form of a recorded command, so nothing
+// prints a command this test does not run.
 //
 // Subjects are driven through internal/report on one collection per target
 // and context, which is exactly what run() does after collecting; running
@@ -170,67 +186,91 @@ func TestEveryPrintedCommandRunsAsPromised(t *testing.T) {
 					t.Fatalf("collecting: %v", err)
 				}
 
-				texts := driveReport(res)
-				if tgt.dir == "contextroots" {
-					for _, inv := range [][]string{
-						{"surface"},
-						{"who", "--packages"},
-						{"who", "--all-paths"},
-						{"who", "--module", "--package"},
-					} {
-						args := append(append(append([]string{}, inv...), pc.args...), tgt.pattern)
-						if inv[0] == "who" {
-							args = append(args, "corp.example/u")
+				var texts []string
+				initial := recording(func() {
+					texts = driveReport(res)
+					if tgt.dir == "contextroots" {
+						for _, inv := range [][]string{
+							{"surface"},
+							{"who", "--packages"},
+							{"who", "--all-paths"},
+							{"who", "--module", "--package"},
+						} {
+							args := append(append(append([]string{}, inv...), pc.args...), tgt.pattern)
+							if inv[0] == "who" {
+								args = append(args, "corp.example/u")
+							}
+							var out, errb bytes.Buffer
+							run(args, &out, &errb)
+							texts = append(texts, out.String()+errb.String())
 						}
-						var out, errb bytes.Buffer
-						run(args, &out, &errb)
-						texts = append(texts, out.String()+errb.String())
 					}
-				}
+				})
 
 				want := res.Context.Flags().Args()
-				var queue []string
-				// found queues the commands a text prints, and holds it to
-				// printing the caveat beside them.
-				found := func(text string) {
-					cmds := printedCommands(text)
-					if len(cmds) > 0 && !strings.Contains(text, report.CommandCaveat) {
-						t.Errorf("printed %q without the caveat:\n%s", cmds, text)
+				var queue [][]string
+				// found queues the commands recorded while texts were printed,
+				// holds the text printing each to carrying the caveat, and holds
+				// every command line in texts to being a recorded one.
+				found := func(texts []string, cmds [][]string) {
+					lines := map[string]bool{}
+					for _, c := range cmds {
+						line := report.CommandLine(c)
+						lines[line] = true
+						printed := false
+						for _, text := range texts {
+							if strings.Contains(text, line) {
+								printed = true
+								if !strings.Contains(text, report.CommandCaveat) {
+									t.Errorf("printed %q without the caveat:\n%s", line, text)
+								}
+							}
+						}
+						if !printed {
+							t.Errorf("recorded %q, which no text printed", line)
+						}
+						queue = append(queue, c)
 					}
-					queue = append(queue, cmds...)
+					for _, text := range texts {
+						for _, m := range printedCommands(text) {
+							if !lines["depmag "+m] {
+								t.Errorf("printed `depmag %s`, which is not a recorded command", m)
+							}
+						}
+					}
 				}
-				for _, text := range texts {
-					found(text)
-				}
+				found(texts, initial)
 				for k, v := range pc.crawlEnv {
 					t.Setenv(k, v)
 				}
 				seen := map[string]bool{}
 				for len(queue) > 0 {
-					line := queue[0]
+					args := queue[0]
 					queue = queue[1:]
+					line := report.CommandLine(args)
 					if seen[line] {
 						continue
 					}
 					seen[line] = true
-					args := strings.Fields(line)
 					if _, ok := commands[args[0]]; !ok {
-						t.Errorf("printed `depmag %s`, which is not a depmag command line", line)
+						t.Errorf("printed `%s`, which is not a depmag command line", line)
 						continue
 					}
 					for _, f := range want {
 						if !slices.Contains(args, f) {
-							t.Errorf("printed `depmag %s` omits %s, so it does not reproduce the "+
+							t.Errorf("printed `%s` omits %s, so it does not reproduce the "+
 								"context it was printed in", line, f)
 						}
 					}
 					var out, errb bytes.Buffer
-					if code := run(args, &out, &errb); code != exitOK {
-						t.Errorf("printed `depmag %s` exits %d:\n%s", line, code, errb.String())
+					var code int
+					cmds := recording(func() { code = run(args, &out, &errb) })
+					if code != exitOK {
+						t.Errorf("printed `%s` exits %d:\n%s", line, code, errb.String())
 						continue
 					}
 					ran[pc.name]++
-					found(out.String() + errb.String())
+					found([]string{out.String() + errb.String()}, cmds)
 				}
 			})
 		}
@@ -255,7 +295,9 @@ func TestWhoMixedClassNamesThroughRun(t *testing.T) {
 	t.Run("mixedexternal", func(t *testing.T) {
 		t.Chdir(fixtureDir(t, "mixedexternal/app"))
 		var out, errb bytes.Buffer
-		if got := run([]string{"who", "./cmd/app", "corp.example/e/tools"}, &out, &errb); got != exitError {
+		var got int
+		cmds := recording(func() { got = run([]string{"who", "./cmd/app", "corp.example/e/tools"}, &out, &errb) })
+		if got != exitError {
 			t.Fatalf("exit %d, want %d:\n%s", got, exitError, out.String())
 		}
 		if out.Len() != 0 {
@@ -274,14 +316,13 @@ func TestWhoMixedClassNamesThroughRun(t *testing.T) {
 				t.Errorf("missing %q:\n%s", want, errb.String())
 			}
 		}
-		cmds := printedCommands(errb.String())
-		if len(cmds) != 1 || !slices.Contains(strings.Fields(cmds[0]), "--package") ||
-			slices.Contains(strings.Fields(cmds[0]), "--module") {
+		if len(cmds) != 1 || !slices.Contains(cmds[0], "--package") ||
+			slices.Contains(cmds[0], "--module") {
 			t.Fatalf("printed %q, want exactly one command, for the package reading", cmds)
 		}
 		out.Reset()
 		errb.Reset()
-		if got := run(strings.Fields(cmds[0]), &out, &errb); got != exitOK {
+		if got := run(cmds[0], &out, &errb); got != exitOK {
 			t.Errorf("the printed `depmag %s` exits %d:\n%s", cmds[0], got, errb.String())
 		}
 		if errb.Len() != 0 {
@@ -294,7 +335,9 @@ func TestWhoMixedClassNamesThroughRun(t *testing.T) {
 	t.Run("mixedclass", func(t *testing.T) {
 		t.Chdir(fixtureDir(t, "mixedclass"))
 		var out, errb bytes.Buffer
-		if got := run([]string{"who", "./cmd/app", "example.com/app/lib"}, &out, &errb); got != exitError {
+		var got int
+		cmds := recording(func() { got = run([]string{"who", "./cmd/app", "example.com/app/lib"}, &out, &errb) })
+		if got != exitError {
 			t.Fatalf("exit %d, want %d:\n%s", got, exitError, out.String())
 		}
 		flat := strings.Join(strings.Fields(errb.String()), " ")
@@ -309,13 +352,12 @@ func TestWhoMixedClassNamesThroughRun(t *testing.T) {
 				t.Errorf("missing %q:\n%s", want, errb.String())
 			}
 		}
-		cmds := printedCommands(errb.String())
-		if len(cmds) != 1 || !slices.Contains(strings.Fields(cmds[0]), "--module") {
+		if len(cmds) != 1 || !slices.Contains(cmds[0], "--module") {
 			t.Fatalf("printed %q, want exactly one command, for the module reading", cmds)
 		}
 		out.Reset()
 		errb.Reset()
-		if got := run(strings.Fields(cmds[0]), &out, &errb); got != exitOK {
+		if got := run(cmds[0], &out, &errb); got != exitOK {
 			t.Errorf("the printed `depmag %s` exits %d:\n%s", cmds[0], got, errb.String())
 		}
 	})
@@ -488,5 +530,55 @@ func TestPrintedCommandsCoverEveryFixture(t *testing.T) {
 		if !covered[e.Name()] && printedExcluded[e.Name()] == "" {
 			t.Errorf("testdata/%s is neither driven for printed commands nor excluded with a reason", e.Name())
 		}
+	}
+}
+
+// TestAPrintedCommandRunsWhereItWasTyped is DEFECTS.md D30: a printed command
+// carried Result.Target, rendered against the analysis root, and from a
+// directory other than the root it exited 2. Its target is now rendered
+// against the working directory: a typed absolute pattern becomes relative to
+// it, including with a leading `..` for a target outside its subtree, and a
+// typed relative one is unchanged. Each command must carry that rendering,
+// print no absolute path (ADR-0001), and run from where it was typed.
+func TestAPrintedCommandRunsWhereItWasTyped(t *testing.T) {
+	for _, tc := range []struct {
+		dir  string
+		args func(dir string) []string
+		want string
+	}{
+		{filepath.Join("assertedexternal", "app"), func(dir string) []string {
+			return []string{"who", filepath.Join(dir, "cmd", "app"), "example.com/ae/tools"}
+		}, "./cmd/app"},
+		{filepath.Join("assertedexternal", "tools"), func(dir string) []string {
+			return []string{"who", filepath.Join(dir, "..", "app", "cmd", "app"), "example.com/ae/tools"}
+		}, "../app/cmd/app"},
+		{filepath.Join("assertedexternal", "app"), func(string) []string {
+			return []string{"who", "./cmd/app", "example.com/ae/tools"}
+		}, "./cmd/app"},
+		{filepath.Join("sharedmodule", "cmd"), func(dir string) []string {
+			return []string{"impact", filepath.Join(dir, "app"), "corp.example/y"}
+		}, "./app"},
+	} {
+		t.Run(tc.dir+" "+tc.want, func(t *testing.T) {
+			dir := fixtureDir(t, tc.dir)
+			t.Chdir(dir)
+			var out, errb bytes.Buffer
+			cmds := recording(func() { run(tc.args(dir), &out, &errb) })
+			if len(cmds) == 0 {
+				t.Fatalf("fixture drifted: no command printed:\n%s%s", out.String(), errb.String())
+			}
+			if root := fixtureDir(t, "."); strings.Contains(out.String()+errb.String(), root) {
+				t.Errorf("an absolute path reached output:\n%s%s", out.String(), errb.String())
+			}
+			for _, c := range cmds {
+				if !slices.Contains(c, tc.want) {
+					t.Errorf("printed `%s` does not carry the target %s", report.CommandLine(c), tc.want)
+				}
+				var o, e bytes.Buffer
+				if got := run(c, &o, &e); got != exitOK {
+					t.Errorf("printed `%s` exits %d from where it was typed:\n%s", report.CommandLine(c), got, e.String())
+				}
+			}
+		})
 	}
 }

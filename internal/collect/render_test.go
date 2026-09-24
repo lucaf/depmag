@@ -130,3 +130,38 @@ func TestAWorkspaceUsingNoModuleIsRefused(t *testing.T) {
 		t.Errorf("error = %v, want the refusal of a go.work that uses no module", err)
 	}
 }
+
+// TestACommandTargetIsRenderedAgainstTheWorkingDirectory is the printed
+// command's rendering (DEFECTS.md D30): an absolute pattern relative to the
+// directory it was typed in, a relative one unchanged. The `..` form for a
+// target outside that directory's subtree is put through §2.1's stage 1,
+// because a rendered spelling collapsing into a rejected one is how D1 needed
+// its spelling ruling at all. A directory filepath.Rel cannot relate an
+// absolute pattern to - a relative one here, another volume on Windows -
+// yields no command rather than an absolute one.
+func TestACommandTargetIsRenderedAgainstTheWorkingDirectory(t *testing.T) {
+	sep := string(filepath.Separator)
+	dir := filepath.Join(sep+"w", "mod", "app")
+	for _, tc := range []struct{ typed, want string }{
+		{filepath.Join(dir, "cmd", "app"), "./cmd/app"},
+		{dir + sep + "...", "./..."},
+		{dir, "."},
+		{filepath.Join(sep+"w", "mod", "sib") + sep + "...", "../sib/..."},
+		{filepath.Join(sep+"w", "mod") + sep + "...", "../..."},
+		{"../sib/...", "../sib/..."},
+		{"./cmd/app/", "./cmd/app/"},
+		{"example.com/x/...", "example.com/x/..."},
+	} {
+		got, ok := renderAgainst(dir, []string{tc.typed})
+		if !ok || !slices.Equal(got, []string{tc.want}) {
+			t.Errorf("%s: rendered %q (ok %v), want %q", tc.typed, got, ok, tc.want)
+			continue
+		}
+		if err := rejectPatterns(got); err != nil {
+			t.Errorf("%s: the rendering %q is not a valid target: %v", tc.typed, got, err)
+		}
+	}
+	if got, ok := renderAgainst("relative", []string{filepath.Join(dir, "cmd")}); ok {
+		t.Errorf("an absolute pattern against a directory Rel cannot relate it to rendered %q", got)
+	}
+}

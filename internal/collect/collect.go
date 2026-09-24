@@ -99,14 +99,14 @@ type Result struct {
 	// not be copied.
 	matchedBy map[model.PackageID][]string
 
-	// invoked is the target as the user typed it, which the commands the tool
-	// prints carry (Invoked). Target renders an absolute pattern against the
-	// analysis root and identifies the analysis (§8.4, DEFECTS.md D1).
-	// They are two facts, not one stored twice (§16 principle 24): what the
-	// user invoked, and what identifies the analysis. They differ exactly when
-	// a typed pattern is absolute, wherever the caller stood. Unexported for
-	// matchedBy's reason: needed inside the process, not part of the document.
-	invoked []string
+	// invoked is the target as the user typed it and where, which the commands
+	// the tool prints are rendered from (CommandTarget). Target renders an
+	// absolute pattern against the analysis root and identifies the analysis
+	// (§8.4, DEFECTS.md D1). Two facts, not one stored twice (§16 principle
+	// 24): what the user invoked, and what identifies the analysis. Unexported
+	// for matchedBy's reason: needed inside the process, not part of the
+	// document.
+	invoked invocation
 }
 
 // Graph exposes the adjacency of the collected packages, and F0 once
@@ -330,7 +330,7 @@ func Collect(opt Options) (*Result, error) {
 		return nil, err
 	}
 	res := &Result{
-		Target: target, invoked: append([]string(nil), opt.Patterns...), Context: ctx, Config: cfg,
+		Target: target, invoked: newInvocation(opt.Dir, opt.Patterns), Context: ctx, Config: cfg,
 		MatchedPackages: matchedPkgs, matchedBy: provenance,
 	}
 	if err := build(res, raw, root); err != nil {
@@ -867,9 +867,60 @@ func workspaceMembers(runner *gotool.Runner, gowork string, allowDownload bool) 
 	return members, nil
 }
 
-// Invoked is the target as the user typed it, for the commands the tool
-// prints: a printed command must run from where the user stands, and an
-// absolute pattern in Target, rendered against the analysis root, does not
-// when they stand elsewhere (DEFECTS.md D30). Anything identifying the
-// analysis reads Target.
-func (r *Result) Invoked() []string { return r.invoked }
+// Invoked is the target as the user typed it. Nothing printed carries it
+// raw: a printed command carries CommandTarget.
+func (r *Result) Invoked() []string { return r.invoked.patterns }
+
+// invocation is what the user typed and the working directory it was typed
+// in, which the patterns were resolved against (Options.Dir).
+type invocation struct {
+	patterns []string
+	dir      string
+}
+
+func newInvocation(dir string, patterns []string) invocation {
+	if dir == "" {
+		// The Go command runs in the process's directory when Dir is empty.
+		dir, _ = os.Getwd()
+	}
+	return invocation{patterns: append([]string(nil), patterns...), dir: dir}
+}
+
+// CommandTarget is the target a printed command carries: each typed pattern
+// rendered against the working directory it was typed in, so the command
+// runs where the user stands (DEFECTS.md D30).
+//
+// A relative pattern is already relative to that directory and is returned
+// unchanged. An absolute one is rendered relative to it, never kept: an
+// absolute path never appears in output (ADR-0001). Its spelling is anchored
+// (§2.1) - `./` before a path below the directory, `.` for the directory
+// itself, and a leading `..` element kept as it is for a path outside it,
+// which is a literal first element and so anchored too.
+//
+// ok is false when a pattern cannot be written relative to the directory (on
+// Windows, another volume). Then no runnable command exists, and none is
+// printed rather than an absolute one.
+func (r *Result) CommandTarget() (target []string, ok bool) {
+	return renderAgainst(r.invoked.dir, r.invoked.patterns)
+}
+
+func renderAgainst(dir string, patterns []string) ([]string, bool) {
+	out := make([]string, len(patterns))
+	for i, p := range patterns {
+		out[i] = p
+		if !filepath.IsAbs(p) {
+			continue
+		}
+		rel, err := filepath.Rel(dir, p)
+		if err != nil {
+			return nil, false
+		}
+		switch s := filepath.ToSlash(rel); {
+		case s == ".", s == "..", strings.HasPrefix(s, "../"):
+			out[i] = s
+		default:
+			out[i] = "./" + s
+		}
+	}
+	return out, true
+}

@@ -146,9 +146,9 @@ directory; a pattern that is not a filesystem path passes through unchanged.
 **Known collisions, if relative patterns are re-based.** `Result.Target` is not
 only echoed: `internal/report/command.go:59` at `221c48d` (`r.Target...`) splices it into
 runnable command lines the tool prints, and
-`TestEveryPrintedCommandRunsAsPromised` (`cmd/depmag/printed_test.go:153`) runs
+`TestEveryPrintedCommandRunsAsPromised` (`cmd/depmag/printed_test.go:169`) runs
 each printed command after `t.Chdir` and requires exit 0, with
-`TestPrintedCommandsCoverEveryFixture` (`:471`) keeping that fixture list from
+`TestPrintedCommandsCoverEveryFixture` (`:513`) keeping that fixture list from
 being pruned. Measured at `221c48d`: of the `printedTargets` fixtures, 15 sit
 below a `go.work` and 12 of those print a command. `README.md:159` (`depmag
 surface ./cmd/app`) names one such command in prose no test covers.
@@ -1333,7 +1333,7 @@ about it" (`not third-party code, so the question`,
 `./cmd/app` matches no package and the exit-2 message is a different one —
 `who ./cmd/app corp.example/e/tools` prints "The module reading is `local`,
 not third-party code, …" and exits 2. It is pinned
-verbatim at `cmd/depmag/printed_test.go:269` (`The module reading is`), and
+verbatim at `cmd/depmag/printed_test.go:311` (`The module reading is`), and
 rewording it fails
 `TestWhoMixedClassNamesThroughRun` and nothing else, measured the same way.
 Both sites are in scope here: one defect, two places that say it.
@@ -1344,28 +1344,28 @@ separately, and this candidate added the heading's pins:
 
 - The **sentence** (`This subject is not third-party code`,
   `internal/report/who.go:262–263`) is asserted at four sites —
-  `This subject is not third-party code` (`cmd/depmag/main_test.go:575` and
-  `:645`, `cmd/depmag/printed_test.go:376` and
+  `This subject is not third-party code` (`cmd/depmag/main_test.go:577` and
+  `:647`, `cmd/depmag/printed_test.go:418` and
   `internal/report/who_test.go:163`) —
   and rewording it fails five test functions, since the last site is in the
   shared helper `checkNotThirdParty`, which two functions call.
 - The **heading** (`Reachable, and not third-party code`,
   `internal/report/who.go:255`) is asserted at two sites, the
   heading-membership lists added at `32ccf8e`:
-  `Reachable, and not third-party code` (`cmd/depmag/main_test.go:759–760` and
+  `Reachable, and not third-party code` (`cmd/depmag/main_test.go:761–762` and
   `internal/report/who_test.go:198–199`). Rewording it fails three test
   functions, all of them already in the five. `git grep "Reachable, and not
   third-party code" b997118 -- '*_test.go'` has no matches, so before this
   batch the heading half of this defect was unpinned; this round raised the
   repair's cost.
-- The second site adds one more, `cmd/depmag/printed_test.go:269`
+- The second site adds one more, `cmd/depmag/printed_test.go:311`
   (`The module reading is`), and one
   more function, `TestWhoMixedClassNamesThroughRun`, which is not among the
   five. **Seven sites in six test functions** for the defect as a whole.
 - The repair is not string-for-string either: `checkNotThirdParty` asserts the
   same sentence for `local`, first-party and standard-library subjects (`This
   subject is not third-party code`, `internal/report/who_test.go:160–166`), as
-  does the table at `cmd/depmag/main_test.go:572–576` (`This subject is not
+  does the table at `cmd/depmag/main_test.go:574–578` (`This subject is not
   third-party code`), so a repair that says something different for a `local`
   subject needs a per-subject expected string and a helper-signature change.
 
@@ -2764,7 +2764,7 @@ whose comment at 163–165 names the row), `TestWhoResolvesByMembershipNotByShap
 (`internal/reach/who_test.go:131`), `TestWhoAnswersThroughRun`
 (`cmd/depmag/main_test.go:191`, its "ambiguous subject" case),
 `TestSubcommandsRenderThroughRun` (`:456`), `TestImpactHintRunsAsPrinted`
-(`:800`, its `edgeremoval` and `reentry` subtests),
+(`:802`, its `edgeremoval` and `reentry` subtests),
 `TestImpactRedirectsAReachableNonRoot` (`internal/report/commands_test.go:185`)
 and `TestImpactNotARootSentenceIsAboutF0` (`:214`). The last four hold it
 indirectly: `impact`'s redirect adds `--module` exactly when `who` reports the
@@ -2772,7 +2772,7 @@ bare name as ambiguous. With one external reading resolving as that reading
 instead, three fail: `TestWhoReadingsOfDifferentClasses`
 (`internal/collect/who_test.go:226`, `mixedclass`) and
 `TestWhoMixedClassNamesThroughRun`'s subtests `mixedclass`
-(`cmd/depmag/printed_test.go:294`) and `mixedexternal` (`:255`).
+(`cmd/depmag/printed_test.go:335`) and `mixedexternal` (`:295`).
 
 Until `acf85e8` no fixture had an external package reading beside a
 non-external module reading, the case the new bound exists for, and the branch
@@ -3015,7 +3015,7 @@ taken at.
 `localdownstream`, `corp.example/x` imports the `local` module
 `example.com/ld/tools`, so a root's path passes through the subject and no
 `R_X` can contain it. `TestWhoAnswersANonExternalSubjectARootPathReaches`
-(`cmd/depmag/main_test.go:603–687`) reads that path off `who corp.example/e`
+(`cmd/depmag/main_test.go:605–689`) reads that path off `who corp.example/e`
 as a precondition, then checks each answer: that it says the subject is
 reachable from the target, names the class as "classified `local`", names its
 own kind and not the other's, and that it carries none of the shapes E6
@@ -3180,7 +3180,7 @@ these blocks D6's closure, O4's, or §13.1 steps 15–17.
   screen through those assertions: `whoNonExternalHeadings` runs only on
   `localdownstream`'s two single-reading screens, `checkNotThirdParty` is
   never called with a both-readings subject, and
-  `cmd/depmag/printed_test.go:322–345` (`mixedlocal`), which does render it,
+  `cmd/depmag/printed_test.go:364–387` (`mixedlocal`), which does render it,
   checks the
   class sentence, the `local` note, that no command is printed, and digits.
   Measured at `1188f29`: an unindented "Kept reachable by / corp.example/x"
@@ -3196,7 +3196,7 @@ these blocks D6's closure, O4's, or §13.1 steps 15–17.
   are duplicated instead, and a reworded removal condition would silently stop
   being checked there. Listed, with the reason. The five-heading set added at
   `32ccf8e` is duplicated the same way — `Reachable, and not third-party code`
-  (`cmd/depmag/main_test.go:759–760` and `internal/report/who_test.go:198–199`)
+  (`cmd/depmag/main_test.go:761–762` and `internal/report/who_test.go:198–199`)
   — but fails loudly rather than
   silently: a renamed heading fails both copies at once, which is how D19's
   heading half was measured.
@@ -3249,31 +3249,31 @@ these blocks D6's closure, O4's, or §13.1 steps 15–17.
   786 at `32ccf8e` and to 787 since:
   1. stderr is asserted empty after a `who` answer in four places only:
      `cmd/depmag/main_test.go:206–208` (`errb.Len() != 0`, the external
-     `corp.example/y` on `sharedmodule`, default context), `:567–569`
+     `corp.example/y` on `sharedmodule`, default context), `:569–571`
      (`errb.Len() != 0`, non-external subjects, in the default context and, for
-     `testing` on `dupimport`, under `--tests=include`) and `:630–632`
+     `testing` on `dupimport`, under `--tests=include`) and `:632–634`
      (`errb.Len() != 0`, `example.com/ld/tools`, default context), and in
-     `cmd/depmag/printed_test.go:287–289` (`errb.Len() != 0`), after the command
+     `cmd/depmag/printed_test.go:328–330` (`errb.Len() != 0`), after the command
      `mixedexternal`'s answer prints. Elsewhere `errb` is read only to print it
      on failure: `TestWhoAnswersANonExternalSubjectUnderTestsOnlyAndAssertions`
-     (`main_test.go:693–732`), under `--tests=only` and with a configuration,
-     and `printed_test.go:322–345` (`mixedlocal`) and `:362–392` (`versioned`,
+     (`main_test.go:695–734`), under `--tests=only` and with a configuration,
+     and `printed_test.go:364–387` (`mixedlocal`) and `:404–434` (`versioned`,
      `localboundary`), both in the default context. So stderr is unchecked for
      those names in the default context too, and for every subject under
      `--tests=only` or with a configuration. Broken by writing "depmag: 0
      owners" to stderr whenever `--tests=only` or a configuration is in effect,
      for every subject.
-  2. the check looks for digits only (`strings.ContainsAny`, `main_test.go:787`
+  2. the check looks for digits only (`strings.ContainsAny`, `main_test.go:789`
      and `internal/report/who_test.go:226`), so a number in words passes. Broken
      by appending "It has zero owners." to the answer. Since `6e4dcf1` the
      item-7 test catches that particular string, through the shapes E6 forbids;
      the digit check itself is unchanged.
-  3. the check starts at `"\nSubject\n"` (`main_test.go:777` and
+  3. the check starts at `"\nSubject\n"` (`main_test.go:779` and
      `who_test.go:216`), so the title and the lines above it are unchecked.
      Broken by printing "(0 owners)" in the title, which the item-7 test now
      catches and the other answers' tests still do not.
   4. any line whose first field is `digest:` is skipped whole (`f[0] ==
-     "digest:"`, `main_test.go:784` and `who_test.go:223`). Broken by appending
+     "digest:"`, `main_test.go:786` and `who_test.go:223`). Broken by appending
      "(0 owners)" to the digest line.
 - *Stale comments.* `internal/report/who.go:22–23` ("the removal condition, on
   EVERY result"); `internal/report/who_test.go:26–28` ("on every `who` screen",
