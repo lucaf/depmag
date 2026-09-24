@@ -121,7 +121,7 @@ resolves an all-non-external name directly, and without the other four,
 otherwise. D6 records the drafts, the reasons and the
 measured output. The three §11 rows D6 drafts beside E10 are part of the
 change too: §11 states that fixture semantics are part of the specification
-(`spec/depmag_spec.md:2599`), and the specification and the fixtures move as
+(`spec/depmag_spec.md:2601`), and the specification and the fixtures move as
 "one coherent semantic change" (`GOVERNANCE.md:83`). D6 gives the test each row
 met and the measurements behind it. A test adopted earlier in the batch — a
 case needs a row when everything that catches its wrong rule is about that
@@ -188,7 +188,7 @@ exactly three values (`spec/depmag_spec.md:1731`); a name read both as a
 package and as a module always has two kinds, and two classes when its
 readings differ in class; and for a module the class would duplicate
 `Module.Ownership` (`:1742`), against §8.1's "One source of truth per fact"
-(`:2001`) and principle 24 (`:3131`). The no-number constraint does not lapse
+(`:2001`) and principle 24 (`:3133`). The no-number constraint does not lapse
 with the form: E6 says the answer reports no owners, no package count and no
 removal condition, and no zero or empty list in their place, and §8.3
 requires JSON to expose the same semantic objects the text reporter consumes
@@ -426,7 +426,8 @@ only in diagnostics" (`spec/depmag_spec.md:2426`). Two questions:
 
 - **How far the rule reaches.** It sits among the configuration locators, and
   it says "on any path". Read as covering all output, it does not hold today:
-  `DEFECTS.md` D1 and D26 each put an absolute path into output.
+  `DEFECTS.md` D26 puts an absolute path into output, as D1 did before its
+  absolute half.
 - **What §9.4's clause does.** Read as permitting that path in a diagnostic, it
   conflicts with the rule read as covering all output. Read as a limit — the
   path nowhere but diagnostics — it does not, and printing it nowhere satisfies
@@ -435,6 +436,15 @@ only in diagnostics" (`spec/depmag_spec.md:2426`). Two questions:
 Neither is settled. The §9.4 reword proposed with D25 keeps the clause
 verbatim, and the ADR-0001 amendment proposed with it records the conflict, so
 that neither edit settles either question.
+
+**Partly answered** by the owner's ruling on `DEFECTS.md` D30: a suggested
+command carries no absolute path, because a command is output on any reading
+and the rule admits no exception for exit 0. §9.4 states it, in its paragraph
+on a suggested command's target. That settles one case only. It does not
+settle whether the rule reaches a diagnostic, nor whether it reaches canonical
+output beyond the fields §9.4 already governs: `DEFECTS.md` D26 and D27 wait
+on those, and this answer does not touch them. (D29 records that it does not
+depend on O8.)
 
 ---
 

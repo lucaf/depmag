@@ -895,8 +895,8 @@ none.
 statistic and reported as a finding.** The specification already settles
 it. §14.1 excludes targets with `ownership_complete == false` *"from the
 statistic rather than contributing ambiguous retentions"*
-(`spec/depmag_spec.md:2627–2629`), and §14.4 says a target whose
-attribution is incomplete is *"never partially counted"* (`:2729–2730`).
+(`spec/depmag_spec.md:2629–2631`), and §14.4 says a target whose
+attribution is incomplete is *"never partially counted"* (`:2731–2732`).
 This holds for every row, not row 3 alone; see the uniform rule under
 [Before collection](#before-collection). *Recorded 2026-09-10, attributed
 to the owner:* the
@@ -1394,14 +1394,14 @@ configuration after measuring. This follows from what is already written
 and is nothing new:
 
 1. §14.2 clause 2 settles ownership configuration *"per repository before
-   measuring"* (`spec/depmag_spec.md:2646`);
+   measuring"* (`spec/depmag_spec.md:2648`);
 2. this file's digest rule requires every row-1 and row-2 observation's
    recorded configuration digest to equal the registered one (`:727–728`,
    `:811–812`);
 3. §14.1 excludes targets with `ownership_complete == false` *"from the
    statistic rather than contributing ambiguous retentions"*
-   (`spec/depmag_spec.md:2627–2629`), and §14.4 says a target whose
-   attribution is incomplete is *"never partially counted"* (`:2729–2730`).
+   (`spec/depmag_spec.md:2629–2631`), and §14.4 says a target whose
+   attribution is incomplete is *"never partially counted"* (`:2731–2732`).
 
 A configuration added after measuring contradicts all three, whichever row
 it is added to. Rows 3, 4 and 5 have no registered configuration, so for

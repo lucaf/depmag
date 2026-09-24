@@ -170,19 +170,19 @@ entry stays open. Re-measured at `de3c880` with a binary built from it:
 
 **The absolute half, implemented** on `candidate/d1-workspace`.
 `renderTarget` (`internal/collect/target.go`) renders an absolute pattern
-against the analysis root in the anchored `./`-prefixed form. That spelling is
-the owner's ruling in the session that set this step: conversational, below
-the specification, which still lists it as §9.4's second open question. The
-amendment is proposed in that candidate's completion report and is not in the
-repository. The root itself renders as `.`, because `./` cleans to `.` — the
+against the analysis root in the anchored `./`-prefixed form. That spelling was
+the owner's ruling in the session that set this step, and §9.4 states it
+since the apply that followed; before that apply §9.4 listed the spelling as
+its second open question, and this entry recorded the ruling as
+conversational. The root itself renders as `.`, because `./` cleans to `.` — the
 §11 row, "`./` yields `Match=["."]` with the prefix dropped"
-(`spec/depmag_spec.md:2709`). Relative and import-path patterns pass through
+(`spec/depmag_spec.md:2711`). Relative and import-path patterns pass through
 unchanged. Measured at `74d42d9` with a binary built from it: from the
 repository root, `depmag surface <abs>/internal/model` prints
 `./internal/model` under `Target`, exit 0; on
 `internal/collect/testdata/twotargets`, `depmag surface "$PWD/..."` prints
 `./...`, exit 0. Pinned by `TestAnAbsoluteTargetIsRenderedAgainstTheAnalysisRoot`
-and `TestAnAbsoluteTargetReachesNoScreen`. This entry stays open on the three
+and `TestAnAbsoluteTargetReachesNoScreen`. This entry stays open on the two
 questions §9.4 names.
 
 **A relative pattern kept as typed leaves `target` non-portable.** It is
@@ -1301,7 +1301,7 @@ screen's stronger claim holds anyway. For a `local` one it is not established:
 `replace` into a directory inside the analysis root as "may be own code, may be
 a vendored fork" (`:622`), and §4.2 says of that case "This is a fork of
 external code living inside the analysis root" (`:613`); and §11 carries a row
-for a local replace to a vendored fork (`:2636`). The specification licenses
+for a local replace to a vendored fork (`:2638`). The specification licenses
 "outside the third-party surface" — `local` does not contribute to it
 (`:211`) — and not the stronger claim.
 
@@ -1382,7 +1382,7 @@ candidate.** Three reasons, recorded so the posture is not reopened:
 - the replacement wording is a semantic choice, not a correction. §2.3 says a
   `local` module's ownership is "not established"
   (`spec/depmag_spec.md:208`) and §11 carries a row for a vendored fork
-  (`:2636`), so what the screen should say about such a subject needs its own
+  (`:2638`), so what the screen should say about such a subject needs its own
   drafting and review — the same shape as D18;
 - this batch exists because the specification does not yet carry the
   behaviour. Changing shipped, user-visible text ahead of the specification
@@ -2525,7 +2525,7 @@ that reading's `--package` or `--module` form is offered. When both are
   differ in class has two classes, and "its kind" has the same problem. For a
   module the field would duplicate `Module.Ownership`
   (`spec/depmag_spec.md:1742`), against §8.1's "One source of truth per fact"
-  (`:2001`) and principle 24 (`:3131`). The machine-readable form is left
+  (`:2001`) and principle 24 (`:3133`). The machine-readable form is left
   undecided, to step 16 (O4); the no-number constraint is not (see
   *Cross-references*).
 - *"names its class as §4.3 classified it"* was undefined for the standard
@@ -2595,7 +2595,7 @@ that reading's `--package` or `--module` form is offered. When both are
     (`spec/depmag_spec.md:622`), and §4.2 says of the same case "This is a
     fork of external code living inside the analysis root" (`:613`); §2.3 calls
     the class "ownership not established" (`:208`), and §11 carries a row for
-    a local replace to a vendored fork (`:2636`). An earlier draft of this
+    a local replace to a vendored fork (`:2638`). An earlier draft of this
     bullet dismissed §4.3 as bearing nothing on the point; that check was run
     on lines inside §4.3.1 (`:700–730`), not on §4.3, which spans `:615–679`,
     and it was wrong. The shipped screen overclaims here, which is D19.
@@ -2721,7 +2721,7 @@ since 1255–1256 is the subsection's only statement of whom it covers.
 *E10. §11 — two fixture rows (applied with E6, E7, E8 and E9)*
 
 Fixture semantics are part of the specification (§11,
-`spec/depmag_spec.md:2599`), so a row that contradicts E6 puts the matrix and
+`spec/depmag_spec.md:2601`), so a row that contradicts E6 puts the matrix and
 §6.4 out of step.
 
 Current (line 2328):
@@ -2813,20 +2813,20 @@ first-party package reading and a `local` module reading) and `dupimport`
   on a root's path satisfies the broader wording and misses the case: what
   makes this one sharp is a subject whose class leaves its ownership open
   while a root's walk runs through it. §11 already names that shape at
-  `spec/depmag_spec.md:2612`, "local module downstream of a direct root", on
+  `spec/depmag_spec.md:2614`, "local module downstream of a direct root", on
   the same fixture and for a different purpose and invariant. Rows sharing a
-  fixture is ordinary: `spec/depmag_spec.md:2651` and `:2652` are both on
+  fixture is ordinary: `spec/depmag_spec.md:2653` and `:2654` are both on
   `sharedmodule`, and their tests name those rows —
   `TestWhoPackageQueryIsExactPackageOwnership`
   (`internal/collect/who_test.go:124–130`) and
   `TestWhoAmbiguousSubjectDemandsAKind` (`:163–170`).
-  `spec/depmag_spec.md:2650` is on
+  `spec/depmag_spec.md:2652` is on
   `sharedmodule` too, but that mapping is inferred: its test,
   `TestWhoSharedOwnerFixture` (`internal/collect/who_test.go:96–97`), cites
-  §11.4 rather than the row. `spec/depmag_spec.md:2649`, next to them, is on
+  §11.4 rather than the row. `spec/depmag_spec.md:2651`, next to them, is on
   `partialmodule` (`internal/collect/who_test.go:152`).
 - The third row names the flags, as §11's neighbouring rows do
-  (`spec/depmag_spec.md:2627`, `:2628`), because the case is not buildable
+  (`spec/depmag_spec.md:2629`, `:2630`), because the case is not buildable
   without them: measured at `e9d1906` in `dupimport`,
   `who ./cmd/app testing` exits 2 — the runtime load does not reach
   `testing` — while `who --tests=include ./cmd/app testing` and
@@ -2847,27 +2847,27 @@ not a fixture-for-row mapping, and the counts differ. Counting top-level
 bullets — `awk 'NR>=343 && NR<=369 && /^- /'
 docs/decisions/ADR-0001-ownership-configuration-discovery.md | wc -l` — the
 ADR lists 20 required fixtures, and §11 carries 14 rows for them at
-`spec/depmag_spec.md:2660–2673`. The arithmetic that reconciles the two:
+`spec/depmag_spec.md:2662–2675`. The arithmetic that reconciles the two:
 
 - two bullets have no row —
   `docs/decisions/ADR-0001-ownership-configuration-discovery.md:347` (`single
   module, no config`), a single module with no configuration, and `:367`
   (`config outside the analysis root`), a configuration outside that root.
   `:365` (`outside the analysis root`) is a third, different bullet, and §11's
-  `spec/depmag_spec.md:2673` is the verbatim row for that one, not for either of
+  `spec/depmag_spec.md:2675` is the verbatim row for that one, not for either of
   these;
 - four bullets collapse into one row:
   `docs/decisions/ADR-0001-ownership-configuration-discovery.md:352–355`
   (`discovered .depmag.json`), the four discovered-`.depmag.json` error
   cases — unreadable, a directory, invalid JSON, a malformed pattern — with
   `:351` (`missing / unreadable / malformed JSON`), the `--config` error
-  bullet, kept separate. §11 carries the four as `spec/depmag_spec.md:2669`
+  bullet, kept separate. §11 carries the four as `spec/depmag_spec.md:2671`
   together, and gives the `--config` bullet its own row,
-  `spec/depmag_spec.md:2668`;
+  `spec/depmag_spec.md:2670`;
 - two more collapse into one: `discovered candidate`
   (`docs/decisions/ADR-0001-ownership-configuration-discovery.md:348` and
   `:361`), both about `--config` naming the discovered candidate, are §11's
-  `spec/depmag_spec.md:2665`, whose outcome column merges them as "accepted;
+  `spec/depmag_spec.md:2667`, whose outcome column merges them as "accepted;
   `sources` records both origins".
 
 So 20 − 2 = 18 bullets with a row, less 3 for the first collapse and 1 for the
@@ -2893,7 +2893,7 @@ instances of one test:
   function, and the cases beside it are unguarded — N1 below is one, and the
   screen shapes that pass are another. A row is what stops that from being
   one test's private business. §11 already carries a different question on the
-  same fixture at `spec/depmag_spec.md:2612`, "local module downstream of a
+  same fixture at `spec/depmag_spec.md:2614`, "local module downstream of a
   direct root", about attribution completeness rather than about what `who`
   answers for such a subject.
 - **Row 2, a name whose two readings are both non-external and differ in
@@ -3735,7 +3735,7 @@ pins. Adding `∧ ¬DepOnly` to clause 1 fails that test: it drops `app/b
 [a.test]` from `matched_packages`, 5 seeds to 4. The record `app/a [a.test]`,
 which §9 does not name, is pinned under both targets by `Match` value by
 `TestSeedSignalsAsGoListReportsThem` (`internal/collect/testseeds_test.go:264`).
-§11 now carries one row per target (`spec/depmag_spec.md:2695–2696`).
+§11 now carries one row per target (`spec/depmag_spec.md:2697–2698`).
 
 **2. "Clauses 2 and 4 stand or fall together" named a clause the definition
 does not have.** §8's definition has two clauses; ADR-0003 numbers the binary
@@ -3749,7 +3749,7 @@ lists "a pattern matching no module in this target's graph"
 implementation, which files an unmatched rule (`Findings.UnmatchedRules`,
 `internal/ownership/classify.go:274`), pinned at
 `internal/collect/classify_test.go:122` (`unmatched_rules`). §11's row now says
-so (`spec/depmag_spec.md:2643`).
+so (`spec/depmag_spec.md:2645`).
 
 **Not carried, and not this candidate's output.** §8's "excluding the binary
 removes nothing from `F0`" (`spec/depmag_spec.md:1824`) is inherited from
@@ -4001,7 +4001,7 @@ renders replacement paths against it
 reword, measured with
 `grep -n -iE 'in-repository|out-of-repository|inside repository|outside repository|repository-relative|inside the repository|outside the repository'`:
 §4.2 at `spec/depmag_spec.md:613`; §4.3 at `:622`, `:623` and `:643`; §4.5 at
-`:794`; §9.4 at `:2426`; and §11 at `:2635` and `:2637`.
+`:794`; §9.4 at `:2426`; and §11 at `:2637` and `:2639`.
 
 Two corrections to this entry's earlier survey, which said "five further places"
 and named line 1747. That line is **not** a site: in §8 it reads "the

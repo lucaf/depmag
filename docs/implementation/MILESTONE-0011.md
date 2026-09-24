@@ -18,7 +18,7 @@ the two differ.
   (`:921-929`), §4.8's fields (`:1182-1186`), §8's views (`:1900-1915`) and
   their reasoning (`:1919-1922`, `:1935-1939`), *Empty is stated, not
   implied* (`:1941-1968`), §2.2.2, §3.3-§3.5, §6.4, §7.1 (`:1670`), §7.7,
-  §9.4, §10.2, §10.3, §14.4 (`spec/depmag_spec.md:2984-3008`), §16
+  §9.4, §10.2, §10.3, §14.4 (`spec/depmag_spec.md:2986-3010`), §16
   principle 24.
 - Line numbers at `cc065f4`. Principles are cited by number.
 
@@ -1100,7 +1100,7 @@ first, because `check-governance` refuses to run outside a repository.
      reads `Main` to pick the `workspace-member` basis. "Decides no class
      (principle 9)" would be exact.
    - §10.3's "`matched_packages` is the stated exception"
-     (`spec/depmag_spec.md:2585`) becomes
+     (`spec/depmag_spec.md:2587`) becomes
      incomplete once `packages` is at variant identity; it could be amended
      in the same apply.
    - Load errors: `DEFECTS.md` D22 records that no record carrying `Error` or
