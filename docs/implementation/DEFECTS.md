@@ -196,19 +196,18 @@ directory and spelling, and a `target` of `../sib/...` cannot be re-run or
 compared without knowing where it was typed. That holds until the first
 question is ruled. This candidate's tests assert no relative pattern's
 recorded value, but tests already on `main` expect one as typed. Measured at
-`b26d7be`, in a scratch export whose `Collect` joins every `.`, `..`, `./`- or
-`../`-prefixed pattern to the working directory before `renderTarget`: `go test
-./cmd/depmag/ ./internal/report/ ./internal/collect/` fails
-`TestEveryPrintedCommandRunsAsPromised`, `TestImpactNotARootSentenceIsAboutF0`,
-`TestImpactRedirectsAReachableNonRoot`,
+`b26d7be`, in a scratch export at a path with no symbolic link in it, whose
+`Collect` joins every `.`, `..`, `./`- or `../`-prefixed pattern to
+`Options.Dir` before `renderTarget`: `go test ./cmd/depmag/ ./internal/report/
+./internal/collect/` fails `TestEveryPrintedCommandRunsAsPromised`,
 `TestWhoAnswersANonExternalSubjectARootPathReaches`,
 `TestWhoAnswersANonExternalSubjectEndToEnd`,
 `TestWhoAnswersANonExternalSubjectWithoutANumber`,
-`TestWhoAnswersAnAmbiguousNonExternalNameDirectly`,
-`TestWhoMixedClassNamesThroughRun`, `TestWhoNamesImpactForADirectRootSubject`,
-`TestWhoNonExternalAnswerHasNoNumberUnderTestsOnlyOrAssertions` and
-`TestWhoScreensTakeTheSpecsShapes`. Ruling the first question for re-basing
-changes their expectations.
+`TestWhoAnswersAnAmbiguousNonExternalNameDirectly` and
+`TestWhoMixedClassNamesThroughRun`, each typing its pattern from a workspace
+member directory. (Under a symbolically linked export path five more fail,
+because `Options.Dir` and the analysis root then differ in spelling; that is
+the scratch patch's artifact, not re-basing.)
 
 **An absolute pattern outside the analysis root** keeps the prefix before its
 `..`, and the one rule applies whatever lies there. Measured at `74d42d9`:
@@ -2899,7 +2898,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:2525`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:2524`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
