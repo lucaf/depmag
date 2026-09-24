@@ -1509,7 +1509,7 @@ diagnostics" (`spec/depmag_spec.md:2426`) permits a path in a diagnostic or
 only limits one is open (`PENDING-DECISIONS.md` O8). This path is neither a
 `go list -json` field nor canonical output. Read as covering all output,
 `ADR-0001:215`, "An absolute path never appears in output, on any path,
-success or failure", does not hold on this path; how far that rule reaches is
+success or failure", which is Accepted authority, does not hold on this path; how far that rule reaches is
 O8's other question. The path is against GOVERNANCE.md:165's completion
 criterion that no machine-local path enters output. Recorded this way because
 the distinction decides the repair: a fix aimed at §9.4's collection boundary
@@ -3687,7 +3687,8 @@ when the path is outside takes that test negated: `rel == ".."`
 `internal/ownership`, each with a directory named `..cache` inside the root;
 each `..cache` case failed against `cf275dc`'s code and passes at `cfe0bf4`.
 Read, not measured: `rel == ".."` is reachable only at the replaced
-directory, since at the other three sites the path is a file.
+directory. At the other three, a path naming the analysis root's parent is
+refused as a directory before the predicate runs.
 
 The boundary was decided with `!strings.HasPrefix(rel, "..")` over
 `filepath.Rel(root, m.Replace.Dir)` (`internal/collect/collect.go:736` at
