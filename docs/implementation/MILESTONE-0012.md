@@ -140,12 +140,17 @@ Four, on the report at `5dc13b4`.
    outside-root question an absolute rendering would answer; an outside-root
    pattern that climbs less far still passes. The ruling expected the symlink
    test to pin a shared failure; measured, the symlinked-member case fails
-   under neither reading (`./app/...` lexically, `./../elsewhere/app/...` by
-   real path), so `TestTargetUnderSymlinksIsNeverMachineLocal` pins the
+   under neither reading (`./app/...` lexically; `./../elsewhere/app/...`,
+   the real-path answer, as the `6410079` binary printed it), so `TestTargetUnderSymlinksIsNeverMachineLocal` pins the
    property both share, no machine-local path in any recorded target, and
    `TestNoTargetIsRecordedFromTheFilesystemRoot` pins the backstop on fixed
    paths. D33 now carries the asymmetry and the half-resolved reading as a
-   third option worse than both.
+   third option worse than both. `filepath.IsAbs` is in fact inert on a
+   rendered filesystem target, since `filepath.Rel` never returns an absolute
+   path; it is kept as the ruling's check, and the climb condition does the
+   work. The proposed §9.4 text still calls the outside-root question
+   unsettled and says nothing of this refusal; whether the specification
+   should state it, as §3.4 states its runtime assertion, is the owner's.
 2. **D2** records that ruling 2 closed it as a side effect, and what it says
    must be revisited; ADR-0003 is the owner's own round.
 3. **D34** filed: the sanitizer's `/private./cmd/app`, measured here and
@@ -260,7 +265,9 @@ for one root, so step 3 extends it rather than drawing a second one.
   against `""`.
 - `internal/collect/rebase_test.go`: `target` from `Match`, re-based, over
   equivalent spellings, member directories, a symlinked working directory, an
-  outside-root pattern and an import path; the declared `go` and `toolchain`
+  outside-root pattern and an import path; no machine-local target under
+  symlinks (`TestTargetUnderSymlinksIsNeverMachineLocal`) and the backstop on
+  fixed paths (`TestNoTargetIsRecordedFromTheFilesystemRoot`); the declared `go` and `toolchain`
   from the go.work across three working directories, and none recorded for a
   go.work declaring none. `TestUndeclaredDirectivesAreNullAndSaidSo`
   (`internal/report`) pins the `null` and the screen line.

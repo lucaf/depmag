@@ -164,7 +164,9 @@ func TestTargetUnderSymlinksIsNeverMachineLocal(t *testing.T) {
 	// The cross-spelled root: go.work names its member by real path, and the
 	// analysis runs from the temporary directory as t.TempDir spells it. Only
 	// where the two spellings differ from their first element does a lexical
-	// rendering reach the filesystem root.
+	// rendering reach the filesystem root; where they share a prefix it is a
+	// relative climb naming the real directory (D33), which is not this test's
+	// property and is not run here.
 	lexical := filepath.Join(filepath.Dir(filepath.Dir(link)), filepath.Base(real))
 	if first(lexical) != first(real) {
 		cross := filepath.Join(lexical, "cross")
@@ -175,9 +177,14 @@ func TestTargetUnderSymlinksIsNeverMachineLocal(t *testing.T) {
 	} else {
 		t.Log("no top-level symlink above the temporary directory; the cross-spelled case is not run")
 	}
-	for _, r := range runs {
+	for i, r := range runs {
 		res, err := Collect(Options{Dir: r.dir, Patterns: []string{r.pattern}})
 		if err != nil {
+			// The first two succeed under either reading; only the
+			// cross-spelled case may be refused.
+			if i < 2 {
+				t.Errorf("from %s, %s: %v", r.dir, r.pattern, err)
+			}
 			continue
 		}
 		for _, tgt := range res.Target {

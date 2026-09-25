@@ -1796,8 +1796,16 @@ withheld in `replace` and spelled out in `target`). That is D1's defect,
 against ADR-0001's never-absolute rule. Read by real path, the same cases
 give a relative path that may be ugly (`./../elsewhere/app/...` for a
 workspace member that is a symlink out of the workspace) but names nothing
-machine-local. A violation against an inelegance: the asymmetry is what
-should decide this entry.
+machine-local. The lexical reading has that inelegance too: where the link
+and its target share a prefix, it renders a partial climb naming the real
+directory. Measured with a binary built from `520170e`, go.work at
+`…/sp/realdir/ws` using `…/sp/realdir/ws/app`, run from `…/sp/link/ws` with
+`link -> realdir`: `surface --json …/sp/realdir/ws/app/...` records
+`./../../realdir/ws/app/...`, exit 0, which the backstop below rightly passes
+(first found by the review of `520170e`). So both readings produce the
+inelegance; only the lexical one produced the violation, where the link
+crosses a top-level directory. That asymmetry is what should decide this
+entry.
 
 A third reading was tried and is worse than both: symlink-resolving the
 analysis root and the working directory but not the pattern
@@ -3053,7 +3061,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:2679`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:2687`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
