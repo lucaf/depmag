@@ -72,7 +72,15 @@ Seven, on the report at `dcb2681`.
    against the analysis root, both bases symlink-resolved. The typed pattern
    selects its `Match` value through the `cleanPattern` correspondence the
    zero-match check already verifies; a pattern without one is an invariant
-   failure. Four tests on `main` changed their expected target (DEFECTS.md
+   failure. Everything is read lexically, as the toolchain reads it: the Go
+   command is given the working directory as its PWD (`gotool.withPWD`), so
+   the root it reports is spelled as that directory is. The first
+   implementation resolved symlinks on the two bases instead; its review
+   measured a machine-local path in an outside-root `target` and
+   `./../elsewhere/app/...` for a symlinked workspace member, both pinned now
+   by `TestTargetReadsASymlinkedWorkingDirectoryAsSpelled`. The proposed text
+   below says nothing about symbolic links: saying "as spelled" would settle
+   D33's open lexical-versus-real question for `target`. Four tests on `main` changed their expected target (DEFECTS.md
    D1). The outside-root question stays open, narrowed: `../sib/...` from
    `workoutside/app` records `./sib/...`; only `./../outsider/...`, outside the
    root, carries `..`. Proposed §9.4 text below.
@@ -84,7 +92,9 @@ Seven, on the report at `dcb2681`.
    edit -json` reports `Go` and `Toolchain`; a go.work with no `go` line (the
    toolchain accepts one only when no member needs a Go newer than 1.18)
    writes `null`, and the text screen, which printed `go , analysed with`,
-   now prints `declares no go version`. Pinned by
+   now prints `declares no go version`. Read with the inherited GOFLAGS
+   cleared, so a `-modfile` the graph does not use (D32) does not supply
+   them. Pinned by
    `TestDeclaredDirectivesAreTheAnalysisRootFiles`. A side effect: DEFECTS.md
    D2, "the tool cannot run from a pure workspace root", no longer
    reproduces, since its cause was `go mod edit -json` at such a root; the

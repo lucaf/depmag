@@ -928,7 +928,13 @@ func renderAgainst(dir string, patterns []string) ([]string, bool) {
 // main module's go.mod. Read from whichever go.mod encloses the working
 // directory instead, a workspace analysis recorded a member's directive, or a
 // module the analysis never loaded, depending on where the caller stood.
+//
+// Read with the inherited GOFLAGS cleared: a -modfile there would make `go mod
+// edit` report that file's directives, which the graph did not use, since
+// collection does not pass -modfile on (DEFECTS.md D32). When D32 is fixed,
+// this reads under the same GOFLAGS the graph is built with.
 func declaredDirectives(runner *gotool.Runner, gowork string) (gotool.ModDirectives, error) {
+	runner = runner.With("GOFLAGS=")
 	if gowork != "" && gowork != "off" {
 		return runner.WorkDirectives()
 	}

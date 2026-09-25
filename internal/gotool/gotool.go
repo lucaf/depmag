@@ -144,7 +144,7 @@ func (e *Error) OfflineHint() bool {
 func (r *Runner) run(args ...string) ([]byte, error) {
 	cmd := exec.Command(r.Bin, args...)
 	cmd.Dir = r.Dir
-	cmd.Env = r.Environ
+	cmd.Env = withPWD(r.Environ, r.Dir)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr

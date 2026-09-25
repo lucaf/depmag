@@ -108,3 +108,54 @@ func TestDeclaredDirectivesAreTheAnalysisRootFiles(t *testing.T) {
 		t.Errorf("a go.work declaring no go version records %q, want none", res.Context.DeclaredGo)
 	}
 }
+
+// A working directory reached through a symbolic link is read as spelled,
+// as the toolchain reads it (§9.4 read lexically; DEFECTS.md D33 leaves the
+// real-path reading open). Two shapes the semantic review of 6410079 measured
+// wrong while the bases were symlink-resolved: a workspace member that is
+// itself a symlink to a directory outside the workspace, whose `./...` must
+// stay `./app/...`; and an absolute pattern outside the analysis root typed
+// through a symlinked path, whose target must not carry that path.
+func TestTargetReadsASymlinkedWorkingDirectoryAsSpelled(t *testing.T) {
+	real, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(real, link); err != nil {
+		t.Skip("cannot create a symlink here:", err)
+	}
+	for p, body := range map[string]string{
+		"ws/go.work":                    "go 1.24\n\nuse (\n\t./app\n\t../outsider\n)\n",
+		"elsewhere/app/go.mod":          "module example.com/app\n\ngo 1.24\n",
+		"elsewhere/app/cmd/app/main.go": "package main\n\nfunc main() {}\n",
+		"outsider/go.mod":               "module example.com/outsider\n\ngo 1.24\n",
+		"outsider/o.go":                 "package outsider\n",
+	} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(real, p)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(real, p), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(filepath.Join(real, "elsewhere", "app"), filepath.Join(real, "ws", "app")); err != nil {
+		t.Fatal(err)
+	}
+	app := filepath.Join(link, "ws", "app")
+	for _, c := range []struct {
+		pattern string
+		want    string
+	}{
+		{"./...", "./app/..."},
+		{filepath.Join(link, "outsider") + "/...", "./../outsider/..."},
+	} {
+		res, err := Collect(Options{Dir: app, Patterns: []string{c.pattern}})
+		if err != nil {
+			t.Fatalf("%s: %v", c.pattern, err)
+		}
+		if !slices.Equal(res.Target, []string{c.want}) {
+			t.Errorf("from %s, %s: target %v, want [%s]", app, c.pattern, res.Target, c.want)
+		}
+	}
+}

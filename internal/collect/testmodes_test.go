@@ -327,7 +327,7 @@ func TestReportedPackageCountsAggregateVariantsByPath(t *testing.T) {
 		t.Errorf("Counts.ModulePackages = %d, want %d", res.Counts.ModulePackages, len(gotPaths))
 	}
 
-	// Counts.Packages, emitted as packages_reachable (§8, step 16), counts
+	// Counts.Packages, which no document emits (DEFECTS.md D15), counts
 	// every loaded package once per underlying path: the six variant nodes
 	// above are five paths, so the count is one below the number of nodes.
 	allPaths := map[string]bool{}

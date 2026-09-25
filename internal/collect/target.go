@@ -120,9 +120,12 @@ func cleanPattern(p string) string {
 // prefix dropped". A pattern outside the analysis root keeps its leading `..`
 // (§9.4 leaves that case open).
 //
-// Both bases are symlink-resolved, and only the bases: where the caller stood
-// must not change the target (§2.2), while a symlink inside the pattern is the
-// replacement question MILESTONE-0012 leaves open, and is read lexically.
+// Everything is read lexically, as the toolchain reads it: the working
+// directory as spelled (the Go command is given it as PWD, gotool.withPWD),
+// the analysis root as the Go command reports it from there, and the pattern.
+// Resolving symbolic links on any part would take the lexical-versus-real
+// question DEFECTS.md D33 leaves open, and resolving only the bases put a
+// machine-local path into `target` (MILESTONE-0012).
 //
 // A pattern filepath.Rel cannot render (on Windows, another volume) is an
 // error rather than passed through: an absolute pattern never reaches
@@ -134,7 +137,6 @@ func renderTarget(root, dir string, patterns []string, provenance map[model.Pack
 			present[m] = true
 		}
 	}
-	realRoot, realDir := resolved(root), resolved(dir)
 	out := make([]string, len(patterns))
 	for i, p := range patterns {
 		m := cleanPattern(p)
@@ -148,13 +150,9 @@ func renderTarget(root, dir string, patterns []string, provenance map[model.Pack
 		}
 		abs := m
 		if !isAbsPattern(m) {
-			abs = filepath.Join(realDir, filepath.FromSlash(m))
-		} else if abs == root || strings.HasPrefix(abs, root+string(filepath.Separator)) {
-			// An absolute pattern spelled as the root is spelled: the same
-			// base, resolved as the root is.
-			abs = realRoot + abs[len(root):]
+			abs = filepath.Join(dir, filepath.FromSlash(m))
 		}
-		rel, err := filepath.Rel(realRoot, abs)
+		rel, err := filepath.Rel(root, abs)
 		if err != nil {
 			// The pattern is not quoted: it can be a machine-local absolute path.
 			return nil, fmt.Errorf("target pattern %d cannot be rendered against the analysis root", i+1)
@@ -169,14 +167,6 @@ func renderTarget(root, dir string, patterns []string, provenance map[model.Pack
 func isFilesystemPattern(c string) bool {
 	return isAbsPattern(c) || c == "." || c == ".." ||
 		strings.HasPrefix(c, "./") || strings.HasPrefix(c, "../")
-}
-
-// resolved is dir with symbolic links followed, or dir itself if that fails.
-func resolved(dir string) string {
-	if r, err := filepath.EvalSymlinks(dir); err == nil {
-		return r
-	}
-	return dir
 }
 
 // isAbsPattern reports whether a pattern names a location absolutely, on

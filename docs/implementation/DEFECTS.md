@@ -1016,7 +1016,7 @@ remains.
 **Filed, not fixed.** The repair has a real choice in it — relabel the line and
 the JSON key, or narrow the count to `Reachable(T, G)` and accept a second
 differently-scoped figure that `model.go`'s comment above argues against — and
-`packages_reachable` is a §8 emission name, which is the owner's to change.
+`packages_reachable` was taken for a §8 emission name, which it is not (above).
 
 **Stale since `997938a`, for a different reason.** §13.1 step 14 aggregates
 `Result.Counts` by underlying package path (§10.3), so `Counts.Packages` is
@@ -1741,7 +1741,14 @@ Measured with a binary built from `dcb2681`, on a scratch module
 `example.com/m/lib`; `GOFLAGS=-modfile=alt/alt.mod depmag surface ./cmd/app`
 prints `modfile: alt/alt.mod (8367ab5826f26db3)` and
 `example.com/dep  [replace -> ./depA]`, go.mod's replacement. The `--json`
-document does not emit `modfile` until this and D31 are fixed.
+document does not emit `modfile` until this and D31 are fixed. The declared
+`go` and `toolchain` directives, which it does emit, are read with the
+inherited GOFLAGS cleared, so they are go.mod's, the file the graph used:
+measured on the same module with alt.mod at `go 1.23` and go.mod at `go
+1.24`, `GOFLAGS=-modfile=alt/alt.mod go mod edit -json` reports 1.23, and
+the document's `declared_go` was 1.23 at `6410079` (semantic review of that
+commit) and is 1.24 after the fix. Read under the graph's GOFLAGS once this
+is fixed.
 
 ### D33 — Whether a replaced directory is displayed depends on how the working directory is spelled
 
@@ -2984,7 +2991,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:2610`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:2617`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
