@@ -1807,15 +1807,17 @@ lesser climb (first found by the review of `520170e`).
 So both readings produce the inelegance, and both can reach the filesystem
 root; what differs is the trigger. Read lexically, a spelling triggers it: a
 root spelled through a link that crosses a top-level directory, with the
-pattern spelled by real path, while a consistent spelling renders cleanly.
+pattern spelled by real path, while a spelling that agrees across the root,
+the working directory, the pattern and go.work's `use` line renders cleanly.
 Read by real path, a location triggers it: a workspace member whose real
 directory lies under a different top-level directory from the root's, with
-no symlink in any spelling, renders from the filesystem root whatever is
+no alternate spelling in play, renders from the filesystem root whatever is
 typed. Computed, not run, by the review of `d8d4e77`, calling `renderTarget`
 on the inputs each reading would give it: go.work at `/private/tmp/x/ws`,
 `use ./app`, `app -> /Users/u/src/app`, `./app/...` from `ws` gives
 `./app/...` read lexically and is refused read by real path. Before the
-backstop the trigger meant an absolute path in `target`; with it, a refusal.
+backstop the trigger meant an absolute path spelled relatively in `target`;
+with it, a refusal.
 Which trigger the tool should carry is the owner's to decide.
 
 A third reading was tried and is worse than both: symlink-resolving the
@@ -3072,7 +3074,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:2698`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:2700`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
