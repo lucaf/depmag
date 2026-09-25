@@ -1011,3 +1011,21 @@ func TestFindingsAndExclusionFiguresReachTheDocument(t *testing.T) {
 		}
 	}
 }
+
+// The four stopped effective_context fields stay out of the document even when
+// the context records them: a -modfile or -overlay collection did not apply,
+// and go.mod directives read from wherever the caller stood (MILESTONE-0012,
+// *Stopped*). No fixture sets them, so the Result is given them directly.
+func TestStoppedContextFieldsAreNotEmitted(t *testing.T) {
+	r := *collectTarget(t, "twotargets", []string{"./cmd/alpha"})
+	r.Context.ModFile = &buildctx.FileRef{RelPath: "alt.mod", Digest: "feedfacefeedface"}
+	r.Context.Overlay = &buildctx.FileRef{RelPath: "ov.json", Digest: "cafebabecafebabe"}
+	r.Context.DeclaredGo, r.Context.DeclaredToolchain = "1.99", "go1.99.9"
+	blob := encode(t, "stopped fields", &r).blob
+	for _, s := range []string{"modfile", "overlay", "declared_go", "declared_toolchain",
+		"alt.mod", "ov.json", "feedface", "cafebabe", "1.99"} {
+		if bytes.Contains(blob, []byte(s)) {
+			t.Errorf("the document carries %q", s)
+		}
+	}
+}

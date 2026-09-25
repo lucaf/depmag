@@ -17,9 +17,10 @@ import (
 // It says what shape a document has and nothing about the result inside it.
 // Two documents can carry the same schema_version and still be incomparable
 // results under §2.2.2 — a different GOOS, a different overlay digest — and
-// the version must not be read as saying otherwise. Comparability is read
-// from `effective_context` and the rest of a result's identity (§8.4), never
-// from this number.
+// the version must not be read as saying otherwise. Comparability is ruled by
+// §2.2.2 and the sections §8.4 names, never by this number. The overlay and
+// modfile digests are not emitted in this build (contextDoc), so a document
+// does not show that second difference at all.
 const SchemaVersion = 1
 
 // The document is built from the types below rather than by encoding
@@ -59,7 +60,8 @@ type envelope struct {
 //
 // ModFile and Overlay are not emitted either: collection runs `go list` with
 // GOFLAGS replaced by -mod and -tags alone, so a -modfile or -overlay the
-// context records was not applied to the graph (DEFECTS.md D31, D26). Emitted,
+// context records was not applied to the graph (DEFECTS.md D31 for -overlay;
+// -modfile has no entry, MILESTONE-0012). Emitted,
 // they would name as identity an input the analysis did not use.
 //
 // DeclaredGo and DeclaredToolchain are not emitted. They are read from the

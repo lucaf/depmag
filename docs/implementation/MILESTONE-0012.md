@@ -58,24 +58,32 @@ declares is decided nowhere; §2.2's list names one toolchain version.
 
 `modfile` and `overlay`: collection runs `go list` with GOFLAGS replaced by
 `-mod` and `-tags` (`ctx.GoFlags()`), so a recorded `-modfile` or `-overlay`
-is not applied (DEFECTS.md D31, D26). Measured with a binary built from
-`d803976` on a scratch module whose overlay replaces `cmd/app/main.go` with a
+is not applied. DEFECTS.md D31 records it for `-overlay`; no entry records it
+for `-modfile`. Overlay measured with a binary built from `d803976` on a
+scratch module whose overlay replaces `cmd/app/main.go` with a
 file importing `example.com/m/lib`: `GOFLAGS=-overlay=ov.json go list -deps
 ./cmd/app` lists `example.com/m/lib`; `depmag surface --json ./cmd/app` under
 the same GOFLAGS records the overlay and its packages omit `lib`. Emitted, the
-fields name as identity an input the graph did not have.
+fields name as identity an input the graph did not have. The `-modfile` half
+is relayed from the review of `571a4ab`, not measured here: on a scratch
+module whose `alt/alt.mod` replaces a dependency with a directory importing
+`example.com/m/lib`, `GOFLAGS=-modfile=alt/alt.mod go list -deps ./cmd/app`
+lists `lib`, and a `d803976` binary recorded the modfile while its packages
+omitted `lib`.
 
 ## `schema_version`
 
 A constant, 1. Its comment (`SchemaVersion`) carries the sentence: two
 documents can carry the same `schema_version` and still be incomparable
 results under §2.2.2 — a different GOOS, a different overlay digest — and the
-version must not be read as saying otherwise.
+version must not be read as saying otherwise. The overlay digest is not
+emitted in this build (*Stopped*), so a document does not show that second
+difference; the sentence stands, since §2.2.2 still rules it.
 
 ## Why `report.JSON` is replaced, not promoted
 
 A bare `Result` carries `packages`, the whole graph, into every document.
-Measured on `d803976`'s tree, by a harness deleted after the run
+Measured on `571a4ab`'s tree, by a harness deleted after the run
 (`json.Marshal` of the envelope, `packages`, the rows and the document,
 unindented), on a scratch module: go1.27.1's `src/cmd/vendor` copied as
 `vendor/`, its `src/cmd/go.mod` require blocks under `module example.com/tv`,
@@ -84,8 +92,9 @@ and a `main` blank-importing `github.com/google/pprof/driver`,
 `golang.org/x/mod/modfile`, `golang.org/x/sync/semaphore`,
 `golang.org/x/telemetry`, `golang.org/x/term` and
 `golang.org/x/tools/go/analysis/unitchecker` (306 package records, 8 direct
-roots), target `./cmd/tv`, darwin/arm64. Envelope 2,238 bytes, `packages` 69,981, all `surface` rows
-6,480, `surface` document 78,754, envelope plus its largest row 3,824. The
+roots), target `./cmd/tv`, darwin/arm64. Envelope 2,208 bytes, `packages`
+69,981, all `surface` rows 6,480, `surface` document 78,724, envelope plus its
+largest row 3,794. The
 last is a lower bound on an `impact` document, which step 3 builds.
 
 Relayed from the part-1 candidate, not measured here: on the same module,
@@ -164,7 +173,9 @@ findings and what was done:
 
 A fresh review of the repairs at `d803976` rated them resolved and raised one
 blocking finding, `modfile` and `overlay` recorded but not applied: stopped,
-above.
+above. A code and fixture review of the same repairs raised two test gaps,
+a non-empty `tags` and the keys of exclusion entries, closed at `571a4ab`. A
+fresh review of `d803976..571a4ab` found nothing blocking.
 
 ## Open items
 
@@ -183,8 +194,9 @@ above.
    published under `schema_version` 1.
 3. **The stopped fields.** `declared_go`, `declared_toolchain`: which
    module's directive a multi-module analysis declares; the text screen still
-   prints the cwd-dependent value. `modfile`, `overlay`: D31 and D26; the
-   screen still prints them as in effect.
+   prints the cwd-dependent value. `modfile`, `overlay`: not applied to the
+   graph (D31 for `-overlay`; `-modfile` has no defect entry and needs one);
+   the screen still prints them as in effect.
 4. **`path_withheld` and symlinks.** `canonicalModule` compares the root and
    `Replace.Dir` as strings, so an absolute replacement path flips between
    withheld and displayed with the working directory's spelling (`/tmp`
