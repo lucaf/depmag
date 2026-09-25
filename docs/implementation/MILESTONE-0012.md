@@ -135,11 +135,13 @@ for one root, so step 3 extends it rather than drawing a second one.
   against a module first-party by assertion (`versioned`); both directory
   replacement shapes and the module one; variant identity; no machine-local
   path; determinism.
-- The same file: `onlyownerless/app` under `include` and `only` for the
-  envelope's projection; a configuration outside the root declaring nothing;
+- The same file: `onlyownerless/app` under `include` and `only` and
+  `ownedvariant/app` under `include` for the envelope's projection; `tags`
+  with `--tags=gated` for a non-empty tag set; a configuration outside the root declaring nothing;
   `versioned` with its target-owning module asserted first-party; an
   absolute replacement path inside a temporary root; the key set of every
-  record kind, and `null` against `""`.
+  record kind and of every rule, exclusion and overlap entry, and `null`
+  against `""`.
 - `cmd/depmag/json_test.go`: one document on exit 0, none on exit 2.
   `cmd/depmag/main_test.go`: `impact` and `who` refuse `--json` by name.
   `replacewithheld` and `replacemodule` join the printed-commands matrix.

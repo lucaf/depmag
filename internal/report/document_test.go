@@ -25,9 +25,10 @@ type document struct {
 }
 
 // documents encodes a `surface` document for every target of the render
-// matrix, reusing its collections, and for the test-aware modes on the two
-// fixtures that carry test variants, and for the fixture carrying both
-// directory-replacement shapes. Memoized as screens is.
+// matrix, reusing its collections, and for the cases no matrix target
+// reaches: a non-empty build-tag set; the test-aware modes on the fixtures
+// with test variants and with ownerless test-only surface; both replacement
+// fixtures; and two configurations (below). Memoized as screens is.
 var cachedDocuments []document
 
 func documents(t *testing.T) []document {
@@ -45,6 +46,7 @@ func documents(t *testing.T) []document {
 	for _, m := range []struct {
 		dir, pattern, tests string
 	}{
+		{"tags", "./cmd/t", "exclude"},
 		{"testmodes", "./...", "include"},
 		{"testmodes", "./...", "only"},
 		{"testseeds/app", "./a", "include"},
@@ -56,8 +58,13 @@ func documents(t *testing.T) []document {
 		{"replacewithheld/app", "./cmd/app", "exclude"},
 		{"replacemodule", "./cmd/app", "exclude"},
 	} {
-		res := collectWith(t, m.dir, []string{m.pattern}, buildctx.Flags{Tests: m.tests})
-		out = append(out, encode(t, "surface "+m.dir+" "+m.pattern+" --tests="+m.tests, res))
+		f := buildctx.Flags{Tests: m.tests}
+		if m.dir == "tags" {
+			// A non-empty effective_context.tags, which no other document has.
+			f.Tags = "gated"
+		}
+		res := collectWith(t, m.dir, []string{m.pattern}, f)
+		out = append(out, encode(t, "surface "+m.dir+" "+m.pattern+" --tests="+m.tests+" --tags="+f.Tags, res))
 	}
 	// A configuration outside the analysis root that declares nothing (§8,
 	// §11): `path` omitted, the explicit source without `owner`, and every
@@ -88,6 +95,10 @@ func collectWith(t *testing.T, dir string, patterns []string, f buildctx.Flags) 
 // configDir holds the configurations documents() writes, outside every
 // fixture's analysis root; TestNoMachineLocalPathInADocument checks it.
 var configDir string
+
+// tempRoots are the temporary analysis roots documents() collected in, which
+// TestNoMachineLocalPathInADocument checks for as well.
+var tempRoots []string
 
 // TestMain removes configDir, which outlives any one test because documents()
 // is memoized across them.
@@ -145,6 +156,7 @@ func assertedVend(t *testing.T) *collect.Result {
 	if err != nil {
 		t.Fatal(err)
 	}
+	tempRoots = append(tempRoots, dst)
 	if err := os.CopyFS(dst, os.DirFS(src)); err != nil {
 		t.Fatal(err)
 	}
@@ -325,6 +337,39 @@ func TestEveryListIsEmittedAndEveryFieldIsPresent(t *testing.T) {
 		has(d.name, "excluded_total", doc["classification"].(map[string]any)["excluded_total"].(map[string]any),
 			[]string{"modules", "packages"})
 		has(d.name, "findings", doc["findings"].(map[string]any), []string{"unmatched_rules", "overlapping"})
+		// Every rule object is { class, pattern }, every exclusion row
+		// { rule, modules, packages } and every overlap { module, rules } (§8):
+		// a figure missing would decode as 0 and read as one never computed.
+		var ruleObjects func(v any)
+		ruleObjects = func(v any) {
+			switch x := v.(type) {
+			case []any:
+				for _, e := range x {
+					ruleObjects(e)
+				}
+			case map[string]any:
+				for k, e := range x {
+					switch k {
+					case "declared_rules", "applied_rules", "unmatched_rules", "rules":
+						for _, r := range e.([]any) {
+							has(d.name, k+" entry", r.(map[string]any), []string{"class", "pattern"})
+						}
+					case "rule":
+						has(d.name, "rule", e.(map[string]any), []string{"class", "pattern"})
+					case "excluded_by_rule":
+						for _, r := range e.([]any) {
+							has(d.name, "excluded_by_rule entry", r.(map[string]any), []string{"rule", "modules", "packages"})
+						}
+					case "overlapping":
+						for _, o := range e.([]any) {
+							has(d.name, "overlapping entry", o.(map[string]any), []string{"module", "rules"})
+						}
+					}
+					ruleObjects(e)
+				}
+			}
+		}
+		ruleObjects(doc)
 		if c, ok := doc["config"].(map[string]any); ok {
 			// §8: `path` is omitted when the file lies outside the analysis
 			// root, and a source's `owner` is set only on a module source.
@@ -756,7 +801,7 @@ func TestNoMachineLocalPathInADocument(t *testing.T) {
 		}
 	}
 	docs := documents(t)
-	needles = append(needles, configDir)
+	needles = append(append(needles, configDir), tempRoots...)
 	if real, err := filepath.EvalSymlinks(configDir); err == nil {
 		needles = append(needles, real)
 	}
