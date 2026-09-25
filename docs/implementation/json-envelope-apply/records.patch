@@ -59,7 +59,7 @@ index a5f3717..d6c8bc5 100644
  - **How far the rule reaches.** It sits among the configuration locators, and
    it says "on any path". Read as covering all output, it does not hold today:
 diff --git a/docs/implementation/DEFECTS.md b/docs/implementation/DEFECTS.md
-index c206e3b..2fee68a 100644
+index b6bf2a5..0b7f6de 100644
 --- a/docs/implementation/DEFECTS.md
 +++ b/docs/implementation/DEFECTS.md
 @@ -119,11 +119,11 @@ directory; a pattern that is not a filesystem path passes through unchanged.
@@ -217,6 +217,15 @@ index c206e3b..2fee68a 100644
  not in one, which is a standing cost.** Spelled consistently, both spellings
  of one directory render one `target`. Divergence needs the root and the
  pattern spelled differently; across a top-level directory that climbs to the
+@@ -1888,7 +1888,7 @@ So the residual is narrower than a symlink anywhere below one top-level
+ directory: it needs a go.work naming its member by absolute path in one
+ spelling, analysed from the other. That analysis then carries
+ `./../../real/wsabs/app/...` from the link and `./app/...` from the real
+-directory, two identities for one analysis, against §2.2 (`spec/depmag_spec.md:160-161`). Every
++directory, two identities for one analysis, against §2.2 (`spec/depmag_spec.md:161-162`). Every
+ other cross-spelled shape measured is refused by the toolchain. The
+ replacement display this entry was filed for is the same cost in `replace`:
+ an absolute replacement path is shown or withheld with the working
 @@ -2755,13 +2755,13 @@ that reading's `--package` or `--module` form is offered. When both are
  - The sentence *"The machine-readable result carries the subject, its kind and
    its class, and none of §8.2's other fields"* is deleted, not narrowed. A
@@ -534,7 +543,7 @@ index c206e3b..2fee68a 100644
  `grep -n -iE 'in-repository|out-of-repository|inside repository|outside repository|repository-relative|inside the repository|outside the repository'`:
 -§4.2 at `spec/depmag_spec.md:613`; §4.3 at `:622`, `:623` and `:643`; §4.5 at
 -`:794`; §9.4 at `:2426`; and §11 at `:2637` and `:2639`.
-+§4.2 at `spec/depmag_spec.md:614`; §4.3 at `:624`, `:624` and `:644`; §4.5 at
++§4.2 at `spec/depmag_spec.md:614`; §4.3 at `:623`, `:624` and `:644`; §4.5 at
 +`:795`; §9.4 at `:2427`; and §11 at `:2638` and `:2640`.
  
  Two corrections to this entry's earlier survey, which said "five further places"
@@ -607,14 +616,24 @@ index 54dadcc..a1a4477 100644
      *§7.2 is unconditional on §6.2's table* above. Going to the owner as a
      normative question; `spec/` is read-only to an agent.
 diff --git a/docs/implementation/MILESTONE-0011.md b/docs/implementation/MILESTONE-0011.md
-index 797a697..b0065f6 100644
+index 797a697..e9177af 100644
 --- a/docs/implementation/MILESTONE-0011.md
 +++ b/docs/implementation/MILESTONE-0011.md
-@@ -18,7 +18,7 @@ the two differ.
-   (`:921-929`), §4.8's fields (`:1182-1186`), §8's views (`:1900-1915`) and
-   their reasoning (`:1919-1922`, `:1935-1939`), *Empty is stated, not
-   implied* (`:1941-1968`), §2.2.2, §3.3-§3.5, §6.4, §7.1 (`:1670`), §7.7,
+@@ -13,12 +13,12 @@ the two differ.
+ 
+ ## Normative sources
+ 
+-- `spec/depmag_spec.md` §8 (`:2001`, "One source of truth per fact"), §8.1,
+-  §8.2, §8.3 (`:2062`), §4.3.1 (`:718-719`), §4.6's provenance block
+-  (`:921-929`), §4.8's fields (`:1182-1186`), §8's views (`:1900-1915`) and
+-  their reasoning (`:1919-1922`, `:1935-1939`), *Empty is stated, not
+-  implied* (`:1941-1968`), §2.2.2, §3.3-§3.5, §6.4, §7.1 (`:1670`), §7.7,
 -  §9.4, §10.2, §10.3, §14.4 (`spec/depmag_spec.md:2986-3010`), §16
++- `spec/depmag_spec.md` §8 (`:2002`, "One source of truth per fact"), §8.1,
++  §8.2, §8.3 (`:2063`), §4.3.1 (`:719-720`), §4.6's provenance block
++  (`:922-930`), §4.8's fields (`:1183-1187`), §8's views (`:1901-1916`) and
++  their reasoning (`:1920-1923`, `:1936-1940`), *Empty is stated, not
++  implied* (`:1942-1969`), §2.2.2, §3.3-§3.5, §6.4, §7.1 (`:1671`), §7.7,
 +  §9.4, §10.2, §10.3, §14.4 (`spec/depmag_spec.md:2987-3011`), §16
    principle 24.
  - Line numbers at `cc065f4`. Principles are cited by number.
@@ -646,8 +665,12 @@ index 797a697..b0065f6 100644
    first-party without its owning a matched package, so the set is not
    recoverable from `class` or `decided_by`.
  
-@@ -370,7 +370,7 @@ Three changes and three confirmations, on review of `cc82983`.
-    §8's own sentence does not reach the question: the owner cited it as `:1957`, and the
+@@ -367,10 +367,10 @@ Three changes and three confirmations, on review of `cc82983`.
+    (An earlier revision said the derivation restates §9.4's rule. It does
+    not: a consumer reading two nulls learns that this replacement got no
+    path, not which directories get one, and both round-8 reviews said so.)
+-   §8's own sentence does not reach the question: the owner cited it as `:1957`, and the
++   §8's own sentence does not reach the question: the owner cited it as `:1958`, and the
     sentence — "`[]` is the reassurance of principle 22 … while an absent field
     is indistinguishable from a field this version does not produce" — is at
 -   `spec/depmag_spec.md:1966-1968`; `:1957` is the blank line above
@@ -703,6 +726,15 @@ index 797a697..b0065f6 100644
  rewording of those two lines that adds one shifts every citation below it.
  The lines this item adds shift the rest of this file; nothing cites it by line.
  2. **`target` normalization, `DEFECTS.md` D1 (open).** `Result.Target`
+@@ -772,7 +772,7 @@ exactly what D24's heading says.
+ 
+ **Round 8**, at `9b298eb`, fresh, scoped to the three final rulings. Both
+ reviews reproduced D25 and D24 on their own fixtures, re-measured the apply
+-numbers independently, and confirmed the citations except `:1957`. Both rated
++numbers independently, and confirmed the citations except `:1958`. Both rated
+ two findings blocking, and a third came from one side:
+ 
+ - **§8.4 contradicted itself on `path_withheld`** (both). The boundary rewrite
 @@ -783,9 +783,9 @@ two findings blocking, and a third came from one side:
    displayed, true where none is — and `rel_dir` is stated against it.
  - **D25's survey of the specification was wrong, and its remedy insufficient**
@@ -716,11 +748,13 @@ index 797a697..b0065f6 100644
    Editing §9.4's sentence alone would have left the specification holding both
    boundaries, which is what ruling 1 removed §8.4's boundary to prevent. D25
    now carries that survey, the §8 sites that use the analysis-root pattern for
-@@ -804,7 +804,7 @@ checked the citation check's teeth. Round 10 re-took that measurement and it
+@@ -803,8 +803,8 @@ D25 directions, the apply and its breakdown — on its own fixtures, and
+ checked the citation check's teeth. Round 10 re-took that measurement and it
  is narrower than round 9 recorded: D25 carries eleven specification citations
  under the checker's antecedent rule, and a one-line perturbation of each is
- caught for eight and missed for three — `:622-623`,
+-caught for eight and missed for three — `:622-623`,
 -`spec/depmag_spec.md:157-161` and `spec/depmag_spec.md:2670-2671`, all
++caught for eight and missed for three — `:623-624`,
 +`spec/depmag_spec.md:158-162` and `spec/depmag_spec.md:2671-2672`, all
  multi-line spans whose quoted anchor stays inside the shifted window. Both
  round-10 reviews measured the same three, independently. So a multi-line span
@@ -734,6 +768,15 @@ index 797a697..b0065f6 100644
    one: the clause is now conditional, as the sweep row already was.
  - **"`rel_dir` is then that path"** left its spelling open: canonical output
    prints `./plain/x` while the recorded value is `plain/x`
+@@ -910,7 +910,7 @@ from the check's own comment and is replaced by the measured range; the
+ round-11 entry's "these are what it printed one commit ago" was true of the
+ apply re-run against that tree, and both are moot now that the counts are
+ cut; and this
+-record's own report-only failures grow again with item 0's `:622-623`.
++record's own report-only failures grow again with item 0's `:623-624`.
+ 
+ Non-blocking round-10 findings, acted on where they were my own wrong
+ numbers: the sweep row called `rel_dir` "the displayed relative path" where
 @@ -927,11 +927,11 @@ record's own seven spec citations stale, which no check would have caught
  (D21); *Application* now says they must be re-pinned with the rest. Not acted on: D25's second direction rests on
  `git rev-parse` as the reading of "repository", and a containment reading
@@ -750,7 +793,13 @@ index 797a697..b0065f6 100644
  rows rather than using the word itself; the gate item and D24 together mean
  D24's repair waits on D25 in schedule though not in ground; the sweep's
  legend still defines an "owner" verdict no row now uses; §8.4 uses "canonical
-@@ -950,7 +950,7 @@ and the meaning-versus-extension wording — are in *The owner's final rulings*
+@@ -945,12 +945,12 @@ place the new name misleads; the round-4 and round-6 entries still describe
+ superseded marker; D25 states the cost of the §9.4 reading without measuring
+ what a repository lookup would cost; and three added lines are over the wrap.
+ The grounds corrected this round — the derivation restating §8.4's shape rule
+-rather than §9.4's, the load-error third trigger, `:1957` being a blank line,
++rather than §9.4's, the load-error third trigger, `:1958` being a blank line,
+ and the meaning-versus-extension wording — are in *The owner's final rulings*
  and *Decide before part 2*.
  
  Non-blocking round-7 findings, not acted on: D24 is stronger than filed, and
@@ -768,6 +817,24 @@ index 797a697..b0065f6 100644
  pinning the inside/outside distinction to §9.4, which an owner amending the
  boundary would also touch; `internal/collect/replace_test.go`'s three cases
  start at `:36`, not `:38`; `model.Replacement`'s `omitempty` tags mean part 2
+@@ -1045,7 +1045,7 @@ commit:
+ - edit 1's and edit 2's line references gain "before the apply", since both
+   name lines of the specification as it stood.
+ 
+-Two things the check will not tell the owner. Seven citations past `:2062`,
++Two things the check will not tell the owner. Seven citations past `:2063`,
+ in `PILOT-OBSERVATIONS.md` and `PILOT-REGISTRATION.md`, are not re-pinned by
+ anything: they already fail the report-only half of that check today, so the
+ apply makes nothing true become false. And this record is report-only too
+@@ -1064,7 +1064,7 @@ first, because `check-governance` refuses to run outside a repository.
+    each citation of the two enforced records up one line in a scratch copy
+    and running the check's own `collectProblems`: of 92 citations, 54 are
+    caught and 38 are not — 20 of them single-line, 18 spans. The direction
+-   matters and the figure is for a shift of `+1`; `:622-623` in D25, for
++   matters and the figure is for a shift of `+1`; `:623-624` in D25, for
+    one, is caught at `-1` and not at `+1`. Both round-11 reviews measured
+    the same shape on their own sweeps. It affects any record the check
+    enforces, not this change; repairing it belongs to whoever takes up
 @@ -1102,7 +1102,7 @@ first, because `check-governance` refuses to run outside a repository.
       reads `Main` to pick the `workspace-member` basis. "Decides no class
       (principle 9)" would be exact.
@@ -778,7 +845,7 @@ index 797a697..b0065f6 100644
       in the same apply.
     - Load errors: `DEFECTS.md` D22 records that no record carrying `Error` or
 diff --git a/docs/implementation/MILESTONE-0012.md b/docs/implementation/MILESTONE-0012.md
-index 6976edb..cea4b82 100644
+index 4d45b3e..2f0abe9 100644
 --- a/docs/implementation/MILESTONE-0012.md
 +++ b/docs/implementation/MILESTONE-0012.md
 @@ -7,7 +7,7 @@
@@ -790,15 +857,15 @@ index 6976edb..cea4b82 100644
    §7.6, §7.7, §9.4, §10.2, §10.3, §14.4.
  - MILESTONE-0011's field sweep, reconciled below.
  
-@@ -178,14 +178,14 @@ Three, on the report at `c521aa9`.
- Two replacements in `spec/depmag_spec.md` §9.4, for the owner to apply.
+@@ -179,14 +179,14 @@ Three edits, two in `spec/depmag_spec.md` §9.4 and one in §2.1, for the owner
+ to apply.
  
  Edit A replaces the paragraph opening "The same normalization covers
 -`target`" (`spec/depmag_spec.md:2428`) with:
 +`target`" (`spec/depmag_spec.md:2429`) with:
  
  ```text
- The same normalization covers `target` (§8.4). A pattern that is not a filesystem path passes through unchanged. A filesystem-path pattern, relative or absolute, is re-based to the analysis root from its canonical form, the form the toolchain reports for it in `Match` (§2.1): that form, resolved against the directory the load ran in, is written as `./` followed by its path relative to the analysis root, cleaned as the toolchain cleans a `./`-prefixed pattern, so the analysis root itself is `.` (§11). Paths are read as spelled, not through symbolic links: patterns the toolchain resolves alike record one `target` wherever they were typed, provided the analysis root and the pattern, a relative one taken with the directory it was typed in, are spelled through the same resolution of whatever path they share, and an absolute pattern never reaches `target`. One question is not settled here: a pattern that resolves outside the analysis root, for which §4.6's withholding is unavailable because `target` is part of result identity (§8.4). Re-basing confines it to patterns outside the root: `../sibling/...` typed from a workspace member is inside it and records `./sibling/...`. The refusal below narrows it further. A pattern whose rendering would climb every directory of the analysis root, and so name its directory from the filesystem root, is refused, exit 2 with no result: a pattern whose only common ancestor with the analysis root is `/` is refused, while a shorter climb such as `./../outsider/...` still renders, and it is that case the open question concerns.
+ The same normalization covers `target` (§8.4). A pattern that is not a filesystem path passes through unchanged. A filesystem-path pattern, relative or absolute, is re-based to the analysis root from its canonical form, the form the toolchain reports for it in `Match` (§2.1): that form, a relative one taken with the directory it was typed in, is written as `./` followed by its path relative to the analysis root, cleaned as the toolchain cleans a `./`-prefixed pattern, so the analysis root itself is `.` (§11). Paths are read as spelled, not through symbolic links: patterns the toolchain resolves alike record one `target` wherever they were typed, provided the analysis root and the pattern are spelled through the same resolution of whatever path they share. An absolute pattern never reaches `target`. One question is not settled here: a pattern that resolves outside the analysis root, for which §4.6's withholding is unavailable because `target` is part of result identity (§8.4). Re-basing confines it to patterns outside the root: `../sibling/...` typed from a workspace member is inside it and records `./sibling/...`. The refusal below narrows it further. A pattern whose rendering would climb every directory of the analysis root, and so name its directory from the filesystem root, is refused, exit 2 with no result: a pattern whose only common ancestor with the analysis root is `/` is refused, while a shorter climb such as `./../outsider/...` still renders, and it is that case the open question concerns.
  ```
  
  Edit B, in the next paragraph, the one opening "A suggested command's target"
@@ -807,7 +874,7 @@ index 6976edb..cea4b82 100644
  `replace` directory" with:
  
  ```text
-@@ -268,7 +268,7 @@ fields are now stopped (above). The sweep never listed `buildctx.Context`'s fiel
+@@ -273,7 +273,7 @@ fields are now stopped (above). The sweep never listed `buildctx.Context`'s fiel
  
  The envelope carries §4.8's `ownership_complete` and
  `unresolved_local_boundaries` under the names fixed at
