@@ -115,8 +115,9 @@ func TestDeclaredDirectivesAreTheAnalysisRootFiles(t *testing.T) {
 }
 
 // A working directory reached through a symbolic link is read as spelled,
-// as the toolchain reads it (§9.4 read lexically; DEFECTS.md D33 leaves the
-// real-path reading open). Two shapes the semantic review of 6410079 measured
+// as the toolchain reads it. This pins the lexical reading for `target`, one
+// answer to DEFECTS.md D33's open question, and a real-path implementation
+// would fail it; §9.4 says nothing about symbolic links. Two shapes the semantic review of 6410079 measured
 // wrong while the bases were symlink-resolved: a workspace member that is
 // itself a symlink to a directory outside the workspace, whose `./...` must
 // stay `./app/...`; and an absolute pattern outside the analysis root typed
@@ -162,5 +163,49 @@ func TestTargetReadsASymlinkedWorkingDirectoryAsSpelled(t *testing.T) {
 		if !slices.Equal(res.Target, []string{c.want}) {
 			t.Errorf("from %s, %s: target %v, want [%s]", app, c.pattern, res.Target, c.want)
 		}
+	}
+}
+
+// DEFECTS.md D32: collection does not pass a -modfile on, so the declared
+// directives are go.mod's, the file the graph used, whether the -modfile is in
+// the environment or saved with `go env -w`.
+func TestDeclaredDirectivesIgnoreAnUnappliedModfile(t *testing.T) {
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for p, body := range map[string]string{
+		"go.mod":          "module example.com/m\n\ngo 1.24\n",
+		"alt/alt.mod":     "module example.com/altm\n\ngo 1.23\n",
+		"cmd/app/main.go": "package main\n\nfunc main() {}\n",
+	} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(root, p)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, p), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	goenv := filepath.Join(t.TempDir(), "env")
+	for _, c := range []struct {
+		name, flags, saved string
+	}{
+		{"environment", "-modfile=alt/alt.mod", ""},
+		{"go env -w", "", "GOFLAGS=-modfile=alt/alt.mod\n"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if err := os.WriteFile(goenv, []byte(c.saved), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("GOENV", goenv)
+			t.Setenv("GOFLAGS", c.flags)
+			res, err := Collect(Options{Dir: root, Patterns: []string{"./cmd/app"}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if res.Context.DeclaredGo != "1.24" {
+				t.Errorf("declared go %q, want go.mod's 1.24, not the unapplied alt.mod's 1.23", res.Context.DeclaredGo)
+			}
+		})
 	}
 }

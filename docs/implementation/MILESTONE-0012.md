@@ -69,7 +69,7 @@ Seven, on the report at `dcb2681`.
    workspace member, `../sibling/...` stays `../sibling/...`, relative to the
    working directory. So `renderTarget` takes the `Match` value each pattern
    resolved to, joins a relative one to the working directory, and writes it
-   against the analysis root, both bases symlink-resolved. The typed pattern
+   against the analysis root. The typed pattern
    selects its `Match` value through the `cleanPattern` correspondence the
    zero-match check already verifies; a pattern without one is an invariant
    failure. A pattern that is not a filesystem path is kept as typed, as §9.4
@@ -79,9 +79,14 @@ Seven, on the report at `dcb2681`.
    implementation resolved symlinks on the two bases instead; its review
    measured a machine-local path in an outside-root `target` and
    `./../elsewhere/app/...` for a symlinked workspace member, both pinned now
-   by `TestTargetReadsASymlinkedWorkingDirectoryAsSpelled`. The proposed text
-   below says nothing about symbolic links: saying "as spelled" would settle
-   D33's open lexical-versus-real question for `target`. Four tests on `main` changed their expected target (DEFECTS.md
+   by `TestTargetReadsASymlinkedWorkingDirectoryAsSpelled`. Reading lexically
+   is itself an answer to D33's question for `target`, and has its own failing
+   shape, recorded in D33 (open item 3). `withPWD` changes nothing for the CLI,
+   which already runs where PWD says; for a library caller passing another
+   `Options.Dir` it is what keeps the root and the directory in one spelling,
+   and there it also makes an absolute replacement written with its real path
+   withheld, as the CLI already did (D33). The proposed text below says nothing
+   about symbolic links. Four tests on `main` changed their expected target (DEFECTS.md
    D1). The outside-root question stays open, narrowed: `../sib/...` from
    `workoutside/app` records `./sib/...`; only `./../outsider/...`, outside the
    root, carries `..`. Proposed §9.4 text below.
@@ -259,7 +264,9 @@ fresh review of `d803976..571a4ab` found nothing blocking.
 1. **`target` outside the analysis root**, §9.4's remaining question, and
    the text of ruling 1 awaiting the owner's apply.
 2. **`modfile`, `overlay`** until D31 and D32.
-3. **D33**, the lexical-versus-real reading of a replacement directory.
+3. **D33**, the lexical-versus-real reading, now for `target` as well as a
+   replacement directory: the lexical reading this round implements, and the
+   test pinning it, are one answer the owner may reverse.
 4. **D2**, fixed at `b03d7aa` as a side effect of ruling 2 and moved to
    *Fixed*: ADR-0003's two arguments that assume the workspace root unusable
    are the owner's to revisit.

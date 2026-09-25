@@ -120,12 +120,14 @@ func cleanPattern(p string) string {
 // prefix dropped". A pattern outside the analysis root keeps its leading `..`
 // (§9.4 leaves that case open).
 //
-// Everything is read lexically, as the toolchain reads it: the working
-// directory as spelled (the Go command is given it as PWD, gotool.withPWD),
-// the analysis root as the Go command reports it from there, and the pattern.
-// Resolving symbolic links on any part would take the lexical-versus-real
-// question DEFECTS.md D33 leaves open, and resolving only the bases put a
-// machine-local path into `target` (MILESTONE-0012).
+// Everything is read lexically, as the toolchain resolved the pattern: the
+// working directory as spelled (the Go command is given it as PWD,
+// gotool.withPWD), the analysis root as the Go command reports it from there,
+// and the pattern. That is one answer to the lexical-versus-real question
+// DEFECTS.md D33 leaves open, taken because the toolchain's is lexical, and it
+// is not free: a pattern spelled by real path under a root spelled through a
+// symlink, which the toolchain accepts, renders with a machine-local path
+// (D33). Resolving only the bases did worse (MILESTONE-0012).
 //
 // A pattern filepath.Rel cannot render (on Windows, another volume) is an
 // error rather than passed through: an absolute pattern never reaches

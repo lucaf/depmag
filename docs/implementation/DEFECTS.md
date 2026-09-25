@@ -1747,8 +1747,11 @@ inherited GOFLAGS cleared, so they are go.mod's, the file the graph used:
 measured on the same module with alt.mod at `go 1.23` and go.mod at `go
 1.24`, `GOFLAGS=-modfile=alt/alt.mod go mod edit -json` reports 1.23, and
 the document's `declared_go` was 1.23 at `6410079` (semantic review of that
-commit) and is 1.24 after the fix. Read under the graph's GOFLAGS once this
-is fixed.
+commit) and is 1.24 after the fix. The override is a GOFLAGS of one space:
+an empty one reads as unset and falls back to a `-modfile` saved with `go env
+-w` (code review of `b3a9118`); both sources are pinned by
+`TestDeclaredDirectivesIgnoreAnUnappliedModfile`. Read under the graph's
+GOFLAGS once this is fixed.
 
 ### D33 — Whether a replaced directory is displayed depends on how the working directory is spelled
 
@@ -1772,6 +1775,16 @@ Not ruled with this filing: resolving both sides would also turn a symlinked
 replacement directory (`./link` pointing outside the root, read lexically
 today) into a withheld one, so the repair is the lexical-versus-real reading
 MILESTONE-0011 round 7 left open, beside D25.
+
+The same question reaches `target`. Step 16 part 2 reads it lexically, as the
+toolchain resolves a pattern (MILESTONE-0012), which the code review of
+`b3a9118` measured failing the other way: with go.work at `/tmp/…/ws` using
+`/private/tmp/…/ws/app`, run from `/tmp/…/ws`, the pattern
+`/private/tmp/…/ws/app/...` records `./../../../../private/tmp/…/ws/app/...`;
+and a replacement written with its real path, analysed from the `/tmp`
+spelling, is withheld in `replace` and spelled out in `target`. The
+toolchain refuses the other cross-spelled shapes it measured. Relayed, not
+re-measured here.
 
 ## Fixed
 
@@ -2991,7 +3004,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:2617`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:2630`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
