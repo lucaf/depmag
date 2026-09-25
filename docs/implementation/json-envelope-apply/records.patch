@@ -1,0 +1,888 @@
+diff --git a/docs/decisions/PENDING-DECISIONS.md b/docs/decisions/PENDING-DECISIONS.md
+index a5f3717..d6c8bc5 100644
+--- a/docs/decisions/PENDING-DECISIONS.md
++++ b/docs/decisions/PENDING-DECISIONS.md
+@@ -121,7 +121,7 @@ resolves an all-non-external name directly, and without the other four,
+ otherwise. D6 records the drafts, the reasons and the
+ measured output. The three §11 rows D6 drafts beside E10 are part of the
+ change too: §11 states that fixture semantics are part of the specification
+-(`spec/depmag_spec.md:2601`), and the specification and the fixtures move as
++(`spec/depmag_spec.md:2602`), and the specification and the fixtures move as
+ "one coherent semantic change" (`GOVERNANCE.md:83`). D6 gives the test each row
+ met and the measurements behind it. A test adopted earlier in the batch — a
+ case needs a row when everything that catches its wrong rule is about that
+@@ -184,15 +184,15 @@ both readings external is ambiguous in §6.4's ordinary form.
+ no longer drafts a form. A first draft had the result carry "the subject, its
+ kind and its class"; the owner deleted it, because no such field can be
+ defined as written. A standard-library package has no class, since §8 allows
+-exactly three values (`spec/depmag_spec.md:1731`); a name read both as a
++exactly three values (`spec/depmag_spec.md:1732`); a name read both as a
+ package and as a module always has two kinds, and two classes when its
+ readings differ in class; and for a module the class would duplicate
+-`Module.Ownership` (`:1742`), against §8.1's "One source of truth per fact"
+-(`:2001`) and principle 24 (`:3133`). The no-number constraint does not lapse
++`Module.Ownership` (`:1743`), against §8.1's "One source of truth per fact"
++(`:2002`) and principle 24 (`:3134`). The no-number constraint does not lapse
+ with the form: E6 says the answer reports no owners, no package count and no
+ removal condition, and no zero or empty list in their place, and §8.3
+ requires JSON to expose the same semantic objects the text reporter consumes
+-(`:2062`). Whatever form step 16 chooses carries no
++(`:2063`). Whatever form step 16 chooses carries no
+ such field.
+ 
+ *Implemented at `8d5506a`.* Measured with a binary built from `a3ef2d5`, each
+@@ -331,7 +331,7 @@ here, and nothing is implemented.
+ ### O7 — The domain of `owners(p)` in §4.8 — *open*
+ 
+ §4.8 defines the owner set and completeness on it
+-(`spec/depmag_spec.md:1210` and `:1212`):
++(`spec/depmag_spec.md:1211` and `:1213`):
+ 
+ ```text
+ owners(p) = { X : p ∈ R_X }
+@@ -342,7 +342,7 @@ ownership_complete  ⟺  ∀ reachable external p : owners(p) ≠ ∅
+ and then, at 1212–1213: "A package with no frontier-root owner is
+ **ownerless**: every path to it leaves `F0` through an unresolved `local`
+ module." `R_X` holds external packages only (§3.4,
+-`spec/depmag_spec.md:420–421`). What the text does not say is which `p` 1207
++`spec/depmag_spec.md:421–422`). What the text does not say is which `p` 1207
+ ranges over. Two readings:
+ 
+ - **Undefined outside external packages.** `owners(p)` exists only for a
+@@ -422,7 +422,7 @@ ADR-0001 states "An absolute path never appears in output, on any path,
+ success or failure"
+ (`docs/decisions/ADR-0001-ownership-configuration-discovery.md:215`). §9.4
+ says of a `replace` target it displays without a path that "the path appears
+-only in diagnostics" (`spec/depmag_spec.md:2426`). Two questions:
++only in diagnostics" (`spec/depmag_spec.md:2427`). Two questions:
+ 
+ - **How far the rule reaches.** It sits among the configuration locators, and
+   it says "on any path". Read as covering all output, it does not hold today:
+diff --git a/docs/implementation/DEFECTS.md b/docs/implementation/DEFECTS.md
+index c206e3b..2fee68a 100644
+--- a/docs/implementation/DEFECTS.md
++++ b/docs/implementation/DEFECTS.md
+@@ -119,11 +119,11 @@ directory; a pattern that is not a filesystem path passes through unchanged.
+ - **Whether relative patterns are re-based at all.** This defect stands on
+   §9.4's rule that machine-local absolute paths "must be stripped or normalized
+   at the collection boundary and must never reach canonical output"
+-  (`spec/depmag_spec.md:2413`). A pattern such as `../sibling/...` carries
++  (`spec/depmag_spec.md:2414`). A pattern such as `../sibling/...` carries
+   nothing machine-local, so re-basing it is a separate question. The reason to
+   re-base it is that `target` is part of a result's identity and a join between
+   documents "needs their identities equal field for field"
+-  (`spec/depmag_spec.md:2094-2096`): measured at `221c48d`, the same analysis
++  (`spec/depmag_spec.md:2095-2097`): measured at `221c48d`, the same analysis
+   run from two member directories produces byte-identical output except the
+   target line. Read strictly, §2.1's canonical form is "the canonical form the
+   toolchain reports for it in `Match`" (`spec/depmag_spec.md:74-75`), and
+@@ -176,7 +176,7 @@ since the apply that followed; before that apply §9.4 listed the spelling as
+ its second open question, and this entry recorded the ruling as
+ conversational. The root itself renders as `.`, because `./` cleans to `.` — the
+ §11 row, "`./` yields `Match=["."]` with the prefix dropped"
+-(`spec/depmag_spec.md:2711`). Relative and import-path patterns pass through
++(`spec/depmag_spec.md:2712`). Relative and import-path patterns pass through
+ unchanged. Measured at `74d42d9` with a binary built from it: from the
+ repository root, `depmag surface <abs>/internal/model` prints
+ `./internal/model` under `Target`, exit 0; on
+@@ -1114,8 +1114,8 @@ The specification and an Accepted ADR define such targets:
+   appears anywhere in the argument list, not only as the sole pattern"*
+   (`spec/depmag_spec.md:115–117`);
+ - §4.3.1 spells the whole-workspace case from a member directory as
+-  `./... ../sibling/...` (`:729–730`), and states a per-pattern rule for
+-  *"a multi-pattern target"* (`:735–737`);
++  `./... ../sibling/...` (`:730–731`), and states a per-pattern rule for
++  *"a multi-pattern target"* (`:736–738`);
+ - ADR-0003 (Accepted) requires a multi-pattern fixture: *"two patterns into
+   different modules; union, deduplicated, ordered"*
+   (`docs/decisions/ADR-0003-matched-packages.md:1052–1053`).
+@@ -1179,13 +1179,13 @@ separate change.
+ §6.3 promises a redirect for every reachable module that is not a direct
+ root: *"`impact` accepts direct roots only. For a reachable module that is not
+ a direct root:"*, followed by a `Use: depmag who …` block
+-(`spec/depmag_spec.md:1506–1513`). The rule does not restrict the module's
++(`spec/depmag_spec.md:1507–1514`). The rule does not restrict the module's
+ class.
+ 
+ With §6.4 applied, that redirect resolves rather than dead-ends, and this is
+ the entry's ground. §6.4 says rules 1 and 2 "match a reachable subject of any
+ class", and that for such a subject `who` "answers it and exits 0"
+-(`spec/depmag_spec.md:1535–1538`). A redirect to a command that refused the
++(`spec/depmag_spec.md:1536–1539`). A redirect to a command that refused the
+ subject would be worth little; a redirect to one that answers it is an answer
+ `impact` withholds.
+ 
+@@ -1283,7 +1283,7 @@ subject is not third-party code, so that question is not about it" (`:262–263`
+ it. As applied, the answer "states that the subject is reachable, says what it
+ is, and says that `who` answers which third-party dependencies keep something
+ reachable, which is not a question about this subject"
+-(`spec/depmag_spec.md:1539–1541`). It places the subject outside the question,
++(`spec/depmag_spec.md:1540–1542`). It places the subject outside the question,
+ not outside third-party code, and it is the stronger evidence here: it
+ specifies this very screen, where §2.3 and §4.3 specify the class.
+ 
+@@ -1291,13 +1291,13 @@ For a first-party package or module and for a standard-library package the
+ screen's stronger claim holds anyway. For a `local` one it is not established:
+ §2.3 defines the class as
+ "resolves to a directory; ownership not established"
+-(`spec/depmag_spec.md:208`); §4.3's classification table gives the basis for a
++(`spec/depmag_spec.md:209`); §4.3's classification table gives the basis for a
+ `replace` into a directory inside the analysis root as "may be own code, may be
+-a vendored fork" (`:622`), and §4.2 says of that case "This is a fork of
+-external code living inside the analysis root" (`:613`); and §11 carries a row
+-for a local replace to a vendored fork (`:2638`). The specification licenses
++a vendored fork" (`:623`), and §4.2 says of that case "This is a fork of
++external code living inside the analysis root" (`:614`); and §11 carries a row
++for a local replace to a vendored fork (`:2639`). The specification licenses
+ "outside the third-party surface" — `local` does not contribute to it
+-(`:211`) — and not the stronger claim.
++(`:212`) — and not the stronger claim.
+ 
+ **Measured** with a binary built from `b997118`, in
+ `internal/collect/testdata/localboundary/app`:
+@@ -1375,8 +1375,8 @@ candidate.** Three reasons, recorded so the posture is not reopened:
+   wording shipped at `8d5506a`, before the drafts that describe it;
+ - the replacement wording is a semantic choice, not a correction. §2.3 says a
+   `local` module's ownership is "not established"
+-  (`spec/depmag_spec.md:208`) and §11 carries a row for a vendored fork
+-  (`:2638`), so what the screen should say about such a subject needs its own
++  (`spec/depmag_spec.md:209`) and §11 carries a row for a vendored fork
++  (`:2639`), so what the screen should say about such a subject needs its own
+   drafting and review — the same shape as D18;
+ - this batch exists because the specification does not yet carry the
+   behaviour. Changing shipped, user-visible text ahead of the specification
+@@ -1496,7 +1496,7 @@ report-only ones.
+ ### D23 — §7.2 does not name `AFF`, and `AFF` overlaps across roots
+ 
+ §7.2's rule names two columns: "Per-root `REACH` and `SHARED` sets overlap
+-between roots" (`spec/depmag_spec.md:1674`). The `surface` table also shows
++between roots" (`spec/depmag_spec.md:1675`). The `surface` table also shows
+ `AFF` per root, and `AFF` sets overlap too. The legend beneath it says "do not
+ sum REACH or SHARED down the columns" and nothing about `AFF`, so a reader is
+ free to sum a column that overlaps.
+@@ -1556,9 +1556,9 @@ example.com/app                                        (exit 0)
+ naming D25 called this "a live §9.4 violation". It is live and it is measured,
+ but §9.4 is not the authority: that section governs canonical output — "These
+ must be stripped or normalized at the collection boundary and must never reach
+-canonical output" (`spec/depmag_spec.md:2413`) — and whether its clause that
++canonical output" (`spec/depmag_spec.md:2414`) — and whether its clause that
+ the path of a `replace` target outside the analysis root "appears only in
+-diagnostics" (`spec/depmag_spec.md:2426`) permits a path in a diagnostic or
++diagnostics" (`spec/depmag_spec.md:2427`) permits a path in a diagnostic or
+ only limits one is open (`PENDING-DECISIONS.md` O8). This path is neither a
+ `go list -json` field nor canonical output. Read as covering all output,
+ `ADR-0001:215`, "An absolute path never appears in output, on any path,
+@@ -1625,7 +1625,7 @@ is against GOVERNANCE.md:165's completion criterion either way. The blank
+ path prints no path, so O8 does not reach that half. It is presentation on
+ the premise that withholding the path is right, and no specification sentence
+ states that premise: §2.2.1's "recorded by identity (canonical relative path
+-and content digest), never by absolute path" (`spec/depmag_spec.md:184-185`) is
++and content digest), never by absolute path" (`spec/depmag_spec.md:185-186`) is
+ silent on a file outside the analysis root. What pins the withholding is
+ `cfe0bf4`'s test, `{"../o.json", ""}` (`internal/buildctx/buildctx_test.go:119`).
+ What `effective_context` carries for such a file in a document is also
+@@ -1653,7 +1653,7 @@ $ depmag surface ./app/...
+ 
+ No rule is broken: §9.4 asks for a path relative to the analysis root, and
+ `./.` is one. §8.4's `rel_dir`, "relative and without a leading `./`"
+-(`spec/depmag_spec.md:2085`), would carry `.`. Presentation only.
++(`spec/depmag_spec.md:2086`), would carry `.`. Presentation only.
+ 
+ ### D29 — The `--config` locator outside the analysis root hashes the path, not the file
+ 
+@@ -1692,7 +1692,7 @@ specifies.
+ **It breaks comparability.** The same bytes at two locations get two
+ locators, and the same place with different bytes keeps one. §2.2 asks the
+ opposite: "two checkouts of one repository at different locations must remain
+-comparable" (`spec/depmag_spec.md:160-161`).
++comparable" (`spec/depmag_spec.md:161-162`).
+ 
+ **Not a dependency on O8.** O8 asks how far ADR-0001's absolute-path rule
+ reaches and whether a diagnostic may carry a path. Neither answer makes a hash
+@@ -1848,7 +1848,7 @@ backstop below stays. Two grounds, the second decisive:
+ 
+ - *The toolchain boundary*, argued from §9's principle and not its text. §9
+   says "DepMag does not reimplement module resolution, build-tag evaluation,
+-  vendor selection, or workspace semantics" (`spec/depmag_spec.md:2227`);
++  vendor selection, or workspace semantics" (`spec/depmag_spec.md:2228`);
+   symlink resolution is not in that list, so this is an argument from what the
+   sentence is for. `go list` accepts the spellings it accepts and reports
+   `Match` lexically, and `target` takes its canonical form from `Match`, so
+@@ -1861,7 +1861,7 @@ backstop below stays. Two grounds, the second decisive:
+   of an odd spelling.
+ 
+ **§2.2's "two checkouts of one repository at different locations must remain
+-comparable" (`spec/depmag_spec.md:160-161`) is answered in most cases and
++comparable" (`spec/depmag_spec.md:161-162`) is answered in most cases and
+ not in one, which is a standing cost.** Spelled consistently, both spellings
+ of one directory render one `target`. Divergence needs the root and the
+ pattern spelled differently; across a top-level directory that climbs to the
+@@ -2755,13 +2755,13 @@ that reading's `--package` or `--module` form is offered. When both are
+ - The sentence *"The machine-readable result carries the subject, its kind and
+   its class, and none of §8.2's other fields"* is deleted, not narrowed. A
+   standard-library package has no class: §8 allows exactly three values,
+-  `"first-party" | "external" | "local"` (`spec/depmag_spec.md:1731`), and
++  `"first-party" | "external" | "local"` (`spec/depmag_spec.md:1732`), and
+   `reach.SubjectError.Class` is left empty for it (`Class`,
+   `internal/reach/who.go:70–72`). A name whose package and module readings
+   differ in class has two classes, and "its kind" has the same problem. For a
+   module the field would duplicate `Module.Ownership`
+-  (`spec/depmag_spec.md:1742`), against §8.1's "One source of truth per fact"
+-  (`:2001`) and principle 24 (`:3133`). The machine-readable form is left
++  (`spec/depmag_spec.md:1743`), against §8.1's "One source of truth per fact"
++  (`:2002`) and principle 24 (`:3134`). The machine-readable form is left
+   undecided, to step 16 (O4); the no-number constraint is not (see
+   *Cross-references*).
+ - *"names its class as §4.3 classified it"* was undefined for the standard
+@@ -2795,45 +2795,45 @@ that reading's `--package` or `--module` form is offered. When both are
+   subject; §1 scopes all three commands, `who` included, to questions "about
+   the third-party code surface of a selected build target"
+   (`spec/depmag_spec.md:9`); a first-party or `local` module does not
+-  contribute to that surface (`:211`); and a standard-library package is
+-  excluded from every metric over it (`:1308`). So the count is a figure of a
++  contribute to that surface (`:212`); and a standard-library package is
++  excluded from every metric over it (`:1309`). So the count is a figure of a
+   surface this subject is outside, and E6 has it absent rather than zero —
+   which is how E6 states the other three. The question the user asked is
+   still answered; the count is not part of that answer.
+   - §5.1 is load-bearing, not decoration: §2.3 classes every **module**
+-    (`:203`), and a standard-library package belongs to none, as E6's own
+-    text says. Without `:1308` the ground would have a hole exactly where O4
++    (`:204`), and a standard-library package belongs to none, as E6's own
++    text says. Without `:1309` the ground would have a hole exactly where O4
+     has a case, `dupimport`'s `testing`.
+   - §1's own gloss of `who`, "an indirect module or package" (`:15–16`), is
+     not cited: it carries no class, so it would reopen the argument the next
+     point closes.
+   - An earlier draft derived the count from the per-owner counts, and that is
+     withdrawn: §6.4's sole-owned screen prints the count with no per-owner
+-    figure (`:1606–1624`), §8.2 declares `DistinctPackages` without reference
+-    to owners (`:2044`), and the code counts the subject's reachable packages
++    figure (`:1607–1625`), §8.2 declares `DistinctPackages` without reference
++    to owners (`:2045`), and the code counts the subject's reachable packages
+     of any class.
+   - That §6.4 labels the figure "Reachable packages", with no third-party
+     qualifier, proves nothing either way: §6.3 labels `impact`'s figure
+-    "Reachable packages" too (`spec/depmag_spec.md:1460`), and that one is
+-    `R_X`, external by §3.4's definition (`:420`) — which
++    "Reachable packages" too (`spec/depmag_spec.md:1461`), and that one is
++    `R_X`, external by §3.4's definition (`:421`) — which
+     `internal/report/impact.go:151–156` (`Reachable packages is this root's
+     REACH`) states where it prints the label.
+   - A second rebuttal, that §4.4 has the specification print a count of
+     non-external things, is dropped. It does not answer the objection: §4.4's
+     bucket is rendered beside the counts it is excluded from
+-    (`spec/depmag_spec.md:774`), which makes it a label on someone else's
++    (`spec/depmag_spec.md:775`), which makes it a label on someone else's
+     figures rather than a figure inside `who`'s answer. An earlier draft gave
+     the §6.3 point's reason for dropping it, which was the wrong reason.
+   - **Bound, and E6 keeps to it:** for a `local` subject this ground licenses
+     "outside the third-party surface", not "not third-party code". §4.3's
+     classification table gives the basis for `replace` into a directory
+     inside the analysis root as "may be own code, may be a vendored fork"
+-    (`spec/depmag_spec.md:622`), and §4.2 says of the same case "This is a
+-    fork of external code living inside the analysis root" (`:613`); §2.3 calls
+-    the class "ownership not established" (`:208`), and §11 carries a row for
+-    a local replace to a vendored fork (`:2638`). An earlier draft of this
++    (`spec/depmag_spec.md:623`), and §4.2 says of the same case "This is a
++    fork of external code living inside the analysis root" (`:614`); §2.3 calls
++    the class "ownership not established" (`:209`), and §11 carries a row for
++    a local replace to a vendored fork (`:2639`). An earlier draft of this
+     bullet dismissed §4.3 as bearing nothing on the point; that check was run
+-    on lines inside §4.3.1 (`:700–730`), not on §4.3, which spans `:615–679`,
++    on lines inside §4.3.1 (`:701–731`), not on §4.3, which spans `:616–680`,
+     and it was wrong. The shipped screen overclaims here, which is D19.
+ 
+ Measurements in E6–E10 and D18 were re-run at `a3ef2d5` with a binary built
+@@ -2873,10 +2873,10 @@ first-party, `local` or standard-library subject outside it is not the outcome
+ of looking for roots: no `R_X` contains an ownerless external subject either,
+ and that subject still gets a removal condition, qualified (§4.8). It is what
+ an `R_X` can contain. `R_X` is the external packages reached from
+-`X`'s entry edges (`spec/depmag_spec.md:420–421`), a restriction §3.4 states
+-and justifies (`:427–433`); `owners(p) = { X : p ∈ R_X }` is read off it
+-(`:1210`); `ownership_complete` quantifies over reachable external packages
+-(`:1212`); and `who` shows one path per owner (`:1634`). An ownerless external
++`X`'s entry edges (`spec/depmag_spec.md:421–422`), a restriction §3.4 states
++and justifies (`:428–434`); `owners(p) = { X : p ∈ R_X }` is read off it
++(`:1211`); `ownership_complete` quantifies over reachable external packages
++(`:1213`); and `who` shows one path per owner (`:1635`). An ownerless external
+ subject is one an `R_X` could contain and none does. A first-party, `local` or
+ standard-library subject is one no `R_X` can contain, so there are no roots
+ over which to state a condition. That distinction is on what an `R_X` can
+@@ -2891,7 +2891,7 @@ external packages, and would have decided O7 by writing it into §6.4; that is
+ why they were replaced, and why neither should be restored. A first draft of
+ this paragraph went on "so it has no such path"; that does not follow, and is
+ cut. §3.4's walk expands packages outside `F0` whatever their class
+-(`:438–442`), and on `localdownstream/app`, `who
++(`:439–443`), and on `localdownstream/app`, `who
+ --package ./cmd/app corp.example/e` prints the shortest path `corp.example/x
+ -> example.com/ld/tools -> corp.example/e`, through the `local` module. E7
+ writes the bound into the rule, in terms of what an `R_X` can contain, as E4
+@@ -2943,7 +2943,7 @@ incomplete attribution"*, names `who` and no class. The Rules at 1274 do not
+ either: 1274 never mentions `who`, and it defines the target-wide figure
+ (`ownership_complete` is false iff some reachable external package is
+ ownerless), while `who` judges completeness per subject (§8.2,
+-`spec/depmag_spec.md:2049`, "no unowned path reaches the subject"). The two
++`spec/depmag_spec.md:2050`, "no unowned path reaches the subject"). The two
+ differ on a real graph, measured with a binary built from `a3ef2d5` on
+ `whoincomplete/app`: `surface ./...`
+ prints "Ownership attribution / complete", and `who ./... corp.example/y`
+@@ -2957,7 +2957,7 @@ since 1255–1256 is the subsection's only statement of whom it covers.
+ *E10. §11 — two fixture rows (applied with E6, E7, E8 and E9)*
+ 
+ Fixture semantics are part of the specification (§11,
+-`spec/depmag_spec.md:2601`), so a row that contradicts E6 puts the matrix and
++`spec/depmag_spec.md:2602`), so a row that contradicts E6 puts the matrix and
+ §6.4 out of step.
+ 
+ Current (line 2328):
+@@ -3049,20 +3049,20 @@ first-party package reading and a `local` module reading) and `dupimport`
+   on a root's path satisfies the broader wording and misses the case: what
+   makes this one sharp is a subject whose class leaves its ownership open
+   while a root's walk runs through it. §11 already names that shape at
+-  `spec/depmag_spec.md:2614`, "local module downstream of a direct root", on
++  `spec/depmag_spec.md:2615`, "local module downstream of a direct root", on
+   the same fixture and for a different purpose and invariant. Rows sharing a
+-  fixture is ordinary: `spec/depmag_spec.md:2653` and `:2654` are both on
++  fixture is ordinary: `spec/depmag_spec.md:2654` and `:2655` are both on
+   `sharedmodule`, and their tests name those rows —
+   `TestWhoPackageQueryIsExactPackageOwnership`
+   (`internal/collect/who_test.go:124–130`) and
+   `TestWhoAmbiguousSubjectDemandsAKind` (`:163–170`).
+-  `spec/depmag_spec.md:2652` is on
++  `spec/depmag_spec.md:2653` is on
+   `sharedmodule` too, but that mapping is inferred: its test,
+   `TestWhoSharedOwnerFixture` (`internal/collect/who_test.go:96–97`), cites
+-  §11.4 rather than the row. `spec/depmag_spec.md:2651`, next to them, is on
++  §11.4 rather than the row. `spec/depmag_spec.md:2652`, next to them, is on
+   `partialmodule` (`internal/collect/who_test.go:152`).
+ - The third row names the flags, as §11's neighbouring rows do
+-  (`spec/depmag_spec.md:2629`, `:2630`), because the case is not buildable
++  (`spec/depmag_spec.md:2630`, `:2631`), because the case is not buildable
+   without them: measured at `e9d1906` in `dupimport`,
+   `who ./cmd/app testing` exits 2 — the runtime load does not reach
+   `testing` — while `who --tests=include ./cmd/app testing` and
+@@ -3071,7 +3071,7 @@ first-party package reading and a `local` module reading) and `dupimport`
+ - The rows say "outside the third-party surface" rather than "not third-party
+   code", for the reason E6's `local` bound gives above. For the
+   standard-library row that licenses less than the screen delivers: §5.1
+-  (`spec/depmag_spec.md:1308`) does support the stronger claim there, and the
++  (`spec/depmag_spec.md:1309`) does support the stronger claim there, and the
+   screen makes it.
+   The uniform phrase is kept so that one row does not appear to license, for
+   `local`, what only the standard-library case earns; the screen's own
+@@ -3083,27 +3083,27 @@ not a fixture-for-row mapping, and the counts differ. Counting top-level
+ bullets — `awk 'NR>=343 && NR<=369 && /^- /'
+ docs/decisions/ADR-0001-ownership-configuration-discovery.md | wc -l` — the
+ ADR lists 20 required fixtures, and §11 carries 14 rows for them at
+-`spec/depmag_spec.md:2662–2675`. The arithmetic that reconciles the two:
++`spec/depmag_spec.md:2663–2676`. The arithmetic that reconciles the two:
+ 
+ - two bullets have no row —
+   `docs/decisions/ADR-0001-ownership-configuration-discovery.md:347` (`single
+   module, no config`), a single module with no configuration, and `:367`
+   (`config outside the analysis root`), a configuration outside that root.
+   `:365` (`outside the analysis root`) is a third, different bullet, and §11's
+-  `spec/depmag_spec.md:2675` is the verbatim row for that one, not for either of
++  `spec/depmag_spec.md:2676` is the verbatim row for that one, not for either of
+   these;
+ - four bullets collapse into one row:
+   `docs/decisions/ADR-0001-ownership-configuration-discovery.md:352–355`
+   (`discovered .depmag.json`), the four discovered-`.depmag.json` error
+   cases — unreadable, a directory, invalid JSON, a malformed pattern — with
+   `:351` (`missing / unreadable / malformed JSON`), the `--config` error
+-  bullet, kept separate. §11 carries the four as `spec/depmag_spec.md:2671`
++  bullet, kept separate. §11 carries the four as `spec/depmag_spec.md:2672`
+   together, and gives the `--config` bullet its own row,
+-  `spec/depmag_spec.md:2670`;
++  `spec/depmag_spec.md:2671`;
+ - two more collapse into one: `discovered candidate`
+   (`docs/decisions/ADR-0001-ownership-configuration-discovery.md:348` and
+   `:361`), both about `--config` naming the discovered candidate, are §11's
+-  `spec/depmag_spec.md:2667`, whose outcome column merges them as "accepted;
++  `spec/depmag_spec.md:2668`, whose outcome column merges them as "accepted;
+   `sources` records both origins".
+ 
+ So 20 − 2 = 18 bullets with a row, less 3 for the first collapse and 1 for the
+@@ -3129,14 +3129,14 @@ instances of one test:
+   function, and the cases beside it are unguarded — N1 below is one, and the
+   screen shapes that pass are another. A row is what stops that from being
+   one test's private business. §11 already carries a different question on the
+-  same fixture at `spec/depmag_spec.md:2614`, "local module downstream of a
++  same fixture at `spec/depmag_spec.md:2615`, "local module downstream of a
+   direct root", about attribution completeness rather than about what `who`
+   answers for such a subject.
+ - **Row 2, a name whose two readings are both non-external and differ in
+   class.** E10 narrows row 2365 to "at least one reading external" and puts
+   nothing back. This row restores the coverage this batch removes.
+ - **Row 3, a standard-library subject.** §2.3 classes every *module*
+-  (`spec/depmag_spec.md:203`) and a standard-library package belongs to none,
++  (`spec/depmag_spec.md:204`) and a standard-library package belongs to none,
+   which E6's own text now says. It is the case the specification's
+   classification machinery does not reach, and that is why E6's wording before
+   this batch amended it — "names its class as §4.3 classified it" — was
+@@ -3334,7 +3334,7 @@ deleted, E6 describes no machine-readable form at all. The no-number
+ guarantee still reaches one. E6's sentence *"It reports no owners, no package
+ count and no removal condition, and no zero or empty list in their place"* is
+ not specific to the screen, and §8.3 requires that "JSON exposes the same
+-semantic objects the text reporter consumes" (`spec/depmag_spec.md:2062`).
++semantic objects the text reporter consumes" (`spec/depmag_spec.md:2063`).
+ So a JSON form of the answer, whatever step 16 decides, carries no owner,
+ count or removal-condition field, zero or empty. The form is undecided (O4);
+ the constraint is not. §8.2 does carry one `SubjectPackagesReached` per owner,
+@@ -3466,7 +3466,7 @@ these blocks D6's closure, O4's, or §13.1 steps 15–17.
+   `docs/decisions/PENDING-DECISIONS.md:174–180`, the clause itself at 178–179),
+   and is not restated here. What is open is narrower: whether exit 2 fits a
+   well-formed question, since §6.1 defines 2 as "analysis or configuration
+-  error" (`spec/depmag_spec.md:1387`), the argument that reversed O4. It arrived
++  error" (`spec/depmag_spec.md:1388`), the argument that reversed O4. It arrived
+   in `795ec79` and `mixedclass` tests it, so it is a design question, not a
+   missing test. It may deserve its own pending decision; none is opened here.
+   The drafts do not leave it open at no cost: E6's rule-3 paragraph and E10's
+@@ -3941,14 +3941,14 @@ longer carries them, since applying them is what closed it.
+ at `e348028`. The fourth — §4.6 reading `DepOnly` as the marker of the
+ not-matched kind, which `app/b [a.test]` under `./...` falsifies — was applied
+ with ADR-0001's A1–A4 in the commit that closed this entry. §4.6 now defers to
+-§8's `MatchedPackages` (`spec/depmag_spec.md:1013`).
++§8's `MatchedPackages` (`spec/depmag_spec.md:1014`).
+ 
+ **1. The seed row did not name its target, and the case it had to be read
+ against had no row.**
+ 
+ Raised as clause 1 missing `∧ ¬DepOnly`: §9 records `example.com/app/b
+ [a.test]` carrying `Match` with `DepOnly=true`
+-(`spec/depmag_spec.md:2252–2256`), while §11's seed row required that node not
++(`spec/depmag_spec.md:2253–2257`), while §11's seed row required that node not
+ to seed.
+ 
+ Both were true, because they are measured under different targets.
+@@ -3971,24 +3971,24 @@ pins. Adding `∧ ¬DepOnly` to clause 1 fails that test: it drops `app/b
+ [a.test]` from `matched_packages`, 5 seeds to 4. The record `app/a [a.test]`,
+ which §9 does not name, is pinned under both targets by `Match` value by
+ `TestSeedSignalsAsGoListReportsThem` (`internal/collect/testseeds_test.go:264`).
+-§11 now carries one row per target (`spec/depmag_spec.md:2697–2698`).
++§11 now carries one row per target (`spec/depmag_spec.md:2698–2699`).
+ 
+ **2. "Clauses 2 and 4 stand or fall together" named a clause the definition
+ does not have.** §8's definition has two clauses; ADR-0003 numbers the binary
+ exclusion rule 4 (`docs/decisions/ADR-0003-matched-packages.md:694`,
+ "The two rules stand or fall together"). §8 now
+-names the exclusion directly (`spec/depmag_spec.md:1822–1825`).
++names the exclusion directly (`spec/depmag_spec.md:1823–1826`).
+ 
+ **3. The zero-match configuration row said *rejected*,** against §4.6, which
+ lists "a pattern matching no module in this target's graph"
+-(`spec/depmag_spec.md:897`) as recorded and not fatal, and against the
++(`spec/depmag_spec.md:898`) as recorded and not fatal, and against the
+ implementation, which files an unmatched rule (`Findings.UnmatchedRules`,
+ `internal/ownership/classify.go:274`), pinned at
+ `internal/collect/classify_test.go:122` (`unmatched_rules`). §11's row now says
+-so (`spec/depmag_spec.md:2645`).
++so (`spec/depmag_spec.md:2646`).
+ 
+ **Not carried, and not this candidate's output.** §8's "excluding the binary
+-removes nothing from `F0`" (`spec/depmag_spec.md:1824`) is inherited from
++removes nothing from `F0`" (`spec/depmag_spec.md:1825`) is inherited from
+ ADR-0003: if the binary were seeded it would itself be in `F0`, and nothing
+ observable follows on this fixture.
+ ### D22 — `go list` per-package errors are outside the specification, and nothing states what guards against them
+@@ -4000,7 +4000,7 @@ stated at `:271–273`, "-e is deliberately not used"). A dependency that fails
+ to load yields a record with truncated `Imports`, and a graph built from such
+ records reports a smaller third-party surface than the program has — the
+ under-reporting §4.1 exists to prevent: "Over-reporting third-party surface is
+-a nuisance. Under-reporting it is a defect" (`spec/depmag_spec.md:600`).
++a nuisance. Under-reporting it is a defect" (`spec/depmag_spec.md:601`).
+ 
+ **Measured** at `2f55162` on go1.27.1 darwin/arm64, in the existing fixture
+ `internal/collect/testdata/missingdep`, whose `go.mod` requires a module that
+@@ -4095,7 +4095,7 @@ test-aware load. `TestMissingDependencyFailsOfflineWithoutDownloading`
+ `-e`: it is the §4.1-safe direction, it states what is already true rather than
+ changing behaviour, and it is reversible with evidence if the §14 corpus shows
+ a meaningful fraction of repositories cannot be analysed at all. §9 now carries
+-that rule (`spec/depmag_spec.md:2241`).
++that rule (`spec/depmag_spec.md:2242`).
+ 
+ **Not repaired in this round, from the reviews of `700c034`.** A reviewer ran
+ seven further shapes built from patterns the existing fixtures use — a
+@@ -4185,9 +4185,9 @@ so it is inside both; only the prefix test says otherwise.
+ The effect is conservative — a path is withheld, never leaked — which is why
+ it survived: §9.4 requires that "These must be stripped or normalized at the
+ collection boundary and must never reach canonical output"
+-(`spec/depmag_spec.md:2413`), and withholding one satisfies that. What it
++(`spec/depmag_spec.md:2414`), and withholding one satisfies that. What it
+ breaks is the other direction: "A `replace` target inside the analysis root
+-(§2.2) is displayed as a path relative to it" (`spec/depmag_spec.md:2426`,
++(§2.2) is displayed as a path relative to it" (`spec/depmag_spec.md:2427`,
+ §9.4). A directory named `..cache` inside the analysis root falls under that
+ sentence, so it requires a path for it, and it gets none.
+ 
+@@ -4226,25 +4226,25 @@ the path appears only in diagnostics" (line 2426 before the reword).
+ 
+ The other reading is not written for `replace` targets at all. §2.2 defines
+ the analysis root as "a local base for rendering paths", whose "absolute value
+-is never recorded" (`spec/depmag_spec.md:157-161`), and `internal/collect`
++is never recorded" (`spec/depmag_spec.md:158-162`), and `internal/collect`
+ renders replacement paths against it
+ (`m.Replace.Dir`, `internal/collect/collect.go:754-762`).
+ §4.6 states that pattern for the configuration's own path, which is
+ "relative to the analysis root, only when the file is inside it"
+-(`spec/depmag_spec.md:1080`).
++(`spec/depmag_spec.md:1081`).
+ 
+ **The repository wording sat at eight specification sites** before the
+ reword, measured with
+ `grep -n -iE 'in-repository|out-of-repository|inside repository|outside repository|repository-relative|inside the repository|outside the repository'`:
+-§4.2 at `spec/depmag_spec.md:613`; §4.3 at `:622`, `:623` and `:643`; §4.5 at
+-`:794`; §9.4 at `:2426`; and §11 at `:2637` and `:2639`.
++§4.2 at `spec/depmag_spec.md:614`; §4.3 at `:624`, `:624` and `:644`; §4.5 at
++`:795`; §9.4 at `:2427`; and §11 at `:2638` and `:2640`.
+ 
+ Two corrections to this entry's earlier survey, which said "five further places"
+ and named line 1747. That line is **not** a site: in §8 it reads "the
+ inside/outside distinction is a display concern (§9.4) and"
+-(`spec/depmag_spec.md:1747`), deferring by reference, so it needs no edit. And
++(`spec/depmag_spec.md:1748`), deferring by reference, so it needs no edit. And
+ §4.5's scaffolding heuristic, which may "propose" a classification and never
+-apply one (`spec/depmag_spec.md:794`), **is** one and was missed. Beyond the
++apply one (`spec/depmag_spec.md:795`), **is** one and was missed. Beyond the
+ specification the wording also sat in ADR-0001's fixture list, reworded by
+ its amendment, and still sits in a test (`the repository`,
+ `internal/collect/replace_test.go:49` and `:57`).
+@@ -4287,7 +4287,7 @@ code displays one.
+ the candidate proposal.
+ 
+ **The case rests on a single ground:** it adds no input and no inference, the
+-base being derived from inputs already recorded (`spec/depmag_spec.md:157-159`,
++base being derived from inputs already recorded (`spec/depmag_spec.md:158-160`,
+ "a local base for rendering paths, derived from inputs already recorded"). An
+ earlier draft offered three; two were withdrawn under review. A reader who
+ finds only that sentence has the whole case, not a summary.
+@@ -4322,7 +4322,7 @@ path alone, so a fork and an upstream checkout collapse.
+ 
+ **Why that decides it — two forms, recorded as what each is.**
+ 
+-*The stronger form, offered as a reading of `spec/depmag_spec.md:160-161` and
++*The stronger form, offered as a reading of `spec/depmag_spec.md:161-162` and
+ not as a quotation.* That sentence requires "two checkouts of one repository at
+ different locations must remain comparable". Under the git option the rule is
+ defined for a clone and undefined for an export of the same source, so the
+@@ -4342,7 +4342,7 @@ uniform failure to the one that varies with the checkout.
+ **The cost may be permanent, and is recorded as a standing cost, not a pending
+ repair.** A content digest is not a repair available later. §4.6 digests a
+ file, and its digest is "full sha256 of the bytes read"
+-(`spec/depmag_spec.md:1081`); a directory replacement is a live working tree
++(`spec/depmag_spec.md:1082`); a directory replacement is a live working tree
+ whose contents change on every edit, so a content digest would make two results
+ of the same checkout incomparable across a whitespace fix — the opposite of
+ what §2.2 requires of two checkouts. A usable digest needs a definition under
+diff --git a/docs/implementation/MILESTONE-0009.md b/docs/implementation/MILESTONE-0009.md
+index 54dadcc..a1a4477 100644
+--- a/docs/implementation/MILESTONE-0009.md
++++ b/docs/implementation/MILESTONE-0009.md
+@@ -290,7 +290,7 @@ filed as **D14**, not fixed here.
+ 
+ **Owner-side question, in the same form §6.2's legend got below: §7.2's
+ disjointness sentence is deviated from on the split table, and the spec does
+-not carry the reading that permits it.** `spec/depmag_spec.md:1615` states,
++not carry the reading that permits it.** `spec/depmag_spec.md:1616` states,
+ unqualified, "Only `LOST` sets are pairwise disjoint (§3.4)". On the
+ `REACH/LOST/RETAINED/VIA-LOCAL` table that sentence is false — see *The split
+ table's disjointness sentence was false* below for the membership proof — so
+@@ -515,7 +515,7 @@ running `depmag surface ./cmd/reentry` inside
+ directly beneath that gloss, because there `F0 = {cmd/reentry}` and
+ `example.com/re/f` is first-party but OUTSIDE `F0`, so the walk goes
+ `x -> f -> y -> z`. Rule 1 stops on re-entry to `F0`, not at first-party code
+-in general (`spec/depmag_spec.md:438-442`).
++in general (`spec/depmag_spec.md:439-443`).
+ 
+ The gloss now reads *external packages this root reaches by paths that do not
+ re-enter the first-party closure of the target itself (§2.4); first-party code
+@@ -804,7 +804,7 @@ renders `external packages: 2` against `external modules: 1`.
+ 12. **ADR-0004 contradicts itself about the `REACH` gloss sentence.** See
+     *ADR-0004's `REACH` gloss* above. Going to the owner as a question;
+     `docs/decisions/` is read-only to an agent.
+-13. **§7.2's "Only `LOST` sets are pairwise disjoint" (`spec/depmag_spec.md:1615`)
++13. **§7.2's "Only `LOST` sets are pairwise disjoint" (`spec/depmag_spec.md:1616`)
+     is unqualified and false on the split table this build renders.** See
+     *§7.2 is unconditional on §6.2's table* above. Going to the owner as a
+     normative question; `spec/` is read-only to an agent.
+diff --git a/docs/implementation/MILESTONE-0011.md b/docs/implementation/MILESTONE-0011.md
+index 797a697..b0065f6 100644
+--- a/docs/implementation/MILESTONE-0011.md
++++ b/docs/implementation/MILESTONE-0011.md
+@@ -18,7 +18,7 @@ the two differ.
+   (`:921-929`), §4.8's fields (`:1182-1186`), §8's views (`:1900-1915`) and
+   their reasoning (`:1919-1922`, `:1935-1939`), *Empty is stated, not
+   implied* (`:1941-1968`), §2.2.2, §3.3-§3.5, §6.4, §7.1 (`:1670`), §7.7,
+-  §9.4, §10.2, §10.3, §14.4 (`spec/depmag_spec.md:2986-3010`), §16
++  §9.4, §10.2, §10.3, §14.4 (`spec/depmag_spec.md:2987-3011`), §16
+   principle 24.
+ - Line numbers at `cc065f4`. Principles are cited by number.
+ 
+@@ -27,7 +27,7 @@ the two differ.
+ Two edits, both applied. Every name fixed by §4.6, §4.8 or §8's views is
+ used as fixed.
+ 
+-**Edit 1**, `spec/depmag_spec.md:1900` before the apply, in place, no line
++**Edit 1**, `spec/depmag_spec.md:1901` before the apply, in place, no line
+ added. The line
+ that opens §8's list of views,
+ 
+@@ -45,7 +45,7 @@ so a reader arriving at §8's views finds the rest, and §8.4's first sentence
+ points back. Both directions are needed: §8's views are where the existing
+ emission rules are read.
+ 
+-**Edit 2**, a new subsection after §8.3 (after `spec/depmag_spec.md:2062`,
++**Edit 2**, a new subsection after §8.3 (after `spec/depmag_spec.md:2063`,
+ before the apply).
+ Its size and the citations it moves are measured under *Application*.
+ 
+@@ -315,7 +315,7 @@ review of `2127a89`; each is recorded with what showed it.
+ The owner also ruled on review of `2127a89`:
+ 
+ - **`first_party_modules` is accepted** as a correctness repair against
+-  §4.3.1 (`spec/depmag_spec.md:718-719`): an assertion can make a module
++  §4.3.1 (`spec/depmag_spec.md:719-720`): an assertion can make a module
+   first-party without its owning a matched package, so the set is not
+   recoverable from `class` or `decided_by`.
+ 
+@@ -370,7 +370,7 @@ Three changes and three confirmations, on review of `cc82983`.
+    §8's own sentence does not reach the question: the owner cited it as `:1957`, and the
+    sentence — "`[]` is the reassurance of principle 22 … while an absent field
+    is indistinguishable from a field this version does not produce" — is at
+-   `spec/depmag_spec.md:1966-1968`; `:1957` is the blank line above
++   `spec/depmag_spec.md:1967-1969`; `:1958` is the blank line above
+    `excluded_total`'s paragraph. It is about an ABSENT field, and §8.4 emits `null` rather than
+    omitting, so the ambiguity it names does not arise. The reading holds for
+    the case it is about; it does not decide this one, and the views rule does.
+@@ -378,16 +378,16 @@ Three changes and three confirmations, on review of `cc82983`.
+    two definitions inside the specification disagreeing. It carries both
+    readings, a measurement of each direction on real git repositories, the
+    survey of where each reading is written — five further §9.4-side sites
+-   beyond `spec/depmag_spec.md:1747`, and the analysis-root pattern §8 uses
++   beyond `spec/depmag_spec.md:1748`, and the analysis-root pattern §8 uses
+    for other path fields — and the reason neither side may be moved silently.
+ 3. **D24 is re-anchored.** It then stood on §9.4's own "In-repository
+    `replace` targets are displayed as repository-relative paths", the
+    wording `cf275dc` replaced, rather than on §8.4's deleted rule, and said
+    that D25 reaches the same `if` without pre-empting it.
+ 4. **Load errors stay unemitted**, on §9's "A failed load is not analysed"
+-   (`spec/depmag_spec.md:2241`) rather than on ruling 6, with the two triggers
+-   that reopen it recorded. The owner's citation was `:2232`; the sentence is
+-   at `:2241`, and `:2232` is a line of §9's `go list` command block. A third
++   (`spec/depmag_spec.md:2242`) rather than on ruling 6, with the two triggers
++   that reopen it recorded. The owner's citation was `:2233`; the sentence is
++   at `:2242`, and `:2233` is a line of §9's `go list` command block. A third
+    trigger, from round 8: D22's guard rests on one toolchain's source, so a
+    toolchain that returns such a record on a zero exit reopens it without
+    either of the other two.
+@@ -531,7 +531,7 @@ emitted; `DistinctExternalPackages` equals the derivable package count.
+ 
+ **Load errors (`Package.Errors`, `Result.Diagnostics`) — confirmed by the
+ owner, not emitted.** The ground is §9's "A failed load is not analysed"
+-(`spec/depmag_spec.md:2241`): on a non-zero `go list` exit DepMag "reads none
++(`spec/depmag_spec.md:2242`): on a non-zero `go list` exit DepMag "reads none
+ of the records `go list` printed on standard output, and exits 2 with no
+ result", so a document never carries a load error to begin with. `DEFECTS.md`
+ D22 records the same guard. The text's closing sentence also notes that the
+@@ -549,14 +549,14 @@ cheap before a consumer exists and expensive after. Not changed in this
+ round, on the owner's instruction. Settled since: `module_impact`, stated
+ beside §8.1's `Modules` as §8.4 states its other renamed fields. The pair is
+ redundant on purpose: §8.4 derives two views from "the per-module
+-accounting" (`spec/depmag_spec.md:2153-2154`) and §8.1 derives the same two
+-from `Modules` (`:2030-2031`), so the two names were already one field. The
++accounting" (`spec/depmag_spec.md:2154-2155`) and §8.1 derives the same two
++from `Modules` (`:2031-2032`), so the two names were already one field. The
+ owner kept the link so a reader meeting the key need not infer which it is. It is a
+ singular key on a list, on purpose: `impacted_modules`
+ mis-describes the rows that carry zero lost packages, and the singular reads
+ as the per-module impact data rather than a count of modules. The rename
+ moved no spec line: the rewrap fits the two lines it replaced
+-(`spec/depmag_spec.md:2141-2142`). That holds for this wording only; a later
++(`spec/depmag_spec.md:2142-2143`). That holds for this wording only; a later
+ rewording of those two lines that adds one shifts every citation below it.
+ The lines this item adds shift the rest of this file; nothing cites it by line.
+ 2. **`target` normalization, `DEFECTS.md` D1 (open).** `Result.Target`
+@@ -783,9 +783,9 @@ two findings blocking, and a third came from one side:
+   displayed, true where none is — and `rel_dir` is stated against it.
+ - **D25's survey of the specification was wrong, and its remedy insufficient**
+   (semantic). The repository reading is written in five more places than
+-  `spec/depmag_spec.md:1747`, including `:643` ("Only their display differs"),
+-  §4.3's two rows at `:622-623` — which is what `:1747` means by the
+-  inside/outside distinction — `:613`, and §11's two required fixtures.
++  `spec/depmag_spec.md:1748`, including `:644` ("Only their display differs"),
++  §4.3's two rows at `:623-624` — which is what `:1748` means by the
++  inside/outside distinction — `:614`, and §11's two required fixtures.
+   Editing §9.4's sentence alone would have left the specification holding both
+   boundaries, which is what ruling 1 removed §8.4's boundary to prevent. D25
+   now carries that survey, the §8 sites that use the analysis-root pattern for
+@@ -804,7 +804,7 @@ checked the citation check's teeth. Round 10 re-took that measurement and it
+ is narrower than round 9 recorded: D25 carries eleven specification citations
+ under the checker's antecedent rule, and a one-line perturbation of each is
+ caught for eight and missed for three — `:622-623`,
+-`spec/depmag_spec.md:157-161` and `spec/depmag_spec.md:2670-2671`, all
++`spec/depmag_spec.md:158-162` and `spec/depmag_spec.md:2671-2672`, all
+ multi-line spans whose quoted anchor stays inside the shifted window. Both
+ round-10 reviews measured the same three, independently. So a multi-line span
+ can drift silently, which is on the plain list. The semantic review rated four
+@@ -815,7 +815,7 @@ repaired here:
+   commit after §8.4 stopped saying it. Ruling 1 now states the total field.
+ - **§8.4 said §9.4 keeps the replacement `path` out of canonical output**,
+   without qualification. §9.4's exclusion is of machine-local absolute paths
+-  (`spec/depmag_spec.md:2413-2424`), and a relative as-written path is not
++  (`spec/depmag_spec.md:2414-2425`), and a relative as-written path is not
+   one: the clause is now conditional, as the sweep row already was.
+ - **"`rel_dir` is then that path"** left its spelling open: canonical output
+   prints `./plain/x` while the recorded value is `plain/x`
+@@ -927,11 +927,11 @@ record's own seven spec citations stale, which no check would have caught
+ (D21); *Application* now says they must be re-pinned with the rest. Not acted on: D25's second direction rests on
+ `git rev-parse` as the reading of "repository", and a containment reading
+ would remove that direction and the remedy clause resting on it; two further
+-sites bear on the repository wording — `spec/depmag_spec.md:794` uses it, and
+-the example outputs at `spec/depmag_spec.md:785` and
+-`spec/depmag_spec.md:1170` display a relative path for a replaced directory —
++sites bear on the repository wording — `spec/depmag_spec.md:795` uses it, and
++the example outputs at `spec/depmag_spec.md:786` and
++`spec/depmag_spec.md:1171` display a relative path for a replaced directory —
+ which strengthen the survey rather than change it — three sites, not the two
+-the sentence still counts; "the six sites above" counts `:1747`, which refers to §4.3's
++the sentence still counts; "the six sites above" counts `:1748`, which refers to §4.3's
+ rows rather than using the word itself; the gate item and D24 together mean
+ D24's repair waits on D25 in schedule though not in ground; the sweep's
+ legend still defines an "owner" verdict no row now uses; §8.4 uses "canonical
+@@ -950,7 +950,7 @@ and the meaning-versus-extension wording — are in *The owner's final rulings*
+ and *Decide before part 2*.
+ 
+ Non-blocking round-7 findings, not acted on: D24 is stronger than filed, and
+-both reviews said so — `spec/depmag_spec.md:2426` ("In-repository `replace`
++both reviews said so — `spec/depmag_spec.md:2427` ("In-repository `replace`
+ targets are displayed as repository-relative paths") is accepted text that the
+ `..cache` case already breaks, so the repair does not wait on the §9.4
+ boundary decision; the `Replacement.RelDir` sweep row does not name D24
+@@ -967,7 +967,7 @@ Non-blocking round-6 findings, not acted on: the sweep row said "the code
+ records no path outside it" while the row above says the model keeps
+ `Replacement.Path` — reworded to "canonical output carries no path", which is
+ what the screen does; the round-4 entry still states "which §9.4 requires"
+-without a superseded marker; `spec/depmag_spec.md:1747` is a second site
++without a superseded marker; `spec/depmag_spec.md:1748` is a second site
+ pinning the inside/outside distinction to §9.4, which an owner amending the
+ boundary would also touch; `internal/collect/replace_test.go`'s three cases
+ start at `:36`, not `:38`; `model.Replacement`'s `omitempty` tags mean part 2
+@@ -1102,7 +1102,7 @@ first, because `check-governance` refuses to run outside a repository.
+      reads `Main` to pick the `workspace-member` basis. "Decides no class
+      (principle 9)" would be exact.
+    - §10.3's "`matched_packages` is the stated exception"
+-     (`spec/depmag_spec.md:2587`) becomes
++     (`spec/depmag_spec.md:2588`) becomes
+      incomplete once `packages` is at variant identity; it could be amended
+      in the same apply.
+    - Load errors: `DEFECTS.md` D22 records that no record carrying `Error` or
+diff --git a/docs/implementation/MILESTONE-0012.md b/docs/implementation/MILESTONE-0012.md
+index 0da371e..5182ee4 100644
+--- a/docs/implementation/MILESTONE-0012.md
++++ b/docs/implementation/MILESTONE-0012.md
+@@ -7,7 +7,7 @@
+ ## Normative sources
+ 
+ - `spec/depmag_spec.md` §8.4, §8's *Derived views* and *Empty is stated, not
+-  implied*, §2.2.1, §4.3.1, §4.8's fields (`spec/depmag_spec.md:1182-1186`),
++  implied*, §2.2.1, §4.3.1, §4.8's fields (`spec/depmag_spec.md:1183-1187`),
+   §7.6, §7.7, §9.4, §10.2, §10.3, §14.4.
+ - MILESTONE-0011's field sweep, reconciled below.
+ 
+@@ -178,14 +178,14 @@ Three, on the report at `c521aa9`.
+ Two replacements in `spec/depmag_spec.md` §9.4, for the owner to apply.
+ 
+ Edit A replaces the paragraph opening "The same normalization covers
+-`target`" (`spec/depmag_spec.md:2428`) with:
++`target`" (`spec/depmag_spec.md:2429`) with:
+ 
+ ```text
+ The same normalization covers `target` (§8.4). A pattern that is not a filesystem path passes through unchanged. A filesystem-path pattern, relative or absolute, is re-based to the analysis root from its canonical form, the form the toolchain reports for it in `Match` (§2.1): that form, resolved against the directory the load ran in, is written as `./` followed by its path relative to the analysis root, cleaned as the toolchain cleans a `./`-prefixed pattern, so the analysis root itself is `.` (§11). Paths are read as spelled, not through symbolic links: patterns the toolchain resolves alike record one `target` wherever they were typed, provided the analysis root and the pattern, a relative one taken with the directory it was typed in, are spelled through the same resolution of whatever path they share, and an absolute pattern never reaches `target`. One question is not settled here: a pattern that resolves outside the analysis root, for which §4.6's withholding is unavailable because `target` is part of result identity (§8.4). Re-basing confines it to patterns outside the root: `../sibling/...` typed from a workspace member is inside it and records `./sibling/...`. The refusal below narrows it further. A pattern whose rendering would climb every directory of the analysis root, and so name its directory from the filesystem root, is refused, exit 2 with no result: a pattern whose only common ancestor with the analysis root is `/` is refused, while a shorter climb such as `./../outsider/...` still renders, and it is that case the open question concerns.
+ ```
+ 
+ Edit B, in the next paragraph, replaces "An absolute pattern in `target`, and
+-a `replace` directory" (`spec/depmag_spec.md:2430`) with:
++a `replace` directory" (`spec/depmag_spec.md:2431`) with:
+ 
+ ```text
+ A filesystem-path pattern in `target`, and a `replace` directory
+@@ -267,7 +267,7 @@ fields are now stopped (above). The sweep never listed `buildctx.Context`'s fiel
+ 
+ The envelope carries §4.8's `ownership_complete` and
+ `unresolved_local_boundaries` under the names fixed at
+-`spec/depmag_spec.md:1182-1186`: a fact about ownerless packages in the
++`spec/depmag_spec.md:1183-1187`: a fact about ownerless packages in the
+ target. `OwnershipResult`'s `Complete` and `UnresolvedBoundaries` are a
+ different fact, about paths to one subject, and §8.4 names them
+ `all_paths_root_owned` and `unowned_path_boundaries`. Step 3's per-subject
+diff --git a/docs/implementation/PILOT-OBSERVATIONS.md b/docs/implementation/PILOT-OBSERVATIONS.md
+index 9a18a08..133d995 100644
+--- a/docs/implementation/PILOT-OBSERVATIONS.md
++++ b/docs/implementation/PILOT-OBSERVATIONS.md
+@@ -457,7 +457,7 @@ the owner, 2026-09-10:* the gap is recorded and nothing is substituted.
+ The consequence: §14.4's per-observation record cannot be fully satisfied
+ until §13.1 steps 11–13 build `who`. Those steps are reverse ownership
+ with subject auto-detection, removal-condition reporting, and shared-owner
+-ownership sets (`spec/depmag_spec.md:2544–2546`). That is a gate on the
++ownership sets (`spec/depmag_spec.md:2545–2547`). That is a gate on the
+ confirmatory corpus; see
+ [Coverage gaps and gates](#coverage-gaps-and-gates-on-the-confirmatory-corpus).
+ 
+@@ -543,7 +543,7 @@ passed with `--config`. Every row-1 and row-2 run printed
+   analysis root (`PILOT-REGISTRATION.md:729–732`). It is now outside, so the
+   clause applies: §14.4 admits such an observation once its bytes are
+   *"archived with the observation and verified against the recorded
+-  digest"* (`spec/depmag_spec.md:2727–2730`).
++  digest"* (`spec/depmag_spec.md:2728–2731`).
+   `docs/implementation/pilot-config/` is that archive, and the digests are
+   verified.
+ - **What is not exercised.** Configuration discovery, including the
+diff --git a/docs/implementation/PILOT-REGISTRATION.md b/docs/implementation/PILOT-REGISTRATION.md
+index cd96e54..4878b17 100644
+--- a/docs/implementation/PILOT-REGISTRATION.md
++++ b/docs/implementation/PILOT-REGISTRATION.md
+@@ -895,8 +895,8 @@ none.
+ statistic and reported as a finding.** The specification already settles
+ it. §14.1 excludes targets with `ownership_complete == false` *"from the
+ statistic rather than contributing ambiguous retentions"*
+-(`spec/depmag_spec.md:2629–2631`), and §14.4 says a target whose
+-attribution is incomplete is *"never partially counted"* (`:2731–2732`).
++(`spec/depmag_spec.md:2630–2632`), and §14.4 says a target whose
++attribution is incomplete is *"never partially counted"* (`:2732–2733`).
+ This holds for every row, not row 3 alone; see the uniform rule under
+ [Before collection](#before-collection). *Recorded 2026-09-10, attributed
+ to the owner:* the
+@@ -1394,14 +1394,14 @@ configuration after measuring. This follows from what is already written
+ and is nothing new:
+ 
+ 1. §14.2 clause 2 settles ownership configuration *"per repository before
+-   measuring"* (`spec/depmag_spec.md:2648`);
++   measuring"* (`spec/depmag_spec.md:2649`);
+ 2. this file's digest rule requires every row-1 and row-2 observation's
+-   recorded configuration digest to equal the registered one (`:727–728`,
+-   `:811–812`);
++   recorded configuration digest to equal the registered one (`:728–729`,
++   `:812–813`);
+ 3. §14.1 excludes targets with `ownership_complete == false` *"from the
+    statistic rather than contributing ambiguous retentions"*
+-   (`spec/depmag_spec.md:2629–2631`), and §14.4 says a target whose
+-   attribution is incomplete is *"never partially counted"* (`:2731–2732`).
++   (`spec/depmag_spec.md:2630–2632`), and §14.4 says a target whose
++   attribution is incomplete is *"never partially counted"* (`:2732–2733`).
+ 
+ A configuration added after measuring contradicts all three, whichever row
+ it is added to. Rows 3, 4 and 5 have no registered configuration, so for
+diff --git a/internal/report/surface.go b/internal/report/surface.go
+index 6846cb5..35ed0aa 100644
+--- a/internal/report/surface.go
++++ b/internal/report/surface.go
+@@ -305,7 +305,7 @@ func identityStatement(w io.Writer, id model.TargetIdentity) {
+ // (§2.4). Surface reached by going back out through that closure is attributed
+ // to the root that actually crosses the frontier there and not to X.
+ //
+-// It stops at `F0` and nowhere else. spec/depmag_spec.md:438-442: packages
++// It stops at `F0` and nowhere else. spec/depmag_spec.md:439-443: packages
+ // outside `F0` "are expanded normally whatever their class, first-party ones
+ // included; a first-party package outside `F0` is not part of the region the
+ // target controls (§2.4) and stopping at it would leave genuinely attributable
