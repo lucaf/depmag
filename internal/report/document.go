@@ -57,6 +57,11 @@ type envelope struct {
 // buildctx.Context's; §8.4 does not name them, and MILESTONE-0011's plain list
 // records that §14.4's observation spells two of them differently.
 //
+// ModFile and Overlay are not emitted either: collection runs `go list` with
+// GOFLAGS replaced by -mod and -tags alone, so a -modfile or -overlay the
+// context records was not applied to the graph (DEFECTS.md D31, D26). Emitted,
+// they would name as identity an input the analysis did not use.
+//
 // DeclaredGo and DeclaredToolchain are not emitted. They are read from the
 // go.mod enclosing the working directory, so one analysis records different
 // values depending on where the caller stood - in a workspace, the directive
@@ -64,24 +69,14 @@ type envelope struct {
 // of a result's identity (§8.4). Which module's directive a multi-module
 // analysis declares is not decided (MILESTONE-0012, open items).
 type contextDoc struct {
-	GOOS               string      `json:"goos"`
-	GOARCH             string      `json:"goarch"`
-	CGOEnabled         bool        `json:"cgo_enabled"`
-	Tags               []string    `json:"tags"`
-	ModuleMode         string      `json:"module_mode"`
-	Workspace          []string    `json:"workspace"`
-	Tests              string      `json:"tests"`
-	ModFile            *fileRefDoc `json:"modfile"`
-	Overlay            *fileRefDoc `json:"overlay"`
-	EffectiveToolchain *string     `json:"effective_toolchain"`
-}
-
-// fileRefDoc is a -modfile or -overlay by identity (§2.2.1). RelPath is null
-// for a file outside the analysis root: the digest identifies it, a path would
-// identify this machine.
-type fileRefDoc struct {
-	RelPath *string `json:"rel_path"`
-	Digest  string  `json:"digest"`
+	GOOS               string   `json:"goos"`
+	GOARCH             string   `json:"goarch"`
+	CGOEnabled         bool     `json:"cgo_enabled"`
+	Tags               []string `json:"tags"`
+	ModuleMode         string   `json:"module_mode"`
+	Workspace          []string `json:"workspace"`
+	Tests              string   `json:"tests"`
+	EffectiveToolchain *string  `json:"effective_toolchain"`
 }
 
 // configDoc is §8's ConfigRef. Path is omitted, not null, when the file lies
@@ -247,17 +242,8 @@ func newContextDoc(c buildctx.Context) contextDoc {
 		ModuleMode:         string(c.Mode),
 		Workspace:          list(c.Workspace),
 		Tests:              c.Tests,
-		ModFile:            newFileRefDoc(c.ModFile),
-		Overlay:            newFileRefDoc(c.Overlay),
 		EffectiveToolchain: orNull(c.EffectiveToolchain),
 	}
-}
-
-func newFileRefDoc(f *buildctx.FileRef) *fileRefDoc {
-	if f == nil {
-		return nil
-	}
-	return &fileRefDoc{RelPath: orNull(f.RelPath), Digest: f.Digest}
 }
 
 func newConfigDoc(c *model.ConfigRef) *configDoc {

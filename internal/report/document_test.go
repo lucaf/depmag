@@ -89,6 +89,16 @@ func collectWith(t *testing.T, dir string, patterns []string, f buildctx.Flags) 
 // fixture's analysis root; TestNoMachineLocalPathInADocument checks it.
 var configDir string
 
+// TestMain removes configDir, which outlives any one test because documents()
+// is memoized across them.
+func TestMain(m *testing.M) {
+	code := m.Run()
+	if configDir != "" {
+		os.RemoveAll(configDir)
+	}
+	os.Exit(code)
+}
+
 func writeConfig(t *testing.T, body string) string {
 	t.Helper()
 	if configDir == "" {
@@ -270,7 +280,7 @@ func TestEveryListIsEmittedAndEveryFieldIsPresent(t *testing.T) {
 	moduleKeys := []string{"module", "class", "decided_by", "version", "replace"}
 	packageKeys := []string{"id", "path", "module", "standard", "imports", "for_test"}
 	contextKeys := []string{"goos", "goarch", "cgo_enabled", "tags", "module_mode", "workspace",
-		"tests", "modfile", "overlay", "effective_toolchain"}
+		"tests", "effective_toolchain"}
 	rowKeys := []string{"root", "reachable_packages", "lost_packages", "retained_by_root",
 		"retained_via_local", "shared", "affected_modules", "fully_removed_modules"}
 
@@ -785,16 +795,14 @@ func TestEnvelopeCarriesTheResult(t *testing.T) {
 		var doc struct {
 			Target           []string `json:"target"`
 			EffectiveContext struct {
-				GOOS               string          `json:"goos"`
-				GOARCH             string          `json:"goarch"`
-				CGOEnabled         bool            `json:"cgo_enabled"`
-				Tags               []string        `json:"tags"`
-				ModuleMode         string          `json:"module_mode"`
-				Workspace          []string        `json:"workspace"`
-				Tests              string          `json:"tests"`
-				ModFile            json.RawMessage `json:"modfile"`
-				Overlay            json.RawMessage `json:"overlay"`
-				EffectiveToolchain *string         `json:"effective_toolchain"`
+				GOOS               string   `json:"goos"`
+				GOARCH             string   `json:"goarch"`
+				CGOEnabled         bool     `json:"cgo_enabled"`
+				Tags               []string `json:"tags"`
+				ModuleMode         string   `json:"module_mode"`
+				Workspace          []string `json:"workspace"`
+				Tests              string   `json:"tests"`
+				EffectiveToolchain *string  `json:"effective_toolchain"`
 			} `json:"effective_context"`
 			Config *struct {
 				Sources       []model.ConfigSource `json:"sources"`
@@ -855,9 +863,6 @@ func TestEnvelopeCarriesTheResult(t *testing.T) {
 		if (ec.EffectiveToolchain == nil) != (c.EffectiveToolchain == "") ||
 			(ec.EffectiveToolchain != nil && *ec.EffectiveToolchain != c.EffectiveToolchain) {
 			errorf("effective_toolchain", ec.EffectiveToolchain, c.EffectiveToolchain)
-		}
-		if (string(ec.ModFile) == "null") != (c.ModFile == nil) || (string(ec.Overlay) == "null") != (c.Overlay == nil) {
-			errorf("modfile/overlay", []string{string(ec.ModFile), string(ec.Overlay)}, []any{c.ModFile, c.Overlay})
 		}
 
 		switch {

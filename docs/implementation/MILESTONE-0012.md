@@ -38,22 +38,32 @@ path and projected under `--tests=only`; `packages` is `Result.Packages`,
 unprojected.
 
 `effective_context` carries `buildctx.Context`'s subkey names, with `tags`
-and `workspace` as `[]` when empty and `modfile`, `overlay` and
-`effective_toolchain` as `null` without a value. `target` is `Result.Target`,
+and `workspace` as `[]` when empty and `effective_toolchain` `null` without a
+value. `target` is `Result.Target`,
 a list, as §9.4 leaves it: a relative pattern is kept as typed, so the same
 analysis run from two directories carries two `target` values and its
 documents do not join (below, open items).
 
 ## Stopped
 
-`declared_go` and `declared_toolchain`, `buildctx.Context` fields, are not
-emitted. `gotool.Directives()` reads them from the go.mod enclosing the
-working directory. Measured with a binary built from this change in
-`internal/collect/testdata/workspace`: `surface --json ./app/...` from the
+Four `buildctx.Context` fields are not emitted.
+
+`declared_go` and `declared_toolchain`: `gotool.Directives()` reads them from
+the go.mod enclosing the working directory. Measured with a binary built from
+`2bf3a9f` in `internal/collect/testdata/workspace`: `surface --json ./app/...` from the
 workspace root writes `"declared_go": "1.26.3"`, this repository's own
 go.mod, and the same analysis from `app` writes `"1.24"`. `effective_context`
 is identity (§8.4), and which module's directive a multi-module analysis
 declares is decided nowhere; §2.2's list names one toolchain version.
+
+`modfile` and `overlay`: collection runs `go list` with GOFLAGS replaced by
+`-mod` and `-tags` (`ctx.GoFlags()`), so a recorded `-modfile` or `-overlay`
+is not applied (DEFECTS.md D31, D26). Measured with a binary built from
+`d803976` on a scratch module whose overlay replaces `cmd/app/main.go` with a
+file importing `example.com/m/lib`: `GOFLAGS=-overlay=ov.json go list -deps
+./cmd/app` lists `example.com/m/lib`; `depmag surface --json ./cmd/app` under
+the same GOFLAGS records the overlay and its packages omit `lib`. Emitted, the
+fields name as identity an input the graph did not have.
 
 ## `schema_version`
 
@@ -65,7 +75,7 @@ version must not be read as saying otherwise.
 ## Why `report.JSON` is replaced, not promoted
 
 A bare `Result` carries `packages`, the whole graph, into every document.
-Measured on the candidate's repaired tree (the commit carrying this line), by a harness deleted after the run
+Measured on `d803976`'s tree, by a harness deleted after the run
 (`json.Marshal` of the envelope, `packages`, the rows and the document,
 unindented), on a scratch module: go1.27.1's `src/cmd/vendor` copied as
 `vendor/`, its `src/cmd/go.mod` require blocks under `module example.com/tv`,
@@ -74,7 +84,7 @@ and a `main` blank-importing `github.com/google/pprof/driver`,
 `golang.org/x/mod/modfile`, `golang.org/x/sync/semaphore`,
 `golang.org/x/telemetry`, `golang.org/x/term` and
 `golang.org/x/tools/go/analysis/unitchecker` (306 package records, 8 direct
-roots). Envelope 2,238 bytes, `packages` 69,981, all `surface` rows
+roots), target `./cmd/tv`, darwin/arm64. Envelope 2,238 bytes, `packages` 69,981, all `surface` rows
 6,480, `surface` document 78,754, envelope plus its largest row 3,824. The
 last is a lower bound on an `impact` document, which step 3 builds.
 
@@ -88,8 +98,8 @@ net: §8.4's `null` and `[]` fields added, the model's `name` dropped.
 
 MILESTONE-0011's sweep has 69 table rows (counted over its *Field sweep*
 tables). Each verdict matches §8.4 as applied, except that
-`Context`'s row sends all of it to `effective_context` and two of its fields
-are now stopped (above). The sweep never listed `buildctx.Context`'s fields
+`Context`'s row sends all of it to `effective_context` and four of its
+fields are now stopped (above). The sweep never listed `buildctx.Context`'s fields
 (its plain list 6). Two fields exist in the types it does list, drawn at
 `2127a89`, that it does not:
 
@@ -150,17 +160,29 @@ findings and what was done:
 - `path_withheld` depends on how the working directory is spelled (fixture):
   older than this change, open item 4.
 
+A fresh review of the repairs at `d803976` rated them resolved and raised one
+blocking finding, `modfile` and `overlay` recorded but not applied: stopped,
+above.
+
 ## Open items
 
 1. **`target`, §9.4's open questions.** A relative pattern is kept as typed,
-   so one analysis from two directories carries two identities. Emitted
+   so one analysis carries several identities, from one directory too:
+   measured at `d803976` in `replacewithheld/app`, `./dep/../cmd/app` and
+   `./cmd/app` both match `example.com/rw/cmd/app` and emit their own
+   spelling. A pattern outside the analysis root (§9.4's second question) is
+   emitted as well, `../outside` there, beside that directory's withheld
+   `replace`. `target` is the one identity field that breaks a join between a
+   `surface` document and step 3's. Emitted
    anyway: §2.1 and §7.6 require the target in every output, so the field
    cannot be withheld. The owner's ruling on §9.4 settles it.
 2. **`effective_context` subkeys against §14.4** (`cgo_enabled`/`cgo`,
    `effective_toolchain`/`toolchain`), MILESTONE-0011 plain list 1, now
    published under `schema_version` 1.
-3. **`declared_go`, `declared_toolchain`**: which module's directive a
-   multi-module analysis declares. The text screen still prints them.
+3. **The stopped fields.** `declared_go`, `declared_toolchain`: which
+   module's directive a multi-module analysis declares; the text screen still
+   prints the cwd-dependent value. `modfile`, `overlay`: D31 and D26; the
+   screen still prints them as in effect.
 4. **`path_withheld` and symlinks.** `canonicalModule` compares the root and
    `Replace.Dir` as strings, so an absolute replacement path flips between
    withheld and displayed with the working directory's spelling (`/tmp`
@@ -168,8 +190,12 @@ findings and what was done:
    lexically. One decision, left by MILESTONE-0011 round 7 to part 2, and
    not taken here.
 5. **`FileRef` digests** are 16 hex characters where `config.digest` is a
-   full sha256.
+   full sha256; moot for the document while `modfile` and `overlay` are
+   stopped.
 6. **`Counts` not emitted.** DEFECTS.md D15 and D6 expect step 16 to ship
    `packages_reachable`; §8.4 emits no count, so that trigger never fires.
 7. **`collect.Result`'s remaining tags** and the collect tests marshalling it
    no longer describe any output.
+8. **`--config` with a relative path** resolves against the analysis root,
+   not the working directory (relayed from the repair round's semantic
+   review, `internal/ownership/config.go`; not measured here).
