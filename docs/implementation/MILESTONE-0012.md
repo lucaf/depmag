@@ -144,7 +144,7 @@ Four, on the report at `5dc13b4`.
    the real-path answer, as the `6410079` binary printed it), so `TestTargetUnderSymlinksIsNeverMachineLocal` pins the
    property both share, no machine-local path in any recorded target, and
    `TestNoTargetIsRecordedFromTheFilesystemRoot` pins the backstop on fixed
-   paths. D33 now carries the asymmetry and the half-resolved reading as a
+   paths. D33 now compares the two readings, and records the half-resolved one as a
    third option worse than both. `filepath.IsAbs` is in fact inert on a
    rendered filesystem target, since `filepath.Rel` never returns an absolute
    path; it is kept as the ruling's check, and the climb condition does the

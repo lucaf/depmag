@@ -1801,11 +1801,22 @@ and its target share a prefix, it renders a partial climb naming the real
 directory. Measured with a binary built from `520170e`, go.work at
 `…/sp/realdir/ws` using `…/sp/realdir/ws/app`, run from `…/sp/link/ws` with
 `link -> realdir`: `surface --json …/sp/realdir/ws/app/...` records
-`./../../realdir/ws/app/...`, exit 0, which the backstop below rightly passes
-(first found by the review of `520170e`). So both readings produce the
-inelegance; only the lexical one produced the violation, where the link
-crosses a top-level directory. That asymmetry is what should decide this
-entry.
+`./../../realdir/ws/app/...`, exit 0, which the backstop below passes as a
+lesser climb (first found by the review of `520170e`).
+
+So both readings produce the inelegance, and both can reach the filesystem
+root; what differs is the trigger. Read lexically, a spelling triggers it: a
+root spelled through a link that crosses a top-level directory, with the
+pattern spelled by real path, while a consistent spelling renders cleanly.
+Read by real path, a location triggers it: a workspace member whose real
+directory lies under a different top-level directory from the root's, with
+no symlink in any spelling, renders from the filesystem root whatever is
+typed. Computed, not run, by the review of `d8d4e77`, calling `renderTarget`
+on the inputs each reading would give it: go.work at `/private/tmp/x/ws`,
+`use ./app`, `app -> /Users/u/src/app`, `./app/...` from `ws` gives
+`./app/...` read lexically and is refused read by real path. Before the
+backstop the trigger meant an absolute path in `target`; with it, a refusal.
+Which trigger the tool should carry is the owner's to decide.
 
 A third reading was tried and is worse than both: symlink-resolving the
 analysis root and the working directory but not the pattern
@@ -3061,7 +3072,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:2687`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:2698`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
