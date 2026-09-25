@@ -101,37 +101,82 @@ func cleanPattern(p string) string {
 }
 
 // renderTarget is §9.4's normalization of `target` at the collection boundary
-// (DEFECTS.md D1): an absolute filesystem-path pattern is rendered against the
-// analysis root, and every other pattern passes through unchanged.
+// (DEFECTS.md D1): every filesystem-path pattern is re-based to the analysis
+// root, and a pattern that is not a filesystem path passes through unchanged.
 //
-// The rendered spelling is the anchored `./`-prefixed form, in the canonical
-// form the toolchain reports for it in Match (§2.1), which is cleanPattern's.
-// Bare, the root's own `<root>/...` would be `...`, an unanchored wildcard.
-// The one place the prefix drops is the root itself: `./` cleans to `.`, the
-// §11 fixture row "`./` yields `Match=["."]` with the prefix dropped".
+// The value re-based is the pattern's canonical form as the toolchain reports
+// it in Match (§2.1), not the typed string: `go list` reports `./dep/../cmd/app`
+// and `./cmd/app` alike as `./cmd/app`, so the two, one analysis, get one
+// target. The typed pattern only selects its Match value, through the same
+// cleanPattern correspondence the zero-match check has already verified; a
+// pattern with no Match value is an invariant failure, not a fallback to the
+// typed string. Match is relative to the working directory the load ran in, or
+// absolute, and is re-based from there.
 //
-// A RELATIVE pattern is not re-based: whether it should be is open (§9.4), so
-// it is kept as typed. It runs after resolution, because patterns are resolved
-// with the working directory as Dir.
+// The rendered spelling is the anchored `./`-prefixed form, cleaned as
+// cleanPattern cleans. Bare, the root's own `<root>/...` would be `...`, an
+// unanchored wildcard. The one place the prefix drops is the root itself:
+// `./` cleans to `.`, the §11 fixture row "`./` yields `Match=["."]` with the
+// prefix dropped". A pattern outside the analysis root keeps its leading `..`
+// (§9.4 leaves that case open).
+//
+// Both bases are symlink-resolved, and only the bases: where the caller stood
+// must not change the target (§2.2), while a symlink inside the pattern is the
+// replacement question MILESTONE-0012 leaves open, and is read lexically.
 //
 // A pattern filepath.Rel cannot render (on Windows, another volume) is an
 // error rather than passed through: an absolute pattern never reaches
 // `target` (§9.4).
-func renderTarget(root string, patterns []string) ([]string, error) {
+func renderTarget(root, dir string, patterns []string, provenance map[model.PackageID][]string) ([]string, error) {
+	present := map[string]bool{}
+	for _, ms := range provenance {
+		for _, m := range ms {
+			present[m] = true
+		}
+	}
+	realRoot, realDir := resolved(root), resolved(dir)
 	out := make([]string, len(patterns))
 	for i, p := range patterns {
-		out[i] = p
-		if !filepath.IsAbs(p) {
+		m := cleanPattern(p)
+		if !present[m] {
+			return nil, fmt.Errorf("internal invariant violated (not a user error): target "+
+				"pattern %d has no Match value, although every pattern resolved", i+1)
+		}
+		out[i] = m
+		if !isFilesystemPattern(m) {
 			continue
 		}
-		rel, err := filepath.Rel(root, p)
+		abs := m
+		if !isAbsPattern(m) {
+			abs = filepath.Join(realDir, filepath.FromSlash(m))
+		} else if abs == root || strings.HasPrefix(abs, root+string(filepath.Separator)) {
+			// An absolute pattern spelled as the root is spelled: the same
+			// base, resolved as the root is.
+			abs = realRoot + abs[len(root):]
+		}
+		rel, err := filepath.Rel(realRoot, abs)
 		if err != nil {
-			// The pattern is not quoted: it is a machine-local absolute path.
+			// The pattern is not quoted: it can be a machine-local absolute path.
 			return nil, fmt.Errorf("target pattern %d cannot be rendered against the analysis root", i+1)
 		}
 		out[i] = cleanPattern("./" + filepath.ToSlash(rel))
 	}
 	return out, nil
+}
+
+// isFilesystemPattern reports a canonical pattern that names a directory
+// rather than an import path: absolute, or `.`/`..` or below either.
+func isFilesystemPattern(c string) bool {
+	return isAbsPattern(c) || c == "." || c == ".." ||
+		strings.HasPrefix(c, "./") || strings.HasPrefix(c, "../")
+}
+
+// resolved is dir with symbolic links followed, or dir itself if that fails.
+func resolved(dir string) string {
+	if r, err := filepath.EvalSymlinks(dir); err == nil {
+		return r
+	}
+	return dir
 }
 
 // isAbsPattern reports whether a pattern names a location absolutely, on

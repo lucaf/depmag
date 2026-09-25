@@ -213,6 +213,19 @@ member directory. (Under a symbolically linked export path five more fail —
 root then differ in spelling; that is the scratch patch's artifact, not
 re-basing.)
 
+**The first question, ruled** in the session that set step 16 part 2's
+envelope round (MILESTONE-0012): a relative filesystem pattern is re-based to
+the analysis root, from its canonical form in `Match`, which `go list` cleans
+(`./dep/../cmd/app` and `./cmd/app` both report `./cmd/app`, go1.27.1).
+Implemented on `candidate/json-envelope-surface` in `renderTarget`, pinned by
+`TestTargetIsTheMatchFormRebasedToTheAnalysisRoot`. Of the six tests above,
+four changed their expected target; `TestEveryPrintedCommandRunsAsPromised`
+and `TestWhoMixedClassNamesThroughRun` pass unchanged, since printed commands
+carry the typed pattern (D30). Re-basing narrows the other open question:
+`../sib/...` from `workoutside/app` records `./sib/...`, and only a pattern
+outside the root, `./../outsider/...`, still carries `..`. That question stays
+open, and so does this entry until the owner applies §9.4's text.
+
 **An absolute pattern outside the analysis root** keeps the prefix before its
 `..`, and the one rule applies whatever lies there. Measured at `74d42d9`:
 from `workoutside/app`, `depmag surface "$PWD/../../outsider/..."` records
@@ -1019,6 +1032,14 @@ No command in `cmd/depmag` calls it, so no user-facing screen prints the line
 today. It becomes observable the moment `Summary` acquires a caller, or the
 moment §8's JSON emission (step 16) ships the `packages_reachable` key.
 
+**The second trigger has been overtaken, not fired.** Step 16's `surface`
+document shipped (MILESTONE-0012) and carries no `packages_reachable` key:
+§8.4 emits no count of a list the document carries, and `Counts.Packages` is
+the distinct `path`s of the `packages` records. The key was a struct tag on
+`model.Counts`, never a name the specification declares, so the records were
+stale and §8.4 has no gap. Only the first trigger, a caller for `Summary`,
+remains.
+
 **Filed, not fixed.** The repair has a real choice in it — relabel the line and
 the JSON key, or narrow the count to `Reachable(T, G)` and accept a second
 differently-scoped figure that `model.go`'s comment above argues against — and
@@ -1732,6 +1753,46 @@ The same environment reaches the workspace member read, so a `-modfile` that
 the Go command refuses in workspace mode is recorded without effect (relayed
 from that review, not re-measured).
 
+### D32 — A `GOFLAGS` `-modfile` is recorded in the build context and never takes effect
+
+D31's mechanism, for `-modfile` in module mode: the collection's `go list`
+runs with `GOFLAGS` replaced by `-mod` and `-tags`, so a `-modfile` named in
+the effective `GOFLAGS` is read, digested and recorded, and then not passed
+on. Filed as its own entry rather than by widening D31, whose measurement is
+the overlay's; first reported by the review of `571a4ab` (MILESTONE-0012).
+
+Measured with a binary built from `dcb2681`, on a scratch module
+`example.com/m` whose go.mod has `replace example.com/dep => ./depA` and whose
+`alt/alt.mod` has `=> ./depB`, where only `depB` imports `example.com/m/lib`:
+`GOFLAGS=-modfile=alt/alt.mod go list -deps ./cmd/app` lists
+`example.com/m/lib`; `GOFLAGS=-modfile=alt/alt.mod depmag surface ./cmd/app`
+prints `modfile: alt/alt.mod (8367ab5826f26db3)` and
+`example.com/dep  [replace -> ./depA]`, go.mod's replacement. The `--json`
+document does not emit `modfile` until this and D31 are fixed.
+
+### D33 — Whether a replaced directory is displayed depends on how the working directory is spelled
+
+The boundary D25 settled, the analysis root, is applied by comparing strings:
+`canonicalModule` computes `filepath.Rel(root, Replace.Dir)` with neither side
+resolved through symbolic links. A replacement written in go.mod as an
+absolute path therefore lands inside or outside the root depending on the
+spelling of the directory the tool runs from, against §9.4's "canonical
+output does not vary with where the caller stood". D3 fixed the same pattern
+for finding the root.
+
+Measured with a binary built from `dcb2681`, on a scratch module under
+`/private/tmp` whose go.mod has `replace example.com/pw/dep => <its real
+path>/dep`: run from the real path, `depmag surface ./cmd/app` prints
+`[replace -> ./dep]`; run from the same directory spelled through `/tmp`, it
+prints `[replace -> a directory outside the analysis root]`, and the `--json`
+document's `path_withheld` flips with it. First reported by the fixture review
+of `2bf3a9f` (MILESTONE-0012).
+
+Not ruled with this filing: resolving both sides would also turn a symlinked
+replacement directory (`./link` pointing outside the root, read lexically
+today) into a withheld one, so the repair is the lexical-versus-real reading
+MILESTONE-0011 round 7 left open, beside D25.
+
 ## Fixed
 
 ### D3 — Symlinked analysis roots were compared inconsistently
@@ -1808,6 +1869,13 @@ the current direction — nothing is hidden, some things are counted twice.
 the two `packages_reachable` / `packages_with_module` figures cannot be read
 back the way they were read. The defect is unchanged: nothing in step 10
 touches aggregation or projection.
+
+**Step 16 does not restore that reading.** Its `surface` document
+(MILESTONE-0012) emits no count: `Counts` has no key in §8.4, whose views rule
+withholds a count of a list the document carries, and `packages` is at
+variant identity by §8.4's design. The step-16 emission of
+`packages_reachable` this entry anticipates, here and in the `d3dfadc`
+paragraph below, will not happen; the records were stale, not §8.4.
 
 Measured at the step-10 commit, on `internal/collect/testdata/testseeds/app`,
 target `./a`, through the new human surface:
@@ -2905,7 +2973,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:2531`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:2599`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.

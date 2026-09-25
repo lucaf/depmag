@@ -572,7 +572,7 @@ func TestWhoAnswersANonExternalSubjectEndToEnd(t *testing.T) {
 			flat := strings.Join(strings.Fields(out.String()), " ")
 			raw := out.String()
 			for _, want := range []string{
-				"Yes, " + subject + " is reachable from ./cmd/app: " + c.what,
+				"Yes, " + subject + " is reachable from " + rebased(c.dir) + ": " + c.what,
 				"`who` answers which third-party dependencies keep something reachable",
 				"This subject is not third-party code, so that question is not about it.",
 			} {
@@ -641,7 +641,7 @@ func TestWhoAnswersANonExternalSubjectARootPathReaches(t *testing.T) {
 		// "classified `local`" rather than a bare `local`, since the screen
 		// also says "a `local` module".
 		for _, want := range []string{
-			"example.com/ld/tools is reachable from ./cmd/app",
+			"example.com/ld/tools is reachable from ./app/cmd/app",
 			"classified `local`",
 			c.form,
 			"This subject is not third-party code, so that question is not about it.",
@@ -898,4 +898,14 @@ func TestTheBuildContextNamesTheWorkspaceMembers(t *testing.T) {
 	if !strings.Contains(out.String(), want) {
 		t.Errorf("the build context does not carry %q:\n%s", want, out.String())
 	}
+}
+
+// rebased is the target `./cmd/app` typed in fixture dir renders as: re-based
+// to the analysis root (§9.4), which for a workspace member is the directory
+// holding go.work, one level up.
+func rebased(dir string) string {
+	if strings.HasSuffix(dir, "/app") {
+		return "./app/cmd/app"
+	}
+	return "./cmd/app"
 }

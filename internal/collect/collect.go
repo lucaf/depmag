@@ -215,7 +215,7 @@ func Collect(opt Options) (*Result, error) {
 		return nil, err
 	}
 
-	directives, err := runner.Directives()
+	directives, err := declaredDirectives(runner, env.GOWORK)
 	if err != nil {
 		return nil, describe(err, opt.AllowDownload)
 	}
@@ -325,7 +325,7 @@ func Collect(opt Options) (*Result, error) {
 		return nil, err
 	}
 
-	target, err := renderTarget(root, opt.Patterns)
+	target, err := renderTarget(root, newInvocation(opt.Dir, nil).dir, opt.Patterns, provenance)
 	if err != nil {
 		return nil, err
 	}
@@ -921,4 +921,16 @@ func renderAgainst(dir string, patterns []string) ([]string, bool) {
 		}
 	}
 	return out, true
+}
+
+// declaredDirectives reads the `go` and `toolchain` directives from the file
+// the analysis root is derived from (§2.2): the go.work in effect, or the
+// main module's go.mod. Read from whichever go.mod encloses the working
+// directory instead, a workspace analysis recorded a member's directive, or a
+// module the analysis never loaded, depending on where the caller stood.
+func declaredDirectives(runner *gotool.Runner, gowork string) (gotool.ModDirectives, error) {
+	if gowork != "" && gowork != "off" {
+		return runner.WorkDirectives()
+	}
+	return runner.Directives()
 }

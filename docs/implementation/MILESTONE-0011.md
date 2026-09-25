@@ -410,7 +410,7 @@ naming rule unless given.
 | Field | Verdict | Ground |
 |---|---|---|
 | `Target` | envelope `target` | ruling 1; list-versus-string is on the plain list |
-| `Context` | envelope `effective_context` | ruling 1; §7.6. Key from §14.4 (mine); subkeys on the plain list |
+| `Context` | envelope `effective_context` | ruling 1; §7.6. Key from §14.4 (mine). Subkeys since ruled §14.4's where it has one (`cgo`, `toolchain`); `modfile`, `overlay` stopped until D31/D32 (MILESTONE-0012) |
 | `Packages` | payload `surface.packages` | ruling 1b |
 | `Modules` | envelope `modules` | ruling 1b |
 | `Counts.Packages`, `.ModulePackages`, `.Modules` | not emitted | mine: counts of `packages` and `modules` records; no screen prints them (`Summary` has no caller) |
@@ -431,6 +431,8 @@ naming rule unless given.
 | `reported` | see `Reported` | |
 | `runtime` | not emitted | `P_runtime`; reaches a document only as `who`'s `test_only` |
 | `matchedBy` | not emitted | §8: per-pattern provenance "is NOT emitted" |
+| `invoked` | not emitted | added after this sweep, for D30: the patterns as typed and where, for printed commands; `target` is the identity (MILESTONE-0012) |
+| `Context.Workspace` | `effective_context.workspace`, members' module paths in module-path order, `[]` outside a workspace | added after this sweep: a list since gate item 3, §2.2 "its members' module paths" (MILESTONE-0012) |
 
 ### `collect.Reported` (`internal/collect/reported.go`)
 

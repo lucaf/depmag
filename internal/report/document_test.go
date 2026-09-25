@@ -291,8 +291,8 @@ func TestEveryListIsEmittedAndEveryFieldIsPresent(t *testing.T) {
 	}
 	moduleKeys := []string{"module", "class", "decided_by", "version", "replace"}
 	packageKeys := []string{"id", "path", "module", "standard", "imports", "for_test"}
-	contextKeys := []string{"goos", "goarch", "cgo_enabled", "tags", "module_mode", "workspace",
-		"tests", "effective_toolchain"}
+	contextKeys := []string{"goos", "goarch", "cgo", "tags", "module_mode", "workspace",
+		"tests", "toolchain", "declared_go", "declared_toolchain"}
 	rowKeys := []string{"root", "reachable_packages", "lost_packages", "retained_by_root",
 		"retained_via_local", "shared", "affected_modules", "fully_removed_modules"}
 
@@ -842,12 +842,14 @@ func TestEnvelopeCarriesTheResult(t *testing.T) {
 			EffectiveContext struct {
 				GOOS               string   `json:"goos"`
 				GOARCH             string   `json:"goarch"`
-				CGOEnabled         bool     `json:"cgo_enabled"`
+				CGOEnabled         bool     `json:"cgo"`
 				Tags               []string `json:"tags"`
 				ModuleMode         string   `json:"module_mode"`
 				Workspace          []string `json:"workspace"`
 				Tests              string   `json:"tests"`
-				EffectiveToolchain *string  `json:"effective_toolchain"`
+				EffectiveToolchain *string  `json:"toolchain"`
+				DeclaredGo         *string  `json:"declared_go"`
+				DeclaredToolchain  *string  `json:"declared_toolchain"`
 			} `json:"effective_context"`
 			Config *struct {
 				Sources       []model.ConfigSource `json:"sources"`
@@ -907,7 +909,16 @@ func TestEnvelopeCarriesTheResult(t *testing.T) {
 		}
 		if (ec.EffectiveToolchain == nil) != (c.EffectiveToolchain == "") ||
 			(ec.EffectiveToolchain != nil && *ec.EffectiveToolchain != c.EffectiveToolchain) {
-			errorf("effective_toolchain", ec.EffectiveToolchain, c.EffectiveToolchain)
+			errorf("toolchain", ec.EffectiveToolchain, c.EffectiveToolchain)
+		}
+		for _, f := range []struct {
+			name string
+			got  *string
+			want string
+		}{{"declared_go", ec.DeclaredGo, c.DeclaredGo}, {"declared_toolchain", ec.DeclaredToolchain, c.DeclaredToolchain}} {
+			if (f.got == nil) != (f.want == "") || (f.got != nil && *f.got != f.want) {
+				errorf(f.name, f.got, f.want)
+			}
 		}
 
 		switch {
@@ -1012,18 +1023,16 @@ func TestFindingsAndExclusionFiguresReachTheDocument(t *testing.T) {
 	}
 }
 
-// The four stopped effective_context fields stay out of the document even when
-// the context records them: a -modfile or -overlay collection did not apply,
-// and go.mod directives read from wherever the caller stood (MILESTONE-0012,
-// *Stopped*). No fixture sets them, so the Result is given them directly.
+// The two stopped effective_context fields stay out of the document even when
+// the context records them: a -modfile or -overlay collection did not apply
+// (DEFECTS.md D31, D32). No fixture sets them, so the Result is given them
+// directly.
 func TestStoppedContextFieldsAreNotEmitted(t *testing.T) {
 	r := *collectTarget(t, "twotargets", []string{"./cmd/alpha"})
 	r.Context.ModFile = &buildctx.FileRef{RelPath: "alt.mod", Digest: "feedfacefeedface"}
 	r.Context.Overlay = &buildctx.FileRef{RelPath: "ov.json", Digest: "cafebabecafebabe"}
-	r.Context.DeclaredGo, r.Context.DeclaredToolchain = "1.99", "go1.99.9"
 	blob := encode(t, "stopped fields", &r).blob
-	for _, s := range []string{"modfile", "overlay", "declared_go", "declared_toolchain",
-		"alt.mod", "ov.json", "feedface", "cafebabe", "1.99"} {
+	for _, s := range []string{"modfile", "overlay", "alt.mod", "ov.json", "feedface", "cafebabe"} {
 		if bytes.Contains(blob, []byte(s)) {
 			t.Errorf("the document carries %q", s)
 		}

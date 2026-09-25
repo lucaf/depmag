@@ -44,7 +44,7 @@ func buildContext(w io.Writer, indent string, ctx buildctx.Context) {
 	if ctx.Overlay != nil {
 		fmt.Fprintf(w, "%soverlay: %s (%s)\n", indent, ctx.Overlay.RelPath, ctx.Overlay.Digest)
 	}
-	fmt.Fprintf(w, "%sgo %s", indent, ctx.DeclaredGo)
+	fmt.Fprintf(w, "%s%s", indent, declaredGo(ctx.DeclaredGo))
 	if ctx.DeclaredToolchain != "" && ctx.DeclaredToolchain != ctx.EffectiveToolchain {
 		fmt.Fprintf(w, " (declares toolchain %s)", ctx.DeclaredToolchain)
 	}
@@ -182,4 +182,14 @@ func configuration(w io.Writer, r *collect.Result) {
 	fmt.Fprintf(w, "    reached as: %s\n", strings.Join(origins, ", "))
 	fmt.Fprintf(w, "    digest:     %s\n", c.Digest[:16])
 	fmt.Fprintf(w, "    declares:   %d rule(s)\n", len(c.DeclaredRules))
+}
+
+// declaredGo renders the go directive of the file the analysis root is derived
+// from (§2.2). A go.work may declare none; the line then says so rather than
+// printing an empty version.
+func declaredGo(v string) string {
+	if v == "" {
+		return "declares no go version"
+	}
+	return "go " + v
 }

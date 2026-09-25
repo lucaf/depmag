@@ -406,7 +406,7 @@ func TestWhoAnswersAnAmbiguousNonExternalNameDirectly(t *testing.T) {
 		{"versioned", "./cmd/v", "corp.example/auth",
 			"corp.example/auth is reachable from ./cmd/v: it is a module of this target's graph, classified `first-party`."},
 		{"localboundary/app", "./cmd/app", "example.com/lb/tools",
-			"example.com/lb/tools is reachable from ./cmd/app: it is a module of this target's graph, classified `local`."},
+			"example.com/lb/tools is reachable from ./app/cmd/app: it is a module of this target's graph, classified `local`."},
 	} {
 		t.Run(c.dir, func(t *testing.T) {
 			t.Chdir(fixtureDir(t, c.dir))

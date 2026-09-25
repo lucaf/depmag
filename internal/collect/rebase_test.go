@@ -1,0 +1,110 @@
+package collect
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+)
+
+// §9.4 as ruled for step 16: a filesystem-path pattern's target is its
+// canonical form from Match, re-based to the analysis root. Equivalent
+// spellings of one analysis, typed from anywhere under the root, give one
+// target; a pattern outside the root keeps its leading `..`.
+func TestTargetIsTheMatchFormRebasedToTheAnalysisRoot(t *testing.T) {
+	ws := fixture(t, "workspace")
+	rw := fixture(t, "replacewithheld/app")
+	wo := fixture(t, "workoutside")
+	for _, c := range []struct {
+		dir      string
+		patterns []string
+		want     []string
+	}{
+		{rw, []string{"./dep/../cmd/app"}, []string{"./cmd/app"}},
+		{rw, []string{"./cmd//app/"}, []string{"./cmd/app"}},
+		{filepath.Join(rw, "cmd"), []string{"./app"}, []string{"./cmd/app"}},
+		{filepath.Join(rw, "cmd", "app"), []string{"."}, []string{"./cmd/app"}},
+		{rw, []string{filepath.Join(rw, "dep", "..", "cmd", "app")}, []string{"./cmd/app"}},
+		{ws, []string{"./app/..."}, []string{"./app/..."}},
+		{filepath.Join(ws, "app"), []string{"./..."}, []string{"./app/..."}},
+		{filepath.Join(ws, "sibling"), []string{"../app/..."}, []string{"./app/..."}},
+		{filepath.Join(wo, "app"), []string{"./...", "../sib/..."}, []string{"./app/...", "./sib/..."}},
+		{filepath.Join(wo, "app"), []string{"../../outsider/..."}, []string{"./../outsider/..."}},
+		{rw, []string{"example.com/rw/cmd/..."}, []string{"example.com/rw/cmd/..."}},
+	} {
+		res, err := Collect(Options{Dir: c.dir, Patterns: c.patterns})
+		if err != nil {
+			t.Fatalf("%s %v: %v", c.dir, c.patterns, err)
+		}
+		if !slices.Equal(res.Target, c.want) {
+			t.Errorf("from %s, %v: target %v, want %v", c.dir, c.patterns, res.Target, c.want)
+		}
+	}
+}
+
+// Where the caller stood is not part of the target (§2.2): the same analysis
+// run from a directory reached through a symbolic link renders the same.
+func TestTargetDoesNotDependOnASymlinkedWorkingDirectory(t *testing.T) {
+	link := filepath.Join(t.TempDir(), "ws")
+	if err := os.Symlink(fixture(t, "workspace"), link); err != nil {
+		t.Skip("cannot create a symlink here:", err)
+	}
+	res, err := Collect(Options{Dir: filepath.Join(link, "app"), Patterns: []string{"./..."}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(res.Target, []string{"./app/..."}) {
+		t.Errorf("target %v through a symlinked working directory, want [./app/...]", res.Target)
+	}
+}
+
+// §2.2's analysis root is the go.work's directory when one is in effect, and
+// the declared directives are read from the same file: from every member and
+// from the root, one analysis declares the go.work's `go` and `toolchain`, not
+// a member's. A go.work declaring no go version records none.
+func TestDeclaredDirectivesAreTheAnalysisRootFiles(t *testing.T) {
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	write := func(files map[string]string) {
+		for p, body := range files {
+			if err := os.MkdirAll(filepath.Dir(filepath.Join(root, p)), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(root, p), []byte(body), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	write(map[string]string{
+		"go.work":         "go 1.25\n\nuse (\n\t./a\n\t./b\n)\n",
+		"a/go.mod":        "module example.com/a\n\ngo 1.24\n\nrequire example.com/b v0.0.0\n",
+		"a/cmd/a/main.go": "package main\n\nimport _ \"example.com/b\"\n\nfunc main() {}\n",
+		"b/go.mod":        "module example.com/b\n\ngo 1.23\n",
+		"b/b.go":          "package b\n",
+	})
+	for _, dir := range []string{root, filepath.Join(root, "a"), filepath.Join(root, "b")} {
+		res, err := Collect(Options{Dir: dir, Patterns: []string{filepath.Join(root, "a", "cmd", "a")}})
+		if err != nil {
+			t.Fatalf("from %s: %v", dir, err)
+		}
+		if res.Context.DeclaredGo != "1.25" || res.Context.DeclaredToolchain != "" {
+			t.Errorf("from %s: declared go %q toolchain %q, want go.work's 1.25 and none",
+				dir, res.Context.DeclaredGo, res.Context.DeclaredToolchain)
+		}
+	}
+
+	write(map[string]string{
+		"go.work":  "use (\n\t./a\n\t./b\n)\n",
+		"a/go.mod": "module example.com/a\n\ngo 1.16\n\nrequire example.com/b v0.0.0\n",
+		"b/go.mod": "module example.com/b\n\ngo 1.16\n",
+	})
+	res, err := Collect(Options{Dir: filepath.Join(root, "a"), Patterns: []string{"./cmd/a"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Context.DeclaredGo != "" {
+		t.Errorf("a go.work declaring no go version records %q, want none", res.Context.DeclaredGo)
+	}
+}

@@ -137,7 +137,7 @@ func TestWhoAnswersANonExternalSubjectWithoutANumber(t *testing.T) {
 			t.Fatalf("%s (kind %q): %v", c.subject, c.kind, err)
 		}
 		checkNotThirdParty(t, c.subject, b.String(),
-			"Yes, "+c.subject+" is reachable from ./cmd/app: "+c.what+".")
+			"Yes, "+c.subject+" is reachable from ./app/cmd/app: "+c.what+".")
 	}
 
 	var b bytes.Buffer
@@ -145,7 +145,7 @@ func TestWhoAnswersANonExternalSubjectWithoutANumber(t *testing.T) {
 		Reason: reach.SubjectNotExternal, Subject: "fmt", Kind: model.SubjectPackage,
 	})
 	checkNotThirdParty(t, "fmt", b.String(),
-		"Yes, fmt is reachable from ./cmd/app: it is a standard-library package, which belongs to no module.")
+		"Yes, fmt is reachable from ./app/cmd/app: it is a standard-library package, which belongs to no module.")
 }
 
 // checkNotThirdParty holds a non-external subject's answer to what O4 now

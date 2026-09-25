@@ -54,31 +54,30 @@ type envelope struct {
 	OwnerlessExternalPackages int              `json:"ownerless_external_packages"`
 }
 
-// contextDoc is `effective_context` (§2.2.1, §7.6). The subkey names are
-// buildctx.Context's; §8.4 does not name them, and MILESTONE-0011's plain list
-// records that §14.4's observation spells two of them differently.
+// contextDoc is `effective_context` (§2.2.1, §7.6). The subkeys are §14.4's
+// names where §14.4's observation has one (`cgo`, `toolchain`), since that
+// observation is derived from these documents, and buildctx.Context's
+// otherwise. `toolchain` is the toolchain that ran the analysis.
 //
-// ModFile and Overlay are not emitted either: collection runs `go list` with
-// GOFLAGS replaced by -mod and -tags alone, so a -modfile or -overlay the
-// context records was not applied to the graph (DEFECTS.md D31 for -overlay;
-// -modfile has no entry, MILESTONE-0012). Emitted,
-// they would name as identity an input the analysis did not use.
+// DeclaredGo and DeclaredToolchain are the directives of the file the
+// analysis root is derived from (§2.2): the go.work in effect, or the main
+// module's go.mod. Either is null when that file declares none.
 //
-// DeclaredGo and DeclaredToolchain are not emitted. They are read from the
-// go.mod enclosing the working directory, so one analysis records different
-// values depending on where the caller stood - in a workspace, the directive
-// of a module that is not analysed at all - and `effective_context` is part
-// of a result's identity (§8.4). Which module's directive a multi-module
-// analysis declares is not decided (MILESTONE-0012, open items).
+// ModFile and Overlay are not emitted: collection runs `go list` with GOFLAGS
+// replaced by -mod and -tags alone, so a -modfile or -overlay the context
+// records was not applied to the graph (DEFECTS.md D31, D32). Emitted, they
+// would name as identity an input the analysis did not use.
 type contextDoc struct {
-	GOOS               string   `json:"goos"`
-	GOARCH             string   `json:"goarch"`
-	CGOEnabled         bool     `json:"cgo_enabled"`
-	Tags               []string `json:"tags"`
-	ModuleMode         string   `json:"module_mode"`
-	Workspace          []string `json:"workspace"`
-	Tests              string   `json:"tests"`
-	EffectiveToolchain *string  `json:"effective_toolchain"`
+	GOOS              string   `json:"goos"`
+	GOARCH            string   `json:"goarch"`
+	CGO               bool     `json:"cgo"`
+	Tags              []string `json:"tags"`
+	ModuleMode        string   `json:"module_mode"`
+	Workspace         []string `json:"workspace"`
+	Tests             string   `json:"tests"`
+	Toolchain         *string  `json:"toolchain"`
+	DeclaredGo        *string  `json:"declared_go"`
+	DeclaredToolchain *string  `json:"declared_toolchain"`
 }
 
 // configDoc is §8's ConfigRef. Path is omitted, not null, when the file lies
@@ -239,12 +238,14 @@ func newEnvelope(r *collect.Result) (envelope, error) {
 
 func newContextDoc(c buildctx.Context) contextDoc {
 	return contextDoc{
-		GOOS: c.GOOS, GOARCH: c.GOARCH, CGOEnabled: c.CGOEnabled,
-		Tags:               list(c.Tags),
-		ModuleMode:         string(c.Mode),
-		Workspace:          list(c.Workspace),
-		Tests:              c.Tests,
-		EffectiveToolchain: orNull(c.EffectiveToolchain),
+		GOOS: c.GOOS, GOARCH: c.GOARCH, CGO: c.CGOEnabled,
+		Tags:              list(c.Tags),
+		ModuleMode:        string(c.Mode),
+		Workspace:         list(c.Workspace),
+		Tests:             c.Tests,
+		Toolchain:         orNull(c.EffectiveToolchain),
+		DeclaredGo:        orNull(c.DeclaredGo),
+		DeclaredToolchain: orNull(c.DeclaredToolchain),
 	}
 }
 

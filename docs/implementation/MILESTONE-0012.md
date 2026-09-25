@@ -37,39 +37,98 @@ The envelope and payload fields are §8.4's list. The `surface` rows are
 path and projected under `--tests=only`; `packages` is `Result.Packages`,
 unprojected.
 
-`effective_context` carries `buildctx.Context`'s subkey names, with `tags`
-and `workspace` as `[]` when empty and `effective_toolchain` `null` without a
-value. `target` is `Result.Target`,
-a list, as §9.4 leaves it: a relative pattern is kept as typed, so the same
-analysis run from two directories carries two `target` values and its
-documents do not join (below, open items).
+`effective_context` carries §14.4's `cgo` and `toolchain` and
+`buildctx.Context`'s other names, with `tags` and `workspace` as `[]` when
+empty and `toolchain`, `declared_go` and `declared_toolchain` `null` without a
+value. `target` is `Result.Target`, a list, re-based to the analysis root
+(*The owner's rulings*, 1).
 
 ## Stopped
 
-Four `buildctx.Context` fields are not emitted.
+`modfile` and `overlay`, two `buildctx.Context` fields, are not emitted, and
+stay stopped until DEFECTS.md D31 (`-overlay`) and D32 (`-modfile`) are fixed
+(ruling 3). Collection runs `go list` with GOFLAGS replaced by `-mod` and
+`-tags` (`ctx.GoFlags()`), so a recorded `-modfile` or `-overlay` is not
+applied, and emitted, the fields would name as identity an input the graph did
+not have. Both halves are measured, with a binary built from `dcb2681`, in D31
+and D32; the `-modfile` half was first reported by the review of `571a4ab`.
+The text screen still prints both as in effect, so the two formats differ
+there on purpose until D31 and D32 land.
 
-`declared_go` and `declared_toolchain`: `gotool.Directives()` reads them from
-the go.mod enclosing the working directory. Measured with a binary built from
-`2bf3a9f` in `internal/collect/testdata/workspace`: `surface --json ./app/...` from the
-workspace root writes `"declared_go": "1.26.3"`, this repository's own
-go.mod, and the same analysis from `app` writes `"1.24"`. `effective_context`
-is identity (§8.4), and which module's directive a multi-module analysis
-declares is decided nowhere; §2.2's list names one toolchain version.
+`declared_go` and `declared_toolchain` were stopped in the first repair and
+are emitted again under ruling 2 (below).
 
-`modfile` and `overlay`: collection runs `go list` with GOFLAGS replaced by
-`-mod` and `-tags` (`ctx.GoFlags()`), so a recorded `-modfile` or `-overlay`
-is not applied. DEFECTS.md D31 records it for `-overlay`; no entry records it
-for `-modfile`. Overlay measured with a binary built from `d803976` on a
-scratch module whose overlay replaces `cmd/app/main.go` with a
-file importing `example.com/m/lib`: `GOFLAGS=-overlay=ov.json go list -deps
-./cmd/app` lists `example.com/m/lib`; `depmag surface --json ./cmd/app` under
-the same GOFLAGS records the overlay and its packages omit `lib`. Emitted, the
-fields name as identity an input the graph did not have. The `-modfile` half
-is relayed from the review of `571a4ab`, not measured here: on a scratch
-module whose `alt/alt.mod` replaces a dependency with a directory importing
-`example.com/m/lib`, `GOFLAGS=-modfile=alt/alt.mod go list -deps ./cmd/app`
-lists `lib`, and a `d803976` binary recorded the modfile while its packages
-omitted `lib`.
+## The owner's rulings
+
+Seven, on the report at `dcb2681`.
+
+1. **`target` is re-based to the analysis root, from `Match`.** Measured
+   before relying on it, go1.27.1, in `replacewithheld/app`: `go list -json`
+   reports `Match` `./cmd/app` for `./dep/../cmd/app`, `./cmd/app/`,
+   `./cmd//app` and `./cmd/app`, and `./cmd/...` for `./x/../cmd/...`; from a
+   workspace member, `../sibling/...` stays `../sibling/...`, relative to the
+   working directory. So `renderTarget` takes the `Match` value each pattern
+   resolved to, joins a relative one to the working directory, and writes it
+   against the analysis root, both bases symlink-resolved. The typed pattern
+   selects its `Match` value through the `cleanPattern` correspondence the
+   zero-match check already verifies; a pattern without one is an invariant
+   failure. Four tests on `main` changed their expected target (DEFECTS.md
+   D1). The outside-root question stays open, narrowed: `../sib/...` from
+   `workoutside/app` records `./sib/...`; only `./../outsider/...`, outside the
+   root, carries `..`. Proposed §9.4 text below.
+2. **`declared_go`, `declared_toolchain` follow the analysis root's file**:
+   `go work edit -json` when a go.work is in effect, `go mod edit -json`
+   otherwise. Measured, a scratch workspace with go.work `go 1.25` and
+   `toolchain go1.27.1` and members at `go 1.24` and `go 1.23`: from the root
+   and from each member, the document writes `1.25` and `go1.27.1`. `go work
+   edit -json` reports `Go` and `Toolchain`; a go.work with no `go` line (the
+   toolchain accepts one only when no member needs a Go newer than 1.18)
+   writes `null`, and the text screen, which printed `go , analysed with`,
+   now prints `declares no go version`. Pinned by
+   `TestDeclaredDirectivesAreTheAnalysisRootFiles`. A side effect: DEFECTS.md
+   D2, "the tool cannot run from a pure workspace root", no longer
+   reproduces, since its cause was `go mod edit -json` at such a root; the
+   same test runs from one. D2 says two ADR-0003 arguments must then be
+   revisited; that is the owner's.
+3. **`modfile`, `overlay` stay stopped**; the `-modfile` half is filed as its
+   own entry, D32, rather than by widening D31, whose measurement is the
+   overlay's. D32 is measured, not relayed.
+4. **Subkeys renamed** to §14.4's: `cgo`, `toolchain`.
+5. **`path_withheld` and symlinks**: not ruled; filed as D33, beside D25,
+   measured.
+6. **D15 and D6**: both now say step 16's trigger was overtaken, not fired.
+   The records were stale, not §8.4: `packages_reachable` was a struct tag on
+   `model.Counts`, never a name the specification declares, and §8.4's views
+   rule withholds a count of a list the document carries.
+7. **The sweep**: MILESTONE-0011's table gains `invoked` and
+   `Context.Workspace`, and its `Context` row states the renamed subkeys and
+   the two stopped fields.
+
+### Proposed §9.4 text
+
+Two replacements in `spec/depmag_spec.md` §9.4, for the owner to apply.
+
+Edit A replaces the paragraph opening "The same normalization covers
+`target`" (`spec/depmag_spec.md:2428`) with:
+
+```text
+The same normalization covers `target` (§8.4). A pattern that is not a filesystem path passes through unchanged. A filesystem-path pattern, relative or absolute, is re-based to the analysis root from its canonical form, the form the toolchain reports for it in `Match` (§2.1): that form, resolved against the directory the load ran in, is written as `./` followed by its path relative to the analysis root, cleaned as the toolchain cleans a `./`-prefixed pattern, so the analysis root itself is `.` (§11). Spellings the toolchain resolves alike record one `target`, wherever they were typed, and an absolute pattern never reaches `target`. One question is not settled here: a pattern that resolves outside the analysis root, for which §4.6's withholding is unavailable because `target` is part of result identity (§8.4). Re-basing confines it to patterns outside the root: `../sibling/...` typed from a workspace member is inside it and records `./sibling/...`.
+```
+
+Edit B, in the next paragraph (`spec/depmag_spec.md:2430`), replaces "An
+absolute pattern in `target`, and a `replace` directory" with:
+
+```text
+A filesystem-path pattern in `target`, and a `replace` directory
+```
+
+Each block is one line. Its sha256, line and newline, is `42fab833…638e6`
+for A and `b2f6ccf7…c27` for B, from
+`awk '/^Edit A replaces/{f=1} f&&/^```text$/{getline; print; exit}'
+docs/implementation/MILESTONE-0012.md | shasum -a 256`, and the same with
+`Edit B, in the next` for B. In full: A
+`42fab8338aec7ac276d00f044476b31da5e1536c8257851130c11ce7bdf638e6`, B
+`b2f6ccf7abae5aec827feaacd966785d221388f2473b3e051ac4661c0fdf6c27`.
 
 ## `schema_version`
 
@@ -151,6 +210,10 @@ for one root, so step 3 extends it rather than drawing a second one.
   absolute replacement path inside a temporary root; the key set of every
   record kind and of every rule, exclusion and overlap entry, and `null`
   against `""`.
+- `internal/collect/rebase_test.go`: `target` from `Match`, re-based, over
+  equivalent spellings, member directories, a symlinked working directory, an
+  outside-root pattern and an import path; the declared directives from the
+  go.work across three working directories, and `null` for none.
 - `cmd/depmag/json_test.go`: one document on exit 0, none on exit 2.
   `cmd/depmag/main_test.go`: `impact` and `who` refuse `--json` by name.
   `replacewithheld` and `replacemodule` join the printed-commands matrix.
@@ -179,37 +242,16 @@ fresh review of `d803976..571a4ab` found nothing blocking.
 
 ## Open items
 
-1. **`target`, §9.4's open questions.** A relative pattern is kept as typed,
-   so one analysis carries several identities, from one directory too:
-   measured at `d803976` in `replacewithheld/app`, `./dep/../cmd/app` and
-   `./cmd/app` both match `example.com/rw/cmd/app` and emit their own
-   spelling. A pattern outside the analysis root (§9.4's second question) is
-   emitted as well, `../outside` there, beside that directory's withheld
-   `replace`. `target` is the one identity field that breaks a join between a
-   `surface` document and step 3's. Emitted
-   anyway: §2.1 and §7.6 require the target in every output, so the field
-   cannot be withheld. The owner's ruling on §9.4 settles it.
-2. **`effective_context` subkeys against §14.4** (`cgo_enabled`/`cgo`,
-   `effective_toolchain`/`toolchain`), MILESTONE-0011 plain list 1, now
-   published under `schema_version` 1.
-3. **The stopped fields.** `declared_go`, `declared_toolchain`: which
-   module's directive a multi-module analysis declares; the text screen still
-   prints the cwd-dependent value. `modfile`, `overlay`: not applied to the
-   graph (D31 for `-overlay`; `-modfile` has no defect entry and needs one);
-   the screen still prints them as in effect.
-4. **`path_withheld` and symlinks.** `canonicalModule` compares the root and
-   `Replace.Dir` as strings, so an absolute replacement path flips between
-   withheld and displayed with the working directory's spelling (`/tmp`
-   against `/private/tmp`); a symlinked replacement directory is read
-   lexically. One decision, left by MILESTONE-0011 round 7 to part 2, and
-   not taken here.
+1. **`target` outside the analysis root**, §9.4's remaining question, and
+   the text of ruling 1 awaiting the owner's apply.
+2. **`modfile`, `overlay`** until D31 and D32.
+3. **D33**, the lexical-versus-real reading of a replacement directory.
+4. **D2** fixed as a side effect of ruling 2; ADR-0003's two arguments that
+   assume the workspace root unusable, and D2's move to *Fixed*.
 5. **`FileRef` digests** are 16 hex characters where `config.digest` is a
-   full sha256; moot for the document while `modfile` and `overlay` are
-   stopped.
-6. **`Counts` not emitted.** DEFECTS.md D15 and D6 expect step 16 to ship
-   `packages_reachable`; §8.4 emits no count, so that trigger never fires.
-7. **`collect.Result`'s remaining tags** and the collect tests marshalling it
+   full sha256; moot while `modfile` and `overlay` are stopped.
+6. **`collect.Result`'s remaining tags** and the collect tests marshalling it
    no longer describe any output.
-8. **`--config` with a relative path** resolves against the analysis root,
+7. **`--config` with a relative path** resolves against the analysis root,
    not the working directory (relayed from the repair round's semantic
    review, `internal/ownership/config.go`; not measured here).
