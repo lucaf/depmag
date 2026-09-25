@@ -175,13 +175,14 @@ Three, on the report at `c521aa9`.
 
 ### Proposed §9.4 text
 
-Two replacements in `spec/depmag_spec.md` §9.4, for the owner to apply.
+Three edits, two in `spec/depmag_spec.md` §9.4 and one in §2.1, for the owner
+to apply.
 
 Edit A replaces the paragraph opening "The same normalization covers
 `target`" (`spec/depmag_spec.md:2428`) with:
 
 ```text
-The same normalization covers `target` (§8.4). A pattern that is not a filesystem path passes through unchanged. A filesystem-path pattern, relative or absolute, is re-based to the analysis root from its canonical form, the form the toolchain reports for it in `Match` (§2.1): that form, resolved against the directory the load ran in, is written as `./` followed by its path relative to the analysis root, cleaned as the toolchain cleans a `./`-prefixed pattern, so the analysis root itself is `.` (§11). Paths are read as spelled, not through symbolic links: patterns the toolchain resolves alike record one `target` wherever they were typed, provided the analysis root and the pattern, a relative one taken with the directory it was typed in, are spelled through the same resolution of whatever path they share, and an absolute pattern never reaches `target`. One question is not settled here: a pattern that resolves outside the analysis root, for which §4.6's withholding is unavailable because `target` is part of result identity (§8.4). Re-basing confines it to patterns outside the root: `../sibling/...` typed from a workspace member is inside it and records `./sibling/...`. The refusal below narrows it further. A pattern whose rendering would climb every directory of the analysis root, and so name its directory from the filesystem root, is refused, exit 2 with no result: a pattern whose only common ancestor with the analysis root is `/` is refused, while a shorter climb such as `./../outsider/...` still renders, and it is that case the open question concerns.
+The same normalization covers `target` (§8.4). A pattern that is not a filesystem path passes through unchanged. A filesystem-path pattern, relative or absolute, is re-based to the analysis root from its canonical form, the form the toolchain reports for it in `Match` (§2.1): that form, a relative one taken with the directory it was typed in, is written as `./` followed by its path relative to the analysis root, cleaned as the toolchain cleans a `./`-prefixed pattern, so the analysis root itself is `.` (§11). Paths are read as spelled, not through symbolic links: patterns the toolchain resolves alike record one `target` wherever they were typed, provided the analysis root and the pattern are spelled through the same resolution of whatever path they share. An absolute pattern never reaches `target`. One question is not settled here: a pattern that resolves outside the analysis root, for which §4.6's withholding is unavailable because `target` is part of result identity (§8.4). Re-basing confines it to patterns outside the root: `../sibling/...` typed from a workspace member is inside it and records `./sibling/...`. The refusal below narrows it further. A pattern whose rendering would climb every directory of the analysis root, and so name its directory from the filesystem root, is refused, exit 2 with no result: a pattern whose only common ancestor with the analysis root is `/` is refused, while a shorter climb such as `./../outsider/...` still renders, and it is that case the open question concerns.
 ```
 
 Edit B, in the next paragraph, the one opening "A suggested command's target"
@@ -198,23 +199,27 @@ as unanchored" (`spec/depmag_spec.md:113-117`), inside that paragraph, so
 that its list of fatal grounds is the whole list:
 
 ```text
-§9.4 adds a third: a pattern whose `target` would be written from the filesystem root is refused, exit 2, although it is anchored and resolved.
+§9.4 adds a third, applied after resolution and not by the two stages below: a pattern whose `target` would be written from the filesystem root is refused, exit 2, although it is anchored and resolved.
 ```
 
 Each block is one line. Its sha256, line and newline, from
 `awk 'index($0,k)==1{f=1} f&&/^```text$/{getline; print; exit}'
 docs/implementation/MILESTONE-0012.md | shasum -a 256` with `k` set to the
 block's opening words (`Edit A replaces`, `Edit B, in the next`, `Edit C, in
-§2.1`): A `6c14dcb52f5ae19f2fc8e7c11d247fdf68af445b6d8792683cb70f5df616ba52`,
+§2.1`): A `622c3dfd121092c038e144e829c42f7ac1e167bf2417ae2ca0f20238f9e088e9`,
 B `b2f6ccf7abae5aec827feaacd966785d221388f2473b3e051ac4661c0fdf6c27`, C
-`7589a3d7b1b5d62734ba1e1f5ade56ca84bb29e57a2f9452ab79d6b59c38f54e`. Edit A
-has been amended three times: to state the refusal (`a503f464…c3392`), to
+`99bb8c61205fd9374eaab1badb8bac887b0cbe474a9af06203064dc3e5b8f4e6`. Edit A
+has been amended four times: to state the refusal (`a503f464…c3392`), to
 narrow "Spellings the toolchain resolves alike record one `target`, wherever
 they were typed", which D33's standing cost contradicted (`458a80f1…29937`),
 and to state the condition the owner gave, the analysis root and the pattern
 spelled through the same resolution of whatever they share, which also covers
-a pattern beside the root (`6c14dcb5…ba52`). `42fab833…638e6` is the first
-text. Edits A and B replace a line each and add none; Edit C adds one line,
+a pattern beside the root (`6c14dcb5…ba52`); on review of that text, one name
+for the directory a relative pattern is taken with, and "An absolute pattern
+never reaches `target`" as its own sentence rather than a clause a reader could
+take as part of the proviso. Edit C, on the same review, says its ground
+applies after resolution and not by the two stages that follow it
+(`7589a3d7…f54e` before). `42fab833…638e6` is Edit A's first text. Edits A and B replace a line each and add none; Edit C adds one line,
 so every specification citation below it moves by one, which the apply patch
 carries (`docs/implementation/json-envelope-apply/`).
 

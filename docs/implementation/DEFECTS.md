@@ -1888,7 +1888,7 @@ So the residual is narrower than a symlink anywhere below one top-level
 directory: it needs a go.work naming its member by absolute path in one
 spelling, analysed from the other. That analysis then carries
 `./../../real/wsabs/app/...` from the link and `./app/...` from the real
-directory, two identities for one analysis, against §2.2:160-161. Every
+directory, two identities for one analysis, against §2.2 (`spec/depmag_spec.md:160-161`). Every
 other cross-spelled shape measured is refused by the toolchain. The
 replacement display this entry was filed for is the same cost in `replace`:
 an absolute replacement path is shown or withheld with the working
