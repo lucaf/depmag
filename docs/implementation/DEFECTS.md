@@ -1878,6 +1878,7 @@ use ./app             link/wsrel   <real>/wsrel/app/...    refused by go list
 use ./app             link/wsrel/app ./...                 ./app/...
 use <real>/wsabs/app  real/wsabs   ./app/...               ./app/...
 use <real>/wsabs/app  link/wsabs   <real>/wsabs/app/...    ./../../real/wsabs/app/...
+use <real>/wsabs/app  link/wsabs   ../../real/wsabs/app/... ./../../real/wsabs/app/...
 use <real>/wsabs/app  link/wsabs   ./app/...               refused by go list
 module mode           link/mod     <real>/mod/cmd/app      refused by go list
 module mode           real/mod     <link>/mod/cmd/app      refused by go list
@@ -1898,7 +1899,9 @@ binaries. The real-path half is modelled: computed through `renderTarget` on
 the inputs a real-path reading would give it, since no real-path
 implementation exists to run, with one exception: for a symlinked member
 typed as `./...`, the half-resolved `6410079` binary printed
-`./../elsewhere/app/...`, which is the real-path answer too. The half-resolved variant stays recorded as
+`./../elsewhere/app/...`, which is the real-path answer too by construction:
+a relative pattern joined to a resolved working directory is the same input
+under both. The half-resolved variant stays recorded as
 worse than both.
 
 A third reading was tried and is worse than both: symlink-resolving the
@@ -3138,7 +3141,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:2764`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:2767`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.

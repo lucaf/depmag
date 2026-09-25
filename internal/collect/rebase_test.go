@@ -272,8 +272,9 @@ func TestDeclaredDirectivesIgnoreAnUnappliedModfile(t *testing.T) {
 }
 
 // DEFECTS.md D33 rules the lexical reading: paths are read as spelled, as the
-// toolchain reads them. Pinned: a symlinked workspace member renders `./app/...`
-// from inside it, and, as the standing cost D33 records, a go.work naming its
+// toolchain reads them. Pinned: a workspace reached through a symlinked
+// ancestor renders `./app/...` from its root and from inside the member, and,
+// as the standing cost D33 records, a go.work naming its
 // member by absolute path in one spelling, analysed from a directory spelled
 // through a link within the same branch, records a second identity rather
 // than the `./app/...` the other spelling records.
