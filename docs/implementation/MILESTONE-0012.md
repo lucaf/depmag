@@ -184,8 +184,8 @@ Edit A replaces the paragraph opening "The same normalization covers
 The same normalization covers `target` (§8.4). A pattern that is not a filesystem path passes through unchanged. A filesystem-path pattern, relative or absolute, is re-based to the analysis root from its canonical form, the form the toolchain reports for it in `Match` (§2.1): that form, resolved against the directory the load ran in, is written as `./` followed by its path relative to the analysis root, cleaned as the toolchain cleans a `./`-prefixed pattern, so the analysis root itself is `.` (§11). Paths are read as spelled, not through symbolic links: patterns the toolchain resolves alike record one `target` wherever they were typed, provided the analysis root and the pattern, a relative one taken with the directory it was typed in, are spelled through the same resolution of whatever path they share, and an absolute pattern never reaches `target`. One question is not settled here: a pattern that resolves outside the analysis root, for which §4.6's withholding is unavailable because `target` is part of result identity (§8.4). Re-basing confines it to patterns outside the root: `../sibling/...` typed from a workspace member is inside it and records `./sibling/...`. The refusal below narrows it further. A pattern whose rendering would climb every directory of the analysis root, and so name its directory from the filesystem root, is refused, exit 2 with no result: a pattern whose only common ancestor with the analysis root is `/` is refused, while a shorter climb such as `./../outsider/...` still renders, and it is that case the open question concerns.
 ```
 
-Edit B, in the next paragraph (`spec/depmag_spec.md:2430`), replaces "An
-absolute pattern in `target`, and a `replace` directory" with:
+Edit B, in the next paragraph, replaces "An absolute pattern in `target`, and
+a `replace` directory" (`spec/depmag_spec.md:2430`) with:
 
 ```text
 A filesystem-path pattern in `target`, and a `replace` directory
