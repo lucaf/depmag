@@ -246,8 +246,9 @@ fresh review of `d803976..571a4ab` found nothing blocking.
    the text of ruling 1 awaiting the owner's apply.
 2. **`modfile`, `overlay`** until D31 and D32.
 3. **D33**, the lexical-versus-real reading of a replacement directory.
-4. **D2** fixed as a side effect of ruling 2; ADR-0003's two arguments that
-   assume the workspace root unusable, and D2's move to *Fixed*.
+4. **D2**, fixed at `b03d7aa` as a side effect of ruling 2 and moved to
+   *Fixed*: ADR-0003's two arguments that assume the workspace root unusable
+   are the owner's to revisit.
 5. **`FileRef` digests** are 16 hex characters where `config.digest` is a
    full sha256; moot while `modfile` and `overlay` are stopped.
 6. **`collect.Result`'s remaining tags** and the collect tests marshalling it

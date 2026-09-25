@@ -240,33 +240,6 @@ rendering is what the one rule gives, not a ruling on it.
 absolute patterns alone", above.** It is false; filed as D30, fixed at
 `8e90175`.
 
-### D2 — The tool cannot run from a pure workspace root
-
-`(*gotool.Runner).Directives` invokes `go mod edit -json` unconditionally
-(`r.run("mod", "edit", "-json")`, `internal/gotool/gotool.go:202`). That
-subcommand requires a `go.mod`, which a pure workspace root — a directory
-holding `go.work` and no `go.mod` — does not have.
-
-Measured: from such a root, the tool fails with `go mod edit -json: go.mod
-file not found`. From a member directory it runs normally.
-
-Related toolchain behaviour, measured on go1.26.3, and *not* itself a defect:
-
-```text
-$ cd <workspace root> && go list ./...
-pattern ./...: directory prefix . does not contain modules listed in go.work
-or their selected dependencies
-```
-
-so `./...` does not span a workspace from its root regardless of this defect.
-
-**Severity:** the workspace geometry the spec describes is unusable from its
-natural working directory.
-
-**Shapes two arguments in ADR-0003** — Alternative D's pricing argument, and
-the §4.3.1 example respell — both of which assume the workspace root is not a
-usable working directory today. If this is fixed, both must be revisited.
-
 ### D4 — The gate's signal-handling case never signals during verification
 
 A governance-suite defect rather than a product one, recorded here because
@@ -1795,6 +1768,44 @@ MILESTONE-0011 round 7 left open, beside D25.
 
 ## Fixed
 
+### D2 — The tool cannot run from a pure workspace root
+
+**Fixed at `b03d7aa`.** The declared directives are read from the file the
+analysis root is derived from (§2.2), `go work edit -json` when a go.work is
+in effect, so no `go mod edit -json` runs at a pure workspace root. Measured
+on a scratch workspace outside any module (`go env GOMOD` is `/dev/null`): a
+binary built from `dcb2681` exits 2 with `go mod edit -json: go: go.mod file
+not found`, one built from `b03d7aa` prints the `surface` screen, exit 0.
+Pinned by `TestDeclaredDirectivesAreTheAnalysisRootFiles`, which runs from
+such a root. `TestModEditRequiresAGoModFile` still holds: it is about the
+toolchain command, not the tool. The two ADR-0003 arguments below that
+assume the root unusable are the owner's to revisit.
+
+`(*gotool.Runner).Directives` invokes `go mod edit -json` unconditionally
+(`r.run("mod", "edit", "-json")`, `internal/gotool/gotool.go:202`). That
+subcommand requires a `go.mod`, which a pure workspace root — a directory
+holding `go.work` and no `go.mod` — does not have.
+
+Measured: from such a root, the tool fails with `go mod edit -json: go.mod
+file not found`. From a member directory it runs normally.
+
+Related toolchain behaviour, measured on go1.26.3, and *not* itself a defect:
+
+```text
+$ cd <workspace root> && go list ./...
+pattern ./...: directory prefix . does not contain modules listed in go.work
+or their selected dependencies
+```
+
+so `./...` does not span a workspace from its root regardless of this defect.
+
+**Severity:** the workspace geometry the spec describes is unusable from its
+natural working directory.
+
+**Shapes two arguments in ADR-0003** — Alternative D's pricing argument, and
+the §4.3.1 example respell — both of which assume the workspace root is not a
+usable working directory today. If this is fixed, both must be revisited.
+
 ### D3 — Symlinked analysis roots were compared inconsistently
 
 **Fixed.** One side of an analysis-root comparison was canonicalized through
@@ -2973,7 +2984,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:2599`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:2610`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
