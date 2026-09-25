@@ -321,7 +321,9 @@ as the entry's):
 3. **an unfilled quota:** when a composition row's top-N does not fill its
    quota, the next repository down the list is taken until it does. A
    substitute chosen from memory is not auditable, and is the failure this
-   basis exists to prevent;
+   basis exists to prevent. *Read with the fourth rulings below:* the two
+   shape-named rows fill first, in ranking order, and the fill order is
+   part of the basis;
 4. **the rejections are recorded, not only the survivors,** each with what it
    failed on. A repository excluded for not reaching `ownership_complete` is
    itself a finding about how common unresolved local boundaries are in the
@@ -363,17 +365,17 @@ record its own: its observations settle that "the priming invocation was not
 recorded" (`docs/implementation/PILOT-OBSERVATIONS.md:165–166`). Whether the
 column carries the fuller record is noted for the owner, not decided here.
 
-*What the first rulings did not name, and the second rulings of 2026-09-25
-that answered most of it, and the third rulings that answered all but the
-verification.* All
-three sets are dated 2026-09-25; the second came after the first and after
-the list below was first written, and the third after the list had been
-answered once and its remaining questions gathered. Each
-question is kept here in shortened form, so the ledger shows what was open
-and how it closed, and its full text as raised is at `c6f3830`; the answer
-follows it as *Ruled*. What a ruling leaves open, or what this entry can
-only read into it, is marked *Still open* or *This entry's reading*, and the
-open points are gathered again at the end.
+*What the first rulings did not name, and the second rulings of 2026-09-25 that
+answered most of it, the third rulings that answered all but the verification,
+and the fourth, issued after the hold, that corrected one ruling, withdrew a
+premise and reserved a role amendment to the owner.* All four sets are dated
+2026-09-25; the second came after the first and after the list below was first
+written, and the third after the list had been answered once and its remaining
+questions gathered. Each question is kept here in shortened form, so the ledger
+shows what was open and how it closed, and its full text as raised is at
+`c6f3830`; the answer follows it as *Ruled*. What a ruling leaves open, or what
+this entry can only read into it, is marked *Still open* or *This entry's
+reading*, and the open points are gathered again at the end.
 
 - **The ranking itself, and its snapshot date.** The first ruling fixes the
   form of the basis. *Ruled 2026-09-25, in two parts:* the basis is a ranking
@@ -401,38 +403,63 @@ open points are gathered again at the end.
   down the list until it fills" needs a list per row. *Ruled 2026-09-25:*
   classification is by the repository's **own stated purpose, quoted
   verbatim** from its description or its README's first line, recorded per
-  repository. Where two rows could fit, the row its own description leads
-  with is taken and the alternative recorded. Never the deriver's judgement
-  unquoted. *Still open:* two of the seven rows are named by shape rather
-  than function, "2   libraries" and "2   multi-binary or monorepo projects"
+  repository. Where two rows could fit, the row its own description leads with
+  is taken and the alternative recorded. Never the deriver's judgement
+  unquoted. *Still open:* two of the seven rows are named by shape rather than
+  function, "2   libraries" and "2   multi-binary or monorepo projects"
   (`spec/depmag_spec.md:2981–2982`), and the second rulings classify rows by
-  stated purpose and classes A–D by shape. Whether a repository's class
-  feeds those two rows, or only its description does, is not stated. Under
-  description alone, a class-B or class-D repository whose description
-  leads with its function lands in its functional row, and the monorepo row
-  fills only from repositories that describe themselves as one. One
-  sentence of the precedence ruling bears on it, "A repository's shape
-  decides its row, not its prominence"; whether its "row" is a composition
-  row or the class table's is not stated, and the precedence bullet below
-  records both readings. *Ruled 2026-09-25, third rulings:* the class (A–D)
-  decides which target is analysed; the repository's stated purpose decides
-  the composition row for the five domain-named rows; and for
-  "2   libraries" and "2   multi-binary or monorepo projects"
-  (`spec/depmag_spec.md:2981–2982`) shape overrides domain: a library goes
-  in the libraries row even if it is an observability library, and a
-  monorepo in the monorepo row even if it is a service, because the quota
-  exists to guarantee those shapes appear and could go unfilled while the
-  shape is present if domain could claim them. The owner states that "shape
-  decides its row" was about the class table A–D and did not say so;
+  stated purpose and classes A–D by shape. Whether a repository's class feeds
+  those two rows, or only its description does, is not stated. Under
+  description alone, a class-B or class-D repository whose description leads
+  with its function lands in its functional row, and the monorepo row fills
+  only from repositories that describe themselves as one. One sentence of the
+  precedence ruling bears on it, "A repository's shape decides its row, not
+  its prominence"; whether its "row" is a composition row or the class table's
+  is not stated, and the precedence bullet below records both readings. *Ruled
+  2026-09-25, third rulings:* the class (A–D) decides which target is
+  analysed; the repository's stated purpose decides the composition row for
+  the five domain-named rows; and for "2   libraries" and "2   multi-binary or
+  monorepo projects" (`spec/depmag_spec.md:2981–2982`) shape overrides domain:
+  a library goes in the libraries row even if it is an observability library,
+  and a monorepo in the monorepo row even if it is a service, because the
+  quota exists to guarantee those shapes appear and could go unfilled while
+  the shape is present if domain could claim them. The owner states that
+  "shape decides its row" was about the class table A–D and did not say so;
   corrected here. *This entry's note, for the owner, not a question the hold
   admits:* read with "multi-binary" meaning class B, every class-B, C or D
-  repository can fill only the two shape-named rows, four slots, and the
-  five domain-named rows, sixteen slots, fill only from class A; at most two
-  of the twenty would then have more than one target, which bears on §14.5's
+  repository can fill only the two shape-named rows, four slots, and the five
+  domain-named rows, sixteen slots, fill only from class A; at most two of the
+  twenty would then have more than one target, which bears on §14.5's
   multi-target statistic, on per-target admission and on §14.4's
   monorepo-dominance clause. If "multi-binary" was meant as class D alone,
   class B follows stated purpose and the effect is smaller. Recorded, not
-  decided.
+  decided. *Ruled 2026-09-25, fourth rulings, as an exception to the hold:*
+  shape-wins was too strong as ruled. Corrected: **the shape-named rows fill
+  first, in ranking order, until "2   libraries" and "2   multi-binary or
+  monorepo projects" are full; after that a repository of any class takes its
+  domain row by stated purpose.** The owner confirms the consequence above, in
+  these words: "If every class B, C or D repository can only occupy the four
+  shape slots, the sixteen domain slots fill from class A alone, and at most
+  two of twenty carry more than one target." That leaves §14.5's
+  target-scoping statistic with a sample of two, which is not a statistic,
+  while §14.4's "Corpus statistics must prevent one monorepo from dominating
+  the sample" (`spec/depmag_spec.md:3024`) assumes the opposite problem. In
+  the owner's words: "§14.2 has a dominance line too, about a large repository
+  skewing the rate; that is a different concern and not this one" (that line
+  is "resistant to one large repository dominating",
+  `spec/depmag_spec.md:2949`). *This entry's reading:* the consequence the
+  owner confirms is stated for "every class B, C or D repository", which puts
+  class B in a shape slot, so the alternative reading above, class D alone, is
+  closed by it; the owner states no definition, and under the fill order the
+  reading decides which repositories fill that row first. *The ruling,
+  resuming:* what shape-wins was for survives, a libraries or monorepo quota
+  not going unfilled while the shape is present, because filling those rows
+  first guarantees it without draining multi-target repositories out of the
+  domain rows. The fill order is recorded with the basis, since it is now
+  load-bearing. The owner records this as an exception to the hold below:
+  issued after "no further rulings on selection until the ranking source is
+  verified", it corrects a consequence of a ruling already in the record
+  rather than answering a new selection case.
 - **What the `ownership_complete` exclusion may run, and when.**
   `ownership_complete` is a value DepMag reports, so applying it before
   registration means running DepMag on each candidate, and that run also
@@ -584,78 +611,96 @@ open points are gathered again at the end.
   class C, which the owner calls plainly wrong about what grpc-go is. The
   "row" sentence is corrected under classification above: it was about the
   class table.
-- **Under what ownership configuration completeness is evaluated.** The
-  pilot protocol settles configuration "per repository before measuring"
+- **Under what ownership configuration completeness is evaluated.** The pilot
+  protocol settles configuration "per repository before measuring"
   (`spec/depmag_spec.md:2940`), §14.3 analyses class D "with ownership
   configuration active" (`spec/depmag_spec.md:2971`), and §14.4 has an
   incomplete target "either resolved by configuration or excluded"
   (`spec/depmag_spec.md:3023–3024`). *Ruled 2026-09-25: configuration is
   permitted, disclosed, and never pooled — a reversal, recorded as one.* The
   owner reports an earlier ruling under which a repository needing a
-  configuration counted as an admission failure rather than a configured
-  pass; that ruling is not in this ledger and is relayed here. It is reversed
-  because it deletes one of §14.4's two options and makes row D
-  unmeasurable: §14.3's row D requires configuration by its class rule, and
-  §4.7 says such repositories "are analyzed by shipping a reviewable
-  ownership configuration alongside the analysis"
-  (`spec/depmag_spec.md:1134`). The guard is reproducibility and disclosure,
-  not prohibition, as §14.4 states: "what is inadmissible is an assertion
-  nobody else can reproduce" (`spec/depmag_spec.md:3022–3023`). So
-  configuration is permitted wherever §14.4 permits it, not only in row D;
-  every assertion is recorded with the observation in §14.4's
-  `ownership_assertions`; and a configured result is reported as configured
-  and never pooled with an unconfigured one, since "Any result produced under
-  an ownership assertion is not comparable to one produced without"
-  (`spec/depmag_spec.md:1134`). The owner's concern survives, in the owner's
-  words, as the reproducibility test, "which is the spec's own": an
-  assertion must be derivable from the repository's structure by someone
-  else, not invented to make a target pass. *This entry's note:* §14.4's own
-  rule, for a configuration outside the analysis root, is that its bytes are
-  "committed alongside the analysed repository" or archived and checked
-  against a digest (`spec/depmag_spec.md:3019–3021`); that lets someone else
-  re-run the analysis and is necessary, and it is not the whole of the
-  owner's test, which asks that the assertion itself be derivable from the
-  repository. *Still open: when a configuration may be written.* The ruling
-  permits configuration and does not state a time. Two
-  things in the record point to before measurement: the pilot's rule that
-  "No row may add a configuration after measuring"
+  configuration counted as an admission failure rather than a configured pass;
+  that ruling is not in this ledger and is relayed here. It is reversed
+  because it deletes one of §14.4's two options and makes row D unmeasurable:
+  §14.3's row D requires configuration by its class rule, and §4.7 says such
+  repositories "are analyzed by shipping a reviewable ownership configuration
+  alongside the analysis" (`spec/depmag_spec.md:1134`). The guard is
+  reproducibility and disclosure, not prohibition, as §14.4 states: "what is
+  inadmissible is an assertion nobody else can reproduce"
+  (`spec/depmag_spec.md:3022–3023`). So configuration is permitted wherever
+  §14.4 permits it, not only in row D; every assertion is recorded with the
+  observation in §14.4's `ownership_assertions`; and a configured result is
+  reported as configured and never pooled with an unconfigured one, since "Any
+  result produced under an ownership assertion is not comparable to one
+  produced without" (`spec/depmag_spec.md:1134`). The owner's concern
+  survives, in the owner's words, as the reproducibility test, "which is the
+  spec's own": an assertion must be derivable from the repository's structure
+  by someone else, not invented to make a target pass. *This entry's note:*
+  §14.4's own rule, for a configuration outside the analysis root, is that its
+  bytes are "committed alongside the analysed repository" or archived and
+  checked against a digest (`spec/depmag_spec.md:3019–3021`); that lets
+  someone else re-run the analysis and is necessary, and it is not the whole
+  of the owner's test, which asks that the assertion itself be derivable from
+  the repository. *Still open: when a configuration may be written.* The
+  ruling permits configuration and does not state a time. Two things in the
+  record point to before measurement: the pilot's rule that "No row may add a
+  configuration after measuring"
   (`docs/implementation/PILOT-REGISTRATION.md:1398–1399`), and the
-  corpus-analyst role, which records ownership assertions "before
-  measurement" (`ai-governance/roles/corpus-analyst.md:3`). Three things in
-  the ruling itself point the other way or leave it open: configuration is
-  permitted "wherever §14.4 permits it", and §14.4 says "resolved by
-  configuration" of a target whose attribution has already come back
-  incomplete (`spec/depmag_spec.md:3023–3024`); the reversal's reason is
-  that the earlier ruling deleted one of §14.4's two options; and the test
-  is worded against an assertion "invented to make a target pass", which
-  presumes a configuration written after a result. Under the before-only
-  reading, a configuration is registered with the twenty, and a target that
-  comes back incomplete under its registered configuration, or with none, is
-  an admission failure and is replaced, which for a target whose need was
-  not foreseen at registration is the outcome of the ruling the owner
-  reversed. Under the other, a configuration may be written after an
-  incomplete result, reproducible from the repository's structure and
-  disclosed, and the target re-measured as configured. This entry leans to
-  the first, on the role's text; the ruling does not choose. *Ruled
-  2026-09-25, third rulings: a configuration may be written after
-  measurement reveals the need.* The owner accepts the contradiction
-  recorded above: before-only reproduces the exclusion the owner reversed.
-  What makes it safe is what is seen before writing one,
-  `ownership_complete == false` and the named unresolved boundaries, an
-  attribution diagnostic and not the co-ownership outcome; responding to a
-  diagnostic is not selecting on a result. It is bounded by §14.4's own
-  test, "what is inadmissible is an assertion nobody else can reproduce"
-  (`spec/depmag_spec.md:3022–3023`); disclosed in `ownership_assertions`;
-  reported as configured and never pooled, being "not comparable to one
-  produced without" (`spec/depmag_spec.md:1134`); and the record states that
-  the need was discovered at collection rather than foreseen, so a reader
-  can see which configurations were planned and which were responses. *This
-  entry's note, for the owner:* the ruling's premise is that what is seen
-  before writing a configuration is the diagnostic alone. §4.8 says that
-  when completeness is false "`surface` still runs, still ranks the roots it
-  can attribute" (`spec/depmag_spec.md:1289–1290`), so the default screen
-  puts each root's retained figures beside the diagnostic. The premise holds
-  for what the collector reads, not for what the screen shows.
+  corpus-analyst role, which records ownership assertions "before measurement"
+  (`ai-governance/roles/corpus-analyst.md:3`). Three things in the ruling
+  itself point the other way or leave it open: configuration is permitted
+  "wherever §14.4 permits it", and §14.4 says "resolved by configuration" of a
+  target whose attribution has already come back incomplete
+  (`spec/depmag_spec.md:3023–3024`); the reversal's reason is that the earlier
+  ruling deleted one of §14.4's two options; and the test is worded against an
+  assertion "invented to make a target pass", which presumes a configuration
+  written after a result. Under the before-only reading, a configuration is
+  registered with the twenty, and a target that comes back incomplete under
+  its registered configuration, or with none, is an admission failure and is
+  replaced, which for a target whose need was not foreseen at registration is
+  the outcome of the ruling the owner reversed. Under the other, a
+  configuration may be written after an incomplete result, reproducible from
+  the repository's structure and disclosed, and the target re-measured as
+  configured. This entry leans to the first, on the role's text; the ruling
+  does not choose. *Ruled 2026-09-25, third rulings: a configuration may be
+  written after measurement reveals the need.* The owner accepts the
+  contradiction recorded above: before-only reproduces the exclusion the owner
+  reversed. It rests on reproducibility and disclosure alone, where §14.4
+  already put it (the fourth rulings, below, strike its premise and leave it
+  resting there): bounded by §14.4's own test, "what is inadmissible is an
+  assertion nobody else can reproduce" (`spec/depmag_spec.md:3022–3023`);
+  disclosed in `ownership_assertions`; reported as configured and never
+  pooled, being "not comparable to one produced without"
+  (`spec/depmag_spec.md:1134`); and the record states that the need was
+  discovered at collection rather than foreseen, so a reader can see which
+  configurations were planned and which were responses. *Ruled 2026-09-25,
+  fourth rulings: the ruling stands; its premise was decorative and is
+  withdrawn.* As first issued, the ruling carried a premise about what a
+  collector sees before writing a configuration, contrasting an attribution
+  diagnostic with a co-ownership outcome. This entry noted against it that
+  §4.8 has `surface`, when completeness is false, "still runs, still ranks the
+  roots it can attribute" (`spec/depmag_spec.md:1289–1290`), so the screen
+  shows retained figures beside the diagnostic. The owner agrees with that
+  reading, and reports having verified it against §4.8 rather than taken it
+  from this entry; that report is the owner's, relayed here, and the citation
+  is checked here. The owner's ruling says the premise held for what a
+  collector reads from the document and not for what the screen shows, and the
+  owner's cover note calls the withdrawn premise false; *this entry's note:*
+  it fails for the document too, since §8.4 puts `retained_by_root`
+  (`spec/depmag_spec.md:2135–2137`) under `roots` in the same document that
+  carries `ownership_complete` (`spec/depmag_spec.md:2077`). *The ruling,
+  resuming:* either way the owner struck it: "it was never the guard", and
+  "Reproducibility does not depend on what the collector saw." The sentence is
+  gone from the ruling above and its withdrawal recorded here, so the record
+  shows what changed. *Ruled 2026-09-25, fourth rulings, on the role text:*
+  the corpus-analyst role records ownership assertions "before measurement"
+  (`ai-governance/roles/corpus-analyst.md:3`), which this entry read as
+  pointing to before-only. A ledger entry cannot amend a governance file, and
+  this one does not. The owner rules that the role is the owner's to amend and
+  will apply the change with the role files; what it needs to say, recorded
+  here for that application, is that assertions are recorded **per measurement
+  run**, so that a configuration written after a first run is recorded before
+  the run it applies to.
 - **Whether the fixture-only workspace shapes listed below constrain the
   twenty.** *Ruled 2026-09-25: they do not.* Fixtures pin semantics; the
   corpus measures what is in the wild. Selecting a repository because it
@@ -666,22 +711,25 @@ open points are gathered again at the end.
   pilot's observations record four readings and leave the choice unanswered:
   "the confirmatory registration has to fix one reading before collection"
   (`docs/implementation/PILOT-OBSERVATIONS.md:717–718`). *Ruled 2026-09-25:
-  already specified, no ruling needed.* §14.2 gives the pooled rate as
-  "Σ co-owned roots / Σ total roots" and the per-repository rates as
-  "the individual ratios" (`spec/depmag_spec.md:2947–2948`), with the median
-  beside them. A repository contributing four targets enters the pooled rate
-  four times and the per-repository rates once. §14.4 adds that "Corpus
-  statistics must prevent one monorepo from dominating the sample"
-  (`spec/depmag_spec.md:3024`); this entry reads the median, which §14.2
+  already specified, no ruling needed.* §14.2 gives the pooled rate as "Σ
+  co-owned roots / Σ total roots" and the per-repository rates as "the
+  individual ratios" (`spec/depmag_spec.md:2947–2948`), with the median beside
+  them. A repository contributing four targets enters the pooled rate four
+  times and the per-repository rates once. §14.4 adds that "Corpus statistics
+  must prevent one monorepo from dominating the sample"
+  (`spec/depmag_spec.md:3024`); this entry first read the median, which §14.2
   calls "resistant to one large repository dominating"
-  (`spec/depmag_spec.md:2949`), as the instrument for that, and no ruling
-  says whether more is needed. *This entry's reading of §14.2, as directed,
-  not a ruling, and not marked open because the owner said it needs none:*
-  the observations record four ways to form a multi-target repository's one
-  ratio, "sum across targets", "mean of per-target rates"
-  (`docs/implementation/PILOT-OBSERVATIONS.md:608–609`) and two over
-  distinct root modules, every one of which enters the repository once, so
-  the owner's "once" does not choose among them. Read where the owner
+  (`spec/depmag_spec.md:2949`), as the instrument for that. The fourth
+  rulings, under classification above, distinguish the two: §14.2's line is
+  about a large repository skewing the rate, and §14.4's clause is a different
+  concern. So the median answers §14.2's concern, and what answers §14.4's
+  clause is the open collection-time point noted at the end. *This entry's
+  reading of §14.2, as directed, not a ruling, and not marked open because the
+  owner said it needs none:* the observations record four ways to form a
+  multi-target repository's one ratio, "sum across targets", "mean of
+  per-target rates" (`docs/implementation/PILOT-OBSERVATIONS.md:608–609`) and
+  two over distinct root modules, every one of which enters the repository
+  once, so the owner's "once" does not choose among them. Read where the owner
   points, §14.2 gives the pooled rate as a ratio of sums and the
   per-repository rates as "the individual ratios", and the one ratio of a
   repository formed the same way as the pooled one, over the sums of its
@@ -713,29 +761,43 @@ ranking, so it does not give the order the ruling asks for.
 an archived, dated, publicly fetchable snapshot of a ranking of Go repositories
 exists. The owner verifies it; neither session has network. Everything else
 above is ruled, is labelled as this entry's reading and adopted by the owner,
-or is an explanatory note labelled as the entry's that asks nothing, except the
-reading of §14.2's multi-target rate, which is labelled the entry's and stands
-for correction if wrong, since the owner said §14.2 decides it. Three
-collection-time points, none of them a bar to registration, stay noted where
-they are: the priming column's fuller record; whether more than the median is
-needed against one monorepo dominating; and this entry's note on the
-configuration ruling's premise, that the default screen shows each root's
-retained figures beside the completeness diagnostic. If no archived snapshot
-exists, whether a per-star timestamp or an event archive meets the standard
-instead is part of the shape the owner then rules.
+or is an explanatory note labelled as the entry's that asks nothing, except two
+readings labelled the entry's that stand for correction if wrong: the reading
+of §14.2's multi-target rate, since the owner said §14.2 decides it, and the
+reading under classification that "multi-binary" means class B, which under the
+fill order decides which repositories fill that row first and rests on the
+owner's stated consequence rather than a stated definition. Two collection-time
+points, neither a bar to registration, stay noted where they are: the priming
+column's fuller record, and what answers §14.4's "Corpus statistics must
+prevent one monorepo from dominating the sample" (`spec/depmag_spec.md:3024`),
+which the fourth rulings distinguish from the concern the median answers. The
+note on the configuration ruling's premise is closed by the fourth rulings,
+which withdrew the premise. The corpus-analyst role's "before measurement", as
+it bears on ownership assertions, awaits the owner's amendment to per
+measurement run, a governance change outside this ledger. If no archived
+snapshot exists, whether a per-star timestamp or an event archive meets the
+standard instead is part of the shape the owner then rules.
 
-*Hold, by the owner's direction of 2026-09-25.* No further rulings on
-selection until the ranking source is verified to exist. In the owner's
-words: eighteen rulings have been issued about how to select twenty
-repositories and none is named, because the whole procedure rests on one
-unverified input; if no re-derivable ranking exists, "ruling 1" says the
-basis needs a different shape and most of what sits on it is moot. The
-owner's "ruling 1" is the ranking ruling, the second rulings' first, which
-reserves the shape to the owner; that gloss is this entry's. The structural
-finding the owner promoted out of D21's backlog, that a record cannot be
-corrected without moving the citations into it, is filed as D35 in
-`docs/implementation/DEFECTS.md`; the owner ranks it above everything else
-in the third rulings.
+*Hold, by the owner's direction of 2026-09-25.* No further rulings on selection
+until the ranking source is verified to exist. In the owner's words: eighteen
+rulings have been issued about how to select twenty repositories and none is
+named, because the whole procedure rests on one unverified input; if no
+re-derivable ranking exists, "ruling 1" says the basis needs a different shape
+and most of what sits on it is moot. The owner's "ruling 1" is the ranking
+ruling, the second rulings' first, which reserves the shape to the owner; that
+gloss is this entry's. The structural finding the owner promoted out of D21's
+backlog, that a record cannot be corrected without moving the citations into
+it, is filed as D35 in `docs/implementation/DEFECTS.md`; the owner ranks it
+above everything else in the third rulings, and calls it the most durable thing
+produced in this stretch. *The hold stands after the fourth rulings.* Three
+rulings were issued after it. The first, the fill-order correction under
+classification above, the owner records as an exception: it corrects a
+consequence of a ruling already in the record rather than answering a new
+selection case, and the owner directs that this be said, or the next hold means
+nothing. The second withdraws a premise and the third concerns a role file;
+that neither is a selection case is this entry's reading, since the owner named
+only the first as an exception. In the owner's words: "Nothing further on the
+corpus until I report back on the ranking source."
 
 The gates on *collecting* the twenty, as distinct from registering them, are
 recorded in the pilot's observations under
@@ -768,7 +830,7 @@ implementation, done at `fe0e850`, and on the recorded shape verification,
 now done, and it has since been collected
 (`docs/implementation/PILOT-OBSERVATIONS.md`). What remains before the twenty
 are registered is gathered above under *Still open after the third
-rulings*, with the three collection-time points kept beside it; what else
+rulings*, with the two collection-time points kept beside it; what else
 remains before they are collected is in the pilot's observations.
 
 ### O5 — Reverse imports within first-party code — *open*
@@ -950,3 +1012,9 @@ When an item here is resolved:
 
 A pending list that outlives its resolutions is worse than no list: it tells
 the next session to distrust settled semantics.
+
+Every insertion into this file moves the line citations into it below the
+insertion point, from every record that cites it, and each must be rebased in
+the same change. D35 in `docs/implementation/DEFECTS.md` records that property
+of the record system, with the measurement of what one correction costs; read
+it before amending an entry here.
