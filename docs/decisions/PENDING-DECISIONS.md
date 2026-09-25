@@ -7,8 +7,11 @@ resolved and written into the spec.
 **Status:** P1–P8, O1, O3, O4 and ADR-0003 are resolved and normative. O4's
 specification text — E6–E10 with the three §11 rows — is applied. Five items
 remain open: O2, corpus repository selection, now
-**partially resolved** — the five pilot repositories are pre-registered, the
-twenty confirmatory repositories are not chosen — and four product questions,
+**partially resolved** — the five pilot repositories are pre-registered and,
+by a reversal of 2026-09-25, excluded from the confirmatory corpus; the form
+of the basis for selecting the twenty confirmatory repositories is ruled, the
+ranking is not yet named, and the twenty are not derived — and four product
+questions,
 O5, reverse imports within first-party code, O6, graph-format output, O7,
 the domain of `owners(p)`, and O8, the reach of ADR-0001's absolute-path rule
 against §9.4's diagnostics clause.
@@ -251,11 +254,193 @@ row-4 evidence sections — and Prometheus' target list was
 corrected from two to four before any measurement.
 
 **Still open — the confirmatory corpus.** The twenty repositories are
-unchosen. §14.3's pre-registered composition constrains that set. §14.2
-clause 4 required the five pilot repositories to be excluded from it or
-declared as development-set carry-overs, and the registration recorded that
-choice as undecided. *Decided by the owner 2026-09-10:* they are carry-overs,
-reported separately.
+unchosen. §14.3's pre-registered composition constrains that set.
+
+*The pilot's five: excluded, by a reversal.* §14.2 clause 4 requires that
+"pilot repositories are excluded from the confirmatory corpus, or explicitly
+declared as development-set carry-overs and reported separately"
+(`spec/depmag_spec.md:2942`), and the registration recorded that choice as
+undecided. *Decided by the owner 2026-09-10:* they are carry-overs, reported
+separately — clause 4's second option. *Reversed by the owner 2026-09-25:*
+they are excluded from the confirmatory corpus — clause 4's first option. The
+first decision is kept here so that the ledger shows how it reached the
+second, not only where it stands. An earlier draft of the reversal, which the
+owner's ruling of 2026-09-25 itself reports, called exclusion "§14.2's second
+option"; it is the first. The pilot's standing as
+"Not cited as evidence" (`spec/depmag_spec.md:2934`) is §14.2's own line and
+holds under either option; it does not decide between them.
+
+*Why it changed: the owner's reason, relayed, with the records it rests on
+checked here.* On 2026-09-10 the pilot's role was settled and the
+confirmatory set unchosen, so carry-over with separate reporting was cheap.
+Since then, in the owner's judgement, the pilot has demonstrably shaped the
+tool. The records show what the pilot found. D17, the CLI's refusal of a
+multi-pattern target, is recorded as "found by the pilot"
+(`docs/implementation/DEFECTS.md:1173`), and the pilot's collection records
+the §14.5 statistic as "not computed"
+(`docs/implementation/PILOT-OBSERVATIONS.md:464`) because of it. D16 was
+measured while the pilot was being registered, on a scratch tree of
+Kubernetes' shape, and its record calls the run
+"that candidate author's scratch run" (`docs/implementation/DEFECTS.md:1061`);
+that D16 counts as the pilot shaping the tool is the owner's statement,
+relayed here, not this entry's own measurement. Both defects stand as filed:
+D16 ("Filed, not fixed", `docs/implementation/DEFECTS.md:1097`) and D17
+("Filed, not fixed", `:1173`). The records show both found and filed, not
+fixed. The owner's sentence: re-measuring what was tuned against is a
+different cost than it looked when the set was hypothetical.
+
+The two pilot records keep the decision they were written under and carry a
+pointer to this reversal beside it: the registration, at
+"the five are development-set carry-overs"
+(`docs/implementation/PILOT-REGISTRATION.md:987`), and the observations, under
+"Development-set carry-over (registration)"
+(`docs/implementation/PILOT-OBSERVATIONS.md:674`).
+
+*Decided by the owner 2026-09-25 — the selection basis, and how the twenty
+are derived from it.* §14.3 says "Repositories are not selected for producing
+dramatic output" (`spec/depmag_spec.md:2985`), so the basis must be
+independent of anything DepMag would report. The owner's recall is not; a
+ranking anyone can re-derive is. The basis is therefore **a named external
+ranking, applied in list order**, and it fixes four things before the first
+name is written, so that none becomes a judgement call at repository twelve:
+
+1. **the ranking and its snapshot date.** Rankings move. The source and the
+   date the list was taken are named, so the derivation is reproducible;
+2. **the exclusions, applied in list order:** a `go.mod` present; resolves
+   under the registered context; reaches `ownership_complete == true`, the
+   admission criterion §14.4 states as "no confirmatory observation is
+   admitted with `ownership_complete == false`"
+   (`spec/depmag_spec.md:3016–3017`);
+3. **an unfilled quota:** when a composition row's top-N does not fill its
+   quota, the next repository down the list is taken until it does. A
+   substitute chosen from memory is not auditable, and is the failure this
+   basis exists to prevent;
+4. **the rejections are recorded, not only the survivors,** each with what it
+   failed on. A repository excluded for not reaching `ownership_complete` is
+   itself a finding about how common unresolved local boundaries are in the
+   wild, and it is lost if only the twenty are written down.
+
+*The division of work, and why it is not a formality.* The owner states the
+basis. A candidate applies it and reports the twenty, each with its §14.3
+class (A–D), its target under that class's rule, its selection evidence, and
+whether it vendors. The owner approves, and any adjustment the owner makes is
+recorded with its reason, so a later reader can judge whether a swap was
+outcome-driven. Had the owner picked the names from memory, the
+pre-registration would be the owner's recall, at the one point where the
+specification names the failure, selection "for producing dramatic output"
+(`spec/depmag_spec.md:2985`).
+
+*One commit.* The basis and the list derived from it land in one commit,
+before any measurement exists — the owner's words, kept as given. A list
+derived from a stated basis is auditable; a list committed after data exists
+cannot be distinguished from one chosen to fit it, whatever the commit message
+says.
+
+*Offline is settled and needs no new decision.* The default path stays under
+§9.2's contract, and a repository that does not vendor has its module cache
+primed out of band: a network step before the measured run and outside it,
+recorded, because a run that silently downloaded would violate the contract
+its observation claims. The pilot registered this rule, under
+"Offline execution needs a primed module cache."
+(`docs/implementation/PILOT-REGISTRATION.md:971`); four of its five rows
+needed priming, and the measurements still ran under the default contract.
+The corpus registration therefore carries a **priming column**, not a
+redefinition of the registered context: per repository, does it vendor, and
+if not, when was the cache primed. Those two fields, "only" them, are the
+owner's; they are fewer than the pilot's pre-run fact 2 asked for, the priming
+"recorded: what was run, when, and against which `GOPROXY`"
+(`docs/implementation/PILOT-REGISTRATION.md:1038`), and the pilot did not
+record its own: its observations settle that "the priming invocation was not
+recorded" (`docs/implementation/PILOT-OBSERVATIONS.md:165–166`). Whether the
+column carries the fuller record is noted for the owner, not decided here.
+
+*What the basis does not yet name, and what the registration of the twenty
+has to fix before the first name.* None of these is decided here; each is
+recorded so that it is settled in the basis rather than met at a repository.
+
+- **The ranking itself, and its snapshot date.** The ruling fixes the form of
+  the basis. The source is the owner's to name.
+- **What the `ownership_complete` exclusion may run, and when.**
+  `ownership_complete` is a value DepMag reports, so the exclusion can only be
+  applied by running DepMag on each candidate repository's target, and that
+  run also produces the target's surface. The ruling says the basis is
+  independent of anything DepMag would report and that the list lands before
+  any measurement exists; the rejections it asks to record are themselves
+  findings from those runs. Whether a screening run for `ownership_complete`
+  counts as measurement, and what of its output is recorded, is not decided
+  here. Applied instead at §14.4 admission, after collection, the exclusion
+  would change the list after data exists, against the one-commit rule.
+- **Whether the `ownership_complete` exclusion applies to a repository or to
+  each of its targets.** The ranking's entries are repositories, and the
+  ruling's words are "reaches `ownership_complete == true`". The criterion it
+  cites is per observation, and "One observation per target"
+  (`spec/depmag_spec.md:2989`); the pilot's own rule is per target too, "Any
+  target whose attribution comes back incomplete is excluded and reported"
+  (`docs/implementation/PILOT-REGISTRATION.md:1397–1398`). A class-B or
+  class-D repository has several targets. One with a complete target and an
+  incomplete one is rejected whole under the first reading, and the next
+  repository down the list is taken; under the second it is kept with the
+  incomplete target excluded and reported. The two readings can produce
+  different twenties.
+- **Where the pilot's five are recorded when the ranking lists them.** They
+  are skipped under the reversal above wherever they appear. Whether the skip
+  is entered in the rejection record, with the reversal as what it failed
+  on, is not stated.
+- **Which context "the registered context" names for the twenty.** The only
+  registered context in the records is the pilot's pre-run fact 5, registered
+  "for all five rows alike" (`docs/implementation/PILOT-REGISTRATION.md:1108`),
+  with go1.27.1 under `GOTOOLCHAIN=local`; `grep -rn 'registered context'`
+  over `docs/` and `README.md` finds no other. Under it the Go command
+  "refuses a module whose `go` line exceeds the running toolchain"
+  (`docs/implementation/PILOT-REGISTRATION.md:1087`), which the registration
+  gives as "the documented toolchain rule, not measured against the
+  repositories" (`docs/implementation/PILOT-REGISTRATION.md:1090`). So a
+  candidate repository declaring a newer `go` line fails the resolution
+  exclusion under the pilot's context and may pass under a newer one. The
+  ruling speaks of the registered context as already settled; which one is
+  not stated.
+- **How the ranking's entries map to §14.3's seven composition rows.** "Next
+  down the list until it fills" needs a list per row. A ranking with
+  categories of its own needs a stated correspondence to §14.3's rows; a flat
+  ranking needs a mechanical rule that assigns a row, or row assignment
+  becomes the judgement call the basis exists to remove.
+- **A rule for when C or D takes precedence over A and B.** The pilot's
+  registration states an A-versus-B criterion only, and says of the
+  precedence rule "Classifying the confirmatory twenty will need one."
+  (`docs/implementation/PILOT-REGISTRATION.md:106`).
+- **Under what ownership configuration the `ownership_complete` exclusion is
+  evaluated.** The pilot protocol settles configuration "per repository
+  before measuring" (`spec/depmag_spec.md:2940`), §14.3 analyses class D "with
+  ownership configuration active" (`spec/depmag_spec.md:2971`), and §14.4
+  has an incomplete target "either resolved by configuration or excluded"
+  (`spec/depmag_spec.md:3023–3024`). The pilot registered a configuration for
+  two rows before measuring — for Kubernetes, "staging modules asserted
+  first-party" (`docs/implementation/PILOT-REGISTRATION.md:660`) — and its
+  observations ran each configuration "for its own row only"
+  (`docs/implementation/PILOT-OBSERVATIONS.md:228`), so no record shows either
+  row without it. Evaluated with no configuration, the exclusion may empty
+  the monorepo row of every repository that needs one; evaluated with one, a
+  configuration is written per candidate repository before its check, and
+  §14.4 admits one that lies outside the analysis root only when "committed
+  alongside the analysed repository, or archived with the observation and
+  verified against the recorded digest" (`spec/depmag_spec.md:3020–3021`).
+- **Whether the fixture-only workspace shapes listed below constrain the
+  twenty.** Under a ranking applied in list order, a coverage requirement is a
+  further quota or exclusion, and it has to be stated in the basis or dropped.
+- **How a multi-target repository's per-repository rate is formed.** The
+  pilot's observations record four readings and leave the choice unanswered:
+  "the confirmatory registration has to fix one reading before collection"
+  (`docs/implementation/PILOT-OBSERVATIONS.md:717–718`).
+
+The gates on *collecting* the twenty, as distinct from registering them, are
+recorded in the pilot's observations under
+"Coverage gaps and gates on the confirmatory corpus"
+(`docs/implementation/PILOT-OBSERVATIONS.md:688`): a requirement, by the
+owner's decision, that configuration discovery is exercised on a real
+repository; a gate, by the owner's decision, on `who` being built; and, as
+that record's own inference — "It is not the owner's words"
+(`docs/implementation/PILOT-OBSERVATIONS.md:713`) — §14.5 blocked on D17 for
+every multi-target repository.
 
 ~~**Also open:** no `go.work` repository is in the pilot set, so workspace
 geometry stays fixture-only.~~ *Corrected 2026-09-10:* Kubernetes and
@@ -275,8 +460,10 @@ twenty.
 **Blocks:** the narrative-band decision that governs corpus design. It no
 longer blocks the §14.2 pilot. The pilot was blocked on ADR-0003's
 implementation, done at `fe0e850`, and on the recorded shape verification,
-now done. What remains before collection is listed in the registration's
-*Before collection* section.
+now done, and it has since been collected
+(`docs/implementation/PILOT-OBSERVATIONS.md`). What remains before the twenty
+are registered is the list above; what remains before they are collected is
+in the pilot's observations.
 
 ### O5 — Reverse imports within first-party code — *open*
 

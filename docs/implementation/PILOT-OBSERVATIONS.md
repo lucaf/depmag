@@ -149,7 +149,7 @@ the per-target `mode=` values below).
 
 **How the caches were primed: not recorded.** The registration requires the
 priming step to be recorded: what was run, when, and against which
-`GOPROXY` (`PILOT-REGISTRATION.md:1029–1034`). This collection ran no
+`GOPROXY` (`PILOT-REGISTRATION.md:1035–1040`). This collection ran no
 priming step and does not know what did. The check above shows only that
 the caches were complete. What could be read afterwards:
 
@@ -452,7 +452,7 @@ roots it is *also reachable through*. Neither is the package membership of
 command that reports direct-root owners is `who` (§6.4), which this build
 does not provide. The `still_reachable_through` column is recorded as what
 `impact` prints under §3.3, not as an owner set. §14.4 and the registration
-(`PILOT-REGISTRATION.md:1416–1417`) both require owner sets. *Settled by
+(`PILOT-REGISTRATION.md:1422–1423`) both require owner sets. *Settled by
 the owner, 2026-09-10:* the gap is recorded and nothing is substituted.
 The consequence: §14.4's per-observation record cannot be fully satisfied
 until §13.1 steps 11–13 build `who`. Those steps are reverse ownership
@@ -674,9 +674,16 @@ combining the two is reported.
 ### Development-set carry-over (registration)
 
 All five repositories are pre-registered development-set carry-overs
-(registration, "Before collection", 2026-09-10 owner decision), not excluded
-from the future confirmatory corpus. This pilot's status line applies:
-**development set, not cited as evidence** (§14.2).
+(registration, "Recorded gaps and constraints", 2026-09-10 owner
+decision), not excluded from the future confirmatory corpus. This pilot's
+status line applies: **development set, not cited as evidence** (§14.2).
+
+*Reversed by the owner, 2026-09-25, after this collection:* the five are
+excluded from the confirmatory corpus. The paragraph above records their
+standing when these figures were collected and is kept; the reversal and its
+reason are in `docs/decisions/PENDING-DECISIONS.md` under O2. The status line
+is unchanged: it is §14.2's own and does not depend on which option clause 4
+takes.
 
 ## Coverage gaps and gates on the confirmatory corpus
 

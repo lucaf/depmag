@@ -988,6 +988,12 @@ as undecided until:
 They are not excluded from the confirmatory twenty. Any of them selected into
 the twenty is reported separately from the rest, as clause 4 requires.
 
+*Reversed by the owner, 2026-09-25: the five are excluded from the
+confirmatory corpus*, clause 4's first option. The decision above is kept as
+it was made, so that the record shows both answers and their order. The
+reversal and its reason are recorded in `docs/decisions/PENDING-DECISIONS.md`
+under O2.
+
 **One monorepo must not dominate.** §14.4 requires it and §14.2's
 pooled-versus-median reporting is what exposes it. Kubernetes is far larger
 than the other four; the per-repository and median rates are the figures that

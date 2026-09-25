@@ -219,10 +219,10 @@ no other commit.
 **What this does not establish.**
 
 - It is not evidence for the product's claim. The confirmatory corpus is
-  twenty repositories, not yet chosen (O2). The five pilot repositories are
-  declared development-set carry-overs, so any of them selected into the
-  twenty is reported separately (§14.2 clause 4; registration,
-  "Recorded gaps and constraints").
+  twenty repositories, not yet chosen (O2). The five pilot repositories were
+  declared development-set carry-overs on 2026-09-10; the owner reversed that
+  on 2026-09-25, and they are excluded from the twenty (§14.2 clause 4;
+  `docs/decisions/PENDING-DECISIONS.md`, O2, which keeps both decisions).
 - §14.5's `aggregate / target` statistic is not computed. It needs one run
   over all of a multi-target repository's registered targets, and the CLI
   refuses a multi-pattern target (D17).
@@ -281,8 +281,11 @@ Two decisions remain open and are recorded in
   code. It is recorded as a question, not a plan.
 
 - **O2**: which repositories form the validation corpus. It is partially
-  resolved. The five pilot repositories are pre-registered and the pilot has
-  run. The twenty confirmatory repositories are not chosen.
+  resolved. The five pilot repositories are pre-registered, the pilot has
+  run, and the five are excluded from the confirmatory corpus. The form of
+  the basis for choosing the twenty is ruled — a named external ranking,
+  applied in list order. The ranking is not yet named, the ledger lists what
+  else the basis has to fix first, and the twenty are not chosen.
 
 ADR-0003 — which packages matched by a target seed the first-party closure —
 was listed here as open after it was accepted. It is **Accepted**
