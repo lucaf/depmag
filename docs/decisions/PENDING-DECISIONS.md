@@ -306,7 +306,8 @@ name is written, so that none becomes a judgement call at repository twelve
 (the second rulings, below, split the basis into a ranking for order and a
 rule for classification, and move the completeness exclusion to after
 registration; where the resolution exclusion is checked is this entry's
-reading there, and is listed open):
+reading there, adopted by the owner in the third rulings and kept labelled
+as the entry's):
 
 1. **the ranking and its snapshot date.** Rankings move. The source and the
    date the list was taken are named, so the derivation is reproducible;
@@ -363,8 +364,11 @@ recorded" (`docs/implementation/PILOT-OBSERVATIONS.md:165–166`). Whether the
 column carries the fuller record is noted for the owner, not decided here.
 
 *What the first rulings did not name, and the second rulings of 2026-09-25
-that answered most of it.* Both sets of rulings are dated 2026-09-25; the
-second came after the first and after the list below was first written. Each
+that answered most of it, and the third rulings that answered all but the
+verification.* All
+three sets are dated 2026-09-25; the second came after the first and after
+the list below was first written, and the third after the list had been
+answered once and its remaining questions gathered. Each
 question is kept here in shortened form, so the ledger shows what was open
 and how it closed, and its full text as raised is at `c6f3830`; the answer
 follows it as *Ruled*. What a ruling leaves open, or what this entry can
@@ -385,6 +389,14 @@ open points are gathered again at the end.
   needs network access, and in a governed candidate session
   "subprocess network access is off by default" (`GOVERNANCE.md:54`), so it
   has not been run. What is known without it is stated below, as unverified.
+  *Ruled 2026-09-25, third rulings:* an archived, dated, publicly fetchable
+  snapshot satisfies re-derivability, and a live star-sorted query does not:
+  stars move, so two people running it get two lists and the basis stops
+  being auditable, while an archived capture is fetched by URL and returns
+  the same rows to anyone. Neither the owner nor a candidate can verify that
+  one exists, there being no network in either session; the owner checks
+  that. The candidate sources are recorded below as unverified, with what
+  re-derivation would mean for each, and the record stops there.
 - **How the ranking's entries map to §14.3's seven composition rows.** "Next
   down the list until it fills" needs a list per row. *Ruled 2026-09-25:*
   classification is by the repository's **own stated purpose, quoted
@@ -402,7 +414,25 @@ open points are gathered again at the end.
   sentence of the precedence ruling bears on it, "A repository's shape
   decides its row, not its prominence"; whether its "row" is a composition
   row or the class table's is not stated, and the precedence bullet below
-  records both readings.
+  records both readings. *Ruled 2026-09-25, third rulings:* the class (A–D)
+  decides which target is analysed; the repository's stated purpose decides
+  the composition row for the five domain-named rows; and for
+  "2   libraries" and "2   multi-binary or monorepo projects"
+  (`spec/depmag_spec.md:2981–2982`) shape overrides domain: a library goes
+  in the libraries row even if it is an observability library, and a
+  monorepo in the monorepo row even if it is a service, because the quota
+  exists to guarantee those shapes appear and could go unfilled while the
+  shape is present if domain could claim them. The owner states that "shape
+  decides its row" was about the class table A–D and did not say so;
+  corrected here. *This entry's note, for the owner, not a question the hold
+  admits:* read with "multi-binary" meaning class B, every class-B, C or D
+  repository can fill only the two shape-named rows, four slots, and the
+  five domain-named rows, sixteen slots, fill only from class A; at most two
+  of the twenty would then have more than one target, which bears on §14.5's
+  multi-target statistic, on per-target admission and on §14.4's
+  monorepo-dominance clause. If "multi-binary" was meant as class D alone,
+  class B follows stated purpose and the effect is smaller. Recorded, not
+  decided.
 - **What the `ownership_complete` exclusion may run, and when.**
   `ownership_complete` is a value DepMag reports, so applying it before
   registration means running DepMag on each candidate, and that run also
@@ -449,7 +479,8 @@ open points are gathered again at the end.
   buildable by `go list`, so the class, the target list and the row can
   differ between registration and collection; the pilot met one such case
   and wrote its amendment rule before measuring. So when resolution and
-  buildability are checked is open, and is listed below. *Still open, and
+  buildability are checked was open until the third rulings, recorded at the
+  end of this bullet. *Still open, and
   raised by the same ruling:* admission is per target, the next-down rule
   replaces a *repository* when a row's quota does not fill, and the first
   ruling's item 4 still speaks of "A repository
@@ -464,7 +495,19 @@ open points are gathered again at the end.
   rule. This entry reads the replacement as following mechanically from the
   committed snapshot and landing in a later commit together with the failure
   that triggered it, which is what keeps it auditable; the ruling does not
-  say so.
+  say so. *Ruled 2026-09-25, third rulings:* a failing target is dropped; a
+  repository is replaced only when it contributes no admissible target,
+  since the quota counts projects and one target of four failing does not
+  cost a slot. The one-commit rule is not broken by a later replacement: it
+  governs the registration, basis and derived list before any measurement,
+  and a replacement is a post-registration event made by a rule fixed in
+  advance, committed separately with its trigger recorded, auditable because
+  the rule preceded the data and not because nothing happened after.
+  Resolution and buildability are checked at collection: the owner adopts
+  the reading above on its ground, the pilot's practice, which keeps
+  registration basis-driven and makes every failure the rejection record's
+  data rather than an invisible filter, and directs that it stay labelled
+  as this entry's reading, adopted rather than restated as the owner's.
 - **Whether the `ownership_complete` exclusion applies to a repository or to
   each of its targets.** The ranking's entries are repositories; the criterion
   is per observation, and "One observation per target"
@@ -475,9 +518,11 @@ open points are gathered again at the end.
   some targets and not others, and the record made after measurement says
   which.
 - **Where the pilot's five are recorded when the ranking lists them.** They
-  are skipped under the reversal above wherever they appear. *Still open:*
-  whether the skip is entered in the rejection record, with the reversal as
-  what it failed on, is not stated in either ruling.
+  are skipped under the reversal above wherever they appear. *Ruled
+  2026-09-25, third rulings:* skip each one and take the next down, and record
+  the skip as a rejection with its reason, excluded by the 2026-09-25
+  reversal. The rejection record is incomplete if the pilot skips are
+  invisible, and how high the pilot's five rank is itself worth knowing.
 - **Which context "the registered context" names for the twenty.** The only
   registered context in the records is the pilot's pre-run fact 5, registered
   "for all five rows alike" (`docs/implementation/PILOT-REGISTRATION.md:1108`),
@@ -491,9 +536,16 @@ open points are gathered again at the end.
   (`ai-governance/roles/corpus-analyst.md:3`), and this entry reads the pin
   as fixed before the list as well, since the registered context is part of
   the basis the first ruling has land in one commit with the list. The
-  registration
-  records the values the collection machine actually has, and does not
-  restate the owner's list as measured.
+  registration records the values the collection machine actually has, and
+  does not restate the owner's list as measured. *Ruled 2026-09-25, third
+  rulings:* the toolchain is pinned at the CI matrix's current stable,
+  go1.27.1 (`.github/workflows/check.yml:34`, `'1.27.1'  # current stable`),
+  and the value is recorded in every observation rather than only in the
+  registration. The context list was incomplete: the workspace setting is
+  added, §2.2's "workspace mode" (`spec/depmag_spec.md:153`), the line after
+  "overlay identity" (`:152`); D16 shows the setting matters for vendored
+  repositories, §2.2 makes it part of result identity, and it is recorded per
+  observation with the rest.
 - **A rule for when C or D takes precedence over A and B.** The pilot's
   registration states an A-versus-B criterion only, and says of the
   precedence rule "Classifying the confirmatory twenty will need one."
@@ -522,7 +574,16 @@ open points are gathered again at the end.
   registration author's reconstruction, "The owner did not state it as a
   rule" (`docs/implementation/PILOT-REGISTRATION.md:87`), and was written for
   A versus B only. Left to whoever derives the list, this is the judgement
-  call at repository twelve that the first ruling exists to prevent.
+  call at repository twelve that the first ruling exists to prevent. *Ruled
+  2026-09-25, third rulings:* a `main` package counts for class purposes
+  only if the repository's own documentation presents it as something to
+  run; examples, benchmarks, test helpers and internal tooling do not.
+  §14.3's row A already sets documentation as the evidence standard,
+  "analyze the documented primary binary; record the evidence"
+  (`spec/depmag_spec.md:2968`), and the literal reading takes grpc-go out of
+  class C, which the owner calls plainly wrong about what grpc-go is. The
+  "row" sentence is corrected under classification above: it was about the
+  class table.
 - **Under what ownership configuration completeness is evaluated.** The
   pilot protocol settles configuration "per repository before measuring"
   (`spec/depmag_spec.md:2940`), §14.3 analyses class D "with ownership
@@ -575,7 +636,26 @@ open points are gathered again at the end.
   reversed. Under the other, a configuration may be written after an
   incomplete result, reproducible from the repository's structure and
   disclosed, and the target re-measured as configured. This entry leans to
-  the first, on the role's text; the ruling does not choose.
+  the first, on the role's text; the ruling does not choose. *Ruled
+  2026-09-25, third rulings: a configuration may be written after
+  measurement reveals the need.* The owner accepts the contradiction
+  recorded above: before-only reproduces the exclusion the owner reversed.
+  What makes it safe is what is seen before writing one,
+  `ownership_complete == false` and the named unresolved boundaries, an
+  attribution diagnostic and not the co-ownership outcome; responding to a
+  diagnostic is not selecting on a result. It is bounded by §14.4's own
+  test, "what is inadmissible is an assertion nobody else can reproduce"
+  (`spec/depmag_spec.md:3022–3023`); disclosed in `ownership_assertions`;
+  reported as configured and never pooled, being "not comparable to one
+  produced without" (`spec/depmag_spec.md:1134`); and the record states that
+  the need was discovered at collection rather than foreseen, so a reader
+  can see which configurations were planned and which were responses. *This
+  entry's note, for the owner:* the ruling's premise is that what is seen
+  before writing a configuration is the diagnostic alone. §4.8 says that
+  when completeness is false "`surface` still runs, still ranks the roots it
+  can attribute" (`spec/depmag_spec.md:1289–1290`), so the default screen
+  puts each root's retained figures beside the diagnostic. The premise holds
+  for what the collector reads, not for what the screen shows.
 - **Whether the fixture-only workspace shapes listed below constrain the
   twenty.** *Ruled 2026-09-25: they do not.* Fixtures pin semantics; the
   corpus measures what is in the wild. Selecting a repository because it
@@ -615,34 +695,47 @@ open points are gathered again at the end.
 this paragraph was written, on 2026-09-25; each is what a candidate source is
 understood to be, stated so the verification has a list to start from and so
 that no name is taken as chosen. Everything in this paragraph is this entry's,
-not a ruling. A star-ordered GitHub search over Go repositories is re-derivable
-as a query but not as a result: the search serves current counts, so a later
-derivation returns a different list. Whether a list and its counts archived on
-the snapshot date make such a source re-derivable in the ruling's sense, or
-whether re-derivation means someone else reaching the same list from the source
-alone, is the owner's call, and the ruling reserves the next step to the owner
-if no source is re-derivable. A per-star timestamp that the platform's API is
-understood to expose, and a historical archive of platform events, would each
-allow a past count to be approximated or re-derived, at a cost in tooling;
-neither was checked. A curated list, an "awesome" list among them, has a
-reproducible source when kept in version control but is not a ranking, so it
-does not give the order the ruling asks for.
+not a ruling, except the standard for an archived capture, which is the third
+ruling's. A star-ordered GitHub search over Go repositories is re-derivable as
+a query but not as a result: the search serves current counts, so a later
+derivation returns a different list. An archived, dated capture of such a list,
+fetchable by URL, is what the third ruling accepts as re-derivable; whether one
+exists for Go repositories is what the owner verifies. A per-star timestamp
+that the platform's API is understood to expose would let a past count be
+approximated, and a historical archive of platform events would let it be
+re-derived, each at a cost in tooling; neither is itself an archived capture
+fetched by URL, so whether either meets the third ruling's standard is not
+decided here, and neither was checked. A curated list, an "awesome" list among
+them, has a reproducible source when kept in version control but is not a
+ranking, so it does not give the order the ruling asks for.
 
-*Still open after the second rulings, gathered.* The verification of a
-re-derivable ranking source; whether a repository's class feeds the two
-shape-named composition rows, and which "row" the precedence ruling's last
-sentence means; whether admission failures replace per target or per
-repository, and how a replacement sits with the one-commit rule; whether
-tooling `main` packages count as buildable `main`; when resolution and
-buildability under the registered context are checked, at registration or
-at collection; when a configuration may be written; the toolchain pin's
-value; and where the pilot's five are recorded when the ranking lists them.
-Two questions bear on collection and reporting rather than on registration
-and are kept here so that they are in one place: whether the priming column
-carries the fuller record, noted above, and whether anything beyond the
-median is needed against one monorepo dominating. The multi-target rate is
-not on this list: the owner said §14.2 decides it, and this entry's reading
-of §14.2 is stated above for correction if wrong.
+*Still open after the third rulings.* Before registration, one thing: whether
+an archived, dated, publicly fetchable snapshot of a ranking of Go repositories
+exists. The owner verifies it; neither session has network. Everything else
+above is ruled, is labelled as this entry's reading and adopted by the owner,
+or is an explanatory note labelled as the entry's that asks nothing, except the
+reading of §14.2's multi-target rate, which is labelled the entry's and stands
+for correction if wrong, since the owner said §14.2 decides it. Three
+collection-time points, none of them a bar to registration, stay noted where
+they are: the priming column's fuller record; whether more than the median is
+needed against one monorepo dominating; and this entry's note on the
+configuration ruling's premise, that the default screen shows each root's
+retained figures beside the completeness diagnostic. If no archived snapshot
+exists, whether a per-star timestamp or an event archive meets the standard
+instead is part of the shape the owner then rules.
+
+*Hold, by the owner's direction of 2026-09-25.* No further rulings on
+selection until the ranking source is verified to exist. In the owner's
+words: eighteen rulings have been issued about how to select twenty
+repositories and none is named, because the whole procedure rests on one
+unverified input; if no re-derivable ranking exists, "ruling 1" says the
+basis needs a different shape and most of what sits on it is moot. The
+owner's "ruling 1" is the ranking ruling, the second rulings' first, which
+reserves the shape to the owner; that gloss is this entry's. The structural
+finding the owner promoted out of D21's backlog, that a record cannot be
+corrected without moving the citations into it, is filed as D35 in
+`docs/implementation/DEFECTS.md`; the owner ranks it above everything else
+in the third rulings.
 
 The gates on *collecting* the twenty, as distinct from registering them, are
 recorded in the pilot's observations under
@@ -674,8 +767,8 @@ longer blocks the §14.2 pilot. The pilot was blocked on ADR-0003's
 implementation, done at `fe0e850`, and on the recorded shape verification,
 now done, and it has since been collected
 (`docs/implementation/PILOT-OBSERVATIONS.md`). What remains before the twenty
-are registered is gathered above under *Still open after the second
-rulings*, with the two collection-time questions kept beside it; what else
+are registered is gathered above under *Still open after the third
+rulings*, with the three collection-time points kept beside it; what else
 remains before they are collected is in the pilot's observations.
 
 ### O5 — Reverse imports within first-party code — *open*

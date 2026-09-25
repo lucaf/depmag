@@ -1774,6 +1774,56 @@ an absolute path in a diagnostic, which is D26's and O8's question rather
 than this entry's. Predates step 16 part 2 (the sanitizer is from
 `fcbebad`); listed, not fixed, by that round's rule.
 
+### D35 — A record cannot be corrected without moving the citations into it, so corrections queue behind a rebase
+
+Every line citation into a record is a claim about a line number, and the
+citation check (D21) verifies it there. So an insertion into a record moves
+every citation into it below the insertion point, in every record that
+cites it, itself included, and each has to be rebased in the same change or
+it goes stale. A correction
+to a record therefore costs a rebase of the records that cite it, and a
+correction too small to be worth that rebase is not made. That is a property
+of the record system, not of any record. Filed by the owner's direction of
+2026-09-25, promoted out of D21's backlog and ranked by the owner above
+everything else in the third rulings on the confirmatory corpus, recorded in
+`PENDING-DECISIONS.md` O2. The owner reports that it explains
+a backlog that has been growing all week; that is relayed, not measured here.
+
+**The measurement that produced it.** After the owner's second rulings of
+2026-09-25 answered them, two pilot records still describe as open what is
+now ruled in `PENDING-DECISIONS.md` O2. The observations say of the
+multi-target rate that §14.2 "does not say how several targets combine"
+(`docs/implementation/PILOT-OBSERVATIONS.md:598`) and that "the confirmatory
+registration has to fix one reading before collection" (`:717–718`); the
+registration says of the class precedence rule "Classifying the confirmatory
+twenty will need one." (`docs/implementation/PILOT-REGISTRATION.md:106`). A
+one-line pointer to the ruling after each would be the correction. Measured
+at `6bb8e15` over every `.md` file under `docs/` and `README.md`, reading
+each backticked `path:N` or `path:N–M` and each bare `:N` as D21 resolves
+it, a continuation of the file cited earlier in its paragraph, with fenced
+blocks skipped: a pointer inserted after line 618 of the observations moves
+four citations, all made from `PENDING-DECISIONS.md`, and one inserted after
+line 106 of the registration moves eighteen, seventeen written with the path
+and one a bare continuation in the observations. A grep for the path alone
+finds seventeen and misses that one, which is why the method is stated. This
+entry adds a fifth citation into the observations below line 618 as it is
+filed. The pointers were not made, and both records still read as
+unanswered. The reversal of the carry-over decision,
+by contrast, did receive pointers in the same records, because few citations
+lay below its insertion points, and the two that did were rebased by hand in
+that change (`c6f3830`). Filing this entry is an instance of the same thing:
+inserted above *Fixed*, it moves the one citation into this file at or below
+that point, D6's self-citation to line 2767, which is rebased here to line 2817.
+
+**Filed, not fixed.** A repair is not a change to any one record. It is
+either a design decision on the check or the form a citation takes, or a
+convention for how records are amended, appending at the end or rewording in
+place without changing the line count, both of which move nothing. D21
+already records that a reference to a heading by name is unchecked and that
+a section anchor holds anywhere inside its section, so an anchor that
+survives insertions is a design decision on the check, which is
+authority-owned. Which repair is the owner's.
+
 ## Fixed
 
 ### D33 — Whether a replaced directory is displayed depends on how the working directory is spelled
@@ -3141,7 +3191,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:2767`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:2817`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
