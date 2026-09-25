@@ -220,8 +220,9 @@ never reaches `target`" as its own sentence rather than a clause a reader could
 take as part of the proviso. Edit C, on the same review, says its ground
 applies after resolution and not by the two stages that follow it
 (`7589a3d7…f54e` before). `42fab833…638e6` is Edit A's first text. Edits A and B replace a line each and add none; Edit C adds one line,
-so every specification citation below it moves by one, which the apply patch
-carries (`docs/implementation/json-envelope-apply/`).
+so every specification citation below it moves by one. The apply patch that
+carried the move was kept on the candidate branch and removed by the owner's
+apply commit.
 
 ## `schema_version`
 
