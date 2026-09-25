@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/lucaf/depmag/internal/model"
 )
 
 // §9.4 as ruled for step 16: a filesystem-path pattern's target is its
@@ -114,15 +116,18 @@ func TestDeclaredDirectivesAreTheAnalysisRootFiles(t *testing.T) {
 	}
 }
 
-// A working directory reached through a symbolic link is read as spelled,
-// as the toolchain reads it. This pins the lexical reading for `target`, one
-// answer to DEFECTS.md D33's open question, and a real-path implementation
-// would fail it; §9.4 says nothing about symbolic links. Two shapes the semantic review of 6410079 measured
-// wrong while the bases were symlink-resolved: a workspace member that is
-// itself a symlink to a directory outside the workspace, whose `./...` must
-// stay `./app/...`; and an absolute pattern outside the analysis root typed
-// through a symlinked path, whose target must not carry that path.
-func TestTargetReadsASymlinkedWorkingDirectoryAsSpelled(t *testing.T) {
+// A working directory reached through a symbolic link, and a pattern spelled
+// differently from the root, must never put a machine-local path in `target`
+// (§9.4, ADR-0001). Which of a lexical or a real-path reading renders these is
+// DEFECTS.md D33's open question, so no rendering is pinned: each case either
+// fails, or records a relative target that neither climbs to the filesystem
+// root nor names the temporary directories. Shapes from the reviews of
+// 6410079 and b3a9118: a workspace member that is a symlink to a directory
+// outside the workspace; an absolute outside-root pattern typed through a
+// symlink; and, where the platform has a top-level symlink above the
+// temporary directory (macOS /var), a pattern spelled by its real path under
+// a root spelled through that symlink.
+func TestTargetUnderSymlinksIsNeverMachineLocal(t *testing.T) {
 	real, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -137,6 +142,9 @@ func TestTargetReadsASymlinkedWorkingDirectoryAsSpelled(t *testing.T) {
 		"elsewhere/app/cmd/app/main.go": "package main\n\nfunc main() {}\n",
 		"outsider/go.mod":               "module example.com/outsider\n\ngo 1.24\n",
 		"outsider/o.go":                 "package outsider\n",
+		"cross/go.work":                 "go 1.24\n\nuse " + filepath.Join(real, "cross", "app") + "\n",
+		"cross/app/go.mod":              "module example.com/cross\n\ngo 1.24\n",
+		"cross/app/c.go":                "package cross\n",
 	} {
 		if err := os.MkdirAll(filepath.Dir(filepath.Join(real, p)), 0o755); err != nil {
 			t.Fatal(err)
@@ -148,20 +156,66 @@ func TestTargetReadsASymlinkedWorkingDirectoryAsSpelled(t *testing.T) {
 	if err := os.Symlink(filepath.Join(real, "elsewhere", "app"), filepath.Join(real, "ws", "app")); err != nil {
 		t.Fatal(err)
 	}
-	app := filepath.Join(link, "ws", "app")
-	for _, c := range []struct {
-		pattern string
-		want    string
-	}{
-		{"./...", "./app/..."},
-		{filepath.Join(link, "outsider") + "/...", "./../outsider/..."},
-	} {
-		res, err := Collect(Options{Dir: app, Patterns: []string{c.pattern}})
-		if err != nil {
-			t.Fatalf("%s: %v", c.pattern, err)
+	type run struct{ dir, pattern string }
+	runs := []run{
+		{filepath.Join(link, "ws", "app"), "./..."},
+		{filepath.Join(link, "ws", "app"), filepath.Join(link, "outsider") + "/..."},
+	}
+	// The cross-spelled root: go.work names its member by real path, and the
+	// analysis runs from the temporary directory as t.TempDir spells it. Only
+	// where the two spellings differ from their first element does a lexical
+	// rendering reach the filesystem root.
+	lexical := filepath.Join(filepath.Dir(filepath.Dir(link)), filepath.Base(real))
+	if first(lexical) != first(real) {
+		cross := filepath.Join(lexical, "cross")
+		if _, err := os.Stat(cross); err != nil {
+			t.Fatalf("the lexical spelling %s of the temporary directory does not exist: %v", cross, err)
 		}
-		if !slices.Equal(res.Target, []string{c.want}) {
-			t.Errorf("from %s, %s: target %v, want [%s]", app, c.pattern, res.Target, c.want)
+		runs = append(runs, run{cross, filepath.Join(real, "cross", "app") + "/..."})
+	} else {
+		t.Log("no top-level symlink above the temporary directory; the cross-spelled case is not run")
+	}
+	for _, r := range runs {
+		res, err := Collect(Options{Dir: r.dir, Patterns: []string{r.pattern}})
+		if err != nil {
+			continue
+		}
+		for _, tgt := range res.Target {
+			if filepath.IsAbs(tgt) || climbsToFilesystemRoot(r.dir, tgt) ||
+				strings.Contains(tgt, filepath.Base(real)) || strings.Contains(tgt, "link") {
+				t.Errorf("from %s, %s: target %q carries a machine-local path", r.dir, r.pattern, tgt)
+			}
+		}
+	}
+}
+
+func first(p string) string {
+	return strings.SplitN(strings.TrimPrefix(filepath.ToSlash(p), "/"), "/", 2)[0]
+}
+
+// The backstop itself, on paths no platform has to produce: a rendering that
+// is absolute, or whose `..` climb every directory of the root, is an error
+// and not a target; an outside-root target that climbs less far passes.
+func TestNoTargetIsRecordedFromTheFilesystemRoot(t *testing.T) {
+	if filepath.Separator != '/' {
+		t.Skip("unix paths")
+	}
+	for _, c := range []struct {
+		root, match string
+		fail        bool
+	}{
+		{"/home/u/proj", "/opt/x/...", true},
+		{"/a", "/b", true},
+		{"/home/u/proj", "/home/u/outsider/...", false},
+		{"/home/u/proj", "/home/u/proj/cmd/app", false},
+	} {
+		prov := map[model.PackageID][]string{"p": {c.match}}
+		got, err := renderTarget(c.root, c.root, []string{c.match}, prov)
+		if (err != nil) != c.fail {
+			t.Errorf("root %s, %s: target %v, error %v; want failure %v", c.root, c.match, got, err, c.fail)
+		}
+		if err != nil && strings.Contains(err.Error(), c.match) {
+			t.Errorf("the error quotes the machine-local path: %v", err)
 		}
 	}
 }

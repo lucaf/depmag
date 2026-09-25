@@ -1753,6 +1753,12 @@ an empty one reads as unset and falls back to a `-modfile` saved with `go env
 `TestDeclaredDirectivesIgnoreAnUnappliedModfile`. Read under the graph's
 GOFLAGS once this is fixed.
 
+For whoever un-stops `modfile` and `overlay`: `buildctx.FileRef.Digest` is
+the first 16 hex characters of the sha256 (`hex.EncodeToString(sum[:8])`),
+where `config.digest` is the full sha256 (§8), and §2.2.2 makes results with
+different modfile or overlay digests incomparable. Moot while the two fields
+are not emitted.
+
 ### D33 — Whether a replaced directory is displayed depends on how the working directory is spelled
 
 The boundary D25 settled, the analysis root, is applied by comparing strings:
@@ -1776,30 +1782,73 @@ replacement directory (`./link` pointing outside the root, read lexically
 today) into a withheld one, so the repair is the lexical-versus-real reading
 MILESTONE-0011 round 7 left open, beside D25.
 
-The same question reaches `target`. Step 16 part 2 reads it lexically, as the
-toolchain resolves a pattern (MILESTONE-0012), which the code review of
-`b3a9118` measured failing the other way: with go.work at `/tmp/…/ws` using
-`/private/tmp/…/ws/app`, run from `/tmp/…/ws`, the pattern
-`/private/tmp/…/ws/app/...` records `./../../../../private/tmp/…/ws/app/...`;
-and a replacement written with its real path, analysed from the `/tmp`
-spelling, is withheld in `replace` and spelled out in `target`. The
-toolchain refuses the other cross-spelled shapes it measured. Relayed, not
-re-measured here.
+The same question reaches `target`, and there the two readings do not fail
+alike. Read lexically, as the toolchain resolves a pattern, a pattern spelled
+by its real path under a root spelled through a symlink renders as an
+absolute path spelled relatively: measured with a binary built from
+`5dc13b4`, go.work at `/tmp/claude-501/bs/ws` using
+`/private/tmp/claude-501/bs/ws/app`, run from the `/tmp` spelling, `surface
+--json /private/tmp/claude-501/bs/ws/app/...` recorded
+`./../../../../private/tmp/claude-501/bs/ws/app/...`, which climbs to the
+filesystem root and names the directory from there (first measured by the
+code review of `b3a9118`, with a replacement written by real path that is
+withheld in `replace` and spelled out in `target`). That is D1's defect,
+against ADR-0001's never-absolute rule. Read by real path, the same cases
+give a relative path that may be ugly (`./../elsewhere/app/...` for a
+workspace member that is a symlink out of the workspace) but names nothing
+machine-local. A violation against an inelegance: the asymmetry is what
+should decide this entry.
+
+A third reading was tried and is worse than both: symlink-resolving the
+analysis root and the working directory but not the pattern
+(`6410079`). Its review measured `./../../../../../tmp/…/outsider/...` for an
+absolute outside-root pattern typed through a symlinked working directory,
+and `./../elsewhere/app/...` from inside a symlinked member where the root
+gave `./app/...`, one analysis with two targets. It mixes the two readings in
+one `filepath.Rel`; do not reach for it again.
+
+Whichever reading wins, a backstop now holds: `renderTarget` returns an error
+for any rendering that is absolute or climbs every directory of the root,
+asserted at runtime (`climbsToFilesystemRoot`, pinned by
+`TestNoTargetIsRecordedFromTheFilesystemRoot`), so the measured shape above
+now exits 2 with no result instead of recording the path.
+`TestTargetUnderSymlinksIsNeverMachineLocal` asserts only that property on the
+symlink shapes, not either reading's rendering. The toolchain refuses the
+other cross-spelled shapes the reviews measured.
+
+### D34 — The diagnostic sanitizer rewrites the root inside a longer path
+
+`Error.sanitize` (`internal/gotool`) replaces the working directory's text
+with `.` wherever it occurs in the Go command's message, including inside a
+longer path that merely contains it. Measured with a binary built from
+`5dc13b4`, first by the code review of `b3a9118` and then here: in a module
+at `/tmp/claude-501/bs/m`, run from that spelling, `depmag surface
+/private/tmp/claude-501/bs/m/cmd/app` exits 2 with `directory
+/private./cmd/app outside main module or its selected dependencies`, a path
+that is neither the machine's nor a relative one. The same line quotes the
+pattern as typed, `go list -deps -json /private/tmp/claude-501/bs/m/cmd/app`,
+an absolute path in a diagnostic, which is D26's and O8's question rather
+than this entry's. Predates step 16 part 2 (the sanitizer is from
+`fcbebad`); listed, not fixed, by that round's rule.
 
 ## Fixed
 
 ### D2 — The tool cannot run from a pure workspace root
 
-**Fixed at `b03d7aa`.** The declared directives are read from the file the
-analysis root is derived from (§2.2), `go work edit -json` when a go.work is
+**Fixed at `b03d7aa`, as a side effect.** No change was aimed at D2: the
+owner's ruling 2 of step 16 part 2's envelope round moved where the declared
+`go` and `toolchain` directives are read from, to the file the analysis root
+is derived from (§2.2), `go work edit -json` when a go.work is
 in effect, so no `go mod edit -json` runs at a pure workspace root. Measured
 on a scratch workspace outside any module (`go env GOMOD` is `/dev/null`): a
 binary built from `dcb2681` exits 2 with `go mod edit -json: go: go.mod file
 not found`, one built from `b03d7aa` prints the `surface` screen, exit 0.
 Pinned by `TestDeclaredDirectivesAreTheAnalysisRootFiles`, which runs from
 such a root. `TestModEditRequiresAGoModFile` still holds: it is about the
-toolchain command, not the tool. The two ADR-0003 arguments below that
-assume the root unusable are the owner's to revisit.
+toolchain command, not the tool. What D2 says must then be revisited, below:
+ADR-0003's Alternative D pricing argument and its §4.3.1 example respell,
+both of which assume the workspace root unusable. The owner takes that up as
+its own round; ADR-0003 is Accepted and is not edited from a candidate.
 
 `(*gotool.Runner).Directives` invokes `go mod edit -json` unconditionally
 (`r.run("mod", "edit", "-json")`, `internal/gotool/gotool.go:202`). That
@@ -3004,7 +3053,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:2630`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:2679`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.

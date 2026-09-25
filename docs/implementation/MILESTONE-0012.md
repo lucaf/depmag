@@ -121,6 +121,37 @@ Seven, on the report at `dcb2681`.
    `Context.Workspace`, and its `Context` row states the renamed subkeys and
    the two stopped fields.
 
+### Second rulings
+
+Four, on the report at `5dc13b4`.
+
+1. **No `target` from the filesystem root.** `renderTarget` returns an error
+   for any rendering that is absolute or climbs every directory of the
+   analysis root, per element, at runtime; `Collect` already propagates its
+   error, so both callers exit 2 with no result. The ruling named
+   `filepath.IsAbs`; measured first, it is not enough: the shape it is for,
+   `./../../../../private/tmp/claude-501/bs/ws/app/...` (binary from
+   `5dc13b4`), is relative, and `filepath.IsAbs` reports false. So the check
+   is both: absolute, or `..` elements at least as many as the root's
+   directories (`climbsToFilesystemRoot`). Neither reading of D33 is decided
+   by it: it refuses a rendering from the filesystem root whichever reading
+   produced it. It also refuses, for the same reason, an outside-root pattern
+   whose only common ancestor with the root is `/`, the part of §9.4's open
+   outside-root question an absolute rendering would answer; an outside-root
+   pattern that climbs less far still passes. The ruling expected the symlink
+   test to pin a shared failure; measured, the symlinked-member case fails
+   under neither reading (`./app/...` lexically, `./../elsewhere/app/...` by
+   real path), so `TestTargetUnderSymlinksIsNeverMachineLocal` pins the
+   property both share, no machine-local path in any recorded target, and
+   `TestNoTargetIsRecordedFromTheFilesystemRoot` pins the backstop on fixed
+   paths. D33 now carries the asymmetry and the half-resolved reading as a
+   third option worse than both.
+2. **D2** records that ruling 2 closed it as a side effect, and what it says
+   must be revisited; ADR-0003 is the owner's own round.
+3. **D34** filed: the sanitizer's `/private./cmd/app`, measured here and
+   first by the review of `b3a9118`.
+4. **The `FileRef` truncation** is in D32, for whoever un-stops the fields.
+
 ### Proposed §9.4 text
 
 Two replacements in `spec/depmag_spec.md` §9.4, for the owner to apply.
@@ -264,16 +295,17 @@ fresh review of `d803976..571a4ab` found nothing blocking.
 1. **`target` outside the analysis root**, §9.4's remaining question, and
    the text of ruling 1 awaiting the owner's apply.
 2. **`modfile`, `overlay`** until D31 and D32.
-3. **D33**, the lexical-versus-real reading, now for `target` as well as a
-   replacement directory: the lexical reading this round implements, and the
-   test pinning it, are one answer the owner may reverse.
+3. **D33**, the lexical-versus-real reading, for `target` as well as a
+   replacement directory; the backstop holds whichever reading wins.
 4. **D2**, fixed at `b03d7aa` as a side effect of ruling 2 and moved to
-   *Fixed*: ADR-0003's two arguments that assume the workspace root unusable
-   are the owner's to revisit.
+   *Fixed*: ADR-0003's two arguments that assume the workspace root unusable,
+   the owner's own round.
 5. **`FileRef` digests** are 16 hex characters where `config.digest` is a
-   full sha256; moot while `modfile` and `overlay` are stopped.
+   full sha256; recorded in D32, moot while `modfile` and `overlay` are
+   stopped.
 6. **`collect.Result`'s remaining tags** and the collect tests marshalling it
    no longer describe any output.
 7. **`--config` with a relative path** resolves against the analysis root,
    not the working directory (relayed from the repair round's semantic
    review, `internal/ownership/config.go`; not measured here).
+8. **D34**, the sanitizer rewriting the root inside a longer path.

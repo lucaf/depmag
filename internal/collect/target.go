@@ -131,7 +131,9 @@ func cleanPattern(p string) string {
 //
 // A pattern filepath.Rel cannot render (on Windows, another volume) is an
 // error rather than passed through: an absolute pattern never reaches
-// `target` (§9.4).
+// `target` (§9.4). So is any rendering that comes out absolute, or climbs to
+// the filesystem root, whichever reading produced it: asserted at runtime, as
+// §3.4's identity is, and returned as an error, never emitted.
 func renderTarget(root, dir string, patterns []string, provenance map[model.PackageID][]string) ([]string, error) {
 	present := map[string]bool{}
 	for _, ms := range provenance {
@@ -163,7 +165,43 @@ func renderTarget(root, dir string, patterns []string, provenance map[model.Pack
 		}
 		out[i] = cleanPattern("./" + filepath.ToSlash(rel))
 	}
+	for i, t := range out {
+		if filepath.IsAbs(t) || isAbsPattern(t) || climbsToFilesystemRoot(root, t) {
+			// The pattern is not quoted: the rendering is a machine-local path.
+			// DEFECTS.md D33; §9.4. The message carries no citation: it is
+			// printed to users.
+			return nil, fmt.Errorf("target pattern %d would be recorded as a path from the "+
+				"filesystem root, which output never carries; no result is recorded", i+1)
+		}
+	}
 	return out, nil
+}
+
+// climbsToFilesystemRoot reports a rendered target whose leading `..`
+// elements climb every directory of the analysis root: it then names its
+// directory from the filesystem root down, an absolute path spelled
+// relatively. Measured on macOS, go.work at /tmp/…/ws using the real-path
+// /private/tmp/…/ws/app: `./../../../../private/tmp/…/ws/app/...`, which
+// filepath.IsAbs does not report. A target outside the root that climbs less
+// far, `./../outsider/...`, is §9.4's open question and passes.
+func climbsToFilesystemRoot(root, target string) bool {
+	up := 0
+	for _, e := range strings.Split(strings.TrimPrefix(target, "./"), "/") {
+		if e != ".." {
+			break
+		}
+		up++
+	}
+	if up == 0 {
+		return false
+	}
+	depth := 0
+	for _, e := range strings.Split(filepath.ToSlash(filepath.Clean(strings.TrimPrefix(root, filepath.VolumeName(root)))), "/") {
+		if e != "" {
+			depth++
+		}
+	}
+	return up >= depth
 }
 
 // isFilesystemPattern reports a canonical pattern that names a directory
