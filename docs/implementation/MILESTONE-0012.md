@@ -181,7 +181,7 @@ Edit A replaces the paragraph opening "The same normalization covers
 `target`" (`spec/depmag_spec.md:2428`) with:
 
 ```text
-The same normalization covers `target` (§8.4). A pattern that is not a filesystem path passes through unchanged. A filesystem-path pattern, relative or absolute, is re-based to the analysis root from its canonical form, the form the toolchain reports for it in `Match` (§2.1): that form, resolved against the directory the load ran in, is written as `./` followed by its path relative to the analysis root, cleaned as the toolchain cleans a `./`-prefixed pattern, so the analysis root itself is `.` (§11). Spellings the toolchain resolves alike record one `target`, wherever they were typed, and an absolute pattern never reaches `target`. One question is not settled here: a pattern that resolves outside the analysis root, for which §4.6's withholding is unavailable because `target` is part of result identity (§8.4). Re-basing confines it to patterns outside the root: `../sibling/...` typed from a workspace member is inside it and records `./sibling/...`. The refusal below narrows it further. A pattern whose rendering would climb every directory of the analysis root, and so name its directory from the filesystem root, is refused, exit 2 with no result: a pattern whose only common ancestor with the analysis root is `/` is refused, while a shorter climb such as `./../outsider/...` still renders, and it is that case the open question concerns.
+The same normalization covers `target` (§8.4). A pattern that is not a filesystem path passes through unchanged. A filesystem-path pattern, relative or absolute, is re-based to the analysis root from its canonical form, the form the toolchain reports for it in `Match` (§2.1): that form, resolved against the directory the load ran in, is written as `./` followed by its path relative to the analysis root, cleaned as the toolchain cleans a `./`-prefixed pattern, so the analysis root itself is `.` (§11). Paths are read as spelled, not through symbolic links: patterns the toolchain resolves alike record one `target` wherever they were typed, provided the working directory and the pattern reach the analysis root through the same spelling of it, and an absolute pattern never reaches `target`. One question is not settled here: a pattern that resolves outside the analysis root, for which §4.6's withholding is unavailable because `target` is part of result identity (§8.4). Re-basing confines it to patterns outside the root: `../sibling/...` typed from a workspace member is inside it and records `./sibling/...`. The refusal below narrows it further. A pattern whose rendering would climb every directory of the analysis root, and so name its directory from the filesystem root, is refused, exit 2 with no result: a pattern whose only common ancestor with the analysis root is `/` is refused, while a shorter climb such as `./../outsider/...` still renders, and it is that case the open question concerns.
 ```
 
 Edit B, in the next paragraph (`spec/depmag_spec.md:2430`), replaces "An
@@ -191,15 +191,19 @@ absolute pattern in `target`, and a `replace` directory" with:
 A filesystem-path pattern in `target`, and a `replace` directory
 ```
 
-Each block is one line. Its sha256, line and newline, is `a503f464…c3392`
+Each block is one line. Its sha256, line and newline, is `458a80f1…29937`
 for A and `b2f6ccf7…c27` for B, from
 `awk '/^Edit A replaces/{f=1} f&&/^```text$/{getline; print; exit}'
 docs/implementation/MILESTONE-0012.md | shasum -a 256`, and the same with
 `Edit B, in the next` for B. In full: A
-`a503f464a0c17bc933fb193bf6a72bd17949ff87ad78420d63ec9562292c3392`, B
+`458a80f10dc066e98f9335a179d9028c7195ff9dd840a223dcb145a05ef29937`, B
 `b2f6ccf7abae5aec827feaacd966785d221388f2473b3e051ac4661c0fdf6c27`. Edit A
-was amended under the third rulings to state the refusal; the hash it carried
-before, `42fab833…638e6`, is for the text this supersedes.
+was amended under the third rulings to state the refusal (`a503f464…c3392`),
+and again on that round's review, which found its "Spellings the toolchain
+resolves alike record one `target`, wherever they were typed" contradicted by
+D33's standing cost: it now states the lexical reading and the condition the
+promise holds under. `42fab833…638e6` and `a503f464…c3392` are for the texts
+this supersedes.
 
 ## `schema_version`
 

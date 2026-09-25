@@ -1779,7 +1779,10 @@ than this entry's. Predates step 16 part 2 (the sanitizer is from
 ### D33 — Whether a replaced directory is displayed depends on how the working directory is spelled
 
 **Ruled, with a standing cost; see below.** Moved here from *Open* when the
-owner ruled on the report at `c521aa9`.
+owner ruled on the report at `c521aa9`. The code has read lexically since
+`fb680da`; `TestTargetReadsSymlinksLexically` pins the reading and the
+standing cost. The `replace` display this entry was filed for still flips
+with the spelling, as part of that cost.
 
 The boundary D25 settled, the analysis root, is applied by comparing strings:
 `canonicalModule` computes `filepath.Rel(root, Replace.Dir)` with neither side
@@ -1851,8 +1854,8 @@ backstop below stays. Two grounds, the second decisive:
   `Match` lexically, and `target` takes its canonical form from `Match`, so
   the lexical reading keeps one source where a real-path reading adds a
   second.
-- *Avoidability.* The lexical reading fails on a spelling, which a caller can
-  change; the real-path reading fails on a layout, a member whose real
+- *Avoidability.* The lexical reading fails, or diverges into a second
+  identity (below), on a spelling, which a caller can change; the real-path reading fails on a layout, a member whose real
   directory is under a different top-level branch, which a caller generally
   cannot. A refusal of a legitimate layout every time is worse than a refusal
   of an odd spelling.
@@ -1893,7 +1896,9 @@ directory's spelling.
 **The evidence is uneven.** The lexical half is measured end to end with
 binaries. The real-path half is modelled: computed through `renderTarget` on
 the inputs a real-path reading would give it, since no real-path
-implementation exists to run. The half-resolved variant stays recorded as
+implementation exists to run, with one exception: for a symlinked member
+typed as `./...`, the half-resolved `6410079` binary printed
+`./../elsewhere/app/...`, which is the real-path answer too. The half-resolved variant stays recorded as
 worse than both.
 
 A third reading was tried and is worse than both: symlink-resolving the
@@ -1904,7 +1909,7 @@ and `./../elsewhere/app/...` from inside a symlinked member where the root
 gave `./app/...`, one analysis with two targets. It mixes the two readings in
 one `filepath.Rel`; do not reach for it again.
 
-Whichever reading wins, a backstop now holds: `renderTarget` returns an error
+Under the ruled reading, a backstop holds: `renderTarget` returns an error
 for any rendering that is absolute or climbs every directory of the root,
 asserted at runtime (`climbsToFilesystemRoot`, pinned by
 `TestNoTargetIsRecordedFromTheFilesystemRoot`), so the measured shape above
@@ -3133,7 +3138,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:2759`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:2764`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
