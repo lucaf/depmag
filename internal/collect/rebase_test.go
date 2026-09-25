@@ -3,7 +3,9 @@ package collect
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -24,7 +26,7 @@ func TestTargetIsTheMatchFormRebasedToTheAnalysisRoot(t *testing.T) {
 		{rw, []string{"./cmd//app/"}, []string{"./cmd/app"}},
 		{filepath.Join(rw, "cmd"), []string{"./app"}, []string{"./cmd/app"}},
 		{filepath.Join(rw, "cmd", "app"), []string{"."}, []string{"./cmd/app"}},
-		{rw, []string{filepath.Join(rw, "dep", "..", "cmd", "app")}, []string{"./cmd/app"}},
+		{rw, []string{rw + "/dep/../cmd/app"}, []string{"./cmd/app"}},
 		{ws, []string{"./app/..."}, []string{"./app/..."}},
 		{filepath.Join(ws, "app"), []string{"./..."}, []string{"./app/..."}},
 		{filepath.Join(ws, "sibling"), []string{"../app/..."}, []string{"./app/..."}},
@@ -63,6 +65,9 @@ func TestTargetDoesNotDependOnASymlinkedWorkingDirectory(t *testing.T) {
 // from the root, one analysis declares the go.work's `go` and `toolchain`, not
 // a member's. A go.work declaring no go version records none.
 func TestDeclaredDirectivesAreTheAnalysisRootFiles(t *testing.T) {
+	if !strings.HasPrefix(runtime.Version(), "go1.") {
+		t.Skip("a go.work toolchain line needs a release toolchain, not", runtime.Version())
+	}
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -78,10 +83,10 @@ func TestDeclaredDirectivesAreTheAnalysisRootFiles(t *testing.T) {
 		}
 	}
 	write(map[string]string{
-		"go.work":         "go 1.25\n\nuse (\n\t./a\n\t./b\n)\n",
+		"go.work":         "go 1.25\n\ntoolchain " + runtime.Version() + "\n\nuse (\n\t./a\n\t./b\n)\n",
 		"a/go.mod":        "module example.com/a\n\ngo 1.24\n\nrequire example.com/b v0.0.0\n",
 		"a/cmd/a/main.go": "package main\n\nimport _ \"example.com/b\"\n\nfunc main() {}\n",
-		"b/go.mod":        "module example.com/b\n\ngo 1.23\n",
+		"b/go.mod":        "module example.com/b\n\ngo 1.23\n\ntoolchain go1.23.0\n",
 		"b/b.go":          "package b\n",
 	})
 	for _, dir := range []string{root, filepath.Join(root, "a"), filepath.Join(root, "b")} {
@@ -89,9 +94,9 @@ func TestDeclaredDirectivesAreTheAnalysisRootFiles(t *testing.T) {
 		if err != nil {
 			t.Fatalf("from %s: %v", dir, err)
 		}
-		if res.Context.DeclaredGo != "1.25" || res.Context.DeclaredToolchain != "" {
-			t.Errorf("from %s: declared go %q toolchain %q, want go.work's 1.25 and none",
-				dir, res.Context.DeclaredGo, res.Context.DeclaredToolchain)
+		if res.Context.DeclaredGo != "1.25" || res.Context.DeclaredToolchain != runtime.Version() {
+			t.Errorf("from %s: declared go %q toolchain %q, want go.work's 1.25 and %s, not b's go1.23.0",
+				dir, res.Context.DeclaredGo, res.Context.DeclaredToolchain, runtime.Version())
 		}
 	}
 

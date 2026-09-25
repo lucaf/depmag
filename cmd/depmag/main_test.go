@@ -293,9 +293,9 @@ func TestWhoEchoesTheCollectedTargetNotTheArgumentVector(t *testing.T) {
 }
 
 // TestWhoEchoesExactlyWhatCollectRecorded is the same rule through run(),
-// where the grammar allows one target. Its pattern is relative, which D1's
-// repair keeps as typed, so the two candidate sources agree here; an absolute
-// pattern separates them, and TestAnAbsoluteTargetReachesNoScreen is where an
+// where the grammar allows one target. Its pattern is typed at the analysis
+// root, where re-basing leaves it as it is, so the two candidate sources agree;
+// an absolute pattern separates them, and TestAnAbsoluteTargetReachesNoScreen is where an
 // implementation that went back to the argument vector fails.
 func TestWhoEchoesExactlyWhatCollectRecorded(t *testing.T) {
 	dir := fixtureDir(t, "twotargets")

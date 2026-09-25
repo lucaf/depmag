@@ -144,7 +144,9 @@ func renderTarget(root, dir string, patterns []string, provenance map[model.Pack
 			return nil, fmt.Errorf("internal invariant violated (not a user error): target "+
 				"pattern %d has no Match value, although every pattern resolved", i+1)
 		}
-		out[i] = m
+		// A pattern that is not a filesystem path passes through unchanged
+		// (§9.4): as typed, not as cleaned.
+		out[i] = p
 		if !isFilesystemPattern(m) {
 			continue
 		}

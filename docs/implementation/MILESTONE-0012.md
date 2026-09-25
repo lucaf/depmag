@@ -72,7 +72,8 @@ Seven, on the report at `dcb2681`.
    against the analysis root, both bases symlink-resolved. The typed pattern
    selects its `Match` value through the `cleanPattern` correspondence the
    zero-match check already verifies; a pattern without one is an invariant
-   failure. Everything is read lexically, as the toolchain reads it: the Go
+   failure. A pattern that is not a filesystem path is kept as typed, as §9.4
+   says, not as `Match` cleans it. Everything is read lexically, as the toolchain reads it: the Go
    command is given the working directory as its PWD (`gotool.withPWD`), so
    the root it reports is spelled as that directory is. The first
    implementation resolved symlinks on the two bases instead; its review
@@ -94,8 +95,9 @@ Seven, on the report at `dcb2681`.
    writes `null`, and the text screen, which printed `go , analysed with`,
    now prints `declares no go version`. Read with the inherited GOFLAGS
    cleared, so a `-modfile` the graph does not use (D32) does not supply
-   them. Pinned by
-   `TestDeclaredDirectivesAreTheAnalysisRootFiles`. A side effect: DEFECTS.md
+   them. The read is pinned by `TestDeclaredDirectivesAreTheAnalysisRootFiles`,
+   its toolchain half against a member declaring its own; the `null` and the
+   screen line by `TestUndeclaredDirectivesAreNullAndSaidSo`. A side effect: DEFECTS.md
    D2, "the tool cannot run from a pure workspace root", no longer
    reproduces, since its cause was `go mod edit -json` at such a root; the
    same test runs from one. D2 says two ADR-0003 arguments must then be
@@ -222,8 +224,10 @@ for one root, so step 3 extends it rather than drawing a second one.
   against `""`.
 - `internal/collect/rebase_test.go`: `target` from `Match`, re-based, over
   equivalent spellings, member directories, a symlinked working directory, an
-  outside-root pattern and an import path; the declared directives from the
-  go.work across three working directories, and `null` for none.
+  outside-root pattern and an import path; the declared `go` and `toolchain`
+  from the go.work across three working directories, and none recorded for a
+  go.work declaring none. `TestUndeclaredDirectivesAreNullAndSaidSo`
+  (`internal/report`) pins the `null` and the screen line.
 - `cmd/depmag/json_test.go`: one document on exit 0, none on exit 2.
   `cmd/depmag/main_test.go`: `impact` and `who` refuse `--json` by name.
   `replacewithheld` and `replacemodule` join the printed-commands matrix.

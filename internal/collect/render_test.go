@@ -55,12 +55,13 @@ func TestAnAbsoluteTargetIsRenderedAgainstTheAnalysisRoot(t *testing.T) {
 // TestAnImportPathTargetPassesThrough: a pattern that is not a filesystem
 // path passes through unchanged (§9.4).
 //
-// No relative pattern is asserted here, deliberately. Whether one is re-based,
-// and how it is spelled, are open (§9.4); tests already on main expect the
-// as-typed value, and DEFECTS.md D1 names them. This one adds no such row.
+// Relative patterns are re-based to the analysis root, and are asserted in
+// rebase_test.go. A pattern that is not a filesystem path is kept as typed,
+// not cleaned: the spelling below is not the one the toolchain reports.
 func TestAnImportPathTargetPassesThrough(t *testing.T) {
 	for _, tc := range []struct{ fixture, pattern string }{
 		{"twotargets", "example.com/twotargets/cmd/..."},
+		{"twotargets", "example.com/twotargets/cmd//alpha/"},
 	} {
 		res := collectFixture(t, tc.fixture, Options{Patterns: []string{tc.pattern}})
 		if !slices.Equal(res.Target, []string{tc.pattern}) {

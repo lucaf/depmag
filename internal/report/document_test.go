@@ -1038,3 +1038,25 @@ func TestStoppedContextFieldsAreNotEmitted(t *testing.T) {
 		}
 	}
 }
+
+// A go.work may declare no go version (§2.2's analysis-root file): the
+// document writes the two declared directives as null, not "" and not absent
+// (§8.4), and the screen says there is none rather than printing an empty
+// version.
+func TestUndeclaredDirectivesAreNullAndSaidSo(t *testing.T) {
+	r := *collectTarget(t, "twotargets", []string{"./cmd/alpha"})
+	r.Context.DeclaredGo, r.Context.DeclaredToolchain = "", ""
+	blob := encode(t, "undeclared", &r).blob
+	for _, want := range []string{`"declared_go": null`, `"declared_toolchain": null`} {
+		if !bytes.Contains(blob, []byte(want)) {
+			t.Errorf("the document does not carry %s", want)
+		}
+	}
+	var b bytes.Buffer
+	if err := Surface(&b, &r); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b.String(), "declares no go version, analysed with") {
+		t.Errorf("the screen does not say no go version is declared:\n%s", b.String())
+	}
+}

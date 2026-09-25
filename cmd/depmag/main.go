@@ -202,8 +202,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 // --module and --package together name no kind at all, and are refused.
 //
 // The target on this screen is Result.Target: §9.4 requires it normalized at
-// the collection boundary, where DEFECTS.md D1's repair renders an absolute
-// pattern. A printed command renders the typed argument against the working
+// the collection boundary, where every filesystem pattern is re-based to the
+// analysis root (D1). A printed command renders the typed argument against the working
 // directory (Result.CommandTarget, D30); nothing else on this screen reads it.
 func who(stdout, stderr io.Writer, r *collect.Result, subject string,
 	asModule, asPackage, perPackage, allPaths bool) int {

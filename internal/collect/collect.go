@@ -100,8 +100,8 @@ type Result struct {
 	matchedBy map[model.PackageID][]string
 
 	// invoked is the target as the user typed it and where, which the commands
-	// the tool prints are rendered from (CommandTarget). Target renders an
-	// absolute pattern against the analysis root and identifies the analysis
+	// the tool prints are rendered from (CommandTarget). Target re-bases a
+	// filesystem pattern to the analysis root and identifies the analysis
 	// (§8.4, DEFECTS.md D1). Two facts, not one stored twice (§16 principle
 	// 24): what the user invoked, and what identifies the analysis. Unexported
 	// for matchedBy's reason: needed inside the process, not part of the

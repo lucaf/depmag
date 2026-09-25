@@ -187,7 +187,7 @@ func (r *Runner) Env() (GoEnv, error) {
 	return e, nil
 }
 
-// ModDirectives are the declared directives of the main module's go.mod.
+// ModDirectives are the declared directives of a go.mod or go.work.
 type ModDirectives struct {
 	Go        string `json:"Go"`
 	Toolchain string `json:"Toolchain"`
