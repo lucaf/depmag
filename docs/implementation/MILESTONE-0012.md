@@ -148,14 +148,30 @@ Four, on the report at `5dc13b4`.
    third option worse than both. `filepath.IsAbs` is in fact inert on a
    rendered filesystem target, since `filepath.Rel` never returns an absolute
    path; it is kept as the ruling's check, and the climb condition does the
-   work. The proposed §9.4 text still calls the outside-root question
-   unsettled and says nothing of this refusal; whether the specification
-   should state it, as §3.4 states its runtime assertion, is the owner's.
+   work. Edit A now states the refusal (third rulings, 2).
 2. **D2** records that ruling 2 closed it as a side effect, and what it says
    must be revisited; ADR-0003 is the owner's own round.
 3. **D34** filed: the sanitizer's `/private./cmd/app`, measured here and
    first by the review of `b3a9118`.
 4. **The `FileRef` truncation** is in D32, for whoever un-stops the fields.
+
+### Third rulings
+
+Three, on the report at `c521aa9`.
+
+1. **D33 takes the lexical reading**, on the toolchain boundary (argued from
+   §9's principle, not its text) and on avoidability. The residual §2.2
+   cost was measured before recording it, with a binary from `c521aa9`: it
+   reproduces, narrower than a symlink anywhere in one top-level branch. A
+   go.work naming its member by absolute path in one spelling, analysed from
+   the other, records `./../../real/wsabs/app/...` against `./app/...`; every
+   other cross-spelled shape measured is refused by the toolchain. D33
+   records it as a standing cost, with the table, which half of its evidence
+   is measured and which modelled, and moves to *Fixed* as ruled. The code
+   already read lexically; `TestTargetReadsSymlinksLexically` now pins the
+   renderings, the standing cost included.
+2. **§9.4 states the refusal**: Edit A amended and re-hashed below.
+3. **ADR-0003** is the owner's round; nothing done here.
 
 ### Proposed §9.4 text
 
@@ -165,7 +181,7 @@ Edit A replaces the paragraph opening "The same normalization covers
 `target`" (`spec/depmag_spec.md:2428`) with:
 
 ```text
-The same normalization covers `target` (§8.4). A pattern that is not a filesystem path passes through unchanged. A filesystem-path pattern, relative or absolute, is re-based to the analysis root from its canonical form, the form the toolchain reports for it in `Match` (§2.1): that form, resolved against the directory the load ran in, is written as `./` followed by its path relative to the analysis root, cleaned as the toolchain cleans a `./`-prefixed pattern, so the analysis root itself is `.` (§11). Spellings the toolchain resolves alike record one `target`, wherever they were typed, and an absolute pattern never reaches `target`. One question is not settled here: a pattern that resolves outside the analysis root, for which §4.6's withholding is unavailable because `target` is part of result identity (§8.4). Re-basing confines it to patterns outside the root: `../sibling/...` typed from a workspace member is inside it and records `./sibling/...`.
+The same normalization covers `target` (§8.4). A pattern that is not a filesystem path passes through unchanged. A filesystem-path pattern, relative or absolute, is re-based to the analysis root from its canonical form, the form the toolchain reports for it in `Match` (§2.1): that form, resolved against the directory the load ran in, is written as `./` followed by its path relative to the analysis root, cleaned as the toolchain cleans a `./`-prefixed pattern, so the analysis root itself is `.` (§11). Spellings the toolchain resolves alike record one `target`, wherever they were typed, and an absolute pattern never reaches `target`. One question is not settled here: a pattern that resolves outside the analysis root, for which §4.6's withholding is unavailable because `target` is part of result identity (§8.4). Re-basing confines it to patterns outside the root: `../sibling/...` typed from a workspace member is inside it and records `./sibling/...`. The refusal below narrows it further. A pattern whose rendering would climb every directory of the analysis root, and so name its directory from the filesystem root, is refused, exit 2 with no result: a pattern whose only common ancestor with the analysis root is `/` is refused, while a shorter climb such as `./../outsider/...` still renders, and it is that case the open question concerns.
 ```
 
 Edit B, in the next paragraph (`spec/depmag_spec.md:2430`), replaces "An
@@ -175,13 +191,15 @@ absolute pattern in `target`, and a `replace` directory" with:
 A filesystem-path pattern in `target`, and a `replace` directory
 ```
 
-Each block is one line. Its sha256, line and newline, is `42fab833…638e6`
+Each block is one line. Its sha256, line and newline, is `a503f464…c3392`
 for A and `b2f6ccf7…c27` for B, from
 `awk '/^Edit A replaces/{f=1} f&&/^```text$/{getline; print; exit}'
 docs/implementation/MILESTONE-0012.md | shasum -a 256`, and the same with
 `Edit B, in the next` for B. In full: A
-`42fab8338aec7ac276d00f044476b31da5e1536c8257851130c11ce7bdf638e6`, B
-`b2f6ccf7abae5aec827feaacd966785d221388f2473b3e051ac4661c0fdf6c27`.
+`a503f464a0c17bc933fb193bf6a72bd17949ff87ad78420d63ec9562292c3392`, B
+`b2f6ccf7abae5aec827feaacd966785d221388f2473b3e051ac4661c0fdf6c27`. Edit A
+was amended under the third rulings to state the refusal; the hash it carried
+before, `42fab833…638e6`, is for the text this supersedes.
 
 ## `schema_version`
 
@@ -302,8 +320,8 @@ fresh review of `d803976..571a4ab` found nothing blocking.
 1. **`target` outside the analysis root**, §9.4's remaining question, and
    the text of ruling 1 awaiting the owner's apply.
 2. **`modfile`, `overlay`** until D31 and D32.
-3. **D33**, the lexical-versus-real reading, for `target` as well as a
-   replacement directory; the backstop holds whichever reading wins.
+3. **D33**, ruled lexical; its standing cost, a second identity for a
+   go.work naming a member by absolute path in the other spelling, stays.
 4. **D2**, fixed at `b03d7aa` as a side effect of ruling 2 and moved to
    *Fixed*: ADR-0003's two arguments that assume the workspace root unusable,
    the owner's own round.

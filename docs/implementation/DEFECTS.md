@@ -1759,7 +1759,27 @@ where `config.digest` is the full sha256 (§8), and §2.2.2 makes results with
 different modfile or overlay digests incomparable. Moot while the two fields
 are not emitted.
 
+### D34 — The diagnostic sanitizer rewrites the root inside a longer path
+
+`Error.sanitize` (`internal/gotool`) replaces the working directory's text
+with `.` wherever it occurs in the Go command's message, including inside a
+longer path that merely contains it. Measured with a binary built from
+`5dc13b4`, first by the code review of `b3a9118` and then here: in a module
+at `/tmp/claude-501/bs/m`, run from that spelling, `depmag surface
+/private/tmp/claude-501/bs/m/cmd/app` exits 2 with `directory
+/private./cmd/app outside main module or its selected dependencies`, a path
+that is neither the machine's nor a relative one. The same line quotes the
+pattern as typed, `go list -deps -json /private/tmp/claude-501/bs/m/cmd/app`,
+an absolute path in a diagnostic, which is D26's and O8's question rather
+than this entry's. Predates step 16 part 2 (the sanitizer is from
+`fcbebad`); listed, not fixed, by that round's rule.
+
+## Fixed
+
 ### D33 — Whether a replaced directory is displayed depends on how the working directory is spelled
+
+**Ruled, with a standing cost; see below.** Moved here from *Open* when the
+owner ruled on the report at `c521aa9`.
 
 The boundary D25 settled, the analysis root, is applied by comparing strings:
 `canonicalModule` computes `filepath.Rel(root, Replace.Dir)` with neither side
@@ -1818,7 +1838,63 @@ on the inputs each reading would give it: go.work at `/private/tmp/x/ws`,
 `./app/...` read lexically and is refused read by real path. Before the
 backstop the trigger meant an absolute path spelled relatively in `target`;
 with it, a refusal.
-Which trigger the tool should carry is the owner's to decide.
+
+**Ruled: the lexical reading**, by the owner on the report at `c521aa9`. The
+code has read lexically since `fb680da`, so nothing changes in it; the
+backstop below stays. Two grounds, the second decisive:
+
+- *The toolchain boundary*, argued from §9's principle and not its text. §9
+  says "DepMag does not reimplement module resolution, build-tag evaluation,
+  vendor selection, or workspace semantics" (`spec/depmag_spec.md:2227`);
+  symlink resolution is not in that list, so this is an argument from what the
+  sentence is for. `go list` accepts the spellings it accepts and reports
+  `Match` lexically, and `target` takes its canonical form from `Match`, so
+  the lexical reading keeps one source where a real-path reading adds a
+  second.
+- *Avoidability.* The lexical reading fails on a spelling, which a caller can
+  change; the real-path reading fails on a layout, a member whose real
+  directory is under a different top-level branch, which a caller generally
+  cannot. A refusal of a legitimate layout every time is worse than a refusal
+  of an odd spelling.
+
+**§2.2's "two checkouts of one repository at different locations must remain
+comparable" (`spec/depmag_spec.md:160-161`) is answered in most cases and
+not in one, which is a standing cost.** Spelled consistently, both spellings
+of one directory render one `target`. Divergence needs the root and the
+pattern spelled differently; across a top-level directory that climbs to the
+filesystem root, which the backstop refuses, so the incomparable case is an
+error rather than a second identity. Within one top-level branch it is not
+refused. Measured with a binary built from `c521aa9`, under
+`/private/tmp/claude-501/res` with `link -> real`:
+
+```text
+go.work               run from     pattern                 target
+use ./app             real/wsrel   ./app/...               ./app/...
+use ./app             link/wsrel   ./app/...               ./app/...
+use ./app             link/wsrel   <real>/wsrel/app/...    refused by go list
+use ./app             link/wsrel/app ./...                 ./app/...
+use <real>/wsabs/app  real/wsabs   ./app/...               ./app/...
+use <real>/wsabs/app  link/wsabs   <real>/wsabs/app/...    ./../../real/wsabs/app/...
+use <real>/wsabs/app  link/wsabs   ./app/...               refused by go list
+module mode           link/mod     <real>/mod/cmd/app      refused by go list
+module mode           real/mod     <link>/mod/cmd/app      refused by go list
+```
+
+So the residual is narrower than a symlink anywhere below one top-level
+directory: it needs a go.work naming its member by absolute path in one
+spelling, analysed from the other. That analysis then carries
+`./../../real/wsabs/app/...` from the link and `./app/...` from the real
+directory, two identities for one analysis, against §2.2:160-161. Every
+other cross-spelled shape measured is refused by the toolchain. The
+replacement display this entry was filed for is the same cost in `replace`:
+an absolute replacement path is shown or withheld with the working
+directory's spelling.
+
+**The evidence is uneven.** The lexical half is measured end to end with
+binaries. The real-path half is modelled: computed through `renderTarget` on
+the inputs a real-path reading would give it, since no real-path
+implementation exists to run. The half-resolved variant stays recorded as
+worse than both.
 
 A third reading was tried and is worse than both: symlink-resolving the
 analysis root and the working directory but not the pattern
@@ -1836,23 +1912,6 @@ now exits 2 with no result instead of recording the path.
 `TestTargetUnderSymlinksIsNeverMachineLocal` asserts only that property on the
 symlink shapes, not either reading's rendering. The toolchain refuses the
 other cross-spelled shapes the reviews measured.
-
-### D34 — The diagnostic sanitizer rewrites the root inside a longer path
-
-`Error.sanitize` (`internal/gotool`) replaces the working directory's text
-with `.` wherever it occurs in the Go command's message, including inside a
-longer path that merely contains it. Measured with a binary built from
-`5dc13b4`, first by the code review of `b3a9118` and then here: in a module
-at `/tmp/claude-501/bs/m`, run from that spelling, `depmag surface
-/private/tmp/claude-501/bs/m/cmd/app` exits 2 with `directory
-/private./cmd/app outside main module or its selected dependencies`, a path
-that is neither the machine's nor a relative one. The same line quotes the
-pattern as typed, `go list -deps -json /private/tmp/claude-501/bs/m/cmd/app`,
-an absolute path in a diagnostic, which is D26's and O8's question rather
-than this entry's. Predates step 16 part 2 (the sanitizer is from
-`fcbebad`); listed, not fixed, by that round's rule.
-
-## Fixed
 
 ### D2 — The tool cannot run from a pure workspace root
 
@@ -3074,7 +3133,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:2700`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:2759`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.

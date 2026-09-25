@@ -118,10 +118,10 @@ func TestDeclaredDirectivesAreTheAnalysisRootFiles(t *testing.T) {
 
 // A working directory reached through a symbolic link, and a pattern spelled
 // differently from the root, must never put a machine-local path in `target`
-// (§9.4, ADR-0001). Which of a lexical or a real-path reading renders these is
-// DEFECTS.md D33's open question, so no rendering is pinned: each case either
-// fails, or records a relative target that neither climbs to the filesystem
-// root nor names the temporary directories. Shapes from the reviews of
+// (§9.4, ADR-0001): each case either fails, or records a relative target that
+// neither climbs to the filesystem root nor names the temporary directories.
+// The renderings themselves, under the lexical reading DEFECTS.md D33 rules,
+// are pinned in TestTargetReadsSymlinksLexically. Shapes from the reviews of
 // 6410079 and b3a9118: a workspace member that is a symlink to a directory
 // outside the workspace; an absolute outside-root pattern typed through a
 // symlink; and, where the platform has a top-level symlink above the
@@ -268,5 +268,55 @@ func TestDeclaredDirectivesIgnoreAnUnappliedModfile(t *testing.T) {
 				t.Errorf("declared go %q, want go.mod's 1.24, not the unapplied alt.mod's 1.23", res.Context.DeclaredGo)
 			}
 		})
+	}
+}
+
+// DEFECTS.md D33 rules the lexical reading: paths are read as spelled, as the
+// toolchain reads them. Pinned: a symlinked workspace member renders `./app/...`
+// from inside it, and, as the standing cost D33 records, a go.work naming its
+// member by absolute path in one spelling, analysed from a directory spelled
+// through a link within the same branch, records a second identity rather
+// than the `./app/...` the other spelling records.
+func TestTargetReadsSymlinksLexically(t *testing.T) {
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	real, link := filepath.Join(base, "real"), filepath.Join(base, "link")
+	if err := os.MkdirAll(real, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(real, link); err != nil {
+		t.Skip("cannot create a symlink here:", err)
+	}
+	for p, body := range map[string]string{
+		"ws/go.work":              "go 1.24\n\nuse " + filepath.Join(real, "ws", "app") + "\n",
+		"ws/app/go.mod":           "module example.com/app\n\ngo 1.24\n",
+		"ws/app/cmd/app/main.go":  "package main\n\nfunc main() {}\n",
+		"rel/go.work":             "go 1.24\n\nuse ./app\n",
+		"rel/app/go.mod":          "module example.com/app\n\ngo 1.24\n",
+		"rel/app/cmd/app/main.go": "package main\n\nfunc main() {}\n",
+	} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(real, p)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(real, p), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range []struct{ dir, pattern, want string }{
+		{filepath.Join(link, "rel"), "./app/...", "./app/..."},
+		{filepath.Join(link, "rel", "app"), "./...", "./app/..."},
+		{filepath.Join(real, "ws"), "./app/...", "./app/..."},
+		// The standing cost: the same analysis, a second identity.
+		{filepath.Join(link, "ws"), filepath.Join(real, "ws", "app") + "/...", "./../../real/ws/app/..."},
+	} {
+		res, err := Collect(Options{Dir: c.dir, Patterns: []string{c.pattern}})
+		if err != nil {
+			t.Fatalf("from %s, %s: %v", c.dir, c.pattern, err)
+		}
+		if !slices.Equal(res.Target, []string{c.want}) {
+			t.Errorf("from %s, %s: target %v, want [%s]", c.dir, c.pattern, res.Target, c.want)
+		}
 	}
 }

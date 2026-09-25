@@ -123,11 +123,11 @@ func cleanPattern(p string) string {
 // Everything is read lexically, as the toolchain resolved the pattern: the
 // working directory as spelled (the Go command is given it as PWD,
 // gotool.withPWD), the analysis root as the Go command reports it from there,
-// and the pattern. That is one answer to the lexical-versus-real question
-// DEFECTS.md D33 leaves open, taken because the toolchain's is lexical, and it
-// is not free: a pattern spelled by real path under a root spelled through a
-// symlink, which the toolchain accepts, renders with a machine-local path
-// (D33). Resolving only the bases did worse (MILESTONE-0012).
+// and the pattern. That is the reading DEFECTS.md D33 rules, on the toolchain
+// boundary and on avoidability, and its costs are recorded there: across a
+// top-level directory a cross-spelled pattern climbs to the filesystem root
+// and is refused below; within one branch it renders a second identity, a
+// standing cost. Resolving only the bases did worse (MILESTONE-0012).
 //
 // A pattern filepath.Rel cannot render (on Windows, another volume) is an
 // error rather than passed through: an absolute pattern never reaches
