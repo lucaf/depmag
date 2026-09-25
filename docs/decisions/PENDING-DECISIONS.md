@@ -8,10 +8,10 @@ resolved and written into the spec.
 specification text — E6–E10 with the three §11 rows — is applied. Five items
 remain open: O2, corpus repository selection, now
 **partially resolved** — the five pilot repositories are pre-registered and,
-by a reversal of 2026-09-25, excluded from the confirmatory corpus; the form
-of the basis for selecting the twenty confirmatory repositories is ruled, no
-ranking source is yet verified, and the twenty are not derived — and four
-product questions,
+by a reversal of 2026-09-25, excluded from the confirmatory corpus; the ranking
+basis was found not re-derivable on 2026-09-26, a two-file basis with a hash
+draw order is ruled in its place, and the twenty are not derived, the walk
+needing repository access — and four product questions,
 O5, reverse imports within first-party code, O6, graph-format output, O7,
 the domain of `owners(p)`, and O8, the reach of ADR-0001's absolute-path rule
 against §9.4's diagnostics clause.
@@ -301,7 +301,12 @@ are derived from it.* §14.3 says "Repositories are not selected for producing
 dramatic output" (`spec/depmag_spec.md:2985`), so the basis must be
 independent of anything DepMag would report. The owner's recall is not; a
 ranking anyone can re-derive is. The basis is therefore **a named external
-ranking, applied in list order**, and it fixes four things before the first
+ranking, applied in list order** (superseded for the ranking only on
+2026-09-26, when the owner's verification found no such ranking
+re-derivable; the fifth rulings below replace it with two pinned files and a
+hash draw order, and the four things below survive, item 1 now reading, on
+this entry's reading, as the two sources at their pinned commit SHAs), and
+it fixes four things before the first
 name is written, so that none becomes a judgement call at repository twelve
 (the second rulings, below, split the basis into a ranking for order and a
 rule for classification, and move the completeness exclusion to after
@@ -379,26 +384,29 @@ reading*, and the open points are gathered again at the end.
 
 - **The ranking itself, and its snapshot date.** The first ruling fixes the
   form of the basis. *Ruled 2026-09-25, in two parts:* the basis is a ranking
-  for **order** plus a rule for **classification**, because §14.3's seven
-  rows are functional categories and no ranking has those rows. Order comes
-  from a published, re-derivable ranking of Go repositories, named with its
-  snapshot date. The owner names none unverified, since naming a source one
-  has not checked is the failure the earlier rulings exist to prevent, and
-  directs that such a source be **verified to exist and to be re-derivable
-  before anything is built on it**; if none is, that is reported and the
-  owner rules the shape, because a curated list with no reproducible source
-  is the improvisation this prevents. *Still open: the verification.* It
-  needs network access, and in a governed candidate session
-  "subprocess network access is off by default" (`GOVERNANCE.md:54`), so it
-  has not been run. What is known without it is stated below, as unverified.
-  *Ruled 2026-09-25, third rulings:* an archived, dated, publicly fetchable
-  snapshot satisfies re-derivability, and a live star-sorted query does not:
-  stars move, so two people running it get two lists and the basis stops
-  being auditable, while an archived capture is fetched by URL and returns
-  the same rows to anyone. Neither the owner nor a candidate can verify that
-  one exists, there being no network in either session; the owner checks
-  that. The candidate sources are recorded below as unverified, with what
-  re-derivation would mean for each, and the record stops there.
+  for **order** plus a rule for **classification**, because §14.3's seven rows
+  are functional categories and no ranking has those rows. Order comes from a
+  published, re-derivable ranking of Go repositories, named with its snapshot
+  date. The owner names none unverified, since naming a source one has not
+  checked is the failure the earlier rulings exist to prevent, and directs
+  that such a source be **verified to exist and to be re-derivable before
+  anything is built on it**; if none is, that is reported and the owner rules
+  the shape, because a curated list with no reproducible source is the
+  improvisation this prevents. *Still open: the verification.* It needs
+  network access, and in a governed candidate session "subprocess network
+  access is off by default" (`GOVERNANCE.md:54`), so it has not been run. What
+  is known without it is stated below, as unverified. *Ruled 2026-09-25, third
+  rulings:* an archived, dated, publicly fetchable snapshot satisfies
+  re-derivability, and a live star-sorted query does not: stars move, so two
+  people running it get two lists and the basis stops being auditable, while
+  an archived capture is fetched by URL and returns the same rows to anyone.
+  Neither the owner nor a candidate can verify that one exists, there being no
+  network in either session; the owner checks that. The candidate sources are
+  recorded below as unverified, with what re-derivation would mean for each,
+  and the record stops there. *Superseded for the ranking only, 2026-09-26:*
+  the owner ran that verification and found no archived star ranking of Go
+  repositories re-derivable; the archived-snapshot test is kept here, marked
+  superseded, and the result and the replacement basis are recorded below.
 - **How the ranking's entries map to §14.3's seven composition rows.** "Next
   down the list until it fills" needs a list per row. *Ruled 2026-09-25:*
   classification is by the repository's **own stated purpose, quoted
@@ -739,23 +747,25 @@ reading*, and the open points are gathered again at the end.
   said §14.2 decides it. If the owner reads §14.2 otherwise, this is the
   sentence to correct.
 
-*The ranking source, unverified.* Nothing below was fetched or checked when
-this paragraph was written, on 2026-09-25; each is what a candidate source is
-understood to be, stated so the verification has a list to start from and so
-that no name is taken as chosen. Everything in this paragraph is this entry's,
-not a ruling, except the standard for an archived capture, which is the third
-ruling's. A star-ordered GitHub search over Go repositories is re-derivable as
-a query but not as a result: the search serves current counts, so a later
-derivation returns a different list. An archived, dated capture of such a list,
-fetchable by URL, is what the third ruling accepts as re-derivable; whether one
-exists for Go repositories is what the owner verifies. A per-star timestamp
-that the platform's API is understood to expose would let a past count be
-approximated, and a historical archive of platform events would let it be
-re-derived, each at a cost in tooling; neither is itself an archived capture
-fetched by URL, so whether either meets the third ruling's standard is not
-decided here, and neither was checked. A curated list, an "awesome" list among
-them, has a reproducible source when kept in version control but is not a
-ranking, so it does not give the order the ruling asks for.
+*The ranking source, unverified.* *Overtaken 2026-09-26:* the owner ran the
+verification, and its result is recorded below; this paragraph stands as what
+was known before it. Nothing below was fetched or checked when this paragraph
+was written, on 2026-09-25; each is what a candidate source is understood to
+be, stated so the verification has a list to start from and so that no name is
+taken as chosen. Everything in this paragraph is this entry's, not a ruling,
+except the standard for an archived capture, which is the third ruling's. A
+star-ordered GitHub search over Go repositories is re-derivable as a query but
+not as a result: the search serves current counts, so a later derivation
+returns a different list. An archived, dated capture of such a list, fetchable
+by URL, is what the third ruling accepts as re-derivable; whether one exists
+for Go repositories is what the owner verifies. A per-star timestamp that the
+platform's API is understood to expose would let a past count be approximated,
+and a historical archive of platform events would let it be re-derived, each at
+a cost in tooling; neither is itself an archived capture fetched by URL, so
+whether either meets the third ruling's standard is not decided here, and
+neither was checked. A curated list, an "awesome" list among them, has a
+reproducible source when kept in version control but is not a ranking, so it
+does not give the order the ruling asks for.
 
 *Still open after the third rulings.* Before registration, one thing: whether
 an archived, dated, publicly fetchable snapshot of a ranking of Go repositories
@@ -776,7 +786,9 @@ which withdrew the premise. The corpus-analyst role's "before measurement", as
 it bears on ownership assertions, awaits the owner's amendment to per
 measurement run, a governance change outside this ledger. If no archived
 snapshot exists, whether a per-star timestamp or an event archive meets the
-standard instead is part of the shape the owner then rules.
+standard instead is part of the shape the owner then rules. *Answered
+2026-09-26:* no such snapshot is re-derivable; the owner's verification and its
+result are recorded below.
 
 *Hold, by the owner's direction of 2026-09-25.* No further rulings on selection
 until the ranking source is verified to exist. In the owner's words: eighteen
@@ -797,7 +809,292 @@ selection case, and the owner directs that this be said, or the next hold means
 nothing. The second withdraws a premise and the third concerns a role file;
 that neither is a selection case is this entry's reading, since the owner named
 only the first as an exception. In the owner's words: "Nothing further on the
-corpus until I report back on the ranking source."
+corpus until I report back on the ranking source." *Lifted 2026-09-26* by the
+owner's verification, recorded below, the source having been checked and found
+wanting.
+
+*The verification, run by the owner outside any session, 2026-09-26.* What
+follows is the owner's own report of a check the owner ran; this entry
+relays it and re-fetched nothing, having no network. The third rulings held
+that an archived, dated, publicly fetchable snapshot satisfies
+re-derivability and a live star-sorted query does not, and left the
+verification to the owner. A capture exists:
+`web.archive.org/web/20251224180731/https://github.com/search?o=desc&q=language%3Ago&s=stars&type=Repositories`,
+dated 24 December 2025, one of seven captures spanning 14 February 2015 to
+24 December 2025; it is fetchable and it renders. It is not the ranking. The
+page states "Sort by: Most stars" and "More than 1M results", and its first
+five rows are wallix/awless (5k), m3db/m3 (4.9k), monitoror/monitoror
+(4.4k), AlecAivazis/survey (4.1k) and greycodee/wechat-backup (3.4k). A
+most-stars ordering of Go repositories that opens at 5k has not captured the
+ranking; kubernetes/kubernetes alone is an order of magnitude above that
+row. The archive captured a degraded render of a JavaScript-built page, and
+the six older captures are no more trustworthy. **Result: no archived star
+ranking of Go repositories is re-derivable.** This is the verification the
+first and third rulings called for. The hold on selection rulings is lifted
+by this section, the source having been checked and found wanting.
+
+*Ruled 2026-09-26, fifth rulings: the replacement basis.*
+
+- **(a) Order no longer comes from a ranking.** Two files, pinned at commit
+  SHAs, supply the candidate pool; a content hash supplies the order.
+- **(b) The sources.** `cncf/landscape`, file `landscape.yml`, and
+  `avelino/awesome-go`, file `README.md`, each at a recorded full
+  40-character commit SHA. Both are git repositories, and a commit SHA
+  returns byte-identical content to anyone, which the owner calls stronger
+  re-derivability than the archived capture the third rulings accepted in
+  principle. The owner inspected both: `landscape.yml` nests `landscape:`,
+  `- category:` with `name:`, `subcategories:`, `- subcategory:` with
+  `name:`, `items:`, `- item:` with `name:` and `repo_url:`; awesome-go's
+  README carries `## Heading` sections whose entries are
+  `- [name](url) - description` bullets.
+- **(c) Extraction.** From `landscape.yml`, every `repo_url`. From
+  awesome-go, the first link of every bullet under a `##` or `###` heading.
+  Keep only `https://github.com/<owner>/<repo>` forms; other hosts are out
+  of scope, recorded as out of scope and not as failures. Normalise each to
+  `owner/repo`: lowercased, scheme and host stripped, trailing `/` or `.git`
+  stripped, any path below `<owner>/<repo>` truncated (awesome-go carries
+  `.../tree/main/pkg/machine` forms). A repository appearing more than once,
+  within a file or across both, is one candidate.
+- **(d) Order.** Ascending by the lowercase hexadecimal SHA-256 of the
+  normalised `owner/repo` string with no trailing newline, reproduced by
+  `printf '%s' 'owner/repo' | shasum -a 256`. Deterministic, recomputable by
+  anyone holding the pinned files, independent of prominence and of
+  alphabet. It is not a ranking and is not to be presented as one: it is a
+  fixed draw order, chosen over the files' own order because both files are
+  alphabetical within their sections, which would select a corpus by first
+  letter.
+- **(e) Which file feeds which composition row.** §14.3's rows are
+  "3–4 services / APIs", "3–4 CLI tools", "3–4 controller / operator
+  projects", "2   observability projects", "2   cloud / infrastructure
+  agents", "2   libraries" and "2   multi-binary or monorepo projects"
+  (`spec/depmag_spec.md:2976–2982`). Neither file can fill all seven.
+  Bound, so that no row's source becomes a judgement call at repository
+  twelve: from `cncf/landscape`, controller / operator, observability,
+  cloud / infrastructure agents, and multi-binary or monorepo; from
+  `avelino/awesome-go`, services / APIs, CLI tools, and libraries. "Next
+  down the list" means next down that row's bound source, in hash order.
+- **(f) Corpus size.** The composition's ranges sum to seventeen at the low
+  end and twenty at the high end, and O2 has said twenty throughout. Fixed
+  at twenty, which takes every 3–4 row to four. The owner records this as a
+  decision, not arithmetic: the specification permits seventeen.
+- **(g) Registration-time exclusions**, applied in hash order and each
+  recorded with its reason: no `go.mod` at the repository's registered
+  revision; the repository is one of the pilot's five, excluded by the
+  2026-09-25 reversal; or it is already taken for another row. Each
+  repository is registered at a full 40-character commit SHA of its own,
+  recorded, and that revision is the one analysed. Resolution, buildability
+  and `ownership_complete` stay where the second and third rulings put
+  them: checked at collection, a failure there an admission failure after
+  registration and not a registration-time exclusion.
+- **(h) The pinned files are committed.** §14.4 admits an external input
+  "only once those bytes are committed alongside the analysed repository,
+  or archived with the observation and verified against the recorded
+  digest" (`spec/depmag_spec.md:3019–3021`); the owner cites that sentence
+  for the precedent it sets, not as authority over list files, since it
+  governs ownership configuration, and directs that the distinction be
+  recorded. The owner placed the files, untracked, at
+  `docs/implementation/corpus-basis/cncf-landscape/landscape.yml` and
+  `docs/implementation/corpus-basis/awesome-go/README.md`, with upstream
+  repository, upstream commit SHA and SHA-256 digest in
+  `docs/implementation/corpus-basis/PINS.txt`, to be staged inside the
+  single commit; the filename is the owner's convenience and may be folded
+  into the registration document, so long as repository, SHA and digest end
+  up recorded beside the bytes. A candidate session has no network, so
+  every digest recorded is verified against the bytes present and the
+  derivation proceeds from those alone; a disagreeing digest stops the work.
+  Do not fetch.
+
+*What stands unchanged, 2026-09-26.* The second rulings' classification
+stands in full: a row is assigned by the repository's own stated purpose,
+quoted verbatim from its description or its README's first line, never the
+deriver's judgement unquoted, with the alternative recorded where two rows
+could fit; the source binding in (e) decides which pool a row draws from and
+does not classify; the class table A–D still decides which target is
+analysed. The fourth rulings' fill order stands: the two shape-named rows
+fill first, in order, now meaning hash order within each bound source, and
+after that a repository of any class takes its domain row by stated purpose.
+The first rulings' rejection record stands, and so does the one-commit rule:
+basis and derived list land together, before any measurement exists.
+Superseded, for the ranking only, and marked so above rather than deleted:
+the first rulings' "a named external ranking, applied in list order" and the
+third rulings' archived-snapshot test. Everything else in the first and third
+rulings survives.
+
+*The derivation, 2026-09-26: what was done from the files alone, and where
+it stops.* Both pinned files are present as the owner placed them, and their
+digests were verified against the pins with `shasum -a 256` before anything
+was derived:
+
+```text
+cncf/landscape      landscape.yml
+  upstream  97b2e16fdf4147166df9427299998a83991b0958
+  sha256    23b2b56cf6cb60d48b7f0923a527ebd9aac1e3418d30ce593ff7739cc8483e9b
+avelino/awesome-go  README.md
+  upstream  c864898e99a92346012f5d7600c13bbb824e832e
+  sha256    5c9265b4dc59bc5f2fed5d8491ce8a3df4a1a24eaa172ec2a79acddc52158da7
+```
+
+Both match. The upstream commit SHAs are the owner's record in `PINS.txt`
+and cannot be checked without network; the digests are checked here. Rules
+(c) and (d) are written as `scripts/derive-corpus.sh`, which carries the two
+digests and refuses to run on a file that does not match, and it was run
+against the pinned files. Measured, from its output:
+
+```text
+URLs extracted                     4330   landscape 1057 repo_url values
+                                          (1000 under items, 57 under
+                                          additional_repos); awesome-go 3273
+                                          first links of bullets
+out of scope, each with its reason  426   151 in-page anchors (the table of
+                                          contents); 269 not https://github.com
+                                          (5 of them http://github.com); 6 with
+                                          no repository segment
+(source, repository) pairs         3869   landscape 1020, awesome-go 2849
+distinct repositories              3818   51 of them in both files
+```
+
+The six with no repository segment are `github.com/OpenSDN-io`,
+`github.com/CoHDI`, `github.com/tensorflow` and `github.com/opea-project`
+from the landscape, and `github.com/go-openapi` and
+`github.com/trending?l=go` from awesome-go. One hash was reproduced by hand
+as (d) prescribes: `printf '%s' 'openfga/openfga' | shasum -a 256` opens
+`00369c501ffc95ad`, and `openfga/openfga` is first in the landscape pool.
+The pools, in hash order, open: landscape, `openfga/openfga`,
+`infracost/infracost`, `apache/yunikorn-core`, `dart-lang/sdk`,
+`pytorch/pytorch`; awesome-go, `rsjethani/secret`, `valyala/fastjson`,
+`puerkitobio/goquery`, `mitchellh/packer`, `openfga/openfga`. The pilot's
+five sit at landscape 50 and awesome-go 198 (`prometheus/prometheus`),
+landscape 135 (`hashicorp/consul`), landscape 657 and awesome-go 1913
+(`kubernetes/kubernetes`), awesome-go 1346 (`grpc/grpc-go`); `cli/cli` is in
+neither file. Placing them is the one step of the walk the files support.
+
+**Where it stops.** Every further step of the walk, for every row, needs the
+repository itself and not the pinned files: its stated purpose, quoted from
+its description or its README's first line, for the row; its class A–D, for
+the target; its revision, a full commit SHA of its own; and whether `go.mod`
+is present at that revision. None of that is in the two files, this session
+has no network, and the ruling says do not fetch. So no repository is
+registered, no name is derived, and the one-commit rule keeps the pinned
+files, `PINS.txt`, the script and the list for one later commit made where
+the repositories can be read. The three files the owner placed and the
+script stay untracked in the worktree. Nothing of the basis is committed
+here.
+
+*Where the basis leaks: every point at which applying it needed a judgement
+the rulings do not fix.* Each names what was met, and where the derivation
+had to choose, the choice made and labelled as this entry's.
+
+1. **The stated purpose is not in the pinned files.** Classification quotes
+   the repository's own description or README first line. The landscape
+   carries 1120 `description:` fields and most awesome-go bullets a
+   dash-description, but both are the curators' words, not the repository's.
+   Whether either may stand in is not ruled, and this entry did not let it.
+   Without it no row can be assigned.
+2. **The registered revision.** (g) registers each repository at a commit
+   SHA of its own and checks `go.mod` there, but does not say which
+   revision: the default branch's head at registration time, a release, or
+   something else. The landscape carries nine `branch:` fields, eight on
+   items and one on an `additional_repos` entry, which the rule does not
+   mention. Both need the repository.
+3. **Where `go.mod` must be.** (g) excludes a repository with no `go.mod`
+   at its revision, and does not say whether a root `go.mod` is meant or
+   one anywhere in the tree. The pilot's shape check counted them anywhere
+   outside `vendor/`, `find . -name go.mod`
+   (`docs/implementation/PILOT-REGISTRATION.md:190`).
+   The two readings differ, by inference and not measured here, for a
+   polyglot repository whose Go module sits in a subdirectory and for a
+   workspace-rooted repository with `go.work` at the root and modules below
+   it, which is class D's shape.
+4. **`additional_repos`.** Fifteen landscape items carry an
+   `additional_repos:` list, 57 further `- repo_url:` lines and 56 distinct
+   repositories. Rule (c) says every `repo_url`; the owner's description of
+   the file in (b) names only the one under each item. The script takes
+   them, as the rule is written; this entry's reading. It moves the
+   landscape pool: `prometheus/prometheus` 48 to 50, `hashicorp/consul` 126
+   to 135, `kubernetes/kubernetes` 617 to 657, and puts nine of them in the
+   first 130, `nats-io/jetstream-gh-action` at 18 among them. Without them
+   the counts above read 4273, 3813, 3763 and 50.
+5. **Bullets under `####` headings.** awesome-go has two, "Actual
+   middlewares" and "Libraries for creating HTTP middlewares", with 23
+   bullets beneath them, 12 and 11. The rule says a bullet under a `##` or
+   `###` heading; these are also under a `###` ancestor. The script takes
+   them, as under the nearest `##` or `###` above. This entry's reading.
+6. **The table of contents.** Under `## Contents`, 151 bullets, 149 of them
+   indented and two top-level, link to in-page anchors. The rule says every
+   bullet under a `##` heading, so the script extracts them and records each
+   out of scope as an in-page anchor; they yield no candidate. Whether the
+   rule meant to reach the table of contents is not stated. Only two other
+   bullets in the file are indented, `wisp-trading/wisp` and
+   `North-web-dev/impersonate-http`, and both read as mis-indented entries
+   rather than nested ones; the script takes them. This entry's reading in
+   both cases.
+7. **`http://github.com` links.** Five awesome-go bullets link with `http`,
+   for example `cloudquery/cloudquery` and `bobg/hashsplit`. The rule keeps
+   `https://github.com/<owner>/<repo>` forms only, so the script records
+   them out of scope, and none of the five reaches a pool through another
+   link, so the rule drops all five entirely. Probably not intended, and not
+   this entry's to fix.
+8. **Non-repository GitHub paths.** `github.com/marketplace/actions/...`
+   normalises, by the rule as written, to `marketplace/actions`, which is
+   not a repository; it stands at awesome-go position 1655. Owner-only
+   URLs, five of them, and `github.com/trending?l=go` have no repository
+   segment; the rule names no treatment, and the script records them out of
+   scope with that reason. This entry's reading, in both cases. The script
+   also strips a query string or anchor before splitting the path, which on
+   these bytes changes nothing.
+9. **Document links truncate to their repository.** A style-guide link into
+   `hyperledger/fabric` and a wiki link into `golang/go`, under Style Guides
+   and Websites, normalise by (c) to those repositories and enter the pool
+   as candidates, at awesome-go 2461 and 1590. The rule decides this
+   mechanically; it may not be intended.
+10. **Renamed repositories.** `mitchellh/packer` (awesome-go 4) and
+    `hashicorp/packer` (landscape 54) are, by inference from the names and
+    not checked here, one repository under two names, and the "appearing
+    more than once ... is one candidate" rule cannot see that without the
+    network. Other such pairs are not detectable here.
+11. **The landscape pool is not, as understood here, a pool of Go
+    repositories.** `dart-lang/sdk`
+    and `pytorch/pytorch` sit at positions 4 and 5. By inference, only the
+    `go.mod` exclusion removes them, and it needs the repository, so the
+    landscape walk will be long and cannot begin here. An operational note
+    rather than a gap.
+12. **The awesome-go pool is not a pool of software.** Its sections include
+    Conferences, E-Books, Gophers, Meetups, Style Guides and Websites.
+    awesome-go's curators describe the entry at position 8,
+    `lukasz-madon/awesome-remote-job`, as a "Curated list of awesome remote
+    jobs"; its own description was not read here. If that is what it is, it
+    fits no row by any stated purpose. What happens to a candidate whose
+    stated purpose fits none of its source's bound rows is not stated:
+    skipped, or something else. The same question arises, by inference,
+    for a landscape repository whose stated purpose leads with a row bound
+    to awesome-go, and a third case sits beside it: a repository whose
+    leading row is bound to the other source while its recorded alternative
+    is bound to its own. Whether the alternative may then be taken is not
+    stated, and the two answers give different twenties.
+13. **A candidate whose only row is full.** Under fill order a candidate
+    whose stated purpose fits one row, already full, is presumably passed
+    over; the ruling does not say so.
+14. **A candidate in both pools, drawn from one.** The 51 repositories in
+    both files are one candidate each by (c). Drawn from one pool for a row,
+    the same repository recurs in the other pool; (g)'s "already taken for
+    another row" covers it. Not a gap; noted because the script keeps both
+    pool entries so the skip is visible.
+15. **Replacement under fill-first.** When a shape-row repository fails
+    admission at collection, the next repository of that shape in hash order
+    may already sit in a domain row. Nothing says whether it moves. Raised
+    by a reviewer of the fourth rulings' entry and reported to the owner
+    then; recorded in the ledger here for the first time.
+16. **The `go.mod` exclusion is a network step.** (g) puts it at
+    registration, before the list, but a candidate session cannot perform
+    it. Either the owner walks the pools with the repositories to hand, or a
+    session is given them, as the pilot was given clones.
+17. **The upstream commit SHAs in `PINS.txt`** can be checked only by
+    fetching. The digests are checked; the SHAs are the owner's record,
+    relayed.
+18. **Case.** The hash is of the lowercased name, as ruled, so a
+    repository's display casing never enters the order. GitHub is understood
+    to treat names case-insensitively, not checked here, so this should lose
+    nothing. Not a gap.
 
 The gates on *collecting* the twenty, as distinct from registering them, are
 recorded in the pilot's observations under
@@ -829,9 +1126,11 @@ longer blocks the §14.2 pilot. The pilot was blocked on ADR-0003's
 implementation, done at `fe0e850`, and on the recorded shape verification,
 now done, and it has since been collected
 (`docs/implementation/PILOT-OBSERVATIONS.md`). What remains before the twenty
-are registered is gathered above under *Still open after the third
-rulings*, with the two collection-time points kept beside it; what else
-remains before they are collected is in the pilot's observations.
+are registered is, since 2026-09-26, the walk down the two pinned pools with
+the repositories to hand, under *Where it stops* above, and the leaks listed
+beneath it; the two collection-time points stay under *Still open after the
+third rulings*; what else remains before they are collected is in the
+pilot's observations.
 
 ### O5 — Reverse imports within first-party code — *open*
 
