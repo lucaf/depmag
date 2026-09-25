@@ -290,7 +290,7 @@ filed as **D14**, not fixed here.
 
 **Owner-side question, in the same form §6.2's legend got below: §7.2's
 disjointness sentence is deviated from on the split table, and the spec does
-not carry the reading that permits it.** `spec/depmag_spec.md:1615` states,
+not carry the reading that permits it.** `spec/depmag_spec.md:1616` states,
 unqualified, "Only `LOST` sets are pairwise disjoint (§3.4)". On the
 `REACH/LOST/RETAINED/VIA-LOCAL` table that sentence is false — see *The split
 table's disjointness sentence was false* below for the membership proof — so
@@ -515,7 +515,7 @@ running `depmag surface ./cmd/reentry` inside
 directly beneath that gloss, because there `F0 = {cmd/reentry}` and
 `example.com/re/f` is first-party but OUTSIDE `F0`, so the walk goes
 `x -> f -> y -> z`. Rule 1 stops on re-entry to `F0`, not at first-party code
-in general (`spec/depmag_spec.md:438-442`).
+in general (`spec/depmag_spec.md:439-443`).
 
 The gloss now reads *external packages this root reaches by paths that do not
 re-enter the first-party closure of the target itself (§2.4); first-party code
@@ -804,7 +804,7 @@ renders `external packages: 2` against `external modules: 1`.
 12. **ADR-0004 contradicts itself about the `REACH` gloss sentence.** See
     *ADR-0004's `REACH` gloss* above. Going to the owner as a question;
     `docs/decisions/` is read-only to an agent.
-13. **§7.2's "Only `LOST` sets are pairwise disjoint" (`spec/depmag_spec.md:1615`)
+13. **§7.2's "Only `LOST` sets are pairwise disjoint" (`spec/depmag_spec.md:1616`)
     is unqualified and false on the split table this build renders.** See
     *§7.2 is unconditional on §6.2's table* above. Going to the owner as a
     normative question; `spec/` is read-only to an agent.

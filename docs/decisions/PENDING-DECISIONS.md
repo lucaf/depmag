@@ -121,7 +121,7 @@ resolves an all-non-external name directly, and without the other four,
 otherwise. D6 records the drafts, the reasons and the
 measured output. The three §11 rows D6 drafts beside E10 are part of the
 change too: §11 states that fixture semantics are part of the specification
-(`spec/depmag_spec.md:2601`), and the specification and the fixtures move as
+(`spec/depmag_spec.md:2602`), and the specification and the fixtures move as
 "one coherent semantic change" (`GOVERNANCE.md:83`). D6 gives the test each row
 met and the measurements behind it. A test adopted earlier in the batch — a
 case needs a row when everything that catches its wrong rule is about that
@@ -184,15 +184,15 @@ both readings external is ambiguous in §6.4's ordinary form.
 no longer drafts a form. A first draft had the result carry "the subject, its
 kind and its class"; the owner deleted it, because no such field can be
 defined as written. A standard-library package has no class, since §8 allows
-exactly three values (`spec/depmag_spec.md:1731`); a name read both as a
+exactly three values (`spec/depmag_spec.md:1732`); a name read both as a
 package and as a module always has two kinds, and two classes when its
 readings differ in class; and for a module the class would duplicate
-`Module.Ownership` (`:1742`), against §8.1's "One source of truth per fact"
-(`:2001`) and principle 24 (`:3133`). The no-number constraint does not lapse
+`Module.Ownership` (`:1743`), against §8.1's "One source of truth per fact"
+(`:2002`) and principle 24 (`:3134`). The no-number constraint does not lapse
 with the form: E6 says the answer reports no owners, no package count and no
 removal condition, and no zero or empty list in their place, and §8.3
 requires JSON to expose the same semantic objects the text reporter consumes
-(`:2062`). Whatever form step 16 chooses carries no
+(`:2063`). Whatever form step 16 chooses carries no
 such field.
 
 *Implemented at `8d5506a`.* Measured with a binary built from `a3ef2d5`, each
@@ -331,7 +331,7 @@ here, and nothing is implemented.
 ### O7 — The domain of `owners(p)` in §4.8 — *open*
 
 §4.8 defines the owner set and completeness on it
-(`spec/depmag_spec.md:1210` and `:1212`):
+(`spec/depmag_spec.md:1211` and `:1213`):
 
 ```text
 owners(p) = { X : p ∈ R_X }
@@ -342,7 +342,7 @@ ownership_complete  ⟺  ∀ reachable external p : owners(p) ≠ ∅
 and then, at 1212–1213: "A package with no frontier-root owner is
 **ownerless**: every path to it leaves `F0` through an unresolved `local`
 module." `R_X` holds external packages only (§3.4,
-`spec/depmag_spec.md:420–421`). What the text does not say is which `p` 1207
+`spec/depmag_spec.md:421–422`). What the text does not say is which `p` 1207
 ranges over. Two readings:
 
 - **Undefined outside external packages.** `owners(p)` exists only for a
@@ -422,7 +422,7 @@ ADR-0001 states "An absolute path never appears in output, on any path,
 success or failure"
 (`docs/decisions/ADR-0001-ownership-configuration-discovery.md:215`). §9.4
 says of a `replace` target it displays without a path that "the path appears
-only in diagnostics" (`spec/depmag_spec.md:2426`). Two questions:
+only in diagnostics" (`spec/depmag_spec.md:2427`). Two questions:
 
 - **How far the rule reaches.** It sits among the configuration locators, and
   it says "on any path". Read as covering all output, it does not hold today:

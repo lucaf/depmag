@@ -305,7 +305,7 @@ func identityStatement(w io.Writer, id model.TargetIdentity) {
 // (§2.4). Surface reached by going back out through that closure is attributed
 // to the root that actually crosses the frontier there and not to X.
 //
-// It stops at `F0` and nowhere else. spec/depmag_spec.md:438-442: packages
+// It stops at `F0` and nowhere else. spec/depmag_spec.md:439-443: packages
 // outside `F0` "are expanded normally whatever their class, first-party ones
 // included; a first-party package outside `F0` is not part of the region the
 // target controls (§2.4) and stopping at it would leave genuinely attributable
