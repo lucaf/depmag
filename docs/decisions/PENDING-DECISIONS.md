@@ -1119,13 +1119,14 @@ had to choose, the choice made and labelled as this entry's.
     row" covered it while the walk stood. Not a gap then; noted because the
     script keeps both pool entries so the skip is visible. *After the sixth
     rulings:* the walk is withdrawn and the clause has no stated fate, and
-    ruling 6's substitution meets the same case; see the unruled points at
-    ruling 6 below.
+    ruling 6's substitution meets the same case; see ruling 6 below, where the
+    eighth rulings settle both: a recorded origin pool, and skip, never move.
 15. **Replacement under fill-first.** When a shape-row repository fails
     admission at collection, the next repository of that shape in hash order
-    may already sit in a domain row. Nothing says whether it moves. Raised
-    by a reviewer of the fourth rulings' entry and reported to the owner
-    then; recorded in the ledger here for the first time.
+    may already sit in a domain row. Nothing says whether it moves. Raised by
+    a reviewer of the fourth rulings' entry and reported to the owner then;
+    recorded in the ledger here for the first time. *Ruled 2026-09-26, eighth
+    rulings, at ruling 6 below: skip, never move.*
 16. **The `go.mod` exclusion is a network step.** (g) puts it at
     registration, before the list, but a candidate session cannot perform
     it. Either the owner walks the pools with the repositories to hand, or a
@@ -1262,7 +1263,73 @@ and the owner marks the findings adopted from it as the reviewer's.
    them: checked at collection, recorded with what they failed on, after
    registration. This is the one place, the owner says, where the fifth
    rulings were right that improvisation had to be prevented, because a
-   substitution happens after results exist.
+   substitution happens after results exist. *Ruled 2026-09-26, eighth
+   rulings, owner, answering the report at `480c8fd` and closing both points
+   above.* (1) **The origin pool is recorded per repository.** Every
+   registered repository records exactly one pool file as its origin, and "the
+   same pool file" means that recorded origin. For the 51 repositories in both
+   pools the owner names one origin at registration and records that the
+   repository appears in both; the choice is free, because pool membership is
+   identical either way, and it must still be recorded, because the origin
+   fixes the substitution path, and fixing it at registration, before any
+   result exists, is the point: an origin decided at substitution would be a
+   selection decision made with data on the table. The origin is bookkeeping
+   about the draw, not a property of the repository, and the record is to say
+   so, so that a landscape origin is never read as a claim about what the
+   repository is. (2) **Skip, never move.** A next candidate already
+   registered in another row is unavailable: skip it and continue. A
+   registered repository is never moved between rows, because each row was
+   fixed before results existed, moving one out of a filled row after
+   collection re-opens that row's selection with results visible and leaves it
+   short with no refill rule, while skipping disturbs nothing registered and
+   costs only a longer walk. (3) **When the origin file runs out, the ladder
+   is fixed.** The walk is a cycle over the origin file's hash order: it
+   begins at the position after the failed repository's own and ends when it
+   returns there, skipping every entry already registered and every entry
+   whose stated purpose or shape does not support the row; wrapping is
+   deliberate, since entries passed over earlier were passed over only because
+   nothing needed them. If the full cycle yields nothing, the walk continues
+   into the other pool file from the top of its hash order under the same two
+   skips; the origin file is tried first only to make "next" one determinate
+   entry, not because the row belongs to it. If both files are exhausted the
+   row cannot be filled from the pool: that is a finding about the pool, not a
+   licence to look outside it; the corpus is registered short in that row, and
+   the record states the row, the count reached and that both cycles were
+   exhausted, a reported failure to meet §14.3's composition and never a
+   silent outcome, said explicitly if the short row is one of the two
+   shape-named rows, since ruling 5's completeness check is what that quota
+   exists for. Nothing in this ladder may be entered before both cycles are
+   actually walked, so that "the pool was exhausted" cannot stand as an
+   assertion in place of a walk. (4) **The two pool counts reconciled.** The
+   owner relays a reviewer's breakdown of 3818 to 3822 and directs that it be
+   confirmed, not accepted: plus five, the `http://` links admitted by ruling
+   7's answer (5); minus one, `marketplace/actions`, in the pool at position
+   1655 under the old rule and out of scope under the reserved-path rule; net
+   plus four. *Confirmed here against the committed bytes, without re-running
+   the pools:* each of `bobg/hashsplit`, `boot-go/boot`,
+   `cloudquery/cloudquery`, `gkampitakis/go-snaps` and `rueian/rueidis` has
+   zero `https://github.com` occurrences in the two pinned files (`grep -ic`),
+   one `http://` occurrence in awesome-go's README, and one line in the
+   committed awesome-go pool, at 2289, 1535, 1989, 2480 and 2017;
+   `marketplace/actions` is absent from both committed pools; awesome-go's
+   README links to `github.com/marketplace/` three times, and one of the three
+   is a bullet's first link, the only extracted URL that normalised to it; its
+   old position is recorded in the leak list's item 8 above and follows from
+   the committed bytes alone: 1655 entries of the committed awesome-go pool
+   hash below `marketplace/actions`, `boot-go/boot`, admitted since, among
+   them, so under the old rule it stood 1655th; and 1020 plus 2853 is 3873,
+   less the 51 in both files is 3822, the committed pools' `sort -u` count, so
+   3818 plus four is 3822. That nothing else changed rests on more than the
+   count: the pinned files hold exactly five `http://github.com` occurrences,
+   all in the README and each a bullet's first link, and the only first links
+   whose first path segment is a reserved name are the `marketplace` one and
+   `trending?l=go`, which had no repository segment under either rule; and
+   `comm` between the earlier run's retained awesome-go output and the
+   committed pool shows exactly the five added and the one removed, with the
+   landscape pool byte-identical. All three parts hold. The owner withdraws an
+   earlier framing under which a shortfall would have been a script defect,
+   which supposed an `http://` link collapsing onto an existing entry; none
+   does, and no defect is reported.
 7. **The eleven leaks of the report, answered**, in the report's numbering,
    with the ledger's items in brackets. (1) [1] Curator descriptions may not
    stand in for stated purpose; the owner reads the repository. (2) [2, 3] The
@@ -1285,9 +1352,9 @@ and the owner marks the findings adopted from it as the reviewer's.
    and non-software entries sit in the pool and are never selected; no rule is
    needed once the walk is gone. (10) [13, 15] Answered by rulings 5 and 6: no
    row can be blocked by another, and replacement follows ruling 6 (this
-   entry's note: ruling 6 does not say whether a candidate already registered
-   in another row is skipped or moved, so item 15 is answered only in part;
-   see the unruled points at ruling 6). (11) [16, 17] Those network steps are
+   entry's note: ruling 6 as first issued did not say whether a candidate
+   already registered in another row is skipped or moved; the eighth rulings
+   at ruling 6 say skip, never move, and item 15 is now answered in full). (11) [16, 17] Those network steps are
    the owner's; the `PINS.txt` source SHAs stay marked relayed, and the pool
    digests this entry computes are not relayed.
 8. **Size.** Measured at 1.1M plus 412K, about 1.5 MB; the owner's earlier
@@ -1342,19 +1409,18 @@ script's comments were edited reproduced them again. The pool digests are this
 entry's measurement; the upstream commit SHAs in `PINS.txt` remain the owner's
 record, relayed.
 
-*Is the basis finished?* Nothing in the sixth or seventh rulings remains that a
-candidate must apply and cannot without the repositories. What needs the
-repositories is now the owner's by ruling 4 and answers (1), (8) and (11):
-reading each selected repository's stated purpose, class, default-branch HEAD,
-`go.mod` location and vendoring, resolving renames, and, at a substitution
-under ruling 6, reading the stated purpose and shape of each next candidate in
-hash order. Two points need no repository and are unruled, both at ruling 6
-above: which pool file "the same pool file" means for the 51 repositories in
-both, which the record of the twenty could settle by carrying the pool each was
-drawn from; and whether a next candidate already registered in another row is
-skipped or moved. Both are for the owner to rule. With those noted, the
-candidate's part of the basis, the pool and its provenance, is complete with
-this commit.
+*Is the basis finished?* Nothing in the sixth or seventh rulings remained that
+a candidate must apply and cannot without the repositories, and the two points
+that needed no repository, the origin pool for the 51 repositories in both
+files and skip-or-move at a substitution, are ruled by the eighth rulings at
+ruling 6 above, with the ladder for an exhausted origin file and the
+reconciliation of the pool counts. What needs the repositories is the owner's
+by ruling 4 and answers (1), (8) and (11): reading each selected repository's
+stated purpose, class, default-branch HEAD, `go.mod` location and vendoring,
+resolving renames, and, at a substitution under ruling 6, reading the stated
+purpose and shape of each next candidate in hash order. *Closed by the owner,
+2026-09-26:* with the eighth rulings recorded the basis is closed, the naming
+of the twenty is the owner's, and no part of it is carried further here.
 
 The gates on *collecting* the twenty, as distinct from registering them, are
 recorded in the pilot's observations under
