@@ -216,13 +216,6 @@ var registry = map[string]registration{
 	"config at the analysis root only": {tests: []string{
 		"internal/collect:TestClassificationAppliesTheDiscoveredConfiguration",
 	}},
-	"`--config` different from the single candidate": {tests: []string{
-		"internal/ownership:TestConflictTable",
-		"cmd/depmag:TestExitCodes",
-	}, reading: "subtest \"--config elsewhere: conflict\"; " + exitByClass},
-	"`--config` outside the analysis root": {tests: []string{
-		"internal/ownership:TestConflictTable",
-	}, reading: "subtest \"zero candidates plus --config: select --config\""},
 	"one configuration, a pattern matching in one target and not another": {tests: []string{
 		"internal/ownership:TestTheSameConfigurationServesEveryTarget",
 	}, reading: "two Classify calls sharing one rule slice, standing for two targets"},
@@ -272,11 +265,6 @@ var registry = map[string]registration{
 		"internal/collect:TestEmptyClassificationListsAreEmitted",
 		"internal/report:TestEveryListIsEmittedAndEveryFieldIsPresent",
 	}, reading: "in every §8.4 document, twotargets with no configuration among them, applied_rules, unmatched_rules and overlapping are present and never null (report)"},
-	"a configuration declaring nothing": {tests: []string{
-		"internal/ownership:TestDeclaredRulesEmitsAnEmptyListNotNull",
-		"internal/report:TestSurfaceDocumentCarriesTheEnvelopeAndOnePayload",
-		"internal/report:TestEveryListIsEmittedAndEveryFieldIsPresent",
-	}, reading: "the §8.4 document for twotargets with an empty configuration outside the root carries config exactly when there is one (the envelope test), with keys exactly sources, digest and declared_rules and no list null (the field test); that declared_rules is [] rather than a non-empty list is asserted on the configuration itself (ownership), which the document copies"},
 	"matched vs depended": {tests: []string{
 		"internal/collect:TestMatchedIsNotTheSameAsDepended",
 	}},
@@ -351,11 +339,14 @@ var gaps = map[string]string{
 	"config asserts a versioned module first-party":                                                "partial: as \"versioned module asserted first-party\" — the exclusion count is asserted in the JSON document, not displayed on a screen. QUESTION: duplicate of that row?",
 	"config pattern matches under both `first_party` and `external`":                               "ambiguous: the same pattern text in both classes (a discovery refusal) and one module matched by patterns of both classes (a fatal finding) are both tested. QUESTION: which is meant? The second is also \"a module matched by patterns of both classes\"",
 	"config pattern not aligned to a path boundary":                                                "partial: exa*mple.com/x and example.com/*/x are rejected, but both also break the rule that `*` is only the final element; the form that separates the path-boundary rule, a trailing partial element such as example.com/company*, is not exercised. Measured by review: a mutant accepting any trailing `*` passes every test",
-	"config in the target's owning module only":                                                    "partial: selected is asserted through Discover's options only; no fixture places a .depmag.json in a module directory distinct from the analysis root, so the collect side that builds Discover's MatchedModules for such a module is exercised by no test",
-	"config at the analysis root and in the owning module":                                         "partial: the conflict and both locators are asserted through Discover's options only; no fixture places a .depmag.json in a module directory distinct from the analysis root, so the collect side that builds Discover's MatchedModules for such a module is exercised by no test",
-	"config only in a workspace member owning no matched package":                                  "partial: not a candidate is asserted through Discover's options only, the member being a directory absent from MatchedModules; no fixture places a .depmag.json in a module directory distinct from the analysis root, so the collect side that builds Discover's MatchedModules for such a module is exercised by no test",
-	"two candidates plus a matching `--config`":                                                    "partial: the conflict is asserted through Discover's options only; no fixture places a .depmag.json in a module directory distinct from the analysis root, so the collect side that builds Discover's MatchedModules for such a module is exercised by no test",
-	"`go.work` containing `use .`, analysis root and module root one directory":                    "partial: both origins are asserted through Discover's options only; no fixture places a .depmag.json in a module directory distinct from the analysis root, so the collect side that builds Discover's MatchedModules for such a module is exercised by no test; measured by review at abb77f3, a collect.go mutant that drops the workspace origin when a module's directory is the analysis root passes every test",
+	"config in the target's owning module only":                                                    "doubt: selected is asserted through Collect only where the owning module's directory is the analysis root (matchednotreachable/dep analysed as its own root, TestTheSameConfigurationIsFoundWhenItsModuleIsMatched); no fixture places a .depmag.json in a matched module distinct from the analysis root, and a collect.go mutant blanking such a module's Dir before Discover passes every test (measured by review at 7daf105). QUESTION: does the row need the owning module distinct from the analysis root?",
+	"config at the analysis root and in the owning module":                                         "partial: the conflict and both locators are asserted through Discover's options only; no fixture places a .depmag.json in a module that owns a matched package and is distinct from the analysis root, and no workspace member carries one, so the collect side that makes such a module a candidate is exercised by no test",
+	"config only in a workspace member owning no matched package":                                  "partial: not a candidate is asserted through Discover's options for a workspace member, and through Collect only for a replaced dependency (matchednotreachable/dep), not a workspace member; no fixture places a .depmag.json in a module that owns a matched package and is distinct from the analysis root, and no workspace member carries one, so the collect side that makes such a module a candidate is exercised by no test",
+	"two candidates plus a matching `--config`":                                                    "partial: the conflict is asserted through Discover's options only; no fixture places a .depmag.json in a module that owns a matched package and is distinct from the analysis root, and no workspace member carries one, so the collect side that makes such a module a candidate is exercised by no test",
+	"`go.work` containing `use .`, analysis root and module root one directory":                    "partial: both origins are asserted through Discover's options only; no fixture's go.work contains `use .`; measured by review at abb77f3, a collect.go mutant that drops the workspace origin when a module's directory is the analysis root passes every test",
+	"a configuration declaring nothing":                                                            "partial: in the §8.4 document config's keys and non-null declared_rules are asserted, but its presence only relative to Result.Config, and declared_rules [] on Discover's own output; nothing asserts that Collect keeps an empty configuration. Measured by review at 7daf105: a collect.go mutant returning no Config when it declares nothing passes every test",
+	"`--config` different from the single candidate":                                               "partial: the conflict is asserted through Discover's options only, with the candidate placed in a module directory; no Collect or cmd test combines a discovered .depmag.json with a different --config. Measured by review at 7daf105: a collect.go mutant letting --config silently win over a discovered file passes every test",
+	"`--config` outside the analysis root":                                                         "partial: no path, no owner, kind and digest are asserted through Discover's options; through Collect, the §8.4 document checks config's shape only when Result.Config is non-nil. Measured on 7daf105: a collect.go mutant silently dropping a --config outside the analysis root passes every test",
 	"staging-module monorepo":                                                                      "none: no fixture or test",
 	"cgo / GOOS-specific dependency":                                                               "partial: cgo on/off changes the graph, but the package that changes is runtime/cgo; nothing asserts reachability following --goos. QUESTION: both arms, or either? does a standard-library package count as a dependency?",
 	"dependency carrying `.depmag.json` in the module cache":                                       "partial: \"never a candidate\" is asserted for a reachable unmatched dependency that is a local replace directory, not a module-cache module",
@@ -390,7 +381,7 @@ var gaps = map[string]string{
 // tests they lack — is the deliverable of the step after the one that
 // introduced it. The check also fails while the budget exceeds the list, so
 // a closed gap cannot leave room for a new one to arrive unnoticed.
-const gapBudget = 49
+const gapBudget = 52
 
 // A matrix header, and the separator row beneath it, as the specification
 // spells them. Any other header is a changed table and fails.
@@ -401,6 +392,11 @@ const (
 )
 
 var namedFixture = regexp.MustCompile(`^### (11\.[0-9]+) `)
+
+// sectionEleven matches a level-2 heading numbered 11 or 11.x however it is
+// spaced or punctuated. Such a heading is not the next section: ending §11
+// there would drop what follows it unread.
+var sectionEleven = regexp.MustCompile(`^##\s+11(?:[^0-9]|$)`)
 
 // testRef is "<package directory relative to the module root>:<TestName>".
 var testRef = regexp.MustCompile(`^([a-z0-9_]+(?:/[a-z0-9_]+)*):(Test[A-Za-z0-9_]*)$`)
@@ -441,7 +437,7 @@ func matrixRows(lines []string) ([]string, []string) {
 	for i := start + 1; i < len(lines); i++ {
 		// A level-2 heading numbered 11.x is not the next section: it is a
 		// misplaced named fixture, and ending §11 there would drop it unread.
-		if strings.HasPrefix(lines[i], "## ") && !strings.HasPrefix(lines[i], "## 11.") {
+		if strings.HasPrefix(lines[i], "## ") && !sectionEleven.MatchString(lines[i]) {
 			end = i
 			break
 		}
@@ -721,6 +717,8 @@ func TestMatrixRowsRefusesWhatItCannotRead(t *testing.T) {
 		{"trailing-dot named fixture", []string{matrixHeader, matrixSeparator, "| a | b | c |", "", "### 11.5. New"}, "not `### 11.N Title`"},
 		{"deeper named fixture", []string{matrixHeader, matrixSeparator, "| a | b | c |", "", "#### 11.5 New"}, "not `### 11.N Title`"},
 		{"level-2 named fixture", []string{matrixHeader, matrixSeparator, "| a | b | c |", "", "## 11.5 New"}, "not `### 11.N Title`"},
+		{"level-2, spaced", []string{matrixHeader, matrixSeparator, "| a | b | c |", "", "##  11.5 New"}, "not `### 11.N Title`"},
+		{"level-2, undotted", []string{matrixHeader, matrixSeparator, "| a | b | c |", "", "## 11 New"}, "not `### 11.N Title`"},
 		{"unnumbered heading", []string{matrixHeader, matrixSeparator, "| a | b | c |", "", "### Vendor fixture"}, "not `### 11.N Title`"},
 	} {
 		_, problems := matrixRows(append([]string{matrixHeading}, tc.body...))

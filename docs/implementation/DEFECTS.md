@@ -1840,9 +1840,13 @@ says so.
 
 **The count.** Measured with `go test -v -run TestFixtureMatrixIsRegistered
 ./internal/docs/` in the commit whose text this is, on
-`candidate/fixture-matrix-registry` based on `997293e`, after two rounds of
-review demoted registrations found wrong: 115 rows, 66 registered, 49 on the
-gap list. `gapBudget` is 49. The test
+`candidate/fixture-matrix-registry` based on `997293e`: 115 rows, 63
+registered, 52 on the gap list. `gapBudget` is 52. The first registration
+had 72; three rounds of review moved rows both ways — twelve moves to the
+gap list and three back, onto tests an earlier reading had missed; two rows
+moved more than once. The criterion those rounds settled on: a discovery row,
+whose fixture is a repository layout, needs a test through `Collect`, because
+a test of `Discover` alone does not see how `Collect` builds its inputs. The test
 fails if the list grows past it, and also if the list falls below it, so a
 closed gap cannot leave room for a new one. The budget may only be lowered.
 
@@ -1851,7 +1855,7 @@ green, and §11 (`spec/depmag_spec.md:2602`) blocks corpus measurement. This had
 never been measured before this entry. The count above is the distance
 between the project and its own precondition for measuring a corpus.
 
-**How the 49 divide.** A gap is one of four kinds:
+**How the 52 divide.** A gap is one of four kinds:
 
 - no test exercises the row;
 - some clauses are asserted and others are not;
@@ -3246,7 +3250,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:2872`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:2876`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
