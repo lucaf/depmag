@@ -98,7 +98,8 @@ func impactDocuments(t *testing.T) []impactDoc {
 // module and package, a name reading both ways with one class (versioned:
 // corp.example/auth, first-party either way), a name reading both ways with
 // two classes (mixedlocal), and a standard-library package, reachable only
-// through a test variant.
+// through a test variant, under --tests=include and --tests=only (§6.4: the
+// answer carries no test-only statement).
 func whoDocuments(t *testing.T) []whoDoc {
 	t.Helper()
 	if cachedWhoDocs != nil {
@@ -148,7 +149,9 @@ func whoDocuments(t *testing.T) []whoDoc {
 	} {
 		add(c.dir+" "+c.pattern, collectTarget(t, c.dir, []string{c.pattern}), c.subject, c.kind)
 	}
-	add("testseeds/app ./a --tests=include", collectWith(t, "testseeds/app", []string{"./a"}, buildctx.Flags{Tests: "include"}), "testing", "")
+	for _, tests := range []string{"include", "only"} {
+		add("testseeds/app ./a --tests="+tests, collectWith(t, "testseeds/app", []string{"./a"}, buildctx.Flags{Tests: tests}), "testing", "")
+	}
 	if len(out) < 40 {
 		t.Fatalf("only %d `who` documents; the properties below are being checked on almost nothing", len(out))
 	}
@@ -402,8 +405,8 @@ func TestImpactPayloadIsTheSurfaceRowWithWhatTheTableDoesNotShow(t *testing.T) {
 // Every list in either payload is emitted, `[]` when empty (§8.4), and in its
 // order: edges by tail then head, module rows by module, `owners` by root,
 // package lists in canonical order, module lists in module-path order, and
-// `shortest_path` in path order - which is checked as ending at a subject
-// package, the one order property a path has.
+// `shortest_path` non-empty; its path order is pinned by equality with the
+// result's path in TestWhoOwnersPayloadCarriesTheReportedResult.
 func TestImpactAndWhoListsAreEmittedAndOrdered(t *testing.T) {
 	lists := map[string]bool{
 		"reachable_packages": true, "lost_packages": true, "retained_by_root": true,

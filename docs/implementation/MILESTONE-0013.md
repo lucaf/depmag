@@ -50,24 +50,32 @@ part 2; the next step is the owner's to choose.
 
 Nothing else changed: not the text reporters, the analysis, the envelope or
 the `surface` payload. `SurfaceJSON`'s write moved into `writeDocument`,
-shared by the three, with no change to its bytes
-(`TestImpactAndWhoDocumentsCarryTheSurfaceEnvelopeAndOnePayload` compares
-each new document's envelope to the `surface` document's byte for byte).
+shared by the three, with no change to its bytes: measured with binaries
+built from `b34a563` and from the tip, `surface --json` is byte-identical on
+`whoincomplete/app ./cmd/app`, `partialmodule ./cmd/app`, `mixedlocal
+./cmd/app`, `testmodes --tests=only ./...`, `onlysurvive --tests=include
+./app` and `versioned ./cmd/v` (the code review measured ten targets the same
+way). `TestImpactAndWhoDocumentsCarryTheSurfaceEnvelopeAndOnePayload`
+compares each new document's envelope to the `surface` document's of the
+same collection, byte for byte.
 
 ## Which readings a `not_third_party` answer names
 
-§8.4 says "one per reading the answer names". The readings are taken from
-`reach.SubjectError` as the screen takes them (`internal/report/who.go`,
-`notThirdParty`): both, package first, when `BothReadings` is set, which
-`resolveSubject` sets only when the two readings' classes differ; otherwise
-the one kind the subject resolved to. So a name reading both ways with one
-class (`versioned`, `corp.example/auth`, first-party as a package and as a
-module) carries one reading, the module, because that is the reading
-`resolveSubject` names under O4 ("neither external, one class: resolved as
-the module"). The payload restates no reading the answer does not name. If
-the owner reads §8.4's sentence as requiring both readings whenever a name
-has two, that is a question for the owner, and the one place this step
-follows the screen rather than the specification's literal count.
+§8.4 says "one per reading the answer names", and §6.4 says which the answer
+names (`spec/depmag_spec.md:1566-1570`): when both readings match and
+neither is external, "if the two readings have one class the subject is
+answered as a module, as above, and if their classes differ the answer names
+each reading with its class". The readings are taken from `reach.SubjectError`
+as the screen takes them (`internal/report/who.go`, `notThirdParty`): both,
+package first, when `BothReadings` is set, which `resolveSubject` sets only
+when the two classes differ; otherwise the one kind the subject resolved to.
+So `versioned`'s `corp.example/auth`, first-party as a package and as a
+module, carries one reading, the module, which is §6.4's count for that
+case. The semantic review of `60b44b5` read the rule the same way and
+measured it on `versioned` and on `mixedlocal` under a configuration making
+both readings first-party; an earlier draft of this record called the case a
+place where the code follows the screen rather than the specification, which
+was wrong.
 
 ## Fixtures/tests
 
@@ -119,8 +127,8 @@ and eight test-aware collections, plus seven `not_third_party` cases
   (`docs/implementation/MILESTONE-0011.md:488-515`) give every field a
   verdict.
   Relayed claim 2 (no tags): verified as above.
-- No disagreement between §8.4 and the sweep was found. One reading question
-  is recorded above and not resolved here.
+- No disagreement between §8.4 and the sweep, or between either and the
+  code, was found.
 
 ## Verification
 
@@ -134,15 +142,33 @@ Removing the refusal block shifted `cmd/depmag/main.go` by 14 lines from
 its collection call on, and the refusal test's replacement shifted
 `cmd/depmag/main_test.go` by 10 from `TestJSONIsDeclaredOnEveryCommand` on.
 DEFECTS.md carries fifteen enforced code citations into those two files past
-the shift (D1's `main.go` citation, and fourteen `main_test.go` citations
-under D6, D15 and their later notes); each is re-pinned to the same anchor
-text at its new line, and `go test ./internal/docs` passes. No other cited
-file moved.
+the shift: D17's `main.go` citation, and fourteen `main_test.go` citations,
+four under D19 and ten under D6. Each is re-pinned to the same anchor text at
+its new line, and `go test ./internal/docs` passes. No other cited file
+moved.
+
+## Reviews
+
+A code review and a semantic review of `60b44b5`, both fresh, found nothing
+blocking. Both measured the payloads on the fixtures above with their own
+binaries; the code review ran 21 mutants of `document.go` and `main.go`
+against the tests, of which 20 were killed and one was equivalent
+(`root_owners_after` without the sorted copy, which `collect.sortedModules`
+already never leaves nil). Non-blocking findings acted on here: this
+record's DEFECTS.md section names and its byte-identity ground (above); O4's
+sentence; the `shortest_path` comment in `payloads_test.go`, which claimed a
+check the code does not make; and a `not_third_party` document under
+`--tests=only` (`testing` on `testseeds/app ./a`), which no test built. Not
+acted on: `ImpactJSON` does not run §5.2's `splitModules` balance check that
+the text screen runs, which can fail only on a duplicate module row and
+`moduleRows` emits one row per module; and README.md's "`--json` is refused
+as not implemented", which was already stale for `surface` at `b34a563`,
+is outside the two payloads and is left for the owner.
 
 ## Known follow-ups
 
-- The readings question above, for the owner.
-- PENDING-DECISIONS O4's "`--json` is refused by name in this build" was true
-  of the step-10 build; a sentence now records the chosen form. DEFECTS.md D1
-  and D6 describe the same refusal as history, at the step-10 commit, and are
-  left as written.
+- README.md still says `--json` is refused as not implemented (above).
+- PENDING-DECISIONS O4's lead paragraph describes the step-10 build; the
+  sentence appended there records the chosen form. DEFECTS.md D1 and D6
+  describe the same refusal as history, at the step-10 commit, and are left
+  as written.
