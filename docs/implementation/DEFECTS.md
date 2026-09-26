@@ -1840,11 +1840,14 @@ says so.
 
 **The count.** Measured with `go test -v -run TestFixtureMatrixIsRegistered
 ./internal/docs/` in the commit whose text this is, on
-`candidate/fixture-matrix-registry` based on `997293e`: 115 rows, 55
-registered, 60 on the gap list. `gapBudget` is 60. The first registration
-had 72; six rounds of review moved rows both ways — twenty moves to the gap
-list and three back, onto tests an earlier reading had missed; three rows
-moved more than once.
+`candidate/fixture-matrix-registry` based on `997293e`: 115 rows, 56
+registered, 59 on the gap list. `gapBudget` is 59. The test fails if the
+list grows past the budget, and also if it falls below it, so a closed gap
+cannot leave room for a new one. The budget may only be lowered.
+
+The first registration had 72; seven rounds of review moved rows both ways
+— twenty moves to the gap list and four back, onto tests an earlier reading
+had missed; four rows moved more than once.
 
 **The rule the registry applies.** Those rounds showed that asking whether a
 mutant survives has no floor: any row asserted only below `Collect` can be
@@ -1859,20 +1862,18 @@ mutant that changes `collect.go`'s line count fails the citation check for
 that reason alone, so a mutant claim is of one that preserves the line
 count or that excludes that failure.
 
-This is the stricter of two readings of "a test that exercises the row",
+This is the stricter of two readings of what it is for a test to exercise a row,
 and the owner's to change. Under the looser one, where a unit test of the
 component that decides the row suffices, the rows gapped only for resting
 on constructed input would be registered again; the gap reasons say which
-they are. The test
-fails if the list grows past it, and also if the list falls below it, so a
-closed gap cannot leave room for a new one. The budget may only be lowered.
+they are.
 
 **The consequence.** While the gap list is non-empty the matrix is not
 green, and §11 (`spec/depmag_spec.md:2602`) blocks corpus measurement. This had
 never been measured before this entry. The count above is the distance
 between the project and its own precondition for measuring a corpus.
 
-**How the 60 divide.** A gap is one of four kinds:
+**How the 59 divide.** A gap is one of four kinds:
 
 - no test exercises the row;
 - some clauses are asserted and others are not;
@@ -3267,7 +3268,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:2893`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:2894`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.

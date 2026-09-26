@@ -219,7 +219,7 @@ var registry = map[string]registration{
 	}, reading: "go list always reports absolute Dir and GOROOT paths, so every fixture is this fixture"},
 	"workspace analysed from a directory inside another module": {tests: []string{
 		"internal/collect:TestAnalysisRootIsTheWorkspaceRootNotTheEnclosingModule",
-	}, reading: "the test skips where GOMOD already names the workspace root; measured running, not skipping, in the agent sandbox"},
+	}, reading: "it runs the real toolchain's go env on the real workspace fixture and asserts analysisRoot, the function Collect takes its root from, rather than Collect itself. It skips where GOMOD already names the workspace root; measured running, not skipping, in the agent sandbox"},
 	"config at the analysis root only": {tests: []string{
 		"internal/collect:TestClassificationAppliesTheDiscoveredConfiguration",
 	}},
@@ -242,6 +242,10 @@ var registry = map[string]registration{
 		"internal/collect:TestTheSameModuleIsExternalWithoutTheAssertion",
 		"internal/report:TestEveryListIsEmittedAndEveryFieldIsPresent",
 	}, reading: "in the §8.4 document every module not decided by assertion has exactly module, class, decided_by, version and replace (report)"},
+	"an assertion on an already-first-party module": {tests: []string{
+		"internal/report:TestFirstPartyModulesAreTheModulesOwningAMatchedPackage",
+		"internal/ownership:TestAppliedRulesMayExcludeNothing",
+	}, reading: "applied, which §4.3 defines as deciding a module: versioned's target-owning example.com/vend asserted first-party runs through Collect and is decided_by assertion (report); zero packages excluded on constructed input (ownership), beside it"},
 	"an analysis with no findings and no applied rule": {tests: []string{
 		"internal/ownership:TestEmptyListsAreEmittedNotOmitted",
 		"internal/collect:TestEmptyClassificationListsAreEmitted",
@@ -333,10 +337,9 @@ var gaps = map[string]string{
 	"one configuration, a pattern matching in one target and not another":                          "partial: two Classify calls on constructed Input, sharing one rule slice, are asserted; no Collect run has a selected configuration whose rules all go unmatched. Measured by review at 4ca1b30, line count preserved: a collect.go mutant failing an analysis whose declared rules all go unmatched passes every test, and its binary exits 2 on the row's second target where the tip exits 0",
 	"a module matched by patterns of both classes":                                                 "partial: the fatal both-classes finding is asserted on constructed Classify input only; Collect's return of a Classify fatal is observed for the target-owning finding, not this one. Measured by review at 4ca1b30, line count preserved: a collect.go mutant swallowing a fatal made only of both-classes findings passes every test",
 	"a version-resolved module asserted external":                                                  "partial: class unchanged and decided_by assertion are asserted on constructed Classify input only; no test drives this case from a real repository through Collect. Measured by review at ecbc9a1, line count preserved: a collect.go mutant returning such a module to decided_by version with no rules passes every test",
-	"`applied_rules` against per-module provenance":                                                "partial: asserted on constructed Classify input only; no test drives this case from a real repository through Collect. Measured by review at ecbc9a1: a collect.go mutant dropping one module's provenance while applied_rules still lists the rule passes every test",
+	"`applied_rules` against per-module provenance":                                                "partial: asserted on constructed Classify input only; through Collect, classified's applied_rules is checked by count alone (two), never against provenance. Measured by review at ecbc9a1, and again at b43ab63: a collect.go mutant dropping one module's provenance while applied_rules still lists the rule passes every test",
 	"a module both version-resolved and locally replaced":                                          "partial: replace-local is asserted on constructed Classify input; matchednotreachable's example.com/dep (v0.0.0, replaced => ./dep) is such a module and runs through Collect, but only that some module of three graphs is decided replace-local is asserted, not that this one is",
 	"two overlapping `first_party` rules on one versioned module":                                  "partial: the per-rule and distinct counts are asserted on constructed Classify input only; no test drives this case from a real repository through Collect",
-	"an assertion on an already-first-party module":                                                "partial: applied and zero excluded are asserted on constructed Classify input only; report's assertedVend document runs such a case through Collect, but zero packages excluded is not asserted there",
 	"staging-module monorepo":                                                                      "none: no fixture or test",
 	"cgo / GOOS-specific dependency":                                                               "partial: cgo on/off changes the graph, but the package that changes is runtime/cgo; nothing asserts reachability following --goos. QUESTION: both arms, or either? does a standard-library package count as a dependency?",
 	"dependency carrying `.depmag.json` in the module cache":                                       "partial: \"never a candidate\" is asserted for a reachable unmatched dependency that is a local replace directory, not a module-cache module",
@@ -371,7 +374,7 @@ var gaps = map[string]string{
 // tests they lack — is the deliverable of the step after the one that
 // introduced it. The check also fails while the budget exceeds the list, so
 // a closed gap cannot leave room for a new one to arrive unnoticed.
-const gapBudget = 60
+const gapBudget = 59
 
 // A matrix header, and the separator row beneath it, as the specification
 // spells them. Any other header is a changed table and fails.
