@@ -788,7 +788,7 @@ func TestGraphAndIdentityAreNotProjected(t *testing.T) {
 
 // Canonical output carries no machine-local path (§9.4): not the fixture's
 // directory, GOROOT, the home directory or the working directory - checked on
-// every document, the out-of-root replacement included.
+// every document of all three commands, the out-of-root replacement included.
 func TestNoMachineLocalPathInADocument(t *testing.T) {
 	needles := []string{runtime.GOROOT(), os.Getenv("HOME")}
 	if wd, err := os.Getwd(); err == nil {
@@ -805,7 +805,29 @@ func TestNoMachineLocalPathInADocument(t *testing.T) {
 	if real, err := filepath.EvalSymlinks(configDir); err == nil {
 		needles = append(needles, real)
 	}
+	var blobs []struct {
+		name string
+		blob []byte
+	}
 	for _, d := range docs {
+		blobs = append(blobs, struct {
+			name string
+			blob []byte
+		}{d.name, d.blob})
+	}
+	for _, d := range impactDocuments(t) {
+		blobs = append(blobs, struct {
+			name string
+			blob []byte
+		}{d.name, d.blob})
+	}
+	for _, d := range whoDocuments(t) {
+		blobs = append(blobs, struct {
+			name string
+			blob []byte
+		}{d.name, d.blob})
+	}
+	for _, d := range blobs {
 		for _, n := range needles {
 			if n != "" && n != "/" && bytes.Contains(d.blob, []byte(n)) {
 				t.Errorf("%s: the document contains a machine-local path: %s", d.name, n)

@@ -281,7 +281,7 @@ func TestWhoEchoesTheCollectedTargetNotTheArgumentVector(t *testing.T) {
 	}
 
 	var out, errb bytes.Buffer
-	if got := who(&out, &errb, res, "example.com/subject", false, false, false, false); got != exitError {
+	if got := who(&out, &errb, res, "example.com/subject", false, false, false, false, false); got != exitError {
 		t.Fatalf("exit %d, want %d: workoutside reaches no external package", got, exitError)
 	}
 	for _, tgt := range res.Target {
@@ -346,32 +346,22 @@ func TestEveryDeclaredCommandDispatchesAnImplementation(t *testing.T) {
 	}
 }
 
-// §6.1 declares --json on every command, and §13.1 makes JSON output step 16.
-// `surface` answers it (json_test.go). `impact` and `who` accept it in the
-// parser and refuse it by name until their payloads exist, which is what
-// distinguishes "declared but not built" from "no such flag".
-func TestJSONIsRefusedByNameWhereNotYetBuilt(t *testing.T) {
+// §6.1 declares --json on every command, and §8.4 gives each its document.
+// json_test.go checks the documents; this pins that no command reports the
+// flag as unknown, which would make the grammar a lie.
+func TestJSONIsDeclaredOnEveryCommand(t *testing.T) {
 	t.Chdir(fixtureDir(t, "twotargets"))
 
 	for _, args := range [][]string{
+		{"surface", "--json", "./cmd/alpha"},
 		{"impact", "--json", "./cmd/alpha", "example.com/x"},
 		{"who", "--json", "./cmd/alpha", "example.com/x"},
 	} {
 		var out, errb bytes.Buffer
-		if got := run(args, &out, &errb); got != exitError {
-			t.Errorf("%v: exit %d, want %d", args, got, exitError)
-		}
+		run(args, &out, &errb)
 		if strings.Contains(errb.String(), "flag provided but not defined") {
 			t.Errorf("%v: --json is declared by §6.1 and must not be an unknown flag:\n%s",
 				args, errb.String())
-		}
-		for _, want := range []string{"--json is not available for " + args[0], "surface only"} {
-			if !strings.Contains(errb.String(), want) {
-				t.Errorf("%v: the diagnostic must contain %q:\n%s", args, want, errb.String())
-			}
-		}
-		if out.Len() != 0 {
-			t.Errorf("%v: a refused invocation must print no result:\n%s", args, out.String())
 		}
 	}
 }

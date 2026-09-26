@@ -2,6 +2,7 @@ package report
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"sort"
@@ -9,6 +10,7 @@ import (
 	"github.com/lucaf/depmag/internal/buildctx"
 	"github.com/lucaf/depmag/internal/collect"
 	"github.com/lucaf/depmag/internal/model"
+	"github.com/lucaf/depmag/internal/reach"
 )
 
 // SchemaVersion is §8.4's `schema_version`: one integer for the whole
@@ -29,7 +31,11 @@ const SchemaVersion = 1
 // types' tags omit where §8.4 says `null` (MILESTONE-0011, *`report.JSON` and a
 // Result with no payload*). The small model types whose tags are §8's own
 // names - OwnershipRule, ConfigSource, OverlappingMatch,
-// ClassificationFindings - are encoded as they are.
+// ClassificationFindings - are encoded as they are. The six result types the
+// `impact` and `who` payloads are built from - model.ImpactResult,
+// model.ModuleImpact, model.Edge, model.OwnershipResult, model.OwnerResult and
+// reach.SubjectError - carry no tags and are not encoded either: each payload
+// has its own emission type below, for the same reason.
 
 // envelope is what every result carries (§8.4), in §8.4's order.
 type envelope struct {
@@ -172,6 +178,285 @@ type surfaceDocument struct {
 	Surface surfacePayload `json:"surface"`
 }
 
+// impactPayload is the `impact` payload (§8.4): the `surface` row for the
+// named root, with what the table does not show beside it.
+//
+// The row's fields are promoted, so the payload's keys are the row's keys
+// followed by the four below. The payload carries no owner sets and does not
+// say which module a package belongs to: a consumer joins the `surface`
+// document of the same identity for both (§8.4).
+type impactPayload struct {
+	rootRow
+	// EntryEdgesRemoved is E_X (§2.6), the cut itself, at underlying path
+	// identity and by tail then head. Not projected under --tests=only: it
+	// names the cut, made in G_test, so a root can carry edges beside an empty
+	// projected `reachable_packages` (§8.4).
+	EntryEdgesRemoved []edgeDoc `json:"entry_edges_removed"`
+	// ModuleImpact is §3.5's per-module accounting, §8.1's `Modules`, under
+	// §8.4's name. It is emitted beside the row's two derived module lists on
+	// purpose (§8.4).
+	ModuleImpact []moduleImpactDoc `json:"module_impact"`
+	// RootStillReachable and RootOwnersAfter are §3.3's two facts, projected
+	// under --tests=only. RootOwnersAfter can be empty while
+	// RootStillReachable is true (model.ImpactResult).
+	RootStillReachable bool             `json:"root_still_reachable"`
+	RootOwnersAfter    []model.ModuleID `json:"root_owners_after"`
+}
+
+// edgeDoc is one entry edge: `from` is the tail, in F0, and `to` the head, the
+// external package it crosses into (model.Edge).
+type edgeDoc struct {
+	From model.PackageID `json:"from"`
+	To   model.PackageID `json:"to"`
+}
+
+// moduleImpactDoc is one module row (§3.5, §8.1). `packages_before` and
+// `packages_after` count the TARGET's reported external packages of the
+// module - its test-only ones under --tests=only - before and after the cut,
+// not the root's own reach (§8.4). All five of §8.1's fields are emitted,
+// redundancy included, because §8.1 declares them as fields.
+type moduleImpactDoc struct {
+	Module         model.ModuleID `json:"module"`
+	PackagesBefore int            `json:"packages_before"`
+	PackagesAfter  int            `json:"packages_after"`
+	PackagesLost   int            `json:"packages_lost"`
+	FullyRemoved   bool           `json:"fully_removed"`
+}
+
+type impactDocument struct {
+	envelope
+	Impact impactPayload `json:"impact"`
+}
+
+// whoOwnersPayload is the `who` payload for an external subject: §8.2's
+// result as reported, under `answer: "owners"` (§8.4).
+//
+// AllPathsRootOwned and UnownedPathBoundaries are §8.2's Complete and
+// UnresolvedBoundaries. They are about paths to THIS SUBJECT. The envelope's
+// `ownership_complete` and `unresolved_local_boundaries` are about ownerless
+// packages in the target, and the two can disagree: all_paths_root_owned can
+// be false where ownership_complete is true (testdata/whoincomplete). Neither
+// is computed from the other.
+//
+// Under --tests=only DistinctPackages and each owner's SubjectPackagesReached
+// are the projected counts collect.WhoReport carries beside the result, so an
+// owner can reach 0, and TestOnly is §10.2's statement. In every other mode
+// TestOnly is omitted, §8.4's own exception to null-not-omitted, since
+// `effective_context` determines whether it applies.
+type whoOwnersPayload struct {
+	Answer                    string            `json:"answer"`
+	SubjectKind               string            `json:"subject_kind"`
+	Subject                   string            `json:"subject"`
+	DistinctPackages          []model.PackageID `json:"distinct_packages"`
+	Owners                    []ownerDoc        `json:"owners"`
+	RequiresAllOwnershipPaths bool              `json:"requires_all_ownership_paths"`
+	AllPathsRootOwned         bool              `json:"all_paths_root_owned"`
+	UnownedPathBoundaries     []model.ModuleID  `json:"unowned_path_boundaries"`
+	TestOnly                  *bool             `json:"test_only,omitempty"`
+}
+
+// ownerDoc is one direct-root owner (§8.2). ShortestPath is in path order, at
+// underlying path identity, and is not projected (§8.4).
+type ownerDoc struct {
+	Root                   model.ModuleID    `json:"root"`
+	SubjectPackagesReached int               `json:"subject_packages_reached"`
+	ShortestPath           []model.PackageID `json:"shortest_path"`
+}
+
+// whoNotThirdPartyPayload is the `who` payload for a reachable subject that is
+// not external (§6.4), under `answer: "not_third_party"`. It carries only its
+// own fields: no owners, no package count and no removal condition, and no
+// zero or empty list in their place (§8.4).
+//
+// `answer` is the discriminator, not `subject_kind`, which this shape does not
+// carry: a name whose two readings differ in class has no single kind (§8.4).
+type whoNotThirdPartyPayload struct {
+	Answer   string       `json:"answer"`
+	Subject  string       `json:"subject"`
+	Readings []readingDoc `json:"readings"`
+}
+
+// readingDoc is one reading of a not-third-party subject (§8.4): a package
+// reading is { "kind": "package", "module": M }, M null for a standard-library
+// package, and a module reading is { "kind": "module" }, with no `module` key.
+// A reading's class is its module's `class` in `modules` and is not repeated.
+type readingDoc struct {
+	Kind   string
+	Module *model.ModuleID // package reading only; nil for the standard library
+}
+
+func (r readingDoc) MarshalJSON() ([]byte, error) {
+	if r.Kind == model.SubjectModule {
+		return json.Marshal(struct {
+			Kind string `json:"kind"`
+		}{r.Kind})
+	}
+	return json.Marshal(struct {
+		Kind   string          `json:"kind"`
+		Module *model.ModuleID `json:"module"`
+	}{r.Kind, r.Module})
+}
+
+type whoDocument struct {
+	envelope
+	Who any `json:"who"`
+}
+
+// ImpactJSON writes the `impact` document (§8.4) for one direct root. A
+// subject that is not a direct root is the error the text screen returns
+// (§6.3's redirect), so the run exits 2 and writes no document.
+//
+// Built and encoded in full before anything is written, as SurfaceJSON is.
+func ImpactJSON(w io.Writer, r *collect.Result, subject string) error {
+	rep := r.Reported()
+	var im *model.ImpactResult
+	for i := range rep.Impact {
+		if string(rep.Impact[i].Root) == subject {
+			im = &rep.Impact[i]
+			break
+		}
+	}
+	if im == nil {
+		return notADirectRoot(r, subject)
+	}
+	env, err := newEnvelope(r)
+	if err != nil {
+		return err
+	}
+	doc := impactDocument{envelope: env, Impact: newImpactPayload(*im)}
+	return writeDocument(w, doc)
+}
+
+// newImpactPayload is one reported impact result as the `impact` payload:
+// newRootRow's row, then the edges, the module rows and §3.3's two facts.
+// Every list is copied and sorted, never aliased (§8.3).
+func newImpactPayload(im model.ImpactResult) impactPayload {
+	edges := make([]edgeDoc, 0, len(im.EntryEdgesRemoved))
+	for _, e := range im.EntryEdgesRemoved {
+		edges = append(edges, edgeDoc{From: e.From, To: e.To})
+	}
+	sort.Slice(edges, func(i, j int) bool {
+		if edges[i].From != edges[j].From {
+			return edges[i].From < edges[j].From
+		}
+		return edges[i].To < edges[j].To
+	})
+	rows := make([]moduleImpactDoc, 0, len(im.Modules))
+	for _, m := range im.Modules {
+		rows = append(rows, moduleImpactDoc{
+			Module: m.Module, PackagesBefore: m.PackagesBefore, PackagesAfter: m.PackagesAfter,
+			PackagesLost: m.PackagesLost, FullyRemoved: m.FullyRemoved,
+		})
+	}
+	sort.Slice(rows, func(i, j int) bool { return rows[i].Module < rows[j].Module })
+	return impactPayload{
+		rootRow:            newRootRow(im),
+		EntryEdgesRemoved:  edges,
+		ModuleImpact:       rows,
+		RootStillReachable: im.RootStillReachable,
+		RootOwnersAfter:    sortedCopy(im.RootOwnersAfter),
+	}
+}
+
+// WhoJSON writes the `who` document (§8.4) for one subject: the owners shape
+// for an external subject, the not_third_party shape for a reachable subject
+// that is not external. A subject `who` cannot answer for - ambiguous, or not
+// found - is the error the text screen returns, so the run exits 2 and writes
+// no document.
+func WhoJSON(w io.Writer, r *collect.Result, subject, kind string) error {
+	rep, err := r.WhoReport(subject, kind)
+	var payload any
+	if err != nil {
+		var se *reach.SubjectError
+		switch {
+		case errors.As(err, &se) && se.Reason == reach.SubjectNotExternal:
+			payload = newNotThirdPartyPayload(r, se)
+		case errors.As(err, &se):
+			return whoSubjectError(r, se)
+		default:
+			return err
+		}
+	} else {
+		payload = newOwnersPayload(rep)
+	}
+	env, err := newEnvelope(r)
+	if err != nil {
+		return err
+	}
+	return writeDocument(w, whoDocument{envelope: env, Who: payload})
+}
+
+// newOwnersPayload is a reported `who` result as the owners shape. The two
+// package counts are the reported ones, WhoReport.Packages and
+// WhoReport.Reached, which are the result's own outside --tests=only and the
+// projected counts under it (collect.WhoReport).
+func newOwnersPayload(rep collect.WhoReport) whoOwnersPayload {
+	o := rep.OwnershipResult
+	owners := make([]ownerDoc, 0, len(o.Owners))
+	for _, ow := range o.Owners {
+		owners = append(owners, ownerDoc{
+			Root:                   ow.Root,
+			SubjectPackagesReached: rep.Reached[ow.Root],
+			ShortestPath:           list(append([]model.PackageID{}, ow.ShortestPath...)),
+		})
+	}
+	sort.Slice(owners, func(i, j int) bool { return owners[i].Root < owners[j].Root })
+	p := whoOwnersPayload{
+		Answer:                    "owners",
+		SubjectKind:               o.SubjectKind,
+		Subject:                   o.Subject,
+		DistinctPackages:          sortedCopy(rep.Packages),
+		Owners:                    owners,
+		RequiresAllOwnershipPaths: o.RequiresAllOwnershipPaths,
+		AllPathsRootOwned:         o.Complete,
+		UnownedPathBoundaries:     sortedCopy(o.UnresolvedBoundaries),
+	}
+	if rep.Projected {
+		testOnly := rep.TestOnly
+		p.TestOnly = &testOnly
+	}
+	return p
+}
+
+// newNotThirdPartyPayload is the not_third_party shape for the readings the
+// answer names (§6.4, §8.4): both readings, package first, when the name reads
+// both ways with two classes, and otherwise the one reading the subject
+// resolved to - the module, when a name reads both ways with one class, since
+// that is the reading §6.4's answer names (internal/reach.resolveSubject).
+//
+// A package reading's module is read off the reported view by path, and is
+// null for a standard-library package, which belongs to no module.
+func newNotThirdPartyPayload(r *collect.Result, e *reach.SubjectError) whoNotThirdPartyPayload {
+	packageReading := func() readingDoc {
+		d := readingDoc{Kind: model.SubjectPackage}
+		if m := r.Reported().ModuleOf[model.PackageID(e.Subject)]; m != "" {
+			d.Module = &m
+		}
+		return d
+	}
+	var readings []readingDoc
+	switch {
+	case e.BothReadings:
+		readings = []readingDoc{packageReading(), {Kind: model.SubjectModule}}
+	case e.Kind == model.SubjectPackage:
+		readings = []readingDoc{packageReading()}
+	default:
+		readings = []readingDoc{{Kind: model.SubjectModule}}
+	}
+	return whoNotThirdPartyPayload{Answer: "not_third_party", Subject: e.Subject, Readings: readings}
+}
+
+// writeDocument encodes a document in full and writes it, so an encoding error
+// writes nothing and no document holds a partial result (§8.4).
+func writeDocument(w io.Writer, doc any) error {
+	blob, err := json.MarshalIndent(doc, "", "  ")
+	if err != nil {
+		return err
+	}
+	_, err = w.Write(append(blob, '\n'))
+	return err
+}
+
 // SurfaceJSON writes the `surface` document (§8.4): the envelope and the
 // `surface` payload.
 //
@@ -182,13 +467,7 @@ func SurfaceJSON(w io.Writer, r *collect.Result) error {
 	if err != nil {
 		return err
 	}
-	doc := surfaceDocument{envelope: env, Surface: newSurfacePayload(r)}
-	blob, err := json.MarshalIndent(doc, "", "  ")
-	if err != nil {
-		return err
-	}
-	_, err = w.Write(append(blob, '\n'))
-	return err
+	return writeDocument(w, surfaceDocument{envelope: env, Surface: newSurfacePayload(r)})
 }
 
 func newEnvelope(r *collect.Result) (envelope, error) {

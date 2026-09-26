@@ -5,7 +5,7 @@
 // The grammar is §6.1's, subcommands only: "Positional-only forms are not
 // mixed with subcommand forms". The bare `depmag TARGET...` form earlier
 // builds accepted is gone with this one, and so is the `--json` collection
-// dump it printed. Machine-readable output is §8.4's documents, `surface` only.
+// dump it printed. Machine-readable output is §8.4's documents.
 //
 // See spec/depmag_spec.md.
 package main
@@ -95,7 +95,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	fs.StringVar(&f.CGO, "cgo", "", "CGO_ENABLED (0 or 1)")
 	fs.StringVar(&f.Tests, "tests", "", "exclude | include | only")
 	fs.StringVar(&configPath, "config", "", "ownership configuration file")
-	fs.BoolVar(&asJSON, "json", false, "machine-readable output (surface only in this build)")
+	fs.BoolVar(&asJSON, "json", false, "machine-readable output: one document, on exit 0 only")
 	fs.BoolVar(&allowDownload, "allow-download", false,
 		"permit module and toolchain downloads; the default path performs no network access")
 	if name == "who" {
@@ -129,20 +129,6 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return exitError
 	}
 
-	// §6.1 declares --json on every command, so it is accepted by the parser.
-	// `surface` answers it (§8.4). `impact` and `who` refuse it by name until
-	// their payloads exist, the rest of §13.1 step 16. Reporting it as an
-	// unknown flag would make the grammar a lie, and writing a document
-	// without the command's payload would break §8.4's "exactly one payload".
-	// Refused before collection, so a refusal runs no `go list`.
-	if asJSON && name != "surface" {
-		fmt.Fprintf(stderr, "depmag: --json is not available for %s in this build.\n", name)
-		fmt.Fprintln(stderr, "\nMachine-readable output is implemented for surface only; the flag is part")
-		fmt.Fprintln(stderr, "of the command grammar, which is why it is refused by name here rather than")
-		fmt.Fprintf(stderr, "reported as unknown. Re-run without --json, or use `depmag surface --json TARGET`.\n")
-		return exitError
-	}
-
 	dir, err := os.Getwd()
 	if err != nil {
 		fmt.Fprintln(stderr, "depmag:", err)
@@ -173,13 +159,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 		return exitOK
 	case "impact":
-		if err := report.Impact(stdout, res, fs.Arg(1)); err != nil {
+		if err := impact(stdout, res, fs.Arg(1), asJSON); err != nil {
 			fmt.Fprintln(stderr, "depmag:", err)
 			return exitError
 		}
 		return exitOK
 	case "who":
-		return who(stdout, stderr, res, fs.Arg(1), asModule, asPackage, perPackage, allPaths)
+		return who(stdout, stderr, res, fs.Arg(1), asJSON, asModule, asPackage, perPackage, allPaths)
 	default:
 		// Unreachable while `commands` and this switch agree, and that is the
 		// point of writing it out: `who` used to be answered from the default
@@ -191,13 +177,15 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 }
 
-// who answers §6.4 for one subject, through report.Who.
+// who answers §6.4 for one subject, through report.Who, or with --json §8.4's
+// `who` document.
 //
-// --packages and --all-paths are §6.1's and are refused by name, as --json is:
-// per-package detail and exhaustive path enumeration are not built, and a
-// result that silently ignored either flag would answer a different question
-// from the one asked. They are checked here, after collection, rather than
-// beside --json above, so that the dispatcher keeps one line per command.
+// --packages and --all-paths are §6.1's and are refused by name: per-package
+// detail and exhaustive path enumeration are not built, and a result that
+// silently ignored either flag would answer a different question from the one
+// asked. Reporting either as an unknown flag would make the grammar a lie.
+// They are checked here, after collection, so that the dispatcher keeps one
+// line per command.
 //
 // --module and --package together name no kind at all, and are refused.
 //
@@ -206,7 +194,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 // analysis root (D1). A printed command renders the typed argument against the working
 // directory (Result.CommandTarget, D30); nothing else on this screen reads it.
 func who(stdout, stderr io.Writer, r *collect.Result, subject string,
-	asModule, asPackage, perPackage, allPaths bool) int {
+	asJSON, asModule, asPackage, perPackage, allPaths bool) int {
 	for _, f := range []struct {
 		set  bool
 		name string
@@ -231,7 +219,11 @@ func who(stdout, stderr io.Writer, r *collect.Result, subject string,
 	case asPackage:
 		kind = model.SubjectPackage
 	}
-	if err := report.Who(stdout, r, subject, kind); err != nil {
+	render := report.Who
+	if asJSON {
+		render = report.WhoJSON
+	}
+	if err := render(stdout, r, subject, kind); err != nil {
 		fmt.Fprintln(stderr, "depmag:", err)
 		return exitError
 	}
@@ -244,4 +236,14 @@ func surface(w io.Writer, r *collect.Result, asJSON bool) error {
 		return report.SurfaceJSON(w, r)
 	}
 	return report.Surface(w, r)
+}
+
+// impact writes §6.3's screen, or with --json §8.4's `impact` document. Either
+// way a subject that is not a direct root is an error, exit 2, and with --json
+// no document (§8.4).
+func impact(w io.Writer, r *collect.Result, subject string, asJSON bool) error {
+	if asJSON {
+		return report.ImpactJSON(w, r, subject)
+	}
+	return report.Impact(w, r, subject)
 }

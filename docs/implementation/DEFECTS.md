@@ -1126,7 +1126,7 @@ slice, and tests pass `./...` with `../sib/...`:
 (`internal/collect/firstparty_test.go:432–434`) and
 `TestExplicitMemberPatternsExcludeTheOutsideMember`
 (`workoutside_test.go:27–29`). Only the CLI refuses. The comment at
-`main.go:152–154` (`One TARGET pattern, not one package`) reads §6.1's grammar,
+`main.go:138–140` (`One TARGET pattern, not one package`) reads §6.1's grammar,
 `depmag surface TARGET`, as a single pattern. That reading is what this entry
 disputes, and the fix has to settle it.
 
@@ -1338,15 +1338,15 @@ separately, and this candidate added the heading's pins:
 
 - The **sentence** (`This subject is not third-party code`,
   `internal/report/who.go:262–263`) is asserted at four sites —
-  `This subject is not third-party code` (`cmd/depmag/main_test.go:577` and
-  `:647`, `cmd/depmag/printed_test.go:418` and
+  `This subject is not third-party code` (`cmd/depmag/main_test.go:567` and
+  `:637`, `cmd/depmag/printed_test.go:418` and
   `internal/report/who_test.go:163`) —
   and rewording it fails five test functions, since the last site is in the
   shared helper `checkNotThirdParty`, which two functions call.
 - The **heading** (`Reachable, and not third-party code`,
   `internal/report/who.go:255`) is asserted at two sites, the
   heading-membership lists added at `32ccf8e`:
-  `Reachable, and not third-party code` (`cmd/depmag/main_test.go:761–762` and
+  `Reachable, and not third-party code` (`cmd/depmag/main_test.go:751–752` and
   `internal/report/who_test.go:198–199`). Rewording it fails three test
   functions, all of them already in the five. `git grep "Reachable, and not
   third-party code" b997118 -- '*_test.go'` has no matches, so before this
@@ -1359,7 +1359,7 @@ separately, and this candidate added the heading's pins:
 - The repair is not string-for-string either: `checkNotThirdParty` asserts the
   same sentence for `local`, first-party and standard-library subjects (`This
   subject is not third-party code`, `internal/report/who_test.go:160–166`), as
-  does the table at `cmd/depmag/main_test.go:574–578` (`This subject is not
+  does the table at `cmd/depmag/main_test.go:564–568` (`This subject is not
   third-party code`), so a repair that says something different for a `local`
   subject needs a per-subject expected string and a helper-signature change.
 
@@ -3049,8 +3049,8 @@ instead of being reported as ambiguous, seven test functions fail:
 whose comment at 163–165 names the row), `TestWhoResolvesByMembershipNotByShape`
 (`internal/reach/who_test.go:131`), `TestWhoAnswersThroughRun`
 (`cmd/depmag/main_test.go:191`, its "ambiguous subject" case),
-`TestSubcommandsRenderThroughRun` (`:456`), `TestImpactHintRunsAsPrinted`
-(`:802`, its `edgeremoval` and `reentry` subtests),
+`TestSubcommandsRenderThroughRun` (`:446`), `TestImpactHintRunsAsPrinted`
+(`:792`, its `edgeremoval` and `reentry` subtests),
 `TestImpactRedirectsAReachableNonRoot` (`internal/report/commands_test.go:185`)
 and `TestImpactNotARootSentenceIsAboutF0` (`:214`). The last four hold it
 indirectly: `impact`'s redirect adds `--module` exactly when `who` reports the
@@ -3301,7 +3301,7 @@ taken at.
 `localdownstream`, `corp.example/x` imports the `local` module
 `example.com/ld/tools`, so a root's path passes through the subject and no
 `R_X` can contain it. `TestWhoAnswersANonExternalSubjectARootPathReaches`
-(`cmd/depmag/main_test.go:605–689`) reads that path off `who corp.example/e`
+(`cmd/depmag/main_test.go:595–679`) reads that path off `who corp.example/e`
 as a precondition, then checks each answer: that it says the subject is
 reachable from the target, names the class as "classified `local`", names its
 own kind and not the other's, and that it carries none of the shapes E6
@@ -3482,7 +3482,7 @@ these blocks D6's closure, O4's, or §13.1 steps 15–17.
   are duplicated instead, and a reworded removal condition would silently stop
   being checked there. Listed, with the reason. The five-heading set added at
   `32ccf8e` is duplicated the same way — `Reachable, and not third-party code`
-  (`cmd/depmag/main_test.go:761–762` and `internal/report/who_test.go:198–199`)
+  (`cmd/depmag/main_test.go:751–752` and `internal/report/who_test.go:198–199`)
   — but fails loudly rather than
   silently: a renamed heading fails both copies at once, which is how D19's
   heading half was measured.
@@ -3535,31 +3535,31 @@ these blocks D6's closure, O4's, or §13.1 steps 15–17.
   786 at `32ccf8e`, to 787 until `8e90175` and to 789 since:
   1. stderr is asserted empty after a `who` answer in four places only:
      `cmd/depmag/main_test.go:206–208` (`errb.Len() != 0`, the external
-     `corp.example/y` on `sharedmodule`, default context), `:569–571`
+     `corp.example/y` on `sharedmodule`, default context), `:559–561`
      (`errb.Len() != 0`, non-external subjects, in the default context and, for
-     `testing` on `dupimport`, under `--tests=include`) and `:632–634`
+     `testing` on `dupimport`, under `--tests=include`) and `:622–624`
      (`errb.Len() != 0`, `example.com/ld/tools`, default context), and in
      `cmd/depmag/printed_test.go:328–330` (`errb.Len() != 0`), after the command
      `mixedexternal`'s answer prints. Elsewhere `errb` is read only to print it
      on failure: `TestWhoAnswersANonExternalSubjectUnderTestsOnlyAndAssertions`
-     (`main_test.go:695–734`), under `--tests=only` and with a configuration,
+     (`main_test.go:685–724`), under `--tests=only` and with a configuration,
      and `printed_test.go:364–387` (`mixedlocal`) and `:404–434` (`versioned`,
      `localboundary`), both in the default context. So stderr is unchecked for
      those names in the default context too, and for every subject under
      `--tests=only` or with a configuration. Broken by writing "depmag: 0
      owners" to stderr whenever `--tests=only` or a configuration is in effect,
      for every subject.
-  2. the check looks for digits only (`strings.ContainsAny`, `main_test.go:789`
+  2. the check looks for digits only (`strings.ContainsAny`, `main_test.go:779`
      and `internal/report/who_test.go:226`), so a number in words passes. Broken
      by appending "It has zero owners." to the answer. Since `6e4dcf1` the
      item-7 test catches that particular string, through the shapes E6 forbids;
      the digit check itself is unchanged.
-  3. the check starts at `"\nSubject\n"` (`main_test.go:779` and
+  3. the check starts at `"\nSubject\n"` (`main_test.go:769` and
      `who_test.go:216`), so the title and the lines above it are unchecked.
      Broken by printing "(0 owners)" in the title, which the item-7 test now
      catches and the other answers' tests still do not.
   4. any line whose first field is `digest:` is skipped whole (`f[0] ==
-     "digest:"`, `main_test.go:786` and `who_test.go:223`). Broken by appending
+     "digest:"`, `main_test.go:776` and `who_test.go:223`). Broken by appending
      "(0 owners)" to the digest line.
 - *Stale comments.* `internal/report/who.go:22–23` ("the removal condition, on
   EVERY result"); `internal/report/who_test.go:26–28` ("on every `who` screen",

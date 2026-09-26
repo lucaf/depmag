@@ -196,7 +196,9 @@ with the form: E6 says the answer reports no owners, no package count and no
 removal condition, and no zero or empty list in their place, and §8.3
 requires JSON to expose the same semantic objects the text reporter consumes
 (`:2063`). Whatever form step 16 chooses carries no
-such field.
+such field. Step 16 chose §8.4's `not_third_party` shape, implemented in
+MILESTONE-0013: `answer`, `subject` and `readings`, a reading naming its kind
+and, for a package, its module; the payload carries no class and no kind field.
 
 *Implemented at `8d5506a`.* Measured with a binary built from `a3ef2d5`, each
 exiting 0 with its answer on stdout:
