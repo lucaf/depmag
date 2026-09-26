@@ -8,10 +8,10 @@ resolved and written into the spec.
 specification text — E6–E10 with the three §11 rows — is applied. Five items
 remain open: O2, corpus repository selection, now
 **partially resolved** — the five pilot repositories are pre-registered and,
-by a reversal of 2026-09-25, excluded from the confirmatory corpus; the ranking
-basis was found not re-derivable on 2026-09-26, a two-file basis with a hash
-draw order is ruled in its place, and the twenty are not derived, the walk
-needing repository access — and four product questions,
+by a reversal of 2026-09-25, excluded from the confirmatory corpus; on
+2026-09-26 the owner withdrew the mechanical walk and kept two pinned files as
+the admissible pool, committed with their derived pool lists, and the twenty
+are the owner's to select from that pool — and four product questions,
 O5, reverse imports within first-party code, O6, graph-format output, O7,
 the domain of `owners(p)`, and O8, the reach of ADR-0001's absolute-path rule
 against §9.4's diagnostics clause.
@@ -296,23 +296,24 @@ pointer to this reversal beside it: the registration, at
 "Development-set carry-over (registration)"
 (`docs/implementation/PILOT-OBSERVATIONS.md:674`).
 
-*Decided by the owner 2026-09-25 — the selection basis, and how the twenty
-are derived from it.* §14.3 says "Repositories are not selected for producing
-dramatic output" (`spec/depmag_spec.md:2985`), so the basis must be
-independent of anything DepMag would report. The owner's recall is not; a
-ranking anyone can re-derive is. The basis is therefore **a named external
-ranking, applied in list order** (superseded for the ranking only on
-2026-09-26, when the owner's verification found no such ranking
-re-derivable; the fifth rulings below replace it with two pinned files and a
-hash draw order, and the four things below survive, item 1 now reading, on
-this entry's reading, as the two sources at their pinned commit SHAs), and
-it fixes four things before the first
-name is written, so that none becomes a judgement call at repository twelve
-(the second rulings, below, split the basis into a ranking for order and a
-rule for classification, and move the completeness exclusion to after
-registration; where the resolution exclusion is checked is this entry's
-reading there, adopted by the owner in the third rulings and kept labelled
-as the entry's):
+*Decided by the owner 2026-09-25 — the selection basis, and how the twenty are
+derived from it.* §14.3 says "Repositories are not selected for producing
+dramatic output" (`spec/depmag_spec.md:2985`), so the basis must be independent
+of anything DepMag would report. The owner's recall is not; a ranking anyone
+can re-derive is. The basis is therefore **a named external ranking, applied in
+list order** (superseded for the ranking only on 2026-09-26, when the owner's
+verification found no such ranking re-derivable; the fifth rulings below
+replace it with two pinned files and a hash draw order, and the sixth withdraw
+that order as a selection order and the next-down walk, keeping the pool; of
+the four things below, item 1 now reads, on this entry's reading, as the two
+sources at their pinned commit SHAs, item 3 survives only as ruling 6's
+substitution tie-break, and items 2 and 4 as the sixth rulings restate them),
+and it fixes four things before the first name is written, so that none becomes
+a judgement call at repository twelve (the second rulings, below, split the
+basis into a ranking for order and a rule for classification, and move the
+completeness exclusion to after registration; where the resolution exclusion is
+checked is this entry's reading there, adopted by the owner in the third
+rulings and kept labelled as the entry's):
 
 1. **the ranking and its snapshot date.** Rankings move. The source and the
    date the list was taken are named, so the derivation is reproducible;
@@ -327,8 +328,10 @@ as the entry's):
    quota, the next repository down the list is taken until it does. A
    substitute chosen from memory is not auditable, and is the failure this
    basis exists to prevent. *Read with the fourth rulings below:* the two
-   shape-named rows fill first, in ranking order, and the fill order is
-   part of the basis;
+   shape-named rows fill first, in ranking order, and the fill order is part
+   of the basis. *Read with the sixth rulings below:* the fill order is a
+   completeness check on the finished twenty, not an ordering, and next-down
+   survives only as the substitution tie-break;
 4. **the rejections are recorded, not only the survivors,** each with what it
    failed on. A repository excluded for not reaching `ownership_complete` is
    itself a finding about how common unresolved local boundaries are in the
@@ -336,21 +339,23 @@ as the entry's):
    second rulings below:* the exclusion falls on a target, not a repository,
    and the record is made after registration.
 
-*The division of work, and why it is not a formality.* The owner states the
-basis. A candidate applies it and reports the twenty, each with its §14.3
-class (A–D), its target under that class's rule, its selection evidence, and
-whether it vendors. The owner approves, and any adjustment the owner makes is
-recorded with its reason, so a later reader can judge whether a swap was
-outcome-driven. Had the owner picked the names from memory, the
-pre-registration would be the owner's recall, at the one point where the
-specification names the failure, selection "for producing dramatic output"
-(`spec/depmag_spec.md:2985`).
+*The division of work, and why it is not a formality.* *Overtaken 2026-09-26 by
+the sixth rulings' ruling 4, below: selection is the owner's, from the
+committed pool, on the pilot's model.* The owner states the basis. A candidate
+applies it and reports the twenty, each with its §14.3 class (A–D), its target
+under that class's rule, its selection evidence, and whether it vendors. The
+owner approves, and any adjustment the owner makes is recorded with its reason,
+so a later reader can judge whether a swap was outcome-driven. Had the owner
+picked the names from memory, the pre-registration would be the owner's recall,
+at the one point where the specification names the failure, selection "for
+producing dramatic output" (`spec/depmag_spec.md:2985`).
 
-*One commit.* The basis and the list derived from it land in one commit,
-before any measurement exists — the owner's words, kept as given. A list
-derived from a stated basis is auditable; a list committed after data exists
-cannot be distinguished from one chosen to fit it, whatever the commit message
-says.
+*One commit.* *Read with the sixth rulings below: the rule attaches to the
+twenty and their evidence, not to the commit of the pool.* The basis and the
+list derived from it land in one commit, before any measurement exists — the
+owner's words, kept as given. A list derived from a stated basis is auditable;
+a list committed after data exists cannot be distinguished from one chosen to
+fit it, whatever the commit message says.
 
 *Offline is settled and needs no new decision.* The default path stays under
 §9.2's contract, and a repository that does not vendor has its module cache
@@ -464,6 +469,7 @@ reading*, and the open points are gathered again at the end.
   not going unfilled while the shape is present, because filling those rows
   first guarantees it without draining multi-target repositories out of the
   domain rows. The fill order is recorded with the basis, since it is now
+  (the sixth rulings make it a completeness check, not an ordering)
   load-bearing. The owner records this as an exception to the hold below:
   issued after "no further rulings on selection until the ranking source is
   verified", it corrects a consequence of a ruling already in the record
@@ -833,7 +839,32 @@ ranking of Go repositories is re-derivable.** This is the verification the
 first and third rulings called for. The hold on selection rulings is lifted
 by this section, the source having been checked and found wanting.
 
-*Ruled 2026-09-26, fifth rulings: the replacement basis.*
+*Ruled 2026-09-26, fifth rulings: the replacement basis.* *Withdrawn in part
+the same day by the sixth rulings, below, on this entry's report of the
+derivation, for this reason, the owner's sentence quoted and the cost as ruling
+2 states it: "The machinery was bought to stop the owner selecting from memory,
+and it costs more than the bias it prevents", the cost being a pool of 3818
+repositories neither all Go nor all software and a clone per candidate to walk
+it.* Withdrawn: the walk, which is (d)'s order used as a selection order, (e)'s
+binding of rows to a source file and its "next down the list" substitution, and
+(g)'s application of the exclusions in hash order along that walk. Surviving:
+(a) and (b), the pinned files as the pool; (c) as amended by ruling 7's answers
+(3)–(7) below, since read as written it keeps `https` only and gives a pool of
+3818 rather than the committed 3822; (d) as the definition of the committed
+order and, by ruling 6, the substitution tie-break; (f), twenty; (h), the files
+committed. Of (g)'s three exclusions: the pilot-five exclusion stands by ruling
+4; the `go.mod` check is the owner's at selection by ruling 4 and answer (11),
+with its content fixed by answer (2), and the revision is a value the owner
+records, not an exclusion; that the `go.mod` check and the revision are no
+longer applied as exclusions in hash order is this entry's reading of rulings 2
+and 4 together. The third, "already taken for another row", has no fate in the
+sixth rulings, and ruling 6's substitution, itself a walk in hash order, meets
+it again: whether a candidate already registered in another row is skipped or
+moved is not stated, and is recorded as unruled at ruling 6 below. (g)'s
+closing sentence, that resolution, buildability and `ownership_complete` are
+checked at collection, stands and is restated by ruling 6; (h)'s "the single
+commit" now means the pool commit of ruling 3, which is not the commit the
+one-commit rule governs. Kept here as ruled, marked, not deleted.
 
 - **(a) Order no longer comes from a ranking.** Two files, pinned at commit
   SHAs, supply the candidate pool; a content hash supplies the order.
@@ -863,16 +894,17 @@ by this section, the source having been checked and found wanting.
   fixed draw order, chosen over the files' own order because both files are
   alphabetical within their sections, which would select a corpus by first
   letter.
-- **(e) Which file feeds which composition row.** §14.3's rows are
-  "3–4 services / APIs", "3–4 CLI tools", "3–4 controller / operator
-  projects", "2   observability projects", "2   cloud / infrastructure
-  agents", "2   libraries" and "2   multi-binary or monorepo projects"
-  (`spec/depmag_spec.md:2976–2982`). Neither file can fill all seven.
+- **(e) Which file feeds which composition row.** §14.3's rows are "3–4
+  services / APIs", "3–4 CLI tools", "3–4 controller / operator projects", "2
+  observability projects", "2   cloud / infrastructure agents", "2
+  libraries" and "2   multi-binary or monorepo projects"
+  (`spec/depmag_spec.md:2976–2982`). Neither file can fill all seven (the
+  owner's claim, unmeasured, inside a clause the sixth rulings withdrew).
   Bound, so that no row's source becomes a judgement call at repository
-  twelve: from `cncf/landscape`, controller / operator, observability,
-  cloud / infrastructure agents, and multi-binary or monorepo; from
-  `avelino/awesome-go`, services / APIs, CLI tools, and libraries. "Next
-  down the list" means next down that row's bound source, in hash order.
+  twelve: from `cncf/landscape`, controller / operator, observability, cloud /
+  infrastructure agents, and multi-binary or monorepo; from
+  `avelino/awesome-go`, services / APIs, CLI tools, and libraries. "Next down
+  the list" means next down that row's bound source, in hash order.
 - **(f) Corpus size.** The composition's ranges sum to seventeen at the low
   end and twenty at the high end, and O2 has said twenty throughout. Fixed
   at twenty, which takes every 3–4 row to four. The owner records this as a
@@ -904,21 +936,24 @@ by this section, the source having been checked and found wanting.
   derivation proceeds from those alone; a disagreeing digest stops the work.
   Do not fetch.
 
-*What stands unchanged, 2026-09-26.* The second rulings' classification
-stands in full: a row is assigned by the repository's own stated purpose,
-quoted verbatim from its description or its README's first line, never the
-deriver's judgement unquoted, with the alternative recorded where two rows
+*What stands unchanged, 2026-09-26, as the fifth rulings stated it.* *Read with
+the sixth rulings below, which withdrew the source binding and the walk and
+made fill-first a completeness check; the one-commit rule attaches to the
+twenty and their evidence, not to the pool commit.* The second rulings'
+classification stands in full: a row is assigned by the repository's own stated
+purpose, quoted verbatim from its description or its README's first line, never
+the deriver's judgement unquoted, with the alternative recorded where two rows
 could fit; the source binding in (e) decides which pool a row draws from and
-does not classify; the class table A–D still decides which target is
-analysed. The fourth rulings' fill order stands: the two shape-named rows
-fill first, in order, now meaning hash order within each bound source, and
-after that a repository of any class takes its domain row by stated purpose.
-The first rulings' rejection record stands, and so does the one-commit rule:
-basis and derived list land together, before any measurement exists.
-Superseded, for the ranking only, and marked so above rather than deleted:
-the first rulings' "a named external ranking, applied in list order" and the
-third rulings' archived-snapshot test. Everything else in the first and third
-rulings survives.
+does not classify; the class table A–D still decides which target is analysed.
+The fourth rulings' fill order stands: the two shape-named rows fill first, in
+order, now meaning hash order within each bound source, and after that a
+repository of any class takes its domain row by stated purpose. The first
+rulings' rejection record stands, and so does the one-commit rule: basis and
+derived list land together, before any measurement exists. Superseded, for the
+ranking only, and marked so above rather than deleted: the first rulings' "a
+named external ranking, applied in list order" and the third rulings'
+archived-snapshot test. Everything else in the first and third rulings
+survives.
 
 *The derivation, 2026-09-26: what was done from the files alone, and where
 it stops.* Both pinned files are present as the owner placed them, and their
@@ -936,8 +971,9 @@ avelino/awesome-go  README.md
 
 Both match. The upstream commit SHAs are the owner's record in `PINS.txt`
 and cannot be checked without network; the digests are checked here. Rules
-(c) and (d) are written as `scripts/derive-corpus.sh`, which carries the two
-digests and refuses to run on a file that does not match, and it was run
+(c) and (d) are written as `scripts/derive-corpus.sh`, which as it then stood
+carried the two digests (the committed script reads them from `PINS.txt`)
+and refuses to run on a file that does not match, and it was run
 against the pinned files. Measured, from its output:
 
 ```text
@@ -968,17 +1004,18 @@ landscape 135 (`hashicorp/consul`), landscape 657 and awesome-go 1913
 (`kubernetes/kubernetes`), awesome-go 1346 (`grpc/grpc-go`); `cli/cli` is in
 neither file. Placing them is the one step of the walk the files support.
 
-**Where it stops.** Every further step of the walk, for every row, needs the
-repository itself and not the pinned files: its stated purpose, quoted from
-its description or its README's first line, for the row; its class A–D, for
-the target; its revision, a full commit SHA of its own; and whether `go.mod`
-is present at that revision. None of that is in the two files, this session
-has no network, and the ruling says do not fetch. So no repository is
-registered, no name is derived, and the one-commit rule keeps the pinned
-files, `PINS.txt`, the script and the list for one later commit made where
-the repositories can be read. The three files the owner placed and the
-script stay untracked in the worktree. Nothing of the basis is committed
-here.
+**Where it stops.** *Overtaken 2026-09-26: the sixth rulings withdrew the walk,
+and the pool commit below carries the files this paragraph left untracked.*
+Every further step of the walk, for every row, needs the repository itself and
+not the pinned files: its stated purpose, quoted from its description or its
+README's first line, for the row; its class A–D, for the target; its revision,
+a full commit SHA of its own; and whether `go.mod` is present at that revision.
+None of that is in the two files, this session has no network, and the ruling
+says do not fetch. So no repository is registered, no name is derived, and the
+one-commit rule keeps the pinned files, `PINS.txt`, the script and the list for
+one later commit made where the repositories can be read. The three files the
+owner placed and the script stay untracked in the worktree. Nothing of the
+basis is committed here.
 
 *Where the basis leaks: every point at which applying it needed a judgement
 the rulings do not fix.* Each names what was met, and where the derivation
@@ -1030,10 +1067,11 @@ had to choose, the choice made and labelled as this entry's.
    both cases.
 7. **`http://github.com` links.** Five awesome-go bullets link with `http`,
    for example `cloudquery/cloudquery` and `bobg/hashsplit`. The rule keeps
-   `https://github.com/<owner>/<repo>` forms only, so the script records
-   them out of scope, and none of the five reaches a pool through another
-   link, so the rule drops all five entirely. Probably not intended, and not
-   this entry's to fix.
+   `https://github.com/<owner>/<repo>` forms only, so the script as it then
+   stood recorded them out of scope, and none of the five reaches a pool
+   through another link, so the rule dropped all five entirely. Probably not
+   intended, and not this entry's to fix. *Answered by the sixth rulings,
+   (5):* included; the committed script keeps them.
 8. **Non-repository GitHub paths.** `github.com/marketplace/actions/...`
    normalises, by the rule as written, to `marketplace/actions`, which is
    not a repository; it stands at awesome-go position 1655. Owner-only
@@ -1045,7 +1083,8 @@ had to choose, the choice made and labelled as this entry's.
 9. **Document links truncate to their repository.** A style-guide link into
    `hyperledger/fabric` and a wiki link into `golang/go`, under Style Guides
    and Websites, normalise by (c) to those repositories and enter the pool
-   as candidates, at awesome-go 2461 and 1590. The rule decides this
+   as candidates, at awesome-go 2461 and 1590 in the run this list
+   describes, 2464 and 1591 in the committed pool. The rule decides this
    mechanically; it may not be intended.
 10. **Renamed repositories.** `mitchellh/packer` (awesome-go 4) and
     `hashicorp/packer` (landscape 54) are, by inference from the names and
@@ -1074,11 +1113,14 @@ had to choose, the choice made and labelled as this entry's.
 13. **A candidate whose only row is full.** Under fill order a candidate
     whose stated purpose fits one row, already full, is presumably passed
     over; the ruling does not say so.
-14. **A candidate in both pools, drawn from one.** The 51 repositories in
-    both files are one candidate each by (c). Drawn from one pool for a row,
-    the same repository recurs in the other pool; (g)'s "already taken for
-    another row" covers it. Not a gap; noted because the script keeps both
-    pool entries so the skip is visible.
+14. **A candidate in both pools, drawn from one.** The 51 repositories in both
+    files are one candidate each by (c). Drawn from one pool for a row, the
+    same repository recurs in the other pool; (g)'s "already taken for another
+    row" covered it while the walk stood. Not a gap then; noted because the
+    script keeps both pool entries so the skip is visible. *After the sixth
+    rulings:* the walk is withdrawn and the clause has no stated fate, and
+    ruling 6's substitution meets the same case; see the unruled points at
+    ruling 6 below.
 15. **Replacement under fill-first.** When a shape-row repository fails
     admission at collection, the next repository of that shape in hash order
     may already sit in a domain row. Nothing says whether it moves. Raised
@@ -1095,6 +1137,224 @@ had to choose, the choice made and labelled as this entry's.
     repository's display casing never enters the order. GitHub is understood
     to treat names case-insensitively, not checked here, so this should lose
     nothing. Not a gap.
+
+*The sixth rulings, owner, 2026-09-26, answering this entry's report at
+`2f1688f`; and the seventh, the same day, three amendments to a draft of the
+sixth.* The seventh reached this ledger before the sixth did, and the sixth as
+received already carries the seventh's amendments; both are recorded here,
+the seventh's marked where they fall. A reviewer, the owner reports, verified
+the report's citations, digests and figures before the sixth were written,
+and the owner marks the findings adopted from it as the reviewer's.
+
+1. **The report is accepted, and it changes the basis.** Stopping at the hash
+   order was correct: every step past it needs the repositories, and the
+   session had neither network nor clones; going further would have meant
+   inventing the parts the fifth rulings left open. The leak list is the
+   deliverable the owner asked for, and it showed that the derivation cannot
+   be completed by a governed session at a proportionate cost and that eleven
+   of its steps are unruled. The owner directs that the rulings below be
+   recorded as caused by that report: ruling 2 by the pool figures under *The
+   derivation* and by the eleven leaks of the report, which ruling 7 below
+   maps onto the ledger's longer numbering; ruling 3's pool digests by a
+   reviewer's finding on the report; ruling 5 by items 12 and 13 above; ruling
+   6 by item 15; ruling 7 by each leak it answers.
+2. **Withdrawn: the derivation.** The fifth rulings' walk, hash order as a
+   selection order, next-down substitution and rows bound to a source file, is
+   withdrawn. Its cost, on the report's figures: a pool of 3818 repositories
+   that are "neither all Go nor all software", and a walk requiring a clone
+   per candidate to read stated purpose, class, revision and `go.mod`. In the
+   owner's words: "The machinery was bought to stop the owner selecting from
+   memory, and it costs more than the bias it prevents." The fifth rulings
+   stay in the ledger marked withdrawn with this reason. The withdrawal is the
+   owner's, on this entry's evidence, and is recorded as the owner's rather
+   than as a correction this entry proposed. *Struck from a draft of this
+   ruling, by the seventh rulings:* the draft gave, among the reasons, that
+   awesome-go is a library list and cannot fill "3–4 services / APIs" while
+   the landscape pool fills it easily. The owner strikes it as the owner's own
+   reading rather than a measurement, the same shape struck from the previous
+   set for the same reason, and here also contradicted by the pinned bytes,
+   which carry the heading "## Server Applications"
+   (`docs/implementation/corpus-basis/awesome-go/README.md:2568`), in the
+   owner's words "the services and APIs row itself". Recorded as struck and
+   wrong, not merely unmeasured; the owner never counted awesome-go's service
+   entries. What the withdrawal rests on, unchanged and sufficient, is the
+   cost above and the unruled steps.
+3. **Kept, and promoted: the pinned files as the admissible pool.** A
+   repository enters the confirmatory corpus only if it appears in one of
+   the two pinned files. That is the constraint carrying the anti-bias
+   weight: §14.3's "Repositories are not selected for producing dramatic
+   output" (`spec/depmag_spec.md:2985`) forbids selecting for an output, and
+   a pool fixed by two curated lists the owner did not write, pinned at
+   commit SHAs, bounds the owner's recall to names someone else chose. The
+   pool is permissive by design: membership is not an endorsement and
+   carries no claim that an entry is Go, is software, or is suitable. **In
+   one commit:** the two pinned source files, `PINS.txt`,
+   `scripts/derive-corpus.sh`, and the two ordered pools, one file per
+   source, hash order, one normalised `owner/repo` per line. The pool files
+   did not exist when the ruling was written, so the commit requires one run
+   of the script, and that run is the provenance of data the project then
+   treats as fixed; its order is fixed so the record cannot be assembled out
+   of sequence: (i) verify both source digests against `PINS.txt`, and if
+   either disagrees stop, report it and run nothing; (ii) run the script
+   once; (iii) write the two pool files; (iv) digest them; (v) append the
+   two pool digests and the platform to `PINS.txt`; (vi) commit sources,
+   script, pools and `PINS.txt` together. *The pool digests at (v) are a
+   reviewer's finding, adopted by the sixth rulings and the seventh's first
+   amendment:* the pool is now the whole anti-bias mechanism, its contents
+   come from a script tested on these bytes with macOS awk and sed only, and
+   a script that silently dropped a section would narrow the pool, bind the
+   owner's recall to a smaller list than the record claims, and leave
+   nothing to detect it; pinning the pool's own bytes makes that checkable
+   by anyone, with no test target. The platform is recorded with them,
+   `sw_vers -productVersion` for the version and the awk and sed named as
+   the ones macOS ships, since neither reports a version the way GNU's do.
+   Two sentences stand beside the digests, in `PINS.txt` and here, so a
+   later reader draws the right conclusion from a mismatch: the committed
+   pool files are authoritative and selection reads them, the script being
+   their provenance and not the source of truth; and BSD and GNU awk and sed
+   can differ on identical input, so a digest that fails to reproduce on
+   another platform is evidence of platform divergence, not of tampering,
+   which is why the platform is recorded at all. Under those two sentences
+   the script needs no test under `make check`, and that is why it has none.
+   This commit closes the report's last residual risk, the ledger naming
+   files no commit carried. It is not the commit the one-commit rule
+   governs: that rule attaches to the twenty and their evidence, which do not
+   exist yet and are the owner's to produce.
+4. **Selection is the owner's, on the pilot's model.** The pilot's five were
+   owner-selected and pre-registered, and that stood. The twenty are selected
+   the same way, from the pool, and recorded per repository before any
+   measurement exists: the name; the full 40-character commit SHA analysed;
+   the §14.3 class A–D; the target under that class's rule; the composition
+   row; the repository's own stated purpose quoted verbatim; where its
+   `go.mod` sits; whether it vendors; and one sentence on why it and not
+   another for that row. The fifth rulings' classification form survives
+   intact and is now applied by the owner: the quote is the repository's
+   own, never the deriver's judgement unquoted, with the alternative recorded
+   where two rows could fit. Four of the pilot's five sit in the pools and
+   are excluded from selection by the 2026-09-25 reversal; `cli/cli` is in
+   neither file and needs no exclusion.
+5. **Withdrawn: the source binding.** Any composition row may be filled from
+   either file. The binding existed only to keep the next-down walk from
+   becoming a judgement call, and there is no walk; that is the whole
+   reason, and no claim about what either list contains is offered or
+   needed. The fifth rulings' shape-first rule survives as a completeness
+   check on the finished twenty, that the two shape-named rows are filled
+   and were not left short while the shape was present in the pool, not as
+   an ordering.
+6. **Kept: hash order, as the substitution tie-break only.** When a registered
+   target fails admission at collection, its replacement is the next
+   repository in the committed hash order, in the same pool file, whose stated
+   purpose or shape supports the same row. *Unruled, found in review:* 51
+   repositories are in both pool files, `etcd-io/etcd`, `caddyserver/caddy`
+   and `jaegertracing/jaeger` among them, and ruling 4's per-repository record
+   has no field for the pool a repository was drawn from; for one of those 51,
+   "the same pool file" names two different walks, and which is meant is not
+   stated. *Also unruled, found in review:* the next repository in hash order
+   whose stated purpose or shape supports the row may already be registered in
+   another row; whether it is skipped or moved is not stated, and moving it
+   leaves the other row short with no rule to refill it. Nor is it stated what
+   happens when no later entry in the same file supports the row. The fifth
+   rulings' "already taken for another row" covered this while the walk stood
+   and has no stated fate now. The third rulings' rule that a failing target
+   is dropped and a repository replaced only when it contributes no admissible
+   target is not withdrawn, and this ruling is read with it. *The ruling,
+   resuming:* admission failures stay where the second and third rulings put
+   them: checked at collection, recorded with what they failed on, after
+   registration. This is the one place, the owner says, where the fifth
+   rulings were right that improvisation had to be prevented, because a
+   substitution happens after results exist.
+7. **The eleven leaks of the report, answered**, in the report's numbering,
+   with the ledger's items in brackets. (1) [1] Curator descriptions may not
+   stand in for stated purpose; the owner reads the repository. (2) [2, 3] The
+   registered revision is the default branch's HEAD at registration, recorded
+   as a full SHA; a `go.mod` anywhere outside `vendor/` counts, following the
+   pilot's practice; a root `go.work` is class D evidence and never a `go.mod`
+   substitute. (3) [4] `additional_repos` are included; a wider pool bounds
+   recall no less than a narrow one. (4) [5, 6] Table-of-contents anchors are
+   out, naming no repository; `####` bullets and the two mis-indented bullets
+   are in, kept labelled (this entry's note: the labels are the ledger's items
+   5 and 6, which name the headings and the two bullets, since the pool files
+   carry names only). (5) [7] The five `http://` links are included,
+   normalised to the same `owner/repo`; dropping them was an artefact of the
+   literal rule. (6) [8] `marketplace/actions`, the owner-only URLs and
+   `trending?l=go` are out of scope; the entry's reading is now the ruling.
+   (7) [9] A document link that truncates to a repository leaves that
+   repository in the pool, harmlessly. (8) [10] A renamed repository is one
+   repository, registered under the name its current default branch answers
+   to; the owner resolves it at selection, with network. (9) [11, 12] Non-Go
+   and non-software entries sit in the pool and are never selected; no rule is
+   needed once the walk is gone. (10) [13, 15] Answered by rulings 5 and 6: no
+   row can be blocked by another, and replacement follows ruling 6 (this
+   entry's note: ruling 6 does not say whether a candidate already registered
+   in another row is skipped or moved, so item 15 is answered only in part;
+   see the unruled points at ruling 6). (11) [16, 17] Those network steps are
+   the owner's; the `PINS.txt` source SHAs stay marked relayed, and the pool
+   digests this entry computes are not relayed.
+8. **Size.** Measured at 1.1M plus 412K, about 1.5 MB; the owner's earlier
+   estimate of roughly 3 MB is corrected in the record. No decision changes.
+
+*The run of record, 2026-09-26, in the order ruling 3 fixes.* The script was
+first amended for ruling 7's answers, and reads the source digests from
+`PINS.txt` rather than carrying them: `http://github.com` links are kept and
+normalised like `https`; a GitHub path whose first segment is a reserved,
+non-repository name is out of scope with that reason, the list of such names
+being this entry's implementation of answer (6), of which `marketplace` and
+`trending` occur in these files; the pools are written as one `owner/repo` per
+line. Then, in order: (i) both source digests were verified against `PINS.txt`
+and matched; (ii) the script ran, twice as disclosed below; (iii) the two pool
+files were written to `docs/implementation/corpus-basis/`; (iv) they were
+digested; (v) the digests and the platform were appended to `PINS.txt`, with
+the two sentences. Measured from that run:
+
+```text
+URLs extracted                     4330   landscape 1057, awesome-go 3273
+out of scope, each with its reason  422   151 in-page anchors; 264 not a
+                                          github.com URL; 5 with no
+                                          repository segment; 2 reserved
+                                          GitHub paths (marketplace, trending)
+(source, repository) pairs         3873   landscape 1020, awesome-go 2853
+distinct repositories              3822   51 of them in both files
+
+pool-landscape.txt   1020 lines
+  sha256  20279c68878a37fae9dd228a2c42b4dbe5fac5b8000be2cdde00c5bd562623c0
+pool-awesome-go.txt  2853 lines
+  sha256  adfe18fb4aee0431b9b6ed7ef780700f51c667658fbd29843e8672c7ee3ddccc
+platform             macOS 26.5; /usr/bin/awk and /usr/bin/sed as shipped
+```
+
+Against the earlier run recorded under *The derivation*: all five
+`http://`-linked repositories enter the awesome-go pool, none having been
+present by `https`, `boot-go/boot` at line 1535, `cloudquery/cloudquery` at
+1989, `rueian/rueidis` at 2017, `bobg/hashsplit` at 2289 and
+`gkampitakis/go-snaps` at 2480; `marketplace/actions` leaves it; 2849 plus
+five less one is the committed 2853. Pool heads
+and the pilot's positions are unchanged: landscape opens `openfga/openfga`,
+`infracost/infracost`, `apache/yunikorn-core`, `dart-lang/sdk`,
+`pytorch/pytorch`; awesome-go opens `rsjethani/secret`, `valyala/fastjson`,
+`puerkitobio/goquery`, `mitchellh/packer`, `openfga/openfga`;
+`prometheus/prometheus` at landscape 50 and awesome-go 198, `hashicorp/consul`
+at landscape 135, `kubernetes/kubernetes` at landscape 657 and awesome-go 1913,
+`grpc/grpc-go` at awesome-go 1346. The run was made twice, the second after a
+shell-quoting fault in the standalone step (i) of the first was noticed; the
+script's own digest check had run before extraction in both, and the two runs
+produced byte-identical pool files, compared with `cmp`; a third run after the
+script's comments were edited reproduced them again. The pool digests are this
+entry's measurement; the upstream commit SHAs in `PINS.txt` remain the owner's
+record, relayed.
+
+*Is the basis finished?* Nothing in the sixth or seventh rulings remains that a
+candidate must apply and cannot without the repositories. What needs the
+repositories is now the owner's by ruling 4 and answers (1), (8) and (11):
+reading each selected repository's stated purpose, class, default-branch HEAD,
+`go.mod` location and vendoring, resolving renames, and, at a substitution
+under ruling 6, reading the stated purpose and shape of each next candidate in
+hash order. Two points need no repository and are unruled, both at ruling 6
+above: which pool file "the same pool file" means for the 51 repositories in
+both, which the record of the twenty could settle by carrying the pool each was
+drawn from; and whether a next candidate already registered in another row is
+skipped or moved. Both are for the owner to rule. With those noted, the
+candidate's part of the basis, the pool and its provenance, is complete with
+this commit.
 
 The gates on *collecting* the twenty, as distinct from registering them, are
 recorded in the pilot's observations under
@@ -1126,10 +1386,10 @@ longer blocks the §14.2 pilot. The pilot was blocked on ADR-0003's
 implementation, done at `fe0e850`, and on the recorded shape verification,
 now done, and it has since been collected
 (`docs/implementation/PILOT-OBSERVATIONS.md`). What remains before the twenty
-are registered is, since 2026-09-26, the walk down the two pinned pools with
-the repositories to hand, under *Where it stops* above, and the leaks listed
-beneath it; the two collection-time points stay under *Still open after the
-third rulings*; what else remains before they are collected is in the
+are registered is, since the sixth rulings of 2026-09-26, the owner's
+selection of the twenty from the committed pools, recorded per repository as
+ruling 4 lists; the two collection-time points stay under *Still open after
+the third rulings*; what else remains before they are collected is in the
 pilot's observations.
 
 ### O5 — Reverse imports within first-party code — *open*

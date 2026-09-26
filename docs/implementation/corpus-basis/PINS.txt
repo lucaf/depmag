@@ -1,0 +1,16 @@
+cncf/landscape      upstream-sha  97b2e16fdf4147166df9427299998a83991b0958
+cncf/landscape      upstream-path landscape.yml
+cncf/landscape      sha256        23b2b56cf6cb60d48b7f0923a527ebd9aac1e3418d30ce593ff7739cc8483e9b
+avelino/awesome-go  upstream-sha  c864898e99a92346012f5d7600c13bbb824e832e
+avelino/awesome-go  upstream-path README.md
+avelino/awesome-go  sha256        5c9265b4dc59bc5f2fed5d8491ce8a3df4a1a24eaa172ec2a79acddc52158da7
+pool-landscape.txt  sha256        20279c68878a37fae9dd228a2c42b4dbe5fac5b8000be2cdde00c5bd562623c0
+pool-awesome-go.txt sha256        adfe18fb4aee0431b9b6ed7ef780700f51c667658fbd29843e8672c7ee3ddccc
+platform            macos         26.5
+platform            awk           /usr/bin/awk as shipped by macOS 26.5
+platform            sed           /usr/bin/sed as shipped by macOS 26.5
+# The committed pool files are authoritative and selection reads them; the
+# script scripts/derive-corpus.sh is their provenance, not the source of truth.
+# BSD and GNU awk and sed can differ on identical input, so a pool digest that
+# fails to reproduce on another platform is evidence of platform divergence,
+# not of tampering; that is why the platform is recorded here.
