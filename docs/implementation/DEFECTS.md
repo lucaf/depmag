@@ -1895,11 +1895,15 @@ the constant's comment says so.
 One demotion under that rule so far, inside this candidate: "an invalid
 configuration", registered in `ad7671a` under the owner's reading of it and
 demoted in the commit after. The mapping was wrong because the test that
-runs its case through `Collect` never reads the result, so the row's only
-clause rested on constructed input alone, which the rule forbids. The
-semantic review of `ad7671a` found it, with a line-preserving mutant of
-`collect.go` returning the result beside the fatal error that passes every
-test. `gapBudget` went from 52 to 53 for it.
+runs its case through `Collect` checks nothing about the result when the
+error is returned, so the row's only clause rested on constructed input
+alone, which the rule forbids. The semantic review of `ad7671a` found it.
+Measured by review at `ad7671a`, a line-preserving mutant of `collect.go`
+returning the result beside the fatal error passes every test; that mutant
+breaks the row only under the reading that a fatal error returns no result,
+since the modules it returns are unclassified and the literal clause, no
+module classified, still holds. Which reading the row means is the owner's
+question, recorded in its gap reason. `gapBudget` went from 52 to 53 for it.
 
 **The consequence.** While the gap list is non-empty the matrix is not
 green, and §11 (`spec/depmag_spec.md:2602`) blocks corpus measurement. This had
@@ -1923,7 +1927,8 @@ are filed as specification defects and observations in D37.
 
 **An unenforced surface, beside D21's backlog.** The registry's readings and
 gap reasons cite specification sections by number, records by D-number,
-commits by SHA and tests by name, and nothing validates them: the citation
+commits by SHA, tests by name, and source files, identifiers and fixtures
+by name, and nothing validates them: the citation
 check enforces two `.md` records, reports the rest of `docs/`, and scans no
 Go file as a citing file, and the registry's own check validates only the
 tests a row is registered against. Section numbers do not drift on an
@@ -1932,9 +1937,10 @@ a reading or a gap reason goes stale unnoticed.
 
 **Not a bootstrap, and two relayed facts corrected.** The brief that opened
 this step relayed two facts that were wrong, and the owner has accepted the
-corrections. Six comments in four files of `internal/collect` (tooldir,
-workoutside, testseeds three times, target) number rows by ordinal, five
-labelled "(§11)" and one "§11 row 2".
+corrections. Six comments carrying a §11 label in four files of
+`internal/collect` (tooldir, workoutside, testseeds three times, target)
+number rows by ordinal, five labelled "(§11)" and one "§11 row 2"; a seventh
+in testseeds numbers rows with no label.
 They are consistent with each other, and the list they number is ADR-0003's
 "Required fixtures" (2 multi-pattern, 4 test-aware seeds, 6 `tool`, 7 `work`,
 14 and 15), not §11; none was used to seed the registry, and every
@@ -1984,8 +1990,11 @@ is, and the registry records its status beside it.
   names, because `cleanPattern` rewrites backslashes before it cleans. The
   comment in `anchored` (`internal/collect/target.go`) says that `all\` and
   `x\..\...` pass stage 1; measured by the reviews of `ad7671a`, stage 1
-  refuses both, the second as unanchored. The comment is stale; it is
-  recorded here, not changed. The row is on the
+  refuses both, the second as unanchored. The file's header comment, that
+  `./...` on `versioned` reports one first-party and one external module, is
+  stale too: measured by review at `ad7671a`, `versioned`'s own configuration
+  makes its dependency first-party. Both comments are recorded here, not
+  changed. The row is on the
   gap list as unmappable as written.
 - **An invariant wrong for its case.** §11's local-to-first-party row says
   "promoted modules leave external surface" (`spec/depmag_spec.md:2643`), but
@@ -3366,7 +3375,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:2992`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3001`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
