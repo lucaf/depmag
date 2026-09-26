@@ -1840,18 +1840,19 @@ says so.
 
 **The count.** Measured with `go test -v -run TestFixtureMatrixIsRegistered
 ./internal/docs/` in the commit whose text this is, on
-`candidate/fixture-matrix-registry` based on `997293e`: 115 rows, 63
-registered, 52 on the gap list. `gapBudget` is 52. The test fails if the
+`candidate/fixture-matrix-registry` based on `997293e`: 115 rows, 62
+registered, 53 on the gap list. `gapBudget` is 53. The test fails if the
 list grows past the budget, and also if it falls below it, so a closed gap
 cannot leave room for a new one.
 
 How it got there. The first registration had 72. Seven rounds of review
 moved rows both ways — twenty moves to the gap list and four back: three
-onto tests an earlier reading had missed, and one onto a test its gap reason
-already named, when the stated rule was applied to it; four rows moved more
-than once. The owner's rulings of 2026-09-26 then registered seven gaps on
-tests already in the suite: three rows whose only shortfall was a
-counterfactual clause, and four under the readings those rulings gave.
+onto tests an earlier reading had missed, and one onto a test whose case its
+gap reason already named, when the stated rule was applied to it; four rows
+moved more than once. The owner's rulings of 2026-09-26 then registered
+seven gaps on tests already in the suite: three rows whose only shortfall
+was a counterfactual clause, and four under the readings those rulings gave.
+Review of that registration demoted one of the four, below.
 
 **The rule, ruled by the owner on 2026-09-26.** Review showed that asking
 whether a mutant survives has no floor: any row asserted only below `Collect`
@@ -1876,8 +1877,11 @@ rulings. A counterfactual — "with the rule removed the same fixture reports
 …" — claims the fixture discriminates, not anything about the product: a row
 whose only shortfall is one is registered on its positive clause, with the
 counterfactual's status beside it. The three such rows, `all`, `tool` and
-`work` as targets, were measured at `aeec316` with those names
-removed from `reservedNames`, and each reports what its row says. A clause
+`work` as targets, were measured at `aeec316` with those names removed from
+`reservedNames`, and each reports what its row says. For `all` that figure
+does not discriminate on `versioned`, whose own configuration already makes
+its dependency first-party; measured at `ad7671a`, it does on `vendorplain`,
+and the registry records both. A clause
 naming a corpus-level statistic, as the two co-ownership rows do, is recorded
 as a claim no product test owns; their assertable clause is the per-root
 value.
@@ -1888,20 +1892,29 @@ demoted row, why its mapping was wrong, and who found it. The check cannot
 tell a demotion from an erosion, so a raise is held to that rule by review;
 the constant's comment says so.
 
+One demotion under that rule so far, inside this candidate: "an invalid
+configuration", registered in `ad7671a` under the owner's reading of it and
+demoted in the commit after. The mapping was wrong because the test that
+runs its case through `Collect` never reads the result, so the row's only
+clause rested on constructed input alone, which the rule forbids. The
+semantic review of `ad7671a` found it, with a line-preserving mutant of
+`collect.go` returning the result beside the fatal error that passes every
+test. `gapBudget` went from 52 to 53 for it.
+
 **The consequence.** While the gap list is non-empty the matrix is not
 green, and §11 (`spec/depmag_spec.md:2602`) blocks corpus measurement. This had
 never been measured before this entry. The count above is the distance
 between the project and its own precondition for measuring a corpus.
 
-**How the 52 divide.** A gap is one of four kinds:
+**How the 53 divide.** Each gap's reason opens with its kind:
 
-- no test exercises the row;
-- some clauses are asserted and others are not;
-- a test comes close but there is doubt whether it exercises the row;
-- the row reads two ways.
+- none: no test exercises the row;
+- partial: some clauses are asserted and others are not;
+- doubt: a test comes close, and whether it exercises the row is doubtful;
+- unmappable as written: the row itself is wrong or overtaken (D37).
 
-Each gap's reason and any question it raises are in the test file, beside
-the row; each reading the owner gave is recorded beside its row.
+A gap whose row reads two ways carries a QUESTION in its reason. Each
+reading the owner gave is recorded beside its row.
 
 **Filed, not fixed.** Closing gaps means writing the tests they lack and
 lowering the budget. That is the next step's work, not this one's. Three rows
@@ -1909,15 +1922,19 @@ are unmappable as written, and the rows the owner found wrong or duplicated
 are filed as specification defects and observations in D37.
 
 **An unenforced surface, beside D21's backlog.** The registry's readings and
-gap reasons cite specification sections and lines, and nothing validates
-them: the citation check enforces two `.md` records, reports the rest of
-`docs/`, and scans no Go file as a citing file, so these citations carry
-exactly the exposure that produced the 36-citation drift, unchecked.
+gap reasons cite specification sections by number, records by D-number,
+commits by SHA and tests by name, and nothing validates them: the citation
+check enforces two `.md` records, reports the rest of `docs/`, and scans no
+Go file as a citing file, and the registry's own check validates only the
+tests a row is registered against. Section numbers do not drift on an
+insertion as line numbers did, but a renamed or deleted test named only in
+a reading or a gap reason goes stale unnoticed.
 
 **Not a bootstrap, and two relayed facts corrected.** The brief that opened
 this step relayed two facts that were wrong, and the owner has accepted the
 corrections. Six comments in four files of `internal/collect` (tooldir,
-workoutside, testseeds three times, target) number rows "(§11)" by ordinal.
+workoutside, testseeds three times, target) number rows by ordinal, five
+labelled "(§11)" and one "§11 row 2".
 They are consistent with each other, and the list they number is ADR-0003's
 "Required fixtures" (2 multi-pattern, 4 test-aware seeds, 6 `tool`, 7 `work`,
 14 and 15), not §11; none was used to seed the registry, and every
@@ -1938,15 +1955,18 @@ review and `mut1` and `mut2` are absent, and whether any of the three held
 another session's files cannot be established. A governed role damaging
 state outside its own worktree is a gap in the roles, which are the owner's
 to change; nothing under `ai-governance/` is changed here. The consequence
-for this step's evidence: no committed record cites a scratch artefact — the
-gap reasons name each mutant and the commit it was measured at, so each can
-be re-run from the repository — while the reviews' own reports did cite
-scratch artefacts, every one of which still exists except one `make check`
-log of the review of `9032bb4`, which no record cites. Nothing authoritative
+for this step's evidence: no record committed in this step cites a scratch
+artefact — the gap reasons name each mutant and the commit it was measured
+at, so each can be re-run from the repository — while the reviews' own
+reports did cite scratch artefacts, every one of which still exists except
+`/tmp/claude-501/makecheck.log`, cited by the semantic review of `9032bb4`,
+which no record cites. In the final round a reviewer also replaced, without
+first checking it, a directory in this candidate's own session scratchpad
+holding an earlier counterfactual build tree with an equivalent export. Nothing authoritative
 was in scratch: the corpus basis, `PINS.txt` and both pools, is in the
 repository under `docs/implementation/corpus-basis/`.
 
-### D37 — Five §11 rows are wrong, overtaken or duplicated as written
+### D37 — Seven §11 rows are overtaken, contradicted, wrong or duplicated as written
 
 Filed by the owner's rulings of 2026-09-26 as specification defects and
 observations for the owner. No wording is proposed here; each row stays as it
@@ -1962,8 +1982,10 @@ is, and the registry records its status beside it.
   (`spec/depmag_spec.md:2703`). Measured at `aeec316` by a probe calling
   `rejectPatterns`: stage 1 refuses `all\`, `x\..\all` and `std\` as reserved
   names, because `cleanPattern` rewrites backslashes before it cleans. The
-  comment in `anchored` (`internal/collect/target.go`) that says these forms
-  pass stage 1 is stale; it is recorded here, not changed. The row is on the
+  comment in `anchored` (`internal/collect/target.go`) says that `all\` and
+  `x\..\...` pass stage 1; measured by the reviews of `ad7671a`, stage 1
+  refuses both, the second as unanchored. The comment is stale; it is
+  recorded here, not changed. The row is on the
   gap list as unmappable as written.
 - **An invariant wrong for its case.** §11's local-to-first-party row says
   "promoted modules leave external surface" (`spec/depmag_spec.md:2643`), but
@@ -3344,7 +3366,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:2970`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:2992`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.

@@ -255,10 +255,6 @@ var registry = map[string]registration{
 		"internal/report:TestFirstPartyModulesAreTheModulesOwningAMatchedPackage",
 		"internal/ownership:TestAppliedRulesMayExcludeNothing",
 	}, reading: "applied, which §4.6 defines as deciding a module: versioned's target-owning example.com/vend asserted first-party runs through Collect and is decided_by assertion (report); zero packages excluded on constructed input (ownership), beside it"},
-	"an invalid configuration": {tests: []string{
-		"internal/collect:TestExternalAssertionOnATargetOwningModuleIsStillFatal",
-		"internal/ownership:TestFatalProducesNoResult",
-	}, reading: "read as invalidity found at validation, after discovery has selected a configuration (Owner's ruling of 2026-09-26: Q4b): assertedexternal/tools's configuration asserts its target-owning module external and Collect refuses it with the fatal finding (collect); no module classified in the result, on constructed input (ownership), beside it"},
 	"an analysis with no findings and no applied rule": {tests: []string{
 		"internal/ownership:TestEmptyListsAreEmittedNotOmitted",
 		"internal/collect:TestEmptyClassificationListsAreEmitted",
@@ -281,7 +277,7 @@ var registry = map[string]registration{
 	"`all` as the target": {tests: []string{
 		"internal/collect:TestReservedNamesAreRefusedAsReservedNames",
 		"cmd/depmag:TestExitCodes",
-	}, reading: "refused as reserved on versioned through Collect; " + exitByClass + ". the counterfactual clause is not an obligation on a test (Owner's ruling of 2026-09-26: Q2). Its status: measured at aeec316, with \"all\", \"tool\" and \"work\" removed from reservedNames in internal/collect/target.go: `depmag surface all` on versioned exits 0 reporting 2 first-party, 0 external, as the row says"},
+	}, reading: "refused as reserved on versioned through Collect; " + exitByClass + ". The counterfactual clause is not an obligation on a test (Owner's ruling of 2026-09-26: Q2). Its status: measured at aeec316, with \"all\", \"tool\" and \"work\" removed from reservedNames in internal/collect/target.go: `depmag surface all` on versioned exits 0 reporting 2 first-party, 0 external, as the row says — but versioned's own configuration already makes corp.example/auth first-party by assertion, so `./...` there reports 0 external too and the figure does not show `all` enrolling anything. Where it discriminates, measured at ad7671a on vendorplain, which has no configuration: `./...` reports corp.example/auth external, decided_by version, and `all` with the rule removed reports it first-party, decided_by target, 0 external"},
 	"`std/`, `cmd/`, `tool/`, `work/`": {tests: []string{
 		"internal/collect:TestReservedNamesAreRefusedAsReservedNames",
 	}, reading: "the diagnostic is asserted as the refusal class, and as NOT the zero-match or no-module class — the distinction the row asks for"},
@@ -293,12 +289,12 @@ var registry = map[string]registration{
 		"internal/collect:TestToolAsTargetIsRefusedAsReservedNotAsZeroMatch",
 		"internal/collect:TestAnchoredTargetsNamingModulesAreAccepted",
 		"cmd/depmag:TestExitCodes",
-	}, reading: "refused as reserved on tooldir, whose go.mod carries a real tool directive; corp.example/... keeps working, asserted on vendorplain (the row names no fixture); " + exitByClass + ". the counterfactual clause is not an obligation on a test (Owner's ruling of 2026-09-26: Q2). Its status: measured at aeec316, with \"all\", \"tool\" and \"work\" removed from reservedNames in internal/collect/target.go: `depmag surface tool` on tooldir exits 0 reporting example.com/toolmod first-party, decided_by target"},
+	}, reading: "refused as reserved on tooldir, whose go.mod carries a real tool directive; corp.example/... keeps working, asserted on vendorplain (the row names no fixture); " + exitByClass + ". The counterfactual clause is not an obligation on a test (Owner's ruling of 2026-09-26: Q2). Its status: measured at aeec316, with \"all\", \"tool\" and \"work\" removed from reservedNames in internal/collect/target.go: `depmag surface tool` on tooldir exits 0 reporting example.com/toolmod first-party, decided_by target"},
 	"`work` in a workspace with a member outside the analysis root": {tests: []string{
 		"internal/collect:TestWorkAsTargetIsRefusedInAWorkspaceWithAnOutsideMember",
 		"internal/collect:TestExplicitMemberPatternsExcludeTheOutsideMember",
 		"cmd/depmag:TestExitCodes",
-	}, reading: "refused on workoutside from its app member directory, and the paired explicit member patterns from that directory keep working, both through Collect; " + exitByClass + ". the counterfactual clause is not an obligation on a test (Owner's ruling of 2026-09-26: Q2). Its status: measured at aeec316, with \"all\", \"tool\" and \"work\" removed from reservedNames in internal/collect/target.go: `depmag surface work` from workoutside/app exits 0 reporting all three members, the outside one included, first-party, decided_by target"},
+	}, reading: "refused on workoutside from its app member directory, and the paired explicit member patterns from that directory keep working, both through Collect; " + exitByClass + ". The counterfactual clause is not an obligation on a test (Owner's ruling of 2026-09-26: Q2). Its status: measured at aeec316, with \"all\", \"tool\" and \"work\" removed from reservedNames in internal/collect/target.go: `depmag surface work` from workoutside/app exits 0 reporting all three members, the outside one included, first-party, decided_by target"},
 	"`./vendor/...` as the target": {tests: []string{
 		"internal/collect:TestAnchoredTargetsNamingModulesAreAccepted",
 		"internal/collect:TestTheBareVendorFormIsUnresolvedNotRejected",
@@ -364,6 +360,7 @@ var gaps = map[string]string{
 	"`applied_rules` against per-module provenance":                                 "partial: asserted on constructed Classify input only; through Collect, classified's applied_rules is checked by count alone (two), never against provenance. Measured by review at ecbc9a1, and again at b43ab63: a collect.go mutant dropping one module's provenance while applied_rules still lists the rule passes every test",
 	"a module both version-resolved and locally replaced":                           "partial: replace-local is asserted on constructed Classify input; matchednotreachable's example.com/dep (v0.0.0, replaced => ./dep) is such a module and runs through Collect, but only that some module of three graphs is decided replace-local is asserted, not that this one is",
 	"two overlapping `first_party` rules on one versioned module":                   "partial: the per-rule and distinct counts are asserted on constructed Classify input only; no test drives this case from a real repository through Collect",
+	"an invalid configuration":                                                      "partial: read as invalidity found at validation, after discovery has selected a configuration (Owner's ruling of 2026-09-26: Q4b). The case runs through Collect (assertedexternal/tools, TestExternalAssertionOnATargetOwningModuleIsStillFatal), but that test never reads the result, so the row's only clause, no module classified in the result, is asserted on constructed input alone (TestFatalProducesNoResult). DEMOTED after registration in ad7671a: its mapping let hand-built input carry the row alone; found by the semantic review of ad7671a, which measured a line-preserving collect.go mutant returning the result beside the fatal error that passes every test",
 	"staging-module monorepo":                                                       "none: no fixture or test",
 	"cgo / GOOS-specific dependency":                                                "partial: both arms are required, cgo and GOOS being different mechanisms (Owner's ruling of 2026-09-26: Q4d). Cgo on and off change the graph, asserted on real fixtures, but the package that changes is runtime/cgo; nothing asserts reachability following --goos",
 	"dependency carrying `.depmag.json` in the module cache":                        "partial: \"never a candidate\" is asserted for a reachable unmatched dependency that is a local replace directory, not a module-cache module",
@@ -399,7 +396,7 @@ var gaps = map[string]string{
 // (owner's ruling of 2026-09-26). The check cannot tell a demotion from an
 // erosion: the number is machine-protected only against a gap list that
 // outgrows it, and a raise is held to that rule by review, not by this test.
-const gapBudget = 52
+const gapBudget = 53
 
 // A matrix header, and the separator row beneath it, as the specification
 // spells them. Any other header is a changed table and fails.
