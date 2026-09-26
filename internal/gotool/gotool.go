@@ -2,8 +2,8 @@
 //
 // The Go command is the compatibility boundary (spec §9): module resolution,
 // build-tag evaluation, vendor selection and workspace semantics are its job,
-// not ours. This package never parses display text and never reconstructs that
-// semantics by hand.
+// not ours. This package never parses display text, and its one text parser
+// reads two go.work directives only (workfile.go, DEFECTS.md D39).
 //
 // One Runner owns the environment for an analysis, so `go env` and `go list`
 // observe exactly the same one. Discovering the context under different
@@ -340,8 +340,9 @@ func (r *Runner) MainModules() ([]string, error) {
 // given no edit flags. Either is empty when go.work does not declare it.
 //
 // Not `-json`: through Go 1.26 it omits the documented Toolchain field
-// (golang/go#75941, fixed for 1.27, not backported; DEFECTS.md D39). `-print`
-// reports the directive on every version, so one path runs everywhere.
+// (golang/go#75941, fixed for 1.27, not backported; DEFECTS.md D39; relayed,
+// measured on 1.27.1 only). `-print` formats the file itself rather than that
+// field, so one path runs on every version.
 func (r *Runner) WorkDirectives() (ModDirectives, error) {
 	out, err := r.run("work", "edit", "-print")
 	if err != nil {

@@ -80,9 +80,10 @@ func TestNoMatchIsDistinguishedFromABrokenAnalysis(t *testing.T) {
 	}
 }
 
-// go.work text as `go work edit -print` formats it (DEFECTS.md D39). A shape
-// this parser cannot read as one top-level single-token directive is reported
-// as not declared, never guessed at.
+// go.work text as `go work edit -print` formats it (DEFECTS.md D39), and,
+// defensively, shapes the Go command refuses before printing: block forms,
+// wrong argument counts, repeats and malformed arguments. Each of those is
+// reported as not declared, never guessed at.
 func TestParseWorkDirectives(t *testing.T) {
 	for _, c := range []struct {
 		name, text      string
@@ -100,6 +101,9 @@ func TestParseWorkDirectives(t *testing.T) {
 		{"repeated", "go 1.25\ngo 1.26\ntoolchain go1.25.3\ntoolchain go1.26.0\n", "", ""},
 		{"unrecognised argument", "go v1.25\n\ntoolchain 1.25.3\n", "", ""},
 		{"quoted argument", "go \"1.25\"\n\ntoolchain \"go1.25.3\"\n", "", ""},
+		{"quoted path holding a parenthesis and a comment", "use \"./a ( //b\"\n\ngo 1.25\n\ntoolchain go1.27.1\n", "1.25", "go1.27.1"},
+		{"raw-quoted path", "use `./a ( //b`\n\ngo 1.25\n\ntoolchain go1.27.1\n", "1.25", "go1.27.1"},
+		{"escaped quote in a path", "use \"./a\\\" (\"\ntoolchain go1.27.1\n", "", "go1.27.1"},
 		{"prerelease", "go 1.27rc1\n\ntoolchain go1.27rc1\n", "1.27rc1", "go1.27rc1"},
 	} {
 		got := parseWorkDirectives([]byte(c.text))

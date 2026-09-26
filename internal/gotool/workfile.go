@@ -21,20 +21,15 @@ var (
 // trailing `//` comment preserved. A directive it cannot read as exactly that,
 // with an argument of the form the Go command accepts, is reported empty
 // rather than guessed at: a block form, a missing or extra argument, a repeated
-// directive. A line inside any block is never a directive, so a `use` entry
-// named `toolchain` is not read as one.
+// directive. The Go command refuses each of those before printing, so they
+// are guarded against here, not expected. A line inside any block is never a
+// directive, so a `use` entry named `toolchain` is not read as one.
 func parseWorkDirectives(text []byte) ModDirectives {
 	var d ModDirectives
 	var goSeen, toolchainSeen int
 	inBlock := false
 	for _, line := range strings.Split(string(text), "\n") {
-		f := strings.Fields(line)
-		for i, tok := range f {
-			if strings.HasPrefix(tok, "//") {
-				f = f[:i]
-				break
-			}
-		}
+		f := workTokens(line)
 		if len(f) == 0 {
 			continue
 		}
@@ -67,4 +62,43 @@ func parseWorkDirectives(text []byte) ModDirectives {
 		d.Toolchain = ""
 	}
 	return d
+}
+
+// workTokens splits one line of go.work text into tokens as modfile's lexer
+// does, dropping a `//` comment: a quoted string is one token whatever it
+// holds, so a `use` path containing ` ( //` neither opens a block nor starts a
+// comment; `(` and `)` are tokens of their own; and an unquoted token ends at
+// whitespace, a parenthesis or `//`.
+func workTokens(line string) []string {
+	var toks []string
+	for i := 0; i < len(line); {
+		switch c := line[i]; {
+		case c == ' ' || c == '\t' || c == '\r':
+			i++
+		case strings.HasPrefix(line[i:], "//"):
+			return toks
+		case c == '(' || c == ')':
+			toks = append(toks, line[i:i+1])
+			i++
+		case c == '"' || c == '`':
+			j := i + 1
+			for j < len(line) && line[j] != c {
+				if c == '"' && line[j] == '\\' {
+					j++
+				}
+				j++
+			}
+			j = min(j+1, len(line))
+			toks = append(toks, line[i:j])
+			i = j
+		default:
+			j := i
+			for j < len(line) && !strings.ContainsRune(" \t\r()", rune(line[j])) && !strings.HasPrefix(line[j:], "//") {
+				j++
+			}
+			toks = append(toks, line[i:j])
+			i = j
+		}
+	}
+	return toks
 }
