@@ -1840,8 +1840,8 @@ says so.
 
 **The count.** Measured with `go test -v -run TestFixtureMatrixIsRegistered
 ./internal/docs/` in the commit whose text this is, on
-`candidate/fixture-matrix-registry` based on `997293e`: 115 rows, 62
-registered, 53 on the gap list. `gapBudget` is 53. The test fails if the
+`candidate/fixture-matrix-registry` based on `997293e`: 115 rows, 61
+registered, 54 on the gap list. `gapBudget` is 54. The test fails if the
 list grows past the budget, and also if it falls below it, so a closed gap
 cannot leave room for a new one.
 
@@ -1852,7 +1852,14 @@ gap reason already named, when the stated rule was applied to it; four rows
 moved more than once. The owner's rulings of 2026-09-26 then registered
 seven gaps on tests already in the suite: three rows whose only shortfall
 was a counterfactual clause, and four under the readings those rulings gave.
-Review of that registration demoted one of the four, below.
+Two of those seven were then demoted, below: one found wrong by review, one
+by the owner's second set of rulings.
+
+The rulings are cited by label in the registry, the commit messages and
+this entry. "Q1" to "Q6" and "ruling 7" name the owner's first set of
+rulings of 2026-09-26, answering the report at `aeec316`; Q6 is the ratchet
+rule. "Q1" to "Q4" of the second set name the owner's rulings of the same
+day answering the report at `70f0212`, and are cited as that second set.
 
 **The rule, ruled by the owner on 2026-09-26.** Review showed that asking
 whether a mutant survives has no floor: any row asserted only below `Collect`
@@ -1886,31 +1893,43 @@ naming a corpus-level statistic, as the two co-ownership rows do, is recorded
 as a claim no product test owns; their assertable clause is the per-root
 value.
 
-**The ratchet.** Lowering `gapBudget` is free. Raising it is permitted only
-to demote a registration found wrong, in a commit whose record names the
-demoted row, why its mapping was wrong, and who found it. The check cannot
-tell a demotion from an erosion, so a raise is held to that rule by review;
-the constant's comment says so.
+**The ratchet.** Lowering `gapBudget` is free. Raising it is permitted for
+two causes only, each in a commit whose record names it: a demotion of a
+registration found wrong, naming the demoted row, why its mapping was wrong,
+and who found it; and a new §11 row no test exercises, naming the row and
+the specification commit that added it. A new row also breaks the key-set
+equality until the registry gains its key, so that raise accompanies the
+registry update and never substitutes for it. The check cannot tell either
+cause from an erosion, so a raise is held to these rules by review; the
+constant's comment says so.
 
-One demotion under that rule so far, inside this candidate: "an invalid
-configuration", registered in `ad7671a` under the owner's reading of it and
-demoted in the commit after. The mapping was wrong because the test that
-runs its case through `Collect` checks nothing about the result when the
-error is returned, so the row's only clause rested on constructed input
-alone, which the rule forbids. The semantic review of `ad7671a` found it.
-Measured by review at `ad7671a`, a line-preserving mutant of `collect.go`
-returning the result beside the fatal error passes every test; that mutant
-breaks the row only under the reading that a fatal error returns no result,
-since the modules it returns are unclassified and the literal clause, no
-module classified, still holds. Which reading the row means is the owner's
-question, recorded in its gap reason. `gapBudget` went from 52 to 53 for it.
+Two demotions under that rule so far, both inside this candidate:
+
+- "an invalid configuration", registered in `ad7671a` under the owner's
+  reading of it and demoted in the commit after. The mapping was wrong
+  because the test that runs its case through `Collect` checks nothing about
+  the result when the error is returned, so the row's only clause rested on
+  constructed input alone, which the rule forbids. The semantic review of
+  `ad7671a` found it; measured by that review, a line-preserving mutant of
+  `collect.go` returning the result beside the fatal error passes every
+  test. The owner has since ruled that "the result" is `Collect`'s return
+  value, which must never be half-classified whatever the CLI does with it,
+  so that mutant is a real one. `gapBudget` went from 52 to 53.
+- "`tool` as the target", registered in `ad7671a` and demoted by the owner's
+  second-set ruling Q3: its refusal is asserted on `tooldir` and its paired
+  `corp.example/...` on `vendorplain`, and the pairing must be on one
+  fixture, since only that excludes a refusal triggered by the presence of
+  a tool module. `gapBudget` went from 53 to 54. The other rows carrying the
+  pairing were examined under the same ruling and are unaffected: the `work`
+  row and the `./vendor/...` row pair on one fixture each, and the
+  Clean-equivalence row is already a gap on another clause.
 
 **The consequence.** While the gap list is non-empty the matrix is not
 green, and §11 (`spec/depmag_spec.md:2602`) blocks corpus measurement. This had
 never been measured before this entry. The count above is the distance
 between the project and its own precondition for measuring a corpus.
 
-**How the 53 divide.** Each gap's reason opens with its kind:
+**How the 54 divide.** Each gap's reason opens with its kind:
 
 - none: no test exercises the row;
 - partial: some clauses are asserted and others are not;
@@ -1923,7 +1942,8 @@ reading the owner gave is recorded beside its row.
 **Filed, not fixed.** Closing gaps means writing the tests they lack and
 lowering the budget. That is the next step's work, not this one's. Three rows
 are unmappable as written, and the rows the owner found wrong or duplicated
-are filed as specification defects and observations in D37.
+are filed as specification defects and observations in D37; the fixture
+ADR-0003 names for its `all` counterfactual is filed in D38.
 
 **An unenforced surface, beside D21's backlog.** The registry's readings and
 gap reasons cite specification sections by number, records by D-number,
@@ -1937,10 +1957,10 @@ a reading or a gap reason goes stale unnoticed.
 
 **Not a bootstrap, and two relayed facts corrected.** The brief that opened
 this step relayed two facts that were wrong, and the owner has accepted the
-corrections. Six comments carrying a §11 label in four files of
-`internal/collect` (tooldir, workoutside, testseeds three times, target)
-number rows by ordinal, five labelled "(§11)" and one "§11 row 2"; a seventh
-in testseeds numbers rows with no label.
+corrections. Eight comments in four files of `internal/collect` number rows
+by ordinal: six carry a §11 label — tooldir, workoutside, testseeds three
+times, target; five labelled "(§11)" and one "§11 row 2" — and two in
+testseeds carry none, "Row 4, include." and "passes row 4, rows 14 and 15".
 They are consistent with each other, and the list they number is ADR-0003's
 "Required fixtures" (2 multi-pattern, 4 test-aware seeds, 6 `tool`, 7 `work`,
 14 and 15), not §11; none was used to seed the registry, and every
@@ -1951,7 +1971,15 @@ test function names relayed as occurring in more than one package, only
 `TestExternal` and `TestInternal` occur only in fixture modules under
 `testdata`.
 
-**A governance finding, awaiting the owner.** Two reviewers in this step
+**Two governance findings, awaiting the owner.** The first: `make check`'s
+exit status was once read through a pipe in this step, which reports the
+pipe's last command, and a failing run was committed as passing. It was
+found, the cause (three empty directories the client created under
+`internal/collect/testdata`) removed, and `make check` re-run with its own
+exit status; every check since reads it directly. Never reading that status
+through a pipe is a role-level rule, and the roles are the owner's.
+
+The second: two reviewers in this step
 wrote into the shared scratch tree `/tmp/claude-501`, outside their worktree
 and their session scratchpad, and one ran `rm -rf` on three top-level names
 there: `rev`, `mut1` and `mut2`. That tree also holds other sessions'
@@ -2007,6 +2035,28 @@ is, and the registry records its status beside it.
   configuration cluster; the local-promotion rows at
   `spec/depmag_spec.md:2643` and `:2692` are two keys over one fixture. One
   test may register both keys of each pair.
+
+
+### D38 — ADR-0003 names a fixture on which the counterfactual it calls decisive does not discriminate
+
+Filed by the owner's rulings of 2026-09-26 as a record defect; ADR-0003 is
+Accepted and is not edited from a candidate, so the correction is the
+owner's, and no wording is proposed. ADR-0003's required fixture 5 puts
+`all` on `testdata/versioned` and says the "assertion that matters is not
+the exit code but the counterfactual"
+(`docs/decisions/ADR-0003-matched-packages.md:1068–1070`), that with the rule
+removed the same fixture reports two first-party modules and none external.
+§11's `all` row carries the same "with the rule removed the same fixture
+reports" (`spec/depmag_spec.md:2700`).
+
+Measured at `aeec316` and again at `ad7671a` (D36): on `versioned` the
+figure does not discriminate, because that fixture's own `.depmag.json`
+asserts its dependency first-party, so `depmag surface ./...` already
+reports none external with the rule in place. On `vendorplain`, which has
+no configuration, it does: `./...` reports `corp.example/auth` external,
+decided by version, and `all` with the rule removed reports it first-party,
+decided by target, none external. The registry registers the `all` row on
+its positive clause and records both measurements beside it.
 
 ## Fixed
 
@@ -3375,7 +3425,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3001`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3051`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.

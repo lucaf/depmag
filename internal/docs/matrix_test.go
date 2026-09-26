@@ -285,20 +285,15 @@ var registry = map[string]registration{
 		"internal/collect:TestUnanchoredWildcardsAreRefusedOnTheAnchor",
 		"cmd/depmag:TestExitCodes",
 	}, reading: exitByClass},
-	"`tool` as the target": {tests: []string{
-		"internal/collect:TestToolAsTargetIsRefusedAsReservedNotAsZeroMatch",
-		"internal/collect:TestAnchoredTargetsNamingModulesAreAccepted",
-		"cmd/depmag:TestExitCodes",
-	}, reading: "refused as reserved on tooldir, whose go.mod carries a real tool directive; corp.example/... keeps working, asserted on vendorplain (the row names no fixture); " + exitByClass + ". The counterfactual clause is not an obligation on a test (Owner's ruling of 2026-09-26: Q2). Its status: measured at aeec316, with \"all\", \"tool\" and \"work\" removed from reservedNames in internal/collect/target.go: `depmag surface tool` on tooldir exits 0 reporting example.com/toolmod first-party, decided_by target"},
 	"`work` in a workspace with a member outside the analysis root": {tests: []string{
 		"internal/collect:TestWorkAsTargetIsRefusedInAWorkspaceWithAnOutsideMember",
 		"internal/collect:TestExplicitMemberPatternsExcludeTheOutsideMember",
 		"cmd/depmag:TestExitCodes",
-	}, reading: "refused on workoutside from its app member directory, and the paired explicit member patterns from that directory keep working, both through Collect; " + exitByClass + ". The counterfactual clause is not an obligation on a test (Owner's ruling of 2026-09-26: Q2). Its status: measured at aeec316, with \"all\", \"tool\" and \"work\" removed from reservedNames in internal/collect/target.go: `depmag surface work` from workoutside/app exits 0 reporting all three members, the outside one included, first-party, decided_by target"},
+	}, reading: "refused on workoutside from its app member directory, and the paired explicit member patterns from that directory keep working, both through Collect, so the pairing is on one fixture as ruled (Owner's ruling of 2026-09-26 (second set): Q3); " + exitByClass + ". The counterfactual clause is not an obligation on a test (Owner's ruling of 2026-09-26: Q2). Its status: measured at aeec316, with \"all\", \"tool\" and \"work\" removed from reservedNames in internal/collect/target.go: `depmag surface work` from workoutside/app exits 0 reporting all three members, the outside one included, first-party, decided_by target"},
 	"`./vendor/...` as the target": {tests: []string{
 		"internal/collect:TestAnchoredTargetsNamingModulesAreAccepted",
 		"internal/collect:TestTheBareVendorFormIsUnresolvedNotRejected",
-	}, reading: "exit 0 is asserted as Collect succeeding; run then only renders the surface"},
+	}, reading: "exit 0 is asserted as Collect succeeding; run then only renders the surface. Both halves of the pairing run on vendorplain, one fixture as ruled (Owner's ruling of 2026-09-26 (second set): Q3)"},
 	"partial zero-match": {tests: []string{
 		"internal/collect:TestEveryPatternMustResolve",
 	}},
@@ -329,7 +324,7 @@ var registry = map[string]registration{
 // specification is the owner's, and a mapping chosen under one reading would
 // report green under the other.
 var gaps = map[string]string{
-	"direct root retained only via an unresolved local boundary":                    "doubt: the assertable clause is the per-root value, retention via an unresolved local boundary; \"excluded from the co-ownership statistic\" names the §14.1 corpus-level count, which no product test owns (Owner's ruling of 2026-09-26: ruling 7). A root retained only through a local module is asserted through Collect on onlylocal ./lib (TestRootSurvivesOnlyAcrossALocalBoundaryInBothModes: RootStillReachable, no RootOwnersAfter, S_t^local = {t}) and on localboundary. But in both that local module is not an unresolved local boundary in §4.8's sense, which lists boundaries only on ownerless paths: measured at aeec316, onlylocal reports unresolved_local_boundaries [] under include and only. QUESTION: does \"unresolved\" here mean §4.8's list, or a local module no configuration resolves?",
+	"direct root retained only via an unresolved local boundary":                    "none: the assertable clause is the per-root value, retention via an unresolved local boundary; \"excluded from the co-ownership statistic\" names the §14.1 corpus-level count, which no product test owns (Owner's ruling of 2026-09-26: ruling 7). \"Unresolved\" means §4.8's list, a boundary that appears in unresolved_local_boundaries (Owner's ruling of 2026-09-26 (second set): Q1, from §14.1's exclusion of targets with ownership_complete == false). No fixture has that shape: the missing fixture is a direct root retained only through a local module that leaves a reachable external package ownerless, so the target reports ownership_complete == false. The nearest, onlylocal ./lib and localboundary, retain a root through a local module that is not listed: measured at aeec316, onlylocal reports unresolved_local_boundaries [] under include and only",
 	"`impact` under incomplete attribution":                                         "partial: onlyownerless ./lib2 under --tests=only, a target with direct roots and incomplete attribution, is run through the impact JSON payload with property assertions; \"retained split shown; condition stated\" is asserted on no impact screen",
 	"versioned module asserted first-party":                                         "partial: leaves the surface and the exclusion is counted, through Collect on versioned; \"displayed\" is asserted in the JSON document only, never on a human screen for a nonzero exclusion. The same row as \"config asserts a versioned module first-party\", filed as a specification observation (Owner's ruling of 2026-09-26: Q5)",
 	"`go.mod` requiring a newer toolchain":                                          "none: only GOTOOLCHAIN=local reaching the subprocess is asserted; no fixture requires a newer toolchain and no download is observed",
@@ -360,7 +355,8 @@ var gaps = map[string]string{
 	"`applied_rules` against per-module provenance":                                 "partial: asserted on constructed Classify input only; through Collect, classified's applied_rules is checked by count alone (two), never against provenance. Measured by review at ecbc9a1, and again at b43ab63: a collect.go mutant dropping one module's provenance while applied_rules still lists the rule passes every test",
 	"a module both version-resolved and locally replaced":                           "partial: replace-local is asserted on constructed Classify input; matchednotreachable's example.com/dep (v0.0.0, replaced => ./dep) is such a module and runs through Collect, but only that some module of three graphs is decided replace-local is asserted, not that this one is",
 	"two overlapping `first_party` rules on one versioned module":                   "partial: the per-rule and distinct counts are asserted on constructed Classify input only; no test drives this case from a real repository through Collect",
-	"an invalid configuration":                                                      "partial: read as invalidity found at validation, after discovery has selected a configuration (Owner's ruling of 2026-09-26: Q4b). The case runs through Collect (assertedexternal/tools, TestExternalAssertionOnATargetOwningModuleIsStillFatal), but that test checks nothing about the result when the error is returned, so the row's only clause, no module classified in the result, is asserted on constructed input alone (TestFatalProducesNoResult). DEMOTED after registration in ad7671a: its mapping let hand-built input carry the row alone; found by the semantic review of ad7671a. Measured by review at ad7671a: a line-preserving collect.go mutant returning the result beside the fatal error passes every test. That mutant breaks the row only if its purpose, atomicity, is read as a fatal error returning no result: the modules it returns are unclassified, so the literal clause still holds under it. QUESTION: which reading does the row mean?",
+	"an invalid configuration":                                                      "partial: read as invalidity found at validation, after discovery has selected a configuration (Owner's ruling of 2026-09-26: Q4b), and \"the result\" as Collect's return value: the producer must never build a half-classified result, whatever the CLI does with it (Owner's ruling of 2026-09-26 (second set): Q2). The case runs through Collect (assertedexternal/tools, TestExternalAssertionOnATargetOwningModuleIsStillFatal), but that test checks nothing about the result when the error is returned, so the row's only clause is asserted on constructed input alone (TestFatalProducesNoResult). A satisfying test asserts Collect's returned result on the error path, over a real fixture. DEMOTED after registration in ad7671a: its mapping let hand-built input carry the row alone; found by the semantic review of ad7671a. Measured by review at ad7671a: a line-preserving collect.go mutant returning the result beside the fatal error passes every test; the CLI discards that result, and under the ruled reading the mutant is still a real one",
+	"`tool` as the target":                                                          "partial: refused as reserved on tooldir through Collect (TestToolAsTargetIsRefusedAsReservedNotAsZeroMatch), but the paired `corp.example/...`, which must keep working, is asserted on vendorplain (TestAnchoredTargetsNamingModulesAreAccepted). The pairing must be on the same fixture: only that excludes a refusal triggered by the presence of a tool module in this repository (Owner's ruling of 2026-09-26 (second set): Q3). DEMOTED after registration in ad7671a, caused by that ruling; gapBudget 53 to 54. Its counterfactual, no obligation on a test, was measured at aeec316: with tool removed from reservedNames, `depmag surface tool` on tooldir exits 0 reporting example.com/toolmod first-party, decided_by target",
 	"staging-module monorepo":                                                       "none: no fixture or test",
 	"cgo / GOOS-specific dependency":                                                "partial: both arms are required, cgo and GOOS being different mechanisms (Owner's ruling of 2026-09-26: Q4d). Cgo on and off change the graph, asserted on real fixtures, but the package that changes is runtime/cgo; nothing asserts reachability following --goos",
 	"dependency carrying `.depmag.json` in the module cache":                        "partial: \"never a candidate\" is asserted for a reachable unmatched dependency that is a local replace directory, not a module-cache module",
@@ -373,7 +369,7 @@ var gaps = map[string]string{
 	"several fatal findings at once":                                                "partial: every finding in §9.1.1 order is asserted; \"no result\" is asserted for a single finding only — the several-findings test discards its result",
 	"an assertion promoting a `local` module":                                       "partial: applied and zero excluded are asserted, through Collect on classified; \"the external surface is unchanged\" is not compared with and without the rule. The same fixture serves \"config promotes local → first-party\", filed as a specification observation (Owner's ruling of 2026-09-26: Q4c)",
 	"two patterns into different modules":                                           "doubt: the union is asserted on F0, not matched_packages (standing in only because the fixture has no imports); canonical order on a different subtest that does not assert the union. QUESTION: what is there to deduplicate across different modules — is that \"overlapping patterns\"?",
-	"`all/`, `all/.`, `all///`, `x/../all`":                                         "partial: all four refused as reserved and ./x/../all unresolved-not-reserved; \"that pattern named\" is not asserted",
+	"`all/`, `all/.`, `all///`, `x/../all`":                                         "partial: all four refused as reserved and ./x/../all unresolved-not-reserved; \"that pattern named\" is not asserted Examined under the same-fixture pairing rule (Owner's ruling of 2026-09-26 (second set): Q3) and unaffected: its paired ./x/../all runs on versioned like the refusals, and the row is a gap on its unasserted naming clause already",
 	"`all\\`, `x\\..\\all`, `std\\`":                                                "unmappable as written (Owner's ruling of 2026-09-26: ruling 7, filed in DEFECTS.md D37): the row says stage 1 does not see these forms. Measured at aeec316, stage 1 (rejectPatterns) refuses all three as reserved names, because cleanPattern rewrites backslashes before cleaning; the direct stage-2 test asserts err != nil, not the class",
 	"`std`, `cmd`, `main` alone, and `std`/`cmd` among several patterns":            "partial: refused as reserved alone and mixed; \"the diagnostic naming the pattern\" is asserted as a class, not as naming. QUESTION: \"the mixed forms succeed today\" describes a past binary",
 	"every rejected spelling in mixed position":                                     "partial: every form refused in mixed position; end to end `all\\` is refused at stage 1 before any merge, and the stage-2 test does not assert last-on-every-record for one order and first for the other",
@@ -391,12 +387,21 @@ var gaps = map[string]string{
 //
 // Lowering it — closing gaps by writing the tests they lack — is free, and is
 // the deliverable of the step after the one that introduced it. Raising it is
-// permitted only to demote a registration found wrong, in a commit whose
-// record names the demoted row, why its mapping was wrong, and who found it
-// (owner's ruling of 2026-09-26). The check cannot tell a demotion from an
-// erosion: the number is machine-protected only against a gap list that
-// outgrows it, and a raise is held to that rule by review, not by this test.
-const gapBudget = 53
+// permitted for two causes only (owner's rulings of 2026-09-26), each in a
+// commit whose record names it:
+//
+//   - a demotion: a registration found wrong, the record naming the demoted
+//     row, why its mapping was wrong, and who found it;
+//   - a new row: §11 gains a row no test exercises, the record naming the new
+//     row and the specification commit that added it. A new row also breaks
+//     the key-set equality until the registry gains its key, so the raise
+//     accompanies that registry update and never substitutes for it; the
+//     failure is loud by design and is not to be worked around.
+//
+// The check cannot tell either from an erosion: the number is
+// machine-protected only against a gap list that outgrows it, and a raise is
+// held to these rules by review, not by this test.
+const gapBudget = 54
 
 // A matrix header, and the separator row beneath it, as the specification
 // spells them. Any other header is a changed table and fails.
