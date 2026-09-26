@@ -240,9 +240,6 @@ var registry = map[string]registration{
 	"two distinct same-class rules matching one module": {tests: []string{
 		"internal/ownership:TestOverlappingSameClassRulesAreRecordedNotRejected",
 	}},
-	"the same pattern text twice within a class": {tests: []string{
-		"internal/ownership:TestDuplicatePatternDiagnosticsNameWhatIsWrong",
-	}, reading: "Discover refuses it, so Classify is never reached and no classification finding can arise"},
 	"a module both version-resolved and locally replaced": {tests: []string{
 		"internal/ownership:TestDefaultsAreOrdered",
 	}},
@@ -347,6 +344,7 @@ var gaps = map[string]string{
 	"a configuration declaring nothing":                                                            "partial: in the §8.4 document config's keys and non-null declared_rules are asserted, but its presence only relative to Result.Config, and declared_rules [] on Discover's own output; nothing asserts that Collect keeps an empty configuration. Measured by review at 7daf105: a collect.go mutant returning no Config when it declares nothing passes every test",
 	"`--config` different from the single candidate":                                               "partial: the conflict is asserted through Discover's options only, with the candidate placed in a module directory; no Collect or cmd test combines a discovered .depmag.json with a different --config. Measured by review at 7daf105: a collect.go mutant letting --config silently win over a discovered file passes every test",
 	"`--config` outside the analysis root":                                                         "partial: no path, no owner, kind and digest are asserted through Discover's options; through Collect, the §8.4 document checks config's shape only when Result.Config is non-nil. Measured on 7daf105: a collect.go mutant silently dropping a --config outside the analysis root passes every test",
+	"the same pattern text twice within a class":                                                   "partial: rejected by Discover is asserted on constructed options; no Collect or cmd test observes any discovery refusal end to end. Measured by review at 9032bb4: a collect.go mutant that swallows this refusal and continues with no configuration passes every test, and its binary exits 0 where the tip exits 2",
 	"staging-module monorepo":                                                                      "none: no fixture or test",
 	"cgo / GOOS-specific dependency":                                                               "partial: cgo on/off changes the graph, but the package that changes is runtime/cgo; nothing asserts reachability following --goos. QUESTION: both arms, or either? does a standard-library package count as a dependency?",
 	"dependency carrying `.depmag.json` in the module cache":                                       "partial: \"never a candidate\" is asserted for a reachable unmatched dependency that is a local replace directory, not a module-cache module",
@@ -381,7 +379,7 @@ var gaps = map[string]string{
 // tests they lack — is the deliverable of the step after the one that
 // introduced it. The check also fails while the budget exceeds the list, so
 // a closed gap cannot leave room for a new one to arrive unnoticed.
-const gapBudget = 52
+const gapBudget = 53
 
 // A matrix header, and the separator row beneath it, as the specification
 // spells them. Any other header is a changed table and fails.
@@ -435,8 +433,8 @@ func matrixRows(lines []string) ([]string, []string) {
 	}
 	end := len(lines)
 	for i := start + 1; i < len(lines); i++ {
-		// A level-2 heading numbered 11.x is not the next section: it is a
-		// misplaced named fixture, and ending §11 there would drop it unread.
+		// A level-2 heading numbered 11 or 11.x is not the next section (see
+		// sectionEleven); ending §11 there would drop what follows it unread.
 		if strings.HasPrefix(lines[i], "## ") && !sectionEleven.MatchString(lines[i]) {
 			end = i
 			break
@@ -687,7 +685,7 @@ func TestMatrixRowsReadsEveryRowAndNamedFixture(t *testing.T) {
 		"| inside a fence | is | not a row |",
 		"```",
 		"### 11.2 Another",
-		"## 12. After",
+		"## 110. Not eleven",
 		"| nor | this | one |",
 	}
 	rows, problems := matrixRows(spec)
