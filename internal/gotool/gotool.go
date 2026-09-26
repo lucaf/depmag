@@ -336,16 +336,16 @@ func (r *Runner) MainModules() ([]string, error) {
 }
 
 // WorkDirectives reports the `go` and `toolchain` directives of the go.work in
-// effect, read with `go work edit -json`, which prints without writing when
+// effect, read with `go work edit -print`, which prints without writing when
 // given no edit flags. Either is empty when go.work does not declare it.
+//
+// Not `-json`: through Go 1.26 it omits the documented Toolchain field
+// (golang/go#75941, fixed for 1.27, not backported; DEFECTS.md D39). `-print`
+// reports the directive on every version, so one path runs everywhere.
 func (r *Runner) WorkDirectives() (ModDirectives, error) {
-	out, err := r.run("work", "edit", "-json")
+	out, err := r.run("work", "edit", "-print")
 	if err != nil {
 		return ModDirectives{}, err
 	}
-	var d ModDirectives
-	if err := json.Unmarshal(out, &d); err != nil {
-		return ModDirectives{}, fmt.Errorf("decoding go work edit: %w", err)
-	}
-	return d, nil
+	return parseWorkDirectives(out), nil
 }

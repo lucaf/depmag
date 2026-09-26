@@ -79,3 +79,33 @@ func TestNoMatchIsDistinguishedFromABrokenAnalysis(t *testing.T) {
 		t.Error("an unrelated failure must not be reported as a zero-match")
 	}
 }
+
+// go.work text as `go work edit -print` formats it (DEFECTS.md D39). A shape
+// this parser cannot read as one top-level single-token directive is reported
+// as not declared, never guessed at.
+func TestParseWorkDirectives(t *testing.T) {
+	for _, c := range []struct {
+		name, text      string
+		goV, toolchainV string
+	}{
+		{"plain", "go 1.25\n\ntoolchain go1.25.3\n\nuse ./a\n", "1.25", "go1.25.3"},
+		{"trailing comments", "go 1.25 // g\n\ntoolchain go1.25.3 // pinned\n", "1.25", "go1.25.3"},
+		{"default", "go 1.25\n\ntoolchain default\n", "1.25", "default"},
+		{"undeclared", "use ./a\n", "", ""},
+		{"commented out", "// go 1.25\n// toolchain go1.25.3\nuse ./a\n", "", ""},
+		{"block form", "go (\n\t1.25\n)\n\ntoolchain (\n\tgo1.25.3\n)\n", "", ""},
+		{"inside another block", "use (\n\ttoolchain\n\tgo\n)\n\ntoolchain go1.25.3\n", "", "go1.25.3"},
+		{"extra argument", "go 1.25\n\ntoolchain go1.25.3 go1.26\n", "1.25", ""},
+		{"missing argument", "go\n\ntoolchain\n", "", ""},
+		{"repeated", "go 1.25\ngo 1.26\ntoolchain go1.25.3\ntoolchain go1.26.0\n", "", ""},
+		{"unrecognised argument", "go v1.25\n\ntoolchain 1.25.3\n", "", ""},
+		{"quoted argument", "go \"1.25\"\n\ntoolchain \"go1.25.3\"\n", "", ""},
+		{"prerelease", "go 1.27rc1\n\ntoolchain go1.27rc1\n", "1.27rc1", "go1.27rc1"},
+	} {
+		got := parseWorkDirectives([]byte(c.text))
+		if got.Go != c.goV || got.Toolchain != c.toolchainV {
+			t.Errorf("%s: go %q toolchain %q, want go %q toolchain %q",
+				c.name, got.Go, got.Toolchain, c.goV, c.toolchainV)
+		}
+	}
+}

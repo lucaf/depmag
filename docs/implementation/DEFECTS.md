@@ -1930,6 +1930,32 @@ Two demotions under that rule so far, both inside this candidate:
   row and the `./vendor/...` row pair on one fixture each, and the
   Clean-equivalence row is already a gap on another clause.
 
+The `tool` row is not a specification defect, and a planned filing of it as
+one is withdrawn. The owner intended to file it as naming a pattern that no
+fixture with a tool directive contains. On a measurement relayed to the
+owner and re-measured in the commit whose text this is, the row is sound:
+no fixture yet satisfies both of its halves simply. `tooldir` is the only
+fixture with a `tool` directive, and its whole contents are two `go.mod`
+and two `main.go` files, with no `vendor/` tree; `corp.example/auth`
+resolves offline only in the fixtures whose `vendor/` tree holds it
+(`versioned`, `vendorplain` and `wsvendor`). `tooldir` is used at five sites in
+four files: its own two tests, and one entry in each of three per-fixture
+matrices, `impactTargets`, `renderTargets` and `printedTargets`. Those
+three were relayed as golden-comparison tables; they are not, they assert
+properties of every fixture's output, and `renderTargets`' comment says it
+is kept as a matrix rather than a per-fixture golden. The correction does
+not reach the ruling: `tooldir`'s go.mod says `go 1.24`, so a vendor tree
+would by the Go command's default put it in vendor module mode, and change
+the build context behind every existing `tooldir` assertion and matrix run.
+A new fixture must itself join those matrices or be excluded from them with
+a reason, since `TestEveryFixtureRootIsCoveredOrExcluded` and
+`TestPrintedCommandsCoverEveryFixture` hold the lists to the testdata tree.
+Ruled by the owner on
+2026-09-26: the row is satisfied by a new fixture carrying both a tool
+directive and a vendored `corp.example/auth`. The row stays a gap, now
+closable in a batch rather than blocked on the owner; the registry records
+the ruling in its gap reason. No fixture is built here.
+
 The second set's Q1 was given on a claim of this record that the review of
 `b8d5ce5` found false: the record at `70f0212` named only `onlylocal` and
 `localboundary` as candidates, implying that no fixture has a root retained
@@ -2067,7 +2093,9 @@ removed the same fixture reports two first-party modules and none external.
 reports" (`spec/depmag_spec.md:2700`).
 
 Measured on `versioned` at `aeec316`, on `vendorplain` at `ad7671a`, and
-both again by the reviews of `b8d5ce5` and `26a804c`, relayed (D36): on `versioned` the
+both again by the reviews of `b8d5ce5` and `26a804c`, relayed from those
+reviews' reports, which are not in the repository and which no other entry
+records: on `versioned` the
 figure does not discriminate, because that fixture's own `.depmag.json`
 asserts its dependency first-party, so `depmag surface ./...` already
 reports none external with the rule in place. On `vendorplain`, which has
@@ -3443,7 +3471,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3069`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3097`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
@@ -4786,3 +4814,34 @@ corp.example/a` exits 0 and its direct-root block prints `depmag impact ...
 This also closes the printed-command collision in D1's "Known collisions, if
 relative patterns are re-based": re-basing `Target` no longer reaches a
 printed command.
+
+### D39 — `go work edit -json` omits the `toolchain` directive through Go 1.26
+
+Filed by the owner on 2026-09-26 as a record, although the commit that files
+it also fixes it, so that the next person who reaches for `-json` in a Go
+tool finds why it is not used.
+
+Relayed to the owner by a reviewer, and not reproduced here: through Go 1.26,
+`go work edit -json` omits the documented `Toolchain` field of a go.work
+that declares one (golang/go#75941, fixed for Go 1.27 and not backported).
+`TestDeclaredDirectivesAreTheAnalysisRootFiles` therefore fails on the CI
+matrix's 1.26.3 and 1.26.8 rows, and §9's "a green run confirms `Match` on
+those versions and no others" held on 1.27.1 alone, not on the toolchain
+the tool declares as its build floor. No 1.26 toolchain was obtained to
+reproduce it: doing so downloads one, which is network egress in a governed
+session (D5). Measured locally on Go 1.27.1 only: its source sets the field
+(`editPrintJSON` in cmd/go/internal/workcmd/edit.go), and its `-json` output
+carries it. `go mod edit -json` is relayed as unaffected, setting the field
+at Go 1.26.0; the go.mod path is unchanged.
+
+The fix is a code change, not a raised toolchain floor and not a skipped
+test: `WorkDirectives` reads `go work edit -print` on every version, with no
+fallback to `-json`, since a second path would run only on versions nobody
+runs locally. `-print` is go.work syntax as the Go command formats it, and
+`parseWorkDirectives` reads only the two single-token directives: a trailing
+comment is dropped, `default` is kept as the Go command accepts it, a line
+inside any block is never a directive, and a block form, a wrong argument
+count, a repeated directive or an argument outside the Go command's own
+patterns reads as not declared rather than as a guess.
+`TestParseWorkDirectives` pins those shapes. Whether the 1.26 rows are green
+is settled by CI on the pushed branch.
