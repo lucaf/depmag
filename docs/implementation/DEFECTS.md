@@ -1824,6 +1824,57 @@ a section anchor holds anywhere inside its section, so an anchor that
 survives insertions is a design decision on the check, which is
 authority-owned. Which repair is the owner's.
 
+### D36 — The §11 fixture matrix is not green, so no corpus may yet be measured
+
+§11 says "The matrix must be green before any corpus measurement"
+(`spec/depmag_spec.md:2602`). Until this entry nothing connected a row of the
+matrix to a test, so the sentence gated nothing. `TestFixtureMatrixIsRegistered`
+(`internal/docs/matrix_test.go`) now gives "green" a meaning: every row, the 111
+table rows keyed by their verbatim first cell and §11.1 to §11.4 keyed by
+section number, is either registered against package-qualified tests that
+exist, or on a gap list with the reason it is there. The rows and the
+registry must match in both directions. The check proves that a mapping
+exists. It does not prove that a mapped test exercises its row: that is a
+reading made once, when the row was registered, and the check's own comment
+says so.
+
+**The count.** Measured with `go test -v -run TestFixtureMatrixIsRegistered
+./internal/docs/` on the change that files this entry, based on `997293e`:
+115 rows, 72 registered, 43 on the gap list. `gapBudget` is 43. The test
+fails if the list grows past it, and also if the list falls below it, so a
+closed gap cannot leave room for a new one. The budget may only be lowered.
+
+**The consequence.** While the gap list is non-empty the matrix is not
+green, and §11 (`spec/depmag_spec.md:2602`) blocks corpus measurement. This had
+never been measured before this entry. The count above is the distance
+between the project and its own precondition for measuring a corpus.
+
+**How the 43 divide.** A gap is one of four kinds:
+
+- no test exercises the row;
+- some clauses are asserted and others are not;
+- a test comes close but there is doubt whether it exercises the row;
+- the row reads two ways.
+
+Each gap's reason and any question it raises are in the test file, beside
+the row. Three rows, `all`, `tool` and `work` as the target, are gaps only
+for their "with the rule removed" counterfactual. Whether a counterfactual
+is an obligation of a test is a question for the owner.
+
+**Filed, not fixed.** Closing gaps means writing the tests they lack and
+lowering the budget. That is the next step's work, not this one's. Where a
+row is ambiguous or no longer applies as written, closing it is the owner's
+decision first. Two rows in that position are the file argument and the
+stdlib-only target: under §6.1's grammar their literal invocations now exit
+2 as unknown commands.
+
+**Not a bootstrap.** Four comments in `internal/collect` (tooldir, workoutside,
+testseeds, target) number rows "(§11)" by ordinal. They are consistent with
+each other, but the list they number is ADR-0003's "Required fixtures"
+(2 multi-pattern, 4 test-aware seeds, 6 `tool`, 7 `work`, 14 and 15), not
+§11. None was used to seed the registry. Every registration was derived
+again from the row text and the assertions.
+
 ## Fixed
 
 ### D33 — Whether a replaced directory is displayed depends on how the working directory is spelled
@@ -3191,7 +3242,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:2817`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:2868`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
