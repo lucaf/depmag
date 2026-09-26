@@ -1860,6 +1860,7 @@ this entry. "Q1" to "Q6" and "ruling 7" name the owner's first set of
 rulings of 2026-09-26, answering the report at `aeec316`; Q6 is the ratchet
 rule. "Q1" to "Q4" of the second set name the owner's rulings of the same
 day answering the report at `70f0212`, and are cited as that second set.
+Where a commit message says "ruling N" of the first set, it means QN.
 
 **The rule, ruled by the owner on 2026-09-26.** Review showed that asking
 whether a mutant survives has no floor: any row asserted only below `Collect`
@@ -1883,9 +1884,11 @@ Two kinds of clause are not obligations on a product test, by the same
 rulings. A counterfactual — "with the rule removed the same fixture reports
 …" — claims the fixture discriminates, not anything about the product: a row
 whose only shortfall is one is registered on its positive clause, with the
-counterfactual's status beside it. The three such rows, `all`, `tool` and
-`work` as targets, were measured at `aeec316` with those names removed from
-`reservedNames`, and each reports what its row says. For `all` that figure
+counterfactual's status beside it. Three rows had such a clause, `all`,
+`tool` and `work` as targets, measured at `aeec316` with those names removed
+from `reservedNames`, and each reports what its row says; `all` and `work`
+are registered on their positive clauses, and `tool` was later demoted on
+its pairing, below. For `all` that figure
 does not discriminate on `versioned`, whose own configuration already makes
 its dependency first-party; measured at `ad7671a`, it does on `vendorplain`,
 and the registry records both. A clause
@@ -1923,6 +1926,15 @@ Two demotions under that rule so far, both inside this candidate:
   pairing were examined under the same ruling and are unaffected: the `work`
   row and the `./vendor/...` row pair on one fixture each, and the
   Clean-equivalence row is already a gap on another clause.
+
+The second set's Q1 and Q2 were given on two claims of this record that the
+review of `b8d5ce5` found false or incomplete, and the gap reasons now
+state what was measured rather than what was ruled on. Q1 was told no
+fixture has a root retained only through a listed unresolved boundary;
+`onlyownerless ./lib2` under `--tests=include` has one. Q2 concluded that
+the mutant recorded against "an invalid configuration" is real; the
+modules it returns are wholly unclassified, a fact this record had stated
+and then dropped. Both rows stay gaps; both are the owner's to rule again.
 
 **The consequence.** While the gap list is non-empty the matrix is not
 green, and §11 (`spec/depmag_spec.md:2602`) blocks corpus measurement. This had
@@ -1973,8 +1985,9 @@ test function names relayed as occurring in more than one package, only
 
 **Two governance findings, awaiting the owner.** The first: `make check`'s
 exit status was once read through a pipe in this step, which reports the
-pipe's last command, and a failing run was committed as passing. It was
-found, the cause (three empty directories the client created under
+pipe's last command, and a failing run was committed as passing: the
+commit is `ad7671a`, whose content was sound. It was found at once, the
+cause (three empty directories the client created under
 `internal/collect/testdata`) removed, and `make check` re-run with its own
 exit status; every check since reads it directly. Never reading that status
 through a pipe is a role-level rule, and the roles are the owner's.
@@ -2049,7 +2062,8 @@ removed the same fixture reports two first-party modules and none external.
 §11's `all` row carries the same "with the rule removed the same fixture
 reports" (`spec/depmag_spec.md:2700`).
 
-Measured at `aeec316` and again at `ad7671a` (D36): on `versioned` the
+Measured on `versioned` at `aeec316`, on `vendorplain` at `ad7671a`, and
+both again by review at `b8d5ce5` (D36): on `versioned` the
 figure does not discriminate, because that fixture's own `.depmag.json`
 asserts its dependency first-party, so `depmag surface ./...` already
 reports none external with the rule in place. On `vendorplain`, which has
@@ -3425,7 +3439,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3051`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3065`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
