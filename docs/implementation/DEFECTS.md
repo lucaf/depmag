@@ -1840,7 +1840,7 @@ says so.
 
 **The count.** Measured with `go test -v -run TestFixtureMatrixIsRegistered
 ./internal/docs/` on the change that files this entry, based on `997293e`:
-115 rows, 72 registered, 43 on the gap list. `gapBudget` is 43. The test
+115 rows, 68 registered, 47 on the gap list. `gapBudget` is 47. The test
 fails if the list grows past it, and also if the list falls below it, so a
 closed gap cannot leave room for a new one. The budget may only be lowered.
 
@@ -1849,7 +1849,7 @@ green, and §11 (`spec/depmag_spec.md:2602`) blocks corpus measurement. This had
 never been measured before this entry. The count above is the distance
 between the project and its own precondition for measuring a corpus.
 
-**How the 43 divide.** A gap is one of four kinds:
+**How the 47 divide.** A gap is one of four kinds:
 
 - no test exercises the row;
 - some clauses are asserted and others are not;
@@ -1857,8 +1857,9 @@ between the project and its own precondition for measuring a corpus.
 - the row reads two ways.
 
 Each gap's reason and any question it raises are in the test file, beside
-the row. Three rows, `all`, `tool` and `work` as the target, are gaps only
-for their "with the rule removed" counterfactual. Whether a counterfactual
+the row. Three rows are gaps only for their "with the rule removed"
+counterfactual: "`all` as the target", "`tool` as the target" and "`work` in
+a workspace with a member outside the analysis root". Whether a counterfactual
 is an obligation of a test is a question for the owner.
 
 **Filed, not fixed.** Closing gaps means writing the tests they lack and
@@ -1868,8 +1869,9 @@ decision first. Two rows in that position are the file argument and the
 stdlib-only target: under §6.1's grammar their literal invocations now exit
 2 as unknown commands.
 
-**Not a bootstrap.** Four comments in `internal/collect` (tooldir, workoutside,
-testseeds, target) number rows "(§11)" by ordinal. They are consistent with
+**Not a bootstrap.** Six comments in four files of `internal/collect`
+(tooldir, workoutside, testseeds three times, target) number rows of §11 by
+ordinal. They are consistent with
 each other, but the list they number is ADR-0003's "Required fixtures"
 (2 multi-pattern, 4 test-aware seeds, 6 `tool`, 7 `work`, 14 and 15), not
 §11. None was used to seed the registry. Every registration was derived
@@ -3242,7 +3244,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:2868`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:2870`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.

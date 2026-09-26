@@ -67,10 +67,13 @@ type registration struct {
 // "exit 2" and whose test asserts a refusal below the CLI. cmd/depmag/main.go
 // returns exitError (2) for every error collect.Collect returns, with no
 // condition on its class; collect.Collect returns ownership.Discover's and
-// ownership.Classify's errors unchanged. TestExitCodes pins that branch
-// ("a target matching nothing fails"). So a test asserting the refusal's
-// class asserts the exit code too, and it is listed with them.
-const exitByClass = "exit 2: the refusal is asserted by class; cmd/depmag:TestExitCodes pins that every collect.Collect error exits 2 (see exitByClass)"
+// ownership.Classify's errors unchanged. TestExitCodes drives that branch
+// for one class ("a target matching nothing fails"); that it holds for every
+// class is a reading of main.go, not an assertion, and must be read again
+// whenever main.go's handling of a Collect error changes. On that reading a
+// test asserting the refusal's class asserts the exit code too, and
+// TestExitCodes is listed with it for the branch it drives.
+const exitByClass = "exit 2: the refusal is asserted by class; cmd/depmag:TestExitCodes drives the Collect-error branch for one class, and main.go takes it for every class unconditionally (see exitByClass)"
 
 // registry maps a row to the tests that exercise it, in specification order.
 // The mapping is many-to-many: a row may need several tests, and one test may
@@ -119,13 +122,11 @@ var registry = map[string]registration{
 	"vendored repository": {tests: []string{
 		"internal/collect:TestContextDetection",
 		"internal/buildctx:TestContextRendersItselfBackOntoTheGoCommand",
-	}, reading: "the vendored fixture is detected as vendor mode (collect), and vendor mode is passed to go list as -mod=vendor (buildctx)"},
+		"internal/collect:TestAVersionResolvedModuleIsExcludedByAnAssertion",
+	}, reading: "a vendored repository is detected as vendor mode (collect), vendor mode renders as -mod=vendor (buildctx), and on the vendored versioned fixture a v1.0.0 module resolves with no module cache, which -mod=readonly cannot do (the third)"},
 	"`GOFLAGS=-tags=x` with `--tags=y`": {tests: []string{
 		"internal/collect:TestConflictNamesBothSources",
 	}},
-	"`GOFLAGS=-mod=mod` in a vendored repository": {tests: []string{
-		"internal/buildctx:TestVendorIsFollowedAndDisagreementRejected",
-	}, reading: "over a constructed Observed{VendorPresent: true}, not a vendored fixture; the row does not ask for one"},
 	"test-only dependency": {tests: []string{
 		"internal/collect:TestTestOnlySurfaceIsTheTestLoadMinusTheRuntimeLoad",
 	}},
@@ -150,11 +151,6 @@ var registry = map[string]registration{
 		"internal/collect:TestDirectRootsFrontierExtendsThroughReEnteredF0Member",
 		"internal/collect:TestDirectRootsFrontierRootFixtureExcludesReEnteredModule",
 	}, reading: "jointly: reentry has two main packages; ./cmd/direct has roots {x, y} and ./cmd/reentry has {x}. No single test compares the two"},
-	"local replace inside the analysis root": {tests: []string{
-		"internal/ownership:TestModuleReplacementStaysVersioned",
-		"internal/collect:TestAModuleReplacementKeepsItsVersionAndDropsTheCacheDirectory",
-		"internal/collect:TestFirstPartyClosureStopsAtLocalReplace",
-	}, reading: "the class is asserted on a constructed replacement inside the root (ownership); a real replace => ./dep is kept out of F0 (collect), which is \"never silently first-party\""},
 	"config promotes local → external": {tests: []string{
 		"internal/collect:TestOwnerSetsExternalAssertionMakesARootAndAnOwner",
 		"internal/collect:TestOwnerSetsExternalSurfaceBehindALocalBoundaryIsOwnerless",
@@ -162,9 +158,6 @@ var registry = map[string]registration{
 	"config pattern matches nothing in this target's graph": {tests: []string{
 		"internal/collect:TestAnUnmatchedRuleIsRecordedAndNotFatal",
 	}},
-	"config pattern not aligned to a path boundary": {tests: []string{
-		"internal/ownership:TestDiscoveredFailuresAreErrors",
-	}, reading: "a wildcard inside a segment and one between segments are rejected; a trailing partial-segment form is not exercised"},
 	"`golang.org/x/*`": {tests: []string{
 		"internal/report:TestGoXIsCountedExternalAndGroupedSeparately",
 	}},
@@ -222,7 +215,7 @@ var registry = map[string]registration{
 	}, reading: "subtest \"two candidates: conflict\", both locators named; " + exitByClass},
 	"config only in a workspace member owning no matched package": {tests: []string{
 		"internal/ownership:TestConflictTable",
-	}},
+	}, reading: "the subtest also places a config in the matched module, which is stronger than the row: were the unmatched member a candidate there would be two, and a conflict"},
 	"`--config` different from the single candidate": {tests: []string{
 		"internal/ownership:TestConflictTable",
 		"cmd/depmag:TestExitCodes",
@@ -269,7 +262,8 @@ var registry = map[string]registration{
 	"a module classified by default": {tests: []string{
 		"internal/ownership:TestDefaultCarriesNoRules",
 		"internal/collect:TestTheSameModuleIsExternalWithoutTheAssertion",
-	}},
+		"internal/report:TestEveryListIsEmittedAndEveryFieldIsPresent",
+	}, reading: "in the §8.4 document every module not decided by assertion has exactly module, class, decided_by, version and replace (report)"},
 	"`applied_rules` against per-module provenance": {tests: []string{
 		"internal/ownership:TestAppliedRulesIsDerivedFromProvenance",
 	}},
@@ -282,10 +276,8 @@ var registry = map[string]registration{
 	"an analysis with no findings and no applied rule": {tests: []string{
 		"internal/ownership:TestEmptyListsAreEmittedNotOmitted",
 		"internal/collect:TestEmptyClassificationListsAreEmitted",
-	}},
-	"a configuration declaring nothing": {tests: []string{
-		"internal/ownership:TestDeclaredRulesEmitsAnEmptyListNotNull",
-	}},
+		"internal/report:TestEveryListIsEmittedAndEveryFieldIsPresent",
+	}, reading: "in every §8.4 document, twotargets with no configuration among them, applied_rules, unmatched_rules and overlapping are present and never null (report)"},
 	"matched vs depended": {tests: []string{
 		"internal/collect:TestMatchedIsNotTheSameAsDepended",
 	}},
@@ -310,7 +302,7 @@ var registry = map[string]registration{
 	"`./vendor/...` as the target": {tests: []string{
 		"internal/collect:TestAnchoredTargetsNamingModulesAreAccepted",
 		"internal/collect:TestTheBareVendorFormIsUnresolvedNotRejected",
-	}},
+	}, reading: "exit 0 is asserted as Collect succeeding; run then only renders the surface"},
 	"partial zero-match": {tests: []string{
 		"internal/collect:TestEveryPatternMustResolve",
 	}},
@@ -344,7 +336,7 @@ var gaps = map[string]string{
 	"direct root whose downstream surface overlaps another root, but which is not itself retained": "partial: RootStillReachable false is asserted (edgeremoval root B); \"not counted as co-owned\" is not — the §14.1 co-ownership statistic is computed nowhere. QUESTION: can this clause be met by a test of the tool at all?",
 	"direct root retained only via an unresolved local boundary":                                   "none for the invariant: the §14.1 co-ownership statistic is computed nowhere; RootOwnersAfter = ∅ over a local boundary is a stand-in. QUESTION: as for the row above; and \"unresolved\" is ambiguous where §4.8 lists boundaries only on ownerless paths",
 	"**external module importing first-party code, which imports a further external module**":      "partial: \"only the outer module is a direct root\" is asserted on reentry ./cmd/reentry; \"per-root LOST sets stay disjoint\" is vacuous there, the target having one root. QUESTION: the shape is §11.2's",
-	"`impact` under incomplete attribution":                                                        "none: the one fixture with direct roots and incomplete attribution (onlyownerless ./lib2 under --tests=include/only) is never run through impact with an assertion",
+	"`impact` under incomplete attribution":                                                        "partial: onlyownerless ./lib2 under --tests=only, the one fixture with direct roots and incomplete attribution, is run through the impact JSON payload with property assertions; \"retained split shown; condition stated\" is asserted on no impact screen",
 	"versioned module asserted first-party":                                                        "partial: leaves the surface and the exclusion is counted (versioned); \"displayed\" is asserted in the JSON document only, never on a human screen for a nonzero exclusion. QUESTION: duplicates \"config asserts a versioned module first-party\"?",
 	"`go.mod` requiring a newer toolchain":                                                         "none: only GOTOOLCHAIN=local reaching the subprocess is asserted; no fixture requires a newer toolchain and no download is observed",
 	"`GOFLAGS=-overlay=...` present":                                                               "partial: the digest is recorded and shown; \"comparable only to identical digest\" names a comparison nothing performs, and the overlay itself never takes effect (DEFECTS.md D31)",
@@ -359,6 +351,10 @@ var gaps = map[string]string{
 	"config promotes local → first-party":                                                          "doubt: the assertion is recorded; \"promoted modules leave external surface\" cannot apply to a local module, which was never on it. QUESTION: what does the invariant mean for this row?",
 	"config asserts a versioned module first-party":                                                "partial: as \"versioned module asserted first-party\" — the exclusion count is asserted in the JSON document, not displayed on a screen. QUESTION: duplicate of that row?",
 	"config pattern matches under both `first_party` and `external`":                               "ambiguous: the same pattern text in both classes (a discovery refusal) and one module matched by patterns of both classes (a fatal finding) are both tested. QUESTION: which is meant? The second is also \"a module matched by patterns of both classes\"",
+	"config pattern not aligned to a path boundary":                                                "partial: exa*mple.com/x and example.com/*/x are rejected, but both also break the rule that `*` is only the final element; the form that separates the path-boundary rule, a trailing partial element such as example.com/company*, is not exercised. Measured by review: a mutant accepting any trailing `*` passes every test",
+	"`GOFLAGS=-mod=mod` in a vendored repository":                                                  "partial: rejected is asserted, on a constructed buildctx.Observed{VendorPresent: true}; no vendored repository is run with GOFLAGS=-mod=mod through Collect, where the Go command runs under the inherited GOFLAGS before the context is resolved",
+	"local replace inside the analysis root":                                                       "partial: classified local is asserted on a constructed replacement only; on the real matchednotreachable graph only its absence from F0 is asserted, which would also hold were it classified external",
+	"a configuration declaring nothing":                                                            "partial: config present and declared_rules [] are asserted on the ownership package's own marshalling; the §8.4 document has its own config struct, and the document-level test checks config's keys only if config is present, never that it is",
 	"staging-module monorepo":                                                                      "none: no fixture or test",
 	"cgo / GOOS-specific dependency":                                                               "partial: cgo on/off changes the graph, but the package that changes is runtime/cgo; nothing asserts reachability following --goos. QUESTION: both arms, or either? does a standard-library package count as a dependency?",
 	"dependency carrying `.depmag.json` in the module cache":                                       "partial: \"never a candidate\" is asserted for a reachable unmatched dependency that is a local replace directory, not a module-cache module",
@@ -366,7 +362,7 @@ var gaps = map[string]string{
 	"`--config` missing / unreadable / malformed":                                                  "partial: missing is asserted and distinguished; malformed yields an error with no distinguishing assertion; unreadable (permission) is not exercised",
 	"discovered config unreadable / a directory / invalid JSON / malformed pattern":                "partial: a directory, invalid JSON and a malformed pattern are errors; unreadable (permission) is not exercised",
 	"discovered candidate resolving outside its own candidate root":                                "partial: rejected is asserted; \"before deduplication\" is not distinguished — the only candidate has nothing it could have been merged into",
-	"workspace `use` naming a module outside the analysis root":                                    "none: no discovery runs with a matched module outside the analysis root",
+	"workspace `use` naming a module outside the analysis root":                                    "none: a matched module outside the analysis root is collected (workoutside, from app, with ../../outsider/...), but it carries no .depmag.json, so no candidate without a path ever arises and none is asserted",
 	"real graphs together exercising every `DecidedBy` value":                                      "doubt: four values come from go list graphs; `version` appears only by passing a collected graph through ownership.Classify with a hand-built Input and Matched — which the row's \"rather than over a constructed Input\" excludes, on one reading",
 	"several fatal findings at once":                                                               "partial: every finding in §9.1.1 order is asserted; \"no result\" is asserted for a single finding only — the several-findings test discards its result",
 	"an invalid configuration":                                                                     "ambiguous: no result is asserted for a configuration fatal at classification. QUESTION: does it include one invalid at discovery (the discovered-config rows), and does it duplicate the no-result clause of \"several fatal findings at once\"?",
@@ -393,7 +389,7 @@ var gaps = map[string]string{
 // tests they lack — is the deliverable of the step after the one that
 // introduced it. The check also fails while the budget exceeds the list, so
 // a closed gap cannot leave room for a new one to arrive unnoticed.
-const gapBudget = 43
+const gapBudget = 47
 
 // A matrix header, and the separator row beneath it, as the specification
 // spells them. Any other header is a changed table and fails.
@@ -451,18 +447,29 @@ func matrixRows(lines []string) ([]string, []string) {
 	tables, fenced := 0, false
 	for i := start + 1; i < end; i++ {
 		l := lines[i]
-		if strings.HasPrefix(l, "```") {
+		trimmed := strings.TrimSpace(l)
+		if strings.HasPrefix(trimmed, "```") {
 			fenced = !fenced
 			continue
 		}
 		if fenced {
 			continue
 		}
-		if m := namedFixture.FindStringSubmatch(l); m != nil {
-			keys = append(keys, m[1])
+		// Every heading in §11 must be a named fixture this reads. Any other
+		// form — `### 11.5.`, `#### 11.5`, an unnumbered title — may name a
+		// fixture with expected values, and skipping it would drop a row.
+		if strings.HasPrefix(trimmed, "#") {
+			if m := namedFixture.FindStringSubmatch(l); m != nil {
+				keys = append(keys, m[1])
+			} else {
+				problems = append(problems, fmt.Sprintf("%s:%d: a heading in §11 that is not `### 11.N Title`; the registry cannot key it", specPath, i+1))
+			}
 			continue
 		}
 		if !strings.HasPrefix(l, "|") {
+			if strings.HasPrefix(trimmed, "|") {
+				problems = append(problems, fmt.Sprintf("%s:%d: an indented table line in §11; the registry reads rows that begin with `|`", specPath, i+1))
+			}
 			continue
 		}
 		// A table. §11 has exactly one; a second would hold rows this reads
@@ -482,6 +489,12 @@ func matrixRows(lines []string) ([]string, []string) {
 				continue
 			}
 			keys = append(keys, key)
+		}
+		// A table ends at a blank line. A line directly after the last row
+		// that is not blank — `a | b | c` with no leading pipe, say — is read
+		// by GFM as one more row, so it is refused rather than skipped.
+		if i < end && strings.TrimSpace(lines[i]) != "" {
+			problems = append(problems, fmt.Sprintf("%s:%d: the line after the §11 table's last row is not blank; it may be a row the registry cannot read", specPath, i+1))
 		}
 		i--
 	}
@@ -598,7 +611,10 @@ func testRefProblems(root string, reg map[string]registration) []string {
 			if defined[dir] == nil {
 				names, err := testFuncs(filepath.Join(root, filepath.FromSlash(dir)))
 				if err != nil {
-					problems = append(problems, fmt.Sprintf("row %q: %s: %v", k, ref, err))
+					// Relative, as every diagnostic here is: an error from the
+					// file system or the parser carries the absolute path.
+					msg := strings.ReplaceAll(err.Error(), root+string(filepath.Separator), "")
+					problems = append(problems, fmt.Sprintf("row %q: %s: %s", k, ref, msg))
 					continue
 				}
 				defined[dir] = names
@@ -697,6 +713,11 @@ func TestMatrixRowsRefusesWhatItCannotRead(t *testing.T) {
 		{"changed header", []string{"| Fixture | Purpose |", "|---|---|", "| a | b |"}, "header"},
 		{"second table", []string{matrixHeader, matrixSeparator, "| a | b | c |", "", matrixHeader, matrixSeparator, "| z | b | c |"}, "second table"},
 		{"no table", []string{"prose"}, "no table"},
+		{"unpiped row after the table", []string{matrixHeader, matrixSeparator, "| a | b | c |", "new | d | e"}, "not blank"},
+		{"indented table line", []string{matrixHeader, matrixSeparator, "| a | b | c |", "", " | new | d | e |"}, "indented table line"},
+		{"trailing-dot named fixture", []string{matrixHeader, matrixSeparator, "| a | b | c |", "", "### 11.5. New"}, "not `### 11.N Title`"},
+		{"deeper named fixture", []string{matrixHeader, matrixSeparator, "| a | b | c |", "", "#### 11.5 New"}, "not `### 11.N Title`"},
+		{"unnumbered heading", []string{matrixHeader, matrixSeparator, "| a | b | c |", "", "### Vendor fixture"}, "not `### 11.N Title`"},
 	} {
 		_, problems := matrixRows(append([]string{matrixHeading}, tc.body...))
 		if !strings.Contains(strings.Join(problems, "\n"), tc.want) {
