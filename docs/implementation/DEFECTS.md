@@ -1840,16 +1840,24 @@ says so.
 
 **The count.** Measured with `go test -v -run TestFixtureMatrixIsRegistered
 ./internal/docs/` in the commit whose text this is, on
-`candidate/fixture-matrix-registry` based on `997293e`: 115 rows, 62
-registered, 53 on the gap list. `gapBudget` is 53. The first registration
-had 72; four rounds of review moved rows both ways — thirteen moves to the
+`candidate/fixture-matrix-registry` based on `997293e`: 115 rows, 60
+registered, 55 on the gap list. `gapBudget` is 55. The first registration
+had 72; five rounds of review moved rows both ways — fifteen moves to the
 gap list and three back, onto tests an earlier reading had missed; three rows
-moved more than once. The criterion those rounds settled on: a row whose
-outcome passes through what `Collect` does with `Discover`'s inputs or its
-result — a configuration's placement, its selection, a refusal, what reaches
-the document — needs a test through `Collect`, because a test of `Discover`
-alone does not see it. Each such demotion was measured by a mutant of
-`internal/collect/collect.go` that passes every test. The test
+moved more than once. The criterion those rounds settled on: when a row's
+outcome is a configuration's placement, selection or emission, or a refusal
+by `Discover` or `Classify`, the row's own case must run through `Collect`;
+a test of `Discover` or `Classify` on constructed input does not see what
+`Collect` does with it. A successful classification is different: `Collect`
+copies its result wholesale, and tests through `Collect` observe that copy,
+so a classification row may rest on constructed `Classify` input. A refusal
+is returned per error and is observed only for the classes a test through
+`Collect` drives. Each such
+demotion rests on a mutant of `internal/collect/collect.go` that passes
+every test, and each row's gap reason names its mutant and the commit it was
+measured at. A mutant that changes `collect.go`'s line count fails the
+citation check for that reason alone, so a mutant claim is of one that
+preserves the line count or that excludes that failure. The test
 fails if the list grows past it, and also if the list falls below it, so a
 closed gap cannot leave room for a new one. The budget may only be lowered.
 
@@ -1858,7 +1866,7 @@ green, and §11 (`spec/depmag_spec.md:2602`) blocks corpus measurement. This had
 never been measured before this entry. The count above is the distance
 between the project and its own precondition for measuring a corpus.
 
-**How the 52 divide.** A gap is one of four kinds:
+**How the 55 divide.** A gap is one of four kinds:
 
 - no test exercises the row;
 - some clauses are asserted and others are not;
@@ -3253,7 +3261,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:2879`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:2887`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
