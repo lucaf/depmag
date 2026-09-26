@@ -25,8 +25,10 @@ var (
 // are guarded against here, not expected.
 //
 // Only lines at column 0 are read. modfile.Format writes every top-level
-// statement there and indents every line inside a block with a tab, so a
-// `use` entry named `toolchain` is never read as a directive. The block
+// statement there and indents every block entry with a tab (a comment line
+// before a block's `)` and a blank line are the only lines inside a block it
+// leaves at column 0, and neither carries a directive), so a `use` entry named
+// `toolchain` is never read as a directive. The block
 // structure is not rebuilt from the text, because `-print` does not keep it
 // parseable: it writes a `use` path that is exactly `(` or `)` unquoted,
 // measured on Go 1.27.1, which the Go command then reads as a block delimiter.
@@ -66,8 +68,10 @@ func parseWorkDirectives(text []byte) ModDirectives {
 // workTokens splits one line of go.work text into tokens as modfile's lexer
 // does, dropping a `//` comment: a quoted string is one token whatever it
 // holds, so a `use` path containing ` //` does not start a comment; `(` and
-// `)` are tokens of their own; and an unquoted token ends at whitespace, at
-// any character modfile's isIdent excludes, or at `//`.
+// `)` are tokens of their own; and an unquoted token ends at ASCII whitespace,
+// at any of the punctuation modfile's isIdent excludes, or at `//`. Under the
+// column-0 rule only the comment cut decides an outcome: `-print` keeps a
+// source comment verbatim, as in `go 1.25 // g`. The rest is defence.
 func workTokens(line string) []string {
 	var toks []string
 	for i := 0; i < len(line); {

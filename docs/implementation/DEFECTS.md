@@ -1933,7 +1933,7 @@ Two demotions under that rule so far, both inside this candidate:
 The `tool` row is not a specification defect, and a planned filing of it as
 one is withdrawn. The owner intended to file it as naming a pattern that no
 fixture with a tool directive contains. On a measurement relayed to the
-owner and re-measured in the commit whose text this is, the row is not
+owner and re-measured at `786e7c8` by its semantic review, the row is not
 defective: a fixture can satisfy both of its halves, but none yet does
 without changing an existing one. `tooldir` is the only
 fixture with a `tool` directive, and its whole contents are two `go.mod`
@@ -1951,9 +1951,9 @@ the build context behind every existing `tooldir` assertion and matrix run.
 A new fixture must join `impactTargets` and `printedTargets` or be excluded
 from each with a reason, since `TestEveryFixtureRootIsCoveredOrExcluded` and
 `TestPrintedCommandsCoverEveryFixture` hold those two lists to the testdata
-tree; nothing holds `renderTargets` to that tree, which only a floor on its
-number of screens constrains, and a fixture missing from it is simply not
-rendered.
+tree. Nothing holds `renderTargets` to that tree: the list is constrained
+only by a floor on its number of screens, and a fixture missing from it is
+simply not rendered.
 Ruled by the owner on
 2026-09-26: the row is satisfied by a new fixture carrying both a tool
 directive and a vendored `corp.example/auth`. The row stays a gap, now
@@ -2139,14 +2139,19 @@ runs locally. On 1.27.1 `-print` formats the file's own syntax rather than
 the field `-json` omits; that 1.26 does the same is inferred, not measured.
 `parseWorkDirectives` reads only the two single-token directives, and only
 from lines at column 0: `-print` writes every top-level statement there and
-indents every line inside a block, so a `use` entry named `toolchain` is
-never read as one. It does not rebuild block structure from the text,
+indents every block entry, leaving only comments and blank lines at column
+0 inside a block, so a `use` entry named `toolchain` is never read as one. It does not rebuild block structure from the text,
 because `-print` does not keep that parseable: measured on 1.27.1, it
 writes a `use` path that is exactly `(` or `)` unquoted, and a block
 rebuilt from that output closed early or never, reporting declared
 directives as undeclared (found by the code review of `e72f9c6`). A
 trailing comment is dropped, and `default` is kept as the Go command
-accepts it and as `go mod edit -json` records it for a go.mod. A block form, a wrong argument count,
+accepts it and as `go mod edit -json` records it for a go.mod. The route §13.2
+anticipates, parsing the go.work with `golang.org/x/mod`'s `modfile.ParseWork`
+as the Go command itself does, would need no `-print` round trip and make
+the `(` and `)` quirk unreachable; it was not taken because it adds a
+dependency to the root module, which a governed candidate may not do
+without the owner's authorization. That choice is the owner's. A block form, a wrong argument count,
 a repeated directive or an argument outside the Go command's own patterns is
 refused by the Go command before it prints, measured on 1.27.1 with `go work
 edit -print` by the code review of `f33faae`, and reads
@@ -3525,7 +3530,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3151`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3156`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.

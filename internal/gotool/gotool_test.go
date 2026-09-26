@@ -80,10 +80,12 @@ func TestNoMatchIsDistinguishedFromABrokenAnalysis(t *testing.T) {
 	}
 }
 
-// go.work text as `go work edit -print` formats it (DEFECTS.md D39), and,
-// defensively, shapes the Go command refuses before printing: block forms,
-// wrong argument counts, repeats, malformed arguments and a raw-quoted path. Each of those is
-// reported as not declared, never guessed at.
+// go.work text as `go work edit -print` formats it (DEFECTS.md D39); text the
+// Go command accepts in an order `-print` would not write ("inside another
+// block"); and, defensively, shapes the Go command refuses before printing.
+// A refused directive shape (block form, wrong argument count, repeat,
+// malformed argument) reads as not declared, never guessed at; a refused
+// raw-quoted `use` path leaves the directives beside it readable.
 func TestParseWorkDirectives(t *testing.T) {
 	for _, c := range []struct {
 		name, text      string
