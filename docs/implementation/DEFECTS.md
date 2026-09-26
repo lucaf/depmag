@@ -1839,8 +1839,10 @@ reading made once, when the row was registered, and the check's own comment
 says so.
 
 **The count.** Measured with `go test -v -run TestFixtureMatrixIsRegistered
-./internal/docs/` on the change that files this entry, based on `997293e`:
-115 rows, 68 registered, 47 on the gap list. `gapBudget` is 47. The test
+./internal/docs/` in the commit whose text this is, on
+`candidate/fixture-matrix-registry` based on `997293e`, after two rounds of
+review demoted registrations found wrong: 115 rows, 66 registered, 49 on the
+gap list. `gapBudget` is 49. The test
 fails if the list grows past it, and also if the list falls below it, so a
 closed gap cannot leave room for a new one. The budget may only be lowered.
 
@@ -1849,7 +1851,7 @@ green, and §11 (`spec/depmag_spec.md:2602`) blocks corpus measurement. This had
 never been measured before this entry. The count above is the distance
 between the project and its own precondition for measuring a corpus.
 
-**How the 47 divide.** A gap is one of four kinds:
+**How the 49 divide.** A gap is one of four kinds:
 
 - no test exercises the row;
 - some clauses are asserted and others are not;
@@ -3244,7 +3246,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:2870`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:2872`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.

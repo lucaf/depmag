@@ -127,6 +127,11 @@ var registry = map[string]registration{
 	"`GOFLAGS=-tags=x` with `--tags=y`": {tests: []string{
 		"internal/collect:TestConflictNamesBothSources",
 	}},
+	"`GOFLAGS=-mod=mod` in a vendored repository": {tests: []string{
+		"internal/collect:TestAWorkspaceConflictIsNamedByBothSources",
+		"internal/collect:TestAVendoredWorkspaceIsAnalysedFromItsVendorDirectory",
+		"internal/buildctx:TestVendorIsFollowedAndDisagreementRejected",
+	}, reading: "wsvendor is a vendored repository (a `go work vendor` workspace, analysed in vendor mode by the second test); under GOFLAGS=-mod=mod Collect refuses it with DepMag's ConflictError, not the Go command's refusal (the first); the rule itself on a constructed Observed (the third)"},
 	"test-only dependency": {tests: []string{
 		"internal/collect:TestTestOnlySurfaceIsTheTestLoadMinusTheRuntimeLoad",
 	}},
@@ -151,6 +156,11 @@ var registry = map[string]registration{
 		"internal/collect:TestDirectRootsFrontierExtendsThroughReEnteredF0Member",
 		"internal/collect:TestDirectRootsFrontierRootFixtureExcludesReEnteredModule",
 	}, reading: "jointly: reentry has two main packages; ./cmd/direct has roots {x, y} and ./cmd/reentry has {x}. No single test compares the two"},
+	"local replace inside the analysis root": {tests: []string{
+		"internal/collect:TestWhoReadingsOfDifferentClasses",
+		"internal/ownership:TestModuleReplacementStaysVersioned",
+		"internal/collect:TestFirstPartyClosureStopsAtLocalReplace",
+	}, reading: "mixedlocal's go.mod replaces example.com/ml/tools => ./ext/tools, inside the root, and its module reading is asserted local through Collect (the first); the class on a constructed replacement (ownership); a real replace => ./dep kept out of F0 (the third), which is \"never silently first-party\""},
 	"config promotes local → external": {tests: []string{
 		"internal/collect:TestOwnerSetsExternalAssertionMakesARootAndAnOwner",
 		"internal/collect:TestOwnerSetsExternalSurfaceBehindALocalBoundaryIsOwnerless",
@@ -206,26 +216,10 @@ var registry = map[string]registration{
 	"config at the analysis root only": {tests: []string{
 		"internal/collect:TestClassificationAppliesTheDiscoveredConfiguration",
 	}},
-	"config in the target's owning module only": {tests: []string{
-		"internal/ownership:TestConflictTable",
-	}, reading: "subtest \"one candidate, no --config: select it\", through Discover's options rather than a real module"},
-	"config at the analysis root and in the owning module": {tests: []string{
-		"internal/ownership:TestConflictTable",
-		"cmd/depmag:TestExitCodes",
-	}, reading: "subtest \"two candidates: conflict\", both locators named; " + exitByClass},
-	"config only in a workspace member owning no matched package": {tests: []string{
-		"internal/ownership:TestConflictTable",
-	}, reading: "the subtest also places a config in the matched module, which is stronger than the row: were the unmatched member a candidate there would be two, and a conflict"},
 	"`--config` different from the single candidate": {tests: []string{
 		"internal/ownership:TestConflictTable",
 		"cmd/depmag:TestExitCodes",
 	}, reading: "subtest \"--config elsewhere: conflict\"; " + exitByClass},
-	"two candidates plus a matching `--config`": {tests: []string{
-		"internal/ownership:TestConflictTable",
-	}},
-	"`go.work` containing `use .`, analysis root and module root one directory": {tests: []string{
-		"internal/ownership:TestUseDotRecordsBothOrigins",
-	}, reading: "through Discover's options (WorkspaceActive, module Dir equal to the root), not a real go.work"},
 	"`--config` outside the analysis root": {tests: []string{
 		"internal/ownership:TestConflictTable",
 	}, reading: "subtest \"zero candidates plus --config: select --config\""},
@@ -278,6 +272,11 @@ var registry = map[string]registration{
 		"internal/collect:TestEmptyClassificationListsAreEmitted",
 		"internal/report:TestEveryListIsEmittedAndEveryFieldIsPresent",
 	}, reading: "in every §8.4 document, twotargets with no configuration among them, applied_rules, unmatched_rules and overlapping are present and never null (report)"},
+	"a configuration declaring nothing": {tests: []string{
+		"internal/ownership:TestDeclaredRulesEmitsAnEmptyListNotNull",
+		"internal/report:TestSurfaceDocumentCarriesTheEnvelopeAndOnePayload",
+		"internal/report:TestEveryListIsEmittedAndEveryFieldIsPresent",
+	}, reading: "the §8.4 document for twotargets with an empty configuration outside the root carries config exactly when there is one (the envelope test), with keys exactly sources, digest and declared_rules and no list null (the field test); that declared_rules is [] rather than a non-empty list is asserted on the configuration itself (ownership), which the document copies"},
 	"matched vs depended": {tests: []string{
 		"internal/collect:TestMatchedIsNotTheSameAsDepended",
 	}},
@@ -336,7 +335,7 @@ var gaps = map[string]string{
 	"direct root whose downstream surface overlaps another root, but which is not itself retained": "partial: RootStillReachable false is asserted (edgeremoval root B); \"not counted as co-owned\" is not — the §14.1 co-ownership statistic is computed nowhere. QUESTION: can this clause be met by a test of the tool at all?",
 	"direct root retained only via an unresolved local boundary":                                   "none for the invariant: the §14.1 co-ownership statistic is computed nowhere; RootOwnersAfter = ∅ over a local boundary is a stand-in. QUESTION: as for the row above; and \"unresolved\" is ambiguous where §4.8 lists boundaries only on ownerless paths",
 	"**external module importing first-party code, which imports a further external module**":      "partial: \"only the outer module is a direct root\" is asserted on reentry ./cmd/reentry; \"per-root LOST sets stay disjoint\" is vacuous there, the target having one root. QUESTION: the shape is §11.2's",
-	"`impact` under incomplete attribution":                                                        "partial: onlyownerless ./lib2 under --tests=only, the one fixture with direct roots and incomplete attribution, is run through the impact JSON payload with property assertions; \"retained split shown; condition stated\" is asserted on no impact screen",
+	"`impact` under incomplete attribution":                                                        "partial: onlyownerless ./lib2 under --tests=only, a target with direct roots and incomplete attribution, is run through the impact JSON payload with property assertions; \"retained split shown; condition stated\" is asserted on no impact screen",
 	"versioned module asserted first-party":                                                        "partial: leaves the surface and the exclusion is counted (versioned); \"displayed\" is asserted in the JSON document only, never on a human screen for a nonzero exclusion. QUESTION: duplicates \"config asserts a versioned module first-party\"?",
 	"`go.mod` requiring a newer toolchain":                                                         "none: only GOTOOLCHAIN=local reaching the subprocess is asserted; no fixture requires a newer toolchain and no download is observed",
 	"`GOFLAGS=-overlay=...` present":                                                               "partial: the digest is recorded and shown; \"comparable only to identical digest\" names a comparison nothing performs, and the overlay itself never takes effect (DEFECTS.md D31)",
@@ -352,9 +351,11 @@ var gaps = map[string]string{
 	"config asserts a versioned module first-party":                                                "partial: as \"versioned module asserted first-party\" — the exclusion count is asserted in the JSON document, not displayed on a screen. QUESTION: duplicate of that row?",
 	"config pattern matches under both `first_party` and `external`":                               "ambiguous: the same pattern text in both classes (a discovery refusal) and one module matched by patterns of both classes (a fatal finding) are both tested. QUESTION: which is meant? The second is also \"a module matched by patterns of both classes\"",
 	"config pattern not aligned to a path boundary":                                                "partial: exa*mple.com/x and example.com/*/x are rejected, but both also break the rule that `*` is only the final element; the form that separates the path-boundary rule, a trailing partial element such as example.com/company*, is not exercised. Measured by review: a mutant accepting any trailing `*` passes every test",
-	"`GOFLAGS=-mod=mod` in a vendored repository":                                                  "partial: rejected is asserted, on a constructed buildctx.Observed{VendorPresent: true}; no vendored repository is run with GOFLAGS=-mod=mod through Collect, where the Go command runs under the inherited GOFLAGS before the context is resolved",
-	"local replace inside the analysis root":                                                       "partial: classified local is asserted on a constructed replacement only; on the real matchednotreachable graph only its absence from F0 is asserted, which would also hold were it classified external",
-	"a configuration declaring nothing":                                                            "partial: config present and declared_rules [] are asserted on the ownership package's own marshalling; the §8.4 document has its own config struct, and the document-level test checks config's keys only if config is present, never that it is",
+	"config in the target's owning module only":                                                    "partial: selected is asserted through Discover's options only; no fixture places a .depmag.json in a module directory distinct from the analysis root, so the collect side that builds Discover's MatchedModules for such a module is exercised by no test",
+	"config at the analysis root and in the owning module":                                         "partial: the conflict and both locators are asserted through Discover's options only; no fixture places a .depmag.json in a module directory distinct from the analysis root, so the collect side that builds Discover's MatchedModules for such a module is exercised by no test",
+	"config only in a workspace member owning no matched package":                                  "partial: not a candidate is asserted through Discover's options only, the member being a directory absent from MatchedModules; no fixture places a .depmag.json in a module directory distinct from the analysis root, so the collect side that builds Discover's MatchedModules for such a module is exercised by no test",
+	"two candidates plus a matching `--config`":                                                    "partial: the conflict is asserted through Discover's options only; no fixture places a .depmag.json in a module directory distinct from the analysis root, so the collect side that builds Discover's MatchedModules for such a module is exercised by no test",
+	"`go.work` containing `use .`, analysis root and module root one directory":                    "partial: both origins are asserted through Discover's options only; no fixture places a .depmag.json in a module directory distinct from the analysis root, so the collect side that builds Discover's MatchedModules for such a module is exercised by no test; measured by review at abb77f3, a collect.go mutant that drops the workspace origin when a module's directory is the analysis root passes every test",
 	"staging-module monorepo":                                                                      "none: no fixture or test",
 	"cgo / GOOS-specific dependency":                                                               "partial: cgo on/off changes the graph, but the package that changes is runtime/cgo; nothing asserts reachability following --goos. QUESTION: both arms, or either? does a standard-library package count as a dependency?",
 	"dependency carrying `.depmag.json` in the module cache":                                       "partial: \"never a candidate\" is asserted for a reachable unmatched dependency that is a local replace directory, not a module-cache module",
@@ -389,7 +390,7 @@ var gaps = map[string]string{
 // tests they lack — is the deliverable of the step after the one that
 // introduced it. The check also fails while the budget exceeds the list, so
 // a closed gap cannot leave room for a new one to arrive unnoticed.
-const gapBudget = 47
+const gapBudget = 49
 
 // A matrix header, and the separator row beneath it, as the specification
 // spells them. Any other header is a changed table and fails.
@@ -438,7 +439,9 @@ func matrixRows(lines []string) ([]string, []string) {
 	}
 	end := len(lines)
 	for i := start + 1; i < len(lines); i++ {
-		if strings.HasPrefix(lines[i], "## ") {
+		// A level-2 heading numbered 11.x is not the next section: it is a
+		// misplaced named fixture, and ending §11 there would drop it unread.
+		if strings.HasPrefix(lines[i], "## ") && !strings.HasPrefix(lines[i], "## 11.") {
 			end = i
 			break
 		}
@@ -717,6 +720,7 @@ func TestMatrixRowsRefusesWhatItCannotRead(t *testing.T) {
 		{"indented table line", []string{matrixHeader, matrixSeparator, "| a | b | c |", "", " | new | d | e |"}, "indented table line"},
 		{"trailing-dot named fixture", []string{matrixHeader, matrixSeparator, "| a | b | c |", "", "### 11.5. New"}, "not `### 11.N Title`"},
 		{"deeper named fixture", []string{matrixHeader, matrixSeparator, "| a | b | c |", "", "#### 11.5 New"}, "not `### 11.N Title`"},
+		{"level-2 named fixture", []string{matrixHeader, matrixSeparator, "| a | b | c |", "", "## 11.5 New"}, "not `### 11.N Title`"},
 		{"unnumbered heading", []string{matrixHeader, matrixSeparator, "| a | b | c |", "", "### Vendor fixture"}, "not `### 11.N Title`"},
 	} {
 		_, problems := matrixRows(append([]string{matrixHeading}, tc.body...))
