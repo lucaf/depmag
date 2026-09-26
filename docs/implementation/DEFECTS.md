@@ -1860,7 +1860,8 @@ this entry. "Q1" to "Q6" and "ruling 7" name the owner's first set of
 rulings of 2026-09-26, answering the report at `aeec316`; Q6 is the ratchet
 rule. "Q1" to "Q4" of the second set name the owner's rulings of the same
 day answering the report at `70f0212`, and are cited as that second set.
-Where a commit message says "ruling N" of the first set, it means QN.
+Where a commit message says "ruling N" of the first set, for N from 1 to 6
+it means QN; "ruling 7" has no Q label.
 
 **The rule, ruled by the owner on 2026-09-26.** Review showed that asking
 whether a mutant survives has no floor: any row asserted only below `Collect`
@@ -1901,8 +1902,8 @@ two causes only, each in a commit whose record names it: a demotion of a
 registration found wrong, naming the demoted row, why its mapping was wrong,
 and who found it; and a new §11 row no test exercises, naming the row and
 the specification commit that added it. A new row also breaks the key-set
-equality until the registry gains its key, so that raise accompanies the
-registry update and never substitutes for it. The check cannot tell either
+equality until the registry file gains its key, on the gap list, so that
+raise accompanies that update and never substitutes for it. The check cannot tell either
 cause from an erosion, so a raise is held to these rules by review; the
 constant's comment says so.
 
@@ -1917,7 +1918,9 @@ Two demotions under that rule so far, both inside this candidate:
   `collect.go` returning the result beside the fatal error passes every
   test. The owner has since ruled that "the result" is `Collect`'s return
   value, which must never be half-classified whatever the CLI does with it,
-  so that mutant is a real one. `gapBudget` went from 52 to 53.
+  and called that mutant real — relayed from the ruling, which is not in
+  the repository — with the record already stating that the modules it
+  returns are unclassified. `gapBudget` went from 52 to 53.
 - "`tool` as the target", registered in `ad7671a` and demoted by the owner's
   second-set ruling Q3: its refusal is asserted on `tooldir` and its paired
   `corp.example/...` on `vendorplain`, and the pairing must be on one
@@ -1927,14 +1930,15 @@ Two demotions under that rule so far, both inside this candidate:
   row and the `./vendor/...` row pair on one fixture each, and the
   Clean-equivalence row is already a gap on another clause.
 
-The second set's Q1 and Q2 were given on two claims of this record that the
-review of `b8d5ce5` found false or incomplete, and the gap reasons now
-state what was measured rather than what was ruled on. Q1 was told no
-fixture has a root retained only through a listed unresolved boundary;
-`onlyownerless ./lib2` under `--tests=include` has one. Q2 concluded that
-the mutant recorded against "an invalid configuration" is real; the
-modules it returns are wholly unclassified, a fact this record had stated
-and then dropped. Both rows stay gaps; both are the owner's to rule again.
+The second set's Q1 was given on a claim of this record that the review of
+`b8d5ce5` found false: the record at `70f0212` named only `onlylocal` and
+`localboundary` as candidates, implying that no fixture has a root retained
+only through a listed unresolved boundary, and `b8d5ce5` wrote that in
+terms. `onlyownerless` under `--tests=include` has one, and the gap reason
+now says so. The row stays a gap; the ruling's reading of "unresolved" is
+unaffected, but the fixture it asked the gap to name exists. Q2 was not
+given on a false claim: the record at `70f0212` stated that the mutant's
+modules are unclassified; `b8d5ce5` dropped the fact, and it is restored.
 
 **The consequence.** While the gap list is non-empty the matrix is not
 green, and §11 (`spec/depmag_spec.md:2602`) blocks corpus measurement. This had
@@ -2063,7 +2067,7 @@ removed the same fixture reports two first-party modules and none external.
 reports" (`spec/depmag_spec.md:2700`).
 
 Measured on `versioned` at `aeec316`, on `vendorplain` at `ad7671a`, and
-both again by review at `b8d5ce5` (D36): on `versioned` the
+both again by the reviews of `b8d5ce5` and `26a804c`, relayed (D36): on `versioned` the
 figure does not discriminate, because that fixture's own `.depmag.json`
 asserts its dependency first-party, so `depmag surface ./...` already
 reports none external with the rule in place. On `vendorplain`, which has
@@ -3439,7 +3443,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3065`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3069`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
