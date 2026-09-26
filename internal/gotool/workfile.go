@@ -22,25 +22,24 @@ var (
 // with an argument of the form the Go command accepts, is reported empty
 // rather than guessed at: a block form, a missing or extra argument, a repeated
 // directive. The Go command refuses each of those before printing, so they
-// are guarded against here, not expected. A line inside any block is never a
-// directive, so a `use` entry named `toolchain` is not read as one.
+// are guarded against here, not expected.
+//
+// Only lines at column 0 are read. modfile.Format writes every top-level
+// statement there and indents every line inside a block with a tab, so a
+// `use` entry named `toolchain` is never read as a directive. The block
+// structure is not rebuilt from the text, because `-print` does not keep it
+// parseable: it writes a `use` path that is exactly `(` or `)` unquoted,
+// measured on Go 1.27.1, which the Go command then reads as a block delimiter.
 func parseWorkDirectives(text []byte) ModDirectives {
 	var d ModDirectives
 	var goSeen, toolchainSeen int
-	inBlock := false
 	for _, line := range strings.Split(string(text), "\n") {
+		if line == "" || strings.ContainsRune(" \t\r", rune(line[0])) {
+			continue
+		}
 		f := workTokens(line)
 		if len(f) == 0 {
 			continue
-		}
-		if inBlock {
-			if len(f) == 1 && f[0] == ")" {
-				inBlock = false
-			}
-			continue
-		}
-		if f[len(f)-1] == "(" {
-			inBlock = true
 		}
 		switch f[0] {
 		case "go":
@@ -66,9 +65,9 @@ func parseWorkDirectives(text []byte) ModDirectives {
 
 // workTokens splits one line of go.work text into tokens as modfile's lexer
 // does, dropping a `//` comment: a quoted string is one token whatever it
-// holds, so a `use` path containing ` ( //` neither opens a block nor starts a
-// comment; `(` and `)` are tokens of their own; and an unquoted token ends at
-// whitespace, a parenthesis or `//`.
+// holds, so a `use` path containing ` //` does not start a comment; `(` and
+// `)` are tokens of their own; and an unquoted token ends at whitespace, at
+// any character modfile's isIdent excludes, or at `//`.
 func workTokens(line string) []string {
 	var toks []string
 	for i := 0; i < len(line); {
@@ -77,7 +76,7 @@ func workTokens(line string) []string {
 			i++
 		case strings.HasPrefix(line[i:], "//"):
 			return toks
-		case c == '(' || c == ')':
+		case strings.ContainsRune("()[]{},", rune(c)):
 			toks = append(toks, line[i:i+1])
 			i++
 		case c == '"' || c == '`':
@@ -93,7 +92,7 @@ func workTokens(line string) []string {
 			i = j
 		default:
 			j := i
-			for j < len(line) && !strings.ContainsRune(" \t\r()", rune(line[j])) && !strings.HasPrefix(line[j:], "//") {
+			for j < len(line) && !strings.ContainsRune(" \t\r()[]{},", rune(line[j])) && !strings.HasPrefix(line[j:], "//") {
 				j++
 			}
 			toks = append(toks, line[i:j])

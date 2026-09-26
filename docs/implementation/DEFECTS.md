@@ -1951,8 +1951,9 @@ the build context behind every existing `tooldir` assertion and matrix run.
 A new fixture must join `impactTargets` and `printedTargets` or be excluded
 from each with a reason, since `TestEveryFixtureRootIsCoveredOrExcluded` and
 `TestPrintedCommandsCoverEveryFixture` hold those two lists to the testdata
-tree; `renderTargets` is held by nothing, and a fixture missing from it is
-simply not rendered.
+tree; nothing holds `renderTargets` to that tree, which only a floor on its
+number of screens constrains, and a fixture missing from it is simply not
+rendered.
 Ruled by the owner on
 2026-09-26: the row is satisfied by a new fixture carrying both a tool
 directive and a vendored `corp.example/auth`. The row stays a gap, now
@@ -1963,9 +1964,10 @@ The second set's Q1 was given on a claim of this record that the review of
 `b8d5ce5` found false: the record at `70f0212` named only `onlylocal` and
 `localboundary` as candidates, implying that no fixture has a root retained
 only through a listed unresolved boundary, and `b8d5ce5` wrote that in
-terms. `onlyownerless` under `--tests=include` has one, and the gap reason
-now says so; that its root is retained only through that boundary is an
-inference from the boundary list, which the gap reason records as one. The row stays a gap; the ruling's reading of "unresolved" is
+terms. `onlyownerless` under `--tests=include` has one by inference, and the
+gap reason now says so: that its root is retained only through a listed
+unresolved boundary is drawn from the boundary list, not read from a field,
+and the gap reason records it as an inference. The row stays a gap; the ruling's reading of "unresolved" is
 unaffected, but the fixture it asked the gap to name exists. Q2 was not
 given on a false claim: the record at `70f0212` stated that the mutant's
 modules are unclassified; `b8d5ce5` dropped the fact, and it is restored.
@@ -2135,14 +2137,19 @@ test: `WorkDirectives` reads `go work edit -print` on every version, with no
 fallback to `-json`, since a second path would run only on versions nobody
 runs locally. On 1.27.1 `-print` formats the file's own syntax rather than
 the field `-json` omits; that 1.26 does the same is inferred, not measured.
-`parseWorkDirectives` reads only the two single-token directives, tokenising
-as modfile's lexer does, so a quoted `use` path is one token whatever it
-holds: a trailing comment is dropped, `default` is kept as the Go command
-accepts it and as `go mod edit -json` records it for a go.mod, and a line
-inside any block is never a directive. A block form, a wrong argument count,
+`parseWorkDirectives` reads only the two single-token directives, and only
+from lines at column 0: `-print` writes every top-level statement there and
+indents every line inside a block, so a `use` entry named `toolchain` is
+never read as one. It does not rebuild block structure from the text,
+because `-print` does not keep that parseable: measured on 1.27.1, it
+writes a `use` path that is exactly `(` or `)` unquoted, and a block
+rebuilt from that output closed early or never, reporting declared
+directives as undeclared (found by the code review of `e72f9c6`). A
+trailing comment is dropped, and `default` is kept as the Go command
+accepts it and as `go mod edit -json` records it for a go.mod. A block form, a wrong argument count,
 a repeated directive or an argument outside the Go command's own patterns is
-refused by the Go command before it prints, measured on 1.27.1 by the code
-review of `f33faae`, and reads
+refused by the Go command before it prints, measured on 1.27.1 with `go work
+edit -print` by the code review of `f33faae`, and reads
 as not declared if it ever reached the parser. `TestParseWorkDirectives`
 pins those shapes. Locally, `TestDeclaredDirectivesAreTheAnalysisRootFiles`
 passes with either implementation, so only the 1.26 matrix rows can tell
@@ -3518,7 +3525,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3144`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3151`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.

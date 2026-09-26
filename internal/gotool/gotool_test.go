@@ -82,7 +82,7 @@ func TestNoMatchIsDistinguishedFromABrokenAnalysis(t *testing.T) {
 
 // go.work text as `go work edit -print` formats it (DEFECTS.md D39), and,
 // defensively, shapes the Go command refuses before printing: block forms,
-// wrong argument counts, repeats and malformed arguments. Each of those is
+// wrong argument counts, repeats, malformed arguments and a raw-quoted path. Each of those is
 // reported as not declared, never guessed at.
 func TestParseWorkDirectives(t *testing.T) {
 	for _, c := range []struct {
@@ -102,7 +102,9 @@ func TestParseWorkDirectives(t *testing.T) {
 		{"unrecognised argument", "go v1.25\n\ntoolchain 1.25.3\n", "", ""},
 		{"quoted argument", "go \"1.25\"\n\ntoolchain \"go1.25.3\"\n", "", ""},
 		{"quoted path holding a parenthesis and a comment", "use \"./a ( //b\"\n\ngo 1.25\n\ntoolchain go1.27.1\n", "1.25", "go1.27.1"},
-		{"raw-quoted path", "use `./a ( //b`\n\ngo 1.25\n\ntoolchain go1.27.1\n", "1.25", "go1.27.1"},
+		{"use path ( printed unquoted", "use (\n\ngo 1.25\n\ntoolchain go1.27.1\n", "1.25", "go1.27.1"},
+		{"use path ) and toolchain inside a block", "go 1.25\n\ntoolchain go1.27.1\n\nuse (\n\t)\n\ttoolchain\n)\n", "1.25", "go1.27.1"},
+		{"refused: raw-quoted path", "use `./a ( //b`\n\ngo 1.25\n\ntoolchain go1.27.1\n", "1.25", "go1.27.1"},
 		{"escaped quote in a path", "use \"./a\\\" (\"\ntoolchain go1.27.1\n", "", "go1.27.1"},
 		{"prerelease", "go 1.27rc1\n\ntoolchain go1.27rc1\n", "1.27rc1", "go1.27rc1"},
 	} {
