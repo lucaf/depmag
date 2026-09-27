@@ -4896,8 +4896,8 @@ for `./a(b`; so only a hand-written path reaches that shape, and
 hand-written unquoted `use ./(` is refused as an unterminated block, the
 error class being the finding and its coordinates an artefact of where the
 line sat. The quote-aware tokeniser fixed the first; dropping block
-reconstruction for the column-0 rule fixed the second, and would alone
-have fixed both. The hazard is positional: a parser that mistakes a parenthesis for a
+reconstruction for the column-0 rule fixed the second, and by inspection,
+not by a build, would alone have fixed both. The hazard is positional: a parser that mistakes a parenthesis for a
 block opener swallows only the lines after it, so a test pins it only with
 the `use` line before the directives. `go work edit -use` appends, so a
 workspace built by that command alone gives the order that does not
@@ -4928,15 +4928,20 @@ between this parser and 1.27.1's `-json` over 56 chosen and about 7,000
 generated go.work files (relayed from those reviews' reports, which are not
 in the repository).
 
-**What remains.** The go.work defect and its fix are measured on all three
-toolchains. Two things in this record are not measured on 1.26:
-`TestWorkEditPrintKeepsAParenthesisedUsePathBeforeTheDirectives`, added
-after the owner's run at `4e1ca91` and run on 1.27.1 only, which asserts
-the exact bytes each toolchain's `-use` and `-print` write; and the relayed
-claim that `go mod edit -json` is unaffected, which no test measures, since
-no fixture go.mod declares a toolchain. Both are measured when the matrix
-runs, or earlier if the owner runs them on the 1.26 toolchains. The CI
-matrix runs on a push to `main` or a pull request
-(`.github/workflows/check.yml`), and `accept.sh` does not push: it names
-neither `push` nor `origin`. So the matrix runs when the owner pushes
-`main` by hand after acceptance, and nothing schedules that.
+**Measured at `0b7ecd7` on go1.26.3 and go1.26.8**, whose code the commit
+carrying this paragraph does not change, with the toolchains
+already in the module cache, run under `GOTOOLCHAIN=local` and nothing
+downloaded: `go test ./...` green in every package on both, including
+`TestWorkEditPrintKeepsAParenthesisedUsePathBeforeTheDirectives`, which was
+added after the owner's run at `4e1ca91`; and `go mod edit -json` on a
+go.mod declaring `toolchain go1.21.0` reports `"Toolchain": "go1.21.0"` on
+both, so the go.mod path is unaffected, as relayed. No test asserts that
+last fact: none reaches `Directives` on a go.mod that declares a toolchain.
+The refusals, parser failures and `-use` and `-print` shapes above are
+measured on 1.27.1; the new test pins the two `-print` shapes it asserts on
+every toolchain that runs it.
+
+**What remains** is no measurement. The CI matrix runs on a push to `main`
+or a pull request (`.github/workflows/check.yml`), and `accept.sh` does not
+push: it names neither `push` nor `origin`. So the matrix runs when the
+owner pushes `main` by hand after acceptance, and nothing schedules that.
