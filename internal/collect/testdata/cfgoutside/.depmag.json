@@ -1,0 +1,5 @@
+{
+  "ownership": {
+    "external": ["absent.example/outside/*"]
+  }
+}

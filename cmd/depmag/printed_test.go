@@ -52,7 +52,7 @@ var printedTargets = []struct{ dir, pattern string }{
 	{"assertedexternal/app", "./cmd/app"},
 	{"assertedtail/app", "./cmd/app"},
 	{"cgo", "./cmd/c"},
-	{"classified", "./app/cmd/app"},
+	{"classified", "./app/cmd/app"}, {"cfgmember", "./a/..."}, {"cfgmember", "./c/..."}, {"cfgoutside", "."}, {"cfgroot", "./cmd/app"},
 	{"contextroots", "./cmd/app"},
 	{"dupimport", "./cmd/app"},
 	{"edgeremoval", "./cmd/app"},
@@ -101,7 +101,7 @@ var printedTargets = []struct{ dir, pattern string }{
 
 var printedExcluded = map[string]string{
 	"missingdep": "collection fails offline by design, so no screen is ever printed",
-	"partialdep": "a dependency fails to load by design, so no screen is ever printed",
+	"partialdep": "a dependency fails to load by design, so no screen is ever printed", "cfgmodcache": "its dependency is resolved only from a module cache its own test builds, so collection fails offline and no screen is printed",
 }
 
 // printContext is one effective build context the commands are driven in.

@@ -1927,7 +1927,9 @@ list grows past the budget, and also if it falls below it, so a closed gap
 cannot leave room for a new one. Gap batch 1 closed twelve rows at `09e919f`:
 115 rows, 73 registered, 42 gaps, `gapBudget` 42. Gap batch 2 first
 closed the two rows that needed no fixture: 75 registered, 40 gaps,
-`gapBudget` 40. The figures below are of 54.
+`gapBudget` 40; then eight more on three new fixtures, `cfgmember` with its
+outside member `cfgoutside`, `cfgroot` and `cfgmodcache`: 83 registered, 32
+gaps, `gapBudget` 32. The figures below are of 54.
 
 How it got there. The first registration had 72. Seven rounds of review
 moved rows both ways — twenty moves to the gap list and four back: three
@@ -3622,7 +3624,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3248`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3250`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.

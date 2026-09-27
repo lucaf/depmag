@@ -392,6 +392,10 @@ var impactTargets = []impactTarget{
 	{"assertedtail/app", []string{"./cmd/app"}},
 	{"cgo", []string{"./cmd/c"}},
 	{"classified", []string{"./app/cmd/app"}},
+	{"cfgmember", []string{"./a/..."}},
+	{"cfgmember", []string{"./c/..."}},
+	{"cfgoutside", []string{"."}},
+	{"cfgroot", []string{"./cmd/app"}},
 	{"contextroots", []string{"./cmd/app"}},
 	{"dupimport", []string{"./cmd/app"}},
 	{"edgeremoval", []string{"./cmd/app"}},
@@ -446,6 +450,9 @@ var impactFixturesWithNoTarget = map[string]string{
 		"(§9.2); there is no successful Result to read an impact row off",
 	"partialdep": "its purpose is that collection fails when a dependency fails to " +
 		"load (§9); there is no successful Result to read an impact row off",
+	"cfgmodcache": "its one dependency is resolved from a module cache its own test " +
+		"builds; with any other cache, collection fails offline (§9.2), so there is no " +
+		"successful Result to read an impact row off",
 }
 
 // TestEveryFixtureRootIsCoveredOrExcluded keeps the claim "on every fixture"
