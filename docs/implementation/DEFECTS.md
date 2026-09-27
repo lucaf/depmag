@@ -2185,17 +2185,24 @@ reporting duty, is the owner's to decide on that evidence. Nothing under
 `ai-governance/` is changed here.
 
 **Further occurrences in gap batch 2, including the implementer's.** In this
-sandbox `$TMPDIR` is `/tmp/claude-501`, the root of the shared temporary
-tree, not a session subdirectory. The implementer of gap batch 2 wrote its
-`make check` logs there throughout the batch, `mc1.log` to `mc13.log`, and
-two comparison files, `rm.txt` and `add.txt`; the reviewer of `ce339ab`
-wrote `cr-ce339ab-docs.log` there and reported it. Each was written with
-`>`, so a file of the same name, if one existed, was overwritten, which
-cannot now be established. None has been moved or deleted, since the rule
-forbids that outside one's own subdirectory; what to do with them is the
-owner's. The pattern is the same as the fourth occurrence: the rule did not
-prevent it, and it was found by being reported, here first by a reviewer.
-`$TMPDIR` looking like a private directory is part of the cause.
+sandbox `$TMPDIR` is `/tmp/claude-501`, the root of the shared temporary tree,
+not a session subdirectory. The implementer of gap batch 2 wrote its `make
+check` logs there throughout the batch, `mc1.log` to `mc13.log`, and two
+comparison files, `rm.txt` and `add.txt`; the reviewer of `ce339ab` wrote
+`cr-ce339ab-docs.log` there and reported it (relayed from that reviewer's
+report; the file exists, 50 bytes). The implementer's files were written with
+`>`, and so, by the same report, was the reviewer's, so a file of the same
+name, if one existed, was overwritten, which cannot now be established. None
+has been moved or deleted, since the rule forbids that outside one's own
+subdirectory; what to do with them is the owner's. The pattern is the same as
+the fourth occurrence: the rule did not prevent it, and it was found by being
+reported, here first by a reviewer. By inference, not measured, `$TMPDIR`
+looking like a private directory is part of the cause: the sandbox's own
+instructions direct temporary files to `$TMPDIR`, and with `GOTMPDIR` unset
+the Go command's work directories and `t.TempDir()` also land at that root,
+where the reviewer of `5ded563` found leftovers of both that no session can be
+tied to. The roles' exception names the build cache, the module cache and
+toolchain downloads, not those work directories.
 
 **How a finding on a record is classed.** Ruled by the owner on
 2026-09-28, replacing a rule recorded here on 2026-09-27 that gave a
@@ -2247,20 +2254,23 @@ in a record is a defect however cheap the change that made it looked. Of the
 three commits after `a012e72` through `82d854e` that repair findings a review
 classed as blocking, `528d4b2`, `5eb3e40` and `aa4b56d`, `528d4b2` is the one
 that introduced an error a later review classed as blocking. The review of
-`5eb3e40`, relayed from the implementer's session that received it, since no
-commit records it, found nothing it classed as blocking; it raised as a NIT
-the comment `5eb3e40` wrote on impactTarget, "cfg* among them", calling it not
-false if "cfg*" means the workspace fixtures so named. Measured at `5eb3e40`
-on the fixture tree and `internal/collect/impact_test.go`: read as a glob it
-also names `cfgoutside`, which has no `go.work` and is analysed at its own
-module root, and under the rule above an overclaim of that kind is
-CORRECTNESS. The owner's closing round had it replaced by the exact five. And
-the review of `aa4b56d` and `82d854e` confirmed all nine of `aa4b56d`'s fixes,
-its two findings being against the rule recorded here by `82d854e`. `4fb8c1d`
-applies the owner's closing-round rulings and, as the owner directed, two
-findings of the review of `5eb3e40` that it classed as non-blocking: the
-impactTarget comment and where "with b's candidate gone" sits. It repairs no
-blocking finding and is not counted here. `GOVERNANCE.md` is not changed here.
+`5eb3e40` is relayed from the implementer's session that received it:
+`4fb8c1d`, which applied its findings, does not record it, and `e83eff1` and
+`ce339ab` relay it from that session. It found nothing it classed as blocking;
+it raised as a NIT the comment `5eb3e40` wrote on impactTarget, "cfg* among
+them", calling it not false if "cfg*" means the workspace fixtures so named.
+Measured at `5eb3e40` on the fixture tree and
+`internal/collect/impact_test.go`: read as a glob it also names `cfgoutside`,
+which has no `go.work` and is analysed at its own module root, and under the
+rule above an overclaim of that kind is CORRECTNESS. The owner's closing round
+had it replaced by the exact five. And the review of `aa4b56d` and `82d854e`,
+relayed from the same session since `e0b22ba` records only its two findings,
+confirmed all nine of `aa4b56d`'s fixes; its two findings were against the
+rule recorded here by `82d854e`. `4fb8c1d` applies the owner's closing-round
+rulings and, as the owner directed, two findings that the review of `5eb3e40`
+classed as non-blocking: the impactTarget comment and where "with b's
+candidate gone" sits. It repairs no blocking finding and is not counted here.
+`GOVERNANCE.md` is not changed here.
 
 ### D37 — Seven §11 rows are overtaken, contradicted, wrong or duplicated as written
 
@@ -3729,7 +3739,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3355`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3365`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
