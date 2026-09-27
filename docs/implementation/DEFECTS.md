@@ -2160,8 +2160,9 @@ role lacks the scratch-subdirectory rule. Measured at `a012e72` by grep: the
 phrase that grep looks for is in all five canonical roles. Nothing under
 `ai-governance/` is changed here.
 
-**A fourth occurrence, under the new rule.** In the review of `528d4b2`, a
-semantic reviewer redirected one command's output to `/tmp/claude-501/x`, at
+**A fourth occurrence, under the new rule.** Relayed from the semantic
+review of `528d4b2`, whose report is not in the repository: a reviewer
+redirected one command's output to `/tmp/claude-501/x`, at
 the root of the shared temporary tree and outside its own scratch
 subdirectory, and then removed it with `rm -f`; if a file of that name
 existed, it was overwritten and deleted. What is new is not the count. The
@@ -2262,9 +2263,11 @@ beside `./cmd/v` or `./...`, in either order, are refused by stage 1 as
 reserved names. Re-run at `a012e72`: in `internal/collect`,
 `TestRejectionIsAPropertyOfTheArgumentListNotOfTheSolePattern` passes, and
 its cases `std ./cmd/v`, `cmd ./cmd/v` and `./cmd/v std` assert the
-reserved-target class. The current code therefore conforms to §2.1's
-paragraph, and no defect against it is found; had a mixed `std` or `cmd`
-succeeded, that would be one. `main` in mixed position is covered by the
+reserved-target class. So the code rejects the mixed forms with the
+reserved class, as §2.1 requires, and no defect against that is found; had a
+mixed `std` or `cmd` succeeded, that would be one. That the diagnostic names
+the pattern, which §2.1 also requires, is asserted by class only here and is
+relayed at `afce3e9`. `main` in mixed position is covered by the
 same test's `./cmd/v main`. Through the CLI no mixed form can be typed:
 `surface` takes exactly one target, and `depmag surface ./... std` on
 `versioned` exits 2 on arity, re-run at `a012e72`.
@@ -3636,7 +3639,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3262`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3265`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.

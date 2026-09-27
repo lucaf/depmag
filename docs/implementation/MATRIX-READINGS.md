@@ -38,8 +38,9 @@ would drift unnoticed (ruled 2026-09-27, gap batch 2: 1).
 the repository applied them, in the registry's readings and gap reasons, D36
 and the commit messages that applied them (`ad7671a`, `d58919c`, `b8d5ce5`);
 the owner's own words were not committed and are not reconstructed. The
-rulings of 2026-09-27 were given in the briefs of gap batches 1 and 2 and are
-stated as recorded when they were applied. Where a brief's own facts were
+rulings of 2026-09-27 were given on the reports and reviews each subsection
+names, one of them in the brief that opened gap batch 2, and are stated as
+recorded when they were applied. Where a brief's own facts were
 measured and found wrong, the entry says so; those corrections are the
 record's, not the owner's.
 
@@ -57,14 +58,14 @@ a commit message's "ruling N" for N from 1 to 6 means QN.
 - **Q2 — a counterfactual clause is no obligation on a test.** "With the rule
   removed the same fixture reports …" claims the fixture discriminates, not
   anything about the product: a row whose only shortfall is one is registered
-  on its positive clause, with the counterfactual's status beside it. A
-  clause naming a corpus-level statistic is likewise a claim no product test
-  owns.
+  on its positive clause, with the counterfactual's status beside it.
 - **Q3.** Recorded in one place, the gap reason of "config in the target's
-  owning module only": where the owning module's directory is the analysis
-  root, "owning module only" cannot be told from "analysis root only", and a
-  test there asserts nothing for the row. Any wider statement of Q3 would be
-  an inference from that application, and is not made here.
+  owning module only" from `ad7671a` until the row was registered in
+  `077489d`, whose reading keeps the reference: where the owning module's
+  directory is the analysis root, "owning module only" cannot be told from
+  "analysis root only", and a test there asserts nothing for the row. Any
+  wider statement of Q3 would be an inference from that application, and is
+  not made here.
 - **Q4a.** "config pattern matches under both `first_party` and `external`"
   is one pattern text under both classes, rejected when the configuration is
   validated; distinct from two patterns matching one module, and from the same
@@ -90,9 +91,10 @@ a commit message's "ruling N" for N from 1 to 6 means QN.
 - **Q6 — the ratchet.** Lowering `gapBudget` is free; raising it needs a named
   cause. D36 states the rule under *The ratchet*, with the second set's Q4.
 - **Ruling 7 — rows overtaken or wrong as written** are on the gap list as
-  unmappable and filed in D37. The co-ownership rows' "excluded from the
-  co-ownership statistic" names §14.1's corpus-level count, which no product
-  test owns.
+  unmappable and filed in D37. A clause naming a corpus-level statistic, as
+  the two co-ownership rows' "not counted as co-owned" and "excluded from the
+  co-ownership statistic" do, names §14.1's count, which no product test
+  owns.
 
 ## Rulings of 2026-09-26, second set
 
@@ -206,12 +208,16 @@ Given in the brief that opened gap batch 2, cut from `a012e72`.
   the bytes it reads whatever the origin, and only `sources` and `path` come
   from the origin. Measured at `5eb3e40` by reading each registered test:
   nine of the eleven read neither `sources` nor `path`. Two do: the locators
-  row's `TestAConfigOutsideTheAnalysisRootHasNoPathAndNoOwner` and the
-  emission row's `TestAConfigurationDeclaringNothingIsEmitted` both assert
-  that an explicit file outside the analysis root has no path and the
-  explicit source alone. For those two the explicit origin is the case the
-  row names, not an incidental choice, so origin is not immaterial to what
-  they assert; it is what they assert. The twelfth, "the same pattern text
+  row's `TestAConfigOutsideTheAnalysisRootHasNoPathAndNoOwner`, and the
+  emission row's `TestAConfigurationDeclaringNothingIsEmitted`, which is
+  registered on the locators row too; both assert that an explicit file
+  outside the analysis root has no path and the explicit source alone. For
+  the locators row the explicit origin is the case the row names, so origin
+  is what it asserts. The emission row's own invariant, `config` present and
+  `declared_rules` present as `[]`, names no origin: those two tests' origin
+  clauses serve the locators row, and the emission row's other test,
+  `TestAConfigurationDeclaringNothingIsKept`, reads neither. Found by the
+  semantic review of `4fb8c1d`. The twelfth, "the same pattern text
   twice within a class", reads "discovery", but it rejects the duplicate
   pattern, not the file's provenance, and validation runs inside `load`
   whatever the origin. (The brief said `load` produces the same `ConfigRef`
@@ -230,21 +236,26 @@ Given in the brief that opened gap batch 2, cut from `a012e72`.
 
 Given on the report of `5eb3e40`.
 
-- **1 — this record.** A §11 reading does not fall under the decision
-  ledger's *Maintenance* rule, so the ledger is the wrong home for one; the
-  instruction that placed the 2026-09-27 rulings there was wrong in shape,
-  and the error is recorded as the owner's. What `9177391` placed in the
+- **1 — this record.** The ledger's own model is that an item "is not
+  implementable until it has been resolved and written into the spec"
+  (`docs/decisions/PENDING-DECISIONS.md:3–5`), and a §11 reading is settled
+  and not headed there, so it does not fall under the ledger's *Maintenance*
+  rule and the ledger is the wrong home for one. In the owner's words,
+  relayed from the closing-round brief, the instruction that placed the
+  2026-09-27 rulings there "was wrong in shape, not merely in scope. The error
+  is the owner's." What `9177391` placed in the
   ledger, and the 2026-09-26 rulings, which were cited 25 times and recorded
   nowhere, are this record's content.
 - **2 — `std`, `cmd` and `main` in mixed position.** §11's general phrase
   "every rejected spelling in mixed position" governs; it is derived from
   §2.1, not competing with the `std`/`cmd` row. The specification states it
   outright: "It applies when a rejected spelling appears anywhere in the
-  argument list, not only as the sole pattern" (`spec/depmag_spec.md:113–117`),
-  and `std`, `cmd` and `main` are reserved names in §2.1's table, which "is
-  normative for reserved names" (`spec/depmag_spec.md:105`). The `std`/`cmd`
-  row's closing clause "the mixed forms succeed today" therefore contradicts
-  normative text, and an invariant column states what must hold, not what a
-  build once did. Two consequences, both the owner's to apply: that row loses
-  the clause, and the next row's phrasing is made to show its list is
-  illustrative. D40 records it; neither row is edited here.
+  argument list, not only as the sole pattern"
+  (`spec/depmag_spec.md:113–117`), and `std`, `cmd` and `main` are reserved
+  names in §2.1's table, which "is normative for reserved names"
+  (`spec/depmag_spec.md:105`). The `std`/`cmd` row's closing clause "the mixed
+  forms succeed today" therefore contradicts normative text, and an invariant
+  column states what must hold, not what a build once did. Two consequences,
+  both the owner's to apply: that row loses the clause, and the next row's
+  phrasing is made to show its list is illustrative. D40 records it; neither
+  row is edited here.
