@@ -188,7 +188,11 @@ func TestTheSamePatternTwiceWithinAClassIsRejectedAtDiscovery(t *testing.T) {
 // version, with no configuration, and external, decided by the assertion,
 // with the rule.
 func TestAVersionResolvedModuleAssertedExternalIsDecidedByTheAssertion(t *testing.T) {
-	bare := moduleNamed(t, collectFixture(t, "vendorplain", Options{Patterns: []string{"./..."}}), "corp.example/auth")
+	plain := collectFixture(t, "vendorplain", Options{Patterns: []string{"./..."}})
+	if plain.Config != nil {
+		t.Fatalf("vendorplain selected a configuration %+v; the no-configuration half needs none", plain.Config)
+	}
+	bare := moduleNamed(t, plain, "corp.example/auth")
 	if bare.Version != "v1.0.0" || bare.Ownership != model.External || bare.DecidedBy != model.ByVersion || bare.Rules != nil {
 		t.Fatalf("without a configuration corp.example/auth = {version %q, %s, %s, rules %v}, want v1.0.0, external, version, none",
 			bare.Version, bare.Ownership, bare.DecidedBy, bare.Rules)
@@ -384,8 +388,8 @@ func TestAppliedRulesAreTheDeclaredRulesInModuleProvenance(t *testing.T) {
 				}
 			}
 			if len(want) == 0 {
-				t.Fatalf("no module carries a rule while applied_rules = %v: either provenance was "+
-					"dropped or the fixture no longer applies its configuration", res.Classification.AppliedRules)
+				t.Fatalf("no declared rule is in any module's provenance while applied_rules = %v: either "+
+					"provenance was dropped or the fixture no longer applies its configuration", res.Classification.AppliedRules)
 			}
 			if got := res.Classification.AppliedRules; !slices.Equal(got, want) {
 				t.Errorf("applied_rules = %v, want the declared rules in provenance %v", got, want)

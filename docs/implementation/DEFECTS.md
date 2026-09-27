@@ -1701,6 +1701,22 @@ content hash, `hex.EncodeToString(sum[:])` (`internal/ownership/config.go:243`);
 by reading, the path hash reaches only the locator, which the read and parse
 errors and `ConflictError` print.
 
+Measured at `be7937c` on go1.27.1 darwin/arm64, by a probe test in a
+scratch export (not committed) that ran `Collect` on `vendorplain ./...` with
+`--config` naming two copies of one file in two temporary directories outside
+the root. Valid bytes: both records carry the same 64-character digest, equal
+to the sha256 of the bytes and to neither path's hash. Invalid bytes: the two
+diagnostics carry `--config:2c5a1fcc` and `--config:6ede3c14`, the first four
+bytes of each real path's sha256. The owner's ruling of 2026-09-27 on §11's
+"`--config` outside the analysis root" rests on that separation: the row
+names the record's fields, so it is registered, and this defect is not its.
+
+**Its matrix home** is §11's "config at the analysis root and in the owning
+module", whose invariant is "conflict, exit 2, both named by locator": the
+row that obliges a test to read a locator. It is already a gap, blocked on a
+fixture placing a `.depmag.json` in a matched module distinct from the
+analysis root, so this obligation is recorded as unmet rather than absent.
+
 ### D31 — A `GOFLAGS` overlay is recorded in the build context and never takes effect
 
 The collection's `go list` runs with `GOFLAGS` replaced by
@@ -3486,7 +3502,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3112`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3128`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
