@@ -51,3 +51,10 @@ Worktree hygiene. A role leaves behind no file or directory in its worktree
 that it did not intend to create, and reads `git status` before committing. An
 empty directory a client or an editor drops into a fixture tree is enough to
 fail `make check`, and the failure will look like the change under test.
+
+Scratch subdirectories. Within the session scratch directory a role works only
+inside a subdirectory it creates for itself, named so that no other role in the
+same session can pick the same name. It writes nothing at the scratch root and
+touches no sibling it did not create: two roles in one session share that
+directory, so "its own session scratch directory" is not a boundary between
+them.

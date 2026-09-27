@@ -116,6 +116,10 @@ for role in $CANON_ROLES; do
         echo "FAIL: canonical role $role does not carry the worktree-hygiene rule (D36)" >&2
         exit 1
     }
+    grep -F "touches no sibling it did not create" "$canon" >/dev/null || {
+        echo "FAIL: canonical role $role does not carry the scratch-subdirectory rule (D36)" >&2
+        exit 1
+    }
 done
 for workflow in $CANON_WORKFLOWS; do
     adapter=$ROOT/.claude/skills/$workflow/SKILL.md
