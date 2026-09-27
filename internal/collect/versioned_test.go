@@ -127,53 +127,33 @@ func TestExclusionFiguresReachTheMachineReadableResult(t *testing.T) {
 }
 
 // Every value of the enum is produced by a real Go graph, and the union is
-// taken over every graph needed to reach all five.
+// taken over every graph needed to reach all five (§11 "real graphs together
+// exercising every `DecidedBy` value").
 //
-// No single graph can carry them all here, and the reason is DepMag's rather
-// than Go's: Go supports workspace vendoring (`go work vendor`), but
-// vendorPresent reports false whenever GOWORK is set, so a workspace analysis
-// never runs in vendor mode and a version-resolved module in a workspace would
-// need the module cache - which the default path, performing no network
-// access, does not populate. Several graphs are therefore the honest form of
-// this fixture, and the point is that every basis comes from `go list` rather
-// than from a struct literal.
+// Every graph is one Collect produced from a fixture: no basis is observed by
+// classifying a collected graph again over a hand-built Input, which the row
+// excludes. version is the basis an applied configuration hides - versioned's
+// rule moves its module to assertion - so it is taken from vendorplain, the
+// same vendored module with no configuration.
 func TestEveryBasisAppearsInARealGraph(t *testing.T) {
 	seen := map[model.Basis]string{}
-	record := func(source string, mods []model.Module) {
-		for _, m := range mods {
-			if m.DecidedBy == "" {
-				t.Errorf("%s: %s carries no basis", source, m.Path)
-				continue
-			}
-			if _, ok := seen[m.DecidedBy]; !ok {
-				seen[m.DecidedBy] = source + ":" + m.Path
-			}
-		}
-	}
-
 	for _, fx := range []struct{ name, target string }{
 		{"versioned", "./cmd/v"},             // target, and assertion over a version
+		{"vendorplain", "./..."},             // version, the same module unasserted
 		{"classified", "./app/cmd/app"},      // target, assertion, workspace-member
 		{"matchednotreachable", "./cmd/app"}, // replace-local, a real local replace
 	} {
 		res := collectFixture(t, fx.name, Options{Patterns: []string{fx.target}})
-		record(fx.name, res.Modules)
+		for _, m := range res.Modules {
+			if m.DecidedBy == "" {
+				t.Errorf("%s: %s carries no basis", fx.name, m.Path)
+				continue
+			}
+			if _, ok := seen[m.DecidedBy]; !ok {
+				seen[m.DecidedBy] = fx.name + ":" + m.Path
+			}
+		}
 	}
-
-	// version is the one basis an applied configuration hides: in `versioned`
-	// the rule moves the module to assertion. Classifying that same collected
-	// graph with no rules is still a real graph - `go list` produced it - and
-	// it is where version becomes observable.
-	res := collectFixture(t, "versioned", Options{Patterns: []string{"./cmd/v"}})
-	bare, err := ownership.Classify(ownership.Input{
-		Modules:  res.Modules,
-		Packages: res.Packages,
-		Matched:  map[model.ModuleID]bool{"example.com/vend": true},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	record("versioned without its configuration", bare.Modules)
 
 	for _, want := range []model.Basis{
 		model.ByTarget, model.ByVersion, model.ByAssertion,

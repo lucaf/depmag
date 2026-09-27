@@ -82,6 +82,16 @@ type registration struct {
 // measured for both the Discover and the Classify return.
 const exitByClass = "exit 2: the refusal is asserted by class; cmd/depmag:TestExitCodes drives the Collect-error branch for two classes, and main.go takes it for every class unconditionally (see exitByClass)"
 
+// writtenConfig is the reading behind every registration below whose row needs
+// a configuration no fixture carries. The test writes it to a temporary file
+// outside the analysis root and passes it as --config to Collect on
+// vendorplain ./..., which has no configuration of its own for it to conflict
+// with; the repository, `go list` and every stage of Collect are real, and no
+// fixture is changed. internal/report's documents() does the same for its
+// empty configuration. A written configuration is test input, as a pattern is:
+// it is not a constructed ownership.Input, since discovery reads and hashes it.
+const writtenConfig = "the configuration is written by the test outside the analysis root and passed as --config on vendorplain ./... (see writtenConfig)"
+
 // registry maps a row to the tests that exercise it, in specification order.
 // The mapping is many-to-many: a row may need several tests, and one test may
 // serve several rows.
@@ -232,6 +242,18 @@ var registry = map[string]registration{
 	"config at the analysis root only": {tests: []string{
 		"internal/collect:TestClassificationAppliesTheDiscoveredConfiguration",
 	}},
+	"`--config` outside the analysis root": {tests: []string{
+		"internal/collect:TestAConfigOutsideTheAnalysisRootHasNoPathAndNoOwner",
+		"internal/report:TestAConfigurationDeclaringNothingIsEmitted",
+	}, reading: "versioned's committed .depmag.json given as --config to vendorplain ./..., whose root does not contain it: no path, sources exactly the explicit one with no owner, the digest the file's sha256, and the file applied (collect); the same locators in the §8.4 document of a configuration written outside twotargets (report)"},
+	"one configuration, a pattern matching in one target and not another": {tests: []string{
+		"internal/collect:TestOneConfigurationMatchesInOneTargetAndNotAnother",
+	}, reading: "classified's workspace configuration, one digest for both targets: ./app/cmd/app applies both sibling rules, and ./tools/..., whose graph holds no sibling, succeeds with every declared rule unmatched and none applied"},
+	"a module matched by patterns of both classes": {tests: []string{
+		"internal/collect:TestAModuleMatchedByBothClassesIsFatalThroughCollect",
+		"internal/ownership:TestBothClassesIsFatal",
+		"cmd/depmag:TestExitCodes",
+	}, reading: writtenConfig + "; first_party corp.example/* and external corp.example/auth: the one both-classes finding, on corp.example/auth with both rules, and no result. " + exitByClass},
 	"a target-owning module asserted external": {tests: []string{
 		"internal/ownership:TestTargetOwningAssertedExternalIsFatal",
 		"internal/collect:TestExternalAssertionOnATargetOwningModuleIsStillFatal",
@@ -242,15 +264,46 @@ var registry = map[string]registration{
 		"internal/ownership:TestAppliedRulesIsDerivedFromProvenance",
 		"internal/collect:TestAVersionResolvedModuleIsExcludedByAnAssertion",
 	}},
+	"a version-resolved module asserted external": {tests: []string{
+		"internal/collect:TestAVersionResolvedModuleAssertedExternalIsDecidedByTheAssertion",
+		"internal/collect:TestEveryBasisAppearsInARealGraph",
+	}, reading: writtenConfig + "; external corp.example/auth: v1.0.0, external, decided_by assertion, the rule in its provenance and in applied_rules, nothing excluded (the first). \"Class unchanged\" is against the same module on the same fixture with no configuration, external and decided_by version (the second)"},
 	"two distinct same-class rules matching one module": {tests: []string{
 		"internal/collect:TestClassificationAppliesTheDiscoveredConfiguration",
 		"internal/ownership:TestOverlappingSameClassRulesAreRecordedNotRejected",
 	}, reading: "on classified through Collect, the sibling carries both first_party rules in canonical order and one overlapping finding names it with two rules (collect); both in applied_rules and the finding naming both rules on constructed input (ownership)"},
+	"the same pattern text twice within a class": {tests: []string{
+		"internal/collect:TestTheSamePatternTwiceWithinAClassIsRejectedAtDiscovery",
+		"internal/ownership:TestDuplicateIsNotAnOverlapFinding",
+	}, reading: writtenConfig + "; corp.example/* twice under first_party: refused naming the duplicate and its class, not as a classification finding, and no result"},
+	"a module both version-resolved and locally replaced": {tests: []string{
+		"internal/collect:TestAVersionedModuleReplacedLocallyIsDecidedReplaceLocal",
+	}, reading: "matchednotreachable's example.com/dep, required at v0.0.0 and replaced => ./dep, asserted by name: a version and a local replacement both present, decided_by replace-local, with no configuration selected"},
+	"real graphs together exercising every `DecidedBy` value": {tests: []string{
+		"internal/collect:TestEveryBasisAppearsInARealGraph",
+	}, reading: "four Collect runs - versioned, vendorplain, classified, matchednotreachable - and no reclassification over a hand-built Input: version comes from vendorplain ./..., the vendored module with no configuration, and every module of every run carries a basis"},
 	"a module classified by default": {tests: []string{
 		"internal/ownership:TestDefaultCarriesNoRules",
 		"internal/collect:TestTheSameModuleIsExternalWithoutTheAssertion",
 		"internal/report:TestEveryListIsEmittedAndEveryFieldIsPresent",
 	}, reading: "in the §8.4 document every module not decided by assertion has exactly module, class, decided_by, version and replace (report)"},
+	"several fatal findings at once": {tests: []string{
+		"internal/collect:TestSeveralFatalFindingsAreAllReportedInOrderWithNoResult",
+		"internal/ownership:TestEveryFatalFindingIsReportedInOrder",
+		"cmd/depmag:TestExitCodes",
+	}, reading: writtenConfig + "; three findings over two modules, corp.example/auth by both classes and the target-owning example.com/vend by both classes and asserted external, in §9.1.1 order as findings and in the one diagnostic's text, and no result. " + exitByClass},
+	"an invalid configuration": {tests: []string{
+		"internal/collect:TestAnInvalidConfigurationReturnsNoResult",
+		"internal/ownership:TestFatalProducesNoResult",
+	}, reading: "\"the result\" is Collect's return value (Owner's ruling of 2026-09-26 (second set): Q2), asserted nil beside the fatal error on the real case, assertedexternal analysed from its tools member (collect); the class alone on constructed input (ownership). A result returned beside the error would carry modules build left unclassified, so asserting that no module is classified would not have caught it"},
+	"`applied_rules` against per-module provenance": {tests: []string{
+		"internal/collect:TestAppliedRulesAreTheDeclaredRulesInModuleProvenance",
+		"internal/ownership:TestAppliedRulesIsDerivedFromProvenance",
+	}, reading: "through Collect on four committed configurations - classified, versioned, assertedexternal/app (an external assertion) and testmodes under assert-x.json - applied_rules equals the declared rules found in module provenance, in declared order, and decided_by is assertion exactly where rules are present"},
+	"two overlapping `first_party` rules on one versioned module": {tests: []string{
+		"internal/collect:TestTwoOverlappingFirstPartyRulesOnOneVersionedModule",
+		"internal/ownership:TestExclusionsOverlapAndDoNotSum",
+	}, reading: writtenConfig + "; first_party corp.example/* and corp.example/auth on corp.example/auth v1.0.0: each rule 1 module and 2 packages, the distinct total 1 and 2, below the sums, and the set behind it by membership"},
 	"an assertion on an already-first-party module": {tests: []string{
 		"internal/report:TestFirstPartyModulesAreTheModulesOwningAMatchedPackage",
 		"internal/ownership:TestAppliedRulesMayExcludeNothing",
@@ -260,6 +313,10 @@ var registry = map[string]registration{
 		"internal/collect:TestEmptyClassificationListsAreEmitted",
 		"internal/report:TestEveryListIsEmittedAndEveryFieldIsPresent",
 	}, reading: "in every §8.4 document, twotargets with no configuration among them, applied_rules, unmatched_rules and overlapping are present and never null (report)"},
+	"a configuration declaring nothing": {tests: []string{
+		"internal/collect:TestAConfigurationDeclaringNothingIsKept",
+		"internal/report:TestAConfigurationDeclaringNothingIsEmitted",
+	}, reading: "an empty configuration written outside the analysis root: Collect keeps it, declared_rules non-nil and empty (collect, on vendorplain); the §8.4 document for twotargets carries config with declared_rules [] whatever Result.Config holds (report)"},
 	"matched vs depended": {tests: []string{
 		"internal/collect:TestMatchedIsNotTheSameAsDepended",
 	}},
@@ -330,7 +387,7 @@ var gaps = map[string]string{
 	"`go.mod` requiring a newer toolchain":                                          "none: only GOTOOLCHAIN=local reaching the subprocess is asserted; no fixture requires a newer toolchain and no download is observed",
 	"`GOFLAGS=-overlay=...` present":                                                "partial: the digest is recorded and shown; \"comparable only to identical digest\" names a comparison nothing performs, and the overlay itself never takes effect (DEFECTS.md D31)",
 	"results from two toolchain versions":                                           "none: nothing compares two results",
-	"shared dep becomes sole-owned after another root changes":                      "none: cardinality is asserted within one graph only. QUESTION: does \"another root changes\" mean a second graph, or impact's post-removal graph?",
+	"shared dep becomes sole-owned after another root changes":                      "none: its QUESTION is answered (owner's ruling of 2026-09-27, gap batch 1: 4a): \"another root changes\" means impact's post-removal graph, not a second graph. Cutting entry edges is the change this tool models (§3.3), and root_owners_after shrinking to a single owner is the row's cardinality claim; a fixture pair differing in one root would be a comparison the product never performs. The row's case is therefore one graph in which a package has two root owners and, with one of them removed, root_owners_after holds the other alone; no test is registered as asserting it",
 	"high-package / low-module root":                                                "none: no test compares a package ranking with a module ranking",
 	"local replace to a vendored fork":                                              "none: the shape is a replace directive pointing at a directory inside the repository that holds a copy of a third-party module (Owner's ruling of 2026-09-26: Q4f). Every directory replace in testdata names a module in the fixture's own example.com namespace, so no fixture has it",
 	"local replace outside the analysis root":                                       "partial: the class is asserted on a constructed replacement only; \"absolute path never emitted\" in the JSON document only, replacewithheld not being among the rendered screens",
@@ -345,17 +402,7 @@ var gaps = map[string]string{
 	"config only in a workspace member owning no matched package":                   "partial: not a candidate is asserted through Discover's options for a workspace member, and through Collect only for a replaced dependency (matchednotreachable/dep), not a workspace member; no fixture places a .depmag.json in a module that owns a matched package and is distinct from the analysis root, and no workspace member carries one, so the collect side that makes such a module a candidate is exercised by no test; measured by review at 4ca1b30, a collect.go mutant adding reachable workspace members to Discover's MatchedModules passes every test, and selects such a member's configuration",
 	"two candidates plus a matching `--config`":                                     "partial: the conflict is asserted through Discover's options only; no fixture places a .depmag.json in a module that owns a matched package and is distinct from the analysis root, and no workspace member carries one, so the collect side that makes such a module a candidate is exercised by no test; measured by review at 4ca1b30, a collect.go mutant blanking the Dir of every matched module distinct from the analysis root before Discover passes every test",
 	"`go.work` containing `use .`, analysis root and module root one directory":     "partial: both origins are asserted through Discover's options only; no fixture's go.work contains `use .`; measured by review at abb77f3, a collect.go mutant that drops the workspace origin when a module's directory is the analysis root passes every test",
-	"a configuration declaring nothing":                                             "partial: in the §8.4 document config's keys and non-null declared_rules are asserted, but its presence only relative to Result.Config, and declared_rules [] on Discover's own output; nothing asserts that Collect keeps an empty configuration. Measured by review at 7daf105: a collect.go mutant returning no Config when it declares nothing passes every test",
 	"`--config` different from the single candidate":                                "partial: the conflict is asserted through Discover's options only, with the candidate placed in a module directory; no Collect or cmd test combines a discovered .depmag.json with a different --config. Measured by review at 7daf105: a collect.go mutant letting --config silently win over a discovered file passes every test",
-	"`--config` outside the analysis root":                                          "partial: no path, no owner, kind and digest are asserted through Discover's options; through Collect, the §8.4 document checks config's shape only when Result.Config is non-nil. Measured on 7daf105: a collect.go mutant silently dropping a --config outside the analysis root passes every test",
-	"the same pattern text twice within a class":                                    "partial: rejected by Discover is asserted on constructed options; no Collect or cmd test observes any discovery refusal end to end. Measured by review at 9032bb4: a collect.go mutant that swallows this refusal and continues with no configuration passes every test, and its binary exits 0 where the tip exits 2",
-	"one configuration, a pattern matching in one target and not another":           "partial: two Classify calls on constructed Input, sharing one rule slice, are asserted; no Collect run has a selected configuration whose rules all go unmatched. Measured by review at 4ca1b30, line count preserved: a collect.go mutant failing an analysis whose declared rules all go unmatched passes every test, and its binary exits 2 on the row's second target where the tip exits 0",
-	"a module matched by patterns of both classes":                                  "partial: the fatal both-classes finding is asserted on constructed Classify input only; Collect's return of a Classify fatal is observed for the target-owning finding, not this one. Measured by review at 4ca1b30, line count preserved: a collect.go mutant swallowing a fatal made only of both-classes findings passes every test",
-	"a version-resolved module asserted external":                                   "partial: class unchanged and decided_by assertion are asserted on constructed Classify input only; no test drives this case from a real repository through Collect. Measured by review at ecbc9a1, line count preserved: a collect.go mutant returning such a module to decided_by version with no rules passes every test",
-	"`applied_rules` against per-module provenance":                                 "partial: asserted on constructed Classify input only; through Collect, classified's applied_rules is checked by count alone (two), never against provenance. Measured by review at ecbc9a1, and again at b43ab63: a collect.go mutant dropping one module's provenance while applied_rules still lists the rule passes every test",
-	"a module both version-resolved and locally replaced":                           "partial: replace-local is asserted on constructed Classify input; matchednotreachable's example.com/dep (v0.0.0, replaced => ./dep) is such a module and runs through Collect, but only that some module of three graphs is decided replace-local is asserted, not that this one is",
-	"two overlapping `first_party` rules on one versioned module":                   "partial: the per-rule and distinct counts are asserted on constructed Classify input only; no test drives this case from a real repository through Collect",
-	"an invalid configuration":                                                      "partial: read as invalidity found at validation, after discovery has selected a configuration (Owner's ruling of 2026-09-26: Q4b), and \"the result\" as Collect's return value: the producer must never build a half-classified result, whatever the CLI does with it (Owner's ruling of 2026-09-26 (second set): Q2). The case runs through Collect (assertedexternal/tools, TestExternalAssertionOnATargetOwningModuleIsStillFatal), but that test checks nothing about the result when the error is returned, so the row's only clause is asserted on constructed input alone (TestFatalProducesNoResult). A satisfying test asserts Collect's returned result on the error path, over a real fixture. DEMOTED after registration in ad7671a: its mapping let hand-built input carry the row alone; found by the semantic review of ad7671a. Measured by review at ad7671a: a line-preserving collect.go mutant returning the result beside the fatal error passes every test; the CLI discards that result. The modules that mutant returns are wholly unclassified (ownership and decided_by empty, Classification nil; measured by review at 70f0212 and b8d5ce5), a fact the record stated when the owner ruled, and the ruling still calls the mutant real (relayed from the owner's ruling, not in the repository). So, as an inference from that ruling, a satisfying test must catch it: asserting that no module in the result is classified would not; asserting that the returned result is nil, or carries no modules, would",
 	"`tool` as the target":                                                          "partial: refused as reserved on tooldir through Collect (TestToolAsTargetIsRefusedAsReservedNotAsZeroMatch), but the paired `corp.example/...`, which must keep working, is asserted on vendorplain (TestAnchoredTargetsNamingModulesAreAccepted). The pairing must be on the same fixture: only that excludes a refusal triggered by the presence of a tool module in this repository (Owner's ruling of 2026-09-26 (second set): Q3). DEMOTED after registration in ad7671a, caused by that ruling; gapBudget 53 to 54. Its counterfactual, no obligation on a test, was measured at aeec316: with tool removed from reservedNames, `depmag surface tool` on tooldir exits 0 reporting example.com/toolmod first-party, decided_by target. A same-fixture pairing with `corp.example/...` is not available as the fixtures stand: tooldir holds no corp.example module, and `depmag surface corp.example/...` there exits 2 matching no package (measured by review at b8d5ce5). An anchored positive on tooldir already runs through Collect — `./...`, among impactTargets and printedTargets, whose runs fail on any error; whether that discharged the pairing was asked of the owner, and the ruling below settles how the row is satisfied instead. Ruled by the owner on 2026-09-26: the row is satisfied by a new fixture carrying both a tool directive and a vendored corp.example/auth. The record's own reasoning, not the ruling's words: tooldir has no vendor tree, and adding one would put it in vendor module mode and change the build context behind every existing tooldir assertion and its entries in the impactTargets, renderTargets and printedTargets matrices (DEFECTS.md D36). The row stays a gap, closable in a batch",
 	"staging-module monorepo":                                                       "none: no fixture or test",
 	"cgo / GOOS-specific dependency":                                                "partial: both arms are required, cgo and GOOS being different mechanisms (Owner's ruling of 2026-09-26: Q4d). Cgo on and off change the graph, asserted on real fixtures, but the package that changes is runtime/cgo; nothing asserts reachability following --goos",
@@ -365,13 +412,11 @@ var gaps = map[string]string{
 	"discovered config unreadable / a directory / invalid JSON / malformed pattern": "partial: a directory, invalid JSON and a malformed pattern are errors; unreadable (permission) is not exercised",
 	"discovered candidate resolving outside its own candidate root":                 "partial: rejected is asserted; \"before deduplication\" is not distinguished — the only candidate has nothing it could have been merged into",
 	"workspace `use` naming a module outside the analysis root":                     "none: a matched module outside the analysis root is collected (workoutside, from app, with ../../outsider/...), but it carries no .depmag.json, so no candidate without a path ever arises and none is asserted",
-	"real graphs together exercising every `DecidedBy` value":                       "doubt: four values come from go list graphs; `version` appears only by passing a collected graph through ownership.Classify with a hand-built Input and Matched — which the row's \"rather than over a constructed Input\" excludes, on one reading",
-	"several fatal findings at once":                                                "partial: every finding in §9.1.1 order is asserted; \"no result\" is asserted for a single finding only — the several-findings test discards its result",
 	"an assertion promoting a `local` module":                                       "partial: applied and zero excluded are asserted, through Collect on classified; \"the external surface is unchanged\" is not compared with and without the rule. The same fixture serves \"config promotes local → first-party\", filed as a specification observation (Owner's ruling of 2026-09-26: Q4c)",
-	"two patterns into different modules":                                           "doubt: the union is asserted on F0, not matched_packages (standing in only because the fixture has no imports); canonical order on a different subtest that does not assert the union. QUESTION: what is there to deduplicate across different modules — is that \"overlapping patterns\"?",
+	"two patterns into different modules":                                           "partial: the union is asserted on F0, not matched_packages (standing in only because the fixture has no imports); canonical order on a different subtest that does not assert the union. Its QUESTION is answered (owner's ruling of 2026-09-27, gap batch 1: 4b): \"deduplicated\" is vacuous for two patterns into different modules, whose resolutions are disjoint; the row's content is the union and canonical order, and deduplication is what \"overlapping patterns\" tests. Closing it requires the union asserted on matched_packages rather than on F0",
 	"`all/`, `all/.`, `all///`, `x/../all`":                                         "partial: all four refused as reserved and ./x/../all unresolved-not-reserved; \"that pattern named\" is not asserted. Examined under the same-fixture pairing rule (Owner's ruling of 2026-09-26 (second set): Q3) and unaffected: its paired ./x/../all runs on versioned like the refusals, and the row is a gap on its unasserted naming clause already",
 	"`all\\`, `x\\..\\all`, `std\\`":                                                "unmappable as written (Owner's ruling of 2026-09-26: ruling 7, filed in DEFECTS.md D37): the row says stage 1 does not see these forms. Measured at aeec316, stage 1 (rejectPatterns) refuses all three as reserved names, because cleanPattern rewrites backslashes before cleaning; the direct stage-2 test asserts err != nil, not the class",
-	"`std`, `cmd`, `main` alone, and `std`/`cmd` among several patterns":            "partial: refused as reserved alone and mixed; \"the diagnostic naming the pattern\" is asserted as a class, not as naming. QUESTION: \"the mixed forms succeed today\" describes a past binary",
+	"`std`, `cmd`, `main` alone, and `std`/`cmd` among several patterns":            "partial: refused as reserved alone and mixed; \"the diagnostic naming the pattern\" is asserted as a class, not as naming. \"The mixed forms succeed today\" is a dated observation about an earlier binary (owner's ruling of 2026-09-27, gap batch 1: 4c), and is false now. Measured at afce3e9 on versioned: through Collect, std and cmd each beside ./cmd/v or ./..., in either order, are refused by stage 1 (rejectPatterns) as reserved names, the error naming the reserved pattern; TestRejectionIsAPropertyOfTheArgumentListNotOfTheSolePattern asserts three of those orders by class. Through the CLI no mixed form can be typed: surface takes exactly one TARGET, and `depmag surface ./... std` exits 2 on arity. QUESTION, for the owner: the row \"every rejected spelling in mixed position\" says in general that every rejected spelling in mixed position exits 2, but its enumeration (all, tool, work, ..., ...auth, one Clean-equivalent and one backslash form) names neither std nor cmd. Was that general phrase meant to cover names its own enumeration omits?",
 	"every rejected spelling in mixed position":                                     "partial: every form refused in mixed position; end to end `all\\` is refused at stage 1 before any merge, and the stage-2 test does not assert last-on-every-record for one order and first for the other",
 	"`...` and `...auth`":                                                           "partial: refused on the anchor through Collect. \"`...auth` matches a GOROOT-internal package and the versioned dependency\" is not asserted, so this stays a gap although its counterfactual clause is no obligation on a test (Owner's ruling of 2026-09-26: Q2); that counterfactual is unmeasured",
 	"a file argument":                                                               "unmappable as written (Owner's ruling of 2026-09-26: ruling 7, filed in DEFECTS.md D37): §6.1's grammar overtook it; the literal `depmag ./cmd/depmag/main.go` now exits 2 as an unknown command. At collect level ./cmd/v/main.go refuses as no-module, without the diagnostic naming command-line-arguments being asserted",
@@ -401,7 +446,7 @@ var gaps = map[string]string{
 // The check cannot tell either from an erosion: the number is
 // machine-protected only against a gap list that outgrows it, and a raise is
 // held to these rules by review, not by this test.
-const gapBudget = 54
+const gapBudget = 42
 
 // A matrix header, and the separator row beneath it, as the specification
 // spells them. Any other header is a changed table and fails.

@@ -2020,7 +2020,14 @@ test function names relayed as occurring in more than one package, only
 `TestExternal` and `TestInternal` occur only in fixture modules under
 `testdata`.
 
-**Two governance findings, awaiting the owner.** The first: `make check`'s
+**Two governance findings, both applied.** The owner applied both in
+`afce3e9`: every canonical role under `ai-governance/roles/` now carries a
+filesystem-scope paragraph, an exit-status paragraph and a worktree-hygiene
+paragraph, and `ai-governance/scripts/test.sh` greps each role for a phrase
+from each, failing with a message that names D36. The findings as they were
+recorded follow.
+
+The first: `make check`'s
 exit status was once read through a pipe in this step, which reports the
 pipe's last command, and a failing run was committed as passing: the
 commit is `ad7671a`, whose content was sound. It was found at once, the
@@ -3478,7 +3485,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3104`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3111`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.

@@ -1082,3 +1082,52 @@ func TestUndeclaredDirectivesAreNullAndSaidSo(t *testing.T) {
 		t.Errorf("the screen does not say no go version is declared:\n%s", b.String())
 	}
 }
+
+// §11 "a configuration declaring nothing": config present, declared_rules
+// present as []. Asserted on the document documents() writes for an empty
+// configuration outside the analysis root, whatever Result.Config holds: the
+// checks above read config's shape only where the result has one, so a
+// collection that dropped the configuration would pass them. Its locators are
+// §11's "`--config` outside the analysis root": no path, no owner.
+func TestAConfigurationDeclaringNothingIsEmitted(t *testing.T) {
+	const name = "surface twotargets ./cmd/alpha --config <empty, outside>"
+	var d *document
+	for _, doc := range documents(t) {
+		if doc.name == name {
+			d = &doc
+		}
+	}
+	if d == nil {
+		t.Fatalf("documents() no longer writes %q", name)
+	}
+	var doc struct {
+		Config map[string]json.RawMessage `json:"config"`
+	}
+	if err := json.Unmarshal(d.blob, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc.Config == nil {
+		t.Fatalf("%s: no config in the document", name)
+	}
+	// Compared as bytes after compaction: an empty list is `[]`, never null,
+	// and never absent.
+	compact := func(key string) string {
+		var b bytes.Buffer
+		if err := json.Compact(&b, doc.Config[key]); err != nil {
+			t.Fatalf("config.%s: %v", key, err)
+		}
+		return b.String()
+	}
+	if got := compact("declared_rules"); got != "[]" {
+		t.Errorf("declared_rules = %s, want []", got)
+	}
+	if _, ok := doc.Config["path"]; ok {
+		t.Errorf("config carries a path for a file outside the analysis root: %s", doc.Config["path"])
+	}
+	if got := compact("sources"); got != `[{"kind":"explicit"}]` {
+		t.Errorf("sources = %s, want the explicit source alone, with no owner", got)
+	}
+	if len(doc.Config["digest"]) == 0 {
+		t.Error("config carries no digest")
+	}
+}

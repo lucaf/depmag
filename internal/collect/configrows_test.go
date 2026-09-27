@@ -1,0 +1,399 @@
+package collect
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/lucaf/depmag/internal/model"
+	"github.com/lucaf/depmag/internal/ownership"
+)
+
+// The configuration and classification rows of §11 that were asserted only on
+// constructed ownership.Input or discovery Options, each driven here from a
+// real fixture through Collect.
+//
+// Where a row needs a configuration no fixture carries, it is written to a
+// temporary file and passed as --config, as internal/report's documents() does:
+// the repository, `go list` and every stage of Collect are real, and no
+// fixture is changed. The temporary file lies outside the analysis root, so
+// it is selected as an explicit candidate with no path. vendorplain is the
+// repository for those rows: it has no configuration of its own, which an
+// explicit one would conflict with (§4.6), and it vendors a version-resolved
+// module, corp.example/auth v1.0.0, whose two packages ./... reaches.
+
+// explicitConfig writes body to a file outside every fixture and returns its
+// path, for Options.Config.
+func explicitConfig(t *testing.T, body string) string {
+	t.Helper()
+	p := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// collectVendorplain collects vendorplain ./... under an explicit
+// configuration, returning what Collect returned.
+func collectVendorplain(t *testing.T, body string) (*Result, error) {
+	t.Helper()
+	return Collect(Options{
+		Dir: fixture(t, "vendorplain"), Patterns: []string{"./..."},
+		Config: explicitConfig(t, body),
+	})
+}
+
+func moduleNamed(t *testing.T, res *Result, path string) model.Module {
+	t.Helper()
+	for _, m := range res.Modules {
+		if m.Path == path {
+			return m
+		}
+	}
+	t.Fatalf("fixture broken: %s is not a module of this graph", path)
+	return model.Module{}
+}
+
+func rule(class, pattern string) model.OwnershipRule {
+	return model.OwnershipRule{Class: class, Pattern: pattern}
+}
+
+// wantNoResult asserts §9.1.1's "no result": Collect returns nil beside its
+// error. Asserting that no module in the result is classified would not do:
+// a result returned beside the error carries the modules build left
+// unclassified, so it would pass (the registry's gap reason for "an invalid
+// configuration" records this).
+func wantNoResult(t *testing.T, res *Result, err error) {
+	t.Helper()
+	if err == nil {
+		t.Fatalf("collection succeeded; want it refused")
+	}
+	if res != nil {
+		t.Errorf("a result with %d modules was returned beside the error %q; want none",
+			len(res.Modules), err)
+	}
+}
+
+// fatalOf returns the fatal findings err carries, failing if it carries none.
+func fatalOf(t *testing.T, err error) []ownership.Finding {
+	t.Helper()
+	var fatal *ownership.FatalFindings
+	if !errors.As(err, &fatal) {
+		t.Fatalf("error = %v, want a *ownership.FatalFindings", err)
+	}
+	return fatal.Findings
+}
+
+// §11 "a module matched by patterns of both classes": exit 2. The rules are
+// two distinct texts, so discovery admits the file and classification is what
+// refuses it; corp.example/auth is not target-owning under ./..., so the
+// both-classes finding is the only one.
+func TestAModuleMatchedByBothClassesIsFatalThroughCollect(t *testing.T) {
+	res, err := collectVendorplain(t,
+		`{"ownership":{"first_party":["corp.example/*"],"external":["corp.example/auth"]}}`)
+	wantNoResult(t, res, err)
+	got := fatalOf(t, err)
+	want := []ownership.Finding{{
+		Module: "corp.example/auth", Kind: ownership.FindingBothClasses,
+		Rules: []model.OwnershipRule{rule("first_party", "corp.example/*"), rule("external", "corp.example/auth")},
+	}}
+	if !findingsEqual(got, want) {
+		t.Errorf("findings = %+v, want %+v", got, want)
+	}
+}
+
+// §11 "several fatal findings at once": all reported in the §9.1.1 order, one
+// exit, no result. Three findings over two modules: corp.example/auth matched
+// by both classes, and the target-owning example.com/vend matched by both
+// classes and, by the same external rule, asserted external. §9.1.1 orders
+// them by module path, then both-classes before target-owning, then rules in
+// canonical order.
+func TestSeveralFatalFindingsAreAllReportedInOrderWithNoResult(t *testing.T) {
+	res, err := collectVendorplain(t, `{"ownership":{`+
+		`"first_party":["corp.example/*","example.com/vend"],`+
+		`"external":["corp.example/auth","example.com/*"]}}`)
+	wantNoResult(t, res, err)
+	vend := []model.OwnershipRule{rule("first_party", "example.com/vend"), rule("external", "example.com/*")}
+	want := []ownership.Finding{
+		{Module: "corp.example/auth", Kind: ownership.FindingBothClasses,
+			Rules: []model.OwnershipRule{rule("first_party", "corp.example/*"), rule("external", "corp.example/auth")}},
+		{Module: "example.com/vend", Kind: ownership.FindingBothClasses, Rules: vend},
+		{Module: "example.com/vend", Kind: ownership.FindingTargetOwningExternal, Rules: vend},
+	}
+	if got := fatalOf(t, err); !findingsEqual(got, want) {
+		t.Errorf("findings = %+v\nwant %+v", got, want)
+	}
+
+	// One error carries all three, and its text - what the CLI prints before
+	// exiting 2 - names them in the same order.
+	msg := err.Error()
+	at := func(s string) int {
+		i := strings.Index(msg, s)
+		if i < 0 {
+			t.Fatalf("the diagnostic does not contain %q:\n%s", s, msg)
+		}
+		return i
+	}
+	auth := at("corp.example/auth: matched by")
+	both := at("example.com/vend: matched by")
+	owning := at("example.com/vend: owns packages this target matched")
+	if auth >= both || both >= owning {
+		t.Errorf("the diagnostic does not name the findings in §9.1.1 order:\n%s", msg)
+	}
+}
+
+func findingsEqual(a, b []ownership.Finding) bool {
+	return slices.EqualFunc(a, b, func(x, y ownership.Finding) bool {
+		return x.Module == y.Module && x.Kind == y.Kind && slices.Equal(x.Rules, y.Rules)
+	})
+}
+
+// §11 "an invalid configuration": no module classified in the result at all.
+// "The result" is Collect's return value (owner's ruling of 2026-09-26, second
+// set, Q2), so it is asserted there, on the real fatal case: assertedexternal
+// analysed from its tools member, which the workspace configuration asserts
+// external while the target owns it.
+func TestAnInvalidConfigurationReturnsNoResult(t *testing.T) {
+	res, err := Collect(Options{Patterns: []string{"./..."}, Dir: fixture(t, "assertedexternal/tools")})
+	wantNoResult(t, res, err)
+	if f := fatalOf(t, err); len(f) != 1 || f[0].Kind != ownership.FindingTargetOwningExternal {
+		t.Errorf("findings = %+v, want the one target-owning finding", f)
+	}
+}
+
+// §11 "the same pattern text twice within a class": rejected at discovery,
+// not a classification finding. Driven through Collect, where a refusal
+// swallowed would continue with no configuration and exit 0.
+func TestTheSamePatternTwiceWithinAClassIsRejectedAtDiscovery(t *testing.T) {
+	res, err := collectVendorplain(t, `{"ownership":{"first_party":["corp.example/*","corp.example/*"]}}`)
+	wantNoResult(t, res, err)
+	var fatal *ownership.FatalFindings
+	if errors.As(err, &fatal) {
+		t.Errorf("refused as a classification finding %+v; want a discovery refusal", fatal.Findings)
+	}
+	if !strings.Contains(err.Error(), `"corp.example/*" is declared twice under first_party`) {
+		t.Errorf("error = %q, want the duplicate named with its class", err)
+	}
+}
+
+// §11 "a version-resolved module asserted external": applied, class
+// unchanged, decided_by becomes assertion. corp.example/auth is external by
+// its version without the rule (TestEveryBasisAppearsInARealGraph collects the
+// same graph with none), and external by assertion with it.
+func TestAVersionResolvedModuleAssertedExternalIsDecidedByTheAssertion(t *testing.T) {
+	res, err := collectVendorplain(t, `{"ownership":{"external":["corp.example/auth"]}}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	auth := moduleNamed(t, res, "corp.example/auth")
+	if auth.Version != "v1.0.0" {
+		t.Fatalf("version = %q, want v1.0.0: the module must really be version-resolved", auth.Version)
+	}
+	if auth.Ownership != model.External || auth.DecidedBy != model.ByAssertion {
+		t.Errorf("class=%q decided_by=%q, want external/assertion", auth.Ownership, auth.DecidedBy)
+	}
+	r := rule("external", "corp.example/auth")
+	if !slices.Equal(auth.Rules, []model.OwnershipRule{r}) {
+		t.Errorf("rules = %v, want [%v]", auth.Rules, r)
+	}
+	if !slices.Equal(res.Classification.AppliedRules, []model.OwnershipRule{r}) {
+		t.Errorf("applied_rules = %v, want [%v]", res.Classification.AppliedRules, r)
+	}
+	// The class did not change, so nothing left the external surface.
+	if got := res.Classification.ExcludedTotal; got != (ownership.Exclusion{}) {
+		t.Errorf("excluded total = %+v, want zero", got)
+	}
+}
+
+// §11 "two overlapping `first_party` rules on one versioned module": both
+// per-rule counts include it; the distinct total counts it once and is below
+// their sum.
+func TestTwoOverlappingFirstPartyRulesOnOneVersionedModule(t *testing.T) {
+	res, err := collectVendorplain(t, `{"ownership":{"first_party":["corp.example/*","corp.example/auth"]}}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertReachable(t, res, "./...", "corp.example/auth", "corp.example/auth/jwt")
+	auth := moduleNamed(t, res, "corp.example/auth")
+	if auth.Version == "" || auth.DecidedBy != model.ByAssertion || auth.Ownership != model.FirstParty {
+		t.Fatalf("corp.example/auth = {version %q, %s, %s}, want a versioned module asserted first-party",
+			auth.Version, auth.DecidedBy, auth.Ownership)
+	}
+
+	c := res.Classification
+	sum := ownership.Exclusion{}
+	var rules []string
+	for _, e := range c.ExcludedByRule {
+		rules = append(rules, e.Rule.Pattern)
+		if e.Exclusion != (ownership.Exclusion{Modules: 1, Packages: 2}) {
+			t.Errorf("%s excluded %+v, want the module and both its packages", e.Rule.Pattern, e.Exclusion)
+		}
+		sum.Modules += e.Modules
+		sum.Packages += e.Packages
+	}
+	assertSet(t, "excluded_by_rule", rules, []string{"corp.example/*", "corp.example/auth"})
+	if c.ExcludedTotal != (ownership.Exclusion{Modules: 1, Packages: 2}) {
+		t.Errorf("excluded total = %+v, want 1 module and 2 packages, counted once", c.ExcludedTotal)
+	}
+	if c.ExcludedTotal.Packages >= sum.Packages || c.ExcludedTotal.Modules >= sum.Modules {
+		t.Errorf("distinct total %+v is not below the per-rule sum %+v", c.ExcludedTotal, sum)
+	}
+	assertSet(t, "excluded packages", pkgStrings(c.ExcludedPackages()),
+		[]string{"corp.example/auth", "corp.example/auth/jwt"})
+}
+
+// §11 "a configuration declaring nothing": config present, declared_rules
+// present as []. The §8.4 document's half is asserted in internal/report
+// (TestAConfigurationDeclaringNothingIsEmitted); this is that Collect keeps it.
+func TestAConfigurationDeclaringNothingIsKept(t *testing.T) {
+	res, err := collectVendorplain(t, `{"ownership":{}}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Config == nil {
+		t.Fatal("no configuration in the result; a configuration declaring nothing is still one (§8)")
+	}
+	if res.Config.DeclaredRules == nil || len(res.Config.DeclaredRules) != 0 {
+		t.Errorf("declared_rules = %#v, want a non-nil empty list", res.Config.DeclaredRules)
+	}
+	blob, err := json.Marshal(res.Config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(blob), `"declared_rules":[]`) {
+		t.Errorf("config = %s, want declared_rules as []", blob)
+	}
+}
+
+// §11 "`--config` outside the analysis root": no path and no owner; kind and
+// digest alone. A committed configuration, versioned's, given to vendorplain,
+// whose analysis root does not contain it; the two fixtures have the same
+// module graph, so the file also applies.
+func TestAConfigOutsideTheAnalysisRootHasNoPathAndNoOwner(t *testing.T) {
+	file := filepath.Join(fixture(t, "versioned"), ownership.FileName)
+	data, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := collectFixture(t, "vendorplain", Options{Patterns: []string{"./..."}, Config: file})
+	if res.Config == nil {
+		t.Fatal("an explicit configuration outside the analysis root was not selected")
+	}
+	if res.Config.Path != "" {
+		t.Errorf("path = %q, want none: the file is outside the analysis root", res.Config.Path)
+	}
+	if want := []model.ConfigSource{{Kind: "explicit"}}; !slices.Equal(res.Config.Sources, want) {
+		t.Errorf("sources = %+v, want %+v", res.Config.Sources, want)
+	}
+	sum := sha256.Sum256(data)
+	if want := hex.EncodeToString(sum[:]); res.Config.Digest != want {
+		t.Errorf("digest = %s, want %s", res.Config.Digest, want)
+	}
+	blob, err := json.Marshal(res.Config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{`"path"`, `"owner"`} {
+		if strings.Contains(string(blob), key) {
+			t.Errorf("config = %s, carries %s", blob, key)
+		}
+	}
+	// Selected and used: its rule decided the module.
+	if auth := moduleNamed(t, res, "corp.example/auth"); auth.DecidedBy != model.ByAssertion {
+		t.Errorf("corp.example/auth decided_by = %q, want assertion", auth.DecidedBy)
+	}
+}
+
+// §11 "one configuration, a pattern matching in one target and not another":
+// both analyses succeed; the second records it unmatched. classified's
+// workspace configuration, under ./app/cmd/app, decides the sibling; under
+// ./tools/..., whose graph holds no sibling, every declared rule goes
+// unmatched and the analysis still succeeds.
+func TestOneConfigurationMatchesInOneTargetAndNotAnother(t *testing.T) {
+	app := collectFixture(t, "classified", Options{Patterns: []string{"./app/cmd/app"}})
+	tools := collectFixture(t, "classified", Options{Patterns: []string{"./tools/..."}})
+	if app.Config == nil || tools.Config == nil || app.Config.Digest != tools.Config.Digest {
+		t.Fatalf("configurations = %+v and %+v, want one file selected for both targets", app.Config, tools.Config)
+	}
+	patterns := func(rs []model.OwnershipRule) []string {
+		var out []string
+		for _, r := range rs {
+			out = append(out, r.Pattern)
+		}
+		return out
+	}
+	assertSet(t, "./app/cmd/app applied", patterns(app.Classification.AppliedRules),
+		[]string{"example.com/cl/sibling/*", "example.com/cl/sibling"})
+	assertSet(t, "./tools/... applied", patterns(tools.Classification.AppliedRules), nil)
+	assertSet(t, "./tools/... unmatched", patterns(tools.Findings.UnmatchedRules),
+		patterns(tools.Config.DeclaredRules))
+	if len(tools.Config.DeclaredRules) != 3 {
+		t.Errorf("declared rules = %v, want classified's three", tools.Config.DeclaredRules)
+	}
+}
+
+// §11 "`applied_rules` against per-module provenance": equal to the declared
+// rules present in provenance, in canonical rule order. Checked on every
+// committed configuration that applies, first-party and external: classified,
+// versioned, assertedexternal from its app member (an external assertion),
+// and testmodes under assert-x.json.
+func TestAppliedRulesAreTheDeclaredRulesInModuleProvenance(t *testing.T) {
+	for _, c := range []struct {
+		name, target, config string
+	}{
+		{"classified", "./app/cmd/app", ""},
+		{"versioned", "./cmd/v", ""},
+		{"assertedexternal/app", "./cmd/app", ""},
+		{"testmodes", "./...", "assert-x.json"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			res := collectFixture(t, c.name, Options{Patterns: []string{c.target}, Config: c.config})
+			inProvenance := map[model.OwnershipRule]bool{}
+			for _, m := range res.Modules {
+				if (m.DecidedBy == model.ByAssertion) != (len(m.Rules) > 0) {
+					t.Errorf("%s: decided_by %q with rules %v", m.Path, m.DecidedBy, m.Rules)
+				}
+				for _, r := range m.Rules {
+					inProvenance[r] = true
+				}
+			}
+			var want []model.OwnershipRule
+			for _, r := range res.Config.DeclaredRules {
+				if inProvenance[r] {
+					want = append(want, r)
+				}
+			}
+			if len(want) == 0 {
+				t.Fatal("fixture broken: no module carries a rule, so the comparison is vacuous")
+			}
+			if got := res.Classification.AppliedRules; !slices.Equal(got, want) {
+				t.Errorf("applied_rules = %v, want the declared rules in provenance %v", got, want)
+			}
+		})
+	}
+}
+
+// §11 "a module both version-resolved and locally replaced": replace-local.
+// matchednotreachable requires example.com/dep v0.0.0 and replaces it with
+// ./dep, inside the analysis root; no configuration is selected there, so the
+// default decides it.
+func TestAVersionedModuleReplacedLocallyIsDecidedReplaceLocal(t *testing.T) {
+	res := collectFixture(t, "matchednotreachable", Options{Patterns: []string{"./cmd/app"}})
+	if res.Config != nil {
+		t.Fatalf("a configuration was selected; the default order is what this asserts")
+	}
+	dep := moduleNamed(t, res, "example.com/dep")
+	if dep.Version == "" || !dep.Replace.IsLocal() {
+		t.Fatalf("example.com/dep = {version %q, replace %+v}, want both a version and a local replacement",
+			dep.Version, dep.Replace)
+	}
+	if dep.DecidedBy != model.ByReplaceLocal || dep.Ownership != model.Local {
+		t.Errorf("decided_by=%q class=%q, want replace-local/local", dep.DecidedBy, dep.Ownership)
+	}
+}
