@@ -87,8 +87,8 @@ const exitByClass = "exit 2: the refusal is asserted by class; cmd/depmag:TestEx
 // outside the analysis root and passes it as --config to Collect on
 // vendorplain ./..., which has no configuration of its own for it to conflict
 // with; the repository, `go list` and every stage of Collect are real, and no
-// fixture is changed. internal/report's documents() does the same for its
-// empty configuration. A written configuration is test input, as a pattern is:
+// fixture is changed. internal/report's documents() writes its empty
+// configuration the same way, for twotargets. A written configuration is test input, as a pattern is:
 // it is not a constructed ownership.Input, since discovery reads and hashes it.
 const writtenConfig = "the configuration is written by the test outside the analysis root and passed as --config on vendorplain ./... (see writtenConfig)"
 
@@ -245,7 +245,7 @@ var registry = map[string]registration{
 	"`--config` outside the analysis root": {tests: []string{
 		"internal/collect:TestAConfigOutsideTheAnalysisRootHasNoPathAndNoOwner",
 		"internal/report:TestAConfigurationDeclaringNothingIsEmitted",
-	}, reading: "versioned's committed .depmag.json given as --config to vendorplain ./..., whose root does not contain it: no path, sources exactly the explicit one with no owner, the digest the file's sha256, and the file applied (collect); the same locators in the §8.4 document of a configuration written outside twotargets (report)"},
+	}, reading: "read as the result record's config, which is what the row's \"no path and no owner; kind and digest alone\" names: versioned's committed .depmag.json given as --config to vendorplain ./..., whose root does not contain it, has no path, sources exactly the explicit one with no owner, the digest the file's sha256, and is applied (collect); the same in the §8.4 document of a configuration written outside twotargets (report). The diagnostic locator for such a file, `--config:<digest>`, is not covered: it hashes the path, not the file, which is DEFECTS.md D29, open. Whether the row covers it too is for the owner"},
 	"one configuration, a pattern matching in one target and not another": {tests: []string{
 		"internal/collect:TestOneConfigurationMatchesInOneTargetAndNotAnother",
 	}, reading: "classified's workspace configuration, one digest for both targets: ./app/cmd/app applies both sibling rules, and ./tools/..., whose graph holds no sibling, succeeds with every declared rule unmatched and none applied"},
@@ -267,7 +267,7 @@ var registry = map[string]registration{
 	"a version-resolved module asserted external": {tests: []string{
 		"internal/collect:TestAVersionResolvedModuleAssertedExternalIsDecidedByTheAssertion",
 		"internal/collect:TestEveryBasisAppearsInARealGraph",
-	}, reading: writtenConfig + "; external corp.example/auth: v1.0.0, external, decided_by assertion, the rule in its provenance and in applied_rules, nothing excluded (the first). \"Class unchanged\" is against the same module on the same fixture with no configuration, external and decided_by version (the second)"},
+	}, reading: writtenConfig + "; both halves of \"class unchanged\" in the first test, by name: corp.example/auth v1.0.0 on vendorplain ./... is external and decided_by version with no configuration, and external, decided_by assertion, the rule in its provenance and in applied_rules, nothing excluded, with external corp.example/auth. The second test shows version produced by a real graph at all"},
 	"two distinct same-class rules matching one module": {tests: []string{
 		"internal/collect:TestClassificationAppliesTheDiscoveredConfiguration",
 		"internal/ownership:TestOverlappingSameClassRulesAreRecordedNotRejected",
@@ -278,7 +278,7 @@ var registry = map[string]registration{
 	}, reading: writtenConfig + "; corp.example/* twice under first_party: refused naming the duplicate and its class, not as a classification finding, and no result"},
 	"a module both version-resolved and locally replaced": {tests: []string{
 		"internal/collect:TestAVersionedModuleReplacedLocallyIsDecidedReplaceLocal",
-	}, reading: "matchednotreachable's example.com/dep, required at v0.0.0 and replaced => ./dep, asserted by name: a version and a local replacement both present, decided_by replace-local, with no configuration selected"},
+	}, reading: "matchednotreachable's example.com/dep, looked up by module path: required at v0.0.0, the placeholder version a directory replace carries, and replaced => ./dep; both present, and decided_by replace-local, with no configuration selected"},
 	"real graphs together exercising every `DecidedBy` value": {tests: []string{
 		"internal/collect:TestEveryBasisAppearsInARealGraph",
 	}, reading: "four Collect runs - versioned, vendorplain, classified, matchednotreachable - and no reclassification over a hand-built Input: version comes from vendorplain ./..., the vendored module with no configuration, and every module of every run carries a basis"},
@@ -299,7 +299,7 @@ var registry = map[string]registration{
 	"`applied_rules` against per-module provenance": {tests: []string{
 		"internal/collect:TestAppliedRulesAreTheDeclaredRulesInModuleProvenance",
 		"internal/ownership:TestAppliedRulesIsDerivedFromProvenance",
-	}, reading: "through Collect on four committed configurations - classified, versioned, assertedexternal/app (an external assertion) and testmodes under assert-x.json - applied_rules equals the declared rules found in module provenance, in declared order, and decided_by is assertion exactly where rules are present"},
+	}, reading: "through Collect on four committed configurations - classified, versioned, assertedexternal/app (an external assertion) and testmodes under assert-x.json - and on a written configuration applying both classes, its external rule first in the file (see writtenConfig): applied_rules equals the declared rules found in module provenance, in canonical rule order, first_party before external, and decided_by is assertion exactly where rules are present"},
 	"two overlapping `first_party` rules on one versioned module": {tests: []string{
 		"internal/collect:TestTwoOverlappingFirstPartyRulesOnOneVersionedModule",
 		"internal/ownership:TestExclusionsOverlapAndDoNotSum",
@@ -387,7 +387,7 @@ var gaps = map[string]string{
 	"`go.mod` requiring a newer toolchain":                                          "none: only GOTOOLCHAIN=local reaching the subprocess is asserted; no fixture requires a newer toolchain and no download is observed",
 	"`GOFLAGS=-overlay=...` present":                                                "partial: the digest is recorded and shown; \"comparable only to identical digest\" names a comparison nothing performs, and the overlay itself never takes effect (DEFECTS.md D31)",
 	"results from two toolchain versions":                                           "none: nothing compares two results",
-	"shared dep becomes sole-owned after another root changes":                      "none: its QUESTION is answered (owner's ruling of 2026-09-27, gap batch 1: 4a): \"another root changes\" means impact's post-removal graph, not a second graph. Cutting entry edges is the change this tool models (§3.3), and root_owners_after shrinking to a single owner is the row's cardinality claim; a fixture pair differing in one root would be a comparison the product never performs. The row's case is therefore one graph in which a package has two root owners and, with one of them removed, root_owners_after holds the other alone; no test is registered as asserting it",
+	"shared dep becomes sole-owned after another root changes":                      "doubt: its QUESTION is answered (owner's ruling of 2026-09-27, gap batch 1: 4a): \"another root changes\" means impact's post-removal graph, not a second graph. Cutting entry edges is the change this tool models (§3.3), and root_owners_after shrinking to a single owner is the row's cardinality claim; a fixture pair differing in one root would be a comparison the product never performs. The doubt is in the field, found by the semantic review of 09e919f: root_owners_after(X) is defined only over packages of X's own module that survive X's removal (internal/model, ImpactResult.RootOwnersAfter), so it cannot show a shared dependency distinct from the removed root becoming sole-owned. For a package of the removed root's module the shape exists, and TestEdgeRemovalFixtureLosesNothing already asserts it through Collect: edgeremoval's RootOwnersAfter(A) = [corp.example/b], though owners(corp.example/a) before the cut is not asserted there by membership. QUESTION, for the owner: is that package-of-the-removed-root case the row, so that edgeremoval may carry it, or is the row about a shared dependency distinct from the removed root, which root_owners_after cannot express? Not registered: the ruling closes nothing here",
 	"high-package / low-module root":                                                "none: no test compares a package ranking with a module ranking",
 	"local replace to a vendored fork":                                              "none: the shape is a replace directive pointing at a directory inside the repository that holds a copy of a third-party module (Owner's ruling of 2026-09-26: Q4f). Every directory replace in testdata names a module in the fixture's own example.com namespace, so no fixture has it",
 	"local replace outside the analysis root":                                       "partial: the class is asserted on a constructed replacement only; \"absolute path never emitted\" in the JSON document only, replacewithheld not being among the rendered screens",

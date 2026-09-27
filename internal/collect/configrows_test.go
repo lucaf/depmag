@@ -183,10 +183,17 @@ func TestTheSamePatternTwiceWithinAClassIsRejectedAtDiscovery(t *testing.T) {
 }
 
 // §11 "a version-resolved module asserted external": applied, class
-// unchanged, decided_by becomes assertion. corp.example/auth is external by
-// its version without the rule (TestEveryBasisAppearsInARealGraph collects the
-// same graph with none), and external by assertion with it.
+// unchanged, decided_by becomes assertion. Both halves of "unchanged" are
+// asserted on the same fixture: corp.example/auth is external, decided by its
+// version, with no configuration, and external, decided by the assertion,
+// with the rule.
 func TestAVersionResolvedModuleAssertedExternalIsDecidedByTheAssertion(t *testing.T) {
+	bare := moduleNamed(t, collectFixture(t, "vendorplain", Options{Patterns: []string{"./..."}}), "corp.example/auth")
+	if bare.Version != "v1.0.0" || bare.Ownership != model.External || bare.DecidedBy != model.ByVersion || bare.Rules != nil {
+		t.Fatalf("without a configuration corp.example/auth = {version %q, %s, %s, rules %v}, want v1.0.0, external, version, none",
+			bare.Version, bare.Ownership, bare.DecidedBy, bare.Rules)
+	}
+
 	res, err := collectVendorplain(t, `{"ownership":{"external":["corp.example/auth"]}}`)
 	if err != nil {
 		t.Fatal(err)
@@ -342,18 +349,25 @@ func TestOneConfigurationMatchesInOneTargetAndNotAnother(t *testing.T) {
 // rules present in provenance, in canonical rule order. Checked on every
 // committed configuration that applies, first-party and external: classified,
 // versioned, assertedexternal from its app member (an external assertion),
-// and testmodes under assert-x.json.
+// and testmodes under assert-x.json. None of those applies rules of both
+// classes, so canonical order across classes is checked on a written
+// configuration that declares its external rule first in the file.
 func TestAppliedRulesAreTheDeclaredRulesInModuleProvenance(t *testing.T) {
 	for _, c := range []struct {
-		name, target, config string
+		name, fixture, target, config, written string
 	}{
-		{"classified", "./app/cmd/app", ""},
-		{"versioned", "./cmd/v", ""},
-		{"assertedexternal/app", "./cmd/app", ""},
-		{"testmodes", "./...", "assert-x.json"},
+		{"classified", "classified", "./app/cmd/app", "", ""},
+		{"versioned", "versioned", "./cmd/v", "", ""},
+		{"assertedexternal/app", "assertedexternal/app", "./cmd/app", "", ""},
+		{"testmodes", "testmodes", "./...", "assert-x.json", ""},
+		{"both classes", "vendorplain", "./...", "",
+			`{"ownership":{"external":["corp.example/auth"],"first_party":["example.com/vend"]}}`},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			res := collectFixture(t, c.name, Options{Patterns: []string{c.target}, Config: c.config})
+			if c.written != "" {
+				c.config = explicitConfig(t, c.written)
+			}
+			res := collectFixture(t, c.fixture, Options{Patterns: []string{c.target}, Config: c.config})
 			inProvenance := map[model.OwnershipRule]bool{}
 			for _, m := range res.Modules {
 				if (m.DecidedBy == model.ByAssertion) != (len(m.Rules) > 0) {
@@ -370,10 +384,14 @@ func TestAppliedRulesAreTheDeclaredRulesInModuleProvenance(t *testing.T) {
 				}
 			}
 			if len(want) == 0 {
-				t.Fatal("fixture broken: no module carries a rule, so the comparison is vacuous")
+				t.Fatalf("no module carries a rule while applied_rules = %v: either provenance was "+
+					"dropped or the fixture no longer applies its configuration", res.Classification.AppliedRules)
 			}
 			if got := res.Classification.AppliedRules; !slices.Equal(got, want) {
 				t.Errorf("applied_rules = %v, want the declared rules in provenance %v", got, want)
+			}
+			if c.written != "" && (len(want) != 2 || want[0].Class != "first_party" || want[1].Class != "external") {
+				t.Errorf("declared rules in provenance = %v, want both classes, first_party first", want)
 			}
 		})
 	}
