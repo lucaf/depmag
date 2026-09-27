@@ -243,6 +243,9 @@ var registry = map[string]registration{
 	"config at the analysis root only": {tests: []string{
 		"internal/collect:TestClassificationAppliesTheDiscoveredConfiguration",
 	}},
+	"`--config` equal to the single candidate by real path": {tests: []string{
+		"internal/collect:TestAConfigEqualToTheCandidateByRealPathIsAccepted",
+	}, reading: "through Collect on versioned ./..., whose .depmag.json is the single discovered candidate, with --config a symbolic link outside the analysis root naming that file: lexically different, one real path. Accepted, sources exactly module example.com/vend then explicit, path .depmag.json, digest the bytes' sha256. Measured at 9177391, line count preserved: an internal/ownership config.go mutant resolving only the --config file's directory, not the file, passes every other test and fails this one with a conflict"},
 	"`--config` outside the analysis root": {tests: []string{
 		"internal/collect:TestAConfigOutsideTheAnalysisRootHasNoPathAndNoOwner",
 		"internal/report:TestAConfigurationDeclaringNothingIsEmitted",
@@ -362,6 +365,9 @@ var registry = map[string]registration{
 	"variant identity in emission": {tests: []string{
 		"internal/report:TestVariantIdentitySurvivesIntoTheDocument",
 	}, reading: "the §8.4 document, not internal/collect:TestVariantIdentitySurvivesEmission, which marshals the Result and says itself that it cannot see the emitter"},
+	"shared dep becomes sole-owned after another root changes": {tests: []string{
+		"internal/collect:TestASharedDependencyBecomesSoleOwnedWhenAnotherRootChanges",
+	}, reading: "owners(p) of a shared dependency shrinking when a different root changes (owner's ruling of 2026-09-27, gap batch 2: 6a, withdrawing gap batch 1: 4a), across two analyses of one repository (gap batch 2: 6b): localvariant/app under --tests=include, ./... with direct roots exactly x and y and Owners[corp.example/e] = {x, y}, then ./cmd/tool with direct root x alone and Owners[corp.example/e] = {x}. e is a root in neither, so the dependency whose owners change is not the root that changes. No mutant is named by the gap reason this replaces"},
 	"11.1": {tests: []string{
 		"internal/collect:TestEdgeRemovalFixtureLosesNothing",
 		"internal/reach:TestImpactCutsEntryEdgesNotModuleNodes",
@@ -388,7 +394,6 @@ var gaps = map[string]string{
 	"`go.mod` requiring a newer toolchain":                                          "none: only GOTOOLCHAIN=local reaching the subprocess is asserted; no fixture requires a newer toolchain and no download is observed",
 	"`GOFLAGS=-overlay=...` present":                                                "partial: the digest is recorded and shown; \"comparable only to identical digest\" names a comparison nothing performs, and the overlay itself never takes effect (DEFECTS.md D31)",
 	"results from two toolchain versions":                                           "none: nothing compares two results",
-	"shared dep becomes sole-owned after another root changes":                      "none: read under the owner's ruling of 2026-09-27, gap batch 2: 6a, which withdraws gap batch 1: 4a: the row is a shared dependency's own owner set, owners(p), shrinking when a different root changes. root_owners_after cannot express it: it quantifies over the removed root's own packages only (internal/model, ImpactResult.RootOwnersAfter). DepMag emits no post-cut owner map, so the row is observed across two analyses of one repository (gap batch 2: 6b), and no test compares two",
 	"high-package / low-module root":                                                "none: no test compares a package ranking with a module ranking",
 	"local replace to a vendored fork":                                              "none: the shape is a replace directive pointing at a directory inside the repository that holds a copy of a third-party module (Owner's ruling of 2026-09-26: Q4f). Every directory replace in testdata names a module in the fixture's own example.com namespace, so no fixture has it",
 	"local replace outside the analysis root":                                       "partial: the class is asserted on a constructed replacement only; \"absolute path never emitted\" in the JSON document only, replacewithheld not being among the rendered screens",
@@ -408,7 +413,6 @@ var gaps = map[string]string{
 	"staging-module monorepo":                                                       "none: no fixture or test",
 	"cgo / GOOS-specific dependency":                                                "partial: both arms are required, cgo and GOOS being different mechanisms (Owner's ruling of 2026-09-26: Q4d). Cgo on and off change the graph, asserted on real fixtures, but the package that changes is runtime/cgo; nothing asserts reachability following --goos",
 	"dependency carrying `.depmag.json` in the module cache":                        "partial: \"never a candidate\" is asserted for a reachable unmatched dependency that is a local replace directory, not a module-cache module",
-	"`--config` equal to the single candidate by real path":                         "partial: accepted with both origins, but --config is the identical string, so real-path equality is not distinguished from lexical",
 	"`--config` missing / unreadable / malformed":                                   "partial: missing is asserted and distinguished; malformed yields an error with no distinguishing assertion; unreadable (permission) is not exercised. A pointer, not an obligation: a malformed --config already reaches describe() in TestADotDotPrefixedDirectoryIsInsideTheRoot's \"--config locator\" case in internal/ownership, which asserts the locator's shape and is not registered to this row; adding the digest's input there would cover DEFECTS.md D29. The row's invariant mentions no locator",
 	"discovered config unreadable / a directory / invalid JSON / malformed pattern": "partial: a directory, invalid JSON and a malformed pattern are errors; unreadable (permission) is not exercised",
 	"discovered candidate resolving outside its own candidate root":                 "partial: rejected is asserted; \"before deduplication\" is not distinguished — the only candidate has nothing it could have been merged into",
@@ -447,7 +451,7 @@ var gaps = map[string]string{
 // The check cannot tell either from an erosion: the number is
 // machine-protected only against a gap list that outgrows it, and a raise is
 // held to these rules by review, not by this test.
-const gapBudget = 42
+const gapBudget = 40
 
 // A matrix header, and the separator row beneath it, as the specification
 // spells them. Any other header is a changed table and fails.

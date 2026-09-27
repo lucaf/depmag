@@ -619,3 +619,43 @@ func TestOwnerSetsFirstPartyAssertionLeavesNoExternalSurface(t *testing.T) {
 		t.Error("Complete = false, want true: this target has no external surface at all")
 	}
 }
+
+// §11 "shared dep becomes sole-owned after another root changes", under the
+// owner's ruling of 2026-09-27, gap batch 2: 6a and 6b. The row is a shared
+// dependency's own owner set shrinking when a different root changes, so it
+// is observed across two analyses of one repository: DepMag emits no post-cut
+// owner map, and root_owners_after, quantified over the removed root's own
+// packages, cannot express it.
+//
+// testdata/localvariant under --tests=include:
+//
+//	./...        roots x and y (y through a's external test); e owned by both
+//	./cmd/tool   root x only; y is not a root, and e is owned by x alone
+//
+// e is a root in neither analysis, so the dependency whose owners change is
+// not the root that changes. Owners is by underlying path (§4.8, §10.3).
+func TestASharedDependencyBecomesSoleOwnedWhenAnotherRootChanges(t *testing.T) {
+	shared := collectTests(t, "localvariant/app", "./...", "include")
+	sole := collectTests(t, "localvariant/app", "./cmd/tool", "include")
+	for target, res := range map[string]*Result{"./...": shared, "./cmd/tool": sole} {
+		assertReachable(t, res, target, "corp.example/e")
+	}
+
+	roots := func(res *Result) []string {
+		var out []string
+		for _, dr := range res.DirectRoots() {
+			out = append(out, string(dr.Module))
+		}
+		slices.Sort(out)
+		return out
+	}
+	assertSet(t, "direct roots of ./...", roots(shared), []string{"corp.example/x", "corp.example/y"})
+	assertSet(t, "direct roots of ./cmd/tool", roots(sole), []string{"corp.example/x"})
+
+	assertSet(t, "owners(corp.example/e) under ./...",
+		moduleStrings(shared.Reported().Owners["corp.example/e"]),
+		[]string{"corp.example/x", "corp.example/y"})
+	assertSet(t, "owners(corp.example/e) under ./cmd/tool",
+		moduleStrings(sole.Reported().Owners["corp.example/e"]),
+		[]string{"corp.example/x"})
+}

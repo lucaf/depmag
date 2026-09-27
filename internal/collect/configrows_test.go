@@ -419,3 +419,41 @@ func TestAVersionedModuleReplacedLocallyIsDecidedReplaceLocal(t *testing.T) {
 		t.Errorf("decided_by=%q class=%q, want replace-local/local", dep.DecidedBy, dep.Ownership)
 	}
 }
+
+// §11 "`--config` equal to the single candidate by real path": accepted, and
+// sources records both origins. The --config argument is a symbolic link
+// outside the analysis root naming versioned's own configuration, so it
+// differs from the discovered candidate lexically and agrees with it only by
+// real path; the identical string would not tell the two comparisons apart.
+func TestAConfigEqualToTheCandidateByRealPathIsAccepted(t *testing.T) {
+	file := filepath.Join(fixture(t, "versioned"), ownership.FileName)
+	link := filepath.Join(t.TempDir(), "link.json")
+	if err := os.Symlink(file, link); err != nil {
+		t.Fatal(err)
+	}
+	if real, err := filepath.EvalSymlinks(link); err != nil || real != file || link == file {
+		t.Fatalf("fixture broken: %s must differ from %s lexically and resolve onto it (got %q, %v)",
+			link, file, real, err)
+	}
+	data, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	res := collectFixture(t, "versioned", Options{Patterns: []string{"./..."}, Config: link})
+	if res.Config == nil {
+		t.Fatal("no configuration selected; want the one file reached by two origins")
+	}
+	want := []model.ConfigSource{{Kind: "module", Owner: "example.com/vend"}, {Kind: "explicit"}}
+	if !slices.Equal(res.Config.Sources, want) {
+		t.Errorf("sources = %+v, want %+v", res.Config.Sources, want)
+	}
+	if res.Config.Path != ownership.FileName {
+		t.Errorf("path = %q, want %q: the file selected is the one inside the analysis root",
+			res.Config.Path, ownership.FileName)
+	}
+	sum := sha256.Sum256(data)
+	if got := res.Config.Digest; got != hex.EncodeToString(sum[:]) {
+		t.Errorf("digest = %s, want the sha256 of the file's bytes", got)
+	}
+}
