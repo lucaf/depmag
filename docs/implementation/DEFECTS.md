@@ -1941,8 +1941,9 @@ and two `main.go` files, with no `vendor/` tree; `corp.example/auth`
 resolves offline only in the fixtures whose `vendor/` tree holds it
 (`versioned`, `vendorplain` and `wsvendor`). `tooldir` is used at five sites in
 four files: its own two tests, and one entry in each of three per-fixture
-matrices, `impactTargets`, `renderTargets` and `printedTargets`. Those
-three were relayed as golden-comparison tables; they are not, they assert
+matrices, `impactTargets`, `renderTargets` and `printedTargets`. The owner
+characterised those three as golden-comparison-shaped; measured, they are
+not, they assert
 properties of every fixture's output, and `renderTargets`' comment says it
 is kept as a matrix rather than a per-fixture golden. The correction does
 not reach the ruling: `tooldir`'s go.mod says `go 1.24`, so a vendor tree
@@ -2109,59 +2110,6 @@ no configuration, it does: `./...` reports `corp.example/auth` external,
 decided by version, and `all` with the rule removed reports it first-party,
 decided by target, none external. The registry registers the `all` row on
 its positive clause and records both measurements beside it.
-
-### D39 — `go work edit -json` omits the `toolchain` directive through Go 1.26
-
-Filed by the owner on 2026-09-26 as a record, so that the next person who
-reaches for `-json` in a Go tool finds why it is not used. The commit that
-files it carries a fix; the entry stays open until that fix is measured on
-the versions the defect affects, then moves to *Fixed*.
-
-Relayed to the owner by a reviewer, and not reproduced here: through Go 1.26,
-`go work edit -json` omits the documented `Toolchain` field of a go.work
-that declares one (golang/go#75941, fixed for Go 1.27 and not backported).
-Inferred from that relay, not observed in any recorded CI run:
-`TestDeclaredDirectivesAreTheAnalysisRootFiles` fails on the CI matrix's
-1.26.3 and 1.26.8 rows, so §9's "a green run confirms `Match` on those
-versions and no others" cannot yet hold on the toolchain the tool declares
-as its build floor. No 1.26 toolchain was obtained to reproduce it: doing
-so downloads one, which is network egress in a governed session (D5).
-Measured locally on Go 1.27.1 only: its source sets the field
-(`editPrintJSON` in cmd/go/internal/workcmd/edit.go), and its `-json`
-output carries it. `go mod edit -json` is relayed as unaffected, the relay
-citing the Go 1.26.0 source as setting the field; the go.mod path is
-unchanged.
-
-The fix is a code change, not a raised toolchain floor and not a skipped
-test: `WorkDirectives` reads `go work edit -print` on every version, with no
-fallback to `-json`, since a second path would run only on versions nobody
-runs locally. On 1.27.1 `-print` formats the file's own syntax rather than
-the field `-json` omits; that 1.26 does the same is inferred, not measured.
-`parseWorkDirectives` reads only the two single-token directives, and only
-from lines at column 0: `-print` writes every top-level statement there and
-indents every block entry, leaving only comments and blank lines at column
-0 inside a block, so a `use` entry named `toolchain` is never read as one. It does not rebuild block structure from the text,
-because `-print` does not keep that parseable: measured on 1.27.1, it
-writes a `use` path that is exactly `(` or `)` unquoted, and a block
-rebuilt from that output closed early or never, reporting declared
-directives as undeclared (found by the code review of `e72f9c6`). A
-trailing comment is dropped, and `default` is kept as the Go command
-accepts it and as `go mod edit -json` records it for a go.mod. The route §13.2
-anticipates, parsing the go.work with `golang.org/x/mod`'s `modfile.ParseWork`
-as the Go command itself does, would need no `-print` round trip and make
-the `(` and `)` quirk unreachable; it was not taken because it adds a
-dependency to the root module, which a governed candidate may not do
-without the owner's authorization. That choice is the owner's. A block form, a wrong argument count,
-a repeated directive or an argument outside the Go command's own patterns is
-refused by the Go command before it prints, measured on 1.27.1 with `go work
-edit -print` by the code review of `f33faae`, and reads
-as not declared if it ever reached the parser. `TestParseWorkDirectives`
-pins those shapes. Locally, `TestDeclaredDirectivesAreTheAnalysisRootFiles`
-passes with either implementation, so only the 1.26 matrix rows can tell
-them apart; and `.github/workflows/check.yml` runs on a push to `main` and
-on a pull request only, so a pushed candidate branch runs nothing. Whether
-the 1.26 rows are green is settled by a CI run on a pull request from the
-candidate branch, or left open by the owner at acceptance.
 
 ## Fixed
 
@@ -3530,7 +3478,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3156`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3104`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
@@ -4873,3 +4821,105 @@ corp.example/a` exits 0 and its direct-root block prints `depmag impact ...
 This also closes the printed-command collision in D1's "Known collisions, if
 relative patterns are re-based": re-basing `Target` no longer reaches a
 printed command.
+
+### D39 — `go work edit -json` omits the `toolchain` directive through Go 1.26
+
+Filed by the owner on 2026-09-26 as a record, so that the next person who
+reaches for `-json` in a Go tool finds why it is not used. Fixed by the
+commits of `candidate/workedit-print` from `f33faae` on; pinned by `TestDeclaredDirectivesAreTheAnalysisRootFiles`,
+`TestParseWorkDirectives` and
+`TestWorkEditPrintKeepsAParenthesisedUsePathBeforeTheDirectives`.
+
+**The defect, reproduced by the owner on 2026-09-27** with go1.26.3, go1.26.8
+and go1.27.1, reading one go.work that declares `go 1.25` and
+`toolchain go1.27.1`:
+
+    go1.26.3   go work edit -json    no Toolchain key at all: absent, not empty
+    go1.26.8   go work edit -json    the same
+    go1.27.1   go work edit -json    "Toolchain": "go1.27.1"
+    both 1.26  go work edit -print   toolchain go1.27.1
+
+On the broken versions `-print` reports the declared value while running
+under a different toolchain. That is the property `WorkDirectives` depends
+on, and it holds where `-json` fails. The upstream issue is golang/go#75941,
+fixed for Go 1.27 and not backported (relayed; not read here).
+
+The failure, reproduced by the owner on `main` at `8966092` on both 1.26
+rows: `TestDeclaredDirectivesAreTheAnalysisRootFiles` fails its check
+"declared go %q toolchain %q" (`internal/collect/rebase_test.go:100`),
+reporting declared go "1.25" toolchain "", where the go.work's 1.25 and the running toolchain were wanted
+rather than b's go1.23.0. The CI failure was on a main run predating
+`8966092`: its log text is byte-identical to the owner's local go1.26.8 run,
+and `origin/main`'s reflog records pushes at `997293e` and at `8966092`.
+Which commit that run was on is not established, and the run cannot be read
+from here. Until the fix, §9's "a green run confirms `Match` on those
+versions and no others" held on 1.27.1 alone, not on the toolchain the tool
+declares as its build floor.
+
+A second finding beside it, measured by the owner on the same toolchains:
+1.26's `go work edit -json` emits `"Replace": null` where 1.27 omits the
+key. This code does not read `Replace`, so it costs nothing today. It is a
+second undocumented shape difference in the same interface between two
+adjacent releases, and further reason not to depend on that interface.
+`go mod edit -json` is relayed as unaffected, the relay citing the Go 1.26.0
+source as setting the field; the go.mod path is unchanged.
+
+**The fix** is a code change, not a raised toolchain floor and not a skipped
+test: `WorkDirectives` reads `go work edit -print` on every version, with no
+fallback to `-json`, since a second path would run only on versions nobody
+runs locally. Verified by the owner at `4e1ca91` on go1.26.3 and go1.26.8:
+`go test ./...` green in every package, `internal/docs` and
+`internal/collect` included.
+
+`parseWorkDirectives` reads only the two single-token directives, and only
+from lines at column 0: `-print` writes every top-level statement there and
+indents every block entry, leaving only comments and blank lines at column
+0 inside a block, so a `use` entry named `toolchain` is never read as one. A
+trailing comment is dropped, and `default` is kept as the Go command
+accepts it and as `go mod edit -json` records it for a go.mod. A block form,
+a wrong argument count, a repeated directive or an argument outside the Go
+command's own patterns is refused by the Go command before it prints,
+measured on 1.27.1 with `go work edit -print` by the code review of
+`f33faae`, and reads as not declared if it ever reached the parser.
+
+Two parsers in this candidate failed before this one, each on a
+parenthesis in a `use` path, and both failures were measured on 1.27.1. The
+first split lines on whitespace: in `use "./a ( //b"`, which
+`go work edit -use` writes verbatim, it cut the `//b"` field as a comment
+and took the `(` left last for a block opener, swallowing the directives
+after it. The second tracked blocks through a quote-aware tokeniser and
+still failed, because `-print` does not keep its output parseable: a
+hand-written `use "("` is accepted, and `-print` writes it back as `use (`
+unquoted. `go work edit -use` itself writes `"./("`, quoted, for `(`, `./(`,
+`)` and `./a(b`, so only a hand-written path reaches that shape. A
+hand-written unquoted `use ./(` is refused as an unterminated block, the
+error class being the finding and its coordinates an artefact of where the
+line sat. Dropping block reconstruction for the column-0 rule is what fixed
+both. The hazard is positional: a parser that mistakes a parenthesis for a
+block opener swallows only the lines after it, so a test pins it only with
+the `use` line before the directives. `go work edit -use` appends, so a
+workspace built by that command alone gives the order that does not
+discriminate.
+`TestWorkEditPrintKeepsAParenthesisedUsePathBeforeTheDirectives`, beside
+the other toolchain facts, builds the file in that order through the real
+printer, and fails against the first parser.
+
+**Why not `golang.org/x/mod`**, ruled by the owner on 2026-09-27: it is not
+added to the root module. §13.2 anticipates it "only if direct parsing or
+mutation of module files becomes necessary". First, `-print` output is
+written by the invoked toolchain's own formatter, so a pinned x/mod would
+read what a different version wrote: version skew between writer and
+reader, which gives a confident wrong answer where this parser gives none.
+The `Replace` finding above is that hazard already observable, two adjacent
+releases disagreeing about the shape of the same document. Second, `go.mod`
+is among the paths `ai-governance/scripts/accept.sh` refuses to integrate
+from a candidate (its `AUTHORITY_PATHS`), so the dependency would be an
+owner change with its own review, for a gain the reviews of `786e7c8`
+measured at zero mismatches between this parser and 1.27.1's `-json` over
+56 chosen and about 7,000 generated go.work files.
+
+**What remains.** Nothing in this record is left to be measured. The CI
+matrix runs on a push to `main` or a pull request
+(`.github/workflows/check.yml`), and `accept.sh` does not push: it names
+neither `push` nor `origin`. So the matrix runs on this fix when the owner
+pushes `main` by hand after acceptance, and nothing schedules that.

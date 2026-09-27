@@ -3,6 +3,7 @@ package gotool
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -103,5 +104,81 @@ func TestModEditRequiresAGoModFile(t *testing.T) {
 		t.Fatal("`go mod edit -json` now succeeds at a directory holding only go.work." +
 			" DEFECTS.md D2 no longer reproduces: close it, and reread the ADR-0003" +
 			" arguments it shapes")
+	}
+}
+
+// DEFECTS.md D39: WorkDirectives reads `go work edit -print`, because `-json`
+// omits Toolchain through Go 1.26. This asserts, on the toolchain running the
+// suite, the two things that choice rests on: `-print` re-emits a go.work
+// whose `use` path holds a parenthesis unchanged, and parseWorkDirectives reads
+// both directives back from what it printed.
+//
+// The `use` line comes first. A parser that mistakes a parenthesis for a block
+// opener swallows only the lines after it, so with the directives first it
+// would read both before reaching the path and pass. `go work edit -use`
+// appends, so it is used only to learn how this toolchain quotes the path, and
+// the file is then rewritten in the discriminating order.
+//
+// `./a ( //b` is the shape that broke the first parser in this candidate,
+// which split on whitespace, cut the `//b"` field as a comment and took the
+// `(` left last for a block opener; `go work edit -use` writes it verbatim,
+// and the directory it names is `a ( /b`. `./(` is the plainest parenthesised
+// path, and is one token under any split. The directives sit below every toolchain the matrix
+// names, so no GOTOOLCHAIN setting switches toolchains on them. If this
+// fails, reread D39 and internal/gotool/workfile.go.
+func TestWorkEditPrintKeepsAParenthesisedUsePathBeforeTheDirectives(t *testing.T) {
+	for _, c := range []struct{ dir, use string }{
+		{"(", "./("},
+		{"a ( /b", "./a ( //b"},
+	} {
+		dir := c.use
+		root := t.TempDir()
+		work := filepath.Join(root, "go.work")
+		if err := os.MkdirAll(filepath.Join(root, c.dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, c.dir, "go.mod"), []byte("module example.com/p\n\ngo 1.21\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(work, []byte("go 1.21\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		r := NewRunner(root, false).With("GOFLAGS= ", "GOWORK="+work)
+
+		if _, err := r.run("work", "edit", "-use", c.use); err != nil {
+			t.Fatalf("%s: go work edit -use: %v", dir, err)
+		}
+		written, err := os.ReadFile(work)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var use string
+		for _, l := range strings.Split(string(written), "\n") {
+			if strings.HasPrefix(l, "use ") && strings.Contains(l, "(") {
+				use = l
+			}
+		}
+		if use == "" {
+			t.Fatalf("%s: go work edit -use wrote no single-line use of the path:\n%s", dir, written)
+		}
+
+		want := use + "\n\ngo 1.21\n\ntoolchain go1.21.0\n"
+		if err := os.WriteFile(work, []byte(want), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		printed, err := r.run("work", "edit", "-print")
+		if err != nil {
+			t.Fatalf("%s: go work edit -print refused a file it wrote the use line of: %v", dir, err)
+		}
+		if string(printed) != want {
+			t.Fatalf("%s: go work edit -print no longer re-emits the file unchanged.\nwrote:\n%s\nprinted:\n%s", dir, want, printed)
+		}
+
+		if d := parseWorkDirectives(printed); d.Go != "1.21" || d.Toolchain != "go1.21.0" {
+			t.Errorf("%s: parsed go %q toolchain %q from -print, want 1.21 and go1.21.0", dir, d.Go, d.Toolchain)
+		}
+		if d, err := r.WorkDirectives(); err != nil || d.Go != "1.21" || d.Toolchain != "go1.21.0" {
+			t.Errorf("%s: WorkDirectives = %+v, %v, want 1.21 and go1.21.0", dir, d, err)
+		}
 	}
 }
