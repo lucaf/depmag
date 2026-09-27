@@ -103,6 +103,19 @@ for role in $CANON_ROLES; do
         echo "FAIL: canonical role $role does not carry the measured-claim rule (D11)" >&2
         exit 1
     }
+
+    grep -F "A directory whose contents you did not write" "$canon" >/dev/null || {
+        echo "FAIL: canonical role $role does not carry the filesystem-scope rule (D36)" >&2
+        exit 1
+    }
+    grep -F "reads as a pass when make failed" "$canon" >/dev/null || {
+        echo "FAIL: canonical role $role does not carry the exit-status rule (D36)" >&2
+        exit 1
+    }
+    grep -F "the failure will look like the change under test" "$canon" >/dev/null || {
+        echo "FAIL: canonical role $role does not carry the worktree-hygiene rule (D36)" >&2
+        exit 1
+    }
 done
 for workflow in $CANON_WORKFLOWS; do
     adapter=$ROOT/.claude/skills/$workflow/SKILL.md

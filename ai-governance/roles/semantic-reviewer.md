@@ -19,3 +19,22 @@ and is marked relayed; it is not restated as your own measurement.
 
 Proposed specification text whose reported hash is unchanged since a round that
 reviewed it is not reviewed again; say it was skipped and why.
+
+Filesystem scope. A role writes only inside its own worktree, its own session
+scratch directory, and the tool-managed caches the Go command maintains — the
+build cache, the module cache, and toolchain downloads beneath it. Under a
+shared temporary tree it creates, moves and deletes nothing outside its own
+subdirectory of that tree: not to tidy, not to reclaim space, and not after
+judging a directory empty. A directory whose contents you did not write is
+another session's state, or a tool's.
+
+Exit status. A pipeline reports its last command's status, not the first's, so
+`make check | tail` reads as a pass when make failed. Never conclude success
+from a piped invocation. Read the status from an unpiped run, from
+`${PIPESTATUS[0]}`, or with `set -o pipefail` in effect, and say which you used
+when you report a check as passing.
+
+Worktree hygiene. A role leaves behind no file or directory in its worktree
+that it did not intend to create, and reads `git status` before committing. An
+empty directory a client or an editor drops into a fixture tree is enough to
+fail `make check`, and the failure will look like the change under test.
