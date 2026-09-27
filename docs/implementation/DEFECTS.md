@@ -4849,10 +4849,9 @@ rows: `TestDeclaredDirectivesAreTheAnalysisRootFiles` fails its check
 "declared go %q toolchain %q" (`internal/collect/rebase_test.go:100`),
 reporting declared go "1.25" toolchain "", where the go.work's 1.25 and the running toolchain were wanted
 rather than b's go1.23.0. The CI failure was on a main run predating
-`8966092`: its log text is byte-identical to the owner's local go1.26.8 run,
-and `origin/main`'s reflog records pushes at `997293e` and at `8966092`.
-Which commit that run was on is not established, and the run cannot be read
-from here. Until the fix, §9's "a green run confirms `Match` on those
+`8966092`, by the owner's reading: the owner found its log text
+byte-identical to the owner's local go1.26.8 run. Which commit that run
+was on is not established, and the run cannot be read from here. Until the fix, §9's "a green run confirms `Match` on those
 versions and no others" held on 1.27.1 alone, not on the toolchain the tool
 declares as its build floor.
 
@@ -4890,36 +4889,54 @@ and took the `(` left last for a block opener, swallowing the directives
 after it. The second tracked blocks through a quote-aware tokeniser and
 still failed, because `-print` does not keep its output parseable: a
 hand-written `use "("` is accepted, and `-print` writes it back as `use (`
-unquoted. `go work edit -use` itself writes `"./("`, quoted, for `(`, `./(`,
-`)` and `./a(b`, so only a hand-written path reaches that shape. A
+unquoted. `go work edit -use` itself writes every one of these quoted and
+`./`-prefixed: `"./("` for `(` and for `./(`, `"./)"` for `)`, `"./a(b"`
+for `./a(b`; so only a hand-written path reaches that shape, and
+`-print`'s own `use (` is then refused by the Go command when read back. A
 hand-written unquoted `use ./(` is refused as an unterminated block, the
 error class being the finding and its coordinates an artefact of where the
-line sat. Dropping block reconstruction for the column-0 rule is what fixed
-both. The hazard is positional: a parser that mistakes a parenthesis for a
+line sat. The quote-aware tokeniser fixed the first; dropping block
+reconstruction for the column-0 rule fixed the second, and would alone
+have fixed both. The hazard is positional: a parser that mistakes a parenthesis for a
 block opener swallows only the lines after it, so a test pins it only with
 the `use` line before the directives. `go work edit -use` appends, so a
 workspace built by that command alone gives the order that does not
 discriminate.
 `TestWorkEditPrintKeepsAParenthesisedUsePathBeforeTheDirectives`, beside
 the other toolchain facts, builds the file in that order through the real
-printer, and fails against the first parser.
+printer, and fails against the first parser; measured, it passes against
+the second, whose failing shape only a hand-written path reaches and which
+`TestParseWorkDirectives` pins on the printed text.
 
-**Why not `golang.org/x/mod`**, ruled by the owner on 2026-09-27: it is not
+**Why not `golang.org/x/mod`.** Ruled by the owner on 2026-09-27: it is not
 added to the root module. §13.2 anticipates it "only if direct parsing or
-mutation of module files becomes necessary". First, `-print` output is
-written by the invoked toolchain's own formatter, so a pinned x/mod would
-read what a different version wrote: version skew between writer and
-reader, which gives a confident wrong answer where this parser gives none.
-The `Replace` finding above is that hazard already observable, two adjacent
-releases disagreeing about the shape of the same document. Second, `go.mod`
-is among the paths `ai-governance/scripts/accept.sh` refuses to integrate
-from a candidate (its `AUTHORITY_PATHS`), so the dependency would be an
-owner change with its own review, for a gain the reviews of `786e7c8`
-measured at zero mismatches between this parser and 1.27.1's `-json` over
-56 chosen and about 7,000 generated go.work files.
+mutation of module files becomes necessary". The owner's two reasons, in
+substance: `-print` output is written by the invoked toolchain's own
+formatter, so a pinned x/mod would read what a different version wrote,
+version skew between writer and reader, of which the `Replace` finding is
+an observable instance, two adjacent releases disagreeing about the shape of
+their output; and `go.mod` is among the paths
+`ai-governance/scripts/accept.sh` refuses to integrate from a candidate
+(its `AUTHORITY_PATHS`, verified here), so the dependency would be an owner
+change with its own review. The record's own note, not the ruling's words:
+`Replace` is a JSON encoding difference rather than a go.work syntax one,
+and modfile refuses an unknown directive or block type rather than
+misreading it (read in the 1.27.1 source), which suggests, as an inference,
+that skew would more often fail loudly than answer wrongly.
+The gain was measured by the reviews of `786e7c8` at zero mismatches
+between this parser and 1.27.1's `-json` over 56 chosen and about 7,000
+generated go.work files (relayed from those reviews' reports, which are not
+in the repository).
 
-**What remains.** Nothing in this record is left to be measured. The CI
+**What remains.** The go.work defect and its fix are measured on all three
+toolchains. Two things in this record are not measured on 1.26:
+`TestWorkEditPrintKeepsAParenthesisedUsePathBeforeTheDirectives`, added
+after the owner's run at `4e1ca91` and run on 1.27.1 only, which asserts
+the exact bytes each toolchain's `-use` and `-print` write; and the relayed
+claim that `go mod edit -json` is unaffected, which no test measures, since
+no fixture go.mod declares a toolchain. Both are measured when the matrix
+runs, or earlier if the owner runs them on the 1.26 toolchains. The CI
 matrix runs on a push to `main` or a pull request
 (`.github/workflows/check.yml`), and `accept.sh` does not push: it names
-neither `push` nor `origin`. So the matrix runs on this fix when the owner
-pushes `main` by hand after acceptance, and nothing schedules that.
+neither `push` nor `origin`. So the matrix runs when the owner pushes
+`main` by hand after acceptance, and nothing schedules that.

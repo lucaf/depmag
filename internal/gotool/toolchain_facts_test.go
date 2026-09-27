@@ -109,9 +109,11 @@ func TestModEditRequiresAGoModFile(t *testing.T) {
 
 // DEFECTS.md D39: WorkDirectives reads `go work edit -print`, because `-json`
 // omits Toolchain through Go 1.26. This asserts, on the toolchain running the
-// suite, the two things that choice rests on: `-print` re-emits a go.work
-// whose `use` path holds a parenthesis unchanged, and parseWorkDirectives reads
-// both directives back from what it printed.
+// suite, that `-print` reports both declared directives in a form
+// parseWorkDirectives reads back, and, as a printer-shape pin, that it
+// re-emits unchanged a go.work whose `use` path, quoted as `-use` quotes it,
+// holds a parenthesis. A hand-written `use "("` is not re-emitted unchanged
+// (D39), which is why the quoting is taken from `-use`.
 //
 // The `use` line comes first. A parser that mistakes a parenthesis for a block
 // opener swallows only the lines after it, so with the directives first it
@@ -131,7 +133,6 @@ func TestWorkEditPrintKeepsAParenthesisedUsePathBeforeTheDirectives(t *testing.T
 		{"(", "./("},
 		{"a ( /b", "./a ( //b"},
 	} {
-		dir := c.use
 		root := t.TempDir()
 		work := filepath.Join(root, "go.work")
 		if err := os.MkdirAll(filepath.Join(root, c.dir), 0o755); err != nil {
@@ -143,10 +144,13 @@ func TestWorkEditPrintKeepsAParenthesisedUsePathBeforeTheDirectives(t *testing.T
 		if err := os.WriteFile(work, []byte("go 1.21\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
+		// GOFLAGS is a space, not empty: the Go command reads an empty value as
+		// unset and falls back to the go env file (internal/collect's
+		// declaredDirectives reads under the same override).
 		r := NewRunner(root, false).With("GOFLAGS= ", "GOWORK="+work)
 
 		if _, err := r.run("work", "edit", "-use", c.use); err != nil {
-			t.Fatalf("%s: go work edit -use: %v", dir, err)
+			t.Fatalf("%s: go work edit -use: %v", c.use, err)
 		}
 		written, err := os.ReadFile(work)
 		if err != nil {
@@ -159,7 +163,7 @@ func TestWorkEditPrintKeepsAParenthesisedUsePathBeforeTheDirectives(t *testing.T
 			}
 		}
 		if use == "" {
-			t.Fatalf("%s: go work edit -use wrote no single-line use of the path:\n%s", dir, written)
+			t.Fatalf("%s: go work edit -use wrote no single-line use of the path:\n%s", c.use, written)
 		}
 
 		want := use + "\n\ngo 1.21\n\ntoolchain go1.21.0\n"
@@ -168,17 +172,17 @@ func TestWorkEditPrintKeepsAParenthesisedUsePathBeforeTheDirectives(t *testing.T
 		}
 		printed, err := r.run("work", "edit", "-print")
 		if err != nil {
-			t.Fatalf("%s: go work edit -print refused a file it wrote the use line of: %v", dir, err)
+			t.Fatalf("%s: go work edit -print refused a file it wrote the use line of: %v", c.use, err)
 		}
 		if string(printed) != want {
-			t.Fatalf("%s: go work edit -print no longer re-emits the file unchanged.\nwrote:\n%s\nprinted:\n%s", dir, want, printed)
+			t.Fatalf("%s: go work edit -print no longer re-emits the file unchanged.\nwrote:\n%s\nprinted:\n%s", c.use, want, printed)
 		}
 
 		if d := parseWorkDirectives(printed); d.Go != "1.21" || d.Toolchain != "go1.21.0" {
-			t.Errorf("%s: parsed go %q toolchain %q from -print, want 1.21 and go1.21.0", dir, d.Go, d.Toolchain)
+			t.Errorf("%s: parsed go %q toolchain %q from -print, want 1.21 and go1.21.0", c.use, d.Go, d.Toolchain)
 		}
 		if d, err := r.WorkDirectives(); err != nil || d.Go != "1.21" || d.Toolchain != "go1.21.0" {
-			t.Errorf("%s: WorkDirectives = %+v, %v, want 1.21 and go1.21.0", dir, d, err)
+			t.Errorf("%s: WorkDirectives = %+v, %v, want 1.21 and go1.21.0", c.use, d, err)
 		}
 	}
 }
