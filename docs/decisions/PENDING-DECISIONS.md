@@ -1670,10 +1670,6 @@ nowhere else in the repository either. This entry does not reconstruct them.
 The rulings of 2026-09-26 on O2 above are a different set. The rulings of
 2026-09-27 on D39 are recorded in D39.
 
-Unlike the items above, these rulings need no specification text: they
-decide how §11's rows are read and tested. The *Maintenance* rule for
-resolved items does not apply to them.
-
 ### Gap batch 1: rulings 4a, 4b and 4c
 
 Given on the report of gap batch 1 (`09e919f`). Only these three of that set
