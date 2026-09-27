@@ -1710,14 +1710,20 @@ path's hash. Invalid bytes: the two diagnostics carry four bytes of each real
 path's sha256, for example `--config:2c5a1fcc` and `--config:6ede3c14` at
 `be7937c`, and never the bytes' hash. The owner's ruling of 2026-09-27 on §11's
 "`--config` outside the analysis root" rests on that separation: the row names
-the record's fields, so it is registered, and this defect is not its. Three
-assertions keep the separation true:
+the record's fields, so it is registered, and this defect is not its. The
+owner named two assertions as keeping the separation true, and a third does
+the most:
 - `wantDigest` (`internal/ownership/config_test.go:320`), the digest equal to
-  the sha256 of the bytes read;
-- "digest must be a full sha256" (`:119`), 64 characters for an explicit file
-  outside the root;
+  the sha256 of the bytes read, on a discovered file: it guards the one line
+  every configuration's digest comes from;
+- "digest must be a full sha256" (`:119`), for an explicit file outside the
+  root, checks the length only, which a hash of the path would also pass;
 - `TestAConfigOutsideTheAnalysisRootHasNoPathAndNoOwner` in
-  `internal/collect`, the same equality through `Collect`.
+  `internal/collect`, the digest equal to the sha256 of the bytes for an
+  explicit file outside the root, through `Collect`. For the case the ruling
+  is about it is the guard: measured by the semantic review of `617fcb1`, a
+  mutant hashing the path in `load` for an explicit-only source fails it and
+  no `internal/ownership` test.
 
 **No §11 home.** Ruled by the owner on 2026-09-27. An earlier home, "config at
 the analysis root and in the owning module", is withdrawn: a home whose row
@@ -1738,10 +1744,10 @@ implementation, `describe` (`internal/ownership/config.go:302-318`). Its
 shape is already asserted: the "--config locator" case, which calls `Discover`
 (`internal/ownership/config_test.go:408-424`), writes `{` so that it fails at
 parse. It asserts the relative form for a file inside the root, and
-for one outside it a message beginning `--config:` without `--config:../`.
+for one outside it a message containing `--config:` and not `--config:../`.
 Nothing asserts the digest's input, whether those eight hex characters hash
 the file's bytes or its real path. That, and only that, is this defect, and no
-§11 row obliges a test of it. A row written for it has the digest's content as
+§11 row obliges a test of it. A row written for it has the digest's input as
 its job, not the string's existence, so the assertion that already exists
 does not satisfy it. No wording is proposed. Declared beforehand: if the owner
 adds such a row, it arrives with no test, and `gapBudget` rises by one under
@@ -1749,25 +1755,32 @@ the new-row rule, that rule's first use.
 
 **Two pointers, neither a home nor an obligation.** Both rows' invariants
 mention no locator, so a test can close either without reading one.
-- "`--config` different from the single candidate" is where the locator
+- "`--config` different from the single candidate" is one place the locator
   becomes observable: its branch builds a `ConflictError`
-  (`internal/ownership/config.go:128-130`) from `found[0]` and `*explicit`, and `describe`
-  renders the explicit one. Whoever writes that row's test can assert the
-  digest's input there, which would cover this defect.
+  (`internal/ownership/config.go:128-130`) from `found[0]` and `*explicit`,
+  and `describe` renders the explicit one. Whoever writes that row's test can
+  assert the digest's input there, which would cover this defect, provided
+  its `--config` lies outside the analysis root; inside it, `describe` prints
+  the relative path.
 - "`--config` missing / unreadable / malformed": the "--config locator" case
-  above is that row's malformed case, and its message comes from `describe`
-  through `load`. Asserting the digest's input there is a few lines further.
+  above is a malformed `--config` of the kind that row names, though not
+  registered to it, and its message comes from `describe` through `load`.
+  Asserting the digest's input there is a few lines further.
+Any parse or validation refusal of an explicit file outside the root renders
+the same locator, `Collect`-level ones included; none asserts its input.
 
 **Hygiene, not a defect.** `locator` (`internal/ownership/config.go:281-289`)
 has a default branch returning a bare `--config`, and it is unreachable.
-`locator` is called only inside `resolveCandidate` (`:174-198`), which
-`discovered` calls once, as `resolveCandidate(c, opt.AnalysisRoot)` (`:156`), with the only two `Candidate` values the package
+`locator` is called only inside `resolveCandidate` (`:174-198`), whose one
+call site, `resolveCandidate(c, opt.AnalysisRoot)` (`:156`), runs once per
+candidate in `discovered`, over the only two kinds of `Candidate` the package
 builds, `workspace` (`:143`) and `module` (`:151`). The explicit kind exists
 only as a `model.ConfigSource` (`:224`), built by `explicitCandidate`, which
 never calls `locator`. Measured at `6cc6dcd`: count coverage of `go test` over
 `internal/collect`, `internal/ownership` and `cmd/depmag` executes that branch
 zero times. `locator`'s `analysisRoot` parameter is unused by every branch.
-`go vet` reports neither. Nothing is removed here.
+`go vet`, which `make check` runs, reports neither. Nothing is removed
+here.
 
 ### D31 — A `GOFLAGS` overlay is recorded in the build context and never takes effect
 
@@ -3554,7 +3567,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3180`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3193`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
