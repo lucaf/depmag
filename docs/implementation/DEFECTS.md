@@ -1926,8 +1926,8 @@ registered, 54 on the gap list. `gapBudget` is 54. The test fails if the
 list grows past the budget, and also if it falls below it, so a closed gap
 cannot leave room for a new one. Gap batch 1 closed twelve rows at `09e919f`:
 115 rows, 73 registered, 42 gaps, `gapBudget` 42. Gap batch 2 first
-closed the two rows that needed no fixture: 75 registered, 40 gaps,
-`gapBudget` 40; then eight more on three new fixtures, `cfgmember` with its
+closed the two rows that needed no fixture, at `9c02c85`: 75 registered, 40
+gaps, `gapBudget` 40; then, at `077489d`, eight more on three new fixtures, `cfgmember` with its
 outside member `cfgoutside`, `cfgroot` and `cfgmodcache`: 83 registered, 32
 gaps, `gapBudget` 32. The figures below are of 54.
 
@@ -2220,30 +2220,36 @@ decided by version, and `all` with the rule removed reports it first-party,
 decided by target, none external. The registry registers the `all` row on
 its positive clause and records both measurements beside it.
 
-### D40 — Two §11 rows disagree about `std` and `cmd` in mixed position
+### D40 — §11's `std`/`cmd` row carries a stale clause, and the next row's general phrase outruns its list
 
 Filed by the owner on 2026-09-27 (gap batch 2: 6d) as a specification defect
 of D37's kind, without waiting for a measurement. No wording is proposed; both
 rows stay as they are.
 
-§11's reserved-names row for `std`, `cmd` and `main` ends "the mixed forms
-succeed today" (`spec/depmag_spec.md:2707`). The next row, "every rejected
-spelling in mixed position" (`spec/depmag_spec.md:2708`), states in general
-that every rejected spelling beside a valid pattern exits 2, and then
-enumerates `all`, `tool`, `work`, `...`, `...auth`, one Clean-equivalent and
-one backslash form, naming neither `std` nor `cmd`. Two readings:
+§11's reserved-names row for `std`, `cmd` and `main`, whose fixtures include
+"`std`/`cmd` among several patterns", has the invariant "exit 2" and ends
+"the mixed forms succeed today" (`spec/depmag_spec.md:2707`). Its own "exit
+2" already covers its mixed fixtures, so the closing clause contradicts the
+row it sits in; the owner's ruling of 2026-09-27, gap batch 1: 4c, reads it
+as a dated observation about an earlier binary, false now. The next row,
+"every rejected spelling in mixed position" (`spec/depmag_spec.md:2708`),
+states in general that every rejected spelling beside a valid pattern exits
+2, and then enumerates `all`, `tool`, `work`, `...`, `...auth`, one
+Clean-equivalent and one backslash form, naming neither `std` nor `cmd`. Two
+readings of that general phrase:
 
-- **The general phrase covers every rejected spelling.** Then `std` and
-  `cmd` beside a valid pattern exit 2 under the second row, and the first
-  row's closing clause contradicts it: the first row needs rewording.
-- **The general phrase covers only its enumeration.** Then the rows do not
-  contradict each other, but the second row's phrase claims more than it
-  enumerates: the second row needs rewording.
+- **It covers every rejected spelling.** Then the second row agrees with the
+  first row's "exit 2" and needs no rewording; the first row's closing clause
+  does.
+- **It covers only its enumeration.** Then the second row claims more than it
+  lists and needs rewording, and the first row's closing clause still does.
 
-Either way one row needs rewording, so the entry stands whichever reading is
-meant; a measurement decides which row the code disagrees with, not whether
-one is wrong. The owner's ruling of 2026-09-27, gap batch 1: 4c, already
-reads "succeed today" as a dated observation about an earlier binary.
+The brief that filed this entry expected either reading to leave one of the
+two rows needing rewording and a measurement to decide which. Corrected on
+the semantic review of `077489d`: the first row's closing clause needs
+rewording under both readings, the second row under one, and no measurement
+of the code chooses the reading. Which reading the second row means is the
+owner's.
 
 **Measured.** At `afce3e9`, relayed from the registry's gap reason for the
 first row: through `Collect` on `versioned`, `std` and `cmd` each beside
@@ -2251,11 +2257,11 @@ first row: through `Collect` on `versioned`, `std` and `cmd` each beside
 names. Re-run at `a012e72`: in `internal/collect`,
 `TestRejectionIsAPropertyOfTheArgumentListNotOfTheSolePattern` passes, and
 its cases `std ./cmd/v`, `cmd ./cmd/v` and `./cmd/v std` assert the
-reserved-target class. So the code refuses the mixed forms, as the second row
-says on the first reading, and the first row's closing clause is the one it
-contradicts. Through the CLI no mixed form can be typed: `surface` takes
-exactly one target, and `depmag surface ./... std` on `versioned` exits 2 on
-arity, re-run at `a012e72`.
+reserved-target class. The code refuses the mixed forms, as the first row's
+"exit 2" says; that confirms the closing clause is false now, and says
+nothing about the second row's reading. Through the CLI no mixed form can be
+typed: `surface` takes exactly one target, and `depmag surface ./... std` on
+`versioned` exits 2 on arity, re-run at `a012e72`.
 
 ## Fixed
 
@@ -3624,7 +3630,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3250`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3256`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.

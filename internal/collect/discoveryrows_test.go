@@ -164,15 +164,25 @@ func TestAConfigAtTheRootAndInTheOwningModuleConflicts(t *testing.T) {
 
 // §11 "two candidates plus a matching `--config`": conflict anyway. --config
 // names member b's own file, which does not break the tie between the two
-// discovered candidates, and the conflict names those two, not --config.
+// discovered candidates. The row says only "conflict anyway", so the
+// assertion is that both discovered candidates are named, not that nothing
+// else is.
 func TestTwoCandidatesAndAMatchingConfigStillConflict(t *testing.T) {
 	root := fixture(t, "cfgroot")
 	res, err := Collect(Options{
 		Dir: root, Patterns: []string{"./b/..."},
 		Config: filepath.Join(root, "b", ownership.FileName),
 	})
-	wantDiscoveryConflict(t, res, err,
-		"workspace:"+ownership.FileName, "module:example.com/cfr/b:"+ownership.FileName)
+	wantNoResult(t, res, err)
+	var conflict *ownership.ConflictError
+	if !errors.As(err, &conflict) {
+		t.Fatalf("error = %v, want an ownership conflict", err)
+	}
+	for _, want := range []string{"workspace:" + ownership.FileName, "module:example.com/cfr/b:" + ownership.FileName} {
+		if !slices.Contains(conflict.Locators, want) {
+			t.Errorf("conflict names %v, want it to name the discovered candidate %s", conflict.Locators, want)
+		}
+	}
 }
 
 // §11 "`go.work` containing `use .`, analysis root and module root one
@@ -207,8 +217,10 @@ var cachedModule = map[string]string{
 
 // populateModuleCache puts corp.example/cached into a new module cache and
 // returns its directory. The Go command fills it from a file-system proxy
-// written here, as `go mod download` fills a developer's cache; nothing is
-// fetched over a network. Collect then runs under the offline contract
+// written here, as `go mod download` fills a developer's cache. GONOPROXY
+// is pinned to none, as §9.2's offline settings pin it, so no GOPRIVATE or
+// GONOPROXY in the environment sends the download past that proxy to a
+// network. Collect then runs under the offline contract
 // (§9.2), GOPROXY=off, and reads the module from that cache.
 func populateModuleCache(t *testing.T, fixtureDir string) string {
 	t.Helper()
@@ -253,7 +265,7 @@ func populateModuleCache(t *testing.T, fixtureDir string) string {
 	cmd.Env = append(os.Environ(),
 		"GOPROXY=file://"+filepath.ToSlash(filepath.Join(tmp, "proxy")),
 		"GOMODCACHE="+cache, "GOFLAGS=-modcacherw", "GOSUMDB=off",
-		"GONOSUMDB=", "GOWORK=off", "GOTOOLCHAIN=local")
+		"GONOPROXY=none", "GOPRIVATE=", "GOWORK=off", "GOTOOLCHAIN=local")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("populating the module cache: %v\n%s", err, out)
 	}

@@ -1670,6 +1670,10 @@ nowhere else in the repository either. This entry does not reconstruct them.
 The rulings of 2026-09-26 on O2 above are a different set. The rulings of
 2026-09-27 on D39 are recorded in D39.
 
+Unlike the items above, these rulings need no specification text: they
+decide how §11's rows are read and tested. The *Maintenance* rule for
+resolved items does not apply to them.
+
 ### Gap batch 1: rulings 4a, 4b and 4c
 
 Given on the report of gap batch 1 (`09e919f`). Only these three of that set
@@ -1717,6 +1721,9 @@ obligation.
 ### Gap batch 2: 6a to 6e
 
 Given by the owner in the brief that opened gap batch 2, cut from `a012e72`.
+Where the brief's own facts were measured and found wrong, the entry says
+so in parentheses or in its own sentence; those corrections are the
+record's, not the owner's.
 
 - **6a — ruling 4a is withdrawn.** It is wrong on the model. The field it
   relied on is defined as
@@ -1754,13 +1761,19 @@ Given by the owner in the brief that opened gap batch 2, cut from `a012e72`.
   derived views, default order, quantification, atomicity twice, zero match,
   emission, locators, enum completeness — and `load` in `internal/ownership`
   takes the digest and the declared rules from the bytes it reads, whatever
-  the origin; only `sources` and `path` come from the origin. The twelfth,
+  the origin; only `sources` and `path` come from the origin. (The brief said
+  `load` produces the same `ConfigRef` whatever the origin; measured, it does
+  not, and the two origin-dependent fields are named here instead.) The twelfth,
   "the same pattern text twice within a class", reads "discovery", but it
   rejects the duplicate pattern, not the file's provenance, and validation
   runs inside `load` whatever the origin. The origin-sensitive mutant is
-  caught by the rows whose subject is the origin, all of which were gaps
-  after batch 1 and most of which are gap batch 2's. Batch 1 did not settle
-  that a configuration means the same whatever its origin.
+  caught by the rows whose subject is the origin, most of which are gap
+  batch 2's. The brief said all of them were gaps after batch 1; two were
+  not, found by the semantic review of `077489d`: "config at the analysis
+  root only", registered before batch 1, and "`--config` outside the
+  analysis root", closed by batch 1, whose invariant is `sources` and
+  `path`. Batch 1 did not settle that a configuration means the same
+  whatever its origin.
 - **6d — the `std`/`cmd` wording question is filed**, as D40, without
   waiting for a measurement; a measurement is recorded there.
 - **6e — D36's shared-scratch finding, third occurrence and resolution.**
