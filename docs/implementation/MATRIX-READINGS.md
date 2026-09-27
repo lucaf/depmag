@@ -17,16 +17,18 @@ spec-bound part.
 **What checks it, and what does not.** The citation check
 (`internal/docs/citations_test.go`) walks every Markdown file under `docs/`
 and enforces only the files its `enforced` list names; every other file it
-walks is reported, not failed. This file is not in that list. So from the
-moment it exists its line citations are scanned and reported, and a stale one
-fails nothing. Promoting it is one line added to `enforced`, and that line
-cannot silently point at an unwalked file: the check asserts that every entry
-in `enforced` is reached by its own walk of `docs/`. Until that line exists,
-this file's own citations are reported, not enforced. Measured at `5eb3e40`
-by reading the check: "every other file under docs/ is reported"
-(`internal/docs/citations_test.go:39`); the list itself, `var enforced`
-(`:47`); the walk, `markdownUnderDocs` (`:995`); and the assertion "is in
-`enforced` but the docs/ walk does not reach it" (`:1338`).
+walks is reported, not failed. This file was first report-only, and was added
+to `enforced` by the owner's direction of 2026-09-27, when it reported no
+problem, so a stale line citation here now fails the check. The entry cannot
+silently point at an unwalked file, since the check asserts that every entry
+in `enforced` is reached by its own walk of `docs/`, and it cannot silently
+leave, since the enforced set is itself asserted. What is still not checked
+is the registry: no Go file is scanned as a citing file, so the registry's
+references into this record are by identifier only. Measured by reading
+the check as this entry was last changed: "every other file under docs/ is
+reported" (`internal/docs/citations_test.go:39`); the list itself, `var
+enforced` (`:48`); the walk, `markdownUnderDocs` (`:997`); and the assertion
+"is in `enforced` but the docs/ walk does not reach it" (`:1340`).
 
 **How a ruling is cited.** By its identifier, the date and the ruling's
 label, as the registry's references already are: "owner's ruling of

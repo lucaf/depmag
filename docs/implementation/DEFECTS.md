@@ -1386,7 +1386,7 @@ It does not block D6, O4, O7 or §13.1 steps 15–17. The site totals above —
 seven sites in six test functions, across the two screens — stand as the
 reviews confirmed them, and are what a later repair has to move.
 
-### D21 — The citation check is enforced on two files; the rest of `docs/` carries a backlog
+### D21 — The citation check is enforced on three files; the rest of `docs/` carries a backlog
 
 `TestSpecificationCitationsAreTrue` (`internal/docs/citations_test.go`) reads
 every backticked `path:N`, `path:N–M` and bare `:N` under `docs/`. A bare
@@ -1429,8 +1429,10 @@ untouched, which is what D6's own numbering rule requires of them.
   history, are where a pin is asserted. A specification citation is always read
   at the tip: a pin after one is not read.
 
-The check is enforced on `docs/implementation/DEFECTS.md` and
-`docs/decisions/PENDING-DECISIONS.md`, and both are green. Every other file
+The check is enforced on `docs/implementation/DEFECTS.md`,
+`docs/decisions/PENDING-DECISIONS.md` and
+`docs/implementation/MATRIX-READINGS.md`, and all three are green; the third
+was added by the owner's direction of 2026-09-27. Every other file
 under `docs/` is scanned and reported per file and per class. Repairing the
 two records' citations, most of them other authors' text, was the
 commissioned work: the brief's item 4 overrode its standing rule 4, "list,
@@ -1478,7 +1480,7 @@ rather than skipped, which is noise, not a gap. Two token spellings are
 matched by nothing and reported by nothing: two citations inside one
 backticked span, and a token split across a line break. `filepath.Ext` is
 case-sensitive, so an uppercase `.MD` rename drops a file from the walk —
-caught for the two enforced records by the presence assertion, not for the
+caught for the enforced records by the presence assertion, not for the
 report-only ones.
 
 **Two gaps, named and not closed.**
@@ -2171,6 +2173,19 @@ and the reviewer reported it in its own findings, unprompted. Whether the
 rule is working as an instrument, a boundary that holds, or only as a
 reporting duty, is the owner's to decide on that evidence. Nothing under
 `ai-governance/` is changed here.
+
+**How far a wording-only repair is reviewed.** Ruled by the owner on
+2026-09-27, after two wording-only repairs in this batch each introduced a new
+error that only a review caught (`528d4b2` overstated the mutants; its repair
+copied a claim into two readings). A wording-only repair gets one review. If
+that review finds only further wording issues, they are recorded as known and
+accepted rather than triggering another round. A blocking finding of any
+other class still blocks. "No blocker" and "nothing blocking" are different
+statements: BLOCKER, CORRECTNESS, AMBIGUITY and ACQUISITION are all listed
+under "A blocking review finding is one of" (`GOVERNANCE.md:127–132`). So the rule narrows, for
+one class of repair, the requirement that "A repaired finding is resolved by
+a fresh independent review" (`GOVERNANCE.md:138–140`); it is not a new
+exemption, and `GOVERNANCE.md` is not changed here.
 
 ### D37 — Seven §11 rows are overtaken, contradicted, wrong or duplicated as written
 
@@ -3639,7 +3654,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3265`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3280`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.

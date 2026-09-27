@@ -41,12 +41,14 @@ const specPath = "spec/depmag_spec.md"
 // enforcement that fails open, which is the one thing a check like this may
 // not do.
 //
-// The bound is deliberate. These two files are what the batch that broke the
-// citations rewrote. Turning the check on for the rest of docs/ is a separate
-// change with its own backlog, and it is recorded as one in DEFECTS.md D21.
+// The bound is deliberate. The first two are what the batch that broke the
+// citations rewrote; MATRIX-READINGS.md was added once it reported no problem.
+// Turning the check on for the rest of docs/ is a separate change with its
+// own backlog, and it is recorded as one in DEFECTS.md D21.
 var enforced = []string{
 	"docs/implementation/DEFECTS.md",
 	"docs/decisions/PENDING-DECISIONS.md",
+	"docs/implementation/MATRIX-READINGS.md",
 }
 
 // A citation is a backticked `path:N`, `path:N–M`, or a bare `:N` continuing
@@ -1437,11 +1439,16 @@ func TestARecordOfFalseCitationsIsReported(t *testing.T) {
 }
 
 // An empty `enforced` disables the check and every other test here still
-// passes, so the set itself is asserted.
+// passes, so the set itself is asserted. What it guards is that a record
+// never LEAVES the set silently. It also fails when a record is added, and
+// that is a checkpoint, not an obstacle: adding one means adding it here too,
+// in a change a reviewer sees. It does not, and is not meant to, stop a
+// record being added.
 func TestTheEnforcedSetIsWhatItClaims(t *testing.T) {
 	want := map[string]bool{
-		"docs/implementation/DEFECTS.md":      true,
-		"docs/decisions/PENDING-DECISIONS.md": true,
+		"docs/implementation/DEFECTS.md":         true,
+		"docs/decisions/PENDING-DECISIONS.md":    true,
+		"docs/implementation/MATRIX-READINGS.md": true,
 	}
 	got := map[string]bool{}
 	for _, rel := range enforced {
