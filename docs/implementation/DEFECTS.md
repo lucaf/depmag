@@ -1491,7 +1491,7 @@ check and every other test here still passes"
 read `TestPinnedCitationsInEachKindOfCheckout` as failing in a full clone
 when no enforced record carries a pin, which an empty set gives. That is a
 reading, not a run; nobody has measured it. It predates `82d854e`, and it
-becomes a CORRECTNESS candidate the moment it is measured.
+becomes a CORRECTNESS finding if a measurement shows it false.
 
 **Two gaps, named and not closed.**
 
@@ -2204,35 +2204,41 @@ rule now reads:
 
 The middle sentence is there because a rule that recorded every
 ambiguous-but-true finding as known would have disposed of the finding that
-produced it: the review of `82d854e` reported, truly, that the replaced rule
-permitted two incompatible outcomes, which is a blocking AMBIGUITY by the
-lines cited above. A rule that suppresses the finding which produced it is
-malformed. The owner records that error as the owner's, twice over: once in
-the rule recorded here and once in a draft replacement.
+produced it: the one review of `aa4b56d` and `82d854e` reported, truly, that
+the replaced rule permitted two incompatible outcomes, which is a blocking
+AMBIGUITY by the lines cited above. A rule that suppresses the finding which
+produced it is malformed. The owner records that error as the owner's, twice
+over: once in the rule recorded here and once in a draft replacement.
 
-There is no cap on reviews of a repair. The loop ends when the text stops
-being false; each blocking round must name the false statement or the
-authority-bearing ambiguity, and a diff holds finitely many of either. Only
-the unclear-but-true class needed bounding, and the third sentence bounds it.
-A repair gets a review like any other change, and the requirement that "A
+There is no cap on reviews of a repair. The owner's reason, relayed: "The
+loop terminates when the text stops being false, and each blocking round
+must name the false statement, so the supply is bounded; the set of
+authority-bearing statements in a diff is bounded too." Read with the rule's
+second sentence and the four blocking classes, a review round ends a repair
+when it finds nothing in any blocking class, not only nothing false. A
+repair gets a review like any other change, and the requirement that "A
 repaired finding is resolved by a fresh independent review"
 (`GOVERNANCE.md:138–140`) is unchanged.
 
-The instance behind the rule, measured by `git diff` on
+The instance behind the rule, measured by `git diff` and `git show` on
 `internal/docs/matrix_test.go`: `077489d` overstated the mutant claims,
-writing "passes every other test" into nine readings; `528d4b2` corrected
-that and, in doing so, copied one mutant's list of five tests into two
-readings where it did not belong; `5eb3e40` removed six lines of that file,
-all six of them lines `528d4b2` had added, after the review of `528d4b2`
-caught the copy. A false statement in a record is a defect however cheap the
-change that made it looked. Of the three commits on this branch that repair
-review findings, `528d4b2`, `5eb3e40` and `aa4b56d`, that one introduced an
-error a later review caught: the review of `5eb3e40` found nothing blocking,
-and the review of `aa4b56d` confirmed all nine of its fixes, its two findings
-being against the rule recorded here by `82d854e`. `4fb8c1d` is not a repair
-of a review finding: it applies the owner's closing-round rulings, and its
-message mentions a review only in recording a scratch breach that happened
-during one. `GOVERNANCE.md` is not changed here.
+writing "passes every other test" into eight readings, beside a ninth
+`9c02c85` had written; `528d4b2` rewrote those claims and, in doing so,
+copied one mutant's list of five tests into two readings where it did not
+belong, and left the `--config`-wins reading still false; `5eb3e40`, after
+the review of `528d4b2` caught both, replaced six lines of that file, all six
+lines `528d4b2` had added: two were the copy, and four completed the
+correction. A false statement in a record is a defect however cheap the
+change that made it looked. Of the three commits through `82d854e` that
+repair blocking review findings, `528d4b2`, `5eb3e40` and `aa4b56d`, that one
+introduced an error a later review caught: the review of `5eb3e40` found
+nothing blocking, and the review of `aa4b56d` and `82d854e` confirmed all
+nine of `aa4b56d`'s fixes, its two findings being against the rule recorded
+here by `82d854e`. `4fb8c1d` applies the owner's closing-round rulings and,
+as the owner directed, two non-blocking findings of the review of `5eb3e40`:
+the impactTarget comment and where "with b's candidate gone" sits. It repairs
+no blocking finding and is not counted here. `GOVERNANCE.md` is not changed
+here.
 
 ### D37 — Seven §11 rows are overtaken, contradicted, wrong or duplicated as written
 
@@ -3701,7 +3707,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3327`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3333`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
