@@ -4928,8 +4928,9 @@ between this parser and 1.27.1's `-json` over 56 chosen and about 7,000
 generated go.work files (relayed from those reviews' reports, which are not
 in the repository).
 
-**Measured at `0b7ecd7` on go1.26.3 and go1.26.8**, whose code the commit
-carrying this paragraph does not change, with the toolchains
+**Measured by the candidate's author at `0b7ecd7` on go1.26.3 and
+go1.26.8**, and reproduced at `1fadd26` by its semantic review, with the
+toolchains
 already in the module cache, run under `GOTOOLCHAIN=local` and nothing
 downloaded: `go test ./...` green in every package on both, including
 `TestWorkEditPrintKeepsAParenthesisedUsePathBeforeTheDirectives`, which was
@@ -4941,7 +4942,7 @@ The refusals, parser failures and `-use` and `-print` shapes above are
 measured on 1.27.1; the new test pins the two `-print` shapes it asserts on
 every toolchain that runs it.
 
-**What remains** is no measurement. The CI matrix runs on a push to `main`
+**What remains** is not a measurement. The CI matrix runs on a push to `main`
 or a pull request (`.github/workflows/check.yml`), and `accept.sh` does not
 push: it names neither `push` nor `origin`. So the matrix runs when the
 owner pushes `main` by hand after acceptance, and nothing schedules that.
