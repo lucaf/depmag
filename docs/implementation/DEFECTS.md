@@ -2084,7 +2084,11 @@ check enforces two `.md` records, reports the rest of `docs/`, and scans no
 Go file as a citing file, and the registry's own check validates only the
 tests a row is registered against. Section numbers do not drift on an
 insertion as line numbers did, but a renamed or deleted test named only in
-a reading or a gap reason goes stale unnoticed.
+a reading or a gap reason goes stale unnoticed. The counts at `a012e72`, the
+rule that the registry cites a ruling by identifier and never by line, and
+the deferral of scanning Go files as citing files to a round of its own are
+recorded in `PENDING-DECISIONS.md`, under *Rulings on the §11 fixture
+matrix, 2026-09-27*.
 
 **Not a bootstrap, and two relayed facts corrected.** The brief that opened
 this step relayed two facts that were wrong, and the owner has accepted the
@@ -2138,6 +2142,18 @@ first checking it, a directory in this candidate's own session scratchpad
 holding an earlier counterfactual build tree with an equivalent export. Nothing authoritative
 was in scratch: the corpus basis, `PINS.txt` and both pools, is in the
 repository under `docs/implementation/corpus-basis/`.
+
+**A third occurrence, and its resolution.** Two roles in one session
+overwrote each other's trees in that session's scratch directory. The
+filesystem-scope paragraph did not prevent it: "its own session scratch
+directory" names one directory that both roles resolve to. Resolved by the
+owner at `a012e72`: every canonical role now confines itself to a
+subdirectory it creates under the session scratch directory, writing nothing
+at its root and touching no sibling it did not create, and
+`ai-governance/scripts/test.sh` carries a fourth D36 grep, failing when a
+role lacks the scratch-subdirectory rule. Measured at `a012e72` by grep: the
+phrase that grep looks for is in all five canonical roles. Nothing under
+`ai-governance/` is changed here.
 
 ### D37 — Seven §11 rows are overtaken, contradicted, wrong or duplicated as written
 
@@ -2199,6 +2215,43 @@ no configuration, it does: `./...` reports `corp.example/auth` external,
 decided by version, and `all` with the rule removed reports it first-party,
 decided by target, none external. The registry registers the `all` row on
 its positive clause and records both measurements beside it.
+
+### D40 — Two §11 rows disagree about `std` and `cmd` in mixed position
+
+Filed by the owner on 2026-09-27 (gap batch 2: 6d) as a specification defect
+of D37's kind, without waiting for a measurement. No wording is proposed; both
+rows stay as they are.
+
+§11's reserved-names row for `std`, `cmd` and `main` ends "the mixed forms
+succeed today" (`spec/depmag_spec.md:2707`). The next row, "every rejected
+spelling in mixed position" (`spec/depmag_spec.md:2708`), states in general
+that every rejected spelling beside a valid pattern exits 2, and then
+enumerates `all`, `tool`, `work`, `...`, `...auth`, one Clean-equivalent and
+one backslash form, naming neither `std` nor `cmd`. Two readings:
+
+- **The general phrase covers every rejected spelling.** Then `std` and
+  `cmd` beside a valid pattern exit 2 under the second row, and the first
+  row's closing clause contradicts it: the first row needs rewording.
+- **The general phrase covers only its enumeration.** Then the rows do not
+  contradict each other, but the second row's phrase claims more than it
+  enumerates: the second row needs rewording.
+
+Either way one row needs rewording, so the entry stands whichever reading is
+meant; a measurement decides which row the code disagrees with, not whether
+one is wrong. The owner's ruling of 2026-09-27, gap batch 1: 4c, already
+reads "succeed today" as a dated observation about an earlier binary.
+
+**Measured.** At `afce3e9`, relayed from the registry's gap reason for the
+first row: through `Collect` on `versioned`, `std` and `cmd` each beside
+`./cmd/v` or `./...`, in either order, are refused by stage 1 as reserved
+names. Re-run at `a012e72`: in `internal/collect`,
+`TestRejectionIsAPropertyOfTheArgumentListNotOfTheSolePattern` passes, and
+its cases `std ./cmd/v`, `cmd ./cmd/v` and `./cmd/v std` assert the
+reserved-target class. So the code refuses the mixed forms, as the second row
+says on the first reading, and the first row's closing clause is the one it
+contradicts. Through the CLI no mixed form can be typed: `surface` takes
+exactly one target, and `depmag surface ./... std` on `versioned` exits 2 on
+arity, re-run at `a012e72`.
 
 ## Fixed
 
@@ -3567,7 +3620,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3193`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3246`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
