@@ -1432,7 +1432,10 @@ untouched, which is what D6's own numbering rule requires of them.
 The check is enforced on `docs/implementation/DEFECTS.md`,
 `docs/decisions/PENDING-DECISIONS.md` and
 `docs/implementation/MATRIX-READINGS.md`, and all three are green; the third
-was added by the owner's direction of 2026-09-27. Every other file
+was added by the owner's direction of 2026-09-27. That direction named this
+entry's heading and this enumeration as the present-tense statements of the
+bound to update; the presence-assertion line below was a further one, found
+in applying it, so the direction's list was not exhaustive. Every other file
 under `docs/` is scanned and reported per file and per class. Repairing the
 two records' citations, most of them other authors' text, was the
 commissioned work: the brief's item 4 overrode its standing rule 4, "list,
@@ -1481,7 +1484,14 @@ matched by nothing and reported by nothing: two citations inside one
 backticked span, and a token split across a line break. `filepath.Ext` is
 case-sensitive, so an uppercase `.MD` rename drops a file from the walk —
 caught for the enforced records by the presence assertion, not for the
-report-only ones.
+report-only ones. Filed, not measured: the comment above
+`TestTheEnforcedSetIsWhatItClaims` begins "An empty `enforced` disables the
+check and every other test here still passes"
+(`internal/docs/citations_test.go:1441–1442`), and a code reviewer of `82d854e`
+read `TestPinnedCitationsInEachKindOfCheckout` as failing in a full clone
+when no enforced record carries a pin, which an empty set gives. That is a
+reading, not a run; nobody has measured it. It predates `82d854e`, and it
+becomes a CORRECTNESS candidate the moment it is measured.
 
 **Two gaps, named and not closed.**
 
@@ -2174,18 +2184,55 @@ rule is working as an instrument, a boundary that holds, or only as a
 reporting duty, is the owner's to decide on that evidence. Nothing under
 `ai-governance/` is changed here.
 
-**How far a wording-only repair is reviewed.** Ruled by the owner on
-2026-09-27, after two wording-only repairs in this batch each introduced a new
-error that only a review caught (`528d4b2` overstated the mutants; its repair
-copied a claim into two readings). A wording-only repair gets one review. If
-that review finds only further wording issues, they are recorded as known and
-accepted rather than triggering another round. A blocking finding of any
-other class still blocks. "No blocker" and "nothing blocking" are different
-statements: BLOCKER, CORRECTNESS, AMBIGUITY and ACQUISITION are all listed
-under "A blocking review finding is one of" (`GOVERNANCE.md:127–132`). So the rule narrows, for
-one class of repair, the requirement that "A repaired finding is resolved by
-a fresh independent review" (`GOVERNANCE.md:138–140`); it is not a new
-exemption, and `GOVERNANCE.md` is not changed here.
+**How a finding on a record is classed.** Ruled by the owner on
+2026-09-28, replacing a rule recorded here on 2026-09-27 that gave a
+"wording-only" repair one review and recorded further "wording issues" as
+known. "Wording-only" is not a property a finding has, nor a class, and a
+wording-only CORRECTNESS finding satisfied both halves of that rule. The
+rule now reads:
+
+- A finding that a record asserts something untrue is CORRECTNESS and
+  blocks, in prose or in code.
+- A finding that an authority-bearing statement — a rule, a ruling, or a
+  registry reading that governs a registration — permits incompatible
+  outcomes is AMBIGUITY and blocks, as the blocking classes listed under "A
+  blocking review finding is one of" (`GOVERNANCE.md:127–132`) already
+  provide.
+- A finding that explanatory prose is unclear or mis-ordered, without being
+  false and without governing anything, is recorded as known and does not
+  restart the loop.
+
+The middle sentence is there because a rule that recorded every
+ambiguous-but-true finding as known would have disposed of the finding that
+produced it: the review of `82d854e` reported, truly, that the replaced rule
+permitted two incompatible outcomes, which is a blocking AMBIGUITY by the
+lines cited above. A rule that suppresses the finding which produced it is
+malformed. The owner records that error as the owner's, twice over: once in
+the rule recorded here and once in a draft replacement.
+
+There is no cap on reviews of a repair. The loop ends when the text stops
+being false; each blocking round must name the false statement or the
+authority-bearing ambiguity, and a diff holds finitely many of either. Only
+the unclear-but-true class needed bounding, and the third sentence bounds it.
+A repair gets a review like any other change, and the requirement that "A
+repaired finding is resolved by a fresh independent review"
+(`GOVERNANCE.md:138–140`) is unchanged.
+
+The instance behind the rule, measured by `git diff` on
+`internal/docs/matrix_test.go`: `077489d` overstated the mutant claims,
+writing "passes every other test" into nine readings; `528d4b2` corrected
+that and, in doing so, copied one mutant's list of five tests into two
+readings where it did not belong; `5eb3e40` removed six lines of that file,
+all six of them lines `528d4b2` had added, after the review of `528d4b2`
+caught the copy. A false statement in a record is a defect however cheap the
+change that made it looked. Of the three commits on this branch that repair
+review findings, `528d4b2`, `5eb3e40` and `aa4b56d`, that one introduced an
+error a later review caught: the review of `5eb3e40` found nothing blocking,
+and the review of `aa4b56d` confirmed all nine of its fixes, its two findings
+being against the rule recorded here by `82d854e`. `4fb8c1d` is not a repair
+of a review finding: it applies the owner's closing-round rulings, and its
+message mentions a review only in recording a scratch breach that happened
+during one. `GOVERNANCE.md` is not changed here.
 
 ### D37 — Seven §11 rows are overtaken, contradicted, wrong or duplicated as written
 
@@ -3654,7 +3701,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3280`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3327`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
