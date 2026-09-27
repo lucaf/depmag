@@ -2221,7 +2221,8 @@ repaired finding is resolved by a fresh independent review"
 (`GOVERNANCE.md:138–140`) is unchanged.
 
 The instance behind the rule, measured by `git diff` and `git show` on
-`internal/docs/matrix_test.go`: `077489d` overstated the mutant claims,
+`internal/docs/matrix_test.go`, with each review's findings as the commit
+that acted on them records them: `077489d` overstated the mutant claims,
 writing "passes every other test" into eight readings, beside a ninth
 `9c02c85` had written; `528d4b2` rewrote those claims and, in doing so,
 copied one mutant's list of five tests into two readings where it did not
@@ -2229,11 +2230,16 @@ belong, and left the `--config`-wins reading still false; `5eb3e40`, after
 the review of `528d4b2` caught both, replaced six lines of that file, all six
 lines `528d4b2` had added: two were the copy, and four completed the
 correction. A false statement in a record is a defect however cheap the
-change that made it looked. Of the three commits through `82d854e` that
-repair blocking review findings, `528d4b2`, `5eb3e40` and `aa4b56d`, that one
-introduced an error a later review caught: the review of `5eb3e40` found
-nothing blocking, and the review of `aa4b56d` and `82d854e` confirmed all
-nine of `aa4b56d`'s fixes, its two findings being against the rule recorded
+change that made it looked. Of the three commits after `a012e72` through
+`82d854e` that repair blocking review findings, `528d4b2`, `5eb3e40` and
+`aa4b56d`, that one introduced an error a later review classed as blocking.
+The review of `5eb3e40` found nothing blocking, but it raised as a NIT the
+comment `5eb3e40` wrote on impactTarget, "cfg* among them", calling it not
+false if "cfg*" means the workspace fixtures so named; read as a glob it also
+names `cfgoutside`, which is not analysed at a workspace root, and under the
+rule above an overclaim of that kind is CORRECTNESS. The owner's closing
+round had it replaced by the exact five. And the review of `aa4b56d` and
+`82d854e` confirmed all nine of `aa4b56d`'s fixes, its two findings being against the rule recorded
 here by `82d854e`. `4fb8c1d` applies the owner's closing-round rulings and,
 as the owner directed, two non-blocking findings of the review of `5eb3e40`:
 the impactTarget comment and where "with b's candidate gone" sits. It repairs
@@ -3707,7 +3713,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3333`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3339`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
