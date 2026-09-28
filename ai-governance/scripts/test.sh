@@ -120,7 +120,34 @@ for role in $CANON_ROLES; do
         echo "FAIL: canonical role $role does not carry the scratch-subdirectory rule (D36)" >&2
         exit 1
     }
+    grep -F "land at the shared scratch root instead" "$canon" >/dev/null || {
+        echo "FAIL: canonical role $role does not carry the temp-directory rule (D36)" >&2
+        exit 1
+    }
 done
+
+grep -F 'export TMPDIR GOTMPDIR' "$ROOT/ai-governance/scripts/launch.sh" >/dev/null || {
+    echo "FAIL: launch.sh no longer contains the roles' temp directories (D36)" >&2
+    exit 1
+}
+# Whole-line matches: `TMPDIR=$DEPMAG_TMP` is a suffix of
+# `GOTMPDIR=$DEPMAG_TMP`, so a substring check for the first is satisfied by the
+# second and would pass with TMPDIR itself never assigned. Each of the three
+# lines fails differently — no assignment leaves the shared root, no export
+# lets the assignment die with the launcher — so each is checked. The mkdir
+# needs none: `set -eu` in the launcher stops the session on an unset
+# DEPMAG_TMP. That the path is DERIVED from the inherited TMPDIR rather than
+# hard-coded is asserted on the client's own environment, by
+# assert_contained_tmp below.
+grep -Fx 'TMPDIR=$DEPMAG_TMP' "$ROOT/ai-governance/scripts/launch.sh" >/dev/null || {
+    echo "FAIL: launch.sh does not point TMPDIR at the candidate's directory (D36)" >&2
+    exit 1
+}
+grep -Fx 'GOTMPDIR=$DEPMAG_TMP' "$ROOT/ai-governance/scripts/launch.sh" >/dev/null || {
+    echo "FAIL: launch.sh does not point GOTMPDIR at the candidate's directory (D36)" >&2
+    exit 1
+}
+
 for workflow in $CANON_WORKFLOWS; do
     adapter=$ROOT/.claude/skills/$workflow/SKILL.md
     [ -f "$adapter" ] || {
@@ -562,13 +589,52 @@ git -C "$TEST_REPO" commit -qm base
 # The mocks also record the governed-session marker: the guard requires it,
 # so the launcher must be the process that exports it.
 mkdir -p "$TMP/bin" "$TMP/capture" "$TMP/codexhome"
+
+# The launcher hangs its temp directory off the inherited TMPDIR. Point that at
+# this test's own tree so what it creates is removed by the EXIT trap on $TMP
+# rather than left in the developer's temp directory.
+mkdir -p "$TMP/tmp"
+TMPDIR=$TMP/tmp
+export TMPDIR
+
 for client in claude codex; do
     printf '%s\n' '#!/bin/sh' \
         'printf "%s\n" "$@" > "$CAPTURE_DIR/${0##*/}"' \
-        'printf "%s\n" "${DEPMAG_GOVERNED:-}" > "$CAPTURE_DIR/${0##*/}.env"' \
+        'printf "%s\n" "${DEPMAG_GOVERNED:-}" "${TMPDIR:-}" "${GOTMPDIR:-}" > "$CAPTURE_DIR/${0##*/}.env"' \
         > "$TMP/bin/$client"
     chmod +x "$TMP/bin/$client"
 done
+
+# Temp containment is asserted on what the client received, not on a line in
+# the launcher: an export left empty, overwritten later in the script, or
+# pointing outside the inherited TMPDIR would satisfy a textual check and still
+# leave files at the shared scratch root. POSIX sh has no `local`, hence the
+# underscore names.
+assert_contained_tmp() {
+    _client=$1
+    _env=$TMP/capture/$_client.env
+    _tmp=$(sed -n 2p "$_env")
+    _gotmp=$(sed -n 3p "$_env")
+    [ -n "$_tmp" ] || {
+        echo "FAIL: $_client received no TMPDIR from the launcher" >&2
+        exit 1
+    }
+    [ "$_tmp" = "$_gotmp" ] || {
+        echo "FAIL: $_client received TMPDIR $_tmp but GOTMPDIR $_gotmp" >&2
+        exit 1
+    }
+    [ -d "$_tmp" ] || {
+        echo "FAIL: $_client's TMPDIR $_tmp is not a directory" >&2
+        exit 1
+    }
+    case "$_tmp" in
+        "$TMPDIR"/*) ;;
+        *)
+            echo "FAIL: $_client's TMPDIR $_tmp is outside the inherited $TMPDIR" >&2
+            exit 1
+            ;;
+    esac
+}
 
 (
     cd "$TEST_REPO"
@@ -609,6 +675,7 @@ grep -Fx -- '1' "$TMP/capture/codex.env" >/dev/null || {
     echo "FAIL: launcher did not export the governed-session marker" >&2
     exit 1
 }
+assert_contained_tmp codex
 [ "$(git -C "$TEST_REPO.worktrees/launch-codex" symbolic-ref --short HEAD)" = candidate/launch-codex ]
 [ "$(git -C "$TEST_REPO" config gc.auto)" = 0 ] || {
     echo "FAIL: launcher did not disable automatic gc" >&2
@@ -763,6 +830,7 @@ if grep -F -- 'denyWrite' "$TMP/capture/claude" | grep -F -- '"//' >/dev/null 2>
     exit 1
 fi
 grep -Fx -- '1' "$TMP/capture/claude.env" >/dev/null
+assert_contained_tmp claude
 [ "$(git -C "$TEST_REPO.worktrees/launch-claude" symbolic-ref --short HEAD)" = candidate/launch-claude ]
 
 # `--disallowedTools` is variadic. Measured on Claude Code 2.1.258: when it is

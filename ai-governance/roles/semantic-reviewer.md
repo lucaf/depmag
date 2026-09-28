@@ -45,3 +45,10 @@ same session can pick the same name. It writes nothing at the scratch root and
 touches no sibling it did not create: two roles in one session share that
 directory, so "its own session scratch directory" is not a boundary between
 them.
+
+Temporary files follow the same boundary. The launcher sets TMPDIR and GOTMPDIR
+to a directory belonging to this candidate; do not override them, and work
+inside your own subdirectory of TMPDIR as you do under the session scratch.
+With them unset, the Go command's work directories and a test's t.TempDir()
+land at the shared scratch root instead, which is how files accumulate there
+unowned.
