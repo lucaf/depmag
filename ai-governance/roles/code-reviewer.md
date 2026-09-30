@@ -65,3 +65,12 @@ inside your own subdirectory of TMPDIR as you do under the session scratch.
 With them unset, the Go command's work directories and a test's t.TempDir()
 land at the shared scratch root instead, which is how files accumulate there
 unowned.
+
+Records outlive the scratch tree. Cite a path inside it only when the path is
+the finding itself — a spelling, a symlink, a resolution the path produces.
+Where a path is merely where something happened, or where a file once sat,
+state what was measured and the command that reproduces it: the tree is
+cleared, and a record that pointed into it then points at nothing. Naming the
+tree's own root, as that command must, is not citing a path inside it. Any
+claim that a scratch file exists carries the date it was checked, because it
+stops being true without anyone editing the record.

@@ -124,7 +124,106 @@ for role in $CANON_ROLES; do
         echo "FAIL: canonical role $role does not carry the temp-directory rule (D36)" >&2
         exit 1
     }
+    grep -F "state what was measured and the command that reproduces it" "$canon" >/dev/null || {
+        echo "FAIL: canonical role $role does not carry the scratch-citation rule (D36)" >&2
+        exit 1
+    }
 done
+
+# A repo-wide ceiling on paths cited into the shared scratch tree, outside the
+# role loop because the count is a property of docs/, not of any one role.
+#
+# A record that cites such a path outlives the tree: the roles confine each
+# role to its own subdirectory of the session scratch, the launcher gives each
+# candidate its own TMPDIR, and a temporary tree is pruned. What removed any
+# particular file is not always establishable.
+#
+# Scope. A session root under /tmp or /private/tmp, matched by its shape rather
+# than its name — `name-<number>`, which is the shape of the one session root
+# observed on this machine — and only with a component after it, so the root
+# alone is not counted: the roles say naming the tree's own root is not citing
+# a path in it. A root named some other way needs this pattern amended.
+#
+# Shape, not name, because the launcher takes both `claude` and `codex`, and
+# this file requires canonical text to be vendor-neutral: a pattern keyed to
+# one client's prefix would leave the rule unenforced for the other. Measured:
+# the shape matches /tmp/claude-501/bs/m, a path this repository cites. What
+# a Codex session's temp root is called is NOT established — no record names
+# one, and none was observed — so whether the shape covers it is unknown,
+# and the amendment sentence above is the remedy if it does not.
+#
+# No line numbers in this comment, deliberately: the citation check reads
+# docs/**/*.md, so a line number written here is validated by nothing and rots
+# unseen. Named files and quoted phrases can be found; line numbers cannot be
+# trusted.
+#
+# Two paths presently cited under docs/ are excluded by the shape, both
+# measured: /tmp/build/consul, which PILOT-REGISTRATION.md quotes from Consul's
+# own Dockerfile, and /private/tmp/x/ws, D33's hypothetical, flagged there as
+# computed rather than run. That is an observation about those two, not a
+# guarantee about quoted build paths in general: a quoted directory whose name
+# ends in -<digits> would be counted. A per-user temporary root such as macOS's
+# /var/folders is out of scope, and no record cites one.
+#
+# DISTINCT paths, not occurrences. One path shown three times in a transcript
+# is one address.
+#
+# A ceiling, not a prohibition. Most of what it counts IS the finding: a defect
+# about how a path is spelled, resolved or displayed, where deleting the path
+# deletes the evidence. Lowering the ceiling is free. Raising it is permitted
+# for such a finding, in a commit whose record says which finding and why, as
+# D36 requires; the failure message repeats that, because a message saying only
+# "remove it" would read as an instruction to delete a defect.
+#
+# The citation check does not reach these. `fileCite`, in
+# internal/docs/citations_test.go, matches a temporary path written as a
+# citation whose extension it knows, so such a path would fail to resolve
+# rather than pass unseen; what escapes it is a path with no `:N` suffix, which
+# is what every occurrence under docs/ currently is.
+#
+# grep's status is read directly rather than through the count's pipeline, and
+# `[ -d ]` does not cover it: a docs/ that exists but cannot be read leaves
+# grep exiting 2, and a count taken from the pipeline would report 0 and pass.
+#
+# The trailing slash on the scan argument is load-bearing. Without it a docs/
+# that is a symlink to a directory satisfies `[ -d ]`, which follows the link,
+# while `grep -r` declines to descend and exits 1, so the gate counts 0 for a
+# populated tree. Measured on a copy: 0 without the slash, 7 with it. `-R` does
+# not fix it on this grep.
+[ -d "$ROOT/docs" ] || {
+    echo "FAIL: $ROOT/docs is missing or is not a directory, so temporary-path" \
+        "citations were not measured" >&2
+    exit 1
+}
+temp_scan_status=0
+temp_scan=$(grep -rhoE '(/private)?/tmp/[A-Za-z0-9._-]+-[0-9]+/[A-Za-z0-9._/-]+' \
+    "$ROOT/docs/") || temp_scan_status=$?
+[ "$temp_scan_status" -le 1 ] || {
+    echo "FAIL: scanning docs/ for temporary paths failed (grep exit" \
+        "$temp_scan_status); nothing was measured" >&2
+    exit 1
+}
+TEMP_PATH_BUDGET=7
+# Counted with awk rather than `sort -u | grep -c`: a pipeline reports only its
+# last command's status, so a `sort` that failed left the count at 0 and the
+# gate passing over budget. One process, one status, and `NF` drops the empty
+# line printf writes when the scan found nothing.
+temp_count_status=0
+temp_paths=$(printf '%s\n' "$temp_scan" | awk 'NF && !seen[$0]++ {n++} END {print n+0}') ||
+    temp_count_status=$?
+[ "$temp_count_status" -eq 0 ] || {
+    echo "FAIL: counting the temporary paths failed (exit $temp_count_status);" \
+        "nothing was measured" >&2
+    exit 1
+}
+[ "$temp_paths" -le "$TEMP_PATH_BUDGET" ] || {
+    echo "FAIL: $temp_paths distinct paths inside the shared scratch tree cited under" \
+        "docs/, over the budget of $TEMP_PATH_BUDGET. A record states what was measured" \
+        "and the command that reproduces it, not a path in a tree that will not exist." \
+        "If the path IS the finding — a spelling, a symlink, a resolution — raise the" \
+        "budget in a commit whose record says which finding and why, as D36 requires" >&2
+    exit 1
+}
 
 grep -F 'export TMPDIR GOTMPDIR' "$ROOT/ai-governance/scripts/launch.sh" >/dev/null || {
     echo "FAIL: launch.sh no longer contains the roles' temp directories (D36)" >&2

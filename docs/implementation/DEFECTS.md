@@ -2140,7 +2140,7 @@ exit status; every check since reads it directly. Never reading that status
 through a pipe is a role-level rule, and the roles are the owner's.
 
 The second: two reviewers in this step
-wrote into the shared scratch tree `/tmp/claude-501`, outside their worktree
+wrote into the shared scratch tree, outside their worktree
 and their session scratchpad, and one ran `rm -rf` on three top-level names
 there: `rev`, `mut1` and `mut2`. That tree also holds other sessions'
 scratchpads, the owner-side session's among them. Checked on 2026-09-26,
@@ -2152,9 +2152,9 @@ to change; nothing under `ai-governance/` is changed here. The consequence
 for this step's evidence: no record committed in this step cites a scratch
 artefact — the gap reasons name each mutant and the commit it was measured
 at, so each can be re-run from the repository — while the reviews' own
-reports did cite scratch artefacts, every one of which still exists except
-`/tmp/claude-501/makecheck.log`, cited by the semantic review of `9032bb4`,
-which no record cites. In the final round a reviewer also replaced, without
+reports did cite scratch artefacts; the semantic review of `9032bb4` cited a
+`make check` log at the root of that tree, which no committed record cites.
+In the final round a reviewer also replaced, without
 first checking it, a directory in this candidate's own session scratchpad
 holding an earlier counterfactual build tree with an equivalent export. Nothing authoritative
 was in scratch: the corpus basis, `PINS.txt` and both pools, is in the
@@ -2174,7 +2174,7 @@ phrase that grep looks for is in all five canonical roles. Nothing under
 
 **A fourth occurrence, under the new rule.** Relayed from the semantic
 review of `528d4b2`, whose report is not in the repository: a reviewer
-redirected one command's output to `/tmp/claude-501/x`, at
+redirected one command's output to a file named `x` at
 the root of the shared temporary tree and outside its own scratch
 subdirectory, and then removed it with `rm -f`; if a file of that name
 existed, it was overwritten and deleted. What is new is not the count. The
@@ -2185,16 +2185,17 @@ reporting duty, is the owner's to decide on that evidence. Nothing under
 `ai-governance/` is changed here.
 
 **Further occurrences in gap batch 2, including the implementer's.** In this
-sandbox `$TMPDIR` is `/tmp/claude-501`, the root of the shared temporary tree,
-not a session subdirectory. The implementer of gap batch 2 wrote its `make
-check` logs there throughout the batch, `mc1.log` to `mc13.log`, and two
-comparison files, `rm.txt` and `add.txt`; the reviewer of `ce339ab` wrote
-`cr-ce339ab-docs.log` there and reported it (relayed from that reviewer's
-report; the file exists, 50 bytes). The implementer's files were written with
+sandbox `$TMPDIR` was `/tmp/claude-501` while that batch ran, the root of the
+shared temporary tree and not a session subdirectory. The implementer of gap
+batch 2 wrote its `make check` logs there throughout the batch, `mc1.log` to
+`mc13.log`, and two comparison files, `rm.txt` and `add.txt`; the reviewer of
+`ce339ab` wrote `cr-ce339ab-docs.log` there and reported it (relayed from that
+reviewer's report). The implementer's files were written with
 `>`, and so, by the same report, was the reviewer's, so a file of the same
-name, if one existed, was overwritten, which cannot now be established. None
-has been moved or deleted, since the rule forbids that outside one's own
-subdirectory; what to do with them is the owner's. The pattern is the same as
+name, if one existed, was overwritten, which cannot now be established.
+Checked 2026-09-29, `ls /tmp/claude-501`: of the sixteen, only
+`cr-ce339ab-docs.log` remains. What removed the other fifteen is not
+established, and no role has reported doing so. The pattern is the same as
 the fourth occurrence: the rule did not prevent it, and it was found by being
 reported, here first by a reviewer. By inference, not measured, `$TMPDIR`
 looking like a private directory is part of the cause: the sandbox's own
@@ -2203,6 +2204,25 @@ the Go command's work directories and `t.TempDir()` also land at that root,
 where, relayed from the review of `5ded563`, its reviewer found leftovers of
 both that no session can be tied to. The roles' exception names the build
 cache, the module cache and toolchain downloads, not those work directories.
+
+**The scratch-citation rule and its ratchet.** Applied by the owner on
+2026-09-29. Every canonical role gains a paragraph: a path inside the shared
+scratch tree is cited only when the path is the finding — a spelling, a
+symlink, a resolution it produces — and where a path is only where something
+happened, the record states what was measured and the command that reproduces
+it; any claim that a scratch file exists carries the date it was checked.
+Naming the tree's own root, as such a command must, is not citing a path
+inside it. `ai-governance/scripts/test.sh` gains a grep for that paragraph,
+beside the D36 greps already there, and outside the role loop a ceiling,
+`TEMP_PATH_BUDGET`, on the number of distinct paths under a session root
+cited under `docs/`. Measured on 2026-09-30:
+`grep -rhoE '(/private)?/tmp/[A-Za-z0-9._-]+-[0-9]+/[A-Za-z0-9._/-]+' docs |
+sort -u | grep -c .`: seven, against a ceiling of seven, so the next distinct
+path fails `make check` until the ceiling is raised. Lowering it is free and
+needs no record. Raising it is permitted for a finding whose path IS the
+finding, in a commit whose record says which finding and why: the class is a
+defect about how a path is spelled, resolved or displayed, where deleting the
+path deletes the evidence. No defect is named here.
 
 **How a finding on a record is classed.** Ruled by the owner on
 2026-09-28, replacing a rule recorded here on 2026-09-27 that gave a
@@ -3737,7 +3757,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3363`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3383`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
