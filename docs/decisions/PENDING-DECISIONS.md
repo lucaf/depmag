@@ -5,16 +5,17 @@ specification. An item listed here is not implementable until it has been
 resolved and written into the spec.
 
 **Status:** P1–P8, O1, O3, O4 and ADR-0003 are resolved and normative. O4's
-specification text — E6–E10 with the three §11 rows — is applied. Five items
+specification text — E6–E10 with the three §11 rows — is applied. Six items
 remain open: O2, corpus repository selection, now
 **partially resolved** — the five pilot repositories are pre-registered and,
 by a reversal of 2026-09-25, excluded from the confirmatory corpus; on
 2026-09-26 the owner withdrew the mechanical walk and kept two pinned files as
 the admissible pool, committed with their derived pool lists, and the twenty
-are the owner's to select from that pool — and four product questions,
+are the owner's to select from that pool — and five product questions,
 O5, reverse imports within first-party code, O6, graph-format output, O7,
-the domain of `owners(p)`, and O8, the reach of ADR-0001's absolute-path rule
-against §9.4's diagnostics clause.
+the domain of `owners(p)`, O8, the reach of ADR-0001's absolute-path rule
+against §9.4's diagnostics clause, and O9, whether a repository under
+WSL's Windows-drive mount is in scope.
 
 **Not tracked here.** Defects found in the specification after a resolution
 was written are filed in `docs/implementation/DEFECTS.md`, not reopened as
@@ -191,7 +192,7 @@ exactly three values (`spec/depmag_spec.md:1732`); a name read both as a
 package and as a module always has two kinds, and two classes when its
 readings differ in class; and for a module the class would duplicate
 `Module.Ownership` (`:1743`), against §8.1's "One source of truth per fact"
-(`:2002`) and principle 24 (`:3134`). The no-number constraint does not lapse
+(`:2002`) and principle 24 (`:3140`). The no-number constraint does not lapse
 with the form: E6 says the answer reports no owners, no package count and no
 removal condition, and no zero or empty list in their place, and §8.3
 requires JSON to expose the same semantic objects the text reporter consumes
@@ -1628,6 +1629,53 @@ settle whether the rule reaches a diagnostic, nor whether it reaches canonical
 output beyond the fields §9.4 already governs: `DEFECTS.md` D26 and D27 wait
 on those, and this answer does not touch them. (D29 records that it does not
 depend on O8.)
+
+### O9 — Whether a repository under WSL's Windows-drive mount is in scope — *open*
+
+§15.1 requires a POSIX host and says that on Windows DepMag runs under WSL
+(`spec/depmag_spec.md:3082`). It does not say what happens when the repository
+being analysed sits on the Windows side, reached through the mount WSL exposes
+Windows drives at. That is the ordinary case for a Windows developer, whose
+work is on the system drive rather than inside the Linux filesystem.
+
+Half the question is measurable here and half is not. §9.4 makes its
+one-`target` guarantee conditional rather than imposing a rule on the caller:
+patterns record one `target` wherever they were typed, "provided the analysis
+root and the pattern are spelled through the same resolution of whatever path
+they share" (`spec/depmag_spec.md:2429`). A mount that folded case, or
+resolved links differently, would put no user in breach of anything; the
+guarantee would lapse silently. That is the shape D33 records, where a
+replaced directory is displayed or not according to how the working directory
+was spelled. Stated as an inference, not measured, and carried by no source in
+this repository: the mount behaves in both those ways. No Windows host was
+available to measure it.
+
+§15.1 says nothing about the implementation's Windows-shaped handling, and
+that is part of this question rather than settled by it: backslash rewriting,
+a drive-letter branch in `isAbsPattern`, `filepath.VolumeName` in the
+climbs-to-root predicate, and two `filepath.Rel` failure paths whose comments
+read "on Windows, another volume". One of the four is inert on a POSIX
+host: `filepath.VolumeName` returns "" there, measured, so the TrimPrefix
+around it leaves the root unchanged. The other three run. ADR-0003 records
+the backslash rewriting as "Measured on darwin, not only Windows"
+(`docs/decisions/ADR-0003-matched-packages.md:1112`), and §11 has a row for
+it. What the rest is for, on a host the specification now says is POSIX, is
+undetermined.
+
+Three dispositions:
+
+- **In scope.** The mount becomes a fixture family and §9.4's rules are stated
+  for it. Costly, and not reachable on the current CI, a single
+  `ubuntu-latest` job (`.github/workflows/check.yml:23`).
+- **Out of scope**, with §15.1 saying so and naming the workaround: analyse a
+  checkout inside the Linux filesystem.
+- **Deferred** until a user asks, which is §15's standing disposition for work
+  of uncertain demand.
+
+Nothing is blocked by this today. It becomes forced when §14's corpus is
+measured, because §2.2's identity list does not name the host: two analyses on
+different hosts record the same `GOOS` and the same effective context, so the
+specification calls them comparable whether or not they are.
 
 ---
 

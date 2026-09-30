@@ -3077,6 +3077,12 @@ Snapshots, if added, would record target identity, external modules and packages
 
 Vulnerability and binary-size integrations consume external tool output and annotate existing ownership results. DepMag implements neither scanner.
 
+### 15.1 Supported host
+
+DepMag requires a POSIX host. On Windows, run it under WSL. Native Windows is
+not a supported host. This is a constraint on the host, not a feature
+deferred for demand.
+
 ---
 
 ## 16. Design principles

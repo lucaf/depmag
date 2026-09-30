@@ -3377,7 +3377,7 @@ that reading's `--package` or `--module` form is offered. When both are
   differ in class has two classes, and "its kind" has the same problem. For a
   module the field would duplicate `Module.Ownership`
   (`spec/depmag_spec.md:1743`), against §8.1's "One source of truth per fact"
-  (`:2002`) and principle 24 (`:3134`). The machine-readable form is left
+  (`:2002`) and principle 24 (`:3140`). The machine-readable form is left
   undecided, to step 16 (O4); the no-number constraint is not (see
   *Cross-references*).
 - *"names its class as §4.3 classified it"* was undefined for the standard
@@ -4079,7 +4079,7 @@ these blocks D6's closure, O4's, or §13.1 steps 15–17.
   non-external module, against §6.3 lines 1485–1492.
 - *Exit 2 for a name with exactly one external reading.* The behaviour is
   defined, in O4 (`class-before-ambiguity`,
-  `docs/decisions/PENDING-DECISIONS.md:177–183`, the clause itself at 181–182),
+  `docs/decisions/PENDING-DECISIONS.md:178–184`, the clause itself at 182–183),
   and is not restated here. What is open is narrower: whether exit 2 fits a
   well-formed question, since §6.1 defines 2 as "analysis or configuration
   error" (`spec/depmag_spec.md:1388`), the argument that reversed O4. It arrived
