@@ -182,6 +182,35 @@ func TestTheSamePatternTwiceWithinAClassIsRejectedAtDiscovery(t *testing.T) {
 	}
 }
 
+// §11 "config pattern not aligned to a path boundary": rejected. The pattern
+// is a trailing partial element, example.com/company*: its `*` is the last
+// character and the only one, so it breaks no rule but the path-boundary one.
+// §4.6 permits `*` only as the final path element, and a `/*` pattern "never
+// matches mid-element", so this is a malformed pattern, fatal at discovery as
+// a property of the file alone. exa*mple.com/x and example.com/*/x, asserted
+// on constructed discovery input in internal/ownership, also put `*` before
+// the final element, so a rule accepting any trailing `*` passes them.
+//
+// The refusal's class is asserted, not merely an error: a discovery refusal
+// naming the pattern as malformed, with no result, and neither a
+// classification finding nor a refusal of the target or of the candidate set.
+func TestAPatternNotAlignedToAPathBoundaryIsRejectedAtDiscovery(t *testing.T) {
+	res, err := collectVendorplain(t, `{"ownership":{"first_party":["example.com/company*"]}}`)
+	wantNoResult(t, res, err)
+	var fatal *ownership.FatalFindings
+	if errors.As(err, &fatal) {
+		t.Errorf("refused as a classification finding %+v; want a discovery refusal", fatal.Findings)
+	}
+	var conflict *ownership.ConflictError
+	var containment *ownership.ContainmentError
+	if errors.As(err, &conflict) || errors.As(err, &containment) || errors.Is(err, ErrNoModule) {
+		t.Errorf("error = %q, want the malformed pattern refused, not the candidates or the target", err)
+	}
+	if !strings.Contains(err.Error(), `malformed ownership pattern "example.com/company*"`) {
+		t.Errorf("error = %q, want the pattern named as malformed", err)
+	}
+}
+
 // §11 "a version-resolved module asserted external": applied, class
 // unchanged, decided_by becomes assertion. Both halves of "unchanged" are
 // asserted on the same fixture: corp.example/auth is external, decided by its

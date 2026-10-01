@@ -5,17 +5,17 @@ specification. An item listed here is not implementable until it has been
 resolved and written into the spec.
 
 **Status:** P1–P8, O1, O3, O4 and ADR-0003 are resolved and normative. O4's
-specification text — E6–E10 with the three §11 rows — is applied. Six items
-remain open: O2, corpus repository selection, now
-**partially resolved** — the five pilot repositories are pre-registered and,
-by a reversal of 2026-09-25, excluded from the confirmatory corpus; on
-2026-09-26 the owner withdrew the mechanical walk and kept two pinned files as
-the admissible pool, committed with their derived pool lists, and the twenty
-are the owner's to select from that pool — and five product questions,
-O5, reverse imports within first-party code, O6, graph-format output, O7,
-the domain of `owners(p)`, O8, the reach of ADR-0001's absolute-path rule
-against §9.4's diagnostics clause, and O9, whether a repository under
-WSL's Windows-drive mount is in scope.
+specification text — E6–E10 with the three §11 rows — is applied. Seven items
+remain open: O2, corpus repository selection, now **partially resolved** — the
+five pilot repositories are pre-registered and, by a reversal of 2026-09-25,
+excluded from the confirmatory corpus; on 2026-09-26 the owner withdrew the
+mechanical walk and kept two pinned files as the admissible pool, committed
+with their derived pool lists, and the twenty are the owner's to select from
+that pool — five product questions, O5, reverse imports within first-party
+code, O6, graph-format output, O7, the domain of `owners(p)`, O8, the reach of
+ADR-0001's absolute-path rule against §9.4's diagnostics clause, and O9,
+whether a repository under WSL's Windows-drive mount is in scope — and O10,
+whether §14.4's corpus admission adopts ADR-0004 rule 3's second clause.
 
 **Not tracked here.** Defects found in the specification after a resolution
 was written are filed in `docs/implementation/DEFECTS.md`, not reopened as
@@ -1676,6 +1676,38 @@ Nothing is blocked by this today. It becomes forced when §14's corpus is
 measured, because §2.2's identity list does not name the host: two analyses on
 different hosts record the same `GOOS` and the same effective context, so the
 specification calls them comparable whether or not they are.
+
+### O10 — Whether §14.4's corpus admission adopts ADR-0004 rule 3's second clause — *open*
+
+ADR-0004, Accepted, checks the §3.4 identity only when `ownership_complete`
+is true and every `S_X^local` is empty (rule 3). It deliberately leaves
+§14.4's corpus-admission condition at the first clause alone, and records
+what follows: a D8-shaped target is "admitted to the corpus with its §3.4
+identity unchecked"
+(`docs/decisions/ADR-0004-frontier-stopping-traversal.md:178`). §14.4 admits
+on that clause alone: "no confirmatory observation is admitted with"
+(`spec/depmag_spec.md:3016–3017`) `ownership_complete == false`, and §4.8's
+Rules say the same. Whether §14.4 should adopt rule 3's second clause
+ADR-0004 calls a corpus-protocol question, "not a graph-semantics one, and is left open here"
+(`docs/decisions/ADR-0004-frontier-stopping-traversal.md:182–183`).
+
+It belongs in this ledger by the ledger's own model, as the owner's ruling of
+2026-09-27, gap batch 2, closing round: 1 states the test: it asks whether
+§14.4's text changes, so it is not implementable until it is resolved and
+written into the specification.
+
+The consequence while it stays open: admission and the identity have
+different conditions, where before ADR-0004 they had the same one. A target
+with complete attribution, some root of which retains surface only across an
+unresolved `local` boundary, is admissible, and its cross-check is not run. ADR-0004 states that this is consistent rather than contradictory,
+since §14.1 treats local retention as its own statistic, and recorded it as
+a consequence worth stating. D8's geometry is built as
+`internal/collect/testdata/localboundary`, so the shape is not hypothetical.
+
+Not answered here, and no §14.4 text is drafted. Nothing is blocked by it
+today: §11's matrix is not green (`DEFECTS.md` D36), and no corpus is measured
+until it is. It becomes forced when the first confirmatory observation is
+admitted.
 
 ---
 

@@ -1941,7 +1941,10 @@ cannot leave room for a new one. Gap batch 1 closed twelve rows at `09e919f`:
 the two rows that needed no fixture, at `9c02c85`: 75 registered, 40 gaps,
 `gapBudget` 40; then, at `077489d`, eight more on three new fixtures,
 `cfgmember` with its outside member `cfgoutside`, `cfgroot` and `cfgmodcache`:
-83 registered, 32 gaps, `gapBudget` 32. The figures below are of 54.
+83 registered, 32 gaps, `gapBudget` 32. Gap batch 3 closed one row, "config
+pattern not aligned to a path boundary", with no new fixture, in the commit
+whose text this is: 115 rows, 84 registered, 31 gaps, `gapBudget` 31. The
+figures below are of 54.
 
 How it got there. The first registration had 72. Seven rounds of review
 moved rows both ways — twenty moves to the gap list and four back: three
@@ -2389,6 +2392,48 @@ relayed at `afce3e9`. `main` in mixed position is covered by the
 same test's `./cmd/v main`. Through the CLI no mixed form can be typed:
 `surface` takes exactly one target, and `depmag surface ./... std` on
 `versioned` exits 2 on arity, re-run at `a012e72`.
+
+### D41 — No §11 row carries ADR-0004 rule 3's guard on the §3.4 identity
+
+Filed on 2026-10-01 as a specification observation for the owner, in D37's
+form. No wording is proposed: the row is the owner's to write, and no row is
+added or edited here.
+
+ADR-0004 rule 3, Accepted, checks the §3.4 identity only when
+`ownership_complete` is true and every `S_X^local` is empty, and §4.8's Rules
+carry it: "when either condition fails the identity is not asserted, and the
+report states which one did" (`spec/depmag_spec.md:1292–1293`). No §11 row
+carries that invariant, and neither does any of the named fixtures §11.1 to
+§11.4. Measured on 2026-10-01 by `grep -i` for "identity", "S_X", "guard",
+"ownership_complete" and "retained" over §11's lines: the rows it returns
+name variant identity, context identity, the shared split's labelling,
+attribution completeness and root retention, and none names the §3.4
+identity, its guard or which clause refused.
+
+Nothing in the repository can detect this. The registry check
+(`internal/docs/matrix_test.go`) holds a bijection between the rows §11 has
+and the union of its registry and its gap list, so a row that does not exist
+is in neither and nothing fails. D37 files rows that are wrong as written, not
+rows that are missing. The omission is visible in the ADR's own list:
+ADR-0004's *Specification impact* names §3.2, §3.4, §4.8 and §6.2/§7, and no
+§11, where ADR-0001 lists "**§11** — fixtures below"
+(`docs/decisions/ADR-0001-ownership-configuration-discovery.md:338`) and
+ADR-0003 lists "**§11** — **21** new fixture rows"
+(`docs/decisions/ADR-0003-matched-packages.md:1045`).
+
+The consequence is the matrix's own: §11 makes a green matrix the
+precondition of any corpus measurement, and a green matrix would say nothing
+about rule 3. Should the owner add the row, the owner's ruling of 2026-09-26
+(second set): Q4 is the cause under which `gapBudget` may rise with it.
+
+Two pointers, not obligations, measured on 2026-10-01:
+`TestIdentityGuardRefusesOnLocalBoundaryAndMixedReading` and
+`TestOwnerlessTargetRefusesTheIdentityOnTheFirstClause`, both in
+`internal/collect/impact_test.go`, drive each clause's refusal through
+`Collect` on real fixtures, pass under `go test -run`, and are registered to
+no row; and the surface screen prints which clause refused, read in
+`internal/report/surface.go`. Whether
+either would register a row the owner writes is for that row's reading.
 
 ## Fixed
 
@@ -3757,7 +3802,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3383`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3428`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
@@ -4369,8 +4414,11 @@ whether the guard works.
 
 **Severity.** An implementation of §13.1 step 8 that asserts the identity under
 §4.8's stated guard would abort on a legal graph. That was a defect in the
-specification, fixed below; steps 6 and 7 are now built and step 8 is not, so
-no code has ever evaluated the identity under either guard.
+specification, fixed below. This entry once said here that step 8 was not
+built and that no code had evaluated the identity under either guard. That
+was true when written, at `0aef2f0` (step 6), and stopped being true at
+`c44df8d` (step 8, MILESTONE-0007), which evaluates it under the two-clause
+guard; see *What pins it*.
 
 **Fixture.** ADR-0004's *Required fixtures* F1 geometry is now built, as
 `internal/collect/testdata/localboundary` — added for §13.1 step 7
@@ -4416,8 +4464,20 @@ one-clause guard says to check an identity that fails. It is exactly what
 ADR-0004's *Required fixtures* F1 says this geometry pins "after step 6 but
 before step 8".
 
-What is still unpinned is the consequence: no code evaluates the §3.4
-identity or its two-clause guard, because that is step 8. Rule 2 — without
+The consequence is pinned too, since step 8. This paragraph said until
+2026-10-01 that no code evaluated the §3.4 identity or its guard; measured
+that day, by `git log -S` on this file and on `internal/reach/impact.go`,
+that sentence was written at `0aef2f0` and step 8 landed after it at
+`c44df8d`, an ancestor of this entry's commit (`git merge-base
+--is-ancestor`). Step 8 sets the guard from both clauses
+(`internal/reach/impact.go:267`, "identity.Checked = in.Attribution.Complete")
+and returns an error when the identity fails where the guard admits it.
+Run that day with `go test -run`, both passing:
+`TestIdentityGuardRefusesOnLocalBoundaryAndMixedReading`
+(`internal/collect/impact_test.go`) collects `localboundary`, D8's own
+geometry, and asserts the identity not checked, attribution not reported
+incomplete, and the refusing root named; `TestSharedOwnerIdentityIsCheckedAndHolds`
+asserts it checked and holding on `sharedowner`. Rule 2 — without
 which the guard does not fire on the "mixed reading" graph in this entry's
 second half — is pinned separately, on `internal/collect/testdata/mixedreading`
 (ADR-0004's F2, built for step 6) by
