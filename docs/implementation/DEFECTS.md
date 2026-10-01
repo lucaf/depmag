@@ -2395,8 +2395,8 @@ same test's `./cmd/v main`. Through the CLI no mixed form can be typed:
 
 ### D41 — No §11 row carries ADR-0004 rule 3's guard on the §3.4 identity
 
-Filed on 2026-10-01 as a specification observation for the owner, in D37's
-form. No wording is proposed: the row is the owner's to write, and no row is
+Filed on 2026-10-01 at the owner's direction, in the brief for gap batch 3,
+as a specification observation for the owner, in D37's form. No wording is proposed: the row is the owner's to write, and no row is
 added or edited here.
 
 ADR-0004 rule 3, Accepted, checks the §3.4 identity only when
@@ -2444,10 +2444,11 @@ by grep over `internal/docs` and `docs/`; none is registered to any row.
 `Collect` on real fixtures and pass. On the screen, the surface report prints
 which clause refused (`internal/report/surface.go`), and
 `TestTotalsCrossCheckIsMentionedOnlyWhenNotRun` in `internal/report` asserts
-the second clause's statement and the roots it names, on `mixedreading`. The
-first clause's printed line, "ownership attribution is incomplete", is
-asserted by no test. Whether any of these would register a row the owner
-writes is for that row's reading.
+the second clause's statement and the roots it names, on `mixedreading`;
+`TestOwnerlessTargetStillRanksWhatItCanAndSaysWhatItCannot`, also in
+`internal/report`, asserts the first clause's, "attribution is incomplete",
+on `ownerless`. Whether any of these would register a row the owner writes
+is for that row's reading.
 
 ## Fixed
 
@@ -3816,7 +3817,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3442`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3443`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
@@ -4482,7 +4483,7 @@ The consequence is pinned too, since step 8. This paragraph said until
 2026-10-01 that no code evaluated the §3.4 identity or its guard; measured
 that day, by `git log -S` on this file and on `internal/reach/impact.go`,
 that sentence was written at `0aef2f0` and step 8 landed after it at
-`c44df8d`, an ancestor of this entry's commit (`git merge-base
+`c44df8d`, an ancestor of `e69cc09`, which corrected it (`git merge-base
 --is-ancestor`). Step 8 sets the guard from both clauses
 (`internal/reach/impact.go:267`, "identity.Checked = in.Attribution.Complete
 && len(identity.RootsRetainingViaLocal) == 0")
@@ -4491,8 +4492,8 @@ Run that day with `go test -run`, both passing:
 `TestIdentityGuardRefusesOnLocalBoundaryAndMixedReading`
 (`internal/collect/impact_test.go`) collects `localboundary`, D8's own
 geometry, and asserts the identity not checked, attribution not reported
-incomplete, and the refusing root named; `TestSharedOwnerIdentityIsCheckedAndHolds`
-asserts it checked and holding on `sharedowner`. Rule 2 — without
+incomplete, and the refusing root named;
+`TestSharedOwnerIdentityIsCheckedAndHolds` asserts it checked and holding on `sharedowner`. Rule 2 — without
 which the guard does not fire on the "mixed reading" graph in this entry's
 second half — is pinned separately, on `internal/collect/testdata/mixedreading`
 (ADR-0004's F2, built for step 6) by

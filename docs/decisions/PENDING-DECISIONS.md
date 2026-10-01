@@ -1692,8 +1692,8 @@ second clause ADR-0004 calls a corpus-protocol question, "not a
 graph-semantics one, and is left open here"
 (`docs/decisions/ADR-0004-frontier-stopping-traversal.md:182–183`).
 
-It belongs in this ledger by the ledger's own model, as the owner's ruling of
-2026-09-27, gap batch 2, closing round: 1 states the test: it asks whether
+It belongs in this ledger by the ledger's own model, which the owner's ruling
+of 2026-09-27, gap batch 2, closing round: 1 applies. The item asks whether
 §14.4's text changes, so it is not implementable until it is resolved and
 written into the specification.
 
