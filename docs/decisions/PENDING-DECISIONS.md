@@ -1708,8 +1708,8 @@ consequence worth stating. D8's geometry is built as
 
 Not answered here, and no §14.4 text is drafted. Nothing is blocked by it
 today: §11's matrix is not green (`DEFECTS.md` D36), and no corpus is measured
-until it is. It becomes forced when the first confirmatory observation is
-admitted.
+until it is. Since it decides which targets the corpus may admit, it must be
+answered before the first confirmatory observation is admitted.
 
 ---
 
