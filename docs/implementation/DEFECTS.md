@@ -1942,9 +1942,9 @@ the two rows that needed no fixture, at `9c02c85`: 75 registered, 40 gaps,
 `gapBudget` 40; then, at `077489d`, eight more on three new fixtures,
 `cfgmember` with its outside member `cfgoutside`, `cfgroot` and `cfgmodcache`:
 83 registered, 32 gaps, `gapBudget` 32. Gap batch 3 closed one row, "config
-pattern not aligned to a path boundary", with no new fixture, in the commit
-whose text this is: 115 rows, 84 registered, 31 gaps, `gapBudget` 31. The
-figures below are of 54.
+pattern not aligned to a path boundary", with no new fixture, at `e69cc09`:
+115 rows, 84 registered, 31 gaps, `gapBudget` 31. The figures below are of
+54.
 
 How it got there. The first registration had 72. Seven rounds of review
 moved rows both ways — twenty moves to the gap list and four back: three
@@ -2405,10 +2405,20 @@ carry it: "when either condition fails the identity is not asserted, and the
 report states which one did" (`spec/depmag_spec.md:1292–1293`). No §11 row
 carries that invariant, and neither does any of the named fixtures §11.1 to
 §11.4. Measured on 2026-10-01 by `grep -i` for "identity", "S_X", "guard",
-"ownership_complete" and "retained" over §11's lines: the rows it returns
-name variant identity, context identity, the shared split's labelling,
-attribution completeness and root retention, and none names the §3.4
-identity, its guard or which clause refused.
+"ownership_complete" and "retained" over §11's lines: it returns sixteen
+lines, and none names the §3.4 identity, its guard or which clause refused.
+They name variant and context identity, the shared split's labelling,
+attribution completeness, root retention, three configuration guards, an
+under-reporting guard, edge-removal correctness and §11.3's retained package.
+The nearest is "`impact` under incomplete attribution", whose "condition
+stated" is §4.8's incomplete-attribution condition on `impact`, not the
+identity; its gap reason reads it as a screen clause.
+
+The row's content is not new. ADR-0004's *Required fixtures* F1 already
+states what D8's geometry pins after step 8, "that the identity is *not*
+asserted on this graph"
+(`docs/decisions/ADR-0004-frontier-stopping-traversal.md:809–810`); that
+requirement was never carried into §11.
 
 Nothing in the repository can detect this. The registry check
 (`internal/docs/matrix_test.go`) holds a bijection between the rows §11 has
@@ -2426,14 +2436,18 @@ precondition of any corpus measurement, and a green matrix would say nothing
 about rule 3. Should the owner add the row, the owner's ruling of 2026-09-26
 (second set): Q4 is the cause under which `gapBudget` may rise with it.
 
-Two pointers, not obligations, measured on 2026-10-01:
+Pointers, not obligations, measured on 2026-10-01 with `go test -run` and
+by grep over `internal/docs` and `docs/`; none is registered to any row.
 `TestIdentityGuardRefusesOnLocalBoundaryAndMixedReading` and
 `TestOwnerlessTargetRefusesTheIdentityOnTheFirstClause`, both in
 `internal/collect/impact_test.go`, drive each clause's refusal through
-`Collect` on real fixtures, pass under `go test -run`, and are registered to
-no row; and the surface screen prints which clause refused, read in
-`internal/report/surface.go`. Whether
-either would register a row the owner writes is for that row's reading.
+`Collect` on real fixtures and pass. On the screen, the surface report prints
+which clause refused (`internal/report/surface.go`), and
+`TestTotalsCrossCheckIsMentionedOnlyWhenNotRun` in `internal/report` asserts
+the second clause's statement and the roots it names, on `mixedreading`. The
+first clause's printed line, "ownership attribution is incomplete", is
+asserted by no test. Whether any of these would register a row the owner
+writes is for that row's reading.
 
 ## Fixed
 
@@ -3802,7 +3816,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3428`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3442`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
@@ -4470,7 +4484,8 @@ that day, by `git log -S` on this file and on `internal/reach/impact.go`,
 that sentence was written at `0aef2f0` and step 8 landed after it at
 `c44df8d`, an ancestor of this entry's commit (`git merge-base
 --is-ancestor`). Step 8 sets the guard from both clauses
-(`internal/reach/impact.go:267`, "identity.Checked = in.Attribution.Complete")
+(`internal/reach/impact.go:267`, "identity.Checked = in.Attribution.Complete
+&& len(identity.RootsRetainingViaLocal) == 0")
 and returns an error when the identity fails where the guard admits it.
 Run that day with `go test -run`, both passing:
 `TestIdentityGuardRefusesOnLocalBoundaryAndMixedReading`

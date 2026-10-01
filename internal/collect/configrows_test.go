@@ -183,13 +183,14 @@ func TestTheSamePatternTwiceWithinAClassIsRejectedAtDiscovery(t *testing.T) {
 }
 
 // §11 "config pattern not aligned to a path boundary": rejected. The pattern
-// is a trailing partial element, example.com/company*: its `*` is the last
-// character and the only one, so it breaks no rule but the path-boundary one.
-// §4.6 permits `*` only as the final path element, and a `/*` pattern "never
-// matches mid-element", so this is a malformed pattern, fatal at discovery as
-// a property of the file alone. exa*mple.com/x and example.com/*/x, asserted
-// on constructed discovery input in internal/ownership, also put `*` before
-// the final element, so a rule accepting any trailing `*` passes them.
+// is a trailing partial element, example.com/company*: its one `*` is the
+// pattern's last character but not a path element of its own. §4.6 permits
+// `*` only as the final path element, and a `/*` pattern "never matches
+// mid-element", so this is a malformed pattern, fatal at discovery as a
+// property of the file alone. exa*mple.com/x and example.com/*/x, asserted on
+// constructed discovery input in internal/ownership, do not end in `*`, so a
+// rule that wrongly accepted any trailing `*` would still refuse them and
+// their tests would still pass; this pattern is the one that tells it apart.
 //
 // The refusal's class is asserted, not merely an error: a discovery refusal
 // naming the pattern as malformed, with no result, and neither a
