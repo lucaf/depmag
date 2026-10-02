@@ -44,7 +44,9 @@ rulings of 2026-09-27 were given on the reports and reviews each subsection
 names, one of them in the brief that opened gap batch 2, and are stated as
 recorded when they were applied. Where a brief's own facts were
 measured and found wrong, the entry says so; those corrections are the
-record's, not the owner's.
+record's, not the owner's. The owner's clarification of 2026-10-02, under the
+second set's Q4, is stated as relayed from the brief that gave it, and every
+note added on that date is marked as the record's.
 
 ## Rulings of 2026-09-26, first set
 
@@ -96,7 +98,10 @@ a commit message's "ruling N" for N from 1 to 6 means QN.
   unmappable and filed in D37. A clause naming a corpus-level statistic, as
   the two co-ownership rows' "not counted as co-owned" and "excluded from the
   co-ownership statistic" do, names §14.1's count, which no product test
-  owns.
+  owns. The record's note, not the ruling's words, written on 2026-10-02:
+  the owner's specification commit `47610fe` repaired the three rows filed
+  as unmappable, the file-argument, stdlib-only and backslash rows, and since
+  the commit after it none is on the gap list as unmappable.
 
 ## Rulings of 2026-09-26, second set
 
@@ -117,7 +122,24 @@ Given on the report at `70f0212`, and cited as the second set.
   `corp.example/auth` (D36).
 - **Q4.** `gapBudget` may also rise for a new §11 row no test exercises,
   named with the specification commit that added it, and the raise
-  accompanies the registry's new key, never substitutes for it.
+  accompanies the registry's new key, never substitutes for it. Clarified by
+  the owner on 2026-10-02: the cause is a new §11 row that is not registered,
+  whatever its gap kind. The clarification was given in an owner's brief of
+  that date, which is not in the repository; its reasoning, as relayed from
+  that brief: read literally, "no test exercises" would exclude a partial new
+  row and leave the key-set check failing with no legal way to add its key;
+  D36's *The ratchet* gives the intent, that the raise accompanies the new key
+  "on the gap list". The record's note, not the ruling's words, written on
+  2026-10-02: the clarification widens the cause. Read literally, "no test
+  exercises" admitted only a new row of D36's gap kind "none", and the
+  clarification admits a new row of any kind on the gap list; stated on
+  registration, the cause no longer shares its words with that kind. The
+  owner's brief described the clarification as narrowing the wording rather
+  than changing the rule; that wording was the owner's, the semantic review
+  of the commit that applied it found it backwards, and the owner accepted the
+  correction. It was first applied to "the same external package imported by
+  the target and by a local module the target imports", added at `47610fe`
+  and put on the gap list as partial.
 
 ## Rulings of 2026-09-27
 
@@ -138,6 +160,8 @@ Given on the report of gap batch 1 (`09e919f`).
 - **4c.** In "`std`, `cmd`, `main` alone, and `std`/`cmd` among several
   patterns", "the mixed forms succeed today" is a dated observation about an
   earlier binary, and is false now. See D40 and gap batch 2, closing round: 2.
+  The record's note, written on 2026-10-02: the owner's specification commit
+  `47610fe` removed the clause from the row.
 
 ### B3: "`--config` outside the analysis root" is the record's config
 
@@ -260,4 +284,6 @@ Given on the report of `5eb3e40`.
   column states what must hold, not what a build once did. Two consequences,
   both the owner's to apply: that row loses the clause, and the next row's
   phrasing is made to show its list is illustrative. D40 records it; neither
-  row is edited here.
+  row is edited here. The record's note, written on 2026-10-02: both
+  consequences were applied by the owner in the specification commit
+  `47610fe`.
