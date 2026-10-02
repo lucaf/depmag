@@ -350,10 +350,12 @@ func TestStageTwoRefusesOnTheReportedMatchValues(t *testing.T) {
 // reports for each order, whether or not stage 1 refused it first". The
 // backslash form is the merged pair above.
 //
-// `tool` is absent because there is nothing for stage 2 to refuse: measured
-// with go1.27.1, `tool` on versioned, which declares no tool, matches no
-// package, so no record carries it in either order, and the test asserts
-// that rather than skipping it. Stage 1 refuses it end to end.
+// `tool` runs on tooldir, the fixture with a tool directive, beside its own
+// ./cmd/app: measured with go1.27.1, example.com/toolmod/cmd/toolbin carries
+// Match ["tool" "tool"] in both orders. On versioned, which declares no tool,
+// `tool` matches no package, so no record carries it and stage 2 there has
+// nothing to refuse; the test asserts that too, since it is why tooldir is
+// used.
 func TestStageTwoRefusesEveryIllustratedSpellingInBothOrders(t *testing.T) {
 	runner := gotool.NewRunner(fixture(t, "versioned"), false).With("GOFLAGS=-mod=vendor", "GOWORK=off")
 	for _, tc := range []struct {
@@ -397,9 +399,33 @@ func TestStageTwoRefusesEveryIllustratedSpellingInBothOrders(t *testing.T) {
 		}
 		for i := range raw {
 			if slices.Contains(raw[i].Match, "tool") {
-				t.Errorf("%v: %s carries tool; stage 2 now has a record to refuse, so test it above", pats, raw[i].ImportPath)
+				t.Errorf("versioned %v: %s carries tool; the case could run here", pats, raw[i].ImportPath)
 			}
 		}
+	}
+
+	tooled := gotool.NewRunner(fixture(t, "tooldir"), false).With("GOWORK=off")
+	for _, pats := range [][]string{{"./cmd/app", "tool"}, {"tool", "./cmd/app"}} {
+		t.Run("tooldir "+joinPatterns(pats), func(t *testing.T) {
+			raw, err := tooled.ListDeps(pats...)
+			if err != nil {
+				t.Fatalf("go list %v: %v", pats, err)
+			}
+			carrying := 0
+			for i := range raw {
+				if slices.Contains(raw[i].Match, "tool") {
+					carrying++
+				}
+			}
+			if carrying == 0 {
+				t.Fatalf("no record carries tool on tooldir (Match arrays: %v)", matchArrays(raw))
+			}
+			err = rejectMatchValues(raw)
+			if err == nil {
+				t.Fatalf("stage 2 accepted %d records, %d of them carrying tool", len(raw), carrying)
+			}
+			wantClass(t, err, ErrReservedTarget, ErrNoMatch, ErrNoModule)
+		})
 	}
 }
 

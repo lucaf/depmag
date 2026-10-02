@@ -54,6 +54,8 @@ func TestAVersionResolvedModuleIsExcludedByAnAssertion(t *testing.T) {
 	if e := res.Classification.ExcludedByRule[0]; e.Packages != 2 {
 		t.Errorf("the rule excluded %d packages, want 2", e.Packages)
 	}
+	assertSet(t, "excluded packages", pkgStrings(res.Classification.ExcludedPackages()),
+		[]string{"corp.example/auth", "corp.example/auth/jwt"})
 }
 
 // Without the assertion the same module is external, decided by its version.
