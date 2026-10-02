@@ -2071,8 +2071,7 @@ this entry was first written in:
   reviews of `49cabef` found it; measured by the semantic review, a
   line-preserving mutant of `internal/report/impact.go` printing its "via an
   unresolved local boundary" line only when attribution is complete passes
-  every test. `gapBudget` went
-  from 13 to 14.
+  every test. `gapBudget` went from 13 to 14.
 
 The `tool` row is not a specification defect, and a planned filing of it as
 one is withdrawn. The owner intended to file it as naming a pattern that no
@@ -2083,9 +2082,13 @@ without changing an existing one. `tooldir` is the only
 fixture with a `tool` directive, and its whole contents are two `go.mod`
 and two `main.go` files, with no `vendor/` tree; `corp.example/auth`
 resolves offline only in the fixtures whose `vendor/` tree holds it
-(`versioned`, `vendorplain` and `wsvendor`). `tooldir` is used at five sites in
-four files: its own two tests, and one entry in each of three per-fixture
-matrices, `impactTargets`, `renderTargets` and `printedTargets`. The owner
+(`versioned`, `vendorplain` and `wsvendor`). `tooldir` is used at six sites in
+five files: its own two tests; since gap batch 3, at `deb214a`, one stage-2
+test in `internal/collect/target_test.go`,
+`TestStageTwoRefusesEveryIllustratedSpellingInBothOrders`, which reads the
+records `go list` reports for `tool`; and one entry in each of three
+per-fixture matrices, `impactTargets`, `renderTargets` and `printedTargets`.
+The owner
 characterised those three as golden-comparison-shaped; measured, they are
 not, they assert
 properties of every fixture's output, and `renderTargets`' comment says it
@@ -2475,7 +2478,8 @@ mixed `std` or `cmd` succeeded, that would be one. That the diagnostic names
 the pattern, which §2.1 also requires, was asserted by class only there and
 is relayed at `afce3e9`; since gap batch 3, at `321da48`, the same test
 asserts the diagnostic's exact text for `std` and `cmd` in both orders.
-`main` in mixed position is covered by the same test's `./cmd/v main`. Through the CLI no mixed form can be typed:
+`main` in mixed position is covered by the same test's `./cmd/v main`.
+Through the CLI no mixed form can be typed:
 `surface` takes exactly one target, and `depmag surface ./... std` on
 `versioned` exits 2 on arity, re-run at `a012e72`.
 
@@ -3913,7 +3917,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3539`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3543`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.

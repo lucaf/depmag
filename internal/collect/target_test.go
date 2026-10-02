@@ -345,12 +345,14 @@ func TestStageTwoRefusesOnTheReportedMatchValues(t *testing.T) {
 
 // TestStageTwoRefusesEveryIllustratedSpellingInBothOrders is stage 2's half
 // of §11's "every rejected spelling in mixed position" for each spelling the
-// row illustrates, beside ./cmd/v in both argument orders, on the records
+// row illustrates, beside a valid pattern in both argument orders, on the records
 // `go list` reports: "stage 2 must also refuse ... the records go list
 // reports for each order, whether or not stage 1 refused it first". The
-// backslash form is the merged pair above.
+// backslash form is the merged pair above. Each subtest also asserts that
+// the valid neighbour matched a record, since `go list` only warns when it
+// does not, and the case would silently become the spelling alone.
 //
-// `tool` runs on tooldir, the fixture with a tool directive, beside its own
+// Every spelling but `tool` runs beside ./cmd/v on versioned. `tool` runs on tooldir, the fixture with a tool directive, beside its own
 // ./cmd/app: measured with go1.27.1, example.com/toolmod/cmd/toolbin carries
 // Match ["tool" "tool"] in both orders. On versioned, which declares no tool,
 // `tool` matches no package, so no record carries it and stage 2 there has
@@ -374,11 +376,17 @@ func TestStageTwoRefusesEveryIllustratedSpellingInBothOrders(t *testing.T) {
 				if err != nil {
 					t.Fatalf("go list %v: %v", pats, err)
 				}
-				carrying := 0
+				carrying, neighbour := 0, false
 				for i := range raw {
 					if slices.Contains(raw[i].Match, tc.match) {
 						carrying++
 					}
+					if slices.Contains(raw[i].Match, "./cmd/v") {
+						neighbour = true
+					}
+				}
+				if !neighbour {
+					t.Fatalf("./cmd/v matched no record; the case is the spelling alone (Match arrays: %v)", matchArrays(raw))
 				}
 				if carrying == 0 {
 					t.Fatalf("no record carries %q; stage 2 would have nothing to refuse (Match arrays: %v)", tc.match, matchArrays(raw))
@@ -411,11 +419,17 @@ func TestStageTwoRefusesEveryIllustratedSpellingInBothOrders(t *testing.T) {
 			if err != nil {
 				t.Fatalf("go list %v: %v", pats, err)
 			}
-			carrying := 0
+			carrying, neighbour := 0, false
 			for i := range raw {
 				if slices.Contains(raw[i].Match, "tool") {
 					carrying++
 				}
+				if slices.Contains(raw[i].Match, "./cmd/app") {
+					neighbour = true
+				}
+			}
+			if !neighbour {
+				t.Fatalf("./cmd/app matched no record on tooldir (Match arrays: %v)", matchArrays(raw))
 			}
 			if carrying == 0 {
 				t.Fatalf("no record carries tool on tooldir (Match arrays: %v)", matchArrays(raw))
@@ -425,6 +439,7 @@ func TestStageTwoRefusesEveryIllustratedSpellingInBothOrders(t *testing.T) {
 				t.Fatalf("stage 2 accepted %d records, %d of them carrying tool", len(raw), carrying)
 			}
 			wantClass(t, err, ErrReservedTarget, ErrNoMatch, ErrNoModule)
+			wantReservedNamed(t, err, "tool")
 		})
 	}
 }
