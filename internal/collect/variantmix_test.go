@@ -185,6 +185,82 @@ func TestRootSurvivesOnlyAcrossALocalBoundaryInBothModes(t *testing.T) {
 	}
 }
 
+// §11's "direct root retained only via an unresolved local boundary", its
+// assertable clause the per-root value (owner's ruling of 2026-09-26: ruling
+// 7), "unresolved" meaning a boundary listed in unresolved_local_boundaries
+// (second set: Q1). onlylocal above has the survival but not the listing: its
+// boundary tt leads to nothing ownerless, so no boundary is unresolved.
+//
+// onlyownerless ./lib2 under --tests=include has both. lib2 imports the local
+// module tools, which imports corp.example/e; lib2's external test imports
+// corp.example/e/et, so corp.example/e is the one direct root and e/et its
+// R_X. Cutting e's entry edge loses e/et; module e keeps one package, and the
+// survivor is corp.example/e, which no direct root owns. Each link is asserted
+// by membership rather than inferred: the survivor is ownerless, every one of
+// its importers is a package of tools, and tools is the one listed boundary.
+// So the root survives, through no other root, and only across that boundary.
+func TestARootRetainedOnlyAcrossAListedUnresolvedBoundary(t *testing.T) {
+	res := collectTests(t, "onlyownerless/app", "./lib2", "include")
+	const root, survivor, boundary = "corp.example/e", "corp.example/e", "example.com/oo/tools"
+
+	var roots []model.ModuleID
+	for _, d := range res.DirectRoots() {
+		roots = append(roots, d.Module)
+	}
+	assertSet(t, "direct roots", moduleStrings(roots), []string{root})
+
+	rep := res.Reported()
+	if rep.Complete {
+		t.Error("ownership_complete is true; corp.example/e has no owner")
+	}
+	assertSet(t, "unresolved_local_boundaries", moduleStrings(rep.UnresolvedLocalBoundaries), []string{boundary})
+	assertSet(t, "ownerless", pkgStrings(rep.OwnerlessPackages), []string{survivor})
+
+	r := impactRootOf(t, res, root)
+	if !r.RootStillReachable || len(r.RootOwnersAfter) != 0 {
+		t.Errorf("root survival = %v through %v, want true through no other root",
+			r.RootStillReachable, r.RootOwnersAfter)
+	}
+	assertSet(t, "L_e", pkgStrings(r.LostPackages), []string{"corp.example/e/et"})
+
+	// The surviving package of module e is corp.example/e: the module has
+	// two packages in the graph, one is lost and one remains.
+	var inModule []string
+	for _, p := range res.Packages {
+		if p.Module == root {
+			inModule = append(inModule, string(p.ID))
+		}
+	}
+	assertSet(t, "packages of module e", inModule, []string{survivor, "corp.example/e/et"})
+	var row *model.ModuleImpact
+	for i := range r.Modules {
+		if r.Modules[i].Module == root {
+			row = &r.Modules[i]
+		}
+	}
+	if row == nil || row.PackagesBefore != 2 || row.PackagesAfter != 1 {
+		t.Fatalf("module e accounting = %+v, want 2 before and 1 after", row)
+	}
+
+	// Every importer of the survivor is a package of the listed boundary.
+	module := map[model.PackageID]model.ModuleID{}
+	for _, p := range res.Packages {
+		module[p.ID] = p.Module
+	}
+	var importers []string
+	for from, tos := range res.Graph().Edges {
+		if slices.Contains(tos, survivor) {
+			importers = append(importers, string(from))
+			if module[from] != boundary {
+				t.Errorf("%s imports %s and is not in %s", from, survivor, boundary)
+			}
+		}
+	}
+	if len(importers) == 0 {
+		t.Errorf("nothing imports %s; it cannot have survived", survivor)
+	}
+}
+
 // Review finding 1 (c197b76): ownership by path. On ownedvariant node
 // corp.example/e is reached only through the local module l and is ownerless,
 // while its test variant is owned by corp.example/y. A path's owner set is the

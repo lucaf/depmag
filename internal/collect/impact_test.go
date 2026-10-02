@@ -559,3 +559,22 @@ func TestPartitionBalancesOnEveryFixture(t *testing.T) {
 			"asserted on almost nothing", rows)
 	}
 }
+
+// TestFrontierFixtureImpactLosesTheModulesBeyondTheReEntry is §11.2's
+// "impact(X): Y, Z lost", by membership, on reentry ./cmd/reentry: cutting
+// x's one entry edge loses x and, through the first-party f outside F0, y and
+// z. The fixture's other §11.2 values are asserted beside it: F0 and the
+// direct roots in firstparty_test.go and directroots_test.go, `who Z` in
+// who_test.go.
+func TestFrontierFixtureImpactLosesTheModulesBeyondTheReEntry(t *testing.T) {
+	res := collectFixture(t, "reentry", Options{Patterns: []string{"./cmd/reentry"}})
+	x := impactRootOf(t, res, "corp.example/x")
+	assertSet(t, "L_x", pkgStrings(x.LostPackages),
+		[]string{"corp.example/x", "corp.example/y", "corp.example/z"})
+	for _, m := range []model.ModuleID{"corp.example/y", "corp.example/z"} {
+		if !slices.Contains(x.FullyRemovedModules(), m) {
+			t.Errorf("%s is not fully removed by impact(x): %+v", m, x.Modules)
+		}
+	}
+	assertBalance(t, x)
+}
