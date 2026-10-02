@@ -1953,7 +1953,14 @@ asserts that its report omits the `ownership_complete` condition: 116 rows,
 84 registered, 32 gaps, `gapBudget` 32. The raise is under the ratchet's
 second permitted cause, a new §11 row that is not registered, whatever its
 gap kind, as the owner clarified it on 2026-10-02 (*The ratchet*, below);
-this record names the row and `47610fe`. The figures below are of 54.
+this record names the row and `47610fe`. Gap batch 3 then closed nineteen
+keys with no new fixture, each by an assertion added on a fixture already
+committed: eight target-pattern rows at `321da48`: 116 rows, 92 registered,
+24 gaps, `gapBudget` 24; four attribution and screen rows, §11.2 among them,
+at `5da45d5`: 96 registered, 20 gaps, `gapBudget` 20; and seven figure,
+configuration and workspace rows, two of them a pair of keys over one row, at
+`c137c07`: 103 registered, 13 gaps, `gapBudget` 13. The figures below are of
+54.
 
 How it got there. The first registration had 72. Seven rounds of review
 moved rows both ways — twenty moves to the gap list and four back: three
@@ -2088,8 +2095,9 @@ only through a listed unresolved boundary, and `b8d5ce5` wrote that in
 terms. `onlyownerless` under `--tests=include` has one by inference, and the
 gap reason now says so: that its root is retained only through a listed
 unresolved boundary is drawn from the boundary list, not read from a field,
-and the gap reason records it as an inference. The row stays a gap; the ruling's reading of "unresolved" is
-unaffected, but the fixture it asked the gap to name exists. Q2 was not
+and the gap reason recorded it as an inference. The row stayed a gap until
+gap batch 3 asserted each link by membership and registered it at
+`5da45d5`; the ruling's reading of "unresolved" is unaffected. Q2 was not
 given on a false claim: the record at `70f0212` stated that the mutant's
 modules are unclassified; `b8d5ce5` dropped the fact, and it is restored.
 
@@ -2346,9 +2354,9 @@ row and the two observations are untouched by that commit and stay open.
   second carried its own gate, "until §6.1 lands", which had passed; all three
   quotations are of the row text before `47610fe`. That commit gave both
   invocations their `surface` command and dropped the gate
-  (`spec/depmag_spec.md:2712`, `:2715`). Both rows stay on the gap list, no
-  longer as unmappable as written; their remaining shortfalls are in the
-  registry's gap reasons.
+  (`spec/depmag_spec.md:2712`, `:2715`). Neither is on the gap list as unmappable as written. The file-argument row
+stays on it, its remaining shortfall in the registry's gap reason; gap batch 3
+registered the stdlib-only row at `321da48`.
 - **A premise that did not hold of the code. Applied at `47610fe`.** §11's
   backslash row said "stage 1 does not see these and is not required to", a
   quotation of the row text before `47610fe`, which replaced it: stage 1 "is
@@ -2363,8 +2371,9 @@ row and the two observations are untouched by that commit and stay open.
   `./...` on `versioned` reports one first-party and one external module, is
   stale too: measured by review at `ad7671a`, `versioned`'s own configuration
   makes its dependency first-party. Both comments are recorded here, not
-  changed. The row stays on the gap list, no longer as unmappable as
-  written; its remaining shortfall is in the registry's gap reason.
+  changed. The row stayed on the gap list, no longer as unmappable as
+written, until gap batch 3 registered it at `321da48`, asserting stage 2's
+class on the records `go list` reports.
 - **An invariant wrong for its case.** §11's local-to-first-party row says
   "promoted modules leave external surface" (`spec/depmag_spec.md:2644`), but
   a `local` module was never on that surface. The invariant the owner reads
@@ -2411,8 +2420,8 @@ ruling of 2026-09-27, gap batch 2, closing round: 2. A specification defect
 of D37's kind. No wording is proposed and neither row is edited here.
 **Fixed at `47610fe`**, moved here from *Open* by the commit after it: the
 owner applied both consequences below, and the entry's present tense is
-corrected where that commit made it untrue. No registered test pins it: both
-rows stay on the gap list, partial, with the shortfalls the registry records.
+corrected where that commit made it untrue. When it moved, no registered test pinned it: both rows stayed on the gap
+list, partial. Gap batch 3 registered both at `321da48`.
 
 §11's reserved-names row for `std`, `cmd` and `main`, whose fixtures include
 "`std`/`cmd` among several patterns", had the invariant "exit 2" and ended
@@ -2462,10 +2471,8 @@ owner's specification commit added the row "the same external package imported
 by the target and by a local module the target imports"
 (`spec/depmag_spec.md:2617`), a §3.4 identity guard row. The commit after it
 put that row on the gap list as partial and raised `gapBudget` from 31 to 32,
-under the cause this entry names below. The registry's gap reason says what is
-and is not asserted. `TestFixtureMatrixIsRegistered` pins that the row exists
-and has an entry in the registry or the gap list; no test pins its invariant
-in full. The rest of this entry describes §11 before that commit.
+under the cause this entry names below. Gap batch 3 registered it at `5da45d5`, on a test that pins the row's
+screen on `localboundary`; the registry's reading says what is asserted. The rest of this entry describes §11 before that commit.
 
 ADR-0004 rule 3, Accepted, checks the §3.4 identity only when
 `ownership_complete` is true and every `S_X^local` is empty, and §4.8's Rules
@@ -3883,7 +3890,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3509`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3516`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.

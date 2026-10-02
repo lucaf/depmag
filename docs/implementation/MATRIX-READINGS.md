@@ -91,7 +91,9 @@ a commit message's "ruling N" for N from 1 to 6 means QN.
   are one row reached from two clusters, filed as a specification
   observation. The frontier-root row states the invariant while §11.2 adds
   explicit values, so the row registers on `reentry` and §11.2 stays a gap
-  while its impact(X) assertion is absent.
+  while its impact(X) assertion is absent. The record's note, written on
+  2026-10-02: gap batch 3 added that assertion, L_x by membership, and
+  registered §11.2 at `5da45d5`.
 - **Q6 — the ratchet.** Lowering `gapBudget` is free; raising it needs a named
   cause. D36 states the rule under *The ratchet*, with the second set's Q4.
 - **Ruling 7 — rows overtaken or wrong as written** are on the gap list as
@@ -111,7 +113,9 @@ Given on the report at `70f0212`, and cited as the second set.
   boundary" means §4.8's list, a boundary appearing in
   `unresolved_local_boundaries`. The ruling was given on a claim that no
   fixture has the shape; the review of `b8d5ce5` found the claim false, and
-  the gap reason names `onlyownerless` (D36).
+  the gap reason names `onlyownerless` (D36). The record's note, written on
+  2026-10-02: gap batch 3 registered the row on `onlyownerless` at `5da45d5`,
+  asserting the retention by membership rather than by inference.
 - **Q2.** "The result" is `Collect`'s return value, which must never be
   half-classified whatever the CLI does with it.
 - **Q3.** A row that pairs a refusal with a pattern that must keep working is
