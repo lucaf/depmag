@@ -487,3 +487,99 @@ func TestAConfigEqualToTheCandidateByRealPathIsAccepted(t *testing.T) {
 		t.Errorf("digest = %s, want the sha256 of the file's bytes", got)
 	}
 }
+
+// §11 "config pattern matches under both `first_party` and `external`":
+// rejected as conflicting. Read as one pattern text under both classes,
+// rejected when the configuration is validated (owner's ruling of 2026-09-26:
+// Q4a), and driven through Collect: corp.example/auth under both classes is
+// refused at discovery, naming the pattern and both classes, with no result,
+// and not as a classification finding - which is what two different patterns
+// matching one module are ("a module matched by patterns of both classes").
+func TestAPatternUnderBothClassesIsRejectedAtDiscoveryThroughCollect(t *testing.T) {
+	res, err := collectVendorplain(t,
+		`{"ownership":{"first_party":["corp.example/auth"],"external":["corp.example/auth"]}}`)
+	wantNoResult(t, res, err)
+	var fatal *ownership.FatalFindings
+	if errors.As(err, &fatal) {
+		t.Errorf("refused as a classification finding %+v; want a discovery refusal", fatal.Findings)
+	}
+	var conflict *ownership.ConflictError
+	var containment *ownership.ContainmentError
+	if errors.As(err, &conflict) || errors.As(err, &containment) || errors.Is(err, ErrNoModule) {
+		t.Errorf("error = %q, want the contradictory pattern refused, not the candidates or the target", err)
+	}
+	if !strings.Contains(err.Error(), `pattern "corp.example/auth" appears under both first_party and external`) {
+		t.Errorf("error = %q, want the pattern named under both classes", err)
+	}
+}
+
+// §11 "config promotes local → first-party", read with the invariant "an
+// assertion promoting a `local` module" states (owner's ruling of 2026-09-26:
+// Q4c): applied, zero packages excluded, the external surface unchanged, and
+// the assertion recorded. "Unchanged" is a comparison, so both sides run on
+// one repository: ownerless/app ./cmd/app, which carries no configuration,
+// without one and with a written --config asserting its local workspace
+// member example.com/ol/tools first-party.
+//
+// ownerless is the discriminating case: tools is the only path to the
+// external corp.example/e, so an implementation that took "leave external
+// surface" literally, and dropped what the promoted module reaches, would
+// shrink the surface here. classified, where the sibling is promoted by its
+// own configuration, reaches no external package at all, and its
+// configuration cannot be withheld, since a different --config conflicts
+// with it (§4.6).
+func TestPromotingALocalModuleLeavesTheExternalSurfaceUnchanged(t *testing.T) {
+	dir := fixture(t, "ownerless/app")
+	const tools = "example.com/ol/tools"
+	without, err := Collect(Options{Dir: dir, Patterns: []string{"./cmd/app"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if without.Config != nil {
+		t.Fatalf("fixture drifted: ownerless/app selects a configuration %+v", without.Config)
+	}
+	if m := moduleNamed(t, without, tools); m.Ownership != model.Local {
+		t.Fatalf("without the rule %s is %s/%s, want local", tools, m.Ownership, m.DecidedBy)
+	}
+	with, err := Collect(Options{Dir: dir, Patterns: []string{"./cmd/app"},
+		Config: explicitConfig(t, `{"ownership":{"first_party":["`+tools+`"]}}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Applied and recorded.
+	r := rule("first_party", tools)
+	m := moduleNamed(t, with, tools)
+	if m.Ownership != model.FirstParty || m.DecidedBy != model.ByAssertion || !slices.Equal(m.Rules, []model.OwnershipRule{r}) {
+		t.Errorf("with the rule %s is %s/%s by %v, want first-party by assertion of %v", tools, m.Ownership, m.DecidedBy, m.Rules, r)
+	}
+	if got := with.Classification.AppliedRules; !slices.Equal(got, []model.OwnershipRule{r}) {
+		t.Errorf("applied_rules = %v, want [%v]", got, r)
+	}
+
+	// Zero packages excluded, by the rule and in total.
+	c := with.Classification
+	if len(c.ExcludedByRule) != 1 || c.ExcludedByRule[0].Rule != r ||
+		c.ExcludedByRule[0].Modules != 0 || c.ExcludedByRule[0].Packages != 0 {
+		t.Errorf("excluded_by_rule = %+v, want the one rule excluding nothing", c.ExcludedByRule)
+	}
+	if c.ExcludedTotal.Modules != 0 || c.ExcludedTotal.Packages != 0 {
+		t.Errorf("excluded total = %+v, want zero", c.ExcludedTotal)
+	}
+
+	// The external surface, by membership, the same with and without.
+	for _, s := range []struct {
+		what      string
+		got, want []string
+	}{
+		{"external packages", pkgStrings(with.Reported().ExternalPackages), pkgStrings(without.Reported().ExternalPackages)},
+		{"external modules", moduleStrings(with.Reported().ExternalModules), moduleStrings(without.Reported().ExternalModules)},
+	} {
+		if len(s.want) == 0 {
+			t.Fatalf("fixture drifted: no %s without the rule; the comparison would be vacuous", s.what)
+		}
+		assertSet(t, s.what+" with the rule", s.got, s.want)
+	}
+	assertSet(t, "external packages", pkgStrings(without.Reported().ExternalPackages),
+		[]string{"corp.example/e", "corp.example/e/sub"})
+}

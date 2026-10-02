@@ -438,3 +438,31 @@ func TestFirstPartyClosureSeedsFromBothMatchedModules(t *testing.T) {
 		nil,
 	)
 }
+
+// §11 "`go.work` workspace, target in one module": only the target-owning
+// module is first-party; siblings are `local` despite Main=true. The
+// first-party set is asserted exactly. localboundary ./cmd/app is used rather
+// than workspace ./app/..., whose target imports nothing, so no sibling is in
+// its graph and "siblings are local" would hold of an empty set: here the
+// sibling member example.com/lb/tools is reachable, reported Main=true by the
+// Go command as every workspace member is, and still local.
+func TestAWorkspaceTargetInOneModuleMakesOnlyThatModuleFirstParty(t *testing.T) {
+	res := collectFixture(t, "localboundary/app", Options{Patterns: []string{"./cmd/app"}})
+	if !res.Context.InWorkspace() {
+		t.Fatal("fixture drifted: localboundary is analysed outside workspace mode")
+	}
+	var first []string
+	for _, m := range res.Modules {
+		if m.Ownership == model.FirstParty {
+			first = append(first, m.Path)
+		}
+	}
+	assertSet(t, "first-party modules", first, []string{"example.com/lb/app"})
+	tools := moduleNamed(t, res, "example.com/lb/tools")
+	if !tools.Main {
+		t.Fatalf("fixture drifted: example.com/lb/tools is not Main; the case needs a workspace sibling")
+	}
+	if tools.Ownership != model.Local || tools.DecidedBy != model.ByWorkspaceMember {
+		t.Errorf("example.com/lb/tools = %s/%s, want local/workspace-member", tools.Ownership, tools.DecidedBy)
+	}
+}
