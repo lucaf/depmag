@@ -899,3 +899,26 @@ func rebased(dir string) string {
 	}
 	return "./cmd/app"
 }
+
+// TestAStdlibOnlyTargetIsRefusedOnItsAnchor is §11's "stdlib-only target",
+// as the row spells its invocation: `depmag surface fmt` exits 2 naming `fmt`
+// and the missing module, not "matches no package", which is false for a
+// pattern that matched one. Run on versioned, where internal/collect's
+// TestTargetsWhoseMatchedPackagesOwnNoModuleAreRefusedOnThatAnchor asserts
+// the class through Collect; this is the binary's own diagnostic.
+func TestAStdlibOnlyTargetIsRefusedOnItsAnchor(t *testing.T) {
+	t.Chdir(fixtureDir(t, "versioned"))
+	var out, errb bytes.Buffer
+	if got := run([]string{"surface", "fmt"}, &out, &errb); got != exitError {
+		t.Errorf("exit %d, want %d\nstderr: %s", got, exitError, errb.String())
+	}
+	if want := "depmag: " + collect.ErrNoModule.Error() + ": fmt\n"; errb.String() != want {
+		t.Errorf("stderr = %q, want %q", errb.String(), want)
+	}
+	if strings.Contains(errb.String(), collect.ErrNoMatch.Error()) {
+		t.Errorf("stderr %q reports the pattern as matching nothing; it matched fmt", errb.String())
+	}
+	if out.Len() != 0 {
+		t.Errorf("a refused target must print no result: %q", out.String())
+	}
+}

@@ -2,6 +2,8 @@ package collect
 
 import (
 	"errors"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/lucaf/depmag/internal/buildctx"
@@ -77,7 +79,23 @@ func TestReservedNamesAreRefusedAsReservedNames(t *testing.T) {
 		t.Run(p, func(t *testing.T) {
 			err := collectErr(t, "versioned", p)
 			wantClass(t, err, ErrReservedTarget, ErrNoMatch, ErrNoModule)
+			// A bare reserved name is its own canonical form, so the
+			// diagnostic names the pattern as typed: "naming the pattern
+			// as reserved rather than as matching nothing" (§11), by its
+			// exact text rather than by the class alone.
+			if reservedNames[p] {
+				wantReservedNamed(t, err, p)
+			}
 		})
+	}
+}
+
+// wantReservedNamed asserts the reserved-name diagnostic naming exactly one
+// pattern. Exact, because a substring test cannot tell `cmd` from `./cmd/v`.
+func wantReservedNamed(t *testing.T, err error, name string) {
+	t.Helper()
+	if want := ErrReservedTarget.Error() + ": " + name; err.Error() != want {
+		t.Errorf("diagnostic = %q, want %q", err.Error(), want)
 	}
 }
 
@@ -103,6 +121,51 @@ func TestUnanchoredWildcardsAreRefusedOnTheAnchor(t *testing.T) {
 	}
 }
 
+// TestASuffixScanMatchesTheStandardLibraryAndADependencyInOneStroke is the
+// rest of §11's `...auth` row: the pattern "matches a GOROOT-internal package
+// and the versioned dependency in one stroke". Stage 1 refuses `...auth`
+// before the toolchain sees it, so what it matches is read where stage 2
+// reads it, from the records `go list` produces on the same fixture, and
+// stage 2 must refuse those records on the anchor.
+//
+// Measured with go1.27.1 on versioned: cmd/go/internal/auth and
+// corp.example/auth v1.0.0 each carry Match=["...auth"]. The standard-library
+// package is asserted by property, not by name, since which internal package
+// ends in "auth" is the toolchain's.
+func TestASuffixScanMatchesTheStandardLibraryAndADependencyInOneStroke(t *testing.T) {
+	runner := gotool.NewRunner(fixture(t, "versioned"), false).With("GOFLAGS=-mod=vendor", "GOWORK=off")
+	raw, err := runner.ListDeps("...auth")
+	if err != nil {
+		t.Fatalf("go list ...auth: %v", err)
+	}
+	var goroot, versioned []string
+	for i := range raw {
+		p := &raw[i]
+		if !slices.Contains(p.Match, "...auth") {
+			continue
+		}
+		if p.Standard && p.Module == nil && slices.Contains(strings.Split(p.ImportPath, "/"), "internal") {
+			goroot = append(goroot, p.ImportPath)
+		}
+		if p.ImportPath == "corp.example/auth" && p.Module != nil &&
+			p.Module.Path == "corp.example/auth" && p.Module.Version == "v1.0.0" {
+			versioned = append(versioned, p.ImportPath)
+		}
+	}
+	if len(goroot) == 0 {
+		t.Errorf("...auth matched no GOROOT-internal package (Match arrays: %v)", matchArrays(raw))
+	}
+	if len(versioned) == 0 {
+		t.Errorf("...auth did not match the versioned dependency corp.example/auth v1.0.0 (Match arrays: %v)", matchArrays(raw))
+	}
+	t.Logf("...auth matched %v and %v", goroot, versioned)
+	err = rejectMatchValues(raw)
+	if err == nil {
+		t.Fatal("stage 2 accepted the records ...auth matched")
+	}
+	wantClass(t, err, ErrUnanchoredTarget, ErrReservedTarget, ErrNoMatch, ErrNoModule)
+}
+
 func TestRejectionIsAPropertyOfTheArgumentListNotOfTheSolePattern(t *testing.T) {
 	// 8 and 8a. Measured on main, every one of these exits 0 today: rejecting
 	// only the sole pattern passes every other required fixture.
@@ -118,7 +181,7 @@ func TestRejectionIsAPropertyOfTheArgumentListNotOfTheSolePattern(t *testing.T) 
 	cases := [][]string{
 		{"std", "./cmd/v"}, {"cmd", "./cmd/v"}, {"all", "./cmd/v"},
 		{"tool", "./cmd/v"}, {"work", "./cmd/v"}, {"all/", "./cmd/v"},
-		{"./cmd/v", "std"}, {"./cmd/v", "main"}, {"./cmd/v", "tool"},
+		{"./cmd/v", "std"}, {"./cmd/v", "cmd"}, {"./cmd/v", "main"}, {"./cmd/v", "tool"},
 		{"./vendor/...", "./...", `all\`},
 		{`all\`, "./vendor/...", "./..."},
 	}
@@ -126,6 +189,13 @@ func TestRejectionIsAPropertyOfTheArgumentListNotOfTheSolePattern(t *testing.T) 
 		t.Run(joinPatterns(pats), func(t *testing.T) {
 			err := collectErr(t, "versioned", pats...)
 			wantClass(t, err, ErrReservedTarget, ErrNoMatch, ErrNoModule)
+			// `std` and `cmd` among several patterns, in either order: the
+			// diagnostic names the reserved pattern and not its neighbour.
+			for _, p := range pats {
+				if p == "std" || p == "cmd" {
+					wantReservedNamed(t, err, p)
+				}
+			}
 		})
 	}
 
@@ -161,8 +231,20 @@ func TestStageTwoRefusesOnTheReportedMatchValues(t *testing.T) {
 	dir := fixture(t, "versioned")
 	runner := gotool.NewRunner(dir, false).With("GOFLAGS=-mod=vendor", "GOWORK=off")
 
-	// Single patterns first. These put the reserved value at Match[0].
-	for _, p := range []string{`all\`, `x\..\all`, `std\`, `x\..\...`} {
+	// Single patterns first. These put the reserved value at Match[0]. Stage
+	// 2 must refuse each as a reserved name, not merely refuse it (§11's
+	// backslash row); `x\..\...` cleans to `...` and is refused on the
+	// anchor instead.
+	for _, tc := range []struct {
+		p    string
+		want error
+	}{
+		{`all\`, ErrReservedTarget},
+		{`x\..\all`, ErrReservedTarget},
+		{`std\`, ErrReservedTarget},
+		{`x\..\...`, ErrUnanchoredTarget},
+	} {
+		p := tc.p
 		t.Run(p, func(t *testing.T) {
 			raw, err := runner.ListDeps(p)
 			if err != nil {
@@ -173,9 +255,11 @@ func TestStageTwoRefusesOnTheReportedMatchValues(t *testing.T) {
 			if len(raw) == 0 {
 				t.Fatalf("go list %s produced no records; the case this pins is one that RESOLVES", p)
 			}
-			if err := rejectMatchValues(raw); err == nil {
-				t.Errorf("stage 2 accepted %d records from %s; Match carries the canonical reserved form", len(raw), p)
+			err = rejectMatchValues(raw)
+			if err == nil {
+				t.Fatalf("stage 2 accepted %d records from %s; Match carries the canonical reserved form", len(raw), p)
 			}
+			wantClass(t, err, tc.want, ErrNoMatch, ErrNoModule)
 		})
 	}
 
@@ -193,10 +277,19 @@ func TestStageTwoRefusesOnTheReportedMatchValues(t *testing.T) {
 	//
 	// The first catches an implementation testing only the first entry, the
 	// second only the last.
-	for _, pats := range [][]string{
-		{"./vendor/...", "./...", `all\`},
-		{`all\`, "./vendor/...", "./..."},
+	//
+	// §11's "every rejected spelling in mixed position" states the positions
+	// exactly: the first order puts the reserved value LAST on every record
+	// the reserved pattern matched, the second puts it FIRST. Asserted per
+	// record below, beside the merge that makes either position matter.
+	for _, tc := range []struct {
+		pats []string
+		last bool // the reserved value is last on every record carrying it; else first
+	}{
+		{[]string{"./vendor/...", "./...", `all\`}, true},
+		{[]string{`all\`, "./vendor/...", "./..."}, false},
 	} {
+		pats := tc.pats
 		t.Run("merged "+joinPatterns(pats), func(t *testing.T) {
 			raw, err := runner.ListDeps(pats...)
 			if err != nil {
@@ -208,13 +301,19 @@ func TestStageTwoRefusesOnTheReportedMatchValues(t *testing.T) {
 			// lists between them cover both a first-entry-only and a
 			// last-entry-only scan.
 			var notFirst, notLast bool
+			carrying := 0
 			for i := range raw {
 				m := raw[i].Match
-				if len(m) < 2 {
-					continue
-				}
 				for j, v := range m {
 					if v != "all" {
+						continue
+					}
+					carrying++
+					if tc.last && j != len(m)-1 || !tc.last && j != 0 {
+						t.Errorf("%s: Match = %v; the reserved value must be %s on every record it matched",
+							raw[i].ImportPath, m, map[bool]string{true: "last", false: "first"}[tc.last])
+					}
+					if len(m) < 2 {
 						continue
 					}
 					if j > 0 {
@@ -225,12 +324,17 @@ func TestStageTwoRefusesOnTheReportedMatchValues(t *testing.T) {
 					}
 				}
 			}
+			if carrying == 0 {
+				t.Fatalf("no record carries the reserved value; the reserved pattern matched nothing (Match arrays: %v)", matchArrays(raw))
+			}
 			if !notFirst && !notLast {
 				t.Fatalf("no record merges the reserved value with a valid pattern; this shape no longer discriminates (Match arrays: %v)", matchArrays(raw))
 			}
-			if err := rejectMatchValues(raw); err == nil {
-				t.Errorf("stage 2 accepted records whose Match merges a reserved value in non-first position")
+			err = rejectMatchValues(raw)
+			if err == nil {
+				t.Fatalf("stage 2 accepted records whose Match merges a reserved value in non-first position")
 			}
+			wantClass(t, err, ErrReservedTarget, ErrNoMatch, ErrNoModule)
 		})
 	}
 }
@@ -328,6 +432,11 @@ func TestACleanedPathToAReservedNameIsUnresolvedNotReserved(t *testing.T) {
 	// nothing, and must fail rule 5's way with that pattern named.
 	err := collectErr(t, "versioned", "./x/../all")
 	wantClass(t, err, ErrNoMatch, ErrReservedTarget, ErrUnanchoredTarget)
+	// "that pattern named" (§11): the diagnostic names ./x/../all as typed,
+	// and nothing else.
+	if want := ErrNoMatch.Error() + ": ./x/../all"; err.Error() != want {
+		t.Errorf("diagnostic = %q, want %q", err.Error(), want)
+	}
 }
 
 // --- Fixture 10, 13: rule 8 -----------------------------------------------
@@ -455,6 +564,56 @@ func TestTheDotSpecialCaseResolves(t *testing.T) {
 	}
 }
 
+// TestTheDotPatternDropsItsPrefixWhereOthersKeepIt is §11's "`./` yields
+// `Match=["."]` with the prefix dropped while `./a/` keeps it, so the `.`
+// exception is exercised". Two observations of one fact on each pattern: the
+// Match value the toolchain reports, read from `go list` in the fixture
+// directory, and the target Collect records, which is that Match value
+// re-based to the analysis root (renderTarget) and here, the pattern being
+// typed at the root, the value itself.
+//
+// No fixture has a package both at a module root and below it, so `./` runs
+// on matchednotreachable/dep, the one fixture with a package at its own root,
+// and `./cmd/alpha/` on twotargets, as the rows above already do.
+func TestTheDotPatternDropsItsPrefixWhereOthersKeepIt(t *testing.T) {
+	for _, tc := range []struct {
+		fixture, pattern, match string
+		pkg                     string
+	}{
+		{"matchednotreachable/dep", "./", ".", "example.com/dep"},
+		{"twotargets", "./cmd/alpha/", "./cmd/alpha", "example.com/twotargets/cmd/alpha"},
+	} {
+		t.Run(tc.pattern, func(t *testing.T) {
+			runner := gotool.NewRunner(fixture(t, tc.fixture), false).With("GOWORK=off")
+			raw, err := runner.ListDeps(tc.pattern)
+			if err != nil {
+				t.Fatalf("go list %s: %v", tc.pattern, err)
+			}
+			found := false
+			for i := range raw {
+				if raw[i].ImportPath != tc.pkg {
+					continue
+				}
+				found = true
+				if !slices.Equal(raw[i].Match, []string{tc.match}) {
+					t.Errorf("%s: Match = %q, want [%q]", tc.pkg, raw[i].Match, tc.match)
+				}
+			}
+			if !found {
+				t.Fatalf("go list %s reported no record for %s", tc.pattern, tc.pkg)
+			}
+
+			res := collectFixture(t, tc.fixture, Options{Patterns: []string{tc.pattern}})
+			if !slices.Equal(res.Target, []string{tc.match}) {
+				t.Errorf("target = %q, want [%q]", res.Target, tc.match)
+			}
+			if !slices.Equal(res.MatchedPackages, []model.PackageID{model.PackageID(tc.pkg)}) {
+				t.Errorf("matched_packages = %v, want exactly [%s]", res.MatchedPackages, tc.pkg)
+			}
+		})
+	}
+}
+
 func TestEveryPatternMustResolve(t *testing.T) {
 	// Fixture 12. Measured, `go list ./cmd/... ./docs/...` warns and exits 0,
 	// returning only cmd/alpha - so the wildcard-over-an-existing-directory
@@ -514,6 +673,26 @@ func TestMultiPatternAcrossModulesUnionsTheSeed(t *testing.T) {
 				if !first[want] {
 					t.Errorf("%s is not first-party; modules: %v", want, res.Modules)
 				}
+			}
+
+			// §11's "two patterns into different modules": matched_packages
+			// is the union of what each pattern matches alone, in canonical
+			// package order (§8). Exact, so a lost, added or reordered
+			// entry fails. The two resolutions are disjoint, which is why
+			// "deduplicated" asks nothing here (owner's ruling of
+			// 2026-09-27, gap batch 1: 4b).
+			var union []model.PackageID
+			for _, p := range pats {
+				alone := collectFixture(t, "workspace/app", Options{Patterns: []string{p}})
+				union = append(union, alone.MatchedPackages...)
+			}
+			slices.Sort(union)
+			want := []model.PackageID{"example.com/ws/app/cmd/app", "example.com/ws/sibling"}
+			if !slices.Equal(union, want) {
+				t.Fatalf("the patterns alone match %v together, want %v; the fixture changed", union, want)
+			}
+			if !slices.Equal(res.MatchedPackages, want) {
+				t.Errorf("matched_packages = %v, want exactly %v", res.MatchedPackages, want)
 			}
 		})
 	}
