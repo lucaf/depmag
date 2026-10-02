@@ -64,9 +64,11 @@ func TestTheIdentityRefusalOnALocalBoundaryNamesOnlyItsOwnClause(t *testing.T) {
 // boundaries are projected away and completeness is not (§10.2), so the
 // condition is still stated.
 //
-// The retained figure is zero here, and its split is printed anyway: §6.3
-// lets a reporter collapse the split when the local portion is zero, and this
-// row is the case where the screen must still show it.
+// The retained figure is zero here. §6.3 permits collapsing the split at
+// zero, so the split lines asserted below pin this renderer's own choice
+// never to collapse (impact.go), not the row's "retained split shown", whose
+// discriminating case, a non-zero local portion under incomplete
+// attribution, no committed fixture has. The row is on the gap list for it.
 func TestImpactUnderIncompleteAttributionRunsAndStatesTheCondition(t *testing.T) {
 	for _, c := range []struct {
 		tests    string

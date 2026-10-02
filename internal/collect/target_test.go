@@ -182,6 +182,7 @@ func TestRejectionIsAPropertyOfTheArgumentListNotOfTheSolePattern(t *testing.T) 
 		{"std", "./cmd/v"}, {"cmd", "./cmd/v"}, {"all", "./cmd/v"},
 		{"tool", "./cmd/v"}, {"work", "./cmd/v"}, {"all/", "./cmd/v"},
 		{"./cmd/v", "std"}, {"./cmd/v", "cmd"}, {"./cmd/v", "main"}, {"./cmd/v", "tool"},
+		{"./cmd/v", "all"}, {"./cmd/v", "work"}, {"./cmd/v", "all/"},
 		{"./vendor/...", "./...", `all\`},
 		{`all\`, "./vendor/...", "./..."},
 	}
@@ -200,7 +201,10 @@ func TestRejectionIsAPropertyOfTheArgumentListNotOfTheSolePattern(t *testing.T) 
 	}
 
 	// The unanchored forms in mixed position refuse on the anchor instead.
-	for _, pats := range [][]string{{"...", "./cmd/v"}, {"...auth", "./cmd/v"}} {
+	for _, pats := range [][]string{
+		{"...", "./cmd/v"}, {"...auth", "./cmd/v"},
+		{"./cmd/v", "..."}, {"./cmd/v", "...auth"},
+	} {
 		t.Run(joinPatterns(pats), func(t *testing.T) {
 			err := collectErr(t, "versioned", pats...)
 			wantClass(t, err, ErrUnanchoredTarget, ErrNoMatch, ErrNoModule)
@@ -336,6 +340,66 @@ func TestStageTwoRefusesOnTheReportedMatchValues(t *testing.T) {
 			}
 			wantClass(t, err, ErrReservedTarget, ErrNoMatch, ErrNoModule)
 		})
+	}
+}
+
+// TestStageTwoRefusesEveryIllustratedSpellingInBothOrders is stage 2's half
+// of §11's "every rejected spelling in mixed position" for each spelling the
+// row illustrates, beside ./cmd/v in both argument orders, on the records
+// `go list` reports: "stage 2 must also refuse ... the records go list
+// reports for each order, whether or not stage 1 refused it first". The
+// backslash form is the merged pair above.
+//
+// `tool` is absent because there is nothing for stage 2 to refuse: measured
+// with go1.27.1, `tool` on versioned, which declares no tool, matches no
+// package, so no record carries it in either order, and the test asserts
+// that rather than skipping it. Stage 1 refuses it end to end.
+func TestStageTwoRefusesEveryIllustratedSpellingInBothOrders(t *testing.T) {
+	runner := gotool.NewRunner(fixture(t, "versioned"), false).With("GOFLAGS=-mod=vendor", "GOWORK=off")
+	for _, tc := range []struct {
+		spelling, match string
+		want            error
+	}{
+		{"all", "all", ErrReservedTarget},
+		{"work", "work", ErrReservedTarget},
+		{"all/", "all", ErrReservedTarget},
+		{"...", "...", ErrUnanchoredTarget},
+		{"...auth", "...auth", ErrUnanchoredTarget},
+	} {
+		for _, pats := range [][]string{{"./cmd/v", tc.spelling}, {tc.spelling, "./cmd/v"}} {
+			t.Run(joinPatterns(pats), func(t *testing.T) {
+				raw, err := runner.ListDeps(pats...)
+				if err != nil {
+					t.Fatalf("go list %v: %v", pats, err)
+				}
+				carrying := 0
+				for i := range raw {
+					if slices.Contains(raw[i].Match, tc.match) {
+						carrying++
+					}
+				}
+				if carrying == 0 {
+					t.Fatalf("no record carries %q; stage 2 would have nothing to refuse (Match arrays: %v)", tc.match, matchArrays(raw))
+				}
+				err = rejectMatchValues(raw)
+				if err == nil {
+					t.Fatalf("stage 2 accepted %d records, %d of them carrying %q", len(raw), carrying, tc.match)
+				}
+				wantClass(t, err, tc.want, ErrNoMatch, ErrNoModule)
+			})
+		}
+	}
+
+	for _, pats := range [][]string{{"./cmd/v", "tool"}, {"tool", "./cmd/v"}} {
+		raw, err := runner.ListDeps(pats...)
+		if err != nil {
+			t.Fatalf("go list %v: %v", pats, err)
+		}
+		for i := range raw {
+			if slices.Contains(raw[i].Match, "tool") {
+				t.Errorf("%v: %s carries tool; stage 2 now has a record to refuse, so test it above", pats, raw[i].ImportPath)
+			}
+		}
 	}
 }
 
@@ -552,8 +616,8 @@ func TestTheDotSpecialCaseResolves(t *testing.T) {
 	// it passes every other form above and emits a false unresolved-pattern
 	// error on `depmag ./`.
 	//
-	// matchednotreachable/dep is used because it is the only fixture with a
-	// package at its own root.
+	// matchednotreachable/dep is used because it has a package at its own
+	// module root; it is not the only fixture that does.
 	for _, p := range []string{".", "./", ".//", "./."} {
 		t.Run(p, func(t *testing.T) {
 			res := collectFixture(t, "matchednotreachable/dep", Options{Patterns: []string{p}})
@@ -572,9 +636,9 @@ func TestTheDotSpecialCaseResolves(t *testing.T) {
 // re-based to the analysis root (renderTarget) and here, the pattern being
 // typed at the root, the value itself.
 //
-// No fixture has a package both at a module root and below it, so `./` runs
-// on matchednotreachable/dep, the one fixture with a package at its own root,
-// and `./cmd/alpha/` on twotargets, as the rows above already do.
+// No fixture has a package both at a module root and below it in the same
+// module, so `./` runs on matchednotreachable/dep, which has a package at its
+// module root, and `./cmd/alpha/` on twotargets, as the rows above already do.
 func TestTheDotPatternDropsItsPrefixWhereOthersKeepIt(t *testing.T) {
 	for _, tc := range []struct {
 		fixture, pattern, match string

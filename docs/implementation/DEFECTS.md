@@ -1959,8 +1959,10 @@ committed: eight target-pattern rows at `321da48`: 116 rows, 92 registered,
 24 gaps, `gapBudget` 24; four attribution and screen rows, §11.2 among them,
 at `5da45d5`: 96 registered, 20 gaps, `gapBudget` 20; and seven figure,
 configuration and workspace rows, two of them a pair of keys over one row, at
-`c137c07`: 103 registered, 13 gaps, `gapBudget` 13. The figures below are of
-54.
+`c137c07`: 103 registered, 13 gaps, `gapBudget` 13. The reviews of `49cabef`
+found one of the nineteen registered wrongly, and the commit after it demoted
+it (*The ratchet*, below): 116 rows, 102 registered, 14 gaps, `gapBudget` 14.
+The figures below are of 54.
 
 How it got there. The first registration had 72. Seven rounds of review
 moved rows both ways — twenty moves to the gap list and four back: three
@@ -2034,7 +2036,8 @@ this change found that backwards, and the owner accepted the correction. The
 check cannot tell either cause from an erosion, so a raise is held to these
 rules by review; the constant's comment says so.
 
-Two demotions under that rule so far, both inside this candidate:
+Three demotions under that rule so far, the first two inside the candidate
+this entry was first written in:
 
 - "an invalid configuration", registered in `ad7671a` under the owner's
   reading of it and demoted in the commit after. The mapping was wrong
@@ -2053,9 +2056,22 @@ Two demotions under that rule so far, both inside this candidate:
   `corp.example/...` on `vendorplain`, and the pairing must be on one
   fixture, since only that excludes a refusal triggered by the presence of
   a tool module. `gapBudget` went from 53 to 54. The other rows carrying the
-  pairing were examined under the same ruling and are unaffected: the `work`
-  row and the `./vendor/...` row pair on one fixture each, and the
-  Clean-equivalence row is already a gap on another clause.
+  pairing were examined under the same ruling and are unaffected: the
+  `work` row and the `./vendor/...` row pair on one fixture each, and the
+  Clean-equivalence row was already a gap on another clause; gap batch 3
+  registered it at `321da48`.
+- "`impact` under incomplete attribution", registered by gap batch 3 at
+  `5da45d5` and demoted in the commit after `49cabef`. The mapping was wrong
+  because the registered case, `onlyownerless ./lib2`, has a retained figure
+  of zero, where §6.3 permits collapsing the split, so the test's split lines
+  pin only the renderer's choice never to collapse, and the reading's
+  argument that zero is the case that tells "shown" apart reversed §6.3. The
+  case where §6.3 requires the split, a non-zero local portion under
+  incomplete attribution, is on no committed fixture. The semantic and code
+  reviews of `49cabef` found it; measured by the semantic review, a
+  line-preserving mutant of `internal/report/impact.go` printing the local
+  line only when attribution is complete passes every test. `gapBudget` went
+  from 13 to 14.
 
 The `tool` row is not a specification defect, and a planned filing of it as
 one is withdrawn. The owner intended to file it as naming a pattern that no
@@ -2092,12 +2108,12 @@ The second set's Q1 was given on a claim of this record that the review of
 `b8d5ce5` found false: the record at `70f0212` named only `onlylocal` and
 `localboundary` as candidates, implying that no fixture has a root retained
 only through a listed unresolved boundary, and `b8d5ce5` wrote that in
-terms. `onlyownerless` under `--tests=include` has one by inference, and the
-gap reason now says so: that its root is retained only through a listed
-unresolved boundary is drawn from the boundary list, not read from a field,
-and the gap reason recorded it as an inference. The row stayed a gap until
-gap batch 3 asserted each link by membership and registered it at
-`5da45d5`; the ruling's reading of "unresolved" is unaffected. Q2 was not
+terms. `onlyownerless` under `--tests=include` has one, and the gap reason
+said so, recording it as an inference: that its root is retained only through
+a listed unresolved boundary was drawn from the boundary list, not read from
+a field. The row stayed a gap until gap batch 3 asserted each link by
+membership and registered it at `5da45d5`; the ruling's reading of
+"unresolved" is unaffected. Q2 was not
 given on a false claim: the record at `70f0212` stated that the mutant's
 modules are unclassified; `b8d5ce5` dropped the fact, and it is restored.
 
@@ -2354,9 +2370,10 @@ row and the two observations are untouched by that commit and stay open.
   second carried its own gate, "until §6.1 lands", which had passed; all three
   quotations are of the row text before `47610fe`. That commit gave both
   invocations their `surface` command and dropped the gate
-  (`spec/depmag_spec.md:2712`, `:2715`). Neither is on the gap list as unmappable as written. The file-argument row
-stays on it, its remaining shortfall in the registry's gap reason; gap batch 3
-registered the stdlib-only row at `321da48`.
+  (`spec/depmag_spec.md:2712`, `:2715`). Neither is on the gap list as
+  unmappable as written. The file-argument row stays on it, its remaining
+  shortfall in the registry's gap reason; gap batch 3 registered the
+  stdlib-only row at `321da48`.
 - **A premise that did not hold of the code. Applied at `47610fe`.** §11's
   backslash row said "stage 1 does not see these and is not required to", a
   quotation of the row text before `47610fe`, which replaced it: stage 1 "is
@@ -2372,8 +2389,8 @@ registered the stdlib-only row at `321da48`.
   stale too: measured by review at `ad7671a`, `versioned`'s own configuration
   makes its dependency first-party. Both comments are recorded here, not
   changed. The row stayed on the gap list, no longer as unmappable as
-written, until gap batch 3 registered it at `321da48`, asserting stage 2's
-class on the records `go list` reports.
+  written, until gap batch 3 registered it at `321da48`, asserting stage 2's
+  class on the records `go list` reports.
 - **An invariant wrong for its case.** §11's local-to-first-party row says
   "promoted modules leave external surface" (`spec/depmag_spec.md:2644`), but
   a `local` module was never on that surface. The invariant the owner reads
@@ -2420,8 +2437,9 @@ ruling of 2026-09-27, gap batch 2, closing round: 2. A specification defect
 of D37's kind. No wording is proposed and neither row is edited here.
 **Fixed at `47610fe`**, moved here from *Open* by the commit after it: the
 owner applied both consequences below, and the entry's present tense is
-corrected where that commit made it untrue. When it moved, no registered test pinned it: both rows stayed on the gap
-list, partial. Gap batch 3 registered both at `321da48`.
+corrected where that commit made it untrue. When it moved, no registered
+test pinned it: both rows stayed on the gap list, partial. Gap batch 3
+registered both at `321da48`.
 
 §11's reserved-names row for `std`, `cmd` and `main`, whose fixtures include
 "`std`/`cmd` among several patterns", had the invariant "exit 2" and ended
@@ -2453,8 +2471,9 @@ its cases `std ./cmd/v`, `cmd ./cmd/v` and `./cmd/v std` assert the
 reserved-target class. So the code rejects the mixed forms with the
 reserved class, as §2.1 requires, and no defect against that is found; had a
 mixed `std` or `cmd` succeeded, that would be one. That the diagnostic names
-the pattern, which §2.1 also requires, is asserted by class only here and is
-relayed at `afce3e9`. `main` in mixed position is covered by the
+the pattern, which §2.1 also requires, was asserted by class only there and is relayed at `afce3e9`; since gap
+batch 3, at `321da48`, the same test asserts the diagnostic's exact text for
+`std` and `cmd` in both orders. `main` in mixed position is covered by the
 same test's `./cmd/v main`. Through the CLI no mixed form can be typed:
 `surface` takes exactly one target, and `depmag surface ./... std` on
 `versioned` exits 2 on arity, re-run at `a012e72`.
@@ -2471,8 +2490,10 @@ owner's specification commit added the row "the same external package imported
 by the target and by a local module the target imports"
 (`spec/depmag_spec.md:2617`), a §3.4 identity guard row. The commit after it
 put that row on the gap list as partial and raised `gapBudget` from 31 to 32,
-under the cause this entry names below. Gap batch 3 registered it at `5da45d5`, on a test that pins the row's
-screen on `localboundary`; the registry's reading says what is asserted. The rest of this entry describes §11 before that commit.
+under the cause this entry names below. Gap batch 3 registered it at
+`5da45d5`, on a test that pins the row's screen on `localboundary`; the
+registry's reading says what is asserted. The rest of this entry describes
+§11 before that commit.
 
 ADR-0004 rule 3, Accepted, checks the §3.4 identity only when
 `ownership_complete` is true and every `S_X^local` is empty, and §4.8's Rules
@@ -2512,7 +2533,8 @@ about rule 3. Should the owner add the row, the owner's ruling of 2026-09-26
 (second set): Q4 is the cause under which `gapBudget` may rise with it.
 
 Pointers, not obligations, measured on 2026-10-01 with `go test -run` and
-by grep over `internal/docs` and `docs/`; none is registered to any row.
+by grep over `internal/docs` and `docs/`; none was then registered to any
+row, and gap batch 3 registered the first at `5da45d5`.
 `TestIdentityGuardRefusesOnLocalBoundaryAndMixedReading` and
 `TestOwnerlessTargetRefusesTheIdentityOnTheFirstClause`, both in
 `internal/collect/impact_test.go`, drive each clause's refusal through
@@ -3890,7 +3912,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3516`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3538`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
