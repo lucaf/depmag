@@ -2007,6 +2007,11 @@ measured in gap batch 5 with `go test -count=1 ./...`, it fails
 `internal/ownership`. `vendoredfork`, whose `github.com/upstream/lib` is
 required at `v1.4.0` and replaced by a directory, could be registered for
 that row too. That registration is not changed here.
+The record's note, written on 2026-10-04: gap batch 6 registered that
+row on `TestALocalReplaceToAVendoredForkIsListedAsUnclassified` as well,
+beside the `matchednotreachable` test. Re-measured there, the mutant passes
+the first test and fails the second. No gap is closed and the budget is
+unchanged.
 The figures below are of 54.
 
 How it got there. The first registration had 72. Seven rounds of review
@@ -4069,7 +4074,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3695`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3700`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.

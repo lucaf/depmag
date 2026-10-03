@@ -380,7 +380,8 @@ var registry = map[string]registration{
 	}, reading: writtenConfig + "; corp.example/* twice under first_party: refused naming the duplicate and its class, not as a classification finding, and no result"},
 	"a module both version-resolved and locally replaced": {tests: []string{
 		"internal/collect:TestAVersionedModuleReplacedLocallyIsDecidedReplaceLocal",
-	}, reading: "matchednotreachable's example.com/dep, looked up by module path: required at v0.0.0, the placeholder version a directory replace carries, and replaced => ./dep; both present, and decided_by replace-local, with no configuration selected"},
+		"internal/report:TestALocalReplaceToAVendoredForkIsListedAsUnclassified",
+	}, reading: "matchednotreachable's example.com/dep, looked up by module path: required at v0.0.0, the placeholder version a directory replace carries, and replaced => ./dep; both present, and decided_by replace-local, with no configuration selected (the first). vendoredfork's github.com/upstream/lib through Collect (the second): required at the real version v1.4.0 and replaced => ./third_party/lib, and decided_by replace-local; vendoredfork carries no configuration, so the default order decides it. The second is what a version-sensitive default needs: measured in gap batch 6, line count preserved, internal/ownership/classify.go's defaultBasis taking replace-local only at an empty or v0.0.0 version passes the first and fails the second"},
 	"real graphs together exercising every `DecidedBy` value": {tests: []string{
 		"internal/collect:TestEveryBasisAppearsInARealGraph",
 	}, reading: "four Collect runs - versioned, vendorplain, classified, matchednotreachable - and no reclassification over a hand-built Input: version comes from vendorplain ./..., the vendored module with no configuration, and every module of every run carries a basis"},
