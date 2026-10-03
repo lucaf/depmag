@@ -1982,18 +1982,26 @@ gave that row a second fixture, `stagingwork`, whose staging modules are
 `go.work` members, also named by the root's `replace` directives, which Go
 does not apply in a workspace, under the owner's rulings of 2026-10-03, gap
 batch 5: 2 and 3; the counts are unchanged.
-Gap batch 6, under the owner's rulings of 2026-10-03, gap batch 6: 1 and 2,
-first moved "a file argument" from doubt to partial at `7f73f76`, with the
-counts unchanged; then closed it with no new fixture, by an assertion added
-on `versioned`, at `225344d`: 116 rows, 111 registered, 5 gaps,
-`gapBudget` 5; then "`impact` under incomplete attribution" on a new
-fixture, `impactlocal`, at `f822e91`: 112 registered, 4 gaps,
-`gapBudget` 4; then "high-package / low-module root" on a new fixture,
-`rankflip`, at `e158dc9`: 113 registered, 3 gaps, `gapBudget` 3; then
-"discovered candidate resolving outside its own candidate root" on copies
-of a new fixture, `cfgescape`, with the escaping candidate written into the
-copy under the owner's ruling of 2026-10-03, gap batch 5: 1, in the commit
-that adds this clause: 116 rows, 114 registered, 2 gaps, `gapBudget` 2.
+Gap batch 6 first moved "a file argument" from doubt to partial, under the
+owner's ruling of 2026-10-03, gap batch 6: 2, at `7f73f76`, with the counts
+unchanged; then closed it with no new fixture, by an assertion added on
+`versioned`, at `225344d`: 116 rows, 111 registered, 5 gaps, `gapBudget` 5;
+then, under that date's ruling gap batch 6: 1, "`impact` under incomplete
+attribution" on a new fixture, `impactlocal`, at `f822e91`: 112 registered,
+4 gaps, `gapBudget` 4; then "high-package / low-module root" on a new
+fixture, `rankflip`, at `e158dc9`: 113 registered, 3 gaps, `gapBudget` 3;
+then "discovered candidate resolving outside its own candidate root" on
+copies of a new fixture, `cfgescape`, with the escaping candidate written
+into the copy under the owner's ruling of 2026-10-03, gap batch 5: 1, at
+`f3d55fa`: 116 rows, 114 registered, 2 gaps, `gapBudget` 2. The semantic
+review of `b3d7e21` found that `cfgescape`'s one link, from the member after
+the configured one, told "before deduplication" apart in one direction
+only: a deduplication run first that checked containment on the last origin
+of each file passed the test. The code review of `b3d7e21` found that the
+`rankflip` test asserted its sets by size alone. The commit that adds this
+sentence gave `cfgescape` a third member and the test a link from each side
+of the configured one, and the `rankflip` test its sets by membership; the
+counts are unchanged.
 
 **Left for the next batch, recorded at the owner's direction of
 2026-10-03.** "a module both version-resolved and locally replaced" is
@@ -2472,7 +2480,9 @@ row and the two observations are untouched by that commit and stay open.
   (`spec/depmag_spec.md:2712`, `:2715`). Neither is on the gap list as
   unmappable as written. The file-argument row stays on it, its remaining
   shortfall in the registry's gap reason; gap batch 3 registered the
-  stdlib-only row at `321da48`.
+  stdlib-only row at `321da48`. The record's note, written on 2026-10-04:
+  gap batch 6 registered the file-argument row at `225344d`, and neither row
+  is on the gap list now.
 - **A premise that did not hold of the code. Applied at `47610fe`.** §11's
   backslash row said "stage 1 does not see these and is not required to", a
   quotation of the row text before `47610fe`, which replaced it: stage 1 "is
@@ -2608,7 +2618,10 @@ attribution completeness, root retention, three configuration guards, an
 under-reporting guard, edge-removal correctness and §11.3's retained package.
 The nearest is "`impact` under incomplete attribution", whose "condition
 stated" is §4.8's incomplete-attribution condition on `impact`, not the
-identity; its gap reason reads it as a screen clause.
+identity; its gap reason reads it as a screen clause. The record's note,
+written on 2026-10-04: gap batch 6 registered that row at `f822e91`, and
+its reading, which replaced the gap reason, still reads "condition stated"
+as a screen clause, INCOMPLETE with the boundary listed.
 
 The row's content is not new. ADR-0004's *Required fixtures* F1 already
 states what D8's geometry pins after step 8, "that the identity is *not*
@@ -4074,7 +4087,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3700`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3713`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.

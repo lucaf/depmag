@@ -132,12 +132,14 @@ func TestALocalReplaceOutsideTheRootIsLocalAndItsPathIsNeverRendered(t *testing.
 // §11 "high-package / low-module root": the package ranking differs from the
 // module ranking. rankflip ./cmd/app has two direct roots and no sharing.
 // corp.example/many reaches four packages, all in its own module;
-// corp.example/spread reaches three, one in each of three modules. By
-// packages lost many ranks above spread (4 > 3); by modules fully removed
-// spread ranks above many (3 > 1), and by affected modules too, so the
-// rankings differ under either of §3.5's module quantities. Both orderings
-// are read off one surface result, and the screen, ordered by LOST first
-// (§6.2), lists many first though spread removes more modules.
+// corp.example/fanout reaches three, one in each of three modules. By
+// packages lost many ranks above fanout (4 > 3); by modules fully removed
+// fanout ranks above many (3 > 1), and by affected modules too, so the
+// rankings differ under either of §3.5's module quantities. Each root's sets
+// are asserted by membership, and nothing is retained, so REACH = LOST for
+// both. Both orderings are read off one surface result. The screen, ordered
+// by LOST first (§6.2), lists many first, against fanout's larger module
+// figures and against path order, under which fanout sorts first.
 func TestThePackageRankingDiffersFromTheModuleRanking(t *testing.T) {
 	res := collectTarget(t, "rankflip", []string{"./cmd/app"})
 	rep := res.Reported()
@@ -148,39 +150,48 @@ func TestThePackageRankingDiffersFromTheModuleRanking(t *testing.T) {
 	for _, im := range rep.Impact {
 		byRoot[string(im.Root)] = im
 	}
+	const many, fanout = "corp.example/many", "corp.example/fanout"
 	if len(byRoot) != 2 {
-		t.Fatalf("direct roots = %v, want corp.example/many and corp.example/spread", byRoot)
+		t.Fatalf("direct roots = %v, want %s and %s", byRoot, many, fanout)
 	}
-	const many, spread = "corp.example/many", "corp.example/spread"
 	for _, w := range []struct {
-		root            string
-		lost, aff, full int
+		root          string
+		lost, modules string // L_X, and its modules: both affected and fully removed
 	}{
-		{many, 4, 1, 1},
-		{spread, 3, 3, 3},
+		{many, "corp.example/many corp.example/many/m2 corp.example/many/m3 corp.example/many/m4", "corp.example/many"},
+		{fanout, "corp.example/fanout corp.example/s1 corp.example/s2", "corp.example/fanout corp.example/s1 corp.example/s2"},
 	} {
 		im, ok := byRoot[w.root]
 		if !ok {
 			t.Fatalf("%s is not a direct root", w.root)
 		}
-		lost, aff, full := len(im.LostPackages), len(im.AffectedModules()), len(im.FullyRemovedModules())
-		if lost != w.lost || aff != w.aff || full != w.full {
-			t.Errorf("%s: LOST %d, AFF %d, FULL %d; want %d, %d, %d", w.root, lost, aff, full, w.lost, w.aff, w.full)
+		for _, c := range []struct{ name, got, want string }{
+			{"R_X", pkgs(im.ReachablePackages), w.lost},
+			{"L_X", pkgs(im.LostPackages), w.lost},
+			{"S_X^root", pkgs(im.RetainedByRoot), ""},
+			{"S_X^local", pkgs(im.RetainedViaLocal), ""},
+			{"affected modules", mods(im.AffectedModules()), w.modules},
+			{"modules fully removed", mods(im.FullyRemovedModules()), w.modules},
+		} {
+			if c.got != c.want {
+				t.Errorf("%s: %s = [%s], want [%s]", w.root, c.name, c.got, c.want)
+			}
 		}
 	}
 
 	rank := func(key func(model.ImpactResult) int) []string {
-		roots := []string{many, spread}
+		roots := []string{many, fanout}
 		sort.SliceStable(roots, func(i, j int) bool { return key(byRoot[roots[i]]) > key(byRoot[roots[j]]) })
 		return roots
 	}
 	byPackages := rank(func(im model.ImpactResult) int { return len(im.LostPackages) })
-	byModules := rank(func(im model.ImpactResult) int { return len(im.FullyRemovedModules()) })
-	if strings.Join(byPackages, " ") != many+" "+spread {
+	byFull := rank(func(im model.ImpactResult) int { return len(im.FullyRemovedModules()) })
+	byAffected := rank(func(im model.ImpactResult) int { return len(im.AffectedModules()) })
+	if strings.Join(byPackages, " ") != many+" "+fanout {
 		t.Errorf("ranking by packages lost = %v, want many first", byPackages)
 	}
-	if strings.Join(byModules, " ") != spread+" "+many {
-		t.Errorf("ranking by modules fully removed = %v, want spread first", byModules)
+	if strings.Join(byFull, " ") != fanout+" "+many || strings.Join(byAffected, " ") != fanout+" "+many {
+		t.Errorf("rankings by modules fully removed %v and affected %v, want fanout first in both", byFull, byAffected)
 	}
 
 	var b bytes.Buffer
@@ -191,7 +202,16 @@ func TestThePackageRankingDiffersFromTheModuleRanking(t *testing.T) {
 		t.Fatalf("the surface screen has no root table:\n%s", out)
 	}
 	table := out[k:]
-	if i, j := strings.Index(table, "\n"+many+" "), strings.Index(table, "\n"+spread+" "); i < 0 || j < 0 || i > j {
-		t.Errorf("the surface table does not list %s above %s:\n%s", many, spread, out)
+	if i, j := strings.Index(table, "\n"+many+" "), strings.Index(table, "\n"+fanout+" "); i < 0 || j < 0 || i > j {
+		t.Errorf("the surface table does not list %s above %s:\n%s", many, fanout, out)
 	}
+}
+
+func mods(ids []model.ModuleID) string {
+	s := make([]string, len(ids))
+	for i, id := range ids {
+		s[i] = string(id)
+	}
+	sort.Strings(s)
+	return strings.Join(s, " ")
 }

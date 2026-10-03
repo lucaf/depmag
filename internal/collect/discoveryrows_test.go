@@ -399,20 +399,25 @@ func TestADiscoveredConfigThatCannotBeUsedIsRefusedThroughCollect(t *testing.T) 
 }
 
 // §11 "discovered candidate resolving outside its own candidate root": exit
-// 2, rejected before deduplication. cfgescape is a workspace whose members a
-// and b both own a package matched by example.com/esc/..., so each module
-// root is a candidate; a carries a configuration and b none, and as
-// committed the analysis selects a's file alone. The case is a copy with b's
-// candidate written as a symbolic link onto a's file (owner's ruling of
-// 2026-10-03, gap batch 5: 1): it resolves outside b, its own candidate
-// root, and onto the one legitimate candidate.
+// 2, rejected before deduplication. cfgescape is a workspace whose members a,
+// b and c each own a package matched by example.com/esc/..., so each module
+// root is a candidate, in that order; b carries a configuration and a and c
+// none, and as committed the analysis selects b's file alone. Each case is a
+// copy with one escaping candidate written into it, a symbolic link onto b's
+// file (owner's ruling of 2026-10-03, gap batch 5: 1): from a, which comes
+// before b, and from c, which comes after it. Each resolves outside its own
+// candidate root and onto the one legitimate candidate.
 //
 // That is what makes the order observable. ADR-0001 runs containment over
-// each candidate first and deduplicates the survivors by real path; run the
-// other way round, b's link would collapse into a's candidate as a second
-// origin of one file, and the analysis would succeed as the committed
-// fixture does. The refusal is asserted here; the success of the committed
-// fixture is the contrast, asserted first.
+// each candidate first and deduplicates the survivors by real path. Run the
+// other way round, the link would merge into b's candidate as a second origin
+// of one file, and whether a containment check run afterwards on one origin
+// per file caught it would depend on which origin it kept: the first misses
+// c's link, the last misses a's. With a link on each side of b, a
+// deduplication run first fails one case or the other whichever origin it
+// keeps, and the analysis would succeed as the committed fixture does. The
+// refusals are asserted here; the success of the committed fixture is the
+// contrast, asserted first.
 func TestACandidateEscapingItsRootIsRejectedBeforeDeduplication(t *testing.T) {
 	patterns := []string{"example.com/esc/..."}
 
@@ -421,35 +426,37 @@ func TestACandidateEscapingItsRootIsRejectedBeforeDeduplication(t *testing.T) {
 		if err != nil {
 			t.Fatalf("the copy with no link added: %v", err)
 		}
-		want := []model.ConfigSource{{Kind: "module", Owner: "example.com/esc/a"}}
+		want := []model.ConfigSource{{Kind: "module", Owner: "example.com/esc/b"}}
 		if res.Config == nil || !slices.Equal(res.Config.Sources, want) {
-			t.Fatalf("config = %+v, want a's file reached as %+v alone", res.Config, want)
+			t.Fatalf("config = %+v, want b's file reached as %+v alone", res.Config, want)
 		}
 	})
 
-	t.Run("escaping link", func(t *testing.T) {
-		dir := copyFixture(t, "cfgescape")
-		target := filepath.Join(dir, "a", ownership.FileName)
-		link := filepath.Join(dir, "b", ownership.FileName)
-		if err := os.Symlink(filepath.Join("..", "a", ownership.FileName), link); err != nil {
-			t.Skipf("symlinks unavailable here: %v", err)
-		}
-		if real, err := filepath.EvalSymlinks(link); err != nil || real != target {
-			t.Fatalf("fixture broken: b's candidate must resolve onto a's file (got %q, %v)", real, err)
-		}
+	for _, from := range []string{"a", "c"} {
+		t.Run("escaping link from "+from, func(t *testing.T) {
+			dir := copyFixture(t, "cfgescape")
+			target := filepath.Join(dir, "b", ownership.FileName)
+			link := filepath.Join(dir, from, ownership.FileName)
+			if err := os.Symlink(filepath.Join("..", "b", ownership.FileName), link); err != nil {
+				t.Skipf("symlinks unavailable here: %v", err)
+			}
+			if real, err := filepath.EvalSymlinks(link); err != nil || real != target {
+				t.Fatalf("fixture broken: %s's candidate must resolve onto b's file (got %q, %v)", from, real, err)
+			}
 
-		res, err := Collect(Options{Dir: dir, Patterns: patterns})
-		wantNoResult(t, res, err)
-		var containment *ownership.ContainmentError
-		if !errors.As(err, &containment) {
-			t.Fatalf("error = %v, want b's candidate refused by containment", err)
-		}
-		if want := "module:example.com/esc/b:" + ownership.FileName; containment.Locator != want {
-			t.Errorf("refused candidate = %q, want %q", containment.Locator, want)
-		}
-		var conflict *ownership.ConflictError
-		if errors.As(err, &conflict) {
-			t.Errorf("error = %q, want containment alone, not a candidate conflict", err)
-		}
-	})
+			res, err := Collect(Options{Dir: dir, Patterns: patterns})
+			wantNoResult(t, res, err)
+			var containment *ownership.ContainmentError
+			if !errors.As(err, &containment) {
+				t.Fatalf("error = %v, want %s's candidate refused by containment", err, from)
+			}
+			if want := "module:example.com/esc/" + from + ":" + ownership.FileName; containment.Locator != want {
+				t.Errorf("refused candidate = %q, want %q", containment.Locator, want)
+			}
+			var conflict *ownership.ConflictError
+			if errors.As(err, &conflict) {
+				t.Errorf("error = %q, want containment alone, not a candidate conflict", err)
+			}
+		})
+	}
 }

@@ -1,4 +1,4 @@
-package spread
+package fanout
 
 import (
 	"corp.example/s1"

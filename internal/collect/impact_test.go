@@ -376,7 +376,8 @@ func TestSharedOwnerIdentityIsCheckedAndHolds(t *testing.T) {
 
 // impactTarget is one collectible fixture target. The `dir` is the directory
 // Collect analyses in: a member for some workspace fixtures, and the
-// workspace root for five: classified, workspace, wsvendor, cfgmember, cfgroot.
+// workspace root for seven: cfgescape, cfgmember, cfgroot, classified,
+// stagingwork, workspace, wsvendor.
 type impactTarget struct {
 	dir      string
 	patterns []string
