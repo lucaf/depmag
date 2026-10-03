@@ -2314,6 +2314,20 @@ AMBIGUITY by the lines cited above. A rule that suppresses the finding which
 produced it is malformed. The owner records that error as the owner's, twice
 over: once in the rule recorded here and once in a draft replacement.
 
+**A false comment in a test, ruled by the owner on 2026-10-03.** The code
+review of `8211bd8` classed as CORRECTNESS a test comment in
+`internal/collect/target_test.go` whose stated reason was false (that
+`go list` only warns when a literal neighbour matches nothing) while the
+assertions under it were right. Two readings: first, the rule above, whose
+first bullet blocks a false assertion "in prose or in code" and whose third
+exempts prose only "without being false"; second, `GOVERNANCE.md`'s own
+definition, CORRECTNESS is "behaviour, test or enforcement is wrong"
+(`GOVERNANCE.md:130`), which a false reason beside right assertions does not
+meet, and `GOVERNANCE.md` outranks this record. The owner chose the second:
+not blocking, and fixed anyway, as a false claim about `go list` behaviour.
+The rule's "in code" is read as record content in a Go file, the registry's
+readings and mutant claims that produced it, not as every code comment.
+
 There is no cap on reviews of a repair. The owner's reason, relayed: "The
 loop terminates when the text stops being false, and each blocking round
 must name the false statement, so the supply is bounded; the set of
@@ -3917,7 +3931,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3543`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3557`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.

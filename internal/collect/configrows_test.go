@@ -67,8 +67,9 @@ func rule(class, pattern string) model.OwnershipRule {
 // wantNoResult asserts §9.1.1's "no result": Collect returns nil beside its
 // error. Asserting that no module in the result is classified would not do:
 // a result returned beside the error carries the modules build left
-// unclassified, so it would pass (the registry's gap reason for "an invalid
-// configuration" records this).
+// unclassified, so it would pass (the registry's reading for "an invalid
+// configuration" records this; it was the row's gap reason when this was
+// written).
 func wantNoResult(t *testing.T, res *Result, err error) {
 	t.Helper()
 	if err == nil {

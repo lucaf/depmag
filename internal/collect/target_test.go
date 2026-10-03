@@ -349,8 +349,8 @@ func TestStageTwoRefusesOnTheReportedMatchValues(t *testing.T) {
 // `go list` reports: "stage 2 must also refuse ... the records go list
 // reports for each order, whether or not stage 1 refused it first". The
 // backslash form is the merged pair above. Each subtest also asserts that
-// the valid neighbour matched a record, since `go list` only warns when it
-// does not, and the case would silently become the spelling alone.
+// the valid neighbour matched a record, so that a case which lost its
+// neighbour fails instead of running as the spelling alone.
 //
 // Every spelling but `tool` runs beside ./cmd/v on versioned. `tool` runs on tooldir, the fixture with a tool directive, beside its own
 // ./cmd/app: measured with go1.27.1, example.com/toolmod/cmd/toolbin carries
