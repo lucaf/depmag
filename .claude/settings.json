@@ -58,6 +58,16 @@
         ]
       }
     ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo 'Before emitting any prompt or brief: quote the cited line beside every claim. A bare line number is unverified.'"
+          }
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [
