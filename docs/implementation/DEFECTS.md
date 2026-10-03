@@ -1962,6 +1962,11 @@ configuration and workspace rows, two of them a pair of keys over one row, at
 `c137c07`: 103 registered, 13 gaps, `gapBudget` 13. The reviews of `49cabef`
 found one of the nineteen registered wrongly, and the commit after it demoted
 it (*The ratchet*, below): 116 rows, 102 registered, 14 gaps, `gapBudget` 14.
+Gap batch 4 closed three keys with no new fixture, each by an assertion added
+on a fixture already committed, in the commit that adds this sentence: the
+GOOS and cgo arms on `contextroots`, the workspace row on `onlyownerless`, and
+the three `--config` failures on `vendorplain`: 116 rows, 105 registered, 11
+gaps, `gapBudget` 11.
 The figures below are of 54.
 
 How it got there. The first registration had 72. Seven rounds of review
@@ -3931,7 +3936,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3557`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3562`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.

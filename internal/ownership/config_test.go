@@ -439,3 +439,33 @@ func TestExplicitFailures(t *testing.T) {
 		})
 	}
 }
+
+// A discovered configuration whose permissions forbid reading it is an error
+// too, naming its locator and the cause. Apart from TestDiscoveredFailuresAreErrors
+// because the wrapped read error prints the file's absolute path, which that
+// test refuses: DEFECTS.md D27, open on O8. The file is in a directory the
+// test owns, and its mode is restored, so a failed run leaves nothing
+// unreadable behind.
+func TestADiscoveredConfigThatCannotBeReadIsAnError(t *testing.T) {
+	root := t.TempDir()
+	mod := filepath.Join(root, "app")
+	file := write(t, mod, valid)
+	if err := os.Chmod(file, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(file, 0o644) })
+	if f, err := os.Open(file); err == nil {
+		f.Close()
+		t.Skip("a file with mode 000 is still readable here (running as root?); the unreadable case cannot be made")
+	}
+	got, err := Discover(Options{
+		AnalysisRoot:   root,
+		MatchedModules: []MatchedModule{{Path: "example.com/app", Dir: mod}},
+	})
+	if err == nil {
+		t.Fatalf("want an error, got %+v", got)
+	}
+	if !strings.Contains(err.Error(), "module:example.com/app:"+FileName) || !errors.Is(err, os.ErrPermission) {
+		t.Errorf("diagnostic must name the candidate and the permission failure: %v", err)
+	}
+}

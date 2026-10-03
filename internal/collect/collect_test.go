@@ -247,6 +247,57 @@ func TestContextDetection(t *testing.T) {
 	})
 }
 
+// §11 "cgo / GOOS-specific dependency": reachability follows the build
+// context, in both of its arms. contextroots ./cmd/app imports
+// corp.example/l/sub only from app_linux.go and corp.example/n/sub only from
+// nocgo.go (`//go:build !cgo`), so each is a third-party package that one
+// context reaches and the other does not. Both values of each flag are given
+// explicitly, so neither arm depends on the host's own GOOS or CGO_ENABLED,
+// and each comparison holds the other flag fixed.
+func TestReachabilityFollowsGOOSAndCgo(t *testing.T) {
+	const (
+		linuxOnly = "corp.example/l/sub"
+		noCgoOnly = "corp.example/n/sub"
+	)
+	run := func(f buildctx.Flags) *Result {
+		return collectFixture(t, "contextroots", Options{Patterns: []string{"./cmd/app"}, Flags: f})
+	}
+
+	t.Run("GOOS", func(t *testing.T) {
+		linux := run(buildctx.Flags{GOOS: "linux", GOARCH: "amd64", CGO: "1"})
+		darwin := run(buildctx.Flags{GOOS: "darwin", GOARCH: "amd64", CGO: "1"})
+		if linux.Context.GOOS != "linux" || darwin.Context.GOOS != "darwin" {
+			t.Fatalf("GOOS not recorded: %q and %q", linux.Context.GOOS, darwin.Context.GOOS)
+		}
+		if !paths(linux)[linuxOnly] {
+			t.Errorf("%s not reached under --goos=linux", linuxOnly)
+		}
+		if paths(darwin)[linuxOnly] {
+			t.Errorf("%s reached under --goos=darwin", linuxOnly)
+		}
+		if paths(linux)[noCgoOnly] || paths(darwin)[noCgoOnly] {
+			t.Errorf("%s reached with cgo on", noCgoOnly)
+		}
+	})
+
+	t.Run("cgo", func(t *testing.T) {
+		off := run(buildctx.Flags{GOOS: "darwin", GOARCH: "amd64", CGO: "0"})
+		on := run(buildctx.Flags{GOOS: "darwin", GOARCH: "amd64", CGO: "1"})
+		if off.Context.CGOEnabled || !on.Context.CGOEnabled {
+			t.Fatalf("cgo not recorded: off=%v on=%v", off.Context.CGOEnabled, on.Context.CGOEnabled)
+		}
+		if !paths(off)[noCgoOnly] {
+			t.Errorf("%s not reached under --cgo=0", noCgoOnly)
+		}
+		if paths(on)[noCgoOnly] {
+			t.Errorf("%s reached under --cgo=1", noCgoOnly)
+		}
+		if paths(off)[linuxOnly] || paths(on)[linuxOnly] {
+			t.Errorf("%s reached under --goos=darwin", linuxOnly)
+		}
+	})
+}
+
 // (8) a flag and an inherited GOFLAGS setting that disagree are rejected,
 // naming both sources. There is no precedence rule to fall back on.
 func TestConflictNamesBothSources(t *testing.T) {

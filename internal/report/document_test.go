@@ -594,6 +594,59 @@ func TestFirstPartyModulesAreTheModulesOwningAMatchedPackage(t *testing.T) {
 	}
 }
 
+// §11 "`go.work` workspace, target spanning two modules": both owning modules
+// first-party, every other member local, and the set recorded in the result.
+// onlyownerless is a workspace of three members, app, tools and tt; from app,
+// `./... ../tools/...` matches packages of app and tools. Under
+// --tests=include lib_test reaches tt, so the third member is in the graph
+// and "other members local" is asserted of a module that is there, not of an
+// absent one. The set is read from the §8.4 document's first_party_modules,
+// beside the modules' own classes.
+func TestAWorkspaceTargetSpanningTwoModulesRecordsBoth(t *testing.T) {
+	res := collectMode(t, "onlyownerless/app", []string{"./...", "../tools/..."}, "include")
+	if !res.Context.InWorkspace() {
+		t.Fatal("onlyownerless is no longer analysed in workspace mode; the case measures nothing")
+	}
+
+	owning := map[string]bool{}
+	for _, p := range res.Packages {
+		if slices.Contains(res.MatchedPackages, p.ID) && p.Module != "" {
+			owning[string(p.Module)] = true
+		}
+	}
+	want := []string{"example.com/oo/app", "example.com/oo/tools"}
+	if len(owning) != len(want) || !owning[want[0]] || !owning[want[1]] {
+		t.Fatalf("modules owning a matched package = %v, want %v; the target no longer spans two members", owning, want)
+	}
+
+	classes := map[string]model.Module{}
+	for _, m := range res.Modules {
+		classes[m.Path] = m
+	}
+	for _, m := range want {
+		if c := classes[m]; c.Ownership != model.FirstParty || c.DecidedBy != model.ByTarget {
+			t.Errorf("%s = %s decided_by %s, want first-party decided_by target", m, c.Ownership, c.DecidedBy)
+		}
+	}
+	tt, ok := classes["example.com/oo/tt"]
+	if !ok {
+		t.Fatal("the third member example.com/oo/tt is not in the graph; other members local would hold of nothing")
+	}
+	if tt.Ownership != model.Local || tt.DecidedBy != model.ByWorkspaceMember {
+		t.Errorf("example.com/oo/tt = %s decided_by %s, want local decided_by workspace-member", tt.Ownership, tt.DecidedBy)
+	}
+	for _, m := range res.Modules {
+		if m.Ownership == model.FirstParty && !slices.Contains(want, m.Path) {
+			t.Errorf("%s is first-party too; want exactly %v", m.Path, want)
+		}
+	}
+
+	doc := decode(t, encode(t, "onlyownerless/app ./... ../tools/...", res))
+	if !slices.Equal(doc.FirstPartyModules, want) {
+		t.Errorf("first_party_modules = %v, want %v", doc.FirstPartyModules, want)
+	}
+}
+
 // §8.4's two directory-replacement shapes, on a fixture carrying both: inside
 // the analysis root `path_withheld` is false and `rel_dir` is the path,
 // relative and without a leading `./`; outside it `path_withheld` is true and

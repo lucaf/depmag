@@ -313,6 +313,71 @@ func TestAConfigurationDeclaringNothingIsKept(t *testing.T) {
 	}
 }
 
+// §11 "`--config` missing / unreadable / malformed": each refused, each
+// distinguished. Through Collect on vendorplain ./..., which has no
+// configuration of its own, with --config naming a file in a directory the
+// test owns: one that does not exist, one whose permissions forbid reading
+// it, and one that is not JSON. Each refusal names --config and its own
+// condition and none of the others', no result is returned, and none is
+// refused as a candidate conflict, containment, a classification finding or
+// the target; continuing with no configuration would exit 0. "Each
+// distinguished" is asserted as three pairwise distinct diagnostics, each
+// carrying only its own condition.
+func TestAnExplicitConfigMissingUnreadableOrMalformedIsRefusedEachDistinguished(t *testing.T) {
+	dir := t.TempDir()
+	unreadable := filepath.Join(dir, "unreadable.json")
+	if err := os.WriteFile(unreadable, []byte(`{"ownership":{}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(unreadable, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(unreadable, 0o644) })
+	if f, err := os.Open(unreadable); err == nil {
+		f.Close()
+		t.Skip("a file with mode 000 is still readable here (running as root?); the unreadable case cannot be made")
+	}
+	malformed := filepath.Join(dir, "malformed.json")
+	if err := os.WriteFile(malformed, []byte("{not json"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	cases := []struct{ name, path, want string }{
+		{"missing", filepath.Join(dir, "missing.json"), "--config missing.json: no such file"},
+		{"unreadable", unreadable, "permission denied"},
+		{"malformed", malformed, "not a valid configuration"},
+	}
+	seen := map[string]string{}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			res, err := Collect(Options{
+				Dir: fixture(t, "vendorplain"), Patterns: []string{"./..."}, Config: c.path,
+			})
+			wantNoResult(t, res, err)
+			var fatal *ownership.FatalFindings
+			var conflict *ownership.ConflictError
+			var containment *ownership.ContainmentError
+			if errors.As(err, &fatal) || errors.As(err, &conflict) || errors.As(err, &containment) ||
+				errors.Is(err, ErrNoModule) || errors.Is(err, ErrNoMatch) {
+				t.Errorf("error = %q, want the --config file refused, not the candidates, the classification or the target", err)
+			}
+			msg := err.Error()
+			if !strings.Contains(msg, "--config") || !strings.Contains(msg, c.want) {
+				t.Errorf("error = %q, want --config named with %q", msg, c.want)
+			}
+			for _, other := range cases {
+				if other.name != c.name && strings.Contains(msg, other.want) {
+					t.Errorf("error = %q also carries the %s condition %q", msg, other.name, other.want)
+				}
+			}
+			if prev, dup := seen[msg]; dup {
+				t.Errorf("%s and %s are refused with the same diagnostic %q", prev, c.name, msg)
+			}
+			seen[msg] = c.name
+		})
+	}
+}
+
 // §11 "`--config` outside the analysis root": no path and no owner; kind and
 // digest alone. A committed configuration, versioned's, given to vendorplain,
 // whose analysis root does not contain it; the two fixtures have the same
