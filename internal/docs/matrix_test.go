@@ -191,6 +191,9 @@ var registry = map[string]registration{
 	"package variant with imports absent from its base": {tests: []string{
 		"internal/collect:TestVariantsAreDistinctInTheGraphAndMergedOnlyWhenReported",
 	}},
+	"high-package / low-module root": {tests: []string{
+		"internal/report:TestThePackageRankingDiffersFromTheModuleRanking",
+	}, reading: "rankflip ./cmd/app through Collect, attribution complete, two direct roots and no sharing: corp.example/many reaches four packages in its own one module (LOST 4, AFF 1, FULL 1), corp.example/spread three packages in three modules (LOST 3, AFF 3, FULL 3). On that one result the ranking by packages lost puts many first and the ranking by modules fully removed puts spread first, and the surface table, whose default order is LOST first (§6.2), lists many above spread. \"Package ranking\" is read as the order by LOST and \"module ranking\" as the order by a module quantity; the order by affected modules reverses as well, so the rankings differ under either of §3.5's two module quantities, and the row's invariant, that the two rankings differ, holds as a reversal"},
 	"low-lost / high-shared root": {tests: []string{
 		"internal/collect:TestEdgeRemovalFixtureLosesNothing",
 	}, reading: "registered on the relation, no size (Owner's ruling of 2026-09-26: Q4e): on edgeremoval through Collect root A loses nothing (L_A empty) against its subtree R_A = {a, c}, all of which is retained through B (S_A^root = {a, c})"},
@@ -538,7 +541,6 @@ var registry = map[string]registration{
 var gaps = map[string]string{
 	"`GOFLAGS=-overlay=...` present":                                "partial: the digest is recorded and shown; \"comparable only to identical digest\" names a comparison nothing performs, and the overlay itself never takes effect (DEFECTS.md D31)",
 	"results from two toolchain versions":                           "none: nothing compares two results",
-	"high-package / low-module root":                                "none: no test compares a package ranking with a module ranking",
 	"discovered candidate resolving outside its own candidate root": "partial: rejected is asserted; \"before deduplication\" is not distinguished — the only candidate has nothing it could have been merged into",
 }
 
@@ -572,7 +574,7 @@ var gaps = map[string]string{
 // The check cannot tell either from an erosion: the number is
 // machine-protected only against a gap list that outgrows it, and a raise is
 // held to these rules by review, not by this test.
-const gapBudget = 4
+const gapBudget = 3
 
 // A matrix header, and the separator row beneath it, as the specification
 // spells them. Any other header is a changed table and fails.

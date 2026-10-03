@@ -421,7 +421,7 @@ var impactTargets = []impactTarget{
 	{"ownerless/app", []string{"./cmd/app"}},
 	{"ownedvariant/app", []string{"./..."}},
 	{"partialdepfixed", []string{"."}},
-	{"partialmodule", []string{"./cmd/app"}},
+	{"partialmodule", []string{"./cmd/app"}}, {"rankflip", []string{"./cmd/app"}},
 	{"reentry", []string{"./cmd/direct"}},
 	{"reentry", []string{"./cmd/reentry"}}, {"replacemodule", []string{"./cmd/app"}}, {"replacewithheld/app", []string{"./cmd/app"}},
 	{"sharedmodule", []string{"./cmd/app"}},

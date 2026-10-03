@@ -1,0 +1,15 @@
+# corp.example/many v1.0.0
+## explicit; go 1.24
+corp.example/many
+corp.example/many/m2
+corp.example/many/m3
+corp.example/many/m4
+# corp.example/s1 v1.0.0
+## explicit; go 1.24
+corp.example/s1
+# corp.example/s2 v1.0.0
+## explicit; go 1.24
+corp.example/s2
+# corp.example/spread v1.0.0
+## explicit; go 1.24
+corp.example/spread

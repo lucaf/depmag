@@ -78,7 +78,7 @@ var printedTargets = []struct{ dir, pattern string }{
 	{"ownerless/app", "./cmd/app"},
 	{"ownedvariant/app", "./..."},
 	{"partialdepfixed", "."},
-	{"partialmodule", "./cmd/app"},
+	{"partialmodule", "./cmd/app"}, {"rankflip", "./cmd/app"},
 	{"reentry", "./cmd/direct"},
 	{"reentry", "./cmd/reentry"}, {"replacemodule", "./cmd/app"}, {"replacewithheld/app", "./cmd/app"},
 	{"sharedmodule", "./cmd/app"},

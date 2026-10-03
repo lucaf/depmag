@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 
@@ -125,5 +126,72 @@ func TestALocalReplaceOutsideTheRootIsLocalAndItsPathIsNeverRendered(t *testing.
 	}
 	if !strings.Contains(flatten(who.String()), "classified `local`") {
 		t.Errorf("who does not state the class:\n%s", who.String())
+	}
+}
+
+// §11 "high-package / low-module root": the package ranking differs from the
+// module ranking. rankflip ./cmd/app has two direct roots and no sharing.
+// corp.example/many reaches four packages, all in its own module;
+// corp.example/spread reaches three, one in each of three modules. By
+// packages lost many ranks above spread (4 > 3); by modules fully removed
+// spread ranks above many (3 > 1), and by affected modules too, so the
+// rankings differ under either of §3.5's module quantities. Both orderings
+// are read off one surface result, and the screen, ordered by LOST first
+// (§6.2), lists many first though spread removes more modules.
+func TestThePackageRankingDiffersFromTheModuleRanking(t *testing.T) {
+	res := collectTarget(t, "rankflip", []string{"./cmd/app"})
+	rep := res.Reported()
+	if !rep.Complete {
+		t.Fatalf("fixture drifted: attribution is incomplete on rankflip ./cmd/app")
+	}
+	byRoot := map[string]model.ImpactResult{}
+	for _, im := range rep.Impact {
+		byRoot[string(im.Root)] = im
+	}
+	if len(byRoot) != 2 {
+		t.Fatalf("direct roots = %v, want corp.example/many and corp.example/spread", byRoot)
+	}
+	const many, spread = "corp.example/many", "corp.example/spread"
+	for _, w := range []struct {
+		root            string
+		lost, aff, full int
+	}{
+		{many, 4, 1, 1},
+		{spread, 3, 3, 3},
+	} {
+		im, ok := byRoot[w.root]
+		if !ok {
+			t.Fatalf("%s is not a direct root", w.root)
+		}
+		lost, aff, full := len(im.LostPackages), len(im.AffectedModules()), len(im.FullyRemovedModules())
+		if lost != w.lost || aff != w.aff || full != w.full {
+			t.Errorf("%s: LOST %d, AFF %d, FULL %d; want %d, %d, %d", w.root, lost, aff, full, w.lost, w.aff, w.full)
+		}
+	}
+
+	rank := func(key func(model.ImpactResult) int) []string {
+		roots := []string{many, spread}
+		sort.SliceStable(roots, func(i, j int) bool { return key(byRoot[roots[i]]) > key(byRoot[roots[j]]) })
+		return roots
+	}
+	byPackages := rank(func(im model.ImpactResult) int { return len(im.LostPackages) })
+	byModules := rank(func(im model.ImpactResult) int { return len(im.FullyRemovedModules()) })
+	if strings.Join(byPackages, " ") != many+" "+spread {
+		t.Errorf("ranking by packages lost = %v, want many first", byPackages)
+	}
+	if strings.Join(byModules, " ") != spread+" "+many {
+		t.Errorf("ranking by modules fully removed = %v, want spread first", byModules)
+	}
+
+	var b bytes.Buffer
+	mustSurface(t, &b, res)
+	out := b.String()
+	k := strings.Index(out, "DIRECT ROOT")
+	if k < 0 {
+		t.Fatalf("the surface screen has no root table:\n%s", out)
+	}
+	table := out[k:]
+	if i, j := strings.Index(table, "\n"+many+" "), strings.Index(table, "\n"+spread+" "); i < 0 || j < 0 || i > j {
+		t.Errorf("the surface table does not list %s above %s:\n%s", many, spread, out)
 	}
 }

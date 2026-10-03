@@ -1987,8 +1987,10 @@ first moved "a file argument" from doubt to partial at `7f73f76`, with the
 counts unchanged; then closed it with no new fixture, by an assertion added
 on `versioned`, at `225344d`: 116 rows, 111 registered, 5 gaps,
 `gapBudget` 5; then "`impact` under incomplete attribution" on a new
-fixture, `impactlocal`, in the commit that adds this clause: 112
-registered, 4 gaps, `gapBudget` 4.
+fixture, `impactlocal`, at `f822e91`: 112 registered, 4 gaps,
+`gapBudget` 4; then "high-package / low-module root" on a new fixture,
+`rankflip`, in the commit that adds this clause: 113 registered, 3 gaps,
+`gapBudget` 3.
 
 **Left for the next batch, recorded at the owner's direction of
 2026-10-03.** "a module both version-resolved and locally replaced" is
@@ -4064,7 +4066,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3690`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3692`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
