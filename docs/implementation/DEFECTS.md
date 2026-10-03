@@ -1971,8 +1971,10 @@ Gap batch 5, under the owner's ruling of 2026-10-03 that a temporary copy of
 a committed fixture with the configuration written into it is that fixture,
 closed the discovered-configuration row on copies of `vendorplain`, at
 `c055572`: 116 rows, 106 registered, 10 gaps, `gapBudget` 10; then "`tool` as
-the target" on a new fixture, `toolvend`, in the commit that adds this
-clause: 107 registered, 9 gaps, `gapBudget` 9.
+the target" on a new fixture, `toolvend`, at `9a5f1a6`: 107 registered, 9
+gaps, `gapBudget` 9; then "`go.mod` requiring a newer toolchain" on a new
+fixture, `newtoolchain`, in the commit that adds this clause: 108
+registered, 8 gaps, `gapBudget` 8.
 The figures below are of 54.
 
 How it got there. The first registration had 72. Seven rounds of review
@@ -3965,7 +3967,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3591`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3593`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.

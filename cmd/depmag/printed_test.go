@@ -101,7 +101,7 @@ var printedTargets = []struct{ dir, pattern string }{
 
 var printedExcluded = map[string]string{
 	"missingdep": "collection fails offline by design, so no screen is ever printed",
-	"partialdep": "a dependency fails to load by design, so no screen is ever printed", "cfgmodcache": "its dependency is resolved only from a module cache its own test builds, so collection fails offline and no screen is printed",
+	"partialdep": "a dependency fails to load by design, so no screen is ever printed", "cfgmodcache": "its dependency is resolved only from a module cache its own test builds, so collection fails offline and no screen is printed", "newtoolchain": "its go.mod requires a toolchain newer than any local one, so collection fails offline by design and no screen is printed",
 }
 
 // printContext is one effective build context the commands are driven in.

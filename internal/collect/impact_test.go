@@ -453,6 +453,9 @@ var impactFixturesWithNoTarget = map[string]string{
 	"cfgmodcache": "its one dependency is resolved from a module cache its own test " +
 		"builds; with any other cache, collection fails offline (§9.2), so there is no " +
 		"successful Result to read an impact row off",
+	"newtoolchain": "its go.mod requires a toolchain newer than any local one, so " +
+		"collection fails offline by design (§9.2); there is no successful Result to " +
+		"read an impact row off",
 }
 
 // TestEveryFixtureRootIsCoveredOrExcluded keeps the claim "on every fixture"

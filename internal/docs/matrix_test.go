@@ -154,6 +154,10 @@ var registry = map[string]registration{
 		"internal/collect:TestOfflineContractPreventsRequests",
 		"internal/collect:TestMissingDependencyFailsOfflineWithoutDownloading",
 	}, reading: "\"no download attempted\" is asserted by a proxy request counter in TestOfflineContractPreventsRequests, which SKIPS where the sandbox refuses a loopback listener — as the agent sandbox does; there, only the diagnostic and the absence of module-file writes and go.sum are asserted"},
+	"`go.mod` requiring a newer toolchain": {tests: []string{
+		"internal/collect:TestANewerToolchainIsRefusedNotDownloaded",
+		"internal/gotool:TestOfflineContractReachesTheGoCommand",
+	}, reading: "newtoolchain, a new fixture whose go.mod says go 1.99, above every toolchain in the check matrix (1.26.3, 1.26.8, 1.27.1), through Collect with the ambient environment set to GOTOOLCHAIN=auto and GOPROXY=off, so nothing can reach a network: with downloads permitted the inherited auto stands and the Go command begins downloading go1.99, the control showing what the contract must prevent; on the default path Collect returns no result and the refusal is the local toolchain's own, \"go.mod requires go >= 1.99 (running go <version>; GOTOOLCHAIN=local)\", with no download begun and the diagnostic saying no network access is performed (the first). \"No toolchain download\" is observed as the Go command's own report of beginning one, not by a request counter: a toolchain is fetched as a module through GOPROXY, which is off in both runs. GOTOOLCHAIN=local reaching go env (the second). Measured with this change's tests, line count preserved: internal/collect/collect.go appending GOTOOLCHAIN=auto to the go list runner's environment, which go env does not see, fails the first test and no other test in go test ./..."},
 	"vendored repository": {tests: []string{
 		"internal/collect:TestContextDetection",
 		"internal/buildctx:TestContextRendersItselfBackOntoTheGoCommand",
@@ -518,7 +522,6 @@ var registry = map[string]registration{
 // report green under the other.
 var gaps = map[string]string{
 	"`impact` under incomplete attribution":                         "partial: on onlyownerless ./lib2 through Collect, under --tests=include and --tests=only, rendered by Impact for its direct root corp.example/e (internal/report:TestImpactUnderIncompleteAttributionRunsAndStatesTheCondition): \"runs\", \"LOST valid\" (L_e = [corp.example/e/et], REACH = LOST + RETAINED, the printed figures equal to those sets' sizes) and \"condition stated\" (INCOMPLETE, and under include the boundary example.com/oo/tools) are asserted. \"Retained split shown\" is not: the retained figure there is zero, where §6.3 permits collapsing the split, so the test's split lines pin only the renderer's own choice never to collapse; the case where §6.3 requires the split, a non-zero local portion, does not occur under incomplete attribution on any committed fixture (measured by the semantic and code reviews of 49cabef, over every fixture under exclude, include and only). Measured by the semantic review of 49cabef, line count preserved: internal/report/impact.go printing the \"via an unresolved local boundary\" line only when attribution is complete passes every test. DEMOTED after registration in 5da45d5, whose reading had argued that zero is the case that tells \"shown\" apart, which reverses §6.3; found by the semantic and code reviews of 49cabef; gapBudget 13 to 14. Closing it needs a fixture with a direct root whose S_X^local is non-empty while ownership_complete is false, or an owner ruling that the row withdraws §6.3's zero-collapse permission under incomplete attribution",
-	"`go.mod` requiring a newer toolchain":                          "none: only GOTOOLCHAIN=local reaching the subprocess is asserted; no fixture requires a newer toolchain and no download is observed",
 	"`GOFLAGS=-overlay=...` present":                                "partial: the digest is recorded and shown; \"comparable only to identical digest\" names a comparison nothing performs, and the overlay itself never takes effect (DEFECTS.md D31)",
 	"results from two toolchain versions":                           "none: nothing compares two results",
 	"high-package / low-module root":                                "none: no test compares a package ranking with a module ranking",
@@ -558,7 +561,7 @@ var gaps = map[string]string{
 // The check cannot tell either from an erosion: the number is
 // machine-protected only against a gap list that outgrows it, and a raise is
 // held to these rules by review, not by this test.
-const gapBudget = 9
+const gapBudget = 8
 
 // A matrix header, and the separator row beneath it, as the specification
 // spells them. Any other header is a changed table and fails.

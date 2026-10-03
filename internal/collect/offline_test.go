@@ -83,3 +83,42 @@ func TestOfflineContractPreventsRequests(t *testing.T) {
 		t.Errorf("the diagnostic must say why it stopped: %v", err)
 	}
 }
+
+// §11 "`go.mod` requiring a newer toolchain": no toolchain download under
+// GOTOOLCHAIN=local (§9.2). newtoolchain's go.mod requires go 1.99, which no
+// toolchain in the check matrix is. The ambient environment asks for
+// GOTOOLCHAIN=auto, as a user's may, and GOPROXY=off, so neither run can
+// reach a network whatever it attempts.
+//
+// Control: with downloads permitted the inherited GOTOOLCHAIN=auto stands,
+// and the Go command sets out to download go1.99, which is what the contract
+// must prevent. Subject: on the default path Collect refuses with the local
+// toolchain's own refusal, naming the required version and GOTOOLCHAIN=local,
+// with no download begun, and says why it stopped.
+func TestANewerToolchainIsRefusedNotDownloaded(t *testing.T) {
+	dir := fixture(t, "newtoolchain")
+	t.Setenv("GOTOOLCHAIN", "auto")
+	t.Setenv("GOPROXY", "off")
+	t.Setenv("GOFLAGS", "")
+
+	res, err := Collect(Options{Dir: dir, Patterns: []string{"./..."}, AllowDownload: true})
+	if err == nil {
+		t.Fatalf("collection succeeded with %d modules; go 1.99 cannot be satisfied", len(res.Modules))
+	}
+	if !strings.Contains(err.Error(), "downloading go1.99") {
+		t.Fatalf("control: with downloads permitted and GOTOOLCHAIN=auto, want a toolchain download begun; got %v", err)
+	}
+
+	res, err = Collect(Options{Dir: dir, Patterns: []string{"./..."}})
+	wantNoResult(t, res, err)
+	msg := err.Error()
+	if !strings.Contains(msg, "go.mod requires go >= 1.99 (running go ") || !strings.Contains(msg, "; GOTOOLCHAIN=local)") {
+		t.Errorf("error = %q, want the local toolchain's refusal of go 1.99 under GOTOOLCHAIN=local", msg)
+	}
+	if strings.Contains(msg, "downloading") || strings.Contains(msg, "toolchain not available") {
+		t.Errorf("error = %q, want no toolchain download begun", msg)
+	}
+	if !strings.Contains(msg, "no network access") {
+		t.Errorf("error = %q, want the diagnostic to say why it stopped", msg)
+	}
+}
