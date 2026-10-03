@@ -392,7 +392,7 @@ var impactTargets = []impactTarget{
 	{"assertedtail/app", []string{"./cmd/app"}},
 	{"cgo", []string{"./cmd/c"}},
 	{"classified", []string{"./app/cmd/app"}},
-	{"cfgmember", []string{"./a/..."}},
+	{"cfgescape", []string{"example.com/esc/..."}}, {"cfgmember", []string{"./a/..."}},
 	{"cfgmember", []string{"./c/..."}},
 	{"cfgoutside", []string{"."}},
 	{"cfgroot", []string{"./cmd/app"}},

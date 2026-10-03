@@ -325,6 +325,10 @@ var registry = map[string]registration{
 		"internal/ownership:TestADiscoveredConfigThatCannotBeReadIsAnError",
 		"cmd/depmag:TestExitCodes",
 	}, reading: "a temporary copy of vendorplain with the configuration written into it, the committed fixture plus the configuration, counts as the real repository fixture the rule requires (owner's ruling of 2026-10-03, gap batch 5: 1). vendorplain carries no configuration and ./... on the copy succeeds with none selected; with a .depmag.json added at its module root, which is the analysis root and the root of example.com/vend, the module owning every matched package, discovery finds it as that module's candidate. Through Collect on ./...: unreadable (mode 000, the copy's own file; that subtest alone is skipped where such a file is still readable), a directory, invalid JSON and a malformed pattern are each refused with no result, naming module:example.com/vend:.depmag.json and its own condition, and not as a candidate conflict, containment, a classification finding or the target (collect); the same four, and more, on constructed discovery input (ownership). Never \"no configuration\": with no result returned, nothing proceeds without the file. Exit 2: main.go returns exitError for every error Collect returns, the reading exitByClass states, and TestExitCodes drives that branch; measured with a binary built from efe3f3d's product code on such copies, all four exit 2. Measured with this change's tests, line count preserved: internal/collect/collect.go returning a discovery error only when --config is given or it is a conflict or containment, so that a discovered file failing on its own is dropped, fails the first test's four refusal cases and no other test in go test ./.... The unreadable diagnostic prints an absolute path, DEFECTS.md D27"},
+	"discovered candidate resolving outside its own candidate root": {tests: []string{
+		"internal/collect:TestACandidateEscapingItsRootIsRejectedBeforeDeduplication",
+		"cmd/depmag:TestExitCodes",
+	}, reading: exitByClass + "; on copies of cfgescape, a workspace whose members a and b each own a package matched by example.com/esc/..., so each module root is a candidate. As committed, a carries a configuration and b none, and Collect selects a's file with sources [module example.com/esc/a] alone. With b's candidate written as a symbolic link onto a's file, the committed fixture plus the configuration (owner's ruling of 2026-10-03, gap batch 5: 1), Collect returns no result and a ContainmentError naming module:example.com/esc/b:.depmag.json, not a candidate conflict. Why the fixture discriminates \"before deduplication\": the escaping link resolves onto the one legitimate candidate, so deduplication run first would merge it into a's candidate as a second origin of one file, and the analysis would succeed as the committed copy does; ADR-0001 orders containment first so that an escaping file \"never reaches deduplication, where it could otherwise be silently merged with a legitimate candidate it happens to resolve onto\". Measured in gap batch 6, line count preserved: internal/ownership/config.go's discovered merging a containment-refused candidate whose file resolves onto a survivor, instead of refusing it, fails this test and passes every test in internal/ownership, TestContainmentPrecedesDeduplication among them, whose only candidate has nothing to merge into"},
 	"`go.work` containing `use .`, analysis root and module root one directory": {tests: []string{
 		"internal/collect:TestUseDotIsOneCandidateWithBothOrigins",
 	}, reading: "cfgroot ./cmd/app through Collect: go.work holds `use .`, the root module's directory is the analysis root, and its one file is selected with sources exactly workspace then module example.com/cfr, path .depmag.json. The gap reason's collect.go mutant dropping the workspace origin when a matched module's directory is the analysis root, measured on 9c02c85 with the tests of 077489d, line count preserved: it survives every test older than 077489d and fails this one"},
@@ -539,9 +543,8 @@ var registry = map[string]registration{
 // specification is the owner's, and a mapping chosen under one reading would
 // report green under the other.
 var gaps = map[string]string{
-	"`GOFLAGS=-overlay=...` present":                                "partial: the digest is recorded and shown; \"comparable only to identical digest\" names a comparison nothing performs, and the overlay itself never takes effect (DEFECTS.md D31)",
-	"results from two toolchain versions":                           "none: nothing compares two results",
-	"discovered candidate resolving outside its own candidate root": "partial: rejected is asserted; \"before deduplication\" is not distinguished — the only candidate has nothing it could have been merged into",
+	"`GOFLAGS=-overlay=...` present":      "partial: the digest is recorded and shown; \"comparable only to identical digest\" names a comparison nothing performs, and the overlay itself never takes effect (DEFECTS.md D31)",
+	"results from two toolchain versions": "none: nothing compares two results",
 }
 
 // gapBudget is the ratchet. A test has no memory of a previous run, so "the
@@ -574,7 +577,7 @@ var gaps = map[string]string{
 // The check cannot tell either from an erosion: the number is
 // machine-protected only against a gap list that outgrows it, and a raise is
 // held to these rules by review, not by this test.
-const gapBudget = 3
+const gapBudget = 2
 
 // A matrix header, and the separator row beneath it, as the specification
 // spells them. Any other header is a changed table and fails.

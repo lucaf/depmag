@@ -52,7 +52,7 @@ var printedTargets = []struct{ dir, pattern string }{
 	{"assertedexternal/app", "./cmd/app"},
 	{"assertedtail/app", "./cmd/app"},
 	{"cgo", "./cmd/c"},
-	{"classified", "./app/cmd/app"}, {"cfgmember", "./a/..."}, {"cfgmember", "./c/..."}, {"cfgoutside", "."}, {"cfgroot", "./cmd/app"},
+	{"classified", "./app/cmd/app"}, {"cfgescape", "example.com/esc/..."}, {"cfgmember", "./a/..."}, {"cfgmember", "./c/..."}, {"cfgoutside", "."}, {"cfgroot", "./cmd/app"},
 	{"contextroots", "./cmd/app"},
 	{"dupimport", "./cmd/app"},
 	{"edgeremoval", "./cmd/app"}, {"impactlocal/app", "./cmd/app"},

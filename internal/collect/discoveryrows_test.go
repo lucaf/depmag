@@ -397,3 +397,59 @@ func TestADiscoveredConfigThatCannotBeUsedIsRefusedThroughCollect(t *testing.T) 
 		})
 	}
 }
+
+// §11 "discovered candidate resolving outside its own candidate root": exit
+// 2, rejected before deduplication. cfgescape is a workspace whose members a
+// and b both own a package matched by example.com/esc/..., so each module
+// root is a candidate; a carries a configuration and b none, and as
+// committed the analysis selects a's file alone. The case is a copy with b's
+// candidate written as a symbolic link onto a's file (owner's ruling of
+// 2026-10-03, gap batch 5: 1): it resolves outside b, its own candidate
+// root, and onto the one legitimate candidate.
+//
+// That is what makes the order observable. ADR-0001 runs containment over
+// each candidate first and deduplicates the survivors by real path; run the
+// other way round, b's link would collapse into a's candidate as a second
+// origin of one file, and the analysis would succeed as the committed
+// fixture does. The refusal is asserted here; the success of the committed
+// fixture is the contrast, asserted first.
+func TestACandidateEscapingItsRootIsRejectedBeforeDeduplication(t *testing.T) {
+	patterns := []string{"example.com/esc/..."}
+
+	t.Run("committed", func(t *testing.T) {
+		res, err := Collect(Options{Dir: copyFixture(t, "cfgescape"), Patterns: patterns})
+		if err != nil {
+			t.Fatalf("the copy with no link added: %v", err)
+		}
+		want := []model.ConfigSource{{Kind: "module", Owner: "example.com/esc/a"}}
+		if res.Config == nil || !slices.Equal(res.Config.Sources, want) {
+			t.Fatalf("config = %+v, want a's file reached as %+v alone", res.Config, want)
+		}
+	})
+
+	t.Run("escaping link", func(t *testing.T) {
+		dir := copyFixture(t, "cfgescape")
+		target := filepath.Join(dir, "a", ownership.FileName)
+		link := filepath.Join(dir, "b", ownership.FileName)
+		if err := os.Symlink(filepath.Join("..", "a", ownership.FileName), link); err != nil {
+			t.Skipf("symlinks unavailable here: %v", err)
+		}
+		if real, err := filepath.EvalSymlinks(link); err != nil || real != target {
+			t.Fatalf("fixture broken: b's candidate must resolve onto a's file (got %q, %v)", real, err)
+		}
+
+		res, err := Collect(Options{Dir: dir, Patterns: patterns})
+		wantNoResult(t, res, err)
+		var containment *ownership.ContainmentError
+		if !errors.As(err, &containment) {
+			t.Fatalf("error = %v, want b's candidate refused by containment", err)
+		}
+		if want := "module:example.com/esc/b:" + ownership.FileName; containment.Locator != want {
+			t.Errorf("refused candidate = %q, want %q", containment.Locator, want)
+		}
+		var conflict *ownership.ConflictError
+		if errors.As(err, &conflict) {
+			t.Errorf("error = %q, want containment alone, not a candidate conflict", err)
+		}
+	})
+}
