@@ -1967,6 +1967,11 @@ on a fixture already committed, in the commit that adds this sentence: the
 GOOS and cgo arms on `contextroots`, the workspace row on `onlyownerless`, and
 the three `--config` failures on `vendorplain`: 116 rows, 105 registered, 11
 gaps, `gapBudget` 11.
+Gap batch 5, under the owner's ruling of 2026-10-03 that a temporary copy of
+a committed fixture with the configuration written into it is that fixture,
+closed the discovered-configuration row on copies of `vendorplain`, in the
+commit that adds this sentence: 116 rows, 106 registered, 10 gaps,
+`gapBudget` 10.
 The figures below are of 54.
 
 How it got there. The first registration had 72. Seven rounds of review
@@ -2273,6 +2278,23 @@ report. Checked on 2026-10-02, by listing that root for those three names:
 none remains. Nothing new is learned beyond the fourth occurrence, whose
 file had the same name at the same root: the rule did not prevent either
 write, and both were found by being reported.
+
+**One more in gap batch 4, by its implementer.** While measuring a mutant
+of `internal/buildctx/buildctx.go`, the implementer's command copied that
+file, unmodified, into the parent directory of its `GOTMPDIR`, which is
+inside the shared temporary tree and outside the session scratch
+subdirectory it was working in; a mistyped first copy in a command whose
+second copy went where it should. The implementer saw it in the same turn,
+compared the copy byte for byte with the source, removed it, and reported it.
+Checked on 2026-10-03, by listing that directory for the file's name: it does
+not remain. Whether a file of that name existed there before and was
+overwritten cannot be established. In the same batch the client created an
+empty `.claude/.cc-writes` directory in each of three fixture directories the
+implementer's shell had changed into, as in the first governance finding
+above; a global ignore rule kept them out of `git status`, and the
+implementer removed them, empty, at the start of gap batch 5. Nothing new is
+learned: the rule did not prevent the write, and it was found by being
+reported.
 
 **The scratch-citation rule and its ratchet.** Applied by the owner on
 2026-09-29. Every canonical role gains a paragraph: a path inside the shared
@@ -3936,7 +3958,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3562`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3584`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.

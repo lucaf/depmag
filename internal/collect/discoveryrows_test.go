@@ -305,3 +305,95 @@ func TestADependencyConfigInTheModuleCacheIsNeverACandidate(t *testing.T) {
 			cached.Ownership, cached.DecidedBy)
 	}
 }
+
+// copyFixture copies a committed fixture into a directory the test owns and
+// returns the copy's resolved path. The copy is the committed fixture, to
+// which a test may add only the configuration its row names (owner's ruling
+// of 2026-10-03, gap batch 5: 1).
+func copyFixture(t *testing.T, name string) string {
+	t.Helper()
+	dst, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.CopyFS(dst, os.DirFS(fixture(t, name))); err != nil {
+		t.Fatal(err)
+	}
+	return dst
+}
+
+// §11 "discovered config unreadable / a directory / invalid JSON / malformed
+// pattern": exit 2, never "no configuration". vendorplain carries no
+// configuration, and ./... there succeeds with none selected; each case is a
+// copy of it with a .depmag.json added at its module root, which is the
+// analysis root and the root of the module owning every matched package, so
+// discovery finds the file as module example.com/vend's candidate. Each is
+// refused by Collect with no result, naming that candidate and its own
+// condition, and not as a candidate conflict, containment, a classification
+// finding or the target. The unreadable file is the copy's own, so its mode
+// never touches the committed fixture.
+func TestADiscoveredConfigThatCannotBeUsedIsRefusedThroughCollect(t *testing.T) {
+	const locator = "module:example.com/vend:" + ownership.FileName
+
+	t.Run("none", func(t *testing.T) {
+		res, err := Collect(Options{Dir: copyFixture(t, "vendorplain"), Patterns: []string{"./..."}})
+		if err != nil {
+			t.Fatalf("the copy with no configuration added: %v", err)
+		}
+		if res.Config != nil {
+			t.Fatalf("the copy already selects a configuration %+v; the cases below measure nothing", res.Config)
+		}
+	})
+
+	for _, c := range []struct {
+		name string
+		add  func(t *testing.T, file string)
+		want string
+	}{
+		{"unreadable", func(t *testing.T, file string) {
+			if err := os.WriteFile(file, []byte(`{"ownership":{}}`), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Chmod(file, 0); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { os.Chmod(file, 0o644) })
+			if f, err := os.Open(file); err == nil {
+				f.Close()
+				t.Skip("a file with mode 000 is still readable here (running as root?); the unreadable case cannot be made")
+			}
+		}, "permission denied"},
+		{"a directory", func(t *testing.T, file string) {
+			if err := os.Mkdir(file, 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}, "is a directory, not a configuration"},
+		{"invalid JSON", func(t *testing.T, file string) {
+			if err := os.WriteFile(file, []byte("{not json"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}, "not a valid configuration"},
+		{"malformed pattern", func(t *testing.T, file string) {
+			if err := os.WriteFile(file, []byte(`{"ownership":{"first_party":["exa*mple.com/x"]}}`), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}, `malformed ownership pattern "exa*mple.com/x"`},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := copyFixture(t, "vendorplain")
+			c.add(t, filepath.Join(dir, ownership.FileName))
+			res, err := Collect(Options{Dir: dir, Patterns: []string{"./..."}})
+			wantNoResult(t, res, err)
+			var fatal *ownership.FatalFindings
+			var conflict *ownership.ConflictError
+			var containment *ownership.ContainmentError
+			if errors.As(err, &fatal) || errors.As(err, &conflict) || errors.As(err, &containment) ||
+				errors.Is(err, ErrNoModule) || errors.Is(err, ErrNoMatch) {
+				t.Errorf("error = %q, want the discovered file refused, not the candidates, the classification or the target", err)
+			}
+			if msg := err.Error(); !strings.Contains(msg, locator) || !strings.Contains(msg, c.want) {
+				t.Errorf("error = %q, want %s named with %q", msg, locator, c.want)
+			}
+		})
+	}
+}
