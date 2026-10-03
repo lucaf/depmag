@@ -824,3 +824,43 @@ func TestRetainedIsRelabelledOverAnUnresolvedBoundary(t *testing.T) {
 			"would pass vacuously without it")
 	}
 }
+
+// §11 "local replace to a vendored fork": classified `local`, listed as
+// unclassified. vendoredfork replaces github.com/upstream/lib v1.4.0 with
+// ./third_party/lib, a copy inside the repository that keeps its upstream
+// path; its requirement carries a real version. The module is local, decided
+// by the replacement and not by its version or path; on the surface screen
+// the external counts are zero, and the module is in the unclassified-local
+// bucket beside them, with its replacement shown.
+func TestALocalReplaceToAVendoredForkIsListedAsUnclassified(t *testing.T) {
+	const fork = "github.com/upstream/lib"
+	res := collectTarget(t, "vendoredfork", []string{"./cmd/app"})
+
+	var got *model.Module
+	for i := range res.Modules {
+		if res.Modules[i].Path == fork {
+			got = &res.Modules[i]
+		}
+	}
+	if got == nil {
+		t.Fatalf("%s is not in modules: %v", fork, res.Modules)
+	}
+	if got.Version != "v1.4.0" || got.Replace == nil || got.Replace.RelDir != "third_party/lib" {
+		t.Fatalf("fixture broken: %s = %+v, want v1.4.0 replaced => ./third_party/lib", fork, got)
+	}
+	if got.Ownership != model.Local || got.DecidedBy != model.ByReplaceLocal {
+		t.Errorf("%s = %s decided_by %s, want local decided_by replace-local", fork, got.Ownership, got.DecidedBy)
+	}
+	out := renderSurface(t, res)
+	for _, want := range []string{
+		"external packages:     0",
+		"external modules:      0",
+		"Unclassified local modules: 1     (not counted above)",
+		"  " + fork + "  [replace -> ./third_party/lib]",
+		"Classify these in .depmag.json",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("surface screen lacks %q:\n%s", want, out)
+		}
+	}
+}

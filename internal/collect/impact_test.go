@@ -432,7 +432,7 @@ var impactTargets = []impactTarget{
 	{"tooldir", []string{"./..."}}, {"toolvend", []string{"./..."}},
 	{"twotargets", []string{"./cmd/alpha"}},
 	{"twotargets", []string{"./cmd/beta"}},
-	{"vendored", []string{"./cmd/v"}},
+	{"vendored", []string{"./cmd/v"}}, {"vendoredfork", []string{"./cmd/app"}},
 	{"vendorplain", []string{"./cmd/v"}},
 	{"versioned", []string{"./cmd/v"}},
 	{"whoincomplete/app", []string{"./cmd/app"}},

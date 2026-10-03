@@ -89,7 +89,7 @@ var printedTargets = []struct{ dir, pattern string }{
 	{"tooldir", "./..."}, {"toolvend", "./..."},
 	{"twotargets", "./cmd/alpha"},
 	{"twotargets", "./cmd/beta"},
-	{"vendored", "./cmd/v"},
+	{"vendored", "./cmd/v"}, {"vendoredfork", "./cmd/app"},
 	{"vendorplain", "./cmd/v"},
 	{"versioned", "./cmd/v"},
 	{"whoincomplete/app", "./cmd/app"},

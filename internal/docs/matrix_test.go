@@ -203,6 +203,10 @@ var registry = map[string]registration{
 		"internal/ownership:TestModuleReplacementStaysVersioned",
 		"internal/collect:TestFirstPartyClosureStopsAtLocalReplace",
 	}, reading: "mixedlocal's go.mod replaces example.com/ml/tools => ./ext/tools, inside the root, and its module reading is asserted local through Collect (the first); the class on a constructed replacement (ownership); a real replace => ./dep kept out of F0 (the third), which is \"never silently first-party\""},
+	"local replace to a vendored fork": {tests: []string{
+		"internal/report:TestALocalReplaceToAVendoredForkIsListedAsUnclassified",
+		"internal/ownership:TestModuleReplacementStaysVersioned",
+	}, reading: "the shape of the owner's ruling of 2026-09-26: Q4f, a replace directive pointing at a directory inside the repository that holds a copy of a third-party module, on vendoredfork, a new fixture: github.com/upstream/lib, required at v1.4.0, is replaced => ./third_party/lib, a directory whose go.mod keeps that upstream path; go 1.24 with no vendor/ directory, so module mode reads the replacement from the tree. Through Collect on ./cmd/app the module is local, decided_by replace-local, not external by its version or path; on the surface screen rendered from that result the external counts are zero and the module is in the unclassified-local bucket, \"Unclassified local modules: 1     (not counted above)\", listed with [replace -> ./third_party/lib] (report); the class of directory replacements on constructed input (ownership). Measured with this change's tests, line count preserved: internal/ownership/classify.go's defaultBasis taking replace-local only at an empty or v0.0.0 version, so that a fork carrying its upstream version is external by version, fails the first test, and on constructed input TestDefaultsAreOrdered and TestModuleReplacementStaysVersioned in internal/ownership; no other test that runs a fixture fails"},
 	"local replace outside the analysis root": {tests: []string{
 		"internal/report:TestALocalReplaceOutsideTheRootIsLocalAndItsPathIsNeverRendered",
 		"internal/report:TestDirectoryReplacementShapes",
@@ -525,7 +529,6 @@ var gaps = map[string]string{
 	"`GOFLAGS=-overlay=...` present":                                "partial: the digest is recorded and shown; \"comparable only to identical digest\" names a comparison nothing performs, and the overlay itself never takes effect (DEFECTS.md D31)",
 	"results from two toolchain versions":                           "none: nothing compares two results",
 	"high-package / low-module root":                                "none: no test compares a package ranking with a module ranking",
-	"local replace to a vendored fork":                              "none: the shape is a replace directive pointing at a directory inside the repository that holds a copy of a third-party module (Owner's ruling of 2026-09-26: Q4f). Every directory replace in testdata names a module in the fixture's own example.com namespace, so no fixture has it",
 	"staging-module monorepo":                                       "none: no fixture or test",
 	"discovered candidate resolving outside its own candidate root": "partial: rejected is asserted; \"before deduplication\" is not distinguished — the only candidate has nothing it could have been merged into",
 	"a file argument":                                               "doubt, with a QUESTION: through Collect on versioned, ./cmd/v/main.go is refused with the no-module class and not the no-match class (TestTargetsWhoseMatchedPackagesOwnNoModuleAreRefusedOnThatAnchor), which is the row's \"not *matches no package*\"; the diagnostic naming command-line-arguments and the missing module is not asserted, and no test runs `depmag surface` on a file argument. QUESTION: the row's invocation names ./cmd/depmag/main.go, a file of this repository and of no fixture; whether a fixture's file argument is the row's own case is not settled here; if it is, the gap is partial on the naming clause above, and if it is not, no test exercises the row. The owner's rewording at 47610fe gave the invocation its surface command, removing the overtaken invocation filed in DEFECTS.md D37 that had made the row unmappable as written",
@@ -561,7 +564,7 @@ var gaps = map[string]string{
 // The check cannot tell either from an erosion: the number is
 // machine-protected only against a gap list that outgrows it, and a raise is
 // held to these rules by review, not by this test.
-const gapBudget = 8
+const gapBudget = 7
 
 // A matrix header, and the separator row beneath it, as the specification
 // spells them. Any other header is a changed table and fails.
