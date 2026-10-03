@@ -1982,6 +1982,11 @@ gave that row a second fixture, `stagingwork`, whose staging modules are
 `go.work` members, also named by the root's `replace` directives, which Go
 does not apply in a workspace, under the owner's rulings of 2026-10-03, gap
 batch 5: 2 and 3; the counts are unchanged.
+Gap batch 6, under the owner's rulings of 2026-10-03, gap batch 6: 1 and 2,
+first moved "a file argument" from doubt to partial at `7f73f76`, with the
+counts unchanged; then closed it with no new fixture, by an assertion added
+on `versioned`, in the commit that adds this clause: 116 rows, 111
+registered, 5 gaps, `gapBudget` 5.
 
 **Left for the next batch, recorded at the owner's direction of
 2026-10-03.** "a module both version-resolved and locally replaced" is
@@ -2324,8 +2329,11 @@ in each of three fixture directories the implementer's shell had changed into,
 as in the first governance finding above; `git status` cannot show them, since
 Git never lists an empty directory, and the implementer removed them, empty,
 at the start of gap batch 5, and a fourth made the same way during it, in
-`internal/collect/testdata` itself. Nothing new is learned: the rule did not
-prevent the write, and it was found by being reported.
+`internal/collect/testdata` itself. Gap batch 6 made one more, empty, in
+`internal/collect/testdata` itself, where the implementer's shell had
+changed into it, and the implementer removed it before the batch's first
+commit. Nothing new is learned: the rule did not prevent the write, and it
+was found by being reported.
 
 **The scratch-citation rule and its ratchet.** Applied by the owner on
 2026-09-29. Every canonical role gains a paragraph: a path inside the shared
@@ -4051,7 +4059,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3677`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3685`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.

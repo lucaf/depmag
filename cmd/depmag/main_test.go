@@ -922,3 +922,25 @@ func TestAStdlibOnlyTargetIsRefusedOnItsAnchor(t *testing.T) {
 		t.Errorf("a refused target must print no result: %q", out.String())
 	}
 }
+
+// §11 "a file argument": exits 2 naming `command-line-arguments` and the
+// missing module, not *matches no package*. A fixture's file argument is the
+// row's own case, §4.3.1 defining it as the synthetic package's species, not
+// as a path (owner's ruling of 2026-10-03, gap batch 6: 2); versioned's
+// ./cmd/v/main.go is one. The sentence is read as the stdlib-only row's is.
+func TestAFileArgumentIsRefusedOnItsAnchor(t *testing.T) {
+	t.Chdir(fixtureDir(t, "versioned"))
+	var out, errb bytes.Buffer
+	if got := run([]string{"surface", "./cmd/v/main.go"}, &out, &errb); got != exitError {
+		t.Errorf("exit %d, want %d\nstderr: %s", got, exitError, errb.String())
+	}
+	if want := "depmag: " + collect.ErrNoModule.Error() + ": command-line-arguments\n"; errb.String() != want {
+		t.Errorf("stderr = %q, want %q", errb.String(), want)
+	}
+	if strings.Contains(errb.String(), collect.ErrNoMatch.Error()) {
+		t.Errorf("stderr %q reports the pattern as matching nothing; it matched one package", errb.String())
+	}
+	if out.Len() != 0 {
+		t.Errorf("a refused target must print no result: %q", out.String())
+	}
+}

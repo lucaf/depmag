@@ -488,6 +488,10 @@ var registry = map[string]registration{
 	"partial zero-match": {tests: []string{
 		"internal/collect:TestEveryPatternMustResolve",
 	}},
+	"a file argument": {tests: []string{
+		"internal/collect:TestTargetsWhoseMatchedPackagesOwnNoModuleAreRefusedOnThatAnchor",
+		"cmd/depmag:TestAFileArgumentIsRefusedOnItsAnchor",
+	}, reading: "`depmag surface ./cmd/v/main.go` run through the binary's run on versioned (the second): exit 2, nothing on stdout, and stderr exactly \"depmag: the target's matched packages own no module: command-line-arguments\", not the no-match diagnostic. \"Naming command-line-arguments and the missing module\" is read as the stdlib-only row's sentence is: it names the synthetic package and states that the package it matched owns no module, there being no module to name. Through Collect the same file argument is refused with the no-module class and not the no-match or reserved class (the first). A fixture's file argument is the row's own case: §4.3.1 defines the case as the synthetic file-argument package, a species and not a path, and the row's ./cmd/depmag/main.go is illustrative (owner's ruling of 2026-10-03, gap batch 6: 2). That ruling moved the row from doubt to partial on its naming clause at 7f73f76, and the second test closes that clause"},
 	"stdlib-only target": {tests: []string{
 		"internal/collect:TestTargetsWhoseMatchedPackagesOwnNoModuleAreRefusedOnThatAnchor",
 		"cmd/depmag:TestAStdlibOnlyTargetIsRefusedOnItsAnchor",
@@ -533,7 +537,6 @@ var gaps = map[string]string{
 	"results from two toolchain versions":                           "none: nothing compares two results",
 	"high-package / low-module root":                                "none: no test compares a package ranking with a module ranking",
 	"discovered candidate resolving outside its own candidate root": "partial: rejected is asserted; \"before deduplication\" is not distinguished — the only candidate has nothing it could have been merged into",
-	"a file argument":                                               "partial: through Collect on versioned, ./cmd/v/main.go is refused with the no-module class and not the no-match class (TestTargetsWhoseMatchedPackagesOwnNoModuleAreRefusedOnThatAnchor), which is the row's \"not *matches no package*\"; the diagnostic naming command-line-arguments and the missing module is not asserted, and no test runs `depmag surface` on a file argument. A fixture's file argument is the row's own case, §4.3.1 defining the case as the synthetic package's species rather than a path, and the row's ./cmd/depmag/main.go is illustrative (owner's ruling of 2026-10-03, gap batch 6: 2); the ruling moved the row from doubt, with the QUESTION whether a fixture's file argument is the row's case, to partial on the naming clause. The owner's rewording at 47610fe gave the invocation its surface command, removing the overtaken invocation filed in DEFECTS.md D37 that had made the row unmappable as written",
 }
 
 // gapBudget is the ratchet. A test has no memory of a previous run, so "the
@@ -566,7 +569,7 @@ var gaps = map[string]string{
 // The check cannot tell either from an erosion: the number is
 // machine-protected only against a gap list that outgrows it, and a raise is
 // held to these rules by review, not by this test.
-const gapBudget = 6
+const gapBudget = 5
 
 // A matrix header, and the separator row beneath it, as the specification
 // spells them. Any other header is a changed table and fails.

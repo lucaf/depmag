@@ -381,4 +381,6 @@ Given in the brief that opened gap batch 6, and stated as relayed from it.
   words: the passage was read before being built on, and it is in §4.3.1 as
   relayed (`spec/depmag_spec.md:763–764`). The ruling answers the QUESTION
   the row's gap reason carried and moves the row from doubt to partial, in a
-  commit of its own, before any test is added for the naming clause.
+  commit of its own, before any test is added for the naming clause. That
+  commit is `7f73f76`; gap batch 6 then closed the clause on `versioned` and
+  registered the row.
