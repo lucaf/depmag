@@ -49,7 +49,8 @@ second set's Q4, is stated as relayed from the brief that gave it, and every
 note added on that date is marked as the record's. Of the rulings of
 2026-10-03, the first is stated as relayed from the brief that opened gap
 batch 5, and the second and third as relayed from the owner's answers their
-own subsection names.
+own subsection names; those of gap batch 6 are stated as relayed from the
+brief that opened it, and every note beside them is marked as the record's.
 
 ## Rulings of 2026-09-26, first set
 
@@ -348,3 +349,36 @@ Given in answer to the implementer's questions on the semantic review of
   modules, as the pilot's does, that description and "every staging module"
   name different sets; the ruling is the option's label, every staging
   module.
+
+### Gap batch 6: 1 and 2 — incomplete attribution, and a file argument
+
+Given in the brief that opened gap batch 6, and stated as relayed from it.
+
+- **1.** "`impact` under incomplete attribution" does not withdraw §6.3's
+  zero-collapse permission; it describes the case where that permission does
+  not apply. §6.3: "When `via unresolved local` is zero — the common case — a
+  reporter may collapse the two lines into a single `Shared packages` row
+  using the 'through other roots' wording. It may not do so when the local
+  portion is non-zero." §6.3's own incomplete-attribution example shows "via
+  unresolved local 12", non-zero, so "retained split shown" is a requirement
+  there, not a choice. What was missing is the fixture the row's gap reason
+  named first: a direct root whose S_X^local is non-empty while
+  `ownership_complete` is false. The record's note, not the ruling's words:
+  the owner stated that the ruling could be wrong and directed that both
+  passages be read before it was built on. They were, and they read as relayed
+  (`spec/depmag_spec.md:1480–1483`, and the example at `:1490–1502`). The gap
+  reason had offered a second route, a ruling that the row withdraws the
+  permission under incomplete attribution; this ruling declines that route.
+- **2.** For "a file argument", a fixture's file argument is the row's own
+  case. §4.3.1 defines the case as a species, not a path: "the synthetic
+  file-argument package, `command-line-arguments`, which carries `Match` and
+  a null `Module`". Any `.go` file in any fixture produces it, and
+  `versioned` is a real repository fixture under Q1 of the first set. The
+  row's `./cmd/depmag/main.go` is illustrative, written when the tool took
+  bare patterns. So the row is partial on its naming clause only: that the
+  diagnostic names `command-line-arguments` and the missing module, as the
+  stdlib-only row's test does for `fmt`. The record's note, not the ruling's
+  words: the passage was read before being built on, and it is in §4.3.1 as
+  relayed (`spec/depmag_spec.md:763–764`). The ruling answers the QUESTION
+  the row's gap reason carried and moves the row from doubt to partial, in a
+  commit of its own, before any test is added for the naming clause.
