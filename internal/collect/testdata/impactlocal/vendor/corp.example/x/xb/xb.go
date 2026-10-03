@@ -1,0 +1,3 @@
+package xb
+
+func F() {}

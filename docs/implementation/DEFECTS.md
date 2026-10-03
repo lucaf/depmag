@@ -1985,8 +1985,10 @@ batch 5: 2 and 3; the counts are unchanged.
 Gap batch 6, under the owner's rulings of 2026-10-03, gap batch 6: 1 and 2,
 first moved "a file argument" from doubt to partial at `7f73f76`, with the
 counts unchanged; then closed it with no new fixture, by an assertion added
-on `versioned`, in the commit that adds this clause: 116 rows, 111
-registered, 5 gaps, `gapBudget` 5.
+on `versioned`, at `225344d`: 116 rows, 111 registered, 5 gaps,
+`gapBudget` 5; then "`impact` under incomplete attribution" on a new
+fixture, `impactlocal`, in the commit that adds this clause: 112
+registered, 4 gaps, `gapBudget` 4.
 
 **Left for the next batch, recorded at the owner's direction of
 2026-10-03.** "a module both version-resolved and locally replaced" is
@@ -2109,7 +2111,10 @@ this entry was first written in:
   reviews of `49cabef` found it; measured by the semantic review, a
   line-preserving mutant of `internal/report/impact.go` printing its "via an
   unresolved local boundary" line only when attribution is complete passes
-  every test. `gapBudget` went from 13 to 14.
+  every test. `gapBudget` went from 13 to 14. The record's note, written on
+  2026-10-03: gap batch 6 built that case, `impactlocal`, and registered the
+  row on it under the owner's ruling of that date, gap batch 6: 1; the same
+  mutant fails the test added there.
 
 The `tool` row is not a specification defect, and a planned filing of it as
 one is withdrawn. The owner intended to file it as naming a pattern that no
@@ -4059,7 +4064,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3685`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3690`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.

@@ -1,0 +1,14 @@
+## workspace
+# corp.example/o v1.0.0
+## explicit; go 1.24
+corp.example/o
+# corp.example/x v1.0.0
+## explicit; go 1.24
+corp.example/x/xa
+corp.example/x/xb
+corp.example/x/xc
+# corp.example/y v1.0.0
+## explicit; go 1.24
+corp.example/y
+# example.com/il/tools v0.0.0
+## explicit; go 1.24

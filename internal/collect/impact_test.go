@@ -398,7 +398,7 @@ var impactTargets = []impactTarget{
 	{"cfgroot", []string{"./cmd/app"}},
 	{"contextroots", []string{"./cmd/app"}},
 	{"dupimport", []string{"./cmd/app"}},
-	{"edgeremoval", []string{"./cmd/app"}},
+	{"edgeremoval", []string{"./cmd/app"}}, {"impactlocal/app", []string{"./cmd/app"}},
 	{"localboundary/app", []string{"./cmd/app"}},
 	{"localdownstream/app", []string{"./cmd/app"}},
 	{"localthrough/app", []string{"./cmd/app"}},

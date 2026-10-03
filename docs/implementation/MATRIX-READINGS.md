@@ -369,6 +369,7 @@ Given in the brief that opened gap batch 6, and stated as relayed from it.
   (`spec/depmag_spec.md:1480–1483`, and the example at `:1490–1502`). The gap
   reason had offered a second route, a ruling that the row withdraws the
   permission under incomplete attribution; this ruling declines that route.
+  Gap batch 6 built the fixture, `impactlocal`, and registered the row on it.
 - **2.** For "a file argument", a fixture's file argument is the row's own
   case. §4.3.1 defines the case as a species, not a path: "the synthetic
   file-argument package, `command-line-arguments`, which carries `Match` and

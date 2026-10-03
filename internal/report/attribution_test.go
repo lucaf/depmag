@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"regexp"
+	"sort"
 	"strings"
 	"testing"
 
@@ -66,9 +67,9 @@ func TestTheIdentityRefusalOnALocalBoundaryNamesOnlyItsOwnClause(t *testing.T) {
 //
 // The retained figure is zero here. §6.3 permits collapsing the split at
 // zero, so the split lines asserted below pin this renderer's own choice
-// never to collapse (impact.go), not the row's "retained split shown", whose
-// discriminating case, a non-zero local portion under incomplete
-// attribution, no committed fixture has. The row is on the gap list for it.
+// never to collapse (impact.go), not the row's "retained split shown". Its
+// case, a non-zero local portion under incomplete attribution, where §6.3
+// forbids the collapse, is impactlocal's, in the test below.
 func TestImpactUnderIncompleteAttributionRunsAndStatesTheCondition(t *testing.T) {
 	for _, c := range []struct {
 		tests    string
@@ -138,4 +139,95 @@ func TestImpactUnderIncompleteAttributionRunsAndStatesTheCondition(t *testing.T)
 			}
 		})
 	}
+}
+
+// §11's "`impact` under incomplete attribution", on the case where §6.3
+// requires the split: "It may not do so when the local portion is non-zero"
+// (owner's ruling of 2026-10-03, gap batch 6: 1). impactlocal ./cmd/app is a
+// workspace whose target imports corp.example/x/xa, corp.example/y and the
+// local member tools. xa imports xb and xc; y imports xc; tools imports xb
+// and corp.example/o. Cutting x's one entry edge loses xa and retains xc
+// through y, and xb only across tools, so S_x^local = {xb} is non-empty. o
+// is reached only across tools, so it is ownerless and attribution is
+// incomplete. Both conditions hold on one root at once, which no other
+// committed fixture has: onlyownerless ./lib2 is incomplete with a zero
+// local portion, and localboundary ./cmd/app retains via local with
+// attribution complete.
+func TestImpactUnderIncompleteAttributionShowsANonZeroLocalPortionSplit(t *testing.T) {
+	res := collectTarget(t, "impactlocal/app", []string{"./cmd/app"})
+	rep := res.Reported()
+	if rep.Complete {
+		t.Fatalf("fixture drifted: attribution is complete on impactlocal ./cmd/app")
+	}
+	if got := pkgs(rep.OwnerlessPackages); got != "corp.example/o" {
+		t.Fatalf("ownerless packages = %s, want corp.example/o", got)
+	}
+	var im *model.ImpactResult
+	for i := range rep.Impact {
+		if rep.Impact[i].Root == "corp.example/x" {
+			im = &rep.Impact[i]
+		}
+	}
+	if im == nil {
+		t.Fatalf("corp.example/x is not a direct root")
+	}
+	for _, s := range []struct {
+		name string
+		got  []model.PackageID
+		want string
+	}{
+		{"R_x", im.ReachablePackages, "corp.example/x/xa corp.example/x/xb corp.example/x/xc"},
+		{"L_x", im.LostPackages, "corp.example/x/xa"},
+		{"S_x^root", im.RetainedByRoot, "corp.example/x/xc"},
+		{"S_x^local", im.RetainedViaLocal, "corp.example/x/xb"},
+	} {
+		if got := pkgs(s.got); got != s.want {
+			t.Errorf("%s = %s, want %s", s.name, got, s.want)
+		}
+	}
+
+	var b bytes.Buffer
+	if err := Impact(&b, res, "corp.example/x"); err != nil {
+		t.Fatalf("impact under incomplete attribution did not run: %v", err)
+	}
+	out := b.String()
+	for _, f := range []struct {
+		label string
+		n     int
+	}{
+		{"Reachable packages", 3},
+		{"Packages lost", 1},
+		{"Retained", 2},
+		{"through another direct root", 1},
+		{"via an unresolved local boundary", 1},
+	} {
+		line := regexp.MustCompile(`(?m)^\s+` + regexp.QuoteMeta(f.label) + `\s+(\d+)$`)
+		m := line.FindStringSubmatch(out)
+		if m == nil || m[1] != fmt.Sprint(f.n) {
+			t.Errorf("%q is not shown as %d (got %v):\n%s", f.label, f.n, m, out)
+		}
+	}
+	// Not collapsed, and the "through other roots" wording nowhere: §4.8
+	// never uses it over an unresolved boundary.
+	for _, banned := range []string{"Shared packages", "through other roots"} {
+		if strings.Contains(out, banned) {
+			t.Errorf("the screen shows %q over a non-zero local portion:\n%s", banned, out)
+		}
+	}
+
+	if got := firstLine(out, "Ownership attribution"); got != "INCOMPLETE" {
+		t.Errorf("attribution reads %q, want INCOMPLETE:\n%s", got, out)
+	}
+	if !strings.Contains(out, "\nUnresolved local boundaries\n  example.com/il/tools ") {
+		t.Errorf("the boundary example.com/il/tools is not listed:\n%s", out)
+	}
+}
+
+func pkgs(ids []model.PackageID) string {
+	s := make([]string, len(ids))
+	for i, id := range ids {
+		s[i] = string(id)
+	}
+	sort.Strings(s)
+	return strings.Join(s, " ")
 }
