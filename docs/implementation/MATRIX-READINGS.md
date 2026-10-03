@@ -46,8 +46,10 @@ recorded when they were applied. Where a brief's own facts were
 measured and found wrong, the entry says so; those corrections are the
 record's, not the owner's. The owner's clarification of 2026-10-02, under the
 second set's Q4, is stated as relayed from the brief that gave it, and every
-note added on that date is marked as the record's. The ruling of 2026-10-03
-is stated as relayed from the brief that opened gap batch 5.
+note added on that date is marked as the record's. Of the rulings of
+2026-10-03, the first is stated as relayed from the brief that opened gap
+batch 5, and the second and third as relayed from the owner's answers their
+own subsection names.
 
 ## Rulings of 2026-09-26, first set
 
@@ -325,14 +327,24 @@ discovered-configuration row's gap reason carried after the reviews of
 Given in answer to the implementer's questions on the semantic review of
 `134b017`, and stated as relayed from those answers.
 
-- **2.** "staging-module monorepo" is satisfied with a workspace arm: the
-  staging modules reach the build as `go.work` members as well as through
-  the root's `replace` directives, the shape §4.7 describes as "a
-  large-workspace repository (for example, one using staging modules under
-  a shared prefix)" and the corpus pilot's large repository has. The
-  question put was whether the replace-only fixture, `stagingmono`, was the
-  row's own case; the owner chose a workspace arm over accepting the
-  replace form alone or withdrawing the row.
+- **2.** "staging-module monorepo" needs a workspace arm. The question put
+  was whether the replace-only fixture, `stagingmono`, was the row's own
+  case, beside §4.7's "A large-workspace repository (for example, one using
+  staging modules under a shared prefix)" and the corpus pilot's large
+  repository, whose staging modules are `go.work` members and named by
+  in-repository `replace` directives. Of three options, to add a workspace
+  arm, to accept the replace form, or to withdraw the row, the owner chose
+  the first, described in the question as a `go.work` using the root and the
+  staging modules. The record's note, not the ruling's words: measured on
+  `stagingwork`, the arm built under this ruling, Go reports each staging
+  module as a main module with no replacement, so the root's `replace`
+  directives, kept as the pilot's repository keeps them, do not change which
+  code the build uses.
 - **3.** "Large" in that row's "large `local` bucket" is every staging
-  module: the bucket holds every module the shared prefix contains beyond
-  the target's own module, with no count.
+  module, with no count. The record's note, not the ruling's words: the
+  option the owner chose was described, in the implementer's words, as the
+  bucket holding "every module the shared prefix contains beyond the target's
+  own module". On a repository whose prefix also holds version-resolved
+  modules, as the pilot's does, that description and "every staging module"
+  name different sets; the ruling is the option's label, every staging
+  module.

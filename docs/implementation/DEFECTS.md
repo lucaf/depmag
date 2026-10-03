@@ -2129,9 +2129,10 @@ the ruling in its gap reason. No fixture is built here.
 The record's note, written on 2026-10-03: gap batch 5 built that fixture,
 `toolvend`, with a `tool` directive and its own vendored `corp.example/auth`,
 and registered the row on it. Since then `tooldir` is not the only fixture
-with a `tool` directive, and `toolvend`, like `stagingmono` after it in the
-same batch, is a further fixture whose `vendor/` tree holds
-`corp.example/auth`; `tooldir` and its six sites are unchanged.
+with a `tool` directive, and `toolvend`, like `stagingmono` and
+`stagingwork` after it in the same batch, is a further fixture whose
+`vendor/` tree holds `corp.example/auth`; `tooldir` and its six sites are
+unchanged.
 
 The second set's Q1 was given on a claim of this record that the review of
 `b8d5ce5` found false: the record at `70f0212` named only `onlylocal` and
@@ -3974,7 +3975,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3600`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3601`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.

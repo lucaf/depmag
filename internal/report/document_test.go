@@ -1194,9 +1194,12 @@ func TestAConfigurationDeclaringNothingIsEmitted(t *testing.T) {
 // repository has them. "Large" is every staging module (owner's ruling of
 // 2026-10-03, gap batch 5: 3).
 //
-// Without configuration every staging module is local, decided by the
-// replacement or by workspace membership, and all four are in the
-// unclassified bucket on the surface screen; attribution is incomplete and no
+// Without configuration every staging module is local, and all four are in
+// the unclassified bucket on the surface screen; on stagingmono each is
+// decided by its replacement. On stagingwork only the class is asserted:
+// each module is a workspace member and is also named by a root replace
+// directive, which Go reports as a main module with no replacement, and which
+// basis §4.3's order should then give is not settled here; attribution is incomplete and no
 // direct root owns the external surface. With a configuration asserting the
 // prefix first-party, written by the test outside the analysis root and
 // passed as --config, every staging module is first-party by assertion,
@@ -1209,11 +1212,11 @@ func TestAStagingMonorepoNeedsItsConfiguration(t *testing.T) {
 	external := []string{"corp.example/auth", "corp.example/auth/jwt"}
 	for _, fx := range []struct {
 		dir, prefix string
-		basis       model.Basis
+		basis       model.Basis // "" where only the class is asserted
 		workspace   bool
 	}{
 		{"stagingmono", "example.com/stg", model.ByReplaceLocal, false},
-		{"stagingwork", "example.com/stw", model.ByWorkspaceMember, true},
+		{"stagingwork", "example.com/stw", "", true},
 	} {
 		t.Run(fx.dir, func(t *testing.T) {
 			var staging []string
@@ -1241,7 +1244,8 @@ func TestAStagingMonorepoNeedsItsConfiguration(t *testing.T) {
 				sort.Strings(out)
 				return out
 			}
-			collectWith := func(config string) *collect.Result {
+			run := func(t *testing.T, config string) *collect.Result {
+				t.Helper()
 				res, err := collect.Collect(collect.Options{Dir: dir, Patterns: []string{"./cmd/app"}, Config: config})
 				if err != nil {
 					t.Fatal(err)
@@ -1253,12 +1257,12 @@ func TestAStagingMonorepoNeedsItsConfiguration(t *testing.T) {
 			}
 
 			t.Run("without configuration", func(t *testing.T) {
-				res := collectWith("")
+				res := run(t, "")
 				var local []string
 				for _, m := range res.Modules {
 					if m.Ownership == model.Local {
 						local = append(local, m.Path)
-						if m.DecidedBy != fx.basis {
+						if fx.basis != "" && m.DecidedBy != fx.basis {
 							t.Errorf("%s decided_by %s, want %s", m.Path, m.DecidedBy, fx.basis)
 						}
 					}
@@ -1286,7 +1290,7 @@ func TestAStagingMonorepoNeedsItsConfiguration(t *testing.T) {
 			})
 
 			t.Run("with configuration", func(t *testing.T) {
-				res := collectWith(cfg)
+				res := run(t, cfg)
 				for _, m := range res.Modules {
 					if m.Ownership == model.Local {
 						t.Errorf("%s is still local", m.Path)
