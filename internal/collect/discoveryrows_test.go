@@ -414,8 +414,8 @@ func TestADiscoveredConfigThatCannotBeUsedIsRefusedThroughCollect(t *testing.T) 
 // of one file, and whether a containment check run afterwards on one origin
 // per file caught it would depend on which origin it kept: the first misses
 // c's link, the last misses a's. With a link on each side of b, a
-// deduplication run first fails one case or the other whichever origin it
-// keeps, and the analysis would succeed as the committed fixture does. The
+// deduplication run first that keeps the first or the last origin fails one
+// case or the other, succeeding as the committed fixture does. The
 // refusals are asserted here; the success of the committed fixture is the
 // contrast, asserted first.
 func TestACandidateEscapingItsRootIsRejectedBeforeDeduplication(t *testing.T) {
