@@ -1211,10 +1211,12 @@ func TestAStagingMonorepoNeedsItsConfiguration(t *testing.T) {
 	if err := os.WriteFile(cfg, []byte(`{"ownership":{"first_party":["example.com/stg/*"]}}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	// Every package in the document's surface that belongs to a module outside
+	// the repository's own prefix; the standard library carries no module.
 	surfaceOf := func(doc decoded) []string {
 		var out []string
 		for _, p := range doc.Surface.Packages {
-			if p.Module != nil && *p.Module == "corp.example/auth" {
+			if p.Module != nil && *p.Module != "example.com/stg" && !strings.HasPrefix(*p.Module, "example.com/stg/") {
 				out = append(out, p.ID)
 			}
 		}

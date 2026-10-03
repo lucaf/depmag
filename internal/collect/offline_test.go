@@ -87,8 +87,10 @@ func TestOfflineContractPreventsRequests(t *testing.T) {
 // §11 "`go.mod` requiring a newer toolchain": no toolchain download under
 // GOTOOLCHAIN=local (§9.2). newtoolchain's go.mod requires go 1.99, which no
 // toolchain in the check matrix is. The ambient environment asks for
-// GOTOOLCHAIN=auto, as a user's may, and GOPROXY=off, so neither run can
-// reach a network whatever it attempts.
+// GOTOOLCHAIN=auto, as a user's may, with GOPROXY=off, and GONOPROXY=none
+// and GOPRIVATE empty so that no path is routed direct around the proxy:
+// a toolchain is fetched as a module, so neither run can reach a network
+// whatever it attempts.
 //
 // Control: with downloads permitted the inherited GOTOOLCHAIN=auto stands,
 // and the Go command sets out to download go1.99, which is what the contract
@@ -99,6 +101,8 @@ func TestANewerToolchainIsRefusedNotDownloaded(t *testing.T) {
 	dir := fixture(t, "newtoolchain")
 	t.Setenv("GOTOOLCHAIN", "auto")
 	t.Setenv("GOPROXY", "off")
+	t.Setenv("GONOPROXY", "none")
+	t.Setenv("GOPRIVATE", "")
 	t.Setenv("GOFLAGS", "")
 
 	res, err := Collect(Options{Dir: dir, Patterns: []string{"./..."}, AllowDownload: true})

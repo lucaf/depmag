@@ -46,7 +46,8 @@ recorded when they were applied. Where a brief's own facts were
 measured and found wrong, the entry says so; those corrections are the
 record's, not the owner's. The owner's clarification of 2026-10-02, under the
 second set's Q4, is stated as relayed from the brief that gave it, and every
-note added on that date is marked as the record's.
+note added on that date is marked as the record's. The ruling of 2026-10-03
+is stated as relayed from the brief that opened gap batch 5.
 
 ## Rulings of 2026-09-26, first set
 
@@ -291,3 +292,30 @@ Given on the report of `5eb3e40`.
   row is edited here. The record's note, written on 2026-10-02: both
   consequences were applied by the owner in the specification commit
   `47610fe`.
+
+## Ruling of 2026-10-03
+
+### Gap batch 5: 1 — a copy of a committed fixture
+
+Given in the brief that opened gap batch 5, answering the QUESTION the
+discovered-configuration row's gap reason carried after the reviews of
+`82fc55a`.
+
+- **1.** A test's temporary copy of a committed fixture, with the discovered
+  configuration written into the copy, counts as a real repository fixture
+  under Q1 of the first set. The ground is the rule's own stated reason, in
+  D36 under *The rule*: "§11's rows name repository shapes, and a
+  constructed input never establishes that `go list` records become the
+  right graph, which is where a corpus diverges from fixtures." A copy is a
+  real tree, `go list` runs on it and the pipeline is real, so the reason is
+  satisfied; and the rule's exclusion names hand-built data structures, "an
+  `ownership.Input` or `Options`, a `buildctx.Observed`, a constructed
+  graph", which a directory is not. One bound: the copy is the committed
+  fixture plus the configuration. A fixture reshaped to fit the row is no
+  longer that fixture's case and does not count. "an assertion on an
+  already-first-party module" keeps its registration under this ruling.
+  The record's note, not the ruling's words: that registration's
+  Collect-level case, `assertedVend` in `internal/report`, writes its
+  configuration over the one `versioned` commits rather than beside it; the
+  ruling's "with the discovered configuration written into the copy" covers
+  that, and the ruling names the row as kept.

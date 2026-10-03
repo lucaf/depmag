@@ -307,9 +307,9 @@ func TestADependencyConfigInTheModuleCacheIsNeverACandidate(t *testing.T) {
 }
 
 // copyFixture copies a committed fixture into a directory the test owns and
-// returns the copy's resolved path. The copy is the committed fixture, to
-// which a test may add only the configuration its row names (owner's ruling
-// of 2026-10-03, gap batch 5: 1).
+// returns the copy's resolved path. A copy with the discovered configuration
+// written into it is still the committed fixture's case; one reshaped to fit
+// a row is not (owner's ruling of 2026-10-03, gap batch 5: 1).
 func copyFixture(t *testing.T, name string) string {
 	t.Helper()
 	dst, err := filepath.EvalSymlinks(t.TempDir())

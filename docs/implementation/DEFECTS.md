@@ -2126,8 +2126,9 @@ the ruling in its gap reason. No fixture is built here.
 The record's note, written on 2026-10-03: gap batch 5 built that fixture,
 `toolvend`, with a `tool` directive and its own vendored `corp.example/auth`,
 and registered the row on it. Since then `tooldir` is not the only fixture
-with a `tool` directive, and `toolvend` is a fourth whose `vendor/` tree
-holds `corp.example/auth`; `tooldir` and its six sites are unchanged.
+with a `tool` directive, and `toolvend`, like `stagingmono` after it in the
+same batch, is a further fixture whose `vendor/` tree holds
+`corp.example/auth`; `tooldir` and its six sites are unchanged.
 
 The second set's Q1 was given on a claim of this record that the review of
 `b8d5ce5` found false: the record at `70f0212` named only `onlylocal` and
@@ -2290,23 +2291,23 @@ none remains. Nothing new is learned beyond the fourth occurrence, whose
 file had the same name at the same root: the rule did not prevent either
 write, and both were found by being reported.
 
-**One more in gap batch 4, by its implementer.** While measuring a mutant
-of `internal/buildctx/buildctx.go`, the implementer's command copied that
-file, unmodified, into the parent directory of its `GOTMPDIR`, which is
-inside the shared temporary tree and outside the session scratch
-subdirectory it was working in; a mistyped first copy in a command whose
-second copy went where it should. The implementer saw it in the same turn,
-compared the copy byte for byte with the source, removed it, and reported it.
-Checked on 2026-10-03, by listing that directory for the file's name: it does
-not remain. Whether a file of that name existed there before and was
-overwritten cannot be established. In the same batch the client created an
-empty `.claude/.cc-writes` directory in each of three fixture directories the
-implementer's shell had changed into, as in the first governance finding
-above; a global ignore rule kept them out of `git status`, and the
-implementer removed them, empty, at the start of gap batch 5, and a fourth
-made the same way during it, in `internal/collect/testdata` itself. Nothing new is
-learned: the rule did not prevent the write, and it was found by being
-reported.
+**One more in gap batch 4, by its implementer, and empty client directories in
+gap batches 4 and 5.** While measuring a mutant of
+`internal/buildctx/buildctx.go`, the implementer's command copied that file,
+unmodified, into the parent directory of its `GOTMPDIR`, which is inside the
+shared temporary tree and outside the session scratch subdirectory it was
+working in; a mistyped first copy in a command whose second copy went where it
+should. The implementer saw it in the same turn, compared the copy byte for
+byte with the source, removed it, and reported it. Checked on 2026-10-03, by
+listing that directory for the file's name: it does not remain. Whether a file
+of that name existed there before and was overwritten cannot be established.
+In the same batch the client created an empty `.claude/.cc-writes` directory
+in each of three fixture directories the implementer's shell had changed into,
+as in the first governance finding above; `git status` cannot show them, since
+Git never lists an empty directory, and the implementer removed them, empty,
+at the start of gap batch 5, and a fourth made the same way during it, in
+`internal/collect/testdata` itself. Nothing new is learned: the rule did not
+prevent the write, and it was found by being reported.
 
 **The scratch-citation rule and its ratchet.** Applied by the owner on
 2026-09-29. Every canonical role gains a paragraph: a path inside the shared
@@ -3970,7 +3971,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3596`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3597`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
