@@ -425,7 +425,7 @@ var impactTargets = []impactTarget{
 	{"reentry", []string{"./cmd/direct"}},
 	{"reentry", []string{"./cmd/reentry"}}, {"replacemodule", []string{"./cmd/app"}}, {"replacewithheld/app", []string{"./cmd/app"}},
 	{"sharedmodule", []string{"./cmd/app"}},
-	{"sharedowner", []string{"./cmd/app"}},
+	{"sharedowner", []string{"./cmd/app"}}, {"stagingmono", []string{"./cmd/app"}},
 	{"tags", []string{"./cmd/t"}},
 	{"testmodes", []string{"./..."}},
 	{"testseeds/app", []string{"./a"}},

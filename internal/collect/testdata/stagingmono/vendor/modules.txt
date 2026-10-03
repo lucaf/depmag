@@ -1,0 +1,20 @@
+# corp.example/auth v1.0.0
+## explicit; go 1.24
+corp.example/auth
+corp.example/auth/jwt
+# example.com/stg/api v0.0.0 => ./staging/src/example.com/stg/api
+## explicit; go 1.24
+example.com/stg/api
+# example.com/stg/client v0.0.0 => ./staging/src/example.com/stg/client
+## explicit; go 1.24
+example.com/stg/client
+# example.com/stg/machinery v0.0.0 => ./staging/src/example.com/stg/machinery
+## explicit; go 1.24
+example.com/stg/machinery
+# example.com/stg/util v0.0.0 => ./staging/src/example.com/stg/util
+## explicit; go 1.24
+example.com/stg/util
+# example.com/stg/api => ./staging/src/example.com/stg/api
+# example.com/stg/client => ./staging/src/example.com/stg/client
+# example.com/stg/machinery => ./staging/src/example.com/stg/machinery
+# example.com/stg/util => ./staging/src/example.com/stg/util

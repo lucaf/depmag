@@ -82,7 +82,7 @@ var printedTargets = []struct{ dir, pattern string }{
 	{"reentry", "./cmd/direct"},
 	{"reentry", "./cmd/reentry"}, {"replacemodule", "./cmd/app"}, {"replacewithheld/app", "./cmd/app"},
 	{"sharedmodule", "./cmd/app"},
-	{"sharedowner", "./cmd/app"},
+	{"sharedowner", "./cmd/app"}, {"stagingmono", "./cmd/app"},
 	{"tags", "./cmd/t"},
 	{"testmodes", "./..."},
 	{"testseeds/app", "./a"},
