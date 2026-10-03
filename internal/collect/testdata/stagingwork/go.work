@@ -1,0 +1,9 @@
+go 1.24
+
+use (
+	.
+	./staging/src/example.com/stw/api
+	./staging/src/example.com/stw/client
+	./staging/src/example.com/stw/machinery
+	./staging/src/example.com/stw/util
+)

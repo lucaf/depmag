@@ -293,7 +293,7 @@ Given on the report of `5eb3e40`.
   consequences were applied by the owner in the specification commit
   `47610fe`.
 
-## Ruling of 2026-10-03
+## Rulings of 2026-10-03
 
 ### Gap batch 5: 1 — a copy of a committed fixture
 
@@ -319,3 +319,20 @@ discovered-configuration row's gap reason carried after the reviews of
   configuration over the one `versioned` commits rather than beside it; the
   ruling's "with the discovered configuration written into the copy" covers
   that, and the ruling names the row as kept.
+
+### Gap batch 5: 2 and 3 — the staging-module monorepo
+
+Given in answer to the implementer's questions on the semantic review of
+`134b017`, and stated as relayed from those answers.
+
+- **2.** "staging-module monorepo" is satisfied with a workspace arm: the
+  staging modules reach the build as `go.work` members as well as through
+  the root's `replace` directives, the shape §4.7 describes as "a
+  large-workspace repository (for example, one using staging modules under
+  a shared prefix)" and the corpus pilot's large repository has. The
+  question put was whether the replace-only fixture, `stagingmono`, was the
+  row's own case; the owner chose a workspace arm over accepting the
+  replace form alone or withdrawing the row.
+- **3.** "Large" in that row's "large `local` bucket" is every staging
+  module: the bucket holds every module the shared prefix contains beyond
+  the target's own module, with no count.

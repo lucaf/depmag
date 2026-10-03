@@ -1186,107 +1186,131 @@ func TestAConfigurationDeclaringNothingIsEmitted(t *testing.T) {
 }
 
 // §11 "staging-module monorepo": a large `local` bucket without
-// configuration, a correct surface with it. stagingmono's target imports four
-// staging modules under its own prefix, each replaced into ./staging/src;
-// two of them import corp.example/auth, vendored.
+// configuration, a correct surface with it. Two fixtures, one per way a
+// staging module reaches the build, each a target importing four staging
+// modules under its own prefix, two of which import corp.example/auth,
+// vendored: stagingmono through the root's replace directives alone, and
+// stagingwork as go.work members as well, as the corpus pilot's large
+// repository has them. "Large" is every staging module (owner's ruling of
+// 2026-10-03, gap batch 5: 3).
 //
-// Without configuration every staging module is local, decided_by
-// replace-local, and all four are in the unclassified bucket on the surface
-// screen; attribution is incomplete and no direct root owns the external
-// surface. With a configuration asserting example.com/stg/* first-party,
-// written by the test outside the analysis root and passed as --config,
-// every staging module is first-party by assertion, nothing is local,
-// attribution is complete with no ownerless package, and the surface is the
-// one direct root corp.example/auth reaching exactly its two packages. The
-// external packages are the same two in both arms: what changes is who owns
-// them, which is what a staging repository needs configuration for.
+// Without configuration every staging module is local, decided by the
+// replacement or by workspace membership, and all four are in the
+// unclassified bucket on the surface screen; attribution is incomplete and no
+// direct root owns the external surface. With a configuration asserting the
+// prefix first-party, written by the test outside the analysis root and
+// passed as --config, every staging module is first-party by assertion,
+// nothing is local, attribution is complete with no ownerless package, and
+// the surface is the one direct root corp.example/auth reaching exactly its
+// two packages. The external packages are the same two in both arms: what
+// changes is who owns them, which is what a staging repository needs
+// configuration for.
 func TestAStagingMonorepoNeedsItsConfiguration(t *testing.T) {
-	staging := []string{"example.com/stg/api", "example.com/stg/client", "example.com/stg/machinery", "example.com/stg/util"}
 	external := []string{"corp.example/auth", "corp.example/auth/jwt"}
-	dir, err := filepath.Abs(filepath.Join("..", "collect", "testdata", "stagingmono"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg := filepath.Join(t.TempDir(), "config.json")
-	if err := os.WriteFile(cfg, []byte(`{"ownership":{"first_party":["example.com/stg/*"]}}`), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	// Every package in the document's surface that belongs to a module outside
-	// the repository's own prefix; the standard library carries no module.
-	surfaceOf := func(doc decoded) []string {
-		var out []string
-		for _, p := range doc.Surface.Packages {
-			if p.Module != nil && *p.Module != "example.com/stg" && !strings.HasPrefix(*p.Module, "example.com/stg/") {
-				out = append(out, p.ID)
+	for _, fx := range []struct {
+		dir, prefix string
+		basis       model.Basis
+		workspace   bool
+	}{
+		{"stagingmono", "example.com/stg", model.ByReplaceLocal, false},
+		{"stagingwork", "example.com/stw", model.ByWorkspaceMember, true},
+	} {
+		t.Run(fx.dir, func(t *testing.T) {
+			var staging []string
+			for _, m := range []string{"api", "client", "machinery", "util"} {
+				staging = append(staging, fx.prefix+"/"+m)
 			}
-		}
-		sort.Strings(out)
-		return out
-	}
-
-	t.Run("without configuration", func(t *testing.T) {
-		res, err := collect.Collect(collect.Options{Dir: dir, Patterns: []string{"./cmd/app"}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		var local []string
-		for _, m := range res.Modules {
-			if m.Ownership == model.Local {
-				local = append(local, m.Path)
-				if m.DecidedBy != model.ByReplaceLocal {
-					t.Errorf("%s decided_by %s, want replace-local", m.Path, m.DecidedBy)
+			dir, err := filepath.Abs(filepath.Join("..", "collect", "testdata", fx.dir))
+			if err != nil {
+				t.Fatal(err)
+			}
+			cfg := filepath.Join(t.TempDir(), "config.json")
+			if err := os.WriteFile(cfg, []byte(`{"ownership":{"first_party":["`+fx.prefix+`/*"]}}`), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			// Every package in the document's surface that belongs to a module
+			// outside the repository's own prefix; the standard library carries
+			// no module.
+			surfaceOf := func(doc decoded) []string {
+				var out []string
+				for _, p := range doc.Surface.Packages {
+					if p.Module != nil && *p.Module != fx.prefix && !strings.HasPrefix(*p.Module, fx.prefix+"/") {
+						out = append(out, p.ID)
+					}
 				}
+				sort.Strings(out)
+				return out
 			}
-		}
-		sort.Strings(local)
-		if !slices.Equal(local, staging) {
-			t.Errorf("local modules = %v, want every staging module %v", local, staging)
-		}
-		doc := decode(t, encode(t, "stagingmono ./cmd/app", res))
-		if doc.OwnershipComplete || len(doc.Surface.Roots) != 0 {
-			t.Errorf("ownership_complete = %v with %d roots, want incomplete with none", doc.OwnershipComplete, len(doc.Surface.Roots))
-		}
-		if got := surfaceOf(doc); !slices.Equal(got, external) {
-			t.Errorf("external packages = %v, want %v", got, external)
-		}
-		out := renderSurface(t, res)
-		if !strings.Contains(out, "Unclassified local modules: 4     (not counted above)") {
-			t.Errorf("surface screen lacks the four-module bucket:\n%s", out)
-		}
-		for _, m := range staging {
-			if !strings.Contains(out, "  "+m+" ") {
-				t.Errorf("surface screen does not list %s in the bucket:\n%s", m, out)
+			collectWith := func(config string) *collect.Result {
+				res, err := collect.Collect(collect.Options{Dir: dir, Patterns: []string{"./cmd/app"}, Config: config})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if res.Context.InWorkspace() != fx.workspace {
+					t.Fatalf("workspace mode = %v, want %v; the fixture no longer has its shape", res.Context.InWorkspace(), fx.workspace)
+				}
+				return res
 			}
-		}
-	})
 
-	t.Run("with configuration", func(t *testing.T) {
-		res, err := collect.Collect(collect.Options{Dir: dir, Patterns: []string{"./cmd/app"}, Config: cfg})
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, m := range res.Modules {
-			if m.Ownership == model.Local {
-				t.Errorf("%s is still local", m.Path)
-			}
-			if slices.Contains(staging, m.Path) && (m.Ownership != model.FirstParty || m.DecidedBy != model.ByAssertion) {
-				t.Errorf("%s = %s decided_by %s, want first-party decided_by assertion", m.Path, m.Ownership, m.DecidedBy)
-			}
-		}
-		doc := decode(t, encode(t, "stagingmono ./cmd/app --config", res))
-		if !doc.OwnershipComplete || len(doc.UnresolvedLocalBoundaries) != 0 || doc.OwnerlessExternalPackages != 0 {
-			t.Errorf("ownership_complete = %v, unresolved = %v, ownerless = %d; want complete, none, 0",
-				doc.OwnershipComplete, doc.UnresolvedLocalBoundaries, doc.OwnerlessExternalPackages)
-		}
-		if got := surfaceOf(doc); !slices.Equal(got, external) {
-			t.Errorf("external packages = %v, want %v", got, external)
-		}
-		if len(doc.Surface.Roots) != 1 || doc.Surface.Roots[0].Root != "corp.example/auth" ||
-			!slices.Equal(doc.Surface.Roots[0].ReachablePackages, external) {
-			t.Errorf("roots = %+v, want exactly corp.example/auth reaching %v", doc.Surface.Roots, external)
-		}
-		if out := renderSurface(t, res); strings.Contains(out, "Unclassified local modules") {
-			t.Errorf("surface screen still shows an unclassified bucket:\n%s", out)
-		}
-	})
+			t.Run("without configuration", func(t *testing.T) {
+				res := collectWith("")
+				var local []string
+				for _, m := range res.Modules {
+					if m.Ownership == model.Local {
+						local = append(local, m.Path)
+						if m.DecidedBy != fx.basis {
+							t.Errorf("%s decided_by %s, want %s", m.Path, m.DecidedBy, fx.basis)
+						}
+					}
+				}
+				sort.Strings(local)
+				if !slices.Equal(local, staging) {
+					t.Errorf("local modules = %v, want every staging module %v", local, staging)
+				}
+				doc := decode(t, encode(t, fx.dir+" ./cmd/app", res))
+				if doc.OwnershipComplete || len(doc.Surface.Roots) != 0 {
+					t.Errorf("ownership_complete = %v with %d roots, want incomplete with none", doc.OwnershipComplete, len(doc.Surface.Roots))
+				}
+				if got := surfaceOf(doc); !slices.Equal(got, external) {
+					t.Errorf("external packages = %v, want %v", got, external)
+				}
+				out := renderSurface(t, res)
+				if !strings.Contains(out, "Unclassified local modules: 4     (not counted above)") {
+					t.Errorf("surface screen lacks the four-module bucket:\n%s", out)
+				}
+				for _, m := range staging {
+					if !strings.Contains(out, "  "+m+" ") {
+						t.Errorf("surface screen does not list %s in the bucket:\n%s", m, out)
+					}
+				}
+			})
+
+			t.Run("with configuration", func(t *testing.T) {
+				res := collectWith(cfg)
+				for _, m := range res.Modules {
+					if m.Ownership == model.Local {
+						t.Errorf("%s is still local", m.Path)
+					}
+					if slices.Contains(staging, m.Path) && (m.Ownership != model.FirstParty || m.DecidedBy != model.ByAssertion) {
+						t.Errorf("%s = %s decided_by %s, want first-party decided_by assertion", m.Path, m.Ownership, m.DecidedBy)
+					}
+				}
+				doc := decode(t, encode(t, fx.dir+" ./cmd/app --config", res))
+				if !doc.OwnershipComplete || len(doc.UnresolvedLocalBoundaries) != 0 || doc.OwnerlessExternalPackages != 0 {
+					t.Errorf("ownership_complete = %v, unresolved = %v, ownerless = %d; want complete, none, 0",
+						doc.OwnershipComplete, doc.UnresolvedLocalBoundaries, doc.OwnerlessExternalPackages)
+				}
+				if got := surfaceOf(doc); !slices.Equal(got, external) {
+					t.Errorf("external packages = %v, want %v", got, external)
+				}
+				if len(doc.Surface.Roots) != 1 || doc.Surface.Roots[0].Root != "corp.example/auth" ||
+					!slices.Equal(doc.Surface.Roots[0].ReachablePackages, external) {
+					t.Errorf("roots = %+v, want exactly corp.example/auth reaching %v", doc.Surface.Roots, external)
+				}
+				if out := renderSurface(t, res); strings.Contains(out, "Unclassified local modules") {
+					t.Errorf("surface screen still shows an unclassified bucket:\n%s", out)
+				}
+			})
+		})
+	}
 }

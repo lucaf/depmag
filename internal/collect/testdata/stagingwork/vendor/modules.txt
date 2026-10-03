@@ -1,0 +1,13 @@
+## workspace
+# corp.example/auth v1.0.0
+## explicit; go 1.24
+corp.example/auth
+corp.example/auth/jwt
+# example.com/stw/api v0.0.0 => ./staging/src/example.com/stw/api
+## explicit; go 1.24
+# example.com/stw/client v0.0.0 => ./staging/src/example.com/stw/client
+## explicit; go 1.24
+# example.com/stw/machinery v0.0.0 => ./staging/src/example.com/stw/machinery
+## explicit; go 1.24
+# example.com/stw/util v0.0.0 => ./staging/src/example.com/stw/util
+## explicit; go 1.24
