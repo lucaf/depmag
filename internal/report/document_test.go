@@ -1189,17 +1189,21 @@ func TestAConfigurationDeclaringNothingIsEmitted(t *testing.T) {
 // configuration, a correct surface with it. Two fixtures, one per way a
 // staging module reaches the build, each a target importing four staging
 // modules under its own prefix, two of which import corp.example/auth,
-// vendored: stagingmono through the root's replace directives alone, and
-// stagingwork as go.work members as well, as the corpus pilot's large
-// repository has them. "Large" is every staging module (owner's ruling of
-// 2026-10-03, gap batch 5: 3).
+// vendored: stagingmono through the root's replace directives, and
+// stagingwork through go.work, whose members the root's replace directives
+// also name without taking effect, as in the corpus pilot's large
+// repository. "Large" is every staging module (owner's ruling of 2026-10-03,
+// gap batch 5: 3).
 //
 // Without configuration every staging module is local, and all four are in
 // the unclassified bucket on the surface screen; on stagingmono each is
 // decided by its replacement. On stagingwork only the class is asserted:
 // each module is a workspace member and is also named by a root replace
-// directive, which Go reports as a main module with no replacement, and which
-// basis §4.3's order should then give is not settled here; attribution is incomplete and no
+// directive, which Go reports as a main module with no replacement. DepMag
+// records workspace-member there, which the owner has ruled right, and
+// §4.3's order read literally would give replace-local, which the owner has
+// ruled a specification defect (DEFECTS.md D42); the basis is left unpinned
+// until the specification is edited. Attribution is incomplete and no
 // direct root owns the external surface. With a configuration asserting the
 // prefix first-party, written by the test outside the analysis root and
 // passed as --config, every staging module is first-party by assertion,

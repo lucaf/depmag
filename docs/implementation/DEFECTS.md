@@ -1979,8 +1979,22 @@ fixture, `newtoolchain`, at `10cd052`: 108 registered, 8 gaps,
 "staging-module monorepo" on a new fixture, `stagingmono`, at `134b017`:
 116 rows, 110 registered, 6 gaps, `gapBudget` 6. Its reviews' repairs then
 gave that row a second fixture, `stagingwork`, whose staging modules are
-`go.work` members as well, under the owner's rulings of 2026-10-03, gap batch
-5: 2 and 3; the counts are unchanged.
+`go.work` members, also named by the root's `replace` directives, which Go
+does not apply in a workspace, under the owner's rulings of 2026-10-03, gap
+batch 5: 2 and 3; the counts are unchanged.
+
+**Left for the next batch, recorded at the owner's direction of
+2026-10-03.** "a module both version-resolved and locally replaced" is
+registered only on `matchednotreachable`, whose `example.com/dep` is required
+at `v0.0.0`, the placeholder version a directory replace carries. A mutant
+of `internal/ownership/classify.go`'s `defaultBasis` taking `replace-local`
+only at an empty or `v0.0.0` version therefore survives that row's test;
+measured in gap batch 5 with `go test -count=1 ./...`, it fails
+`TestALocalReplaceToAVendoredForkIsListedAsUnclassified` in
+`internal/report` and, on constructed input, two tests in
+`internal/ownership`. `vendoredfork`, whose `github.com/upstream/lib` is
+required at `v1.4.0` and replaced by a directory, could be registered for
+that row too. That registration is not changed here.
 The figures below are of 54.
 
 How it got there. The first registration had 72. Seven rounds of review
@@ -2609,6 +2623,68 @@ the second clause's statement and the roots it names, on `mixedreading`;
 `internal/report`, asserts the first clause's, "attribution is incomplete",
 on `ownerless`. Whether any of these would register a row the owner writes
 is for that row's reading.
+
+### D42 — §4.3's default order puts `replace-local` above `workspace-member` with no reason that reaches a workspace
+
+Filed on 2026-10-03 at the owner's direction, after gap batch 5, as a
+specification defect in D37's form. The owner's ruling, relayed from the
+brief that directed this entry: the implementation is right and §4.3 is
+defective. The proposal below is the owner's; the specification edit is
+the owner's to make, and nothing in `spec/` is changed here.
+
+**The shape.** A module that is a `go.work` member and is also named by an
+in-repository `replace` directive in the root module's `go.mod`. It is the
+shape of the corpus pilot's Kubernetes row, whose `go.work` uses `.` and 33
+staging modules, a list "identical to the 33 in-repo `replace`"
+(`docs/implementation/PILOT-REGISTRATION.md:249`) directives, and gap batch
+5's `stagingwork` fixture reproduces it with four staging modules.
+
+**What the implementation does.** Measured on `stagingwork` by the code and
+semantic reviews of `42fa6d7` and `579bf41`, relayed from their reports:
+`go list -deps -json ./cmd/app` reports each staging module with
+`"Main": true` and no `Replace`, and pointing one root `replace` at another
+directory leaves the build using the member's own directory. DepMag follows
+that report: each staging module is `local`, `decided_by` `workspace-member`,
+and the surface screen tags it `[go.work]`, measured by the implementer with
+`depmag surface` on the fixture.
+
+**What §4.3 says, read literally.** "A module can satisfy several rows
+above: one resolved at a version and carrying a local `replace` satisfies
+two. The default is the first that applies" (`spec/depmag_spec.md:648–649`),
+and the order is "target > replace-local > version > workspace-member"
+(`:652`). A module that is a member and named by a `replace` satisfies both
+rows, and the order gives `replace-local`.
+
+**Why the order is defective here.** §4.3's only reason for the rank of
+`replace-local` concerns `version`: "`replace-local` before `version`,
+because the replacement is what supplies the code, so classifying by the
+version would describe a module the build does not use"
+(`spec/depmag_spec.md:656–658`). In a workspace the root's `replace`
+supplies nothing, so that reason does not reach this case, and §4.3 gives no
+separate reason for `replace-local` above `workspace-member`. §4.4's own
+example shows the Kubernetes shape displayed as the implementation displays
+it: `k8s.io/api` and `k8s.io/apimachinery` tagged `[go.work]`, and only
+`github.com/vendor/lib` tagged `[replace -> ./third_party/lib]`
+(`spec/depmag_spec.md:784–786`). Read literally, the order contradicts that
+example.
+
+**Proposed, the owner's to apply.** `replace-local` requires the
+replacement to apply: a `replace` directive that the build does not use, as
+a root `replace` naming a workspace member is not used, does not satisfy the
+row.
+
+**A record that rests on the literal reading.** The pilot registration says
+of every in-repository `replace` directive, "For row 1 this is what makes the
+staging modules `local` rather than first-party"
+(`docs/implementation/PILOT-REGISTRATION.md:164–165`). Under a workspace that
+is false: `go.work` membership is what makes them `local`. It reaches the
+`decided_by` and the screen tag of 33 modules in the pilot's Kubernetes row:
+`workspace-member` and `[go.work]` as implemented, `replace-local` and
+`[replace -> …]` under §4.3 read literally. That file is not changed here.
+
+**In the registry.** "staging-module monorepo" asserts the class alone on
+`stagingwork`, `local` under either reading, and its reading points here; the
+basis stays unpinned until the specification is edited.
 
 ### D33 — Whether a replaced directory is displayed depends on how the working directory is spelled
 
@@ -3975,7 +4051,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3601`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3677`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
