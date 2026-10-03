@@ -1,6 +1,10 @@
 package collect
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/lucaf/depmag/internal/model"
+)
 
 // --- Fixture tooldir, row 6 (§11) ------------------------------------------
 //
@@ -32,5 +36,37 @@ func TestToolDirectiveModuleDoesNotLeakIntoAnOrdinaryTarget(t *testing.T) {
 			t.Errorf("the tool-directive module is in modules: %+v; "+
 				"a tool directive is not an import", m)
 		}
+	}
+}
+
+// --- Fixture toolvend: `tool` refused beside a working corp.example/... -----
+//
+// §11 "`tool` as the target": exit 2, paired with `corp.example/...`, which
+// must keep working. The two halves must run on one fixture (owner's rulings
+// of 2026-09-26, second set: Q3): only that excludes a refusal triggered by
+// the presence of a tool module in the repository. toolvend has a real
+// `tool` directive and a vendored corp.example/auth, and is analysed in
+// vendor mode.
+//
+// Measured, from testdata/toolvend: `go list tool` reports
+// example.com/toolmod/cmd/toolbin, so the refusal below is the reserved name
+// and not a pattern that would have matched nothing; and `go list
+// corp.example/...` reports corp.example/auth and corp.example/auth/jwt.
+func TestToolIsRefusedWhereCorpExampleKeepsWorking(t *testing.T) {
+	err := collectErr(t, "toolvend", "tool")
+	wantClass(t, err, ErrReservedTarget, ErrNoMatch, ErrNoModule, ErrUnanchoredTarget)
+
+	res := collectFixture(t, "toolvend", Options{Patterns: []string{"corp.example/..."}})
+	if res.Context.Mode != "vendor" {
+		t.Fatalf("toolvend analysed in %q mode, want vendor; the fixture no longer carries both halves", res.Context.Mode)
+	}
+	got := matchedSet(res)
+	if len(res.MatchedPackages) != 2 || !got["corp.example/auth"] || !got["corp.example/auth/jwt"] {
+		t.Errorf("matched_packages = %v, want exactly [corp.example/auth corp.example/auth/jwt]", res.MatchedPackages)
+	}
+	auth := moduleNamed(t, res, "corp.example/auth")
+	if auth.Ownership != model.FirstParty || auth.DecidedBy != model.ByTarget {
+		t.Errorf("corp.example/auth = %s/%s, want first-party/target: the user named the module",
+			auth.Ownership, auth.DecidedBy)
 	}
 }

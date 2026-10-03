@@ -429,7 +429,7 @@ var impactTargets = []impactTarget{
 	{"tags", []string{"./cmd/t"}},
 	{"testmodes", []string{"./..."}},
 	{"testseeds/app", []string{"./a"}},
-	{"tooldir", []string{"./..."}},
+	{"tooldir", []string{"./..."}}, {"toolvend", []string{"./..."}},
 	{"twotargets", []string{"./cmd/alpha"}},
 	{"twotargets", []string{"./cmd/beta"}},
 	{"vendored", []string{"./cmd/v"}},

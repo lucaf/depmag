@@ -439,6 +439,11 @@ var registry = map[string]registration{
 		"internal/collect:TestUnanchoredWildcardsAreRefusedOnTheAnchor",
 		"cmd/depmag:TestExitCodes",
 	}, reading: exitByClass},
+	"`tool` as the target": {tests: []string{
+		"internal/collect:TestToolIsRefusedWhereCorpExampleKeepsWorking",
+		"internal/collect:TestToolAsTargetIsRefusedAsReservedNotAsZeroMatch",
+		"cmd/depmag:TestExitCodes",
+	}, reading: exitByClass + "; both halves on one fixture, as the owner's rulings of 2026-09-26 (second set): Q3 require, on toolvend, the new fixture the owner ruled on 2026-09-26 would satisfy the row: a `tool` directive naming a replace-local module and a vendor tree holding corp.example/auth, go 1.24, analysed in vendor mode. Through Collect, `tool` is refused as the reserved name, not as matching nothing, though `go list tool` there reports example.com/toolmod/cmd/toolbin; and `corp.example/...` on the same fixture matches exactly corp.example/auth and corp.example/auth/jwt, with corp.example/auth first-party, decided_by target (the first). tooldir's refusal, in its own build context, is beside it (the second). The counterfactual, no obligation on a test (Owner's ruling of 2026-09-26: Q2), measured on toolvend with this change's fixture and tool removed from reservedNames: `depmag surface --json tool` exits 0 with example.com/toolmod first-party, decided_by target. Demoted from its first registration in ad7671a for want of the pairing; DEFECTS.md D36"},
 	"`work` in a workspace with a member outside the analysis root": {tests: []string{
 		"internal/collect:TestWorkAsTargetIsRefusedInAWorkspaceWithAnOutsideMember",
 		"internal/collect:TestExplicitMemberPatternsExcludeTheOutsideMember",
@@ -518,7 +523,6 @@ var gaps = map[string]string{
 	"results from two toolchain versions":                           "none: nothing compares two results",
 	"high-package / low-module root":                                "none: no test compares a package ranking with a module ranking",
 	"local replace to a vendored fork":                              "none: the shape is a replace directive pointing at a directory inside the repository that holds a copy of a third-party module (Owner's ruling of 2026-09-26: Q4f). Every directory replace in testdata names a module in the fixture's own example.com namespace, so no fixture has it",
-	"`tool` as the target":                                          "partial: refused as reserved on tooldir through Collect (TestToolAsTargetIsRefusedAsReservedNotAsZeroMatch), but the paired `corp.example/...`, which must keep working, is asserted on vendorplain (TestAnchoredTargetsNamingModulesAreAccepted). The pairing must be on the same fixture: only that excludes a refusal triggered by the presence of a tool module in this repository (Owner's ruling of 2026-09-26 (second set): Q3). DEMOTED after registration in ad7671a, caused by that ruling; gapBudget 53 to 54. Its counterfactual, no obligation on a test, was measured at aeec316: with tool removed from reservedNames, `depmag surface tool` on tooldir exits 0 reporting example.com/toolmod first-party, decided_by target. A same-fixture pairing with `corp.example/...` is not available as the fixtures stand: tooldir holds no corp.example module, and `depmag surface corp.example/...` there exits 2 matching no package (measured by review at b8d5ce5). An anchored positive on tooldir already runs through Collect — `./...`, among impactTargets and printedTargets, whose runs fail on any error; whether that discharged the pairing was asked of the owner, and the ruling below settles how the row is satisfied instead. Ruled by the owner on 2026-09-26: the row is satisfied by a new fixture carrying both a tool directive and a vendored corp.example/auth. The record's own reasoning, not the ruling's words: tooldir has no vendor tree, and adding one would put it in vendor module mode and change the build context behind every existing tooldir assertion and its entries in the impactTargets, renderTargets and printedTargets matrices (DEFECTS.md D36). The row stays a gap, closable in a batch",
 	"staging-module monorepo":                                       "none: no fixture or test",
 	"discovered candidate resolving outside its own candidate root": "partial: rejected is asserted; \"before deduplication\" is not distinguished — the only candidate has nothing it could have been merged into",
 	"a file argument":                                               "doubt, with a QUESTION: through Collect on versioned, ./cmd/v/main.go is refused with the no-module class and not the no-match class (TestTargetsWhoseMatchedPackagesOwnNoModuleAreRefusedOnThatAnchor), which is the row's \"not *matches no package*\"; the diagnostic naming command-line-arguments and the missing module is not asserted, and no test runs `depmag surface` on a file argument. QUESTION: the row's invocation names ./cmd/depmag/main.go, a file of this repository and of no fixture; whether a fixture's file argument is the row's own case is not settled here; if it is, the gap is partial on the naming clause above, and if it is not, no test exercises the row. The owner's rewording at 47610fe gave the invocation its surface command, removing the overtaken invocation filed in DEFECTS.md D37 that had made the row unmappable as written",
@@ -554,7 +558,7 @@ var gaps = map[string]string{
 // The check cannot tell either from an erosion: the number is
 // machine-protected only against a gap list that outgrows it, and a raise is
 // held to these rules by review, not by this test.
-const gapBudget = 10
+const gapBudget = 9
 
 // A matrix header, and the separator row beneath it, as the specification
 // spells them. Any other header is a changed table and fails.

@@ -86,7 +86,7 @@ var printedTargets = []struct{ dir, pattern string }{
 	{"tags", "./cmd/t"},
 	{"testmodes", "./..."},
 	{"testseeds/app", "./a"},
-	{"tooldir", "./..."},
+	{"tooldir", "./..."}, {"toolvend", "./..."},
 	{"twotargets", "./cmd/alpha"},
 	{"twotargets", "./cmd/beta"},
 	{"vendored", "./cmd/v"},

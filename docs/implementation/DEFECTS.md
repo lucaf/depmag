@@ -1969,9 +1969,10 @@ the three `--config` failures on `vendorplain`: 116 rows, 105 registered, 11
 gaps, `gapBudget` 11.
 Gap batch 5, under the owner's ruling of 2026-10-03 that a temporary copy of
 a committed fixture with the configuration written into it is that fixture,
-closed the discovered-configuration row on copies of `vendorplain`, in the
-commit that adds this sentence: 116 rows, 106 registered, 10 gaps,
-`gapBudget` 10.
+closed the discovered-configuration row on copies of `vendorplain`, at
+`c055572`: 116 rows, 106 registered, 10 gaps, `gapBudget` 10; then "`tool` as
+the target" on a new fixture, `toolvend`, in the commit that adds this
+clause: 107 registered, 9 gaps, `gapBudget` 9.
 The figures below are of 54.
 
 How it got there. The first registration had 72. Seven rounds of review
@@ -2117,6 +2118,11 @@ Ruled by the owner on
 directive and a vendored `corp.example/auth`. The row stays a gap, now
 closable in a batch rather than blocked on the owner; the registry records
 the ruling in its gap reason. No fixture is built here.
+The record's note, written on 2026-10-03: gap batch 5 built that fixture,
+`toolvend`, with a `tool` directive and its own vendored `corp.example/auth`,
+and registered the row on it. Since then `tooldir` is not the only fixture
+with a `tool` directive, and `toolvend` is a fourth whose `vendor/` tree
+holds `corp.example/auth`; `tooldir` and its six sites are unchanged.
 
 The second set's Q1 was given on a claim of this record that the review of
 `b8d5ce5` found false: the record at `70f0212` named only `onlylocal` and
@@ -2292,7 +2298,8 @@ overwritten cannot be established. In the same batch the client created an
 empty `.claude/.cc-writes` directory in each of three fixture directories the
 implementer's shell had changed into, as in the first governance finding
 above; a global ignore rule kept them out of `git status`, and the
-implementer removed them, empty, at the start of gap batch 5. Nothing new is
+implementer removed them, empty, at the start of gap batch 5, and a fourth
+made the same way during it, in `internal/collect/testdata` itself. Nothing new is
 learned: the rule did not prevent the write, and it was found by being
 reported.
 
@@ -3958,7 +3965,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3584`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3591`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.

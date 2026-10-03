@@ -1,0 +1,8 @@
+# corp.example/auth v1.0.0
+## explicit; go 1.24
+corp.example/auth
+corp.example/auth/jwt
+# example.com/toolmod v0.0.0 => ./toolmod
+## explicit; go 1.24
+example.com/toolmod/cmd/toolbin
+# example.com/toolmod => ./toolmod
