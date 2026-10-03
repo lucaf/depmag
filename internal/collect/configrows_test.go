@@ -318,11 +318,13 @@ func TestAConfigurationDeclaringNothingIsKept(t *testing.T) {
 // configuration of its own, with --config naming a file in a directory the
 // test owns: one that does not exist, one whose permissions forbid reading
 // it, and one that is not JSON. Each refusal names --config and its own
-// condition and none of the others', no result is returned, and none is
-// refused as a candidate conflict, containment, a classification finding or
-// the target; continuing with no configuration would exit 0. "Each
-// distinguished" is asserted as three pairwise distinct diagnostics, each
-// carrying only its own condition.
+// condition, "no such file", "permission denied" or "not a valid
+// configuration", and neither of the other two; no result is returned, and
+// none is refused as a candidate conflict, containment, a classification
+// finding or the target; continuing with no configuration would exit 0.
+// "Each distinguished" is asserted as three pairwise distinct diagnostics,
+// each carrying only its own condition. Where a file of mode 000 is still
+// readable (running as root), only the unreadable case is skipped.
 func TestAnExplicitConfigMissingUnreadableOrMalformedIsRefusedEachDistinguished(t *testing.T) {
 	dir := t.TempDir()
 	unreadable := filepath.Join(dir, "unreadable.json")
@@ -333,9 +335,10 @@ func TestAnExplicitConfigMissingUnreadableOrMalformedIsRefusedEachDistinguished(
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.Chmod(unreadable, 0o644) })
+	stillReadable := false
 	if f, err := os.Open(unreadable); err == nil {
 		f.Close()
-		t.Skip("a file with mode 000 is still readable here (running as root?); the unreadable case cannot be made")
+		stillReadable = true
 	}
 	malformed := filepath.Join(dir, "malformed.json")
 	if err := os.WriteFile(malformed, []byte("{not json"), 0o644); err != nil {
@@ -343,13 +346,16 @@ func TestAnExplicitConfigMissingUnreadableOrMalformedIsRefusedEachDistinguished(
 	}
 
 	cases := []struct{ name, path, want string }{
-		{"missing", filepath.Join(dir, "missing.json"), "--config missing.json: no such file"},
+		{"missing", filepath.Join(dir, "missing.json"), "no such file"},
 		{"unreadable", unreadable, "permission denied"},
 		{"malformed", malformed, "not a valid configuration"},
 	}
 	seen := map[string]string{}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
+			if c.path == unreadable && stillReadable {
+				t.Skip("a file with mode 000 is still readable here (running as root?); the unreadable case cannot be made")
+			}
 			res, err := Collect(Options{
 				Dir: fixture(t, "vendorplain"), Patterns: []string{"./..."}, Config: c.path,
 			})

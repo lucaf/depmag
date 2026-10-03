@@ -444,8 +444,8 @@ func TestExplicitFailures(t *testing.T) {
 // too, naming its locator and the cause. Apart from TestDiscoveredFailuresAreErrors
 // because the wrapped read error prints the file's absolute path, which that
 // test refuses: DEFECTS.md D27, open on O8. The file is in a directory the
-// test owns, and its mode is restored, so a failed run leaves nothing
-// unreadable behind.
+// test owns, and its mode is restored on cleanup, so a failed test leaves
+// nothing unreadable behind.
 func TestADiscoveredConfigThatCannotBeReadIsAnError(t *testing.T) {
 	root := t.TempDir()
 	mod := filepath.Join(root, "app")
