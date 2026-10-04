@@ -153,9 +153,12 @@ func TestContextRendersItselfBackOntoTheGoCommand(t *testing.T) {
 // are passed on as written and in order, and the graph-affecting ones are
 // replaced by the resolved context. -race and -e are among those dropped:
 // either would change what `go list -deps` reports or how it fails, and
-// neither is in the recorded context (DEFECTS.md D43).
+// neither is in the recorded context (DEFECTS.md D43). So is -ldflags, whose
+// -linkmode=external adds runtime/cgo, and -x, which writes absolute paths
+// into a failure's diagnostic.
 func TestGoFlagsPreservesWhatDoesNotAffectTheGraph(t *testing.T) {
-	o := Observed{GOFLAGS: "-modcacherw -race --trimpath=true -tags=x -e -mod=readonly -p=2"}
+	o := Observed{GOFLAGS: "-modcacherw -race --trimpath=true -tags=x -e -mod=readonly " +
+		"-ldflags=-linkmode=external -x -p=2"}
 	c, err := Resolve(Flags{}, o)
 	if err != nil {
 		t.Fatal(err)
@@ -178,6 +181,9 @@ func TestGoFlagsPreservesWhatDoesNotAffectTheGraph(t *testing.T) {
 func TestGoFlagsPassesOnTheDigestedFiles(t *testing.T) {
 	base := t.TempDir()
 	root := filepath.Join(base, "root")
+	if err := os.MkdirAll(filepath.Join(root, "cmd", "app"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	for _, p := range []string{filepath.Join(root, "alt", "alt.mod"), filepath.Join(base, "o.json")} {
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 			t.Fatal(err)

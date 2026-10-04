@@ -6,6 +6,7 @@
 package collect
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -239,7 +240,7 @@ func Collect(opt Options) (*Result, error) {
 	}
 	listRunner := runner.With(ctx.Environ()...)
 	listRunner = listRunner.With("GOFLAGS=" + strings.Join(goflags, " "))
-	directives, err := declaredDirectives(listRunner, env.GOWORK)
+	directives, err := declaredDirectives(listRunner, env, observed, opt.Dir)
 	if err != nil {
 		return nil, describe(err, opt.AllowDownload)
 	}
@@ -933,9 +934,56 @@ func renderAgainst(dir string, patterns []string) ([]string, bool) {
 //
 // Read under the GOFLAGS the graph is built with, so a -modfile in effect
 // supplies its own directives: it is the file the graph used (DEFECTS.md D32).
-func declaredDirectives(runner *gotool.Runner, gowork string) (gotool.ModDirectives, error) {
-	if gowork != "" && gowork != "off" {
-		return runner.WorkDirectives()
+// `go mod edit` and `go work edit` read the file on disk, not through an
+// -overlay, so a file the overlay replaces is read from its replacement.
+func declaredDirectives(runner *gotool.Runner, env gotool.GoEnv, o buildctx.Observed, dir string) (gotool.ModDirectives, error) {
+	modfile, overlay := buildctx.Files(o)
+	workspace := env.GOWORK != "" && env.GOWORK != "off"
+	file := env.GOMOD
+	switch {
+	case workspace:
+		file = env.GOWORK
+	case modfile != "":
+		file = modfile
 	}
-	return runner.Directives()
+	var read []string
+	if r := overlaid(overlay, dir, file); r != "" {
+		read = []string{r}
+	}
+	if workspace {
+		return runner.WorkDirectives(read...)
+	}
+	return runner.Directives(read...)
+}
+
+// overlaid is the file an -overlay puts in place of path, as the overlay
+// spells it, or "" when it replaces nothing there. The Go command resolves a
+// relative path in an overlay against the directory it runs in, so the
+// spelling is passed on as it is, to a Go command run in dir. An overlay that
+// cannot be read or parsed is left to the Go command, which refuses it.
+func overlaid(overlay, dir, path string) string {
+	if overlay == "" || path == "" {
+		return ""
+	}
+	data, err := os.ReadFile(overlay)
+	if err != nil {
+		return ""
+	}
+	var ov struct{ Replace map[string]string }
+	if json.Unmarshal(data, &ov) != nil {
+		return ""
+	}
+	base, err := filepath.Abs(dir)
+	if err != nil {
+		return ""
+	}
+	for from, to := range ov.Replace {
+		if !filepath.IsAbs(from) {
+			from = filepath.Join(base, from)
+		}
+		if filepath.Clean(from) == filepath.Clean(path) {
+			return to
+		}
+	}
+	return ""
 }

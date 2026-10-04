@@ -198,8 +198,12 @@ type ModDirectives struct {
 // `go list -m -json` exposes the go directive but not the toolchain one, so
 // this uses `go mod edit -json`. Despite the subcommand name it only prints:
 // with -json and no edit flags it does not write go.mod.
-func (r *Runner) Directives() (ModDirectives, error) {
-	out, err := r.run("mod", "edit", "-json")
+//
+// file, when given, is read instead of the main module's go.mod, and takes
+// precedence over a -modfile in GOFLAGS: it is how a go.mod an overlay
+// replaces is read, since `go mod edit` reads the file on disk.
+func (r *Runner) Directives(file ...string) (ModDirectives, error) {
+	out, err := r.run(append([]string{"mod", "edit", "-json"}, file...)...)
 	if err != nil {
 		return ModDirectives{}, err
 	}
@@ -343,8 +347,11 @@ func (r *Runner) MainModules() ([]string, error) {
 // (golang/go#75941, fixed for 1.27, not backported; reproduced by the owner on
 // go1.26.3 and go1.26.8, DEFECTS.md D39). `-print` reports the declared
 // directive there, so one path runs on every version.
-func (r *Runner) WorkDirectives() (ModDirectives, error) {
-	out, err := r.run("work", "edit", "-print")
+//
+// file, when given, is read instead of the go.work in effect, as for
+// Directives.
+func (r *Runner) WorkDirectives(file ...string) (ModDirectives, error) {
+	out, err := r.run(append([]string{"work", "edit", "-print"}, file...)...)
 	if err != nil {
 		return ModDirectives{}, err
 	}

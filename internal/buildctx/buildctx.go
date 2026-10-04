@@ -224,11 +224,16 @@ func (c Context) GoFlags(o Observed, dir string) ([]string, error) {
 // toolchain to leave `go list -deps -json` unchanged but for Stale and
 // StaleReason, which nothing reads; -toolexec wraps the compiler `go list`
 // asks for its version.
+//
+// Two more are left out. -ldflags is a list of linker flags, and one of them
+// changes the graph: -linkmode=external makes `go list -deps` add
+// runtime/cgo. And -v, -x and -work, which do not change it, write the
+// absolute working or build directory to stderr, which becomes the diagnostic
+// when a load fails (DEFECTS.md D43).
 var preserved = map[string]bool{
 	"a": true, "asmflags": true, "buildvcs": true, "gccgoflags": true,
-	"gcflags": true, "installsuffix": true, "ldflags": true, "modcacherw": true,
-	"n": true, "p": true, "pkgdir": true, "toolexec": true, "trimpath": true,
-	"v": true, "work": true, "x": true,
+	"gcflags": true, "installsuffix": true, "modcacherw": true, "n": true,
+	"p": true, "pkgdir": true, "toolexec": true, "trimpath": true,
 }
 
 // goflagName is the flag a GOFLAGS entry sets, as the Go command reads it:
@@ -242,13 +247,25 @@ func goflagName(tok string) string {
 }
 
 // commandPath renders abs relative to dir, the Go command's working
-// directory, which is how the Go command resolves a relative path. When no
-// relative form exists (on Windows, another volume), abs itself.
+// directory. The Go command hands a relative -modfile or -overlay to the
+// operating system, which resolves `..` against the directory as it really
+// is, not as PWD spells it; so the path is taken between the two with their
+// symbolic links resolved, or it climbs out of a linked directory into
+// another file. When no relative form exists (on Windows, another volume),
+// abs itself.
 func commandPath(abs, dir string) string {
-	if d, err := filepath.Abs(dir); err == nil {
-		if rel, err := filepath.Rel(d, abs); err == nil {
-			return rel
-		}
+	d, err := filepath.Abs(dir)
+	if err != nil {
+		return abs
+	}
+	target := abs
+	rd, errD := filepath.EvalSymlinks(d)
+	ra, errA := filepath.EvalSymlinks(abs)
+	if errD == nil && errA == nil {
+		d, target = rd, ra
+	}
+	if rel, err := filepath.Rel(d, target); err == nil {
+		return rel
 	}
 	return abs
 }
@@ -367,6 +384,20 @@ func fileRef(root, p string) (*FileRef, error) {
 		rel = ""
 	}
 	return &FileRef{RelPath: filepath.ToSlash(rel), Digest: hex.EncodeToString(sum[:8])}, nil
+}
+
+// Files are the -modfile and -overlay GOFLAGS names, as the files Resolve
+// digests and GoFlags passes on; empty where GOFLAGS names none. Absolute and
+// machine-local: for reading, never for output.
+func Files(o Observed) (modfile, overlay string) {
+	gf, _ := parseGoflags(o.GOFLAGS) // Resolve has already refused a malformed GOFLAGS
+	if gf["modfile"] != "" {
+		modfile = resolveFile(o.Root, gf["modfile"])
+	}
+	if gf["overlay"] != "" {
+		overlay = resolveFile(o.Root, gf["overlay"])
+	}
+	return modfile, overlay
 }
 
 // resolveFile is the file a GOFLAGS -modfile or -overlay names, a relative

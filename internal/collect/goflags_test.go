@@ -95,10 +95,20 @@ func jsonString(s string) string {
 func modfileModule(t *testing.T) string {
 	t.Helper()
 	root := canonical(t, t.TempDir())
-	mod := "module example.com/m\n\ngo 1.24\n\nrequire example.com/dep v0.0.0\n\nreplace example.com/dep => "
+	writeModfileModule(t, root)
+	return root
+}
+
+// modReplacing is a go.mod for example.com/m replacing example.com/dep by dir.
+func modReplacing(dir string) string {
+	return "module example.com/m\n\ngo 1.24\n\nrequire example.com/dep v0.0.0\n\nreplace example.com/dep => " + dir + "\n"
+}
+
+func writeModfileModule(t *testing.T, root string) {
+	t.Helper()
 	writeFiles(t, root, map[string]string{
-		"go.mod":          mod + "./depA\n",
-		"alt/alt.mod":     mod + "./depB\n",
+		"go.mod":          modReplacing("./depA"),
+		"alt/alt.mod":     modReplacing("./depB"),
 		"depA/go.mod":     "module example.com/dep\n\ngo 1.24\n",
 		"depA/dep.go":     "package dep\n\nfunc F() {}\n",
 		"depB/go.mod":     "module example.com/dep\n\ngo 1.24\n",
@@ -106,7 +116,6 @@ func modfileModule(t *testing.T) string {
 		"lib/lib.go":      "package lib\n\nfunc G() {}\n",
 		"cmd/app/main.go": "package main\n\nimport \"example.com/dep\"\n\nfunc main() { dep.F() }\n",
 	})
-	return root
 }
 
 // DEFECTS.md D32: a -modfile in GOFLAGS is applied, not only recorded. Under
@@ -135,6 +144,36 @@ func TestAModfileInGoflagsChangesTheGraph(t *testing.T) {
 		if (res.Context.ModFile != nil) != (c.goflags != "") {
 			t.Errorf("GOFLAGS=%q: recorded modfile %+v", c.goflags, res.Context.ModFile)
 		}
+	}
+}
+
+// The code review of 6748a36: a working directory reached through a symbolic
+// link. The module is base/deep/a/b/m, analysed as base/lnk/m with lnk ->
+// deep/a/b, and the -modfile is base/alt.mod. Read lexically from the link,
+// ../../alt.mod names it; the operating system resolves `..` from the real
+// directory, where ../../alt.mod is base/deep/a/alt.mod, a decoy replacing
+// example.com/dep by ./depA. The recorded -modfile must be the one applied.
+func TestAModfileIsAppliedFromALinkedDirectory(t *testing.T) {
+	base := canonical(t, t.TempDir())
+	writeModfileModule(t, filepath.Join(base, "deep", "a", "b", "m"))
+	writeFiles(t, base, map[string]string{
+		"alt.mod":        modReplacing("./depB"),
+		"deep/a/alt.mod": modReplacing("./depA"),
+	})
+	if err := os.Symlink(filepath.Join("deep", "a", "b"), filepath.Join(base, "lnk")); err != nil {
+		t.Skip("cannot create a symlink here:", err)
+	}
+	t.Setenv("GOFLAGS", "-modfile="+filepath.Join(base, "alt.mod"))
+	res, err := Collect(Options{Dir: filepath.Join(base, "lnk", "m"), Patterns: []string{"./cmd/app"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !loaded(res)["example.com/m/lib"] {
+		t.Error("example.com/m/lib not loaded: the decoy -modfile was applied")
+	}
+	sum := sha256.Sum256([]byte(modReplacing("./depB")))
+	if res.Context.ModFile == nil || res.Context.ModFile.Digest != hex.EncodeToString(sum[:8]) {
+		t.Errorf("recorded modfile %+v, want base/alt.mod's digest", res.Context.ModFile)
 	}
 }
 
@@ -229,4 +268,51 @@ func TestNonGraphGoflagsReachTheGoCommand(t *testing.T) {
 	if !sawList {
 		t.Fatalf("the logging go saw no go list:\n%s", out)
 	}
+}
+
+// The code review of 6748a36: an -overlay that replaces the file the
+// directives come from. `go mod edit` and `go work edit` read the file on
+// disk, so the declared go version is read from the replacement, which is the
+// file the graph used: in the module, the overlaid go.mod's replacement
+// ./depB is what reaches example.com/m/lib.
+func TestDeclaredDirectivesFollowAnOverlaidFile(t *testing.T) {
+	t.Run("go.mod", func(t *testing.T) {
+		root := modfileModule(t)
+		writeFiles(t, root, map[string]string{
+			"overlaid.mod": strings.Replace(modReplacing("./depB"), "go 1.24", "go 1.25", 1),
+			"ov.json":      `{"Replace":{"go.mod":"overlaid.mod"}}`,
+		})
+		t.Setenv("GOFLAGS", "-overlay=ov.json")
+		res, err := Collect(Options{Dir: root, Patterns: []string{"./cmd/app"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !loaded(res)["example.com/m/lib"] {
+			t.Fatal("the overlaid go.mod was not applied to the graph")
+		}
+		if res.Context.DeclaredGo != "1.25" {
+			t.Errorf("declared go %q, want the overlaid go.mod's 1.25", res.Context.DeclaredGo)
+		}
+	})
+	t.Run("go.work", func(t *testing.T) {
+		root := canonical(t, t.TempDir())
+		writeFiles(t, root, map[string]string{
+			"go.work":             "go 1.24\n\nuse ./app\n",
+			"overlaid.work":       "go 1.23\n\nuse ./app\n",
+			"app/go.mod":          "module example.com/app\n\ngo 1.23\n",
+			"app/cmd/app/main.go": "package main\n\nfunc main() {}\n",
+		})
+		tmp := canonical(t, t.TempDir())
+		writeFiles(t, tmp, map[string]string{"ov.json": `{"Replace":{` +
+			jsonString(filepath.Join(root, "go.work")) + `:` + jsonString(filepath.Join(root, "overlaid.work")) + `}}`})
+		t.Setenv("GOWORK", "")
+		t.Setenv("GOFLAGS", "-overlay="+filepath.Join(tmp, "ov.json"))
+		res, err := Collect(Options{Dir: root, Patterns: []string{"./app/cmd/app"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.Context.DeclaredGo != "1.23" {
+			t.Errorf("declared go %q, want the overlaid go.work's 1.23", res.Context.DeclaredGo)
+		}
+	})
 }
