@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -980,16 +979,15 @@ func declaredDirectives(runner *gotool.Runner, env gotool.GoEnv, o buildctx.Obse
 // and a go.mod or go.work is a path that stats as something other than a
 // directory. An entry is refused when it:
 //   - names a go.mod or go.work, or the go.work in use by whatever name,
-//     unless it replaces one that exists by another that exists: that
-//     replaces its contents, which stays allowed, and declaredDirectives reads
-//     the replacement;
+//     and adds one where none is or deletes one that is: replacing one that
+//     exists by another that exists replaces its contents, which stays
+//     allowed, and declaredDirectives reads the replacement;
 //   - lies below a path named go.mod or go.work, or below the go.work in use,
 //     which makes it a directory to the Go command and so deletes it;
-//   - deletes or replaces a directory that holds a go.mod or go.work, or
-//     holds, as spelled, the go.mod or go.work in use, since the Go command
-//     takes everything below a replaced directory as gone. The second test is
-//     what sees through a symbolic link, which the walk for the first does
-//     not follow and the Go command, matching paths as spelled, does.
+//   - deletes or replaces a directory that holds a go.mod or go.work, found
+//     by a walk that follows symbolic links, or that holds, as spelled, the
+//     go.mod or go.work in use, which the Go command matches as spelled
+//     whatever the walk finds.
 //
 // An overlay that cannot be read or parsed is left to the Go command, which
 // refuses it.
@@ -1066,19 +1064,39 @@ func belowModFile(path string) bool {
 }
 
 // holdsModFile reports whether the directory dir holds a go.mod or go.work
-// at any depth, as a file.
+// at any depth, as a file. It follows symbolic links, as the Go command does
+// when it looks for one below a path an overlay deletes, and visits each
+// directory once, by its resolved path, so that a link cycle ends.
 func holdsModFile(dir string) bool {
-	found := errors.New("found")
-	err := filepath.WalkDir(dir, func(p string, e fs.DirEntry, err error) error {
+	seen := map[string]bool{}
+	var walk func(d string) bool
+	walk = func(d string) bool {
+		real, err := filepath.EvalSymlinks(d)
+		if err != nil || seen[real] {
+			return false
+		}
+		seen[real] = true
+		entries, err := os.ReadDir(d)
 		if err != nil {
-			return nil
+			return false
 		}
-		if n := e.Name(); (n == "go.mod" || n == "go.work") && !e.IsDir() {
-			return found
+		for _, e := range entries {
+			p := filepath.Join(d, e.Name())
+			fi, err := os.Stat(p) // through a link
+			if err != nil {
+				continue
+			}
+			if fi.IsDir() {
+				if walk(p) {
+					return true
+				}
+			} else if n := e.Name(); n == "go.mod" || n == "go.work" {
+				return true
+			}
 		}
-		return nil
-	})
-	return err == found
+		return false
+	}
+	return walk(dir)
 }
 
 func isDir(p string) bool {

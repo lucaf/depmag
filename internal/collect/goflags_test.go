@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/lucaf/depmag/internal/model"
 )
 
 // writeFiles writes a tree of test-written files under root.
@@ -671,6 +673,15 @@ func TestAnOverlayThatMovesDiscoveryIsRefused(t *testing.T) {
 				"realn/go.mod": "module example.com/n\n\ngo 1.24\n", "realn/x/main.go": "package main\n\nfunc main() {}\n",
 				"mid/lnk/x/ov.json": `{"Replace":{"../..":"","main.go":"ROOT/realn/x/main.go"}}`}},
 
+		// The semantic review of 219a913: a nested module, not the main one,
+		// reached through a link inside the deleted directory, which a walk
+		// that does not follow links misses.
+		{name: "deletes a nested module through a link", dir: ".", pattern: "./vend/lnk",
+			link: [2]string{"../nested", "vend/lnk"}, want: "replaces a directory holding",
+			files: map[string]string{"go.mod": "module example.com/m\n\ngo 1.24\n", "vend/keep": "",
+				"nested/go.mod": "module example.com/nested\n\ngo 1.24\n", "nested/x.go": "package x\n",
+				"ov.json": `{"Replace":{"vend":"","vend/lnk/x.go":"vend/lnk/x.go"}}`}},
+
 		// The go.work in use under another name, set in GOWORK: deleted, an
 		// entry below it, and the directory above it, which holds no file
 		// named go.mod or go.work, so that only the name in use finds it.
@@ -774,7 +785,13 @@ func TestAnOverlayReplacingAGoModOrGoWorkIsApplied(t *testing.T) {
 			files: map[string]string{"go.mod": "module example.com/m\n\ngo 1.24\n\nrequire (\n",
 				"good.mod": "module example.com/m\n\ngo 1.24\n", "cmd/app/main.go": "package main\n\nfunc main() {}\n",
 				"ov.json": `{"Replace":{"go.mod":"good.mod"}}`},
-			check: func(r *Result) string { return "" }},
+			check: func(r *Result) string {
+				if !slices.Equal(r.MatchedPackages, []model.PackageID{"example.com/m/cmd/app"}) || r.Context.DeclaredGo != "1.24" {
+					return fmt.Sprintf("matched %v, declared go %q; want example.com/m/cmd/app and the replacement's 1.24",
+						r.MatchedPackages, r.Context.DeclaredGo)
+				}
+				return ""
+			}},
 		{name: "lowered go directive", dir: ".", pattern: "./cmd/app",
 			files: map[string]string{"go.mod": "module example.com/m\n\ngo 1.99\n",
 				"good.mod": "module example.com/m\n\ngo 1.24\n", "cmd/app/main.go": "package main\n\nfunc main() {}\n",

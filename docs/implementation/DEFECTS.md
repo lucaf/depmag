@@ -1029,16 +1029,16 @@ no test variant, nothing in this entry's argument changes.
 
 ### D16 — `vendorPresent` selects vendor mode under `GOWORK=off` for a vendor tree the Go command does not use
 
-`vendorPresent` (`internal/collect/collect.go:825`) decides whether the analysis
+`vendorPresent` (`internal/collect/collect.go:824`) decides whether the analysis
 runs in vendor mode. With a workspace active it requires the `## workspace`
 marker that `go work vendor` writes as the first line of `vendor/modules.txt`
-(`hasWorkspaceMarker`, `:827–828`). Otherwise — `GOWORK=off`, or no workspace
+(`hasWorkspaceMarker`, `:826–827`). Otherwise — `GOWORK=off`, or no workspace
 found — it reports vendor mode whenever that file exists (`os.Stat(modules)`,
-`:830–831`). `resolveMode` (`internal/buildctx/buildctx.go:391`) then selects
+`:829–830`). `resolveMode` (`internal/buildctx/buildctx.go:391`) then selects
 `-mod=vendor` when `GOFLAGS` carries no `-mod` (`envMod == ""`, `:392–394`).
 
 The comment above the function says the condition "mirrors the Go command
-rather than guessing at it" (`collect.go:821`). For a tree written by
+rather than guessing at it" (`collect.go:820`). For a tree written by
 `go work vendor` and analysed with `GOWORK=off`, it does not.
 
 **What was measured, and by whom.** A scratch workspace of Kubernetes' shape
@@ -1068,7 +1068,7 @@ is not re-measured here.
 
 Established by reading, not by running: that `depmag` itself passes
 `-mod=vendor` in this case. `depmag` was not run against the scratch tree. The
-path is `collect.go:229` (`VendorPresent: vendorPresent(root, env.GOWORK)`),
+path is `collect.go:228` (`VendorPresent: vendorPresent(root, env.GOWORK)`),
 then `buildctx.go:164` (`resolveMode`), then `:392–394` (`envMod == ""`).
 
 **Severity, for the measured shape only.** In the one shape measured — a
@@ -2562,11 +2562,14 @@ are specification changes, and not for the candidate that fixed D31. Until
 then dropping is what ships, explicitly not as the answer. Pinned as it
 stands by `TestNonGraphGoflagsReachTheGoCommand` (`-race` asserted absent,
 beside the preserved entries asserted present) and
-`TestGoFlagsPassesOnOnlyThePreservedEntries` (`-race`, `-e`, `-ldflags`,
+`TestGoFlagsKeepsOnlyThePreservedInheritedEntries` (`-race`, `-e`, `-ldflags`,
 `-x` asserted dropped), which a ruling either way changes. The second was
 named `TestGoFlagsPreservesWhatDoesNotAffectTheGraph` until the owner asked
 whether its name was true of its cases: it was not for `-x`, which does not
-affect the graph and is dropped all the same, below.
+affect the graph and is dropped all the same, below. Its next name,
+`TestGoFlagsPassesOnOnlyThePreservedEntries`, was still not literally true,
+since the test also expects the resolved `-mod` and `-tags` (the semantic
+review of `219a913`); it names the inherited entries now.
 
 The semantic review of `6748a36` found more, measured here on the same
 fixture: `-buildmode=c-shared` and `-buildmode=plugin` add `runtime/cgo` (63
@@ -2591,13 +2594,22 @@ a git repository with no commits, where a main package loads and another
 package fails, writes `# cd <abs>; git -c log.showsignature=false log -1
 …` to stderr; on a failing load with no main package, or outside a git
 repository, it writes no path (the code review of `76c61fe`, which found the
-earlier wording unsupported for `-v`). `sanitize` rewrites the path only
-when DepMag runs at the module root, by reading `internal/gotool/gotool.go`.
+earlier wording unsupported for `-v`). The path is the version-control
+repository's root, and `sanitize` rewrites only the directory DepMag runs in
+(and `$HOME`), so the path survives wherever DepMag runs other than at the
+repository's root, including at the root of a module nested in its
+repository: measured by the semantic review of `219a913`, from such a
+module root, `# cd <abs>/R; git -c log.showsignature=false log -1 …`, where
+run at the repository's root it reads `# cd .;`. An earlier version of this
+entry said "only when DepMag runs at the module root", by reading, which
+understated it.
 Ruled by the owner on 2026-10-04: `-v` is passed through again, from
 `cf4a03d`, since §9.3 preserves it and the path it can print is the Go
 command's own text; the path joins `PENDING-DECISIONS.md` O8. The ruling
 was confirmed on 2026-10-04 knowing that this leaves a leak `sanitize`
-misses, wherever DepMag runs below the module root: §9.3 is a stated rule
+misses, on the understated scope above (below the module root); the
+measured scope is wider, anywhere but the repository's root, and the ruling
+stands on the narrower wording until the owner says otherwise: §9.3 is a stated rule
 and the leak is O8's undecided question, and a stated rule beats an open
 one. A test that fails on that path is O8's case, not a reason to drop the
 flag. `-x` and `-work`, which print one on every failed load, stay
@@ -2677,12 +2689,13 @@ command validate `GOFLAGS` before anything else; which is the owner's.
 ### D48 — An inherited `-mod=mod` makes the collection write go.mod
 
 §9.3: "Analysis never modifies the repository. The collector writes neither
-`go.mod` nor `go.sum`." Relayed from both reviews of `9c40921`, not
-re-measured here, and unverified: with no overlay, `GOFLAGS=-mod=mod
-depmag surface ./cmd/app` on a module whose go.mod declares no `go`
-directive adds one (`go 1.27.1`) to it, at `d18ff23` and at `9357840`.
-Older than the candidate that fixed D31; shipping on `main`. Whoever takes
-it reproduces it first.
+`go.mod` nor `go.sum`." First relayed from both reviews of `9c40921`;
+measured since, with a binary built from `d18ff23`, in a scratch module
+whose go.mod is `module example.com/m` with no `go` directive: `GOWORK=
+GOFLAGS=-mod=mod depmag surface ./cmd/app` exits 0 and adds a blank line
+and `go 1.27.1` to go.mod. The reviews of `219a913` measured the same with
+binaries built from `d18ff23` and from that commit. Older than the
+candidate that fixed D31; shipping on `main`.
 
 A lead, not a diagnosis: §9.3 also says "Where an inherited `GOFLAGS`
 setting disagrees with the detected mode, the invocation is rejected per
@@ -2720,11 +2733,15 @@ replacements are read as `cmd/go/internal/fsys` reads them: joined to the
 Go command's directory and cleaned; and a go.mod or go.work is a path that
 stats as something other than a directory, which is the Go command's own
 test. An entry is refused when it names a go.mod or go.work (or the go.work
-in use, whatever its name) unless it replaces one that exists by another
-that exists; when it lies below a path named go.mod or go.work, which makes
-that a directory to the Go command; or when it deletes or replaces a
-directory holding a go.mod or go.work, or the go.work in use, since the Go
-command takes everything below a replaced directory as gone.
+in use, whatever its name) and adds one where none is or deletes one that
+is, so that replacing one that exists by another that exists is allowed,
+and so is an entry naming a path that is no such file and putting none
+there, which changes nothing; when it lies below a path named go.mod or go.work, which makes
+that a directory to the Go command, or below the go.work in use; or when it
+deletes or replaces a directory that holds a go.mod or go.work at any
+depth, following symbolic links, or that holds, as spelled, the go.mod or
+go.work in use, since the Go command takes everything below a replaced
+directory as gone.
 
 **How it got here.** Fixed in `600c4d5` by refusing named entries; repaired
 in `9c708ac` after the reviews of `eb6cd8a`. The reviews of `9357840` found
@@ -2778,7 +2795,13 @@ below it. Both restored in `1022739`; pinned by five further cases (the two link
 go.work in use named `w.work` deleted, with an entry below it, and with its
 directory deleted), each failing under a mutant removing its condition. The
 walk is unbounded: an overlay deleting a large directory holding no module
-pays for walking it, by reading.
+pays for walking it, by reading. The semantic review of `219a913` found the
+walk's not following links also let a nested module, not the main one, be
+deleted through a link inside the deleted directory, which no comparison
+with the go.mod in use can see; the walk now follows links, visiting each
+directory once by its resolved path. Pinned by "deletes a nested module
+through a link", which fails with the earlier walk. A directory that can be
+searched but not listed still hides a go.mod from the walk, by reading.
 
 Measured with a binary built from the candidate: the `-mod=mod` case above
 exits 0 and leaves the on-disk go.mod byte-identical. The refusal names the
@@ -2895,7 +2918,7 @@ The §9.3 half, measured at `d18ff23` with a `go` on PATH that logs the
 list` `-mod=readonly -tags=x`. After the fix both later invocations receive
 `-modcacherw -trimpath -mod=readonly -tags=x`. Same mechanism, so fixed here
 rather than filed apart; pinned by `TestNonGraphGoflagsReachTheGoCommand` and
-`TestGoFlagsPassesOnOnlyThePreservedEntries`. Only an allowlist passes:
+`TestGoFlagsKeepsOnlyThePreservedInheritedEntries`. Only an allowlist passes:
 entries that change the graph and that §2.2 does not name are D43.
 
 The workspace observation, re-measured at `d18ff23` on a scratch workspace
@@ -4515,7 +4538,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:4141`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:4164`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
@@ -5446,7 +5469,7 @@ the whole of the evidence for the universal below.
 **What is defective is that nothing states this.** The specification names
 neither the fields nor the exit code as the guard, so the protection is a
 property of one invocation rather than a rule. `collectErrors`
-(`internal/collect/collect.go:782`) already files `Error` and `DepsErrors`
+(`internal/collect/collect.go:781`) already files `Error` and `DepsErrors`
 into `Package.Errors` and `Result.Diagnostics`, and on the reading above no
 record carrying either reaches it today — so the one code path that would
 report such an error is the one path nothing can exercise.

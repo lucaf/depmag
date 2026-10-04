@@ -160,7 +160,7 @@ func TestContextRendersItselfBackOntoTheGoCommand(t *testing.T) {
 // neither is in the recorded context (DEFECTS.md D43). So is -ldflags, whose
 // -linkmode=external adds runtime/cgo, and -x, which writes absolute paths
 // into a failure's diagnostic. -v is kept, by the owner's ruling.
-func TestGoFlagsPassesOnOnlyThePreservedEntries(t *testing.T) {
+func TestGoFlagsKeepsOnlyThePreservedInheritedEntries(t *testing.T) {
 	o := Observed{GOFLAGS: "-modcacherw -race --trimpath=true -tags=x -e -mod=readonly " +
 		"-ldflags=-linkmode=external -x -v -p=2"}
 	c, err := Resolve(Flags{}, o)
