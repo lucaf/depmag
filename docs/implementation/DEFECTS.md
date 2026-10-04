@@ -2740,8 +2740,8 @@ go.mod, a lowered `go` directive) and no longer refused a nested go.mod
 added or deleted. §9.3 says "Analysis never modifies the repository. The
 collector writes neither `go.mod` nor `go.sum`", which disqualifies a
 detection run that writes whatever it catches, and the owner so ruled; the
-measurement is reverted, and the predicate rebuilt with the four shapes the
-go.work half had kept. `600c4d5` also refused a file put in an absent vendor
+measurement is reverted in `9e7a3ad`, and the predicate rebuilt with the
+four shapes the go.work half had kept. `600c4d5` also refused a file put in an absent vendor
 directory, on a bare `go list` the collection never runs; withdrawn in
 `9c708ac`, and the ruled `vendor/modules.txt` clause dropped on the owner's
 ruling in `9357840`, both being inert under the `-mod` the collection always
@@ -2861,7 +2861,7 @@ second by keeping the relative spelling where neither reading finds a file,
 and pinned by two further cases of the same test, which fail at `39ce258`.
 That second branch was removed in `1a6b684`, after the reviews of `9357840` found it
 unpinned and, under that commit's measurement (D46), unreachable; it is
-restored with the measurement's revert, since an overlay can replace the
+restored in `9e7a3ad` with the measurement's revert, since an overlay can replace the
 `-modfile` itself, which D46 does not refuse, by a path no reading finds.
 Pinned now by that case, "modfile replacement through a file", which fails
 without the branch.
