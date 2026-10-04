@@ -2811,7 +2811,7 @@ The semantic review of `d6599b5` found three more. The walk compared listed
 names, while the Go command stats `go.mod`: on a case-insensitive
 filesystem a nested module's `Go.mod` is a go.mod to it, and an overlay
 deleting its directory exited 0. The walk now stats `go.mod` and `go.work`
-in each directory it visits. The links once the walk followed them were
+in each directory it visits, since `1d6c65c`. The links once the walk followed them were
 caught by the walk alone, so the claim above that the comparison with the
 go.mod in use is pinned by the two link cases was false from `5e9ca99`; it
 is pinned now by a go.mod in use below a directory that can be entered but
