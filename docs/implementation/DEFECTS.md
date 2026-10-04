@@ -2705,7 +2705,8 @@ nothing.
 
 The reviews of `eb6cd8a` found two ways to delete the go.mod `go env` found
 without naming it, repaired in `9c708ac` by widening a predicate over the
-overlay's entries; the reviews of `9357840` found three more past it (an
+overlay's entries; the reviews of `9357840` found three more past it, all
+repaired in `1a6b684`, (an
 entry below go.mod, which makes the Go command take go.mod for a directory;
 a directory named go.mod replaced by a file; and an absolute replacement
 `<abs>/lnk/../x.mod` that the predicate read through the link where the Go
@@ -2824,7 +2825,7 @@ first, and a replacement no reading finds refused by its absolute path;
 both repaired, the first by cleaning as `cmd/go/internal/fsys` does and the
 second by keeping the relative spelling where neither reading finds a file,
 and pinned by two further cases of the same test, which fail at `39ce258`.
-That second branch was removed after the reviews of `9357840` found it
+That second branch was removed in `1a6b684`, after the reviews of `9357840` found it
 unreachable: the comparison of main modules (D46) runs `go list -m` under
 the overlay first, so a replacement no reading finds is refused by the Go
 command before a spelling for it is chosen.
@@ -4465,7 +4466,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:4091`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:4092`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
