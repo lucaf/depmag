@@ -1034,8 +1034,8 @@ runs in vendor mode. With a workspace active it requires the `## workspace`
 marker that `go work vendor` writes as the first line of `vendor/modules.txt`
 (`hasWorkspaceMarker`, `:817–818`). Otherwise — `GOWORK=off`, or no workspace
 found — it reports vendor mode whenever that file exists (`os.Stat(modules)`,
-`:820–821`). `resolveMode` (`internal/buildctx/buildctx.go:361`) then selects
-`-mod=vendor` when `GOFLAGS` carries no `-mod` (`envMod == ""`, `:362–364`).
+`:820–821`). `resolveMode` (`internal/buildctx/buildctx.go:375`) then selects
+`-mod=vendor` when `GOFLAGS` carries no `-mod` (`envMod == ""`, `:376–378`).
 
 The comment above the function says the condition "mirrors the Go command
 rather than guessing at it" (`collect.go:811`). For a tree written by
@@ -1069,7 +1069,7 @@ is not re-measured here.
 Established by reading, not by running: that `depmag` itself passes
 `-mod=vendor` in this case. `depmag` was not run against the scratch tree. The
 path is `collect.go:228` (`VendorPresent: vendorPresent(root, env.GOWORK)`),
-then `buildctx.go:163` (`resolveMode`), then `:362–364` (`envMod == ""`).
+then `buildctx.go:163` (`resolveMode`), then `:376–378` (`envMod == ""`).
 
 **Severity, for the measured shape only.** In the one shape measured — a
 root `go.mod` that replaces a module `go.work` also `use`s — no wrong figure
@@ -1549,7 +1549,7 @@ directory the two differ, so DepMag fails on an overlay the toolchain accepts.
 
 **The leak.** The resulting diagnostic carries the absolute path unreplaced.
 `sanitize` (`internal/gotool/gotool.go:85-93`) substitutes only the runner's
-directory and `$HOME`, and `buildctx.go:387` (`named in GOFLAGS`) does not
+directory and `$HOME`, and `buildctx.go:401` (`named in GOFLAGS`) does not
 route through it at all.
 
 Measured at `221c48d` on go1.27.1 darwin/arm64 with a binary built from that
@@ -1609,7 +1609,12 @@ and `c4a7491` prints `overlay: cmd/app/ov.json`. Pinned by
 root's copy only, also holds when the path is resolved against the root,
 since the Go command is given the path as written either way.
 
-**Still open: the leak.** The refusal's message is unchanged. Applying an
+**Still open: the leak.** The refusal's message is unchanged, and since
+`c4a7491` more inputs reach it: a relative file absent from the working
+directory is refused as `reading alt.mod named in GOFLAGS: open
+<abs>/m/cmd/app/alt.mod: no such file or directory`, where the Go command
+says `go: open alt.mod: no such file or directory` (the semantic review of
+`76c61fe`). Applying an
 overlay adds a path for it: the Go command names a missing replacement
 file in an overlay by absolute path, and `sanitize` rewrites only the
 directory it runs in. Measured with a binary built from the fix, on D31's copy
@@ -1678,8 +1683,10 @@ silent on a file outside the analysis root. What pins the withholding is
 What `effective_context` carries for such a file in a document is also
 undecided: MILESTONE-0011's field sweep leaves `buildctx.FileRef` out.
 Since the owner's ruling of 2026-10-04 the document emits `modfile` and
-`overlay`, and omits `rel_path` for such a file, as `configDoc` omits `path`;
-that follows the nearest precedent and does not answer this question.
+`overlay`, with `rel_path` null for such a file, as §8.4's null-not-omitted
+rule requires (an earlier candidate omitted it; both reviews of `76c61fe`
+held that §8.4's exceptions are closed). That says how a withheld path is
+written, not whether it should be withheld, which is still this question.
 
 ### D28 — A replacement whose directory is the analysis root is shown as `./.`
 
@@ -2565,10 +2572,18 @@ passed it through: `-ldflags=-linkmode=external` makes `go list -deps` add
 
 Three entries that do not change the graph are dropped for another reason,
 and against §9.3's "Non-graph-affecting `GOFLAGS` entries are preserved":
-`-v`, `-x` and `-work` write the absolute working or build directory to
-stderr (`cd /…`, `WORK=/…`), and stderr is the diagnostic when a load fails.
-Found by the same review, for `-x`. Whether §9.3 or the completion
-criterion's "no machine-local path" governs is the owner's, beside O8.
+each can write an absolute path to stderr, and stderr is the diagnostic
+when a load fails. `-x` and `-work` print `WORK=/…` on every failed load
+(found by the code review of `6748a36`). `-v` does so only where it stamps a
+main package from version control: measured, `go list -deps -json ./...` in
+a git repository with no commits, where a main package loads and another
+package fails, writes `# cd <abs>; git -c log.showsignature=false log -1
+…` to stderr; on a failing load with no main package, or outside a git
+repository, it writes no path (the code review of `76c61fe`, which found the
+earlier wording unsupported for `-v`). `sanitize` rewrites the path only
+when DepMag runs at the module root, by reading `internal/gotool/gotool.go`.
+Whether §9.3 or the completion criterion's "no machine-local path" governs
+is the owner's, beside O8.
 
 ### D44 — An overlay's digest does not determine the program it describes
 
@@ -2581,8 +2596,7 @@ digest does not imply an identical program. Latent while the overlay was
 never applied (D31); live since it is. Found by the semantic review of
 `6748a36`; the measurement below is this entry's own.
 
-Measured with a binary built from the candidate that fixes D26's resolution
-half, on go1.27.1 darwin/arm64, in a scratch module `example.com/m`
+Measured with a binary built from `c4a7491`, on go1.27.1 darwin/arm64, in a scratch module `example.com/m`
 replacing `example.com/x` and `example.com/y` by `./x` and `./y`;
 `cmd/app/main.go` imports x, `alt/main.go` imports y, and `ov.json` is
 `{"Replace":{"cmd/app/main.go":"alt/main.go"}}`, named by absolute path in
@@ -2607,6 +2621,33 @@ command in both, and the record cannot tell them apart.
 It bears on §11's `GOFLAGS=-overlay=...` row's comparison clause, which stays
 a gap. A repair would change what result identity is, which is the owner's;
 nothing is proposed here.
+
+An overlay can replace the `-modfile` itself, and the recorded digest is then
+of the file on disk. Measured with a binary built from the candidate after
+the reviews of `76c61fe`, on D32's scratch module with `disk.mod` (go.mod's
+`./depA`) and `repl.mod` (`./depB`) outside it, under `GOFLAGS="-modfile=<abs>
+/disk.mod -overlay=<abs>/ov2.json"` where the overlay replaces `disk.mod` by
+`repl.mod`: the document records `modfile` digest `4605e16af301d727`,
+`disk.mod`'s, and its packages include `example.com/m/lib`, which only
+`repl.mod` reaches. Same class: the record identifies a file the overlay
+substituted.
+
+### D45 — A quoted `GOFLAGS` entry is applied by the Go command and neither recorded nor applied by DepMag
+
+The Go command splits `GOFLAGS` with quoting (`quoted.Split`, in
+`cmd/go/internal/base/goflags.go`); `parseGoflags` and `GoFlags` split it on
+white space with `strings.Fields`, and a word that begins with a quote names
+no flag to them. So `GOFLAGS="'-overlay=ov.json'"` is §2.2.1's hidden
+`-overlay`: measured on D31's copy of `twotargets`, `go list -deps
+./cmd/alpha` under it lists `onlybeta`, and `depmag surface --json
+./cmd/alpha` records no overlay and does not reach `onlybeta`, with binaries
+built from `d18ff23` (no `overlay` key) and from the candidate after the
+reviews of `76c61fe` (`"overlay": null`). The semantic review of `76c61fe`
+measured the same for `'-tags=a b'`. `go help environment` says entries
+must not contain spaces, so quoting is the Go command's undocumented
+behaviour. Older than this candidate. Not fixed here: refusing a `GOFLAGS`
+that contains a quote would fail closed and is a new exit-2 behaviour, and
+parsing as the Go command does is the alternative; which is the owner's.
 
 ## Fixed
 
@@ -2641,7 +2682,20 @@ Go command, named relative to the directory it runs in. The code review of
 a symbolic link, `..` resolved by the operating system climbed into another
 file, the decoy's digest-less effect recorded under the real file's digest,
 D31's symptom again. Repaired by taking the path between the two with links
-resolved; pinned by `TestAModfileIsAppliedFromALinkedDirectory`. The same
+resolved; pinned by `TestAModfileIsAppliedFromALinkedDirectory`. The reviews
+of `76c61fe` found that repair, and the overlay replacement passed as the
+overlay spells it, wrong in further ways: the Go command matches overlay
+entries and derives the go.sum from a path as spelled, and opens the file
+through the real directory, so resolving the links broke an overlay keyed on
+the `-modfile`, and a `-modfile` that is itself a link; the recorded path
+was the spelled one beside the opened file's digest; and an overlay's
+replacement reached `go mod edit` as written, opened through the link or
+read as a flag. Repaired by `buildctx.CommandPath`, which passes a relative
+spelling only where both readings name the file and the absolute path
+otherwise, by recording no path where the spelled and opened files differ,
+and by joining a relative replacement as the Go command does. Pinned by
+`TestGoflagsFilesFollowTheGoCommandAcrossLinks`, whose five cases fail at
+`76c61fe`. The same
 review found the declared directives read from the file on disk where an
 overlay replaces go.mod or go.work; they are now read from the replacement,
 pinned by `TestDeclaredDirectivesFollowAnOverlaidFile`. Measured with
@@ -2700,8 +2754,9 @@ GOFLAGS once this is fixed.
 For whoever un-stops `modfile` and `overlay`: `buildctx.FileRef.Digest` is
 the first 16 hex characters of the sha256 (`hex.EncodeToString(sum[:8])`),
 where `config.digest` is the full sha256 (§8), and §2.2.2 makes results with
-different modfile or overlay digests incomparable. Moot while the two fields
-are not emitted.
+different modfile or overlay digests incomparable. Live since the fields are
+emitted (below): the 16 characters are part of the version-1 document, and
+the owner has not ruled on the length.
 
 **Fixed** in `ff2d46d`, by D31's change: the digested `-modfile` is passed
 to the Go command. Measured with binaries built from `d18ff23` and from the
@@ -2723,8 +2778,8 @@ ruling of 2026-10-04: §7.6 requires the identity of any `-modfile` or
 exit 2 for an analysis that succeeded. That supersedes MILESTONE-0012's
 ruling 3, which stopped them until this and D31 were fixed, and is recorded
 here rather than there. The shape follows the screen: `{rel_path, digest}`,
-null when none, the digest's 16 characters as above, and `rel_path` omitted
-outside the analysis root (D27). Pinned by
+null when none, the digest's 16 characters as above, and `rel_path` null
+where no path is recorded (D27). Pinned by
 `TestModfileAndOverlayIdentityIsEmitted`.
 
 ### D40 — §11's `std`/`cmd` row carried a stale observation that contradicted §2.1
@@ -4275,7 +4330,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3901`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3956`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
@@ -5275,7 +5330,7 @@ hazard §9 now names.
 sites* records now test the first path component, as `within`'s
 `rel != ".."` (`internal/ownership/config.go:278`) does. The one that fires
 when the path is outside takes that test negated: `rel == ".."`
-(`internal/buildctx/buildctx.go:391`). Pinned by
+(`internal/buildctx/buildctx.go:409`). Pinned by
 `TestAModuleReplacementKeepsItsVersionAndDropsTheCacheDirectory`
 (`internal/collect/replace_test.go`) and by
 `TestADotDotPrefixedDirectoryIsInsideTheRoot` in `internal/buildctx` and

@@ -366,3 +366,129 @@ func TestRelativeGoflagsFilesResolveInTheWorkingDirectory(t *testing.T) {
 		}
 	})
 }
+
+// symlink makes link point at target, or skips the test where links cannot
+// be made.
+func symlink(t *testing.T, target, link string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, link); err != nil {
+		t.Skip("cannot create a symlink here:", err)
+	}
+}
+
+// fileDigest is the digest buildctx records for body.
+func fileDigest(body string) string {
+	sum := sha256.Sum256([]byte(body))
+	return hex.EncodeToString(sum[:8])
+}
+
+// The reviews of 76c61fe: the Go command matches overlay entries and derives
+// names from a path as spelled, joined to its working directory as PWD
+// spells it, and opens the file through the real directory. Each case is one
+// way the two readings part, and the graph, the record and the declared
+// directives must all follow the Go command.
+func TestGoflagsFilesFollowTheGoCommandAcrossLinks(t *testing.T) {
+	// A -modfile that is itself a link to a file not named .mod: the Go
+	// command is given the link's name, which it requires to end in .mod.
+	t.Run("modfile is a link", func(t *testing.T) {
+		base := canonical(t, t.TempDir())
+		m := filepath.Join(base, "m")
+		writeModfileModule(t, m)
+		writeFiles(t, base, map[string]string{"store/blob": modReplacing("./depB")})
+		symlink(t, filepath.Join("..", "store", "blob"), filepath.Join(m, "alt.mod"))
+		t.Setenv("GOFLAGS", "-modfile="+filepath.Join(m, "alt.mod"))
+		res, err := Collect(Options{Dir: m, Patterns: []string{"./cmd/app"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !loaded(res)["example.com/m/lib"] {
+			t.Error("the linked -modfile was not applied")
+		}
+	})
+
+	// A relative -modfile whose `..` crosses a link: from m/lnk, with lnk ->
+	// x/y, ../alt.mod is m/x/alt.mod to the operating system and m/alt.mod as
+	// spelled. The file applied and digested is m/x/alt.mod, so the record
+	// names no path rather than m/alt.mod's beside m/x/alt.mod's digest.
+	t.Run("relative path crosses a link", func(t *testing.T) {
+		m := canonical(t, t.TempDir())
+		writeModfileModule(t, m)
+		writeFiles(t, m, map[string]string{
+			"alt.mod":         modReplacing("./depA"),
+			"x/alt.mod":       modReplacing("./depB"),
+			"x/y/app/main.go": "package main\n\nimport \"example.com/dep\"\n\nfunc main() { dep.F() }\n",
+		})
+		symlink(t, filepath.Join("x", "y"), filepath.Join(m, "lnk"))
+		t.Setenv("GOFLAGS", "-modfile=../alt.mod")
+		res, err := Collect(Options{Dir: filepath.Join(m, "lnk"), Patterns: []string{"./app"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !loaded(res)["example.com/m/lib"] {
+			t.Error("not m/x/alt.mod: the -modfile the operating system opens was not applied")
+		}
+		if f := res.Context.ModFile; f == nil || f.Digest != fileDigest(modReplacing("./depB")) || f.RelPath != "" {
+			t.Errorf("recorded %+v, want m/x/alt.mod's digest and no path", f)
+		}
+	})
+
+	// From base/lnk/m, with lnk -> deep/a/b: an overlay keyed on an absolute
+	// -modfile, and an overlay whose relative replacement of go.mod is
+	// ../../over.mod, which is base/over.mod as spelled and
+	// base/deep/a/over.mod to the operating system. The Go command uses the
+	// first, so the graph reaches lib and the directives are go 1.25.
+	linked := func(t *testing.T) (base, dir string) {
+		base = canonical(t, t.TempDir())
+		writeModfileModule(t, filepath.Join(base, "deep", "a", "b", "m"))
+		symlink(t, filepath.Join("deep", "a", "b"), filepath.Join(base, "lnk"))
+		return base, filepath.Join(base, "lnk", "m")
+	}
+	go125 := strings.Replace(modReplacing("./depB"), "go 1.24", "go 1.25", 1)
+	check := func(t *testing.T, dir string) {
+		t.Helper()
+		res, err := Collect(Options{Dir: dir, Patterns: []string{"./cmd/app"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !loaded(res)["example.com/m/lib"] || res.Context.DeclaredGo != "1.25" {
+			t.Errorf("lib loaded %v, declared go %q; want lib and the replacement's 1.25",
+				loaded(res)["example.com/m/lib"], res.Context.DeclaredGo)
+		}
+	}
+	t.Run("overlay keyed on an absolute modfile", func(t *testing.T) {
+		base, dir := linked(t)
+		writeFiles(t, base, map[string]string{
+			"alt.mod":  modReplacing("./depA"),
+			"repl.mod": go125,
+			"ov.json": `{"Replace":{` + jsonString(filepath.Join(base, "alt.mod")) + `:` +
+				jsonString(filepath.Join(base, "repl.mod")) + `}}`,
+		})
+		t.Setenv("GOFLAGS", "-modfile="+filepath.Join(base, "alt.mod")+" -overlay="+filepath.Join(base, "ov.json"))
+		check(t, dir)
+	})
+	t.Run("relative replacement across a link", func(t *testing.T) {
+		base, dir := linked(t)
+		writeFiles(t, base, map[string]string{
+			"over.mod":        go125,
+			"deep/a/over.mod": modReplacing("./depA"),
+			"ov.json":         `{"Replace":{"go.mod":"../../over.mod"}}`,
+		})
+		t.Setenv("GOFLAGS", "-overlay="+filepath.Join(base, "ov.json"))
+		check(t, dir)
+	})
+
+	// A replacement named like a flag is a file to the Go command, and must
+	// not reach `go mod edit` as one.
+	t.Run("replacement named like a flag", func(t *testing.T) {
+		root := modfileModule(t)
+		writeFiles(t, root, map[string]string{
+			"-go=1.99": go125,
+			"ov.json":  `{"Replace":{"go.mod":"-go=1.99"}}`,
+		})
+		t.Setenv("GOFLAGS", "-overlay=ov.json")
+		check(t, root)
+	})
+}

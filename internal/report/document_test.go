@@ -1004,8 +1004,8 @@ func TestEnvelopeCarriesTheResult(t *testing.T) {
 			got  *fileDoc
 			want *buildctx.FileRef
 		}{{"modfile", ec.ModFile, c.ModFile}, {"overlay", ec.Overlay, c.Overlay}} {
-			if (f.got == nil) != (f.want == nil) ||
-				(f.got != nil && (f.got.RelPath != f.want.RelPath || f.got.Digest != f.want.Digest)) {
+			if (f.got == nil) != (f.want == nil) || (f.got != nil && ((f.got.RelPath == nil) != (f.want.RelPath == "") ||
+				(f.got.RelPath != nil && *f.got.RelPath != f.want.RelPath) || f.got.Digest != f.want.Digest)) {
 				errorf(f.name, f.got, f.want)
 			}
 		}
@@ -1118,8 +1118,9 @@ func TestFindingsAndExclusionFiguresReachTheDocument(t *testing.T) {
 // importing internal/onlybeta, differ in effective_context and in what was
 // loaded, so a reader joining them on identity cannot take one for the
 // other (the semantic review of 6748a36). The overlay lies outside the
-// analysis root, so its path is omitted and its digest carried; a -modfile
-// inside it is injected, since no fixture has one, and carries both.
+// analysis root, so its path is null, not omitted (§8.4), and its digest
+// carried; a -modfile inside it is injected, since no fixture has one, and
+// carries both.
 func TestModfileAndOverlayIdentityIsEmitted(t *testing.T) {
 	tmp := t.TempDir()
 	alpha := filepath.Join(tmp, "alpha.go")
@@ -1161,16 +1162,17 @@ func TestModfileAndOverlayIdentityIsEmitted(t *testing.T) {
 	if !bytes.Contains(plain, []byte(`"overlay": null`)) {
 		t.Error(`without GOFLAGS the document does not carry "overlay": null`)
 	}
-	if got := read(overlaid).Overlay; got == nil || got.RelPath != "" || got.Digest != hex.EncodeToString(sum[:8]) {
+	if got := read(overlaid).Overlay; got == nil || got.RelPath != nil || got.Digest != hex.EncodeToString(sum[:8]) {
 		t.Errorf("overlay = %+v, want no path and the digest of the overlay applied", got)
 	}
-	if bytes.Contains(overlaid, []byte(`"rel_path"`)) || !bytes.Contains(overlaid, []byte("onlybeta")) ||
+	if !bytes.Contains(overlaid, []byte(`"rel_path": null`)) || !bytes.Contains(overlaid, []byte("onlybeta")) ||
 		bytes.Contains(plain, []byte("onlybeta")) {
-		t.Error("the overlaid document carries a path for a file outside the root, or the overlay did not apply")
+		t.Error(`the overlaid document does not carry "rel_path": null, or the overlay did not apply`)
 	}
 
 	r.Context.ModFile = &buildctx.FileRef{RelPath: "alt/alt.mod", Digest: "feedfacefeedface"}
-	if got := read(encode(t, "modfile", r).blob).ModFile; got == nil || *got != (fileDoc{"alt/alt.mod", "feedfacefeedface"}) {
+	if got := read(encode(t, "modfile", r).blob).ModFile; got == nil || got.RelPath == nil ||
+		*got.RelPath != "alt/alt.mod" || got.Digest != "feedfacefeedface" {
 		t.Errorf("modfile = %+v, want alt/alt.mod and its digest", got)
 	}
 }

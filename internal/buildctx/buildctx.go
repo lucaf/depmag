@@ -209,7 +209,7 @@ func (c Context) GoFlags(o Observed) ([]string, error) {
 		}
 		p := gf[name]
 		if filepath.IsAbs(p) {
-			p = commandPath(p, o.dir())
+			p = CommandPath(p, o.dir())
 		}
 		if strings.ContainsFunc(p, unicode.IsSpace) {
 			return nil, fmt.Errorf("the -%s named in GOFLAGS cannot be passed to the Go command "+
@@ -238,9 +238,10 @@ func (c Context) GoFlags(o Observed) ([]string, error) {
 //
 // Two more are left out. -ldflags is a list of linker flags, and one of them
 // changes the graph: -linkmode=external makes `go list -deps` add
-// runtime/cgo. And -v, -x and -work, which do not change it, write the
-// absolute working or build directory to stderr, which becomes the diagnostic
-// when a load fails (DEFECTS.md D43).
+// runtime/cgo. And -v, -x and -work, which do not change it, can write an
+// absolute path to stderr, which becomes the diagnostic when a load fails:
+// -x and -work always, -v where it stamps a main package from version
+// control (DEFECTS.md D43).
 var preserved = map[string]bool{
 	"a": true, "asmflags": true, "buildvcs": true, "gccgoflags": true,
 	"gcflags": true, "installsuffix": true, "modcacherw": true, "n": true,
@@ -257,28 +258,41 @@ func goflagName(tok string) string {
 	return name
 }
 
-// commandPath renders abs relative to dir, the Go command's working
-// directory. The Go command hands a relative -modfile or -overlay to the
-// operating system, which resolves `..` against the directory as it really
-// is, not as PWD spells it; so the path is taken between the two with their
-// symbolic links resolved, or it climbs out of a linked directory into
-// another file. When no relative form exists (on Windows, another volume),
-// abs itself.
-func commandPath(abs, dir string) string {
+// CommandPath is how a Go command run in dir is told of the file abs.
+//
+// The Go command reads a path two ways. It matches overlay entries and
+// derives names, the go.sum beside a -modfile among them, from the path as
+// spelled, joined to its working directory as PWD spells it; and it opens the
+// file through the operating system, which resolves `..` against the
+// directory as it really is. A relative spelling is used only where both
+// readings name abs, so the Go command echoes no absolute path when it
+// refuses the file; otherwise, from a directory reached through a symbolic
+// link or on another Windows volume, abs itself. A spelling that would begin
+// with `-` is prefixed `./`, so that no command reads it as a flag.
+func CommandPath(abs, dir string) string {
 	d, err := filepath.Abs(dir)
 	if err != nil {
 		return abs
 	}
-	target := abs
-	rd, errD := filepath.EvalSymlinks(d)
-	ra, errA := filepath.EvalSymlinks(abs)
-	if errD == nil && errA == nil {
-		d, target = rd, ra
+	rel, err := filepath.Rel(d, abs)
+	if err != nil {
+		return abs
 	}
-	if rel, err := filepath.Rel(d, target); err == nil {
-		return rel
+	if strings.HasPrefix(rel, "-") {
+		rel = "." + string(filepath.Separator) + rel
 	}
-	return abs
+	if !sameFile(d+string(filepath.Separator)+rel, abs) {
+		return abs
+	}
+	return rel
+}
+
+// sameFile reports whether a and b, each resolved by the operating system,
+// are one existing file.
+func sameFile(a, b string) bool {
+	fa, errA := os.Stat(a)
+	fb, errB := os.Stat(b)
+	return errA == nil && errB == nil && os.SameFile(fa, fb)
 }
 
 // Flags is the inverse of Resolve's flag half: the command-line flags that,
@@ -387,8 +401,12 @@ func fileRef(o Observed, p string) (*FileRef, error) {
 		return nil, fmt.Errorf("reading %s named in GOFLAGS: %w", p, err)
 	}
 	sum := sha256.Sum256(data)
-	rel, err := filepath.Rel(o.Root, filepath.Clean(resolveFile(o, p)))
-	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+	// The path is recorded as spelled, cleaned, which names the file read
+	// unless a `..` crosses a symbolic link; then it would name another file
+	// beside the digest of this one, and none is recorded.
+	read, spelled := resolveFile(o, p), filepath.Clean(resolveFile(o, p))
+	rel, err := filepath.Rel(o.Root, spelled)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || !sameFile(read, spelled) {
 		// Outside the analysis root: the digest still identifies it, the
 		// path would only identify this machine.
 		rel = ""

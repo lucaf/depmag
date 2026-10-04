@@ -20,9 +20,7 @@ import (
 // Two documents can carry the same schema_version and still be incomparable
 // results under §2.2.2 — a different GOOS, a different overlay digest — and
 // the version must not be read as saying otherwise. Comparability is ruled by
-// §2.2.2 and the sections §8.4 names, never by this number. The overlay and
-// modfile digests are not emitted in this build (contextDoc), so a document
-// does not show that second difference at all.
+// §2.2.2 and the sections §8.4 names, never by this number.
 const SchemaVersion = 1
 
 // The document is built from the types below rather than by encoding
@@ -91,18 +89,19 @@ type contextDoc struct {
 
 // fileDoc is a -modfile or -overlay by identity (§2.2.1): its path relative
 // to the analysis root, and its digest as the screen prints it. The path is
-// omitted, not empty, outside the root, as configDoc's is; what the document
-// carries there is otherwise undecided (DEFECTS.md D27).
+// null where none is recorded, outside the root among others: §8.4's
+// exceptions to null-not-omitted are a closed list, and this is not on it.
+// Whether to withhold it there is DEFECTS.md D27's.
 type fileDoc struct {
-	RelPath string `json:"rel_path,omitempty"`
-	Digest  string `json:"digest"`
+	RelPath *string `json:"rel_path"`
+	Digest  string  `json:"digest"`
 }
 
 func newFileDoc(f *buildctx.FileRef) *fileDoc {
 	if f == nil {
 		return nil
 	}
-	return &fileDoc{RelPath: f.RelPath, Digest: f.Digest}
+	return &fileDoc{RelPath: orNull(f.RelPath), Digest: f.Digest}
 }
 
 // configDoc is §8's ConfigRef. Path is omitted, not null, when the file lies
