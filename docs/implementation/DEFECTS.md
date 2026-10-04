@@ -1034,8 +1034,8 @@ runs in vendor mode. With a workspace active it requires the `## workspace`
 marker that `go work vendor` writes as the first line of `vendor/modules.txt`
 (`hasWorkspaceMarker`, `:826–827`). Otherwise — `GOWORK=off`, or no workspace
 found — it reports vendor mode whenever that file exists (`os.Stat(modules)`,
-`:829–830`). `resolveMode` (`internal/buildctx/buildctx.go:392`) then selects
-`-mod=vendor` when `GOFLAGS` carries no `-mod` (`envMod == ""`, `:393–395`).
+`:829–830`). `resolveMode` (`internal/buildctx/buildctx.go:391`) then selects
+`-mod=vendor` when `GOFLAGS` carries no `-mod` (`envMod == ""`, `:392–394`).
 
 The comment above the function says the condition "mirrors the Go command
 rather than guessing at it" (`collect.go:820`). For a tree written by
@@ -1069,7 +1069,7 @@ is not re-measured here.
 Established by reading, not by running: that `depmag` itself passes
 `-mod=vendor` in this case. `depmag` was not run against the scratch tree. The
 path is `collect.go:228` (`VendorPresent: vendorPresent(root, env.GOWORK)`),
-then `buildctx.go:166` (`resolveMode`), then `:393–395` (`envMod == ""`).
+then `buildctx.go:164` (`resolveMode`), then `:392–394` (`envMod == ""`).
 
 **Severity, for the measured shape only.** In the one shape measured — a
 root `go.mod` that replaces a module `go.work` also `use`s — no wrong figure
@@ -1549,7 +1549,7 @@ directory the two differ, so DepMag fails on an overlay the toolchain accepts.
 
 **The leak.** The resulting diagnostic carries the absolute path unreplaced.
 `sanitize` (`internal/gotool/gotool.go:85-93`) substitutes only the runner's
-directory and `$HOME`, and `buildctx.go:418` (`named in GOFLAGS`) does not
+directory and `$HOME`, and `buildctx.go:417` (`named in GOFLAGS`) does not
 route through it at all.
 
 Measured at `221c48d` on go1.27.1 darwin/arm64 with a binary built from that
@@ -2660,46 +2660,59 @@ command validate `GOFLAGS` before anything else; which is the owner's.
 
 ## Fixed
 
-### D46 — An overlay can change which module, workspace or module mode the Go command uses, and the record does not follow
+### D46 — An overlay can change which module or workspace the Go command uses, and the record does not follow
 
-DepMag finds the analysis root and the workspace from `go env`
-(`analysisRoot`, `workspaceMembers`), and vendor mode from the disk
-(`vendorPresent`). `go env` does not read an `-overlay`; `go list` does. So
-an overlay that adds or deletes a `go.mod` or `go.work`, or makes a vendor
-directory appear, changes the program the Go command loads while the record
-names the one on disk. Latent while the overlay was never applied (D31);
-live since. Found by the semantic review of `39ce258`.
+DepMag finds the analysis root and whether a workspace is in effect from `go
+env` (`analysisRoot`), which does not read an `-overlay`; `go list` does.
+So an overlay that adds or deletes a `go.mod` or `go.work`, or deletes the
+directory holding the one `go env` found, changes the program the Go command
+loads while the record names the one on disk. Latent while the overlay was
+never applied (D31); live since. Found by the semantic review of `39ce258`.
 
 Measured here on D32's scratch module, with an overlay mapping `<abs>/go.work`
 to a file `go 1.24 / use . / replace example.com/dep => ./depB`: `go list
 -deps ./cmd/app` reaches `example.com/m/lib` through depB and `go env GOWORK`
 prints nothing, and a binary built from `b2fcc7a` exits 0 with
 `"workspace": []` and `module_mode` `readonly` beside a graph holding
-`example.com/m/lib`. An overlay adding only `<abs>/vendor/x.txt` makes `go
-list` report `inconsistent vendoring`: it enters vendor mode for any file an
-overlay puts in a vendor directory. The review measured further that an
+`example.com/m/lib`. Relayed from that review, not re-measured here: an
 overlay deleting `go.mod` beneath a parent module records another `target`
-than the same layout on disk, by reading that vendor detection is the Go
-command's `fsys.Stat`, which sees the overlay.
+than the same layout on disk.
 
 Refused, by the owner's ruling of 2026-10-04, on D45's reasoning: the
 candidate's fix of D31 is what activated it. An overlay entry that adds or
-deletes a `go.mod` or `go.work`, replaces a `vendor/modules.txt`, or puts a
-file in a vendor directory that does not exist on disk is refused, exit 2,
-naming the entry. Replacing the contents of a `go.mod` or `go.work` that
-exists stays allowed: the file is where `go env` found it, and the declared
-directives are read from the replacement.
+deletes a `go.mod` or `go.work`, or names a `vendor/modules.txt`, is
+refused, exit 2, naming the entry. Replacing the contents of a `go.mod` or
+`go.work` that exists stays allowed: the file is where `go env` found it,
+and the declared directives are read from the replacement.
 
-**Fixed** in `600c4d5`. Measured with a binary built from it, on the
-go.work case above: `depmag surface ./cmd/app` exits 2 with `the -overlay
-named in GOFLAGS adds go.work at <abs>/go.work, which changes the module,
-workspace or module mode the Go command uses, where DepMag finds them
-without the overlay; remove that entry`. Pinned by
-`TestAnOverlayThatMovesDiscoveryIsRefused`, whose five cases, adding a
-go.work, adding a go.mod, deleting go.mod, adding a vendor directory and
-replacing `vendor/modules.txt`, fail at `b2fcc7a`, and whose control, an
-overlay of a source file, is applied. The refusal names the entry as the
-overlay writes it, which can be an absolute path, as D45's can (O8).
+**Fixed** in `600c4d5`, and repaired after the reviews of `eb6cd8a`. Measured
+with a binary built from `600c4d5`, on the go.work case above: `depmag
+surface ./cmd/app` exits 2 with `the -overlay named in GOFLAGS adds go.work
+at <abs>/go.work, …; remove that entry`.
+
+`600c4d5` also refused a file put in a vendor directory absent from disk,
+an extension of the ruling on the author's claim that the Go command then
+enters vendor mode. That claim was measured with a bare `go list`, which
+DepMag never runs: the collection always passes `-mod`, and with
+`-mod=readonly` the same overlay loads as without it (both reviews of
+`eb6cd8a`, re-measured here). The extension is withdrawn. Both reviews
+found the ruled `vendor/modules.txt` entry inert for the same reason, the Go
+command reading that file from disk under an explicit `-mod`; it is still
+refused, as ruled, and that is the owner's to revisit.
+
+The reviews of `eb6cd8a` found two ways to delete the go.mod `go env` found
+without naming it: deleting or replacing a directory above it, the Go
+command taking everything below a replaced directory as gone, including
+through a relative `..` key with children put back; and replacing it by a
+missing file or a directory, which the Go command takes as a deletion. Both
+are refused now. Pinned by `TestAnOverlayThatMovesDiscoveryIsRefused`: its
+cases adding a go.work or a go.mod, deleting go.mod, naming
+`vendor/modules.txt`, deleting the directory holding go.mod (from inside it
+and through `..`), and replacing go.mod by a missing file or by a directory,
+each fail before the change that refuses it; its controls, an overlay of a
+source file and of a file in an absent vendor directory, are applied. The
+refusal names the entry as the overlay writes it, which can be an absolute
+path, as D45's can (O8).
 
 ### D45 — A quoted `GOFLAGS` entry is applied by the Go command and neither recorded nor applied by DepMag
 
@@ -4425,7 +4438,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:4051`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:4064`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
@@ -5425,7 +5438,7 @@ hazard §9 now names.
 sites* records now test the first path component, as `within`'s
 `rel != ".."` (`internal/ownership/config.go:278`) does. The one that fires
 when the path is outside takes that test negated: `rel == ".."`
-(`internal/buildctx/buildctx.go:426`). Pinned by
+(`internal/buildctx/buildctx.go:425`). Pinned by
 `TestAModuleReplacementKeepsItsVersionAndDropsTheCacheDirectory`
 (`internal/collect/replace_test.go`) and by
 `TestADotDotPrefixedDirectoryIsInsideTheRoot` in `internal/buildctx` and
@@ -5696,7 +5709,7 @@ a member outside the analysis root has no path inside it, and always
 has a module path (`docs/decisions/ADR-0001-ownership-configuration-discovery.md:170`,
 "OUTSIDE it"). It is a different section answering a different
 question: if it or the reword stalls, the other proceeds. The code records a
-bool, `Workspace` (`internal/buildctx/buildctx.go:56`), so like D1's text it
+bool, `Workspace` (`internal/buildctx/buildctx.go:54`), so like D1's text it
 specifies behaviour that does not exist yet.
 
 ### D30 — A printed command carried a target rendered against the analysis root

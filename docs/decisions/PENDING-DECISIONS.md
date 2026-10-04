@@ -1635,9 +1635,9 @@ the absolute `-modfile` or `-overlay` path the Go command is given, and
 echoes in a refusal, from a directory reached through a link (`DEFECTS.md`
 D31); and the `# cd <abs>` that `-v`, kept under §9.3, can write into a
 failed load's diagnostic (`DEFECTS.md` D43). Both were decided for now and
-are revisitable here. A third: the refusal of a quoted `GOFLAGS` entry
-names the entry, as ruled, and an entry can hold an absolute path
-(`DEFECTS.md` D45; the semantic review of `39ce258`).
+are revisitable here. A third: the refusals of a quoted `GOFLAGS` entry and
+of an overlay that moves discovery name the entry, as ruled, and an entry
+can hold an absolute path (`DEFECTS.md` D45, D46).
 
 ### O9 — Whether a repository under WSL's Windows-drive mount is in scope — *open*
 

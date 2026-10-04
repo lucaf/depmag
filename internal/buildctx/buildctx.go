@@ -14,9 +14,7 @@ package buildctx
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -298,10 +296,11 @@ func CommandPath(abs, dir string) string {
 	return abs
 }
 
-// absent reports whether the operating system finds no file at p.
+// absent reports whether the operating system finds no file at p, for any
+// reason: missing, or a path through something that is not a directory.
 func absent(p string) bool {
 	_, err := os.Stat(p)
-	return errors.Is(err, fs.ErrNotExist)
+	return err != nil
 }
 
 // sameFile reports whether a and b, each resolved by the operating system,
@@ -471,7 +470,7 @@ func (o Observed) dir() string { return pick(o.Dir, o.Root) }
 // would see no flag at all: the hidden -overlay §2.2.1 exists to prevent
 // (DEFECTS.md D45). Mirroring the Go command's split could not be checked
 // against it, so the entry is named and refused instead, for the user to
-// unquote.
+// remove the quote.
 func parseGoflags(s string) (map[string]string, error) {
 	out := map[string]string{}
 	for _, tok := range strings.Fields(s) {

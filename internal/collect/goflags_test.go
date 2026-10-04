@@ -508,6 +508,22 @@ func TestGoflagsFilesFollowTheGoCommandAcrossLinks(t *testing.T) {
 		}
 	})
 
+	// The semantic review of eb6cd8a: a replacement no reading finds because
+	// its path runs through a regular file is refused by the relative
+	// spelling too.
+	t.Run("replacement through a file", func(t *testing.T) {
+		root := modfileModule(t)
+		writeFiles(t, root, map[string]string{
+			"f.txt":       "not a directory\n",
+			"cmd/ov.json": `{"Replace":{"go.mod":"f.txt/missing.mod"}}`,
+		})
+		t.Setenv("GOFLAGS", "-overlay="+filepath.Join(root, "cmd", "ov.json"))
+		_, err := Collect(Options{Dir: root, Patterns: []string{"./cmd/app"}})
+		if err == nil || strings.Contains(err.Error(), filepath.Dir(root)) {
+			t.Errorf("error = %v, want a refusal naming no absolute path", err)
+		}
+	})
+
 	// A replacement named like a flag is a file to the Go command, and must
 	// not reach `go mod edit` as one.
 	t.Run("replacement named like a flag", func(t *testing.T) {
@@ -532,20 +548,20 @@ func TestAQuotedGoflagsEntryIsRefused(t *testing.T) {
 	}
 }
 
-// DEFECTS.md D46: the module, workspace and module mode are found without
-// the overlay, which `go env` does not read, and `go list` reads it. An
-// overlay that adds or deletes a go.mod or go.work, or makes a vendor
-// directory or its modules.txt appear, is refused with the entry named;
-// measured, the Go command enters vendor mode for any file an overlay puts in
-// a vendor directory, and uses a go.work only the overlay adds while `go env
-// GOWORK` stays empty.
+// DEFECTS.md D46: the module and workspace are found from `go env`, which
+// does not read an overlay, and `go list` reads it. An overlay that adds or
+// deletes a go.mod or go.work, or replaces the directory holding the one in
+// use, is refused with the entry named, as is one naming vendor/modules.txt,
+// as ruled; measured, the Go command uses a go.work only the overlay adds
+// while `go env GOWORK` stays empty. The controls, a source file and a file
+// in a vendor directory that does not exist, are applied: under the -mod the
+// collection always passes, the Go command does not look for vendor/.
 func TestAnOverlayThatMovesDiscoveryIsRefused(t *testing.T) {
 	for _, c := range []struct{ name, entry, want string }{
 		{"adds go.work", `"go.work":"repl.txt"`, "adds go.work"},
 		{"adds go.mod", `"cmd/app/go.mod":"repl.txt"`, "adds go.mod"},
 		{"deletes go.mod", `"go.mod":""`, "deletes go.mod"},
-		{"adds a vendor directory", `"vendor/x.txt":"repl.txt"`, "adds a vendor directory"},
-		{"replaces vendor/modules.txt", `"vendor/modules.txt":"repl.txt"`, "replaces vendor/modules.txt"},
+		{"names vendor/modules.txt", `"vendor/modules.txt":"repl.txt"`, "names vendor/modules.txt"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			root := modfileModule(t)
@@ -561,14 +577,62 @@ func TestAnOverlayThatMovesDiscoveryIsRefused(t *testing.T) {
 			}
 		})
 	}
-	// The control: an overlay of a source file moves nothing and is applied.
+	// The code review of eb6cd8a: deleting the directory that holds the
+	// go.mod `go env` found, from inside it. The Go command then takes the
+	// parent's module as the main one, which `go env GOMOD` does not show.
+	t.Run("deletes the directory holding go.mod", func(t *testing.T) {
+		root := modfileModule(t)
+		writeFiles(t, root, map[string]string{
+			"tools/go.mod":  "module example.com/tools\n\ngo 1.24\n",
+			"tools/t/t.go":  "package t\n",
+			"tools/ov.json": `{"Replace":{` + jsonString(filepath.Join(root, "tools")) + `:""}}`,
+		})
+		t.Setenv("GOWORK", "")
+		t.Setenv("GOFLAGS", "-overlay=ov.json")
+		_, err := Collect(Options{Dir: filepath.Join(root, "tools"), Patterns: []string{"../cmd/app"}})
+		if err == nil || !strings.Contains(err.Error(), "replaces the directory holding") {
+			t.Errorf("error = %v, want a refusal saying it replaces the directory holding the go.mod", err)
+		}
+	})
+
+	// The semantic review of eb6cd8a, on a module nested in another: from
+	// sub/x, the directory holding sub/go.mod deleted through a relative `..`
+	// key, with a child put back as the format allows; and sub/go.mod
+	// replaced by a file that is missing, or by a directory, which the Go
+	// command takes as a deletion, under a -modfile so that nothing else
+	// refuses it. Each makes the parent module the main one.
+	for _, c := range []struct{ name, entries, want string }{
+		{"deletes the parent through ..", `"..":"","main.go":"main.go"`, "replaces the directory holding"},
+		{"go.mod replaced by a missing file", `"../go.mod":"nothere.mod"`, "deletes go.mod"},
+		{"go.mod replaced by a directory", `"../go.mod":"../../depB"`, "deletes go.mod"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			root := modfileModule(t)
+			writeFiles(t, root, map[string]string{
+				"sub/go.mod":    "module example.com/n\n\ngo 1.24\n",
+				"sub/alt.mod":   "module example.com/n\n\ngo 1.24\n",
+				"sub/x/main.go": "package main\n\nfunc main() {}\n",
+				"sub/x/ov.json": `{"Replace":{` + c.entries + `}}`,
+			})
+			t.Setenv("GOWORK", "")
+			t.Setenv("GOFLAGS", "-modfile=../alt.mod -overlay=ov.json")
+			_, err := Collect(Options{Dir: filepath.Join(root, "sub", "x"), Patterns: []string{"."}})
+			if err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Errorf("error = %v, want a refusal saying it %s", err, c.want)
+			}
+		})
+	}
+
+	// The controls: an overlay of a source file, and of a file in a vendor
+	// directory that does not exist, move nothing and are applied.
 	root := modfileModule(t)
 	writeFiles(t, root, map[string]string{
 		"cmd/app/alt.go": "package main\n\nimport \"example.com/m/lib\"\n\nfunc main() { lib.G() }\n",
-		"ov.json":        `{"Replace":{"cmd/app/main.go":"cmd/app/alt.go"}}`,
+		"ov.json":        `{"Replace":{"cmd/app/main.go":"cmd/app/alt.go","vendor/x.txt":"ov.json"}}`,
 	})
 	t.Setenv("GOFLAGS", "-overlay=ov.json")
-	if res, err := Collect(Options{Dir: root, Patterns: []string{"./cmd/app"}}); err != nil || !loaded(res)["example.com/m/lib"] {
-		t.Errorf("an overlay of a source file: error %v", err)
+	res, err := Collect(Options{Dir: root, Patterns: []string{"./cmd/app"}})
+	if err != nil || !loaded(res)["example.com/m/lib"] || res.Context.Mode != "readonly" {
+		t.Errorf("an overlay of a source file and a vendor file: error %v, mode %v", err, res)
 	}
 }
