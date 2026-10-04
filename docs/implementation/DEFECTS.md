@@ -1813,64 +1813,6 @@ zero times. `locator`'s `analysisRoot` parameter is unused by every branch.
 `go vet`, which `make check` runs, reports neither. Nothing is removed
 here.
 
-### D31 — A `GOFLAGS` overlay is recorded in the build context and never takes effect
-
-The collection's `go list` runs with `GOFLAGS` replaced by
-`buildctx.Context.GoFlags()` (`internal/collect/collect.go`, the `listRunner`
-lines), which carries only `-mod` and `-tags`. An `-overlay` named in the
-effective `GOFLAGS` is read, digested and recorded, and then not passed on.
-The result names an input the analysis did not use, against §2.2.1, where an
-overlay is graph-affecting. By reading, not measured: because `GoFlags()`
-replaces `GOFLAGS` wholesale, non-graph-affecting entries are dropped too,
-against §9.3's "Non-graph-affecting `GOFLAGS` entries are preserved".
-
-Measured at `1ae603b` with a binary built from it, on a copy of
-`internal/collect/testdata/twotargets` with an overlay replacing
-`cmd/alpha/main.go` by a file importing `internal/onlybeta`, which imports
-`compress/gzip`: `GOFLAGS=-overlay=ov.json go list -deps ./cmd/alpha` lists
-`example.com/twotargets/internal/onlybeta` and `compress/gzip`;
-`GOFLAGS=-overlay=ov.json depmag surface ./cmd/alpha` prints
-`overlay: ov.json (<digest>)` and `stdlib packages loaded: 59`, the
-count it prints with no overlay. Reproduced first by a code reviewer of
-`b26d7be`, at `de84965` and `b26d7be`, so it is on `main`.
-
-The same environment reaches the workspace member read, so a `-modfile` that
-the Go command refuses in workspace mode is recorded without effect (relayed
-from that review, not re-measured).
-
-### D32 — A `GOFLAGS` `-modfile` is recorded in the build context and never takes effect
-
-D31's mechanism, for `-modfile` in module mode: the collection's `go list`
-runs with `GOFLAGS` replaced by `-mod` and `-tags`, so a `-modfile` named in
-the effective `GOFLAGS` is read, digested and recorded, and then not passed
-on. Filed as its own entry rather than by widening D31, whose measurement is
-the overlay's; first reported by the review of `571a4ab` (MILESTONE-0012).
-
-Measured with a binary built from `dcb2681`, on a scratch module
-`example.com/m` whose go.mod has `replace example.com/dep => ./depA` and whose
-`alt/alt.mod` has `=> ./depB`, where only `depB` imports `example.com/m/lib`:
-`GOFLAGS=-modfile=alt/alt.mod go list -deps ./cmd/app` lists
-`example.com/m/lib`; `GOFLAGS=-modfile=alt/alt.mod depmag surface ./cmd/app`
-prints `modfile: alt/alt.mod (8367ab5826f26db3)` and
-`example.com/dep  [replace -> ./depA]`, go.mod's replacement. The `--json`
-document does not emit `modfile` until this and D31 are fixed. The declared
-`go` and `toolchain` directives, which it does emit, are read with the
-inherited GOFLAGS cleared, so they are go.mod's, the file the graph used:
-measured on the same module with alt.mod at `go 1.23` and go.mod at `go
-1.24`, `GOFLAGS=-modfile=alt/alt.mod go mod edit -json` reports 1.23, and
-the document's `declared_go` was 1.23 at `6410079` (semantic review of that
-commit) and is 1.24 after the fix. The override is a GOFLAGS of one space:
-an empty one reads as unset and falls back to a `-modfile` saved with `go env
--w` (code review of `b3a9118`); both sources are pinned by
-`TestDeclaredDirectivesIgnoreAnUnappliedModfile`. Read under the graph's
-GOFLAGS once this is fixed.
-
-For whoever un-stops `modfile` and `overlay`: `buildctx.FileRef.Digest` is
-the first 16 hex characters of the sha256 (`hex.EncodeToString(sum[:8])`),
-where `config.digest` is the full sha256 (§8), and §2.2.2 makes results with
-different modfile or overlay digests incomparable. Moot while the two fields
-are not emitted.
-
 ### D34 — The diagnostic sanitizer rewrites the root inside a longer path
 
 `Error.sanitize` (`internal/gotool`) replaces the working directory's text
@@ -2590,6 +2532,106 @@ owner's. Pinned as it stands by `TestNonGraphGoflagsReachTheGoCommand`
 `-e`), which a ruling either way changes.
 
 ## Fixed
+
+### D31 — A `GOFLAGS` overlay is recorded in the build context and never takes effect
+
+The collection's `go list` runs with `GOFLAGS` replaced by
+`buildctx.Context.GoFlags()` (`internal/collect/collect.go`, the `listRunner`
+lines), which carries only `-mod` and `-tags`. An `-overlay` named in the
+effective `GOFLAGS` is read, digested and recorded, and then not passed on.
+The result names an input the analysis did not use, against §2.2.1, where an
+overlay is graph-affecting. By reading, not measured: because `GoFlags()`
+replaces `GOFLAGS` wholesale, non-graph-affecting entries are dropped too,
+against §9.3's "Non-graph-affecting `GOFLAGS` entries are preserved".
+
+Measured at `1ae603b` with a binary built from it, on a copy of
+`internal/collect/testdata/twotargets` with an overlay replacing
+`cmd/alpha/main.go` by a file importing `internal/onlybeta`, which imports
+`compress/gzip`: `GOFLAGS=-overlay=ov.json go list -deps ./cmd/alpha` lists
+`example.com/twotargets/internal/onlybeta` and `compress/gzip`;
+`GOFLAGS=-overlay=ov.json depmag surface ./cmd/alpha` prints
+`overlay: ov.json (<digest>)` and `stdlib packages loaded: 59`, the
+count it prints with no overlay. Reproduced first by a code reviewer of
+`b26d7be`, at `de84965` and `b26d7be`, so it is on `main`.
+
+The same environment reaches the workspace member read, so a `-modfile` that
+the Go command refuses in workspace mode is recorded without effect (relayed
+from that review, not re-measured).
+
+**Fixed** in `ff2d46d`. `Context.GoFlags` passes the digested overlay to the
+Go command, named relative to the directory it runs in. Measured with
+binaries built from `d18ff23` and from the fix, on the reproduction above:
+`depmag surface --json ./cmd/alpha` under the overlay listed `onlyalpha` and
+neither `onlybeta` nor `compress/gzip` before, and lists `onlybeta` and
+`compress/gzip` and not `onlyalpha` after; `stdlib packages loaded` goes from
+59 to 65. Pinned by `TestAnOverlayInGoflagsChangesTheGraph`, by membership
+against a control without the overlay.
+
+The §9.3 half, measured at `d18ff23` with a `go` on PATH that logs the
+`GOFLAGS` each invocation receives: under `GOFLAGS="-modcacherw -trimpath
+-tags=x"`, `go env` received all three, `go mod edit` a single space, and `go
+list` `-mod=readonly -tags=x`. After the fix both later invocations receive
+`-modcacherw -trimpath -mod=readonly -tags=x`. Same mechanism, so fixed here
+rather than filed apart; pinned by `TestNonGraphGoflagsReachTheGoCommand` and
+`TestGoFlagsPreservesWhatDoesNotAffectTheGraph`. Only an allowlist passes:
+entries that change the graph and that §2.2 does not name are D43.
+
+The workspace observation, re-measured at `d18ff23` on a scratch workspace
+with `use ./app` and `GOFLAGS=-modfile=alt.mod`: `go list` refuses with `go:
+-modfile cannot be used in workspace mode`, and `depmag surface` printed
+`modfile: alt.mod` and exited 0. After the fix it exits 2 with the Go
+command's refusal. That refusal is correct, not a regression: the Go command
+builds nothing under that environment, and the analysis previously reported
+a graph it would not build. Pinned by `TestAModfileInWorkspaceModeIsRefused`.
+
+
+### D32 — A `GOFLAGS` `-modfile` is recorded in the build context and never takes effect
+
+D31's mechanism, for `-modfile` in module mode: the collection's `go list`
+runs with `GOFLAGS` replaced by `-mod` and `-tags`, so a `-modfile` named in
+the effective `GOFLAGS` is read, digested and recorded, and then not passed
+on. Filed as its own entry rather than by widening D31, whose measurement is
+the overlay's; first reported by the review of `571a4ab` (MILESTONE-0012).
+
+Measured with a binary built from `dcb2681`, on a scratch module
+`example.com/m` whose go.mod has `replace example.com/dep => ./depA` and whose
+`alt/alt.mod` has `=> ./depB`, where only `depB` imports `example.com/m/lib`:
+`GOFLAGS=-modfile=alt/alt.mod go list -deps ./cmd/app` lists
+`example.com/m/lib`; `GOFLAGS=-modfile=alt/alt.mod depmag surface ./cmd/app`
+prints `modfile: alt/alt.mod (8367ab5826f26db3)` and
+`example.com/dep  [replace -> ./depA]`, go.mod's replacement. The `--json`
+document does not emit `modfile` until this and D31 are fixed. The declared
+`go` and `toolchain` directives, which it does emit, are read with the
+inherited GOFLAGS cleared, so they are go.mod's, the file the graph used:
+measured on the same module with alt.mod at `go 1.23` and go.mod at `go
+1.24`, `GOFLAGS=-modfile=alt/alt.mod go mod edit -json` reports 1.23, and
+the document's `declared_go` was 1.23 at `6410079` (semantic review of that
+commit) and is 1.24 after the fix. The override is a GOFLAGS of one space:
+an empty one reads as unset and falls back to a `-modfile` saved with `go env
+-w` (code review of `b3a9118`); both sources are pinned by
+`TestDeclaredDirectivesIgnoreAnUnappliedModfile`. Read under the graph's
+GOFLAGS once this is fixed.
+
+For whoever un-stops `modfile` and `overlay`: `buildctx.FileRef.Digest` is
+the first 16 hex characters of the sha256 (`hex.EncodeToString(sum[:8])`),
+where `config.digest` is the full sha256 (§8), and §2.2.2 makes results with
+different modfile or overlay digests incomparable. Moot while the two fields
+are not emitted.
+
+**Fixed** in `ff2d46d`, by D31's change: the digested `-modfile` is passed
+to the Go command. Measured with binaries built from `d18ff23` and from the
+fix, on the scratch module above: `example.com/dep  [replace -> ./depA]` and
+no `example.com/m/lib` before, `[replace -> ./depB]` and `example.com/m/lib`
+after. Pinned by `TestAModfileInGoflagsChangesTheGraph`, by membership and
+the replacement against a control without the `-modfile`. The declared
+directives are now read under the graph's GOFLAGS, and
+`TestDeclaredDirectivesIgnoreAnUnappliedModfile` became
+`TestDeclaredDirectivesAreTheAppliedModfiles`, which asserts alt.mod's 1.23
+and alt.mod's main module, from the environment and from `go env -w`. A
+`-modfile` the Go command refuses is passed relative to its working
+directory, so its refusal names no absolute path:
+`TestARefusedModfileNamesNoAbsolutePath`. The fields stay out of the
+document; emitting them waits on the digest length above and on D27.
 
 ### D40 — §11's `std`/`cmd` row carried a stale observation that contradicted §2.1
 
@@ -4139,7 +4181,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3765`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3807`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
