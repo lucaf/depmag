@@ -2833,7 +2833,7 @@ The code review of `d6599b5` also measured a nested module below a
 directory that can be entered but not listed passing the walk, exit 0. Below
 a deleted directory the Go command reaches only what the overlay puts back,
 so each directory between a deleted key and an overlay entry below it is
-now statted for a go.mod or go.work, which needs no listing and is bounded
+statted since `2088beb` for a go.mod or go.work, which needs no listing and is bounded
 by the overlay. Pinned by "a nested module below an unlistable directory",
 which fails without that check. With it, the walk's only refusal that no
 other test makes is a directory deleted whole, with a module in it and
