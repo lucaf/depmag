@@ -1033,7 +1033,7 @@ func overlayMovesDiscovery(overlay, dir, gomod, gowork string) error {
 		switch {
 		case named && isFile(path) && !isFile(to):
 			why = "deletes " + name
-		case named && !isFile(path) && to != "":
+		case named && !isFile(path) && isFile(to):
 			why = "adds " + name
 		case belowModFile(path) || (inUse != "" && holds(inUse, path)):
 			why = "lies below a go.mod or go.work, which it makes a directory"
@@ -1052,11 +1052,11 @@ func overlayMovesDiscovery(overlay, dir, gomod, gowork string) error {
 // holdsSpelled is holds, false for no file.
 func holdsSpelled(dir, file string) bool { return file != "" && holds(dir, file) }
 
-// belowModFile reports whether a directory above path is named go.mod or
-// go.work.
+// belowModFile reports whether a path above path is a go.mod or go.work as
+// the Go command takes one: named so, and a file.
 func belowModFile(path string) bool {
 	for d := filepath.Dir(path); d != filepath.Dir(d); d = filepath.Dir(d) {
-		if b := filepath.Base(d); b == "go.mod" || b == "go.work" {
+		if b := filepath.Base(d); (b == "go.mod" || b == "go.work") && isFile(d) {
 			return true
 		}
 	}
@@ -1064,9 +1064,12 @@ func belowModFile(path string) bool {
 }
 
 // holdsModFile reports whether the directory dir holds a go.mod or go.work
-// at any depth, as a file. It follows symbolic links, as the Go command does
-// when it looks for one below a path an overlay deletes, and visits each
-// directory once, by its resolved path, so that a link cycle ends.
+// at any depth, as a file the Go command would find by stat. It follows
+// symbolic links, as the Go command does when it looks for one below a path
+// an overlay deletes, and visits each directory once, by its resolved path,
+// so that a link cycle ends. It cannot descend into a directory it cannot
+// list, which the comparison with the go.mod and go.work in use covers for
+// those. It is unbounded, and a link out of the repository is walked too.
 func holdsModFile(dir string) bool {
 	seen := map[string]bool{}
 	var walk func(d string) bool
@@ -1076,21 +1079,18 @@ func holdsModFile(dir string) bool {
 			return false
 		}
 		seen[real] = true
+		// Stat the names, as the Go command does, rather than compare listed
+		// ones: on a case-insensitive filesystem Go.mod is a go.mod to it.
+		if isFile(filepath.Join(d, "go.mod")) || isFile(filepath.Join(d, "go.work")) {
+			return true
+		}
 		entries, err := os.ReadDir(d)
 		if err != nil {
 			return false
 		}
 		for _, e := range entries {
 			p := filepath.Join(d, e.Name())
-			fi, err := os.Stat(p) // through a link
-			if err != nil {
-				continue
-			}
-			if fi.IsDir() {
-				if walk(p) {
-					return true
-				}
-			} else if n := e.Name(); n == "go.mod" || n == "go.work" {
+			if isDir(p) && walk(p) { // through a link
 				return true
 			}
 		}

@@ -2609,7 +2609,11 @@ command's own text; the path joins `PENDING-DECISIONS.md` O8. The ruling
 was confirmed on 2026-10-04 knowing that this leaves a leak `sanitize`
 misses, on the understated scope above (below the module root); the
 measured scope is wider, anywhere but the repository's root, and the ruling
-stands on the narrower wording until the owner says otherwise: §9.3 is a stated rule
+stands on the narrower wording until the owner says otherwise. The semantic
+review of `d6599b5` measured it narrower in another way: the Go command
+prints `# cd …` only when the version-control command fails
+(`cmd/go/internal/vcs`), so with one commit in the repository the same run
+prints no path, and under `$HOME` the sanitizer writes `~/…`: §9.3 is a stated rule
 and the leak is O8's undecided question, and a stated rule beats an open
 one. A test that fails on that path is O8's case, not a reason to drop the
 flag. `-x` and `-work`, which print one on every failed load, stay
@@ -2802,6 +2806,27 @@ with the go.mod in use can see; the walk follows links since `5e9ca99`, visiting
 directory once by its resolved path. Pinned by "deletes a nested module
 through a link", which fails with the earlier walk. A directory that can be
 searched but not listed still hides a go.mod from the walk, by reading.
+
+The semantic review of `d6599b5` found three more. The walk compared listed
+names, while the Go command stats `go.mod`: on a case-insensitive
+filesystem a nested module's `Go.mod` is a go.mod to it, and an overlay
+deleting its directory exited 0. The walk now stats `go.mod` and `go.work`
+in each directory it visits. The links once the walk followed them were
+caught by the walk alone, so the claim above that the comparison with the
+go.mod in use is pinned by the two link cases was false from `5e9ca99`; it
+is pinned now by a go.mod in use below a directory that can be entered but
+not listed, which only that comparison sees. And entries that add nothing
+were refused, a go.mod named where none is with a replacement that is no
+file, or an entry below a path named go.mod that is no file; an addition
+now needs a replacement that is a file, and an entry below needs a go.mod
+or go.work that is one. Pinned by
+`TestAnOverlayThatMovesDiscoveryPastTheWalkIsRefused` (the `Go.mod` case
+skips on a case-sensitive filesystem; the unlistable case skips where
+permissions do not stop listing) and the "adds nothing" case of the
+supported side, each failing under a mutant removing its condition. The
+walk follows links out of the repository too: measured by that review,
+deleting a directory holding a link to `/System/Library` took 18.8 s against
+0.04 s for `go list`. Recorded, not bounded here.
 
 Measured with a binary built from `219a913`: the `-mod=mod` case above
 exits 0 and leaves the on-disk go.mod byte-identical. The refusal names the
@@ -4538,7 +4563,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:4164`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:4189`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.

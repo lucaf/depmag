@@ -659,9 +659,8 @@ func TestAnOverlayThatMovesDiscoveryIsRefused(t *testing.T) {
 		{name: "deletes the directory above the go.work in use", dir: "a", pattern: ".", want: "replaces a directory holding",
 			files: with(work, "a/ov.json", `{"Replace":{"..":"","main.go":"main.go"}}`)},
 		// The code review of 219a913: deleting a module through a symbolic
-		// link, which a walk does not follow and the Go command, matching
-		// paths as spelled, does; the key a link, and a link inside the
-		// deleted directory.
+		// link, which the Go command, matching paths as spelled, follows; the
+		// key a link, and a link inside the deleted directory.
 		{name: "deletes a module through a link", dir: "lnk/x", pattern: ".", link: [2]string{"real", "lnk"},
 			want: "replaces a directory holding",
 			files: map[string]string{"go.mod": "module example.com/m\n\ngo 1.24\n",
@@ -744,6 +743,57 @@ func TestAnOverlayThatMovesDiscoveryIsRefused(t *testing.T) {
 	}
 }
 
+// The semantic review of d6599b5, on what the walk for a go.mod below a
+// deleted directory cannot see. On a case-insensitive filesystem a nested
+// module's Go.mod is a go.mod to the Go command, which stats the name; and a
+// directory that can be entered but not listed hides the go.mod in use from
+// the walk, which only the comparison with the go.mod `go env` found then
+// sees. Each is refused.
+func TestAnOverlayThatMovesDiscoveryPastTheWalkIsRefused(t *testing.T) {
+	t.Run("Go.mod", func(t *testing.T) {
+		root := canonical(t, t.TempDir())
+		writeFiles(t, root, map[string]string{"probe": ""})
+		if _, err := os.Stat(filepath.Join(root, "PROBE")); err != nil {
+			t.Skip("the filesystem is case-sensitive; Go.mod is no go.mod here")
+		}
+		writeFiles(t, root, map[string]string{
+			"go.mod":        "module example.com/m\n\ngo 1.24\n",
+			"vend/n/Go.mod": "module example.com/nested\n\ngo 1.24\n",
+			"vend/n/x.go":   "package x\n",
+			"ov.json":       `{"Replace":{"vend":"","vend/n/x.go":"vend/n/x.go"}}`,
+		})
+		t.Setenv("GOWORK", "off")
+		t.Setenv("GOFLAGS", "-overlay=ov.json")
+		_, err := Collect(Options{Dir: root, Patterns: []string{"./vend/n"}})
+		if err == nil || !strings.Contains(err.Error(), "replaces a directory holding") {
+			t.Errorf("error = %v, want DepMag's refusal", err)
+		}
+	})
+	t.Run("the go.mod in use below an unlistable directory", func(t *testing.T) {
+		root := canonical(t, t.TempDir())
+		writeFiles(t, root, map[string]string{
+			"go.mod":        "module example.com/m\n\ngo 1.24\n",
+			"sub/x/go.mod":  "module example.com/n\n\ngo 1.24\n",
+			"sub/x/main.go": "package main\n\nfunc main() {}\n",
+			"sub/x/ov.json": `{"Replace":{"..":"","main.go":"main.go"}}`,
+		})
+		sub := filepath.Join(root, "sub")
+		if err := os.Chmod(sub, 0o311); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { os.Chmod(sub, 0o755) })
+		if _, err := os.ReadDir(sub); err == nil {
+			t.Skip("permissions do not stop listing here (running as root?)")
+		}
+		t.Setenv("GOWORK", "off")
+		t.Setenv("GOFLAGS", "-overlay=ov.json")
+		_, err := Collect(Options{Dir: filepath.Join(sub, "x"), Patterns: []string{"."}})
+		if err == nil || !strings.Contains(err.Error(), "replaces a directory holding") {
+			t.Errorf("error = %v, want DepMag's refusal", err)
+		}
+	})
+}
+
 // D46's supported side, from the reviews of 9c40921: replacing the contents
 // of a go.mod or go.work that exists is applied, and the record follows the
 // replacement, whatever the contents say, and whether or not the file on disk
@@ -799,6 +849,18 @@ func TestAnOverlayReplacingAGoModOrGoWorkIsApplied(t *testing.T) {
 			check: func(r *Result) string {
 				if r.Context.DeclaredGo != "1.24" {
 					return fmt.Sprintf("declared go %q, want the replacement's 1.24", r.Context.DeclaredGo)
+				}
+				return ""
+			}},
+		// The semantic review of d6599b5: an entry that names a go.mod where
+		// none is and puts none there adds nothing, and is applied.
+		{name: "adds nothing", dir: ".", pattern: "./cmd/app",
+			files: map[string]string{"go.mod": "module example.com/m\n\ngo 1.24\n",
+				"cmd/app/main.go": "package main\n\nfunc main() {}\n",
+				"ov.json":         `{"Replace":{"cmd/app/go.mod":"nothere.mod"}}`},
+			check: func(r *Result) string {
+				if !slices.Equal(r.MatchedPackages, []model.PackageID{"example.com/m/cmd/app"}) {
+					return fmt.Sprintf("matched %v, want example.com/m/cmd/app", r.MatchedPackages)
 				}
 				return ""
 			}},
