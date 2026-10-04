@@ -88,7 +88,7 @@ type contextDoc struct {
 }
 
 // fileDoc is a -modfile or -overlay by identity (§2.2.1): its path relative
-// to the analysis root, and its digest as the screen prints it. The path is
+// to the analysis root, and its full digest, which the screen shortens. The path is
 // null where none is recorded, outside the root among others: §8.4's
 // exceptions to null-not-omitted are a closed list, and this is not on it.
 // Whether to withhold it there is DEFECTS.md D27's.

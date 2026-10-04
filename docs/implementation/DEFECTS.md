@@ -2648,9 +2648,9 @@ built from `d18ff23` (no `overlay` key) and from `6fa7258` (`"overlay":
 null`). The semantic review of `76c61fe`
 measured the same for `'-tags=a b'`. `go help environment` says entries
 must not contain spaces, so quoting is the Go command's undocumented
-behaviour. Older than this candidate. Not fixed here: refusing a `GOFLAGS`
-that contains a quote would fail closed and is a new exit-2 behaviour, and
-parsing as the Go command does is the alternative; which is the owner's.
+behaviour. Older than this candidate. When filed, the choice between
+refusing a `GOFLAGS` that contains a quote, a new exit-2 behaviour, and
+parsing as the Go command does was left to the owner.
 
 **Fixed** in `cf4a03d`, by refusing, on the owner's ruling of 2026-10-04:
 fixing D31 activated it, since GOFLAGS entries now reach the Go command,
@@ -2660,7 +2660,11 @@ exit 2, naming it. Measured with a binary built from `cf4a03d` on the same
 copy of `twotargets`: `GOFLAGS="'-overlay=ov.json'" depmag surface
 ./cmd/alpha` exits 2 with `GOFLAGS entry '-overlay=ov.json' is quoted: the
 Go command reads quoted entries, which DepMag does not, so the effective
-context cannot be established; unquote it`. Pinned by
+context cannot be established; unquote it`. Reworded since, after the
+semantic review of `39ce258` found the reason false and the advice
+unfollowable for a quote inside an entry (`-overlay=it's.json`, which the
+Go command reads unquoted): it now says the entry contains a quote and asks
+for it to be removed. Pinned by
 `TestQuotedGoflagsAreRefused` and `TestAQuotedGoflagsEntryIsRefused`.
 
 ### D31 — A `GOFLAGS` overlay is recorded in the build context and never takes effect
@@ -4355,7 +4359,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3981`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3985`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.

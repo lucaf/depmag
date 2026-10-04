@@ -935,8 +935,9 @@ func renderAgainst(dir string, patterns []string) ([]string, bool) {
 //
 // Read under the GOFLAGS the graph is built with, so a -modfile in effect
 // supplies its own directives: it is the file the graph used (DEFECTS.md D32).
-// `go mod edit` and `go work edit` read the file on disk, not through an
-// -overlay, so a file the overlay replaces is read from its replacement.
+// `go mod edit` and `go work edit` find the file through an -overlay but
+// read its bytes from disk, so a file the overlay replaces is read from its
+// replacement.
 func declaredDirectives(runner *gotool.Runner, env gotool.GoEnv, o buildctx.Observed, dir string) (gotool.ModDirectives, error) {
 	modfile, overlay := buildctx.Files(o)
 	workspace := env.GOWORK != "" && env.GOWORK != "off"

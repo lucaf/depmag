@@ -239,7 +239,7 @@ func TestQuotedGoflagsAreRefused(t *testing.T) {
 		{`-ldflags='-s'`, `-ldflags='-s'`},
 	} {
 		_, err := Resolve(Flags{}, Observed{GOFLAGS: tc.goflags})
-		if err == nil || !strings.Contains(err.Error(), tc.named) || !strings.Contains(err.Error(), "unquote") {
+		if err == nil || !strings.Contains(err.Error(), tc.named) || !strings.Contains(err.Error(), "remove the quote") {
 			t.Errorf("GOFLAGS=%s: error %v, want a refusal naming %s", tc.goflags, err, tc.named)
 		}
 	}

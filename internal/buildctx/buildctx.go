@@ -476,8 +476,9 @@ func parseGoflags(s string) (map[string]string, error) {
 	out := map[string]string{}
 	for _, tok := range strings.Fields(s) {
 		if strings.ContainsAny(tok, `'"`) {
-			return nil, fmt.Errorf("GOFLAGS entry %s is quoted: the Go command reads quoted entries, "+
-				"which DepMag does not, so the effective context cannot be established; unquote it", tok)
+			return nil, fmt.Errorf("GOFLAGS entry %s contains a quote: the Go command splits GOFLAGS "+
+				"with quoting and DepMag does not, so the effective context cannot be established; "+
+				"remove the quote", tok)
 		}
 	}
 	for _, tok := range strings.Fields(s) {
