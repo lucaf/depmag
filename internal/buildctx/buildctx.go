@@ -14,7 +14,9 @@ package buildctx
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -185,8 +187,9 @@ func Resolve(f Flags, o Observed) (Context, error) {
 // digested (DEFECTS.md D31, D32).
 //
 // A relative path is passed on as written, and the Go command resolves it in
-// o.Dir exactly as Resolve did. An absolute one is named by its path relative
-// to o.Dir, so the Go command echoes no absolute path when it refuses it.
+// o.Dir exactly as Resolve did. An absolute one is passed as CommandPath
+// spells it: relative to o.Dir where that names the same file, so the Go
+// command echoes no absolute path when it refuses it, and absolute otherwise.
 // Either path goes to the subprocess only; the context records the file by
 // identity (§9.4).
 func (c Context) GoFlags(o Observed) ([]string, error) {
@@ -270,7 +273,9 @@ func goflagName(tok string) string {
 // directory as it really is. A relative spelling is used only where both
 // readings name abs, so the Go command echoes no absolute path when it
 // refuses the file; otherwise, from a directory reached through a symbolic
-// link or on another Windows volume, abs itself. A spelling that would begin
+// link or on another Windows volume, abs itself. Where neither reading finds
+// a file at all, the relative spelling, which the Go command refuses as it
+// would the absolute one. A spelling that would begin
 // with `-` is prefixed `./`, so that no command reads it as a flag.
 func CommandPath(abs, dir string) string {
 	d, err := filepath.Abs(dir)
@@ -284,10 +289,19 @@ func CommandPath(abs, dir string) string {
 	if strings.HasPrefix(rel, "-") {
 		rel = "." + string(filepath.Separator) + rel
 	}
-	if !sameFile(d+string(filepath.Separator)+rel, abs) {
-		return abs
+	opened := d + string(filepath.Separator) + rel
+	if sameFile(opened, abs) || (absent(abs) && absent(opened)) {
+		// Where neither reading finds a file, the Go command refuses the
+		// relative spelling as it would the absolute one, and says less.
+		return rel
 	}
-	return rel
+	return abs
+}
+
+// absent reports whether the operating system finds no file at p.
+func absent(p string) bool {
+	_, err := os.Stat(p)
+	return errors.Is(err, fs.ErrNotExist)
 }
 
 // sameFile reports whether a and b, each resolved by the operating system,

@@ -480,6 +480,34 @@ func TestGoflagsFilesFollowTheGoCommandAcrossLinks(t *testing.T) {
 		check(t, dir)
 	})
 
+	// The code review of 39ce258: an absolute replacement whose `..` follows
+	// the link. The Go command cleans it, so <base>/lnk/../over.mod is
+	// <base>/over.mod to it, and base/deep/a/over.mod to `go mod edit`
+	// opening it as written.
+	t.Run("absolute replacement across a link", func(t *testing.T) {
+		base, dir := linked(t)
+		writeFiles(t, base, map[string]string{
+			"over.mod":        go125,
+			"deep/a/over.mod": modReplacing("./depA"),
+			"ov.json": `{"Replace":{"go.mod":` +
+				jsonString(filepath.Join(base, "lnk")+string(filepath.Separator)+".."+string(filepath.Separator)+"over.mod") + `}}`,
+		})
+		t.Setenv("GOFLAGS", "-overlay="+filepath.Join(base, "ov.json"))
+		check(t, dir)
+	})
+
+	// A replacement that no reading finds: the refusal names it as the
+	// overlay does, relatively, not by the absolute path.
+	t.Run("missing replacement", func(t *testing.T) {
+		root := modfileModule(t)
+		writeFiles(t, root, map[string]string{"cmd/ov.json": `{"Replace":{"go.mod":"../missing.mod"}}`})
+		t.Setenv("GOFLAGS", "-overlay="+filepath.Join(root, "cmd", "ov.json"))
+		_, err := Collect(Options{Dir: root, Patterns: []string{"./cmd/app"}})
+		if err == nil || strings.Contains(err.Error(), filepath.Dir(root)) {
+			t.Errorf("error = %v, want a refusal naming no absolute path", err)
+		}
+	})
+
 	// A replacement named like a flag is a file to the Go command, and must
 	// not reach `go mod edit` as one.
 	t.Run("replacement named like a flag", func(t *testing.T) {

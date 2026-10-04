@@ -960,7 +960,8 @@ func declaredDirectives(runner *gotool.Runner, env gotool.GoEnv, o buildctx.Obse
 // overlaid is the file an -overlay puts in place of path, as a Go command run
 // in dir is to be told of it, or "" when the overlay replaces nothing there.
 // The Go command joins a relative replacement to its working directory as
-// spelled (cmd/go/internal/fsys), so the same join is made here and passed on
+// spelled and cleans any replacement (cmd/go/internal/fsys), so the same is
+// done here and the result passed on
 // by buildctx.CommandPath, never the overlay's own spelling, which `go mod
 // edit` would open through the real directory, or read as a flag. An overlay
 // that cannot be read or parsed is left to the Go command, which refuses it.
@@ -988,10 +989,12 @@ func overlaid(overlay, dir, path string) string {
 			if to == "" {
 				return "" // a deletion: the Go command finds no file and refuses
 			}
+			// fsys.abs: joined to the working directory if relative,
+			// and cleaned either way, so a `..` is taken as spelled.
 			if !filepath.IsAbs(to) {
 				to = filepath.Join(base, to)
 			}
-			return buildctx.CommandPath(to, dir)
+			return buildctx.CommandPath(filepath.Clean(to), dir)
 		}
 	}
 	return ""

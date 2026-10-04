@@ -1034,8 +1034,8 @@ runs in vendor mode. With a workspace active it requires the `## workspace`
 marker that `go work vendor` writes as the first line of `vendor/modules.txt`
 (`hasWorkspaceMarker`, `:817–818`). Otherwise — `GOWORK=off`, or no workspace
 found — it reports vendor mode whenever that file exists (`os.Stat(modules)`,
-`:820–821`). `resolveMode` (`internal/buildctx/buildctx.go:378`) then selects
-`-mod=vendor` when `GOFLAGS` carries no `-mod` (`envMod == ""`, `:379–381`).
+`:820–821`). `resolveMode` (`internal/buildctx/buildctx.go:392`) then selects
+`-mod=vendor` when `GOFLAGS` carries no `-mod` (`envMod == ""`, `:393–395`).
 
 The comment above the function says the condition "mirrors the Go command
 rather than guessing at it" (`collect.go:811`). For a tree written by
@@ -1069,7 +1069,7 @@ is not re-measured here.
 Established by reading, not by running: that `depmag` itself passes
 `-mod=vendor` in this case. `depmag` was not run against the scratch tree. The
 path is `collect.go:228` (`VendorPresent: vendorPresent(root, env.GOWORK)`),
-then `buildctx.go:164` (`resolveMode`), then `:379–381` (`envMod == ""`).
+then `buildctx.go:166` (`resolveMode`), then `:393–395` (`envMod == ""`).
 
 **Severity, for the measured shape only.** In the one shape measured — a
 root `go.mod` that replaces a module `go.work` also `use`s — no wrong figure
@@ -1549,7 +1549,7 @@ directory the two differ, so DepMag fails on an overlay the toolchain accepts.
 
 **The leak.** The resulting diagnostic carries the absolute path unreplaced.
 `sanitize` (`internal/gotool/gotool.go:85-93`) substitutes only the runner's
-directory and `$HOME`, and `buildctx.go:404` (`named in GOFLAGS`) does not
+directory and `$HOME`, and `buildctx.go:418` (`named in GOFLAGS`) does not
 route through it at all.
 
 Measured at `221c48d` on go1.27.1 darwin/arm64 with a binary built from that
@@ -2711,8 +2711,15 @@ and by joining a relative replacement as the Go command does. Pinned by
 directory reached through a link, the Go command is given the absolute path,
 and a refusal of that file carries it. Decided that way by the owner on
 2026-10-04, a correct graph before a clean refusal, and revisitable when
-`PENDING-DECISIONS.md` O8 is settled. The same
-review found the declared directives read from the file on disk where an
+`PENDING-DECISIONS.md` O8 is settled. The code review of `39ce258` found
+an absolute replacement still passed uncleaned, so `<abs>/lnk/../over.mod`
+reached `go mod edit` through the link where the Go command cleans it
+first, and a replacement no reading finds refused by its absolute path;
+both repaired, the first by cleaning as `cmd/go/internal/fsys` does and the
+second by keeping the relative spelling where neither reading finds a file,
+and pinned by two further cases of the same test, which fail at `39ce258`.
+The code review of `6748a36` also found the declared directives read from
+the file on disk where an
 overlay replaces go.mod or go.work; they are now read from the replacement,
 pinned by `TestDeclaredDirectivesFollowAnOverlaidFile`. Measured with
 binaries built from `d18ff23` and from the fix, on the reproduction above:
@@ -4348,7 +4355,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3974`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3981`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
@@ -5348,7 +5355,7 @@ hazard §9 now names.
 sites* records now test the first path component, as `within`'s
 `rel != ".."` (`internal/ownership/config.go:278`) does. The one that fires
 when the path is outside takes that test negated: `rel == ".."`
-(`internal/buildctx/buildctx.go:412`). Pinned by
+(`internal/buildctx/buildctx.go:426`). Pinned by
 `TestAModuleReplacementKeepsItsVersionAndDropsTheCacheDirectory`
 (`internal/collect/replace_test.go`) and by
 `TestADotDotPrefixedDirectoryIsInsideTheRoot` in `internal/buildctx` and
@@ -5619,7 +5626,7 @@ a member outside the analysis root has no path inside it, and always
 has a module path (`docs/decisions/ADR-0001-ownership-configuration-discovery.md:170`,
 "OUTSIDE it"). It is a different section answering a different
 question: if it or the reword stalls, the other proceeds. The code records a
-bool, `Workspace` (`internal/buildctx/buildctx.go:54`), so like D1's text it
+bool, `Workspace` (`internal/buildctx/buildctx.go:56`), so like D1's text it
 specifies behaviour that does not exist yet.
 
 ### D30 — A printed command carried a target rendered against the analysis root
