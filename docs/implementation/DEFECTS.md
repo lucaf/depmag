@@ -2623,8 +2623,7 @@ a gap. A repair would change what result identity is, which is the owner's;
 nothing is proposed here.
 
 An overlay can replace the `-modfile` itself, and the recorded digest is then
-of the file on disk. Measured with a binary built from the candidate after
-the reviews of `76c61fe`, on D32's scratch module with `disk.mod` (go.mod's
+of the file on disk. Measured with a binary built from `6fa7258`, on D32's scratch module with `disk.mod` (go.mod's
 `./depA`) and `repl.mod` (`./depB`) outside it, under `GOFLAGS="-modfile=<abs>
 /disk.mod -overlay=<abs>/ov2.json"` where the overlay replaces `disk.mod` by
 `repl.mod`: the document records `modfile` digest `4605e16af301d727`,
@@ -2641,8 +2640,8 @@ no flag to them. So `GOFLAGS="'-overlay=ov.json'"` is §2.2.1's hidden
 `-overlay`: measured on D31's copy of `twotargets`, `go list -deps
 ./cmd/alpha` under it lists `onlybeta`, and `depmag surface --json
 ./cmd/alpha` records no overlay and does not reach `onlybeta`, with binaries
-built from `d18ff23` (no `overlay` key) and from the candidate after the
-reviews of `76c61fe` (`"overlay": null`). The semantic review of `76c61fe`
+built from `d18ff23` (no `overlay` key) and from `6fa7258` (`"overlay":
+null`). The semantic review of `76c61fe`
 measured the same for `'-tags=a b'`. `go help environment` says entries
 must not contain spaces, so quoting is the Go command's undocumented
 behaviour. Older than this candidate. Not fixed here: refusing a `GOFLAGS`
@@ -2690,7 +2689,7 @@ through the real directory, so resolving the links broke an overlay keyed on
 the `-modfile`, and a `-modfile` that is itself a link; the recorded path
 was the spelled one beside the opened file's digest; and an overlay's
 replacement reached `go mod edit` as written, opened through the link or
-read as a flag. Repaired by `buildctx.CommandPath`, which passes a relative
+read as a flag. Repaired in `6fa7258` by `buildctx.CommandPath`, which passes a relative
 spelling only where both readings name the file and the absolute path
 otherwise, by recording no path where the spelled and opened files differ,
 and by joining a relative replacement as the Go command does. Pinned by
@@ -4330,7 +4329,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3956`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3955`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
