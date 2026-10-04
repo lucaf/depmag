@@ -235,9 +235,10 @@ func Collect(opt Options) (*Result, error) {
 
 	// The module and the workspace were found above without the overlay,
 	// which `go env` ignores; an overlay that would change them is refused
-	// before it can (DEFECTS.md D46).
-	if _, overlay := buildctx.Files(observed); overlay != "" {
-		if err := overlayMovesDiscovery(overlay, opt.Dir, env.GOMOD, env.GOWORK); err != nil {
+	// before it can (DEFECTS.md D46): here a go.work, below the main modules.
+	_, overlay := buildctx.Files(observed)
+	if overlay != "" {
+		if err := overlayMovesWorkspace(overlay, opt.Dir, env.GOWORK); err != nil {
 			return nil, err
 		}
 	}
@@ -250,6 +251,12 @@ func Collect(opt Options) (*Result, error) {
 	}
 	listRunner := runner.With(ctx.Environ()...)
 	listRunner = listRunner.With("GOFLAGS=" + strings.Join(goflags, " "))
+	if overlay != "" {
+		bare := runner.With(ctx.Environ()...).With("GOFLAGS=" + strings.Join(withoutOverlay(goflags), " "))
+		if err := overlayMovesMains(listRunner, bare, opt.AllowDownload); err != nil {
+			return nil, err
+		}
+	}
 	directives, err := declaredDirectives(listRunner, env, observed, opt.Dir)
 	if err != nil {
 		return nil, describe(err, opt.AllowDownload)
@@ -967,24 +974,75 @@ func declaredDirectives(runner *gotool.Runner, env gotool.GoEnv, o buildctx.Obse
 	return runner.Directives(read...)
 }
 
-// overlayMovesDiscovery refuses an -overlay that would change which module
-// or workspace the Go command uses (DEFECTS.md D46). Those are found from `go
-// env`, which does not read an overlay, while `go list` does: an overlay
-// that adds or deletes a go.mod or go.work, or deletes or replaces the
-// directory holding the one `go env` found (the Go command takes everything
-// below a replaced directory as gone), would leave the recorded root and
-// workspace describing another program than the one analysed. Replacing the
-// contents of a go.mod or go.work that exists is allowed: the file is where
-// `go env` found it, and declaredDirectives reads the replacement. Vendor
-// mode cannot move: the collection always passes -mod, and under it the Go
-// command neither looks for vendor/ nor reads vendor/modules.txt through the
-// overlay, so no vendor entry is refused. A go.mod or
-// go.work replaced by a missing file or a directory is deleted to the Go
-// command, and is refused as a deletion. Refused rather
-// than resolved under the overlay, by the owner's ruling of 2026-10-04, as
-// D45 is. An overlay that cannot be read or parsed is left to the Go command,
-// which refuses it.
-func overlayMovesDiscovery(overlay, dir, gomod, gowork string) error {
+// overlayMovesMains refuses an -overlay under which the Go command uses other
+// main modules, or roots them elsewhere, than it does without it (DEFECTS.md
+// D46). The analysis root and the target are rendered from `go env`, which
+// does not read an overlay; asking the Go command under both, rather than
+// predicting from the overlay's entries how it finds a go.mod, is what makes
+// every way of adding, deleting or hiding one visible here. Module paths are
+// named, never the directories, which are machine-local.
+func overlayMovesMains(with, without *gotool.Runner, allowDownload bool) error {
+	got, err := with.Mains()
+	if err != nil {
+		return describe(err, allowDownload)
+	}
+	want, err := without.Mains()
+	if err != nil {
+		return describe(err, allowDownload)
+	}
+	key := func(ms []gotool.RawModule) (paths, roots []string) {
+		for _, m := range ms {
+			paths = append(paths, m.Path)
+			roots = append(roots, m.Path+"\x00"+filepath.Clean(m.Dir))
+		}
+		sort.Strings(paths)
+		sort.Strings(roots)
+		return paths, roots
+	}
+	gp, gr := key(got)
+	wp, wr := key(want)
+	names := func(ps []string) string {
+		if len(ps) == 0 {
+			return "none"
+		}
+		return strings.Join(ps, ", ")
+	}
+	switch {
+	case !slices.Equal(gp, wp):
+		return fmt.Errorf("the -overlay named in GOFLAGS changes the main modules the Go command uses, "+
+			"from %s to %s; DepMag finds the module and workspace without the overlay and does not "+
+			"follow it there; remove the entries that add, delete or hide a go.mod",
+			names(wp), names(gp))
+	case !slices.Equal(gr, wr):
+		return fmt.Errorf("the -overlay named in GOFLAGS moves the directory the Go command roots %s in; "+
+			"DepMag finds the module and workspace without the overlay and does not follow it there; "+
+			"remove the entries that add, delete or hide a go.mod", strings.Join(gp, ", "))
+	}
+	return nil
+}
+
+// withoutOverlay is goflags with its -overlay entry removed.
+func withoutOverlay(goflags []string) []string {
+	var out []string
+	for _, f := range goflags {
+		if !strings.HasPrefix(f, "-overlay=") {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// overlayMovesWorkspace refuses an -overlay that adds a go.work, or deletes,
+// hides or moves the one in use (DEFECTS.md D46). The comparison of main
+// modules cannot see this alone: a go.work an overlay adds can keep the same
+// members and still change the graph through its own replace directives.
+// Replacing the contents of the go.work in use by an existing file stays
+// allowed: it is where `go env` found it, and declaredDirectives reads the
+// replacement. Paths are taken as the Go command takes them
+// (cmd/go/internal/fsys): joined to its directory and cleaned, and a go.work
+// is a path that stats as a file, not a directory. An overlay that cannot be
+// read or parsed is left to the Go command, which refuses it.
+func overlayMovesWorkspace(overlay, dir, gowork string) error {
 	data, err := os.ReadFile(overlay)
 	if err != nil {
 		return nil
@@ -997,36 +1055,38 @@ func overlayMovesDiscovery(overlay, dir, gomod, gowork string) error {
 	if err != nil {
 		return nil
 	}
+	abs := func(p string) string {
+		if p == "" {
+			return ""
+		}
+		if !filepath.IsAbs(p) {
+			p = filepath.Join(base, p)
+		}
+		return filepath.Clean(p)
+	}
+	inUse := ""
+	if gowork != "" && gowork != "off" {
+		inUse = filepath.Clean(gowork)
+	}
 	froms := make([]string, 0, len(ov.Replace))
 	for from := range ov.Replace {
 		froms = append(froms, from)
 	}
 	sort.Strings(froms)
 	for _, from := range froms {
-		path := from
-		if !filepath.IsAbs(path) {
-			path = filepath.Join(base, path)
-		}
-		path = filepath.Clean(path)
-		// A replacement that is not a regular file deletes the file to the Go
-		// command, which reports it and looks further up (cmd/go/internal/fsys).
-		to := ov.Replace[from]
-		if to != "" && !filepath.IsAbs(to) {
-			to = filepath.Join(base, to)
-		}
+		path, to := abs(from), abs(ov.Replace[from])
 		var why string
-		switch name := filepath.Base(path); {
-		case (name == "go.mod" || name == "go.work") && exists(path) && !regular(to):
-			why = "deletes " + name
-		case (name == "go.mod" || name == "go.work") && !exists(path) && to != "":
-			why = "adds " + name
-		case holds(path, gomod) || holds(path, gowork):
-			why = "replaces the directory holding the go.mod or go.work in use"
+		switch {
+		case path == inUse && !isFile(to):
+			why = "deletes the go.work in use"
+		case inUse != "" && (holds(path, inUse) || holds(inUse, path)):
+			why = "replaces a directory holding, or a path below, the go.work in use"
+		case filepath.Base(path) == "go.work" && path != inUse && to != "":
+			why = "adds go.work"
 		}
 		if why != "" {
-			return fmt.Errorf("the -overlay named in GOFLAGS %s at %s; DepMag finds the module, "+
-				"workspace without the overlay and does not follow it there; "+
-				"remove that entry", why, from)
+			return fmt.Errorf("the -overlay named in GOFLAGS %s, at %s; DepMag finds the workspace "+
+				"without the overlay and does not follow it there; remove that entry", why, from)
 		}
 	}
 	return nil
@@ -1034,25 +1094,18 @@ func overlayMovesDiscovery(overlay, dir, gomod, gowork string) error {
 
 // holds reports whether dir is a proper ancestor of file, read as spelled.
 func holds(dir, file string) bool {
-	if file == "" || file == os.DevNull || file == "off" {
-		return false
-	}
-	rel, err := filepath.Rel(dir, filepath.Clean(file))
+	rel, err := filepath.Rel(dir, file)
 	return err == nil && rel != "." && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
-func exists(p string) bool {
-	_, err := os.Stat(p)
-	return err == nil
-}
-
-// regular reports whether p names a regular file; "" names none.
-func regular(p string) bool {
+// isFile reports whether p is a file to the Go command: it exists and is not
+// a directory.
+func isFile(p string) bool {
 	if p == "" {
 		return false
 	}
 	fi, err := os.Stat(p)
-	return err == nil && fi.Mode().IsRegular()
+	return err == nil && !fi.IsDir()
 }
 
 // overlaid is the file an -overlay puts in place of path, as a Go command run

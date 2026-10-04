@@ -271,9 +271,7 @@ func goflagName(tok string) string {
 // directory as it really is. A relative spelling is used only where both
 // readings name abs, so the Go command echoes no absolute path when it
 // refuses the file; otherwise, from a directory reached through a symbolic
-// link or on another Windows volume, abs itself. Where neither reading finds
-// a file at all, the relative spelling, which the Go command refuses as it
-// would the absolute one. A spelling that would begin
+// link or on another Windows volume, abs itself. A spelling that would begin
 // with `-` is prefixed `./`, so that no command reads it as a flag.
 func CommandPath(abs, dir string) string {
 	d, err := filepath.Abs(dir)
@@ -287,20 +285,10 @@ func CommandPath(abs, dir string) string {
 	if strings.HasPrefix(rel, "-") {
 		rel = "." + string(filepath.Separator) + rel
 	}
-	opened := d + string(filepath.Separator) + rel
-	if sameFile(opened, abs) || (absent(abs) && absent(opened)) {
-		// Where neither reading finds a file, the Go command refuses the
-		// relative spelling as it would the absolute one, and says less.
-		return rel
+	if !sameFile(d+string(filepath.Separator)+rel, abs) {
+		return abs
 	}
-	return abs
-}
-
-// absent reports whether the operating system finds no file at p, for any
-// reason: missing, or a path through something that is not a directory.
-func absent(p string) bool {
-	_, err := os.Stat(p)
-	return err != nil
+	return rel
 }
 
 // sameFile reports whether a and b, each resolved by the operating system,

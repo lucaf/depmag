@@ -1029,16 +1029,16 @@ no test variant, nothing in this entry's argument changes.
 
 ### D16 — `vendorPresent` selects vendor mode under `GOWORK=off` for a vendor tree the Go command does not use
 
-`vendorPresent` (`internal/collect/collect.go:824`) decides whether the analysis
+`vendorPresent` (`internal/collect/collect.go:831`) decides whether the analysis
 runs in vendor mode. With a workspace active it requires the `## workspace`
 marker that `go work vendor` writes as the first line of `vendor/modules.txt`
-(`hasWorkspaceMarker`, `:826–827`). Otherwise — `GOWORK=off`, or no workspace
+(`hasWorkspaceMarker`, `:833–834`). Otherwise — `GOWORK=off`, or no workspace
 found — it reports vendor mode whenever that file exists (`os.Stat(modules)`,
-`:829–830`). `resolveMode` (`internal/buildctx/buildctx.go:391`) then selects
-`-mod=vendor` when `GOFLAGS` carries no `-mod` (`envMod == ""`, `:392–394`).
+`:836–837`). `resolveMode` (`internal/buildctx/buildctx.go:379`) then selects
+`-mod=vendor` when `GOFLAGS` carries no `-mod` (`envMod == ""`, `:380–382`).
 
 The comment above the function says the condition "mirrors the Go command
-rather than guessing at it" (`collect.go:820`). For a tree written by
+rather than guessing at it" (`collect.go:827`). For a tree written by
 `go work vendor` and analysed with `GOWORK=off`, it does not.
 
 **What was measured, and by whom.** A scratch workspace of Kubernetes' shape
@@ -1069,7 +1069,7 @@ is not re-measured here.
 Established by reading, not by running: that `depmag` itself passes
 `-mod=vendor` in this case. `depmag` was not run against the scratch tree. The
 path is `collect.go:228` (`VendorPresent: vendorPresent(root, env.GOWORK)`),
-then `buildctx.go:164` (`resolveMode`), then `:392–394` (`envMod == ""`).
+then `buildctx.go:164` (`resolveMode`), then `:380–382` (`envMod == ""`).
 
 **Severity, for the measured shape only.** In the one shape measured — a
 root `go.mod` that replaces a module `go.work` also `use`s — no wrong figure
@@ -1549,7 +1549,7 @@ directory the two differ, so DepMag fails on an overlay the toolchain accepts.
 
 **The leak.** The resulting diagnostic carries the absolute path unreplaced.
 `sanitize` (`internal/gotool/gotool.go:85-93`) substitutes only the runner's
-directory and `$HOME`, and `buildctx.go:417` (`named in GOFLAGS`) does not
+directory and `$HOME`, and `buildctx.go:405` (`named in GOFLAGS`) does not
 route through it at all.
 
 Measured at `221c48d` on go1.27.1 darwin/arm64 with a binary built from that
@@ -2704,19 +2704,38 @@ ruled on 2026-10-04 to drop it: such an overlay is applied, and changes
 nothing.
 
 The reviews of `eb6cd8a` found two ways to delete the go.mod `go env` found
-without naming it: deleting or replacing a directory above it, the Go
-command taking everything below a replaced directory as gone, including
-through a relative `..` key with children put back; and replacing it by a
-missing file or a directory, which the Go command takes as a deletion. Both
-are refused now. Pinned by `TestAnOverlayThatMovesDiscoveryIsRefused`: its
-cases adding a go.work or a go.mod, deleting go.mod, deleting the
-directory holding go.mod (from inside it
-and through `..`), and replacing go.mod by a missing file or by a directory,
-each fail before the change that refuses it; its controls, an overlay of a
-source file, of a file in an absent vendor directory and of
-`vendor/modules.txt`, are applied. The
-refusal names the entry as the overlay writes it, which can be an absolute
-path, as D45's can (O8).
+without naming it, repaired in `9c708ac` by widening a predicate over the
+overlay's entries; the reviews of `9357840` found three more past it (an
+entry below go.mod, which makes the Go command take go.mod for a directory;
+a directory named go.mod replaced by a file; and an absolute replacement
+`<abs>/lnk/../x.mod` that the predicate read through the link where the Go
+command cleans it), and that it refused a supported replacement spelled the
+same way. Each round mirrored another piece of how the Go command reads an
+overlay. The predicate for go.mod is replaced by a measurement: `go list -m`
+under the graph's GOFLAGS with and without the overlay, refused where the
+main modules or the directories they are rooted in differ. It names module
+paths, never the directories. A go.work keeps a predicate, since one an
+overlay adds can keep the same members and change the graph through its own
+replace directives: an entry that adds a go.work, deletes the one in use by
+replacing it with nothing that is a file, or lies above or below it is
+refused, with paths cleaned as the Go command cleans them.
+
+Pinned by `TestAnOverlayThatMovesDiscoveryIsRefused`, whose eleven cases are
+the ways the reviews found: adding a go.work or a go.mod; deleting go.mod,
+the directory holding it, or its parent through `..`; replacing go.mod by a
+missing file or a directory; an entry below go.mod; a directory named
+go.mod made a file; an unclean absolute replacement that deletes go.mod;
+and an entry below go.work. Two, adding a go.mod in a subdirectory and
+deleting the parent through `..`, are refused by the Go command itself
+before DepMag's check. Its controls, an overlay of a source file, of a file
+in an absent vendor directory and of `vendor/modules.txt`, are applied, and
+`TestGoflagsFilesFollowTheGoCommandAcrossLinks` holds the supported
+replacement through a link with nothing behind it. The refusals name the
+go.work entry as the overlay writes it, which can be an absolute path, as
+D45's can (O8). Where the Go command refuses an overlay's replacement
+itself, its message names the replacement as it resolves it, absolutely,
+before DepMag's comparison can: the class D26 records for an overlay's
+contents.
 
 ### D45 — A quoted `GOFLAGS` entry is applied by the Go command and neither recorded nor applied by DepMag
 
@@ -2805,6 +2824,10 @@ first, and a replacement no reading finds refused by its absolute path;
 both repaired, the first by cleaning as `cmd/go/internal/fsys` does and the
 second by keeping the relative spelling where neither reading finds a file,
 and pinned by two further cases of the same test, which fail at `39ce258`.
+That second branch was removed after the reviews of `9357840` found it
+unreachable: the comparison of main modules (D46) runs `go list -m` under
+the overlay first, so a replacement no reading finds is refused by the Go
+command before a spelling for it is chosen.
 The code review of `6748a36` also found the declared directives read from
 the file on disk where an
 overlay replaces go.mod or go.work; they are now read from the replacement,
@@ -4442,7 +4465,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:4068`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:4091`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
@@ -5373,7 +5396,7 @@ the whole of the evidence for the universal below.
 **What is defective is that nothing states this.** The specification names
 neither the fields nor the exit code as the guard, so the protection is a
 property of one invocation rather than a rule. `collectErrors`
-(`internal/collect/collect.go:781`) already files `Error` and `DepsErrors`
+(`internal/collect/collect.go:788`) already files `Error` and `DepsErrors`
 into `Package.Errors` and `Result.Diagnostics`, and on the reading above no
 record carrying either reaches it today — so the one code path that would
 report such an error is the one path nothing can exercise.
@@ -5442,7 +5465,7 @@ hazard §9 now names.
 sites* records now test the first path component, as `within`'s
 `rel != ".."` (`internal/ownership/config.go:278`) does. The one that fires
 when the path is outside takes that test negated: `rel == ".."`
-(`internal/buildctx/buildctx.go:425`). Pinned by
+(`internal/buildctx/buildctx.go:413`). Pinned by
 `TestAModuleReplacementKeepsItsVersionAndDropsTheCacheDirectory`
 (`internal/collect/replace_test.go`) and by
 `TestADotDotPrefixedDirectoryIsInsideTheRoot` in `internal/buildctx` and
@@ -5546,7 +5569,7 @@ The other reading is not written for `replace` targets at all. §2.2 defines
 the analysis root as "a local base for rendering paths", whose "absolute value
 is never recorded" (`spec/depmag_spec.md:158-162`), and `internal/collect`
 renders replacement paths against it
-(`m.Replace.Dir`, `internal/collect/collect.go:763-771`).
+(`m.Replace.Dir`, `internal/collect/collect.go:770-778`).
 §4.6 states that pattern for the configuration's own path, which is
 "relative to the analysis root, only when the file is inside it"
 (`spec/depmag_spec.md:1081`).
