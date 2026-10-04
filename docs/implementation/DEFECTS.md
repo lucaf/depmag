@@ -2680,8 +2680,9 @@ than the same layout on disk.
 
 Refused, by the owner's ruling of 2026-10-04, on D45's reasoning: the
 candidate's fix of D31 is what activated it. An overlay entry that adds or
-deletes a `go.mod` or `go.work`, or names a `vendor/modules.txt`, is
-refused, exit 2, naming the entry. Replacing the contents of a `go.mod` or
+deletes a `go.mod` or `go.work` is refused, exit 2, naming the entry. The
+ruling also named `vendor/modules.txt`; that clause was dropped on the
+owner's later ruling, below. Replacing the contents of a `go.mod` or
 `go.work` that exists stays allowed: the file is where `go env` found it,
 and the declared directives are read from the replacement.
 
@@ -2698,8 +2699,9 @@ DepMag never runs: the collection always passes `-mod`, and with
 `-mod=readonly` the same overlay loads as without it (both reviews of
 `eb6cd8a`, re-measured here). The extension is withdrawn. Both reviews
 found the ruled `vendor/modules.txt` entry inert for the same reason, the Go
-command reading that file from disk under an explicit `-mod`; it is still
-refused, as ruled, and that is the owner's to revisit.
+command reading that file from disk under an explicit `-mod`, and the owner
+ruled on 2026-10-04 to drop it: such an overlay is applied, and changes
+nothing.
 
 The reviews of `eb6cd8a` found two ways to delete the go.mod `go env` found
 without naming it: deleting or replacing a directory above it, the Go
@@ -2707,11 +2709,12 @@ command taking everything below a replaced directory as gone, including
 through a relative `..` key with children put back; and replacing it by a
 missing file or a directory, which the Go command takes as a deletion. Both
 are refused now. Pinned by `TestAnOverlayThatMovesDiscoveryIsRefused`: its
-cases adding a go.work or a go.mod, deleting go.mod, naming
-`vendor/modules.txt`, deleting the directory holding go.mod (from inside it
+cases adding a go.work or a go.mod, deleting go.mod, deleting the
+directory holding go.mod (from inside it
 and through `..`), and replacing go.mod by a missing file or by a directory,
 each fail before the change that refuses it; its controls, an overlay of a
-source file and of a file in an absent vendor directory, are applied. The
+source file, of a file in an absent vendor directory and of
+`vendor/modules.txt`, are applied. The
 refusal names the entry as the overlay writes it, which can be an absolute
 path, as D45's can (O8).
 
@@ -4439,7 +4442,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:4065`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:4068`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.

@@ -551,17 +551,17 @@ func TestAQuotedGoflagsEntryIsRefused(t *testing.T) {
 // DEFECTS.md D46: the module and workspace are found from `go env`, which
 // does not read an overlay, and `go list` reads it. An overlay that adds or
 // deletes a go.mod or go.work, or replaces the directory holding the one in
-// use, is refused with the entry named, as is one naming vendor/modules.txt,
-// as ruled; measured, the Go command uses a go.work only the overlay adds
-// while `go env GOWORK` stays empty. The controls, a source file and a file
-// in a vendor directory that does not exist, are applied: under the -mod the
-// collection always passes, the Go command does not look for vendor/.
+// use, is refused with the entry named; measured, the Go command uses a
+// go.work only the overlay adds while `go env GOWORK` stays empty. The
+// controls, a source file, a file in a vendor directory that does not exist
+// and vendor/modules.txt, are applied: under the -mod the collection always
+// passes, the Go command neither looks for vendor/ nor reads modules.txt
+// through the overlay.
 func TestAnOverlayThatMovesDiscoveryIsRefused(t *testing.T) {
 	for _, c := range []struct{ name, entry, want string }{
 		{"adds go.work", `"go.work":"repl.txt"`, "adds go.work"},
 		{"adds go.mod", `"cmd/app/go.mod":"repl.txt"`, "adds go.mod"},
 		{"deletes go.mod", `"go.mod":""`, "deletes go.mod"},
-		{"names vendor/modules.txt", `"vendor/modules.txt":"repl.txt"`, "names vendor/modules.txt"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			root := modfileModule(t)
@@ -623,12 +623,14 @@ func TestAnOverlayThatMovesDiscoveryIsRefused(t *testing.T) {
 		})
 	}
 
-	// The controls: an overlay of a source file, and of a file in a vendor
-	// directory that does not exist, move nothing and are applied.
+	// The controls: an overlay of a source file, of a file in a vendor
+	// directory that does not exist, and of vendor/modules.txt, move nothing
+	// and are applied.
 	root := modfileModule(t)
 	writeFiles(t, root, map[string]string{
 		"cmd/app/alt.go": "package main\n\nimport \"example.com/m/lib\"\n\nfunc main() { lib.G() }\n",
-		"ov.json":        `{"Replace":{"cmd/app/main.go":"cmd/app/alt.go","vendor/x.txt":"ov.json"}}`,
+		"ov.json": `{"Replace":{"cmd/app/main.go":"cmd/app/alt.go","vendor/x.txt":"ov.json",` +
+			`"vendor/modules.txt":"ov.json"}}`,
 	})
 	t.Setenv("GOFLAGS", "-overlay=ov.json")
 	res, err := Collect(Options{Dir: root, Patterns: []string{"./cmd/app"}})

@@ -975,9 +975,10 @@ func declaredDirectives(runner *gotool.Runner, env gotool.GoEnv, o buildctx.Obse
 // below a replaced directory as gone), would leave the recorded root and
 // workspace describing another program than the one analysed. Replacing the
 // contents of a go.mod or go.work that exists is allowed: the file is where
-// `go env` found it, and declaredDirectives reads the replacement. An entry
-// for vendor/modules.txt is refused too, as the owner ruled; vendor mode
-// itself cannot move, since the collection always passes -mod. A go.mod or
+// `go env` found it, and declaredDirectives reads the replacement. Vendor
+// mode cannot move: the collection always passes -mod, and under it the Go
+// command neither looks for vendor/ nor reads vendor/modules.txt through the
+// overlay, so no vendor entry is refused. A go.mod or
 // go.work replaced by a missing file or a directory is deleted to the Go
 // command, and is refused as a deletion. Refused rather
 // than resolved under the overlay, by the owner's ruling of 2026-10-04, as
@@ -1019,14 +1020,12 @@ func overlayMovesDiscovery(overlay, dir, gomod, gowork string) error {
 			why = "deletes " + name
 		case (name == "go.mod" || name == "go.work") && !exists(path) && to != "":
 			why = "adds " + name
-		case name == "modules.txt" && filepath.Base(filepath.Dir(path)) == "vendor":
-			why = "names vendor/modules.txt"
 		case holds(path, gomod) || holds(path, gowork):
 			why = "replaces the directory holding the go.mod or go.work in use"
 		}
 		if why != "" {
 			return fmt.Errorf("the -overlay named in GOFLAGS %s at %s; DepMag finds the module, "+
-				"workspace and vendor list without the overlay and does not follow it there; "+
+				"workspace without the overlay and does not follow it there; "+
 				"remove that entry", why, from)
 		}
 	}
