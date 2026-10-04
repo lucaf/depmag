@@ -215,11 +215,6 @@ func Collect(opt Options) (*Result, error) {
 		return nil, err
 	}
 
-	directives, err := declaredDirectives(runner, env.GOWORK)
-	if err != nil {
-		return nil, describe(err, opt.AllowDownload)
-	}
-
 	observed := buildctx.Observed{
 		GOOS: env.GOOS, GOARCH: env.GOARCH, CGOEnabled: env.CGOEnabled,
 		ExplicitGOOS:       os.Getenv("GOOS"),
@@ -227,8 +222,6 @@ func Collect(opt Options) (*Result, error) {
 		ExplicitCGOEnabled: os.Getenv("CGO_ENABLED"),
 		GOWORK:             env.GOWORK, GOFLAGS: env.GOFLAGS,
 		EffectiveToolchain: env.GOVERSION,
-		DeclaredGo:         directives.Go,
-		DeclaredToolchain:  directives.Toolchain,
 		Root:               root,
 		VendorPresent:      vendorPresent(root, env.GOWORK),
 	}
@@ -240,8 +233,17 @@ func Collect(opt Options) (*Result, error) {
 
 	// Impose the resolved context on the collection, so what was recorded and
 	// what was measured cannot drift apart.
+	goflags, err := ctx.GoFlags(observed, opt.Dir)
+	if err != nil {
+		return nil, err
+	}
 	listRunner := runner.With(ctx.Environ()...)
-	listRunner = listRunner.With("GOFLAGS=" + strings.Join(ctx.GoFlags(), " "))
+	listRunner = listRunner.With("GOFLAGS=" + strings.Join(goflags, " "))
+	directives, err := declaredDirectives(listRunner, env.GOWORK)
+	if err != nil {
+		return nil, describe(err, opt.AllowDownload)
+	}
+	ctx.DeclaredGo, ctx.DeclaredToolchain = directives.Go, directives.Toolchain
 	// After Resolve, under the resolved context: read first, under the
 	// inherited GOFLAGS, the Go command refused a §2.2.1 conflict before
 	// Resolve could name both sources.
@@ -929,14 +931,9 @@ func renderAgainst(dir string, patterns []string) ([]string, bool) {
 // directory instead, a workspace analysis recorded a member's directive, or a
 // module the analysis never loaded, depending on where the caller stood.
 //
-// Read with GOFLAGS overridden by a value that sets nothing: a -modfile in the
-// inherited GOFLAGS, or saved with `go env -w`, would make `go mod edit` report
-// that file's directives, which the graph did not use, since collection does
-// not pass -modfile on (DEFECTS.md D32). An empty value would not do: the Go
-// command reads an empty GOFLAGS as unset and falls back to the go env file.
-// When D32 is fixed, this reads under the same GOFLAGS the graph is built with.
+// Read under the GOFLAGS the graph is built with, so a -modfile in effect
+// supplies its own directives: it is the file the graph used (DEFECTS.md D32).
 func declaredDirectives(runner *gotool.Runner, gowork string) (gotool.ModDirectives, error) {
-	runner = runner.With("GOFLAGS= ")
 	if gowork != "" && gowork != "off" {
 		return runner.WorkDirectives()
 	}

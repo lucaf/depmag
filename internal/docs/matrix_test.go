@@ -544,7 +544,7 @@ var registry = map[string]registration{
 // specification is the owner's, and a mapping chosen under one reading would
 // report green under the other.
 var gaps = map[string]string{
-	"`GOFLAGS=-overlay=...` present":      "partial: the digest is recorded and shown; \"comparable only to identical digest\" names a comparison nothing performs, and the overlay itself never takes effect (DEFECTS.md D31)",
+	"`GOFLAGS=-overlay=...` present":      "partial: the digest is recorded and shown; \"comparable only to identical digest\" names a comparison nothing performs",
 	"results from two toolchain versions": "none: nothing compares two results",
 }
 

@@ -1099,9 +1099,8 @@ func TestFindingsAndExclusionFiguresReachTheDocument(t *testing.T) {
 }
 
 // The two stopped effective_context fields stay out of the document even when
-// the context records them: a -modfile or -overlay collection did not apply
-// (DEFECTS.md D31, D32). No fixture sets them, so the Result is given them
-// directly.
+// the context records them, until their shape is decided (contextDoc). No
+// fixture sets them, so the Result is given them directly.
 func TestStoppedContextFieldsAreNotEmitted(t *testing.T) {
 	r := *collectTarget(t, "twotargets", []string{"./cmd/alpha"})
 	r.Context.ModFile = &buildctx.FileRef{RelPath: "alt.mod", Digest: "feedfacefeedface"}

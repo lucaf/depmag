@@ -227,10 +227,11 @@ func TestNoTargetIsRecordedFromTheFilesystemRoot(t *testing.T) {
 	}
 }
 
-// DEFECTS.md D32: collection does not pass a -modfile on, so the declared
-// directives are go.mod's, the file the graph used, whether the -modfile is in
-// the environment or saved with `go env -w`.
-func TestDeclaredDirectivesIgnoreAnUnappliedModfile(t *testing.T) {
+// DEFECTS.md D32: a -modfile is applied, so the declared directives are its
+// own, the file the graph used, whether the -modfile is in the environment or
+// saved with `go env -w`. The main module the graph loaded is the -modfile's
+// too, which is what makes its directives the right ones.
+func TestDeclaredDirectivesAreTheAppliedModfiles(t *testing.T) {
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -264,8 +265,11 @@ func TestDeclaredDirectivesIgnoreAnUnappliedModfile(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if res.Context.DeclaredGo != "1.24" {
-				t.Errorf("declared go %q, want go.mod's 1.24, not the unapplied alt.mod's 1.23", res.Context.DeclaredGo)
+			if res.Context.DeclaredGo != "1.23" {
+				t.Errorf("declared go %q, want the applied alt.mod's 1.23, not go.mod's 1.24", res.Context.DeclaredGo)
+			}
+			if m := moduleNamed(t, res, "example.com/altm"); !m.Main {
+				t.Errorf("the graph's main module is not alt.mod's: %+v", m)
 			}
 		})
 	}

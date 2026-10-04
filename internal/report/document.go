@@ -69,10 +69,10 @@ type envelope struct {
 // analysis root is derived from (§2.2): the go.work in effect, or the main
 // module's go.mod. Either is null when that file declares none.
 //
-// ModFile and Overlay are not emitted: collection runs `go list` with GOFLAGS
-// replaced by -mod and -tags alone, so a -modfile or -overlay the context
-// records was not applied to the graph (DEFECTS.md D31, D32). Emitted, they
-// would name as identity an input the analysis did not use.
+// ModFile and Overlay are not emitted. They were stopped until DEFECTS.md D31
+// and D32 were fixed, because the graph did not apply them; it does now, and
+// emitting them waits on what the document carries for a file outside the
+// analysis root (D27) and on FileRef's 16-character digest (D32).
 type contextDoc struct {
 	GOOS              string   `json:"goos"`
 	GOARCH            string   `json:"goarch"`

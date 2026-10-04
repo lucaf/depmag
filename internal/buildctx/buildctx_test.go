@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -134,7 +135,10 @@ func TestADotDotPrefixedDirectoryIsInsideTheRoot(t *testing.T) {
 func TestContextRendersItselfBackOntoTheGoCommand(t *testing.T) {
 	c := Context{GOOS: "linux", GOARCH: "amd64", CGOEnabled: true,
 		Mode: ModeVendor, Tags: []string{"a", "b"}}
-	flags := c.GoFlags()
+	flags, err := c.GoFlags(Observed{}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
 	if flags[0] != "-mod=vendor" || flags[1] != "-tags=a,b" {
 		t.Errorf("resolved context not imposed on go list: %v", flags)
 	}
@@ -142,5 +146,74 @@ func TestContextRendersItselfBackOntoTheGoCommand(t *testing.T) {
 	want := []string{"GOOS=linux", "GOARCH=amd64", "CGO_ENABLED=1"}
 	if !reflect.DeepEqual(env, want) {
 		t.Errorf("got %v, want %v", env, want)
+	}
+}
+
+// §2.2.1 and §9.3: the entries GOFLAGS carries that do not affect the graph
+// are passed on as written and in order, and the graph-affecting ones are
+// replaced by the resolved context. -race and -e are among those dropped:
+// either would change what `go list -deps` reports or how it fails, and
+// neither is in the recorded context (DEFECTS.md D43).
+func TestGoFlagsPreservesWhatDoesNotAffectTheGraph(t *testing.T) {
+	o := Observed{GOFLAGS: "-modcacherw -race --trimpath=true -tags=x -e -mod=readonly -p=2"}
+	c, err := Resolve(Flags{}, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := c.GoFlags(o, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"-modcacherw", "--trimpath=true", "-p=2", "-mod=readonly", "-tags=x"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("GoFlags = %q, want %q", got, want)
+	}
+}
+
+// DEFECTS.md D31, D32: the -modfile and -overlay passed on are the files
+// Resolve digested, named relative to the directory the Go command runs in,
+// so the Go command echoes no absolute path when it refuses one. A file
+// outside the analysis root, recorded without a path, is passed on all the
+// same.
+func TestGoFlagsPassesOnTheDigestedFiles(t *testing.T) {
+	base := t.TempDir()
+	root := filepath.Join(base, "root")
+	for _, p := range []string{filepath.Join(root, "alt", "alt.mod"), filepath.Join(base, "o.json")} {
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(`{}`), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	o := Observed{GOFLAGS: "-modfile=alt/alt.mod -overlay=" + filepath.Join(base, "o.json"), Root: root}
+	c, err := Resolve(Flags{}, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.ModFile.RelPath != "alt/alt.mod" || c.Overlay.RelPath != "" {
+		t.Fatalf("recorded %+v and %+v, want alt/alt.mod and no path", c.ModFile, c.Overlay)
+	}
+	for _, tc := range []struct {
+		dir           string
+		modfile, over string
+	}{
+		{root, "alt/alt.mod", "../o.json"},
+		{filepath.Join(root, "cmd", "app"), "../../alt/alt.mod", "../../../o.json"},
+	} {
+		got, err := c.GoFlags(o, tc.dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := []string{"-mod=readonly",
+			"-modfile=" + filepath.FromSlash(tc.modfile), "-overlay=" + filepath.FromSlash(tc.over)}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("from %s: GoFlags = %q, want %q", tc.dir, got, want)
+		}
+		for _, f := range got {
+			if strings.Contains(f, base) {
+				t.Errorf("from %s: %q carries an absolute path", tc.dir, f)
+			}
+		}
 	}
 }

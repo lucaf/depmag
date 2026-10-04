@@ -1,0 +1,232 @@
+package collect
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+)
+
+// writeFiles writes a tree of test-written files under root.
+func writeFiles(t *testing.T, root string, files map[string]string) {
+	t.Helper()
+	for p, body := range files {
+		full := filepath.Join(root, filepath.FromSlash(p))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// loaded is the set of package paths a collection loaded.
+func loaded(res *Result) map[string]bool {
+	out := map[string]bool{}
+	for _, p := range res.Packages {
+		out[p.Path] = true
+	}
+	return out
+}
+
+// DEFECTS.md D31: an -overlay in GOFLAGS is applied, not only recorded. On
+// twotargets, ./cmd/alpha imports internal/onlyalpha; the overlay replaces its
+// main.go by one importing internal/onlybeta, which imports compress/gzip.
+// Asserted by membership, against a control without the overlay, so the test
+// fails if the overlay is dropped and cannot pass on a fixture that already
+// reaches onlybeta. The overlay lies outside the analysis root, recorded by
+// digest alone, and is passed on all the same.
+func TestAnOverlayInGoflagsChangesTheGraph(t *testing.T) {
+	dir := fixture(t, "twotargets")
+	tmp := canonical(t, t.TempDir())
+	writeFiles(t, tmp, map[string]string{"alpha.go": "package main\n\n" +
+		"import \"example.com/twotargets/internal/onlybeta\"\n\nfunc main() { _ = onlybeta.F() }\n"})
+	overlay := filepath.Join(tmp, "ov.json")
+	body := `{"Replace":{` + jsonString(filepath.Join(dir, "cmd", "alpha", "main.go")) + `:` +
+		jsonString(filepath.Join(tmp, "alpha.go")) + `}}`
+	writeFiles(t, tmp, map[string]string{"ov.json": body})
+
+	for _, c := range []struct {
+		goflags string
+		in, out []string
+	}{
+		{"", []string{"example.com/twotargets/internal/onlyalpha"},
+			[]string{"example.com/twotargets/internal/onlybeta", "compress/gzip"}},
+		{"-overlay=" + overlay, []string{"example.com/twotargets/internal/onlybeta", "compress/gzip"},
+			[]string{"example.com/twotargets/internal/onlyalpha"}},
+	} {
+		t.Setenv("GOFLAGS", c.goflags)
+		res, err := Collect(Options{Dir: dir, Patterns: []string{"./cmd/alpha"}})
+		if err != nil {
+			t.Fatalf("GOFLAGS=%q: %v", c.goflags, err)
+		}
+		got := loaded(res)
+		for _, p := range c.in {
+			if !got[p] {
+				t.Errorf("GOFLAGS=%q: %s not loaded", c.goflags, p)
+			}
+		}
+		for _, p := range c.out {
+			if got[p] {
+				t.Errorf("GOFLAGS=%q: %s loaded", c.goflags, p)
+			}
+		}
+		if c.goflags == "" {
+			continue
+		}
+		sum := sha256.Sum256([]byte(body))
+		if res.Context.Overlay == nil || res.Context.Overlay.Digest != hex.EncodeToString(sum[:8]) {
+			t.Errorf("the recorded overlay %+v is not the file applied", res.Context.Overlay)
+		}
+	}
+}
+
+func jsonString(s string) string {
+	return `"` + strings.ReplaceAll(strings.ReplaceAll(s, `\`, `\\`), `"`, `\"`) + `"`
+}
+
+// modfileModule is D32's reproduction: go.mod replaces example.com/dep by
+// ./depA, alt/alt.mod by ./depB, and only depB imports example.com/m/lib.
+func modfileModule(t *testing.T) string {
+	t.Helper()
+	root := canonical(t, t.TempDir())
+	mod := "module example.com/m\n\ngo 1.24\n\nrequire example.com/dep v0.0.0\n\nreplace example.com/dep => "
+	writeFiles(t, root, map[string]string{
+		"go.mod":          mod + "./depA\n",
+		"alt/alt.mod":     mod + "./depB\n",
+		"depA/go.mod":     "module example.com/dep\n\ngo 1.24\n",
+		"depA/dep.go":     "package dep\n\nfunc F() {}\n",
+		"depB/go.mod":     "module example.com/dep\n\ngo 1.24\n",
+		"depB/dep.go":     "package dep\n\nimport \"example.com/m/lib\"\n\nfunc F() { lib.G() }\n",
+		"lib/lib.go":      "package lib\n\nfunc G() {}\n",
+		"cmd/app/main.go": "package main\n\nimport \"example.com/dep\"\n\nfunc main() { dep.F() }\n",
+	})
+	return root
+}
+
+// DEFECTS.md D32: a -modfile in GOFLAGS is applied, not only recorded. Under
+// alt/alt.mod the replacement is ./depB and example.com/m/lib is reached; under
+// go.mod, the control, it is ./depA and lib is not.
+func TestAModfileInGoflagsChangesTheGraph(t *testing.T) {
+	root := modfileModule(t)
+	for _, c := range []struct {
+		goflags, relDir string
+		lib             bool
+	}{
+		{"", "depA", false},
+		{"-modfile=alt/alt.mod", "depB", true},
+	} {
+		t.Setenv("GOFLAGS", c.goflags)
+		res, err := Collect(Options{Dir: root, Patterns: []string{"./cmd/app"}})
+		if err != nil {
+			t.Fatalf("GOFLAGS=%q: %v", c.goflags, err)
+		}
+		if got := loaded(res)["example.com/m/lib"]; got != c.lib {
+			t.Errorf("GOFLAGS=%q: example.com/m/lib loaded %v, want %v", c.goflags, got, c.lib)
+		}
+		if dep := moduleNamed(t, res, "example.com/dep"); dep.Replace == nil || dep.Replace.RelDir != c.relDir {
+			t.Errorf("GOFLAGS=%q: example.com/dep replaced by %+v, want ./%s", c.goflags, dep.Replace, c.relDir)
+		}
+		if (res.Context.ModFile != nil) != (c.goflags != "") {
+			t.Errorf("GOFLAGS=%q: recorded modfile %+v", c.goflags, res.Context.ModFile)
+		}
+	}
+}
+
+// A -modfile the Go command refuses is refused with no absolute path, though
+// the analysis runs below the root where the Go runner's own sanitizer cannot
+// rewrite it: GOFLAGS names the file by absolute path, and it is passed on
+// relative to the directory the Go command runs in.
+func TestARefusedModfileNamesNoAbsolutePath(t *testing.T) {
+	root := modfileModule(t)
+	writeFiles(t, root, map[string]string{"alt/bad.mod": "garbage(\n"})
+	t.Setenv("GOFLAGS", "-modfile="+filepath.Join(root, "alt", "bad.mod"))
+	_, err := Collect(Options{Dir: filepath.Join(root, "cmd", "app"), Patterns: []string{"."}})
+	if err == nil {
+		t.Fatal("a malformed -modfile was accepted")
+	}
+	if !strings.Contains(err.Error(), "bad.mod") {
+		t.Fatalf("the refusal is not the Go command's refusal of the -modfile: %v", err)
+	}
+	if strings.Contains(err.Error(), root) {
+		t.Errorf("the refusal carries the absolute path %s: %v", root, err)
+	}
+}
+
+// D31's relayed observation, re-measured: in workspace mode the Go command
+// refuses -modfile. Passed on, that refusal stands, rather than the -modfile
+// being recorded as in effect on an analysis that did not apply it.
+func TestAModfileInWorkspaceModeIsRefused(t *testing.T) {
+	root := canonical(t, t.TempDir())
+	writeFiles(t, root, map[string]string{
+		"go.work":             "go 1.24\n\nuse ./app\n",
+		"alt.mod":             "module example.com/app\n\ngo 1.24\n",
+		"app/go.mod":          "module example.com/app\n\ngo 1.24\n",
+		"app/cmd/app/main.go": "package main\n\nfunc main() {}\n",
+	})
+	t.Setenv("GOWORK", "")
+	t.Setenv("GOFLAGS", "-modfile=alt.mod")
+	_, err := Collect(Options{Dir: root, Patterns: []string{"./app/cmd/app"}})
+	if err == nil || !strings.Contains(err.Error(), "-modfile cannot be used in workspace mode") {
+		t.Fatalf("error = %v, want the Go command's workspace-mode refusal of -modfile", err)
+	}
+	if strings.Contains(err.Error(), root) {
+		t.Errorf("the refusal carries the absolute path %s: %v", root, err)
+	}
+}
+
+// §2.2.1, §9.3: "Non-graph-affecting `GOFLAGS` entries are preserved". Seen
+// from the Go command's side, by a `go` on PATH that logs the GOFLAGS each
+// invocation receives and runs the real one: every invocation after `go env`
+// carries the preserved entries, and none carries -race, which changes the
+// graph without being in the recorded context (DEFECTS.md D43). The `go env`
+// that discovers the context runs under the inherited GOFLAGS, unchanged.
+func TestNonGraphGoflagsReachTheGoCommand(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the logging go is a shell script")
+	}
+	real, err := exec.LookPath("go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	shim := t.TempDir()
+	log := filepath.Join(shim, "log")
+	writeFiles(t, shim, map[string]string{"go": "#!/bin/sh\nprintf '%s\\t%s\\n' \"$1\" \"$GOFLAGS\" >> '" +
+		log + "'\nexec '" + real + "' \"$@\"\n"})
+	if err := os.Chmod(filepath.Join(shim, "go"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", shim+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("GOFLAGS", "-modcacherw -race -trimpath")
+
+	if _, err := Collect(Options{Dir: fixture(t, "twotargets"), Patterns: []string{"./cmd/alpha"}}); err != nil {
+		t.Fatal(err)
+	}
+	out, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sawList bool
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		cmd, goflags, _ := strings.Cut(line, "\t")
+		if cmd == "env" {
+			continue
+		}
+		sawList = sawList || cmd == "list"
+		got := map[string]bool{}
+		for _, f := range strings.Fields(goflags) {
+			got[f] = true
+		}
+		if !got["-modcacherw"] || !got["-trimpath"] || got["-race"] {
+			t.Errorf("go %s ran with GOFLAGS %q: want -modcacherw and -trimpath, and no -race", cmd, goflags)
+		}
+	}
+	if !sawList {
+		t.Fatalf("the logging go saw no go list:\n%s", out)
+	}
+}

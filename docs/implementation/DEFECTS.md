@@ -1029,16 +1029,16 @@ no test variant, nothing in this entry's argument changes.
 
 ### D16 — `vendorPresent` selects vendor mode under `GOWORK=off` for a vendor tree the Go command does not use
 
-`vendorPresent` (`internal/collect/collect.go:811`) decides whether the analysis
+`vendorPresent` (`internal/collect/collect.go:813`) decides whether the analysis
 runs in vendor mode. With a workspace active it requires the `## workspace`
 marker that `go work vendor` writes as the first line of `vendor/modules.txt`
-(`hasWorkspaceMarker`, `:813–814`). Otherwise — `GOWORK=off`, or no workspace
+(`hasWorkspaceMarker`, `:815–816`). Otherwise — `GOWORK=off`, or no workspace
 found — it reports vendor mode whenever that file exists (`os.Stat(modules)`,
-`:816–817`). `resolveMode` (`internal/buildctx/buildctx.go:260`) then selects
-`-mod=vendor` when `GOFLAGS` carries no `-mod` (`envMod == ""`, `:261–263`).
+`:818–819`). `resolveMode` (`internal/buildctx/buildctx.go:333`) then selects
+`-mod=vendor` when `GOFLAGS` carries no `-mod` (`envMod == ""`, `:334–336`).
 
 The comment above the function says the condition "mirrors the Go command
-rather than guessing at it" (`collect.go:807`). For a tree written by
+rather than guessing at it" (`collect.go:809`). For a tree written by
 `go work vendor` and analysed with `GOWORK=off`, it does not.
 
 **What was measured, and by whom.** A scratch workspace of Kubernetes' shape
@@ -1068,8 +1068,8 @@ is not re-measured here.
 
 Established by reading, not by running: that `depmag` itself passes
 `-mod=vendor` in this case. `depmag` was not run against the scratch tree. The
-path is `collect.go:233` (`VendorPresent: vendorPresent(root, env.GOWORK)`),
-then `buildctx.go:156` (`resolveMode`), then `:261–263` (`envMod == ""`).
+path is `collect.go:226` (`VendorPresent: vendorPresent(root, env.GOWORK)`),
+then `buildctx.go:157` (`resolveMode`), then `:334–336` (`envMod == ""`).
 
 **Severity, for the measured shape only.** In the one shape measured — a
 root `go.mod` that replaces a module `go.work` also `use`s — no wrong figure
@@ -1543,13 +1543,13 @@ and the exclusion stands on the cells not being standalone counts
 Two defects on one path, found while verifying D25.
 
 **The resolution mismatch.** The Go command resolves an `-overlay` named in
-`GOFLAGS` against the working directory; `internal/buildctx/buildctx.go:284-290`
+`GOFLAGS` against the working directory; `internal/buildctx/buildctx.go:375-379`
 (`filepath.Join(root, p)`) joins it to the analysis root. In a workspace member
 directory the two differ, so DepMag fails on an overlay the toolchain accepts.
 
 **The leak.** The resulting diagnostic carries the absolute path unreplaced.
 `sanitize` (`internal/gotool/gotool.go:85-93`) substitutes only the runner's
-directory and `$HOME`, and `buildctx.go:290` (`named in GOFLAGS`) does not
+directory and `$HOME`, and `buildctx.go:360` (`named in GOFLAGS`) does not
 route through it at all.
 
 Measured at `221c48d` on go1.27.1 darwin/arm64 with a binary built from that
@@ -1588,6 +1588,24 @@ construction, so the gap is the needle set, not a missing assertion.
 **Severity:** read as covering all output (O8), ADR-0001:215 does not hold on
 at least this path at `221c48d`, and the completion criterion is checked by a
 test that cannot see the failure.
+
+**Since D31 and D32 were fixed.** The file the Go command is given is the one
+`fileRef` digested, resolved against the analysis root (`resolveFile`), so
+what is recorded is what is applied even where the Go command alone would
+open another file. The resolution mismatch above is unchanged. Applying an
+overlay adds a path for the leak: the Go command names a missing replacement
+file in an overlay by absolute path, and `sanitize` rewrites only the
+directory it runs in. Measured with a binary built from the fix, on D31's copy
+of `twotargets` with an overlay replacing `cmd/alpha/main.go` by a missing
+`nope.go`; `<abs>` redacts the scratch directory. The overlay was not applied
+before the fix, and that run exits 0.
+
+```text
+$ GOFLAGS=-overlay=miss.json depmag surface ./cmd/alpha
+depmag: go list -deps -json ./cmd/alpha: stat ./nope.go: no such file or directory
+$ cd cmd/alpha && GOFLAGS=-overlay=<abs>/tt/miss.json depmag surface .
+depmag: go list -deps -json .: stat <abs>/tt/nope.go: no such file or directory
+```
 
 ### D27 — A configuration read error prints an absolute path, and an overlay outside the root prints a blank one
 
@@ -1639,7 +1657,7 @@ the premise that withholding the path is right, and no specification sentence
 states that premise: §2.2.1's "recorded by identity (canonical relative path
 and content digest), never by absolute path" (`spec/depmag_spec.md:185-186`) is
 silent on a file outside the analysis root. What pins the withholding is
-`cfe0bf4`'s test, `{"../o.json", ""}` (`internal/buildctx/buildctx_test.go:119`).
+`cfe0bf4`'s test, `{"../o.json", ""}` (`internal/buildctx/buildctx_test.go:120`).
 What `effective_context` carries for such a file in a document is also
 undecided: MILESTONE-0011's field sweep leaves `buildctx.FileRef` out.
 
@@ -2536,6 +2554,40 @@ no configuration, it does: `./...` reports `corp.example/auth` external,
 decided by version, and `all` with the rule removed reports it first-party,
 decided by target, none external. The registry registers the `all` row on
 its positive clause and records both measurements beside it.
+
+### D43 — A `GOFLAGS` entry that changes the graph and that §2.2 does not name is dropped without record
+
+§2.2 names four `GOFLAGS` entries as graph-affecting, `-tags`, `-mod`,
+`-modfile` and `-overlay`, and §2.2.1 passes on the non-graph-affecting
+ones. Others change the graph too. Measured at `d18ff23` on go1.27.1
+darwin/arm64, on `internal/collect/testdata/twotargets`, comparing
+`GOFLAGS=<entry> go list -deps ./cmd/alpha` with the same command without it
+(62 packages):
+
+```text
+-race            exit 0, 63 packages, adds runtime/race
+-cover           exit 0, 99 packages, adds bufio, bytes, encoding, ...
+-compiler=gccgo  exit 0, 5 packages
+-msan, -asan     exit 2, "not supported on darwin/arm64"
+-linkshared      exit 1, "not supported on darwin/arm64"
+-find            exit 1, "go list -deps cannot be used with -find"
+```
+
+`-e` leaves that list unchanged and changes what a failing load does: on a
+scratch module whose package imports a missing one, `go list -deps ./a`
+exits 1, and exits 0 with `GOFLAGS=-e`.
+
+DepMag drops all of them. Before the fix of D31 and D32 it replaced
+`GOFLAGS` wholesale; after it, `GoFlags` passes on only an allowlist of
+entries measured not to change the list (`preserved`,
+`internal/buildctx/buildctx.go`), because passing these on would change the
+graph without recording it. So `GOFLAGS=-race depmag surface` reports the
+graph without `runtime/race` and says nothing of `-race`, where the Go
+command would build with it. No sentence decides this: whether such an entry
+is recorded, refused under §2.2.1 like a disagreement, or dropped is the
+owner's. Pinned as it stands by `TestNonGraphGoflagsReachTheGoCommand`
+(`-race`) and `TestGoFlagsPreservesWhatDoesNotAffectTheGraph` (`-race`,
+`-e`), which a ruling either way changes.
 
 ## Fixed
 
@@ -4087,7 +4139,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3713`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3765`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
@@ -5018,7 +5070,7 @@ the whole of the evidence for the universal below.
 **What is defective is that nothing states this.** The specification names
 neither the fields nor the exit code as the guard, so the protection is a
 property of one invocation rather than a rule. `collectErrors`
-(`internal/collect/collect.go:768`) already files `Error` and `DepsErrors`
+(`internal/collect/collect.go:770`) already files `Error` and `DepsErrors`
 into `Package.Errors` and `Result.Diagnostics`, and on the reading above no
 record carrying either reaches it today — so the one code path that would
 report such an error is the one path nothing can exercise.
@@ -5087,7 +5139,7 @@ hazard §9 now names.
 sites* records now test the first path component, as `within`'s
 `rel != ".."` (`internal/ownership/config.go:278`) does. The one that fires
 when the path is outside takes that test negated: `rel == ".."`
-(`internal/buildctx/buildctx.go:294`). Pinned by
+(`internal/buildctx/buildctx.go:364`). Pinned by
 `TestAModuleReplacementKeepsItsVersionAndDropsTheCacheDirectory`
 (`internal/collect/replace_test.go`) and by
 `TestADotDotPrefixedDirectoryIsInsideTheRoot` in `internal/buildctx` and
@@ -5115,7 +5167,7 @@ prints the absolute `tc.path`.
 
 **Scope, corrected.** The owner's brief named the `buildctx` site the
 `GOFLAGS` overlay site. The same `fileRef` also serves `-modfile`,
-`fileRef(o.Root, gf["modfile"])` (`internal/buildctx/buildctx.go:164`), so the
+`fileRef(o.Root, gf["modfile"])` (`internal/buildctx/buildctx.go:165`), so the
 fix covers both. The new test exercises the overlay only.
 
 The boundary was decided with `!strings.HasPrefix(rel, "..")` over
@@ -5358,7 +5410,7 @@ a member outside the analysis root has no path inside it, and always
 has a module path (`docs/decisions/ADR-0001-ownership-configuration-discovery.md:170`,
 "OUTSIDE it"). It is a different section answering a different
 question: if it or the reword stalls, the other proceeds. The code records a
-bool, `Workspace` (`internal/buildctx/buildctx.go:52`), so like D1's text it
+bool, `Workspace` (`internal/buildctx/buildctx.go:53`), so like D1's text it
 specifies behaviour that does not exist yet.
 
 ### D30 — A printed command carried a target rendered against the analysis root
