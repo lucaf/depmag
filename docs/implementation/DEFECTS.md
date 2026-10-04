@@ -2774,7 +2774,7 @@ module through a link, the key a link or the link inside the deleted
 directory, exited 0 with another module recorded. `9357840` had compared the
 key, as spelled, with the go.mod `go env` found, and the rebuild had dropped
 that comparison and, for a go.work in use under another name, the entry
-below it. Both restored; pinned by five further cases (the two links, and a
+below it. Both restored in `1022739`; pinned by five further cases (the two links, and a
 go.work in use named `w.work` deleted, with an entry below it, and with its
 directory deleted), each failing under a mutant removing its condition. The
 walk is unbounded: an overlay deleting a large directory holding no module
