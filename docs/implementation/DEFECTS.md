@@ -1589,19 +1589,28 @@ construction, so the gap is the needle set, not a missing assertion.
 at least this path at `221c48d`, and the completion criterion is checked by a
 test that cannot see the failure.
 
-**Since D31 and D32 were fixed.** The file the Go command is given is the one
-`fileRef` digested, resolved against the analysis root (`resolveFile`), so
-what is recorded is what is applied even where the Go command alone would
-open another file. The resolution mismatch above is unchanged, and its
-consequence is no longer only a refusal: where the working directory and the
-analysis root both hold the file, the Go command alone would use the first,
-and DepMag applies and records the second. Measured with a binary built from
-the repair of `6748a36`'s code review, on D32's scratch module run from
-`cmd/app` with an `alt.mod` in both, under `GOFLAGS=-modfile=alt.mod`: `go
-list -deps .` does not reach `example.com/m/lib`, and `depmag surface .`
-prints `modfile: alt.mod (8367ab5826f26db3)` and `[replace -> ./depB]`, exit
-0. Before the fix it recorded the same file and applied none. Applying an
-overlay adds a path for the leak: the Go command names a missing replacement
+**The resolution half, fixed** in `c4a7491` on the owner's ruling of
+2026-10-04, which folded it into the fix of D31 and D32 and left the leak
+half here. Fixing D31 and D32 alone made the mismatch silent: the root's file
+took effect where the Go command would use another or refuse. A relative
+`-modfile` or `-overlay` now names a file in the directory the Go command
+runs in, and is passed on as written; the recorded path is still relative to
+the analysis root. Measured from `cmd/app` of D32's scratch module, with
+binaries built from `037ebfb` (D31 and D32 fixed, this not) and from
+`c4a7491`, under `GOFLAGS=-modfile=alt.mod`: with an `alt.mod` at the root
+(`./depB`) and in `cmd/app` (`./depA`), `037ebfb` printed `modfile: alt.mod`
+and `[replace -> ./depB]` where `go list` uses depA, and `c4a7491` prints
+`modfile: cmd/app/alt.mod` and `[replace -> ./depA]`; with the root's only,
+`037ebfb` exited 0 and `c4a7491` exits 2, as the Go command refuses it. With
+`GOFLAGS=-overlay=ov.json` and `ov.json` only in `cmd/app`, the binary built
+from `d18ff23` refused, `reading ov.json named in GOFLAGS: open <abs>/m/ov.json`,
+and `c4a7491` prints `overlay: cmd/app/ov.json`. Pinned by
+`TestRelativeGoflagsFilesResolveInTheWorkingDirectory`; its third case, the
+root's copy only, also holds when the path is resolved against the root,
+since the Go command is given the path as written either way.
+
+**Still open: the leak.** The refusal's message is unchanged. Applying an
+overlay adds a path for it: the Go command names a missing replacement
 file in an overlay by absolute path, and `sanitize` rewrites only the
 directory it runs in. Measured with a binary built from the fix, on D31's copy
 of `twotargets` with an overlay replacing `cmd/alpha/main.go` by a missing
@@ -2706,8 +2715,17 @@ directives are now read under the graph's GOFLAGS, and
 and alt.mod's main module, from the environment and from `go env -w`. A
 `-modfile` the Go command refuses is passed relative to its working
 directory, so its refusal names no absolute path:
-`TestARefusedModfileNamesNoAbsolutePath`. The fields stay out of the
-document; emitting them waits on the digest length above and on D27.
+`TestARefusedModfileNamesNoAbsolutePath`.
+
+The document emits `modfile` and `overlay` since `c4a7491`, on the owner's
+ruling of 2026-10-04: §7.6 requires the identity of any `-modfile` or
+`-overlay` in effect in every format, and refusing `--json` instead would
+exit 2 for an analysis that succeeded. That supersedes MILESTONE-0012's
+ruling 3, which stopped them until this and D31 were fixed, and is recorded
+here rather than there. The shape follows the screen: `{rel_path, digest}`,
+null when none, the digest's 16 characters as above, and `rel_path` omitted
+outside the analysis root (D27). Pinned by
+`TestModfileAndOverlayIdentityIsEmitted`.
 
 ### D40 — §11's `std`/`cmd` row carried a stale observation that contradicted §2.1
 
@@ -4257,7 +4275,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3883`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3901`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
