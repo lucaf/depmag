@@ -2685,7 +2685,8 @@ refused, exit 2, naming the entry. Replacing the contents of a `go.mod` or
 `go.work` that exists stays allowed: the file is where `go env` found it,
 and the declared directives are read from the replacement.
 
-**Fixed** in `600c4d5`, and repaired after the reviews of `eb6cd8a`. Measured
+**Fixed** in `600c4d5`, and repaired in `9c708ac` after the reviews of
+`eb6cd8a`. Measured
 with a binary built from `600c4d5`, on the go.work case above: `depmag
 surface ./cmd/app` exits 2 with `the -overlay named in GOFLAGS adds go.work
 at <abs>/go.work, …; remove that entry`.
@@ -4438,7 +4439,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:4064`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:4065`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
