@@ -597,6 +597,7 @@ func TestAnOverlayThatMovesDiscoveryIsRefused(t *testing.T) {
 		module  bool              // write modfileModule's module at the root
 		dir     string            // relative to the root
 		goflags string            // beyond -overlay=ov.json
+		gowork  string            // GOWORK, ROOT replaced; empty for the default search
 		pattern string
 		want    string
 	}
@@ -612,15 +613,9 @@ func TestAnOverlayThatMovesDiscoveryIsRefused(t *testing.T) {
 		"depA/go.mod": "module example.com/dep\n\ngo 1.24\n", "depA/dep.go": "package dep\n\nfunc F() {}\n",
 		"depB/go.mod": "module example.com/dep\n\ngo 1.24\n", "depB/dep.go": "package dep\n\nfunc F() {}\n",
 	}
-	with := func(base map[string]string, kv ...string) map[string]string {
-		out := map[string]string{}
-		for k, v := range base {
-			out[k] = v
-		}
-		for i := 0; i < len(kv); i += 2 {
-			out[kv[i]] = kv[i+1]
-		}
-		return out
+	named := map[string]string{
+		"ws/w.work": "go 1.24\n\nuse ../a\n",
+		"a/go.mod":  "module example.com/a\n\ngo 1.24\n", "a/main.go": "package main\n\nfunc main() {}\n",
 	}
 	cases := []tc{
 		// The eleven D46 records.
@@ -661,6 +656,32 @@ func TestAnOverlayThatMovesDiscoveryIsRefused(t *testing.T) {
 			files: with(work, "a/ov.json", `{"Replace":{"../go.work":""}}`)},
 		{name: "deletes the directory above the go.work in use", dir: "a", pattern: ".", want: "replaces a directory holding",
 			files: with(work, "a/ov.json", `{"Replace":{"..":"","main.go":"main.go"}}`)},
+		// The code review of 219a913: deleting a module through a symbolic
+		// link, which a walk does not follow and the Go command, matching
+		// paths as spelled, does; the key a link, and a link inside the
+		// deleted directory.
+		{name: "deletes a module through a link", dir: "lnk/x", pattern: ".", link: [2]string{"real", "lnk"},
+			want: "replaces a directory holding",
+			files: map[string]string{"go.mod": "module example.com/m\n\ngo 1.24\n",
+				"real/go.mod": "module example.com/n\n\ngo 1.24\n", "real/x/main.go": "package main\n\nfunc main() {}\n",
+				"lnk/x/ov.json": `{"Replace":{"ROOT/lnk":"","ROOT/lnk/x/main.go":"ROOT/real/x/main.go"}}`}},
+		{name: "deletes a directory with a module linked inside", dir: "mid/lnk/x", pattern: ".",
+			link: [2]string{"../realn", "mid/lnk"}, want: "replaces a directory holding",
+			files: map[string]string{"go.mod": "module example.com/m\n\ngo 1.24\n", "mid/keep": "",
+				"realn/go.mod": "module example.com/n\n\ngo 1.24\n", "realn/x/main.go": "package main\n\nfunc main() {}\n",
+				"mid/lnk/x/ov.json": `{"Replace":{"../..":"","main.go":"ROOT/realn/x/main.go"}}`}},
+
+		// The go.work in use under another name, set in GOWORK: deleted, an
+		// entry below it, and the directory above it, which holds no file
+		// named go.mod or go.work, so that only the name in use finds it.
+		{name: "deletes a go.work in use named otherwise", dir: "a", pattern: ".", gowork: "ROOT/ws/w.work",
+			want: "deletes w.work", files: with(named, "a/ov.json", `{"Replace":{"../ws/w.work":""}}`)},
+		{name: "an entry below a go.work in use named otherwise", dir: "a", pattern: ".", gowork: "ROOT/ws/w.work",
+			want: "lies below", files: with(named, "a/ov.json", `{"Replace":{"../ws/w.work/x":""}}`)},
+		{name: "deletes the directory of a go.work in use named otherwise", dir: "a", pattern: ".",
+			gowork: "ROOT/ws/w.work", want: "replaces a directory holding",
+			files: with(named, "a/ov.json", `{"Replace":{"../ws":""}}`)},
+
 		{name: "an unclean absolute replacement deletes go.work", dir: "a", pattern: ".", want: "deletes go.work",
 			link: [2]string{"deep/x", "lnk"},
 			files: with(work, "deep/x/keep", "", "deep/nothere.work", "go 1.24\n\nuse ./a\n",
@@ -676,11 +697,15 @@ func TestAnOverlayThatMovesDiscoveryIsRefused(t *testing.T) {
 			for k, v := range c.files {
 				files[k] = strings.ReplaceAll(v, "ROOT", filepath.ToSlash(root))
 			}
-			writeFiles(t, root, files)
-			if c.link[1] != "" {
-				symlink(t, filepath.FromSlash(c.link[0]), filepath.Join(root, filepath.FromSlash(c.link[1])))
+			if c.link[1] != "" { // before the files, some of which are written through it
+				link := filepath.Join(root, filepath.FromSlash(c.link[1]))
+				if err := os.MkdirAll(filepath.Join(filepath.Dir(link), filepath.FromSlash(c.link[0])), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				symlink(t, filepath.FromSlash(c.link[0]), link)
 			}
-			t.Setenv("GOWORK", "")
+			writeFiles(t, root, files)
+			t.Setenv("GOWORK", strings.ReplaceAll(c.gowork, "ROOT", root))
 			t.Setenv("GOFLAGS", strings.TrimSpace(c.goflags+" -overlay=ov.json"))
 			res, err := Collect(Options{Dir: filepath.Join(root, filepath.FromSlash(c.dir)), Patterns: []string{c.pattern}})
 			if err == nil {
@@ -738,7 +763,7 @@ func TestAnOverlayReplacingAGoModOrGoWorkIsApplied(t *testing.T) {
 				return ""
 			}},
 		{name: "extra use", dir: "a", pattern: ".",
-			files: with2(work, "a/ov.json", `{"Replace":{"../go.work":"../more.work"}}`),
+			files: with(work, "a/ov.json", `{"Replace":{"../go.work":"../more.work"}}`),
 			check: func(r *Result) string {
 				if !slices.Equal(r.Context.Workspace, []string{"example.com/a", "example.com/b"}) {
 					return fmt.Sprintf("workspace %v, want example.com/a and example.com/b", r.Context.Workspace)
@@ -761,7 +786,7 @@ func TestAnOverlayReplacingAGoModOrGoWorkIsApplied(t *testing.T) {
 				return ""
 			}},
 		{name: "a go.work not in use", dir: "a", pattern: ".", gowork: "off",
-			files: with2(work, "a/ov.json", `{"Replace":{"../go.work":"../more.work"}}`),
+			files: with(work, "a/ov.json", `{"Replace":{"../go.work":"../more.work"}}`),
 			check: func(r *Result) string {
 				if len(r.Context.Workspace) != 0 {
 					return fmt.Sprintf("workspace %v, want none under GOWORK=off", r.Context.Workspace)
@@ -789,8 +814,8 @@ func TestAnOverlayReplacingAGoModOrGoWorkIsApplied(t *testing.T) {
 	}
 }
 
-// with2 is a copy of base with the pairs kv added.
-func with2(base map[string]string, kv ...string) map[string]string {
+// with is a copy of base with the pairs kv added.
+func with(base map[string]string, kv ...string) map[string]string {
 	out := map[string]string{}
 	for k, v := range base {
 		out[k] = v

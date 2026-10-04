@@ -238,7 +238,7 @@ func Collect(opt Options) (*Result, error) {
 	// which `go env` ignores; an overlay that would change them is refused
 	// before it can (DEFECTS.md D46).
 	if _, overlay := buildctx.Files(observed); overlay != "" {
-		if err := overlayMovesDiscovery(overlay, opt.Dir, env.GOWORK); err != nil {
+		if err := overlayMovesDiscovery(overlay, opt.Dir, env.GOMOD, env.GOWORK); err != nil {
 			return nil, err
 		}
 	}
@@ -983,15 +983,17 @@ func declaredDirectives(runner *gotool.Runner, env gotool.GoEnv, o buildctx.Obse
 //     unless it replaces one that exists by another that exists: that
 //     replaces its contents, which stays allowed, and declaredDirectives reads
 //     the replacement;
-//   - lies below a path named go.mod or go.work, which makes it a directory
-//     to the Go command and so deletes it;
-//   - deletes or replaces a directory that holds a go.mod or go.work, or the
-//     go.work in use, since the Go command takes everything below a replaced
-//     directory as gone.
+//   - lies below a path named go.mod or go.work, or below the go.work in use,
+//     which makes it a directory to the Go command and so deletes it;
+//   - deletes or replaces a directory that holds a go.mod or go.work, or
+//     holds, as spelled, the go.mod or go.work in use, since the Go command
+//     takes everything below a replaced directory as gone. The second test is
+//     what sees through a symbolic link, which the walk for the first does
+//     not follow and the Go command, matching paths as spelled, does.
 //
 // An overlay that cannot be read or parsed is left to the Go command, which
 // refuses it.
-func overlayMovesDiscovery(overlay, dir, gowork string) error {
+func overlayMovesDiscovery(overlay, dir, gomod, gowork string) error {
 	data, err := os.ReadFile(overlay)
 	if err != nil {
 		return nil
@@ -1013,9 +1015,12 @@ func overlayMovesDiscovery(overlay, dir, gowork string) error {
 		}
 		return filepath.Clean(p)
 	}
-	inUse := ""
+	inUse, modInUse := "", ""
 	if gowork != "" && gowork != "off" {
 		inUse = filepath.Clean(gowork)
+	}
+	if gomod != "" && gomod != os.DevNull {
+		modInUse = filepath.Clean(gomod)
 	}
 	froms := make([]string, 0, len(ov.Replace))
 	for from := range ov.Replace {
@@ -1032,9 +1037,9 @@ func overlayMovesDiscovery(overlay, dir, gowork string) error {
 			why = "deletes " + name
 		case named && !isFile(path) && to != "":
 			why = "adds " + name
-		case belowModFile(path):
+		case belowModFile(path) || (inUse != "" && holds(inUse, path)):
 			why = "lies below a go.mod or go.work, which it makes a directory"
-		case isDir(path) && (holds(path, inUse) || holdsModFile(path)):
+		case isDir(path) && (holdsSpelled(path, inUse) || holdsSpelled(path, modInUse) || holdsModFile(path)):
 			why = "replaces a directory holding a go.mod or go.work"
 		}
 		if why != "" {
@@ -1045,6 +1050,9 @@ func overlayMovesDiscovery(overlay, dir, gowork string) error {
 	}
 	return nil
 }
+
+// holdsSpelled is holds, false for no file.
+func holdsSpelled(dir, file string) bool { return file != "" && holds(dir, file) }
 
 // belowModFile reports whether a directory above path is named go.mod or
 // go.work.

@@ -2767,6 +2767,19 @@ of a file in an absent vendor directory and of `vendor/modules.txt`, are
 applied, and `TestAnOverlayReplacingAGoModOrGoWorkIsApplied` holds the
 supported side, a renamed module, an extra `use`, a broken on-disk go.mod, a
 lowered `go` directive and a go.work not in use, each failing at `9c40921`.
+The code review of `219a913` found the rebuilt predicate open through a
+symbolic link: its walk for a go.mod below a deleted directory does not
+follow links, while the Go command matches paths as spelled, so deleting a
+module through a link, the key a link or the link inside the deleted
+directory, exited 0 with another module recorded. `9357840` had compared the
+key, as spelled, with the go.mod `go env` found, and the rebuild had dropped
+that comparison and, for a go.work in use under another name, the entry
+below it. Both restored; pinned by five further cases (the two links, and a
+go.work in use named `w.work` deleted, with an entry below it, and with its
+directory deleted), each failing under a mutant removing its condition. The
+walk is unbounded: an overlay deleting a large directory holding no module
+pays for walking it, by reading.
+
 Measured with a binary built from the candidate: the `-mod=mod` case above
 exits 0 and leaves the on-disk go.mod byte-identical. The refusal names the
 entry as the overlay writes it, which can be an absolute path, as D45's can
@@ -4502,7 +4515,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:4128`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:4141`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
