@@ -2798,12 +2798,12 @@ walk is unbounded: an overlay deleting a large directory holding no module
 pays for walking it, by reading. The semantic review of `219a913` found the
 walk's not following links also let a nested module, not the main one, be
 deleted through a link inside the deleted directory, which no comparison
-with the go.mod in use can see; the walk now follows links, visiting each
+with the go.mod in use can see; the walk follows links since `5e9ca99`, visiting each
 directory once by its resolved path. Pinned by "deletes a nested module
 through a link", which fails with the earlier walk. A directory that can be
 searched but not listed still hides a go.mod from the walk, by reading.
 
-Measured with a binary built from the candidate: the `-mod=mod` case above
+Measured with a binary built from `219a913`: the `-mod=mod` case above
 exits 0 and leaves the on-disk go.mod byte-identical. The refusal names the
 entry as the overlay writes it, which can be an absolute path, as D45's can
 (O8).
