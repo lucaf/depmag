@@ -746,9 +746,10 @@ func TestAnOverlayThatMovesDiscoveryIsRefused(t *testing.T) {
 // The semantic review of d6599b5, on what the walk for a go.mod below a
 // deleted directory cannot see. On a case-insensitive filesystem a nested
 // module's Go.mod is a go.mod to the Go command, which stats the name; and a
-// directory that can be entered but not listed hides the go.mod in use from
-// the walk, which only the comparison with the go.mod `go env` found then
-// sees. Each is refused.
+// directory that can be entered but not listed hides a go.mod from the walk:
+// a nested module's, which the stat along the overlay's own entries then
+// sees, and the one in use, which the comparison with the go.mod `go env`
+// found sees too. Each is refused.
 func TestAnOverlayThatMovesDiscoveryPastTheWalkIsRefused(t *testing.T) {
 	t.Run("Go.mod", func(t *testing.T) {
 		root := canonical(t, t.TempDir())
@@ -762,6 +763,29 @@ func TestAnOverlayThatMovesDiscoveryPastTheWalkIsRefused(t *testing.T) {
 			"vend/n/x.go":   "package x\n",
 			"ov.json":       `{"Replace":{"vend":"","vend/n/x.go":"vend/n/x.go"}}`,
 		})
+		t.Setenv("GOWORK", "off")
+		t.Setenv("GOFLAGS", "-overlay=ov.json")
+		_, err := Collect(Options{Dir: root, Patterns: []string{"./vend/n"}})
+		if err == nil || !strings.Contains(err.Error(), "replaces a directory holding") {
+			t.Errorf("error = %v, want DepMag's refusal", err)
+		}
+	})
+	t.Run("a nested module below an unlistable directory", func(t *testing.T) {
+		root := canonical(t, t.TempDir())
+		writeFiles(t, root, map[string]string{
+			"go.mod":        "module example.com/m\n\ngo 1.24\n",
+			"vend/n/go.mod": "module example.com/nested\n\ngo 1.24\n",
+			"vend/n/x.go":   "package x\n",
+			"ov.json":       `{"Replace":{"vend":"","vend/n/x.go":"vend/n/x.go"}}`,
+		})
+		vend := filepath.Join(root, "vend")
+		if err := os.Chmod(vend, 0o311); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { os.Chmod(vend, 0o755) })
+		if _, err := os.ReadDir(vend); err == nil {
+			t.Skip("permissions do not stop listing here (running as root?)")
+		}
 		t.Setenv("GOWORK", "off")
 		t.Setenv("GOFLAGS", "-overlay=ov.json")
 		_, err := Collect(Options{Dir: root, Patterns: []string{"./vend/n"}})

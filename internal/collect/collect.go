@@ -1025,6 +1025,10 @@ func overlayMovesDiscovery(overlay, dir, gomod, gowork string) error {
 		froms = append(froms, from)
 	}
 	sort.Strings(froms)
+	keys := make([]string, len(froms))
+	for i, from := range froms {
+		keys[i] = abs(from)
+	}
 	for _, from := range froms {
 		path, to := abs(from), abs(ov.Replace[from])
 		name := filepath.Base(path)
@@ -1037,7 +1041,8 @@ func overlayMovesDiscovery(overlay, dir, gomod, gowork string) error {
 			why = "adds " + name
 		case belowModFile(path) || (inUse != "" && holds(inUse, path)):
 			why = "lies below a go.mod or go.work, which it makes a directory"
-		case isDir(path) && (holdsSpelled(path, inUse) || holdsSpelled(path, modInUse) || holdsModFile(path)):
+		case isDir(path) && (holdsSpelled(path, inUse) || holdsSpelled(path, modInUse) ||
+			reachesModFile(path, keys) || holdsModFile(path)):
 			why = "replaces a directory holding a go.mod or go.work"
 		}
 		if why != "" {
@@ -1047,6 +1052,28 @@ func overlayMovesDiscovery(overlay, dir, gomod, gowork string) error {
 		}
 	}
 	return nil
+}
+
+// reachesModFile reports whether a go.mod or go.work, found by stat, lies
+// in a directory between dir and another overlay entry below it. Below a
+// deleted directory the Go command reaches only what the overlay puts back,
+// and it looks for a go.mod upward from there; stat needs no listing, so this
+// sees what the walk cannot, below a directory that cannot be listed.
+func reachesModFile(dir string, keys []string) bool {
+	for _, k := range keys {
+		if !holds(dir, k) {
+			continue
+		}
+		for d := filepath.Dir(k); ; d = filepath.Dir(d) {
+			if isFile(filepath.Join(d, "go.mod")) || isFile(filepath.Join(d, "go.work")) {
+				return true
+			}
+			if d == dir || d == filepath.Dir(d) {
+				break
+			}
+		}
+	}
+	return false
 }
 
 // holdsSpelled is holds, false for no file.

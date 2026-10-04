@@ -2826,7 +2826,20 @@ permissions do not stop listing) and the "adds nothing" case of the
 supported side, each failing under a mutant removing its condition. The
 walk follows links out of the repository too: measured by that review,
 deleting a directory holding a link to `/System/Library` took 18.8 s against
-0.04 s for `go list`. Recorded, not bounded here.
+0.04 s for `go list`; the code review of `d6599b5` measured about 5.5 minutes
+for a link to `/`. Recorded, not bounded here.
+
+The code review of `d6599b5` also measured a nested module below a
+directory that can be entered but not listed passing the walk, exit 0. Below
+a deleted directory the Go command reaches only what the overlay puts back,
+so each directory between a deleted key and an overlay entry below it is
+now statted for a go.mod or go.work, which needs no listing and is bounded
+by the overlay. Pinned by "a nested module below an unlistable directory",
+which fails without that check. With it, the walk's only refusal that no
+other test makes is a directory deleted whole, with a module in it and
+nothing put back; no package of that module can then load, and whether the
+ruling's "deletes a go.mod" reaches it is the question that decides whether
+the unbounded walk stays.
 
 Measured with a binary built from `219a913`: the `-mod=mod` case above
 exits 0 and leaves the on-disk go.mod byte-identical. The refusal names the
@@ -4563,7 +4576,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:4189`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:4202`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
