@@ -1162,12 +1162,22 @@ func TestModfileAndOverlayIdentityIsEmitted(t *testing.T) {
 	if !bytes.Contains(plain, []byte(`"overlay": null`)) {
 		t.Error(`without GOFLAGS the document does not carry "overlay": null`)
 	}
-	if got := read(overlaid).Overlay; got == nil || got.RelPath != nil || got.Digest != hex.EncodeToString(sum[:8]) {
+	if got := read(overlaid).Overlay; got == nil || got.RelPath != nil || got.Digest != hex.EncodeToString(sum[:]) {
 		t.Errorf("overlay = %+v, want no path and the digest of the overlay applied", got)
 	}
 	if !bytes.Contains(overlaid, []byte(`"rel_path": null`)) || !bytes.Contains(overlaid, []byte("onlybeta")) ||
 		bytes.Contains(plain, []byte("onlybeta")) {
 		t.Error(`the overlaid document does not carry "rel_path": null, or the overlay did not apply`)
+	}
+
+	// §8.3: the document carries the whole sha256, the screen its first 16
+	// characters, as it shows the configuration's.
+	var screen bytes.Buffer
+	mustSurface(t, &screen, r)
+	full := hex.EncodeToString(sum[:])
+	if !strings.Contains(screen.String(), "("+full[:16]+")") || strings.Contains(screen.String(), full) ||
+		!bytes.Contains(overlaid, []byte(`"digest": "`+full+`"`)) {
+		t.Errorf("want the screen to show %s and the document %s:\n%s", full[:16], full, screen.String())
 	}
 
 	r.Context.ModFile = &buildctx.FileRef{RelPath: "alt/alt.mod", Digest: "feedfacefeedface"}

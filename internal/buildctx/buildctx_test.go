@@ -157,10 +157,10 @@ func TestContextRendersItselfBackOntoTheGoCommand(t *testing.T) {
 // either would change what `go list -deps` reports or how it fails, and
 // neither is in the recorded context (DEFECTS.md D43). So is -ldflags, whose
 // -linkmode=external adds runtime/cgo, and -x, which writes absolute paths
-// into a failure's diagnostic.
+// into a failure's diagnostic. -v is kept, by the owner's ruling.
 func TestGoFlagsPreservesWhatDoesNotAffectTheGraph(t *testing.T) {
 	o := Observed{GOFLAGS: "-modcacherw -race --trimpath=true -tags=x -e -mod=readonly " +
-		"-ldflags=-linkmode=external -x -p=2"}
+		"-ldflags=-linkmode=external -x -v -p=2"}
 	c, err := Resolve(Flags{}, o)
 	if err != nil {
 		t.Fatal(err)
@@ -169,7 +169,7 @@ func TestGoFlagsPreservesWhatDoesNotAffectTheGraph(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"-modcacherw", "--trimpath=true", "-p=2", "-mod=readonly", "-tags=x"}
+	want := []string{"-modcacherw", "--trimpath=true", "-v", "-p=2", "-mod=readonly", "-tags=x"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("GoFlags = %q, want %q", got, want)
 	}
@@ -210,7 +210,7 @@ func TestGoFlagsPassesOnTheDigestedFiles(t *testing.T) {
 			t.Fatal(err)
 		}
 		sum := sha256.Sum256([]byte(tc.body))
-		if c.ModFile.RelPath != tc.rel || c.ModFile.Digest != hex.EncodeToString(sum[:8]) || c.Overlay.RelPath != "" {
+		if c.ModFile.RelPath != tc.rel || c.ModFile.Digest != hex.EncodeToString(sum[:]) || c.Overlay.RelPath != "" {
 			t.Errorf("from %s: recorded %+v and %+v, want %s holding %q, and no path", tc.dir, c.ModFile, c.Overlay, tc.rel, tc.body)
 		}
 		got, err := c.GoFlags(o)
@@ -225,6 +225,22 @@ func TestGoFlagsPassesOnTheDigestedFiles(t *testing.T) {
 			if strings.Contains(f, base) {
 				t.Errorf("from %s: %q carries an absolute path", tc.dir, f)
 			}
+		}
+	}
+}
+
+// DEFECTS.md D45: the Go command reads a quoted GOFLAGS entry, which a split
+// on white space does not, so a quoted -overlay would be applied and not
+// recorded. Refused, naming the entry, whichever quote and whatever flag.
+func TestQuotedGoflagsAreRefused(t *testing.T) {
+	for _, tc := range []struct{ goflags, named string }{
+		{`'-overlay=ov.json'`, `'-overlay=ov.json'`},
+		{`-trimpath "-tags=a b"`, `"-tags=a`},
+		{`-ldflags='-s'`, `-ldflags='-s'`},
+	} {
+		_, err := Resolve(Flags{}, Observed{GOFLAGS: tc.goflags})
+		if err == nil || !strings.Contains(err.Error(), tc.named) || !strings.Contains(err.Error(), "unquote") {
+			t.Errorf("GOFLAGS=%s: error %v, want a refusal naming %s", tc.goflags, err, tc.named)
 		}
 	}
 }

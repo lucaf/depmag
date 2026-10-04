@@ -1034,8 +1034,8 @@ runs in vendor mode. With a workspace active it requires the `## workspace`
 marker that `go work vendor` writes as the first line of `vendor/modules.txt`
 (`hasWorkspaceMarker`, `:817–818`). Otherwise — `GOWORK=off`, or no workspace
 found — it reports vendor mode whenever that file exists (`os.Stat(modules)`,
-`:820–821`). `resolveMode` (`internal/buildctx/buildctx.go:375`) then selects
-`-mod=vendor` when `GOFLAGS` carries no `-mod` (`envMod == ""`, `:376–378`).
+`:820–821`). `resolveMode` (`internal/buildctx/buildctx.go:378`) then selects
+`-mod=vendor` when `GOFLAGS` carries no `-mod` (`envMod == ""`, `:379–381`).
 
 The comment above the function says the condition "mirrors the Go command
 rather than guessing at it" (`collect.go:811`). For a tree written by
@@ -1069,7 +1069,7 @@ is not re-measured here.
 Established by reading, not by running: that `depmag` itself passes
 `-mod=vendor` in this case. `depmag` was not run against the scratch tree. The
 path is `collect.go:228` (`VendorPresent: vendorPresent(root, env.GOWORK)`),
-then `buildctx.go:163` (`resolveMode`), then `:376–378` (`envMod == ""`).
+then `buildctx.go:164` (`resolveMode`), then `:379–381` (`envMod == ""`).
 
 **Severity, for the measured shape only.** In the one shape measured — a
 root `go.mod` that replaces a module `go.work` also `use`s — no wrong figure
@@ -1549,7 +1549,7 @@ directory the two differ, so DepMag fails on an overlay the toolchain accepts.
 
 **The leak.** The resulting diagnostic carries the absolute path unreplaced.
 `sanitize` (`internal/gotool/gotool.go:85-93`) substitutes only the runner's
-directory and `$HOME`, and `buildctx.go:401` (`named in GOFLAGS`) does not
+directory and `$HOME`, and `buildctx.go:404` (`named in GOFLAGS`) does not
 route through it at all.
 
 Measured at `221c48d` on go1.27.1 darwin/arm64 with a binary built from that
@@ -1643,9 +1643,9 @@ anyway, inside the root or out.
 **The blank path.** An `-overlay` or `-modfile` file outside the analysis root
 is recorded with an empty path and its digest, and the build-context block
 prints the empty path as it is: `overlay: %s (%s)`
-(`internal/report/scope.go:45`), and `modfile: %s (%s)` (`:42`). Nothing says
+(`internal/report/scope.go:47`), and `modfile: %s (%s)` (`:44`). Nothing says
 why the path is missing, where the configuration block says
-`outside the analysis root` (`internal/report/scope.go:179`).
+`outside the analysis root` (`internal/report/scope.go:181`).
 
 Measured at `6f40195` on go1.27.1 darwin/arm64 with a binary built from that
 commit, in a scratch git module (not committed) that is the analysis root,
@@ -5329,7 +5329,7 @@ hazard §9 now names.
 sites* records now test the first path component, as `within`'s
 `rel != ".."` (`internal/ownership/config.go:278`) does. The one that fires
 when the path is outside takes that test negated: `rel == ".."`
-(`internal/buildctx/buildctx.go:409`). Pinned by
+(`internal/buildctx/buildctx.go:412`). Pinned by
 `TestAModuleReplacementKeepsItsVersionAndDropsTheCacheDirectory`
 (`internal/collect/replace_test.go`) and by
 `TestADotDotPrefixedDirectoryIsInsideTheRoot` in `internal/buildctx` and
@@ -5600,7 +5600,7 @@ a member outside the analysis root has no path inside it, and always
 has a module path (`docs/decisions/ADR-0001-ownership-configuration-discovery.md:170`,
 "OUTSIDE it"). It is a different section answering a different
 question: if it or the reword stalls, the other proceeds. The code records a
-bool, `Workspace` (`internal/buildctx/buildctx.go:53`), so like D1's text it
+bool, `Workspace` (`internal/buildctx/buildctx.go:54`), so like D1's text it
 specifies behaviour that does not exist yet.
 
 ### D30 — A printed command carried a target rendered against the analysis root

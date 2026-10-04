@@ -80,7 +80,7 @@ func TestAnOverlayInGoflagsChangesTheGraph(t *testing.T) {
 			continue
 		}
 		sum := sha256.Sum256([]byte(body))
-		if res.Context.Overlay == nil || res.Context.Overlay.Digest != hex.EncodeToString(sum[:8]) {
+		if res.Context.Overlay == nil || res.Context.Overlay.Digest != hex.EncodeToString(sum[:]) {
 			t.Errorf("the recorded overlay %+v is not the file applied", res.Context.Overlay)
 		}
 	}
@@ -172,7 +172,7 @@ func TestAModfileIsAppliedFromALinkedDirectory(t *testing.T) {
 		t.Error("example.com/m/lib not loaded: the decoy -modfile was applied")
 	}
 	sum := sha256.Sum256([]byte(modReplacing("./depB")))
-	if res.Context.ModFile == nil || res.Context.ModFile.Digest != hex.EncodeToString(sum[:8]) {
+	if res.Context.ModFile == nil || res.Context.ModFile.Digest != hex.EncodeToString(sum[:]) {
 		t.Errorf("recorded modfile %+v, want base/alt.mod's digest", res.Context.ModFile)
 	}
 }
@@ -382,7 +382,7 @@ func symlink(t *testing.T, target, link string) {
 // fileDigest is the digest buildctx records for body.
 func fileDigest(body string) string {
 	sum := sha256.Sum256([]byte(body))
-	return hex.EncodeToString(sum[:8])
+	return hex.EncodeToString(sum[:])
 }
 
 // The reviews of 76c61fe: the Go command matches overlay entries and derives
@@ -491,4 +491,15 @@ func TestGoflagsFilesFollowTheGoCommandAcrossLinks(t *testing.T) {
 		t.Setenv("GOFLAGS", "-overlay=ov.json")
 		check(t, root)
 	})
+}
+
+// DEFECTS.md D45, through Collect: a quoted -overlay, which the Go command
+// applies, is refused with the entry named, where it was neither recorded
+// nor applied.
+func TestAQuotedGoflagsEntryIsRefused(t *testing.T) {
+	t.Setenv("GOFLAGS", "'-overlay=ov.json'")
+	_, err := Collect(Options{Dir: fixture(t, "twotargets"), Patterns: []string{"./cmd/alpha"}})
+	if err == nil || !strings.Contains(err.Error(), "'-overlay=ov.json'") {
+		t.Fatalf("error = %v, want a refusal naming '-overlay=ov.json'", err)
+	}
 }

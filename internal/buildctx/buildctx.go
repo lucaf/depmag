@@ -33,7 +33,8 @@ const (
 
 // FileRef identifies a file that changes the graph, without naming its
 // location on this machine. A digest is what makes two analyses comparable:
-// the same relative path with different contents is not the same input.
+// the same relative path with different contents is not the same input. It
+// is the full sha256, as config.digest is (§8); a screen may shorten it.
 type FileRef struct {
 	RelPath string `json:"rel_path"`
 	Digest  string `json:"digest"`
@@ -238,14 +239,16 @@ func (c Context) GoFlags(o Observed) ([]string, error) {
 //
 // Two more are left out. -ldflags is a list of linker flags, and one of them
 // changes the graph: -linkmode=external makes `go list -deps` add
-// runtime/cgo. And -v, -x and -work, which do not change it, can write an
-// absolute path to stderr, which becomes the diagnostic when a load fails:
-// -x and -work always, -v where it stamps a main package from version
-// control (DEFECTS.md D43).
+// runtime/cgo. And -x and -work, which do not change it, write the absolute
+// build directory to stderr on every failed load, where stderr becomes the
+// diagnostic (DEFECTS.md D43). -v can too, but only where it stamps a main
+// package from version control, and is kept by the owner's ruling of
+// 2026-10-04: §9.3 preserves it, and the path is the Go command's own text,
+// which waits on O8.
 var preserved = map[string]bool{
 	"a": true, "asmflags": true, "buildvcs": true, "gccgoflags": true,
 	"gcflags": true, "installsuffix": true, "modcacherw": true, "n": true,
-	"p": true, "pkgdir": true, "toolexec": true, "trimpath": true,
+	"p": true, "pkgdir": true, "toolexec": true, "trimpath": true, "v": true,
 }
 
 // goflagName is the flag a GOFLAGS entry sets, as the Go command reads it:
@@ -411,7 +414,7 @@ func fileRef(o Observed, p string) (*FileRef, error) {
 		// path would only identify this machine.
 		rel = ""
 	}
-	return &FileRef{RelPath: filepath.ToSlash(rel), Digest: hex.EncodeToString(sum[:8])}, nil
+	return &FileRef{RelPath: filepath.ToSlash(rel), Digest: hex.EncodeToString(sum[:])}, nil
 }
 
 // Files are the -modfile and -overlay GOFLAGS names, as the files Resolve
@@ -448,8 +451,21 @@ func (o Observed) dir() string { return pick(o.Dir, o.Root) }
 
 // parseGoflags extracts only the graph-affecting settings. Anything else the
 // user set is theirs, and GoFlags passes on the entries in preserved.
+//
+// A quoted entry is refused. The Go command splits GOFLAGS with quoting, so
+// `'-overlay=ov.json'` is an overlay it applies, while a split on white space
+// would see no flag at all: the hidden -overlay §2.2.1 exists to prevent
+// (DEFECTS.md D45). Mirroring the Go command's split could not be checked
+// against it, so the entry is named and refused instead, for the user to
+// unquote.
 func parseGoflags(s string) (map[string]string, error) {
 	out := map[string]string{}
+	for _, tok := range strings.Fields(s) {
+		if strings.ContainsAny(tok, `'"`) {
+			return nil, fmt.Errorf("GOFLAGS entry %s is quoted: the Go command reads quoted entries, "+
+				"which DepMag does not, so the effective context cannot be established; unquote it", tok)
+		}
+	}
 	for _, tok := range strings.Fields(s) {
 		if !strings.HasPrefix(tok, "-") {
 			continue

@@ -38,11 +38,13 @@ func buildContext(w io.Writer, indent string, ctx buildctx.Context) {
 	if ctx.InWorkspace() {
 		fmt.Fprintf(w, "%sworkspace: %s\n", indent, strings.Join(ctx.Workspace, ", "))
 	}
+	// The digest is shortened here, as the configuration's is: shortening
+	// is terminal formatting, and the document carries it whole (§8.3).
 	if ctx.ModFile != nil {
-		fmt.Fprintf(w, "%smodfile: %s (%s)\n", indent, ctx.ModFile.RelPath, ctx.ModFile.Digest)
+		fmt.Fprintf(w, "%smodfile: %s (%s)\n", indent, ctx.ModFile.RelPath, short(ctx.ModFile.Digest))
 	}
 	if ctx.Overlay != nil {
-		fmt.Fprintf(w, "%soverlay: %s (%s)\n", indent, ctx.Overlay.RelPath, ctx.Overlay.Digest)
+		fmt.Fprintf(w, "%soverlay: %s (%s)\n", indent, ctx.Overlay.RelPath, short(ctx.Overlay.Digest))
 	}
 	fmt.Fprintf(w, "%s%s", indent, declaredGo(ctx.DeclaredGo))
 	if ctx.DeclaredToolchain != "" && ctx.DeclaredToolchain != ctx.EffectiveToolchain {
@@ -193,3 +195,6 @@ func declaredGo(v string) string {
 	}
 	return "go " + v
 }
+
+// short is a digest as a screen shows it: its first 16 characters.
+func short(digest string) string { return digest[:min(16, len(digest))] }
