@@ -2633,6 +2633,33 @@ of the file on disk. Measured with a binary built from `6fa7258`, on D32's scrat
 `repl.mod` reaches. Same class: the record identifies a file the overlay
 substituted.
 
+### D47 — `GOFLAGS` is split and validated otherwise than the Go command does
+
+Older than this candidate. The Go command splits `GOFLAGS` with
+`quoted.Split`, on ASCII space, tab, newline and carriage return only, and
+rejects a malformed entry; `parseGoflags` and `GoFlags` split with
+`strings.Fields`, on any Unicode white space, and skip what they do not
+recognise. Measured by the semantic review of `39ce258`, on a scratch
+module with a `//go:build a` file importing `compress/gzip`, and not
+re-measured here:
+
+```text
+GOFLAGS                          go list                          depmag at 39ce258
+-tags=a<U+00A0>b                 exit 0, no gzip (one tag)        exit 0, tags ["a"], gzip
+-trimpath<VT>-overlay=ov.json    exit 1, unknown flag             exit 0, overlay applied
+---overlay=ov.json               exit 1, non-flag                 exit 0, overlay applied
+-overlay=ov.json stray           exit 1, non-flag "stray"         exit 0, overlay applied
+-trimpath -modfile               exit 2, flag needs an argument   exit 0
+```
+
+The first records a context the Go command never had; the others analyse
+where the Go command builds nothing. Filed, not fixed, by the owner's ruling
+of 2026-10-04. A repair is a refusal of anything outside a strict
+`-flag[=value]` shape on the Go command's separators, or letting the Go
+command validate `GOFLAGS` before anything else; which is the owner's.
+
+## Fixed
+
 ### D46 — An overlay can change which module, workspace or module mode the Go command uses, and the record does not follow
 
 DepMag finds the analysis root and the workspace from `go env`
@@ -2663,32 +2690,16 @@ naming the entry. Replacing the contents of a `go.mod` or `go.work` that
 exists stays allowed: the file is where `go env` found it, and the declared
 directives are read from the replacement.
 
-### D47 — `GOFLAGS` is split and validated otherwise than the Go command does
-
-Older than this candidate. The Go command splits `GOFLAGS` with
-`quoted.Split`, on ASCII space, tab, newline and carriage return only, and
-rejects a malformed entry; `parseGoflags` and `GoFlags` split with
-`strings.Fields`, on any Unicode white space, and skip what they do not
-recognise. Measured by the semantic review of `39ce258`, on a scratch
-module with a `//go:build a` file importing `compress/gzip`, and not
-re-measured here:
-
-```text
-GOFLAGS                          go list                          depmag at 39ce258
--tags=a<U+00A0>b                 exit 0, no gzip (one tag)        exit 0, tags ["a"], gzip
--trimpath<VT>-overlay=ov.json    exit 1, unknown flag             exit 0, overlay applied
----overlay=ov.json               exit 1, non-flag                 exit 0, overlay applied
--overlay=ov.json stray           exit 1, non-flag "stray"         exit 0, overlay applied
--trimpath -modfile               exit 2, flag needs an argument   exit 0
-```
-
-The first records a context the Go command never had; the others analyse
-where the Go command builds nothing. Filed, not fixed, by the owner's ruling
-of 2026-10-04. A repair is a refusal of anything outside a strict
-`-flag[=value]` shape on the Go command's separators, or letting the Go
-command validate `GOFLAGS` before anything else; which is the owner's.
-
-## Fixed
+**Fixed** in `600c4d5`. Measured with a binary built from it, on the
+go.work case above: `depmag surface ./cmd/app` exits 2 with `the -overlay
+named in GOFLAGS adds go.work at <abs>/go.work, which changes the module,
+workspace or module mode the Go command uses, where DepMag finds them
+without the overlay; remove that entry`. Pinned by
+`TestAnOverlayThatMovesDiscoveryIsRefused`, whose five cases, adding a
+go.work, adding a go.mod, deleting go.mod, adding a vendor directory and
+replacing `vendor/modules.txt`, fail at `b2fcc7a`, and whose control, an
+overlay of a source file, is applied. The refusal names the entry as the
+overlay writes it, which can be an absolute path, as D45's can (O8).
 
 ### D45 — A quoted `GOFLAGS` entry is applied by the Go command and neither recorded nor applied by DepMag
 
@@ -4414,7 +4425,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:4040`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:4051`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
