@@ -1034,8 +1034,8 @@ runs in vendor mode. With a workspace active it requires the `## workspace`
 marker that `go work vendor` writes as the first line of `vendor/modules.txt`
 (`hasWorkspaceMarker`, `:816–817`). Otherwise — `GOWORK=off`, or no workspace
 found — it reports vendor mode whenever that file exists (`os.Stat(modules)`,
-`:819–820`). `resolveMode` (`internal/buildctx/buildctx.go:350`) then selects
-`-mod=vendor` when `GOFLAGS` carries no `-mod` (`envMod == ""`, `:351–353`).
+`:819–820`). `resolveMode` (`internal/buildctx/buildctx.go:351`) then selects
+`-mod=vendor` when `GOFLAGS` carries no `-mod` (`envMod == ""`, `:352–354`).
 
 The comment above the function says the condition "mirrors the Go command
 rather than guessing at it" (`collect.go:810`). For a tree written by
@@ -1069,7 +1069,7 @@ is not re-measured here.
 Established by reading, not by running: that `depmag` itself passes
 `-mod=vendor` in this case. `depmag` was not run against the scratch tree. The
 path is `collect.go:227` (`VendorPresent: vendorPresent(root, env.GOWORK)`),
-then `buildctx.go:157` (`resolveMode`), then `:351–353` (`envMod == ""`).
+then `buildctx.go:157` (`resolveMode`), then `:352–354` (`envMod == ""`).
 
 **Severity, for the measured shape only.** In the one shape measured — a
 root `go.mod` that replaces a module `go.work` also `use`s — no wrong figure
@@ -1543,13 +1543,13 @@ and the exclusion stands on the cells not being standalone counts
 Two defects on one path, found while verifying D25.
 
 **The resolution mismatch.** The Go command resolves an `-overlay` named in
-`GOFLAGS` against the working directory; `internal/buildctx/buildctx.go:406-410`
+`GOFLAGS` against the working directory; `internal/buildctx/buildctx.go:407-411`
 (`filepath.Join(root, p)`) joins it to the analysis root. In a workspace member
 directory the two differ, so DepMag fails on an overlay the toolchain accepts.
 
 **The leak.** The resulting diagnostic carries the absolute path unreplaced.
 `sanitize` (`internal/gotool/gotool.go:85-93`) substitutes only the runner's
-directory and `$HOME`, and `buildctx.go:377` (`named in GOFLAGS`) does not
+directory and `$HOME`, and `buildctx.go:378` (`named in GOFLAGS`) does not
 route through it at all.
 
 Measured at `221c48d` on go1.27.1 darwin/arm64 with a binary built from that
@@ -2538,6 +2538,11 @@ is recorded, refused under §2.2.1 like a disagreement, or dropped is the
 owner's. Pinned as it stands by `TestNonGraphGoflagsReachTheGoCommand`
 (`-race`) and `TestGoFlagsPreservesWhatDoesNotAffectTheGraph` (`-race`,
 `-e`, `-ldflags`, `-x`), which a ruling either way changes.
+
+The semantic review of `6748a36` found more, measured here on the same
+fixture: `-buildmode=c-shared` and `-buildmode=plugin` add `runtime/cgo` (63
+packages), and `-coverpkg=./...` and `-covermode=atomic` take the list to 99.
+All four are dropped.
 
 `-ldflags` belongs here too, found by the code review of `6748a36`, which
 passed it through: `-ldflags=-linkmode=external` makes `go list -deps` add
@@ -4211,7 +4216,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3837`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3842`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
@@ -5211,7 +5216,7 @@ hazard §9 now names.
 sites* records now test the first path component, as `within`'s
 `rel != ".."` (`internal/ownership/config.go:278`) does. The one that fires
 when the path is outside takes that test negated: `rel == ".."`
-(`internal/buildctx/buildctx.go:381`). Pinned by
+(`internal/buildctx/buildctx.go:382`). Pinned by
 `TestAModuleReplacementKeepsItsVersionAndDropsTheCacheDirectory`
 (`internal/collect/replace_test.go`) and by
 `TestADotDotPrefixedDirectoryIsInsideTheRoot` in `internal/buildctx` and

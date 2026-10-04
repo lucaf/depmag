@@ -222,8 +222,9 @@ func (c Context) GoFlags(o Observed, dir string) ([]string, error) {
 // graph without entering the recorded context. They are dropped, as every
 // entry was before (DEFECTS.md D43). Each entry here was measured on the same
 // toolchain to leave `go list -deps -json` unchanged but for Stale and
-// StaleReason, which nothing reads; -toolexec wraps the compiler `go list`
-// asks for its version.
+// StaleReason, which nothing reads. -toolexec wraps the compiler `go list`
+// asks for its version, so a wrapper that breaks the compiler fails the load,
+// as it fails the Go command's own.
 //
 // Two more are left out. -ldflags is a list of linker flags, and one of them
 // changes the graph: -linkmode=external makes `go list -deps` add

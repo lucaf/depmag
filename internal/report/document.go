@@ -67,7 +67,8 @@ type envelope struct {
 //
 // DeclaredGo and DeclaredToolchain are the directives of the file the
 // analysis root is derived from (§2.2): the go.work in effect, or the main
-// module's go.mod. Either is null when that file declares none.
+// module's go.mod, or the -modfile or overlay replacement the graph used in
+// its place. Either is null when that file declares none.
 //
 // ModFile and Overlay are not emitted. They were stopped until DEFECTS.md D31
 // and D32 were fixed, because the graph did not apply them; it does now, and
