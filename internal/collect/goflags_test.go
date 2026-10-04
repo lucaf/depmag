@@ -316,3 +316,53 @@ func TestDeclaredDirectivesFollowAnOverlaidFile(t *testing.T) {
 		}
 	})
 }
+
+// DEFECTS.md D26's resolution half: a relative -overlay or -modfile names a
+// file in the directory the Go command runs in, not in the analysis root.
+// Each case runs in cmd/app. The overlay exists only there, which DepMag
+// refused before; the -modfile exists there and at the root, and the one
+// there, replacing example.com/dep by ./depB, is the one applied and
+// recorded; and a -modfile that exists only at the root is refused, as the Go
+// command refuses it, rather than applied from the root.
+func TestRelativeGoflagsFilesResolveInTheWorkingDirectory(t *testing.T) {
+	t.Run("overlay", func(t *testing.T) {
+		root := modfileModule(t)
+		writeFiles(t, root, map[string]string{
+			"cmd/app/alt.go":  "package main\n\nimport \"example.com/m/lib\"\n\nfunc main() { lib.G() }\n",
+			"cmd/app/ov.json": `{"Replace":{"main.go":"alt.go"}}`,
+		})
+		t.Setenv("GOFLAGS", "-overlay=ov.json")
+		res, err := Collect(Options{Dir: filepath.Join(root, "cmd", "app"), Patterns: []string{"."}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !loaded(res)["example.com/m/lib"] || res.Context.Overlay.RelPath != "cmd/app/ov.json" {
+			t.Errorf("lib loaded %v, overlay recorded %+v; want lib, and cmd/app/ov.json",
+				loaded(res)["example.com/m/lib"], res.Context.Overlay)
+		}
+	})
+	t.Run("modfile in both", func(t *testing.T) {
+		root := modfileModule(t)
+		writeFiles(t, root, map[string]string{
+			"alt.mod":         modReplacing("./depA"),
+			"cmd/app/alt.mod": modReplacing("./depB"),
+		})
+		t.Setenv("GOFLAGS", "-modfile=alt.mod")
+		res, err := Collect(Options{Dir: filepath.Join(root, "cmd", "app"), Patterns: []string{"."}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !loaded(res)["example.com/m/lib"] || res.Context.ModFile.RelPath != "cmd/app/alt.mod" {
+			t.Errorf("lib loaded %v, modfile recorded %+v; want lib, and cmd/app/alt.mod",
+				loaded(res)["example.com/m/lib"], res.Context.ModFile)
+		}
+	})
+	t.Run("modfile at the root only", func(t *testing.T) {
+		root := modfileModule(t)
+		writeFiles(t, root, map[string]string{"alt.mod": modReplacing("./depB")})
+		t.Setenv("GOFLAGS", "-modfile=alt.mod")
+		if _, err := Collect(Options{Dir: filepath.Join(root, "cmd", "app"), Patterns: []string{"."}}); err == nil {
+			t.Error("a -modfile absent from the working directory was applied from the analysis root")
+		}
+	})
+}

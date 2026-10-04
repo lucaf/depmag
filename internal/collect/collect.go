@@ -224,6 +224,7 @@ func Collect(opt Options) (*Result, error) {
 		GOWORK:             env.GOWORK, GOFLAGS: env.GOFLAGS,
 		EffectiveToolchain: env.GOVERSION,
 		Root:               root,
+		Dir:                opt.Dir,
 		VendorPresent:      vendorPresent(root, env.GOWORK),
 	}
 
@@ -234,7 +235,7 @@ func Collect(opt Options) (*Result, error) {
 
 	// Impose the resolved context on the collection, so what was recorded and
 	// what was measured cannot drift apart.
-	goflags, err := ctx.GoFlags(observed, opt.Dir)
+	goflags, err := ctx.GoFlags(observed)
 	if err != nil {
 		return nil, err
 	}

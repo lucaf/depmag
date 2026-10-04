@@ -70,21 +70,39 @@ type envelope struct {
 // module's go.mod, or the -modfile or overlay replacement the graph used in
 // its place. Either is null when that file declares none.
 //
-// ModFile and Overlay are not emitted. They were stopped until DEFECTS.md D31
-// and D32 were fixed, because the graph did not apply them; it does now, and
-// emitting them waits on what the document carries for a file outside the
-// analysis root (D27) and on FileRef's 16-character digest (D32).
+// ModFile and Overlay are the identity of a -modfile or -overlay in effect
+// (§7.6, §2.2.1), null when there is none. They were stopped until
+// DEFECTS.md D31 and D32 were fixed, because the graph did not apply them,
+// and are emitted since by the owner's ruling of 2026-10-04.
 type contextDoc struct {
 	GOOS              string   `json:"goos"`
 	GOARCH            string   `json:"goarch"`
 	CGO               bool     `json:"cgo"`
 	Tags              []string `json:"tags"`
 	ModuleMode        string   `json:"module_mode"`
+	ModFile           *fileDoc `json:"modfile"`
+	Overlay           *fileDoc `json:"overlay"`
 	Workspace         []string `json:"workspace"`
 	Tests             string   `json:"tests"`
 	Toolchain         *string  `json:"toolchain"`
 	DeclaredGo        *string  `json:"declared_go"`
 	DeclaredToolchain *string  `json:"declared_toolchain"`
+}
+
+// fileDoc is a -modfile or -overlay by identity (§2.2.1): its path relative
+// to the analysis root, and its digest as the screen prints it. The path is
+// omitted, not empty, outside the root, as configDoc's is; what the document
+// carries there is otherwise undecided (DEFECTS.md D27).
+type fileDoc struct {
+	RelPath string `json:"rel_path,omitempty"`
+	Digest  string `json:"digest"`
+}
+
+func newFileDoc(f *buildctx.FileRef) *fileDoc {
+	if f == nil {
+		return nil
+	}
+	return &fileDoc{RelPath: f.RelPath, Digest: f.Digest}
 }
 
 // configDoc is §8's ConfigRef. Path is omitted, not null, when the file lies
@@ -521,6 +539,8 @@ func newContextDoc(c buildctx.Context) contextDoc {
 		GOOS: c.GOOS, GOARCH: c.GOARCH, CGO: c.CGOEnabled,
 		Tags:              list(c.Tags),
 		ModuleMode:        string(c.Mode),
+		ModFile:           newFileDoc(c.ModFile),
+		Overlay:           newFileDoc(c.Overlay),
 		Workspace:         list(c.Workspace),
 		Tests:             c.Tests,
 		Toolchain:         orNull(c.EffectiveToolchain),

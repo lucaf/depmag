@@ -1,6 +1,8 @@
 package buildctx
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"os"
 	"path/filepath"
@@ -135,7 +137,7 @@ func TestADotDotPrefixedDirectoryIsInsideTheRoot(t *testing.T) {
 func TestContextRendersItselfBackOntoTheGoCommand(t *testing.T) {
 	c := Context{GOOS: "linux", GOARCH: "amd64", CGOEnabled: true,
 		Mode: ModeVendor, Tags: []string{"a", "b"}}
-	flags, err := c.GoFlags(Observed{}, "")
+	flags, err := c.GoFlags(Observed{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +165,7 @@ func TestGoFlagsPreservesWhatDoesNotAffectTheGraph(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := c.GoFlags(o, "")
+	got, err := c.GoFlags(o)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -173,46 +175,49 @@ func TestGoFlagsPreservesWhatDoesNotAffectTheGraph(t *testing.T) {
 	}
 }
 
-// DEFECTS.md D31, D32: the -modfile and -overlay passed on are the files
-// Resolve digested, named relative to the directory the Go command runs in,
-// so the Go command echoes no absolute path when it refuses one. A file
-// outside the analysis root, recorded without a path, is passed on all the
-// same.
+// DEFECTS.md D31, D32, D26: the -modfile and -overlay passed on are the
+// files Resolve digested. A relative path names a file in the directory the
+// Go command runs in, as the Go command reads it, though the analysis root
+// holds a file of the same name; it is recorded relative to the root and
+// passed on as written. An absolute one is passed relative to that
+// directory, so the Go command echoes no absolute path when it refuses it,
+// and outside the root it is recorded without a path.
 func TestGoFlagsPassesOnTheDigestedFiles(t *testing.T) {
 	base := t.TempDir()
 	root := filepath.Join(base, "root")
-	if err := os.MkdirAll(filepath.Join(root, "cmd", "app"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	for _, p := range []string{filepath.Join(root, "alt", "alt.mod"), filepath.Join(base, "o.json")} {
+	app := filepath.Join(root, "cmd", "app")
+	for p, body := range map[string]string{
+		filepath.Join(root, "alt.mod"): "root",
+		filepath.Join(app, "alt.mod"):  "app",
+		filepath.Join(base, "o.json"):  `{}`,
+	} {
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(p, []byte(`{}`), 0o644); err != nil {
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
-	o := Observed{GOFLAGS: "-modfile=alt/alt.mod -overlay=" + filepath.Join(base, "o.json"), Root: root}
-	c, err := Resolve(Flags{}, o)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if c.ModFile.RelPath != "alt/alt.mod" || c.Overlay.RelPath != "" {
-		t.Fatalf("recorded %+v and %+v, want alt/alt.mod and no path", c.ModFile, c.Overlay)
-	}
 	for _, tc := range []struct {
-		dir           string
-		modfile, over string
+		dir, rel, body, over string
 	}{
-		{root, "alt/alt.mod", "../o.json"},
-		{filepath.Join(root, "cmd", "app"), "../../alt/alt.mod", "../../../o.json"},
+		{root, "alt.mod", "root", "../o.json"},
+		{app, "cmd/app/alt.mod", "app", "../../../o.json"},
 	} {
-		got, err := c.GoFlags(o, tc.dir)
+		o := Observed{GOFLAGS: "-modfile=alt.mod -overlay=" + filepath.Join(base, "o.json"), Root: root, Dir: tc.dir}
+		c, err := Resolve(Flags{}, o)
 		if err != nil {
 			t.Fatal(err)
 		}
-		want := []string{"-mod=readonly",
-			"-modfile=" + filepath.FromSlash(tc.modfile), "-overlay=" + filepath.FromSlash(tc.over)}
+		sum := sha256.Sum256([]byte(tc.body))
+		if c.ModFile.RelPath != tc.rel || c.ModFile.Digest != hex.EncodeToString(sum[:8]) || c.Overlay.RelPath != "" {
+			t.Errorf("from %s: recorded %+v and %+v, want %s holding %q, and no path", tc.dir, c.ModFile, c.Overlay, tc.rel, tc.body)
+		}
+		got, err := c.GoFlags(o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := []string{"-mod=readonly", "-modfile=alt.mod", "-overlay=" + filepath.FromSlash(tc.over)}
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("from %s: GoFlags = %q, want %q", tc.dir, got, want)
 		}

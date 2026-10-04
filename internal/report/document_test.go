@@ -2,6 +2,8 @@ package report
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -291,8 +293,8 @@ func TestEveryListIsEmittedAndEveryFieldIsPresent(t *testing.T) {
 	}
 	moduleKeys := []string{"module", "class", "decided_by", "version", "replace"}
 	packageKeys := []string{"id", "path", "module", "standard", "imports", "for_test"}
-	contextKeys := []string{"goos", "goarch", "cgo", "tags", "module_mode", "workspace",
-		"tests", "toolchain", "declared_go", "declared_toolchain"}
+	contextKeys := []string{"goos", "goarch", "cgo", "tags", "module_mode", "modfile", "overlay",
+		"workspace", "tests", "toolchain", "declared_go", "declared_toolchain"}
 	rowKeys := []string{"root", "reachable_packages", "lost_packages", "retained_by_root",
 		"retained_via_local", "shared", "affected_modules", "fully_removed_modules"}
 
@@ -925,6 +927,8 @@ func TestEnvelopeCarriesTheResult(t *testing.T) {
 				EffectiveToolchain *string  `json:"toolchain"`
 				DeclaredGo         *string  `json:"declared_go"`
 				DeclaredToolchain  *string  `json:"declared_toolchain"`
+				ModFile            *fileDoc `json:"modfile"`
+				Overlay            *fileDoc `json:"overlay"`
 			} `json:"effective_context"`
 			Config *struct {
 				Sources       []model.ConfigSource `json:"sources"`
@@ -992,6 +996,16 @@ func TestEnvelopeCarriesTheResult(t *testing.T) {
 			want string
 		}{{"declared_go", ec.DeclaredGo, c.DeclaredGo}, {"declared_toolchain", ec.DeclaredToolchain, c.DeclaredToolchain}} {
 			if (f.got == nil) != (f.want == "") || (f.got != nil && *f.got != f.want) {
+				errorf(f.name, f.got, f.want)
+			}
+		}
+		for _, f := range []struct {
+			name string
+			got  *fileDoc
+			want *buildctx.FileRef
+		}{{"modfile", ec.ModFile, c.ModFile}, {"overlay", ec.Overlay, c.Overlay}} {
+			if (f.got == nil) != (f.want == nil) ||
+				(f.got != nil && (f.got.RelPath != f.want.RelPath || f.got.Digest != f.want.Digest)) {
 				errorf(f.name, f.got, f.want)
 			}
 		}
@@ -1098,18 +1112,66 @@ func TestFindingsAndExclusionFiguresReachTheDocument(t *testing.T) {
 	}
 }
 
-// The two stopped effective_context fields stay out of the document even when
-// the context records them, until their shape is decided (contextDoc). No
-// fixture sets them, so the Result is given them directly.
-func TestStoppedContextFieldsAreNotEmitted(t *testing.T) {
-	r := *collectTarget(t, "twotargets", []string{"./cmd/alpha"})
-	r.Context.ModFile = &buildctx.FileRef{RelPath: "alt.mod", Digest: "feedfacefeedface"}
-	r.Context.Overlay = &buildctx.FileRef{RelPath: "ov.json", Digest: "cafebabecafebabe"}
-	blob := encode(t, "stopped fields", &r).blob
-	for _, s := range []string{"modfile", "overlay", "alt.mod", "ov.json", "feedface", "cafebabe"} {
-		if bytes.Contains(blob, []byte(s)) {
-			t.Errorf("the document carries %q", s)
+// §7.6: the identity of a -modfile or -overlay in effect is in the machine
+// format too. Driven, not injected: two documents of ./cmd/alpha on
+// twotargets, without and with an overlay replacing its main.go by one
+// importing internal/onlybeta, differ in effective_context and in what was
+// loaded, so a reader joining them on identity cannot take one for the
+// other (the semantic review of 6748a36). The overlay lies outside the
+// analysis root, so its path is omitted and its digest carried; a -modfile
+// inside it is injected, since no fixture has one, and carries both.
+func TestModfileAndOverlayIdentityIsEmitted(t *testing.T) {
+	tmp := t.TempDir()
+	alpha := filepath.Join(tmp, "alpha.go")
+	if err := os.WriteFile(alpha, []byte("package main\n\nimport \"example.com/twotargets/internal/onlybeta\"\n\n"+
+		"func main() { _ = onlybeta.F() }\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ov, err := json.Marshal(map[string]map[string]string{"Replace": {"cmd/alpha/main.go": alpha}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(tmp, "ov.json"), ov, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	type ctxDoc struct {
+		ModFile *fileDoc `json:"modfile"`
+		Overlay *fileDoc `json:"overlay"`
+	}
+	read := func(blob []byte) ctxDoc {
+		var doc struct {
+			Context ctxDoc `json:"effective_context"`
 		}
+		if err := json.Unmarshal(blob, &doc); err != nil {
+			t.Fatal(err)
+		}
+		return doc.Context
+	}
+
+	t.Setenv("GOFLAGS", "")
+	plain := encode(t, "plain", collectTarget(t, "twotargets", []string{"./cmd/alpha"})).blob
+	t.Setenv("GOFLAGS", "-overlay="+filepath.Join(tmp, "ov.json"))
+	r := collectTarget(t, "twotargets", []string{"./cmd/alpha"})
+	overlaid := encode(t, "overlaid", r).blob
+
+	sum := sha256.Sum256(ov)
+	if got := read(plain); got.ModFile != nil || got.Overlay != nil {
+		t.Errorf("without GOFLAGS: modfile %+v, overlay %+v, want both null", got.ModFile, got.Overlay)
+	}
+	if !bytes.Contains(plain, []byte(`"overlay": null`)) {
+		t.Error(`without GOFLAGS the document does not carry "overlay": null`)
+	}
+	if got := read(overlaid).Overlay; got == nil || got.RelPath != "" || got.Digest != hex.EncodeToString(sum[:8]) {
+		t.Errorf("overlay = %+v, want no path and the digest of the overlay applied", got)
+	}
+	if bytes.Contains(overlaid, []byte(`"rel_path"`)) || !bytes.Contains(overlaid, []byte("onlybeta")) ||
+		bytes.Contains(plain, []byte("onlybeta")) {
+		t.Error("the overlaid document carries a path for a file outside the root, or the overlay did not apply")
+	}
+
+	r.Context.ModFile = &buildctx.FileRef{RelPath: "alt/alt.mod", Digest: "feedfacefeedface"}
+	if got := read(encode(t, "modfile", r).blob).ModFile; got == nil || *got != (fileDoc{"alt/alt.mod", "feedfacefeedface"}) {
+		t.Errorf("modfile = %+v, want alt/alt.mod and its digest", got)
 	}
 }
 

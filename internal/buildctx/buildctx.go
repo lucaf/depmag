@@ -117,8 +117,14 @@ type Observed struct {
 	DeclaredGo         string
 	DeclaredToolchain  string
 
-	Root          string // analysis root, for relative paths and digests
-	VendorPresent bool   // vendor/modules.txt exists beside go.mod
+	Root string // analysis root, for relative paths and digests
+
+	// Dir is the directory the Go command runs in. A relative -modfile or
+	// -overlay in GOFLAGS names a file there, as the Go command reads it
+	// (DEFECTS.md D26); empty means Root.
+	Dir string
+
+	VendorPresent bool // vendor/modules.txt exists beside go.mod
 }
 
 // Resolve merges flags with the observed environment.
@@ -162,26 +168,27 @@ func Resolve(f Flags, o Observed) (Context, error) {
 		return Context{}, err
 	}
 	c.CGOEnabled = cgo == "1"
-	if c.ModFile, err = fileRef(o.Root, gf["modfile"]); err != nil {
+	if c.ModFile, err = fileRef(o, gf["modfile"]); err != nil {
 		return Context{}, err
 	}
-	if c.Overlay, err = fileRef(o.Root, gf["overlay"]); err != nil {
+	if c.Overlay, err = fileRef(o, gf["overlay"]); err != nil {
 		return Context{}, err
 	}
 	return c, nil
 }
 
 // GoFlags renders the context as the GOFLAGS of a later Go command run in
-// dir, so the collection runs under exactly the context that was recorded:
+// o.Dir, so the collection runs under exactly the context that was recorded:
 // the entries of o.GOFLAGS that §2.2.1 and §9.3 preserve, then -mod and -tags
 // at their resolved values, then the -modfile and -overlay that Resolve
 // digested (DEFECTS.md D31, D32).
 //
-// A file is named by its path relative to dir, so the Go command opens the
-// file whose digest is recorded, wherever that path was resolved from, and
-// echoes no absolute path when it refuses one. That path goes to the
-// subprocess only; the context records the file by identity (§9.4).
-func (c Context) GoFlags(o Observed, dir string) ([]string, error) {
+// A relative path is passed on as written, and the Go command resolves it in
+// o.Dir exactly as Resolve did. An absolute one is named by its path relative
+// to o.Dir, so the Go command echoes no absolute path when it refuses it.
+// Either path goes to the subprocess only; the context records the file by
+// identity (§9.4).
+func (c Context) GoFlags(o Observed) ([]string, error) {
 	var out []string
 	for _, tok := range strings.Fields(o.GOFLAGS) {
 		if preserved[goflagName(tok)] {
@@ -200,7 +207,10 @@ func (c Context) GoFlags(o Observed, dir string) ([]string, error) {
 		if gf[name] == "" {
 			continue
 		}
-		p := commandPath(resolveFile(o.Root, gf[name]), dir)
+		p := gf[name]
+		if filepath.IsAbs(p) {
+			p = commandPath(p, o.dir())
+		}
 		if strings.ContainsFunc(p, unicode.IsSpace) {
 			return nil, fmt.Errorf("the -%s named in GOFLAGS cannot be passed to the Go command "+
 				"from this directory: its path from here contains a space, which GOFLAGS cannot carry", name)
@@ -368,17 +378,16 @@ func resolveMode(envMod string, vendorPresent bool) (ModuleMode, error) {
 
 // fileRef turns a graph-affecting file into a portable identity: a path
 // relative to the analysis root, and a digest of the content.
-func fileRef(root, p string) (*FileRef, error) {
+func fileRef(o Observed, p string) (*FileRef, error) {
 	if p == "" {
 		return nil, nil
 	}
-	abs := resolveFile(root, p)
-	data, err := os.ReadFile(abs)
+	data, err := os.ReadFile(resolveFile(o, p))
 	if err != nil {
 		return nil, fmt.Errorf("reading %s named in GOFLAGS: %w", p, err)
 	}
 	sum := sha256.Sum256(data)
-	rel, err := filepath.Rel(root, abs)
+	rel, err := filepath.Rel(o.Root, filepath.Clean(resolveFile(o, p)))
 	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		// Outside the analysis root: the digest still identifies it, the
 		// path would only identify this machine.
@@ -393,23 +402,31 @@ func fileRef(root, p string) (*FileRef, error) {
 func Files(o Observed) (modfile, overlay string) {
 	gf, _ := parseGoflags(o.GOFLAGS) // Resolve has already refused a malformed GOFLAGS
 	if gf["modfile"] != "" {
-		modfile = resolveFile(o.Root, gf["modfile"])
+		modfile = resolveFile(o, gf["modfile"])
 	}
 	if gf["overlay"] != "" {
-		overlay = resolveFile(o.Root, gf["overlay"])
+		overlay = resolveFile(o, gf["overlay"])
 	}
 	return modfile, overlay
 }
 
-// resolveFile is the file a GOFLAGS -modfile or -overlay names, a relative
-// path taken against the analysis root (DEFECTS.md D26). fileRef digests it and
-// GoFlags passes it on, so the two cannot name different files.
-func resolveFile(root, p string) string {
+// resolveFile is the file a GOFLAGS -modfile or -overlay names: a relative
+// path taken in the Go command's directory, as the Go command takes it
+// (DEFECTS.md D26). The path is joined, not cleaned, so the operating system
+// resolves its `..` against the directory as it really is, as it does for
+// the Go command; cleaning it would climb out of a linked directory lexically.
+func resolveFile(o Observed, p string) string {
 	if filepath.IsAbs(p) {
 		return p
 	}
-	return filepath.Join(root, p)
+	dir, err := filepath.Abs(o.dir())
+	if err != nil {
+		dir = o.dir()
+	}
+	return dir + string(filepath.Separator) + p
 }
+
+func (o Observed) dir() string { return pick(o.Dir, o.Root) }
 
 // parseGoflags extracts only the graph-affecting settings. Anything else the
 // user set is theirs, and GoFlags passes on the entries in preserved.
