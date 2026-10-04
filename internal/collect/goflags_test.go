@@ -531,3 +531,44 @@ func TestAQuotedGoflagsEntryIsRefused(t *testing.T) {
 		t.Fatalf("error = %v, want a refusal naming '-overlay=ov.json'", err)
 	}
 }
+
+// DEFECTS.md D46: the module, workspace and module mode are found without
+// the overlay, which `go env` does not read, and `go list` reads it. An
+// overlay that adds or deletes a go.mod or go.work, or makes a vendor
+// directory or its modules.txt appear, is refused with the entry named;
+// measured, the Go command enters vendor mode for any file an overlay puts in
+// a vendor directory, and uses a go.work only the overlay adds while `go env
+// GOWORK` stays empty.
+func TestAnOverlayThatMovesDiscoveryIsRefused(t *testing.T) {
+	for _, c := range []struct{ name, entry, want string }{
+		{"adds go.work", `"go.work":"repl.txt"`, "adds go.work"},
+		{"adds go.mod", `"cmd/app/go.mod":"repl.txt"`, "adds go.mod"},
+		{"deletes go.mod", `"go.mod":""`, "deletes go.mod"},
+		{"adds a vendor directory", `"vendor/x.txt":"repl.txt"`, "adds a vendor directory"},
+		{"replaces vendor/modules.txt", `"vendor/modules.txt":"repl.txt"`, "replaces vendor/modules.txt"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			root := modfileModule(t)
+			writeFiles(t, root, map[string]string{
+				"repl.txt": "go 1.24\n\nuse .\n",
+				"ov.json":  `{"Replace":{` + c.entry + `}}`,
+			})
+			t.Setenv("GOWORK", "")
+			t.Setenv("GOFLAGS", "-overlay=ov.json")
+			_, err := Collect(Options{Dir: root, Patterns: []string{"./cmd/app"}})
+			if err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Errorf("error = %v, want a refusal saying it %s", err, c.want)
+			}
+		})
+	}
+	// The control: an overlay of a source file moves nothing and is applied.
+	root := modfileModule(t)
+	writeFiles(t, root, map[string]string{
+		"cmd/app/alt.go": "package main\n\nimport \"example.com/m/lib\"\n\nfunc main() { lib.G() }\n",
+		"ov.json":        `{"Replace":{"cmd/app/main.go":"cmd/app/alt.go"}}`,
+	})
+	t.Setenv("GOFLAGS", "-overlay=ov.json")
+	if res, err := Collect(Options{Dir: root, Patterns: []string{"./cmd/app"}}); err != nil || !loaded(res)["example.com/m/lib"] {
+		t.Errorf("an overlay of a source file: error %v", err)
+	}
+}

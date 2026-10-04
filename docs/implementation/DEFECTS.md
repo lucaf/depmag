@@ -1029,16 +1029,16 @@ no test variant, nothing in this entry's argument changes.
 
 ### D16 — `vendorPresent` selects vendor mode under `GOWORK=off` for a vendor tree the Go command does not use
 
-`vendorPresent` (`internal/collect/collect.go:815`) decides whether the analysis
+`vendorPresent` (`internal/collect/collect.go:824`) decides whether the analysis
 runs in vendor mode. With a workspace active it requires the `## workspace`
 marker that `go work vendor` writes as the first line of `vendor/modules.txt`
-(`hasWorkspaceMarker`, `:817–818`). Otherwise — `GOWORK=off`, or no workspace
+(`hasWorkspaceMarker`, `:826–827`). Otherwise — `GOWORK=off`, or no workspace
 found — it reports vendor mode whenever that file exists (`os.Stat(modules)`,
-`:820–821`). `resolveMode` (`internal/buildctx/buildctx.go:392`) then selects
+`:829–830`). `resolveMode` (`internal/buildctx/buildctx.go:392`) then selects
 `-mod=vendor` when `GOFLAGS` carries no `-mod` (`envMod == ""`, `:393–395`).
 
 The comment above the function says the condition "mirrors the Go command
-rather than guessing at it" (`collect.go:811`). For a tree written by
+rather than guessing at it" (`collect.go:820`). For a tree written by
 `go work vendor` and analysed with `GOWORK=off`, it does not.
 
 **What was measured, and by whom.** A scratch workspace of Kubernetes' shape
@@ -2632,6 +2632,61 @@ of the file on disk. Measured with a binary built from `6fa7258`, on D32's scrat
 `disk.mod`'s, and its packages include `example.com/m/lib`, which only
 `repl.mod` reaches. Same class: the record identifies a file the overlay
 substituted.
+
+### D46 — An overlay can change which module, workspace or module mode the Go command uses, and the record does not follow
+
+DepMag finds the analysis root and the workspace from `go env`
+(`analysisRoot`, `workspaceMembers`), and vendor mode from the disk
+(`vendorPresent`). `go env` does not read an `-overlay`; `go list` does. So
+an overlay that adds or deletes a `go.mod` or `go.work`, or makes a vendor
+directory appear, changes the program the Go command loads while the record
+names the one on disk. Latent while the overlay was never applied (D31);
+live since. Found by the semantic review of `39ce258`.
+
+Measured here on D32's scratch module, with an overlay mapping `<abs>/go.work`
+to a file `go 1.24 / use . / replace example.com/dep => ./depB`: `go list
+-deps ./cmd/app` reaches `example.com/m/lib` through depB and `go env GOWORK`
+prints nothing, and a binary built from `b2fcc7a` exits 0 with
+`"workspace": []` and `module_mode` `readonly` beside a graph holding
+`example.com/m/lib`. An overlay adding only `<abs>/vendor/x.txt` makes `go
+list` report `inconsistent vendoring`: it enters vendor mode for any file an
+overlay puts in a vendor directory. The review measured further that an
+overlay deleting `go.mod` beneath a parent module records another `target`
+than the same layout on disk, by reading that vendor detection is the Go
+command's `fsys.Stat`, which sees the overlay.
+
+Refused, by the owner's ruling of 2026-10-04, on D45's reasoning: the
+candidate's fix of D31 is what activated it. An overlay entry that adds or
+deletes a `go.mod` or `go.work`, replaces a `vendor/modules.txt`, or puts a
+file in a vendor directory that does not exist on disk is refused, exit 2,
+naming the entry. Replacing the contents of a `go.mod` or `go.work` that
+exists stays allowed: the file is where `go env` found it, and the declared
+directives are read from the replacement.
+
+### D47 — `GOFLAGS` is split and validated otherwise than the Go command does
+
+Older than this candidate. The Go command splits `GOFLAGS` with
+`quoted.Split`, on ASCII space, tab, newline and carriage return only, and
+rejects a malformed entry; `parseGoflags` and `GoFlags` split with
+`strings.Fields`, on any Unicode white space, and skip what they do not
+recognise. Measured by the semantic review of `39ce258`, on a scratch
+module with a `//go:build a` file importing `compress/gzip`, and not
+re-measured here:
+
+```text
+GOFLAGS                          go list                          depmag at 39ce258
+-tags=a<U+00A0>b                 exit 0, no gzip (one tag)        exit 0, tags ["a"], gzip
+-trimpath<VT>-overlay=ov.json    exit 1, unknown flag             exit 0, overlay applied
+---overlay=ov.json               exit 1, non-flag                 exit 0, overlay applied
+-overlay=ov.json stray           exit 1, non-flag "stray"         exit 0, overlay applied
+-trimpath -modfile               exit 2, flag needs an argument   exit 0
+```
+
+The first records a context the Go command never had; the others analyse
+where the Go command builds nothing. Filed, not fixed, by the owner's ruling
+of 2026-10-04. A repair is a refusal of anything outside a strict
+`-flag[=value]` shape on the Go command's separators, or letting the Go
+command validate `GOFLAGS` before anything else; which is the owner's.
 
 ## Fixed
 
@@ -4359,7 +4414,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3985`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:4040`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
@@ -5290,7 +5345,7 @@ the whole of the evidence for the universal below.
 **What is defective is that nothing states this.** The specification names
 neither the fields nor the exit code as the guard, so the protection is a
 property of one invocation rather than a rule. `collectErrors`
-(`internal/collect/collect.go:772`) already files `Error` and `DepsErrors`
+(`internal/collect/collect.go:781`) already files `Error` and `DepsErrors`
 into `Package.Errors` and `Result.Diagnostics`, and on the reading above no
 record carrying either reaches it today — so the one code path that would
 report such an error is the one path nothing can exercise.
@@ -5463,7 +5518,7 @@ The other reading is not written for `replace` targets at all. §2.2 defines
 the analysis root as "a local base for rendering paths", whose "absolute value
 is never recorded" (`spec/depmag_spec.md:158-162`), and `internal/collect`
 renders replacement paths against it
-(`m.Replace.Dir`, `internal/collect/collect.go:754-762`).
+(`m.Replace.Dir`, `internal/collect/collect.go:763-771`).
 §4.6 states that pattern for the configuration's own path, which is
 "relative to the analysis root, only when the file is inside it"
 (`spec/depmag_spec.md:1081`).
