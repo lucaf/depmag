@@ -2582,8 +2582,10 @@ package fails, writes `# cd <abs>; git -c log.showsignature=false log -1
 repository, it writes no path (the code review of `76c61fe`, which found the
 earlier wording unsupported for `-v`). `sanitize` rewrites the path only
 when DepMag runs at the module root, by reading `internal/gotool/gotool.go`.
-Whether §9.3 or the completion criterion's "no machine-local path" governs
-is the owner's, beside O8.
+Ruled by the owner on 2026-10-04: `-v` is passed through again, from
+`cf4a03d`, since §9.3 preserves it and the path it can print is the Go
+command's own text; the path joins `PENDING-DECISIONS.md` O8. `-x` and
+`-work`, which print one on every failed load, stay dropped.
 
 ### D44 — An overlay's digest does not determine the program it describes
 
@@ -2631,6 +2633,8 @@ of the file on disk. Measured with a binary built from `6fa7258`, on D32's scrat
 `repl.mod` reaches. Same class: the record identifies a file the overlay
 substituted.
 
+## Fixed
+
 ### D45 — A quoted `GOFLAGS` entry is applied by the Go command and neither recorded nor applied by DepMag
 
 The Go command splits `GOFLAGS` with quoting (`quoted.Split`, in
@@ -2648,7 +2652,16 @@ behaviour. Older than this candidate. Not fixed here: refusing a `GOFLAGS`
 that contains a quote would fail closed and is a new exit-2 behaviour, and
 parsing as the Go command does is the alternative; which is the owner's.
 
-## Fixed
+**Fixed** in `cf4a03d`, by refusing, on the owner's ruling of 2026-10-04:
+fixing D31 activated it, since GOFLAGS entries now reach the Go command,
+and a splitter mirroring the Go command's could not be checked against it
+(§9; ADR-0003's lesson). A `GOFLAGS` entry containing a quote is refused,
+exit 2, naming it. Measured with a binary built from `cf4a03d` on the same
+copy of `twotargets`: `GOFLAGS="'-overlay=ov.json'" depmag surface
+./cmd/alpha` exits 2 with `GOFLAGS entry '-overlay=ov.json' is quoted: the
+Go command reads quoted entries, which DepMag does not, so the effective
+context cannot be established; unquote it`. Pinned by
+`TestQuotedGoflagsAreRefused` and `TestAQuotedGoflagsEntryIsRefused`.
 
 ### D31 — A `GOFLAGS` overlay is recorded in the build context and never takes effect
 
@@ -2694,7 +2707,11 @@ spelling only where both readings name the file and the absolute path
 otherwise, by recording no path where the spelled and opened files differ,
 and by joining a relative replacement as the Go command does. Pinned by
 `TestGoflagsFilesFollowTheGoCommandAcrossLinks`, whose five cases fail at
-`76c61fe`. The same
+`76c61fe`. Where no relative spelling names the file both ways, from a
+directory reached through a link, the Go command is given the absolute path,
+and a refusal of that file carries it. Decided that way by the owner on
+2026-10-04, a correct graph before a clean refusal, and revisitable when
+`PENDING-DECISIONS.md` O8 is settled. The same
 review found the declared directives read from the file on disk where an
 overlay replaces go.mod or go.work; they are now read from the replacement,
 pinned by `TestDeclaredDirectivesFollowAnOverlaidFile`. Measured with
@@ -2753,9 +2770,11 @@ GOFLAGS once this is fixed.
 For whoever un-stops `modfile` and `overlay`: `buildctx.FileRef.Digest` is
 the first 16 hex characters of the sha256 (`hex.EncodeToString(sum[:8])`),
 where `config.digest` is the full sha256 (§8), and §2.2.2 makes results with
-different modfile or overlay digests incomparable. Live since the fields are
-emitted (below): the 16 characters are part of the version-1 document, and
-the owner has not ruled on the length.
+different modfile or overlay digests incomparable. Ruled by the owner on
+2026-10-04: the document carries the full sha256, consistent with
+`config.digest` and with §2.2.2's identity, and the screen shows its first
+16 characters, since shortening is terminal formatting (§8.3). From
+`cf4a03d`; pinned by `TestModfileAndOverlayIdentityIsEmitted`.
 
 **Fixed** in `ff2d46d`, by D31's change: the digested `-modfile` is passed
 to the Go command. Measured with binaries built from `d18ff23` and from the
@@ -2777,8 +2796,8 @@ ruling of 2026-10-04: §7.6 requires the identity of any `-modfile` or
 exit 2 for an analysis that succeeded. That supersedes MILESTONE-0012's
 ruling 3, which stopped them until this and D31 were fixed, and is recorded
 here rather than there. The shape follows the screen: `{rel_path, digest}`,
-null when none, the digest's 16 characters as above, and `rel_path` null
-where no path is recorded (D27). Pinned by
+null when none, the full digest as above, and `rel_path` null where no path
+is recorded (D27). Pinned by
 `TestModfileAndOverlayIdentityIsEmitted`.
 
 ### D40 — §11's `std`/`cmd` row carried a stale observation that contradicted §2.1
@@ -4329,7 +4348,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:3955`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:3974`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.

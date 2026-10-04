@@ -1630,6 +1630,13 @@ output beyond the fields §9.4 already governs: `DEFECTS.md` D26 and D27 wait
 on those, and this answer does not touch them. (D29 records that it does not
 depend on O8.)
 
+Two more wait on it, from the owner's rulings of 2026-10-04 on D31 and D32:
+the absolute `-modfile` or `-overlay` path the Go command is given, and
+echoes in a refusal, from a directory reached through a link (`DEFECTS.md`
+D31); and the `# cd <abs>` that `-v`, kept under §9.3, can write into a
+failed load's diagnostic (`DEFECTS.md` D43). Both were decided for now and
+are revisitable here.
+
 ### O9 — Whether a repository under WSL's Windows-drive mount is in scope — *open*
 
 §15.1 requires a POSIX host and says that on Windows DepMag runs under WSL
