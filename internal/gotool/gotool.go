@@ -319,27 +319,12 @@ func (r *Runner) listDeps(withTests bool, patterns []string) ([]RawPackage, erro
 // directive, `go list -m -json` reports one main module, the synthetic
 // `command-line-arguments`, which carries no GoMod and is no member.
 func (r *Runner) MainModules() ([]string, error) {
-	mods, err := r.Mains()
-	if err != nil {
-		return nil, err
-	}
-	paths := make([]string, len(mods))
-	for i, m := range mods {
-		paths[i] = m.Path
-	}
-	return paths, nil
-}
-
-// Mains is MainModules with each module's record, Dir among it: where the Go
-// command roots each main module, which is machine-local and for comparison
-// only.
-func (r *Runner) Mains() ([]RawModule, error) {
 	out, err := r.run("list", "-m", "-json")
 	if err != nil {
 		return nil, err
 	}
 	dec := json.NewDecoder(bytes.NewReader(out))
-	var mods []RawModule
+	var paths []string
 	for {
 		var m RawModule
 		if err := dec.Decode(&m); err == io.EOF {
@@ -348,10 +333,10 @@ func (r *Runner) Mains() ([]RawModule, error) {
 			return nil, fmt.Errorf("decoding go list -m: %w", err)
 		}
 		if m.Main && m.GoMod != "" {
-			mods = append(mods, m)
+			paths = append(paths, m.Path)
 		}
 	}
-	return mods, nil
+	return paths, nil
 }
 
 // WorkDirectives reports the `go` and `toolchain` directives of the go.work in

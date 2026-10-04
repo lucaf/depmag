@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -235,10 +236,9 @@ func Collect(opt Options) (*Result, error) {
 
 	// The module and the workspace were found above without the overlay,
 	// which `go env` ignores; an overlay that would change them is refused
-	// before it can (DEFECTS.md D46): here a go.work, below the main modules.
-	_, overlay := buildctx.Files(observed)
-	if overlay != "" {
-		if err := overlayMovesWorkspace(overlay, opt.Dir, env.GOWORK); err != nil {
+	// before it can (DEFECTS.md D46).
+	if _, overlay := buildctx.Files(observed); overlay != "" {
+		if err := overlayMovesDiscovery(overlay, opt.Dir, env.GOWORK); err != nil {
 			return nil, err
 		}
 	}
@@ -251,12 +251,6 @@ func Collect(opt Options) (*Result, error) {
 	}
 	listRunner := runner.With(ctx.Environ()...)
 	listRunner = listRunner.With("GOFLAGS=" + strings.Join(goflags, " "))
-	if overlay != "" {
-		bare := runner.With(ctx.Environ()...).With("GOFLAGS=" + strings.Join(withoutOverlay(goflags), " "))
-		if err := overlayMovesMains(listRunner, bare, opt.AllowDownload); err != nil {
-			return nil, err
-		}
-	}
 	directives, err := declaredDirectives(listRunner, env, observed, opt.Dir)
 	if err != nil {
 		return nil, describe(err, opt.AllowDownload)
@@ -974,75 +968,30 @@ func declaredDirectives(runner *gotool.Runner, env gotool.GoEnv, o buildctx.Obse
 	return runner.Directives(read...)
 }
 
-// overlayMovesMains refuses an -overlay under which the Go command uses other
-// main modules, or roots them elsewhere, than it does without it (DEFECTS.md
-// D46). The analysis root and the target are rendered from `go env`, which
-// does not read an overlay; asking the Go command under both, rather than
-// predicting from the overlay's entries how it finds a go.mod, is what makes
-// every way of adding, deleting or hiding one visible here. Module paths are
-// named, never the directories, which are machine-local.
-func overlayMovesMains(with, without *gotool.Runner, allowDownload bool) error {
-	got, err := with.Mains()
-	if err != nil {
-		return describe(err, allowDownload)
-	}
-	want, err := without.Mains()
-	if err != nil {
-		return describe(err, allowDownload)
-	}
-	key := func(ms []gotool.RawModule) (paths, roots []string) {
-		for _, m := range ms {
-			paths = append(paths, m.Path)
-			roots = append(roots, m.Path+"\x00"+filepath.Clean(m.Dir))
-		}
-		sort.Strings(paths)
-		sort.Strings(roots)
-		return paths, roots
-	}
-	gp, gr := key(got)
-	wp, wr := key(want)
-	names := func(ps []string) string {
-		if len(ps) == 0 {
-			return "none"
-		}
-		return strings.Join(ps, ", ")
-	}
-	switch {
-	case !slices.Equal(gp, wp):
-		return fmt.Errorf("the -overlay named in GOFLAGS changes the main modules the Go command uses, "+
-			"from %s to %s; DepMag finds the module and workspace without the overlay and does not "+
-			"follow it there; remove the entries that add, delete or hide a go.mod",
-			names(wp), names(gp))
-	case !slices.Equal(gr, wr):
-		return fmt.Errorf("the -overlay named in GOFLAGS moves the directory the Go command roots %s in; "+
-			"DepMag finds the module and workspace without the overlay and does not follow it there; "+
-			"remove the entries that add, delete or hide a go.mod", strings.Join(gp, ", "))
-	}
-	return nil
-}
-
-// withoutOverlay is goflags with its -overlay entry removed.
-func withoutOverlay(goflags []string) []string {
-	var out []string
-	for _, f := range goflags {
-		if !strings.HasPrefix(f, "-overlay=") {
-			out = append(out, f)
-		}
-	}
-	return out
-}
-
-// overlayMovesWorkspace refuses an -overlay that adds a go.work, or deletes,
-// hides or moves the one in use (DEFECTS.md D46). The comparison of main
-// modules cannot see this alone: a go.work an overlay adds can keep the same
-// members and still change the graph through its own replace directives.
-// Replacing the contents of the go.work in use by an existing file stays
-// allowed: it is where `go env` found it, and declaredDirectives reads the
-// replacement. Paths are taken as the Go command takes them
-// (cmd/go/internal/fsys): joined to its directory and cleaned, and a go.work
-// is a path that stats as a file, not a directory. An overlay that cannot be
-// read or parsed is left to the Go command, which refuses it.
-func overlayMovesWorkspace(overlay, dir, gowork string) error {
+// overlayMovesDiscovery refuses an -overlay that adds or deletes a go.mod or
+// go.work (DEFECTS.md D46). The analysis root and the workspace are found
+// from `go env`, which does not read an overlay, while `go list` does, so
+// such an overlay would leave the record naming another module or workspace
+// than the one analysed. A static check of the overlay's entries, never a run
+// of the Go command, so that nothing it does can write the repository (§9.3).
+//
+// The entries are read as the Go command reads them (cmd/go/internal/fsys):
+// a path joined to its working directory and cleaned, a replacement likewise,
+// and a go.mod or go.work is a path that stats as something other than a
+// directory. An entry is refused when it:
+//   - names a go.mod or go.work, or the go.work in use by whatever name,
+//     unless it replaces one that exists by another that exists: that
+//     replaces its contents, which stays allowed, and declaredDirectives reads
+//     the replacement;
+//   - lies below a path named go.mod or go.work, which makes it a directory
+//     to the Go command and so deletes it;
+//   - deletes or replaces a directory that holds a go.mod or go.work, or the
+//     go.work in use, since the Go command takes everything below a replaced
+//     directory as gone.
+//
+// An overlay that cannot be read or parsed is left to the Go command, which
+// refuses it.
+func overlayMovesDiscovery(overlay, dir, gowork string) error {
 	data, err := os.ReadFile(overlay)
 	if err != nil {
 		return nil
@@ -1075,21 +1024,58 @@ func overlayMovesWorkspace(overlay, dir, gowork string) error {
 	sort.Strings(froms)
 	for _, from := range froms {
 		path, to := abs(from), abs(ov.Replace[from])
+		name := filepath.Base(path)
+		named := name == "go.mod" || name == "go.work" || path == inUse
 		var why string
 		switch {
-		case path == inUse && !isFile(to):
-			why = "deletes the go.work in use"
-		case inUse != "" && (holds(path, inUse) || holds(inUse, path)):
-			why = "replaces a directory holding, or a path below, the go.work in use"
-		case filepath.Base(path) == "go.work" && path != inUse && to != "":
-			why = "adds go.work"
+		case named && isFile(path) && !isFile(to):
+			why = "deletes " + name
+		case named && !isFile(path) && to != "":
+			why = "adds " + name
+		case belowModFile(path):
+			why = "lies below a go.mod or go.work, which it makes a directory"
+		case isDir(path) && (holds(path, inUse) || holdsModFile(path)):
+			why = "replaces a directory holding a go.mod or go.work"
 		}
 		if why != "" {
-			return fmt.Errorf("the -overlay named in GOFLAGS %s, at %s; DepMag finds the workspace "+
-				"without the overlay and does not follow it there; remove that entry", why, from)
+			return fmt.Errorf("the -overlay named in GOFLAGS %s, at %s; DepMag finds the module "+
+				"and workspace without the overlay and does not follow it there; remove that entry",
+				why, from)
 		}
 	}
 	return nil
+}
+
+// belowModFile reports whether a directory above path is named go.mod or
+// go.work.
+func belowModFile(path string) bool {
+	for d := filepath.Dir(path); d != filepath.Dir(d); d = filepath.Dir(d) {
+		if b := filepath.Base(d); b == "go.mod" || b == "go.work" {
+			return true
+		}
+	}
+	return false
+}
+
+// holdsModFile reports whether the directory dir holds a go.mod or go.work
+// at any depth, as a file.
+func holdsModFile(dir string) bool {
+	found := errors.New("found")
+	err := filepath.WalkDir(dir, func(p string, e fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if n := e.Name(); (n == "go.mod" || n == "go.work") && !e.IsDir() {
+			return found
+		}
+		return nil
+	})
+	return err == found
+}
+
+func isDir(p string) bool {
+	fi, err := os.Stat(p)
+	return err == nil && fi.IsDir()
 }
 
 // holds reports whether dir is a proper ancestor of file, read as spelled.

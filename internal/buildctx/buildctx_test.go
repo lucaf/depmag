@@ -151,14 +151,16 @@ func TestContextRendersItselfBackOntoTheGoCommand(t *testing.T) {
 	}
 }
 
-// §2.2.1 and §9.3: the entries GOFLAGS carries that do not affect the graph
-// are passed on as written and in order, and the graph-affecting ones are
-// replaced by the resolved context. -race and -e are among those dropped:
+// §2.2.1 and §9.3: the entries in preserved are passed on as written and in
+// order, the graph-affecting ones are replaced by the resolved context, and
+// the rest are dropped. Not every dropped entry affects the graph: -x does
+// not, and is dropped for the path it prints (D43). -race and -e are among
+// those dropped:
 // either would change what `go list -deps` reports or how it fails, and
 // neither is in the recorded context (DEFECTS.md D43). So is -ldflags, whose
 // -linkmode=external adds runtime/cgo, and -x, which writes absolute paths
 // into a failure's diagnostic. -v is kept, by the owner's ruling.
-func TestGoFlagsPreservesWhatDoesNotAffectTheGraph(t *testing.T) {
+func TestGoFlagsPassesOnOnlyThePreservedEntries(t *testing.T) {
 	o := Observed{GOFLAGS: "-modcacherw -race --trimpath=true -tags=x -e -mod=readonly " +
 		"-ldflags=-linkmode=external -x -v -p=2"}
 	c, err := Resolve(Flags{}, o)

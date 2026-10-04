@@ -3,10 +3,12 @@ package collect
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -538,6 +540,22 @@ func TestGoflagsFilesFollowTheGoCommandAcrossLinks(t *testing.T) {
 		}
 	})
 
+	// The reviews of 9357840: the -modfile's own replacement, which D46 does
+	// not refuse since it is not named go.mod, through a regular file. No
+	// reading finds it, and its refusal names it relatively.
+	t.Run("modfile replacement through a file", func(t *testing.T) {
+		root := modfileModule(t)
+		writeFiles(t, root, map[string]string{
+			"f.txt":       "not a directory\n",
+			"cmd/ov.json": `{"Replace":{"../alt/alt.mod":"../f.txt/missing.mod"}}`,
+		})
+		t.Setenv("GOFLAGS", "-modfile="+filepath.Join(root, "alt", "alt.mod")+" -overlay="+filepath.Join(root, "cmd", "ov.json"))
+		_, err := Collect(Options{Dir: filepath.Join(root, "cmd"), Patterns: []string{"./app"}})
+		if err == nil || strings.Contains(err.Error(), filepath.Dir(root)) {
+			t.Errorf("error = %v, want a refusal naming no absolute path", err)
+		}
+	})
+
 	// A replacement named like a flag is a file to the Go command, and must
 	// not reach `go mod edit` as one.
 	t.Run("replacement named like a flag", func(t *testing.T) {
@@ -562,20 +580,22 @@ func TestAQuotedGoflagsEntryIsRefused(t *testing.T) {
 	}
 }
 
-// DEFECTS.md D46: the analysis root and the target are rendered from `go
-// env`, which does not read an overlay, while `go list` does. An overlay
-// under which the Go command uses other main modules, or roots them
-// elsewhere, is refused; so is one that adds a go.work, or deletes, hides or
-// moves the one in use. Each case is a way of doing so the reviews found;
-// want is the refusal expected, or "" where the Go command itself refuses
-// the overlay first. Measured, the Go command uses a go.work only the
-// overlay adds while `go env GOWORK` stays empty.
+// DEFECTS.md D46: the analysis root and the workspace are found from `go
+// env`, which does not read an overlay, while `go list` does. An overlay that
+// adds or deletes a go.mod or go.work is refused by DepMag's own check of its
+// entries, with the reason named; replacing an existing one's contents is
+// applied, and the record follows it. Each refused case is a way the reviews
+// found of adding or deleting one, the eleven of the first block among them;
+// measured, the Go command uses a go.work only the overlay adds while `go env
+// GOWORK` stays empty, and a one-member workspace that loses its go.work
+// keeps its main module while its graph changes.
 func TestAnOverlayThatMovesDiscoveryIsRefused(t *testing.T) {
 	type tc struct {
 		name    string
-		files   map[string]string // relative to root; ov.json goes in dir
-		link    [2]string         // a symlink: target, link, relative to root
-		dir     string            // relative to root
+		files   map[string]string // relative to the root; ROOT is replaced by it
+		link    [2]string         // a symlink: target, link, relative to the root
+		module  bool              // write modfileModule's module at the root
+		dir     string            // relative to the root
 		goflags string            // beyond -overlay=ov.json
 		pattern string
 		want    string
@@ -584,6 +604,13 @@ func TestAnOverlayThatMovesDiscoveryIsRefused(t *testing.T) {
 		"sub/go.mod":    "module example.com/n\n\ngo 1.24\n",
 		"sub/alt.mod":   "module example.com/n\n\ngo 1.24\n",
 		"sub/x/main.go": "package main\n\nfunc main() {}\n",
+	}
+	work := map[string]string{
+		"go.work":     "go 1.24\n\nuse ./a\n\nreplace example.com/dep => ./depB\n",
+		"a/go.mod":    "module example.com/a\n\ngo 1.24\n\nrequire example.com/dep v0.0.0\n\nreplace example.com/dep => ../depA\n",
+		"a/main.go":   "package main\n\nimport \"example.com/dep\"\n\nfunc main() { dep.F() }\n",
+		"depA/go.mod": "module example.com/dep\n\ngo 1.24\n", "depA/dep.go": "package dep\n\nfunc F() {}\n",
+		"depB/go.mod": "module example.com/dep\n\ngo 1.24\n", "depB/dep.go": "package dep\n\nfunc F() {}\n",
 	}
 	with := func(base map[string]string, kv ...string) map[string]string {
 		out := map[string]string{}
@@ -596,44 +623,54 @@ func TestAnOverlayThatMovesDiscoveryIsRefused(t *testing.T) {
 		return out
 	}
 	cases := []tc{
-		{name: "adds go.work", dir: ".", pattern: "./cmd/app", want: "adds go.work",
+		// The eleven D46 records.
+		{name: "adds go.work", module: true, dir: ".", pattern: "./cmd/app", want: "adds go.work",
 			files: map[string]string{"repl.txt": "go 1.24\n\nuse .\n", "ov.json": `{"Replace":{"go.work":"repl.txt"}}`}},
-		{name: "adds go.mod", dir: ".", pattern: "./cmd/app",
+		{name: "adds go.mod", module: true, dir: ".", pattern: "./cmd/app", want: "adds go.mod",
 			files: map[string]string{"repl.txt": "module example.com/app\n\ngo 1.24\n", "ov.json": `{"Replace":{"cmd/app/go.mod":"repl.txt"}}`}},
-		{name: "deletes go.mod", dir: ".", pattern: "./cmd/app", want: "changes the main modules",
+		{name: "deletes go.mod", module: true, dir: ".", pattern: "./cmd/app", want: "deletes go.mod",
 			files: map[string]string{"ov.json": `{"Replace":{"go.mod":""}}`}},
-		{name: "deletes the directory holding go.mod", dir: "tools", pattern: "../cmd/app", want: "changes the main modules",
+		{name: "deletes the directory holding go.mod", module: true, dir: "tools", pattern: "../cmd/app",
+			want: "replaces a directory holding",
 			files: map[string]string{"tools/go.mod": "module example.com/tools\n\ngo 1.24\n", "tools/t/t.go": "package t\n",
 				"tools/ov.json": `{"Replace":{"../tools":""}}`}},
-		{name: "deletes the parent through ..", dir: "sub/x", pattern: ".", goflags: "-modfile=../alt.mod",
+		{name: "deletes the parent through ..", module: true, dir: "sub/x", pattern: ".", goflags: "-modfile=../alt.mod",
+			want:  "replaces a directory holding",
 			files: with(nested, "sub/x/ov.json", `{"Replace":{"..":"","main.go":"main.go"}}`)},
-		{name: "go.mod replaced by a missing file", dir: "sub/x", pattern: ".", goflags: "-modfile=../alt.mod", want: "moves the directory",
-			files: with(nested, "sub/x/ov.json", `{"Replace":{"../go.mod":"nothere.mod"}}`)},
-		{name: "go.mod replaced by a directory", dir: "sub/x", pattern: ".", goflags: "-modfile=../alt.mod", want: "moves the directory",
-			files: with(nested, "sub/x/ov.json", `{"Replace":{"../go.mod":"../../depB"}}`)},
-		{name: "an entry below go.mod", dir: "sub/x", pattern: ".", want: "changes the main modules",
+		{name: "go.mod replaced by a missing file", module: true, dir: "sub/x", pattern: ".", goflags: "-modfile=../alt.mod",
+			want: "deletes go.mod", files: with(nested, "sub/x/ov.json", `{"Replace":{"../go.mod":"nothere.mod"}}`)},
+		{name: "go.mod replaced by a directory", module: true, dir: "sub/x", pattern: ".", goflags: "-modfile=../alt.mod",
+			want: "deletes go.mod", files: with(nested, "sub/x/ov.json", `{"Replace":{"../go.mod":"../../depB"}}`)},
+		{name: "an entry below go.mod", module: true, dir: "sub/x", pattern: ".", want: "lies below",
 			files: with(nested, "sub/x/ov.json", `{"Replace":{"../go.mod/x":""}}`)},
-		{name: "a directory named go.mod made a file", dir: "sub/x", pattern: ".", goflags: "-modfile=../alt.mod", want: "moves the directory",
+		{name: "a directory named go.mod made a file", module: true, dir: "sub/x", pattern: ".", goflags: "-modfile=../alt.mod",
+			want: "adds go.mod",
 			files: map[string]string{"sub/go.mod/keep": "", "sub/alt.mod": "module example.com/n\n\ngo 1.24\n",
 				"sub/x/main.go": "package main\n\nfunc main() {}\n", "sub/x/ov.json": `{"Replace":{"../go.mod":"../alt.mod"}}`}},
-		{name: "an unclean absolute replacement deletes go.mod", dir: "sub/x", pattern: ".", goflags: "-modfile=../alt.mod", want: "moves the directory",
-			link: [2]string{"../deep/a", "sub/lnk"},
+		{name: "an unclean absolute replacement deletes go.mod", module: true, dir: "sub/x", pattern: ".",
+			goflags: "-modfile=../alt.mod", link: [2]string{"../deep/a", "sub/lnk"}, want: "deletes go.mod",
 			files: with(nested, "deep/a/keep", "", "deep/nothere.mod", "module example.com/z\n\ngo 1.24\n",
 				"sub/x/ov.json", `{"Replace":{"../go.mod":"ROOT/sub/lnk/../nothere.mod"}}`)},
-		{name: "an entry below go.work", dir: "a", pattern: ".", want: "below, the go.work in use",
-			files: map[string]string{"go.work": "go 1.24\n\nuse (\n\t./a\n\t./b\n)\n",
-				"a/go.mod": "module example.com/a\n\ngo 1.24\n", "a/main.go": "package main\n\nfunc main() {}\n",
-				"b/go.mod": "module example.com/b\n\ngo 1.24\n", "b/b.go": "package b\n",
-				"a/ov.json": `{"Replace":{"../go.work/x":""}}`}},
+		{name: "an entry below go.work", dir: "a", pattern: ".", want: "lies below",
+			files: with(work, "a/ov.json", `{"Replace":{"../go.work/x":""}}`)},
+
+		// The go.work branches the code review of 9c40921 found unprotected.
+		// Deleting a one-member workspace's go.work keeps its main module while
+		// its graph switches from depB to depA.
+		{name: "deletes the go.work in use", dir: "a", pattern: ".", want: "deletes go.work",
+			files: with(work, "a/ov.json", `{"Replace":{"../go.work":""}}`)},
+		{name: "deletes the directory above the go.work in use", dir: "a", pattern: ".", want: "replaces a directory holding",
+			files: with(work, "a/ov.json", `{"Replace":{"..":"","main.go":"main.go"}}`)},
+		{name: "an unclean absolute replacement deletes go.work", dir: "a", pattern: ".", want: "deletes go.work",
+			link: [2]string{"deep/x", "lnk"},
+			files: with(work, "deep/x/keep", "", "deep/nothere.work", "go 1.24\n\nuse ./a\n",
+				"a/ov.json", `{"Replace":{"../go.work":"ROOT/lnk/../nothere.work"}}`)},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			root := modfileModule(t)
-			if c.name == "an entry below go.work" || c.name == "a directory named go.mod made a file" {
-				root = canonical(t, t.TempDir())
-				if c.name == "a directory named go.mod made a file" {
-					writeModfileModule(t, root)
-				}
+			root := canonical(t, t.TempDir())
+			if c.module {
+				writeModfileModule(t, root)
 			}
 			files := map[string]string{}
 			for k, v := range c.files {
@@ -649,8 +686,8 @@ func TestAnOverlayThatMovesDiscoveryIsRefused(t *testing.T) {
 			if err == nil {
 				t.Fatalf("collected %v, want a refusal", res.MatchedPackages)
 			}
-			if c.want != "" && !strings.Contains(err.Error(), c.want) {
-				t.Errorf("error = %v, want a refusal saying it %s", err, c.want)
+			if !strings.Contains(err.Error(), "the -overlay named in GOFLAGS "+c.want) {
+				t.Errorf("error = %v, want DepMag's refusal saying it %s", err, c.want)
 			}
 		})
 	}
@@ -669,4 +706,97 @@ func TestAnOverlayThatMovesDiscoveryIsRefused(t *testing.T) {
 	if err != nil || !loaded(res)["example.com/m/lib"] || res.Context.Mode != "readonly" {
 		t.Errorf("an overlay of a source file and two vendor files: error %v", err)
 	}
+}
+
+// D46's supported side, from the reviews of 9c40921: replacing the contents
+// of a go.mod or go.work that exists is applied, and the record follows the
+// replacement, whatever the contents say, and whether or not the file on disk
+// would load.
+func TestAnOverlayReplacingAGoModOrGoWorkIsApplied(t *testing.T) {
+	work := map[string]string{
+		"go.work":   "go 1.24\n\nuse ./a\n",
+		"more.work": "go 1.24\n\nuse (\n\t./a\n\t./b\n)\n",
+		"a/go.mod":  "module example.com/a\n\ngo 1.24\n", "a/main.go": "package main\n\nfunc main() {}\n",
+		"b/go.mod": "module example.com/b\n\ngo 1.24\n", "b/b.go": "package b\n",
+	}
+	for _, c := range []struct {
+		name, dir, pattern string
+		files              map[string]string
+		module             bool
+		gowork             string
+		check              func(*Result) string
+	}{
+		{name: "renamed module", dir: ".", pattern: "./cmd/app",
+			files: map[string]string{"go.mod": "module example.com/m\n\ngo 1.24\n",
+				"other.mod":       "module example.com/renamed\n\ngo 1.24\n",
+				"cmd/app/main.go": "package main\n\nfunc main() {}\n",
+				"ov.json":         `{"Replace":{"go.mod":"other.mod"}}`},
+			check: func(r *Result) string {
+				if len(r.MatchedPackages) != 1 || r.MatchedPackages[0] != "example.com/renamed/cmd/app" {
+					return fmt.Sprintf("matched %v, want example.com/renamed/cmd/app", r.MatchedPackages)
+				}
+				return ""
+			}},
+		{name: "extra use", dir: "a", pattern: ".",
+			files: with2(work, "a/ov.json", `{"Replace":{"../go.work":"../more.work"}}`),
+			check: func(r *Result) string {
+				if !slices.Equal(r.Context.Workspace, []string{"example.com/a", "example.com/b"}) {
+					return fmt.Sprintf("workspace %v, want example.com/a and example.com/b", r.Context.Workspace)
+				}
+				return ""
+			}},
+		{name: "broken go.mod on disk", dir: ".", pattern: "./cmd/app",
+			files: map[string]string{"go.mod": "module example.com/m\n\ngo 1.24\n\nrequire (\n",
+				"good.mod": "module example.com/m\n\ngo 1.24\n", "cmd/app/main.go": "package main\n\nfunc main() {}\n",
+				"ov.json": `{"Replace":{"go.mod":"good.mod"}}`},
+			check: func(r *Result) string { return "" }},
+		{name: "lowered go directive", dir: ".", pattern: "./cmd/app",
+			files: map[string]string{"go.mod": "module example.com/m\n\ngo 1.99\n",
+				"good.mod": "module example.com/m\n\ngo 1.24\n", "cmd/app/main.go": "package main\n\nfunc main() {}\n",
+				"ov.json": `{"Replace":{"go.mod":"good.mod"}}`},
+			check: func(r *Result) string {
+				if r.Context.DeclaredGo != "1.24" {
+					return fmt.Sprintf("declared go %q, want the replacement's 1.24", r.Context.DeclaredGo)
+				}
+				return ""
+			}},
+		{name: "a go.work not in use", dir: "a", pattern: ".", gowork: "off",
+			files: with2(work, "a/ov.json", `{"Replace":{"../go.work":"../more.work"}}`),
+			check: func(r *Result) string {
+				if len(r.Context.Workspace) != 0 {
+					return fmt.Sprintf("workspace %v, want none under GOWORK=off", r.Context.Workspace)
+				}
+				return ""
+			}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			root := canonical(t, t.TempDir())
+			if c.module {
+				writeModfileModule(t, root)
+			}
+			writeFiles(t, root, c.files)
+			t.Setenv("GOWORK", c.gowork)
+			t.Setenv("GOTOOLCHAIN", "local")
+			t.Setenv("GOFLAGS", "-overlay=ov.json")
+			res, err := Collect(Options{Dir: filepath.Join(root, c.dir), Patterns: []string{c.pattern}})
+			if err != nil {
+				t.Fatalf("refused a replacement of contents: %v", err)
+			}
+			if msg := c.check(res); msg != "" {
+				t.Error(msg)
+			}
+		})
+	}
+}
+
+// with2 is a copy of base with the pairs kv added.
+func with2(base map[string]string, kv ...string) map[string]string {
+	out := map[string]string{}
+	for k, v := range base {
+		out[k] = v
+	}
+	for i := 0; i < len(kv); i += 2 {
+		out[kv[i]] = kv[i+1]
+	}
+	return out
 }
