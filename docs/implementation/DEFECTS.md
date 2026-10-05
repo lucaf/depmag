@@ -2638,8 +2638,8 @@ prints no path (the semantic review of `d6599b5`). On the measured scope the
 owner withdrew the ruling on 2026-10-05: `GOVERNANCE.md`'s completion
 criterion, "no machine-local path or secret enters output or committed
 configuration", is unmet while `-v` passes through, and a filed breach of
-§9.3 is a state the candidate can complete in. `-v` is dropped again in the
-change that records this, with `-x` and `-work`.
+§9.3 is a state the candidate can complete in. `-v` is dropped again in
+`d821057`, with `-x` and `-work`.
 
 ### D44 — An overlay's digest does not determine the program it describes
 
@@ -2807,7 +2807,7 @@ that no overlay entry reaches: no package of that module can load, and the
 main module does not move (measured 2026-10-05: an overlay deleting a
 nested module's directory, and one deleting a directory whose module no
 entry reaches, each leave `go list -m` at `example.com/m`). The directory
-walk that refused it was dropped in the change recording this, for its cost
+walk that refused it was dropped in `d821057`, for its cost
 (measured by the reviews of `d6599b5`: 18.8 s for a link to
 `/System/Library`, about 5.5 minutes for a link to `/`) and because no test
 depended on it: with the walk disabled, every test in `internal/collect` and
