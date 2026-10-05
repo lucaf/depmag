@@ -1034,8 +1034,8 @@ runs in vendor mode. With a workspace active it requires the `## workspace`
 marker that `go work vendor` writes as the first line of `vendor/modules.txt`
 (`hasWorkspaceMarker`, `:826–827`). Otherwise — `GOWORK=off`, or no workspace
 found — it reports vendor mode whenever that file exists (`os.Stat(modules)`,
-`:829–830`). `resolveMode` (`internal/buildctx/buildctx.go:391`) then selects
-`-mod=vendor` when `GOFLAGS` carries no `-mod` (`envMod == ""`, `:392–394`).
+`:829–830`). `resolveMode` (`internal/buildctx/buildctx.go:388`) then selects
+`-mod=vendor` when `GOFLAGS` carries no `-mod` (`envMod == ""`, `:389–391`).
 
 The comment above the function says the condition "mirrors the Go command
 rather than guessing at it" (`collect.go:820`). For a tree written by
@@ -1069,7 +1069,7 @@ is not re-measured here.
 Established by reading, not by running: that `depmag` itself passes
 `-mod=vendor` in this case. `depmag` was not run against the scratch tree. The
 path is `collect.go:228` (`VendorPresent: vendorPresent(root, env.GOWORK)`),
-then `buildctx.go:164` (`resolveMode`), then `:392–394` (`envMod == ""`).
+then `buildctx.go:164` (`resolveMode`), then `:389–391` (`envMod == ""`).
 
 **Severity, for the measured shape only.** In the one shape measured — a
 root `go.mod` that replaces a module `go.work` also `use`s — no wrong figure
@@ -1549,7 +1549,7 @@ directory the two differ, so DepMag fails on an overlay the toolchain accepts.
 
 **The leak.** The resulting diagnostic carries the absolute path unreplaced.
 `sanitize` (`internal/gotool/gotool.go:85-93`) substitutes only the runner's
-directory and `$HOME`, and `buildctx.go:417` (`named in GOFLAGS`) does not
+directory and `$HOME`, and `buildctx.go:414` (`named in GOFLAGS`) does not
 route through it at all.
 
 Measured at `221c48d` on go1.27.1 darwin/arm64 with a binary built from that
@@ -1854,6 +1854,31 @@ pattern as typed, `go list -deps -json /private/tmp/claude-501/bs/m/cmd/app`,
 an absolute path in a diagnostic, which is D26's and O8's question rather
 than this entry's. Predates step 16 part 2 (the sanitizer is from
 `fcbebad`); listed, not fixed, by that round's rule.
+
+### D49 — The diagnostic sanitizer rewrites only the directory DepMag runs in
+
+`Error.sanitize` (`internal/gotool`) replaces the Go command's working
+directory, the directory DepMag runs in, and `$HOME`, and nothing else. A
+path the Go command prints for any other directory reaches the diagnostic
+whole. D34 is the same function rewriting too much; this is it rewriting
+too little.
+
+Measured instances, all recorded where they arise: `-v`'s `# cd <abs>; git
+…`, which names the version-control repository's root, wherever DepMag runs
+other than there, when the version-control command fails (D43, measured by
+the semantic review of `219a913`); `-x` and `-work`'s `WORK=<abs>/go-build…`
+(D43); the Go command's refusal of an overlay's replacement file, `stat
+<abs>/nope.go`, when DepMag runs below the directory the overlay names (D26);
+and an absolute `-modfile` or `-overlay` given to the Go command from a
+directory reached through a link, which its refusal echoes (D31). Whether a
+diagnostic may carry such a path at all is `PENDING-DECISIONS.md` O8.
+
+Because of it, `-v`, `-x` and `-work` are dropped rather than passed
+through, against §9.3 (D43): the owner's ruling of 2026-10-05 rests on this
+limitation, not on §9.3 being overruled. A sanitizer that rewrote the
+analysis root, the module and repository roots, and the build directory
+would lift that reason; it would also meet D34's question of where a path
+ends. Not repaired here.
 
 ### D35 — A record cannot be corrected without moving the citations into it, so corrections queue behind a rebase
 
@@ -2584,10 +2609,11 @@ passed it through: `-ldflags=-linkmode=external` makes `go list -deps` add
 `d18ff23` or from the repair, which drops `-ldflags` whatever its value.
 
 Three entries that do not change the graph can write an absolute path to
-stderr, and stderr is the diagnostic when a load fails. Two of them, `-x`
-and `-work`, are dropped for it, against §9.3's "Non-graph-affecting
-`GOFLAGS` entries are preserved"; the third, `-v`, is passed through, as
-ruled below. `-x` and `-work` print `WORK=/…` on every failed load
+stderr, and stderr is the diagnostic when a load fails. All three are
+dropped for it, against §9.3's "Non-graph-affecting `GOFLAGS` entries are
+preserved". That breach is this entry's to carry; the cause is not §9.3
+being overruled but that `sanitize` cannot rewrite a path other than the
+directory DepMag runs in, filed as D49. `-x` and `-work` print `WORK=/…` on every failed load
 (found by the code review of `6748a36`). `-v` does so only where it stamps a
 main package from version control: measured, `go list -deps -json ./...` in
 a git repository with no commits, where a main package loads and another
@@ -2603,21 +2629,17 @@ module root, `# cd <abs>/R; git -c log.showsignature=false log -1 …`, where
 run at the repository's root it reads `# cd .;`. An earlier version of this
 entry said "only when DepMag runs at the module root", by reading, which
 understated it.
-Ruled by the owner on 2026-10-04: `-v` is passed through again, from
-`cf4a03d`, since §9.3 preserves it and the path it can print is the Go
-command's own text; the path joins `PENDING-DECISIONS.md` O8. The ruling
-was confirmed on 2026-10-04 knowing that this leaves a leak `sanitize`
-misses, on the understated scope above (below the module root); the
-measured scope is wider, anywhere but the repository's root, and the ruling
-stands on the narrower wording until the owner says otherwise. The semantic
-review of `d6599b5` measured it narrower in another way: the Go command
+The owner ruled on 2026-10-04 that `-v` be passed through, from `cf4a03d`,
+on §9.3 and on the scope "below the module root", and confirmed it on that
+wording. Measured wider, as above, and narrower in when: the Go command
 prints `# cd …` only when the version-control command fails
 (`cmd/go/internal/vcs`), so with one commit in the repository the same run
-prints no path, and under `$HOME` the sanitizer writes `~/…`: §9.3 is a stated rule
-and the leak is O8's undecided question, and a stated rule beats an open
-one. A test that fails on that path is O8's case, not a reason to drop the
-flag. `-x` and `-work`, which print one on every failed load, stay
-dropped.
+prints no path (the semantic review of `d6599b5`). On the measured scope the
+owner withdrew the ruling on 2026-10-05: `GOVERNANCE.md`'s completion
+criterion, "no machine-local path or secret enters output or committed
+configuration", is unmet while `-v` passes through, and a filed breach of
+§9.3 is a state the candidate can complete in. `-v` is dropped again in the
+change that records this, with `-x` and `-work`.
 
 ### D44 — An overlay's digest does not determine the program it describes
 
@@ -2698,7 +2720,8 @@ measured since, with a binary built from `d18ff23`, in a scratch module
 whose go.mod is `module example.com/m` with no `go` directive: `GOWORK=
 GOFLAGS=-mod=mod depmag surface ./cmd/app` exits 0 and adds a blank line
 and `go 1.27.1` to go.mod. The reviews of `219a913` measured the same with
-binaries built from `d18ff23` and from that commit. Older than the
+binaries built from `d18ff23` and from that commit, and the semantic review
+of `d6599b5` with one built from that commit. Older than the
 candidate that fixed D31; shipping on `main`.
 
 A lead, not a diagnosis: §9.3 also says "Where an inherited `GOFLAGS`
@@ -2708,8 +2731,6 @@ a detected `readonly` may be an unenforced conflict (`resolveMode` rejects
 only a disagreement with vendor mode), and the write downstream of it. Not
 pursued here.
 
-## Fixed
-
 ### D46 — An overlay can add or delete a go.mod or go.work, and the record does not follow
 
 DepMag finds the analysis root and whether a workspace is in effect from `go
@@ -2717,134 +2738,114 @@ env` (`analysisRoot`), which does not read an `-overlay`; `go list` does.
 So an overlay that adds or deletes a `go.mod` or `go.work` can change the
 module or workspace the Go command loads while the record names the one on
 disk. Latent while the overlay was never applied (D31); live since. Found
-by the semantic review of `39ce258`.
+by the semantic review of `39ce258`. Measured on D32's scratch module, with
+an overlay mapping `<abs>/go.work` to a file `go 1.24 / use . / replace
+example.com/dep => ./depB`: `go list -deps ./cmd/app` reaches
+`example.com/m/lib` through depB and `go env GOWORK` prints nothing, and a
+binary built from `b2fcc7a` exits 0 with `"workspace": []` beside a graph
+holding `example.com/m/lib`.
 
-Measured on D32's scratch module, with an overlay mapping `<abs>/go.work` to
-a file `go 1.24 / use . / replace example.com/dep => ./depB`: `go list
--deps ./cmd/app` reaches `example.com/m/lib` through depB and `go env GOWORK`
-prints nothing, and a binary built from `b2fcc7a` exits 0 with
-`"workspace": []` and `module_mode` `readonly` beside a graph holding
-`example.com/m/lib`.
+**Status: partly fixed; the guard ships with stated limits.** Ruled by the
+owner on 2026-10-04 (refuse an overlay that adds or deletes a go.mod or
+go.work, replacing an existing one's contents staying supported), narrowed
+by the owner on 2026-10-05 to where the Go command's module or workspace
+would actually change, and ruled the same day to ship incomplete with its
+gaps written here, no further round closing them: a missed spelling is a
+filing.
 
-**The ruling.** The owner's, of 2026-10-04, on D45's reasoning that the
-candidate's fix of D31 activated it: an overlay that adds or deletes a
-`go.mod` or `go.work` is refused, exit 2; replacing the contents of one that
-exists stays supported.
+**What ships** (`overlayMovesDiscovery`, `internal/collect/collect.go`): a
+check of the overlay's own entries that stats paths and runs no Go command.
+Entries and replacements are read as `cmd/go/internal/fsys` reads them,
+joined to the Go command's directory and cleaned, and a go.mod or go.work
+is a path that stats as something other than a directory. An entry is
+refused when it names a go.mod or go.work, or the go.work in use by
+whatever name, and adds one where none is (its replacement a file) or
+deletes one that is; when it lies below a go.mod or go.work that is a file,
+or below the go.work in use; or when it deletes or replaces a directory
+that holds, as spelled, the go.mod `go env` found or the go.work in use, or
+under which another entry puts a file whose directory, or one between it
+and the deleted one, holds a go.mod or go.work by stat. Replacing an
+existing go.mod or go.work by an existing file is applied, and the record
+follows it: the declared directives are read from the replacement, and the
+workspace members through the overlay (measured 2026-10-05: with a go.work
+replaced by one adding a second `use`, `go env GOWORK` names the same file,
+`go list -m` lists both members, and DepMag records both).
 
-**What ships: a static check of the overlay's entries** (`overlayMovesDiscovery`,
-`internal/collect/collect.go`), which runs no Go command. Entries and their
-replacements are read as `cmd/go/internal/fsys` reads them: joined to the
-Go command's directory and cleaned; and a go.mod or go.work is a path that
-stats as something other than a directory, which is the Go command's own
-test. An entry is refused when it names a go.mod or go.work (or the go.work
-in use, whatever its name) and adds one where none is or deletes one that
-is, so that replacing one that exists by another that exists is allowed,
-and so is an entry naming a path that is no such file and putting none
-there, which changes nothing; when it lies below a path named go.mod or go.work, which makes
-that a directory to the Go command, or below the go.work in use; or when it
-deletes or replaces a directory that holds a go.mod or go.work at any
-depth, following symbolic links, or that holds, as spelled, the go.mod or
-go.work in use, since the Go command takes everything below a replaced
-directory as gone.
+**Coverage, as pinned** by `TestAnOverlayThatMovesDiscoveryIsRefused`, which
+asserts DepMag's own refusal and reason for each: adding a go.work or a
+go.mod; deleting go.mod, the directory holding it, or its parent through
+`..`; replacing go.mod by a missing file or a directory; an entry below
+go.mod; a directory named go.mod made a file; an unclean absolute
+replacement that deletes go.mod; an entry below go.work; deleting the
+go.work in use, the directory above it, or it by an unclean absolute
+replacement; deleting a module through a link, as the key or inside the
+deleted directory; a nested module deleted through a link; and a go.work in
+use named `w.work` deleted, with an entry below it, and with its directory
+deleted. `TestAnOverlayThatMovesDiscoveryPastTheWalkIsRefused` adds a
+nested `Go.mod` on a case-insensitive filesystem, a nested module below a
+directory that cannot be listed, and the go.mod in use below one (each
+skipping where its condition cannot hold). The controls, an overlay of a
+source file, of a file in an absent vendor directory and of
+`vendor/modules.txt`, are applied, and
+`TestAnOverlayReplacingAGoModOrGoWorkIsApplied` holds the supported side: a
+renamed module, an extra `use`, a broken on-disk go.mod, a lowered `go`
+directive, an entry that adds nothing, and a go.work not in use.
 
-**How it got here.** Fixed in `600c4d5` by refusing named entries; repaired
-in `9c708ac` after the reviews of `eb6cd8a`. The reviews of `9357840` found
-three ways past that predicate (an entry below go.mod; a directory named
-go.mod replaced by a file; an absolute replacement `<abs>/lnk/../x.mod` read
-through the link where the Go command cleans it) and a supported replacement
-it refused. `1a6b684` replaced the go.mod half by a measurement, `go list
--m` with and without the overlay; the reviews of `9c40921` found that it
-wrote the repository (under `-mod=mod`, the run without the overlay added
-`go 1.27.1` to an on-disk go.mod the overlay was shielding), refused
-supported replacements (a renamed module, an extra `use`, a broken on-disk
-go.mod, a lowered `go` directive) and no longer refused a nested go.mod
-added or deleted. §9.3 says "Analysis never modifies the repository. The
-collector writes neither `go.mod` nor `go.sum`", which disqualifies a
-detection run that writes whatever it catches, and the owner so ruled; the
-measurement is reverted in `9e7a3ad`, and the predicate rebuilt with the
-four shapes the go.work half had kept. `600c4d5` also refused a file put in an absent vendor
-directory, on a bare `go list` the collection never runs; withdrawn in
-`9c708ac`, and the ruled `vendor/modules.txt` clause dropped on the owner's
-ruling in `9357840`, both being inert under the `-mod` the collection always
-passes.
+**Refused though harmless.** Adding a go.mod in a subdirectory leaves the
+main module where it was; measured 2026-10-05 with `go list` under the
+overlay, `./cmd/app` then fails in the Go command ("main module
+(example.com/m) does not contain package"), and `./...` exits 0 without
+`cmd/app`, the record following what `go list` loaded. Deleting a nested
+go.mod with its directory standing likewise adds that module's packages to
+the main module, recorded as loaded. The guard refuses both, by the owner's
+judgement that an error on such an overlay costs less than reclassifying
+the cases. An editor's overlay holding a new, unsaved go.mod is that shape;
+not measured, since no editor runs here.
 
-**Pinned** by `TestAnOverlayThatMovesDiscoveryIsRefused`, which asserts
-DepMag's own refusal and its reason for every case: the eleven from the
-reviews (adding a go.work or a go.mod; deleting go.mod, the directory
-holding it, or its parent through `..`; replacing go.mod by a missing file
-or a directory; an entry below go.mod; a directory named go.mod made a
-file; an unclean absolute replacement that deletes go.mod; an entry below
-go.work), and three go.work branches the code review of `9c40921` found
-unprotected (deleting the go.work in use, which a one-member workspace
-needs, since its main module stays while its graph changes; deleting the
-directory above it; an unclean absolute replacement that deletes it). Each
-of those three fails under a mutant removing its branch or the cleaning. An
-earlier version of this entry said adding a go.mod in a subdirectory and
-deleting the parent through `..` were refused by the Go command before
-DepMag's check; the review of `9c40921` found that false, both failing in the
-main load after the check had passed them. The predicate catches both now,
-and the test asserts its reason. Its controls, an overlay of a source file,
-of a file in an absent vendor directory and of `vendor/modules.txt`, are
-applied, and `TestAnOverlayReplacingAGoModOrGoWorkIsApplied` holds the
-supported side, a renamed module, an extra `use`, a broken on-disk go.mod, a
-lowered `go` directive and a go.work not in use, each failing at `9c40921`.
-The code review of `219a913` found the rebuilt predicate open through a
-symbolic link: its walk for a go.mod below a deleted directory does not
-follow links, while the Go command matches paths as spelled, so deleting a
-module through a link, the key a link or the link inside the deleted
-directory, exited 0 with another module recorded. `9357840` had compared the
-key, as spelled, with the go.mod `go env` found, and the rebuild had dropped
-that comparison and, for a go.work in use under another name, the entry
-below it. Both restored in `1022739`; pinned by five further cases (the two links, and a
-go.work in use named `w.work` deleted, with an entry below it, and with its
-directory deleted), each failing under a mutant removing its condition. The
-walk is unbounded: an overlay deleting a large directory holding no module
-pays for walking it, by reading. The semantic review of `219a913` found the
-walk's not following links also let a nested module, not the main one, be
-deleted through a link inside the deleted directory, which no comparison
-with the go.mod in use can see; the walk follows links since `5e9ca99`, visiting each
-directory once by its resolved path. Pinned by "deletes a nested module
-through a link", which fails with the earlier walk. A directory that can be
-searched but not listed still hides a go.mod from the walk, by reading.
+**Not caught, by design.** A directory deleted whole with a module in it
+that no overlay entry reaches: no package of that module can load, and the
+main module does not move (measured 2026-10-05: an overlay deleting a
+nested module's directory, and one deleting a directory whose module no
+entry reaches, each leave `go list -m` at `example.com/m`). The directory
+walk that refused it was dropped in the change recording this, for its cost
+(measured by the reviews of `d6599b5`: 18.8 s for a link to
+`/System/Library`, about 5.5 minutes for a link to `/`) and because no test
+depended on it: with the walk disabled, every test in `internal/collect` and
+`cmd/depmag` passes.
 
-The semantic review of `d6599b5` found three more. The walk compared listed
-names, while the Go command stats `go.mod`: on a case-insensitive
-filesystem a nested module's `Go.mod` is a go.mod to it, and an overlay
-deleting its directory exited 0. The walk now stats `go.mod` and `go.work`
-in each directory it visits, since `1d6c65c`. The links once the walk followed them were
-caught by the walk alone, so the claim above that the comparison with the
-go.mod in use is pinned by the two link cases was false from `5e9ca99`; it
-is pinned now by a go.mod in use below a directory that can be entered but
-not listed, which only that comparison sees. And entries that add nothing
-were refused, a go.mod named where none is with a replacement that is no
-file, or an entry below a path named go.mod that is no file; an addition
-now needs a replacement that is a file, and an entry below needs a go.mod
-or go.work that is one. Pinned by
-`TestAnOverlayThatMovesDiscoveryPastTheWalkIsRefused` (the `Go.mod` case
-skips on a case-sensitive filesystem; the unlistable case skips where
-permissions do not stop listing) and the "adds nothing" case of the
-supported side, each failing under a mutant removing its condition. The
-walk follows links out of the repository too: measured by that review,
-deleting a directory holding a link to `/System/Library` took 18.8 s against
-0.04 s for `go list`; the code review of `d6599b5` measured about 5.5 minutes
-for a link to `/`. Recorded, not bounded here.
+**Not caught, known.** By reading, not measured: an overlay key spelled in
+another letter case than the file on a case-insensitive filesystem, which
+the Go command matches as spelled, so it touches nothing; overlay keys on a
+Windows volume, joined otherwise than `fsys` joins them; and the `fsys`
+lookup that checks only the entry sorting just before a path for a deleted
+parent, which makes the guard refuse some overlays the Go command applies
+unchanged. None of these is reachable by an overlay a tool writes from
+paths it holds; each needs a hand-written key.
 
-The code review of `d6599b5` also measured a nested module below a
-directory that can be entered but not listed passing the walk, exit 0. Below
-a deleted directory the Go command reaches only what the overlay puts back,
-so each directory between a deleted key and an overlay entry below it is
-statted since `2088beb` for a go.mod or go.work, which needs no listing and is bounded
-by the overlay. Pinned by "a nested module below an unlistable directory",
-which fails without that check. With it, the walk's only refusal that no
-other test makes is a directory deleted whole, with a module in it and
-nothing put back; no package of that module can then load, and whether the
-ruling's "deletes a go.mod" reaches it is the question that decides whether
-the unbounded walk stays.
+**How it got here.** `600c4d5` refused named entries; `9c708ac` repaired it
+after the reviews of `eb6cd8a`, withdrawing a vendor-directory clause that
+rested on a bare `go list` the collection never runs; the owner dropped the
+`vendor/modules.txt` clause in `9357840`, inert under the explicit `-mod`.
+The reviews of `9357840` found three more ways past it, and `1a6b684`
+replaced the go.mod half by a measurement, `go list -m` with and without
+the overlay. The reviews of `9c40921` found that measurement writing the
+repository under an inherited `-mod=mod`, against §9.3, refusing supported
+replacements, and missing nested adds and deletes; it was reverted in
+`9e7a3ad` on the owner's ruling and the predicate rebuilt. On 2026-10-05 the
+owner directed it restored under the detected module mode, then, on the
+measurement above that nested adds and deletes are recorded as loaded,
+directed that the guard read the overlay's entries only; it was not
+restored. The rebuilt predicate's walk missed modules through a symbolic
+link (`1022739`, `5e9ca99`), a `Go.mod` on a case-insensitive filesystem and
+entries adding nothing (`1d6c65c`), and a module below an unlistable
+directory (`2088beb`); each repaired and pinned, and the walk then dropped,
+as above. An earlier version of this entry said adding a go.mod in a
+subdirectory and deleting the parent through `..` were refused by the Go
+command before DepMag's check; the review of `9c40921` found it false, and
+it was corrected in `9e7a3ad`. The refusal names the entry as the overlay
+writes it, which can be an absolute path, as D45's can (O8).
 
-Measured with a binary built from `219a913`: the `-mod=mod` case above
-exits 0 and leaves the on-disk go.mod byte-identical. The refusal names the
-entry as the overlay writes it, which can be an absolute path, as D45's can
-(O8).
+## Fixed
 
 ### D45 — A quoted `GOFLAGS` entry is applied by the Go command and neither recorded nor applied by DepMag
 
@@ -4576,7 +4577,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:4202`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:4203`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
@@ -5576,7 +5577,7 @@ hazard §9 now names.
 sites* records now test the first path component, as `within`'s
 `rel != ".."` (`internal/ownership/config.go:278`) does. The one that fires
 when the path is outside takes that test negated: `rel == ".."`
-(`internal/buildctx/buildctx.go:425`). Pinned by
+(`internal/buildctx/buildctx.go:422`). Pinned by
 `TestAModuleReplacementKeepsItsVersionAndDropsTheCacheDirectory`
 (`internal/collect/replace_test.go`) and by
 `TestADotDotPrefixedDirectoryIsInsideTheRoot` in `internal/buildctx` and

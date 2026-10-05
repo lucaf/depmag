@@ -984,10 +984,16 @@ func declaredDirectives(runner *gotool.Runner, env gotool.GoEnv, o buildctx.Obse
 //     allowed, and declaredDirectives reads the replacement;
 //   - lies below a path named go.mod or go.work, or below the go.work in use,
 //     which makes it a directory to the Go command and so deletes it;
-//   - deletes or replaces a directory that holds a go.mod or go.work, found
-//     by a walk that follows symbolic links, or that holds, as spelled, the
-//     go.mod or go.work in use, which the Go command matches as spelled
-//     whatever the walk finds.
+//   - deletes or replaces a directory that holds, as spelled, the go.mod or
+//     go.work in use, or under which another entry puts a file whose
+//     directory, or one between it and the deleted one, holds a go.mod or
+//     go.work by stat. Below a deleted directory the Go command reaches only
+//     what the overlay puts back, so a module there that no entry reaches
+//     loads nothing and moves nothing; it is not looked for (DEFECTS.md D46
+//     records why the directory walk that looked for it was dropped).
+//
+// The check reads the overlay's own entries and stats paths; it does not
+// try to catch every spelling of a change, and D46 lists those it misses.
 //
 // An overlay that cannot be read or parsed is left to the Go command, which
 // refuses it.
@@ -1042,7 +1048,7 @@ func overlayMovesDiscovery(overlay, dir, gomod, gowork string) error {
 		case belowModFile(path) || (inUse != "" && holds(inUse, path)):
 			why = "lies below a go.mod or go.work, which it makes a directory"
 		case isDir(path) && (holdsSpelled(path, inUse) || holdsSpelled(path, modInUse) ||
-			reachesModFile(path, keys) || holdsModFile(path)):
+			reachesModFile(path, keys)):
 			why = "replaces a directory holding a go.mod or go.work"
 		}
 		if why != "" {
@@ -1088,42 +1094,6 @@ func belowModFile(path string) bool {
 		}
 	}
 	return false
-}
-
-// holdsModFile reports whether the directory dir holds a go.mod or go.work
-// at any depth, as a file the Go command would find by stat. It follows
-// symbolic links, as the Go command does when it looks for one below a path
-// an overlay deletes, and visits each directory once, by its resolved path,
-// so that a link cycle ends. It cannot descend into a directory it cannot
-// list, which the comparison with the go.mod and go.work in use covers for
-// those. It is unbounded, and a link out of the repository is walked too.
-func holdsModFile(dir string) bool {
-	seen := map[string]bool{}
-	var walk func(d string) bool
-	walk = func(d string) bool {
-		real, err := filepath.EvalSymlinks(d)
-		if err != nil || seen[real] {
-			return false
-		}
-		seen[real] = true
-		// Stat the names, as the Go command does, rather than compare listed
-		// ones: on a case-insensitive filesystem Go.mod is a go.mod to it.
-		if isFile(filepath.Join(d, "go.mod")) || isFile(filepath.Join(d, "go.work")) {
-			return true
-		}
-		entries, err := os.ReadDir(d)
-		if err != nil {
-			return false
-		}
-		for _, e := range entries {
-			p := filepath.Join(d, e.Name())
-			if isDir(p) && walk(p) { // through a link
-				return true
-			}
-		}
-		return false
-	}
-	return walk(dir)
 }
 
 func isDir(p string) bool {

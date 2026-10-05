@@ -240,16 +240,13 @@ func (c Context) GoFlags(o Observed) ([]string, error) {
 //
 // Two more are left out. -ldflags is a list of linker flags, and one of them
 // changes the graph: -linkmode=external makes `go list -deps` add
-// runtime/cgo. And -x and -work, which do not change it, write the absolute
-// build directory to stderr on every failed load, where stderr becomes the
-// diagnostic (DEFECTS.md D43). -v can too, but only where it stamps a main
-// package from version control, and is kept by the owner's ruling of
-// 2026-10-04: §9.3 preserves it, and the path is the Go command's own text,
-// which waits on O8.
+// runtime/cgo. And -v, -x and -work, which do not change it, can write an
+// absolute path to stderr, which becomes the diagnostic when a load fails,
+// and which the diagnostic sanitizer cannot rewrite (DEFECTS.md D43, D49).
 var preserved = map[string]bool{
 	"a": true, "asmflags": true, "buildvcs": true, "gccgoflags": true,
 	"gcflags": true, "installsuffix": true, "modcacherw": true, "n": true,
-	"p": true, "pkgdir": true, "toolexec": true, "trimpath": true, "v": true,
+	"p": true, "pkgdir": true, "toolexec": true, "trimpath": true,
 }
 
 // goflagName is the flag a GOFLAGS entry sets, as the Go command reads it:
