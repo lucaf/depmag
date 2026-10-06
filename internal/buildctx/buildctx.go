@@ -234,17 +234,19 @@ func (c Context) GoFlags(o Observed) ([]string, error) {
 // graph without entering the recorded context. They are dropped, as every
 // entry was before (DEFECTS.md D43). Each entry here was measured on the same
 // toolchain to leave `go list -deps -json` unchanged but for Stale and
-// StaleReason, which nothing reads. -toolexec wraps the compiler `go list`
+// StaleReason, which nothing reads, on a module in no nested repository. -toolexec wraps the compiler `go list`
 // asks for its version, so a wrapper that breaks the compiler fails the load,
 // as it fails the Go command's own.
 //
 // Two more are left out. -ldflags is a list of linker flags, and one of them
 // changes the graph: -linkmode=external makes `go list -deps` add
-// runtime/cgo. And -v, -x and -work, which do not change it, can write an
-// absolute path to stderr, which becomes the diagnostic when a load fails,
-// and which the diagnostic sanitizer cannot rewrite (DEFECTS.md D43, D49).
+// runtime/cgo. And -v, -x, -work and -buildvcs, which do not change it, can
+// write an absolute path to stderr, which becomes the diagnostic when a load
+// fails, and which the diagnostic sanitizer cannot rewrite (DEFECTS.md D43,
+// D49): -buildvcs=true where the main package and the working directory lie
+// in different repositories.
 var preserved = map[string]bool{
-	"a": true, "asmflags": true, "buildvcs": true, "gccgoflags": true,
+	"a": true, "asmflags": true, "gccgoflags": true,
 	"gcflags": true, "installsuffix": true, "modcacherw": true, "n": true,
 	"p": true, "pkgdir": true, "toolexec": true, "trimpath": true,
 }

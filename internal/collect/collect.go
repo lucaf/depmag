@@ -985,9 +985,9 @@ func declaredDirectives(runner *gotool.Runner, env gotool.GoEnv, o buildctx.Obse
 //   - lies below a path named go.mod or go.work, or below the go.work in use,
 //     which makes it a directory to the Go command and so deletes it;
 //   - deletes or replaces a directory that holds, as spelled, the go.mod or
-//     go.work in use, or under which another entry puts a file whose
-//     directory, or one between it and the deleted one, holds a go.mod or
-//     go.work by stat. Below a deleted directory the Go command reaches only
+//     go.work in use, or under which another entry lies whose directory, or
+//     one between it and the deleted one, holds a go.mod or go.work by
+//     stat. Below a deleted directory the Go command reaches only
 //     what the overlay puts back, so a module there that no entry reaches
 //     loads nothing and moves nothing; it is not looked for (DEFECTS.md D46
 //     records why the directory walk that looked for it was dropped).
@@ -1063,8 +1063,9 @@ func overlayMovesDiscovery(overlay, dir, gomod, gowork string) error {
 // reachesModFile reports whether a go.mod or go.work, found by stat, lies
 // in a directory between dir and another overlay entry below it. Below a
 // deleted directory the Go command reaches only what the overlay puts back,
-// and it looks for a go.mod upward from there; stat needs no listing, so this
-// sees what the walk cannot, below a directory that cannot be listed.
+// and it looks for a go.mod upward from there. Stat needs no listing, so a
+// directory that cannot be listed hides nothing from it. Every key below dir
+// counts, a deletion as much as a file put back, which can only over-refuse.
 func reachesModFile(dir string, keys []string) bool {
 	for _, k := range keys {
 		if !holds(dir, k) {

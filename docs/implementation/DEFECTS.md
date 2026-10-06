@@ -1034,8 +1034,8 @@ runs in vendor mode. With a workspace active it requires the `## workspace`
 marker that `go work vendor` writes as the first line of `vendor/modules.txt`
 (`hasWorkspaceMarker`, `:826–827`). Otherwise — `GOWORK=off`, or no workspace
 found — it reports vendor mode whenever that file exists (`os.Stat(modules)`,
-`:829–830`). `resolveMode` (`internal/buildctx/buildctx.go:388`) then selects
-`-mod=vendor` when `GOFLAGS` carries no `-mod` (`envMod == ""`, `:389–391`).
+`:829–830`). `resolveMode` (`internal/buildctx/buildctx.go:390`) then selects
+`-mod=vendor` when `GOFLAGS` carries no `-mod` (`envMod == ""`, `:391–393`).
 
 The comment above the function says the condition "mirrors the Go command
 rather than guessing at it" (`collect.go:820`). For a tree written by
@@ -1069,7 +1069,7 @@ is not re-measured here.
 Established by reading, not by running: that `depmag` itself passes
 `-mod=vendor` in this case. `depmag` was not run against the scratch tree. The
 path is `collect.go:228` (`VendorPresent: vendorPresent(root, env.GOWORK)`),
-then `buildctx.go:164` (`resolveMode`), then `:389–391` (`envMod == ""`).
+then `buildctx.go:164` (`resolveMode`), then `:391–393` (`envMod == ""`).
 
 **Severity, for the measured shape only.** In the one shape measured — a
 root `go.mod` that replaces a module `go.work` also `use`s — no wrong figure
@@ -1549,7 +1549,7 @@ directory the two differ, so DepMag fails on an overlay the toolchain accepts.
 
 **The leak.** The resulting diagnostic carries the absolute path unreplaced.
 `sanitize` (`internal/gotool/gotool.go:85-93`) substitutes only the runner's
-directory and `$HOME`, and `buildctx.go:414` (`named in GOFLAGS`) does not
+directory and `$HOME`, and `buildctx.go:416` (`named in GOFLAGS`) does not
 route through it at all.
 
 Measured at `221c48d` on go1.27.1 darwin/arm64 with a binary built from that
@@ -1869,11 +1869,15 @@ other than there, when the version-control command fails (D43, measured by
 the semantic review of `219a913`); `-x` and `-work`'s `WORK=<abs>/go-build…`
 (D43); the Go command's refusal of an overlay's replacement file, `stat
 <abs>/nope.go`, when DepMag runs below the directory the overlay names (D26);
-and an absolute `-modfile` or `-overlay` given to the Go command from a
-directory reached through a link, which its refusal echoes (D31). Whether a
+an absolute `-modfile` or `-overlay` given to the Go command from a
+directory reached through a link, which its refusal echoes (D31);
+`-buildvcs=true`'s `main package is in repository "<abs>"` (D43); and a
+`-toolexec` wrapper that does not exist, `fork/exec <abs>: no such file or
+directory`, which echoes the user's own GOFLAGS path (the code review of
+`ac18e20`), as D31's does. Whether a
 diagnostic may carry such a path at all is `PENDING-DECISIONS.md` O8.
 
-Because of it, `-v`, `-x` and `-work` are dropped rather than passed
+Because of it, `-v`, `-x`, `-work` and `-buildvcs` are dropped rather than passed
 through, against §9.3 (D43): the owner's ruling of 2026-10-05 rests on this
 limitation, not on §9.3 being overruled. A sanitizer that rewrote the
 analysis root, the module and repository roots, and the build directory
@@ -2588,7 +2592,8 @@ then dropping is what ships, explicitly not as the answer. Pinned as it
 stands by `TestNonGraphGoflagsReachTheGoCommand` (`-race` asserted absent,
 beside the preserved entries asserted present) and
 `TestGoFlagsKeepsOnlyThePreservedInheritedEntries` (`-race`, `-e`, `-ldflags`,
-`-x` asserted dropped), which a ruling either way changes. The second was
+`-x`, `-v` and `-buildvcs` asserted dropped), which a ruling either way
+changes. The second was
 named `TestGoFlagsPreservesWhatDoesNotAffectTheGraph` until the owner asked
 whether its name was true of its cases: it was not for `-x`, which does not
 affect the graph and is dropped all the same, below. Its next name,
@@ -2608,8 +2613,8 @@ passed it through: `-ldflags=-linkmode=external` makes `go list -deps` add
 `runtime/cgo` with a binary built from `6748a36` and not with one built from
 `d18ff23` or from the repair, which drops `-ldflags` whatever its value.
 
-Three entries that do not change the graph can write an absolute path to
-stderr, and stderr is the diagnostic when a load fails. All three are
+Four entries that do not change the graph can write an absolute path to
+stderr, and stderr is the diagnostic when a load fails. All four are
 dropped for it, against §9.3's "Non-graph-affecting `GOFLAGS` entries are
 preserved". That breach is this entry's to carry; the cause is not §9.3
 being overruled but that `sanitize` cannot rewrite a path other than the
@@ -2640,6 +2645,17 @@ criterion, "no machine-local path or secret enters output or committed
 configuration", is unmet while `-v` passes through, and a filed breach of
 §9.3 is a state the candidate can complete in. `-v` is dropped again in
 `d821057`, with `-x` and `-work`.
+
+`-buildvcs` is the fourth, found by the code review of `ac18e20`, which had
+passed it through. With `-buildvcs=true`, where the main package and the
+working directory lie in different repositories, the Go command refuses
+with both roots named. Measured with a binary built from a tree equal to
+`ac18e20` in its code, in a module `m` with `cmd` a repository of its own,
+run from `m/sub`: `GOFLAGS=-buildvcs=true depmag surface ../cmd/app` exits 2
+with `error obtaining VCS status: main package is in repository "<abs>/m/cmd"
+but current directory is in repository "<abs>/m"`; with `-buildvcs` dropped,
+exit 0. It never reached `go list` before the candidate, which replaced
+GOFLAGS wholesale. Dropped on the same completion criterion as `-v`.
 
 ### D44 — An overlay's digest does not determine the program it describes
 
@@ -2724,6 +2740,16 @@ binaries built from `d18ff23` and from that commit, and the semantic review
 of `d6599b5` with one built from that commit. Older than the
 candidate that fixed D31; shipping on `main`.
 
+The candidate adds a file it can write. With the `-modfile` now applied, an
+inherited `-mod=mod` writes the `-modfile`: measured by the code review of
+`ac18e20` and here, on D32's scratch module with an `alt/alt.mod` declaring
+no `go` directive, `GOWORK= GOFLAGS="-mod=mod -modfile=alt/alt.mod" depmag
+surface ./cmd/app` exits 0 and adds `go 1.27.1` to `alt/alt.mod` with a
+binary built from the candidate, and leaves it byte-identical with one
+built from `d18ff23`, which did not apply the `-modfile`. The review found
+the record inconsistent too: the `modfile` digest is of the content before
+the write. Same mechanism and rule; not chased here, as ruled.
+
 A lead, not a diagnosis: §9.3 also says "Where an inherited `GOFLAGS`
 setting disagrees with the detected mode, the invocation is rejected per
 §2.2.1 rather than resolved by precedence." An inherited `-mod=mod` against
@@ -2781,7 +2807,7 @@ go.work in use, the directory above it, or it by an unclean absolute
 replacement; deleting a module through a link, as the key or inside the
 deleted directory; a nested module deleted through a link; and a go.work in
 use named `w.work` deleted, with an entry below it, and with its directory
-deleted. `TestAnOverlayThatMovesDiscoveryPastTheWalkIsRefused` adds a
+deleted. `TestAnOverlayThatMovesDiscoveryUnlistedIsRefused` adds a
 nested `Go.mod` on a case-insensitive filesystem, a nested module below a
 directory that cannot be listed, and the go.mod in use below one (each
 skipping where its condition cannot hold). The controls, an overlay of a
@@ -4577,7 +4603,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:4203`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:4229`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
@@ -5577,7 +5603,7 @@ hazard §9 now names.
 sites* records now test the first path component, as `within`'s
 `rel != ".."` (`internal/ownership/config.go:278`) does. The one that fires
 when the path is outside takes that test negated: `rel == ".."`
-(`internal/buildctx/buildctx.go:422`). Pinned by
+(`internal/buildctx/buildctx.go:424`). Pinned by
 `TestAModuleReplacementKeepsItsVersionAndDropsTheCacheDirectory`
 (`internal/collect/replace_test.go`) and by
 `TestADotDotPrefixedDirectoryIsInsideTheRoot` in `internal/buildctx` and

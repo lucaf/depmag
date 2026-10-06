@@ -673,8 +673,7 @@ func TestAnOverlayThatMovesDiscoveryIsRefused(t *testing.T) {
 				"mid/lnk/x/ov.json": `{"Replace":{"../..":"","main.go":"ROOT/realn/x/main.go"}}`}},
 
 		// The semantic review of 219a913: a nested module, not the main one,
-		// reached through a link inside the deleted directory, which a walk
-		// that does not follow links misses.
+		// reached through a link inside the deleted directory.
 		{name: "deletes a nested module through a link", dir: ".", pattern: "./vend/lnk",
 			link: [2]string{"../nested", "vend/lnk"}, want: "replaces a directory holding",
 			files: map[string]string{"go.mod": "module example.com/m\n\ngo 1.24\n", "vend/keep": "",
@@ -743,14 +742,14 @@ func TestAnOverlayThatMovesDiscoveryIsRefused(t *testing.T) {
 	}
 }
 
-// The semantic review of d6599b5, on what the walk for a go.mod below a
-// deleted directory cannot see. On a case-insensitive filesystem a nested
+// The semantic review of d6599b5, on go.mod files a listing of a deleted
+// directory would not show. On a case-insensitive filesystem a nested
 // module's Go.mod is a go.mod to the Go command, which stats the name; and a
-// directory that can be entered but not listed hides a go.mod from the walk:
-// a nested module's, which the stat along the overlay's own entries then
+// directory that can be entered but not listed hides a go.mod from a
+// listing: a nested module's, which the stat along the overlay's own entries
 // sees, and the one in use, which the comparison with the go.mod `go env`
 // found sees too. Each is refused.
-func TestAnOverlayThatMovesDiscoveryPastTheWalkIsRefused(t *testing.T) {
+func TestAnOverlayThatMovesDiscoveryUnlistedIsRefused(t *testing.T) {
 	t.Run("Go.mod", func(t *testing.T) {
 		root := canonical(t, t.TempDir())
 		writeFiles(t, root, map[string]string{"probe": ""})

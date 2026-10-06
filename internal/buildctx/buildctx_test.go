@@ -158,11 +158,11 @@ func TestContextRendersItselfBackOntoTheGoCommand(t *testing.T) {
 // those dropped:
 // either would change what `go list -deps` reports or how it fails, and
 // neither is in the recorded context (DEFECTS.md D43). So is -ldflags, whose
-// -linkmode=external adds runtime/cgo, and -x and -v, which can write
-// absolute paths into a failure's diagnostic.
+// -linkmode=external adds runtime/cgo, and -x, -v and -buildvcs, which can
+// write absolute paths into a failure's diagnostic.
 func TestGoFlagsKeepsOnlyThePreservedInheritedEntries(t *testing.T) {
 	o := Observed{GOFLAGS: "-modcacherw -race --trimpath=true -tags=x -e -mod=readonly " +
-		"-ldflags=-linkmode=external -x -v -p=2"}
+		"-ldflags=-linkmode=external -x -v -buildvcs=true -p=2"}
 	c, err := Resolve(Flags{}, o)
 	if err != nil {
 		t.Fatal(err)
