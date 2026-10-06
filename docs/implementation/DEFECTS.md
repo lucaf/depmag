@@ -2655,7 +2655,8 @@ run from `m/sub`: `GOFLAGS=-buildvcs=true depmag surface ../cmd/app` exits 2
 with `error obtaining VCS status: main package is in repository "<abs>/m/cmd"
 but current directory is in repository "<abs>/m"`; with `-buildvcs` dropped,
 exit 0. It never reached `go list` before the candidate, which replaced
-GOFLAGS wholesale. Dropped on the same completion criterion as `-v`.
+GOFLAGS wholesale. Dropped in `84cfa5d` on the same completion criterion as
+`-v`.
 
 ### D44 — An overlay's digest does not determine the program it describes
 
@@ -4603,7 +4604,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:4229`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:4230`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
