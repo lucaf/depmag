@@ -1860,7 +1860,7 @@ than this entry's. Predates step 16 part 2 (the sanitizer is from
 `Error.sanitize` (`internal/gotool`) replaces the Go command's working
 directory, the directory DepMag runs in, and `$HOME`, and nothing else. A
 path the Go command prints for any other directory reaches the diagnostic
-whole. D34 is the same function rewriting too much; this is it rewriting
+whole, or as `~/…` under `$HOME`. D34 is the same function rewriting too much; this is it rewriting
 too little.
 
 Measured instances, all recorded where they arise: `-v`'s `# cd <abs>; git
@@ -1874,7 +1874,9 @@ directory reached through a link, which its refusal echoes (D31);
 `-buildvcs=true`'s `main package is in repository "<abs>"` (D43); and a
 `-toolexec` wrapper that does not exist, `fork/exec <abs>: no such file or
 directory`, which echoes the user's own GOFLAGS path (the code review of
-`ac18e20`), as D31's does. Whether a
+`ac18e20`), as D31's does; and a failing `-toolexec` wrapper's own stderr,
+which can carry the GOROOT tool path the Go command passed it, `<GOROOT>/pkg/tool/…/compile
+-V=full` (the semantic review of `ac18e20`). Whether a
 diagnostic may carry such a path at all is `PENDING-DECISIONS.md` O8.
 
 Because of it, `-v`, `-x`, `-work` and `-buildvcs` are dropped rather than passed
@@ -2790,7 +2792,7 @@ whatever name, and adds one where none is (its replacement a file) or
 deletes one that is; when it lies below a go.mod or go.work that is a file,
 or below the go.work in use; or when it deletes or replaces a directory
 that holds, as spelled, the go.mod `go env` found or the go.work in use, or
-under which another entry puts a file whose directory, or one between it
+under which another entry lies whose directory, or one between it
 and the deleted one, holds a go.mod or go.work by stat. Replacing an
 existing go.mod or go.work by an existing file is applied, and the record
 follows it: the declared directives are read from the replacement, and the
@@ -2818,8 +2820,10 @@ source file, of a file in an absent vendor directory and of
 renamed module, an extra `use`, a broken on-disk go.mod, a lowered `go`
 directive, an entry that adds nothing, and a go.work not in use.
 
-**Refused though harmless.** Adding a go.mod in a subdirectory leaves the
-main module where it was; measured 2026-10-05 with `go list` under the
+**Refused though harmless.** Adding a go.mod in a subdirectory that does
+not hold the directory DepMag runs in leaves the main module where it was
+(run from inside it, the added module is the main one, measured by the
+semantic review of `ac18e20`, which the guard rightly refuses); measured 2026-10-05 with `go list` under the
 overlay, `./cmd/app` then fails in the Go command ("main module
 (example.com/m) does not contain package"), and `./...` exits 0 without
 `cmd/app`, the record following what `go list` loaded. Deleting a nested
@@ -2985,7 +2989,9 @@ list` `-mod=readonly -tags=x`. After the fix both later invocations receive
 `-modcacherw -trimpath -mod=readonly -tags=x`. Same mechanism, so fixed here
 rather than filed apart; pinned by `TestNonGraphGoflagsReachTheGoCommand` and
 `TestGoFlagsKeepsOnlyThePreservedInheritedEntries`. Only an allowlist passes:
-entries that change the graph and that §2.2 does not name are D43.
+entries that change the graph and that §2.2 does not name are D43, and so
+are four that do not but can print a path the sanitizer cannot rewrite
+(`-v`, `-x`, `-work`, `-buildvcs`), dropped against §9.3.
 
 The workspace observation, re-measured at `d18ff23` on a scratch workspace
 with `use ./app` and `GOFLAGS=-modfile=alt.mod`: `go list` refuses with `go:
@@ -4604,7 +4610,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:4230`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:4236`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
