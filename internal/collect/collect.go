@@ -981,7 +981,8 @@ func declaredDirectives(runner *gotool.Runner, env gotool.GoEnv, o buildctx.Obse
 //   - names a go.mod or go.work, or the go.work in use by whatever name,
 //     and adds one where none is or deletes one that is: replacing one that
 //     exists by another that exists replaces its contents, which stays
-//     allowed, and declaredDirectives reads the replacement;
+//     allowed, and declaredDirectives reads the replacement (with a go.work
+//     in use, Resolve refuses any -overlay first, DEFECTS.md D53);
 //   - lies below a path named go.mod or go.work, or below the go.work in use,
 //     which makes it a directory to the Go command and so deletes it;
 //   - deletes or replaces a directory that holds, as spelled, the go.mod or

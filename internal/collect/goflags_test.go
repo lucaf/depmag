@@ -587,9 +587,11 @@ func TestAQuotedGoflagsEntryIsRefused(t *testing.T) {
 // DEFECTS.md D46: the analysis root and the workspace are found from `go
 // env`, which does not read an overlay, while `go list` does. An overlay that
 // adds or deletes a go.mod or go.work is refused by DepMag's own check of its
-// entries, with the reason named; replacing an existing one's contents is
-// applied, and the record follows it. Each refused case is a way the reviews
-// found of adding or deleting one, the eleven of the first block among them;
+// entries, with the reason named; replacing an existing go.mod's contents is
+// applied, and the record follows it. With a go.work in use any -overlay is
+// refused first (DEFECTS.md D53), so those cases assert that refusal. Each
+// refused case is a way the reviews found of adding or deleting one, the
+// eleven of the first block among them;
 // measured, the Go command uses a go.work only the overlay adds while `go env
 // GOWORK` stays empty, and a one-member workspace that loses its go.work
 // keeps its main module while its graph changes.
@@ -829,8 +831,9 @@ func TestAnOverlayThatMovesDiscoveryUnlistedIsRefused(t *testing.T) {
 }
 
 // D46's supported side, from the reviews of 9c40921: replacing the contents
-// of a go.mod or go.work that exists is applied, and the record follows the
-// replacement, whatever the contents say, and whether or not the file on disk
+// of a go.mod that exists, or of a go.work not in use, is applied, and the
+// record follows the replacement (an -overlay beside a go.work in use is
+// refused, DEFECTS.md D53), whatever the contents say, and whether or not the file on disk
 // would load.
 func TestAnOverlayReplacingAGoModOrGoWorkIsApplied(t *testing.T) {
 	work := map[string]string{

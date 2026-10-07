@@ -3019,7 +3019,10 @@ from the commit after `0ce41e8`, the candidate also refuses an inherited
 without the refusal on both its counts. Verified first:
 `TestOfflineContractPreventsRequests` sets `GOFLAGS` to `-mod=mod` alone
 (`internal/collect/offline_test.go`: `t.Setenv("GOFLAGS", "-mod=mod")`),
-and no test sets `-mod=mod` together with `-overlay`. The rest of this
+and no test then set `-mod=mod` together with `-overlay` (the two that do
+now, `TestModModWithAnOverlayWritesNothing` and
+`TestAnOverlayBesideModModOrAWorkspaceIsRejected`, came with the refusal).
+The rest of this
 entry records the writes that refusal closes, as measured before it.
 
 Until then, an inherited `-mod=mod` beside an `-overlay`
@@ -3105,9 +3108,10 @@ built from `d18ff23`, `f92d022` and `74c240e` alike (both reviews of
 `74c240e` reproduced it), and without GOFLAGS all exit 0 with the tree
 clean. The first load's write changes what the second reads.
 
-Filed, not ruled. This defect stays open.
+The inherited writes and this failure are filed, not ruled; the candidate's
+own routes are refused, on the owner's ruling. This defect stays open.
 
-### D50 — Whether §9.3's "never modifies the repository" reaches `.git` has never been asked
+### D50 — Whether §9.3's "never modifies the repository" reaches `.git` (ruled: it does not)
 
 §9.3 opens "Analysis never modifies the repository", and its sentence on
 `go.mod` and `go.sum` is an instance of that, not a limit on it. Measured by
@@ -3148,8 +3152,8 @@ from `d18ff23` and refreshes it from `f92d022`; the Go command stamps a
 test-only main package only when `-buildvcs=true` asks (go1.27.1
 `load/pkg.go`, "Include VCS metadata even for tests if requested
 explicitly", the semantic review of `f92d022`). With `--tests=include` or
-`only` both binaries refresh it. Whether these breach §9.3 is this entry's
-question; filed, not ruled.
+`only` both binaries refresh it. Whether these breached §9.3 was this
+entry's question, filed until the owner's ruling below.
 
 Two more, found by the semantic review of `74c240e`, with binaries built
 from `d18ff23` and `74c240e`; the Go command stamps any main package that
@@ -3281,6 +3285,19 @@ it pins the refusal and not the write. The inherited route, `main`'s, with
 no GOFLAGS, has no pair and is not introduced by the candidate; it stays
 open.
 
+Known, from both reviews of `8230c5a`, not repaired: the refusal says
+`go.work (detected)` even when GOWORK names the file, and ends with the
+generic conflict wording ("both change the analysed graph, so neither is
+chosen") rather than the go.work.sum write it exists for or the way out
+(`GOWORK=off`, or no `-overlay`); `TestAnOverlayBesideModModOrAWorkspaceIsRejected`
+checks only that the message names `-overlay`; and comments describing an
+`-overlay` read through `go work edit` (`internal/collect/collect.go`,
+`internal/gotool/gotool.go`) are true of their functions but no longer
+reached through `Collect` with a go.work in use. Both reviews found no
+write into a tracked file the candidate makes and `main` does not, and no
+wrong answer: a refused run prints nothing, and output for runs not refused
+is byte-identical to `0ce41e8`'s (the semantic review of `8230c5a`).
+
 ### D54 — A Go cache inside the repository receives the collection's writes
 
 §9.3: "Analysis never modifies the repository." No record names GOCACHE or
@@ -3338,14 +3355,17 @@ or below the go.work in use; or when it deletes or replaces a directory
 that holds, as spelled, the go.mod `go env` found or the go.work in use, or
 under which another entry lies whose directory, or one between it
 and the deleted one, holds a go.mod or go.work by stat. Replacing an
-existing go.mod or go.work by an existing file is applied, and the record
-follows it: the declared directives are read from the replacement, and the
-workspace members through the overlay (measured 2026-10-05: with a go.work
-replaced by one adding a second `use`, `go env GOWORK` names the same file,
-`go list -m` lists both members, and DepMag records both).
+existing go.mod by an existing file is applied, and the record follows it:
+the declared directives are read from the replacement. Until `8230c5a` a
+go.work in use replaced the same way was applied too, its members read
+through the overlay (measured 2026-10-05: with a go.work replaced by one
+adding a second `use`, `go env GOWORK` names the same file, `go list -m`
+lists both members, and DepMag recorded both); from `8230c5a` any
+`-overlay` beside a go.work in use is refused (D53).
 
 **Coverage, as pinned** by `TestAnOverlayThatMovesDiscoveryIsRefused`, which
-asserts DepMag's own refusal and reason for each: adding a go.work or a
+asserts DepMag's own refusal and reason for each, except the go.work-in-use
+cases, which from `8230c5a` assert the workspace refusal (below): adding a go.work or a
 go.mod; deleting go.mod, the directory holding it, or its parent through
 `..`; replacing go.mod by a missing file or a directory; an entry below
 go.mod; a directory named go.mod made a file; an unclean absolute
@@ -3361,8 +3381,9 @@ skipping where its condition cannot hold). The controls, an overlay of a
 source file, of a file in an absent vendor directory and of
 `vendor/modules.txt`, are applied, and
 `TestAnOverlayReplacingAGoModOrGoWorkIsApplied` holds the supported side: a
-renamed module, an extra `use`, a broken on-disk go.mod, a lowered `go`
-directive, an entry that adds nothing, and a go.work not in use.
+renamed module, a broken on-disk go.mod, a lowered `go` directive, an entry
+that adds nothing, and a go.work not in use (its "extra use" case removed
+in `8230c5a`).
 
 **Refused though harmless.** Adding a go.mod in a subdirectory that does
 not hold the directory DepMag runs in leaves the main module where it was
@@ -3420,18 +3441,19 @@ command before DepMag's check; the review of `9c40921` found it false, and
 it was corrected in `9e7a3ad`. The refusal names the entry as the overlay
 writes it, which can be an absolute path, as D45's can (O8).
 
-## Fixed
+From `8230c5a`, a go.work in use together with an `-overlay` is refused
+in `buildctx.Resolve` before this guard runs (D53), so none of its
+go.work-in-use terms is reached through `Collect`: an overlay adding a
+go.work not in use is refused by the name check ("adds go.work"), not by
+those terms (both reviews of `8230c5a`, which removed them from a copy and
+found `internal/collect`'s tests still passing). They stay in the predicate,
+pinned by nothing. In `TestAnOverlayThatMovesDiscoveryIsRefused` the
+go.work-in-use cases now assert the workspace refusal, not this guard's
+reason; `TestDeclaredDirectivesFollowAnOverlaidFile`'s go.work case asserts
+it too; the "extra use" case of `TestAnOverlayReplacingAGoModOrGoWorkIsApplied`
+is removed.
 
-From the commit after `0ce41e8`, a go.work in use together with an
-`-overlay` is refused before this guard runs (D53), so its go.work-in-use
-branches (an entry below the go.work in use, its deletion, the directory
-holding it, and the same under another name) are no longer reached through
-`Collect`; `TestAnOverlayThatMovesDiscoveryIsRefused` now expects the
-workspace refusal for those cases, `TestDeclaredDirectivesFollowAnOverlaidFile`'s
-go.work case expects it too, and the supported "extra use" replacement in
-`TestAnOverlayReplacingAGoModOrGoWorkIsApplied` is removed, now refused.
-The branches stay in the predicate. An overlay adding a go.work not in use
-still reaches them.
+## Fixed
 
 ### D45 — A quoted `GOFLAGS` entry is applied by the Go command and neither recorded nor applied by DepMag
 
@@ -3529,7 +3551,9 @@ without the branch.
 The code review of `6748a36` also found the declared directives read from
 the file on disk where an
 overlay replaces go.mod or go.work; they are now read from the replacement,
-pinned by `TestDeclaredDirectivesFollowAnOverlaidFile`. Measured with
+pinned by `TestDeclaredDirectivesFollowAnOverlaidFile` for go.mod. From
+`8230c5a` an overlay beside a go.work in use is refused (D53), and that
+test's go.work case asserts the refusal. Measured with
 binaries built from `d18ff23` and from the fix, on the reproduction above:
 `depmag surface --json ./cmd/alpha` under the overlay listed `onlyalpha` and
 neither `onlybeta` nor `compress/gzip` before, and lists `onlybeta` and
@@ -5173,7 +5197,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:4799`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:4823`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
