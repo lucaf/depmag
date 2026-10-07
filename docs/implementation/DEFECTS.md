@@ -1894,8 +1894,8 @@ diagnostic may carry such a path at all is `PENDING-DECISIONS.md` O8.
 The owner's ruling of 2026-10-05 dropped `-v`, `-x` and `-work` for this
 limitation, against §9.3 (D43); it did not name `-buildvcs`, which the author
 dropped on the same reasoning without a ruling. On the owner's ruling of
-2026-10-07, which reads `GOVERNANCE.md`'s criterion as excepting a filed or
-ruled path, all four, and `-toolexec`, are passed through, and the paths
+2026-10-07 (D43, which records its grounds and that it settles neither of
+O8's questions), all four, and `-toolexec`, are passed through, and the paths
 above are this entry's. A sanitizer that rewrote the analysis root, the
 module and repository roots, the build directory and GOROOT would close
 those the Go command finds; it would not close a path the user's own input
@@ -2695,15 +2695,47 @@ of `f7e112f`), a regression the author introduced. And dropping
 `-buildvcs=true` let DepMag analyse the nested-repository layout above,
 which `go list` refuses (the code review of `f7e112f`).
 
-**Ruled by the owner on 2026-10-07**, reading `GOVERNANCE.md`'s criterion,
-"no machine-local path or secret enters output or committed configuration",
-as excepting a filed or ruled path, since read literally it could not be met
-once the overlay is applied at all (D26's `stat <abs>/nope.go`), and since
-§9.4 already says of a `replace` target outside the analysis root that "the
-path appears only in diagnostics". The ruling reads that criterion only;
-`PENDING-DECISIONS.md` O8, on how far ADR-0001's "An absolute path never
-appears in output" reaches, stays open. On it, `-v`, `-x`, `-work` and
-`-buildvcs` are passed through again, `-buildvcs` at every value. Measured
+**Ruled by the owner on 2026-10-07, and its grounds corrected the same
+round.** `-v`, `-x`, `-work` and `-buildvcs` are passed through again,
+`-buildvcs` at every value, and `GOVERNANCE.md`'s criterion, "no
+machine-local path or secret enters output or committed configuration", is
+read as excepting a filed or ruled path. The outcome rests on these, at
+these strengths:
+- §2.2.1, "non-graph-affecting `GOFLAGS` entries are preserved and passed
+  through": explicit normative text, the ground for the four entries; the
+  outcome falls without it.
+- The criterion's own context: its sibling criteria in `GOVERNANCE.md` are
+  about the candidate's artefacts (tests pass, module files byte-identical,
+  the tip reported), and it pairs "output" with "committed configuration".
+- Cost: read literally, the criterion makes this candidate wait on a
+  sanitizer repair that is separate work (D49), while what it holds back is
+  a wrong answer, DepMag recording an overlay it did not apply. The owner
+  first put this as the criterion "could not be met" once the overlay is
+  applied (D26's `stat <abs>/nope.go`); both reviews of `c0e1aee` found that
+  false, since D26's path lies inside the analysis root and a sanitizer
+  rewriting the root would meet the criterion there, and the owner withdrew
+  the wording.
+- Evidence, not proof: D26, D27 and D34 sit open while accepted candidates
+  postdate them; those leaks may never have been exercised during them.
+
+A second ground, that §9.4 already says of a `replace` target outside the
+analysis root that "the path appears only in diagnostics", is withdrawn by
+the owner. It assumed that sentence permits a path in a diagnostic, which
+is the second question of `PENDING-DECISIONS.md` O8, open; read as a limit
+it grants nothing. Even as a permission it covers one user-written path,
+outside the analysis root, not the build directory, repository roots or
+GOROOT this range reaches; and DepMag's own `internal/gotool` reads §9.4 as a
+limit ("§9.4 forbids a machine-local path in output"), per both reviews of
+`c0e1aee`. Nothing in this ruling settles either of O8's two questions.
+
+Reported, not resolved: ADR-0001 says "An absolute path never appears in
+output, on any path, success or failure". Both reviews of `c0e1aee`
+established that this range newly makes reachable `WORK=<abs>/go-build…`,
+repository roots, and `-buildvcs=true`'s `main package is in repository
+"<abs>"`, none of which a binary built from `f7e112f` or `d18ff23` passed to
+the Go command. If O8's first question is answered "all output", this
+candidate is in breach in retrospect and this ruling needs revisiting.
+`main` already breaks that reading elsewhere (D26, D27). Measured
 with a binary built from `efaf600`: on a copy of
 `twotargets` in a git repository with one commit, `depmag surface --json
 ./...` (a copy holding D31's two extra files, so one package more than
@@ -4698,7 +4730,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:4324`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:4356`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.

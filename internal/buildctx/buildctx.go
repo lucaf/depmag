@@ -244,9 +244,9 @@ func (c Context) GoFlags(o Observed) ([]string, error) {
 //
 // -v, -x, -work, -buildvcs and -toolexec can each make a failed load print an
 // absolute path the diagnostic sanitizer cannot rewrite (DEFECTS.md D49). They
-// are passed through all the same, at every value: the owner reads
-// GOVERNANCE.md's "no machine-local path" criterion as excepting a filed or
-// ruled path (2026-10-07), and §9.3 preserves them. -buildvcs=true makes the
+// are passed through all the same, at every value: §2.2.1 and §9.3 preserve
+// them, and the owner reads GOVERNANCE.md's "no machine-local path" criterion
+// as excepting a filed or ruled path (2026-10-07; D43 records the grounds). -buildvcs=true makes the
 // Go command refuse a main package in another repository than the working
 // directory, and -buildvcs=false lets it load one where git cannot run;
 // passing it on keeps whichever the Go command does.
