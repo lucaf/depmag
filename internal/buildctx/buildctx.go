@@ -256,8 +256,8 @@ func (c Context) GoFlags(o Observed) ([]string, error) {
 // -ldflags is left out: it is a list of linker flags, and one of them changes
 // the graph, -linkmode=external making `go list -deps` add runtime/cgo.
 //
-// -work is left out: with GOTMPDIR inside the repository it leaves its build
-// directory there, which §9.3's "Analysis never modifies the repository"
+// -work is left out: with GOTMPDIR (or, unset, TMPDIR) inside the repository
+// it leaves its build directory there, which §9.3's "Analysis never modifies the repository"
 // forbids (DEFECTS.md D43). -x prints the same WORK= path and keeps nothing.
 //
 // -v, -x and -buildvcs can each make a failed load print an absolute path the
