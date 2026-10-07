@@ -1904,9 +1904,9 @@ dropped on the same reasoning without a ruling. On the owner's ruling of
 2026-10-07 (D43, which records its grounds and that it settles neither of
 O8's questions), `-v`, `-x` and `-buildvcs` are passed through, and the
 paths above are this entry's; `-work` is dropped, for its write into the
-repository when GOTMPDIR lies inside it, and `-toolexec`, as outside the preservation rule, from `1aaf4d1`
-(D43), so its two instances above are no longer
-reachable. A sanitizer that rewrote the analysis root, the
+repository when GOTMPDIR lies inside it, from `ceea87f`, and `-toolexec`,
+as outside the preservation rule, from `1aaf4d1` (D43), so `-toolexec`'s
+two instances above are no longer reachable. A sanitizer that rewrote the analysis root, the
 module and repository roots, the build directory and GOROOT would close
 those the Go command finds; it would not close a path the user's own input
 names, a `-toolexec` wrapper, an absolute `-modfile` or `-overlay` (D31), or
@@ -2967,7 +2967,8 @@ inherited `-mod` other than the detected mode: `TestOfflineContractPreventsReque
 control, with downloads allowed, reaches a canary proxy, and under
 `-mod=readonly` the Go command refuses with `missing go.sum entry` and
 fetches nothing (measured on `missingdep`); with the rejection, that
-control fails where it runs. It skips in a sandbox without a loopback
+control fails where it runs, by reading (Resolve refuses, the canary is
+never reached, and the test fails; the semantic review of `4d5f43b`). It skips in a sandbox without a loopback
 listener, so the rest of the suite passed there. Stopped and reported, as
 directed; not enforced.
 
@@ -2996,8 +2997,28 @@ What it does not do: the general non-enforcement of "Where an inherited
 rejected per §2.2.1" remains, inherited from `main`, and with it `main`'s
 write of go.mod under `-mod=mod` alone, and of go.sum, which §9.3 names
 too, where `-mod=mod` alone lets the Go command add a missing entry (the
-code review of `4d5f43b`; relayed, not measured here). This defect stays
-open.
+code review of `4d5f43b`; relayed, not measured here).
+
+What it also does not do: an inherited `-mod=mod` beside an `-overlay`
+writes go.mod where `main` does not, the same shape as the pair refused,
+since `main` never applied the overlay (D31). Measured by the semantic
+review of `4d5f43b` in a committed git module whose go.mod is `module
+example.com/m`, `go 1.24` and `replace example.com/dep => ./depA` with no
+`require`, `depA` a module providing `example.com/dep`, `cmd/app/main.go`
+importing nothing, and `ov.json` replacing it with a file that imports
+`example.com/dep`: under `GOWORK= GOFLAGS="-mod=mod -overlay=ov.json"
+depmag surface --json ./cmd/app`, a binary built from `d18ff23` exits 0
+with the tree clean, and ones built from `ceea87f` and `4d5f43b` exit 0
+with ` M go.mod`, a `require example.com/dep
+v0.0.0-00010101000000-000000000000` added, offline, since the replacement
+is local. `-overlay` alone exits 2 ("replaced but not required") and
+`-mod=mod` alone exits 0, both leaving the tree clean; `GOPROXY=off` `go
+list -deps` under the same GOFLAGS writes the same line. The reason
+`-mod=mod` alone is let through, the offline contract's control, uses no
+overlay, so it does not cover this case. By reading, the overlay is the
+only graph-affecting input besides `-modfile` that `main` did not apply,
+so this is the whole of the `-mod=mod` writes the candidate introduces.
+Filed, not ruled. This defect stays open.
 
 ### D50 — Whether §9.3's "never modifies the repository" reaches `.git` has never been asked
 
@@ -3012,8 +3033,8 @@ the main package, runs `git status --porcelain` without
 with tests excluded; with tests loaded (`--tests=include` or `only`), the
 test binary is stamped too and the index refreshed, by `main`'s binary and
 the candidate's alike (the semantic review of `ceea87f`). `-buildvcs=false`
-leaves it unchanged, passed on since `efaf600` (both measured by the
-semantic review of `c0e1aee`; the two earlier binaries did not pass it on and
+leaves it unchanged, passed on since `efaf600` (that and the refresh with
+tests excluded measured by the semantic review of `c0e1aee`; the two earlier binaries did not pass it on and
 refresh the index under it too). Git writes the index, not the
 collector, and it happens on `main`. Filed as a question for the owner, not
 blocking the candidate that fixed D31, by the owner's ruling of 2026-10-07.
@@ -4910,7 +4931,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:4536`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:4557`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
