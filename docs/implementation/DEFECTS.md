@@ -1576,7 +1576,9 @@ only limits one is open (`PENDING-DECISIONS.md` O8). This path is neither a
 `ADR-0001:215`, "An absolute path never appears in output, on any path,
 success or failure", which is Accepted authority, does not hold on this path; how far that rule reaches is
 O8's other question. The path is against GOVERNANCE.md:165's completion
-criterion that no machine-local path enters output. Recorded this way because
+criterion that no machine-local path enters output, read literally. Under the owner's reading of 2026-10-07 (D43), the criterion
+excepts a filed or ruled path, and this one is filed; that reading settles
+neither of O8's questions. Recorded this way because
 the distinction decides the repair: a fix aimed at §9.4's collection boundary
 would not touch this path.
 
@@ -1673,7 +1675,10 @@ it beside the hash.
 far "An absolute path never appears in output, on any path, success or
 failure" (`docs/decisions/ADR-0001-ownership-configuration-discovery.md:215`)
 reaches, which `PENDING-DECISIONS.md` O8 leaves open, as for D26. The path
-is against GOVERNANCE.md:165's completion criterion either way. The blank
+is against GOVERNANCE.md:165's completion criterion either way, read
+literally. Under the owner's reading of 2026-10-07 (D43), the criterion
+excepts a filed or ruled path, and this one is filed; that reading settles
+neither of O8's questions. The blank
 path prints no path, so O8 does not reach that half. It is presentation on
 the premise that withholding the path is right, and no specification sentence
 states that premise: §2.2.1's "recorded by identity (canonical relative path
@@ -1883,7 +1888,9 @@ refusal of an overlay's replacement file, `stat
 <abs>/nope.go`, when DepMag runs below the directory the overlay names (D26);
 an absolute `-modfile` or `-overlay` given to the Go command from a
 directory reached through a link, which its refusal echoes (D31);
-`-buildvcs=true`'s `main package is in repository "<abs>"` (D43); and a
+`-buildvcs=true`'s `main package is in repository "<abs>"` (D43); the Go
+command's `multiple VCS detected: git in "<abs>", and hg in "<abs>"`, on
+`main` with no GOFLAGS (the semantic review of `7faea66`); and a
 `-toolexec` wrapper that does not exist, `fork/exec <abs>: no such file or
 directory`, which echoes the user's own GOFLAGS path (the code review of
 `ac18e20`), as D31's does; and a failing `-toolexec` wrapper's own stderr,
@@ -2654,8 +2661,10 @@ and `-buildvcs`. All four are passed through, at every value, as §9.3's
 are D49's, the sanitizer's limit. They were dropped for a time, as below,
 and that §9.3 breach is closed. Other non-graph entries are still dropped,
 for not being on the allowlist: `-debug-trace=<file>` and
-`-debug-actiongraph=<file>` change no graph, and `-debug-trace` writes its
-file into the working directory, so passing it on would breach §9.3's
+`-debug-actiongraph=<file>` change no graph, and each writes its file into
+the working directory (the second measured by the semantic review of
+`7faea66`), as `-work` would leave its build directory in a repository
+holding GOTMPDIR, by reading, so passing it on would breach §9.3's
 "never modifies the repository" instead (the semantic review of `c0e1aee`).
 Filed here, with D48's kind of tension.
 
@@ -2714,8 +2723,11 @@ machine-local path or secret enters output or committed configuration", is
 read as excepting a filed or ruled path. The outcome rests on these, at
 these strengths:
 - §2.2.1, "non-graph-affecting `GOFLAGS` entries are preserved and passed
-  through": explicit normative text, the ground for the four entries; the
-  outcome falls without it.
+  through", with §9.3's "Non-graph-affecting `GOFLAGS` entries are
+  preserved": explicit normative text, the ground for the four entries; the
+  outcome falls without it. It requires the entries to reach the Go
+  command, not their paths to reach the user; whether such a path may is
+  the criterion's reading below (both reviews of `7faea66`).
 - The criterion's own context: its sibling criteria in `GOVERNANCE.md` are
   about the candidate's artefacts (tests pass, module files byte-identical,
   the tip reported), and it pairs "output" with "committed configuration".
@@ -2741,14 +2753,18 @@ limit ("§9.4 forbids a machine-local path in output"), per both reviews of
 
 Reported, not resolved: ADR-0001 says "An absolute path never appears in
 output, on any path, success or failure". Both reviews of `c0e1aee`
-established that the candidate that fixed D31 newly makes reachable
-`WORK=<abs>/go-build…`,
+established that the candidate that fixed D31 newly makes reachable,
+through `-x`, `-work`, `-v` and `-buildvcs=true`, `WORK=<abs>/go-build…`,
 repository roots, and `-buildvcs=true`'s `main package is in repository
-"<abs>"`, none of which a binary built from `f7e112f` or `d18ff23` passed to
-the Go command. If O8's first question is answered "all output", the
+"<abs>"`, none of which flags a binary built from `f7e112f` or `d18ff23`
+passed to the Go command. Repository roots are not new in kind: `main`
+prints them without any GOFLAGS, as `error obtaining VCS status: multiple
+VCS detected: git in "<abs>/inner", and hg in "<abs>"` (the semantic review
+of `7faea66`); the route is new. If O8's first question is answered "all output", the
 candidate that fixed D31 is in breach in retrospect and this ruling needs
 revisiting.
-`main` already breaks that reading elsewhere (D26, D27). Measured
+`main` already breaks that reading elsewhere (D26, D27, and the multiple-VCS
+message above). Measured
 with a binary built from `efaf600`: on a copy of
 `twotargets` in a git repository with one commit, `depmag surface --json
 ./...` (a copy holding D31's two extra files, so one package more than
@@ -2906,7 +2922,12 @@ becomes its path and §10.3's merge keeps it apart. In a module requiring
 holding `default.pgo`, `depmag surface ./...` reports `external packages: 2`
 and `example.org/ext  REACH 2  LOST 2`, the `--json` document carrying
 `"path": "example.org/ext [example.com/q/cmd/a]"`; `./cmd/a` alone reports
-1. On a module with both `default.pgo` files and only the standard library,
+1. The membership is wrong, not only the count: on a copy of `sharedowner`
+with a second main package and an empty `cmd/app/default.pgo`, root
+`corp.example/a`'s `lost_packages` holds `corp.example/s` and the variant
+`corp.example/a [example.com/so/cmd/app]`, though `cmd/app` still reaches
+`s` through `b`, so `LOST` should be `{corp.example/a}` (the semantic review
+of `7faea66`, binaries from `d18ff23` and `7faea66`). On a module with both `default.pgo` files and only the standard library,
 DepMag reports 120 standard-library packages where `go list -pgo=off` has 40.
 `-pgo=off` cannot help, being dropped (D43). §10.3 speaks only of test
 variants; how a profile variant merges may be the owner's question.
@@ -4762,7 +4783,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:4388`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:4409`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
