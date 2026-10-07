@@ -2709,12 +2709,11 @@ these strengths:
   the tip reported), and it pairs "output" with "committed configuration".
 - Cost: read literally, the criterion makes this candidate wait on a
   sanitizer repair that is separate work (D49), while what it holds back is
-  a wrong answer, DepMag recording an overlay it did not apply. The owner
-  first put this as the criterion "could not be met" once the overlay is
-  applied (D26's `stat <abs>/nope.go`); both reviews of `c0e1aee` found that
-  false, since D26's path lies inside the analysis root and a sanitizer
-  rewriting the root would meet the criterion there, and the owner withdrew
-  the wording.
+  a wrong answer, DepMag recording an overlay it did not apply. It was first
+  put as an impossibility rather than a cost; both reviews of `c0e1aee` found
+  that false, since D26's path (`stat <abs>/nope.go`) lies inside the
+  analysis root and a sanitizer rewriting the root would meet the criterion
+  there, and the owner withdrew it.
 - Evidence, not proof: D26, D27 and D34 sit open while accepted candidates
   postdate them; those leaks may never have been exercised during them.
 
@@ -4730,7 +4729,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:4356`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:4355`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
