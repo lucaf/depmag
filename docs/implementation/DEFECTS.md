@@ -1857,8 +1857,8 @@ than this entry's. Predates step 16 part 2 (the sanitizer is from
 
 Reachable through git's own text since `efaf600` passes `-v` on: from the
 repository's root reached through a link, under the foreign-owner
-simulation, `GOFLAGS=-v depmag surface ./cmd/alpha` prints `safe.directory
-'/private.'` and `git config --global --add safe.directory /private.`, a
+simulation, `GOFLAGS=-v depmag surface ./cmd/alpha` prints `detected dubious
+ownership in repository at '/private.'` and `git config --global --add safe.directory /private.`, a
 path rewritten inside a longer one (the code review of `c0e1aee`).
 
 ### D49 — The diagnostic sanitizer rewrites only the directory DepMag runs in
@@ -2612,7 +2612,8 @@ then dropping is what ships, explicitly not as the answer. Pinned as it
 stands by `TestNonGraphGoflagsReachTheGoCommand` (`-race` asserted absent,
 beside the preserved entries asserted present) and
 `TestGoFlagsKeepsOnlyThePreservedInheritedEntries` (`-race`, `-e` and
-`-ldflags` asserted dropped, and `-x`, `-v` and `-buildvcs` passed), which a
+`-ldflags` asserted dropped, and `-x`, `-v`, `-work` and `-buildvcs`
+passed), which a
 ruling either way changes. The second was
 named `TestGoFlagsPreservesWhatDoesNotAffectTheGraph` until the owner asked
 whether its name was true of its cases: it was not for `-x`, which does not
@@ -2625,6 +2626,19 @@ The semantic review of `6748a36` found more, measured here on the same
 fixture: `-buildmode=c-shared` and `-buildmode=plugin` add `runtime/cgo` (63
 packages), and `-coverpkg=./...` and `-covermode=atomic` take the list to 99.
 All four are dropped.
+
+`-pgo` and `-buildmode=pie` belong here too. The code review of `c0e1aee`
+measured `-pgo=off`, `-pgo=auto`, `-buildmode=pie` and `-buildmode=exe`
+leaving the list unchanged on `twotargets`, and this entry first filed them
+as changing no graph; the code review of `7faea66` measured otherwise. With
+an empty `default.pgo` beside each of two main packages importing one
+library, `go list -deps ./...` lists 125 packages, 82 of them per-main
+variants such as `example.com/p/lib [example.com/p/cmd/a]`, and 43 under
+`-pgo=off` or `-pgo=<file>` (`twotargets` has no `default.pgo`). And
+`-buildmode=pie` adds `runtime/cgo` on freebsd/amd64, linux/386 and
+linux/riscv64 (63 packages against 62 for `./cmd/alpha`), not on
+linux/amd64 or darwin/arm64. All are dropped, in this deferred class;
+`-buildmode=exe` was not measured off darwin.
 
 `-ldflags` belongs here too, found by the code review of `6748a36`, which
 passed it through: `-ldflags=-linkmode=external` makes `go list -deps` add
@@ -2643,11 +2657,9 @@ for not being on the allowlist: `-debug-trace=<file>` and
 `-debug-actiongraph=<file>` change no graph, and `-debug-trace` writes its
 file into the working directory, so passing it on would breach §9.3's
 "never modifies the repository" instead (the semantic review of `c0e1aee`).
-Filed here, with D48's kind of tension. The code review of `c0e1aee`
-measured on `twotargets` that `-pgo=off`, `-pgo=auto`, `-buildmode=pie` and
-`-buildmode=exe` also leave `go list -deps -json` unchanged but for Stale,
-and are dropped too, unrecorded until now; one fixture only, and other
-`-buildmode` values do change the graph, above. `-x` and `-work` print `WORK=/…` on every failed load
+Filed here, with D48's kind of tension.
+
+`-x` and `-work` print `WORK=/…` on every failed load
 (found by the code review of `6748a36`). `-v` does so only where it stamps a
 main package from version control: measured, `go list -deps -json ./...` in
 a git repository with no commits, where a main package loads and another
@@ -2729,11 +2741,13 @@ limit ("§9.4 forbids a machine-local path in output"), per both reviews of
 
 Reported, not resolved: ADR-0001 says "An absolute path never appears in
 output, on any path, success or failure". Both reviews of `c0e1aee`
-established that this range newly makes reachable `WORK=<abs>/go-build…`,
+established that the candidate that fixed D31 newly makes reachable
+`WORK=<abs>/go-build…`,
 repository roots, and `-buildvcs=true`'s `main package is in repository
 "<abs>"`, none of which a binary built from `f7e112f` or `d18ff23` passed to
-the Go command. If O8's first question is answered "all output", this
-candidate is in breach in retrospect and this ruling needs revisiting.
+the Go command. If O8's first question is answered "all output", the
+candidate that fixed D31 is in breach in retrospect and this ruling needs
+revisiting.
 `main` already breaks that reading elsewhere (D26, D27). Measured
 with a binary built from `efaf600`: on a copy of
 `twotargets` in a git repository with one commit, `depmag surface --json
@@ -2877,6 +2891,25 @@ prints `target matches no package: ./cmd/app`, where the Go command says
 failure whose message contains `"is not in std"` as the target matching
 nothing (`internal/gotool/gotool.go`), and that message names an import, not
 the target. Older than the candidate that fixed D31.
+
+### D52 — Variants a main package's profile makes are counted as separate packages
+
+Older than the candidate that fixed D31, and unchanged by it; measured by
+the code review of `7faea66` with binaries built from `d18ff23` and from
+`7faea66`. Where a target matches two or more packages and a main package
+among them has a `default.pgo`, the Go command lists a variant of each
+package that main package reaches, its ID suffixed `[<main package>]`.
+`underlyingPaths` (`internal/collect/collect.go`) maps only test variants,
+whose `ForTest` is set; a profile variant's is empty, so its bracketed ID
+becomes its path and §10.3's merge keeps it apart. In a module requiring
+`example.org/ext`, with `cmd/a` and `cmd/b` importing it and only `cmd/a`
+holding `default.pgo`, `depmag surface ./...` reports `external packages: 2`
+and `example.org/ext  REACH 2  LOST 2`, the `--json` document carrying
+`"path": "example.org/ext [example.com/q/cmd/a]"`; `./cmd/a` alone reports
+1. On a module with both `default.pgo` files and only the standard library,
+DepMag reports 120 standard-library packages where `go list -pgo=off` has 40.
+`-pgo=off` cannot help, being dropped (D43). §10.3 speaks only of test
+variants; how a profile variant merges may be the owner's question.
 
 ### D46 — An overlay can add or delete a go.mod or go.work, and the record does not follow
 
@@ -4729,7 +4762,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:4355`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:4388`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.

@@ -1639,7 +1639,8 @@ which the sanitizer cannot rewrite (`DEFECTS.md` D49). Those entries are
 passed through on the owner's ruling of 2026-10-07, which reads
 `GOVERNANCE.md`'s completion criterion as excepting a filed or ruled path
 and settles neither question here (`DEFECTS.md` D43 records its grounds). If
-the first is answered "all output", that candidate is in breach in
+the first is answered "all output", the candidate that fixed `DEFECTS.md`
+D31 is in breach in
 retrospect: it newly reaches `WORK=`, repository roots and `-buildvcs=true`'s
 message, and the ruling needs revisiting. A third: the refusals of a quoted `GOFLAGS` entry and
 of an overlay that moves discovery name the entry, as ruled, and an entry
