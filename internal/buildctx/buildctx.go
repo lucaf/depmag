@@ -168,7 +168,8 @@ func Resolve(f Flags, o Observed) (Context, error) {
 	// -modfile it can make the Go command write that file: refused, naming both
 	// sources (§2.2.1). Alone it is let through, as it is on main, whose
 	// inherited conflict DEFECTS.md D48 records with why enforcing it wholesale
-	// would break the offline contract's control.
+	// would break the offline contract's control. Beside an -overlay it is let
+	// through too, and can write where main does not; D48 files that.
 	if c.Mode == ModeMod && gf["modfile"] != "" {
 		return Context{}, &ConflictError{"module mode",
 			Source{"no vendor/ (detected)", string(ModeReadonly)}, Source{"GOFLAGS, beside -modfile", string(ModeMod)}}

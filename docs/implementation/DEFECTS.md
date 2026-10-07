@@ -1034,7 +1034,7 @@ runs in vendor mode. With a workspace active it requires the `## workspace`
 marker that `go work vendor` writes as the first line of `vendor/modules.txt`
 (`hasWorkspaceMarker`, `:826–827`). Otherwise — `GOWORK=off`, or no workspace
 found — it reports vendor mode whenever that file exists (`os.Stat(modules)`,
-`:829–830`). `resolveMode` (`internal/buildctx/buildctx.go:414`) then selects
+`:829–830`). `resolveMode` (`internal/buildctx/buildctx.go:415`) then selects
 `-mod=vendor` when `GOFLAGS` carries no `-mod` (`envMod == ""`, `:415–417`).
 
 The comment above the function says the condition "mirrors the Go command
@@ -1549,7 +1549,7 @@ directory the two differ, so DepMag fails on an overlay the toolchain accepts.
 
 **The leak.** The resulting diagnostic carries the absolute path unreplaced.
 `sanitize` (`internal/gotool/gotool.go:85-93`) substitutes only the runner's
-directory and `$HOME`, and `buildctx.go:440` (`named in GOFLAGS`) does not
+directory and `$HOME`, and `buildctx.go:441` (`named in GOFLAGS`) does not
 route through it at all.
 
 Measured at `221c48d` on go1.27.1 darwin/arm64 with a binary built from that
@@ -1906,8 +1906,8 @@ O8's questions), `-v`, `-x` and `-buildvcs` are passed through, and the
 paths above are this entry's; `-work` is dropped, for its write into the
 repository when GOTMPDIR lies inside it, from `ceea87f`, and `-toolexec`,
 as outside the preservation rule, from `1aaf4d1` (D43), so `-toolexec`'s
-two instances above are no longer reachable. A sanitizer that rewrote the analysis root, the
-module and repository roots, the build directory and GOROOT would close
+two instances above are no longer reachable. A sanitizer that rewrote the
+analysis root, the module and repository roots, the build directory and GOROOT would close
 those the Go command finds; it would not close a path the user's own input
 names, a `-toolexec` wrapper, an absolute `-modfile` or `-overlay` (D31), or
 an overlay replacement outside the root, which are none of those places
@@ -2698,7 +2698,8 @@ Filed here, with D48's kind of tension.
 
 **`-work` is dropped, on the owner's ruling of 2026-10-07**, because passing
 it leaves a directory in the working tree when GOTMPDIR lies inside the
-repository, which §9.3's "Analysis never
+repository (or, by reading `cmd/go/internal/work`, TMPDIR with GOTMPDIR
+unset; the semantic review of `3d4edd7`), which §9.3's "Analysis never
 modifies the repository" forbids. The project treats such a directory as
 consequential: its canonical roles say "an empty directory a client or an
 editor drops into a fixture tree is enough to fail `make check`"
@@ -2722,7 +2723,7 @@ filed here. That puts `-work` with `-debug-trace` and `-debug-actiongraph`,
 dropped for the same kind of write.
 
 **`-toolexec` is dropped, on the owner's ruling of 2026-10-07**, as outside
-§9.3's preservation rule: it runs a program of the user's choosing in place
+the preservation rule of §2.2.1 and §9.3: it runs a program of the user's choosing in place
 of each tool, so it is not knowably a non-graph-affecting entry. It is not
 dropped for any write that program may make. Dropped from `1aaf4d1`.
 
@@ -2761,7 +2762,7 @@ already had, and an inherited breach, filed, was a state the candidate
 could complete in. The owner narrowed it on 2026-10-07 to inherited against
 introduced and, the same day, retired it as underspecified; nothing rests
 on it. Each entry dropped now carries its own reason: `-work` writes into
-the tree, `-toolexec` is outside the preservation rule, and the
+the tree when GOTMPDIR lies inside it, `-toolexec` is outside the preservation rule, and the
 graph-affecting entries change the graph.
 
 `-buildvcs` is the fourth, found by the code review of `ac18e20`, which had
@@ -2933,8 +2934,7 @@ of `d6599b5` with one built from that commit. Older than the
 candidate that fixed D31; shipping on `main`.
 
 Before `68bbf11`, the candidate moved which file is written; this paragraph
-records that state, and its ruling is overtaken by the refusal below. With the `-modfile` now applied,
-an inherited `-mod=mod` writes the `-modfile`, the file the Go command
+records that state. With the `-modfile` applied, an inherited `-mod=mod` writes the `-modfile`, the file the Go command
 itself writes under the same GOFLAGS, where `main` writes go.mod, which the
 Go command would not touch. Which is written depends on which lacks a `go`
 directive. Measured on D32's scratch module under `GOWORK= GOFLAGS="-mod=mod
@@ -2949,8 +2949,9 @@ first run is inconsistent: the `modfile` digest is of the content before the
 write, and `declared_go` is null where a second identical run records
 `"1.27.1"`. The owner first ruled on 2026-10-07 that this did not block
 the candidate that fixed D31, D48's breach relocated onto the file the Go
-command uses, not a new class; the owner's later ruling of the same day,
-below, refuses the pair instead.
+command uses, not a new class. That ruling is overtaken by the owner's
+later ruling of the same day, on which the candidate refuses the pair
+(below).
 
 The fix the owner names is enforcing what §9.3 already requires; as a
 lead, not a diagnosis, §9.3 also says "Where an inherited `GOFLAGS`
@@ -2996,11 +2997,15 @@ What it does not do: the general non-enforcement of "Where an inherited
 `GOFLAGS` setting disagrees with the detected mode, the invocation is
 rejected per §2.2.1" remains, inherited from `main`, and with it `main`'s
 write of go.mod under `-mod=mod` alone, and of go.sum, which §9.3 names
-too, where `-mod=mod` alone lets the Go command add a missing entry (the
-code review of `4d5f43b`; relayed, not measured here).
+too, where `-mod=mod` alone lets the Go command add a missing entry (found
+by the code review of `4d5f43b`; measured by both reviews of `3d4edd7`,
+with binaries built from `d18ff23` and `3d4edd7`: a module whose go.sum
+lacks a required module's `h1:` lines, that module in the module cache,
+exits 2 with "missing go.sum entry" with no GOFLAGS and exits 0 with
+` M go.sum` under `GOFLAGS=-mod=mod`, offline).
 
 What it also does not do: an inherited `-mod=mod` beside an `-overlay`
-writes go.mod where `main` does not, the same shape as the pair refused,
+writes go.mod or go.sum where `main` does not, the same shape as the pair refused,
 since `main` never applied the overlay (D31). Measured by the semantic
 review of `4d5f43b` in a committed git module whose go.mod is `module
 example.com/m`, `go 1.24` and `replace example.com/dep => ./depA` with no
@@ -3011,14 +3016,32 @@ depmag surface --json ./cmd/app`, a binary built from `d18ff23` exits 0
 with the tree clean, and ones built from `ceea87f` and `4d5f43b` exit 0
 with ` M go.mod`, a `require example.com/dep
 v0.0.0-00010101000000-000000000000` added, offline, since the replacement
-is local. `-overlay` alone exits 2 ("replaced but not required") and
-`-mod=mod` alone exits 0, both leaving the tree clean; `GOPROXY=off` `go
-list -deps` under the same GOFLAGS writes the same line. The reason
-`-mod=mod` alone is let through, the offline contract's control, uses no
-overlay, so it does not cover this case. By reading, the overlay is the
-only graph-affecting input besides `-modfile` that `main` did not apply,
-so this is the whole of the `-mod=mod` writes the candidate introduces.
-Filed, not ruled. This defect stays open.
+is local. With binaries built from those two, `-overlay` alone exits 2
+("replaced but not required") and `-mod=mod` alone exits 0, both leaving
+the tree clean; `d18ff23` exits 0 under each. `GOPROXY=off` `go list -deps`
+under the same GOFLAGS writes the same line. Both reviews of `3d4edd7`
+reproduced it, and with a binary built from `3d4edd7`.
+
+The go.sum write, measured by the semantic review of `3d4edd7`: in a
+committed git module whose go.mod requires `example.com/x v1.0.0`, whose
+go.sum holds only that module's `/go.mod h1:` line, with the module in the
+module cache, `cmd/app/main.go` importing nothing and `ov.json` replacing it
+with a file that imports `example.com/x/p`, `GOWORK= GOFLAGS="-mod=mod
+-overlay=ov.json" depmag surface --json ./cmd/app` exits 0 with the tree
+clean from `d18ff23` and with ` M go.sum`, the module's `h1:` line added,
+from `3d4edd7`, offline, since the offline contract sets `GOSUMDB=off`.
+With `3d4edd7`, `-overlay` alone exits 2 ("missing go.sum entry") and
+`-mod=mod` alone exits 0, both leaving the tree clean.
+
+The reason `-mod=mod` alone is let through, the offline contract's
+control, uses no overlay, so it does not cover these cases. By reading, the
+overlay is the only graph-affecting input besides `-modfile` that `main`
+did not apply; the non-graph entries the candidate also passes on, which
+`main` did not, set in the module loader only printing (`-v`, `-x`) and the
+module cache's permissions (`-modcacherw`), and the candidate's other new
+Go command, `go mod edit -json`, only prints (the semantic review of
+`3d4edd7`, reading go1.27.1). So these are the whole of the `-mod=mod`
+writes the candidate introduces. Filed, not ruled. This defect stays open.
 
 ### D50 — Whether §9.3's "never modifies the repository" reaches `.git` has never been asked
 
@@ -3033,9 +3056,10 @@ the main package, runs `git status --porcelain` without
 with tests excluded; with tests loaded (`--tests=include` or `only`), the
 test binary is stamped too and the index refreshed, by `main`'s binary and
 the candidate's alike (the semantic review of `ceea87f`). `-buildvcs=false`
-leaves it unchanged, passed on since `efaf600` (that and the refresh with
-tests excluded measured by the semantic review of `c0e1aee`; the two earlier binaries did not pass it on and
-refresh the index under it too). Git writes the index, not the
+leaves it unchanged, passed on since `efaf600` (that, and a target with no
+main package leaving it unchanged with tests excluded, measured by the
+semantic review of `c0e1aee`; the two earlier binaries did not pass it on
+and refresh the index under it too). Git writes the index, not the
 collector, and it happens on `main`. Filed as a question for the owner, not
 blocking the candidate that fixed D31, by the owner's ruling of 2026-10-07.
 
@@ -3312,7 +3336,9 @@ entries that change the graph and that §2.2 does not name are D43. Four
 that do not but can print a path the sanitizer cannot rewrite (`-v`, `-x`,
 `-work`, `-buildvcs`) were dropped for a time and passed again from
 `efaf600`; three still pass, and `-work` is dropped again from `ceea87f` for
-its write into the repository (D43, D49).
+its write into the repository when GOTMPDIR lies inside it (D43, D49). The
+applied overlay lets an inherited `-mod=mod` write go.mod or go.sum where
+`main` does not; filed in D48.
 
 The workspace observation, re-measured at `d18ff23` on a scratch workspace
 with `use ./app` and `GOFLAGS=-modfile=alt.mod`: `go list` refuses with `go:
@@ -4931,7 +4957,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:4557`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:4583`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
@@ -5931,7 +5957,7 @@ hazard §9 now names.
 sites* records now test the first path component, as `within`'s
 `rel != ".."` (`internal/ownership/config.go:278`) does. The one that fires
 when the path is outside takes that test negated: `rel == ".."`
-(`internal/buildctx/buildctx.go:448`). Pinned by
+(`internal/buildctx/buildctx.go:449`). Pinned by
 `TestAModuleReplacementKeepsItsVersionAndDropsTheCacheDirectory`
 (`internal/collect/replace_test.go`) and by
 `TestADotDotPrefixedDirectoryIsInsideTheRoot` in `internal/buildctx` and
