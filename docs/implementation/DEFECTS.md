@@ -1684,7 +1684,7 @@ the premise that withholding the path is right, and no specification sentence
 states that premise: §2.2.1's "recorded by identity (canonical relative path
 and content digest), never by absolute path" (`spec/depmag_spec.md:185-186`) is
 silent on a file outside the analysis root. What pins the withholding is
-`cfe0bf4`'s test, `{"../o.json", ""}` (`internal/buildctx/buildctx_test.go:122`).
+`cfe0bf4`'s test, `{"../o.json", ""}` (`internal/buildctx/buildctx_test.go:137`).
 What `effective_context` carries for such a file in a document is also
 undecided: MILESTONE-0011's field sweep leaves `buildctx.FileRef` out.
 Since the owner's ruling of 2026-10-04 the document emits `modfile` and
