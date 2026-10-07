@@ -164,6 +164,15 @@ func Resolve(f Flags, o Observed) (Context, error) {
 	if c.Mode, err = resolveMode(gf["mod"], o.VendorPresent); err != nil {
 		return Context{}, err
 	}
+	// An inherited -mod=mod disagrees with the detected mode (§9.3), and with a
+	// -modfile it makes the Go command write that file: refused, naming both
+	// sources (§2.2.1). Alone it is let through, as it is on main, whose
+	// inherited conflict DEFECTS.md D48 records with why enforcing it wholesale
+	// would break the offline contract's control.
+	if c.Mode == ModeMod && gf["modfile"] != "" {
+		return Context{}, &ConflictError{"module mode",
+			Source{"no vendor/ (detected)", string(ModeReadonly)}, Source{"GOFLAGS, beside -modfile", string(ModeMod)}}
+	}
 	cgo, err := resolveScalar("CGO_ENABLED", "--cgo", f.CGO, o.ExplicitCGOEnabled, o.CGOEnabled)
 	if err != nil {
 		return Context{}, err

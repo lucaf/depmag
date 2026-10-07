@@ -1034,8 +1034,8 @@ runs in vendor mode. With a workspace active it requires the `## workspace`
 marker that `go work vendor` writes as the first line of `vendor/modules.txt`
 (`hasWorkspaceMarker`, `:826–827`). Otherwise — `GOWORK=off`, or no workspace
 found — it reports vendor mode whenever that file exists (`os.Stat(modules)`,
-`:829–830`). `resolveMode` (`internal/buildctx/buildctx.go:405`) then selects
-`-mod=vendor` when `GOFLAGS` carries no `-mod` (`envMod == ""`, `:406–408`).
+`:829–830`). `resolveMode` (`internal/buildctx/buildctx.go:414`) then selects
+`-mod=vendor` when `GOFLAGS` carries no `-mod` (`envMod == ""`, `:415–417`).
 
 The comment above the function says the condition "mirrors the Go command
 rather than guessing at it" (`collect.go:820`). For a tree written by
@@ -1069,7 +1069,7 @@ is not re-measured here.
 Established by reading, not by running: that `depmag` itself passes
 `-mod=vendor` in this case. `depmag` was not run against the scratch tree. The
 path is `collect.go:228` (`VendorPresent: vendorPresent(root, env.GOWORK)`),
-then `buildctx.go:164` (`resolveMode`), then `:406–408` (`envMod == ""`).
+then `buildctx.go:164` (`resolveMode`), then `:415–417` (`envMod == ""`).
 
 **Severity, for the measured shape only.** In the one shape measured — a
 root `go.mod` that replaces a module `go.work` also `use`s — no wrong figure
@@ -1549,7 +1549,7 @@ directory the two differ, so DepMag fails on an overlay the toolchain accepts.
 
 **The leak.** The resulting diagnostic carries the absolute path unreplaced.
 `sanitize` (`internal/gotool/gotool.go:85-93`) substitutes only the runner's
-directory and `$HOME`, and `buildctx.go:431` (`named in GOFLAGS`) does not
+directory and `$HOME`, and `buildctx.go:440` (`named in GOFLAGS`) does not
 route through it at all.
 
 Measured at `221c48d` on go1.27.1 darwin/arm64 with a binary built from that
@@ -2962,6 +2962,30 @@ fetches nothing (measured on `missingdep`); with the rejection, that
 control fails where it runs. It skips in a sandbox without a loopback
 listener, so the rest of the suite passed there. Stopped and reported, as
 directed; not enforced.
+
+**For whoever takes this defect: why enforcing §9.3's rule wholesale breaks
+the offline contract's control.** Only `-mod=mod` gets past a missing go.sum
+entry: under `-mod=readonly` the Go command refuses (`missing go.sum entry
+for module providing package`) without fetching, with `--allow-download` or
+without, measured on `missingdep` with a `file://` proxy. Rejecting every
+inherited `-mod` that disagrees with the detected mode therefore stops
+`TestOfflineContractPreventsRequests`'s control from reaching its canary;
+rewriting that control is its own work, and the owner ruled it left alone.
+
+**What the candidate that fixed D31 does, on the owner's ruling of
+2026-10-07.** It refuses an inherited `-mod=mod` together with a `-modfile`,
+exit 2, naming both sources (§2.2.1: "vendor detection versus `-mod` — the
+invocation is rejected with exit code 2, naming both sources"): the
+`-modfile` write it had introduced needs both flags (measured on D32's
+module in a git repository: `-mod=mod` alone and `-modfile` alone leave
+`git status` clean, the pair leaves ` M alt/alt.mod`). Pinned by
+`TestModModWithAModfileIsRejected` (`internal/buildctx`), which also lets
+`-mod=mod` alone through, and `TestModModWithAModfileWritesNothing`
+(`internal/collect`), which fails without the refusal on both its counts.
+What it does not do: the general non-enforcement of "Where an inherited
+`GOFLAGS` setting disagrees with the detected mode, the invocation is
+rejected per §2.2.1" remains, inherited from `main`, and with it `main`'s
+write of go.mod under `-mod=mod` alone. This defect stays open.
 
 ### D50 — Whether §9.3's "never modifies the repository" reaches `.git` has never been asked
 
@@ -4874,7 +4898,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:4500`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:4524`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
@@ -5874,7 +5898,7 @@ hazard §9 now names.
 sites* records now test the first path component, as `within`'s
 `rel != ".."` (`internal/ownership/config.go:278`) does. The one that fires
 when the path is outside takes that test negated: `rel == ".."`
-(`internal/buildctx/buildctx.go:439`). Pinned by
+(`internal/buildctx/buildctx.go:448`). Pinned by
 `TestAModuleReplacementKeepsItsVersionAndDropsTheCacheDirectory`
 (`internal/collect/replace_test.go`) and by
 `TestADotDotPrefixedDirectoryIsInsideTheRoot` in `internal/buildctx` and

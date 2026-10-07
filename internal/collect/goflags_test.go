@@ -3,6 +3,7 @@ package collect
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -12,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/lucaf/depmag/internal/buildctx"
 	"github.com/lucaf/depmag/internal/model"
 )
 
@@ -926,4 +928,25 @@ func with(base map[string]string, kv ...string) map[string]string {
 		out[kv[i]] = kv[i+1]
 	}
 	return out
+}
+
+// DEFECTS.md D48: an inherited -mod=mod beside a -modfile declaring no go
+// directive made the Go command write that file, a tracked file main never
+// writes. The pair is refused before any Go command runs on the graph, and
+// the -modfile is left as it was.
+func TestModModWithAModfileWritesNothing(t *testing.T) {
+	root := modfileModule(t)
+	alt := filepath.Join(root, "alt", "alt.mod")
+	body := "module example.com/m\n\nrequire example.com/dep v0.0.0\n\nreplace example.com/dep => ./depB\n"
+	writeFiles(t, root, map[string]string{"alt/alt.mod": body})
+	t.Setenv("GOWORK", "")
+	t.Setenv("GOFLAGS", "-mod=mod -modfile=alt/alt.mod")
+	_, err := Collect(Options{Dir: root, Patterns: []string{"./cmd/app"}})
+	var conflict *buildctx.ConflictError
+	if !errors.As(err, &conflict) {
+		t.Errorf("error = %v, want the -mod=mod and -modfile conflict", err)
+	}
+	if got, err := os.ReadFile(alt); err != nil || string(got) != body {
+		t.Errorf("alt/alt.mod changed:\n%s", got)
+	}
 }

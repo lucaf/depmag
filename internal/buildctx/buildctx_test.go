@@ -68,6 +68,21 @@ func TestVendorIsFollowedAndDisagreementRejected(t *testing.T) {
 	}
 }
 
+// DEFECTS.md D48: an inherited -mod=mod with a -modfile makes the Go command
+// write the -modfile, so the pair is refused, naming both sources; -mod=mod
+// alone, which the offline contract's test needs, is let through as on main.
+func TestModModWithAModfileIsRejected(t *testing.T) {
+	_, err := Resolve(Flags{}, Observed{GOFLAGS: "-mod=mod -modfile=alt.mod"})
+	var conflict *ConflictError
+	if !errors.As(err, &conflict) || !strings.Contains(err.Error(), "-modfile") ||
+		!strings.Contains(err.Error(), `"mod"`) || !strings.Contains(err.Error(), `"readonly"`) {
+		t.Fatalf("error = %v, want a conflict naming the detected readonly and GOFLAGS' mod beside -modfile", err)
+	}
+	if _, err := Resolve(Flags{}, Observed{GOFLAGS: "-mod=mod"}); err != nil {
+		t.Errorf("-mod=mod alone: %v, want it let through", err)
+	}
+}
+
 func TestContradictoryGoflagsAreRejected(t *testing.T) {
 	if _, err := Resolve(Flags{}, Observed{GOFLAGS: "-tags=a -tags=b"}); err == nil {
 		t.Error("GOFLAGS disagreeing with itself must be rejected")
