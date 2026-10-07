@@ -235,29 +235,34 @@ func (c Context) GoFlags(o Observed) ([]string, error) {
 // entry was before (DEFECTS.md D43). Each entry here was measured on the same
 // toolchain to leave a successful `go list -deps -json` unchanged but for
 // Stale and StaleReason, which nothing reads; -buildvcs can change whether
-// the load succeeds, below. -toolexec wraps the compiler, assembler and
-// linker `go list` asks for their versions, so a wrapper that breaks them
-// fails the load, as it fails the Go command's own.
+// the load succeeds, below.
+//
+// -toolexec is left out: it runs an arbitrary program in place of the
+// compiler, assembler and linker, and an arbitrary program is not knowably
+// non-graph-affecting, so the preservation rule of §2.2.1 and §9.3 does not
+// cover it (DEFECTS.md D43). It is not left out for what its wrapper might
+// write; that question does not arise once it is outside the rule.
 //
 // -ldflags is left out: it is a list of linker flags, and one of them changes
 // the graph, -linkmode=external making `go list -deps` add runtime/cgo.
 //
 // -work is left out: with GOTMPDIR inside the repository it leaves its build
-// directory there, a write into the repository main does not make (DEFECTS.md
-// D43). -x prints the same WORK= path and keeps nothing.
+// directory there, which §9.3's "Analysis never modifies the repository"
+// forbids (DEFECTS.md D43). -x prints the same WORK= path and keeps nothing.
 //
-// -v, -x, -buildvcs and -toolexec can each make a failed load print an
-// absolute path the diagnostic sanitizer cannot rewrite (DEFECTS.md D49). They
-// are passed through all the same, at every value: §2.2.1 and §9.3 preserve
-// them, and the owner reads GOVERNANCE.md's "no machine-local path" criterion
-// as excepting a filed or ruled path (2026-10-07; D43 records the grounds). -buildvcs=true makes the
-// Go command refuse a main package in another repository than the working
-// directory, and -buildvcs=false lets it load one where git cannot run;
-// passing it on keeps whichever the Go command does.
+// -v, -x and -buildvcs can each make a failed load print an absolute path the
+// diagnostic sanitizer cannot rewrite (DEFECTS.md D49). They are passed
+// through all the same, at every value: §2.2.1 and §9.3 preserve them, and
+// the owner reads GOVERNANCE.md's "no machine-local path" criterion as
+// excepting a filed or ruled path (2026-10-07; D43 records the grounds).
+// -buildvcs=true makes the Go command refuse a main package in another
+// repository than the working directory, and -buildvcs=false lets it load
+// one where git cannot run; passing it on keeps whichever the Go command
+// does.
 var preserved = map[string]bool{
 	"a": true, "asmflags": true, "buildvcs": true, "gccgoflags": true,
 	"gcflags": true, "installsuffix": true, "modcacherw": true, "n": true,
-	"p": true, "pkgdir": true, "toolexec": true, "trimpath": true,
+	"p": true, "pkgdir": true, "trimpath": true,
 	"v": true, "x": true,
 }
 

@@ -156,13 +156,14 @@ func TestContextRendersItselfBackOntoTheGoCommand(t *testing.T) {
 // the rest are dropped. -race and -e are among those dropped: either would
 // change what `go list -deps` reports or how it fails, and neither is in the
 // recorded context (DEFECTS.md D43). So is -ldflags, whose
-// -linkmode=external adds runtime/cgo; and -work, which leaves its build
-// directory wherever GOTMPDIR is, a repository included. -x, -v and -buildvcs,
+// -linkmode=external adds runtime/cgo; -work, which leaves its build
+// directory wherever GOTMPDIR is, a repository included; and -toolexec, which
+// runs an arbitrary program and so is not knowably non-graph-affecting. -x, -v and -buildvcs,
 // which can write an absolute path into a failure's diagnostic, are passed
 // through (D49).
 func TestGoFlagsKeepsOnlyThePreservedInheritedEntries(t *testing.T) {
 	o := Observed{GOFLAGS: "-modcacherw -race --trimpath=true -tags=x -e -mod=readonly " +
-		"-ldflags=-linkmode=external -x -v -work -buildvcs=true -p=2"}
+		"-ldflags=-linkmode=external -x -v -work -buildvcs=true -toolexec=wrap -p=2"}
 	c, err := Resolve(Flags{}, o)
 	if err != nil {
 		t.Fatal(err)

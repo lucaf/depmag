@@ -1633,19 +1633,17 @@ depend on O8.)
 Two more wait on it, from the owner's rulings of 2026-10-04 on D31 and D32:
 the absolute `-modfile` or `-overlay` path the Go command is given, and
 echoes in a refusal, from a directory reached through a link (`DEFECTS.md`
-D31), decided for now and revisitable here; and the paths that `-v`, `-x`,
-`-buildvcs` and `-toolexec` can put into a failed load's diagnostic,
+D31), decided for now and revisitable here; and the paths that `-v`, `-x`
+and `-buildvcs` can put into a failed load's diagnostic,
 which the sanitizer cannot rewrite (`DEFECTS.md` D49). Those entries are
 passed through on the owner's ruling of 2026-10-07, which reads
 `GOVERNANCE.md`'s completion criterion as excepting a filed or ruled path
 and settles neither question here (`DEFECTS.md` D43 records its grounds). If
 the first is answered "all output", the candidate that fixed `DEFECTS.md`
 D31 is in breach in
-retrospect: through `-x`, `-v`, `-buildvcs=true`, `-toolexec` and
-the applied overlay it newly reaches `WORK=`, repository roots (which
-`main` already prints another way), `-buildvcs=true`'s message, a wrapper's
-path, the GOROOT tool path a failing wrapper that echoes its arguments
-prints, and `DEFECTS.md` D26's overlay
+retrospect: through `-x`, `-v`, `-buildvcs=true` and the applied overlay
+it newly reaches `WORK=`, repository roots (which `main` already prints
+another way), `-buildvcs=true`'s message, and `DEFECTS.md` D26's overlay
 replacement path (`stat <abs>/nope.go`), and the ruling needs revisiting. A third: the refusals of a quoted `GOFLAGS` entry and
 of an overlay that moves discovery name the entry, as ruled, and an entry
 can hold an absolute path (`DEFECTS.md` D45, D46).
