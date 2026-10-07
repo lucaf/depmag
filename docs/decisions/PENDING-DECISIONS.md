@@ -1633,10 +1633,12 @@ depend on O8.)
 Two more wait on it, from the owner's rulings of 2026-10-04 on D31 and D32:
 the absolute `-modfile` or `-overlay` path the Go command is given, and
 echoes in a refusal, from a directory reached through a link (`DEFECTS.md`
-D31), decided for now and revisitable here; and the `# cd <abs>` that `-v`
-can write into a failed load's diagnostic, which the sanitizer cannot
-rewrite (`DEFECTS.md` D43, D49), for which `-v` is dropped since the owner's
-ruling of 2026-10-05. A third: the refusals of a quoted `GOFLAGS` entry and
+D31), decided for now and revisitable here; and the paths that `-v`, `-x`,
+`-work`, `-buildvcs` and `-toolexec` can put into a failed load's diagnostic,
+which the sanitizer cannot rewrite (`DEFECTS.md` D49). Those entries are
+passed through on the owner's ruling of 2026-10-07, which reads
+`GOVERNANCE.md`'s completion criterion as excepting a filed path and leaves
+this question, ADR-0001's reach, open. A third: the refusals of a quoted `GOFLAGS` entry and
 of an overlay that moves discovery name the entry, as ruled, and an entry
 can hold an absolute path (`DEFECTS.md` D45, D46).
 

@@ -153,13 +153,11 @@ func TestContextRendersItselfBackOntoTheGoCommand(t *testing.T) {
 
 // §2.2.1 and §9.3: the entries in preserved are passed on as written and in
 // order, the graph-affecting ones are replaced by the resolved context, and
-// the rest are dropped. Not every dropped entry affects the graph: -x does
-// not, and is dropped for the path it prints (D43). -race and -e are among
-// those dropped:
-// either would change what `go list -deps` reports or how it fails, and
-// neither is in the recorded context (DEFECTS.md D43). So is -ldflags, whose
-// -linkmode=external adds runtime/cgo, and -x, -v and -buildvcs, which can
-// write absolute paths into a failure's diagnostic.
+// the rest are dropped. -race and -e are among those dropped: either would
+// change what `go list -deps` reports or how it fails, and neither is in the
+// recorded context (DEFECTS.md D43). So is -ldflags, whose
+// -linkmode=external adds runtime/cgo. -x, -v and -buildvcs, which can write
+// an absolute path into a failure's diagnostic, are passed through (D49).
 func TestGoFlagsKeepsOnlyThePreservedInheritedEntries(t *testing.T) {
 	o := Observed{GOFLAGS: "-modcacherw -race --trimpath=true -tags=x -e -mod=readonly " +
 		"-ldflags=-linkmode=external -x -v -buildvcs=true -p=2"}
@@ -171,7 +169,7 @@ func TestGoFlagsKeepsOnlyThePreservedInheritedEntries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"-modcacherw", "--trimpath=true", "-p=2", "-mod=readonly", "-tags=x"}
+	want := []string{"-modcacherw", "--trimpath=true", "-x", "-v", "-buildvcs=true", "-p=2", "-mod=readonly", "-tags=x"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("GoFlags = %q, want %q", got, want)
 	}
