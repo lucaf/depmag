@@ -1904,8 +1904,8 @@ dropped on the same reasoning without a ruling. On the owner's ruling of
 2026-10-07 (D43, which records its grounds and that it settles neither of
 O8's questions), `-v`, `-x` and `-buildvcs` are passed through, and the
 paths above are this entry's; `-work` is dropped, for its write into the
-repository, and `-toolexec`, as outside the preservation rule, from the
-change recording that (D43), so its two instances above are no longer
+repository, and `-toolexec`, as outside the preservation rule, from `1aaf4d1`
+(D43), so its two instances above are no longer
 reachable. A sanitizer that rewrote the analysis root, the
 module and repository roots, the build directory and GOROOT would close
 those the Go command finds; it would not close a path the user's own input
@@ -2827,7 +2827,7 @@ passed to the Go command; and, through the applied overlay itself, D26's
 `-toolexec`, a wrapper's path (`fork/exec <abs>/nowrapper`) and the GOROOT
 tool path a failing wrapper that echoes its arguments prints
 (`<GOROOT>/pkg/tool/…/compile -V=full`) were reachable until `-toolexec` was
-dropped (the code review of
+dropped in `1aaf4d1` (the code review of
 `bf94e4b`). All are filed (D26, D49). Repository roots are not new in kind: `main`
 prints them without any GOFLAGS, as `error obtaining VCS status: multiple
 VCS detected: git in "<abs>/inner", and hg in "<abs>"` (the semantic review
