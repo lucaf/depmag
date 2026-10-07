@@ -1641,9 +1641,10 @@ passed through on the owner's ruling of 2026-10-07, which reads
 and settles neither question here (`DEFECTS.md` D43 records its grounds). If
 the first is answered "all output", the candidate that fixed `DEFECTS.md`
 D31 is in breach in
-retrospect: through `-x`, `-work`, `-v` and `-buildvcs=true` it newly
-reaches `WORK=`, repository roots (which `main` already prints another way)
-and `-buildvcs=true`'s message, and the ruling needs revisiting. A third: the refusals of a quoted `GOFLAGS` entry and
+retrospect: through `-x`, `-work`, `-v`, `-buildvcs=true`, `-toolexec` and
+the applied overlay it newly reaches `WORK=`, repository roots (which
+`main` already prints another way), `-buildvcs=true`'s message, a wrapper's
+path and `DEFECTS.md` D26's overlay path, and the ruling needs revisiting. A third: the refusals of a quoted `GOFLAGS` entry and
 of an overlay that moves discovery name the entry, as ruled, and an entry
 can hold an absolute path (`DEFECTS.md` D45, D46).
 

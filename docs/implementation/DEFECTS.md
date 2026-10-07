@@ -2639,13 +2639,21 @@ measured `-pgo=off`, `-pgo=auto`, `-buildmode=pie` and `-buildmode=exe`
 leaving the list unchanged on `twotargets`, and this entry first filed them
 as changing no graph; the code review of `7faea66` measured otherwise. With
 an empty `default.pgo` beside each of two main packages importing one
-library, `go list -deps ./...` lists 125 packages, 82 of them per-main
+library that imports `strings`, `go list -deps ./...` lists 125 packages, 82 of them per-main
 variants such as `example.com/p/lib [example.com/p/cmd/a]`, and 43 under
 `-pgo=off` or `-pgo=<file>` (`twotargets` has no `default.pgo`). And
-`-buildmode=pie` adds `runtime/cgo` on freebsd/amd64, linux/386 and
-linux/riscv64 (63 packages against 62 for `./cmd/alpha`), not on
-linux/amd64 or darwin/arm64. All are dropped, in this deferred class;
-`-buildmode=exe` was not measured off darwin.
+`-buildmode=pie` adds `runtime/cgo` under `CGO_ENABLED=1` on
+freebsd/amd64 (63 packages against 62 for `./cmd/alpha`), linux/386 and
+linux/riscv64 (65 against 64), and nowhere else measured, not on
+linux/amd64 or darwin/arm64; with cgo off, the load fails on those three
+(`-buildmode=pie requires external (cgo) linking`; the code review of
+`bf94e4b`). All are dropped, in this deferred class, and no test pins them
+as dropped; `-buildmode=exe` was not measured off darwin. `-pgo` changes the
+variants listed, not the package paths or the import edges among them
+(measured by that review, on two modules, with the bracket suffix
+removed), so once D52 merges profile variants by path it may change no
+reported set; whether it then stays in this class, or is owed §9.3's
+"preserved", turns on how D52 is answered.
 
 `-ldflags` belongs here too, found by the code review of `6748a36`, which
 passed it through: `-ldflags=-linkmode=external` makes `go list -deps` add
@@ -2661,12 +2669,15 @@ and `-buildvcs`. All four are passed through, at every value, as §9.3's
 are D49's, the sanitizer's limit. They were dropped for a time, as below,
 and that §9.3 breach is closed. Other non-graph entries are still dropped,
 for not being on the allowlist: `-debug-trace=<file>` and
-`-debug-actiongraph=<file>` change no graph, and each writes its file into
-the working directory (the second measured by the semantic review of
-`7faea66`), as `-work` would leave its build directory in a repository
-holding GOTMPDIR, by reading, so passing it on would breach §9.3's
+`-debug-actiongraph=<file>` change no graph, and each, given a relative
+file, writes it into the working directory (the second measured by the
+semantic review of `7faea66`), so passing them on would breach §9.3's
 "never modifies the repository" instead (the semantic review of `c0e1aee`).
-Filed here, with D48's kind of tension.
+Filed here, with D48's kind of tension. `-work`, which is passed through,
+has the same tension, by reading and unmeasured: with GOTMPDIR inside the
+repository, it would leave its build directory there, a write the
+candidate ships (the code review of `bf94e4b`). Whether that breaks §9.3,
+whose two sentences pull apart here, is the owner's.
 
 `-x` and `-work` print `WORK=/…` on every failed load
 (found by the code review of `6748a36`). `-v` does so only where it stamps a
@@ -2726,8 +2737,10 @@ these strengths:
   through", with §9.3's "Non-graph-affecting `GOFLAGS` entries are
   preserved": explicit normative text, the ground for the four entries; the
   outcome falls without it. It requires the entries to reach the Go
-  command, not their paths to reach the user; whether such a path may is
-  the criterion's reading below (both reviews of `7faea66`).
+  command, not their paths to reach the user; whether the candidate may
+  complete with such a path is the criterion's reading below, and whether
+  ADR-0001 allows one is O8's first question, open (both reviews of
+  `7faea66`).
 - The criterion's own context: its sibling criteria in `GOVERNANCE.md` are
   about the candidate's artefacts (tests pass, module files byte-identical,
   the tip reported), and it pairs "output" with "committed configuration".
@@ -2747,7 +2760,7 @@ the owner. It assumed that sentence permits a path in a diagnostic, which
 is the second question of `PENDING-DECISIONS.md` O8, open; read as a limit
 it grants nothing. Even as a permission it covers one user-written path,
 outside the analysis root, not the build directory, repository roots or
-GOROOT this range reaches; and DepMag's own `internal/gotool` reads §9.4 as a
+GOROOT the candidate that fixed D31 reaches; and DepMag's own `internal/gotool` reads §9.4 as a
 limit ("§9.4 forbids a machine-local path in output"), per both reviews of
 `c0e1aee`. Nothing in this ruling settles either of O8's two questions.
 
@@ -2757,7 +2770,10 @@ established that the candidate that fixed D31 newly makes reachable,
 through `-x`, `-work`, `-v` and `-buildvcs=true`, `WORK=<abs>/go-build…`,
 repository roots, and `-buildvcs=true`'s `main package is in repository
 "<abs>"`, none of which flags a binary built from `f7e112f` or `d18ff23`
-passed to the Go command. Repository roots are not new in kind: `main`
+passed to the Go command; and, through `-toolexec` and the applied overlay
+itself, a wrapper's path (`fork/exec <abs>/nowrapper`) and D26's `stat
+<abs>/nope.go`, which `d18ff23` never reached either (the code review of
+`bf94e4b`). All are filed (D26, D49). Repository roots are not new in kind: `main`
 prints them without any GOFLAGS, as `error obtaining VCS status: multiple
 VCS detected: git in "<abs>/inner", and hg in "<abs>"` (the semantic review
 of `7faea66`); the route is new. If O8's first question is answered "all output", the
@@ -2927,7 +2943,7 @@ with a second main package and an empty `cmd/app/default.pgo`, root
 `corp.example/a`'s `lost_packages` holds `corp.example/s` and the variant
 `corp.example/a [example.com/so/cmd/app]`, though `cmd/app` still reaches
 `s` through `b`, so `LOST` should be `{corp.example/a}` (the semantic review
-of `7faea66`, binaries from `d18ff23` and `7faea66`). On a module with both `default.pgo` files and only the standard library,
+of `7faea66`, binaries from `d18ff23` and `7faea66`). On D43's module, with both `default.pgo` files and only the standard library,
 DepMag reports 120 standard-library packages where `go list -pgo=off` has 40.
 `-pgo=off` cannot help, being dropped (D43). §10.3 speaks only of test
 variants; how a profile variant merges may be the owner's question.
@@ -4783,7 +4799,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:4409`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:4425`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
