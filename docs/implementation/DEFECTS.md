@@ -2686,7 +2686,8 @@ and `-buildvcs`. Three are passed through, at every value, as §9.3's
 are D49's, the sanitizer's limit. They were dropped for a time, as below,
 and that §9.3 breach is closed for them. `-work` is dropped, below. Other non-graph entries are still dropped,
 for not being on the allowlist: `-debug-trace=<file>` and
-`-debug-actiongraph=<file>` change no graph, and each, given a relative
+`-debug-actiongraph=<file>` (and `-debug-runtime-trace=<file>`) change no
+graph, and each, given a relative
 file, writes it into the working directory (the second measured by the
 semantic review of `7faea66`, the first and `-debug-runtime-trace` by the
 semantic review of `720f593`), so passing them on would breach §9.3's
@@ -2713,7 +2714,10 @@ inherited from `main`, which replaced GOFLAGS wholesale and never passed it;
 filed here. That puts `-work` with `-debug-trace` and `-debug-actiongraph`,
 dropped for the same kind of write.
 
-`-x` and `-work` print `WORK=/…` on every failed load
+`-x` and `-work` print `WORK=/…` on a failed load that gets as far as
+loading packages (a package importing a missing one), not on one refused
+earlier, such as a directory or module that cannot be found (the semantic
+review of `ceea87f`)
 (found by the code review of `6748a36`). `-v` does so only where it stamps a
 main package from version control: measured, `go list -deps -json ./...` in
 a git repository with no commits, where a main package loads and another
@@ -2811,7 +2815,8 @@ repository roots, and `-buildvcs=true`'s `main package is in repository
 "<abs>"`, none of which flags a binary built from `f7e112f` or `d18ff23`
 passed to the Go command; and, through `-toolexec` and the applied overlay
 itself, a wrapper's path (`fork/exec <abs>/nowrapper`) and D26's `stat
-<abs>/nope.go`, and the GOROOT tool path a failing wrapper prints
+<abs>/nope.go`, and the GOROOT tool path a failing wrapper that echoes its
+arguments prints
 (`<GOROOT>/pkg/tool/…/compile -V=full`), which `d18ff23` never reached either (the code review of
 `bf94e4b`). All are filed (D26, D49). Repository roots are not new in kind: `main`
 prints them without any GOFLAGS, as `error obtaining VCS status: multiple
@@ -2946,8 +2951,11 @@ the semantic review of `f7e112f`, with binaries built from `d18ff23` and from
 `touch go.mod cmd/app/main.go`), a `depmag surface ./cmd/app` run refreshes
 `.git/index`, since the Go command, stamping version-control information on
 the main package, runs `git status --porcelain` without
-`--no-optional-locks`. A target with no main package leaves it unchanged, and
-so does `-buildvcs=false`, passed on since `efaf600` (both measured by the
+`--no-optional-locks`. A target with no main package leaves it unchanged
+with tests excluded; with tests loaded (`--tests=include` or `only`), the
+test binary is stamped too and the index refreshed, by `main`'s binary and
+the candidate's alike (the semantic review of `ceea87f`). `-buildvcs=false`
+leaves it unchanged, passed on since `efaf600` (both measured by the
 semantic review of `c0e1aee`; the two earlier binaries did not pass it on and
 refresh the index under it too). Git writes the index, not the
 collector, and it happens on `main`. Filed as a question for the owner, not
@@ -4845,7 +4853,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:4471`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:4479`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.

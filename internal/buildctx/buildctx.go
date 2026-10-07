@@ -235,9 +235,9 @@ func (c Context) GoFlags(o Observed) ([]string, error) {
 // entry was before (DEFECTS.md D43). Each entry here was measured on the same
 // toolchain to leave a successful `go list -deps -json` unchanged but for
 // Stale and StaleReason, which nothing reads; -buildvcs can change whether
-// the load succeeds, below. -toolexec wraps the compiler `go list`
-// asks for its version, so a wrapper that breaks the compiler fails the load,
-// as it fails the Go command's own.
+// the load succeeds, below. -toolexec wraps the compiler, assembler and
+// linker `go list` asks for their versions, so a wrapper that breaks them
+// fails the load, as it fails the Go command's own.
 //
 // -ldflags is left out: it is a list of linker flags, and one of them changes
 // the graph, -linkmode=external making `go list -deps` add runtime/cgo.
