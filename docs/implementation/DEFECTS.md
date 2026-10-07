@@ -2680,7 +2680,7 @@ path appears only in diagnostics". The ruling reads that criterion only;
 `PENDING-DECISIONS.md` O8, on how far ADR-0001's "An absolute path never
 appears in output" reaches, stays open. On it, `-v`, `-x`, `-work` and
 `-buildvcs` are passed through again, `-buildvcs` at every value. Measured
-with a binary built from the change that records this: on a copy of
+with a binary built from `efaf600`: on a copy of
 `twotargets` in a git repository with one commit, `depmag surface --json
 ./...` lists the same 72 packages with no `-buildvcs`, `=true`, `=false` and
 `=auto`; under the foreign-owner simulation `-buildvcs=false` exits 0; and in
