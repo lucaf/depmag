@@ -165,7 +165,7 @@ func Resolve(f Flags, o Observed) (Context, error) {
 		return Context{}, err
 	}
 	// An inherited -mod=mod disagrees with the detected mode (§9.3), and with a
-	// -modfile it makes the Go command write that file: refused, naming both
+	// -modfile it can make the Go command write that file: refused, naming both
 	// sources (§2.2.1). Alone it is let through, as it is on main, whose
 	// inherited conflict DEFECTS.md D48 records with why enforcing it wholesale
 	// would break the offline contract's control.

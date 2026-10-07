@@ -68,7 +68,7 @@ func TestVendorIsFollowedAndDisagreementRejected(t *testing.T) {
 	}
 }
 
-// DEFECTS.md D48: an inherited -mod=mod with a -modfile makes the Go command
+// DEFECTS.md D48: an inherited -mod=mod with a -modfile can make the Go command
 // write the -modfile, so the pair is refused, naming both sources; -mod=mod
 // alone, which the offline contract's test needs, is let through as on main.
 func TestModModWithAModfileIsRejected(t *testing.T) {

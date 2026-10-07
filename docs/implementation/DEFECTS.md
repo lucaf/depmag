@@ -1904,7 +1904,7 @@ dropped on the same reasoning without a ruling. On the owner's ruling of
 2026-10-07 (D43, which records its grounds and that it settles neither of
 O8's questions), `-v`, `-x` and `-buildvcs` are passed through, and the
 paths above are this entry's; `-work` is dropped, for its write into the
-repository, and `-toolexec`, as outside the preservation rule, from `1aaf4d1`
+repository when GOTMPDIR lies inside it, and `-toolexec`, as outside the preservation rule, from `1aaf4d1`
 (D43), so its two instances above are no longer
 reachable. A sanitizer that rewrote the analysis root, the
 module and repository roots, the build directory and GOROOT would close
@@ -2697,7 +2697,8 @@ semantic review of `720f593`), so passing them on would breach §9.3's
 Filed here, with D48's kind of tension.
 
 **`-work` is dropped, on the owner's ruling of 2026-10-07**, because passing
-it leaves a directory in the working tree, which §9.3's "Analysis never
+it leaves a directory in the working tree when GOTMPDIR lies inside the
+repository, which §9.3's "Analysis never
 modifies the repository" forbids. The project treats such a directory as
 consequential: its canonical roles say "an empty directory a client or an
 editor drops into a fixture tree is enough to fail `make check`"
@@ -2719,6 +2720,11 @@ code review of `ceea87f`). Dropping `-work` breaches the preserved sentence for 
 inherited from `main`, which replaced GOFLAGS wholesale and never passed it;
 filed here. That puts `-work` with `-debug-trace` and `-debug-actiongraph`,
 dropped for the same kind of write.
+
+**`-toolexec` is dropped, on the owner's ruling of 2026-10-07**, as outside
+§9.3's preservation rule: it runs a program of the user's choosing in place
+of each tool, so it is not knowably a non-graph-affecting entry. It is not
+dropped for any write that program may make. Dropped from `1aaf4d1`.
 
 `-x` and `-work` print `WORK=/…` on a failed load that gets as far as
 loading packages (a package importing a missing one), not on one refused
@@ -2926,7 +2932,8 @@ binaries built from `d18ff23` and from that commit, and the semantic review
 of `d6599b5` with one built from that commit. Older than the
 candidate that fixed D31; shipping on `main`.
 
-The candidate moves which file is written. With the `-modfile` now applied,
+Before `68bbf11`, the candidate moved which file is written; this paragraph
+records that state, and its ruling is overtaken by the refusal below. With the `-modfile` now applied,
 an inherited `-mod=mod` writes the `-modfile`, the file the Go command
 itself writes under the same GOFLAGS, where `main` writes go.mod, which the
 Go command would not touch. Which is written depends on which lacks a `go`
@@ -2940,9 +2947,10 @@ candidate writes nothing; with both lacking one, `d18ff23` writes go.mod and
 the candidate `alt/alt.mod`, as the Go command does. The record of such a
 first run is inconsistent: the `modfile` digest is of the content before the
 write, and `declared_go` is null where a second identical run records
-`"1.27.1"`. Not blocking the candidate that fixed D31, by the owner's ruling
-of 2026-10-07: D48's breach relocated onto the file the Go command uses,
-not a new class.
+`"1.27.1"`. The owner first ruled on 2026-10-07 that this did not block
+the candidate that fixed D31, D48's breach relocated onto the file the Go
+command uses, not a new class; the owner's later ruling of the same day,
+below, refuses the pair instead.
 
 The fix the owner names is enforcing what §9.3 already requires; as a
 lead, not a diagnosis, §9.3 also says "Where an inherited `GOFLAGS`
@@ -2976,16 +2984,20 @@ rewriting that control is its own work, and the owner ruled it left alone.
 2026-10-07.** It refuses an inherited `-mod=mod` together with a `-modfile`,
 exit 2, naming both sources (§2.2.1: "vendor detection versus `-mod` — the
 invocation is rejected with exit code 2, naming both sources"): the
-`-modfile` write it had introduced needs both flags (measured on D32's
-module in a git repository: `-mod=mod` alone and `-modfile` alone leave
-`git status` clean, the pair leaves ` M alt/alt.mod`). Pinned by
+`-modfile` write it had introduced needs both flags (measured with a
+binary built from `bffe32d` on D32's module in a git repository, with
+`alt/alt.mod` lacking a `go` directive: `-mod=mod` alone and `-modfile`
+alone leave `git status` clean, the pair leaves ` M alt/alt.mod`). Pinned by
 `TestModModWithAModfileIsRejected` (`internal/buildctx`), which also lets
 `-mod=mod` alone through, and `TestModModWithAModfileWritesNothing`
 (`internal/collect`), which fails without the refusal on both its counts.
 What it does not do: the general non-enforcement of "Where an inherited
 `GOFLAGS` setting disagrees with the detected mode, the invocation is
 rejected per §2.2.1" remains, inherited from `main`, and with it `main`'s
-write of go.mod under `-mod=mod` alone. This defect stays open.
+write of go.mod under `-mod=mod` alone, and of go.sum, which §9.3 names
+too, where `-mod=mod` alone lets the Go command add a missing entry (the
+code review of `4d5f43b`; relayed, not measured here). This defect stays
+open.
 
 ### D50 — Whether §9.3's "never modifies the repository" reaches `.git` has never been asked
 
@@ -4898,7 +4910,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:4524`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:4536`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
