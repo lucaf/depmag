@@ -2703,9 +2703,12 @@ binary built from `d18ff23` leaves `gtmp` empty. The directory left is empty
 and invisible to `git status --porcelain --untracked-files=all` (both
 reviews of `720f593`); with GOTMPDIR unset it goes to `$TMPDIR` instead, by
 reading. `-x`, which prints the same `WORK=` path, keeps no directory:
-measured here on the same layout, on a successful load and a failing one,
+measured here on the same layout with a binary built from a tree equal to
+`d3bcb3b` in its code, which passes both, on `./cmd/alpha` (the load
+succeeds) and on `./...` with a package importing a missing one (it fails),
 `GOTMPDIR` is left empty under `-x` and holds one `go-build<N>` under
-`-work`. Dropping `-work` breaches the preserved sentence for it, a breach
+`-work`; with `ceea87f`, which drops `-work`, it is empty under both (the
+code review of `ceea87f`). Dropping `-work` breaches the preserved sentence for it, a breach
 inherited from `main`, which replaced GOFLAGS wholesale and never passed it;
 filed here. That puts `-work` with `-debug-trace` and `-debug-actiongraph`,
 dropped for the same kind of write.
@@ -2770,7 +2773,8 @@ read as excepting a filed or ruled path. The outcome rests on these, at
 these strengths:
 - §2.2.1, "non-graph-affecting `GOFLAGS` entries are preserved and passed
   through", with §9.3's "Non-graph-affecting `GOFLAGS` entries are
-  preserved": explicit normative text, the ground for the four entries; the
+  preserved": explicit normative text, the ground for the entries passed
+  through; the
   outcome falls without it. It requires the entries to reach the Go
   command, not their paths to reach the user; whether the candidate may
   complete with such a path is the criterion's reading below, and whether
@@ -3220,8 +3224,9 @@ rather than filed apart; pinned by `TestNonGraphGoflagsReachTheGoCommand` and
 `TestGoFlagsKeepsOnlyThePreservedInheritedEntries`. Only an allowlist passes:
 entries that change the graph and that §2.2 does not name are D43. Four
 that do not but can print a path the sanitizer cannot rewrite (`-v`, `-x`,
-`-work`, `-buildvcs`) were dropped for a time; three pass through again, and
-`-work` stays dropped for its write into the repository (D43, D49).
+`-work`, `-buildvcs`) were dropped for a time and passed again from
+`efaf600`; three still pass, and `-work` is dropped again from `ceea87f` for
+its write into the repository (D43, D49).
 
 The workspace observation, re-measured at `d18ff23` on a scratch workspace
 with `use ./app` and `GOFLAGS=-modfile=alt.mod`: `go list` refuses with `go:
@@ -4840,7 +4845,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:4466`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:4471`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
