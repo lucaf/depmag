@@ -2644,22 +2644,32 @@ variants such as `example.com/p/lib [example.com/p/cmd/a]`, and 43 under
 `-pgo=off` or `-pgo=<file>` (`twotargets` has no `default.pgo`). And
 `-buildmode=pie` adds `runtime/cgo` under `CGO_ENABLED=1` on
 freebsd/amd64 (63 packages against 62 for `./cmd/alpha`), linux/386 and
-linux/riscv64 (65 against 64), and nowhere else measured, not on
-linux/amd64 or darwin/arm64; with cgo off, the load fails on those three
+linux/riscv64 (65 against 64), and not on linux/amd64 or darwin/arm64, among the platforms measured; with cgo off, the load fails on those three
 (`-buildmode=pie requires external (cgo) linking`; the code review of
 `bf94e4b`). All are dropped, in this deferred class, and no test pins them
 as dropped; and `-pgo` changes the
 variants listed, not the package paths or the import edges among them
 (measured by that review, on two modules, with the bracket suffix
 removed), so once D52 merges profile variants by path it may change no
-reported set, and §2.2.1 and §9.3 would require it passed; D52's own
-expectation, that `LOST` should be `{corp.example/a}`, assumes exactly that
-merge. So `-pgo`'s class is provisional on D52's answer: dropped while D52
+reported set; whether it then leaves this class, or is owed §9.3's
+"preserved", turns on how D52 is answered. Profile variants also enter
+`matched_packages`, which §8 emits at variant identity and exempts from
+§10.3's merge, so a merge at the reporting boundary alone would leave
+`-pgo` changing result identity (the semantic review of `720f593`). So
+`-pgo`'s class is provisional on D52's answer: dropped while D52
 is open, since passing `-pgo=off` would make the output vary with a setting
 nothing records (the semantic review of `bf94e4b`). `-buildmode=exe` leaves
 `./cmd/alpha` unchanged on linux/amd64, freebsd/amd64, linux/386,
 linux/riscv64, windows/amd64 and android/arm64, at `CGO_ENABLED` 0 and 1
-(measured by that review).
+(measured by that review). It does change the graph on ios/amd64, so it
+belongs in this deferred class too: under `CGO_ENABLED=1` the default load
+lists 63 packages with `runtime/cgo` and `-buildmode=exe` 62 without it, and
+under `CGO_ENABLED=0` the default load fails (`default PIE binary requires
+external (cgo) linking`) where `-buildmode=exe` loads (both reviews of
+`720f593`). `-buildmode=pie` also adds `runtime/cgo` on linux/arm (65 against
+64) and openbsd/arm64 (63 against 62) under `CGO_ENABLED=1`, and leaves
+linux/arm64, linux/ppc64le, linux/s390x, android/arm64 and windows/amd64
+unchanged (the code review of `720f593`).
 
 `-ldflags` belongs here too, found by the code review of `6748a36`, which
 passed it through: `-ldflags=-linkmode=external` makes `go list -deps` add
@@ -2677,14 +2687,18 @@ and that §9.3 breach is closed. Other non-graph entries are still dropped,
 for not being on the allowlist: `-debug-trace=<file>` and
 `-debug-actiongraph=<file>` change no graph, and each, given a relative
 file, writes it into the working directory (the second measured by the
-semantic review of `7faea66`), so passing them on would breach §9.3's
+semantic review of `7faea66`, the first and `-debug-runtime-trace` by the
+semantic review of `720f593`), so passing them on would breach §9.3's
 "never modifies the repository" instead (the semantic review of `c0e1aee`).
 Filed here, with D48's kind of tension. `-work`, which is passed through,
 has the same tension, and the candidate ships it: measured by the semantic
 review of `bf94e4b`, on a committed git copy of `twotargets` with `gtmp`
 made inside it, `GOWORK=off GOTMPDIR=$PWD/gtmp GOFLAGS=-work depmag surface
 ./cmd/alpha` exits 0 and leaves `gtmp/go-build<N>` in the repository, where a
-binary built from `d18ff23` leaves `gtmp` empty. Filed as a §9.3 breach the
+binary built from `d18ff23` leaves `gtmp` empty. The directory left is empty
+and invisible to `git status --porcelain --untracked-files=all` (both
+reviews of `720f593`); with GOTMPDIR unset it goes to `$TMPDIR` instead, by
+reading. Filed as a §9.3 breach the
 candidate brings in. The asymmetry stands unexplained by any ruling: both
 write only where the user placed the location inside the repository (a
 relative file, or GOTMPDIR), and `-debug-*` are dropped where `-work` is
@@ -2785,7 +2799,8 @@ repository roots, and `-buildvcs=true`'s `main package is in repository
 "<abs>"`, none of which flags a binary built from `f7e112f` or `d18ff23`
 passed to the Go command; and, through `-toolexec` and the applied overlay
 itself, a wrapper's path (`fork/exec <abs>/nowrapper`) and D26's `stat
-<abs>/nope.go`, which `d18ff23` never reached either (the code review of
+<abs>/nope.go`, and the GOROOT tool path a failing wrapper prints
+(`<GOROOT>/pkg/tool/…/compile -V=full`), which `d18ff23` never reached either (the code review of
 `bf94e4b`). All are filed (D26, D49). Repository roots are not new in kind: `main`
 prints them without any GOFLAGS, as `error obtaining VCS status: multiple
 VCS detected: git in "<abs>/inner", and hg in "<abs>"` (the semantic review
@@ -2959,6 +2974,10 @@ with a second main package importing `corp.example/a` and an empty
 `s` through `b`, so `LOST` should be `{corp.example/a}` (the semantic review
 of `7faea66`, binaries from `d18ff23` and `7faea66`). On D43's module (its library importing `strings`), with both `default.pgo` files and only the standard library,
 DepMag reports 120 standard-library packages where `go list -pgo=off` has 40.
+Its answer must also decide `matched_packages`, which profile variants
+enter (`[…, example.com/p/lib [example.com/p/cmd/a], …]` on D43's module,
+the semantic review of `720f593`) and which §8 emits at variant identity,
+exempt from §10.3's merge.
 `-pgo=off` cannot help, being dropped (D43). §10.3 speaks only of test
 variants; how a profile variant merges may be the owner's question.
 
@@ -4813,7 +4832,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:4439`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:4458`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.

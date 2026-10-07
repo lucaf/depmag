@@ -1644,7 +1644,8 @@ D31 is in breach in
 retrospect: through `-x`, `-work`, `-v`, `-buildvcs=true`, `-toolexec` and
 the applied overlay it newly reaches `WORK=`, repository roots (which
 `main` already prints another way), `-buildvcs=true`'s message, a wrapper's
-path and `DEFECTS.md` D26's overlay path, and the ruling needs revisiting. A third: the refusals of a quoted `GOFLAGS` entry and
+path, the GOROOT tool path it can print, and `DEFECTS.md` D26's overlay
+replacement path (`stat <abs>/nope.go`), and the ruling needs revisiting. A third: the refusals of a quoted `GOFLAGS` entry and
 of an overlay that moves discovery name the entry, as ruled, and an entry
 can hold an absolute path (`DEFECTS.md` D45, D46).
 
