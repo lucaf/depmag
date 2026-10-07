@@ -1034,8 +1034,8 @@ runs in vendor mode. With a workspace active it requires the `## workspace`
 marker that `go work vendor` writes as the first line of `vendor/modules.txt`
 (`hasWorkspaceMarker`, `:826–827`). Otherwise — `GOWORK=off`, or no workspace
 found — it reports vendor mode whenever that file exists (`os.Stat(modules)`,
-`:829–830`). `resolveMode` (`internal/buildctx/buildctx.go:396`) then selects
-`-mod=vendor` when `GOFLAGS` carries no `-mod` (`envMod == ""`, `:397–399`).
+`:829–830`). `resolveMode` (`internal/buildctx/buildctx.go:400`) then selects
+`-mod=vendor` when `GOFLAGS` carries no `-mod` (`envMod == ""`, `:401–403`).
 
 The comment above the function says the condition "mirrors the Go command
 rather than guessing at it" (`collect.go:820`). For a tree written by
@@ -1069,7 +1069,7 @@ is not re-measured here.
 Established by reading, not by running: that `depmag` itself passes
 `-mod=vendor` in this case. `depmag` was not run against the scratch tree. The
 path is `collect.go:228` (`VendorPresent: vendorPresent(root, env.GOWORK)`),
-then `buildctx.go:164` (`resolveMode`), then `:397–399` (`envMod == ""`).
+then `buildctx.go:164` (`resolveMode`), then `:401–403` (`envMod == ""`).
 
 **Severity, for the measured shape only.** In the one shape measured — a
 root `go.mod` that replaces a module `go.work` also `use`s — no wrong figure
@@ -1549,7 +1549,7 @@ directory the two differ, so DepMag fails on an overlay the toolchain accepts.
 
 **The leak.** The resulting diagnostic carries the absolute path unreplaced.
 `sanitize` (`internal/gotool/gotool.go:85-93`) substitutes only the runner's
-directory and `$HOME`, and `buildctx.go:422` (`named in GOFLAGS`) does not
+directory and `$HOME`, and `buildctx.go:426` (`named in GOFLAGS`) does not
 route through it at all.
 
 Measured at `221c48d` on go1.27.1 darwin/arm64 with a binary built from that
@@ -1902,8 +1902,9 @@ The owner's ruling of 2026-10-05 dropped `-v`, `-x` and `-work` for this
 limitation, against §9.3 (D43); it did not name `-buildvcs`, which the author
 dropped on the same reasoning without a ruling. On the owner's ruling of
 2026-10-07 (D43, which records its grounds and that it settles neither of
-O8's questions), all four, and `-toolexec`, are passed through, and the paths
-above are this entry's. A sanitizer that rewrote the analysis root, the
+O8's questions), `-v`, `-x`, `-buildvcs` and `-toolexec` are passed through,
+and the paths above are this entry's; `-work` is dropped instead, for its
+write into the repository (D43). A sanitizer that rewrote the analysis root, the
 module and repository roots, the build directory and GOROOT would close
 those the Go command finds; it would not close a path the user's own input
 names, a `-toolexec` wrapper, an absolute `-modfile` or `-overlay` (D31), or
@@ -2619,7 +2620,7 @@ then dropping is what ships, explicitly not as the answer. Pinned as it
 stands by `TestNonGraphGoflagsReachTheGoCommand` (`-race` asserted absent,
 beside the preserved entries asserted present) and
 `TestGoFlagsKeepsOnlyThePreservedInheritedEntries` (`-race`, `-e` and
-`-ldflags` asserted dropped, and `-x`, `-v`, `-work` and `-buildvcs`
+`-ldflags` and `-work` asserted dropped, and `-x`, `-v` and `-buildvcs`
 passed), which a
 ruling either way changes. The second was
 named `TestGoFlagsPreservesWhatDoesNotAffectTheGraph` until the owner asked
@@ -2680,31 +2681,34 @@ passed it through: `-ldflags=-linkmode=external` makes `go list -deps` add
 
 Four entries that do not change the graph can write an absolute path to
 stderr, and stderr is the diagnostic when a load fails: `-v`, `-x`, `-work`
-and `-buildvcs`. All four are passed through, at every value, as §9.3's
+and `-buildvcs`. Three are passed through, at every value, as §9.3's
 "Non-graph-affecting `GOFLAGS` entries are preserved" requires; their paths
 are D49's, the sanitizer's limit. They were dropped for a time, as below,
-and that §9.3 breach is closed. Other non-graph entries are still dropped,
+and that §9.3 breach is closed for them. `-work` is dropped, below. Other non-graph entries are still dropped,
 for not being on the allowlist: `-debug-trace=<file>` and
 `-debug-actiongraph=<file>` change no graph, and each, given a relative
 file, writes it into the working directory (the second measured by the
 semantic review of `7faea66`, the first and `-debug-runtime-trace` by the
 semantic review of `720f593`), so passing them on would breach §9.3's
 "never modifies the repository" instead (the semantic review of `c0e1aee`).
-Filed here, with D48's kind of tension. `-work`, which is passed through,
-has the same tension, and the candidate ships it: measured by the semantic
+Filed here, with D48's kind of tension.
+
+**`-work` is dropped, on the owner's ruling of 2026-10-07**, because passing
+it introduces a write into the repository that `main` does not make, against
+§9.3's "Analysis never modifies the repository". Measured by the semantic
 review of `bf94e4b`, on a committed git copy of `twotargets` with `gtmp`
 made inside it, `GOWORK=off GOTMPDIR=$PWD/gtmp GOFLAGS=-work depmag surface
 ./cmd/alpha` exits 0 and leaves `gtmp/go-build<N>` in the repository, where a
 binary built from `d18ff23` leaves `gtmp` empty. The directory left is empty
 and invisible to `git status --porcelain --untracked-files=all` (both
 reviews of `720f593`); with GOTMPDIR unset it goes to `$TMPDIR` instead, by
-reading. Filed as a §9.3 breach the
-candidate brings in. The asymmetry stands unexplained by any ruling: both
-write only where the user placed the location inside the repository (a
-relative file, or GOTMPDIR), and `-debug-*` are dropped where `-work` is
-passed, because `-work` was among the entries the owner ruled through on
-2026-10-07 and `-debug-*` were never on the allowlist. Whether `-work` stays
-passed is the owner's.
+reading. `-x`, which prints the same `WORK=` path, keeps no directory:
+measured here on the same layout, on a successful load and a failing one,
+`GOTMPDIR` is left empty under `-x` and holds one `go-build<N>` under
+`-work`. Dropping `-work` breaches the preserved sentence for it, a breach
+inherited from `main`, which replaced GOFLAGS wholesale and never passed it;
+filed here. That puts `-work` with `-debug-trace` and `-debug-actiongraph`,
+dropped for the same kind of write.
 
 `-x` and `-work` print `WORK=/…` on every failed load
 (found by the code review of `6748a36`). `-v` does so only where it stamps a
@@ -2730,9 +2734,13 @@ prints `# cd …` only when the version-control command fails
 prints no path (the semantic review of `d6599b5`). On the measured scope the
 owner withdrew the ruling on 2026-10-05: `GOVERNANCE.md`'s completion
 criterion, "no machine-local path or secret enters output or committed
-configuration", was read as unmet while `-v` passes through, and a filed breach of
-§9.3 is a state the candidate can complete in. `-v` was dropped again in
-`d821057`, with `-x` and `-work`.
+configuration", was read as unmet while `-v` passed through, and a filed
+breach of §9.3 was taken to be a state the candidate could complete in.
+`-v` was dropped again in `d821057`, with `-x` and `-work`. The owner
+narrowed that clause on 2026-10-07, and it stands narrowed: a breach of
+§9.3 that the candidate inherits from `main`, filed, is a state it can
+complete in; a breach it introduces is not. It held for `-v` because
+dropping `-v` left a breach `main` already had.
 
 `-buildvcs` is the fourth, found by the code review of `ac18e20`, which had
 passed it through. With `-buildvcs=true`, where the main package and the
@@ -2755,8 +2763,8 @@ of `f7e112f`), a regression the author introduced. And dropping
 which `go list` refuses (the code review of `f7e112f`).
 
 **Ruled by the owner on 2026-10-07, and its grounds corrected the same
-round.** `-v`, `-x`, `-work` and `-buildvcs` are passed through again,
-`-buildvcs` at every value, and `GOVERNANCE.md`'s criterion, "no
+round.** `-v`, `-x` and `-buildvcs` are passed through again, `-buildvcs` at
+every value (`-work` was too, until dropped on the later ruling above), and `GOVERNANCE.md`'s criterion, "no
 machine-local path or secret enters output or committed configuration", is
 read as excepting a filed or ruled path. The outcome rests on these, at
 these strengths:
@@ -2794,7 +2802,7 @@ limit ("§9.4 forbids a machine-local path in output"), per both reviews of
 Reported, not resolved: ADR-0001 says "An absolute path never appears in
 output, on any path, success or failure". Both reviews of `c0e1aee`
 established that the candidate that fixed D31 newly makes reachable,
-through `-x`, `-work`, `-v` and `-buildvcs=true`, `WORK=<abs>/go-build…`,
+through `-x`, `-v` and `-buildvcs=true`, `WORK=<abs>/go-build…`,
 repository roots, and `-buildvcs=true`'s `main package is in repository
 "<abs>"`, none of which flags a binary built from `f7e112f` or `d18ff23`
 passed to the Go command; and, through `-toolexec` and the applied overlay
@@ -3212,8 +3220,8 @@ rather than filed apart; pinned by `TestNonGraphGoflagsReachTheGoCommand` and
 `TestGoFlagsKeepsOnlyThePreservedInheritedEntries`. Only an allowlist passes:
 entries that change the graph and that §2.2 does not name are D43. Four
 that do not but can print a path the sanitizer cannot rewrite (`-v`, `-x`,
-`-work`, `-buildvcs`) were dropped for a time and pass through again (D43,
-D49).
+`-work`, `-buildvcs`) were dropped for a time; three pass through again, and
+`-work` stays dropped for its write into the repository (D43, D49).
 
 The workspace observation, re-measured at `d18ff23` on a scratch workspace
 with `use ./app` and `GOFLAGS=-modfile=alt.mod`: `go list` refuses with `go:
@@ -4832,7 +4840,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:4458`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:4466`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
@@ -5832,7 +5840,7 @@ hazard §9 now names.
 sites* records now test the first path component, as `within`'s
 `rel != ".."` (`internal/ownership/config.go:278`) does. The one that fires
 when the path is outside takes that test negated: `rel == ".."`
-(`internal/buildctx/buildctx.go:430`). Pinned by
+(`internal/buildctx/buildctx.go:434`). Pinned by
 `TestAModuleReplacementKeepsItsVersionAndDropsTheCacheDirectory`
 (`internal/collect/replace_test.go`) and by
 `TestADotDotPrefixedDirectoryIsInsideTheRoot` in `internal/buildctx` and

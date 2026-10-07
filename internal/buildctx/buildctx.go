@@ -242,7 +242,11 @@ func (c Context) GoFlags(o Observed) ([]string, error) {
 // -ldflags is left out: it is a list of linker flags, and one of them changes
 // the graph, -linkmode=external making `go list -deps` add runtime/cgo.
 //
-// -v, -x, -work, -buildvcs and -toolexec can each make a failed load print an
+// -work is left out: with GOTMPDIR inside the repository it leaves its build
+// directory there, a write into the repository main does not make (DEFECTS.md
+// D43). -x prints the same WORK= path and keeps nothing.
+//
+// -v, -x, -buildvcs and -toolexec can each make a failed load print an
 // absolute path the diagnostic sanitizer cannot rewrite (DEFECTS.md D49). They
 // are passed through all the same, at every value: §2.2.1 and §9.3 preserve
 // them, and the owner reads GOVERNANCE.md's "no machine-local path" criterion
@@ -254,7 +258,7 @@ var preserved = map[string]bool{
 	"a": true, "asmflags": true, "buildvcs": true, "gccgoflags": true,
 	"gcflags": true, "installsuffix": true, "modcacherw": true, "n": true,
 	"p": true, "pkgdir": true, "toolexec": true, "trimpath": true,
-	"v": true, "work": true, "x": true,
+	"v": true, "x": true,
 }
 
 // goflagName is the flag a GOFLAGS entry sets, as the Go command reads it:
