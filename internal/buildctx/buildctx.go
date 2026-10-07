@@ -164,15 +164,25 @@ func Resolve(f Flags, o Observed) (Context, error) {
 	if c.Mode, err = resolveMode(gf["mod"], o.VendorPresent); err != nil {
 		return Context{}, err
 	}
-	// An inherited -mod=mod disagrees with the detected mode (§9.3), and with a
-	// -modfile it can make the Go command write that file: refused, naming both
-	// sources (§2.2.1). Alone it is let through, as it is on main, whose
-	// inherited conflict DEFECTS.md D48 records with why enforcing it wholesale
-	// would break the offline contract's control. Beside an -overlay it is let
-	// through too, and can write where main does not; D48 files that.
-	if c.Mode == ModeMod && gf["modfile"] != "" {
-		return Context{}, &ConflictError{"module mode",
-			Source{"no vendor/ (detected)", string(ModeReadonly)}, Source{"GOFLAGS, beside -modfile", string(ModeMod)}}
+	// §9.3: "The collector writes neither `go.mod` nor `go.sum`." An inherited
+	// -mod=mod disagrees with the detected mode, and with the -modfile or
+	// -overlay main never applied it can make the Go command write a tracked
+	// file main did not: each pair is refused, naming both sources (§2.2.1).
+	// Alone it is let through, as it is on main, whose inherited conflict
+	// DEFECTS.md D48 records with why enforcing it wholesale would break the
+	// offline contract's control.
+	for _, beside := range []string{"modfile", "overlay"} {
+		if c.Mode == ModeMod && gf[beside] != "" {
+			return Context{}, &ConflictError{"module mode",
+				Source{"no vendor/ (detected)", string(ModeReadonly)}, Source{"GOFLAGS, beside -" + beside, string(ModeMod)}}
+		}
+	}
+	// In workspace mode the Go command writes a missing checksum into
+	// go.work.sum under -mod=readonly, so an -overlay main never applied can
+	// make it write where main did not (DEFECTS.md D53): refused, naming both.
+	if o.GOWORK != "" && o.GOWORK != "off" && gf["overlay"] != "" {
+		return Context{}, &ConflictError{"workspace mode",
+			Source{"go.work (detected)", "on"}, Source{"GOFLAGS", "-overlay"}}
 	}
 	cgo, err := resolveScalar("CGO_ENABLED", "--cgo", f.CGO, o.ExplicitCGOEnabled, o.CGOEnabled)
 	if err != nil {

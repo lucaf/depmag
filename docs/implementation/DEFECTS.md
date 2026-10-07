@@ -1034,8 +1034,8 @@ runs in vendor mode. With a workspace active it requires the `## workspace`
 marker that `go work vendor` writes as the first line of `vendor/modules.txt`
 (`hasWorkspaceMarker`, `:826–827`). Otherwise — `GOWORK=off`, or no workspace
 found — it reports vendor mode whenever that file exists (`os.Stat(modules)`,
-`:829–830`). `resolveMode` (`internal/buildctx/buildctx.go:416`) then selects
-`-mod=vendor` when `GOFLAGS` carries no `-mod` (`envMod == ""`, `:417–419`).
+`:829–830`). `resolveMode` (`internal/buildctx/buildctx.go:426`) then selects
+`-mod=vendor` when `GOFLAGS` carries no `-mod` (`envMod == ""`, `:427–429`).
 
 The comment above the function says the condition "mirrors the Go command
 rather than guessing at it" (`collect.go:820`). For a tree written by
@@ -1069,7 +1069,7 @@ is not re-measured here.
 Established by reading, not by running: that `depmag` itself passes
 `-mod=vendor` in this case. `depmag` was not run against the scratch tree. The
 path is `collect.go:228` (`VendorPresent: vendorPresent(root, env.GOWORK)`),
-then `buildctx.go:164` (`resolveMode`), then `:417–419` (`envMod == ""`).
+then `buildctx.go:164` (`resolveMode`), then `:427–429` (`envMod == ""`).
 
 **Severity, for the measured shape only.** In the one shape measured — a
 root `go.mod` that replaces a module `go.work` also `use`s — no wrong figure
@@ -1549,7 +1549,7 @@ directory the two differ, so DepMag fails on an overlay the toolchain accepts.
 
 **The leak.** The resulting diagnostic carries the absolute path unreplaced.
 `sanitize` (`internal/gotool/gotool.go:85-93`) substitutes only the runner's
-directory and `$HOME`, and `buildctx.go:442` (`named in GOFLAGS`) does not
+directory and `$HOME`, and `buildctx.go:452` (`named in GOFLAGS`) does not
 route through it at all.
 
 Measured at `221c48d` on go1.27.1 darwin/arm64 with a binary built from that
@@ -1684,7 +1684,7 @@ the premise that withholding the path is right, and no specification sentence
 states that premise: §2.2.1's "recorded by identity (canonical relative path
 and content digest), never by absolute path" (`spec/depmag_spec.md:185-186`) is
 silent on a file outside the analysis root. What pins the withholding is
-`cfe0bf4`'s test, `{"../o.json", ""}` (`internal/buildctx/buildctx_test.go:137`).
+`cfe0bf4`'s test, `{"../o.json", ""}` (`internal/buildctx/buildctx_test.go:165`).
 What `effective_context` carries for such a file in a document is also
 undecided: MILESTONE-0011's field sweep leaves `buildctx.FileRef` out.
 Since the owner's ruling of 2026-10-04 the document emits `modfile` and
@@ -3006,8 +3006,24 @@ lacks a required module's `h1:` lines, that module in the module cache,
 exits 2 with "missing go.sum entry" with no GOFLAGS and exits 0 with
 ` M go.sum` under `GOFLAGS=-mod=mod`, offline).
 
-What it also does not do: an inherited `-mod=mod` beside an `-overlay`
-writes go.mod or go.sum where `main` does not, the same shape as the pair refused,
+**The owner's ruling of 2026-10-07 on §9.3.** "Modifies the repository"
+means content the project tracks; its second sentence gives the instances,
+"The collector writes neither `go.mod` nor `go.sum`." Toolchain cache and
+index state is not content. A write into a tracked file (go.mod, go.sum,
+go.work.sum) must close, by refusing the pair that makes it. On that ruling,
+from the commit after `0ce41e8`, the candidate also refuses an inherited
+`-mod=mod` together with an `-overlay`, exit 2, naming both sources
+(§2.2.1, as above), before any Go command runs on the graph. Pinned by
+`TestAnOverlayBesideModModOrAWorkspaceIsRejected` (`internal/buildctx`) and
+`TestModModWithAnOverlayWritesNothing` (`internal/collect`), which fails
+without the refusal on both its counts. Verified first:
+`TestOfflineContractPreventsRequests` sets `GOFLAGS` to `-mod=mod` alone
+(`internal/collect/offline_test.go`: `t.Setenv("GOFLAGS", "-mod=mod")`),
+and no test sets `-mod=mod` together with `-overlay`. The rest of this
+entry records the writes that refusal closes, as measured before it.
+
+Until then, an inherited `-mod=mod` beside an `-overlay`
+wrote go.mod or go.sum where `main` does not, the same shape as the pair refused,
 since `main` never applied the overlay (D31). Measured by the semantic
 review of `4d5f43b` in a committed git module whose go.mod is `module
 example.com/m`, `go 1.24` and `replace example.com/dep => ./depA` with no
@@ -3069,8 +3085,14 @@ GOFLAGS: open <root>/ov.json: no such file or directory`), the tree clean,
 and exits 0 with ` M go.mod`, `go 1.27.1` added, with one built from
 `aa90e49`. So these are the whole of the `-mod=mod` writes to go.mod and
 go.sum the candidate introduces: those the overlay's content causes, and
-those of `-mod=mod` alone on runs `main` refused first. A go.work.sum write
+those of `-mod=mod` alone on runs `main` refused first, which name an
+`-overlay` or a `-modfile` and so are refused as pairs. A go.work.sum write
 without an inherited `-mod` is D53; a `.git/index` refresh is D50.
+
+What remains open is inherited from `main` and not introduced by the
+candidate: `main`'s write of go.mod and go.sum under `-mod=mod` alone, let
+through for the offline contract's control, and the `--tests=only` failure
+below.
 
 Inherited from `main`, found by the code review of `f92d022`: in a
 committed git module whose go.mod has no `go` directive (with a main
@@ -3151,6 +3173,12 @@ go.mod does the same. By reading, not measured (no `hg` installed there):
 in a Mercurial checkout the same stamping runs `hg status -S` (go1.27.1
 `vcs/vcs.go`), which may rewrite `.hg/dirstate`; this entry's question is
 framed around `.git` only.
+
+**Ruled not a breach, by the owner on 2026-10-07**: §9.3's "modifies the
+repository" means content the project tracks, and index state is not
+content; git refreshes its index on a successful load with a main package,
+and calling that a breach would forbid analysing a git repository at all.
+`.git/index` and `.hg/dirstate` are recorded here and left.
 
 Under `-buildvcs=false`, and under `-modfile` in workspace mode (refused),
 the candidate writes less than `main`. Measured by both reviews of
@@ -3234,8 +3262,24 @@ h1:` line:
   with `?? go.work.sum` from `aa90e49`; the same with `--tests=include`,
   and with the overlay named relatively, where `d18ff23` exits 2 (D26).
 
-Filed, not ruled; no inherited `-mod` is involved, so D48's refusal does
-not reach it. Not repaired here.
+No inherited `-mod` is involved: the write happens under DepMag's own
+`-mod=readonly`, and in workspace mode the Go command refuses `-mod=mod`
+(D48), so D48's pair does not reach it. The candidate's route is the pair
+of a go.work in use and an applied `-overlay`. On the owner's ruling of
+2026-10-07 (D48) that a write into a tracked file must close by refusing
+the pair that makes it, the candidate refuses a go.work in use together
+with an `-overlay`, exit 2, naming both sources (`conflicting workspace
+mode: go.work (detected) says "on", GOFLAGS says "-overlay"`), before any
+Go command runs on the graph. Chosen over a narrower condition because the
+write's other condition, a checksum missing for a module the overlaid load
+needs, cannot be known before the load. What it costs: no overlay is
+applied in workspace mode, so the go.work-in-use branches of D46's guard
+are no longer reached through `Collect` (D46). Pinned by
+`TestAnOverlayBesideModModOrAWorkspaceIsRejected` and
+`TestAWorkspaceWithAnOverlayIsRefused`, whose fixture lacks no checksum, so
+it pins the refusal and not the write. The inherited route, `main`'s, with
+no GOFLAGS, has no pair and is not introduced by the candidate; it stays
+open.
 
 ### D54 — A Go cache inside the repository receives the collection's writes
 
@@ -3255,9 +3299,10 @@ binaries built from `d18ff23` and `74c240e`, in committed git modules:
   extracts `example.com/x` (`list`, `.info`, `.mod`, `.zip`, `.ziphash`,
   `.lock`).
 
-This is D43's reasoning for leaving `-work` out, a directory inside the
-repository, met by the Go command's own caches. Filed, not ruled. Not
-repaired here.
+**Ruled not a breach, by the owner on 2026-10-07**: §9.3's "modifies the
+repository" means content the project tracks; this is cache state, in a
+cache the user placed there, which `main` already writes. Recorded and
+left.
 
 ### D46 — An overlay can add or delete a go.mod or go.work, and the record does not follow
 
@@ -3377,6 +3422,17 @@ writes it, which can be an absolute path, as D45's can (O8).
 
 ## Fixed
 
+From the commit after `0ce41e8`, a go.work in use together with an
+`-overlay` is refused before this guard runs (D53), so its go.work-in-use
+branches (an entry below the go.work in use, its deletion, the directory
+holding it, and the same under another name) are no longer reached through
+`Collect`; `TestAnOverlayThatMovesDiscoveryIsRefused` now expects the
+workspace refusal for those cases, `TestDeclaredDirectivesFollowAnOverlaidFile`'s
+go.work case expects it too, and the supported "extra use" replacement in
+`TestAnOverlayReplacingAGoModOrGoWorkIsApplied` is removed, now refused.
+The branches stay in the predicate. An overlay adding a go.work not in use
+still reaches them.
+
 ### D45 — A quoted `GOFLAGS` entry is applied by the Go command and neither recorded nor applied by DepMag
 
 The Go command splits `GOFLAGS` with quoting (`quoted.Split`, in
@@ -3493,11 +3549,12 @@ that do not but can print a path the sanitizer cannot rewrite (`-v`, `-x`,
 `-work`, `-buildvcs`) were dropped for a time and passed again from
 `efaf600`; three still pass, and `-work` is dropped again from `ceea87f` for
 its write into the repository when GOTMPDIR lies inside it, or TMPDIR with
-GOTMPDIR unset (D43, D49). The applied overlay lets an inherited `-mod=mod`
-write go.mod or go.sum where `main` does not, filed in D48, and lets the
-Go command write go.work.sum in workspace mode with no inherited `-mod`,
-filed in D53, and refresh `.git/index` where `main` does not, filed in D50,
-as do the applied `-modfile` and the passed-on `-buildvcs=true`.
+GOTMPDIR unset (D43, D49). The applied overlay let an inherited `-mod=mod`
+write go.mod or go.sum where `main` does not, and let the Go command write
+go.work.sum in workspace mode with no inherited `-mod`; both pairs are
+refused (D48, D53). It lets the Go command refresh `.git/index` where
+`main` does not, as do the applied `-modfile` and the passed-on
+`-buildvcs=true`, ruled not a breach (D50).
 
 The workspace observation, re-measured at `d18ff23` on a scratch workspace
 with `use ./app` and `GOFLAGS=-modfile=alt.mod`: `go list` refuses with `go:
@@ -5116,7 +5173,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:4742`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:4799`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
@@ -6116,7 +6173,7 @@ hazard §9 now names.
 sites* records now test the first path component, as `within`'s
 `rel != ".."` (`internal/ownership/config.go:278`) does. The one that fires
 when the path is outside takes that test negated: `rel == ".."`
-(`internal/buildctx/buildctx.go:450`). Pinned by
+(`internal/buildctx/buildctx.go:460`). Pinned by
 `TestAModuleReplacementKeepsItsVersionAndDropsTheCacheDirectory`
 (`internal/collect/replace_test.go`) and by
 `TestADotDotPrefixedDirectoryIsInsideTheRoot` in `internal/buildctx` and

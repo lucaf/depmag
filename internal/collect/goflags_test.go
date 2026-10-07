@@ -313,12 +313,12 @@ func TestDeclaredDirectivesFollowAnOverlaidFile(t *testing.T) {
 			jsonString(filepath.Join(root, "go.work")) + `:` + jsonString(filepath.Join(root, "overlaid.work")) + `}}`})
 		t.Setenv("GOWORK", "")
 		t.Setenv("GOFLAGS", "-overlay="+filepath.Join(tmp, "ov.json"))
-		res, err := Collect(Options{Dir: root, Patterns: []string{"./app/cmd/app"}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if res.Context.DeclaredGo != "1.23" {
-			t.Errorf("declared go %q, want the overlaid go.work's 1.23", res.Context.DeclaredGo)
+		// A go.work in use with an -overlay is refused (DEFECTS.md D53), so
+		// the overlaid go.work's directives are never read.
+		_, err := Collect(Options{Dir: root, Patterns: []string{"./app/cmd/app"}})
+		var conflict *buildctx.ConflictError
+		if !errors.As(err, &conflict) || conflict.Setting != "workspace mode" {
+			t.Errorf("error = %v, want the workspace mode and -overlay conflict", err)
 		}
 	})
 }
@@ -604,6 +604,9 @@ func TestAnOverlayThatMovesDiscoveryIsRefused(t *testing.T) {
 		gowork  string            // GOWORK, ROOT replaced; empty for the default search
 		pattern string
 		want    string
+		// inUse: a go.work is in use, so the overlay is refused beside it
+		// before the predicate is reached (DEFECTS.md D53).
+		inUse bool
 	}
 	nested := map[string]string{
 		"sub/go.mod":    "module example.com/n\n\ngo 1.24\n",
@@ -650,15 +653,15 @@ func TestAnOverlayThatMovesDiscoveryIsRefused(t *testing.T) {
 			goflags: "-modfile=../alt.mod", link: [2]string{"../deep/a", "sub/lnk"}, want: "deletes go.mod",
 			files: with(nested, "deep/a/keep", "", "deep/nothere.mod", "module example.com/z\n\ngo 1.24\n",
 				"sub/x/ov.json", `{"Replace":{"../go.mod":"ROOT/sub/lnk/../nothere.mod"}}`)},
-		{name: "an entry below go.work", dir: "a", pattern: ".", want: "lies below",
+		{inUse: true, name: "an entry below go.work", dir: "a", pattern: ".", want: "lies below",
 			files: with(work, "a/ov.json", `{"Replace":{"../go.work/x":""}}`)},
 
 		// The go.work branches the code review of 9c40921 found unprotected.
 		// Deleting a one-member workspace's go.work keeps its main module while
 		// its graph switches from depB to depA.
-		{name: "deletes the go.work in use", dir: "a", pattern: ".", want: "deletes go.work",
+		{inUse: true, name: "deletes the go.work in use", dir: "a", pattern: ".", want: "deletes go.work",
 			files: with(work, "a/ov.json", `{"Replace":{"../go.work":""}}`)},
-		{name: "deletes the directory above the go.work in use", dir: "a", pattern: ".", want: "replaces a directory holding",
+		{inUse: true, name: "deletes the directory above the go.work in use", dir: "a", pattern: ".", want: "replaces a directory holding",
 			files: with(work, "a/ov.json", `{"Replace":{"..":"","main.go":"main.go"}}`)},
 		// The code review of 219a913: deleting a module through a symbolic
 		// link, which the Go command, matching paths as spelled, follows; the
@@ -685,15 +688,15 @@ func TestAnOverlayThatMovesDiscoveryIsRefused(t *testing.T) {
 		// The go.work in use under another name, set in GOWORK: deleted, an
 		// entry below it, and the directory above it, which holds no file
 		// named go.mod or go.work, so that only the name in use finds it.
-		{name: "deletes a go.work in use named otherwise", dir: "a", pattern: ".", gowork: "ROOT/ws/w.work",
+		{inUse: true, name: "deletes a go.work in use named otherwise", dir: "a", pattern: ".", gowork: "ROOT/ws/w.work",
 			want: "deletes w.work", files: with(named, "a/ov.json", `{"Replace":{"../ws/w.work":""}}`)},
-		{name: "an entry below a go.work in use named otherwise", dir: "a", pattern: ".", gowork: "ROOT/ws/w.work",
+		{inUse: true, name: "an entry below a go.work in use named otherwise", dir: "a", pattern: ".", gowork: "ROOT/ws/w.work",
 			want: "lies below", files: with(named, "a/ov.json", `{"Replace":{"../ws/w.work/x":""}}`)},
-		{name: "deletes the directory of a go.work in use named otherwise", dir: "a", pattern: ".",
+		{inUse: true, name: "deletes the directory of a go.work in use named otherwise", dir: "a", pattern: ".",
 			gowork: "ROOT/ws/w.work", want: "replaces a directory holding",
 			files: with(named, "a/ov.json", `{"Replace":{"../ws":""}}`)},
 
-		{name: "an unclean absolute replacement deletes go.work", dir: "a", pattern: ".", want: "deletes go.work",
+		{inUse: true, name: "an unclean absolute replacement deletes go.work", dir: "a", pattern: ".", want: "deletes go.work",
 			link: [2]string{"deep/x", "lnk"},
 			files: with(work, "deep/x/keep", "", "deep/nothere.work", "go 1.24\n\nuse ./a\n",
 				"a/ov.json", `{"Replace":{"../go.work":"ROOT/lnk/../nothere.work"}}`)},
@@ -721,6 +724,12 @@ func TestAnOverlayThatMovesDiscoveryIsRefused(t *testing.T) {
 			res, err := Collect(Options{Dir: filepath.Join(root, filepath.FromSlash(c.dir)), Patterns: []string{c.pattern}})
 			if err == nil {
 				t.Fatalf("collected %v, want a refusal", res.MatchedPackages)
+			}
+			if c.inUse {
+				if !strings.Contains(err.Error(), "conflicting workspace mode") {
+					t.Errorf("error = %v, want the workspace mode and -overlay conflict", err)
+				}
+				return
 			}
 			if !strings.Contains(err.Error(), "the -overlay named in GOFLAGS "+c.want) {
 				t.Errorf("error = %v, want DepMag's refusal saying it %s", err, c.want)
@@ -848,14 +857,6 @@ func TestAnOverlayReplacingAGoModOrGoWorkIsApplied(t *testing.T) {
 				}
 				return ""
 			}},
-		{name: "extra use", dir: "a", pattern: ".",
-			files: with(work, "a/ov.json", `{"Replace":{"../go.work":"../more.work"}}`),
-			check: func(r *Result) string {
-				if !slices.Equal(r.Context.Workspace, []string{"example.com/a", "example.com/b"}) {
-					return fmt.Sprintf("workspace %v, want example.com/a and example.com/b", r.Context.Workspace)
-				}
-				return ""
-			}},
 		{name: "broken go.mod on disk", dir: ".", pattern: "./cmd/app",
 			files: map[string]string{"go.mod": "module example.com/m\n\ngo 1.24\n\nrequire (\n",
 				"good.mod": "module example.com/m\n\ngo 1.24\n", "cmd/app/main.go": "package main\n\nfunc main() {}\n",
@@ -948,5 +949,61 @@ func TestModModWithAModfileWritesNothing(t *testing.T) {
 	}
 	if got, err := os.ReadFile(alt); err != nil || string(got) != body {
 		t.Errorf("alt/alt.mod changed:\n%s", got)
+	}
+}
+
+// DEFECTS.md D48: an inherited -mod=mod beside an -overlay whose replacement
+// imports a module replaced locally and not required made the Go command
+// add the requirement to go.mod, offline, where main, which never applied the
+// overlay, wrote nothing. The pair is refused and go.mod is left as it was.
+func TestModModWithAnOverlayWritesNothing(t *testing.T) {
+	root := canonical(t, t.TempDir())
+	gomod := "module example.com/m\n\ngo 1.24\n\nreplace example.com/dep => ./depA\n"
+	writeFiles(t, root, map[string]string{
+		"go.mod":          gomod,
+		"depA/go.mod":     "module example.com/dep\n\ngo 1.24\n",
+		"depA/dep.go":     "package dep\n\nfunc F() {}\n",
+		"cmd/app/main.go": "package main\n\nfunc main() {}\n",
+		"ovl/main.go.txt": "package main\n\nimport \"example.com/dep\"\n\nfunc main() { dep.F() }\n",
+		"ov.json":         `{"Replace":{"cmd/app/main.go":"ovl/main.go.txt"}}`,
+	})
+	t.Setenv("GOWORK", "")
+	t.Setenv("GOFLAGS", "-mod=mod -overlay=ov.json")
+	_, err := Collect(Options{Dir: root, Patterns: []string{"./cmd/app"}})
+	var conflict *buildctx.ConflictError
+	if !errors.As(err, &conflict) || !strings.Contains(err.Error(), "-overlay") {
+		t.Errorf("error = %v, want the -mod=mod and -overlay conflict", err)
+	}
+	if got, err := os.ReadFile(filepath.Join(root, "go.mod")); err != nil || string(got) != gomod {
+		t.Errorf("go.mod changed:\n%s", got)
+	}
+}
+
+// DEFECTS.md D53: in workspace mode the Go command writes a missing checksum
+// into go.work.sum under -mod=readonly, so an -overlay main never applied
+// could make it write where main did not. A go.work in use beside an -overlay
+// is refused, and no go.work.sum appears.
+func TestAWorkspaceWithAnOverlayIsRefused(t *testing.T) {
+	root := canonical(t, t.TempDir())
+	writeFiles(t, root, map[string]string{
+		"go.work":   "go 1.24\n\nuse ./a\n",
+		"a/go.mod":  "module example.com/a\n\ngo 1.24\n",
+		"a/main.go": "package main\n\nfunc main() {}\n",
+		"a/ov.json": `{"Replace":{"main.go":"main.go"}}`,
+	})
+	t.Setenv("GOWORK", "")
+	t.Setenv("GOFLAGS", "-overlay=ov.json")
+	_, err := Collect(Options{Dir: filepath.Join(root, "a"), Patterns: []string{"."}})
+	var conflict *buildctx.ConflictError
+	if !errors.As(err, &conflict) || conflict.Setting != "workspace mode" {
+		t.Errorf("error = %v, want the workspace mode and -overlay conflict", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "go.work.sum")); !os.IsNotExist(err) {
+		t.Errorf("go.work.sum: %v, want none written", err)
+	}
+	// Without the go.work, the same overlay is applied.
+	t.Setenv("GOWORK", "off")
+	if _, err := Collect(Options{Dir: filepath.Join(root, "a"), Patterns: []string{"."}}); err != nil {
+		t.Errorf("under GOWORK=off: %v, want the overlay applied", err)
 	}
 }

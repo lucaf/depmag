@@ -83,6 +83,34 @@ func TestModModWithAModfileIsRejected(t *testing.T) {
 	}
 }
 
+// DEFECTS.md D48 and D53: -mod=mod beside an -overlay, and a go.work in use
+// beside an -overlay, are refused, naming both sources; each alone is not.
+func TestAnOverlayBesideModModOrAWorkspaceIsRejected(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "o.json"), []byte(`{"Replace":{}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, o := range []Observed{
+		{GOFLAGS: "-mod=mod -overlay=o.json", Root: root},
+		{GOFLAGS: "-overlay=o.json", GOWORK: filepath.Join(root, "go.work"), Root: root},
+	} {
+		_, err := Resolve(Flags{}, o)
+		var conflict *ConflictError
+		if !errors.As(err, &conflict) || !strings.Contains(err.Error(), "-overlay") {
+			t.Errorf("%+v: error = %v, want a conflict naming -overlay", o, err)
+		}
+	}
+	for _, o := range []Observed{
+		{GOFLAGS: "-overlay=o.json", Root: root},
+		{GOFLAGS: "-overlay=o.json", GOWORK: "off", Root: root},
+		{GOWORK: filepath.Join(root, "go.work"), Root: root},
+	} {
+		if _, err := Resolve(Flags{}, o); err != nil {
+			t.Errorf("%+v: %v, want it let through", o, err)
+		}
+	}
+}
+
 func TestContradictoryGoflagsAreRejected(t *testing.T) {
 	if _, err := Resolve(Flags{}, Observed{GOFLAGS: "-tags=a -tags=b"}); err == nil {
 		t.Error("GOFLAGS disagreeing with itself must be rejected")
