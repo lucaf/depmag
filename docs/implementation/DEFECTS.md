@@ -1034,8 +1034,8 @@ runs in vendor mode. With a workspace active it requires the `## workspace`
 marker that `go work vendor` writes as the first line of `vendor/modules.txt`
 (`hasWorkspaceMarker`, `:826–827`). Otherwise — `GOWORK=off`, or no workspace
 found — it reports vendor mode whenever that file exists (`os.Stat(modules)`,
-`:829–830`). `resolveMode` (`internal/buildctx/buildctx.go:415`) then selects
-`-mod=vendor` when `GOFLAGS` carries no `-mod` (`envMod == ""`, `:416–418`).
+`:829–830`). `resolveMode` (`internal/buildctx/buildctx.go:416`) then selects
+`-mod=vendor` when `GOFLAGS` carries no `-mod` (`envMod == ""`, `:417–419`).
 
 The comment above the function says the condition "mirrors the Go command
 rather than guessing at it" (`collect.go:820`). For a tree written by
@@ -1069,7 +1069,7 @@ is not re-measured here.
 Established by reading, not by running: that `depmag` itself passes
 `-mod=vendor` in this case. `depmag` was not run against the scratch tree. The
 path is `collect.go:228` (`VendorPresent: vendorPresent(root, env.GOWORK)`),
-then `buildctx.go:164` (`resolveMode`), then `:416–418` (`envMod == ""`).
+then `buildctx.go:164` (`resolveMode`), then `:417–419` (`envMod == ""`).
 
 **Severity, for the measured shape only.** In the one shape measured — a
 root `go.mod` that replaces a module `go.work` also `use`s — no wrong figure
@@ -1549,7 +1549,7 @@ directory the two differ, so DepMag fails on an overlay the toolchain accepts.
 
 **The leak.** The resulting diagnostic carries the absolute path unreplaced.
 `sanitize` (`internal/gotool/gotool.go:85-93`) substitutes only the runner's
-directory and `$HOME`, and `buildctx.go:441` (`named in GOFLAGS`) does not
+directory and `$HOME`, and `buildctx.go:442` (`named in GOFLAGS`) does not
 route through it at all.
 
 Measured at `221c48d` on go1.27.1 darwin/arm64 with a binary built from that
@@ -3050,9 +3050,10 @@ directive (with a main package and a test, and with a test-only main
 package) or lacking a required module's `h1:` line (imported directly, and
 only from a test), with each of the thirteen preserved entries alone and
 beside `-mod=mod` (`-buildvcs` as true, false and auto; `-pkgdir` inside the
-repository), under `--tests=exclude`, `include` and `only`; the semantic
-review of `aa90e49` found the same with `aa90e49`. `.git/index` does
-differ (D50). In workspace mode
+repository), under `--tests=exclude`, `include` and `only`, reproduced by
+both reviews of `74c240e`; the semantic review of `aa90e49` found no
+difference with `aa90e49` for each entry beside `-mod=mod` and under
+`--tests=include` and `only`. `.git/index` does differ (D50). In workspace mode
 `-mod=mod` is refused by the Go command (`-mod may only be set to readonly
 or vendor when in workspace mode`), the tree clean.
 
@@ -3071,14 +3072,16 @@ go.sum the candidate introduces: those the overlay's content causes, and
 those of `-mod=mod` alone on runs `main` refused first. A go.work.sum write
 without an inherited `-mod` is D53; a `.git/index` refresh is D50.
 
-Inherited from `main`, found by the code review of `f92d022`: in a module
-whose go.mod has no `go` directive, `GOFLAGS=-mod=mod depmag surface
---tests=only ./cmd/app` writes ` M go.mod` and then exits 2 with "depmag:
+Inherited from `main`, found by the code review of `f92d022`: in a
+committed git module whose go.mod has no `go` directive (with a main
+package, or a test-only main package), `GOWORK= GOFLAGS=-mod=mod depmag
+surface --tests=only ./cmd/app` writes ` M go.mod` and then exits 2 with "depmag:
 internal invariant violated (not a user error): the runtime load resolved
 a different build context from the test-aware load", the two loads'
 declared go versions differing (`"1.27.1"` against `""`); with binaries
-built from `d18ff23` and `f92d022` alike, and without GOFLAGS both exit 0
-with the tree clean. The first load's write changes what the second reads.
+built from `d18ff23`, `f92d022` and `74c240e` alike (both reviews of
+`74c240e` reproduced it), and without GOFLAGS all exit 0 with the tree
+clean. The first load's write changes what the second reads.
 
 Filed, not ruled. This defect stays open.
 
@@ -3097,8 +3100,8 @@ test binary is stamped too and the index refreshed, by `main`'s binary and
 the candidate's alike (the semantic review of `ceea87f`). `-buildvcs=false`
 leaves it unchanged, passed on since `efaf600` (that, and a target with no
 main package leaving it unchanged with tests excluded, measured by the
-semantic review of `c0e1aee`, and again by the code review of `aa90e49`
-with binaries built from `d18ff23`, `c0e1aee` and `aa90e49`). Binaries
+semantic review of `c0e1aee`, and again by the code review of `aa90e49`,
+with `d18ff23` as the control). Binaries
 built from `d18ff23` and `f7e112f` did not pass `-buildvcs` on and refresh
 the index under `-buildvcs=false` too; those built from `c0e1aee`,
 `aa90e49` and `f92d022` leave it unchanged (both reviews of `f92d022`). Git
@@ -3107,15 +3110,16 @@ question for the owner, not blocking the candidate that fixed D31, by the
 owner's ruling of 2026-10-07.
 
 The candidate that fixed D31 also refreshes the index where `main` does
-not, in two ways found by both reviews of `f92d022`, measured with
+not. Two ways were found by both reviews of `f92d022`, measured with
 binaries built from `d18ff23` and `f92d022` on committed modules with the
 index made stale. Through the applied overlay (D31): an absolute
 `-overlay` replacing a library's `lib/lib.go` with a `package main` file,
 `depmag surface --json ./lib`, leaves the index unchanged from `d18ff23`,
 which never applied the overlay, and refreshes it from `f92d022`, under
-`--tests=exclude` and `include`; with `-buildvcs=false` beside it,
-unchanged. An overlay adding `lib/lib_test.go` does the same under
-`--tests=include`. Through `-buildvcs=true`, passed on since `efaf600`: on
+`--tests=exclude`, `include` and `only` (`only` measured by the code review
+of `74c240e`); with `-buildvcs=false` beside it, unchanged. An overlay
+adding `lib/lib_test.go` does the same under `--tests=include` and `only`,
+and neither binary changes anything under `exclude`. Through `-buildvcs=true`, passed on since `efaf600`: on
 a `package main` holding only `_test.go` files, `GOFLAGS=-buildvcs=true
 depmag surface --json --tests=exclude ./tonly` leaves the index unchanged
 from `d18ff23` and refreshes it from `f92d022`; the Go command stamps a
@@ -3123,9 +3127,39 @@ test-only main package only when `-buildvcs=true` asks (go1.27.1
 `load/pkg.go`, "Include VCS metadata even for tests if requested
 explicitly", the semantic review of `f92d022`). With `--tests=include` or
 `only` both binaries refresh it. Whether these breach §9.3 is this entry's
-question; filed, not ruled. Under `-buildvcs=false`, and under `-modfile`
-in workspace mode (refused, where `main` writes go.work.sum and the
-index), the candidate writes less than `main`.
+question; filed, not ruled.
+
+Two more, found by the semantic review of `74c240e`, with binaries built
+from `d18ff23` and `74c240e`; the Go command stamps any main package that
+loads completely (go1.27.1 `load/pkg.go`: `if p.Error == nil && p.Name ==
+"main" && !p.Internal.ForceLibrary && !p.Incomplete &&
+!opts.SuppressBuildInfo {`), so any run `main` failed and the candidate
+completes on a main package refreshes the index. Through the applied
+`-modfile` (D32): go.mod replaces `example.com/dep => ./depA` and
+`alt/alt.mod` replaces it with `./depB`, only `depB` providing package `q`,
+which `cmd/app` imports; `GOWORK= GOFLAGS=-modfile=alt/alt.mod depmag
+surface --json ./cmd/app` exits 2 from `d18ff23` ("cannot find module
+providing package example.com/dep/q: import lookup disabled by
+-mod=readonly"), writing nothing, and exits 0 from `74c240e`, refreshing
+the index; with `-buildvcs=false`, nothing is written. Through runs `main`
+refused first (D26): run from `cmd/`, with `cmd/ov.json` holding
+`{"Replace": {}}`, `GOFLAGS=-overlay=ov.json depmag surface --json ./app`
+exits 2 from `d18ff23` (`reading ov.json named in GOFLAGS: open
+<root>/ov.json: no such file or directory`) and exits 0 from `74c240e`,
+refreshing the index; `-modfile=alt.mod` with `cmd/alt.mod` a copy of
+go.mod does the same. By reading, not measured (no `hg` installed there):
+in a Mercurial checkout the same stamping runs `hg status -S` (go1.27.1
+`vcs/vcs.go`), which may rewrite `.hg/dirstate`; this entry's question is
+framed around `.git` only.
+
+Under `-buildvcs=false`, and under `-modfile` in workspace mode (refused),
+the candidate writes less than `main`. Measured by both reviews of
+`74c240e`: in a workspace whose module lacks a required module's `h1:`
+line, with the index stale and a main package targeted, an absolute
+`-modfile` (or a relative one resolving at the analysis root) makes
+`d18ff23` exit 0 with `?? go.work.sum` and the index refreshed, and
+`74c240e` exit 2 ("-modfile cannot be used in workspace mode"), writing
+nothing.
 
 ### D51 — An import missing from std is reported as a target matching no package
 
@@ -3177,8 +3211,8 @@ in `modload/init.go` writes the workspace's sums (`return
 ld.Fetcher().WriteGoSum(ctx, keepSums(…), mustHaveCompleteRequirements(ld))`),
 and `mustHaveCompleteRequirements` is false in workspace mode (`return
 cfg.BuildMod != "mod" && !ld.inWorkspaceMode()`), so `WriteGoSum` is not
-read-only there and does not return `ErrGoSumDirty`; readonly's refusal of a missing go.sum entry applies only outside
-workspace mode (`modload/import.go`: `cfg.BuildMod == "readonly" &&
+read-only there and does not return `ErrGoSumDirty`; readonly's refusal of
+a missing go.sum entry applies only outside workspace mode (`modload/import.go`: `cfg.BuildMod == "readonly" &&
 !ld.inWorkspaceMode()`). So enforcing readonly, D48's lead, would not stop
 it. The project treats go.work.sum as module state (`Makefile`'s
 `MODULE_FILES`, `internal/collect/collect_test.go`'s module-file case).
@@ -3202,6 +3236,28 @@ h1:` line:
 
 Filed, not ruled; no inherited `-mod` is involved, so D48's refusal does
 not reach it. Not repaired here.
+
+### D54 — A Go cache inside the repository receives the collection's writes
+
+§9.3: "Analysis never modifies the repository." No record names GOCACHE or
+GOMODCACHE. Found and measured by the semantic review of `74c240e`, with
+binaries built from `d18ff23` and `74c240e`, in committed git modules:
+
+- GOCACHE inside the tree: `main` writes into it on every run, so the
+  class is inherited. The applied overlay (D31) adds entries `main` does
+  not write: with a warmed in-tree GOCACHE, an overlay adding
+  `lib/lib_test.go` and `--tests=include ./lib`, `d18ff23` wrote 2 cache
+  files and `74c240e` 5; without the overlay, both wrote 2.
+- GOMODCACHE inside the tree, with `--allow-download` and a `file://`
+  proxy, the module requiring `example.com/x` with a complete go.sum and
+  the overlay making `cmd/app` import `example.com/x/p`: `d18ff23` writes
+  one `.info` file into the in-tree cache; `74c240e` also downloads and
+  extracts `example.com/x` (`list`, `.info`, `.mod`, `.zip`, `.ziphash`,
+  `.lock`).
+
+This is D43's reasoning for leaving `-work` out, a directory inside the
+repository, met by the Go command's own caches. Filed, not ruled. Not
+repaired here.
 
 ### D46 — An overlay can add or delete a go.mod or go.work, and the record does not follow
 
@@ -3440,7 +3496,8 @@ its write into the repository when GOTMPDIR lies inside it, or TMPDIR with
 GOTMPDIR unset (D43, D49). The applied overlay lets an inherited `-mod=mod`
 write go.mod or go.sum where `main` does not, filed in D48, and lets the
 Go command write go.work.sum in workspace mode with no inherited `-mod`,
-filed in D53, and refresh `.git/index` where `main` does not, filed in D50.
+filed in D53, and refresh `.git/index` where `main` does not, filed in D50,
+as do the applied `-modfile` and the passed-on `-buildvcs=true`.
 
 The workspace observation, re-measured at `d18ff23` on a scratch workspace
 with `use ./app` and `GOFLAGS=-modfile=alt.mod`: `go list` refuses with `go:
@@ -5059,7 +5116,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:4685`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:4742`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
@@ -6059,7 +6116,7 @@ hazard §9 now names.
 sites* records now test the first path component, as `within`'s
 `rel != ".."` (`internal/ownership/config.go:278`) does. The one that fires
 when the path is outside takes that test negated: `rel == ".."`
-(`internal/buildctx/buildctx.go:449`). Pinned by
+(`internal/buildctx/buildctx.go:450`). Pinned by
 `TestAModuleReplacementKeepsItsVersionAndDropsTheCacheDirectory`
 (`internal/collect/replace_test.go`) and by
 `TestADotDotPrefixedDirectoryIsInsideTheRoot` in `internal/buildctx` and
