@@ -2634,7 +2634,7 @@ fixture: `-buildmode=c-shared` and `-buildmode=plugin` add `runtime/cgo` (63
 packages), and `-coverpkg=./...` and `-covermode=atomic` take the list to 99.
 All four are dropped.
 
-`-pgo` and `-buildmode=pie` belong here too. The code review of `c0e1aee`
+`-buildmode=pie` belongs here too, and `-pgo` for now. The code review of `c0e1aee`
 measured `-pgo=off`, `-pgo=auto`, `-buildmode=pie` and `-buildmode=exe`
 leaving the list unchanged on `twotargets`, and this entry first filed them
 as changing no graph; the code review of `7faea66` measured otherwise. With
@@ -2648,12 +2648,18 @@ linux/riscv64 (65 against 64), and nowhere else measured, not on
 linux/amd64 or darwin/arm64; with cgo off, the load fails on those three
 (`-buildmode=pie requires external (cgo) linking`; the code review of
 `bf94e4b`). All are dropped, in this deferred class, and no test pins them
-as dropped; `-buildmode=exe` was not measured off darwin. `-pgo` changes the
+as dropped; and `-pgo` changes the
 variants listed, not the package paths or the import edges among them
 (measured by that review, on two modules, with the bracket suffix
 removed), so once D52 merges profile variants by path it may change no
-reported set; whether it then stays in this class, or is owed §9.3's
-"preserved", turns on how D52 is answered.
+reported set, and §2.2.1 and §9.3 would require it passed; D52's own
+expectation, that `LOST` should be `{corp.example/a}`, assumes exactly that
+merge. So `-pgo`'s class is provisional on D52's answer: dropped while D52
+is open, since passing `-pgo=off` would make the output vary with a setting
+nothing records (the semantic review of `bf94e4b`). `-buildmode=exe` leaves
+`./cmd/alpha` unchanged on linux/amd64, freebsd/amd64, linux/386,
+linux/riscv64, windows/amd64 and android/arm64, at `CGO_ENABLED` 0 and 1
+(measured by that review).
 
 `-ldflags` belongs here too, found by the code review of `6748a36`, which
 passed it through: `-ldflags=-linkmode=external` makes `go list -deps` add
@@ -2674,10 +2680,17 @@ file, writes it into the working directory (the second measured by the
 semantic review of `7faea66`), so passing them on would breach §9.3's
 "never modifies the repository" instead (the semantic review of `c0e1aee`).
 Filed here, with D48's kind of tension. `-work`, which is passed through,
-has the same tension, by reading and unmeasured: with GOTMPDIR inside the
-repository, it would leave its build directory there, a write the
-candidate ships (the code review of `bf94e4b`). Whether that breaks §9.3,
-whose two sentences pull apart here, is the owner's.
+has the same tension, and the candidate ships it: measured by the semantic
+review of `bf94e4b`, on a committed git copy of `twotargets` with `gtmp`
+made inside it, `GOWORK=off GOTMPDIR=$PWD/gtmp GOFLAGS=-work depmag surface
+./cmd/alpha` exits 0 and leaves `gtmp/go-build<N>` in the repository, where a
+binary built from `d18ff23` leaves `gtmp` empty. Filed as a §9.3 breach the
+candidate brings in. The asymmetry stands unexplained by any ruling: both
+write only where the user placed the location inside the repository (a
+relative file, or GOTMPDIR), and `-debug-*` are dropped where `-work` is
+passed, because `-work` was among the entries the owner ruled through on
+2026-10-07 and `-debug-*` were never on the allowlist. Whether `-work` stays
+passed is the owner's.
 
 `-x` and `-work` print `WORK=/…` on every failed load
 (found by the code review of `6748a36`). `-v` does so only where it stamps a
@@ -2703,7 +2716,7 @@ prints `# cd …` only when the version-control command fails
 prints no path (the semantic review of `d6599b5`). On the measured scope the
 owner withdrew the ruling on 2026-10-05: `GOVERNANCE.md`'s completion
 criterion, "no machine-local path or secret enters output or committed
-configuration", is unmet while `-v` passes through, and a filed breach of
+configuration", was read as unmet while `-v` passes through, and a filed breach of
 §9.3 is a state the candidate can complete in. `-v` was dropped again in
 `d821057`, with `-x` and `-work`.
 
@@ -2939,11 +2952,12 @@ holding `default.pgo`, `depmag surface ./...` reports `external packages: 2`
 and `example.org/ext  REACH 2  LOST 2`, the `--json` document carrying
 `"path": "example.org/ext [example.com/q/cmd/a]"`; `./cmd/a` alone reports
 1. The membership is wrong, not only the count: on a copy of `sharedowner`
-with a second main package and an empty `cmd/app/default.pgo`, root
+with a second main package importing `corp.example/a` and an empty
+`cmd/app/default.pgo`, root
 `corp.example/a`'s `lost_packages` holds `corp.example/s` and the variant
 `corp.example/a [example.com/so/cmd/app]`, though `cmd/app` still reaches
 `s` through `b`, so `LOST` should be `{corp.example/a}` (the semantic review
-of `7faea66`, binaries from `d18ff23` and `7faea66`). On D43's module, with both `default.pgo` files and only the standard library,
+of `7faea66`, binaries from `d18ff23` and `7faea66`). On D43's module (its library importing `strings`), with both `default.pgo` files and only the standard library,
 DepMag reports 120 standard-library packages where `go list -pgo=off` has 40.
 `-pgo=off` cannot help, being dropped (D43). §10.3 speaks only of test
 variants; how a profile variant merges may be the owner's question.
@@ -4799,7 +4813,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:4425`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:4439`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
