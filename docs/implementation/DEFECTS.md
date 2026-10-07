@@ -1855,6 +1855,12 @@ an absolute path in a diagnostic, which is D26's and O8's question rather
 than this entry's. Predates step 16 part 2 (the sanitizer is from
 `fcbebad`); listed, not fixed, by that round's rule.
 
+Reachable through git's own text since `efaf600` passes `-v` on: from the
+repository's root reached through a link, under the foreign-owner
+simulation, `GOFLAGS=-v depmag surface ./cmd/alpha` prints `safe.directory
+'/private.'` and `git config --global --add safe.directory /private.`, a
+path rewritten inside a longer one (the code review of `c0e1aee`).
+
 ### D49 — The diagnostic sanitizer rewrites only the directory DepMag runs in
 
 `Error.sanitize` (`internal/gotool`) replaces the Go command's working
@@ -1869,7 +1875,10 @@ other than there, when the version-control command fails (D43, measured by
 the semantic review of `219a913`); `-x` and `-work`'s `WORK=<abs>/go-build…`
 (D43), and under `-x` the version-control commands it runs, `cd <abs repo
 root>` and `git status --porcelain`, whenever a main package is stamped,
-even when git succeeds (the semantic review of `c0e1aee`); the Go command's
+even when git succeeds (the semantic review of `c0e1aee`); git's own stderr,
+which `-v` passes on and which spells the repository by its resolved path,
+`dubious ownership in repository at '/private<abs>'` (the code review of
+`c0e1aee`); the Go command's
 refusal of an overlay's replacement file, `stat
 <abs>/nope.go`, when DepMag runs below the directory the overlay names (D26);
 an absolute `-modfile` or `-overlay` given to the Go command from a
@@ -2634,7 +2643,11 @@ for not being on the allowlist: `-debug-trace=<file>` and
 `-debug-actiongraph=<file>` change no graph, and `-debug-trace` writes its
 file into the working directory, so passing it on would breach §9.3's
 "never modifies the repository" instead (the semantic review of `c0e1aee`).
-Filed here, with D48's kind of tension. `-x` and `-work` print `WORK=/…` on every failed load
+Filed here, with D48's kind of tension. The code review of `c0e1aee`
+measured on `twotargets` that `-pgo=off`, `-pgo=auto`, `-buildmode=pie` and
+`-buildmode=exe` also leave `go list -deps -json` unchanged but for Stale,
+and are dropped too, unrecorded until now; one fixture only, and other
+`-buildmode` values do change the graph, above. `-x` and `-work` print `WORK=/…` on every failed load
 (found by the code review of `6748a36`). `-v` does so only where it stamps a
 main package from version control: measured, `go list -deps -json ./...` in
 a git repository with no commits, where a main package loads and another
@@ -4685,7 +4698,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:4311`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:4324`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
