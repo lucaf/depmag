@@ -160,7 +160,7 @@ func TestContextRendersItselfBackOntoTheGoCommand(t *testing.T) {
 // an absolute path into a failure's diagnostic, are passed through (D49).
 func TestGoFlagsKeepsOnlyThePreservedInheritedEntries(t *testing.T) {
 	o := Observed{GOFLAGS: "-modcacherw -race --trimpath=true -tags=x -e -mod=readonly " +
-		"-ldflags=-linkmode=external -x -v -buildvcs=true -p=2"}
+		"-ldflags=-linkmode=external -x -v -work -buildvcs=true -p=2"}
 	c, err := Resolve(Flags{}, o)
 	if err != nil {
 		t.Fatal(err)
@@ -169,7 +169,7 @@ func TestGoFlagsKeepsOnlyThePreservedInheritedEntries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"-modcacherw", "--trimpath=true", "-x", "-v", "-buildvcs=true", "-p=2", "-mod=readonly", "-tags=x"}
+	want := []string{"-modcacherw", "--trimpath=true", "-x", "-v", "-work", "-buildvcs=true", "-p=2", "-mod=readonly", "-tags=x"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("GoFlags = %q, want %q", got, want)
 	}

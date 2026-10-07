@@ -233,8 +233,9 @@ func (c Context) GoFlags(o Observed) ([]string, error) {
 // gotool.ListDeps refuses to do. Passed through, the first would change the
 // graph without entering the recorded context. They are dropped, as every
 // entry was before (DEFECTS.md D43). Each entry here was measured on the same
-// toolchain to leave `go list -deps -json` unchanged but for Stale and
-// StaleReason, which nothing reads. -toolexec wraps the compiler `go list`
+// toolchain to leave a successful `go list -deps -json` unchanged but for
+// Stale and StaleReason, which nothing reads; -buildvcs can change whether
+// the load succeeds, below. -toolexec wraps the compiler `go list`
 // asks for its version, so a wrapper that breaks the compiler fails the load,
 // as it fails the Go command's own.
 //
@@ -244,10 +245,11 @@ func (c Context) GoFlags(o Observed) ([]string, error) {
 // -v, -x, -work, -buildvcs and -toolexec can each make a failed load print an
 // absolute path the diagnostic sanitizer cannot rewrite (DEFECTS.md D49). They
 // are passed through all the same, at every value: the owner reads
-// GOVERNANCE.md's "no machine-local path" criterion as excepting a filed leak
-// (2026-10-07), and §9.3 preserves them. -buildvcs=true makes the Go command
-// refuse a main package in another repository than the working directory, and
-// passing it on keeps that refusal.
+// GOVERNANCE.md's "no machine-local path" criterion as excepting a filed or
+// ruled path (2026-10-07), and §9.3 preserves them. -buildvcs=true makes the
+// Go command refuse a main package in another repository than the working
+// directory, and -buildvcs=false lets it load one where git cannot run;
+// passing it on keeps whichever the Go command does.
 var preserved = map[string]bool{
 	"a": true, "asmflags": true, "buildvcs": true, "gccgoflags": true,
 	"gcflags": true, "installsuffix": true, "modcacherw": true, "n": true,

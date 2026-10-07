@@ -1034,8 +1034,8 @@ runs in vendor mode. With a workspace active it requires the `## workspace`
 marker that `go work vendor` writes as the first line of `vendor/modules.txt`
 (`hasWorkspaceMarker`, `:826–827`). Otherwise — `GOWORK=off`, or no workspace
 found — it reports vendor mode whenever that file exists (`os.Stat(modules)`,
-`:829–830`). `resolveMode` (`internal/buildctx/buildctx.go:394`) then selects
-`-mod=vendor` when `GOFLAGS` carries no `-mod` (`envMod == ""`, `:395–397`).
+`:829–830`). `resolveMode` (`internal/buildctx/buildctx.go:396`) then selects
+`-mod=vendor` when `GOFLAGS` carries no `-mod` (`envMod == ""`, `:397–399`).
 
 The comment above the function says the condition "mirrors the Go command
 rather than guessing at it" (`collect.go:820`). For a tree written by
@@ -1069,7 +1069,7 @@ is not re-measured here.
 Established by reading, not by running: that `depmag` itself passes
 `-mod=vendor` in this case. `depmag` was not run against the scratch tree. The
 path is `collect.go:228` (`VendorPresent: vendorPresent(root, env.GOWORK)`),
-then `buildctx.go:164` (`resolveMode`), then `:395–397` (`envMod == ""`).
+then `buildctx.go:164` (`resolveMode`), then `:397–399` (`envMod == ""`).
 
 **Severity, for the measured shape only.** In the one shape measured — a
 root `go.mod` that replaces a module `go.work` also `use`s — no wrong figure
@@ -1549,7 +1549,7 @@ directory the two differ, so DepMag fails on an overlay the toolchain accepts.
 
 **The leak.** The resulting diagnostic carries the absolute path unreplaced.
 `sanitize` (`internal/gotool/gotool.go:85-93`) substitutes only the runner's
-directory and `$HOME`, and `buildctx.go:420` (`named in GOFLAGS`) does not
+directory and `$HOME`, and `buildctx.go:422` (`named in GOFLAGS`) does not
 route through it at all.
 
 Measured at `221c48d` on go1.27.1 darwin/arm64 with a binary built from that
@@ -1867,7 +1867,10 @@ Measured instances, all recorded where they arise: `-v`'s `# cd <abs>; git
 …`, which names the version-control repository's root, wherever DepMag runs
 other than there, when the version-control command fails (D43, measured by
 the semantic review of `219a913`); `-x` and `-work`'s `WORK=<abs>/go-build…`
-(D43); the Go command's refusal of an overlay's replacement file, `stat
+(D43), and under `-x` the version-control commands it runs, `cd <abs repo
+root>` and `git status --porcelain`, whenever a main package is stamped,
+even when git succeeds (the semantic review of `c0e1aee`); the Go command's
+refusal of an overlay's replacement file, `stat
 <abs>/nope.go`, when DepMag runs below the directory the overlay names (D26);
 an absolute `-modfile` or `-overlay` given to the Go command from a
 directory reached through a link, which its refusal echoes (D31);
@@ -1886,8 +1889,11 @@ dropped on the same reasoning without a ruling. On the owner's ruling of
 ruled path, all four, and `-toolexec`, are passed through, and the paths
 above are this entry's. A sanitizer that rewrote the analysis root, the
 module and repository roots, the build directory and GOROOT would close
-them; it would also meet D34's question of where a path ends. Not repaired
-here.
+those the Go command finds; it would not close a path the user's own input
+names, a `-toolexec` wrapper, an absolute `-modfile` or `-overlay` (D31), or
+an overlay replacement outside the root, which are none of those places
+(the semantic review of `c0e1aee`). It would also meet D34's question of
+where a path ends. Not repaired here.
 
 ### D35 — A record cannot be corrected without moving the citations into it, so corrections queue behind a rebase
 
@@ -2601,7 +2607,7 @@ beside the preserved entries asserted present) and
 ruling either way changes. The second was
 named `TestGoFlagsPreservesWhatDoesNotAffectTheGraph` until the owner asked
 whether its name was true of its cases: it was not for `-x`, which does not
-affect the graph and is dropped all the same, below. Its next name,
+affect the graph and was then dropped all the same, below. Its next name,
 `TestGoFlagsPassesOnOnlyThePreservedEntries`, was still not literally true,
 since the test also expects the resolved `-mod` and `-tags` (the semantic
 review of `219a913`); it names the inherited entries now.
@@ -2623,7 +2629,12 @@ stderr, and stderr is the diagnostic when a load fails: `-v`, `-x`, `-work`
 and `-buildvcs`. All four are passed through, at every value, as §9.3's
 "Non-graph-affecting `GOFLAGS` entries are preserved" requires; their paths
 are D49's, the sanitizer's limit. They were dropped for a time, as below,
-and that §9.3 breach is closed. `-x` and `-work` print `WORK=/…` on every failed load
+and that §9.3 breach is closed. Other non-graph entries are still dropped,
+for not being on the allowlist: `-debug-trace=<file>` and
+`-debug-actiongraph=<file>` change no graph, and `-debug-trace` writes its
+file into the working directory, so passing it on would breach §9.3's
+"never modifies the repository" instead (the semantic review of `c0e1aee`).
+Filed here, with D48's kind of tension. `-x` and `-work` print `WORK=/…` on every failed load
 (found by the code review of `6748a36`). `-v` does so only where it stamps a
 main package from version control: measured, `go list -deps -json ./...` in
 a git repository with no commits, where a main package loads and another
@@ -2682,7 +2693,8 @@ appears in output" reaches, stays open. On it, `-v`, `-x`, `-work` and
 `-buildvcs` are passed through again, `-buildvcs` at every value. Measured
 with a binary built from `efaf600`: on a copy of
 `twotargets` in a git repository with one commit, `depmag surface --json
-./...` lists the same 72 packages with no `-buildvcs`, `=true`, `=false` and
+./...` (a copy holding D31's two extra files, so one package more than
+`twotargets`'s 71) lists the same 72 packages with no `-buildvcs`, `=true`, `=false` and
 `=auto`; under the foreign-owner simulation `-buildvcs=false` exits 0; and in
 the nested-repository layout `-buildvcs=true` exits 2, as `go list` exits 1.
 
@@ -2801,10 +2813,13 @@ pursued here.
 `go.mod` and `go.sum` is an instance of that, not a limit on it. Measured by
 the semantic review of `f7e112f`, with binaries built from `d18ff23` and from
 `f7e112f`: in a git repository with stale index stat information (after
-`touch go.mod cmd/app/main.go`), any `depmag surface` run refreshes
-`.git/index`, since the Go command, stamping version-control information,
-runs `git status --porcelain` without `--no-optional-locks`; with
-`-buildvcs=false` passed on, it does not. Git writes the index, not the
+`touch go.mod cmd/app/main.go`), a `depmag surface ./cmd/app` run refreshes
+`.git/index`, since the Go command, stamping version-control information on
+the main package, runs `git status --porcelain` without
+`--no-optional-locks`. A target with no main package leaves it unchanged, and
+so does `-buildvcs=false`, passed on since `efaf600` (both measured by the
+semantic review of `c0e1aee`; the two earlier binaries did not pass it on and
+refresh the index under it too). Git writes the index, not the
 collector, and it happens on `main`. Filed as a question for the owner, not
 blocking the candidate that fixed D31, by the owner's ruling of 2026-10-07.
 
@@ -4670,7 +4685,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:4296`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:4311`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
@@ -5670,7 +5685,7 @@ hazard §9 now names.
 sites* records now test the first path component, as `within`'s
 `rel != ".."` (`internal/ownership/config.go:278`) does. The one that fires
 when the path is outside takes that test negated: `rel == ".."`
-(`internal/buildctx/buildctx.go:428`). Pinned by
+(`internal/buildctx/buildctx.go:430`). Pinned by
 `TestAModuleReplacementKeepsItsVersionAndDropsTheCacheDirectory`
 (`internal/collect/replace_test.go`) and by
 `TestADotDotPrefixedDirectoryIsInsideTheRoot` in `internal/buildctx` and
