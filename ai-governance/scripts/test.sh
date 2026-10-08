@@ -138,11 +138,13 @@ done
 # candidate its own TMPDIR, and a temporary tree is pruned. What removed any
 # particular file is not always establishable.
 #
-# Scope. A session root under /tmp or /private/tmp, matched by its shape rather
-# than its name — `name-<number>`, which is the shape of the one session root
-# observed on this machine — and only with a component after it, so the root
-# alone is not counted: the roles say naming the tree's own root is not citing
-# a path in it. A root named some other way needs this pattern amended.
+# Scope. Two shapes. A session root under /tmp or /private/tmp, matched by its
+# shape rather than its name — `name-<number>`, which is the shape of the one
+# session root observed on this machine — and the launcher's own candidate
+# scratch root, matched by the tail `.cache/depmag/<candidate>` however the
+# home prefix is spelled. Each counts only with a component after it, so the
+# root alone is not counted: the roles say naming the tree's own root is not
+# citing a path in it. A root named some other way needs this pattern amended.
 #
 # Shape, not name, because the launcher takes both `claude` and `codex`, and
 # this file requires canonical text to be vendor-neutral: a pattern keyed to
@@ -162,8 +164,8 @@ done
 # own Dockerfile, and /private/tmp/x/ws, D33's hypothetical, flagged there as
 # computed rather than run. That is an observation about those two, not a
 # guarantee about quoted build paths in general: a quoted directory whose name
-# ends in -<digits> would be counted. A per-user temporary root such as macOS's
-# /var/folders is out of scope, and no record cites one.
+# ends in -<digits> would be counted. macOS's /var/folders is out of scope and
+# no record cites one; the launcher's own scratch root is in scope, above.
 #
 # DISTINCT paths, not occurrences. One path shown three times in a transcript
 # is one address.
@@ -196,8 +198,8 @@ done
     exit 1
 }
 temp_scan_status=0
-temp_scan=$(grep -rhoE '(/private)?/tmp/[A-Za-z0-9._-]+-[0-9]+/[A-Za-z0-9._/-]+' \
-    "$ROOT/docs/") || temp_scan_status=$?
+temp_re='(/private)?/tmp/[A-Za-z0-9._-]+-[0-9]+/[A-Za-z0-9._/-]+|\.cache/depmag/[A-Za-z0-9._/-]+'
+temp_scan=$(grep -rhoE "$temp_re" "$ROOT/docs/") || temp_scan_status=$?
 [ "$temp_scan_status" -le 1 ] || {
     echo "FAIL: scanning docs/ for temporary paths failed (grep exit" \
         "$temp_scan_status); nothing was measured" >&2
@@ -235,9 +237,9 @@ grep -F 'export TMPDIR GOTMPDIR' "$ROOT/ai-governance/scripts/launch.sh" >/dev/n
 # lines fails differently — no assignment leaves the shared root, no export
 # lets the assignment die with the launcher — so each is checked. The mkdir
 # needs none: `set -eu` in the launcher stops the session on an unset
-# DEPMAG_TMP. That the path is DERIVED from the inherited TMPDIR rather than
-# hard-coded is asserted on the client's own environment, by
-# assert_contained_tmp below.
+# DEPMAG_TMP. That the path sits under DEPMAG_TMP_ROOT, whose default is
+# pinned rather than inherited, is asserted on the client's own
+# environment, by assert_contained_tmp below.
 grep -Fx 'TMPDIR=$DEPMAG_TMP' "$ROOT/ai-governance/scripts/launch.sh" >/dev/null || {
     echo "FAIL: launch.sh does not point TMPDIR at the candidate's directory (D36)" >&2
     exit 1
@@ -689,12 +691,7 @@ git -C "$TEST_REPO" commit -qm base
 # so the launcher must be the process that exports it.
 mkdir -p "$TMP/bin" "$TMP/capture" "$TMP/codexhome"
 
-# The launcher hangs its temp directory off the inherited TMPDIR. Point that at
-# this test's own tree so what it creates is removed by the EXIT trap on $TMP
-# rather than left in the developer's temp directory.
-mkdir -p "$TMP/tmp"
-TMPDIR=$TMP/tmp
-export TMPDIR
+export DEPMAG_TMP_ROOT=$TMP/tmp
 
 for client in claude codex; do
     printf '%s\n' '#!/bin/sh' \
@@ -706,7 +703,7 @@ done
 
 # Temp containment is asserted on what the client received, not on a line in
 # the launcher: an export left empty, overwritten later in the script, or
-# pointing outside the inherited TMPDIR would satisfy a textual check and still
+# pointing outside DEPMAG_TMP_ROOT would satisfy a textual check and still
 # leave files at the shared scratch root. POSIX sh has no `local`, hence the
 # underscore names.
 assert_contained_tmp() {
@@ -727,9 +724,9 @@ assert_contained_tmp() {
         exit 1
     }
     case "$_tmp" in
-        "$TMPDIR"/*) ;;
+        "$DEPMAG_TMP_ROOT"/*) ;;
         *)
-            echo "FAIL: $_client's TMPDIR $_tmp is outside the inherited $TMPDIR" >&2
+            echo "FAIL: $_client's TMPDIR $_tmp is outside $DEPMAG_TMP_ROOT" >&2
             exit 1
             ;;
     esac

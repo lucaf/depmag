@@ -205,11 +205,12 @@ DEPMAG_GOVERNED=1
 DEPMAG_COMMON_DIR=$COMMON_DIR
 export DEPMAG_GOVERNED DEPMAG_COMMON_DIR
 
-# Hung off the shared temp root, not the session scratch: a role subdirectory
-# under the scratch path reaches 102 characters against macOS's 104-byte
-# sun_path limit, leaving two bytes for any Unix socket created under TMPDIR.
-# Keep this short.
-DEPMAG_TMP=${TMPDIR:-/tmp}/depmag-$(basename "$DIR")
+# Under the user cache, not the system temp root: a sandboxed session cannot
+# write there, whatever TMPDIR names. allowWrite in .claude/settings.json
+# names this path; DEPMAG_TMP_ROOT redirects it, which is how the governance
+# suite contains what a launch creates inside its own tree. Keep it short:
+# macOS's sun_path limit is 104 bytes for a socket under TMPDIR.
+DEPMAG_TMP="${DEPMAG_TMP_ROOT:-$HOME/.cache/depmag}/$(basename "$DIR")"
 mkdir -p "$DEPMAG_TMP"
 TMPDIR=$DEPMAG_TMP
 GOTMPDIR=$DEPMAG_TMP
