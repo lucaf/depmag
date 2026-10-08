@@ -72,8 +72,11 @@ var enforced = []string{
 // Measured before this was changed: a single stray backtick inserted at
 // DEFECTS.md line 1200 left 11 of 71 citations scanned and the suite green.
 var (
-	// Scanned wide, with `#` admitted on either side of a range, so that a
-	// malformed `:#` is found and reported rather than passed over as prose.
+	// Scanned wide: `#` is admitted as a whole segment on either side of a
+	// range, so `path:#–5`, `path:4–#` and `:#-4` are found and reported as
+	// malformed. A `#` that is not a whole segment is not: `path:#5`,
+	// `path:##` and `:#5` match nothing here and stay prose, as a misspelled
+	// `path:N` always has.
 	citation1Re = regexp.MustCompile("`(" +
 		`[A-Za-z0-9_./-]+\.(?:md|go|sh|json|mod|work):(?:[0-9]+|#)(?:[\x{2013}\x{2014}-](?:[0-9]+|#))?` +
 		"|" +
@@ -123,9 +126,10 @@ type citation struct {
 // anchor is a claim the record makes about the cited lines, recoverable by
 // machine: a quoted phrase, the section the prose names, or a §16 principle
 // number for the specification; a quoted phrase or a code span for any other
-// file (see fileAnchorsFor). A citation with no anchor states a line number and nothing that can
-// be checked against it, so it fails too — an unanchored citation is exactly
-// the one that rots without a signal.
+// file (see fileAnchorsFor). A `path:N` with no anchor states a line number
+// and nothing that can be checked against it, and a `:#` with none states
+// nothing at all, so both fail — an unanchored citation is exactly the one
+// that rots without a signal.
 type anchor struct {
 	kind string
 	want string
@@ -398,6 +402,11 @@ func scanLines(rel string, lines []string) ([]citation, []string) {
 // form is for a record, whose lines move under it. The specification keeps its
 // section and principle anchors, and code keeps its line numbers and symbols.
 // A pinned citation is a claim about a commit, where nothing moves.
+//
+// The specification is recognised by comparing the path exactly. On a
+// case-insensitive filesystem `spec/DEPMAG_SPEC.md:#` reads the specification
+// and is not refused here; that is the gap `path:N` citations already have,
+// where such a spelling is checked as an ordinary file. Not repaired.
 func hashRefused(c citation) string {
 	switch {
 	case c.target == specPath:
@@ -911,6 +920,15 @@ func verifyFile(c citation, lines []string) []string {
 // scan read, fences blanked, not one recomputed here from the file's lines.
 // The text either side of it is searched as two segments, so the cut cannot
 // join the two into a match.
+//
+// That exclusion has a consequence the owner's ruling accepts: two paragraphs
+// of one record that quote the same phrase with `:#`, the phrase appearing
+// nowhere else, each count the other's quotation as the one occurrence, and
+// both pass. Not repaired.
+//
+// A `:#` takes exactly one anchor. Two anchors each found once could be two
+// places, where `path:N` holds every anchor inside its one span; a claim that
+// needs two is written `path:N`.
 func verifyAnchored(c citation, lines []string) []string {
 	var problems []string
 	bad := func(format string, args ...any) {
@@ -929,6 +947,16 @@ func verifyAnchored(c citation, lines []string) []string {
 	if len(anchors) == 0 {
 		bad("is unanchored: nothing beside it quotes %s or puts a phrase from it in a code span. "+
 			"Quote the phrase it stands for, or put it in a code span before it", c.target)
+		return problems
+	}
+	if len(anchors) > 1 {
+		var found []string
+		for _, a := range anchors {
+			found = append(found, fmt.Sprintf("%q", a.want))
+		}
+		bad("carries %d anchors, %s, and a `:#` names one place by one anchor. Leave one, "+
+			"or write `path:N` so that every anchor is held to the same lines", len(anchors),
+			strings.Join(found, " and "))
 		return problems
 	}
 	for _, a := range anchors {
@@ -1645,10 +1673,14 @@ func TestARecordOfFalseCitationsIsReported(t *testing.T) {
 			[]string{`"never said elsewhere", which is not in record.md outside the paragraph citing it`}},
 		{"self-citation, no match across the cut", selfCut, 1, []string{"which is not in record.md"}},
 		{"unanchored", []string{"See `docs/r.md:#` for it."}, 1, []string{"is unanchored"}},
+		{"two anchors, each found once", []string{"`intro line` (`docs/r.md:#`, \"The anchor sits here once\")."}, 1,
+			[]string{"carries 2 anchors", `"intro line"`, `"The anchor sits here once"`}},
+		{"anchor wrapping across two lines", []string{`"wraps across two lines" (` + "`docs/r.md:#`)."}, 1, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := collectProblems("record.md", tc.record, spec, sections, memTree(map[string][]string{
-				"docs/r.md":           {"intro line", "The anchor sits here once.", "twice phrase", "filler", "twice phrase"},
+				"docs/r.md": {"intro line", "The anchor sits here once.", "twice phrase", "filler", "twice phrase",
+					"a phrase that wraps", "across two lines here"},
 				"abc1234:docs/r.md":   {"intro line"},
 				"p.go":                {"func vendorPresent() bool {"},
 				"spec/depmag_spec.md": spec,

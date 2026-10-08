@@ -1487,7 +1487,7 @@ caught for the enforced records by the presence assertion, not for the
 report-only ones. Filed, not measured: the comment above
 `TestTheEnforcedSetIsWhatItClaims` begins "An empty `enforced` disables the
 check and every other test here still passes"
-(`internal/docs/citations_test.go:1679–1680`), and a code reviewer of `82d854e`
+(`internal/docs/citations_test.go:1711–1712`), and a code reviewer of `82d854e`
 read `TestPinnedCitationsInEachKindOfCheckout` as failing in a full clone
 when no enforced record carries a pin, which an empty set gives. That is a
 reading, not a run; nobody has measured it. It predates `82d854e`, and it
@@ -1985,7 +1985,14 @@ any longer, so an insertion into a record moves nothing the check asserts;
 this paragraph is an insertion into this record above `## Fixed`, and it
 rebased none. Not repaired: the records under `docs/` that the check only
 reports still cite records by line, and enforcing it there is D21's backlog;
-and the two pointers this entry describes were not made in this change.
+and the two pointers this entry describes remain unmade. What each would now
+move was measured on this change by the check's own scan and resolution over
+every `.md` file under `docs/` and `README.md`: a pointer after line 618 of
+the observations moves no line citation, every citation of that record from
+below it now naming its anchor rather than a line; one after line 106 of the
+registration moves eight, all in the observations, seven written with the
+path and one a bare continuation, and the check only reports that record,
+which is D21's backlog and not this change.
 
 ### D36 — The §11 fixture matrix is not green, so no corpus may yet be measured
 
