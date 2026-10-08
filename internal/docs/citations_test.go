@@ -57,8 +57,8 @@ var enforced = []string{
 // in that file carrying the anchor beside it, which must occur there exactly
 // once (verifyAnchored). An insertion into a record moves every `path:N` into
 // it below that point (DEFECTS.md D35); it moves no `path:#`. A `#` is the
-// whole of what follows the colon or nothing: `path:#–5` is malformed and
-// reported, and so is a `#` anywhere a line number is expected.
+// whole of what follows the colon: beside a range, `path:#–5` or `path:4–#`,
+// it is malformed and reported, never read as a line number.
 //
 // Bare line numbers in prose are NOT
 // citations and are never touched: DEFECTS.md D6 states that a bare number
@@ -238,7 +238,7 @@ func collectProblems(rel string, lines, spec []string, sections []section, tr *t
 // checked is one record's result. Problems are kept by class so that the
 // report says which kind of citation a record's backlog is made of: "spec",
 // "code" (Go files and scripts), "record" (every other cited file), and
-// "scan" (continuations with no antecedent, and fences).
+// "scan" (orphan continuations, fences, and malformed or refused `:#` forms).
 type checked struct {
 	spec, files []citation
 	problems    map[string][]string
@@ -1644,6 +1644,7 @@ func TestARecordOfFalseCitationsIsReported(t *testing.T) {
 		{"self-citation, only inside its paragraph", selfOnly, 1,
 			[]string{`"never said elsewhere", which is not in record.md outside the paragraph citing it`}},
 		{"self-citation, no match across the cut", selfCut, 1, []string{"which is not in record.md"}},
+		{"unanchored", []string{"See `docs/r.md:#` for it."}, 1, []string{"is unanchored"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := collectProblems("record.md", tc.record, spec, sections, memTree(map[string][]string{
