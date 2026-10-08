@@ -175,6 +175,12 @@ var registry = map[string]registration{
 		"internal/collect:TestAVendoredWorkspaceIsAnalysedFromItsVendorDirectory",
 		"internal/buildctx:TestVendorIsFollowedAndDisagreementRejected",
 	}, reading: "wsvendor is a vendored repository (a `go work vendor` workspace, analysed in vendor mode by the second test); under GOFLAGS=-mod=mod Collect refuses it with DepMag's ConflictError, not the Go command's refusal (the first); the rule itself on a constructed Observed (the third)"},
+	"`GOFLAGS=-overlay=...` present": {tests: []string{
+		"internal/report:TestAnOverlayIsRecordedByRelativePathAndDigestInBothFormats",
+	}, reading: "as the owner reworded the row at 3a00f9a, what one result owes and no comparison; §2.2.1 is the authority on the form, \"recorded by identity (canonical relative path and content digest), never by absolute path\". On a copy of vendorplain with the overlay written into it at the analysis root, ov.json replacing cmd/v/main.go by a file that drops the corp.example/auth/jwt import, under GOFLAGS=-overlay=ov.json through Collect on ./cmd/v from that root: the written overlay is test input, as the registry's writtenConfig reading has a configuration, and the copy is the fixture under the owner's ruling of 2026-10-03, gap batch 5: 1. jwt is loaded without the overlay and not with it, so the identity recorded is of an overlay in effect (DEFECTS.md D31). The result records rel path ov.json, relative and not absolute, and the sha256 of the bytes written; the surface, impact and who screens rendered from it each show `overlay: ov.json (<the digest's first 16>)`; the surface, impact and who documents each carry effective_context.overlay with rel_path \"ov.json\" and the whole digest; and no screen or document carries the copy's directory, as t.TempDir spelled it or resolved. vendorplain rather than twotargets, which reaches no external package and so has no impact or who output; a plain module in vendor mode, with no go.work in use and no inherited -mod=mod, the two pairs Resolve refuses beside an -overlay (D48, D53). An overlay outside the analysis root, recorded by digest alone with no path, is internal/report:TestModfileAndOverlayIdentityIsEmitted's case and not this row's. Measured with this change's tests, line count preserved, each mutant run against the tests named: internal/report/scope.go printing no overlay line fails this test and TestScopeCarriesModfileAndOverlayIdentity; internal/buildctx/buildctx.go's fileRef recording the path as read instead of relative to the root fails this test"},
+	"results from two toolchain versions": {tests: []string{
+		"internal/report:TestTheToolchainVersionIsRecordedInEveryResultInBothFormats",
+	}, reading: "as the owner reworded the row at 3a00f9a, what every result owes: the version recorded, in both formats. No test runs two toolchains and none compares two results; comparing needs a prior result, which §15 defers with snapshot diffing, and §2.2.2's rule is left to whoever holds two results (its warning, which nothing issues, is DEFECTS.md D55). \"Every result\" is read over the render matrix: every surface, impact and who screen of every renderTargets target and every surface document documents() encodes, plus the impact and who documents of vendorplain ./cmd/v, which documents() does not encode. Each result's EffectiveToolchain, each screen's `analysed with <version>` and each document's effective_context.toolchain equal `go env GOVERSION` as the test runs it itself, through os/exec and not gotool, under GOTOOLCHAIN=local, which the collection runs every Go command under (gotool.Offline), so what is compared against is the toolchain that performed the analysis. Measured with this change's tests, line count preserved, run against this test: internal/report/document.go emitting toolchain as null fails it"},
 	"test-only dependency": {tests: []string{
 		"internal/collect:TestTestOnlySurfaceIsTheTestLoadMinusTheRuntimeLoad",
 	}},
@@ -543,10 +549,12 @@ var registry = map[string]registration{
 // longer applicable is here too, with the question it raises: the
 // specification is the owner's, and a mapping chosen under one reading would
 // report green under the other.
-var gaps = map[string]string{
-	"`GOFLAGS=-overlay=...` present":      "partial: the digest is recorded and shown; \"comparable only to identical digest\" names a comparison nothing performs",
-	"results from two toolchain versions": "none: nothing compares two results",
-}
+//
+// Empty since gap batch 7 registered the last two rows, the overlay and
+// two-toolchain rows, after the owner's 3a00f9a reworded each to what one
+// result owes. The map stays so that a new row, or a demotion, has somewhere
+// to go, under the ratchet's rules below.
+var gaps = map[string]string{}
 
 // gapBudget is the ratchet. A test has no memory of a previous run, so "the
 // gap list may not grow" is asserted against this constant. The check also
@@ -578,7 +586,7 @@ var gaps = map[string]string{
 // The check cannot tell either from an erosion: the number is
 // machine-protected only against a gap list that outgrows it, and a raise is
 // held to these rules by review, not by this test.
-const gapBudget = 2
+const gapBudget = 0
 
 // A matrix header, and the separator row beneath it, as the specification
 // spells them. Any other header is a changed table and fails.
