@@ -616,6 +616,10 @@ kubernetes' 73 distinct root modules and 5 of prometheus' 107. **Every
 reading keeps every repository, and both medians, in §14.2's `> 25%` band.**
 Which reading the confirmatory corpus uses is the owner's decision.
 
+**Answered.** Ruled 2026-09-25: §14.2 already settles this, so no ruling was
+needed; the reading adopted is the first in the table above. Recorded under O2
+in `docs/decisions/PENDING-DECISIONS.md`.
+
 ### Per-repository roots and co-ownership
 
 | Repository | Targets | Total roots (Σ) | Co-owned roots (Σ) | Repository rate |
@@ -732,6 +736,8 @@ changes a figure.
    [Statistic](#statistic-142) all stay in one band here. **Recorded and
    unanswered:** the confirmatory registration has to fix one reading before
    collection.
+   **Ruled.** The owner decided on 2026-09-25 that §14.2 decides this, and O2
+   in `docs/decisions/PENDING-DECISIONS.md` records the reading.
 
 ---
 

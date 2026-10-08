@@ -1985,7 +1985,7 @@ any longer, so an insertion into a record moves nothing the check asserts;
 this paragraph is an insertion into this record above `## Fixed`, and it
 rebased none. Not repaired: the records under `docs/` that the check only
 reports still cite records by line, and enforcing it there is D21's backlog;
-and the two pointers this entry describes remain unmade. What each would now
+and the registration pointer remains unmade. What each would now
 move was measured on this change by the check's own scan and resolution over
 every `.md` file under `docs/` and `README.md`: a pointer after line 618 of
 the observations moves no line citation, every citation of that record from
@@ -1993,6 +1993,8 @@ below it now naming its anchor rather than a line; one after line 106 of the
 registration moves eight, all in the observations, seven written with the
 path and one a bare continuation, and the check only reports that record,
 which is D21's backlog and not this change.
+The observations pointer was made at this change and moved no citation, where
+the measurement above priced it at four before the form changed.
 
 ### D36 — The §11 fixture matrix is not green, so no corpus may yet be measured
 
