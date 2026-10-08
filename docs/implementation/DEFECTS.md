@@ -1935,7 +1935,7 @@ a backlog that has been growing all week; that is relayed, not measured here.
 now ruled in `PENDING-DECISIONS.md` O2. The observations say of the
 multi-target rate that §14.2 "does not say how several targets combine"
 (`docs/implementation/PILOT-OBSERVATIONS.md:598`) and that "the confirmatory
-registration has to fix one reading before collection" (`:717–718`); the
+registration has to fix one reading before collection" (`:733–734`); the
 registration says of the class precedence rule "Classifying the confirmatory
 twenty will need one." (`docs/implementation/PILOT-REGISTRATION.md:106`). A
 one-line pointer to the ruling after each would be the correction. Measured

@@ -699,7 +699,23 @@ changes a figure.
    candidates to one file that the registration expected to exercise
    (`PILOT-REGISTRATION.md:933–937`). **Requirement on the confirmatory
    corpus, by the owner's decision:** configuration discovery is exercised
-   on a real repository.
+   on a real repository. **Rehearsed 2026-10-08, not the discharge.** The
+   requirement is on the confirmatory corpus, so one of the twenty still has
+   to be collected by discovery; what follows is evidence that it works. On a
+   `kubernetes/kubernetes` clone at `8a1ebaa4`, with
+   `docs/implementation/pilot-config/kubernetes.depmag.json` and its 33
+   `first_party` assertions, `surface` was run twice on `./cmd/kube-apiserver`
+   under `--goos=linux --goarch=amd64 --cgo=0 --tests=exclude`, with `GOWORK`
+   and `GOFLAGS` unset: once with that file passed as `--config`, once with it
+   copied into the clone root as `.depmag.json` and no `--config`. The two
+   outputs differ in two lines only, the configuration block —
+   `outside the analysis root` and `reached as: explicit` against
+   `.depmag.json` and `reached as: workspace, module:k8s.io/kubernetes`. Every
+   reported figure is identical, so discovery selected the file that was
+   meant. It is also the first exercise outside fixtures of ADR-0001's
+   collapse of a workspace and a module candidate onto one file, and of its
+   fixed source order, `workspace` before `module` origins. Binary built from
+   `084cb907debc431facb14153cf586524540a1ac8`.
 2. **Owner sets: gated on `who`.** §14.4's per-observation record cannot be
    fully satisfied until §13.1 steps 11–13 build `who`
    ([Per-direct-root records](#per-direct-root-records)). **Gate on the

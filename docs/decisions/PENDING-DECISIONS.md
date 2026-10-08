@@ -728,7 +728,7 @@ reading*, and the open points are gathered again at the end.
 - **How a multi-target repository's per-repository rate is formed.** The
   pilot's observations record four readings and leave the choice unanswered:
   "the confirmatory registration has to fix one reading before collection"
-  (`docs/implementation/PILOT-OBSERVATIONS.md:717–718`). *Ruled 2026-09-25:
+  (`docs/implementation/PILOT-OBSERVATIONS.md:733–734`). *Ruled 2026-09-25:
   already specified, no ruling needed.* §14.2 gives the pooled rate as "Σ
   co-owned roots / Σ total roots" and the per-repository rates as "the
   individual ratios" (`spec/depmag_spec.md:2948–2949`), with the median beside
@@ -1433,7 +1433,7 @@ recorded in the pilot's observations under
 owner's decision, that configuration discovery is exercised on a real
 repository; a gate, by the owner's decision, on `who` being built; and, as
 that record's own inference — "It is not the owner's words"
-(`docs/implementation/PILOT-OBSERVATIONS.md:713`) — §14.5 blocked on D17 for
+(`docs/implementation/PILOT-OBSERVATIONS.md:729`) — §14.5 blocked on D17 for
 every multi-target repository.
 
 ~~**Also open:** no `go.work` repository is in the pilot set, so workspace
