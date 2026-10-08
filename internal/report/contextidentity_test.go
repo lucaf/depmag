@@ -86,9 +86,10 @@ func everyFormat(t *testing.T, r *collect.Result) (human map[string]string, mach
 // copyFixture copies a committed fixture of internal/collect into a
 // temporary directory, resolved through symbolic links as collect's own
 // tests resolve fixture paths, and returns the copy's root beside the
-// directory as t.TempDir spelled it. The copy joins tempRoots, so
-// TestNoMachineLocalPathInADocument counts it among the paths no document
-// may carry.
+// directory as t.TempDir spelled it. The copy joins tempRoots as
+// assertedVend's does; the outputs rendered from it are checked for its
+// path by the test that made it, below, since none of them is among the
+// documents TestNoMachineLocalPathInADocument scans.
 func copyFixture(t *testing.T, name string) (dst, spelled string) {
 	t.Helper()
 	src, err := filepath.Abs(filepath.Join("..", "collect", "testdata", name))
@@ -121,93 +122,112 @@ func loads(r *collect.Result, path string) bool {
 // path and content digest, never absolutely, in both output formats". §2.2.1
 // is the authority on the form: "-modfile and -overlay are recorded by
 // identity (canonical relative path and content digest), never by absolute
-// path".
+// path". Relative to the analysis root (§2.2, §9.4), which here is the
+// copy's root.
 //
 // Driven from a real repository fixture through Collect to the renderers.
-// vendorplain is copied and the overlay written into the copy, at its root:
-// an overlay inside the analysis root is what a relative path needs, since
-// one outside it is recorded by digest alone with no path
-// (TestModfileAndOverlayIdentityIsEmitted), and no committed fixture carries
-// one. The test-written overlay is test input, as the registry's
-// writtenConfig reading has a configuration, and the copy is the fixture
-// under the owner's ruling of 2026-10-03, gap batch 5: 1. vendorplain and
-// not twotargets because the row names both output formats and twotargets
-// reaches no external package, so it has no impact or who output; and
-// because vendorplain is a plain module in vendor mode, with no go.work in
-// use and no -mod=mod inherited, the two pairs buildctx.Resolve refuses
-// beside an -overlay (DEFECTS.md D48, D53). The overlay replaces
-// cmd/v/main.go by a file that drops the corp.example/auth/jwt import; that
-// jwt is loaded without it and not with it is the guard that the identity
-// recorded is of an overlay in effect (D31), not merely named.
+// vendorplain is copied and one file written into the copy, ov.json at its
+// root; the file the overlay puts in place of cmd/v/main.go lies outside
+// the copy, named absolutely in the overlay's own entry, so the copy is the
+// committed fixture plus the overlay and nothing else. An overlay inside the
+// analysis root is what a relative path needs: one outside it is recorded
+// by digest alone with no path (TestModfileAndOverlayIdentityIsEmitted,
+// DEFECTS.md D27), and no committed fixture carries one. The written
+// overlay is test input, on the footing the registry's writtenConfig
+// reading gives a configuration, by the owner's direction of 2026-10-08
+// that opened gap batch 7; the copy is a real tree on which `go list` runs,
+// the ground of the owner's ruling of 2026-10-03, gap batch 5: 1, whose
+// stated bound names a configuration and is extended to an overlay by that
+// direction. vendorplain and not twotargets because the row names both
+// output formats and twotargets reaches no external package, so it has no
+// impact or who output; and because vendorplain is a plain module in vendor
+// mode, with no go.work in use and no -mod=mod inherited, the two pairs
+// buildctx.Resolve refuses beside an -overlay (D48, D53). The replacement
+// drops the corp.example/auth/jwt import; that jwt is loaded without the
+// overlay and not with it is the guard that the identity recorded is of an
+// overlay in effect (D31), not merely named.
 //
-// GOFLAGS names the overlay relatively, as the Go command reads it in the
-// directory it runs in (D26), which here is the analysis root. The recorded
-// path is asserted equal to ov.json, which is relative and not absolute;
-// the digest equal to the sha256 of the bytes written; and no output
-// carries the copy's directory, as t.TempDir spelled it or resolved.
+// Three spellings of one overlay, each asserted alike: relative, as the Go
+// command reads it in the directory it runs in (D26), which is the root;
+// absolute, so that a path recorded as spelled rather than relative to the
+// root is caught, which the relative spelling alone cannot do (the code
+// review of d233a77); and relative through `..` from cmd/v, so that a path
+// relative to the Go command's directory rather than the analysis root is
+// caught. The recorded path is asserted equal to ov.json; the digest equal
+// to the sha256 of the bytes written; and no output carries the copy's
+// directory, as t.TempDir spelled it or resolved.
 func TestAnOverlayIsRecordedByRelativePathAndDigestInBothFormats(t *testing.T) {
 	dst, spelled := copyFixture(t, "vendorplain")
-	overlay := []byte(`{"Replace":{"cmd/v/main.go":"overlay/main.go"}}`)
-	for path, body := range map[string][]byte{
-		"overlay/main.go": []byte("package main\n\nimport \"corp.example/auth\"\n\nfunc main() { auth.Check() }\n"),
-		"ov.json":         overlay,
-	} {
-		full := filepath.Join(dst, filepath.FromSlash(path))
-		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(full, body, 0o644); err != nil {
-			t.Fatal(err)
-		}
+	outside := t.TempDir()
+	replacement := filepath.Join(outside, "main.go")
+	if err := os.WriteFile(replacement,
+		[]byte("package main\n\nimport \"corp.example/auth\"\n\nfunc main() { auth.Check() }\n"), 0o644); err != nil {
+		t.Fatal(err)
 	}
-	run := func() *collect.Result {
+	overlay, err := json.Marshal(map[string]map[string]string{
+		"Replace": {filepath.Join(dst, "cmd", "v", "main.go"): replacement},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dst, "ov.json"), overlay, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(overlay)
+	digest := hex.EncodeToString(sum[:])
+
+	run := func(dir string, patterns ...string) *collect.Result {
 		t.Helper()
-		r, err := collect.Collect(collect.Options{Dir: dst, Patterns: []string{"./cmd/v"}})
+		r, err := collect.Collect(collect.Options{Dir: dir, Patterns: patterns})
 		if err != nil {
-			t.Fatalf("GOFLAGS=%q: %v", os.Getenv("GOFLAGS"), err)
+			t.Fatalf("in %s under GOFLAGS=%q: %v", dir, os.Getenv("GOFLAGS"), err)
 		}
 		return r
 	}
-
 	t.Setenv("GOFLAGS", "")
-	if !loads(run(), "corp.example/auth/jwt") {
+	if !loads(run(dst, "./cmd/v"), "corp.example/auth/jwt") {
 		t.Fatal("control: the committed fixture does not load corp.example/auth/jwt")
 	}
-	t.Setenv("GOFLAGS", "-overlay=ov.json")
-	r := run()
-	if loads(r, "corp.example/auth/jwt") {
-		t.Fatal("the overlay was not applied: corp.example/auth/jwt is still loaded")
-	}
 
-	sum := sha256.Sum256(overlay)
-	digest := hex.EncodeToString(sum[:])
-	got := r.Context.Overlay
-	if got == nil || got.RelPath != "ov.json" || filepath.IsAbs(got.RelPath) || got.Digest != digest {
-		t.Fatalf("recorded overlay = %+v, want rel path ov.json and digest %s", got, digest)
-	}
-
-	human, machine := everyFormat(t, r)
-	for name, out := range human {
-		if !strings.Contains(out, "overlay: ov.json ("+digest[:16]+")") {
-			t.Errorf("the %s screen does not show the overlay by relative path and digest:\n%s", name, out)
+	for _, c := range []struct {
+		name, dir, overlay string
+		patterns           []string
+	}{
+		{"relative", dst, "ov.json", []string{"./cmd/v"}},
+		{"absolute", dst, filepath.Join(dst, "ov.json"), []string{"./cmd/v"}},
+		{"relative through ..", filepath.Join(dst, "cmd", "v"), filepath.Join("..", "..", "ov.json"), []string{"."}},
+	} {
+		t.Setenv("GOFLAGS", "-overlay="+c.overlay)
+		r := run(c.dir, c.patterns...)
+		if loads(r, "corp.example/auth/jwt") {
+			t.Fatalf("%s: the overlay was not applied: corp.example/auth/jwt is still loaded", c.name)
 		}
-	}
-	for name, blob := range machine {
-		ov := readIdentity(t, name, blob).Overlay
-		if ov == nil || ov.RelPath == nil || *ov.RelPath != "ov.json" || ov.Digest != digest {
-			t.Errorf("the %s document's effective_context.overlay = %+v, want rel_path ov.json and digest %s",
-				name, ov, digest)
+		if got := r.Context.Overlay; got == nil || got.RelPath != "ov.json" || got.Digest != digest {
+			t.Fatalf("%s: recorded overlay = %+v, want rel path ov.json and digest %s", c.name, got, digest)
 		}
-	}
-	for _, abs := range []string{dst, spelled} {
+		human, machine := everyFormat(t, r)
 		for name, out := range human {
-			if strings.Contains(out, abs) {
-				t.Errorf("the %s screen carries the absolute path %s", name, abs)
+			if !strings.Contains(out, "overlay: ov.json ("+digest[:16]+")") {
+				t.Errorf("%s: the %s screen does not show the overlay by relative path and digest:\n%s", c.name, name, out)
 			}
 		}
 		for name, blob := range machine {
-			if bytes.Contains(blob, []byte(abs)) {
-				t.Errorf("the %s document carries the absolute path %s", name, abs)
+			ov := readIdentity(t, name, blob).Overlay
+			if ov == nil || ov.RelPath == nil || *ov.RelPath != "ov.json" || ov.Digest != digest {
+				t.Errorf("%s: the %s document's effective_context.overlay = %+v, want rel_path ov.json and digest %s",
+					c.name, name, ov, digest)
+			}
+		}
+		for _, abs := range []string{dst, spelled} {
+			for name, out := range human {
+				if strings.Contains(out, abs) {
+					t.Errorf("%s: the %s screen carries the absolute path %s", c.name, name, abs)
+				}
+			}
+			for name, blob := range machine {
+				if bytes.Contains(blob, []byte(abs)) {
+					t.Errorf("%s: the %s document carries the absolute path %s", c.name, name, abs)
+				}
 			}
 		}
 	}
@@ -219,14 +239,17 @@ func TestAnOverlayIsRecordedByRelativePathAndDigestInBothFormats(t *testing.T) {
 // two is enough. No test runs two toolchains, and none is needed for that.
 //
 // "Every result" is read over the render matrix: every surface, impact and
-// who screen screens() renders and every surface document documents()
-// encodes, plus the impact and who documents of one result, which
-// documents() does not encode. The version each must carry is the one that
-// performed the analysis: `go env GOVERSION`, run by the test itself through
-// os/exec rather than gotool, under GOTOOLCHAIN=local, the setting the
-// collection runs every Go command under (gotool.Offline), so that a
-// GOTOOLCHAIN in the environment that would switch the test's own go command
-// cannot make the two disagree about which toolchain ran.
+// who screen screens() renders, and every surface, impact and who document
+// documents(), impactDocuments() and whoDocuments() encode. The version each
+// must carry is the one that performed the analysis: `go env GOVERSION`,
+// run by the test itself through os/exec rather than gotool, under
+// GOTOOLCHAIN=local, the setting the collection runs every Go command under
+// (gotool.Offline), so that a GOTOOLCHAIN in the environment that would
+// switch the test's own go command cannot make the two disagree about which
+// toolchain ran. Under `go test` that toolchain also built this binary, so a
+// collection recording runtime.Version() instead passes here; the code
+// review of d233a77 measured it failing only when the binary is run under
+// another toolchain, which make check and CI never do. Known and left.
 func TestTheToolchainVersionIsRecordedInEveryResultInBothFormats(t *testing.T) {
 	cmd := exec.Command("go", "env", "GOVERSION")
 	cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local")
@@ -236,9 +259,7 @@ func TestTheToolchainVersionIsRecordedInEveryResultInBothFormats(t *testing.T) {
 		t.Fatalf("go env GOVERSION = %q, %v", want, err)
 	}
 
-	results := 0
 	for _, s := range screens(t) {
-		results++
 		if s.res.Context.EffectiveToolchain != want {
 			t.Errorf("%s: the result records toolchain %q, want %q", s.name, s.res.Context.EffectiveToolchain, want)
 		}
@@ -246,20 +267,19 @@ func TestTheToolchainVersionIsRecordedInEveryResultInBothFormats(t *testing.T) {
 			t.Errorf("%s: the screen does not say it was analysed with %s:\n%s", s.name, want, s.out)
 		}
 	}
-	for _, d := range documents(t) {
-		results++
-		if tc := readIdentity(t, d.name, d.blob).Toolchain; tc == nil || *tc != want {
-			t.Errorf("%s: effective_context.toolchain = %v, want %q", d.name, tc, want)
-		}
-	}
-	_, machine := everyFormat(t, collectTarget(t, "vendorplain", []string{"./cmd/v"}))
-	for name, blob := range machine {
-		results++
+	check := func(name string, blob []byte) {
+		t.Helper()
 		if tc := readIdentity(t, name, blob).Toolchain; tc == nil || *tc != want {
-			t.Errorf("the %s document's effective_context.toolchain = %v, want %q", name, tc, want)
+			t.Errorf("%s: effective_context.toolchain = %v, want %q", name, tc, want)
 		}
 	}
-	if results == 0 {
-		t.Fatal("nothing was rendered")
+	for _, d := range documents(t) {
+		check(d.name, d.blob)
+	}
+	for _, d := range impactDocuments(t) {
+		check(d.name, d.blob)
+	}
+	for _, d := range whoDocuments(t) {
+		check(d.name, d.blob)
 	}
 }

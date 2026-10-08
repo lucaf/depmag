@@ -1724,10 +1724,11 @@ ADR-0004 states that this is consistent rather than contradictory, since
 consequence worth stating. D8's geometry is built as
 `internal/collect/testdata/localboundary`, so the shape is not hypothetical.
 
-Not answered here, and no §14.4 text is drafted. Nothing is blocked by it
-today: §11's matrix is not green (`DEFECTS.md` D36), and no corpus is measured
-until it is. Since it decides which targets the corpus may admit, it must be
-answered before the first confirmatory observation is admitted.
+Not answered here, and no §14.4 text is drafted. Nothing was blocked by it
+while §11's matrix was not green (`DEFECTS.md` D36); gap batch 7 made the
+matrix green, and D36's count ledger records it. Since it decides which
+targets the corpus may admit, it must be answered before the first
+confirmatory observation is admitted.
 
 ---
 

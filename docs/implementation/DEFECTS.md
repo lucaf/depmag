@@ -2059,7 +2059,9 @@ the commit that adds this sentence: 116 rows, 116 registered, 0 gaps,
 measurement, "The matrix must be green before any corpus measurement"
 (`spec/depmag_spec.md:2602`), is met; that precondition only, since
 `PILOT-OBSERVATIONS.md`'s "Coverage gaps and gates on the confirmatory
-corpus" records further gates on collecting the corpus. This entry's heading
+corpus" records further gates on collecting the corpus, and
+`PENDING-DECISIONS.md`'s O10 "must be answered before the first
+confirmatory observation is admitted". This entry's heading
 states the defect as it was filed; the entry stays under *Open* because it
 carries the ratchet's rules and the count ledger that the registry and
 `MATRIX-READINGS.md` cite, and whether to move it is the owner's.
@@ -2898,9 +2900,13 @@ the path here is absolute and the entries are the overlay's own. The second
 pair differs in a replacement file's content alone. DepMag follows the Go
 command in both, and the record cannot tell them apart.
 
-It bears on §11's `GOFLAGS=-overlay=...` row's comparison clause, which stays
-a gap. A repair would change what result identity is, which is the owner's;
-nothing is proposed here.
+It bore on §11's `GOFLAGS=-overlay=...` row's comparison clause until the
+owner's `3a00f9a` removed that clause; the row, reworded to the overlay's
+recorded identity, was registered in gap batch 7 (D36), and this entry's
+point, that the digest is of the overlay file alone and not of what its
+entries name, bears on that identity's "content digest" and is unchanged. A
+repair would change what result identity is, which is the owner's; nothing
+is proposed here.
 
 An overlay can replace the `-modfile` itself, and the recorded digest is then
 of the file on disk. Measured with a binary built from `6fa7258`, on D32's scratch module with `disk.mod` (go.mod's
@@ -3474,12 +3480,21 @@ wording is proposed, and no line of the specification is edited from a
 candidate. §2.2.2 says of the Go toolchain version: "A difference is
 reported as a **warning** rather than a hard incompatibility, because most
 minor upgrades do not change reachability — but it is never silently
-ignored" (`spec/depmag_spec.md:194–196`). That sentence describes behaviour
-the tool does not have. DepMag produces one result and compares it with
-nothing, so no toolchain difference is ever seen and no warning is issued;
-`buildctx.Context`'s comment carries the same sentence as intent, "a
-difference is reported rather than treated as incompatible"
-(`internal/buildctx/buildctx.go:46`). A `compare` command, given two
+ignored" (`spec/depmag_spec.md:194–196`), and §8.4 restates it for
+`effective_context`, "where a toolchain difference is a warning, never
+silently ignored but not a hard incompatibility" (`:2099–2101`). That
+sentence describes behaviour the tool does not have. DepMag produces one
+result and compares it with nothing, so no difference between two results'
+toolchains is ever seen and no warning is issued; the one toolchain
+difference a result shows is within itself: when the go.mod names a
+toolchain other than the one that ran, the screen prints "declares
+toolchain" (`internal/report/scope.go:51`) beside "analysed with" (`:53`),
+which is not §2.2.2's difference. `buildctx.Context`'s comment carries the same sentence as
+intent, "a difference is reported rather than treated as incompatible"
+(`internal/buildctx/buildctx.go:46`). The owner's `3a00f9a` says of §2.2.2's
+rule that it "stays where it is, to be applied by whoever holds two
+results"; that leaves the rule in place and does not reach the sentence's
+own description of a warning the tool issues. A `compare` command, given two
 results, is where the warning would be implemented. Its other half, a prior
 result to compare against, is §15's deferred "snapshots and snapshot
 diffing" (`spec/depmag_spec.md:3070`), deferred "until the analyzer is
@@ -5234,7 +5249,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:4860`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:4875`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
