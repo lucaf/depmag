@@ -2624,8 +2624,8 @@ Fixture semantics are part of the specification. The matrix must be green before
 | vendored repository | module mode | analyzed with `-mod=vendor`, not `-mod=readonly` |
 | `GOFLAGS=-tags=x` with `--tags=y` | effective context | rejected, both sources named |
 | `GOFLAGS=-mod=mod` in a vendored repository | effective context | rejected, not silently resolved |
-| `GOFLAGS=-overlay=...` present | context identity | overlay digest recorded; results comparable only to identical digest |
-| results from two toolchain versions | comparability | warning, not hard incompatibility |
+| `GOFLAGS=-overlay=...` present | context identity | the overlay recorded by relative path and content digest, never absolutely, in both output formats  |
+| results from two toolchain versions | comparability | the toolchain version recorded in every result, in both output formats |
 | test-only dependency | test set semantics | appears in `P_test_only`, absent from `P_runtime` |
 | dependency imported by both tests and runtime | test set semantics | absent from `P_test_only` |
 | root used by both runtime and tests | `--tests=only` projection | listed with its projected (possibly zero) test-only surface |
