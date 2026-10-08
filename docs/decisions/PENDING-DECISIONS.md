@@ -126,7 +126,7 @@ otherwise. D6 records the drafts, the reasons and the
 measured output. The three §11 rows D6 drafts beside E10 are part of the
 change too: §11 states that fixture semantics are part of the specification
 (`spec/depmag_spec.md:2602`), and the specification and the fixtures move as
-"one coherent semantic change" (`GOVERNANCE.md:83`). D6 gives the test each row
+"one coherent semantic change" (`GOVERNANCE.md:#`). D6 gives the test each row
 met and the measurements behind it. A test adopted earlier in the batch — a
 case needs a row when everything that catches its wrong rule is about that
 case — is recorded there as advisory: it informed the judgement, decides
@@ -280,25 +280,26 @@ confirmatory set unchosen, so carry-over with separate reporting was cheap.
 Since then, in the owner's judgement, the pilot has demonstrably shaped the
 tool. The records show what the pilot found. D17, the CLI's refusal of a
 multi-pattern target, is recorded as "found by the pilot"
-(`docs/implementation/DEFECTS.md:1173`), and the pilot's collection records
+(`docs/implementation/DEFECTS.md:#`), and the pilot's collection records
 the §14.5 statistic as "not computed"
-(`docs/implementation/PILOT-OBSERVATIONS.md:464`) because of it. D16 was
+(`docs/implementation/PILOT-OBSERVATIONS.md:#`) because of it. D16 was
 measured while the pilot was being registered, on a scratch tree of
 Kubernetes' shape, and its record calls the run
-"that candidate author's scratch run" (`docs/implementation/DEFECTS.md:1061`);
+"that candidate author's scratch run" (`docs/implementation/DEFECTS.md:#`);
 that D16 counts as the pilot shaping the tool is the owner's statement,
 relayed here, not this entry's own measurement. Both defects stand as filed:
-D16 ("Filed, not fixed", `docs/implementation/DEFECTS.md:1097`) and D17
-("Filed, not fixed", `:1173`). The records show both found and filed, not
-fixed. The owner's sentence: re-measuring what was tuned against is a
+D16 ("Filed, not fixed. A product defect, not a process one",
+`docs/implementation/DEFECTS.md:#`) and D17 ("Filed, not fixed. A product
+defect, found by the pilot", `:#`). The records show both found and filed,
+not fixed. The owner's sentence: re-measuring what was tuned against is a
 different cost than it looked when the set was hypothetical.
 
 The two pilot records keep the decision they were written under and carry a
 pointer to this reversal beside it: the registration, at
 "the five are development-set carry-overs"
-(`docs/implementation/PILOT-REGISTRATION.md:987`), and the observations, under
+(`docs/implementation/PILOT-REGISTRATION.md:#`), and the observations, under
 "Development-set carry-over (registration)"
-(`docs/implementation/PILOT-OBSERVATIONS.md:674`).
+(`docs/implementation/PILOT-OBSERVATIONS.md:#`).
 
 *Decided by the owner 2026-09-25 — the selection basis, and how the twenty are
 derived from it.* §14.3 says "Repositories are not selected for producing
@@ -367,16 +368,16 @@ primed out of band: a network step before the measured run and outside it,
 recorded, because a run that silently downloaded would violate the contract
 its observation claims. The pilot registered this rule, under
 "Offline execution needs a primed module cache."
-(`docs/implementation/PILOT-REGISTRATION.md:971`); four of its five rows
+(`docs/implementation/PILOT-REGISTRATION.md:#`); four of its five rows
 needed priming, and the measurements still ran under the default contract.
 The corpus registration therefore carries a **priming column**, not a
 redefinition of the registered context: per repository, does it vendor, and
 if not, when was the cache primed. Those two fields, "only" them, are the
 owner's; they are fewer than the pilot's pre-run fact 2 asked for, the priming
 "recorded: what was run, when, and against which `GOPROXY`"
-(`docs/implementation/PILOT-REGISTRATION.md:1038`), and the pilot did not
+(`docs/implementation/PILOT-REGISTRATION.md:#`), and the pilot did not
 record its own: its observations settle that "the priming invocation was not
-recorded" (`docs/implementation/PILOT-OBSERVATIONS.md:165–166`). Whether the
+recorded" (`docs/implementation/PILOT-OBSERVATIONS.md:#`). Whether the
 column carries the fuller record is noted for the owner, not decided here.
 
 *What the first rulings did not name, and the second rulings of 2026-09-25 that
@@ -403,7 +404,7 @@ reading*, and the open points are gathered again at the end.
   the shape, because a curated list with no reproducible source is the
   improvisation this prevents. *Still open: the verification.* It needs
   network access, and in a governed candidate session "subprocess network
-  access is off by default" (`GOVERNANCE.md:54`), so it has not been run. What
+  access is off by default" (`GOVERNANCE.md:#`), so it has not been run. What
   is known without it is stated below, as unverified. *Ruled 2026-09-25, third
   rulings:* an archived, dated, publicly fetchable snapshot satisfies
   re-derivability, and a live star-sorted query does not: stars move, so two
@@ -500,21 +501,21 @@ reading*, and the open points are gathered again at the end.
   `main` packages by the grep the pilot's registration used, which said of
   its own count that "Buildability needs `go list` under the effective
   context and a primed module cache, neither of which a shape check may use"
-  (`docs/implementation/PILOT-REGISTRATION.md:211–212`). The pilot's
+  (`docs/implementation/PILOT-REGISTRATION.md:#`). The pilot's
   registration states that "Nothing in this file was produced by running
   `depmag`, `go list`, `go build` or `go env` against the pilot
-  repositories" (`docs/implementation/PILOT-REGISTRATION.md:30–31`), and its
+  repositories" (`docs/implementation/PILOT-REGISTRATION.md:#`), and its
   one buildability question was "confirmed with `go list` at collection
-  time" (`docs/implementation/PILOT-REGISTRATION.md:319`), the confirmation
+  time" (`docs/implementation/PILOT-REGISTRATION.md:#`), the confirmation
   being recorded as "Confirmed **not buildable** under `tags=[]`"
-  (`docs/implementation/PILOT-OBSERVATIONS.md:212`). So, on this reading,
+  (`docs/implementation/PILOT-OBSERVATIONS.md:#`). So, on this reading,
   the first ruling's "resolves under the registered context" is, like
   completeness, checked at collection, after registration, and a failure
   there is an admission failure; that keeps cache priming, a network step,
   out of registration too, and the pilot checked resolution the same way,
   at collection, with `go list -deps` under `GOPROXY=off`, "demonstrating
   the caches are primed for fully offline resolution under the registered
-  context" (`docs/implementation/PILOT-OBSERVATIONS.md:144–145`). The ruling
+  context" (`docs/implementation/PILOT-OBSERVATIONS.md:#`). The ruling
   itself moves completeness only and does not mention resolution, and its
   reason, not seeing a DepMag figure, does not reach a `go list` run, which
   reports none. The same reading reaches "buildable": the precedence rule's
@@ -558,7 +559,7 @@ reading*, and the open points are gathered again at the end.
   is per observation, and "One observation per target"
   (`spec/depmag_spec.md:2990`); the pilot's own rule is per target too, "Any
   target whose attribution comes back incomplete is excluded and reported"
-  (`docs/implementation/PILOT-REGISTRATION.md:1397–1398`). *Ruled
+  (`docs/implementation/PILOT-REGISTRATION.md:#`). *Ruled
   2026-09-25: per target, not per repository.* A repository may contribute
   some targets and not others, and the record made after measurement says
   which.
@@ -570,7 +571,7 @@ reading*, and the open points are gathered again at the end.
   invisible, and how high the pilot's five rank is itself worth knowing.
 - **Which context "the registered context" names for the twenty.** The only
   registered context in the records is the pilot's pre-run fact 5, registered
-  "for all five rows alike" (`docs/implementation/PILOT-REGISTRATION.md:1108`),
+  "for all five rows alike" (`docs/implementation/PILOT-REGISTRATION.md:#`),
   with go1.27.1 under `GOTOOLCHAIN=local`. *Ruled 2026-09-25: the registered
   context is the default path*, not the pilot's: host `GOOS` and `GOARCH`,
   cgo as the toolchain defaults it, no tags, module mode from the build
@@ -578,7 +579,7 @@ reading*, and the open points are gathered again at the end.
   is pinned is not stated; under `GOTOOLCHAIN=local` it decides which
   candidates fail to resolve, whenever that is checked. The role records the
   build context "before measurement"
-  (`ai-governance/roles/corpus-analyst.md:3`), and this entry reads the pin
+  (`ai-governance/roles/corpus-analyst.md:#`), and this entry reads the pin
   as fixed before the list as well, since the registered context is part of
   the basis the first ruling has land in one commit with the list. The
   registration records the values the collection machine actually has, and
@@ -594,7 +595,7 @@ reading*, and the open points are gathered again at the end.
 - **A rule for when C or D takes precedence over A and B.** The pilot's
   registration states an A-versus-B criterion only, and says of the
   precedence rule "Classifying the confirmatory twenty will need one."
-  (`docs/implementation/PILOT-REGISTRATION.md:106`). *Ruled 2026-09-25, most
+  (`docs/implementation/PILOT-REGISTRATION.md:#`). *Ruled 2026-09-25, most
   specific first:* D (monorepo or workspace) over B (multiple binaries) over
   A (one primary executable); C (library) only where there is no buildable
   `main` at all. The ruling closes: "A repository's shape decides its row,
@@ -608,16 +609,17 @@ reading*, and the open points are gathered again at the end.
   for that reason. *Still open:* whether tooling, test, benchmark or example
   `main` packages count as a buildable `main`. The pilot's grpc-go row was
   class C although "The root module still holds 16 `main` directories"
-  (`docs/implementation/PILOT-REGISTRATION.md:394`), which the lines after
+  (`docs/implementation/PILOT-REGISTRATION.md:#`), which the lines after
   it list as benchmark, interop and profiling tools inside the
-  `library_aggregate`, and the owner then decided "class C stands"
-  (`docs/implementation/PILOT-REGISTRATION.md:648`) with those mains on
+  `library_aggregate`, and the registration then records "Decided by the
+  owner, 2026-09-10: class C stands"
+  (`docs/implementation/PILOT-REGISTRATION.md:#`) with those mains on
   record. Read literally, "no buildable `main` at all" takes such a
   repository out of C and into B, whose target is every buildable `main`;
   where the second rulings' classification would place it was not read here.
   The pilot's rule that tooling mains do not decide the class was the
   registration author's reconstruction, "The owner did not state it as a
-  rule" (`docs/implementation/PILOT-REGISTRATION.md:87`), and was written for
+  rule" (`docs/implementation/PILOT-REGISTRATION.md:#`), and was written for
   A versus B only. Left to whoever derives the list, this is the judgement
   call at repository twelve that the first ruling exists to prevent. *Ruled
   2026-09-25, third rulings:* a `main` package counts for class purposes
@@ -663,9 +665,9 @@ reading*, and the open points are gathered again at the end.
   ruling permits configuration and does not state a time. Two things in the
   record point to before measurement: the pilot's rule that "No row may add a
   configuration after measuring"
-  (`docs/implementation/PILOT-REGISTRATION.md:1398–1399`), and the
+  (`docs/implementation/PILOT-REGISTRATION.md:#`), and the
   corpus-analyst role, which records ownership assertions "before measurement"
-  (`ai-governance/roles/corpus-analyst.md:3`). Three things in the ruling
+  (`ai-governance/roles/corpus-analyst.md:#`). Three things in the ruling
   itself point the other way or leave it open: configuration is permitted
   "wherever §14.4 permits it", and §14.4 says "resolved by configuration" of a
   target whose attribution has already come back incomplete
@@ -712,7 +714,7 @@ reading*, and the open points are gathered again at the end.
   gone from the ruling above and its withdrawal recorded here, so the record
   shows what changed. *Ruled 2026-09-25, fourth rulings, on the role text:*
   the corpus-analyst role records ownership assertions "before measurement"
-  (`ai-governance/roles/corpus-analyst.md:3`), which this entry read as
+  (`ai-governance/roles/corpus-analyst.md:#`), which this entry read as
   pointing to before-only. A ledger entry cannot amend a governance file, and
   this one does not. The owner rules that the role is the owner's to amend and
   will apply the change with the role files; what it needs to say, recorded
@@ -728,7 +730,7 @@ reading*, and the open points are gathered again at the end.
 - **How a multi-target repository's per-repository rate is formed.** The
   pilot's observations record four readings and leave the choice unanswered:
   "the confirmatory registration has to fix one reading before collection"
-  (`docs/implementation/PILOT-OBSERVATIONS.md:733–734`). *Ruled 2026-09-25:
+  (`docs/implementation/PILOT-OBSERVATIONS.md:#`). *Ruled 2026-09-25:
   already specified, no ruling needed.* §14.2 gives the pooled rate as "Σ
   co-owned roots / Σ total roots" and the per-repository rates as "the
   individual ratios" (`spec/depmag_spec.md:2948–2949`), with the median beside
@@ -745,15 +747,16 @@ reading*, and the open points are gathered again at the end.
   reading of §14.2, as directed, not a ruling, and not marked open because the
   owner said it needs none:* the observations record four ways to form a
   multi-target repository's one ratio, "sum across targets", "mean of
-  per-target rates" (`docs/implementation/PILOT-OBSERVATIONS.md:608–609`) and
+  per-target rates" (`docs/implementation/PILOT-OBSERVATIONS.md:#`) and
   two over distinct root modules, every one of which enters the repository
   once, so the owner's "once" does not choose among them. Read where the owner
   points, §14.2 gives the pooled rate as a ratio of sums and the
   per-repository rates as "the individual ratios", and the one ratio of a
   repository formed the same way as the pooled one, over the sums of its
   targets' roots, is what "sum across targets" is. That is the reading the
-  observations used; they recorded the choice as "the owner's decision"
-  (`docs/implementation/PILOT-OBSERVATIONS.md:617`), and the owner has now
+  observations used; they recorded the choice as "Which reading the
+  confirmatory corpus uses is the owner's decision"
+  (`docs/implementation/PILOT-OBSERVATIONS.md:#`), and the owner has now
   said §14.2 decides it. If the owner reads §14.2 otherwise, this is the
   sentence to correct.
 
@@ -1041,7 +1044,7 @@ had to choose, the choice made and labelled as this entry's.
    at its revision, and does not say whether a root `go.mod` is meant or
    one anywhere in the tree. The pilot's shape check counted them anywhere
    outside `vendor/`, `find . -name go.mod`
-   (`docs/implementation/PILOT-REGISTRATION.md:190`).
+   (`docs/implementation/PILOT-REGISTRATION.md:#`).
    The two readings differ, by inference and not measured here, for a
    polyglot repository whose Go module sits in a subdirectory and for a
    workspace-rooted repository with `go.work` at the root and modules below
@@ -1179,7 +1182,7 @@ and the owner marks the findings adopted from it as the reviewer's.
    reading rather than a measurement, the same shape struck from the previous
    set for the same reason, and here also contradicted by the pinned bytes,
    which carry the heading "## Server Applications"
-   (`docs/implementation/corpus-basis/awesome-go/README.md:2568`), in the
+   (`docs/implementation/corpus-basis/awesome-go/README.md:#`), in the
    owner's words "the services and APIs row itself". Recorded as struck and
    wrong, not merely unmeasured; the owner never counted awesome-go's service
    entries. What the withdrawal rests on, unchanged and sufficient, is the
@@ -1429,11 +1432,11 @@ of the twenty is the owner's, and no part of it is carried further here.
 The gates on *collecting* the twenty, as distinct from registering them, are
 recorded in the pilot's observations under
 "Coverage gaps and gates on the confirmatory corpus"
-(`docs/implementation/PILOT-OBSERVATIONS.md:688`): a requirement, by the
+(`docs/implementation/PILOT-OBSERVATIONS.md:#`): a requirement, by the
 owner's decision, that configuration discovery is exercised on a real
 repository; a gate, by the owner's decision, on `who` being built; and, as
 that record's own inference — "It is not the owner's words"
-(`docs/implementation/PILOT-OBSERVATIONS.md:729`) — §14.5 blocked on D17 for
+(`docs/implementation/PILOT-OBSERVATIONS.md:#`) — §14.5 blocked on D17 for
 every multi-target repository.
 
 ~~**Also open:** no `go.work` repository is in the pilot set, so workspace
@@ -1603,8 +1606,8 @@ else follows is part of the decision, not settled here.
 ### O8 — How far ADR-0001's absolute-path rule reaches, and what §9.4's diagnostics clause allows — *open*
 
 ADR-0001 states "An absolute path never appears in output, on any path,
-success or failure"
-(`docs/decisions/ADR-0001-ownership-configuration-discovery.md:215`). §9.4
+success or failure."
+(`docs/decisions/ADR-0001-ownership-configuration-discovery.md:#`). §9.4
 says of a `replace` target it displays without a path that "the path appears
 only in diagnostics" (`spec/depmag_spec.md:2427`). Two questions:
 
@@ -1676,7 +1679,7 @@ read "on Windows, another volume". One of the four is inert on a POSIX
 host: `filepath.VolumeName` returns "" there, measured, so the TrimPrefix
 around it leaves the root unchanged. The other three run. ADR-0003 records
 the backslash rewriting as "Measured on darwin, not only Windows"
-(`docs/decisions/ADR-0003-matched-packages.md:1112`), and §11 has a row for
+(`docs/decisions/ADR-0003-matched-packages.md:#`), and §11 has a row for
 it. What the rest is for, on a host the specification now says is POSIX, is
 undetermined.
 
@@ -1702,13 +1705,13 @@ is true and every `S_X^local` is empty (rule 3). It deliberately leaves
 §14.4's corpus-admission condition at the first clause alone, and records
 what follows: a D8-shaped target is "admitted to the corpus with its §3.4
 identity unchecked"
-(`docs/decisions/ADR-0004-frontier-stopping-traversal.md:178`). Of rule 3's
+(`docs/decisions/ADR-0004-frontier-stopping-traversal.md:#`). Of rule 3's
 two clauses, §14.4 admits on the first alone: "no confirmatory observation is
 admitted with" (`spec/depmag_spec.md:3017–3018`) `ownership_complete ==
 false`, and §4.8's Rules say the same. Whether §14.4 should adopt rule 3's
 second clause ADR-0004 calls a corpus-protocol question, "not a
 graph-semantics one, and is left open here"
-(`docs/decisions/ADR-0004-frontier-stopping-traversal.md:182–183`).
+(`docs/decisions/ADR-0004-frontier-stopping-traversal.md:#`).
 
 It belongs in this ledger by the ledger's own model, which the owner's ruling
 of 2026-09-27, gap batch 2, closing round: 1 applies. The item asks whether

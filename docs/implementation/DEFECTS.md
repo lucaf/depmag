@@ -150,7 +150,7 @@ runnable command lines the tool prints, and
 each printed command after `t.Chdir` and requires exit 0, with
 `TestPrintedCommandsCoverEveryFixture` (`:513`) keeping that fixture list from
 being pruned. Measured at `221c48d`: of the `printedTargets` fixtures, 15 sit
-below a `go.work` and 12 of those print a command. `README.md:159` (`depmag
+below a `go.work` and 12 of those print a command. `README.md:#` (`depmag
 surface ./cmd/app`) names one such command in prose no test covers.
 Normalization must run after resolution, since patterns are resolved with the
 working directory as `Dir`. None of these collisions arises if the fix is scoped
@@ -1118,7 +1118,7 @@ The specification and an Accepted ADR define such targets:
   *"a multi-pattern target"* (`:736–738`);
 - ADR-0003 (Accepted) requires a multi-pattern fixture: *"two patterns into
   different modules; union, deduplicated, ordered"*
-  (`docs/decisions/ADR-0003-matched-packages.md:1052–1053`).
+  (`docs/decisions/ADR-0003-matched-packages.md:#`).
 
 The collection layer accepts several patterns. `collect.Options.Patterns` is a
 slice, and tests pass `./...` with `../sib/...`:
@@ -1487,7 +1487,7 @@ caught for the enforced records by the presence assertion, not for the
 report-only ones. Filed, not measured: the comment above
 `TestTheEnforcedSetIsWhatItClaims` begins "An empty `enforced` disables the
 check and every other test here still passes"
-(`internal/docs/citations_test.go:1441–1442`), and a code reviewer of `82d854e`
+(`internal/docs/citations_test.go:1678–1679`), and a code reviewer of `82d854e`
 read `TestPinnedCitationsInEachKindOfCheckout` as failing in a full clone
 when no enforced record carries a pin, which an empty set gives. That is a
 reading, not a run; nobody has measured it. It predates `82d854e`, and it
@@ -1673,7 +1673,7 @@ it beside the hash.
 
 **Waits on O8.** Whether an absolute path in a diagnostic is a defect is how
 far "An absolute path never appears in output, on any path, success or
-failure" (`docs/decisions/ADR-0001-ownership-configuration-discovery.md:215`)
+failure." (`docs/decisions/ADR-0001-ownership-configuration-discovery.md:#`)
 reaches, which `PENDING-DECISIONS.md` O8 leaves open, as for D26. The path
 is against GOVERNANCE.md:165's completion criterion either way, read
 literally. Under the owner's reading of 2026-10-07 (D43), the criterion
@@ -1720,10 +1720,10 @@ No rule is broken: §9.4 asks for a path relative to the analysis root, and
 ### D29 — The `--config` locator outside the analysis root hashes the path, not the file
 
 ADR-0001 defines `digest` as "full sha256 of the bytes read"
-(`docs/decisions/ADR-0001-ownership-configuration-discovery.md:181`), and the
+(`docs/decisions/ADR-0001-ownership-configuration-discovery.md:#`), and the
 locator carries it where the file is outside the root:
 "`--config:<relative path, or the digest when outside the analysis root>`"
-(`:212`). The code hashes the absolute path instead,
+(`:#`). The code hashes the absolute path instead,
 `sha256.Sum256([]byte(r.real))` (`internal/ownership/config.go:316`), and
 prints four bytes of it. Code against Accepted authority. Found by the
 semantic review of `0d4a1e1`; the measurement below is this entry's own.
@@ -1934,10 +1934,10 @@ a backlog that has been growing all week; that is relayed, not measured here.
 2026-09-25 answered them, two pilot records still describe as open what is
 now ruled in `PENDING-DECISIONS.md` O2. The observations say of the
 multi-target rate that §14.2 "does not say how several targets combine"
-(`docs/implementation/PILOT-OBSERVATIONS.md:598`) and that "the confirmatory
-registration has to fix one reading before collection" (`:733–734`); the
+(`docs/implementation/PILOT-OBSERVATIONS.md:#`) and that "the confirmatory
+registration has to fix one reading before collection" (`:#`); the
 registration says of the class precedence rule "Classifying the confirmatory
-twenty will need one." (`docs/implementation/PILOT-REGISTRATION.md:106`). A
+twenty will need one." (`docs/implementation/PILOT-REGISTRATION.md:#`). A
 one-line pointer to the ruling after each would be the correction. Measured
 at `6bb8e15` over every `.md` file under `docs/` and `README.md`, reading
 each backticked `path:N` or `path:N–M` and each bare `:N` as D21 resolves
@@ -1964,6 +1964,28 @@ already records that a reference to a heading by name is unchecked and that
 a section anchor holds anywhere inside its section, so an anchor that
 survives insertions is a design decision on the check, which is
 authority-owned. Which repair is the owner's.
+
+**Repaired for the enforced records, by the form a citation takes, on the
+owner's ruling of 2026-10-08.** A citation of a record, a `.md` file other
+than the specification, may be written `path:#`, or as a bare colon and `#`
+continuing the file cited earlier in its paragraph. It names no line.
+`verifyAnchored` in `internal/docs/citations_test.go` requires the quoted
+phrase or code span beside it to occur exactly once in the cited file: it
+fails one that occurs nowhere, and lists every line of one that occurs more
+than once, so that uniqueness, not a line number, is what places it. In a
+record citing itself, occurrences inside the citing paragraph are not
+counted, since they are the citation's own quotation of the target. One with
+a range or a commit pin, one of the specification, and one of a file that is
+not `.md` are reported as malformed. `path:N` stays valid for every target,
+and specification, code and pinned citations are checked as before. All 79
+citations of a record in the three enforced records were converted: 62 were
+already unique, 16 were made unique by lengthening the anchor, and the one
+self-citation passes by the counting rule. None of them names a record line
+any longer, so an insertion into a record moves nothing the check asserts;
+this paragraph is an insertion into this record above `## Fixed`, and it
+rebased none. Not repaired: the records under `docs/` that the check only
+reports still cite records by line, and enforcing it there is D21's backlog;
+and the two pointers this entry describes were not made in this change.
 
 ### D36 — The §11 fixture matrix is not green, so no corpus may yet be measured
 
@@ -2455,7 +2477,7 @@ rule now reads:
 - A finding that an authority-bearing statement — a rule, a ruling, or a
   registry reading that governs a registration — permits incompatible
   outcomes is AMBIGUITY and blocks, as the blocking classes listed under "A
-  blocking review finding is one of" (`GOVERNANCE.md:127–132`) already
+  blocking review finding is one of" (`GOVERNANCE.md:#`) already
   provide.
 - A finding that explanatory prose is unclear or mis-ordered, without being
   false and without governing anything, is recorded as known and does not
@@ -2477,7 +2499,7 @@ assertions under it were right. Two readings: first, the rule above, whose
 first bullet blocks a false assertion "in prose or in code" and whose third
 exempts prose only "without being false"; second, `GOVERNANCE.md`'s own
 definition, CORRECTNESS is "behaviour, test or enforcement is wrong"
-(`GOVERNANCE.md:130`), which a false reason beside right assertions does not
+(`GOVERNANCE.md:#`), which a false reason beside right assertions does not
 meet, and `GOVERNANCE.md` outranks this record. The owner chose the second:
 not blocking, and fixed anyway, as a false claim about `go list` behaviour.
 The rule's "in code" is read as record content in a Go file, the registry's
@@ -2491,7 +2513,7 @@ second sentence and the four blocking classes, a review round ends a repair
 when it finds nothing in any blocking class, not only nothing false. A
 repair gets a review like any other change, and the requirement that "A
 repaired finding is resolved by a fresh independent review"
-(`GOVERNANCE.md:138–140`) is unchanged.
+(`GOVERNANCE.md:#`) is unchanged.
 
 The instance behind the rule, measured by `git diff` and `git show` on
 `internal/docs/matrix_test.go`, with the findings of the reviews of `077489d`
@@ -2586,7 +2608,7 @@ Accepted and is not edited from a candidate, so the correction is the
 owner's, and no wording is proposed. ADR-0003's required fixture 5 puts
 `all` on `testdata/versioned` and says the "assertion that matters is not
 the exit code but the counterfactual"
-(`docs/decisions/ADR-0003-matched-packages.md:1068–1070`), that with the rule
+(`docs/decisions/ADR-0003-matched-packages.md:#`), that with the rule
 removed the same fixture reports two first-party modules and none external.
 §11's `all` row carries the same "with the rule removed the same fixture
 reports" (`spec/depmag_spec.md:2701`).
@@ -3791,7 +3813,7 @@ as a screen clause, INCOMPLETE with the boundary listed.
 The row's content is not new. ADR-0004's *Required fixtures* F1 already
 states what D8's geometry pins after step 8, "that the identity is *not*
 asserted on this graph"
-(`docs/decisions/ADR-0004-frontier-stopping-traversal.md:809–810`); that
+(`docs/decisions/ADR-0004-frontier-stopping-traversal.md:#`); that
 requirement was never carried into §11.
 
 Nothing in the repository can detect this. The registry check
@@ -3801,9 +3823,9 @@ is in neither and nothing fails. D37 files rows that are wrong as written, not
 rows that are missing. The omission is visible in the ADR's own list:
 ADR-0004's *Specification impact* names §3.2, §3.4, §4.8 and §6.2/§7, and no
 §11, where ADR-0001 lists "**§11** — fixtures below"
-(`docs/decisions/ADR-0001-ownership-configuration-discovery.md:338`) and
+(`docs/decisions/ADR-0001-ownership-configuration-discovery.md:#`) and
 ADR-0003 lists "**§11** — **21** new fixture rows"
-(`docs/decisions/ADR-0003-matched-packages.md:1045`).
+(`docs/decisions/ADR-0003-matched-packages.md:#`).
 
 The consequence is the matrix's own: §11 makes a green matrix the
 precondition of any corpus measurement, and a green matrix would say nothing
@@ -3837,7 +3859,7 @@ the owner's to make, and nothing in `spec/` is changed here.
 in-repository `replace` directive in the root module's `go.mod`. It is the
 shape of the corpus pilot's Kubernetes row, whose `go.work` uses `.` and 33
 staging modules, a list "identical to the 33 in-repo `replace`"
-(`docs/implementation/PILOT-REGISTRATION.md:249`) directives, and gap batch
+(`docs/implementation/PILOT-REGISTRATION.md:#`) directives, and gap batch
 5's `stagingwork` fixture reproduces it with four staging modules.
 
 **What the implementation does.** Measured on `stagingwork` by the code and
@@ -3877,7 +3899,7 @@ row.
 **A record that rests on the literal reading.** The pilot registration says
 of every in-repository `replace` directive, "For row 1 this is what makes the
 staging modules `local` rather than first-party"
-(`docs/implementation/PILOT-REGISTRATION.md:164–165`). Under a workspace that
+(`docs/implementation/PILOT-REGISTRATION.md:#`). Under a workspace that
 is false: `go.work` membership is what makes them `local`. It reaches the
 `decided_by` and the screen tag of 33 modules in the pilot's Kubernetes row:
 `workspace-member` and `[go.work]` as implemented, `replace-local` and
@@ -5197,23 +5219,26 @@ ADR lists 20 required fixtures, and §11 carries 14 rows for them at
 `spec/depmag_spec.md:2664–2677`. The arithmetic that reconciles the two:
 
 - two bullets have no row —
-  `docs/decisions/ADR-0001-ownership-configuration-discovery.md:347` (`single
-  module, no config`), a single module with no configuration, and `:367`
-  (`config outside the analysis root`), a configuration outside that root.
-  `:365` (`outside the analysis root`) is a third, different bullet, and §11's
+  `docs/decisions/ADR-0001-ownership-configuration-discovery.md:#` (`single
+  module, no config`), a single module with no configuration, and `:#`
+  (`config outside the analysis root → origin and digest recorded`), a
+  configuration outside that root. `:#` (`--config outside the analysis
+  root`) is a third, different bullet, and §11's
   `spec/depmag_spec.md:2677` is the verbatim row for that one, not for either of
   these;
 - four bullets collapse into one row:
-  `docs/decisions/ADR-0001-ownership-configuration-discovery.md:352–355`
-  (`discovered .depmag.json`), the four discovered-`.depmag.json` error
-  cases — unreadable, a directory, invalid JSON, a malformed pattern — with
-  `:351` (`missing / unreadable / malformed JSON`), the `--config` error
+  `docs/decisions/ADR-0001-ownership-configuration-discovery.md:#`
+  (`discovered .depmag.json unreadable`) and the three bullets after it,
+  the four discovered-`.depmag.json` error cases — unreadable, a
+  directory, invalid JSON, a malformed pattern — with
+  `:#` (`missing / unreadable / malformed JSON`), the `--config` error
   bullet, kept separate. §11 carries the four as `spec/depmag_spec.md:2673`
   together, and gives the `--config` bullet its own row,
   `spec/depmag_spec.md:2672`;
-- two more collapse into one: `discovered candidate`
-  (`docs/decisions/ADR-0001-ownership-configuration-discovery.md:348` and
-  `:361`), both about `--config` naming the discovered candidate, are §11's
+- two more collapse into one: `equal to the single discovered candidate`
+  (`docs/decisions/ADR-0001-ownership-configuration-discovery.md:#`) and
+  `resolving to the discovered candidate` (`:#`), both about `--config`
+  naming the discovered candidate, are §11's
   `spec/depmag_spec.md:2669`, whose outcome column merges them as "accepted;
   `sources` records both origins".
 
@@ -5221,11 +5246,11 @@ So 20 − 2 = 18 bullets with a row, less 3 for the first collapse and 1 for the
 second: 14. Two earlier drafts of this paragraph gave other figures and a third
 left the arithmetic open by one; this states the counting rule and closes it.
 ADR-0003 is the same pairing and the closest analogue: it has a section
-`Specification impact` (`docs/decisions/ADR-0003-matched-packages.md:961`) and
-its own `Required fixtures` (`:1048`), and at acceptance `5b6d4b6` added 21 §11
+`## Specification impact` (`docs/decisions/ADR-0003-matched-packages.md:#`) and
+its own `Required fixtures` (`:#`), and at acceptance `5b6d4b6` added 21 §11
 rows, as that commit's own message says. ADR-0004 is not a counterexample; it
 says of its own fixtures "Specified, not built"
-(`docs/decisions/ADR-0004-frontier-stopping-traversal.md:760`) and gives the
+(`docs/decisions/ADR-0004-frontier-stopping-traversal.md:#`) and gives the
 reason. So if O4 is promoted, the ADR lists these three and §11 still receives
 them; if it is applied directly, they land with E10. (An earlier draft said
 ADR-0001 lists five fixtures with rows for four, and that ADR-0003 was proposed
@@ -5252,7 +5277,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:4878`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:#`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
@@ -5483,17 +5508,17 @@ decides where any future §11 rows for this behaviour go.
 **Listed, not repaired**, on the owner's final ruling for the batch. None of
 these blocks D6's closure, O4's, or §13.1 steps 15–17.
 
-- *README.* Two passages (`what would`, `README.md:34–36` and `:117–118`) say
-  unconditionally that `who` says what would have to stop for a subject to
-  disappear, and `:9–10` (`does not yet`) says `--tests=only` does not yet
-  project, which is stale since step 14. The README is not in conflict with the
-  specification: it is documentation, outside `GOVERNANCE.md`'s authority order
-  (lines 9–16), and `README.md:14` (`is normative`) says the specification is
-  normative, so it can be out of date without contradicting it.
-  `README.md:39–44` (`checked by class first`) already documents the O4
-  behaviour the specification does not yet carry (`8d5506a`), and `:42–44`
-  (`names its class`) has the same standard-library problem E6 had. Its own
-  entry, not this batch.
+- *README.* Two passages (`reachable, and what would`, `README.md:#`, and
+  `says what would`, `:#`) say unconditionally that `who` says what would
+  have to stop for a subject to disappear, and `:#` (`does not yet`) says
+  `--tests=only` does not yet project, which is stale since step 14. The
+  README is not in conflict with the specification: it is documentation,
+  outside `GOVERNANCE.md`'s authority order (lines 9–16), and `README.md:#`
+  (`is normative`) says the specification is normative, so it can be out of
+  date without contradicting it. `README.md:#` (`checked by class first`)
+  already documents the O4 behaviour the specification does not yet carry
+  (`8d5506a`), and `:#` (`names its class`) has the same standard-library
+  problem E6 had. Its own entry, not this batch.
 - *§4.8's domain of `owners(p)` (line 1207) and its definition of ownerless
   (line 1212).* Moved to O7 in `docs/decisions/PENDING-DECISIONS.md`, which
   records both readings, why E6 and E7 are worded to survive either, and the
@@ -5574,7 +5599,7 @@ these blocks D6's closure, O4's, or §13.1 steps 15–17.
   non-external module, against §6.3 lines 1485–1492.
 - *Exit 2 for a name with exactly one external reading.* The behaviour is
   defined, in O4 (`class-before-ambiguity`,
-  `docs/decisions/PENDING-DECISIONS.md:178–184`, the clause itself at 182–183),
+  `docs/decisions/PENDING-DECISIONS.md:#`, the clause itself at 182–183),
   and is not restated here. What is open is narrower: whether exit 2 fits a
   well-formed question, since §6.1 defines 2 as "analysis or configuration
   error" (`spec/depmag_spec.md:1388`), the argument that reversed O4. It arrived
@@ -5631,7 +5656,7 @@ these blocks D6's closure, O4's, or §13.1 steps 15–17.
   quoted unbounded) and `:358` (`localboundary`, §11's row 2328 named
   unbounded); `internal/report/who.go:238–239` ("names its class as §4.3
   classified it", with the standard-library problem E6 had).
-  `docs/implementation/MILESTONE-0009.md:749–751` (`read by nothing`) says
+  `docs/implementation/MILESTONE-0009.md:#` (`read by nothing`) says
   `--all-paths`, `--packages`, `--module` and `--package` are read by nothing;
   the last two now resolve the subject's kind, and the first two are refused by
   name.
@@ -6103,7 +6128,7 @@ which §9 does not name, is pinned under both targets by `Match` value by
 
 **2. "Clauses 2 and 4 stand or fall together" named a clause the definition
 does not have.** §8's definition has two clauses; ADR-0003 numbers the binary
-exclusion rule 4 (`docs/decisions/ADR-0003-matched-packages.md:694`,
+exclusion rule 4 (`docs/decisions/ADR-0003-matched-packages.md:#`,
 "The two rules stand or fall together"). §8 now
 names the exclusion directly (`spec/depmag_spec.md:1823–1826`).
 
@@ -6509,8 +6534,9 @@ ADR-0001's fixture at line 367. The §8 line quoted above needed no edit.
 eight sites name the analysis root, each in place. §9.4's clause that the path
 of a `replace` target outside the root "appears only in diagnostics" is kept
 verbatim. Read as permitting that path, it conflicts with ADR-0001's rule read
-as covering all output — "An absolute path never appears in output"
-(`docs/decisions/ADR-0001-ownership-configuration-discovery.md:215`) — and
+as covering all output — "An absolute path never appears in output, on any
+path, success or failure."
+(`docs/decisions/ADR-0001-ownership-configuration-discovery.md:#`) — and
 which readings hold is not this ruling's question. ADR-0001's amendment rewords
 the two sites where it named the repository instead of the analysis root, and
 records where that rule does not hold. The apply also edits this file and
@@ -6520,7 +6546,7 @@ by two, and quotes of the superseded wording are replaced.
 **The §2.2 edit is separate.** It pins "its module set" in §2.2's list of
 graph-affecting inputs to the members' module paths, not their directories:
 a member outside the analysis root has no path inside it, and always
-has a module path (`docs/decisions/ADR-0001-ownership-configuration-discovery.md:170`,
+has a module path (`docs/decisions/ADR-0001-ownership-configuration-discovery.md:#`,
 "OUTSIDE it"). It is a different section answering a different
 question: if it or the reword stalls, the other proceeds. The code records a
 bool, `Workspace` (`internal/buildctx/buildctx.go:54`), so like D1's text it
@@ -6545,7 +6571,8 @@ command with target `./cmd/app`, exit 2 the same way.
 **The first fix, at `1ae603b`,** had the command carry the patterns as typed.
 It ran, but a typed absolute path then reached output, on stdout at exit 0 in
 `who`'s direct-root block, against ADR-0001's "An absolute path never appears
-in output" (`docs/decisions/ADR-0001-ownership-configuration-discovery.md:215`).
+in output, on any path, success or failure."
+(`docs/decisions/ADR-0001-ownership-configuration-discovery.md:#`).
 
 **The fix.** A printed command's target is rendered against the working
 directory the target was typed in (`collect.Result.CommandTarget`). A typed

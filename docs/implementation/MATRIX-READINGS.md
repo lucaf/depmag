@@ -27,8 +27,8 @@ is the registry: no Go file is scanned as a citing file, so the registry's
 references into this record are by identifier only. Measured by reading
 the check as this entry was last changed: "every other file under docs/ is
 reported" (`internal/docs/citations_test.go:39`); the list itself, `var
-enforced` (`:48`); the walk, `markdownUnderDocs` (`:997`); and the assertion
-"is in `enforced` but the docs/ walk does not reach it" (`:1340`).
+enforced` (`:48`); the walk, `markdownUnderDocs` (`:1168`); and the assertion
+"is in `enforced` but the docs/ walk does not reach it" (`:1511`).
 
 **How a ruling is cited.** By its identifier, the date and the ruling's
 label, as the registry's references already are: "owner's ruling of
@@ -272,7 +272,7 @@ Given on the report of `5eb3e40`.
 
 - **1 — this record.** The ledger's own model is that an item "is not
   implementable until it has been resolved and written into the spec"
-  (`docs/decisions/PENDING-DECISIONS.md:3–5`), and a §11 reading is settled
+  (`docs/decisions/PENDING-DECISIONS.md:#`), and a §11 reading is settled
   and not headed there, so it does not fall under the ledger's *Maintenance*
   rule and the ledger is the wrong home for one. In the owner's words,
   relayed from the closing-round brief, the instruction that placed the

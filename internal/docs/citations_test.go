@@ -52,7 +52,15 @@ var enforced = []string{
 }
 
 // A citation is a backticked `path:N`, `path:N–M`, or a bare `:N` continuing
-// whichever file citation precedes it. Bare line numbers in prose are NOT
+// whichever file citation precedes it. Or, for a record (a .md file other than
+// the specification), `path:#` or a bare `:#`: no line number, only the place
+// in that file carrying the anchor beside it, which must occur there exactly
+// once (verifyAnchored). An insertion into a record moves every `path:N` into
+// it below that point (DEFECTS.md D35); it moves no `path:#`. A `#` is the
+// whole of what follows the colon or nothing: `path:#–5` is malformed and
+// reported, and so is a `#` anywhere a line number is expected.
+//
+// Bare line numbers in prose are NOT
 // citations and are never touched: DEFECTS.md D6 states that a bare number
 // there is a pre-application specification line, which is a different
 // numbering system and would fail against the applied text.
@@ -64,13 +72,19 @@ var enforced = []string{
 // Measured before this was changed: a single stray backtick inserted at
 // DEFECTS.md line 1200 left 11 of 71 citations scanned and the suite green.
 var (
+	// Scanned wide, with `#` admitted on either side of a range, so that a
+	// malformed `:#` is found and reported rather than passed over as prose.
 	citation1Re = regexp.MustCompile("`(" +
-		`[A-Za-z0-9_./-]+\.(?:md|go|sh|json|mod|work):[0-9]+(?:[\x{2013}\x{2014}-][0-9]+)?` +
+		`[A-Za-z0-9_./-]+\.(?:md|go|sh|json|mod|work):(?:[0-9]+|#)(?:[\x{2013}\x{2014}-](?:[0-9]+|#))?` +
 		"|" +
-		`:[0-9]+(?:[\x{2013}\x{2014}-][0-9]+)?` +
+		`:(?:[0-9]+|#)(?:[\x{2013}\x{2014}-](?:[0-9]+|#))?` +
 		")`")
 	fileCite = regexp.MustCompile(`^([A-Za-z0-9_./-]+\.(?:md|go|sh|json|mod|work)):([0-9]+)(?:[\x{2013}\x{2014}-]([0-9]+))?$`)
 	contCite = regexp.MustCompile(`^:([0-9]+)(?:[\x{2013}\x{2014}-]([0-9]+))?$`)
+	// `path:#` and `:#`, exactly. Whatever else citation1Re found is malformed;
+	// its path, if it has one, is taken from citePath.
+	hashCite = regexp.MustCompile(`^([A-Za-z0-9_./-]+\.(?:md|go|sh|json|mod|work))?:#$`)
+	citePath = regexp.MustCompile(`^([A-Za-z0-9_./-]+\.(?:md|go|sh|json|mod|work)):`)
 
 	sectionHeading = regexp.MustCompile(`^#{2,6}\s+([0-9]+(?:\.[0-9]+)*)\.?\s`)
 	sectionRef     = regexp.MustCompile(`§([0-9]+(?:\.[0-9]+)*)`)
@@ -97,7 +111,10 @@ type citation struct {
 	text     string // the backticked token, verbatim
 	target   string // the cited file as written, cleaned; see resolve
 	pin      string // the commit it is a claim about, or "" for the tip; see pinAfter
-	from, to int    // the line range it names
+	from, to int    // the line range it names; 0 for a `:#`
+	hash     bool   // written `path:#` or `:#`: placed by its anchor alone; see verifyAnchored
+	paraFrom int    // the 1-based line range of the paragraph it sits in, as scan
+	paraTo   int    // read it, fences blanked
 	before   string // prose immediately before it, whitespace flattened
 	after    string // prose immediately after it
 	para     string // the whole paragraph it sits in
@@ -202,6 +219,17 @@ func collectProblems(rel string, lines, spec []string, sections []section, tr *t
 			continue
 		}
 		c.target = target
+		if c.hash {
+			// A bare basename is resolved only here, so the specification
+			// can first be recognised here too.
+			if p := hashRefused(c); p != "" {
+				out.problems["scan"] = append(out.problems["scan"],
+					fmt.Sprintf("%s:%d: `%s` %s", c.file, c.line, c.text, p))
+				continue
+			}
+			out.problems[cl] = append(out.problems[cl], verifyAnchored(c, lines)...)
+			continue
+		}
 		out.problems[cl] = append(out.problems[cl], verifyFile(c, lines)...)
 	}
 	return out
@@ -289,10 +317,12 @@ func scanLines(rel string, lines []string) ([]citation, []string) {
 			made := func(from, to int) citation {
 				c := citation{
 					file: rel, line: at, text: tok, target: antecedent[para], from: from, to: to,
-					before: flatten(strings.ToValidUTF8(text[max(lo, pos-400):pos], "")),
-					after:  flatten(strings.ToValidUTF8(text[end:min(hi, end+400)], "")),
-					para:   paragraphText(body, at),
-					pin:    pinned[para],
+					before:   flatten(strings.ToValidUTF8(text[max(lo, pos-400):pos], "")),
+					after:    flatten(strings.ToValidUTF8(text[end:min(hi, end+400)], "")),
+					para:     paragraphText(body, at),
+					pin:      pinned[para],
+					paraFrom: first + 1,
+					paraTo:   last + 1,
 				}
 				if p := pinAfter.FindStringSubmatch(c.after); p != nil {
 					c.pin = p[1]
@@ -313,20 +343,71 @@ func scanLines(rel string, lines []string) ([]citation, []string) {
 				cites = append(cites, c)
 				continue
 			}
-			c := contCite.FindStringSubmatch(tok)
-			if c == nil {
+			if c := contCite.FindStringSubmatch(tok); c != nil {
+				if antecedent[para] == "" {
+					problems = append(problems, fmt.Sprintf(
+						"%s:%d: `%s` continues no file citation in its paragraph; name the file it belongs to",
+						rel, at, tok))
+					continue
+				}
+				cites = append(cites, made(atoi(c[1]), atoiOr(c[2], c[1])))
 				continue
 			}
-			if antecedent[para] == "" {
+
+			// What is left carries a `#`. A malformed one still names its
+			// file, so the continuations after it keep their antecedent and
+			// the one problem reported is the real one.
+			h := hashCite.FindStringSubmatch(tok)
+			if h == nil {
+				if p := citePath.FindStringSubmatch(tok); p != nil {
+					antecedent[para] = sameParagraph(path.Clean(p[1]), named[para])
+					named[para] = append(named[para], antecedent[para])
+					pinned[para] = ""
+				}
+				problems = append(problems, fmt.Sprintf(
+					"%s:%d: `%s` is malformed: `#` stands alone after the colon and takes no range. "+
+						"Write `path:#`, or line numbers", rel, at, tok))
+				continue
+			}
+			if h[1] != "" {
+				antecedent[para] = sameParagraph(path.Clean(h[1]), named[para])
+				named[para] = append(named[para], antecedent[para])
+				pinned[para] = ""
+			} else if antecedent[para] == "" {
 				problems = append(problems, fmt.Sprintf(
 					"%s:%d: `%s` continues no file citation in its paragraph; name the file it belongs to",
 					rel, at, tok))
 				continue
 			}
-			cites = append(cites, made(atoi(c[1]), atoiOr(c[2], c[1])))
+			c := made(0, 0)
+			c.hash = true
+			if h[1] != "" {
+				pinned[para] = c.pin
+			}
+			if p := hashRefused(c); p != "" {
+				problems = append(problems, fmt.Sprintf("%s:%d: `%s` %s", rel, at, tok, p))
+				continue
+			}
+			cites = append(cites, c)
 		}
 	}
 	return cites, problems
+}
+
+// hashRefused says why a `:#` citation is malformed, or "" if it is not. The
+// form is for a record, whose lines move under it. The specification keeps its
+// section and principle anchors, and code keeps its line numbers and symbols.
+// A pinned citation is a claim about a commit, where nothing moves.
+func hashRefused(c citation) string {
+	switch {
+	case c.target == specPath:
+		return "names the specification, which is cited by line and section; `:#` is only for a record"
+	case path.Ext(c.target) != ".md":
+		return fmt.Sprintf("names %s; `:#` is only for a record, a .md file other than the specification", c.target)
+	case c.pin != "":
+		return fmt.Sprintf("is pinned to %s, where lines cannot move; a pinned citation names its lines", c.pin)
+	}
+	return ""
 }
 
 // stripFences blanks fenced blocks, keeping the line numbering. They hold
@@ -739,7 +820,7 @@ var (
 	// anchors every citation in an unbroken run after it, so a list of sites
 	// is written once: `name` (`a.go:1` and `:2`, `b.go:3`).
 	spanBefore = regexp.MustCompile("`([^`]{2,200})`" +
-		"(?:(?:[\\s,()]*(?:and\\s+)?`[A-Za-z0-9_./-]*:[0-9]+(?:[\\x{2013}\\x{2014}-][0-9]+)?`(?:\\s+at\\s+`[0-9a-f]{7,40}`)?)+" +
+		"(?:(?:[\\s,()]*(?:and\\s+)?`[A-Za-z0-9_./-]*:(?:[0-9]+(?:[\\x{2013}\\x{2014}-][0-9]+)?|#)`(?:\\s+at\\s+`[0-9a-f]{7,40}`)?)+" +
 		"[\\s,]*(?:and\\s+)?|[\\s,]*)\\(?\\s*$")
 	// Or immediately after it, first in parentheses: `collect.go:215`
 	// (`VendorPresent: vendorPresent(root, env.GOWORK)`).
@@ -758,7 +839,7 @@ var (
 	goConcat = regexp.MustCompile(`"\s*\+\s*"`)
 	// A span that is itself a citation or a commit is not a claim about the
 	// cited line.
-	notAnAnchor = regexp.MustCompile(`^(?:[0-9a-f]{7,40}|[A-Za-z0-9_./-]*:[0-9]+(?:[\x{2013}\x{2014}-][0-9]+)?)$`)
+	notAnAnchor = regexp.MustCompile(`^(?:[0-9a-f]{7,40}|[A-Za-z0-9_./-]*:(?:[0-9]+(?:[\x{2013}\x{2014}-][0-9]+)?|#))$`)
 )
 
 // verifyFile checks one citation of a repository file other than the
@@ -816,6 +897,96 @@ func verifyFile(c citation, lines []string) []string {
 		}
 	}
 	return problems
+}
+
+// verifyAnchored checks a `:#` citation. It names no line, so the anchors
+// beside it are the whole claim, and each must occur in the cited file exactly
+// once: that is what stands in for the line number. None is a false citation.
+// More than one is an anchor too short to say which place is meant, and every
+// line it occurs on is listed, so the author can lengthen it.
+//
+// When the cited file is the citing one, an anchor's occurrences inside the
+// citing paragraph are not counted: what is written beside a citation is its
+// quotation of the target, not an instance of it. The paragraph is the one
+// scan read, fences blanked, not one recomputed here from the file's lines.
+// The text either side of it is searched as two segments, so the cut cannot
+// join the two into a match.
+func verifyAnchored(c citation, lines []string) []string {
+	var problems []string
+	bad := func(format string, args ...any) {
+		problems = append(problems, fmt.Sprintf("%s:%d: `%s`: ", c.file, c.line, c.text)+
+			fmt.Sprintf(format, args...))
+	}
+	segments := [][2]int{{0, len(lines)}} // 0-based, half-open
+	where := ""
+	if c.target == c.file {
+		segments = [][2]int{{0, c.paraFrom - 1}, {c.paraTo, len(lines)}}
+		where = " outside the paragraph citing it"
+	}
+	// The anchors are recovered as verifyFile recovers them. What they are
+	// sought in is the whole file, so the span-relative ok is not used.
+	anchors := fileAnchorsFor(c, "")
+	if len(anchors) == 0 {
+		bad("is unanchored: nothing beside it quotes %s or puts a phrase from it in a code span. "+
+			"Quote the phrase it stands for, or put it in a code span before it", c.target)
+		return problems
+	}
+	for _, a := range anchors {
+		var at []string
+		for _, s := range segments {
+			for _, n := range occurrences(lines, s[0], s[1], a.want) {
+				at = append(at, strconv.Itoa(n))
+			}
+		}
+		switch len(at) {
+		case 0:
+			bad("is tied to %q, which is not in %s%s", a.want, c.target, where)
+		case 1:
+		default:
+			bad("is tied to %q, which occurs %d times in %s%s, at lines %s; lengthen it until "+
+				"it names one place", a.want, len(at), c.target, where, strings.Join(at, ", "))
+		}
+	}
+	return problems
+}
+
+// occurrences gives the 1-based line on which each occurrence of want begins
+// in lines[lo:hi], normalized as a whole so that a phrase wrapping across
+// lines is found. Overlapping occurrences count: each is a place the anchor
+// could mean.
+func occurrences(lines []string, lo, hi int, want string) []int {
+	w := normalize(want)
+	if w == "" || lo >= hi {
+		return nil
+	}
+	var b strings.Builder
+	var starts, lineOf []int
+	for i := lo; i < hi; i++ {
+		// Normalizing each line and joining them with one space is the same
+		// as normalizing the joined lines: across a line break, normalize
+		// only collapses whitespace.
+		n := normalize(lines[i])
+		if n == "" {
+			continue
+		}
+		if b.Len() > 0 {
+			b.WriteByte(' ')
+		}
+		starts, lineOf = append(starts, b.Len()), append(lineOf, i+1)
+		b.WriteString(n)
+	}
+	text := b.String()
+	var out []int
+	for i := 0; i <= len(text); {
+		j := strings.Index(text[i:], w)
+		if j < 0 {
+			break
+		}
+		k := sort.Search(len(starts), func(k int) bool { return starts[k] > i+j }) - 1
+		out = append(out, lineOf[k])
+		i += j + 1
+	}
+	return out
 }
 
 // The quote after the citation is read first, and a quote before it only
@@ -1435,6 +1606,72 @@ func TestARecordOfFalseCitationsIsReported(t *testing.T) {
 			t.Errorf("no problem mentioning %q; got %d problems:\n%s",
 				want, len(problems), strings.Join(problems, "\n"))
 		}
+	}
+
+	// `:#` names no line, so its anchor is the whole claim and must occur in
+	// the cited record exactly once. Each record here goes through
+	// collectProblems on its own, so a case cannot pass on another's problem.
+	selfOnce := []string{"Here the record states a unique sentence.", "",
+		`It said "a unique sentence" (` + "`record.md:#`)."}
+	selfOnly := []string{"Nothing here.", "", `It said "never said elsewhere" (` + "`record.md:#`)."}
+	// Joined across the cut, the text either side would read "alpha beta".
+	selfCut := []string{"It ends with alpha", "", `"alpha beta" (` + "`record.md:#`).", "", "beta starts here."}
+	for _, tc := range []struct {
+		name   string
+		record []string
+		files  int      // file citations scanned
+		want   []string // every one must appear in a single problem; none means no problem
+	}{
+		{"anchor absent", []string{"`missing words` (`docs/r.md:#`)."}, 1,
+			[]string{`"missing words", which is not in docs/r.md`}},
+		{"anchor twice, both lines listed", []string{`"twice phrase" (` + "`docs/r.md:#`)."}, 1,
+			[]string{"occurs 2 times", "at lines 3, 5"}},
+		{"anchor once", []string{`"The anchor sits here once" (` + "`docs/r.md:#`)."}, 1, nil},
+		{"continuation resolves to its antecedent",
+			[]string{"`intro line` (`docs/r.md:#`), and `filler` (`:#`)."}, 2, nil},
+		{"range after #", []string{"`filler` (`docs/r.md:#–5`)."}, 0, []string{"malformed"}},
+		{"# where a line number is expected", []string{"`filler` (`docs/r.md:4–#`)."}, 0, []string{"malformed"}},
+		{"bare # with a range", []string{"`intro line` (`docs/r.md:1`) and `filler` (`:#-4`)."}, 1,
+			[]string{"malformed"}},
+		{"pinned", []string{"`intro line` (`docs/r.md:#` at `abc1234`)."}, 0, []string{"is pinned to abc1234"}},
+		{"pinned antecedent", []string{"`intro line` (`docs/r.md:1` at `abc1234`), `filler` (`:#`)."}, 1,
+			[]string{"is pinned to abc1234"}},
+		{"specification", []string{"§4 at `spec/depmag_spec.md:#`."}, 0, []string{"names the specification"}},
+		{"specification by basename", []string{"`Uncertainty` (`depmag_spec.md:#`)."}, 1,
+			[]string{"names the specification"}},
+		{"code", []string{"`vendorPresent` (`p.go:#`)."}, 0, []string{"only for a record"}},
+		{"self-citation, once outside its paragraph", selfOnce, 1, nil},
+		{"self-citation, only inside its paragraph", selfOnly, 1,
+			[]string{`"never said elsewhere", which is not in record.md outside the paragraph citing it`}},
+		{"self-citation, no match across the cut", selfCut, 1, []string{"which is not in record.md"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := collectProblems("record.md", tc.record, spec, sections, memTree(map[string][]string{
+				"docs/r.md":           {"intro line", "The anchor sits here once.", "twice phrase", "filler", "twice phrase"},
+				"abc1234:docs/r.md":   {"intro line"},
+				"p.go":                {"func vendorPresent() bool {"},
+				"spec/depmag_spec.md": spec,
+				"record.md":           tc.record,
+			}))
+			p := got.all()
+			if len(got.files) != tc.files {
+				t.Errorf("file citations = %d, want %d", len(got.files), tc.files)
+			}
+			if len(tc.want) == 0 {
+				if len(p) != 0 {
+					t.Errorf("a true `:#` citation failed: %v", p)
+				}
+				return
+			}
+			if len(p) != 1 {
+				t.Fatalf("problems = %v, want exactly one", p)
+			}
+			for _, w := range tc.want {
+				if !strings.Contains(p[0], w) {
+					t.Errorf("problem %q does not mention %q", p[0], w)
+				}
+			}
+		})
 	}
 }
 
