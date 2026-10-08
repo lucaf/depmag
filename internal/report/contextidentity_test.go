@@ -135,10 +135,12 @@ func loads(r *collect.Result, path string) bool {
 // DEFECTS.md D27), and no committed fixture carries one. The written
 // overlay is test input, on the footing the registry's writtenConfig
 // reading gives a configuration, by the owner's direction of 2026-10-08
-// that opened gap batch 7; the copy is a real tree on which `go list` runs,
-// the ground of the owner's ruling of 2026-10-03, gap batch 5: 1, whose
-// stated bound names a configuration and is extended to an overlay by that
-// direction. vendorplain and not twotargets because the row names both
+// that opened gap batch 7, recorded in the registry's reading; the copy is
+// a real tree on which `go list` runs, the ground of the owner's ruling of
+// 2026-10-03, gap batch 5: 1, whose stated bound names a configuration.
+// Whether a copy holding an overlay instead is that fixture is read so by
+// the registry and recorded there for the owner. vendorplain and not
+// twotargets because the row names both
 // output formats and twotargets reaches no external package, so it has no
 // impact or who output; and because vendorplain is a plain module in vendor
 // mode, with no go.work in use and no -mod=mod inherited, the two pairs
@@ -244,7 +246,8 @@ func TestAnOverlayIsRecordedByRelativePathAndDigestInBothFormats(t *testing.T) {
 // must carry is the one that performed the analysis: `go env GOVERSION`,
 // run by the test itself through os/exec rather than gotool, under
 // GOTOOLCHAIN=local, the setting the collection runs every Go command under
-// (gotool.Offline), so that a GOTOOLCHAIN in the environment that would
+// without --allow-download (gotool.Offline), as every collection here runs,
+// so that a GOTOOLCHAIN in the environment that would
 // switch the test's own go command cannot make the two disagree about which
 // toolchain ran. Under `go test` that toolchain also built this binary, so a
 // collection recording runtime.Version() instead passes here; the code

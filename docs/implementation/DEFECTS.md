@@ -2052,7 +2052,10 @@ counts are unchanged.
 Gap batch 7 closed the last two keys with no new fixture, after the owner's
 specification commit `3a00f9a` reworded both rows to what each result owes,
 neither first cell changing: "`GOFLAGS=-overlay=...` present" on a copy of
-`vendorplain` with the overlay written into it, and "results from two
+`vendorplain` with the overlay written into it, under the owner's direction
+of 2026-10-08 that a test-written overlay is test input on `writtenConfig`'s
+footing, given in the batch's brief and recorded in the registry's reading
+and in no other record, and "results from two
 toolchain versions" over the render matrix, both in `internal/report`, in
 the commit that adds this sentence: 116 rows, 116 registered, 0 gaps,
 `gapBudget` 0. The matrix is green, and §11's precondition for corpus
@@ -5249,7 +5252,7 @@ instances of one test:
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
   undefined for it (recorded in E6's amendment above,
-  `docs/implementation/DEFECTS.md:4875`, "was undefined for the standard").
+  `docs/implementation/DEFECTS.md:4878`, "was undefined for the standard").
 - **Not on a root's path: listed, and deliberately not a row.** The matrix is
   silent about that case on purpose, on the measurements below; the listing
   under *Listed, not repaired* is where it lives.
