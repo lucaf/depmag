@@ -50,7 +50,12 @@ note added on that date is marked as the record's. Of the rulings of
 2026-10-03, the first is stated as relayed from the brief that opened gap
 batch 5, and the second and third as relayed from the owner's answers their
 own subsection names; those of gap batch 6 are stated as relayed from the
-brief that opened it, and every note beside them is marked as the record's.
+brief that opened it, and every note beside them is marked as the record's. The
+direction of 2026-10-08 is stated as the registry's reading and D36
+recorded it when gap batch 7 applied it; the brief that gave it was not
+committed and is not reconstructed. The ruling of 2026-10-09 is stated as
+relayed from the brief that gave it, and every note beside it is marked as
+the record's.
 
 ## Rulings of 2026-09-26, first set
 
@@ -385,3 +390,41 @@ Given in the brief that opened gap batch 6, and stated as relayed from it.
   commit of its own, before any test is added for the naming clause. That
   commit is `7f73f76`; gap batch 6 then closed the clause on `versioned` and
   registered the row.
+
+## Direction of 2026-10-08 and ruling of 2026-10-09
+
+### Gap batch 7: 1 — a test-written overlay
+
+Given in the brief that opened gap batch 7, and in the brief that refused
+the registration's reading of it.
+
+- **1.** The direction of 2026-10-08: a test-written overlay is test input,
+  on the footing the registry's `writtenConfig` reading gives a
+  configuration the test writes. The registration, at `d233a77` and
+  `4a66a52`, extended it: it read a copy of a committed fixture holding a
+  written overlay as satisfying the owner's ruling of 2026-10-03, gap batch
+  5: 1, whose bound names the committed fixture plus the configuration, and
+  recorded that extension as its author's, "recorded for the owner to
+  confirm or refuse". **The owner refuses it, 2026-10-09.** The ground: the
+  overlay's bytes were assembled from `t.TempDir()` paths, and the test
+  asserted the recorded digest equal to the sha256 of exactly those bytes,
+  so the identity under test differed on every run and on every machine and
+  could not be inspected as a checked-out fixture. The replacement source
+  was a literal string and reconstructable; the overlay JSON was not. So
+  §11's overlay row must rest on committed, inspectable input. The row stays
+  registered throughout, with no `gaps` entry and no change to `gapBudget`;
+  the repair and this record land in one commit; and §11's corpus gate is
+  closed until the repair is verified and accepted (D36). The record's
+  note, not the ruling's words: both reviews of `4a66a52` asked that this
+  record carry the direction of 2026-10-08, and until this entry it did not.
+  The record's note, not the ruling's words: the footing the row now rests
+  on is the committed fixture `overlayplain`, which is `vendorplain` with
+  three files added: `ov.json`, whose entry is relative to the module root;
+  `ovcmdv.json`, whose entry is relative to `cmd/v`, because the Go command
+  takes an overlay's relative entries in its own working directory and the
+  test runs it from both; and `_overlay/main.go`, the replacement, which
+  drops the `corp.example/auth/jwt` import and lies where `./...` does not
+  reach. The test copies the fixture and writes nothing into the copy or
+  outside it; the digests it asserts are literals, each checked against the
+  sha256 of the committed file in the source tree. `vendorplain` itself was
+  left unchanged, since other tests collect it on `./...`.

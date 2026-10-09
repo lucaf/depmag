@@ -126,57 +126,52 @@ func loads(r *collect.Result, path string) bool {
 // copy's root.
 //
 // Driven from a real repository fixture through Collect to the renderers.
-// vendorplain is copied and one file written into the copy, ov.json at its
-// root; the file the overlay puts in place of cmd/v/main.go lies outside
-// the copy, named absolutely in the overlay's own entry, so the copy is the
-// committed fixture plus the overlay and nothing else. An overlay inside the
-// analysis root is what a relative path needs: one outside it is recorded
-// by digest alone with no path (TestModfileAndOverlayIdentityIsEmitted,
-// DEFECTS.md D27), and no committed fixture carries one. The written
-// overlay is test input, on the footing the registry's writtenConfig
-// reading gives a configuration, by the owner's direction of 2026-10-08
-// that opened gap batch 7, recorded in the registry's reading; the copy is
-// a real tree on which `go list` runs, the ground of the owner's ruling of
-// 2026-10-03, gap batch 5: 1, whose stated bound names a configuration.
-// Whether a copy holding an overlay instead is that fixture is read so by
-// the registry and recorded there for the owner. vendorplain and not
-// twotargets because the row names both
-// output formats and twotargets reaches no external package, so it has no
-// impact or who output; and because vendorplain is a plain module in vendor
-// mode, with no go.work in use and no -mod=mod inherited, the two pairs
-// buildctx.Resolve refuses beside an -overlay (D48, D53). The replacement
-// drops the corp.example/auth/jwt import; that jwt is loaded without the
-// overlay and not with it is the guard that the identity recorded is of an
-// overlay in effect (D31), not merely named.
+// overlayplain is copied and nothing is written: the overlays and the source
+// they put in place of cmd/v/main.go are committed fixture bytes, so the
+// identity under test is one a checkout can inspect, by the owner's ruling
+// of 2026-10-09 refusing an overlay assembled from t.TempDir paths. The
+// replacement, _overlay/main.go, drops the corp.example/auth/jwt import; that
+// jwt is loaded without an overlay and not with it is the guard that the
+// identity recorded is of an overlay in effect (D31), not merely named. It
+// lies under a directory `./...` does not match. An overlay inside the
+// analysis root is what a relative path needs: one outside it is recorded by
+// digest alone with no path (TestModfileAndOverlayIdentityIsEmitted,
+// DEFECTS.md D27).
 //
-// Three spellings of one overlay, each asserted alike: relative, as the Go
-// command reads it in the directory it runs in (D26), which is the root;
-// absolute, so that a path recorded as spelled rather than relative to the
-// root is caught, which the relative spelling alone cannot do (the code
-// review of d233a77); and relative through `..` from cmd/v, so that a path
-// relative to the Go command's directory rather than the analysis root is
-// caught. The recorded path is asserted equal to ov.json; the digest equal
-// to the sha256 of the bytes written; and no output carries the copy's
-// directory, as t.TempDir spelled it or resolved.
+// overlayplain is vendorplain with those three files added, and not
+// vendorplain itself, which other tests collect on ./...; and not twotargets,
+// because the row names both output formats and twotargets reaches no
+// external package, so it has no impact or who output. It is a plain module
+// in vendor mode, with no go.work in use and no -mod=mod inherited, the two
+// pairs buildctx.Resolve refuses beside an -overlay (D48, D53).
+//
+// Three spellings, each asserted alike: relative, as the Go command reads it
+// in the directory it runs in (D26), which is the root; absolute, so that a
+// path recorded as spelled rather than relative to the root is caught, which
+// the relative spelling alone cannot do (the code review of d233a77); and
+// relative through `..` from cmd/v, so that a path relative to the Go
+// command's directory rather than the analysis root is caught. The Go
+// command takes an overlay's relative entries in its own directory too, so
+// the first two name ov.json, whose entries are relative to the root, and the
+// third names ovcmdv.json, whose entries are relative to cmd/v; each is
+// recorded by its own path from the root. The digests are of the committed
+// files, checked against the source tree rather than the copy; and no output
+// carries the copy's directory, as t.TempDir spelled it or resolved.
 func TestAnOverlayIsRecordedByRelativePathAndDigestInBothFormats(t *testing.T) {
-	dst, spelled := copyFixture(t, "vendorplain")
-	outside := t.TempDir()
-	replacement := filepath.Join(outside, "main.go")
-	if err := os.WriteFile(replacement,
-		[]byte("package main\n\nimport \"corp.example/auth\"\n\nfunc main() { auth.Check() }\n"), 0o644); err != nil {
-		t.Fatal(err)
+	const (
+		rootOverlay = "625e55673646f1f7f4984a3289508550f7954c50a26cb24811079b3213be7ede" // sha256 of ov.json
+		cmdvOverlay = "09dfef908f0f43b3f25c0ab6f015c1bcf920703da33cb4be8be0e3568bd8ea37" // sha256 of ovcmdv.json
+	)
+	for name, want := range map[string]string{"ov.json": rootOverlay, "ovcmdv.json": cmdvOverlay} {
+		b, err := os.ReadFile(filepath.Join("..", "collect", "testdata", "overlayplain", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if sum := sha256.Sum256(b); hex.EncodeToString(sum[:]) != want {
+			t.Fatalf("the committed overlayplain/%s has sha256 %x, want %s", name, sum, want)
+		}
 	}
-	overlay, err := json.Marshal(map[string]map[string]string{
-		"Replace": {filepath.Join(dst, "cmd", "v", "main.go"): replacement},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dst, "ov.json"), overlay, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	sum := sha256.Sum256(overlay)
-	digest := hex.EncodeToString(sum[:])
+	dst, spelled := copyFixture(t, "overlayplain")
 
 	run := func(dir string, patterns ...string) *collect.Result {
 		t.Helper()
@@ -194,30 +189,32 @@ func TestAnOverlayIsRecordedByRelativePathAndDigestInBothFormats(t *testing.T) {
 	for _, c := range []struct {
 		name, dir, overlay string
 		patterns           []string
+		relPath, digest    string
 	}{
-		{"relative", dst, "ov.json", []string{"./cmd/v"}},
-		{"absolute", dst, filepath.Join(dst, "ov.json"), []string{"./cmd/v"}},
-		{"relative through ..", filepath.Join(dst, "cmd", "v"), filepath.Join("..", "..", "ov.json"), []string{"."}},
+		{"relative", dst, "ov.json", []string{"./cmd/v"}, "ov.json", rootOverlay},
+		{"absolute", dst, filepath.Join(dst, "ov.json"), []string{"./cmd/v"}, "ov.json", rootOverlay},
+		{"relative through ..", filepath.Join(dst, "cmd", "v"), filepath.Join("..", "..", "ovcmdv.json"), []string{"."},
+			"ovcmdv.json", cmdvOverlay},
 	} {
 		t.Setenv("GOFLAGS", "-overlay="+c.overlay)
 		r := run(c.dir, c.patterns...)
 		if loads(r, "corp.example/auth/jwt") {
 			t.Fatalf("%s: the overlay was not applied: corp.example/auth/jwt is still loaded", c.name)
 		}
-		if got := r.Context.Overlay; got == nil || got.RelPath != "ov.json" || got.Digest != digest {
-			t.Fatalf("%s: recorded overlay = %+v, want rel path ov.json and digest %s", c.name, got, digest)
+		if got := r.Context.Overlay; got == nil || got.RelPath != c.relPath || got.Digest != c.digest {
+			t.Fatalf("%s: recorded overlay = %+v, want rel path %s and digest %s", c.name, got, c.relPath, c.digest)
 		}
 		human, machine := everyFormat(t, r)
 		for name, out := range human {
-			if !strings.Contains(out, "overlay: ov.json ("+digest[:16]+")") {
+			if !strings.Contains(out, "overlay: "+c.relPath+" ("+c.digest[:16]+")") {
 				t.Errorf("%s: the %s screen does not show the overlay by relative path and digest:\n%s", c.name, name, out)
 			}
 		}
 		for name, blob := range machine {
 			ov := readIdentity(t, name, blob).Overlay
-			if ov == nil || ov.RelPath == nil || *ov.RelPath != "ov.json" || ov.Digest != digest {
-				t.Errorf("%s: the %s document's effective_context.overlay = %+v, want rel_path ov.json and digest %s",
-					c.name, name, ov, digest)
+			if ov == nil || ov.RelPath == nil || *ov.RelPath != c.relPath || ov.Digest != c.digest {
+				t.Errorf("%s: the %s document's effective_context.overlay = %+v, want rel_path %s and digest %s",
+					c.name, name, ov, c.relPath, c.digest)
 			}
 		}
 		for _, abs := range []string{dst, spelled} {

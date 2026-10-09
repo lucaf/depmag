@@ -74,7 +74,7 @@ var printedTargets = []struct{ dir, pattern string }{
 	{"onlyownerless/app", "./lib2"},
 	{"onlyownerless/app", "./lib3"},
 	{"onlylocal/app", "./lib"},
-	{"onlysurvive", "./app"},
+	{"onlysurvive", "./app"}, {"overlayplain", "./cmd/v"},
 	{"ownerless/app", "./cmd/app"},
 	{"ownedvariant/app", "./..."},
 	{"partialdepfixed", "."},

@@ -2083,15 +2083,26 @@ counts are unchanged.
 Gap batch 7 closed the last two keys with no new fixture, after the owner's
 specification commit `3a00f9a` reworded both rows to what each result owes,
 neither first cell changing: "`GOFLAGS=-overlay=...` present" on a copy of
-`vendorplain` with the overlay written into it, under the owner's direction
-of 2026-10-08 that a test-written overlay is test input on `writtenConfig`'s
-footing, given in the batch's brief and recorded in the registry's reading
-and in no other record, and "results from two
-toolchain versions" over the render matrix, both in `internal/report`, in
-the commit that adds this sentence: 116 rows, 116 registered, 0 gaps,
-`gapBudget` 0. The matrix is green, and §11's precondition for corpus
-measurement, "The matrix must be green before any corpus measurement"
-(`spec/depmag_spec.md:2602`), is met; that precondition only, since
+`vendorplain` with the overlay written into it, and "results from two
+toolchain versions" over the render matrix, both in `internal/report`, at
+`d233a77`: 116 rows, 116 registered, 0 gaps, `gapBudget` 0. The overlay
+row's footing, as this entry first recorded it, is wrong. The owner's
+direction of 2026-10-08 said a test-written overlay is test input; the
+registration extended it, as its author's reading, to a copy of a committed
+fixture holding a written overlay satisfying the owner's ruling of
+2026-10-03, gap batch 5: 1, and the owner refused that extension on
+2026-10-09, because the overlay's bytes were assembled from `t.TempDir()`
+paths and the identity under test could not be inspected as a checked-out
+fixture (`MATRIX-READINGS.md`, gap batch 7: 1). The refusal invalidated that
+registration until its repair was verified and accepted, and no corpus
+measurement may be started in that interval. The repair, in the commit that
+adds this sentence, rests the row on a committed fixture, `overlayplain`,
+holding the module, both overlays and the replacement source, to which the
+test writes nothing; the row stayed registered and no gap was added, so the
+counts are unchanged. Once that repair is accepted the matrix is green, and
+§11's precondition for corpus measurement, "The matrix must be green before
+any corpus measurement" (`spec/depmag_spec.md:2602`), is met; that
+precondition only, since
 `PILOT-OBSERVATIONS.md`'s "Coverage gaps and gates on the confirmatory
 corpus" records further gates on collecting the corpus, and
 `PENDING-DECISIONS.md`'s O10 "must be answered before the first
