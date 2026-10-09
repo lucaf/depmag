@@ -2971,6 +2971,14 @@ Target selection is pre-registered before data collection. Repositories are clas
 | C — library | analyze `./...`, labelled `library_aggregate`; never pooled with application targets without stratification |
 | D — monorepo / workspace | analyze documented application targets per component, with ownership configuration active |
 
+Class D is assigned by owner judgement on recorded evidence, not by a
+mechanical property, and a root `go.work` is evidence for D rather than a
+decision. Before any measurement the registration records the class, the
+evidence it rests on named specifically, the selected targets, and — wherever
+more than one class is plausible, whichever class is selected — the reason
+for choosing it over each other plausible class. A mechanical test for D
+established later amends this paragraph rather than being applied under it.
+
 Corpus composition, pre-registered:
 
 ```text
