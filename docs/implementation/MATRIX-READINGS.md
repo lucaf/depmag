@@ -51,9 +51,10 @@ note added on that date is marked as the record's. Of the rulings of
 batch 5, and the second and third as relayed from the owner's answers their
 own subsection names; those of gap batch 6 are stated as relayed from the
 brief that opened it, and every note beside them is marked as the record's. The
-direction of 2026-10-08 is stated as the registry's reading and D36
-recorded it when gap batch 7 applied it; the brief that gave it was not
-committed and is not reconstructed. The ruling of 2026-10-09 is stated as
+direction of 2026-10-08 is stated as the registry's reading, added at
+`4a66a52`, and D36's, added at `084cb90`; the commit that applied it,
+`d233a77`, records neither, and the brief that gave it was not committed
+and is not reconstructed. The ruling of 2026-10-09 is stated as
 relayed from the brief that gave it, and every note beside it is marked as
 the record's.
 

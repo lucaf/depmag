@@ -1749,8 +1749,9 @@ consequence worth stating. D8's geometry is built as
 `internal/collect/testdata/localboundary`, so the shape is not hypothetical.
 
 Not answered here, and no §14.4 text is drafted. Nothing was blocked by it
-while §11's matrix was not green (`DEFECTS.md` D36); gap batch 7 made the
-matrix green, and D36's count ledger records it. Since it decides which
+while §11's matrix was not green (`DEFECTS.md` D36); gap batch 7's footing
+for the overlay row was refused on 2026-10-09 and the matrix is green with
+that repair accepted, as D36's count ledger records. Since it decides which
 targets the corpus may admit, it must be answered before the first
 confirmatory observation is admitted.
 
