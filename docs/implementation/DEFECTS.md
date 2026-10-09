@@ -3542,8 +3542,8 @@ results"; that leaves the rule in place and does not reach the sentence's
 own description of a warning the tool issues. A `compare` command, given two
 results, is where the warning would be implemented. Its other half, a prior
 result to compare against, is §15's deferred "snapshots and snapshot
-diffing" (`spec/depmag_spec.md:3078`), deferred "until the analyzer is
-validated, and only on demonstrated demand" (`:3075`), so the warning waits
+diffing" (`spec/depmag_spec.md:3150`), deferred "until the analyzer is
+validated, and only on demonstrated demand" (`:3147`), so the warning waits
 on a decision §15 has deferred. Found while closing §11's two comparability
 rows, which the owner's `3a00f9a` reworded to what each result owes for the
 same reason; neither row cites this sentence now, and what each result
@@ -4914,7 +4914,7 @@ that reading's `--package` or `--module` form is offered. When both are
   differ in class has two classes, and "its kind" has the same problem. For a
   module the field would duplicate `Module.Ownership`
   (`spec/depmag_spec.md:1743`), against §8.1's "One source of truth per fact"
-  (`:2002`) and principle 24 (`:3149`). The machine-readable form is left
+  (`:2002`) and principle 24 (`:3221`). The machine-readable form is left
   undecided, to step 16 (O4); the no-number constraint is not (see
   *Cross-references*).
 - *"names its class as §4.3 classified it"* was undefined for the standard

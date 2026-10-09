@@ -2979,6 +2979,45 @@ more than one class is plausible, whichever class is selected — the reason
 for choosing it over each other plausible class. A mechanical test for D
 established later amends this paragraph rather than being applied under it.
 
+A candidate is not registered where the active `go.work` at its pinned
+revision names a `use` module outside the pinned repository tree, including
+a path that escapes the tree through a symbolic link. The candidate and the
+reason are recorded, and another is selected. The analysis is not run with
+the workspace disabled instead: workspace mode is part of a result's
+effective context.
+
+The registration records every module of the repository at its pinned
+revision — each `go.mod` outside `vendor/`, with its module path and the
+location of its `go.mod` — and fixes each as in scope or omitted before any
+target is selected. An omission carries a reason drawn from the repository
+or, where a rule of this protocol excludes the module, that rule. A group
+stands for its members only where the group's membership is checkable from
+the pinned tree: the registration states the path rule or source list
+defining it, the count, and any exceptions, and the groups reconcile to the
+complete inventory. Class B's buildable `main` packages are enumerated over
+the in-scope set, and every target's expected owning modules are in scope.
+
+Class C registers one designated in-scope module per repository, with the
+basis for the designation, and records every other module as an omission.
+Its target is `./...` run from the designated module's directory. Where the
+repository's documentation does not distinguish equally documented eligible
+library modules, the designated module is the root module where the root is
+itself among them, and otherwise the lexicographically first of their module
+paths; that tie-break is a reason of this protocol rather than one drawn
+from the repository, and a peer omitted under it is recorded as excluded by
+the one-module rule, beside whatever repository evidence bears on it. The
+repository contributes one class-C observation, of that module and not of
+the repository.
+
+Class D may register a subset of a repository's documented application
+targets. The registration then records the complete documented
+application-target universe with the sources it was read from, the subset,
+and a selection rule accounting for the omitted targets as well as the
+chosen ones. Where the repository's own documentation distinguishes them the
+rule quotes it; where it does not, the rule is a tie-break independent of
+any outcome, fixed before measurement. A representative subset is not a
+rule.
+
 Corpus composition, pre-registered:
 
 ```text
@@ -3031,6 +3070,39 @@ or archived with the observation and verified against the recorded digest. The
 analysis itself is valid either way; what is inadmissible is an assertion
 nobody else can reproduce. A target whose attribution is incomplete is
 either resolved by configuration or excluded, never partially counted. Corpus statistics must prevent one monorepo from dominating the sample.
+
+The registration records, for each target, the module set its pattern is
+expected to match. Before any corpus analysis produces a result, every
+registered target's pattern is resolved with `go list` at that target's
+pinned revision and under its registered effective context, and the modules
+it matches are compared with that target's expected set, their `go.mod`
+locations with the recorded inventory. A mismatch halts analysis for that
+target. A correction made then is a recorded pre-measurement amendment to
+the registration; a mismatch not corrected before measurement is a failing
+target, dropped, with its repository replaced only where it contributes no
+admissible target. The expected sets freeze when the corpus-wide preflight
+closes, after any amendments and whether or not any were needed.
+
+Class B's enumeration is confirmed independently of the targets registered,
+because resolving a registered target cannot discover an unregistered one.
+Before any corpus analysis produces a result, every in-scope module is
+scanned with `go list` under the registered effective context for buildable
+`main` packages. The comparison is made on the package import paths `go
+list` reports, each registered pattern resolved to its own, rather than on
+the pattern strings the registration records. A registered target that is
+not buildable is a failing target, dropped, with its repository replaced
+only where it contributes no admissible target. A buildable `main` package
+that is not registered leaves class B's required enumeration incomplete:
+corrected by a recorded pre-measurement amendment, and otherwise the
+repository is not measured and is replaced, since §14.3 B admits no partial
+enumeration. The registration itself runs no Go command.
+
+An observation is admissible only where its `target`, its
+`effective_context` and its `first_party_modules` each equal what the
+registration fixed. `matched_packages` is not registered and is not
+compared. These comparisons establish which modules a target matched. They
+do not establish that class C's `./...` covered every package of its
+designated module, and this specification defines no check that does.
 
 ### 14.5 Target-scoping statistic
 
