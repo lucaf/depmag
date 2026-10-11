@@ -1386,7 +1386,7 @@ It does not block D6, O4, O7 or §13.1 steps 15–17. The site totals above —
 seven sites in six test functions, across the two screens — stand as the
 reviews confirmed them, and are what a later repair has to move.
 
-### D21 — The citation check is enforced on three files; the rest of `docs/` carries a backlog
+### D21 — The citation check is enforced on four files; the rest of `docs/` carries a backlog
 
 `TestSpecificationCitationsAreTrue` (`internal/docs/citations_test.go`) reads
 every backticked `path:N`, `path:N–M` and bare `:N` under `docs/`. A bare
@@ -1430,12 +1430,15 @@ untouched, which is what D6's own numbering rule requires of them.
   at the tip: a pin after one is not read.
 
 The check is enforced on `docs/implementation/DEFECTS.md`,
-`docs/decisions/PENDING-DECISIONS.md` and
-`docs/implementation/MATRIX-READINGS.md`, and all three are green; the third
-was added by the owner's direction of 2026-09-27. That direction named this
-entry's heading and this enumeration as the present-tense statements of the
-bound to update; the presence-assertion line below was a further one, found
-in applying it, so the direction's list was not exhaustive. Every other file
+`docs/decisions/PENDING-DECISIONS.md`,
+`docs/implementation/MATRIX-READINGS.md` and
+`docs/implementation/CORPUS-REGISTRATION.md`, and all four are green; the
+third was added by the owner's direction of 2026-09-27. That direction named
+this entry's heading and this enumeration as the present-tense statements of
+the bound to update; the presence-assertion line below was a further one,
+found in applying it, so the direction's list was not exhaustive. The fourth
+was added from its first draft, by the owner's brief of 2026-10-10 for the
+corpus registration's first batch. Every other file
 under `docs/` is scanned and reported per file and per class. Repairing the
 two records' citations, most of them other authors' text, was the
 commissioned work: the brief's item 4 overrode its standing rule 4, "list,
@@ -1487,7 +1490,7 @@ caught for the enforced records by the presence assertion, not for the
 report-only ones. Filed, not measured: the comment above
 `TestTheEnforcedSetIsWhatItClaims` begins "An empty `enforced` disables the
 check and every other test here still passes"
-(`internal/docs/citations_test.go:1711–1712`), and a code reviewer of `82d854e`
+(`internal/docs/citations_test.go:1718–1719`), and a code reviewer of `82d854e`
 read `TestPinnedCitationsInEachKindOfCheckout` as failing in a full clone
 when no enforced record carries a pin, which an empty set gives. That is a
 reading, not a run; nobody has measured it. It predates `82d854e`, and it
@@ -2322,9 +2325,10 @@ ADR-0003 names for its `all` counterfactual is filed in D38.
 **An unenforced surface, beside D21's backlog.** The registry's readings and
 gap reasons cite specification sections by number, records by D-number,
 commits by SHA, tests by name, and source files, identifiers and fixtures by
-name, and nothing validates them: the citation check enforces three `.md`
+name, and nothing validates them: the citation check enforces four `.md`
 records, `MATRIX-READINGS.md` among them since the owner's direction of
-2026-09-27 added it, reports the rest of `docs/`, and scans no Go file as a
+2026-09-27 added it and `CORPUS-REGISTRATION.md` from its first draft,
+reports the rest of `docs/`, and scans no Go file as a
 citing file, and the registry's own check validates only the tests a row is
 registered against. Section numbers do not drift on an insertion as line
 numbers did, but a renamed or deleted test named only in a reading or a gap

@@ -43,12 +43,19 @@ const specPath = "spec/depmag_spec.md"
 //
 // The bound is deliberate. The first two are what the batch that broke the
 // citations rewrote; MATRIX-READINGS.md was added once it reported no problem.
-// Turning the check on for the rest of docs/ is a separate change with its
-// own backlog, and it is recorded as one in DEFECTS.md D21.
+// CORPUS-REGISTRATION.md is enforced from its first draft, because
+// PILOT-REGISTRATION.md, which it is modelled on, is reported rather than
+// asserted and accumulated wrong specification citations, one off by 292
+// lines. The check validates citations into this project only: evidence
+// quoted from the twenty external corpus repositories is not checked by it,
+// and is verified against the pinned trees in review. Turning the check on
+// for the rest of docs/ is a separate change with its own backlog, and it is
+// recorded as one in DEFECTS.md D21.
 var enforced = []string{
 	"docs/implementation/DEFECTS.md",
 	"docs/decisions/PENDING-DECISIONS.md",
 	"docs/implementation/MATRIX-READINGS.md",
+	"docs/implementation/CORPUS-REGISTRATION.md",
 }
 
 // A citation is a backticked `path:N`, `path:N–M`, or a bare `:N` continuing
@@ -1716,9 +1723,10 @@ func TestARecordOfFalseCitationsIsReported(t *testing.T) {
 // record being added.
 func TestTheEnforcedSetIsWhatItClaims(t *testing.T) {
 	want := map[string]bool{
-		"docs/implementation/DEFECTS.md":         true,
-		"docs/decisions/PENDING-DECISIONS.md":    true,
-		"docs/implementation/MATRIX-READINGS.md": true,
+		"docs/implementation/DEFECTS.md":             true,
+		"docs/decisions/PENDING-DECISIONS.md":        true,
+		"docs/implementation/MATRIX-READINGS.md":     true,
+		"docs/implementation/CORPUS-REGISTRATION.md": true,
 	}
 	got := map[string]bool{}
 	for _, rel := range enforced {

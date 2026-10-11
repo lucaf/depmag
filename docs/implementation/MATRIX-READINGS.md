@@ -27,8 +27,8 @@ is the registry: no Go file is scanned as a citing file, so the registry's
 references into this record are by identifier only. Measured by reading
 the check as this entry was last changed: "every other file under docs/ is
 reported" (`internal/docs/citations_test.go:39`); the list itself, `var
-enforced` (`:48`); the walk, `markdownUnderDocs` (`:1196`); and the assertion
-"is in `enforced` but the docs/ walk does not reach it" (`:1539`).
+enforced` (`:54`); the walk, `markdownUnderDocs` (`:1203`); and the assertion
+"is in `enforced` but the docs/ walk does not reach it" (`:1546`).
 
 **How a ruling is cited.** By its identifier, the date and the ruling's
 label, as the registry's references already are: "owner's ruling of
