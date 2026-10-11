@@ -18,7 +18,13 @@ module; they are owner rulings, not approvals of the draft's proposals,
 which had proposed class A. The owner's ruling of 2026-10-10 clarifies
 step 2 of the documented-main test, and with it the rulings L1 and L2 settle
 two of loki's individual readings; the owner's ruling of 2026-10-11, L3,
-settles a third. No proposal in batches 3 and 4 is approved.
+settles a third. The owner's ruling of 2026-10-11 on the precedence among
+plausible classes applies §14.3's preference of D, then B, then A, and
+approves no repository-specific reading; the owner's ruling of the same day
+on the three class A comparisons settles restic's comparison and gitea's
+and rook's classes and comparisons, and its ruling on containerd's three
+re-check readings and cert-manager's `acmesolver` settles those four
+readings. No proposal in batches 3 and 4 is approved.
 
 The commits that carry this draft on its candidate branch are drafting
 commits, not the registration commit. The one-commit rule attaches to "the
@@ -51,9 +57,10 @@ Three kinds of statement appear, and each is marked.
   All of these reached this draft relayed, in the session briefs for batches
   1, 2, 3 and 4, for the Nomad correction pass, for the step-2
   clarification, for the following correction cycle, which relayed the
-  general negative added to step 2, and for the cycle that relayed the
-  owner's ruling L3 of 2026-10-11; they are not read from a committed
-  record of the owner's own words.
+  general negative added to step 2, for the cycle that relayed the
+  owner's ruling L3 of 2026-10-11, and for the brief that relayed the
+  owner's ruling of 2026-10-11 on the precedence among plausible classes;
+  they are not read from a committed record of the owner's own words.
 - **Observed.** Facts read from the owner's clone of each repository at its
   pinned commit, reported as read: the `go.mod` files and where they sit,
   module paths, `go` and `toolchain` directives, `go.work` and its `use`
@@ -105,42 +112,84 @@ checked by `make check`. It is checked by a reviewer against the pinned
 trees.
 
 **The documented-main test — Ruled by the owner, confirmed with batch 3;
-step 2 clarified by the owner's ruling of 2026-10-10.** Whether a `main`
-package counts toward a repository's classification is decided in two
-steps.
+step 2 clarified by the owner's ruling of 2026-10-10.** §14.3 now states
+the test, and this file cites it rather than restating it: "A `main`
+package qualifies in two steps" (`spec/depmag_spec.md:2979`). Where this
+file's sections say a `main` counts, or does not count separately, they
+mean that it qualifies, or does not, under this test.
 
-1. From positive repository evidence, decide whether the package is an
-   example, a benchmark, a test helper or an internal tool. The evidence
-   must speak to the package's role, not merely to its location or to the
-   absence of documentation. A repository script that verifies or
-   generates, named as such, speaks to an internal-tooling role; a README
-   calling something the project's benchmarking tool speaks to a benchmark
-   role.
-2. **Ruled by the owner, 2026-10-10.** A `main` package counts for
-   classification where the repository presents it as an application, a
-   tool or a component in its own right. It does not count separately
-   where its only documented role is subordinate to another target's
-   operation. Who starts it, how long it runs, and whether it ships in an
-   image are evidence of the role, not automatic tests of it. The
-   registration records the evidence for the role and the judgement.
-   Invocation by another process, alone, does not establish a subordinate
-   role. A program that another target starts may still be a component in
-   its own right.
+1. Step 1 excludes a `main` where "the repository's own evidence
+   establishes" it as one of §14.3's four categories
+   (`spec/depmag_spec.md:2980`), and that evidence "must speak to the
+   package's role" (`:2981–2982`). As this file applies it, a repository
+   script that verifies or generates, named as such, speaks to an
+   internal-tooling role, and a README calling something the project's
+   benchmarking tool speaks to a benchmark role.
+2. **Ruled by the owner, 2026-10-10.** Step 2 is §14.3's text from "Second,
+   where no such category is established" (`spec/depmag_spec.md:2983`) to
+   "The registration records both the evidence and the judgement"
+   (`:2990`), including the general negative, "Invocation by another
+   process, alone, does not establish a subordinate role" (`:2988–2989`).
+   It is what this file's sections call the clarified step 2.
 
 Two approved readings illustrate step 2: `etcdctl` is short-lived and
 counts; flannel's one-shot configuration copy, `install-conf`, run before
 `flanneld` starts, does not. The ruling approves no other repository's
-reading.
+reading. The rulings and these illustrations reached this file relayed in
+session briefs; the decision register now records the ruling and both
+illustrations, as the maintenance note below cites.
 
 A category established in step 1 excludes that `main` from counting even
 where its README gives installation instructions; that is why etcd's
 benchmarks stay excluded. Step 2 is what includes etcd's three dump
-commands. **Qualification informs classification; it does not by itself
-decide the class.** Class D in particular stays owner judgement on recorded
-evidence (§14.3). Once a class is chosen, that class's rule determines the
-targets: class B still enumerates all buildable `main` packages over the
-in-scope modules, whatever either step found, and class D selects from its
-documented universe by a stated rule.
+commands. What qualification decides is limited by §14.3: "it does not by
+itself decide the class, and it does not select targets"
+(`spec/depmag_spec.md:2992–2993`); "Each class's own rule fixes those"
+(`:2993`), B's being "every buildable `main` package over the in-scope
+modules whether or not it qualified" (`:2994–2995`), and D's "the documented
+application targets per component, which may be a subset under a recorded
+selection rule" (`:2996–2997`). "Class D is assigned by owner judgement on
+recorded evidence" (`:2999`).
+
+**The precedence among plausible classes — Ruled by the owner,
+2026-10-11.** §14.3's "Among plausible classes, prefer D, then B, then A"
+(`spec/depmag_spec.md:2974`) applies as written: an argument that another
+plausible class fits better cannot override it. Whether a class is
+plausible is owner judgement on recorded repository evidence; module
+count, a workspace file and the repository's own label are evidence, not
+automatic tests. The ruling approves no repository-specific reading. It
+reached this file relayed in a session brief.
+
+**The three class A comparisons — Ruled by the owner, 2026-10-11.** For
+restic, B is not plausible, and its approved class A is unchanged. For
+gitea, class A, and B is not plausible. For rook, class A, and neither B
+nor D is plausible; the workspace file is weighed as §14.3 directs, "a root
+`go.work` is evidence for D rather than a decision"
+(`spec/depmag_spec.md:3000–3001`), and the ruling does not rest on D's
+target being the same as A's: target identity decides no class. Each
+section states the ruled conclusion and its ground. The ruling settles no
+module scope, target pattern, expected module set or "why it and not
+another" sentence in the three sections, testify's proposed C-over-B
+comparison, or the four remaining precedence flags. It reached this file
+relayed in a session brief.
+
+**containerd's three re-check readings and cert-manager's `acmesolver` —
+Ruled by the owner, 2026-10-11.** containerd's `ctr` qualifies at step 2,
+`containerd-stress` is excluded at step 1, and the shim qualifies at step 2;
+cert-manager's `acmesolver` does not qualify. Neither the shim nor
+`acmesolver` is ruled on being started by another process: "Invocation by
+another process, alone, does not establish a subordinate role"
+(`spec/depmag_spec.md:2988–2989`). What distinguishes them is that the
+shim's documented responsibilities and policy are its own, while
+`acmesolver`'s are a step the controller performs by creating a pod. Each
+ground, with the contrary evidence, is recorded where the reading is. The
+ruling resolves the exposure that `containerd` might be the only qualifying
+one of its four shipped commands; it does not approve containerd's proposed
+B-over-A comparison, since qualification "does not by itself decide the
+class" (`:2992–2993`). It settles nothing else: not containerd's B-over-D
+comparison, its class-B target set or its root module's scope, nor
+cert-manager's `startupapicheck` and `acmeprobe` readings, its class or the
+rest of its proposals. It reached this file relayed in a session brief.
 
 **Maintenance note, 2026-10-10 — completed owner-side, 2026-10-11.** §14.3
 now states all three. The precedence ordering is "Among plausible classes,
@@ -165,12 +214,12 @@ records the new evidence and judgement. In summary:
 |---|---|
 | etcd | unchanged; the eleven approved category readings rest on positive role evidence and the six universe members are tools or components in their own right |
 | fzf, restic, viper, testify, caddy, goreleaser, nats-server, rook, gitea, helm, gatekeeper, external-secrets | unchanged |
-| containerd | the shim proposed to count, re-grounded on its documented responsibilities; `containerd-stress` proposed as a step-1 test helper; `ctr` proposed to count, flagged; class, primary and provisional inventory unchanged |
+| containerd | the shim, re-grounded on its documented responsibilities, qualifies at step 2 by the owner's later ruling, 2026-10-11; `containerd-stress`, a test helper, is excluded at step 1 by the same ruling; `ctr` qualifies at step 2 by the same ruling; class, primary and provisional inventory unchanged |
 | flannel | the approved ground re-expressed at step 2; class A unchanged |
 | argo-cd | unchanged; the re-check is recorded in the section |
 | nomad | the reading of `drivers/docker/cmd` re-grounded on its documented role, an alternative packaging of a driver the agent builds in; class B and the provisional inventory unchanged |
 | loki | L1 and L2 recorded; `querytee`, `dataobj-inspect` and `querycomparator` proposed to qualify; `passthrough-gateway` qualifies by the owner's later ruling L3, 2026-10-11; proposed universe seventeen; selection rule, scope and targets unchanged |
-| cert-manager | `acmesolver` and `startupapicheck` proposed not to qualify, each re-grounded on its documented role rather than on being started by another process; universe, selection, scope and targets re-derived from five to three |
+| cert-manager | `acmesolver` does not qualify by the owner's later ruling, 2026-10-11, and `startupapicheck` is proposed not to qualify, each re-grounded on its documented role rather than on being started by another process; universe, selection, scope and targets re-derived from five to three |
 | jaeger | `tracegen` and `savetracetest` step-1 evidence re-assessed; class B and the provisional inventory unchanged |
 
 ### Provenance of the observed facts
@@ -361,6 +410,33 @@ proposals. No batch 3 or batch 4 proposal is approved.
   setup step for another target; its documented gateway role, with the
   manifest that deploys it, supports counting it. The evidence is recorded
   in loki's section.
+- the precedence among plausible classes: §14.3's preference applies, and
+  a better-fit argument cannot override it; plausibility is owner judgement
+  on recorded evidence, of which module count, a workspace file and the
+  repository's own label are part, not automatic tests. See
+  [Conventions](#conventions). It approves no repository-specific reading.
+  It bears on any comparison that keeps a less-preferred class while
+  calling a more-preferred one plausible, whether B or A is kept where D
+  is plausible, or A where B is; the sections flag the comparisons found
+  under it, an approved or ruled class stands, and a comparison not
+  separately ruled stays a proposal.
+- the three class A comparisons: restic's B is not plausible, its approved
+  class A unchanged; gitea is class A, and B is not plausible; rook is
+  class A, and neither B nor D is plausible. Each ground is recorded in its
+  section, and the three flags are resolved. See
+  [Conventions](#conventions). Not settled: the three sections' module
+  scopes, target patterns, expected module sets and "why it and not
+  another" sentences; testify's C-over-B comparison; and the flags of
+  containerd, nomad, jaeger and external-secrets.
+- containerd's three re-check readings and cert-manager's `acmesolver`:
+  `ctr` qualifies at step 2, `containerd-stress` is excluded at step 1, the
+  shim qualifies at step 2, and `acmesolver` does not qualify. Each ground
+  is recorded where the reading is. See [Conventions](#conventions). It
+  does not approve containerd's B-over-A comparison, and containerd's
+  precedence flag, on its B-over-D comparison, stands; it settles none of
+  containerd's B-over-D comparison, class-B
+  target set or root-module scope, nor cert-manager's `startupapicheck` and
+  `acmeprobe` readings, its class or the rest of its item.
 
 L1, L2 and L3 settle those three readings only. loki's revised universe as
 a whole, its class, selection rule, module scope, targets, expected module
@@ -374,8 +450,9 @@ values are measured.
 - etcd's comparison of D over A, and of D over B, recorded in its class
   section. The owner approved class D on R2's reasoning; the comparisons
   were not separately ruled, and approval of D does not approve them;
-- the comparative reasons recorded for the other approved classes: restic A
-  over B, testify C over B, containerd B over A and over D, caddy A over C;
+- the comparative reasons recorded for the other approved classes: testify
+  C over B, containerd B over A and over D, caddy A over C; restic's A over
+  B is ruled, above;
 - the expected module set (`first_party_modules`) recorded for every target;
 - the module statuses of fzf, restic, viper and testify, including viper's
   omission of `remote` and testify's omission of `_codegen`, and
@@ -383,12 +460,19 @@ values are measured.
 - containerd's class-B target set: the fifteen listed directories are a
   provisional inventory of `package main` directories, not an approved
   count of buildable targets;
+- flannel's proposed B comparison, recorded in its class section: whether B
+  remains plausible on the full record, and, if it does, what §14.3's
+  preference for B over A then requires. The approved class A is unchanged;
 - every proposal in batches 3 and 4, except the nomad matters N1 and N2
   settle: nomad's class, its launcher reading, its B-over-A reason and the
   omission of its `tools` module. nomad's target set, patterns, expected
   sets, primary designation, the statuses of its other modules, its B-over-D
   comparison and its other `main` readings remain proposals. loki's L1, L2
-  and L3 readings are likewise settled, and nothing else of loki's.
+  and L3 readings are likewise settled, and nothing else of loki's. gitea's
+  and rook's classes and comparisons are settled by the ruling on the
+  three class A comparisons, and nothing else of theirs. cert-manager's
+  `acmesolver` reading is settled by the ruling on containerd's three
+  re-check readings and `acmesolver`.
 
 **Rulings on batch 1, as relayed with batch 2** (R1–R6, kept for the
 record):
@@ -989,11 +1073,11 @@ One module; no groups.
 
 ### Class: A, and why not B
 
-**Approved by the owner: class A.** The comparison with B below was offered
-with the proposal and is *Proposed*, not separately ruled. B is plausible on
-the count alone, four `package main` directories. It is not preferred
-because three of them are build and release tooling, which step 1 of the
-documented-main test excludes on positive evidence:
+**Approved by the owner: class A.** **Ruled by the owner, 2026-10-11: B is
+not plausible.** The repository presents and ships one application:
+`build.go` is a build driver for end users that builds `./cmd/restic`, and
+`helpers/build-release-binaries` and `helpers/prepare-release` are release
+automation in the repository's own words. The evidence:
 
 - `build.go` is the build driver. Its comment, lines 3–4: "This program aims
   to make building Go programs for end users easier by just calling it with
@@ -1015,6 +1099,10 @@ documents `$ go run build.go` as the build from source.
 
 D is not plausible: one module, no workspace. C is not: the product is an
 executable.
+
+The precedence flag of 2026-10-11 on this comparison is resolved by the
+owner's ruling on the three class A comparisons; see
+[Conventions](#conventions).
 
 ### Target — **Approved by the owner**
 
@@ -1323,12 +1411,27 @@ offered with the proposal and are *Proposed*, not separately ruled.
   simple test client, the following build system dependencies are required:".
   The README documents bash and zsh completions for `ctr`, lines 109–127,
   kept in the tree as `contrib/autocomplete/ctr` and
-  `contrib/autocomplete/zsh_autocomplete`. *Proposed*: `ctr` counts
-  as a tool in its own right; its description as a "simple test client" is
-  flagged for the owner, since it could be read as step-1 evidence of a test
-  role.
-- `containerd-stress`, audited 2026-10-10, *Proposed* as a step-1 test
-  helper. `BUILDING.md` places it under "## Additional tools" (line 295),
+  `contrib/autocomplete/zsh_autocomplete`. **Ruled by the owner,
+  2026-10-11: `ctr` qualifies at step 2.** The repository presents it as one
+  of the command-line interface projects for interacting with containerd,
+  `docs/getting-started.md`, line 159, "There are several command line
+  interface (CLI) projects for interacting with containerd:", and its row at
+  line 163, and packages it for end users, telling packagers to copy its
+  completion script into `/etc/bash_completion.d/` (`README.md`, lines
+  119–122). The adverse evidence, recorded beside it: the same row's Target
+  column reads "For debugging only" (line 163); its own command describes it
+  as "an unsupported debug and administrative client for interacting with
+  the containerd daemon" whose "commands, options, and operations are not
+  guaranteed to be backward compatible or stable" (`cmd/ctr/app/main.go`,
+  lines 87–90); and `BUILDING.md` calls it "the `ctr` simple test client"
+  under "## Build requirements" (lines 24 and 26) and again at line 250. The
+  owner's ground: a user-driven diagnostic and administrative client is a
+  tool in its own right; "debug" and "unsupported" limit its purpose and its
+  guarantees, and do not make it solely an internal test helper.
+- `containerd-stress`, **Ruled by the owner, 2026-10-11: excluded at step
+  1**, its documented role being stress-testing a running daemon. That it
+  ships and is installed by `make install` (line 298) does not decide the
+  category. `BUILDING.md` places it under "## Additional tools" (line 295),
   line 298 introduces it "In addition to `go test`-based testing executed
   via the `Makefile` targets", and line 300 gives its role: "With this tool
   you can stress a running containerd daemon for a specified period of
@@ -1338,8 +1441,22 @@ offered with the proposal and are *Proposed*, not separately ruled.
   line 149, `Description: "stress test a containerd daemon",`. That a user
   can run it, and that it ships, do not decide the category; the stress-test
   role does. Class B's enumeration still includes it.
-- The shim, re-grounded 2026-10-10, *Proposed* to count as a component in
-  its own right. Being started by containerd is not the test.
+- The shim, **Ruled by the owner, 2026-10-11: qualifies at step 2.** The
+  contrary evidence first: `docs/runtime-v2.md`, lines 62–63, "The runtime
+  shim is what actually is invoked by containerd. It has minimal options on
+  start beyond being provided the communications port for containerd", and
+  line 65, it "listens on the socket for ttRPC commands from containerd". It
+  qualifies because its own responsibilities and its own grouping policy
+  are documented as its own: each instance "communicates with containerd as
+  a daemon, while parenting containers via invoking independent runtimes"
+  (line 86), one shim able to "invoke ten distinct containers" (lines
+  87–89), with its own architecture sections (lines 58 and 60), and
+  "containerd does not know or care about whether the shim to container
+  relationship is one-to-one, or one-to-many. It is entirely up to the shim
+  to decide" (lines 94–95). It is not ruled on being started by containerd,
+  which §14.3 excludes as a test: "Invocation by another process, alone,
+  does not establish a subordinate role" (`spec/depmag_spec.md:2988–2989`).
+  The draft's evidence of 2026-10-10 follows.
   `docs/runtime-v2.md`, line 79: "as the executable
   `containerd-shim-runc-v2`. This is invoked by containerd and starts the
   ttRPC listener."; line 81: "The shim then invokes the actual `runc`
@@ -1355,42 +1472,47 @@ offered with the proposal and are *Proposed*, not separately ruled.
   over an API" (line 36); and "The runtime shim is what actually is invoked
   by containerd" and "listens on the socket for ttRPC commands from
   containerd" (lines 62–65), while how shims map to containers is "entirely
-  up to the shim to decide" (line 95). The reading is a close call, flagged
-  for the owner. It is not an owner illustration, and class B's approved
-  target rule stays separate from it.
+  up to the shim to decide" (line 95). Class B's approved target rule stays
+  separate from this reading.
 - All four shipped commands are in the root module. The second module holds
   no `package main` and is not a workspace member: there is no `go.work`.
 
 **B over A, *Proposed*.** A is "one clear primary executable", and line 11
 of the README presents containerd as "available as a daemon". But
-`containerd`, `ctr` and, on this draft's reading, the shim are each
-presented as a tool or component in its own right, so there is not one
-clear primary executable. `containerd-stress` is no longer counted here.
-This reason rests on two unruled readings, `ctr` and the shim; were both
-refused, `containerd` would be the only one of the four shipped commands it
-counts, which would sit uneasily with the approved class B. This comparison
-does not assess containerd's other `package main` directories. That is
-reported for the owner; the approval is not reopened here. On Windows,
+`containerd`, `ctr` and the shim are each presented as a tool or component
+in its own right, so there is not one clear primary executable.
+`containerd-stress` is no longer counted here. The owner's ruling of
+2026-10-11 settles the three readings this reason rests on — `ctr` and the
+shim qualify, `containerd-stress` is excluded at step 1 — which resolves the
+recorded exposure that `containerd` might be the only qualifying one of the
+four shipped commands. It does not approve this comparison, which stays a
+proposal: "Qualification informs classification; it does not by itself
+decide the class" (`spec/depmag_spec.md:2992–2993`). This comparison does
+not assess containerd's other `package main` directories. On Windows,
 `Makefile.windows`, lines 25–26, also appends
 `bin/containerd-shim-runhcs-v1.exe` to `BINARIES`; this tree holds no
 `package main` for it, and it affects no target.
 
-**B over D, *Proposed*.** From containerd's own evidence: the release
-archive is one set of commands built from one module by one `Makefile`
-(`COMMANDS` and `BINARIES`, above), packed by one `release` target; the
-documentation presents the daemon and its client as one product's
-commands (`BUILDING.md`, line 26), and its stress-testing tool under
-"## Additional tools" (line 295). The only other module
-holds no command; it is the API definitions module, released on its own
-`api/v*` tags and consumed by the root at `v1.12.0` through the vendor
+**B over D, *Proposed*.** From containerd's own evidence: the release archive
+is one set of commands built from one module by one `Makefile` (`COMMANDS` and
+`BINARIES`, above), packed by one `release` target; the documentation presents
+the daemon and its client as one product's commands (`BUILDING.md`, line 26),
+and its stress-testing tool under "## Additional tools" (line 295). The only
+other module holds no command; it is the API definitions module, released on
+its own `api/v*` tags and consumed by the root at `v1.12.0` through the vendor
 tree, not a component built beside the commands. There is no `go.work`. On
 that evidence the repository reads as a multi-binary product, which is B's
-wording, rather than a monorepo of separately documented components.
-Separate modules would neither require nor exclude D, and another
-repository's reasons are not applied here as a test. That D would register
-a subset of the documented commands with a selection rule, where B registers
-every buildable `main` package of the in-scope module, is a consequence of
-the class, not a reason for it.
+wording, rather than a monorepo of separately documented components. Separate
+modules would neither require nor exclude D, and another repository's reasons
+are not applied here as a test. That D would register a subset of the
+documented commands with a selection rule, where B registers every buildable
+`main` package of the in-scope module, is a consequence of the class, not a
+reason for it. *Flagged for owner review under the ruling of 2026-10-11 on the
+precedence among plausible classes:* this section does not state whether D is
+plausible, and its reason, that the repository reads as a multi-binary product
+rather than a monorepo of separately documented components, would support B
+over D only as a judgement that D is not plausible, which is not recorded; the
+approved class B stands and this proposed reason stays open.
 
 **C is not plausible:** the release product is the commands; C's single
 `library_aggregate` target would not analyse them.
@@ -1851,6 +1973,19 @@ example `install-conf`)".
 `CGO_ENABLED=$(CGO_ENABLED) go build -o dist/flanneld \`, building the root
 package.
 
+**B comparison — *Proposed*.** The two Go binaries this repository builds
+and ships, `images/Dockerfile`, line 32 and lines 45–46, and the two
+`package main` directories provide evidence for B. The README, line 12, "a
+small, single binary agent called `flanneld`", the image's single
+entrypoint, `images/Dockerfile`, line 55, and the shipped
+manifests' use of `install-conf` as an init container's command,
+`Documentation/kube-flannel.yml`, line 149, present `flanneld` as the agent
+and `install-conf` as its setup step, which is evidence for A. Whether B
+remains plausible on the full record is for the owner. If it does, §14.3
+prefers B over A; the approved class A is not changed by this proposed
+comparison. *The reading is the author's, recorded for the owner to confirm
+or refuse.*
+
 ### Target — **Approved by the owner**
 
 | Target | Working directory | Pattern | Expected module set (`first_party_modules`), *Proposed* |
@@ -2141,7 +2276,7 @@ Under R4, the assertion would not change the target's expected module set.
 |---|---|---|
 | Name | `go-gitea/gitea` | owner's |
 | SHA | `251e697b0a0f02118b9f167fa41095a626050786` (provisional) | observed locally |
-| §14.3 class | A — one clear primary executable | *Proposed* |
+| §14.3 class | A — one clear primary executable | **Ruled by the owner** (2026-10-11) |
 | Target | `.` from the repository root | *Proposed* |
 | Composition row | services / APIs | owner's |
 | Origin pool | awesome-go (only pool) | owner's |
@@ -2195,12 +2330,17 @@ refuse.*
 
 One module; no groups.
 
-### Class: A, and why not B — *Proposed*
+### Class: A, and why not B — **Ruled by the owner**
 
-*Proposed: class A.* B is plausible on the count of four `package main`
-directories. Step 1 of the documented-main test excludes three on positive
-evidence of role, internal tooling and, for one `tools` file, a test
-helper:
+**Ruled by the owner, 2026-10-11: class A, and B is not plausible.** The
+section's count of four `package main` directories overstates what B would
+register: every file in `build/` carries `//go:build ignore`, so it holds no
+buildable package. The two remaining extra mains are the repository's own
+tools: the generated files identify the charset generator, and the
+`Makefile` invokes the lint runner with `go run`. What the repository
+presents is one server, built from the root with no package argument and
+run as `./gitea web`. The evidence, as recorded with the proposal, with its
+step-1 readings of the three directories:
 
 - `build`: every file is `//go:build ignore`, and each is a generator by
   its name, `generate-bindata.go` through `generate-openapi.go`;
@@ -2220,8 +2360,11 @@ helper:
 `$(GO) build` with no package argument, from the repository root;
 `Dockerfile`, line 77,
 `COPY --from=build-env /go/src/gitea.dev/gitea /app/gitea/gitea`.
-D has no components and C is not plausible for a server. *The reading is the
-author's, recorded for the owner to confirm or refuse.*
+D has no components and C is not plausible for a server.
+
+The precedence flag of 2026-10-11 on this comparison is resolved by the
+owner's ruling on the three class A comparisons; see
+[Conventions](#conventions).
 
 ### Target — *Proposed*
 
@@ -2646,6 +2789,82 @@ selected by tags. The documentation presents none
 of the sixty-four as a component to deploy or run in its own right. There is
 no `go.work`. The module count informs the judgement but does not decide
 it, and another repository's reasons are not applied here as a test.
+*Flagged for owner review under the ruling of 2026-10-11 on the precedence
+among plausible classes:* this section reads D as plausible on its
+sixty-five modules, and its reason is that the repository documents one
+product, which is a better-fit argument that cannot override §14.3's
+preference, so whether D is plausible is not established and the class
+stays pending.
+
+**Evidence bearing on D, read 2026-10-11; D's plausibility and the class
+stay pending.** external-secrets at 088f9e5f. The evidence is recorded on
+both sides, and this draft does not weigh one against the other.
+
+*Pulling toward D.* The repository documents three components:
+`docs/api/controller-options.md`, line 8, "The external-secrets binary
+includes three components: `core controller`, `certcontroller` and
+`webhook`."; `docs/api/components.md`, line 10, names them
+`Core Controller`, `Webhook` and `Cert Controller`. The chart deploys each
+as its own Deployment:
+`deploy/charts/external-secrets/templates/deployment.yaml`,
+`deploy/charts/external-secrets/templates/webhook-deployment.yaml` and
+`deploy/charts/external-secrets/templates/cert-controller-deployment.yaml`,
+the last two passing `- webhook` and `- certcontroller` at line 72 of each.
+`esoctl` has a release of its own, `.github/workflows/release_esoctl.yml`,
+run by `workflow_dispatch` (line 4) with a `version` input (line 6)
+defaulting to `'v0.1.0-esoctl'` (line 9), which runs GoReleaser with
+`workdir: cmd/esoctl` (line 116) and `args: release --clean` (line 115).
+No `--config` is passed; that GoReleaser then reads
+`cmd/esoctl/.goreleaser.yaml`, whose line 4 is `binary: esoctl`, is an
+inference from the tool's default configuration lookup, not read from the
+workflow.
+
+*Bearing against D.* The three components are one Go analysis target, the
+root package. Its `main.go`, line 27, runs `controller.Execute()`; the core
+controller is the root command itself, `cmd/controller/root.go`, line 133,
+`Use:   "external-secrets",`, and only the webhook and the cert controller
+are subcommands, `cmd/controller/webhook.go`, line 60, `Use:   "webhook",`,
+added at line 243, `rootCmd.AddCommand(webhookCmd)`, and
+`cmd/controller/certcontroller.go`, line 47, `Use:   "certcontroller",`,
+added at line 202, `rootCmd.AddCommand(certcontrollerCmd)`. The chart runs
+all three from one image repository,
+`deploy/charts/external-secrets/values.yaml`, lines 46, 586 and 839,
+`repository: ghcr.io/external-secrets/external-secrets`; the ESO release
+promotes that image, `.github/workflows/release.yml`, line 140,
+`run: make docker.promote`, and the binary is built from the root by
+`Makefile`, line 154. `cmd/esoctl` holds no `go.mod`, so `esoctl` stays in
+the root module. The release page describes the sixty-one providers,
+generators and core libraries in its own terms, quoted next;
+`docs/contributing/release.md`, under "## Multi-Module Versioning" (line 5):
+line 7, "External Secrets Operator uses a multi-module structure with the
+following modules:", and lines 9–13, "`/apis` - CRD types and interfaces",
+"`/runtime` - Shared utilities", "`/providers/v1/*` - Individual provider
+modules", "`/generators/v1/*` - Individual generator modules" and "`/`
+(root) - Main module with controllers and binary"; and line 15, "**All
+modules share the same version tag.**" Line 1 of the same file, "ESO and
+the ESO Helm Chart have two distinct lifecycles and can be released
+independently.", distinguishes the operator's release from the chart's,
+not one Go application component from another. The other three modules are
+the test and tool modules the root does not require, as above.
+
+The chart also declares an optional dependency on a separately built
+service, `deploy/charts/external-secrets/Chart.yaml`, lines 17 and 20,
+`- name: bitwarden-sdk-server` and
+`condition: bitwarden-sdk-server.enabled`, disabled by default at
+`values.yaml`, line 39, `enabled: false`; the Bitwarden provider's page,
+`docs/provider/bitwarden-secrets-manager.md`, line 14, calls it "a second
+service". An exact search for `bitwarden-sdk-server` over the pinned
+tree's `.go` files finds nothing; the same line links the server to a
+separate repository, `external-secrets/bitwarden-sdk-server`, and it is
+outside this repository's Go target inventory.
+
+Sources searched: `README.md`; `docs/`, for "component",
+"cert-controller" and "esoctl"; the chart's templates, `Chart.yaml` and
+`values.yaml`; the `Makefile`'s build and image targets; and
+`.github/workflows/`. Within them, no provider or generator module is
+presented as an application to deploy or run on its own; that absence is
+bounded by those sources and searches. Whether this evidence makes D
+plausible, and so which class applies, is for the owner.
 
 *The reading is the author's, recorded for the owner to confirm or refuse.*
 
@@ -2704,7 +2923,7 @@ expected module set.
 |---|---|---|
 | Name | `rook/rook` | owner's |
 | SHA | `b50d3d86efa83e7d2ddecac3c2b400fa1f11aa58` (provisional) | observed locally |
-| §14.3 class | A — one clear primary executable | *Proposed* |
+| §14.3 class | A — one clear primary executable | **Ruled by the owner** (2026-10-11) |
 | Target | `./cmd/rook` from the repository root | *Proposed* |
 | Composition row | controller / operator; alternative cloud / infrastructure agents | owner's |
 | Origin pool | landscape (only pool) | owner's |
@@ -2761,33 +2980,45 @@ author's, recorded for the owner to confirm or refuse.*
 
 Two modules; no groups.
 
-### Class: A, and why not B or D — *Proposed*
+### Class: A, and why not B or D — **Ruled by the owner**
 
-*Proposed: class A.* B and D are plausible on the shape alone: two
-`package main` directories, and a root `go.work`.
+**Ruled by the owner, 2026-10-11: class A, and neither B nor D is
+plausible.** Each comparison's ground is stated below. The draft had read B
+and D as plausible on the shape alone, two `package main` directories and a
+root `go.work`; the ruling weighs that shape on the evidence that follows.
 
 **Evidence for A, observed.** One application is built and shipped.
 `Makefile`, line 92, `SERVER_PACKAGES = $(GO_PROJECT)/cmd/rook`;
 `images/ceph/Dockerfile`, line 36,
 `COPY rook toolbox.sh set-ceph-debug-level /usr/local/bin/`, and line 41, `ENTRYPOINT ["/usr/local/bin/rook"]`.
 
-**A over B, *Proposed*.** Step 1 excludes `build/toolbox` on positive
-evidence of an internal-tooling role: `Makefile`, line 121, "# build holds
-the toolbox manifest generator, so it belongs in the test and vet sweeps",
-and the target `gen-toolbox`, line 335,
+**B is not plausible — Ruled by the owner, 2026-10-11.** The only other
+`package main` directory is `build/toolbox`, the toolbox manifest generator
+the `Makefile` runs with `go run ./build/toolbox`, and what is built and
+shipped is one Go application binary. The evidence: `Makefile`, line 121,
+"# build holds the toolbox manifest generator, so it belongs in the test
+and vet sweeps", and the target `gen-toolbox`, line 335,
 `## Generate the inline toolbox scripts from images/ceph/toolbox.sh`, runs
-it at line 336. That leaves one documented application.
+it at line 336.
 
-**A over D, *Proposed*.** The workspace has two members, and the second,
-`pkg/apis`, holds no `package main`: it is the API types module the
-operator builds on, required and replaced in-repo by the root. The
-repository documents one operator and ships one binary; the workspace
-gives D no second component. A root `go.work` is evidence for D, not a
-decision, and here the rest of the evidence points to one executable.
+**D is not plausible — Ruled by the owner, 2026-10-11.** The workspace's
+second member, `pkg/apis`, holds no `package main`: it supplies API types
+to the one documented operator, required and replaced in-repo by the root,
+so the repository documents no second independently documented application
+component. §14.3 D analyses "documented application targets per component"
+(`spec/depmag_spec.md:2972`), and assigns the class by "owner judgement on
+recorded evidence" (`:2999`); "a root `go.work` is evidence for D rather
+than a decision" (`:3000–3001`), and that is how the workspace file is
+weighed here. The ruling does not rest on D's target being the same as A's:
+an A-or-D case with one shared target stays live for argo-cd, and target
+identity decides no class.
 
-**C is not plausible:** the product is the operator binary.
+**C is not plausible:** the product is the operator binary. *That sentence
+is the author's, recorded for the owner to confirm or refuse.*
 
-*The reading is the author's, recorded for the owner to confirm or refuse.*
+The precedence flag of 2026-10-11 on these comparisons is resolved by the
+owner's ruling on the three class A comparisons; see
+[Conventions](#conventions).
 
 ### Target — *Proposed*
 
@@ -3320,13 +3551,17 @@ comparison is withdrawn.
 documented commands are both in the root module. The release ships only
 `nomad`: the release build, `GNUmakefile`, lines 90 and 100, builds the root
 package, and nothing in the `GNUmakefile`, the `Dockerfile` or `.release/`
-builds the launcher, which only its README's own `go build`, line 17,
-builds. The other modules are the API client and job-specification
-libraries the root requires and replaces in-repo, and the tooling module
-above. There is no `go.work`. That reads as one product with a documented
-developer command beside it, rather than separately documented
-components. *The reading is the author's,
-recorded for the owner to confirm or refuse.*
+builds the launcher, which only its README's own `go build`, line 17, builds.
+The other modules are the API client and job-specification libraries the root
+requires and replaces in-repo, and the tooling module above. There is no
+`go.work`. That reads as one product with a documented developer command
+beside it, rather than separately documented components. *The reading is the
+author's, recorded for the owner to confirm or refuse.* *Flagged for owner
+review under the ruling of 2026-10-11 on the precedence among plausible
+classes:* this section reads D as weakly plausible on the shape of four
+modules, and its reason is a better-fit argument that cannot override §14.3's
+preference for a plausible D, so whether D is plausible is not established;
+N1's ruled class B is not reopened here, and this proposed reason stays open.
 
 **Other `main` readings, *Proposed*,** not part of the owner's class ruling:
 `plugins/device/cmd/example/cmd` is an example — `main.go`, line 18, "factory
@@ -3498,8 +3733,26 @@ documented and shipped in their own right.
   and APIServices from cert-manager certificates."; and the webhook,
   `cmd/webhook/app/webhook.go`, lines 85–86, "The webhook component provides
   API validation, mutation and conversion functionality for cert-manager."
-- The ACME solver, re-assessed 2026-10-10 on its documented role, not on
-  the controller starting it. `cmd/acmesolver/main.go`, lines 28–30:
+- The ACME solver, **Ruled by the owner, 2026-10-11: does not qualify.**
+  The contrary evidence first: the chart gives it a section of its own,
+  "### ACME Solver" (`deploy/charts/cert-manager/README.template.md`, line
+  1965). It does not qualify because that section documents the solver
+  pods' image and runtime settings rather than a component to run — its
+  entries begin at line 1967 with `acmesolver.image.registry` — and because
+  the challenge flow creates the pod: `pkg/issuer/acme/http/pod.go`, line 75,
+  `func (s *Solver) ensurePod(ctx context.Context, ch *cmacme.Challenge) error`,
+  which at line 78 is "checking for existing HTTP01 solver pods". Its own
+  documented work is that one step, as quoted next, with the controller
+  configured with the image it runs, `acme-http01-solver-image`, "The docker
+  image to use to solve ACME HTTP01 challenges."
+  (`cmd/controller/app/options/options.go`, lines 106–108). It is not ruled
+  on being started by another process, which §14.3 excludes as a test
+  either way: "Invocation by another process, alone, does not establish a
+  subordinate role" (`spec/depmag_spec.md:2988–2989`). What distinguishes it
+  from containerd's shim is that the shim's documented responsibilities and
+  policy are its own, while `acmesolver`'s are a step the controller
+  performs by creating a pod. The draft's evidence of 2026-10-10 follows.
+  `cmd/acmesolver/main.go`, lines 28–30:
   "acmesolver solves ACME http-01 challenges. This is intended to run as a
   pod in the target kubernetes cluster in order to solve challenges for
   cert-manager."; its command, `cmd/acmesolver/app/app.go`, line 38,
@@ -3554,7 +3807,8 @@ starting them:
   purpose; its chart section configures how its pods run, their image and
   runtime class, and states no role of its own.
   That it is a separate HTTP server with its own image is evidence weighed,
-  not decisive. A close call, flagged;
+  not decisive. This reading is now **Ruled by the owner, 2026-10-11**, on
+  the ground recorded above;
 - the startup check's documented role is to check that cert-manager
   started: it waits for the webhook endpoints. That role is a check on
   other targets' readiness, not a component of its own. Its documentation
@@ -3562,7 +3816,8 @@ starting them:
   not its role; the reading does not rest on that.
 
 So the universe, rule, scope and targets below are re-derived from five to
-three. Both readings are *Proposed* and flagged for the owner.
+three. The solver's reading is ruled, above; the startup check's stays
+*Proposed* and flagged for the owner.
 
 **Universe, *Proposed*: three documented application targets** —
 `controller`, `webhook` and `cainjector`, each presented as a component in
@@ -3573,11 +3828,13 @@ containers, `make/containers.mk`, line 19. It selects all three and omits no
 member of the universe. *The reading is the author's, recorded for the
 owner to confirm or refuse.*
 
-**The other eight `package main` directories, *Proposed*,** outside the
+**The other eight `package main` directories, *Proposed* except
+`cmd/acmesolver`'s ruled reading,** outside the
 universe at step 1 on positive evidence of role, or at step 2:
 
-- *Not presented in their own right, step 2:* `cmd/acmesolver` and
-  `cmd/startupapicheck`, as above. Both still ship as containers; shipping
+- *Not presented in their own right, step 2:* `cmd/acmesolver`, **Ruled
+  by the owner, 2026-10-11**, and `cmd/startupapicheck`, *Proposed*, as
+  above. Both still ship as containers; shipping
   is evidence of the role, not a test of it.
 - *Internal tooling:* `hack/extractcrd`, run by `make/manifests.mk`, line
   145, `$(GO) run hack/extractcrd/main.go $< > $@`; `hack/prune-junit-xml`,
@@ -3761,11 +4018,16 @@ scripts: `.github/workflows/ci-release.yml` runs
 `scripts/build/package-deploy.sh` at line 107, packing `jaeger`,
 `example-hotrod` and the three Elasticsearch tools into archives, and
 `scripts/build/build-upload-docker-images.sh` at line 151, which builds the
-images, `remote-storage` and `anonymizer` among them (lines 91 and 100);
-those two ship only as images. The two other modules are a tool-dependency
-module and a dashboard generator, not components. There is no `go.work`.
-The repository reads as a multi-binary product. No other repository's
-reasons are applied as a test.
+images, `remote-storage` and `anonymizer` among them (lines 91 and 100); those
+two ship only as images. The two other modules are a tool-dependency module
+and a dashboard generator, not components. There is no `go.work`. The
+repository reads as a multi-binary product. No other repository's reasons are
+applied as a test. *Flagged for owner review under the ruling of 2026-10-11 on
+the precedence among plausible classes:* this section reads D as weakly
+plausible on the three modules while its reason calls the two other modules a
+tool-dependency module and a dashboard generator, not components, so whether D
+is plausible is not established, and a better-fit reason cannot override
+§14.3's preference for a plausible D.
 
 **C is not plausible:** the product is the binaries.
 
@@ -3824,8 +4086,8 @@ repeated here.
 1. etcd: the comparison of D over A, and of D over B, recorded in its class
    section. The owner approved class D on R2's reasoning; these
    comparisons were not separately ruled.
-2. The comparative reasons recorded for restic (A over B), testify (C over
-   B), containerd (B over A and over D) and caddy (A over C).
+2. The comparative reasons recorded for testify (C over B), containerd (B
+   over A and over D) and caddy (A over C). restic's A over B is ruled.
 3. The expected module set (`first_party_modules`) of every target in
    batches 1 and 2.
 4. The module statuses of fzf, restic, viper and testify, including the
@@ -3835,15 +4097,16 @@ repeated here.
    provisional inventory, resolved through the context measurement and the
    preflight.
 
-**Batch 3, all unruled:**
+**Batch 3, unruled except gitea's class and comparison, settled by the
+ruling on the three class A comparisons:**
 
 6. argo-cd: class D over A and over B; the universe of two, the selection
    rule and the omission of the GitOps Agent by name; the reading that its
    eleven component commands are one target; the module statuses; target
    `./cmd`; expected set `github.com/argoproj/argo-cd/v3`; the anticipated
    `first-party` assertion for `gitops-engine`.
-7. gitea: class A over B; root in scope; target `.`; expected set
-   `gitea.dev`.
+7. gitea: root in scope; target `.`; expected set `gitea.dev`. Its class
+   A and A over B are ruled.
 8. helm: class A; root in scope and the test-fixture module omitted; target
    `./cmd/helm`; expected set `helm.sh/helm/v4`.
 9. gatekeeper: class B over A and over D; the provisional six-target
@@ -3862,12 +4125,13 @@ repeated here.
     of `esoctl` as outside step 1's categories; and gatekeeper's root module
     being in scope.
 
-**Batch 4, unruled except the nomad matters N1 and N2 settle and loki's L1,
-L2 and L3 readings:**
+**Batch 4, unruled except the nomad matters N1 and N2 settle, loki's L1,
+L2 and L3 readings, rook's class and comparisons, and cert-manager's
+`acmesolver` reading:**
 
-14. rook: class A over B and over D; root in scope, `pkg/apis` omitted;
-    target `./cmd/rook`; expected set `github.com/rook/rook`; the
-    anticipated `first-party` assertion for `pkg/apis`.
+14. rook: root in scope, `pkg/apis` omitted; target `./cmd/rook`; expected
+    set `github.com/rook/rook`; the anticipated `first-party` assertion for
+    `pkg/apis`. Its class A, A over B and A over D are ruled.
 15. loki: class D over A and over B; the universe of seventeen, including
     the proposed `querytee`, `dataobj-inspect` and `querycomparator`
     readings, with `logline-util` (L1) and `passthrough-gateway` (L3) as
@@ -3883,9 +4147,9 @@ L2 and L3 readings:**
     `github.com/hashicorp/nomad`; the anticipated assertions for `api` and
     `jobspec2`; and the replacement "why it and not another" sentence.
 17. cert-manager: class D over B; the universe of three, re-derived from
-    five, and the selection rule selecting all three; the step-2 readings
-    of `acmesolver` and `startupapicheck` as not presented in their own
-    right; the readings of the other six `main` directories, including
+    five, and the selection rule selecting all three; the step-2 reading
+    of `startupapicheck` as not presented in its own right, `acmesolver`'s
+    being ruled; the readings of the other six `main` directories, including
     `acmeprobe`; the module statuses; the three targets, each `.` from its
     module directory; their expected sets; the anticipated assertion for
     the root module.
@@ -3895,11 +4159,13 @@ L2 and L3 readings:**
 19. The batch 4 sentences on why each repository and not another for its
     row, for rook, loki, cert-manager and jaeger; nomad's is under item 16.
 
-**From the re-check under the clarified step 2, 2026-10-10, all unruled:**
+**From the re-check under the clarified step 2, 2026-10-10, unruled except
+item 20:**
 
-20. containerd: the shim counting as a component in its own right;
-    `containerd-stress` as a step-1 test helper; `ctr` counting despite its
-    "simple test client" description.
+20. containerd: the shim, `containerd-stress` and `ctr` are ruled by the
+    owner, 2026-10-11 — the shim and `ctr` qualify at step 2, and
+    `containerd-stress` is excluded at step 1; nothing of this item remains
+    a proposal.
 21. nomad: `drivers/docker/cmd` not counting, as an alternative packaging
     of a built-in driver.
 22. loki: `querytee` qualifying on its source-defined role, changelog,
@@ -3911,24 +4177,35 @@ L2 and L3 readings:**
 23. jaeger: `tracegen` as a benchmark and `savetracetest` as a test helper.
 24. argo-cd: the GitOps Agent still qualifying under the clarified step 2.
 
-cert-manager's re-check readings, `acmesolver`, `startupapicheck` and
-`acmeprobe`, are under item 17.
+cert-manager's re-check readings of `startupapicheck` and `acmeprobe` are
+under item 17; its `acmesolver` reading is ruled.
 
 ## Open for the owner, not proposals
 
-- **Two close calls to weigh together, not decided here.** containerd's
-  shim is proposed to count and cert-manager's `acmesolver` proposed not
-  to, on structurally similar shapes: each is started by a managing
-  process and serves part of its work. One argument distinguishes them,
-  that the shim's documented responsibilities are its own while
-  `acmesolver`'s are stated "for cert-manager"; that is an argument, not a
-  ruling. Both stay proposed.
-- **containerd's approved class B rests on unruled readings.** Its B-over-A
-  reason now rests on `ctr` and the shim, both unruled, with
-  `containerd-stress` proposed as a step-1 test helper. Were both refused,
-  `containerd` would be the only one of the four shipped commands that
-  reason counts; the comparison does not assess containerd's other
-  `package main` directories. The approved class is not re-derived or
+- **Four sections flagged under the precedence ruling of 2026-10-11.**
+  containerd, nomad, jaeger and external-secrets each keep a less-preferred
+  class while a more-preferred one stands as plausible, or argue that the
+  recorded class fits better without resolving that plausibility. Each
+  section carries its own flag, stating what it says today and what is
+  unestablished; this entry does not restate them. A flag reopens no
+  decision: containerd's class B is approved, nomad's class B is ruled under
+  N1, and external-secrets' class is pending. The flags of restic, gitea and
+  rook are resolved by the owner's ruling on the three class A comparisons.
+- **flannel: whether B is plausible.** Its section now records a proposed B
+  comparison — the two shipped binaries and two `package main` directories
+  against the README's and the manifests' presentation of one agent with a
+  setup step. Whether B remains plausible on that record is open, and if it
+  does, §14.3 prefers B over A. The approved class A is unchanged, and the
+  comparison is this draft's proposal, not a reading the owner has given.
+- **containerd's B-over-A comparison.** The readings it rests on are now
+  ruled — `ctr` and the shim qualify, `containerd-stress` is excluded at
+  step 1 — so the recorded exposure that `containerd` might be the only
+  qualifying one of its four shipped commands is resolved. The comparison
+  itself stays a proposal, and containerd's precedence flag, on its B-over-D
+  comparison, is unchanged: qualification "does not by itself decide the class"
+  (`spec/depmag_spec.md:2992–2993`), and class B's rule registers "every
+  buildable `main` package over the in-scope modules whether or not it
+  qualified" (`:2994–2995`). The approved class B is not re-derived or
   narrowed here.
 - **The remote-HEAD comparison** for all twenty pins, before the
   registration commit; see
@@ -3940,10 +4217,6 @@ cert-manager's re-check readings, `acmesolver`, `startupapicheck` and
   build tags the ruled policy does not set. gitea's `toolchain go1.27.2`
   line is not an admission failure (C1); whether to move the CI entry and
   corpus pin to go1.27.2 is a separate owner decision, not made.
-- **The §14.3 maintenance.** The owner-side change described in the
-  maintenance note under [Conventions](#conventions) is open: §14.3 does
-  not yet state the precedence ordering, the two-step test or the step-2
-  clarification, and the decision register does not yet record the ruling.
 - **How §14.4's sample clause is satisfied.** Open, with no formula
   proposed; see [§14.4's sample clause — open](#144s-sample-clause--open).
 - **A possible mismatch in the approved context-independence wording,

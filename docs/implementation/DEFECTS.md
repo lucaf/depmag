@@ -2470,6 +2470,41 @@ changed into it, and the implementer removed it before the batch's first
 commit. Nothing new is learned: the rule did not prevent the write, and it
 was found by being reported.
 
+**One more in the corpus-registration candidate, by a reviewer, with this
+candidate's own writes beside it.** Relayed from that reviewer's report: while
+reviewing the audit pass it moved twelve `cr-*` directories belonging to other
+sessions within the shared temporary tree, outside its own scratch
+subdirectory, and restored them unchanged within about a minute. Whether a
+file of the same name was overwritten cannot be established, and the
+restoration is the mover's own account. The rule already forbids it in terms:
+"Under a shared temporary tree it creates, moves and deletes nothing outside
+its own subdirectory of that tree: not to tidy, not to reclaim space, and not
+after judging a directory empty"
+(`ai-governance/roles/code-reviewer.md:#`). The session observed
+candidate-specific `GOTMPDIR` and shared-root `TMPDIR`: the launcher sets both
+alike, `TMPDIR=$DEPMAG_TMP` and `GOTMPDIR=$DEPMAG_TMP`
+(`ai-governance/scripts/launch.sh:215–216`), and exports them together,
+`export TMPDIR GOTMPDIR` (`:217`); how they diverged is not established.
+Commands using `TMPDIR`, including a test's `t.TempDir()` and the governance
+script's temporary tree, could therefore place files at that root, and the
+implementer reported leaving its own files there: `mc.log` and `mc2.log` to
+`mc10.log`, `gw.txt`, `conv.txt`, `es.txt`, `es2.txt`, `labels_before.txt`,
+`la.txt` and `lb.txt`. Whether they are still there, and whether what is
+there is what this session wrote, has not been checked; a generic name at a
+shared root establishes neither. What is new is where the contract sends a
+role that follows it — "work inside your own subdirectory of TMPDIR"
+(`ai-governance/roles/implementer.md:#`) — which, with TMPDIR at the shared
+root, creates that subdirectory inside the shared tree rather than in a
+directory belonging to this candidate. Nothing under `ai-governance/` is
+changed here. Observed, and relayed from the code review of `2ee3b12`: a
+read-only listing of the shared root on 2026-10-11 at 21:25 CEST found
+`mc.log`, `mc2.log` to `mc10.log`, the seven `.txt` files — `gw.txt`,
+`conv.txt`, `es.txt`, `es2.txt`, `labels_before.txt`, `la.txt` and `lb.txt`
+— and twelve `cr-*` entries present, and no `mc1.log`; as above, presence
+there does not show who wrote them. That reviewer's own session, a separate
+reviewer session later on 2026-10-11, likewise had a shared-root `TMPDIR`
+beside a candidate-specific `GOTMPDIR`.
+
 **The scratch-citation rule and its ratchet.** Applied by the owner on
 2026-09-29. Every canonical role gains a paragraph: a path inside the shared
 scratch tree is cited only when the path is the finding — a spelling, a
