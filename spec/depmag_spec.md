@@ -2971,6 +2971,31 @@ Target selection is pre-registered before data collection. Repositories are clas
 | C — library | analyze `./...`, labelled `library_aggregate`; never pooled with application targets without stratification |
 | D — monorepo / workspace | analyze documented application targets per component, with ownership configuration active |
 
+Among plausible classes, prefer D, then B, then A. Class C applies only
+where no `main` package in the pinned repository qualifies. A repository is
+classified before its class-C module is designated, so the test runs over
+the whole pinned repository rather than over one module.
+
+A `main` package qualifies in two steps. First, it does not qualify where
+the repository's own evidence establishes it as an example, a benchmark, a
+test helper or internal tooling; that evidence must speak to the package's
+role, and neither its path nor the absence of documentation establishes
+one. Second, where no such category is established, it qualifies where the
+repository presents it as an application, a tool or a component in its own
+right, and does not qualify where its only documented role is subordinate
+to another target's operation. Who starts it, how long it runs, and whether
+it ships in an image are evidence of that role rather than tests of it.
+Invocation by another process, alone, does not establish a subordinate
+role: a program another target starts may still be a component in its own
+right. The registration records both the evidence and the judgement.
+
+Qualification informs classification; it does not by itself decide the
+class, and it does not select targets. Each class's own rule fixes those: A
+the documented primary binary, B every buildable `main` package over the
+in-scope modules whether or not it qualified, C the designated module's
+`./...`, and D the documented application targets per component, which may
+be a subset under a recorded selection rule.
+
 Class D is assigned by owner judgement on recorded evidence, not by a
 mechanical property, and a root `go.work` is evidence for D rather than a
 decision. Before any measurement the registration records the class, the

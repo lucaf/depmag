@@ -2326,9 +2326,9 @@ ADR-0003 names for its `all` counterfactual is filed in D38.
 gap reasons cite specification sections by number, records by D-number,
 commits by SHA, tests by name, and source files, identifiers and fixtures by
 name, and nothing validates them: the citation check enforces four `.md`
-records, `MATRIX-READINGS.md` among them since the owner's direction of
-2026-09-27 added it and `CORPUS-REGISTRATION.md` from its first draft,
-reports the rest of `docs/`, and scans no Go file as a
+records — `MATRIX-READINGS.md` since the owner's direction of 2026-09-27,
+and `CORPUS-REGISTRATION.md` from its first draft — reports the rest of
+`docs/`, and scans no Go file as a
 citing file, and the registry's own check validates only the tests a row is
 registered against. Section numbers do not drift on an insertion as line
 numbers did, but a renamed or deleted test named only in a reading or a gap
@@ -3546,8 +3546,8 @@ results"; that leaves the rule in place and does not reach the sentence's
 own description of a warning the tool issues. A `compare` command, given two
 results, is where the warning would be implemented. Its other half, a prior
 result to compare against, is §15's deferred "snapshots and snapshot
-diffing" (`spec/depmag_spec.md:3150`), deferred "until the analyzer is
-validated, and only on demonstrated demand" (`:3147`), so the warning waits
+diffing" (`spec/depmag_spec.md:3175`), deferred "until the analyzer is
+validated, and only on demonstrated demand" (`:3172`), so the warning waits
 on a decision §15 has deferred. Found while closing §11's two comparability
 rows, which the owner's `3a00f9a` reworded to what each result owes for the
 same reason; neither row cites this sentence now, and what each result
@@ -4918,7 +4918,7 @@ that reading's `--package` or `--module` form is offered. When both are
   differ in class has two classes, and "its kind" has the same problem. For a
   module the field would duplicate `Module.Ownership`
   (`spec/depmag_spec.md:1743`), against §8.1's "One source of truth per fact"
-  (`:2002`) and principle 24 (`:3221`). The machine-readable form is left
+  (`:2002`) and principle 24 (`:3246`). The machine-readable form is left
   undecided, to step 16 (O4); the no-number constraint is not (see
   *Cross-references*).
 - *"names its class as §4.3 classified it"* was undefined for the standard

@@ -18,7 +18,7 @@ the two differ.
   (`:922-930`), §4.8's fields (`:1183-1187`), §8's views (`:1901-1916`) and
   their reasoning (`:1920-1923`, `:1936-1940`), *Empty is stated, not
   implied* (`:1942-1969`), §2.2.2, §3.3-§3.5, §6.4, §7.1 (`:1671`), §7.7,
-  §9.4, §10.2, §10.3, §14.4 (`spec/depmag_spec.md:3035-3059`), §16
+  §9.4, §10.2, §10.3, §14.4 (`spec/depmag_spec.md:3060-3084`), §16
   principle 24.
 - Line numbers follow the current specification. Principles are cited by number.
 

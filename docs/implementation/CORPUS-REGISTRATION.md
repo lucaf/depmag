@@ -31,7 +31,7 @@ No analysis has been run. Nothing in this file was produced by running
 following the pilot's practice: "Nothing in this file was produced by running"
 (`docs/implementation/PILOT-REGISTRATION.md:#`) those commands against
 its repositories. Under §14.4, "The registration itself runs no Go command"
-(`spec/depmag_spec.md:3098`). Buildability and pattern resolution are
+(`spec/depmag_spec.md:3123`). Buildability and pattern resolution are
 collection-time checks under §14.4 and are not pre-empted here. No
 effective-context value is recorded as measured anywhere in this file.
 
@@ -142,14 +142,19 @@ targets: class B still enumerates all buildable `main` packages over the
 in-scope modules, whatever either step found, and class D selects from its
 documented universe by a stated rule.
 
-**Maintenance note, 2026-10-10 — open, owner-side.** §14.3 does not yet
-state the precedence ordering, the two-step test or the clarification of
-step 2. After this candidate is accepted and before measurement, the owner
-will write all three into §14.3 and record the ruling in the decision
-register, in a separate owner-side change. That change will also rebase the
-citations it affects and update this note so that it no longer describes
-completed maintenance as open. It has not been made; nothing in this file
-presents it as done.
+**Maintenance note, 2026-10-10 — completed owner-side, 2026-10-11.** §14.3
+now states all three. The precedence ordering is "Among plausible classes,
+prefer D, then B, then A" (`spec/depmag_spec.md:2974`), with class C
+reserved for where "no `main` package in the pinned repository qualifies"
+(`:2975`). The two-step test is written as "A `main` package qualifies in
+two steps" (`:2979`), carrying the general negative, "Invocation by another
+process, alone, does not establish a subordinate role" (`:2988–2989`). And
+the limit on what qualification decides is "Qualification informs
+classification; it does not by itself decide the class, and it does not
+select targets" (`:2992–2993`). The decision register records it under "the
+second step of the documented-`main` test is clarified"
+(`docs/decisions/PENDING-DECISIONS.md:#`). The citations this file makes
+into §14.3 and §14.4 were rebased in that change.
 
 **Re-check under the clarified step 2, 2026-10-10.** Every recorded
 `package main` in all twenty sections was re-read against its pinned tree,
@@ -446,7 +451,7 @@ correction pass; the question it states stays open.
 
 **Open: how §14.4's sample clause is satisfied.** §14.4 requires that
 "Corpus statistics must prevent one monorepo from dominating the sample"
-(`spec/depmag_spec.md:3072`). The mechanism is not chosen, and it is not
+(`spec/depmag_spec.md:3097`). The mechanism is not chosen, and it is not
 necessarily a weighting formula. §14.2's rates are a separate matter and
 already specified: the pooled rate, the individual ratios, and the median,
 whose resistance to "one large repository dominating"
@@ -455,7 +460,7 @@ than §14.4's sample concern, which the owner's fourth rulings distinguish.
 Narrower points also open: a repository whose admitted targets have no
 roots has no §14.2 ratio; that the per-repository sums run over admitted
 targets follows from admission being per target but is not stated; and
-§14.5's repository-aggregate package surface (`spec/depmag_spec.md:3112`)
+§14.5's repository-aggregate package surface (`spec/depmag_spec.md:3137`)
 has no specified combination method for a multi-target repository.
 Provisional target counts are neither quotas nor weights. The method for
 each is fixed before any result is seen, and where §14.4's answer bears on
@@ -476,10 +481,10 @@ and anticipated ownership configuration. Then, by R3, the effective-context
 policy with its values pending.
 
 Two rules of §14.3 bear on every section. "Class D is assigned by owner
-judgement on recorded evidence" (`spec/depmag_spec.md:2974`), and where more
+judgement on recorded evidence" (`spec/depmag_spec.md:2999`), and where more
 than one class is plausible the registration records "the reason for
 choosing it over each other plausible class"
-(`spec/depmag_spec.md:2978–2979`).
+(`spec/depmag_spec.md:3003–3004`).
 A historical formulation, kept for the record: the third rulings counted a
 `main` package for class purposes only where the repository's own
 documentation "presents it as something to run; examples, benchmarks,
@@ -593,7 +598,7 @@ shape into the services row in the repository's own build terms.
   none is a `use` directory or an ancestor of one. On these facts no `use`
   module lies outside the pinned tree, which is the condition under which
   §14.3 rules a candidate out: "a path that escapes the tree through a
-  symbolic link" (`spec/depmag_spec.md:2983–2984`) included. This was read
+  symbolic link" (`spec/depmag_spec.md:3008–3009`) included. This was read
   with `find` and the `use` block, not resolved by the Go command.
 - **Vendoring: none.** `vendor/modules.txt` is absent.
 - **`go` directives.** Every one of the fourteen `go.mod` files has `go 1.27`
@@ -1436,10 +1441,10 @@ Linux-only and one Windows-only. Which of the fifteen are buildable depends on
 the `GOOS` value, which is pending. The registered set is resolved, where
 necessary, through a recorded pre-measurement amendment: under §14.4, "A
 correction made then is a recorded pre-measurement amendment"
-(`spec/depmag_spec.md:3080`). A registered target left unbuildable follows
+(`spec/depmag_spec.md:3105`). A registered target left unbuildable follows
 §14.4's failure mechanics: "A registered target that is not buildable is a
 failing target, dropped, with its repository replaced only where it contributes
-no admissible target" (`spec/depmag_spec.md:3092–3094`). Neither outcome is
+no admissible target" (`spec/depmag_spec.md:3117–3119`). Neither outcome is
 assumed here for any directory; which applies is decided once the context is
 measured and the preflight run.
 
