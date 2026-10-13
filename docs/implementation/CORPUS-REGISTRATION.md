@@ -1,45 +1,32 @@
-# Corpus pre-registration (§14.3, §14.4) — draft, batches 1 to 4 of 4
+# Corpus pre-registration (§14.3, §14.4) — twenty repositories
 
-**Status: DRAFT. This file is not a registration, and it is not
-accepted.** All twenty sections are now drafted: batch 1, etcd, fzf, restic,
-viper and testify; batch 2, containerd, caddy, goreleaser, nats-server and
-flannel; batch 3, argo-cd, gitea, helm, gatekeeper and external-secrets; and
-batch 4, rook, loki, nomad, cert-manager and jaeger. Complete sections do
-not make it a registration: it becomes one only when the owner has approved
-the proposals in them. Drafting all twenty approves no proposal, validates
-no pin against its remote default-branch HEAD, and fixes no
-effective-context value. The owner has ruled on much of batches 1 and 2;
-what is approved, what is held and what still stands as this draft's
-proposal is listed in the [approval ledger](#approval-ledger). The owner's
-corrections C1–C6 to batch 3, among them a ruling on gitea's toolchain line,
-change no approval status. The Nomad rulings N1 and N2 settle nomad's class,
-its launcher reading, its B-over-A reason and the omission of its `tools`
-module; they are owner rulings, not approvals of the draft's proposals,
-which had proposed class A. The owner's ruling of 2026-10-10 clarifies
-step 2 of the documented-main test, and with it the rulings L1 and L2 settle
-two of loki's individual readings; the owner's ruling of 2026-10-11, L3,
-settles a third. The owner's ruling of 2026-10-11 on the precedence among
-plausible classes applies §14.3's preference of D, then B, then A, and
-approves no repository-specific reading; the owner's ruling of the same day
-on the three class A comparisons settles restic's comparison and gitea's
-and rook's classes and comparisons, and its ruling on containerd's three
-re-check readings and cert-manager's `acmesolver` settles those four
-readings. No proposal in batches 3 and 4 is approved.
+**Status: REGISTERED by the owner, 2026-10-13.** This document fixes the
+twenty repositories, pinned revisions, classes, module scopes, target
+universes and selection rules, target patterns, expected module sets, and
+effective contexts before corpus analysis. No corpus observation existed
+when this document was registered. Collection requires recorded cache
+priming, the §14.4 preflight and any recorded pre-measurement amendments,
+per-target ownership checks, and resolution of the sample clause before
+results are reported.
 
-The commits that carry this draft on its candidate branch are drafting
-commits, not the registration commit. The one-commit rule attaches to "the
-twenty and their evidence, which do not exist yet and are the owner's to
-produce" (`docs/decisions/PENDING-DECISIONS.md:#`): the registration is
-committed once, as a single commit the owner approves.
+This document is carried by one candidate registration commit against
+`main`, its drafting history squashed into it. The one-commit rule attaches
+to "the twenty and their evidence, which do not exist yet and are the
+owner's to produce" (`docs/decisions/PENDING-DECISIONS.md:#`): the
+registration is committed once, as a single commit the owner accepts.
 
 No analysis has been run. Nothing in this file was produced by running
-`depmag`, `go list`, `go build` or `go env` against any corpus repository,
-following the pilot's practice: "Nothing in this file was produced by running"
+`depmag`, `go list` or `go build` against any corpus repository, and no Go
+command was run against the read-only clones, following the pilot's
+practice: "Nothing in this file was produced by running"
 (`docs/implementation/PILOT-REGISTRATION.md:#`) those commands against
 its repositories. Under §14.4, "The registration itself runs no Go command"
-(`spec/depmag_spec.md:3123`). Buildability and pattern resolution are
-collection-time checks under §14.4 and are not pre-empted here. No
-effective-context value is recorded as measured anywhere in this file.
+(`spec/depmag_spec.md:3123`); the effective-context values this file
+records were measured by the owner with `go env` in separate clean scratch
+checkouts at the twenty pins, as recorded under Effective context, and no
+target resolution or corpus analysis has run. Buildability and pattern
+resolution are collection-time checks under §14.4 and are not pre-empted
+here.
 
 ## How to read this file
 
@@ -54,30 +41,56 @@ Three kinds of statement appear, and each is marked.
   the owner**, for one neither approved nor refused; **Ruled by the owner**,
   for a rule the owner gave rather than a proposal accepted; and **Struck by
   the owner**, for a reason the owner removed, kept in the record as struck.
-  All of these reached this draft relayed, in the session briefs for batches
+  All of these reached this document relayed, in the session briefs for batches
   1, 2, 3 and 4, for the Nomad correction pass, for the step-2
   clarification, for the following correction cycle, which relayed the
   general negative added to step 2, for the cycle that relayed the
-  owner's ruling L3 of 2026-10-11, and for the brief that relayed the
-  owner's ruling of 2026-10-11 on the precedence among plausible classes;
-  they are not read from a committed record of the owner's own words.
+  owner's ruling L3 of 2026-10-11, for the briefs of 2026-10-11 that
+  relayed the rulings on the precedence among plausible classes, on the
+  three class A comparisons, and on containerd's three re-check readings
+  and cert-manager's `acmesolver`, for the briefs of 2026-10-12 that
+  relayed the rulings fixing the twenty pins, resolving the four precedence
+  flags, and settling etcd, testify, caddy and flannel, and for the briefs
+  of 2026-10-13 that relayed the rulings on argo-cd; on helm, gatekeeper,
+  cert-manager and loki; on the re-check readings of items 21 to 24 and
+  cert-manager's two readings; on the fifteen module scopes; on the six
+  class-D universes and selection rules; on containerd's B over A, nomad's
+  primary and the target registrations; on four readings and the expected
+  module sets; on external-secrets' ownership; the approval of the eleven
+  "why it and not another" sentences; and the brief that relayed the
+  owner's collection-context measurement and the discharge of R6, and the
+  brief that directed the repair of D dismissals resting on module or
+  workspace shape; they are not read from a committed record of the owner's
+  own words.
 - **Observed.** Facts read from the owner's clone of each repository at its
   pinned commit, reported as read: the `go.mod` files and where they sit,
   module paths, `go` and `toolchain` directives, `go.work` and its `use`
   list, `vendor/modules.txt`, in-repo `replace` directives, the directories
   declaring `package main`, and the repository's own words.
-- **Proposed.** This draft's readings for the owner to approve or refuse: the
-  §14.3 class and the comparative reason for it, the targets, each module's
-  in-scope or omitted status, each target's working directory, pattern and
-  expected module set, and the sentence on why this repository and not
-  another for its row. Selection is the owner's under ruling 4, which records
-  per repository "one sentence on why it and not another for that row"
-  (`docs/decisions/PENDING-DECISIONS.md:#`). Each proposal is
-  labelled *Proposed*, always in italics, and carries the form the owner's
-  brief asks for, which this project's records have used once before, for a
-  reading the owner then refused: the reading is the author's, "recorded for
-  the owner to confirm or refuse"
-  (`docs/implementation/MATRIX-READINGS.md:#`).
+- **Proposed.** The draft's readings, offered for the owner to approve or
+  refuse: the §14.3 class and the comparative reason for it, the targets,
+  each module's in-scope or omitted status, each target's working
+  directory, pattern and expected module set, and the sentence on why this
+  repository and not another for its row. Selection is the owner's under
+  ruling 4, which records per repository "one sentence on why it and not
+  another for that row" (`docs/decisions/PENDING-DECISIONS.md:#`). Each
+  proposal was labelled *Proposed*, always in italics, and carried the form
+  the owner's brief asked for, which this project's records have used once
+  before, for a reading the owner then refused: the reading is the author's,
+  "recorded for the owner to confirm or refuse"
+  (`docs/implementation/MATRIX-READINGS.md:#`). By registration every
+  proposal is ruled, approved, struck or superseded, with two matters left
+  to collection: the anticipated ownership assertions of items 6, 9, 12,
+  14, 15, 16, 17 and 18, which collection's per-target ownership checks
+  establish and whose paragraphs keep the label, and containerd's and
+  nomad's final buildable target sets, which the §14.4 preflight
+  establishes. Beside the proposals stand the draft's assessments of class
+  plausibility that the owner did not rule — in fzf, restic, viper,
+  testify, caddy, goreleaser, nats-server, gitea, helm and cert-manager,
+  each labelled the draft's in its section — which the owner's direction
+  of 2026-10-13 keeps as assessments on recorded product evidence, not
+  proposals, with no ruling sought; they decide no class, every class
+  being approved or ruled. Elsewhere the label survives only in history.
 
 A proposal stays a proposal until the owner rules on it expressly. Approval
 of a class does not approve a target pattern, a module status or an
@@ -86,9 +99,9 @@ the ruling replaces the proposal's label and the section says so.
 
 The stated purpose is quoted, never paraphrased in its place: "the quote is
 the repository's own, never the deriver's judgement unquoted"
-(`docs/decisions/PENDING-DECISIONS.md:#`). Where this draft
-characterises a repository beyond its quoted words, that characterisation is
-marked as a proposal.
+(`docs/decisions/PENDING-DECISIONS.md:#`). Where the draft
+characterised a repository beyond its quoted words, that characterisation
+was marked as a proposal and is now ruled or approved.
 
 ### Conventions
 
@@ -170,8 +183,9 @@ target being the same as A's: target identity decides no class. Each
 section states the ruled conclusion and its ground. The ruling settles no
 module scope, target pattern, expected module set or "why it and not
 another" sentence in the three sections, testify's proposed C-over-B
-comparison, or the four remaining precedence flags. It reached this file
-relayed in a session brief.
+comparison, or the four remaining precedence flags; the comparison and the
+flags were since ruled, 2026-10-12. It reached this file relayed in a
+session brief.
 
 **containerd's three re-check readings and cert-manager's `acmesolver` —
 Ruled by the owner, 2026-10-11.** containerd's `ctr` qualifies at step 2,
@@ -190,6 +204,423 @@ class" (`:2992–2993`). It settles nothing else: not containerd's B-over-D
 comparison, its class-B target set or its root module's scope, nor
 cert-manager's `startupapicheck` and `acmeprobe` readings, its class or the
 rest of its proposals. It reached this file relayed in a session brief.
+
+**The four precedence flags — Ruled by the owner, 2026-10-12.** For containerd,
+D is not plausible on the full recorded evidence. The shim has its own
+documented responsibilities and the API module has its own release tags;
+weighed against that, the repository presents one product's command set, built
+and packed through one release, while the API module supplies definitions and
+no command. Invocation, module count and target identity are not tests for D.
+The approved class B and the approved omission of the API module stand, and B
+over D is ruled; B over A, the root module's scope and the final class-B
+targets remained open at that ruling, the first two since ruled and the fifteen
+spellings since adopted, 2026-10-13. For nomad, D is not plausible. N1's
+launcher remains a documented runnable command, and the four-module shape is
+evidence; the repository presents the launcher as a plugin-developer command
+beside Nomad, `api` and `jobspec2` supply libraries, and N2 omits `tools`.
+Neither the launcher's absence from the release nor module count decides D.
+N1's class B and B over A stand, and B over D is ruled; the other scope and
+target proposals remained open at that ruling, the scopes, the `.` primary and
+the static inventory since ruled, 2026-10-13. For jaeger, D is plausible:
+`CONTRIBUTING.md`, line 107, calls `remote-storage` a component, its README
+documents an API, configuration and an admin endpoint, and it has its own
+image; the combined main binary, the utility labels, one module and one release
+line were weighed against that evidence. Under §14.3's preference, class D is
+ruled over B and A. For external-secrets, D is plausible: its documentation
+names the core controller, certcontroller and webhook as components, the chart
+deploys them separately, and `esoctl` has its own release workflow; the shared
+Go binary and image, the companion command, and the library and tool roles of
+the other modules were weighed against that evidence, and a shared Go target
+does not decide class. Under §14.3's preference, class D is ruled over B and A.
+Neither D ruling approves a module scope, universe, selection rule, target,
+expected module set or ownership assertion. Each section records the ruling
+where its comparison sits. The rulings reached this file relayed in a session
+brief.
+
+**etcd, testify, caddy and flannel — Ruled by the owner, 2026-10-12.** For
+etcd, the recorded comparisons of D over A and D over B are ruled: the image's
+default command does not decide the class, since the release archive and the
+image each carry three binaries and the other two have READMEs presenting them
+as tools to run; B and D would register the same three targets, and identical
+target patterns decide no class; D is chosen on the recorded component
+structure, each binary its own module in the fourteen-module workspace,
+documented separately, reaching sibling modules through in-repo `replace`
+directives. The approved class D, universe and selection rule are unchanged,
+and R2's struck second reason stays struck. For testify, B is not plausible on
+the full record: its two `package main` directories are documented internal
+tools, neither qualifying under step 1, and class C's condition is satisfied
+across the pinned repository, "Class C applies only where no `main` package in
+the pinned repository qualifies" (`spec/depmag_spec.md:2974–2975`). C wins no
+preference over B: C is conditional, while the stated preference orders D, B
+and A. The approved class C and `./...` target stand. For caddy, C is
+unavailable: the `cmd/caddy` `main` qualifies, its README documenting building
+it and discussing running the resulting binary, so C's no-qualifying-`main`
+condition fails; the old "C is plausible" reading is superseded and the
+A-over-C comparison closed as unnecessary, with the platform and plugin
+evidence kept as context. The approved class A and target stand. For flannel, B
+is plausible and, under §14.3's preference, flannel is class B: the image
+builds `flanneld` and `install-conf` and copies both into the product image,
+the shipped manifest runs `/opt/bin/install-conf` from the `install-cni` init
+container, and the README's "single binary agent" describes the agent without
+denying the second product binary, which the README acknowledges. The
+installer's subordinate setup role is evidence for A and does not decide the
+class. The class A decision and its A-specific selection rationale are
+superseded, kept as historical; the one-module scope, the `.` target pattern
+and the step-2 reading that `install-conf` does not qualify remain approved.
+Under B both buildable mains from the repository root are targets, `.` and
+`./cmd/install_conf`, the second identified by this ruling with its expected
+module set then proposed, since approved 2026-10-13; `flanneld` is primary. B
+registers every buildable `main` in scope whether or not it qualified
+(`spec/depmag_spec.md:2992–2995`). The rulings reached this file relayed in a
+session brief.
+
+**argo-cd — Ruled by the owner, 2026-10-13.** D is plausible for argo-cd, so
+§14.3 prefers it and the class is D: Argo CD describes itself as having a
+component-based architecture and documents the API server, repository server
+and application controller separately, and these components run through one
+`package main`, `./cmd`. The `main` dispatches eleven command names; the ruling
+does not assert that all eleven are separately documented components. The
+shared-package reading is consistent with the owner's direction of 2026-10-12
+for external-secrets, but that repository's reasons are not applied as a test
+for argo-cd's class. The in-tree gitops-engine library is supporting evidence,
+not decisive: its README says other projects can use it, it has its own
+`Makefile` and a documented agent, and the release workflow tags the module for
+downstream resolution from Argo CD's own release ref, which establishes neither
+independent versioning nor a separate release of the agent binary; the agent
+image recipe references a `Dockerfile` absent from `gitops-engine/` at the
+fixed pin. D over A and D over B are ruled on that corrected record, the
+section's counterevidence kept: A and D would select the same `./cmd` target,
+the release ships one binary, and separate deployments or modules do not decide
+the class, modules being neither necessary nor sufficient for D. The flag on
+counting separately documented components that share `./cmd` once is resolved
+under the direction of 2026-10-12; that resolution does not rule on the GitOps
+Agent, whose step-2 qualification (proposals item 24) then remained open. The
+universe count, selection rule, module statuses, target, expected module set
+and "why it and not another" sentence remained proposals at that ruling; all
+are since ruled or, for the expected set and the sentence, approved,
+2026-10-13. The ruling reached this file relayed in a session brief.
+
+**helm, gatekeeper, cert-manager and loki — Ruled by the owner, 2026-10-13.**
+With these, all twenty repositories have a ruled or approved class. For helm,
+class A, and B is not plausible: the only other `package main` is a test
+fixture in its own module, built by a test, neither a product binary nor used
+by the product; the `Makefile` and `.goreleaser.yaml` identify and build
+`./cmd/helm`. For gatekeeper, class D: D is plausible on Gatekeeper's own
+evidence and preferred under §14.3 — its README calls them Gatekeeper
+components, the chart has separate audit and controller-manager Deployments
+using the same image with different operations, and the audit Deployment is
+independently switchable; the counterevidence is recorded, that Gatekeeper is
+also presented as one product with a companion CLI, in one module without a
+workspace. External-secrets is a consistency check, not a test that decides
+Gatekeeper's class. The proposed class B, its comparisons, its six-directory
+inventory and its primary designation are historical; its B-over-A claim that
+there was "not one clear primary executable" was overstated, since B can
+designate a documented primary. The four step-1 readings keep their standing
+and, under D, inform universe membership. For cert-manager, class D: D is
+plausible on the separately built, packaged and documented controller, webhook
+and CA injector, and is preferred over B; the five container binaries are not
+all components; the `acmesolver` ruling stands and the `startupapicheck` and
+`acmeprobe` readings remained pending at that ruling, distinct from it, since
+ruled the same day. For loki, class D: D is plausible on the repository's
+documented components — the Loki service and tools, an operator on its own
+release line, and plugins delivered into other programs; the release archive's
+four commands are evidence for a multi-binary presentation, but their number
+alone does not establish that A lacks a clear primary; A and B may remain
+plausible, and §14.3's preference selects D over them, ruling D over A and D
+over B on that basis. These rulings settle classes, not their unruled
+registration fields: existing approved or ruled scopes and targets remain in
+force, and other scopes, targets, expected sets, universes, selection rules and
+readings keep their labels. The rulings reached this file relayed in a session
+brief.
+
+**The re-check readings of items 21–24 and cert-manager's `startupapicheck`
+and `acmeprobe` — Ruled by the owner, 2026-10-13.** For nomad,
+`drivers/docker/cmd` qualifies at step 2: its `main.go`, lines 4–8,
+presents a buildable external Docker-driver plugin binary with two entry
+points, the driver and its logging child, and gives a build command; the
+counterevidence stands recorded, that Nomad also registers the driver
+built in, `helper/pluginutils/catalog/register.go`, line 22, and
+`register_cgo.go`, line 24. Agent invocation alone decides nothing:
+"Invocation by another process, alone, does not establish a subordinate
+role" (`spec/depmag_spec.md:2988–2989`). The judgement rests on the
+external binary's documented responsibilities; it is consistent with the
+shim ruling of 2026-10-11 without applying that ruling as a test.
+`demo/digitalocean/app` is untouched, and nomad's class-B candidate
+inventory is unchanged, since class B enumerates buildable mains
+regardless of qualification. For loki, the eight readings are ruled as
+proposed: `querytee`, `dataobj-inspect` and `querycomparator` qualify at
+step 2; `logql-analyzer`, `tools/bloom/filter-test`,
+`tools/bloom/inspector`, `tools/dataobj-sort` and `operator/cmd/loki-broker`
+do not; the contrary evidence recorded for each stands, including the
+`operator/Makefile`'s "CLI binary" wording for `loki-broker`; L1, L2 and L3
+are unchanged. For jaeger, `tracegen` is excluded at step 1 as a benchmark
+tool and `savetracetest` at step 1 as a test helper, as proposed. For
+argo-cd, the GitOps Agent qualifies at step 2, with no step-1 category
+established: its README presents its CLI and tells readers how to install
+it, `gitops-engine/agent/README.md`, lines 3 and 20; the adverse facts
+stand — its image recipe refers to a `Dockerfile` absent from
+`gitops-engine/`, its installation commands refer to manifests outside this
+tree, and Argo CD's release builds no agent — weighed without erasing the
+README's presentation; the release-based selection rule, since ruled, omits
+the agent by name and still selects `./cmd`. For cert-manager,
+`startupapicheck` does not qualify at step 2: its documented job is to
+check cert-manager readiness and wait for webhook endpoints as a Helm
+post-install hook, `cmd/startupapicheck/main.go`, line 45, and the chart
+README, line 2024, subordinate to the installed components; `acmeprobe` is
+excluded at step 1 as a test helper, since `prober.go`, lines 5–7, says it
+runs against an ACME CA and its usage comment runs it from source against
+the Let's Encrypt staging directory, calling that run a test at lines
+21–22; it does not implement the CA. None of these rulings depends on the
+effective-context measurement. For loki, jaeger and argo-cd the ruled
+readings settle universe membership while each universe as a whole, its
+selection rule and its targets stayed proposals at that ruling, the rules
+choosing the same targets, all since ruled later the same day;
+cert-manager's two exclusions left its then-proposed three-member
+universe and selected targets as drafted, since ruled. Step-1 exclusions
+are outside a
+universe, not members omitted by a selection rule. The rulings reached this
+file relayed in a session brief.
+
+**Fifteen module scopes and their reasons — Ruled by the owner,
+2026-10-13.** The module statuses recorded in fifteen sections are ruled as
+recorded. Batch 1: fzf's and restic's sole modules in scope; viper's root in
+scope and designated, `remote` omitted; testify's root in scope and
+designated, `_codegen` omitted. Batch 2: containerd's root in scope, its
+approved `api` omission unchanged. Batch 3: argo-cd's root in scope,
+`gitops-engine` and `hack/get-previous-release` omitted; gitea's sole module
+in scope; helm's root in scope and its test-fixture module omitted;
+gatekeeper's sole root module in scope; external-secrets' root in scope and
+its other sixty-four modules omitted under the six recorded, checkable
+groups. Batch 4: rook's root in scope and `pkg/apis` omitted; loki's root in
+scope and its other four modules omitted; nomad's root in scope, `api` and
+`jobspec2` omitted, with `tools` already ruled omitted under N2;
+cert-manager's controller, webhook and cainjector modules in scope and its
+other five modules omitted; jaeger's root in scope and its other two modules
+omitted. The scope reasons are repaired where they depended on a target
+selected later: §14.3 "fixes each as in scope or omitted before any target
+is selected" (`spec/depmag_spec.md:3016–3017`), and "An omission carries a
+reason drawn from the repository" (`:3017`); the ruling of 2026-10-09
+explains why, since otherwise "a module can leave scope by nobody looking
+at it" (`docs/decisions/PENDING-DECISIONS.md:#`). Each repaired row states
+the module's independent role, release boundary or protocol rule from the
+section's recorded evidence; a true statement about which selected target a
+module owns may remain, identified as a consequence. No module that holds a
+universe member is omitted for having "no documented application target":
+etcd's root is omitted on the release boundary `etcd_build` defines and its
+recorded BOM-support role, with its approved scope and statuses preserved;
+argo-cd's `gitops-engine` on its role as a reusable library tagged for
+downstream consumers from Argo CD's release ref, whose qualifying Agent
+stays a universe member Argo CD's release does not build; loki's `operator`
+on its separate release line relative to the Loki release archive analysed
+here. This pass changes no target, universe, selection rule or expected
+module set; cert-manager's omitted root and its proposed first-party
+ownership assertion concern different decisions, neither changed. The
+rulings reached this file relayed in a session brief.
+
+**The six documented application-target universes and their selection
+rules — Ruled by the owner, 2026-10-13.** Ruled together; each ruling
+covers the universe's recorded membership, the readings that place
+programs inside or outside it, and the selection rule. argo-cd: a universe
+of two, `argocd` at `cmd` and the GitOps Agent at `gitops-engine/agent`,
+with nine directories outside it at step 1 on recorded role evidence,
+2 + 9 = 11; the rule is the repository's own release configuration —
+`.goreleaser.yaml` declaring the single build `main: ./cmd`, and the image
+running `make argocd-all`, whose recipe builds `./cmd` — selecting `./cmd`
+and omitting the Agent by name because the release builds no agent.
+external-secrets: a universe of two, the root package under which the
+documentation's three components are recorded and which they share, and
+`./cmd/esoctl`; no other `package main` exists, so nothing sits outside
+it; both members selected; the alternative rule following the ESO release
+line alone is rejected rather than left open. gatekeeper: a universe of
+two, the manager at `.` and `gator` at `./cmd/gator`, with the `helmify`
+generator and the three example programs outside it at step 1, 2 + 4 = 6;
+both members selected. loki: a universe of seventeen, `logline-util` under
+L1 and `passthrough-gateway` under L3 included, with ten directories
+outside it, four at step 1 and six at step 2 — `index-analyzer` under L2
+and the five readings ruled 2026-10-13 — 17 + 10 = 27; the rule is the
+repository's own, the commands the release archive packages, the
+`Makefile`'s `dist` target with the release workflow running
+`make dist packages`, selecting four and omitting thirteen by name.
+cert-manager: a universe of three, re-derived from five when `acmesolver`
+and `startupapicheck` were ruled not to qualify, with eight directories
+outside it, `acmeprobe` among them at step 1, 3 + 8 = 11; all three
+selected. jaeger: a universe of six, with five directories outside it —
+`tracegen` and `savetracetest` at step 1, `hotrod`, the integration helper,
+and the dashboard generator in an omitted module — 6 + 5 = 11; the rule is
+the line `CONTRIBUTING.md` draws between "The main Jaeger binary",
+"Component" and its "Utility to …" entries, selecting `./cmd/jaeger` and
+`./cmd/remote-storage` and omitting the four utilities; the section's
+statement that `tracegen` is outside the universe on its documented
+benchmark role, not on carrying the same label, stands as part of the
+ruling. The subset rules for argo-cd, loki and jaeger use recorded
+repository distinctions and account for their omitted members;
+external-secrets, gatekeeper and cert-manager select their entire
+universes. None claims a representative subset or uses an outcome-based
+tie-break. For these six sections the target patterns, working
+directories, primaries and expected module sets retain their labels;
+measuring the effective context does not itself finalize an expected set,
+which freezes when the corpus-wide preflight closes. The ruling reached
+this file relayed in a session brief.
+
+**containerd's B over A, nomad's primary, and the pending target
+registrations — Ruled by the owner, 2026-10-13.** containerd: B over A is
+ruled. The old "no one clear primary" reason is kept in place, struck,
+because it conflicts with the approved `./cmd/containerd` primary. A is
+plausible on that documented primary; B is also plausible on the
+repository's multiple documented commands, `containerd`, `ctr` and the shim
+among them; and §14.3 prefers B: "Among plausible classes, prefer D, then
+B, then A" (`spec/depmag_spec.md:2974`). The approved class B, primary and
+`api` omission stand. `containerd-stress` remains excluded at step 1, which
+does not remove a buildable `main` from B's enumeration; buildability of
+the provisional inventory awaits the preflight. nomad: `.` is ruled
+primary, on indirect but sufficient evidence — `README.md`, line 27,
+presents Nomad as running "as a single binary", and `GNUmakefile`, line
+90, builds the root package as `nomad` — with the documented plugin
+launcher remaining another command. N1's class B and B-over-A conclusion
+stand, its "no one clear primary executable" reason preserved and struck;
+the comparison is restated: A is plausible on the documented Nomad binary,
+B is plausible with the documented launcher beside it, and §14.3 prefers
+B. This rules the primary only, not nomad's final buildable target set.
+Class D target registrations: the recorded patterns and working directories
+are ruled — argo-cd `./cmd`; external-secrets `.` and `./cmd/esoctl`;
+gatekeeper `.` and `./cmd/gator`; loki `./cmd/loki`, `./cmd/logcli`,
+`./cmd/loki-canary` and `./cmd/lokitool`; jaeger `./cmd/jaeger` and
+`./cmd/remote-storage`, all from their repository roots; and for
+cert-manager three separate `.` patterns, run respectively from
+`cmd/controller`, `cmd/webhook` and `cmd/cainjector`. No historical class-B
+primary designation transfers to class D. cert-manager's patterns share a
+target string but have different registered expected `first_party_modules`
+sets; a result's identity also includes "`effective_context`,
+`matched_packages`" and "the configuration's `digest`"
+(`spec/depmag_spec.md:2095–2096`), so the repeated string requires no new
+identity rule, and pattern resolution and the actual matched sets remain
+subject to the preflight. Class A target registrations: helm `./cmd/helm`,
+rook `./cmd/rook` and gitea `.`, each from the repository root, are ruled;
+fzf, restic, goreleaser, caddy and nats-server keep their approved
+patterns untouched, and etcd's three patterns remain held under R6. Class B
+inventories: containerd's fifteen and nomad's five directories are ruled as
+the recorded static `package main` inventories only, their provisional
+target-pattern and final-buildability standings preserved; the effective
+context and §14.4's preflight determine which are buildable, and five
+containerd directories have single-OS constraints. Not ruled: any expected
+module set, which keeps its label until the corpus-wide preflight closes.
+The rulings reached this file relayed in a session brief.
+
+**Four readings and the expected module sets — Ruled by the owner,
+2026-10-13.** nomad: `demo/digitalocean/app` is excluded at step 1 as a
+benchmark, on positive role evidence in its `bench.go` — line 59 prints
+"benchmarking %d allocations", line 77 reports "time to first running", and
+line 96 names the embedded job `bench` — the draft's earlier "not presented by
+anything in the tree" ground preserved and struck, and its thin-documentation
+flag resolved; `plugins/device/cmd/example/cmd` is excluded at step 1 as an
+example, on its `main.go`, line 18, description of "our example device plugin".
+Class B still enumerates both directories if buildable, regardless of
+qualification, and neither reading changes nomad's target inventory. gitea: the
+three step-1 readings are ruled on their recorded roles, with precise grounds —
+the five top-level Go files in `build/` each carry `//go:build ignore` and are
+generators, which says nothing about files under `build/openapi3gen`, so the
+reading and the over-wide sentence in the ruled class-A rationale are narrowed,
+that ruling preserved; `modules/charset/generate` generates the file whose
+header names that generator; in `tools/`, the `Makefile` runs `lint-go-all.go`
+and the coverage merger, and `tests/sqlite.ini.tmpl` runs the test helper as a
+render command, not all three run by scripts. helm: the `extismv1-test` `main`
+is excluded at step 1 as a test helper in a fixture module, which
+`internal/plugin/runtime_extismv1_test.go`, line 68, builds. Expected module
+sets: the owner approved on 2026-10-13 the exact `first_party_modules`
+values attached to the forty-nine drafted target entries, reproduced in this
+registration, as expectations for the preflight. Each listed set has one
+module. etcd's three entries expect,
+respectively, `go.etcd.io/etcd/server/v3`, `go.etcd.io/etcd/etcdctl/v3` and
+`go.etcd.io/etcd/etcdutl/v3`; cert-manager's three `.` entries expect their
+respective `controller-binary`, `webhook-binary` and `cainjector-binary`
+modules; in each other repository every drafted target expects that section's
+recorded in-scope owning module — the membership was verified entry by entry
+while recording this ruling, not by count alone. Approval of an expected set
+does not approve a proposed or held target pattern, establish buildability, or
+establish that a pattern resolves: etcd's R6 hold remains, and containerd's and
+nomad's class-B target patterns and final buildable sets remain provisional.
+§14.4 tests registered patterns under the measured effective context, permits
+recorded pre-measurement amendments, and freezes expected sets when the
+corpus-wide preflight closes; a newly discovered class-B target needs its own
+recorded expected set. The rulings reached this file relayed in a session
+brief.
+
+**external-secrets' ownership — Ruled by the owner, 2026-10-13.** The
+owner judges the sixty-one modules in the recorded `apis`, `runtime`,
+provider and generator groups to be External Secrets Operator code, on
+`docs/contributing/release.md`, lines 7–15 — "External Secrets Operator
+uses a multi-module structure with the following modules:", the list of
+`/apis`, `/runtime`, `/providers/v1/*`, `/generators/v1/*` and `/`, and
+"**All modules share the same version tag.**" — and on the fixed module
+inventory. When collection shows one of them reached, it is classified
+`first-party` through an explicit, recorded assertion; this includes a
+provider reached despite the current build-tag expectation. A matching path
+prefix is not a corpus-wide ownership rule, and the decision does not
+extend to `e2e` or `hack/`. It decides authorship, not reach: the package
+graph and any ownerless paths remain to be measured per target. The
+assertions actually applied, their configuration bytes and their digest are
+recorded at collection, and configured results stay identifiable as such.
+The draft's statement that the need for configuration is not yet
+established is preserved, and the approved expected module sets do not
+change. Other repositories' anticipated assertions, etcd's included, stay
+open on their own evidence. The ruling reached this file relayed in a
+session brief.
+
+**The eleven "why it and not another" sentences — Approved by the owner,
+2026-10-13.** Ruling 4 requires a specific, auditable reason for choosing
+a repository for its row, not a feature unique to that repository; a reason
+may share a feature with another repository if it explains what this
+repository was chosen to contribute and rests on its recorded evidence. The
+owner records that interpretation in the approval ledger; no spec or
+decision-register edit follows. Approved as drafted: argo-cd, gitea,
+external-secrets, rook, loki, jaeger, nomad and flannel. Approved with the
+owner's replacement wording: helm, gatekeeper and cert-manager, each
+recorded in its section with the draft's wording kept as superseded.
+Approval does not claim the owner originally drafted the wording.
+Historical sentences keep their status. The approval reached this file
+relayed in a session brief.
+
+**Class C wording, swept 2026-10-13.** "Class C applies only where no
+`main` package in the pinned repository qualifies"
+(`spec/depmag_spec.md:2974–2975`), so C is unavailable wherever an
+established qualifying `main` makes that condition fail. Every section
+whose class is A, B or D now names a qualifying `main` in its C statement,
+and the author's-reading closers those statements carried are removed,
+since the statements follow from ruled or approved facts; they are
+consequence statements, not rulings, and no unrelated proposed reading is
+promoted. testify's condition check, where no `main` qualifies, and
+viper's, where no `main` exists, stand as approved; caddy's ruled "C is
+unavailable" stands; historical and struck text keeps its status.
+
+**D dismissals resting on module or workspace shape, repaired 2026-10-13.**
+"Class D is assigned by owner judgement on recorded evidence, not by a
+mechanical property" (`spec/depmag_spec.md:2999–3000`), and gatekeeper's
+ruled class D has one module, so a module count or the absence of `go.work`
+cannot by itself dismiss D. All twenty sections were searched. Direct
+mechanical inferences in fzf, restic, viper and caddy, and bare "D has no
+components" statements in testify, goreleaser, nats-server, gitea and helm,
+are replaced by assessments on each section's recorded product evidence,
+labelled the draft's where unruled; where the repaired reason sat in an
+approved class paragraph, the section says the approval is unchanged.
+Rook's ruled D judgement, which weighs the API module's documented role,
+and every ruling that mentions module shape as evidence without making it
+the test, stand. No class decision is new.
+
+**The collection context and the initial pattern expectations — Ruled by the
+owner, 2026-10-13.** The owner measured the effective context in a Colima
+container running the official `golang:1.27.1-bookworm` image at a recorded
+digest, `linux/amd64`, `--network none`, `GOTOOLCHAIN=local`, and ran `go env
+GOWORK` in separate clean scratch checkouts at the twenty registered SHAs,
+never in the read-only clones; the values and their status — measured, derived
+from the toolchain's module-mode rule over the recorded vendor facts, or policy
+— are recorded under [Effective
+context](#effective-context--policy-and-measured-values) and in every section.
+On that measurement R6 is discharged, etcd's three root-relative patterns
+becoming initial registration expectations, and containerd's fifteen and
+nomad's five root-relative spellings are adopted as initial pattern
+expectations; none of these establishes that a pattern resolves or a `main`
+builds, which remain the collection-time preflight's. The rulings reached this
+file relayed in a session brief.
 
 **Maintenance note, 2026-10-10 — completed owner-side, 2026-10-11.** §14.3
 now states all three. The precedence ordering is "Among plausible classes,
@@ -212,15 +643,20 @@ records the new evidence and judgement. In summary:
 
 | Repository | Outcome |
 |---|---|
-| etcd | unchanged; the eleven approved category readings rest on positive role evidence and the six universe members are tools or components in their own right |
-| fzf, restic, viper, testify, caddy, goreleaser, nats-server, rook, gitea, helm, gatekeeper, external-secrets | unchanged |
+| etcd | unchanged; the eleven approved category readings rest on positive role evidence and the six universe members are tools or components in their own right; D over A and D over B ruled by the owner, 2026-10-12 |
+| fzf, restic, viper, goreleaser, nats-server, rook, gitea | unchanged |
+| helm | unchanged by the re-check; class A ruled by the owner, 2026-10-13, B not plausible |
+| gatekeeper | unchanged by the re-check; class D ruled by the owner, 2026-10-13, superseding the proposed class B; the four step-1 readings keep their standing |
+| testify | unchanged by the re-check; B ruled not plausible by the owner, 2026-10-12, class C's condition satisfied |
+| caddy | unchanged by the re-check; C ruled unavailable by the owner, 2026-10-12 |
+| external-secrets | unchanged by the re-check; class D ruled by the owner over B and A, 2026-10-12 |
 | containerd | the shim, re-grounded on its documented responsibilities, qualifies at step 2 by the owner's later ruling, 2026-10-11; `containerd-stress`, a test helper, is excluded at step 1 by the same ruling; `ctr` qualifies at step 2 by the same ruling; class, primary and provisional inventory unchanged |
-| flannel | the approved ground re-expressed at step 2; class A unchanged |
-| argo-cd | unchanged; the re-check is recorded in the section |
-| nomad | the reading of `drivers/docker/cmd` re-grounded on its documented role, an alternative packaging of a driver the agent builds in; class B and the provisional inventory unchanged |
-| loki | L1 and L2 recorded; `querytee`, `dataobj-inspect` and `querycomparator` proposed to qualify; `passthrough-gateway` qualifies by the owner's later ruling L3, 2026-10-11; proposed universe seventeen; selection rule, scope and targets unchanged |
-| cert-manager | `acmesolver` does not qualify by the owner's later ruling, 2026-10-11, and `startupapicheck` is proposed not to qualify, each re-grounded on its documented role rather than on being started by another process; universe, selection, scope and targets re-derived from five to three |
-| jaeger | `tracegen` and `savetracetest` step-1 evidence re-assessed; class B and the provisional inventory unchanged |
+| flannel | the approved ground re-expressed at step 2; class A then unchanged; class B ruled by the owner, 2026-10-12, the step-2 reading preserved |
+| argo-cd | unchanged; the re-check is recorded in the section; class D ruled by the owner over A and B, 2026-10-13; the GitOps Agent qualifies at step 2 by the owner's ruling of 2026-10-13 |
+| nomad | the reading of `drivers/docker/cmd` re-grounded on its documented role, then proposed as an alternative packaging of a driver the agent builds in; ruled by the owner, 2026-10-13, to qualify at step 2 on the external binary's documented responsibilities, the proposal superseded; class B and the provisional inventory unchanged; B over D ruled by the owner, 2026-10-12 |
+| loki | L1 and L2 recorded; `querytee`, `dataobj-inspect` and `querycomparator` proposed to qualify, ruled so by the owner, 2026-10-13, with the five proposed non-qualifying readings ruled as proposed; `passthrough-gateway` qualifies by the owner's later ruling L3, 2026-10-11; proposed universe seventeen; selection rule, scope and targets unchanged; class D ruled by the owner over A and B, 2026-10-13 |
+| cert-manager | `acmesolver` does not qualify by the owner's later ruling, 2026-10-11, and `startupapicheck` does not qualify by the owner's ruling of 2026-10-13, each re-grounded on its documented role rather than on being started by another process; `acmeprobe` excluded at step 1 as a test helper by the same ruling; universe, selection, scope and targets re-derived from five to three; class D ruled by the owner over B, 2026-10-13 |
+| jaeger | `tracegen` and `savetracetest` step-1 evidence re-assessed, and both exclusions ruled by the owner as proposed, 2026-10-13; class D ruled by the owner over B and A, 2026-10-12, and the class-B inventory kept as historical |
 
 ### Provenance of the observed facts
 
@@ -257,31 +693,50 @@ They agree with the owner's statement of which repositories appear in both.
 
 ## Summary
 
-| # | Repository | Composition row (owner's) | Alternative row (owner's) | Origin pool (owner's) | Pinned SHA (provisional) | Section |
-|---|---|---|---|---|---|---|
-| 1 | `caddyserver/caddy` | services / APIs | — | landscape; appears in both, landscape is the owner's choice | `d588d5c8f0a48a44851a218bbfc3d6edc0e4be17` | [drafted, batch 2](#caddyservercaddy) |
-| 2 | `etcd-io/etcd` | services / APIs | — | landscape; appears in both, landscape is the owner's choice | `f061acd0902d489041448cdd19d71a345d27b9f5` | [drafted, batch 1](#etcd-ioetcd) |
-| 3 | `go-gitea/gitea` | services / APIs | — | awesome-go (only pool) | `251e697b0a0f02118b9f167fa41095a626050786` | [drafted, batch 3](#go-giteagitea) |
-| 4 | `nats-io/nats-server` | services / APIs | — | landscape; appears in both, landscape is the owner's choice | `64dda80fdd87b41b2afcdc5faf5d846db6c189b0` | [drafted, batch 2](#nats-ionats-server) |
-| 5 | `junegunn/fzf` | CLI tools | — | awesome-go (only pool) | `33a3456921a17c53f42f8610783b6d379d652d3e` | [drafted, batch 1](#junegunnfzf) |
-| 6 | `restic/restic` | CLI tools | — | awesome-go (only pool) | `5127c4abf921857fde4ae51f566c86028c8c2911` | [drafted, batch 1](#resticrestic) |
-| 7 | `goreleaser/goreleaser` | CLI tools | — | awesome-go (only pool) | `ccaac66e8d36f5ce989ea129314af17bc26e650e` | [drafted, batch 2](#goreleasergoreleaser) |
-| 8 | `helm/helm` | CLI tools | — | landscape (only pool) | `dc56a44fee5ac036807348bc48653bc93d714953` | [drafted, batch 3](#helmhelm) |
-| 9 | `cert-manager/cert-manager` | controller / operator | — | landscape (only pool) | `14cdf1b0a89afc5501b132e9265a90564fef91ee` | [drafted, batch 4](#cert-managercert-manager) |
-| 10 | `open-policy-agent/gatekeeper` | controller / operator | — | landscape (only pool) | `1c9f9b6ed1b3d1bc6a9b22a044f520cc43c8f454` | [drafted, batch 3](#open-policy-agentgatekeeper) |
-| 11 | `external-secrets/external-secrets` | controller / operator | — | landscape (only pool) | `088f9e5ff057d35bd9f68779893b691abb948b33` | [drafted, batch 3](#external-secretsexternal-secrets) |
-| 12 | `rook/rook` | controller / operator | cloud / infrastructure agents | landscape (only pool) | `b50d3d86efa83e7d2ddecac3c2b400fa1f11aa58` | [drafted, batch 4](#rookrook) |
-| 13 | `jaegertracing/jaeger` | observability | — | landscape; appears in both, landscape is the owner's choice | `200047e6ccc68535b283714237f5621df67b9b97` | [drafted, batch 4](#jaegertracingjaeger) |
-| 14 | `grafana/loki` | observability | multi-binary or monorepo | landscape (only pool) | `7be2bb61a18df309321d351305e4b3066f0a3445` | [drafted, batch 4](#grafanaloki) |
-| 15 | `hashicorp/nomad` | cloud / infrastructure agents | CLI tools | landscape (only pool) | `802823357fbaeb12d80d5407bcc04a914bdaa0fb` | [drafted, batch 4](#hashicorpnomad) |
-| 16 | `flannel-io/flannel` | cloud / infrastructure agents | — | landscape; appears in both, landscape is the owner's choice | `0f70536f15f281279dab39fb9d575c646c7eea34` | [drafted, batch 2](#flannel-ioflannel) |
-| 17 | `spf13/viper` | libraries | — | awesome-go (only pool) | `528f7416c4b56a4948673984b190bf8713f0c3c4` | [drafted, batch 1](#spf13viper) |
-| 18 | `stretchr/testify` | libraries | — | awesome-go (only pool) | `87a7b9d57689f6579db2da795ab8deeab29cb724` | [drafted, batch 1](#stretchrtestify) |
-| 19 | `containerd/containerd` | multi-binary or monorepo | — | landscape (only pool) | `3ea5bdbfbd9f25dd1720dd28552510c50bc85ca9` | [drafted, batch 2](#containerdcontainerd) |
-| 20 | `argoproj/argo-cd` | multi-binary or monorepo | — | landscape (only pool) | `7f7a9dcf24b467f184e6194649977913028c6528` | [drafted, batch 3](#argoprojargo-cd) |
+| # | Repository | Composition row (owner's) | Alternative row (owner's) | Origin pool (owner's) | Pinned SHA (fixed for this registration) | Vendors at the pin; cache priming | Section |
+|---|---|---|---|---|---|---|---|
+| 1 | `caddyserver/caddy` | services / APIs | — | landscape; appears in both, landscape is the owner's choice | `d588d5c8f0a48a44851a218bbfc3d6edc0e4be17` | does not vendor at the pin (its release creates a vendor tree at build time, not in the tree); no priming recorded for this registration, pending collection | [drafted, batch 2](#caddyservercaddy) |
+| 2 | `etcd-io/etcd` | services / APIs | — | landscape; appears in both, landscape is the owner's choice | `f061acd0902d489041448cdd19d71a345d27b9f5` | does not vendor; no priming recorded for this registration, pending collection | [drafted, batch 1](#etcd-ioetcd) |
+| 3 | `go-gitea/gitea` | services / APIs | — | awesome-go (only pool) | `251e697b0a0f02118b9f167fa41095a626050786` | does not vendor; no priming recorded for this registration, pending collection | [drafted, batch 3](#go-giteagitea) |
+| 4 | `nats-io/nats-server` | services / APIs | — | landscape; appears in both, landscape is the owner's choice | `64dda80fdd87b41b2afcdc5faf5d846db6c189b0` | does not vendor; no priming recorded for this registration, pending collection | [drafted, batch 2](#nats-ionats-server) |
+| 5 | `junegunn/fzf` | CLI tools | — | awesome-go (only pool) | `33a3456921a17c53f42f8610783b6d379d652d3e` | does not vendor; no priming recorded for this registration, pending collection | [drafted, batch 1](#junegunnfzf) |
+| 6 | `restic/restic` | CLI tools | — | awesome-go (only pool) | `5127c4abf921857fde4ae51f566c86028c8c2911` | does not vendor; no priming recorded for this registration, pending collection | [drafted, batch 1](#resticrestic) |
+| 7 | `goreleaser/goreleaser` | CLI tools | — | awesome-go (only pool) | `ccaac66e8d36f5ce989ea129314af17bc26e650e` | does not vendor; no priming recorded for this registration, pending collection | [drafted, batch 2](#goreleasergoreleaser) |
+| 8 | `helm/helm` | CLI tools | — | landscape (only pool) | `dc56a44fee5ac036807348bc48653bc93d714953` | does not vendor; no priming recorded for this registration, pending collection | [drafted, batch 3](#helmhelm) |
+| 9 | `cert-manager/cert-manager` | controller / operator | — | landscape (only pool) | `14cdf1b0a89afc5501b132e9265a90564fef91ee` | does not vendor; no priming recorded for this registration, pending collection | [drafted, batch 4](#cert-managercert-manager) |
+| 10 | `open-policy-agent/gatekeeper` | controller / operator | — | landscape (only pool) | `1c9f9b6ed1b3d1bc6a9b22a044f520cc43c8f454` | does not vendor; no priming recorded for this registration, pending collection | [drafted, batch 3](#open-policy-agentgatekeeper) |
+| 11 | `external-secrets/external-secrets` | controller / operator | — | landscape (only pool) | `088f9e5ff057d35bd9f68779893b691abb948b33` | does not vendor; no priming recorded for this registration, pending collection | [drafted, batch 3](#external-secretsexternal-secrets) |
+| 12 | `rook/rook` | controller / operator | cloud / infrastructure agents | landscape (only pool) | `b50d3d86efa83e7d2ddecac3c2b400fa1f11aa58` | does not vendor; no priming recorded for this registration, pending collection | [drafted, batch 4](#rookrook) |
+| 13 | `jaegertracing/jaeger` | observability | — | landscape; appears in both, landscape is the owner's choice | `200047e6ccc68535b283714237f5621df67b9b97` | does not vendor; no priming recorded for this registration, pending collection | [drafted, batch 4](#jaegertracingjaeger) |
+| 14 | `grafana/loki` | observability | multi-binary or monorepo | landscape (only pool) | `7be2bb61a18df309321d351305e4b3066f0a3445` | vendors: `vendor/modules.txt` present; priming not applicable | [drafted, batch 4](#grafanaloki) |
+| 15 | `hashicorp/nomad` | cloud / infrastructure agents | CLI tools | landscape (only pool) | `802823357fbaeb12d80d5407bcc04a914bdaa0fb` | does not vendor; no priming recorded for this registration, pending collection | [drafted, batch 4](#hashicorpnomad) |
+| 16 | `flannel-io/flannel` | cloud / infrastructure agents | — | landscape; appears in both, landscape is the owner's choice | `0f70536f15f281279dab39fb9d575c646c7eea34` | does not vendor; no priming recorded for this registration, pending collection | [drafted, batch 2](#flannel-ioflannel) |
+| 17 | `spf13/viper` | libraries | — | awesome-go (only pool) | `528f7416c4b56a4948673984b190bf8713f0c3c4` | does not vendor; no priming recorded for this registration, pending collection | [drafted, batch 1](#spf13viper) |
+| 18 | `stretchr/testify` | libraries | — | awesome-go (only pool) | `87a7b9d57689f6579db2da795ab8deeab29cb724` | does not vendor; no priming recorded for this registration, pending collection | [drafted, batch 1](#stretchrtestify) |
+| 19 | `containerd/containerd` | multi-binary or monorepo | — | landscape (only pool) | `3ea5bdbfbd9f25dd1720dd28552510c50bc85ca9` | vendors: `vendor/modules.txt` present; priming not applicable | [drafted, batch 2](#containerdcontainerd) |
+| 20 | `argoproj/argo-cd` | multi-binary or monorepo | — | landscape (only pool) | `7f7a9dcf24b467f184e6194649977913028c6528` | does not vendor; no priming recorded for this registration, pending collection | [drafted, batch 3](#argoprojargo-cd) |
 
-No section is PENDING: all twenty are drafted. A drafted section is not an
-approved one; each label in it says what the owner has ruled.
+All twenty sections are registered. Each owner label in them says what the
+owner approved or ruled; the anticipated ownership assertions keep the
+*Proposed* label until collection, the draft's plausibility assessments are
+labelled the draft's, and what the draft offered otherwise stands in the
+record as history.
+
+**The priming column.** The decision register requires, "per repository,
+does it vendor, and if not, when was the cache primed"
+(`docs/decisions/PENDING-DECISIONS.md:#`). The column takes each
+repository's vendor status from its own recorded shape facts: two of the
+twenty, containerd and loki, carry `vendor/modules.txt` at the pin, so
+priming is not applicable to them; the other eighteen do not vendor at the
+pin, caddy included, whose release creates a vendor tree at build time that
+is not in the pinned tree. For each nonvendoring repository the entry reads
+that no priming is recorded for this registration and is pending
+collection: this registration records no priming event, and the entry does
+not assert that any machine's module cache is empty. The column is separate
+from the effective context, whose measured values are recorded in every
+section.
+Nothing was primed and no Go or `depmag` command was run against the
+clones.
 
 **The origin pool is bookkeeping about the draw, not a property of the
 repository.** A landscape origin is not a claim about what the repository
@@ -303,18 +758,31 @@ only; cert-manager at landscape 241 only.
 
 ### The pins, and their standing
 
-**Every SHA in the summary is provisional.** The registered revision is "the
-default branch's HEAD at registration, recorded as a full SHA"
-(`docs/decisions/PENDING-DECISIONS.md:#`). Revalidating a pin means
-comparing it with the **remote** default-branch HEAD, not rereading the
-clone: rereading an unchanged clone proves only its local SHA. That
-comparison needs network and is the owner's step before the registration
-commit lands. It has not been made by this draft.
+**Every SHA in the summary is fixed for this registration — Ruled by the
+owner, 2026-10-12.** The twenty revisions are fixed at the full SHAs
+recorded in this draft, and upstream movement does not require repinning.
+This supersedes the earlier formulation, that the registered revision is
+"the default branch's HEAD at registration, recorded as a full SHA"
+(`docs/decisions/PENDING-DECISIONS.md:#`), which the register keeps on
+record beside the ruling as what was ruled before it. The confirmatory
+study needs a predeclared, reproducible snapshot rather than the newest
+code: the repositories were drawn from a fixed external pool, and their
+SHAs are recorded before any confirmatory measurement, which is what makes
+the selection auditable. Following a moving HEAD would add repeated
+re-reading and review without improving that test, and would risk the
+evidence changing during registration itself. No comparison with a remote
+default-branch HEAD is a step before the registration commit: none was made
+by this draft, and none is required. The entry that listed that comparison
+under [Open for the owner](#open-for-the-owner-not-proposals) is closed.
 
-If the remote comparison finds that a repository's default-branch HEAD has
-moved, that section's evidence is re-read at the new SHA and reviewed again
-before the registration commit. A pin is not corrected in place over
-evidence gathered at the old one.
+Reported triage, not an independently verified measurement: of the twenty
+remotes compared on 2026-10-12, ten differed from the SHAs recorded here.
+The consequence is stated rather than hidden. The dataset's claims describe
+these exact commits, not current upstream code, so a later reader comparing
+a section against today's upstream may find differences, which is expected.
+§14.4 is unaffected: it requires resolution "at that target's pinned
+revision" (`spec/depmag_spec.md:3101–3102`), which a fixed revision
+satisfies. The ruling reached this file relayed in a session brief.
 
 *Observed, batch 1.* `git rev-parse HEAD` in each of batch 1's five clones
 returned exactly the SHA in the summary: etcd
@@ -358,7 +826,9 @@ brief for batch 3, and of the batch 3 and 4 items since ruled. It replaces
 the ledger relayed with batch 2. The corrections C1–C6 relayed with batch 4
 change no approval status; the Nomad rulings N1 and N2 settle the four nomad
 items listed below as owner rulings, not approvals of the draft's
-proposals. No batch 3 or batch 4 proposal is approved.
+proposals. The batch 3 and 4 proposals were approved or ruled through the
+entries of 2026-10-12 and 2026-10-13 below, except the anticipated
+ownership assertions listed under "Not expressly ruled at registration".
 
 **Approved by the owner:**
 
@@ -372,13 +842,16 @@ proposals. No batch 3 or batch 4 proposal is approved.
 - containerd: class B, its primary designation `./cmd/containerd`, and the
   omission of the `api` module;
 - batch 2's five "why it and not another" sentences;
-- caddy, goreleaser, nats-server and flannel: class A, for flannel including
+- caddy, goreleaser and nats-server: class A; flannel: class A, including
   the recorded distinction between `flanneld` and the deployment helper
-  `install-conf`;
+  `install-conf` — the class A decision since superseded by the owner's
+  ruling of 2026-10-12, class B, below, which preserves the distinction as
+  the approved step-2 reading;
 - the target patterns and module scopes of caddy (`./cmd/caddy`), goreleaser
   (`.`), nats-server (`.`) and flannel (`.`), each, in the owner's words,
   context-independent because the repository carries no `go.work` and the
-  pattern names a package in the single module that owns it;
+  pattern names a package in the single module that owns it; flannel's
+  second pattern, `./cmd/install_conf`, is ruled 2026-10-12, below;
 - no ownership assertion anticipated for batch 2. containerd's versioned,
   vendored `api` module is left unasserted. That choice does not by itself
   establish admission or comparability; those are checked at collection.
@@ -390,6 +863,11 @@ proposals. No batch 3 or batch 4 proposal is approved.
   evidence. The draft's A-over-B comparison is withdrawn.
 - **N2.** nomad's `tools` module is omitted from scope, on the roles its
   `GNUmakefile` gives `tools/missing` and `tools/cl-entry`.
+- **N3.** nomad's five root-module `package main` directories are recorded
+  as a provisional class-B candidate inventory; N3 fixes their standing as
+  provisional and approves none of them as targets. The five are since
+  ruled a static `package main` inventory, 2026-10-13, their patterns and
+  final buildability still provisional.
 
 **Ruled by the owner, 2026-10-10:**
 
@@ -397,7 +875,8 @@ proposals. No batch 3 or batch 4 proposal is approved.
   [Conventions](#conventions). Its two illustrations, `etcdctl` counting
   and flannel's `install-conf` not counting, are approved readings; the
   ruling approves no other repository's reading. flannel's approved class A
-  is re-expressed on that ground, with the class unchanged;
+  was re-expressed on that ground, with the class then unchanged; class B
+  is ruled 2026-10-12, below, the reading preserved;
 - **L1.** loki's `cmd/logline-util` qualifies at step 2;
 - **L2.** loki's `tools/tsdb/index-analyzer` does not qualify.
 
@@ -424,55 +903,281 @@ proposals. No batch 3 or batch 4 proposal is approved.
   class A unchanged; gitea is class A, and B is not plausible; rook is
   class A, and neither B nor D is plausible. Each ground is recorded in its
   section, and the three flags are resolved. See
-  [Conventions](#conventions). Not settled: the three sections' module
-  scopes, target patterns, expected module sets and "why it and not
-  another" sentences; testify's C-over-B comparison; and the flags of
-  containerd, nomad, jaeger and external-secrets.
+  [Conventions](#conventions). restic's approved target and sentence were
+  unaffected. Not settled at that ruling, and since ruled or approved on
+  2026-10-13: gitea's and rook's module scopes, target patterns, expected
+  module sets and "why it and not another" sentences, and restic's module
+  scope and expected module set. Also not settled then: testify's
+  C-over-B comparison, since ruled
+  2026-10-12 below; and the flags of containerd, nomad, jaeger and
+  external-secrets, since resolved by the rulings of 2026-10-12 below.
 - containerd's three re-check readings and cert-manager's `acmesolver`:
   `ctr` qualifies at step 2, `containerd-stress` is excluded at step 1, the
   shim qualifies at step 2, and `acmesolver` does not qualify. Each ground
   is recorded where the reading is. See [Conventions](#conventions). It
   does not approve containerd's B-over-A comparison, and containerd's
-  precedence flag, on its B-over-D comparison, stands; it settles none of
+  precedence flag, on its B-over-D comparison, stood at that ruling, since
+  resolved 2026-10-12; it settles none of
   containerd's B-over-D comparison, class-B
   target set or root-module scope, nor cert-manager's `startupapicheck` and
   `acmeprobe` readings, its class or the rest of its item.
 
-L1, L2 and L3 settle those three readings only. loki's revised universe as
-a whole, its class, selection rule, module scope, targets, expected module
-sets and "why this repository" sentence remain proposals.
+**Ruled by the owner, 2026-10-12:**
 
-**Held by the owner:** etcd's target patterns, until its effective-context
-values are measured.
+- the twenty pins: each revision is fixed for this registration at the full
+  SHA recorded in its section, and upstream movement does not require
+  repinning. This supersedes the default-branch-HEAD formulation and closes
+  the remote-HEAD comparison; see
+  [The pins, and their standing](#the-pins-and-their-standing). It approves
+  no proposal and fixes no effective-context value;
+- containerd: D is not plausible on the full recorded evidence, and B over D
+  is ruled. The approved class B and the approved omission of the API module
+  stand; B over A, the root module's scope and the final class-B targets
+  remained proposals at that ruling; the root's scope and B over A are since
+  ruled and the fifteen spellings since adopted as initial expectations,
+  2026-10-13, and the final buildable set awaits the preflight. The
+  precedence flag is resolved;
+- nomad: D is not plausible, and B over D is ruled. N1's class B and B over
+  A stand; the other scope and target proposals remained at that ruling,
+  the scopes, the `.` primary and the static inventory since ruled,
+  2026-10-13. The precedence flag is resolved;
+- jaeger: D is plausible, on `remote-storage`'s documented component status,
+  and class D is ruled over B and A. The ruling approves no module scope,
+  universe, selection rule, target, expected module set or ownership
+  assertion; the section's class-B inventory and primary designation are
+  kept as historical proposals, no longer operative. The precedence flag is
+  resolved;
+- external-secrets: D is plausible, on its three documented components and
+  `esoctl`'s own release workflow, and class D is ruled over B and A. The
+  ruling approves no module scope, universe, selection rule, target,
+  expected module set or ownership assertion; the section's two-target
+  class-B inventory and B-over-A comparison are kept as historical
+  proposals, no longer operative. The precedence flag is resolved.
+  See [Conventions](#conventions) for all four;
+- etcd: the recorded comparisons of D over A and of D over B are ruled. Over
+  A, the image's default command does not decide the class; over B, both
+  classes would register the same three targets, and identical target
+  patterns decide no class. D is chosen on the recorded component
+  structure. The approved class D, universe and selection rule are
+  unchanged; R2's struck second reason stays struck;
+- testify: B is not plausible on the full record — its two `package main`
+  directories are documented internal tools, neither qualifying under
+  step 1 — and class C's condition is satisfied across the pinned
+  repository. C is conditional, not preferred over B. The approved class C
+  and `./...` target stand;
+- caddy: C is unavailable, because the `cmd/caddy` `main` qualifies. The
+  old "C is plausible" reading is superseded and the A-over-C comparison is
+  closed as unnecessary; the platform and plugin evidence is kept as
+  context. The approved class A and target stand;
+- flannel: B is plausible and, under §14.3's preference, flannel is class B.
+  The class A decision and its A-specific selection rationale are
+  superseded and kept as historical. Preserved: the approved one-module
+  scope, the approved `.` target pattern and the approved step-2 reading
+  that `install-conf` does not qualify. Under B the targets are both
+  buildable mains from the repository root, `.` and `./cmd/install_conf`;
+  the ruling identifies the second pattern, and its expected module set,
+  then proposed, is since approved, 2026-10-13. `flanneld` is primary. The
+  approved "why it and not another" sentence is kept as historical where it
+  calls flannel an A case, and a replacement, then proposed, is since
+  approved, 2026-10-13. The composition rows are unchanged. The
+  open question whether B is plausible is closed.
+  See [Conventions](#conventions) for these four.
 
-**Not expressly ruled, and so still this draft's proposals:**
+**Ruled by the owner, 2026-10-13:**
 
-- etcd's comparison of D over A, and of D over B, recorded in its class
-  section. The owner approved class D on R2's reasoning; the comparisons
-  were not separately ruled, and approval of D does not approve them;
-- the comparative reasons recorded for the other approved classes: testify
-  C over B, containerd B over A and over D, caddy A over C; restic's A over
-  B is ruled, above;
-- the expected module set (`first_party_modules`) recorded for every target;
-- the module statuses of fzf, restic, viper and testify, including viper's
-  omission of `remote` and testify's omission of `_codegen`, and
-  containerd's root module being in scope;
-- containerd's class-B target set: the fifteen listed directories are a
-  provisional inventory of `package main` directories, not an approved
-  count of buildable targets;
-- flannel's proposed B comparison, recorded in its class section: whether B
-  remains plausible on the full record, and, if it does, what §14.3's
-  preference for B over A then requires. The approved class A is unchanged;
-- every proposal in batches 3 and 4, except the nomad matters N1 and N2
-  settle: nomad's class, its launcher reading, its B-over-A reason and the
-  omission of its `tools` module. nomad's target set, patterns, expected
-  sets, primary designation, the statuses of its other modules, its B-over-D
-  comparison and its other `main` readings remain proposals. loki's L1, L2
-  and L3 readings are likewise settled, and nothing else of loki's. gitea's
-  and rook's classes and comparisons are settled by the ruling on the
-  three class A comparisons, and nothing else of theirs. cert-manager's
-  `acmesolver` reading is settled by the ruling on containerd's three
-  re-check readings and `acmesolver`.
+- argo-cd: D is plausible, so §14.3 prefers it and the class is D; D over A and
+  D over B are ruled on a record corrected as to the gitops-engine tag, which
+  the release workflow derives from Argo CD's own release ref and which
+  establishes neither independent versioning nor a separate release of the
+  agent binary. The in-tree library is supporting evidence, not decisive. The
+  section's counterevidence is kept. The flag on counting separately documented
+  components that share `./cmd` once is resolved under the direction of
+  2026-10-12; the ruling does not rule on the GitOps Agent, whose step-2
+  qualification remained open as proposals item 24. The universe count,
+  selection rule, module statuses, target, expected module set and "why it and
+  not another" sentence remained proposals at that ruling; all are since ruled
+  or, for the expected set and the sentence, approved, 2026-10-13. See
+  [Conventions](#conventions);
+- helm: class A, and B is not plausible. The only other `package main` is a
+  test fixture in its own module, built by a test; it is neither a product
+  binary nor used by the product. The `Makefile` and `.goreleaser.yaml`
+  identify and build `./cmd/helm`. The corpus-wide C wording was left for the
+  deferred cleanup, done 2026-10-13;
+- gatekeeper: class D, plausible on Gatekeeper's own evidence and preferred
+  under §14.3 — the README's "Gatekeeper components", the chart's separate
+  audit and controller-manager Deployments using one image with different
+  operations, the audit Deployment independently switchable — with the
+  counterevidence recorded: one product with a companion CLI, in one module
+  without a workspace. External-secrets is a consistency check, not a deciding
+  test. The proposed class B, its comparisons, six-directory inventory and
+  primary designation are historical, no longer operative; its B-over-A claim
+  of no clear primary was overstated. The four step-1 readings keep their
+  standing. The class-D registration — scope, universe, selection rule,
+  targets, ownership configuration — was then this draft's proposal, its
+  scope, universe, selection rule and targets since ruled, 2026-10-13;
+- cert-manager: class D, plausible on the separately built, packaged and
+  documented controller, webhook and CA injector, and preferred over B. Not all
+  five container binaries are components. The `acmesolver` ruling stands; the
+  `startupapicheck` and `acmeprobe` readings remained pending at that ruling,
+  distinct from it, since ruled the same day;
+- loki: class D, plausible on the documented components — the Loki service and
+  tools, the operator on its own release line, and plugins delivered into other
+  programs. The release archive's four commands do not by their number
+  establish that A lacks a clear primary; A and B may remain plausible, and
+  §14.3's preference selects D. D over A and D over B are ruled on that basis.
+  These four rulings settle classes, not their unruled registration fields. See
+  [Conventions](#conventions);
+- the re-check readings of items 21–24 and cert-manager's `startupapicheck` and
+  `acmeprobe`: nomad's `drivers/docker/cmd` qualifies at step 2, on the
+  external binary's documented responsibilities, with the built-in registration
+  recorded as counterevidence; `demo/digitalocean/app` is untouched and the
+  class-B candidate inventory unchanged. loki's eight readings are ruled as
+  proposed — `querytee`, `dataobj-inspect` and `querycomparator` qualify,
+  `logql-analyzer`, the two bloom tools, `dataobj-sort` and `loki-broker` do
+  not — with L1, L2 and L3 unchanged. jaeger's `tracegen` and `savetracetest`
+  are excluded at step 1 as proposed. argo-cd's GitOps Agent qualifies at step
+  2, no step-1 category established, the adverse facts retained. cert-manager's
+  `startupapicheck` does not qualify at step 2, and `acmeprobe` is excluded at
+  step 1 as a test helper. The rulings settle those readings only: every
+  universe, selection rule, module scope, target and expected set keeps its
+  label, and none depends on the effective-context measurement. See
+  [Conventions](#conventions);
+- fifteen module scopes: the module statuses recorded in the sections of fzf,
+  restic, viper, testify, containerd, argo-cd, gitea, helm, gatekeeper,
+  external-secrets, rook, loki, nomad, cert-manager and jaeger are ruled as
+  recorded, viper's and testify's designations included; etcd's, caddy's,
+  goreleaser's, nats-server's and flannel's scopes were already approved, and
+  containerd's `api` and nomad's `tools` omissions already ruled. Scope reasons
+  that had rested on a later-selected target are restated on each module's
+  recorded role, release boundary or protocol rule. No target, universe,
+  selection rule or expected module set changes. See
+  [Conventions](#conventions);
+- the six documented application-target universes and their selection rules,
+  for argo-cd (two members, nine outside, the release-configuration rule
+  selecting `./cmd`), external-secrets (two members, none outside, both
+  selected, the release-line alternative rejected), gatekeeper (two members,
+  four outside, both selected), loki (seventeen members, ten outside, the
+  release-archive rule selecting four), cert-manager (three members, eight
+  outside, all selected) and jaeger (six members, five outside, the
+  `CONTRIBUTING.md` rule selecting two). Each ruling covers the universe's
+  recorded membership, the readings placing programs inside and outside it, and
+  the selection rule. Target patterns, working directories, primaries and
+  expected module sets keep their labels; expected sets freeze when the
+  corpus-wide preflight closes. See [Conventions](#conventions);
+- containerd's B over A: ruled, its old "no one clear primary" reason struck as
+  conflicting with the approved `./cmd/containerd` primary; A plausible on that
+  primary, B plausible on the multiple documented commands, §14.3 preferring B.
+  The approved class B, primary and `api` omission stand;
+- nomad's primary: `.` is primary, on `README.md`, line 27, and `GNUmakefile`,
+  line 90; N1's class B and B over A stand, its "no one clear primary
+  executable" reason struck and the comparison restated. The final buildable
+  target set is not ruled;
+- the pending target registrations: the patterns and working directories of
+  argo-cd, external-secrets, gatekeeper, loki, cert-manager (three separate `.`
+  patterns from the three component directories) and jaeger, and of helm, rook
+  and gitea, as recorded in each section; containerd's fifteen and nomad's five
+  directories as static `package main` inventories only, buildability awaiting
+  the preflight. No historical class-B primary transfers to class D. No
+  expected module set is ruled by that ruling. See [Conventions](#conventions);
+- four readings: nomad's `demo/digitalocean/app` excluded at step 1 as a
+  benchmark, its earlier ground struck, and `plugins/device/cmd/example/cmd`
+  excluded at step 1 as an example, neither changing nomad's target inventory;
+  gitea's three step-1 readings ruled on narrowed grounds, the class-A
+  rationale's `build/` sentence narrowed with the ruling preserved; helm's
+  `extismv1-test` `main` excluded at step 1 as a test helper in a fixture
+  module;
+- the expected module sets: the exact `first_party_modules` values of the
+  forty-nine drafted target entries, reproduced in this registration, are
+  approved as expectations for the preflight, each a single module —
+  etcd's three per
+  binary module, cert-manager's three per component module, every other target
+  its section's in-scope owning module. The approval approves no proposed or
+  held pattern and establishes neither buildability nor resolution; etcd's R6
+  hold and containerd's and nomad's provisional standings remain; expected sets
+  freeze when the corpus-wide preflight closes, and a newly discovered class-B
+  target needs its own recorded set. See [Conventions](#conventions);
+- external-secrets' ownership: the sixty-one modules of the `apis`, `runtime`,
+  provider and generator groups are External Secrets Operator code; one shown
+  reached at collection is classified `first-party` by an explicit, recorded
+  assertion, a provider reached despite the build-tag expectation included. No
+  path-prefix rule corpus-wide; nothing extends to `e2e` or `hack/`. Authorship
+  is decided, not reach; the need for configuration is not established before
+  measurement; the approved expected sets do not change; the assertions
+  applied, their bytes and digest are recorded at collection. Other
+  repositories' anticipated assertions, etcd's included, remain open on their
+  own evidence. See [Conventions](#conventions);
+- the collection context, measured 2026-10-13 in a Colima container running
+  `golang:1.27.1-bookworm` at a recorded digest, `linux/amd64`, no network,
+  `GOTOOLCHAIN=local`: `GOOS=linux`, `GOARCH=amd64`, `CGO_ENABLED=1`,
+  `GOVERSION=go1.27.1`, `GOFLAGS=""`, no `GOWORK`, `-modfile` or `-overlay`
+  inherited; `go env GOWORK` in clean scratch checkouts at the twenty pins
+  finds the root `go.work` active for etcd and rook and none for the other
+  eighteen; module mode `vendor` for containerd and loki and `readonly` for the
+  rest follows from the toolchain's rule and the recorded vendor facts; build
+  tags none, `tests=exclude` and the go1.27.1 pin are policy. See [Effective
+  context](#effective-context--policy-and-measured-values);
+- R6 discharged: etcd's root `go.work` is in effect, and the three
+  root-relative patterns are adopted as initial registration expectations;
+  resolution remains for the preflight;
+- containerd's fifteen and nomad's five root-relative spellings are adopted as
+  initial pattern expectations, fixing spellings and not the final buildable
+  sets; under `GOOS=linux` four of containerd's single-OS directories are
+  eligible under that constraint and the Windows-only one is not, all fifteen
+  retained.
+
+**Approved by the owner, 2026-10-13 — the eleven "why it and not another"
+sentences of batches 2 to 4.** The owner's interpretation of ruling 4,
+recorded here: it requires a specific, auditable reason for choosing a
+repository for its row, not a feature unique to that repository; a reason
+may share a feature with another repository if it explains what this
+repository was chosen to contribute and rests on its recorded evidence. No
+spec or decision-register edit follows. Approved as drafted: argo-cd,
+gitea, external-secrets, rook, loki, jaeger, nomad and flannel's
+replacement. Approved with the owner's replacement wording: helm,
+gatekeeper's replacement and cert-manager. Approval does not claim the
+owner drafted the wording; historical sentences keep their status.
+
+L1, L2 and L3 settle those three readings only, and the ruling of
+2026-10-13 settles loki's other eight. loki's universe as a whole, its
+selection rule, its module scope and its four target patterns are since
+ruled, 2026-10-13, and its class is ruled D; its expected module sets and
+"why this repository" sentence are approved, 2026-10-13.
+
+**Held by the owner:** nothing now. etcd's target patterns were held under
+R6 until its effective-context values were measured; the hold is discharged
+2026-10-13, below.
+
+**Not expressly ruled at registration — what collection establishes, and
+the draft's assessments:**
+
+- no comparison: every comparison recorded for the batch 1 and 2 classes
+  is ruled, above — restic's A over B, containerd's B over D and B over A,
+  etcd's D over A and D over B, testify's B not plausible and caddy's C
+  unavailable — and every expected module set is approved, 2026-10-13, as
+  an expectation for the preflight;
+- containerd's final buildable target set: the fifteen listed directories
+  are ruled a static `package main` inventory and their spellings adopted as
+  initial expectations, 2026-10-13; which are buildable the preflight
+  decides;
+- nomad's final buildable target set, which the preflight decides; its
+  five spellings are adopted as initial expectations, 2026-10-13;
+- the anticipated ownership assertions of batches 3 and 4 other than
+  external-secrets', whose sixty-one modules are ruled 2026-10-13: argo-cd's
+  for `gitops-engine`, rook's for `pkg/apis`, loki's for `pkg/push`,
+  nomad's for `api` and `jobspec2`, cert-manager's for its root, and the
+  anticipation of no assertion for gitea, helm, gatekeeper and jaeger;
+  collection's per-target ownership checks establish them;
+- the draft's assessments of class plausibility in fzf, restic, viper,
+  testify, caddy, goreleaser, nats-server, gitea, helm and cert-manager,
+  kept as the draft's assessments on recorded product evidence under the
+  owner's direction of 2026-10-13, not as proposals.
+
+Everything else in batches 3 and 4 is ruled or approved, as the entries
+above and each section record: every class and comparison, every module
+status, the six class-D universes and selection rules, every target pattern
+and working directory, every expected module set and every "why it and not
+another" sentence. gatekeeper's class-B inventory and primary designation
+are historical, no longer operative.
 
 **Rulings on batch 1, as relayed with batch 2** (R1–R6, kept for the
 record):
@@ -488,8 +1193,9 @@ record):
   class D, since the owner's reversal of 2026-09-25. D is the owner's
   judgement on the remaining evidence, that the release components are
   separate modules.
-- **R3.** The effective context is recorded as pending, not as values; see
-  [Effective context](#effective-context-the-ruled-policy-values-pending).
+- **R3.** The effective context is recorded as pending, not as values; the
+  values are since measured, 2026-10-13, and recorded under
+  [Effective context](#effective-context--policy-and-measured-values).
 - **R4.** The clarifying sentence on expected module sets and assertions;
   see
   [Expected module sets and assertions](#expected-module-sets-and-assertions).
@@ -498,7 +1204,7 @@ record):
   depends on the effective context; rewrap the over-long lines; and date the
   D21 sentence citing "the owner's brief".
 - **R6.** etcd's target patterns are held, not approved, until R3's values
-  are measured.
+  are measured. Discharged 2026-10-13 on the measurement, below.
 
 **Rulings relayed with batch 3:** the confirmed
 [documented-main test](#conventions); the ledger above; containerd's
@@ -518,7 +1224,7 @@ change no approval status):
   repository's evidence.
 - **C3.** argo-cd's class stays proposed, with A and B kept as plausible
   alternatives; B does not require documented `main` packages to share a
-  module.
+  module. The class is since ruled D, 2026-10-13.
 - **C4.** external-secrets' forty-two tag-constrained items are
   registration files, not modules or a measured surface.
 - **C5.** fzf's outside-workspace caveat is kept and clarified; the
@@ -550,19 +1256,19 @@ Provisional target counts are neither quotas nor weights. The method for
 each is fixed before any result is seen, and where §14.4's answer bears on
 admission it is fixed before admission begins.
 
-## What each drafted section records
+## What each section records
 
 Ruling 4's nine items, as it states them: the name; the full 40-character
 SHA; the §14.3 class A–D; the target under that class's rule; the
 composition row; the repository's own stated purpose quoted verbatim; where
 its `go.mod` sits; whether it vendors; and one sentence on why it and not
 another for that row. Then what the rulings of 2026-10-09 add: the reason
-for the proposed class over each other plausible class, where there is
+for the class over each other plausible class, where there is
 more than one; the module inventory; per target the pattern, its working
 directory and its expected module set; class C's designated module; class
 D's documented target universe, subset and selection rule; the shape facts;
 and anticipated ownership configuration. Then, by R3, the effective-context
-policy with its values pending.
+policy, with the values the owner measured on 2026-10-13.
 
 Two rules of §14.3 bear on every section. "Class D is assigned by owner
 judgement on recorded evidence" (`spec/depmag_spec.md:2999`), and where more
@@ -586,6 +1292,11 @@ them, and states that the need is not established. No configuration file is
 written and no digest is recorded: a digest is recorded when bytes exist,
 and under the third rulings "a configuration may be written after
 measurement reveals the need" (`docs/decisions/PENDING-DECISIONS.md:#`).
+One authorship question is decided ahead of measurement: external-secrets'
+sixty-one `apis`, `runtime`, provider and generator modules, by the owner's
+decision of 2026-10-13 under [Conventions](#conventions), each to be
+asserted `first-party` if and when collection shows it reached; the
+decision settles who wrote the code, not what the graph reaches.
 The class defaults the anticipations rest on are §4.3's: a module that is
 another workspace member is `local` by default, "workspace membership ≠
 ownership" (`spec/depmag_spec.md:622`), and so is a `replace` to a
@@ -606,14 +1317,24 @@ makes that untrue" (`spec/depmag_spec.md:675–676`). Neither changes which
 modules own the matched packages. In every section, the expected set and any
 anticipated assertions are therefore recorded separately.
 
-### Effective context: the ruled policy, values pending
+**Approved by the owner, 2026-10-13, as expectations for the preflight:** the
+exact `first_party_modules` value of each of the forty-nine drafted target
+entries, reproduced in this registration — the values the owner approved on
+2026-10-13 and the values the target tables below record are the same — each a
+single module. The approval approves no proposed or held pattern and
+establishes neither buildability nor resolution; expected sets freeze when the
+corpus-wide preflight closes, and a newly discovered class-B target needs its
+own recorded expected set. See [Conventions](#conventions).
+
+### Effective context — policy and measured values
 
 **Ruled by the owner (R3).** §2.2 defines a result by its target and "the
 context after merging command-line flags with the inherited environment,
 not the flags alone" (`spec/depmag_spec.md:140–141`), and lists workspace
 mode as "go.work in effect" (`:153`), not as a `go.work` being present. So
-neither vendoring nor the presence of a `go.work` fixes a value, and no
-value is read here with `go env`.
+neither vendoring nor the presence of a `go.work` fixes a value, and this
+file reads no value itself: the values below were measured by the owner
+with `go env` in separate clean scratch checkouts, as recorded next.
 
 The ruled default policy, applied to every target in every drafted section:
 
@@ -627,15 +1348,53 @@ The ruled default policy, applied to every target in every drafted section:
 | module mode | from the build context |
 | workspace mode | the workspace setting in effect |
 
-**The values themselves are pending the owner's measurement on the
-collection host.** No value in this file is measured. Each section records
-beside the policy, as observed, the shape facts bearing on it: whether the
-repository vendors, and whether a `go.work` exists, with its `use` list.
-Where a repository's own build uses build tags or a toolchain line that
-differs from the policy, the section records that too, as observed. Where a
-section says what an expected set or a target list would be under a
-particular value, that is an inference about the Go command's rules, not a
-measurement.
+**The measured values — the owner's collection-host measurement,
+2026-10-13.** The host is a container: Colima running the official
+`golang:1.27.1-bookworm` image at digest
+`sha256:8d48e12ec56735e9358640898b9d9b9fcca110612ed8a5567438c0a1baa24e66`, with
+`--platform linux/amd64`, `--network none` and `GOTOOLCHAIN=local`. Measured
+there, and shared across the corpus because one container measured them
+once for every repository: `GOOS=linux`, `GOARCH=amd64`, `CGO_ENABLED=1`,
+`GOVERSION=go1.27.1`, `GOFLAGS=""`. The container inherited no `GOWORK`,
+`-modfile` or `-overlay`, so the modfile and overlay identities are a
+verified absence, and with `GOFLAGS` empty there are no inherited
+graph-affecting flags for §2.2.1's merge to resolve: the effective context
+is the ruled policy over these host defaults. Measured per repository, in
+separate clean scratch checkouts at the twenty registered SHAs and never in
+the read-only clones: `go env GOWORK` reports the root `go.work` active for
+etcd and rook, whose members are the modules their recorded `use` lists
+name — etcd's fourteen in its module inventory, rook's two —
+and no workspace active for the other eighteen; cert-manager's three target
+directories also report no active workspace. Not measured but following
+from the pinned toolchain's default module-mode rule and the recorded
+vendor facts: module mode `vendor` for containerd and loki, whose pinned
+trees carry `vendor/modules.txt`, and `readonly` for the other eighteen.
+Policy, not measurement: build tags none, `tests=exclude`, and the toolchain
+pinned at go1.27.1, with which the measured `GOVERSION` agrees. Together
+these fill every field of "Graph-affecting inputs, all of which belong to
+the result identity" (`spec/depmag_spec.md:143`): `GOOS`, `GOARCH`,
+`CGO_ENABLED`, effective tags, module mode, modfile and overlay identity,
+workspace mode and members, test policy, and toolchain version. No gap
+remains for any target.
+
+| Repository | Workspace mode, measured | Module mode, derived |
+|---|---|---|
+| etcd | root `go.work` in effect; members the fourteen modules of its inventory, one per `use` entry | `readonly` |
+| rook | root `go.work` in effect; members `github.com/rook/rook` and `github.com/rook/rook/pkg/apis`, its two `use` entries | `readonly` |
+| containerd | none | `vendor` |
+| loki | none | `vendor` |
+| cert-manager | none, measured in each of `cmd/controller`, `cmd/webhook` and `cmd/cainjector` | `readonly` |
+| the other fifteen | none | `readonly` |
+
+What the measurement does not establish: that any pattern resolves, that
+any `main` is buildable, or what any target's graph contains. Those are
+§14.4's collection-time checks, and no `go list`, target resolution or
+corpus analysis has run. Each section records beside the policy, as
+observed, the shape facts bearing on it, and where a repository's own build
+uses build tags or a toolchain line that differs from the policy, the
+section records that too. Where a section says what an expected set or a
+target list would be under a value, that is an inference about the Go
+command's rules, not a measurement.
 
 ## etcd-io/etcd
 
@@ -644,9 +1403,9 @@ measurement.
 | Item | Value | Kind |
 |---|---|---|
 | Name | `etcd-io/etcd` | owner's |
-| SHA | `f061acd0902d489041448cdd19d71a345d27b9f5` (provisional) | observed locally |
+| SHA | `f061acd0902d489041448cdd19d71a345d27b9f5` (fixed for this registration) | observed locally; **Ruled by the owner** (2026-10-12) |
 | §14.3 class | D — monorepo / workspace | **Approved by the owner** |
-| Targets | `./server`, `./etcdctl`, `./etcdutl`, each from the repository root | *Proposed*; **Held by the owner** |
+| Targets | `./server`, `./etcdctl`, `./etcdutl`, each from the repository root | patterns adopted as initial expectations, **Ruled by the owner** (2026-10-13), discharging R6; expected sets **Approved by the owner** (2026-10-13) |
 | Composition row | services / APIs | owner's |
 | Origin pool | landscape; appears in both pools, landscape is the owner's choice | owner's |
 | Stated purpose | quoted below | observed |
@@ -726,32 +1485,39 @@ shape into the services row in the repository's own build terms.
 ### Module inventory
 
 Observed: the fourteen `go.mod` files, module paths and directives. Status
-and reason: **Approved by the owner** (etcd's module scope). Each group is
+and reason: **Approved by the owner** (etcd's module scope); the approved
+statuses are unchanged by the owner's direction of 2026-10-13, under which
+the reasons below are restated on the recorded release boundary and module
+roles rather than on the targets selected later. Each group is
 defined by a path rule or an explicit list checkable from the pinned tree,
 and the groups reconcile to fourteen.
 
 | Group | Rule defining it | Count | `go.mod` location → module path | Status | Reason |
 |---|---|---|---|---|---|
-| Release binaries | the three modules whose directory is a `cd` target of `etcd_build` in `scripts/build_lib.sh` | 3 | `server/go.mod` → `go.etcd.io/etcd/server/v3`; `etcdctl/go.mod` → `go.etcd.io/etcd/etcdctl/v3`; `etcdutl/go.mod` → `go.etcd.io/etcd/etcdutl/v3` | in scope | each owns one of the three selected targets |
+| Release binaries | the three modules whose directory is a `cd` target of `etcd_build` in `scripts/build_lib.sh` | 3 | `server/go.mod` → `go.etcd.io/etcd/server/v3`; `etcdctl/go.mod` → `go.etcd.io/etcd/etcdctl/v3`; `etcdutl/go.mod` → `go.etcd.io/etcd/etcdutl/v3` | in scope | the modules etcd's release builds: `etcd_build` enters each directory and builds `.` there, and `scripts/build-binary.sh`, line 55, ships the three resulting binaries, as recorded below. That each owns one of the three selected targets is a consequence |
 | Libraries | explicit list; each holds no directory declaring `package main` | 5 | `api/go.mod` → `go.etcd.io/etcd/api/v3`; `cache/go.mod` → `go.etcd.io/etcd/cache/v3`; `client/pkg/go.mod` → `go.etcd.io/etcd/client/pkg/v3`; `client/v3/go.mod` → `go.etcd.io/etcd/client/v3`; `pkg/go.mod` → `go.etcd.io/etcd/pkg/v3` | omitted | no application target: no `package main` directory. Four of the five are listed in the README's API documentation list, at lines 49, 50, 51 and 53; `cache` is not listed there |
-| Root | the root `go.mod` | 1 | `go.mod` → `go.etcd.io/etcd/v3` | omitted | owns no selected target. Of its nine `package main` directories, three are the dump commands, members of the universe omitted by the approved selection rule, so not targets; the other six are benchmark, verification and test tools and an executable example, outside the universe below. `dummy.go` states the module exists to keep dependencies for "'bom' generation" |
+| Root | the root `go.mod` | 1 | `go.mod` → `go.etcd.io/etcd/v3` | omitted | outside the release boundary `etcd_build` defines: the release builds no package of this module, and its own Go file, `dummy.go`, states the module exists to keep dependencies for "'bom' generation". It holds nine `package main` directories: three are the dump commands, members of the documented universe; the other six are benchmark, verification and test tools and an executable example, outside the universe below. That the approved selection rule omits the dump commands, so none is a target, is a consequence recorded with the rule, not the ground for this omission |
 | Tests | `go.mod` files under `tests/` | 2 | `tests/go.mod` → `go.etcd.io/etcd/tests/v3`; `tests/antithesis/pkg/go.mod` → `go.etcd.io/etcd/tests/v3/pkg` | omitted | test modules; the three `main` directories under `tests/antithesis/test-template` are test harness entry points, which the third rulings exclude as test helpers. `tests/antithesis/README.md`, line 3: "This document describes the etcd test integration with [Antithesis]." |
-| Tools | `go.mod` files under `tools/` | 3 | `tools/mod/go.mod` → `go.etcd.io/etcd/tools/v3`; `tools/rw-heatmaps/go.mod` → `go.etcd.io/etcd/tools/rw-heatmaps/v3`; `tools/testgrid-analysis/go.mod` → `go.etcd.io/etcd/tools/testgrid-analysis/v3` | omitted | owns no selected target: `tools/mod` holds no `package main`; `tools/rw-heatmaps` is a benchmark, its README at line 3 calling it "the mixed read/write performance evaluation tool for etcd clusters"; `tools/testgrid-analysis` is CI measurement tooling, run by `scripts/measure-testgrid-flakiness.sh`, line 26: `pushd ./tools/testgrid-analysis` |
+| Tools | `go.mod` files under `tools/` | 3 | `tools/mod/go.mod` → `go.etcd.io/etcd/tools/v3`; `tools/rw-heatmaps/go.mod` → `go.etcd.io/etcd/tools/rw-heatmaps/v3`; `tools/testgrid-analysis/go.mod` → `go.etcd.io/etcd/tools/testgrid-analysis/v3` | omitted | tooling modules outside the release boundary `etcd_build` defines, each on its recorded role: `tools/mod` holds no `package main`; `tools/rw-heatmaps` is a benchmark, its README at line 3 calling it "the mixed read/write performance evaluation tool for etcd clusters"; `tools/testgrid-analysis` is CI measurement tooling, run by `scripts/measure-testgrid-flakiness.sh`, line 26: `pushd ./tools/testgrid-analysis` |
 
 3 + 5 + 1 + 2 + 3 = 14, the full inventory. No exceptions.
 
-Under R1, widening the universe does not widen this scope. That the scope
-rule puts each target's expected owning modules in scope, and an omitted
-universe member is not a target, is this draft's reading of why; the rule
-itself is the 2026-10-09 ruling's. Omission from scope is a statement about
-where targets are drawn from, not an ownership classification. Four of the
-omitted libraries are the modules the anticipated configuration below would
-assert first-party.
+Scope is fixed before targets are selected, under the 2026-10-09 ruling;
+the ground here is the release boundary `etcd_build` defines together with
+each module's recorded role, and under R1 widening the universe does not
+widen this scope. Two observations about the later selection are accurate
+and are consequences, not the scope rule: each selected target's expected
+owning module is in scope, and the omitted root's three universe members
+are not targets under the approved selection rule. Omission from scope is a
+statement about where targets are drawn from, not an ownership
+classification. Four of the omitted libraries are the modules the
+anticipated configuration below would assert first-party.
 
-### Class: D
+### Class: D, and why not A or B — **Ruled by the owner**
 
 **Approved by the owner (R2): class D**, as the owner's judgement on the
-recorded evidence that the release components are separate modules.
+recorded evidence that the release components are separate modules. The
+comparisons with A and B are ruled, 2026-10-12, below.
 
 **The evidence, observed.**
 
@@ -775,24 +1541,31 @@ recorded evidence that the release components are separate modules.
   54 of that list names `go.etcd.io/etcd/raft/v3`, which has no directory or
   `go.mod` in this tree.
 
-**The comparison the draft offered — *Proposed*, not separately ruled.**
-The owner approved D on R2's reasoning; approval of D does not approve this
-comparison. *Over A:* the `Dockerfile`'s default command, line 17, is
-`CMD ["/usr/local/bin/etcd"]`, which could single out `etcd`; but the
-release archive and the image both carry three binaries, and two of them
-have their own READMEs presenting them as tools to run. *Over B:* B and D
-would register the same three targets, since each in-scope module holds
-exactly one `package main` directory; what separates them is the component
-structure, each binary being its own module in a fourteen-module workspace,
-versioned and documented separately, reaching sibling modules through
+**D over A and D over B — Ruled by the owner, 2026-10-12.** The owner approved
+D on R2's reasoning; the two comparisons, offered with the draft and until then
+*Proposed*, are ruled as recorded here. *Over A, ruled:* the `Dockerfile`'s
+default command, line 17, `CMD ["/usr/local/bin/etcd"]`, makes `etcd` the
+image's default command, but that fact does not decide the class: the release
+archive and the image each carry three binaries (`scripts/build-binary.sh`,
+line 55; `Dockerfile`, lines 7–9), and the other two have READMEs presenting
+them as tools to run (`etcdctl/README.md`, line 6; `etcdutl/README.md`, line 3,
+quoted above). *Over B, ruled:* both classes would register the same three
+targets, since each in-scope module holds exactly one `package main` directory,
+and identical target patterns decide no class. D is chosen on the recorded
+component structure: each binary has its own module in the fourteen-module
+workspace, is documented separately, and reaches sibling modules through
 in-repo `replace` directives. A root `go.work` is evidence for D and never
-decides it. *C is not plausible:* the release product is the three
-binaries.
+decides it. The approved class D, universe and selection rule are unchanged. C
+is unavailable: qualifying `main` packages exist — the six universe members,
+approved under R1, `etcd` at `server` among them — and "Class C applies only
+where no `main` package in the pinned repository qualifies"
+(`spec/depmag_spec.md:2974–2975`).
 
 **Struck by the owner (R2):** the draft gave a second reason for D over B,
 that D "is the class whose rule carries ownership configuration". It is not
 a distinguishing reason: configuration is permitted wherever §14.4 permits
-it, not only in class D, since the owner's reversal of 2026-09-25.
+it, not only in class D, since the owner's reversal of 2026-09-25. The
+ruling of 2026-10-12 leaves it struck.
 
 ### Class D: documented application-target universe, subset and rule
 
@@ -873,39 +1646,51 @@ evidence of its role.
   example of the scenarios described in [the article by Martin
   Kleppmann][fencing]."
 
-### Targets — *Proposed*; **Held by the owner** (R6)
+### Targets — patterns adopted as initial expectations, **Ruled by the owner** (2026-10-13), discharging R6; expected sets **Approved by the owner** (2026-10-13)
 
-| Target | Working directory | Pattern | Expected module set (`first_party_modules`), *Proposed* |
+| Target | Working directory | Pattern | Expected module set (`first_party_modules`), **Approved by the owner** (2026-10-13) as an expectation for preflight |
 |---|---|---|---|
 | `etcd` | repository root | `./server` | `go.etcd.io/etcd/server/v3` |
 | `etcdctl` | repository root | `./etcdctl` | `go.etcd.io/etcd/etcdctl/v3` |
 | `etcdutl` | repository root | `./etcdutl` | `go.etcd.io/etcd/etcdutl/v3` |
 
-**Held, not approved,** until the effective-context values are measured.
-Each pattern names one directory, which is the root package of the module
-in the last column, so each target is expected to match packages of that
-one module only.
+**R6 discharged — Ruled by the owner, 2026-10-13.** R6 held these
+patterns until the effective-context values were measured. The owner's
+measurement finds the root `go.work` in effect for etcd, and the owner
+adopts the three root-relative patterns as the registration's initial
+expectations; measurement alone does not establish that they resolve, and
+resolution remains for the collection-time preflight. Each pattern names
+one directory, which is the root package of the module in the last column,
+so each target is expected to match packages of that one module only.
 
-These expectations depend on the workspace setting, whose value is pending.
+*The draft's workspace inference, retained as an inference.* These expectations
+depend on the workspace setting, now measured as the root `go.work` in effect.
 They assume a workspace in effect with the root `go.work` as its file, found
-from the repository root. If no workspace were in effect, the root module
-would be the only main module and the three directories would belong to
-other modules, so the patterns would not resolve from the root as
-registered. That is an inference about the Go command's module rule, not a
-measurement. The repository's own build runs `go build .` from inside each
-module directory instead (`scripts/build_lib.sh`, lines 43, 57, 69). This
-draft proposes the root-relative spelling because it follows the pilot and
-gives three distinct `target` strings, where the build script's spelling
-would record `.` three times. Resolution against these expectations is
-§14.4's collection-time preflight.
+from the repository root. If no workspace were in effect, the root module would
+be the only main module and the three directories would belong to other
+modules, so the patterns would not resolve from the root as registered. That is
+an inference about the Go command's module rule, not a measurement. The
+repository's own build runs `go build .` from inside each module directory
+instead (`scripts/build_lib.sh`, lines 43, 57, 69). The root-relative
+spelling, adopted 2026-10-13, follows the pilot and gives three distinct
+`target` strings, where the build script's spelling would record `.` three
+times. Resolution against these expectations is §14.4's collection-time
+preflight.
 
-### Effective context — values PENDING
+### Effective context — measured 2026-10-13
 
 Policy: R3's ruled default policy, for each of the three targets. Shape facts
-bearing on it, observed: no `vendor/modules.txt`; a `go.work` at the
-repository root with the fourteen-entry `use` list above. Values: **pending
-the owner's measurement on the collection host.** The held patterns above
-depend on the workspace value.
+bearing on it, observed: no `vendor/modules.txt`; a `go.work` at the repository
+root with the fourteen-entry `use` list above. Values, from the owner's
+measurement of 2026-10-13 under [Effective
+context](#effective-context--policy-and-measured-values): `GOOS=linux`,
+`GOARCH=amd64`, `CGO_ENABLED=1`, toolchain go1.27.1, no inherited `GOFLAGS`, no
+`-modfile` or `-overlay`; build tags none and `tests=exclude` by policy;
+workspace: the root `go.work` in effect, measured, the fourteen modules of the
+inventory above its members; module mode `readonly`, derived. The patterns
+above, held under R6 until this measurement, are adopted as initial
+expectations now that the workspace is measured in effect; resolution remains
+for the preflight.
 
 ### Ownership configuration — ANTICIPATED, not established
 
@@ -935,7 +1720,7 @@ written and no digest is recorded.
 | Item | Value | Kind |
 |---|---|---|
 | Name | `junegunn/fzf` | owner's |
-| SHA | `33a3456921a17c53f42f8610783b6d379d652d3e` (provisional) | observed locally |
+| SHA | `33a3456921a17c53f42f8610783b6d379d652d3e` (fixed for this registration) | observed locally; **Ruled by the owner** (2026-10-12) |
 | §14.3 class | A — one clear primary executable | **Approved by the owner** |
 | Target | `.` from the repository root | **Approved by the owner** |
 | Composition row | CLI tools | owner's |
@@ -967,18 +1752,26 @@ row the plainest class-A shape.
 
 ### Module inventory
 
-| `go.mod` location | Module path | Status, *Proposed* | Reason |
+| `go.mod` location | Module path | Status, **Ruled by the owner** (2026-10-13) | Reason |
 |---|---|---|---|
-| `go.mod` | `github.com/junegunn/fzf` | in scope | the only module; owns the target |
+| `go.mod` | `github.com/junegunn/fzf` | in scope | the repository's only module; that it owns the target is a consequence |
 
 One module; no groups.
 
 ### Class: A
 
-**Approved by the owner: class A.** Only A is plausible: there is one
-`package main` directory, so B has nothing to choose among; there is no
-workspace and one module, so D has no components; and the repository's
-product is an executable, not a library for import.
+**Approved by the owner: class A; its stated reason repaired 2026-10-13,
+the approval unchanged.** The record shows one product `package main`, the
+root, and no second product binary — `README.md`, line 40, "Distributed as
+a single binary", and the one GoReleaser build below — so B has no second
+product binary to register. *The draft's assessment of D, not ruled:* the
+repository presents one program and documents no component beside it, so D
+is not plausible on that product evidence; the module count and the absence
+of a workspace are not the ground. The repository's product is an
+executable, not a library for import.
+
+C is unavailable: the root `main`, the approved target `.`, qualifies, so
+§14.3's condition for C fails.
 
 **Evidence, observed.** `README.md`, line 40: "- **Portable** // Distributed
 as a single binary for easy installation". `.goreleaser.yml`, lines 9–10,
@@ -994,25 +1787,29 @@ root, which builds the root package.
 
 ### Target — **Approved by the owner**
 
-| Target | Working directory | Pattern | Expected module set (`first_party_modules`), *Proposed* |
+| Target | Working directory | Pattern | Expected module set (`first_party_modules`), **Approved by the owner** (2026-10-13) as an expectation for preflight |
 |---|---|---|---|
 | `fzf` | repository root | `.` | `github.com/junegunn/fzf` |
 
-### Effective context — values PENDING
+### Effective context — measured 2026-10-13
 
 Policy: R3's ruled default policy. Shape facts bearing on it, observed: no
-`vendor/modules.txt`; no `go.work` in the repository. Values: **pending the
-owner's measurement on the collection host.** That the expected set above
-does not depend on those values is an inference from the shape facts, **not
-measured**. The caveat, kept: whether the pattern resolves as registered
-depends on the eventual effective workspace setting. A `go.work` outside the
-repository in effect, for example one named by `GOWORK`, would change which
-modules are main modules, and the pattern might then not resolve as
-registered. The caveat is about resolution under that setting; it is not
-evidence that a matched root package would belong to a different module.
-The owner's context-independence approvals for caddy, goreleaser,
-nats-server and flannel are repository-specific and are not extended to
-fzf.
+`vendor/modules.txt`; no `go.work` in the repository. Values, from the owner's
+measurement of 2026-10-13 under [Effective
+context](#effective-context--policy-and-measured-values): `GOOS=linux`,
+`GOARCH=amd64`, `CGO_ENABLED=1`, toolchain go1.27.1, no inherited `GOFLAGS`, no
+`-modfile` or `-overlay`; build tags none and `tests=exclude` by policy;
+workspace: none in effect, measured; module mode `readonly`, derived. That the
+expected set above does not depend on those values is an inference from the
+shape facts, **not measured**. The caveat, kept: whether the pattern resolves
+as registered depends on the effective workspace setting. A `go.work` outside
+the repository in effect, for example one named by `GOWORK`, would change which
+modules are main modules, and the pattern might then not resolve as registered;
+the measurement finds no workspace in effect, so that condition does not arise
+under this context. The caveat is about resolution under that setting; it is
+not evidence that a matched root package would belong to a different module.
+The owner's context-independence approvals for caddy, goreleaser, nats-server
+and flannel are repository-specific and are not extended to fzf.
 
 ### Ownership configuration — ANTICIPATED
 
@@ -1027,7 +1824,7 @@ module. Not established either way before collection.
 | Item | Value | Kind |
 |---|---|---|
 | Name | `restic/restic` | owner's |
-| SHA | `5127c4abf921857fde4ae51f566c86028c8c2911` (provisional) | observed locally |
+| SHA | `5127c4abf921857fde4ae51f566c86028c8c2911` (fixed for this registration) | observed locally; **Ruled by the owner** (2026-10-12) |
 | §14.3 class | A — one clear primary executable | **Approved by the owner** |
 | Target | `./cmd/restic` from the repository root | **Approved by the owner** |
 | Composition row | CLI tools | owner's |
@@ -1065,9 +1862,9 @@ rather than vacuous.
 
 ### Module inventory
 
-| `go.mod` location | Module path | Status, *Proposed* | Reason |
+| `go.mod` location | Module path | Status, **Ruled by the owner** (2026-10-13) | Reason |
 |---|---|---|---|
-| `go.mod` | `github.com/restic/restic` | in scope | the only module; owns the target |
+| `go.mod` | `github.com/restic/restic` | in scope | the repository's only module; that it owns the target is a consequence |
 
 One module; no groups.
 
@@ -1097,8 +1894,12 @@ line 10, `RUN go run build.go`, and line 14 copies the one resulting
 `restic` binary into `/usr/bin`. `doc/020_installation.rst`, line 322,
 documents `$ go run build.go` as the build from source.
 
-D is not plausible: one module, no workspace. C is not: the product is an
-executable.
+*The draft's assessment of D, not ruled:* the repository presents one
+program, the `restic` binary its build produces and its image copies, and
+documents no component beside it, so D is not plausible on that product
+evidence; the module count and the absence of a workspace are not the
+ground. C is unavailable: the `cmd/restic` `main`, the approved target,
+qualifies, so §14.3's condition for C fails.
 
 The precedence flag of 2026-10-11 on this comparison is resolved by the
 owner's ruling on the three class A comparisons; see
@@ -1106,17 +1907,21 @@ owner's ruling on the three class A comparisons; see
 
 ### Target — **Approved by the owner**
 
-| Target | Working directory | Pattern | Expected module set (`first_party_modules`), *Proposed* |
+| Target | Working directory | Pattern | Expected module set (`first_party_modules`), **Approved by the owner** (2026-10-13) as an expectation for preflight |
 |---|---|---|---|
 | `restic` | repository root | `./cmd/restic` | `github.com/restic/restic` |
 
-### Effective context — values PENDING
+### Effective context — measured 2026-10-13
 
 Policy: R3's ruled default policy. Shape facts bearing on it, observed: no
-`vendor/modules.txt`; no `go.work` in the repository. Values: **pending the
-owner's measurement on the collection host.** That the expected set above
-does not depend on those values is an inference from the shape facts,
-**not measured**.
+`vendor/modules.txt`; no `go.work` in the repository. Values, from the owner's
+measurement of 2026-10-13 under [Effective
+context](#effective-context--policy-and-measured-values): `GOOS=linux`,
+`GOARCH=amd64`, `CGO_ENABLED=1`, toolchain go1.27.1, no inherited `GOFLAGS`, no
+`-modfile` or `-overlay`; build tags none and `tests=exclude` by policy;
+workspace: none in effect, measured; module mode `readonly`, derived. That the
+expected set above does not depend on those values is an inference from the
+shape facts, **not measured**.
 
 ### Ownership configuration — ANTICIPATED
 
@@ -1130,7 +1935,7 @@ in-repo `replace`. Not established either way before collection.
 | Item | Value | Kind |
 |---|---|---|
 | Name | `spf13/viper` | owner's |
-| SHA | `528f7416c4b56a4948673984b190bf8713f0c3c4` (provisional) | observed locally |
+| SHA | `528f7416c4b56a4948673984b190bf8713f0c3c4` (fixed for this registration) | observed locally; **Ruled by the owner** (2026-10-12) |
 | §14.3 class | C — library, `library_aggregate` | **Approved by the owner** |
 | Target | `./...` from the root module's directory, the repository root | **Approved by the owner** |
 | Composition row | libraries | owner's |
@@ -1169,16 +1974,17 @@ distinguishes the two.
 
 ### Module inventory and class C designation
 
-| `go.mod` location | Module path | Status, *Proposed* | Reason |
+| `go.mod` location | Module path | Status, **Ruled by the owner** (2026-10-13) | Reason |
 |---|---|---|---|
-| `go.mod` | `github.com/spf13/viper` | in scope — **designated** | the module the README installs |
-| `remote/go.mod` | `github.com/spf13/viper/remote` | omitted | §14.3 C registers "one designated in-scope module per repository"; the documentation presents this module as an optional add-on, not the library |
+| `go.mod` | `github.com/spf13/viper` | in scope — **designated**, **Ruled by the owner** (2026-10-13) | the module the README installs |
+| `remote/go.mod` | `github.com/spf13/viper/remote` | omitted, **Ruled by the owner** (2026-10-13) | §14.3 C registers "one designated in-scope module per repository" (`spec/depmag_spec.md:3025`); the documentation presents this module as an optional add-on, not the library |
 
 Two modules; no groups. The approved target, `./...` from the repository
-root, is run from the root module's directory; the omission of `remote` was
-not separately ruled and stays *Proposed*.
+root, is run from the root module's directory; the omission of `remote` and
+the root's designation are ruled by the owner, 2026-10-13.
 
-**Basis for the designation, observed; the reading *Proposed*.** The
+**Basis for the designation, observed; the reading Ruled by the owner,
+2026-10-13.** The
 documentation distinguishes the two, so §14.3 C's tie-break is not needed. The
 install section gives the root: `README.md`, line 42,
 `go get github.com/spf13/viper`. The remote module is presented as optional:
@@ -1189,14 +1995,19 @@ features by doing a blank import of the viper/remote package".
 
 ### Class: C
 
-**Approved by the owner: class C.** Only C is plausible: no directory
-declares `package main`, so A and B have no executable, and two modules with
-no workspace, one of them an optional add-on, give D no components. Class C
-analyses "`./...`, labelled `library_aggregate`".
+**Approved by the owner: class C; its stated reason repaired 2026-10-13,
+the approval unchanged.** C is the only class with a target to register:
+no directory declares `package main`, so A and B have no executable, and
+the library is what the repository presents. *The draft's assessment of
+D, not ruled:* D has no documented application target to register, since
+no `main` exists; the second module, `remote`, is the optional add-on the
+README tells users to blank-import, above, not a component; the module
+count and the absence of a workspace are not the ground. Class C
+analyses "`./...`, labelled `library_aggregate`" (`spec/depmag_spec.md:2971`).
 
 ### Target — **Approved by the owner**
 
-| Target | Working directory | Pattern | Expected module set (`first_party_modules`), *Proposed* |
+| Target | Working directory | Pattern | Expected module set (`first_party_modules`), **Approved by the owner** (2026-10-13) as an expectation for preflight |
 |---|---|---|---|
 | `library_aggregate` | repository root, the designated module's directory | `./...` | `github.com/spf13/viper` |
 
@@ -1204,13 +2015,17 @@ The expected set excludes `github.com/spf13/viper/remote`: `remote/` holds
 its own `go.mod`, and `./...` does not descend into a nested module. That is
 the Go command's pattern rule, not measured here; the preflight checks it.
 
-### Effective context — values PENDING
+### Effective context — measured 2026-10-13
 
 Policy: R3's ruled default policy. Shape facts bearing on it, observed: no
-`vendor/modules.txt`; no `go.work` in the repository. Values: **pending the
-owner's measurement on the collection host.** That the expected set above
-does not depend on those values is an inference from the shape facts,
-**not measured**.
+`vendor/modules.txt`; no `go.work` in the repository. Values, from the owner's
+measurement of 2026-10-13 under [Effective
+context](#effective-context--policy-and-measured-values): `GOOS=linux`,
+`GOARCH=amd64`, `CGO_ENABLED=1`, toolchain go1.27.1, no inherited `GOFLAGS`, no
+`-modfile` or `-overlay`; build tags none and `tests=exclude` by policy;
+workspace: none in effect, measured; module mode `readonly`, derived. That the
+expected set above does not depend on those values is an inference from the
+shape facts, **not measured**.
 
 ### Ownership configuration — ANTICIPATED
 
@@ -1227,7 +2042,7 @@ on the root's build. Not established either way before collection.
 | Item | Value | Kind |
 |---|---|---|
 | Name | `stretchr/testify` | owner's |
-| SHA | `87a7b9d57689f6579db2da795ab8deeab29cb724` (provisional) | observed locally |
+| SHA | `87a7b9d57689f6579db2da795ab8deeab29cb724` (fixed for this registration) | observed locally; **Ruled by the owner** (2026-10-12) |
 | §14.3 class | C — library, `library_aggregate` | **Approved by the owner** |
 | Target | `./...` from the root module's directory, the repository root | **Approved by the owner** |
 | Composition row | libraries | owner's |
@@ -1265,16 +2080,17 @@ rather than a second library.
 
 ### Module inventory and class C designation
 
-| `go.mod` location | Module path | Status, *Proposed* | Reason |
+| `go.mod` location | Module path | Status, **Ruled by the owner** (2026-10-13) | Reason |
 |---|---|---|---|
-| `go.mod` | `github.com/stretchr/testify` | in scope — **designated** | the module the README installs |
-| `_codegen/go.mod` | `github.com/stretchr/testify/_codegen` | omitted | §14.3 C registers "one designated in-scope module per repository"; the repository uses this module as a code generator, not as a library |
+| `go.mod` | `github.com/stretchr/testify` | in scope — **designated**, **Ruled by the owner** (2026-10-13) | the module the README installs |
+| `_codegen/go.mod` | `github.com/stretchr/testify/_codegen` | omitted, **Ruled by the owner** (2026-10-13) | §14.3 C registers "one designated in-scope module per repository" (`spec/depmag_spec.md:3025`); the repository uses this module as a code generator, not as a library |
 
 Two modules; no groups. The approved target, `./...` from the repository
 root, is run from the root module's directory; the omission of `_codegen`
-was not separately ruled and stays *Proposed*.
+and the root's designation are ruled by the owner, 2026-10-13.
 
-**Basis for the designation, observed; the reading *Proposed*.** The
+**Basis for the designation, observed; the reading Ruled by the owner,
+2026-10-13.** The
 documentation distinguishes the two, so §14.3 C's tie-break is not needed.
 `README.md`, line 308:
 `go get github.com/stretchr/testify`. `_codegen` is invoked by
@@ -1282,22 +2098,39 @@ documentation distinguishes the two, so §14.3 C's tie-break is not needed.
 `//go:generate sh -c "cd ../_codegen && go build && cd - && ../_codegen/_codegen -output-package=assert -template=assertion_format.go.tmpl"`.
 `README.md`, line 357, says "Code generation is used."
 
-### Class: C, and why not B
+### Class: C, and why not B — **Ruled by the owner**
 
-**Approved by the owner: class C.** The comparison with B below was offered
-with the proposal and is *Proposed*, not separately ruled. B is plausible on
-the count of two `package main` directories. It is not preferred because
-step 1 of the documented-main test excludes both on positive evidence of an
-internal-tooling role: `_codegen` is the code generator above, and
-`_readme-gofmt` is a formatter for the README's code, in its own words at
-`_readme-gofmt/main.go`, line 27: "Command readme-gofmt applies 'gofmt -s'
-to all Go block in README.md.", and it is run by the repository's CI script,
-`.ci.gofmt.sh`, line 11: `go run ./_readme-gofmt/main.go`. A has no
-documented executable; D has no components.
+**Approved by the owner: class C.** **B is not plausible on the full record
+— Ruled by the owner, 2026-10-12.** The repository's two `package main`
+directories are documented internal tools: `_codegen` is invoked by
+`go:generate` directives, for example `assert/assertions.go`, line 26,
+quoted above; `_readme-gofmt` formats the README's code, in its own words
+at `_readme-gofmt/main.go`, line 27: "Command readme-gofmt applies
+'gofmt -s' to all Go block in README.md.", and is run by the repository's
+CI script, `.ci.gofmt.sh`, line 11: `go run ./_readme-gofmt/main.go`.
+Neither qualifies under step 1. Class C's condition is satisfied across the
+pinned repository: no `main` package qualifies. "Class C applies only where
+no `main` package in the pinned repository qualifies"
+(`spec/depmag_spec.md:2974–2975`), and the test runs "over the whole pinned
+repository rather than over one module" (`:2976–2977`). C does not win a
+preference over B: C is conditional, while the stated preference, "prefer
+D, then B, then A" (`:2974`), orders D, B and A. The approved class C and
+the `./...` target stand.
+
+*Historical, no longer operative:* the draft had offered this comparison as
+*Proposed*, reading B as plausible on the count of two `package main`
+directories and C as not preferring it because step 1 excluded both. The
+ruling supersedes that framing on both points: B is not plausible, and C is
+not preferred over B but applies on its condition.
+
+*The draft's readings of A and D, not ruled:* A has no documented
+executable, and D has no documented application target to register, both
+`package main` directories being ruled internal tools; the module count is
+not the ground.
 
 ### Target — **Approved by the owner**
 
-| Target | Working directory | Pattern | Expected module set (`first_party_modules`), *Proposed* |
+| Target | Working directory | Pattern | Expected module set (`first_party_modules`), **Approved by the owner** (2026-10-13) as an expectation for preflight |
 |---|---|---|---|
 | `library_aggregate` | repository root, the designated module's directory | `./...` | `github.com/stretchr/testify` |
 
@@ -1306,13 +2139,17 @@ The expected set excludes `_codegen`, which is a nested module, and the
 expected to match no package of `_codegen` or `_readme-gofmt`. Both are the
 Go command's pattern rules, not measured here; the preflight checks them.
 
-### Effective context — values PENDING
+### Effective context — measured 2026-10-13
 
 Policy: R3's ruled default policy. Shape facts bearing on it, observed: no
-`vendor/modules.txt`; no `go.work` in the repository. Values: **pending the
-owner's measurement on the collection host.** That the expected set above
-does not depend on those values is an inference from the shape facts,
-**not measured**.
+`vendor/modules.txt`; no `go.work` in the repository. Values, from the owner's
+measurement of 2026-10-13 under [Effective
+context](#effective-context--policy-and-measured-values): `GOOS=linux`,
+`GOARCH=amd64`, `CGO_ENABLED=1`, toolchain go1.27.1, no inherited `GOFLAGS`, no
+`-modfile` or `-overlay`; build tags none and `tests=exclude` by policy;
+workspace: none in effect, measured; module mode `readonly`, derived. That the
+expected set above does not depend on those values is an inference from the
+shape facts, **not measured**.
 
 ### Ownership configuration — ANTICIPATED
 
@@ -1327,9 +2164,9 @@ established either way before collection.
 | Item | Value | Kind |
 |---|---|---|
 | Name | `containerd/containerd` | owner's |
-| SHA | `3ea5bdbfbd9f25dd1720dd28552510c50bc85ca9` (provisional) | observed locally |
+| SHA | `3ea5bdbfbd9f25dd1720dd28552510c50bc85ca9` (fixed for this registration) | observed locally; **Ruled by the owner** (2026-10-12) |
 | §14.3 class | B — multiple binaries | **Approved by the owner** |
-| Targets | a provisional inventory of fifteen `package main` directories of the root module, listed below | *Proposed*; provisional |
+| Targets | a provisional inventory of fifteen `package main` directories of the root module, listed below | the static `package main` inventory **Ruled by the owner** (2026-10-13); spellings adopted as initial expectations (2026-10-13); the final buildable set pending the preflight |
 | Primary | `./cmd/containerd` | **Approved by the owner** |
 | Composition row | multi-binary or monorepo | owner's |
 | Origin pool | landscape (only pool) | owner's |
@@ -1384,15 +2221,17 @@ alike.
 
 | `go.mod` location | Module path | Status | Reason |
 |---|---|---|---|
-| `go.mod` | `github.com/containerd/containerd/v2` | in scope — *Proposed*, not separately ruled | holds every `package main` directory and owns every target |
+| `go.mod` | `github.com/containerd/containerd/v2` | in scope — **Ruled by the owner** (2026-10-13) | the product's module: the repository presents one product's command set, built and packed through one release, as the ruling of 2026-10-12 records below, and this module holds every `package main` directory. That it owns every target is a consequence |
 | `api/go.mod` | `github.com/containerd/containerd/api` | omitted — **Approved by the owner** | holds no `package main`; it is the API definitions module, released on its own `api/v*` tags and consumed by the root at `v1.12.0` through the vendor tree |
 
 Two modules; no groups.
 
 ### Class: B
 
-**Approved by the owner: class B.** The comparisons with A and D below were
-offered with the proposal and are *Proposed*, not separately ruled.
+**Approved by the owner: class B.** The comparison with A below was offered
+with the proposal and is **Ruled by the owner, 2026-10-13**, with its
+original reason struck; the comparison with D is **Ruled by the owner,
+2026-10-12**.
 
 **The evidence, observed.**
 
@@ -1477,62 +2316,104 @@ offered with the proposal and are *Proposed*, not separately ruled.
 - All four shipped commands are in the root module. The second module holds
   no `package main` and is not a workspace member: there is no `go.work`.
 
-**B over A, *Proposed*.** A is "one clear primary executable", and line 11
-of the README presents containerd as "available as a daemon". But
-`containerd`, `ctr` and the shim are each presented as a tool or component
-in its own right, so there is not one clear primary executable.
-`containerd-stress` is no longer counted here. The owner's ruling of
-2026-10-11 settles the three readings this reason rests on — `ctr` and the
-shim qualify, `containerd-stress` is excluded at step 1 — which resolves the
-recorded exposure that `containerd` might be the only qualifying one of the
-four shipped commands. It does not approve this comparison, which stays a
-proposal: "Qualification informs classification; it does not by itself
-decide the class" (`spec/depmag_spec.md:2992–2993`). This comparison does
-not assess containerd's other `package main` directories. On Windows,
+**B over A — Ruled by the owner, 2026-10-13.** A is plausible on the
+documented primary, `./cmd/containerd`, approved above: line 11 of the
+README presents containerd as "available as a daemon". B is also plausible
+on the repository's multiple documented commands — `containerd`, `ctr` and
+the shim, each presented as a tool or component in its own right — and
+§14.3 prefers B: "Among plausible classes, prefer D, then B, then A"
+(`spec/depmag_spec.md:2974`). The approved class B, primary and `api`
+omission stand. `containerd-stress` remains excluded at step 1, which does
+not remove a buildable `main` from B's enumeration; buildability of the
+provisional inventory awaits the preflight.
+
+**Struck by the owner (2026-10-13)** — the draft's original reason, kept in
+place: that because `containerd`, `ctr` and the shim are each presented as
+a tool or component in its own right, "there is not one clear primary
+executable". It conflicts with the approved `./cmd/containerd` primary and
+is withdrawn; the ruling above replaces it.
+
+*The record before the ruling.* `containerd-stress` was no longer counted
+in the reason. The owner's ruling of 2026-10-11 settled the three readings
+the reason rested on — `ctr` and the shim qualify, `containerd-stress` is
+excluded at step 1 — which resolved the recorded exposure that `containerd`
+might be the only qualifying one of the four shipped commands, without
+approving the comparison: "Qualification informs classification; it does
+not by itself decide the class" (`spec/depmag_spec.md:2992–2993`). This
+comparison does not assess containerd's other `package main` directories.
+On Windows,
 `Makefile.windows`, lines 25–26, also appends
 `bin/containerd-shim-runhcs-v1.exe` to `BINARIES`; this tree holds no
 `package main` for it, and it affects no target.
 
-**B over D, *Proposed*.** From containerd's own evidence: the release archive
-is one set of commands built from one module by one `Makefile` (`COMMANDS` and
+**B over D — Ruled by the owner, 2026-10-12: D is not plausible.** The evidence
+recorded with the proposal, which the ruling weighed: the release archive is
+one set of commands built from one module by one `Makefile` (`COMMANDS` and
 `BINARIES`, above), packed by one `release` target; the documentation presents
 the daemon and its client as one product's commands (`BUILDING.md`, line 26),
 and its stress-testing tool under "## Additional tools" (line 295). The only
 other module holds no command; it is the API definitions module, released on
 its own `api/v*` tags and consumed by the root at `v1.12.0` through the vendor
-tree, not a component built beside the commands. There is no `go.work`. On
-that evidence the repository reads as a multi-binary product, which is B's
-wording, rather than a monorepo of separately documented components. Separate
-modules would neither require nor exclude D, and another repository's reasons
-are not applied here as a test. That D would register a subset of the
-documented commands with a selection rule, where B registers every buildable
-`main` package of the in-scope module, is a consequence of the class, not a
-reason for it. *Flagged for owner review under the ruling of 2026-10-11 on the
-precedence among plausible classes:* this section does not state whether D is
-plausible, and its reason, that the repository reads as a multi-binary product
-rather than a monorepo of separately documented components, would support B
-over D only as a judgement that D is not plausible, which is not recorded; the
-approved class B stands and this proposed reason stays open.
+tree, not a component built beside the commands. There is no `go.work`. On that
+evidence the repository reads as a multi-binary product, which is B's wording,
+rather than a monorepo of separately documented components. Separate modules
+would neither require nor exclude D, and another repository's reasons are not
+applied here as a test. That D would register a subset of the documented
+commands with a selection rule, where B registers every buildable `main`
+package of the in-scope module, is a consequence of the class, not a reason for
+it. *Flag of 2026-10-11, resolved 2026-10-12.* The owner rules that D is not
+plausible on the full recorded evidence. The shim has its own documented
+responsibilities and the API module has its own release tags; weighed against
+that, the repository presents one product's command set, built and packed
+through one release, while the API module supplies definitions and no command.
+Invocation, module count and target identity are not tests for D. The approved
+class B and the approved omission of the API module stand; B over A, the root
+module's scope and the final class-B targets remained open at that ruling.
+The root's scope and B over A are since ruled, 2026-10-13; the final class-B
+targets await the preflight.
 
-**C is not plausible:** the release product is the commands; C's single
-`library_aggregate` target would not analyse them.
+**C is unavailable:** `containerd`, `ctr` and the shim qualify at step 2,
+`ctr` and the shim by the ruling of 2026-10-11, so §14.3's condition for C
+fails; C's single `library_aggregate` target would not analyse them.
 
-### Targets — a provisional inventory, *Proposed*
+### Targets — the static `package main` inventory **Ruled by the owner** (2026-10-13); spellings adopted as initial expectations (2026-10-13); buildability pending the preflight
 
 **This target set follows class B's enumeration of every buildable `main`
 package in the in-scope modules; it is not the documented-main evidence that
 decided the class.** §14.3 B analyses all buildable `main` packages of the
 in-scope set. The fifteen directories below are a **provisional inventory of
-`package main` directories, not an approved count of buildable targets**: the
-exact class-B target set remains proposed until the collection context and the
-`go list` preflight establish buildability. The inventory is the fifteen
-`package main` directories of the root module that a `./...` scan from the root
-is expected to reach; the sixteenth, under `testdata`, is expected not to be
-reached, because the Go command's wildcard skips `testdata` directories. That
-is an inference about the Go command's pattern rule, not measured.
+`package main` directories, not an approved count of buildable targets**:
+the owner's ruling of 2026-10-13 rules them as the recorded static
+`package main` inventory only, preserving their provisional target-pattern
+and final-buildability standings; the final buildable target set awaits
+the `go list` preflight under the measured context, five directories
+carrying single-OS constraints. The
+inventory is the fifteen `package main` directories of the root module that
+a `./...` scan from the root is expected to reach; the sixteenth, under
+`testdata`, is expected not to be reached, because the Go command's wildcard
+skips `testdata` directories. That is an inference about the Go command's
+pattern rule, not measured.
 
 Every pattern is given from the repository root, and every expected module
-set is `github.com/containerd/containerd/v2`, *Proposed*.
+set is `github.com/containerd/containerd/v2`, **Approved by the owner**
+(2026-10-13) as an expectation for preflight for each of the fifteen
+entries; the approval establishes neither buildability nor resolution.
+
+**Initial pattern expectations — Ruled by the owner, 2026-10-13.** The
+fifteen root-relative spellings in the table are the registration's initial
+pattern expectations; this fixes their spellings, not the final buildable
+set. Under the measured `GOOS=linux`, four single-OS directories are
+expected eligible under that constraint — `./cmd/containerd-shim-runc-v2`,
+`./integration/failpoint/cmd/cni-bridge-fp`,
+`./integration/failpoint/cmd/containerd-shim-runc-fp-v1` and
+`./integration/failpoint/cmd/runc-fp` — and the Windows-only
+`./integration/images/volume-ownership/tools` is not; a matching `GOOS`
+does not establish buildability under all constraints, and all fifteen stay
+in the inventory. The preflight does not rely on these spellings to find
+mains: "every in-scope module is scanned with `go list` under the
+registered effective context for buildable `main` packages"
+(`spec/depmag_spec.md:3113–3115`), so an omitted main is discovered by
+that scan, not by resolving the registered patterns.
 
 | Directory and pattern | Files declaring `package main`, with each file's observed constraint | Observed constraint on the directory |
 |---|---|---|
@@ -1560,32 +2441,42 @@ The constraints in the table above were re-read from the pinned tree for batch
 3, file by file, from each non-test file's first `//go:build` line and its
 file-name suffix. Five directories carry a single-OS constraint: four
 Linux-only and one Windows-only. Which of the fifteen are buildable depends on
-the `GOOS` value, which is pending. The registered set is resolved, where
+the `GOOS` value, measured `linux`: the four Linux-only directories are
+eligible under that constraint and the Windows-only one is not, while
+buildability under all constraints is the preflight's. The registered set is
+resolved, where
 necessary, through a recorded pre-measurement amendment: under §14.4, "A
 correction made then is a recorded pre-measurement amendment"
 (`spec/depmag_spec.md:3105`). A registered target left unbuildable follows
 §14.4's failure mechanics: "A registered target that is not buildable is a
 failing target, dropped, with its repository replaced only where it contributes
 no admissible target" (`spec/depmag_spec.md:3117–3119`). Neither outcome is
-assumed here for any directory; which applies is decided once the context is
-measured and the preflight run.
+assumed here for any directory; which applies is decided by the preflight
+under the measured context.
 
 **Primary designation — Approved by the owner.** B designates a primary
-"only where documentation does". The basis recorded with the proposal,
+"only where documentation does" (`spec/depmag_spec.md:2970`). The basis
+recorded with the proposal,
 observed: the README's line 11 presents containerd as "available as a
 daemon", and `BUILDING.md`, line 26, names "the `containerd` daemon, and the
 `ctr` simple test client"; line 250 calls `ctr` "the simple test client we
 just built". The owner approved `./cmd/containerd` as primary on that
 reading.
 
-### Effective context — values PENDING
+### Effective context — measured 2026-10-13
 
-Policy: R3's ruled default policy, for each target. Shape facts bearing on
-it, observed: `vendor/modules.txt` is present; no `go.work` in the
-repository. Values: **pending the owner's measurement on the collection
-host.** Vendoring is a shape fact, not a module-mode value: the module mode
-is taken from the build context. The provisional inventory above depends on
-the `GOOS` value.
+Policy: R3's ruled default policy, for each target. Shape facts bearing on it,
+observed: `vendor/modules.txt` is present; no `go.work` in the repository.
+Values, from the owner's measurement of 2026-10-13 under [Effective
+context](#effective-context--policy-and-measured-values): `GOOS=linux`,
+`GOARCH=amd64`, `CGO_ENABLED=1`, toolchain go1.27.1, no inherited `GOFLAGS`, no
+`-modfile` or `-overlay`; build tags none and `tests=exclude` by policy;
+workspace: none in effect, measured; module mode `vendor`, derived from
+`vendor/modules.txt`. Vendoring is a shape fact, not a module-mode value: the
+module mode follows from the toolchain's rule over that fact. Under the
+measured `GOOS=linux`, the four Linux-only directories above are eligible under
+that constraint and the Windows-only one is not; buildability under all
+constraints is the preflight's.
 
 ### Ownership configuration — ANTICIPATED
 
@@ -1604,7 +2495,7 @@ change any target's expected module set, since it owns no matched package.
 | Item | Value | Kind |
 |---|---|---|
 | Name | `caddyserver/caddy` | owner's |
-| SHA | `d588d5c8f0a48a44851a218bbfc3d6edc0e4be17` (provisional) | observed locally |
+| SHA | `d588d5c8f0a48a44851a218bbfc3d6edc0e4be17` (fixed for this registration) | observed locally; **Ruled by the owner** (2026-10-12) |
 | §14.3 class | A — one clear primary executable | **Approved by the owner** |
 | Target | `./cmd/caddy` from the repository root | **Approved by the owner** |
 | Composition row | services / APIs | owner's |
@@ -1643,32 +2534,47 @@ class-A server beside etcd's class D.
 
 | `go.mod` location | Module path | Status | Reason |
 |---|---|---|---|
-| `go.mod` | `github.com/caddyserver/caddy/v2` | in scope — **Approved by the owner** | the only module; owns the target |
+| `go.mod` | `github.com/caddyserver/caddy/v2` | in scope — **Approved by the owner** | the repository's only module; that it owns the target is a consequence; the approved status is unchanged |
 
 One module; no groups.
 
-### Class: A, and why not C
+### Class: A, and why not C — **Ruled by the owner**
 
-**Approved by the owner: class A.** The comparison with C below was offered
-with the proposal and is *Proposed*, not separately ruled. B has nothing to
-choose among, with one `package main` directory, and D has no components,
-with one module and no workspace. C is plausible: the README presents Caddy
-as a platform others build on, line 177, "First and foremost, it is a
-platform to run Go applications.", and its custom-build instructions at
-line 155 tell the user to "Copy [Caddy's
+**Approved by the owner: class A.** **C is unavailable — Ruled by the owner,
+2026-10-12.** The `cmd/caddy` `main` qualifies: `README.md`, lines 116–117,
+document building it, `$ cd caddy/cmd/caddy/` then `$ go build`, and line
+120 discusses running the resulting binary, "When you run Caddy, it may try
+to bind to low ports unless otherwise specified in your config." C's
+condition, that no `main` package qualifies — "Class C applies only where
+no `main` package in the pinned repository qualifies"
+(`spec/depmag_spec.md:2974–2975`) — therefore fails, and the A-over-C
+comparison is closed as unnecessary. The approved class A and target stand.
+The draft's readings of the other classes, not ruled: B has no second
+product binary to register, the record showing one product `package main`,
+`cmd/caddy`; and D is not plausible on the product evidence, the repository
+presenting one server binary, built and run as above, and documenting no
+component beside it — the module count and the absence of a workspace are
+not the ground.
+
+**Superseded — the draft's "C is plausible" reading, historical and no
+longer operative.** The draft had read C as plausible because the README
+presents Caddy as a platform others build on, and had preferred A because
+the repository's own build and release produce one executable from
+`cmd/caddy`, adding that C's `library_aggregate` would measure the
+platform's packages, not the server the row is for. The ruling supersedes
+that reading: C was never available, so no preference between A and C
+arises. The platform and plugin evidence is preserved as context: line 177,
+"First and foremost, it is a platform to run Go applications.", and the
+custom-build instructions at line 155 tell the user to "Copy [Caddy's
 main.go](https://github.com/caddyserver/caddy/blob/master/cmd/caddy/main.go)
 into the empty folder. Add imports for any custom plugins you want to add."
-A is preferred because the repository's own build and release produce one
-executable from `cmd/caddy`:
+The build evidence stands as observed:
 
 - `README.md`, lines 116–117, the development build:
   `$ cd caddy/cmd/caddy/` then `$ go build`;
 - `.goreleaser.yml`, lines 37–38, builds `binary: caddy`, from a directory
   prepared at lines 13–14 by `cp cmd/caddy/main.go caddy-build/main.go` and
   `go mod init caddy`.
-
-C's `library_aggregate` would measure the platform's packages, not the
-server the row is for.
 
 **A difference between the release build and the registered target, observed.**
 The release does not build `cmd/caddy` in place. It copies `main.go` into a new
@@ -1681,7 +2587,7 @@ build builds; its module graph is not the release build's.
 
 ### Target — **Approved by the owner**
 
-| Target | Working directory | Pattern | Expected module set (`first_party_modules`), *Proposed* |
+| Target | Working directory | Pattern | Expected module set (`first_party_modules`), **Approved by the owner** (2026-10-13) as an expectation for preflight |
 |---|---|---|---|
 | `caddy` | repository root | `./cmd/caddy` | `github.com/caddyserver/caddy/v2` |
 
@@ -1689,11 +2595,15 @@ The owner approved the pattern as context-independent, because the
 repository carries no `go.work` and the pattern names a package in the
 single module that owns it.
 
-### Effective context — values PENDING
+### Effective context — measured 2026-10-13
 
 Policy: R3's ruled default policy. Shape facts bearing on it, observed: no
-`vendor/modules.txt`; no `go.work` in the repository. Values: **pending the
-owner's measurement on the collection host.**
+`vendor/modules.txt`; no `go.work` in the repository. Values, from the owner's
+measurement of 2026-10-13 under [Effective
+context](#effective-context--policy-and-measured-values): `GOOS=linux`,
+`GOARCH=amd64`, `CGO_ENABLED=1`, toolchain go1.27.1, no inherited `GOFLAGS`, no
+`-modfile` or `-overlay`; build tags none and `tests=exclude` by policy;
+workspace: none in effect, measured; module mode `readonly`, derived.
 
 ### Ownership configuration — ANTICIPATED
 
@@ -1707,7 +2617,7 @@ in-repo `replace`. Not established either way before collection.
 | Item | Value | Kind |
 |---|---|---|
 | Name | `goreleaser/goreleaser` | owner's |
-| SHA | `ccaac66e8d36f5ce989ea129314af17bc26e650e` (provisional) | observed locally |
+| SHA | `ccaac66e8d36f5ce989ea129314af17bc26e650e` (fixed for this registration) | observed locally; **Ruled by the owner** (2026-10-12) |
 | §14.3 class | A — one clear primary executable | **Approved by the owner** |
 | Target | `.` from the repository root | **Approved by the owner** |
 | Composition row | CLI tools | owner's |
@@ -1761,7 +2671,7 @@ fixture modules.
 
 | Group | Rule defining it | Count | `go.mod` location → module path | Status | Reason |
 |---|---|---|---|---|---|
-| Root | the root `go.mod` | 1 | `go.mod` → `github.com/goreleaser/goreleaser/v2` | in scope | owns the target |
+| Root | the root `go.mod` | 1 | `go.mod` → `github.com/goreleaser/goreleaser/v2` | in scope | the product's module, the other three being the documentation site and test fixtures below. That it owns the target is a consequence; the approved status is unchanged |
 | Documentation site | `www/go.mod` | 1 | `www/go.mod` → `github.com/goreleaser/goreleaser/hugo-docs` | omitted | the Hugo documentation site's module: no `package main`, and its only requirement is a Hugo theme |
 | Test fixtures | `go.mod` files under a `testdata` directory | 2 | `internal/pipe/ko/testdata/app/go.mod` → `testapp`; `internal/pipe/universalbinary/testdata/fake/go.mod` → `fake` | omitted | test fixtures of the pipes that build them; the third rulings exclude test helpers |
 
@@ -1769,14 +2679,18 @@ fixture modules.
 
 ### Class: A
 
-**Approved by the owner: class A.** B is not plausible: the only
-`package main` outside `testdata` and test files is the root. D has no
-components, and C is not plausible for a repository whose product is a
-command. **Evidence, observed:** `.goreleaser.yaml`, line 30, opens a single
-`builds` entry with no `main` field; `cmd/root.go`, lines 100–101, as quoted
-above. That the `builds` entry, having no `main` field, builds the root
-package is an inference from GoReleaser's documentation, not read from this
-repository.
+**Approved by the owner: class A; its stated D reason repaired 2026-10-13,
+the approval unchanged.** B is not plausible: the only `package main`
+outside `testdata` and test files is the root. *The draft's assessment of
+D, not ruled:* the repository presents one command, the single build of
+`.goreleaser.yaml` below, and documents no component beside it, so D is not
+plausible on that product evidence. C is unavailable: the root `main`, the
+approved target, qualifies, so §14.3's condition for C fails. **Evidence,
+observed:** `.goreleaser.yaml`, line 30,
+opens a single `builds` entry with no `main` field; `cmd/root.go`, lines
+100–101, as quoted above. That the `builds` entry, having no `main` field,
+builds the root package is an inference from GoReleaser's documentation, not
+read from this repository.
 
 **The release build's module source — an inference from tool
 documentation, not an observed fact of the pinned tree.** What the tree
@@ -1787,7 +2701,7 @@ working tree. The registered target is the in-tree root package.
 
 ### Target — **Approved by the owner**
 
-| Target | Working directory | Pattern | Expected module set (`first_party_modules`), *Proposed* |
+| Target | Working directory | Pattern | Expected module set (`first_party_modules`), **Approved by the owner** (2026-10-13) as an expectation for preflight |
 |---|---|---|---|
 | `goreleaser` | repository root | `.` | `github.com/goreleaser/goreleaser/v2` |
 
@@ -1795,11 +2709,15 @@ The owner approved the pattern as context-independent, because the
 repository carries no `go.work` and the pattern names a package in the
 single module that owns it.
 
-### Effective context — values PENDING
+### Effective context — measured 2026-10-13
 
 Policy: R3's ruled default policy. Shape facts bearing on it, observed: no
-`vendor/modules.txt`; no `go.work` in the repository. Values: **pending the
-owner's measurement on the collection host.**
+`vendor/modules.txt`; no `go.work` in the repository. Values, from the owner's
+measurement of 2026-10-13 under [Effective
+context](#effective-context--policy-and-measured-values): `GOOS=linux`,
+`GOARCH=amd64`, `CGO_ENABLED=1`, toolchain go1.27.1, no inherited `GOFLAGS`, no
+`-modfile` or `-overlay`; build tags none and `tests=exclude` by policy;
+workspace: none in effect, measured; module mode `readonly`, derived.
 
 ### Ownership configuration — ANTICIPATED
 
@@ -1814,7 +2732,7 @@ established either way before collection.
 | Item | Value | Kind |
 |---|---|---|
 | Name | `nats-io/nats-server` | owner's |
-| SHA | `64dda80fdd87b41b2afcdc5faf5d846db6c189b0` (provisional) | observed locally |
+| SHA | `64dda80fdd87b41b2afcdc5faf5d846db6c189b0` (fixed for this registration) | observed locally; **Ruled by the owner** (2026-10-12) |
 | §14.3 class | A — one clear primary executable | **Approved by the owner** |
 | Target | `.` from the repository root | **Approved by the owner** |
 | Composition row | services / APIs | owner's |
@@ -1826,7 +2744,8 @@ established either way before collection.
 
 **Stated purpose, observed.** nats-server at 64dda80f, `README.md`, line 5:
 "[NATS](https://nats.io) is a simple, secure and performant communications
-system for digital systems, services and devices." The same line continues:
+system for digital systems, services and devices." The same line resumes,
+after a sentence placing NATS in the Cloud Native Computing Foundation:
 "NATS has over [40 client language
 implementations](https://nats.io/download/), and its server can run
 on-premise, in the cloud, at the edge, and even on a Raspberry Pi."
@@ -1853,23 +2772,31 @@ messaging service.
 
 | `go.mod` location | Module path | Status | Reason |
 |---|---|---|---|
-| `go.mod` | `github.com/nats-io/nats-server/v2` | in scope — **Approved by the owner** | the only module; owns the target |
+| `go.mod` | `github.com/nats-io/nats-server/v2` | in scope — **Approved by the owner** | the repository's only module; that it owns the target is a consequence; the approved status is unchanged |
 
 One module; no groups.
 
 ### Class: A
 
-**Approved by the owner: class A.** B is not plausible: the second match is
-a generator file excluded from every build by `//go:build ignore`. D has no
-components. **Evidence, observed:** `.goreleaser.yml`, lines 14–16,
+**Approved by the owner: class A; its stated D reason repaired 2026-10-13,
+the approval unchanged.** B is not plausible: the second match is a
+generator file excluded from every build by `//go:build ignore`. *The
+draft's assessment of D, not ruled:* the repository presents one server
+binary, `nats-server`, the single build below, and documents no component
+beside it — the nightly image's `nats` and `nsc` come from trees outside
+this repository — so D is not plausible on that product evidence.
+**Evidence, observed:** `.goreleaser.yml`, lines 14–16,
 `builds:`, `- main: .`, `binary: nats-server`; `docker/Dockerfile.nightly`,
 line 24, `RUN cd /src/nats-server && go build -trimpath \`. That nightly
 image also builds `nats` and `nsc` (lines 28 and 32) from directories copied
 in at lines 21–22, `./nsc/` and `./natscli/`, which are not in this tree.
 
+C is unavailable: the root `main`, the approved target `.`, qualifies, so
+§14.3's condition for C fails.
+
 ### Target — **Approved by the owner**
 
-| Target | Working directory | Pattern | Expected module set (`first_party_modules`), *Proposed* |
+| Target | Working directory | Pattern | Expected module set (`first_party_modules`), **Approved by the owner** (2026-10-13) as an expectation for preflight |
 |---|---|---|---|
 | `nats-server` | repository root | `.` | `github.com/nats-io/nats-server/v2` |
 
@@ -1877,12 +2804,16 @@ The owner approved the pattern as context-independent, because the
 repository carries no `go.work` and the pattern names a package in the
 single module that owns it.
 
-### Effective context — values PENDING
+### Effective context — measured 2026-10-13
 
 Policy: R3's ruled default policy. Shape facts bearing on it, observed: no
-`vendor/modules.txt`; no `go.work` in the repository. The `go.mod`'s
-`toolchain go1.26.9` line is below the ruled pin of go1.27.1. Values:
-**pending the owner's measurement on the collection host.**
+`vendor/modules.txt`; no `go.work` in the repository. The `go.mod`'s `toolchain
+go1.26.9` line is below the ruled pin of go1.27.1. Values, from the owner's
+measurement of 2026-10-13 under [Effective
+context](#effective-context--policy-and-measured-values): `GOOS=linux`,
+`GOARCH=amd64`, `CGO_ENABLED=1`, toolchain go1.27.1, no inherited `GOFLAGS`, no
+`-modfile` or `-overlay`; build tags none and `tests=exclude` by policy;
+workspace: none in effect, measured; module mode `readonly`, derived.
 
 ### Ownership configuration — ANTICIPATED
 
@@ -1896,15 +2827,16 @@ in-repo `replace`. Not established either way before collection.
 | Item | Value | Kind |
 |---|---|---|
 | Name | `flannel-io/flannel` | owner's |
-| SHA | `0f70536f15f281279dab39fb9d575c646c7eea34` (provisional) | observed locally |
-| §14.3 class | A — one clear primary executable | **Approved by the owner** |
-| Target | `.` from the repository root | **Approved by the owner** |
+| SHA | `0f70536f15f281279dab39fb9d575c646c7eea34` (fixed for this registration) | observed locally; **Ruled by the owner** (2026-10-12) |
+| §14.3 class | B — multiple binaries | **Ruled by the owner** (2026-10-12), superseding the approved class A |
+| Targets | `.` and `./cmd/install_conf`, each from the repository root | `.` **Approved by the owner**; `./cmd/install_conf` **Ruled by the owner** (2026-10-12); expected sets **Approved by the owner** (2026-10-13) |
+| Primary | `.`, `flanneld` | **Ruled by the owner** (2026-10-12) |
 | Composition row | cloud / infrastructure agents | owner's |
 | Origin pool | landscape; appears in both pools, landscape is the owner's choice | owner's |
 | Stated purpose | quoted below | observed |
 | `go.mod` | one, at the repository root | observed |
 | Vendors | no: no `vendor/modules.txt` | observed |
-| Why it and not another | below | **Approved by the owner** |
+| Why it and not another | below | approved sentence historical; replacement **Approved by the owner** (2026-10-13) |
 
 **Stated purpose, observed.** flannel at 0f70536f, `README.md`, line 8:
 "Flannel is a simple and easy way to configure a layer 3 network fabric
@@ -1912,10 +2844,18 @@ designed for Kubernetes." Line 12: "Flannel runs a small, single binary agent
 called `flanneld` on each host, and is responsible for allocating a subnet
 lease to each host out of a larger, preconfigured address space."
 
-**Why it and not another — Approved by the owner.** flannel describes itself
-as an agent running on each host, which is the row's defining property in
-its own words, and ships it from one module beside a small installation
-helper, so it gives the infrastructure-agent row an A case.
+**Why it and not another — Approved by the owner; historical where it calls
+flannel an A case, no longer operative since the ruling of 2026-10-12.**
+flannel describes itself as an agent running on each host, which is the
+row's defining property in its own words, and ships it from one module
+beside a small installation helper, so it gives the infrastructure-agent
+row an A case.
+
+**Replacement — Approved by the owner (2026-10-13).** flannel describes
+itself as an agent running on each host, which is the row's defining
+property in its own words, and builds and ships two binaries from one
+module, the agent and its installer, so it gives the infrastructure-agent
+row a small class-B case whose second target does not qualify.
 
 ### Shape facts (observed)
 
@@ -1934,28 +2874,53 @@ helper, so it gives the infrastructure-agent row an A case.
 
 | `go.mod` location | Module path | Status | Reason |
 |---|---|---|---|
-| `go.mod` | `github.com/flannel-io/flannel` | in scope — **Approved by the owner** | the only module; owns the target |
+| `go.mod` | `github.com/flannel-io/flannel` | in scope — **Approved by the owner** | the repository's only module; that it owns both targets is a consequence; the approved status is unchanged |
 
-One module; no groups.
+One module; no groups. The one-module scope is preserved by the ruling of
+2026-10-12.
 
-### Class: A
+### Class: B, and why not A — **Ruled by the owner**
 
-**Approved by the owner: class A, including the recorded distinction
-between `flanneld` and the deployment helper `install-conf`.** The
-container image ships both: `images/Dockerfile`, line 32, builds
-`CGO_ENABLED=0 go build -o dist/install-conf ./cmd/install_conf/`, and lines
-45–46 copy both `/opt/bin/flanneld` and `/opt/bin/install-conf` into the
-image, whose line 55 is `ENTRYPOINT ["/opt/bin/flanneld"]`.
+**Ruled by the owner, 2026-10-12: B is plausible and, under §14.3's
+preference, flannel is class B.** "Among plausible classes, prefer D, then
+B, then A" (`spec/depmag_spec.md:2974`). The evidence the ruling names,
+observed: `images/Dockerfile`, lines 26–29, build `flanneld`, the stage
+ending `make dist/flanneld` at line 29; line 32 builds `install-conf`,
+`CGO_ENABLED=0 go build -o dist/install-conf ./cmd/install_conf/`; and lines
+45–46 copy both into the product image, `/opt/bin/flanneld` and
+`/opt/bin/install-conf`; lines 47–48 also copy `dist/mk-docker-opts.sh`, a
+script, and the `iptables-wrapper` built at lines 36–39 from a clone of
+`kubernetes-sigs/iptables-wrappers`, neither a `main` of this repository.
+The shipped `Documentation/kube-flannel.yml`,
+lines 146–149, names the `install-cni` init container, `- name:
+install-cni` at line 146, and runs `/opt/bin/install-conf`, line 149.
+`README.md`, line 12, calls `flanneld` a "single binary agent"; that
+describes the agent and does not deny the second product binary, which the
+README acknowledges at line 55, "in the image (for example
+`install-conf`)". The installer's subordinate setup role is evidence for A
+and does not decide the class. The question left open on 2026-10-11,
+whether B is plausible, is closed by this ruling.
 
-**Re-expressed under the clarified step 2 (2026-10-10), class unchanged.**
-"Deployment helper" is not one of step 1's four categories, and the
-approved distinction does not rest on one. It is a step-2 reading:
-`install-conf`'s only documented role is subordinate to `flanneld`'s
-operation — the shipped manifests run it as an init container to copy
-configuration before `flanneld` starts — so it does not count separately.
-The owner's ruling of 2026-10-10 names this reading as one of its two
-approved illustrations. This re-expresses the approved ground; it is not a
-new class ruling.
+C is unavailable: `flanneld`, the root `main` and the approved `.` target,
+qualifies, so §14.3's condition for C fails.
+
+**What the ruling preserves.** The approved one-module scope; the approved
+`.` target pattern; and the approved step-2 reading that `install-conf`
+does not qualify, which is one of the two illustrations the owner's ruling
+of 2026-10-10 names. Under B that reading selects nothing: "Qualification
+informs classification; it does not by itself decide the class, and it does
+not select targets" (`spec/depmag_spec.md:2992–2993`), and B registers
+"every buildable `main` package over the in-scope modules whether or not it
+qualified" (`:2994–2995`).
+
+**The step-2 reading, approved and preserved.** "Deployment helper" is not
+one of step 1's four categories, and the approved distinction does not rest
+on one. It is a step-2 reading: `install-conf`'s only documented role is
+subordinate to `flanneld`'s operation — the shipped manifests run it as an
+init container to copy configuration before `flanneld` starts — so it does
+not qualify. It was re-expressed on that ground on 2026-10-10, with the
+class then unchanged; the ruling of 2026-10-12 changes the class and keeps
+the reading.
 
 The recorded distinction, observed: the documentation designates one agent
 and presents `install-conf` only as a step the deployment runs. The README,
@@ -1968,44 +2933,81 @@ reads "This is a install tool for multus plugins"; and the README mentions
 it only at line 55, as a binary that may be missing "in the image (for
 example `install-conf`)".
 
-**Evidence for A, observed.** `Makefile`, lines 63–64:
+**Superseded — the class A decision and its A-specific selection
+rationale, historical and no longer operative.** **Approved by the owner,
+with batch 2** — class A, including the recorded distinction between
+`flanneld` and the deployment helper `install-conf`. The rationale read
+the container image, which ships both binaries, with its single entrypoint,
+`images/Dockerfile`, line 55, `ENTRYPOINT ["/opt/bin/flanneld"]`, and the
+documentation designating one agent and presenting `install-conf` only as a
+step the deployment runs, as selecting one primary executable. The evidence
+it rested on stands as observed: the recorded distinction's evidence above,
+and `Makefile`, lines 63–64,
 `dist/flanneld: $(shell find . -type f  -name '*.go')` and
 `CGO_ENABLED=$(CGO_ENABLED) go build -o dist/flanneld \`, building the root
-package.
+package. The ruling of 2026-10-12 supersedes the class A decision and the
+selection rationale built on it; the distinction itself survives as the
+step-2 reading above, and the entrypoint now supports the primary
+designation below.
 
-**B comparison — *Proposed*.** The two Go binaries this repository builds
-and ships, `images/Dockerfile`, line 32 and lines 45–46, and the two
-`package main` directories provide evidence for B. The README, line 12, "a
-small, single binary agent called `flanneld`", the image's single
-entrypoint, `images/Dockerfile`, line 55, and the shipped
-manifests' use of `install-conf` as an init container's command,
-`Documentation/kube-flannel.yml`, line 149, present `flanneld` as the agent
-and `install-conf` as its setup step, which is evidence for A. Whether B
-remains plausible on the full record is for the owner. If it does, §14.3
-prefers B over A; the approved class A is not changed by this proposed
-comparison. *The reading is the author's, recorded for the owner to confirm
-or refuse.*
+**B comparison, as proposed before the ruling — historical.** The draft
+recorded, as *Proposed*, that the two Go binaries this repository builds
+and ships and its two `package main` directories were evidence for B, and
+that the README's "single binary agent", the image's single entrypoint and
+the manifests' use of `install-conf` as an init container's command were
+evidence for A, leaving to the owner whether B remained plausible on the
+full record, and noting that if it did §14.3 would prefer B over A. The
+owner's ruling of 2026-10-12 answers it: B is plausible, and flannel is
+class B. *Open entry of 2026-10-11, resolved 2026-10-12.*
 
-### Target — **Approved by the owner**
+### Targets — `.` **Approved by the owner**; `./cmd/install_conf` **Ruled by the owner** (2026-10-12); expected sets **Approved by the owner** (2026-10-13)
 
-| Target | Working directory | Pattern | Expected module set (`first_party_modules`), *Proposed* |
+| Target | Working directory | Pattern | Expected module set (`first_party_modules`), **Approved by the owner** (2026-10-13) as an expectation for preflight |
 |---|---|---|---|
-| `flanneld` | repository root | `.` | `github.com/flannel-io/flannel` |
+| `flanneld` — primary, **Ruled by the owner** | repository root | `.` | `github.com/flannel-io/flannel` |
+| `install-conf` | repository root | `./cmd/install_conf` | `github.com/flannel-io/flannel` |
 
-The owner approved the pattern as context-independent, because the
+**B registers every buildable `main` in scope whether or not it qualified:**
+"Each class's own rule fixes those: A the documented primary binary, B every
+buildable `main` package over the in-scope modules whether or not it
+qualified" (`spec/depmag_spec.md:2993–2995`). The two buildable mains
+enumerated from the repository root are the repository's two `package main`
+directories, `.` and `./cmd/install_conf` (shape facts above); `install-conf`
+is a target although, by the approved step-2 reading, it does not qualify.
+The ruling of 2026-10-12 identifies `./cmd/install_conf` as the second
+target pattern; its expected module set is approved, 2026-10-13, as an
+expectation for the preflight. Buildability is established at collection
+under §14.4, not here.
+
+**Primary — Ruled by the owner, 2026-10-12: `flanneld`**, because the
+README identifies it as the agent, line 12, and the image makes it the
+entrypoint, `images/Dockerfile`, line 55.
+
+**Expected sets — Approved by the owner (2026-10-13), as expectations for
+the preflight.** Each pattern names one package of the only
+module, so each target is expected to match packages of that module only;
+that is an inference about the Go command's rules, **not measured**. The
+owner approved the `.` pattern as context-independent, because the
 repository carries no `go.work` and the pattern names a package in the
-single module that owns it.
+single module that owns it; no such approval is recorded for
+`./cmd/install_conf`, to which the same shape facts apply, and the caveat
+reported under C5 applies to both.
 
-### Effective context — values PENDING
+### Effective context — measured 2026-10-13
 
 Policy: R3's ruled default policy. Shape facts bearing on it, observed: no
-`vendor/modules.txt`; no `go.work` in the repository. Values: **pending the
-owner's measurement on the collection host.**
+`vendor/modules.txt`; no `go.work` in the repository. Values, from the owner's
+measurement of 2026-10-13 under [Effective
+context](#effective-context--policy-and-measured-values): `GOOS=linux`,
+`GOARCH=amd64`, `CGO_ENABLED=1`, toolchain go1.27.1, no inherited `GOFLAGS`, no
+`-modfile` or `-overlay`; build tags none and `tests=exclude` by policy;
+workspace: none in effect, measured; module mode `readonly`, derived.
 
 ### Ownership configuration — ANTICIPATED
 
 **Approved by the owner:** none anticipated: one module, no workspace, no
-in-repo `replace`. Not established either way before collection.
+in-repo `replace`. Not established either way before collection. The
+second target changes nothing here: it is a package of the same module.
 
 ## argoproj/argo-cd
 
@@ -2014,15 +3016,15 @@ in-repo `replace`. Not established either way before collection.
 | Item | Value | Kind |
 |---|---|---|
 | Name | `argoproj/argo-cd` | owner's |
-| SHA | `7f7a9dcf24b467f184e6194649977913028c6528` (provisional) | observed locally |
-| §14.3 class | D — monorepo / workspace | *Proposed* |
-| Target | `./cmd` from the repository root | *Proposed* |
+| SHA | `7f7a9dcf24b467f184e6194649977913028c6528` (fixed for this registration) | observed locally; **Ruled by the owner** (2026-10-12) |
+| §14.3 class | D — monorepo / workspace | **Ruled by the owner** (2026-10-13) |
+| Target | `./cmd` from the repository root | pattern **Ruled by the owner** (2026-10-13); expected set **Approved by the owner** (2026-10-13) |
 | Composition row | multi-binary or monorepo | owner's |
 | Origin pool | landscape (only pool) | owner's |
 | Stated purpose | quoted below | observed |
 | `go.mod` | three: the root, `gitops-engine/go.mod`, `hack/get-previous-release/go.mod` | observed |
 | Vendors | no: no `vendor/modules.txt` | observed |
-| Why it and not another | below | *Proposed* |
+| Why it and not another | below | **Approved by the owner** (2026-10-13) |
 
 **Stated purpose, observed.** argo-cd at 7f7a9dcf, `README.md`, line 22:
 "Argo CD is a declarative GitOps continuous delivery tool for Kubernetes."
@@ -2035,12 +3037,13 @@ features:", a separate module in the same tree. The row is the owner's;
 these words describe a componentised product with a library module beside
 it, and nothing read contradicts the row.
 
-**Why it and not another, *Proposed*.** argo-cd ships its many documented
-components as one multi-call `main` package, beside a separately tagged
-library module that carries its own documented agent, so it brings to the
+**Why it and not another — Approved by the owner (2026-10-13).**
+argo-cd ships its
+documented components as one multi-call `main` package, beside an in-tree
+library module, tagged at Argo CD's own release for downstream resolution,
+that carries a documented agent, so it brings to the
 multi-binary-or-monorepo row a case where components, packages and modules
-do not line up one to one. *The reading is the author's, recorded for the
-owner to confirm or refuse.*
+do not line up one to one.
 
 ### Shape facts (observed)
 
@@ -2061,11 +3064,15 @@ owner to confirm or refuse.*
 - **`go.work`:** absent.
 - **Vendoring:** none.
 - **In-repo `replace`:** one, root `go.mod` line 369, to `./gitops-engine`.
-- **The gitops-engine module is tagged at release.**
-  `.github/workflows/release.yaml`, line 344, is the step
-  `- name: Tag gitops-engine submodule`, whose comment at lines 347–348
-  reads "Create a path-prefixed tag for gitops-engine" and "so downstream
-  consumers can resolve github.com/argoproj/argo-cd/gitops-engine/v3".
+- **The gitops-engine module is tagged at Argo CD's release, from Argo
+  CD's release ref.** `.github/workflows/release.yaml`, line 344, is the
+  step `- name: Tag gitops-engine submodule`, whose comment at lines
+  347–348 reads "Create a path-prefixed tag for gitops-engine" and "so
+  downstream consumers can resolve
+  github.com/argoproj/argo-cd/gitops-engine/v3"; line 350 derives the tag,
+  `GE_TAG="gitops-engine/${GITHUB_REF_NAME}"`, from the release's own ref.
+  The tag establishes neither independent versioning of the module nor a
+  release of the agent binary.
 - **One `main` package serves every component.** `cmd/main.go`, line 39:
   `binaryName := filepath.Base(os.Args[0])`; lines 40–41 let the
   environment variable named at line 28, `ARGOCD_BINARY_NAME`, override it;
@@ -2094,10 +3101,26 @@ owner to confirm or refuse.*
   other is `ui/tsconfig.json`. There is no `go.work`, so §14.3's
   workspace-escape rule has no `use` list to apply to.
 
-### Class: D, and why not A or B — *Proposed*
+### Class: D, and why not A or B — **Ruled by the owner**
 
-*Proposed: class D.* Three classes are plausible. Class D is owner judgement
-on recorded evidence; the evidence and comparison below are offered for it.
+**Ruled by the owner, 2026-10-13: class D.** D is plausible, so §14.3
+prefers it, "Among plausible classes, prefer D, then B, then A"
+(`spec/depmag_spec.md:2974`), and the class is D. The ground, observed:
+Argo CD describes itself as having a component-based architecture,
+`docs/developer-guide/architecture/components.md`, lines 3–4, "Argo CD is
+designed with a component based architecture. The goal is to separate the
+responsibility in different deployable units in order …", and documents the
+API server, repository server and application controller separately,
+`docs/operator-manual/architecture.md`, "### API Server" (line 8), "###
+Repository Server" (line 19) and "### Application Controller" (line 29).
+These components run through one `package main`, `./cmd`. Separately,
+`cmd/main.go`, lines 46–71, dispatches eleven command names; the ruling
+does not assert that all eleven are separately documented components. The
+shared-package reading is consistent with the owner's direction of
+2026-10-12 for external-secrets, but that repository's reasons are not
+applied as a test for argo-cd's class. The comparisons D over A and D over
+B are ruled below on the corrected record; the draft's text before the
+ruling had offered class D as *Proposed* with three classes plausible.
 
 **Two documented application `main` packages, by the documented-main test.**
 
@@ -2115,13 +3138,29 @@ on recorded evidence; the evidence and comparison below are offered for it.
   CLI interface."; line 20: "Install the agent with the default settings
   using the command below. Done!".
 
-Re-checked under the clarified step 2 (2026-10-10), *Proposed*: both still
-qualify. The agent is presented as a tool in its own right, with its own CLI
-and installation; `./cmd` is the product itself. The eleven commands
-`./cmd` dispatches are one package, so how each would read on its own
-changes no target, and this draft records no reading for them.
+Re-checked under the clarified step 2 (2026-10-10): both still qualify;
+`./cmd`'s reading is ruled with the universe, and the agent's is **Ruled by
+the owner, 2026-10-13**. The agent is presented as a tool in its own right,
+with its own CLI and installation; `./cmd` is the product itself. The eleven
+command names `./cmd` dispatches are one package, so how each would read on its
+own changes no target, and this draft records no reading for them; the class
+ruling of 2026-10-13 does not assert that all eleven are separately documented
+components.
 
-The other nine are excluded at step 1, on positive evidence of role:
+**The GitOps Agent: qualifies at step 2, Ruled by the owner, 2026-10-13.**
+No step-1 category is established. Its README presents its CLI and tells
+readers how to install it, `gitops-engine/agent/README.md`, lines 3 and 20,
+quoted above. The adverse facts stand recorded: its image recipe refers to
+a `Dockerfile` absent from `gitops-engine/`, its installation commands refer
+to manifests outside this tree, and Argo CD's release builds no agent; the
+owner weighs them without treating them as erasing the README's
+presentation. The ruling closes proposals item 24. The release-based
+selection rule, ruled the same day, omits the agent by name and still
+selects `./cmd`.
+
+The other nine are excluded at step 1, on positive evidence of role —
+readings **Ruled by the owner** (2026-10-13) as placing them outside the
+universe:
 
 - *Internal tooling, generators:* `hack/gen-catalog` and `hack/gen-docs`,
   run by the `Makefile` targets `notification-catalog` (line 264, `go run
@@ -2153,44 +3192,53 @@ target rule enumerates all buildable `main` packages across the in-scope
 modules — `./cmd` and the eight tool directories of the root module, and
 `./gitops-engine/agent` as well if `gitops-engine` were in scope.
 
-**D over A, *Proposed*.** argo-cd's own documentation organises the
-repository as components, not as one program: `components.md`, lines 3–4,
-"Argo CD is designed with a component based architecture", and the
-operator manual documents the API server, the repository server and the
-application controller separately. The tree also holds a second project:
-`gitops-engine`, with its own README describing a library that "is mainly
-designed to be used by the Argo CD project" but "can also be used by other
-projects" (lines 15–17), its own `Makefile`, its own
-documented agent, and its own path-prefixed release tag
-(`.github/workflows/release.yaml`, lines 344–348). "One clear primary
-executable" describes what the release ships, but not the components the
-documentation presents or the second project the tree carries. This reason
-does not turn on the agent alone: the documented components and the
-in-tree library project stand without it.
+**D over A — Ruled by the owner, 2026-10-13.** argo-cd's own
+documentation organises the repository as components, not as one program:
+`components.md`, lines 3–4, "Argo CD is designed with a component based
+architecture", and the operator manual documents the API server, the
+repository server and the application controller separately. The in-tree
+`gitops-engine` library is supporting evidence, not decisive: its README
+describes a library that "is mainly designed to be used by the Argo CD
+project" but "can also be used by other projects" (lines 15–17); it has its
+own `Makefile` and a documented agent; and the release workflow tags the
+module for downstream resolution, `.github/workflows/release.yaml`, line
+344, the step `Tag gitops-engine submodule`, lines 347–348 explaining the
+path prefix, and line 350 deriving `GE_TAG="gitops-engine/${GITHUB_REF_NAME}"`
+from Argo CD's release ref. That tag establishes neither independent
+versioning nor a separate release of the agent binary, and the agent image
+recipe references a `Dockerfile` absent from `gitops-engine/` at the fixed
+pin (`gitops-engine/Makefile`, line 22). *Corrected with the ruling:* the
+draft had written "its own path-prefixed release tag", which could be read
+as independent versioning; it is Argo CD's release tagging the module.
+The counterevidence, kept: "One clear primary executable" describes what
+the release ships, one binary, and A and D would select the same `./cmd`
+target; neither decides the class. This reason does not turn on the agent
+alone: the documented components stand without it.
 
-**D over B, *Proposed*.** B reads the repository as a set of binaries. Its
-documentation instead presents components of one product, all of which run
-from one package, beside an embedded second project. D's universe and
-stated selection rule record that structure, including why the second
-project's documented agent is omitted, where B would register every
-buildable `main` package, most of them the generators and development tools
-excluded at step 1. The target D registers, `./cmd`, is the same one A
-would; the classes differ in what the registration records, not in that
-target. That the components and the library sit in separate modules
-informs this judgement; it is neither necessary nor sufficient for D, and
-no other repository's reasons are applied here as a test. Release artifacts and
-separate deployments do not decide the class either: the deployable units
-of `components.md`, line 4, are one package, and the release ships one
-binary. This proposal is weaker than one resting on separately released
-components, and whether the class is D, A or B is the owner's judgement.
+**D over B — Ruled by the owner, 2026-10-13.** B reads the repository as a
+set of binaries. Its documentation instead presents components of one
+product, all of which run from one package, beside an in-tree library
+module. D's universe and stated selection rule record that structure,
+including why the library's documented agent is omitted, where B would
+register every buildable `main` package, most of them the generators and
+development tools excluded at step 1. The counterevidence, kept: the target
+D registers, `./cmd`, is the same one A would, and the classes differ in
+what the registration records, not in that target; the release ships one
+binary; and separate deployments or modules do not decide the class — the
+deployable units of `components.md`, line 4, are one package. That the
+components and the library sit in separate modules informs this judgement;
+it is neither necessary nor sufficient for D, and no other repository's
+reasons are applied here as a test. *Historical:* the draft had recorded
+this proposal as weaker than one resting on separately released components
+and left the class to the owner's judgement; the owner ruled it on
+2026-10-13.
 
-**C is not plausible:** the product is the `argocd` executable;
-`gitops-engine` is a library module, but it is not the repository's
+**C is unavailable:** `./cmd`, the `argocd` executable, qualifies at step
+2, as does the GitOps Agent, ruled 2026-10-13, so §14.3's condition for C
+fails; `gitops-engine` is a library module, but it is not the repository's
 product.
 
-*The reading is the author's, recorded for the owner to confirm or refuse.*
-
-### Class D: documented application-target universe, subset and rule — *Proposed*
+### Class D: documented application-target universe, subset and rule — **Ruled by the owner** (2026-10-13)
 
 **Sources read.** `cmd/main.go`; `Dockerfile` (lines 149, 156, 159–167);
 `.goreleaser.yaml` (lines 10–13 and 47); `Makefile` (lines 339–340,
@@ -2201,21 +3249,32 @@ product.
 `gitops-engine/README.md`; `gitops-engine/agent/README.md`;
 `gitops-engine/Makefile`; `.github/workflows/release.yaml`.
 
-**Universe, *Proposed*: two documented application targets.**
+**Universe — Ruled by the owner, 2026-10-13: two documented application
+targets.** The agent's membership turned on item 24, resolved 2026-10-13:
+the agent qualifies, so it is a member the selection rule omits by name;
+the universe is the two members below, and the nine step-1 exclusions sit
+outside it, 2 + 9 = 11, all accounted for. The ruling settles the readings
+that place programs inside and outside this universe, and the selection
+rule.
 
 | Universe member | `package main` directory | Owning module | Selected |
 |---|---|---|---|
-| `argocd`, with its eleven component commands | `cmd` | `github.com/argoproj/argo-cd/v3` | yes |
-| GitOps Agent | `gitops-engine/agent` | `github.com/argoproj/argo-cd/gitops-engine/v3` | no — omitted by name |
+| `argocd` — one package, whose `main` dispatches eleven command names; the separately documented components among them are the API server, the repository server and the application controller | `cmd` | `github.com/argoproj/argo-cd/v3` | yes |
+| GitOps Agent — its qualification **Ruled by the owner** (2026-10-13) | `gitops-engine/agent` | `github.com/argoproj/argo-cd/gitops-engine/v3` | no — omitted by name |
 
 The components are documented separately but are one `package main`. A
 target is a pattern naming packages, so every component resolves to the
 same pattern, `./cmd`, and to the same matched packages; the universe counts
 that package once. Registering the components as separate targets would
-register one package eleven times. That reading is flagged for the owner.
+register one package eleven times. **That reading was flagged for the owner
+with batch 3; resolved 2026-10-13** under the owner's direction of
+2026-10-12, given for external-secrets, that separately documented
+components sharing one `package main` count once. The resolution does not
+rule on the GitOps Agent.
 
-**Selection rule, *Proposed*:** the targets are the `main` packages argo-cd's
-own release builds. `.goreleaser.yaml`, lines 10–12, declares the single
+**Selection rule — Ruled by the owner, 2026-10-13:** the targets are the
+`main` packages argo-cd's own release builds — the repository's own release
+configuration. `.goreleaser.yaml`, lines 10–12, declares the single
 build `id: argocd-cli` with `main: ./cmd`; the image build runs
 `make argocd-all` (`Dockerfile`, line 149), whose recipe, `Makefile`, line
 340, builds `./cmd`. The rule selects `./cmd` and omits the GitOps Agent by
@@ -2231,32 +3290,37 @@ which were not read. The in-tree manifests at
 `gitops-engine/agent/manifests/` name the image
 `argoproj/gitops-agent:latest` (`install.yaml`, line 56;
 `install-namespaced.yaml`, line 52), which nothing in this tree builds.
-*The reading is the author's, recorded for the owner to confirm or
-refuse.*
+*The reading was the author's; the owner rules it, 2026-10-13.*
 
-### Module inventory — *Proposed*
+### Module inventory — **Ruled by the owner** (2026-10-13)
 
-| `go.mod` location | Module path | Status, *Proposed* | Reason |
+| `go.mod` location | Module path | Status, **Ruled by the owner** (2026-10-13) | Reason |
 |---|---|---|---|
-| `go.mod` | `github.com/argoproj/argo-cd/v3` | in scope | owns the selected target |
-| `gitops-engine/go.mod` | `github.com/argoproj/argo-cd/gitops-engine/v3` | omitted | owns no selected target: its one `package main`, the GitOps Agent, is a universe member the selection rule omits. It is the library the target consumes through the in-repo `replace` |
+| `go.mod` | `github.com/argoproj/argo-cd/v3` | in scope | the product's module: Argo CD's release builds `./cmd` from it, by `.goreleaser.yaml`, lines 10–12, and `make argocd-all`, recorded above. That it owns the selected target is a consequence |
+| `gitops-engine/go.mod` | `github.com/argoproj/argo-cd/gitops-engine/v3` | omitted | a reusable library module — its README, line 5, calls it a library, quoted above — tagged for downstream consumers from Argo CD's own release ref, `.github/workflows/release.yaml`, lines 344–350, recorded above; it is the library the target consumes through the in-repo `replace`. Its one `package main`, the GitOps Agent, is a universe member, ruled to qualify 2026-10-13, which Argo CD's release does not build. That the ruled selection rule omits the agent by name is a consequence recorded with the rule, not the ground for this omission |
 | `hack/get-previous-release/go.mod` | `github.com/argoproj/argo-cd/get-previous-release` | omitted | release tooling, run by the release workflow at line 158 |
 
-Three modules; no groups.
+Three modules; no groups. The statuses, the universe, the selection rule
+and the target pattern are ruled, and the expected set approved as an
+expectation for the preflight, 2026-10-13.
 
-### Target — *Proposed*
+### Target — pattern and working directory **Ruled by the owner** (2026-10-13); expected set **Approved by the owner** (2026-10-13)
 
-| Target | Working directory | Pattern | Expected module set (`first_party_modules`), *Proposed* |
+| Target | Working directory | Pattern | Expected module set (`first_party_modules`), **Approved by the owner** (2026-10-13) as an expectation for preflight |
 |---|---|---|---|
 | `argocd` | repository root | `./cmd` | `github.com/argoproj/argo-cd/v3` |
 
-### Effective context — values PENDING
+### Effective context — measured 2026-10-13
 
 Policy: R3's ruled default policy. Shape facts bearing on it, observed: no
-`vendor/modules.txt`; no `go.work` in the repository. Values: **pending the
-owner's measurement on the collection host.** That the expected set above
-does not depend on those values is an inference from the shape facts, **not
-measured**.
+`vendor/modules.txt`; no `go.work` in the repository. Values, from the owner's
+measurement of 2026-10-13 under [Effective
+context](#effective-context--policy-and-measured-values): `GOOS=linux`,
+`GOARCH=amd64`, `CGO_ENABLED=1`, toolchain go1.27.1, no inherited `GOFLAGS`, no
+`-modfile` or `-overlay`; build tags none and `tests=exclude` by policy;
+workspace: none in effect, measured; module mode `readonly`, derived. That the
+expected set above does not depend on those values is an inference from the
+shape facts, **not measured**.
 
 ### Ownership configuration — ANTICIPATED, not established
 
@@ -2275,15 +3339,15 @@ Under R4, the assertion would not change the target's expected module set.
 | Item | Value | Kind |
 |---|---|---|
 | Name | `go-gitea/gitea` | owner's |
-| SHA | `251e697b0a0f02118b9f167fa41095a626050786` (provisional) | observed locally |
+| SHA | `251e697b0a0f02118b9f167fa41095a626050786` (fixed for this registration) | observed locally; **Ruled by the owner** (2026-10-12) |
 | §14.3 class | A — one clear primary executable | **Ruled by the owner** (2026-10-11) |
-| Target | `.` from the repository root | *Proposed* |
+| Target | `.` from the repository root | pattern **Ruled by the owner** (2026-10-13); expected set **Approved by the owner** (2026-10-13) |
 | Composition row | services / APIs | owner's |
 | Origin pool | awesome-go (only pool) | owner's |
 | Stated purpose | quoted below | observed |
 | `go.mod` | one, at the repository root | observed |
 | Vendors | no: no `vendor/modules.txt` | observed |
-| Why it and not another | below | *Proposed* |
+| Why it and not another | below | **Approved by the owner** (2026-10-13) |
 
 **Stated purpose, observed.** gitea at 251e697b, `README.md`, lines 16–19:
 "The goal of Gitea is to make the easiest, fastest, and most painless way of
@@ -2293,13 +3357,12 @@ wiki, team collaboration, package registry and CI/CD which can reuse GitHub
 Actions." Line 47: "After building, you can run `./gitea web` to start the
 server, or `./gitea help` to see all available commands."
 
-**Why it and not another, *Proposed*.** Gitea states itself a self-hosted
-development service started as a server, built from one module whose other
-`main` files are generators, a lint driver, a coverage merger and a test
-helper, so it gives the services row
-an A case whose release image builds with tags the ruled policy does not
-set. *The reading is the author's, recorded for the owner to confirm or
-refuse.*
+**Why it and not another — Approved by the owner (2026-10-13).**
+Gitea states itself a
+self-hosted development service started as a server, built from one module
+whose other `main` files are generators, a lint driver, a coverage merger
+and a test helper, so it gives the services row an A case whose release
+image builds with tags the ruled policy does not set.
 
 ### Shape facts (observed)
 
@@ -2324,9 +3387,9 @@ refuse.*
 
 ### Module inventory
 
-| `go.mod` location | Module path | Status, *Proposed* | Reason |
+| `go.mod` location | Module path | Status, **Ruled by the owner** (2026-10-13) | Reason |
 |---|---|---|---|
-| `go.mod` | `gitea.dev` | in scope | the only module; owns the target |
+| `go.mod` | `gitea.dev` | in scope | the repository's only module; that it owns the target is a consequence |
 
 One module; no groups.
 
@@ -2334,45 +3397,54 @@ One module; no groups.
 
 **Ruled by the owner, 2026-10-11: class A, and B is not plausible.** The
 section's count of four `package main` directories overstates what B would
-register: every file in `build/` carries `//go:build ignore`, so it holds no
-buildable package. The two remaining extra mains are the repository's own
-tools: the generated files identify the charset generator, and the
-`Makefile` invokes the lint runner with `go run`. What the repository
-presents is one server, built from the root with no package argument and
-run as `./gitea web`. The evidence, as recorded with the proposal, with its
-step-1 readings of the three directories:
+register: the five top-level Go files in `build/` each carry
+`//go:build ignore`, so that directory itself holds no buildable package
+(narrowed 2026-10-13 from "every file in `build/`", which said nothing
+about files under `build/openapi3gen`; the ruling is preserved). The two
+remaining extra mains are the repository's own tools: the generated files
+identify the charset generator, and the `Makefile` invokes the lint runner
+with `go run`. What the repository presents is one server, built from the
+root with no package argument and run as `./gitea web`. The evidence, as
+recorded with the proposal, with its step-1 readings of the three
+directories — **Ruled by the owner, 2026-10-13**, on these grounds:
 
-- `build`: every file is `//go:build ignore`, and each is a generator by
-  its name, `generate-bindata.go` through `generate-openapi.go`;
+- `build`: its five top-level Go files each carry `//go:build ignore` and
+  are generators by their names, `generate-bindata.go` through
+  `generate-openapi.go`; this says nothing about files under
+  `build/openapi3gen`;
 - `modules/charset/generate`: the generator of
-  `modules/charset/ambiguous_gen.go`, whose line 1 reads "This file is
+  `modules/charset/ambiguous_gen.go`, whose line 1 names it, "This file is
   generated by modules/charset/generate/generate.go DO NOT EDIT", one of the
   files the `Makefile` lists at line 117 as `GENERATED_GO_DEST`;
-- `tools`: its one unconstrained file, `lint-go-all.go`, is run by the
-  `Makefile` target `lint-go` (line 326, `## lint go files`) at line 327;
-  its two `//go:build ignore` files are a coverage merger, run at
-  `Makefile` line 406, `$(GO) run tools/gocovmerge.go …`, and a test
-  helper, run as a render command by the test configuration
-  `tests/sqlite.ini.tmpl`, lines 94 and 102.
+- `tools`: the `Makefile` runs `lint-go-all.go`, its one unconstrained
+  file, at the target `lint-go` (line 326, `## lint go files`), line 327,
+  and the coverage merger, `tools/gocovmerge.go`, at line 406; the test
+  configuration `tests/sqlite.ini.tmpl`, lines 94 and 102, runs the test
+  helper, `tools/test-echo.go`, as a render command. Not all three are run
+  by scripts.
 
 **Evidence for A, observed.** `README.md`, line 47, quoted above;
 `Makefile`, line 58, `EXECUTABLE ?= gitea`, built at line 509 by
 `$(GO) build` with no package argument, from the repository root;
 `Dockerfile`, line 77,
 `COPY --from=build-env /go/src/gitea.dev/gitea /app/gitea/gitea`.
-D has no components and C is not plausible for a server.
+*The draft's assessment of D, not ruled:* Gitea presents one server,
+built from the root and run as `./gitea web`, its other `main` directories
+ruled tools, and documents no component beside it, so D is not plausible on
+that product evidence. C is unavailable: the root `main`, the ruled
+target `.`, qualifies, so §14.3's condition for C fails.
 
 The precedence flag of 2026-10-11 on this comparison is resolved by the
 owner's ruling on the three class A comparisons; see
 [Conventions](#conventions).
 
-### Target — *Proposed*
+### Target — pattern and working directory **Ruled by the owner** (2026-10-13); expected set **Approved by the owner** (2026-10-13)
 
-| Target | Working directory | Pattern | Expected module set (`first_party_modules`), *Proposed* |
+| Target | Working directory | Pattern | Expected module set (`first_party_modules`), **Approved by the owner** (2026-10-13) as an expectation for preflight |
 |---|---|---|---|
 | `gitea` | repository root | `.` | `gitea.dev` |
 
-### Effective context — values PENDING
+### Effective context — measured 2026-10-13
 
 Policy: R3's ruled default policy. Shape facts bearing on it, observed: no
 `vendor/modules.txt`; no `go.work` in the repository; the `go.mod`'s
@@ -2381,18 +3453,21 @@ repository's image build sets the tags `bindata timetzdata`, where the ruled
 policy sets none.
 
 **Ruled by the owner (C1): gitea is not ruled out by its toolchain line.**
-Under the registered `GOTOOLCHAIN=local` setting, `toolchain go1.27.2` does
-not cause an automatic switch, and the `go 1.27` minimum is satisfied by the
-go1.27.1 pin. This establishes no admission failure; the collection
-preflight still determines whether the target resolves under its full
-effective context. Moving the CI entry and the corpus pin to go1.27.2 is a
-separate owner decision, not made, and not a condition on gitea; neither
-pin is changed here. Values: **pending the owner's measurement on the
-collection host.** That the expected set above does not depend on those
-values is an inference from the shape facts, **not measured**. That the
-tags change which files the build compiles is observed from the
-`bindata` and `!bindata` constraints in the tree; what that changes in the
-reached packages is not measured.
+Under the registered `GOTOOLCHAIN=local` setting, `toolchain go1.27.2` does not
+cause an automatic switch, and the `go 1.27` minimum is satisfied by the
+go1.27.1 pin. This establishes no admission failure; the collection preflight
+still determines whether the target resolves under its full effective context.
+Moving the CI entry and the corpus pin to go1.27.2 is a separate owner
+decision, not made, and not a condition on gitea; neither pin is changed here.
+Values, from the owner's measurement of 2026-10-13 under [Effective
+context](#effective-context--policy-and-measured-values): `GOOS=linux`,
+`GOARCH=amd64`, `CGO_ENABLED=1`, toolchain go1.27.1, no inherited `GOFLAGS`, no
+`-modfile` or `-overlay`; build tags none and `tests=exclude` by policy;
+workspace: none in effect, measured; module mode `readonly`, derived. That the
+expected set above does not depend on those values is an inference from the
+shape facts, **not measured**. That the tags change which files the build
+compiles is observed from the `bindata` and `!bindata` constraints in the tree;
+what that changes in the reached packages is not measured.
 
 ### Ownership configuration — ANTICIPATED
 
@@ -2406,26 +3481,30 @@ reached packages is not measured.
 | Item | Value | Kind |
 |---|---|---|
 | Name | `helm/helm` | owner's |
-| SHA | `dc56a44fee5ac036807348bc48653bc93d714953` (provisional) | observed locally |
-| §14.3 class | A — one clear primary executable | *Proposed* |
-| Target | `./cmd/helm` from the repository root | *Proposed* |
+| SHA | `dc56a44fee5ac036807348bc48653bc93d714953` (fixed for this registration) | observed locally; **Ruled by the owner** (2026-10-12) |
+| §14.3 class | A — one clear primary executable | **Ruled by the owner** (2026-10-13) |
+| Target | `./cmd/helm` from the repository root | pattern **Ruled by the owner** (2026-10-13); expected set **Approved by the owner** (2026-10-13) |
 | Composition row | CLI tools | owner's |
 | Origin pool | landscape (only pool) | owner's |
 | Stated purpose | quoted below | observed |
 | `go.mod` | two: the root, and one under `testdata` | observed |
 | Vendors | no: no `vendor/modules.txt` | observed |
-| Why it and not another | below | *Proposed* |
+| Why it and not another | below | **Approved by the owner** (2026-10-13) |
 
 **Stated purpose, observed.** helm at dc56a44f, `README.md`, line 10: "Helm
 is a tool for managing Charts. Charts are packages of pre-configured
 Kubernetes resources." Line 22: "Helm is a tool that streamlines installing
 and managing Kubernetes applications."
 
-**Why it and not another, *Proposed*.** Helm is a command-line tool for
-managing Kubernetes charts, built from one `package main` in its root module
-beside a test-fixture module, so it gives the CLI row an A case for the
-Kubernetes ecosystem. *The reading is the author's, recorded for the owner
-to confirm or refuse.*
+**Why it and not another — Approved by the owner (2026-10-13).**
+Helm is a Kubernetes
+chart CLI built from `./cmd/helm` in its root module, while its only other
+`package main` is a nested plugin fixture built by a test, so it gives the
+CLI row a class-A case where a second module's `main` is excluded on
+positive fixture evidence. *Superseded — the draft's wording, no longer
+operative:* Helm is a command-line tool for managing Kubernetes charts,
+built from one `package main` in its root module beside a test-fixture
+module, so it gives the CLI row an A case for the Kubernetes ecosystem.
 
 ### Shape facts (observed)
 
@@ -2445,35 +3524,50 @@ to confirm or refuse.*
 
 ### Module inventory
 
-| `go.mod` location | Module path | Status, *Proposed* | Reason |
+| `go.mod` location | Module path | Status, **Ruled by the owner** (2026-10-13) | Reason |
 |---|---|---|---|
-| `go.mod` | `helm.sh/helm/v4` | in scope | owns the target |
+| `go.mod` | `helm.sh/helm/v4` | in scope | the product's module: the `Makefile`, lines 5 and 70, and `.goreleaser.yaml`, line 57, identify and build `./cmd/helm` from it, recorded below. That it owns the target is a consequence |
 | `internal/plugin/testdata/src/extismv1-test/go.mod` | `helm.sh/helm/v4/internal/plugin/src/extismv1-test` | omitted | a test fixture: `internal/plugin/runtime_extismv1_test.go`, line 68, builds it with `pr := buildLoadExtismPlugin(t, "testdata/src/extismv1-test")`, and its own `Makefile`, whose target `plugin.wasm` (lines 5–6) builds it at line 7 |
 
 Two modules; no groups.
 
-### Class: A — *Proposed*
+### Class: A, and why not B — **Ruled by the owner**
 
-*Proposed: class A.* B is not plausible: the only other `package main` is
-the test fixture above, excluded at step 1 as a test helper. D has no
-components, and C is not plausible for a command. **Evidence, observed:**
-`Makefile`, line 5, `BINNAME     ?= helm`, and line 70, which builds
-`./cmd/helm` into it; `.goreleaser.yaml`, line 57, `main: ./cmd/helm`. *The
-reading is the author's, recorded for the owner to confirm or refuse.*
+**Ruled by the owner, 2026-10-13: class A; B is not plausible.** The only
+other `package main` is a test fixture in its own module,
+`internal/plugin/testdata/src/extismv1-test`, built by
+`internal/plugin/runtime_extismv1_test.go`, line 68,
+`pr := buildLoadExtismPlugin(t, "testdata/src/extismv1-test")`; it is
+neither a product binary nor used by the product. `Makefile`, line 5,
+`BINNAME     ?= helm`, and line 70, which builds `./cmd/helm` into it, and
+`.goreleaser.yaml`, line 57, `main: ./cmd/helm`, identify and build
+`./cmd/helm`. The draft had proposed class A on the same evidence, reading
+the fixture as excluded at step 1 as a test helper; that reading is **Ruled
+by the owner, 2026-10-13**: the `extismv1-test` `main` is excluded at step 1
+as a test helper in a fixture module, which the test at line 68 builds. *The
+draft's assessment, not ruled:* D is not plausible on the product
+evidence — Helm presents one CLI, `./cmd/helm`, built by the `Makefile` and
+`.goreleaser.yaml`, and its only other `main` is the ruled test fixture.
+C is unavailable: `./cmd/helm`, the ruled target, qualifies, so §14.3's
+condition for C fails.
 
-### Target — *Proposed*
+### Target — pattern and working directory **Ruled by the owner** (2026-10-13); expected set **Approved by the owner** (2026-10-13)
 
-| Target | Working directory | Pattern | Expected module set (`first_party_modules`), *Proposed* |
+| Target | Working directory | Pattern | Expected module set (`first_party_modules`), **Approved by the owner** (2026-10-13) as an expectation for preflight |
 |---|---|---|---|
 | `helm` | repository root | `./cmd/helm` | `helm.sh/helm/v4` |
 
-### Effective context — values PENDING
+### Effective context — measured 2026-10-13
 
 Policy: R3's ruled default policy. Shape facts bearing on it, observed: no
-`vendor/modules.txt`; no `go.work` in the repository. Values: **pending the
-owner's measurement on the collection host.** That the expected set above
-does not depend on those values is an inference from the shape facts, **not
-measured**.
+`vendor/modules.txt`; no `go.work` in the repository. Values, from the owner's
+measurement of 2026-10-13 under [Effective
+context](#effective-context--policy-and-measured-values): `GOOS=linux`,
+`GOARCH=amd64`, `CGO_ENABLED=1`, toolchain go1.27.1, no inherited `GOFLAGS`, no
+`-modfile` or `-overlay`; build tags none and `tests=exclude` by policy;
+workspace: none in effect, measured; module mode `readonly`, derived. That the
+expected set above does not depend on those values is an inference from the
+shape facts, **not measured**.
 
 ### Ownership configuration — ANTICIPATED
 
@@ -2488,15 +3582,15 @@ collection.
 | Item | Value | Kind |
 |---|---|---|
 | Name | `open-policy-agent/gatekeeper` | owner's |
-| SHA | `1c9f9b6ed1b3d1bc6a9b22a044f520cc43c8f454` (provisional) | observed locally |
-| §14.3 class | B — multiple binaries | *Proposed* |
-| Targets | a provisional inventory of six `package main` directories, listed below; primary `.` | *Proposed* |
+| SHA | `1c9f9b6ed1b3d1bc6a9b22a044f520cc43c8f454` (fixed for this registration) | observed locally; **Ruled by the owner** (2026-10-12) |
+| §14.3 class | D — monorepo / workspace | **Ruled by the owner** (2026-10-13), superseding the proposed class B |
+| Targets | `.`, the manager, run by the chart as the audit and controller-manager components, and `./cmd/gator`, each from the repository root | patterns **Ruled by the owner** (2026-10-13); expected sets **Approved by the owner** (2026-10-13) |
 | Composition row | controller / operator | owner's |
 | Origin pool | landscape (only pool) | owner's |
 | Stated purpose | quoted below | observed |
 | `go.mod` | one, at the repository root | observed |
 | Vendors | no: no `vendor/modules.txt` | observed |
-| Why it and not another | below | *Proposed* |
+| Why it and not another | below | superseded proposal historical; replacement **Approved by the owner** (2026-10-13) |
 
 **Stated purpose, observed.** gatekeeper at 1c9f9b6e,
 `website/docs/intro.md`, line 12: "Kubernetes allows decoupling policy
@@ -2514,11 +3608,23 @@ and "Native Kubernetes CRDs for extending the policy library (aka
 "constraint templates")". These words support the owner's row: a
 Kubernetes admission controller acting on its own CRDs.
 
-**Why it and not another, *Proposed*.** Gatekeeper is a Kubernetes admission
-controller shipped with a separately documented companion CLI, and with
-sample images it publishes as examples, all from the same module, so it
-gives the controller row a class-B case. *The reading is the author's,
-recorded for the owner to confirm or refuse.*
+**Why it and not another — historical, no longer operative since the
+ruling of 2026-10-13.** The draft's sentence under its proposed class B:
+Gatekeeper is a Kubernetes admission controller shipped with a separately
+documented companion CLI, and with sample images it publishes as examples,
+all from the same module, so it gives the controller row a class-B case.
+
+**Replacement — Approved by the owner (2026-10-13).** Gatekeeper is a
+Kubernetes admission controller whose audit and controller-manager
+Deployments run the same binary with different `--operation` flags,
+alongside the separate `gator` CLI, so it gives the controller row a
+one-module class-D case whose components are selected by runtime operations
+rather than separate Go packages or subcommands. *Superseded — the draft's
+replacement wording, no longer operative:* Gatekeeper is a Kubernetes
+admission controller whose documented components, audit and the webhook
+controller manager, run as separate Deployments from one image and one
+`main` package, beside a separately documented companion CLI, so it gives
+the controller row a class-D case whose components share a Go target.
 
 ### Shape facts (observed)
 
@@ -2538,21 +3644,69 @@ recorded for the owner to confirm or refuse.*
 
 ### Module inventory
 
-| `go.mod` location | Module path | Status, *Proposed* | Reason |
+| `go.mod` location | Module path | Status, **Ruled by the owner** (2026-10-13) | Reason |
 |---|---|---|---|
-| `go.mod` | `github.com/open-policy-agent/gatekeeper/v3` | in scope | the only module; holds every `package main` directory |
+| `go.mod` | `github.com/open-policy-agent/gatekeeper/v3` | in scope | the repository's only module, holding every `package main` directory. That it owns both targets is a consequence |
 
-One module; no groups.
+One module; no groups. Under class D the scope is the first registration
+field; it is ruled by the owner, 2026-10-13, the class ruling having left
+it proposed.
 
-### Class: B, and why not A or D — *Proposed*
+### Class: D, and why not B or A — **Ruled by the owner**
 
-*Proposed: class B.* A and B are plausible. D is not, on gatekeeper's own
-evidence: its documentation presents one product, the admission webhook,
-with a companion CLI and sample images, not separately documented
-components.
+**Ruled by the owner, 2026-10-13: class D.** D is plausible on Gatekeeper's
+own evidence and is preferred under §14.3, "Among plausible classes, prefer
+D, then B, then A" (`spec/depmag_spec.md:2974`). The evidence the ruling
+names, observed: `README.md`, line 18, sends the reader to the installation
+instructions "to deploy Gatekeeper components to your Kubernetes cluster."
+The chart has separate audit and controller-manager Deployments:
+`charts/gatekeeper/templates/gatekeeper-audit-deployment.yaml`, line 4,
+`kind: Deployment`, named `gatekeeper-audit` at line 17, and
+`charts/gatekeeper/templates/gatekeeper-controller-manager-deployment.yaml`,
+line 3, `kind: Deployment`, named `gatekeeper-controller-manager` at line
+16. Both use the same image, `{{ .Values.image.repository }}:{{
+.Values.image.release }}` (audit, line 57; controller-manager, line 59),
+with different operations: the audit Deployment passes
+`--operation=generate`, `--operation=audit` and `--operation=status` (lines
+78, 81 and 84) and `--operation=mutation-status` unless mutation is
+disabled (line 96); the controller-manager Deployment passes
+`--operation=webhook` and `--operation=generate` (lines 80 and 83) and
+`--operation=mutation-webhook` unless mutation is disabled (line 121). The
+audit Deployment is independently switchable: line 2,
+`{{- if not .Values.disableAudit }}`. A second copy of the chart under
+`manifest_staging/charts/gatekeeper/templates/` differs from the shipped
+chart in a few flag lines; the shipped chart is the one cited.
+**Counterevidence, recorded with the ruling:** Gatekeeper is also presented
+as one product with a companion CLI — `website/docs/intro.md`, line 12,
+above, and `gator` below — in one module without a workspace (shape
+facts). External-secrets is a consistency check, not a test that decides
+Gatekeeper's class.
+
+**Superseded — the proposed class B, its B-over-A and B-over-D
+comparisons, historical and no longer operative.** The draft had proposed
+class B, reading A and B as plausible and D as not, because the
+documentation presented one product, the admission webhook, with a
+companion CLI and sample images, not separately documented components. Its
+B over A said that two commands outside step 1's categories, the manager
+and `gator`, were presented as tools or components in their own right, "so
+there is not one clear primary executable". **That claim was overstated —
+corrected with the ruling of 2026-10-13:** B can designate a documented
+primary, and the draft itself designated the manager as primary, so two
+qualifying commands did not show that A lacked a clear primary. Its B over
+D said the documentation presented one product with a companion CLI, not
+components for D's rule to select among, and that one module with no
+workspace was consistent with that reading but did not decide it; the
+ruling finds D plausible on the chart's separate Deployments and the
+README's "Gatekeeper components", and prefers it. The six-directory B
+inventory and the manager primary designation are kept under Targets as
+historical.
 
 **Two documented commands outside step 1's categories, by the
-documented-main test.**
+documented-main test — Ruled by the owner, 2026-10-13, as the readings
+placing them in the universe.** Qualification
+informs classification and, under D, universe membership; "it does not by
+itself decide the class, and it does not select targets"
+(`spec/depmag_spec.md:2992–2993`).
 
 - The manager, the root package. Documented as something to deploy and
   run: `website/docs/install.md`, line 26, "### Deploying a Release using
@@ -2570,7 +3724,9 @@ documented-main test.**
   at line 21 and `brew install gator` at line 31; `gator.Dockerfile`, line
   21, builds `/gator`, and line 26 is `ENTRYPOINT ["/gator"]`.
 
-The other four are excluded at step 1 on positive evidence of role:
+**The other four are excluded at step 1 on positive evidence of role —
+Ruled by the owner, 2026-10-13, as the readings placing them outside the
+universe.** They inform classification and, under D, universe membership:
 
 - *Internal tooling, generator:* `cmd/build/helmify`, run by the `Makefile`
   target `manifests` (line 407), which at line 427 pipes kustomize output to
@@ -2595,58 +3751,113 @@ publishes on every `v*` tag (lines 4–5; the job "Publish Sample Images",
 line 11; its steps at lines 34 and 41). The sample images ship as examples,
 and step 1 excludes them from deciding the class even so.
 
-**B over A, *Proposed*.** Two commands outside step 1's categories, the
-manager and `gator`, are presented as tools or components in their own
-right, so there is not one clear primary executable.
+C is unavailable: the manager at `.` and `gator` qualify at step 2, ruled
+2026-10-13 with the universe, so §14.3's condition for C fails.
 
-**B over D, *Proposed*.** The documentation presents Gatekeeper as one
-product with a companion CLI, not as components for D's rule to select
-among; that it is one module with no workspace is consistent with that
-reading but does not decide it.
+### Class D: documented application-target universe, subset and rule — **Ruled by the owner** (2026-10-13)
 
-*The reading is the author's, recorded for the owner to confirm or refuse.*
+**Sources read.** `README.md` (line 18); `website/docs/intro.md` (lines 12
+and 14); `website/docs/operations.md` (lines 6–14 and the operation
+headings); `website/docs/audit.md` (line 6); `website/docs/install.md`
+(lines 26 and 28); `website/docs/gator.md` (lines 8, 11, 21 and 31);
+`website/docs/export.md` and `website/docs/externaldata.md` (the step-1
+readings above); the chart's `gatekeeper-audit-deployment.yaml` and
+`gatekeeper-controller-manager-deployment.yaml` under
+`charts/gatekeeper/templates/`; `Dockerfile` (lines 22 and 29);
+`gator.Dockerfile` (lines 21 and 26); `Makefile` (lines 295, 356, 374,
+378–379, 407, 427 and 672–676); `pkg/operations/operations.go` (lines
+18–24); `.github/workflows/release.yaml` (lines 1–5, 8–10, 62, 74, 101,
+122 and 131) and `release-sample-images.yaml`.
 
-### Targets — a provisional inventory, *Proposed*
+**Universe — Ruled by the owner, 2026-10-13: two Go analysis targets** —
+`.`, the manager, which the chart runs as two components, and `./cmd/gator`,
+the companion CLI with its own image and release binaries — neither in a
+step-1 category. The ruling settles the readings that place programs inside
+and outside this universe, and the selection rule.
 
-**This target set follows class B's enumeration of every buildable `main`
-package in the in-scope modules; it is not the documented-main evidence that
-decided the class.** As for containerd, the six directories below are a
-**provisional inventory of `package main` directories, not a count of buildable
-targets**: §14.3 B enumerates all buildable `main` packages of the in-scope
-module, shipped or not, and buildability is established by the collection
-context and the `go list` preflight. No file in them carries a build
-constraint.
+| Universe member | `package main` directory | Owning module | Documentation, observed | Selected |
+|---|---|---|---|---|
+| `.` — the manager, run as the components `gatekeeper-audit` and `gatekeeper-controller-manager` | `.` | root | *The one binary and its operations:* `website/docs/operations.md`, lines 6–7, "Gatekeeper is flexible in how it can be deployed. If desired, core pieces of functionality can be broken out to be run in different pods.", and lines 12–14, "Gatekeeper achieves this through the concept of `Operations`, which can be enabled via the `--operation` command line flag. To enable multiple operations this flag can be defined multiple times. If no `--operation` flag is provided, all functionality will be enabled by default."; the page documents the operations `webhook` (lines 20–22), `mutation-webhook` (53–55), `audit` (75–77), `status` (106–108), `mutation-status` (135–137) and `mutation-controller` (155–157); `pkg/operations/operations.go`, lines 18–24, declares those and `generate`. *Audit component:* the chart's `gatekeeper-audit-deployment.yaml`, `kind: Deployment` (line 4), `name: gatekeeper-audit` (line 17), label `gatekeeper.sh/operation: audit` (line 13), operations `generate`, `audit`, `status` and, unless disabled, `mutation-status` (lines 78, 81, 84, 96), switchable at line 2; `website/docs/audit.md`, line 6, "Audit performs periodic evaluations of existing resources against constraints, detecting pre-existing misconfigurations." *Controller-manager component:* `gatekeeper-controller-manager-deployment.yaml`, `kind: Deployment` (line 3), `name: gatekeeper-controller-manager` (line 16), label `gatekeeper.sh/operation: webhook` (line 12), operations `webhook`, `generate` and, unless disabled, `mutation-webhook` (lines 80, 83, 121); `website/docs/intro.md`, line 12, above. *Built and shipped:* `Dockerfile`, line 22, `go build -a -ldflags "${LDFLAGS}" -o manager`, and line 29, `ENTRYPOINT ["/manager"]`; released as `openpolicyagent/gatekeeper` (`.github/workflows/release.yaml`, line 8) by `make docker-buildx-release` (line 74) | yes |
+| `gator` | `cmd/gator` | root | `website/docs/gator.md`, line 8, "The `gator` CLI is a tool for evaluating Gatekeeper ConstraintTemplates and", with installation at lines 21 and 31, quoted above; built by `Makefile`, lines 675–676, `go build … ./cmd/gator`; its own image, `gator.Dockerfile`, line 21, `go build -a -ldflags "${LDFLAGS}" -o /gator`, and line 26, `ENTRYPOINT ["/gator"]`, released as `openpolicyagent/gator` (`release.yaml`, line 10) by `make docker-buildx-gator-release` (line 101); its own release binaries, the step `Build gator-cli` (line 122) running `make bin/gator-${GOOS}-${GOARCH}` (line 131) | yes |
 
-Every pattern is given from the repository root, and every expected module
-set is `github.com/open-policy-agent/gatekeeper/v3`, *Proposed*.
+The two components are one `package main`, the root: the chart runs the
+same image twice with different `--operation` flags, and the manager,
+`main.go`, assigns its work by those flags. A target is a pattern naming
+packages, so both components resolve to the same pattern, `.`, and the same
+matched packages; the `.` row documents the components as the repository
+documents them, and the universe counts the package once, as the owner's
+direction of 2026-10-12 counts separately documented components sharing one
+`package main`. The universe accounts for every `package main` directory:
+two members here, and the four directories excluded at step 1 above,
+`cmd/build/helmify`, `test/export/fake-reader`, `test/export/fake-subscriber`
+and `test/externaldata/dummy-provider`, 2 + 4 = 6. The two sample images
+ship as examples and are outside the universe on the step-1 readings.
 
-| Target | Pattern |
-|---|---|
-| manager — **primary**, *Proposed* | `.` |
-| `gator` | `./cmd/gator` |
-| `helmify` | `./cmd/build/helmify` |
-| `fake-reader` | `./test/export/fake-reader` |
-| `fake-subscriber` | `./test/export/fake-subscriber` |
-| `dummy-provider` | `./test/externaldata/dummy-provider` |
+**Selection rule — Ruled by the owner, 2026-10-13: every universe member is
+selected.** No subset is drawn, so no rule distinguishes chosen from
+omitted members, and nothing is omitted by name. For the record: the
+release publishes both on
+every `v*` tag (`.github/workflows/release.yaml`, lines 4–5), the manager
+image at line 74 and `gator`'s image and binaries at lines 101 and 122–131,
+so a release-based rule would select the same two. A rule following the
+deployed product alone — the chart deploys the manager and not `gator` —
+would select `.` and omit `gator`; it is not proposed, because D registers
+documented application targets per component, and `gator` is one the
+repository documents, images and releases in its own right. *The reading
+was the author's; the owner rules it, 2026-10-13.*
 
-**Primary designation, *Proposed*.** B designates a primary "only where
-documentation does". The introduction presents Gatekeeper itself as the
-webhook (`website/docs/intro.md`, line 12, above), and the CLI's page
-describes `gator` relative to it, as "a tool for evaluating Gatekeeper
-ConstraintTemplates". This draft reads that as designating the manager,
-`.`. *The reading is the author's, recorded for the owner to confirm or
-refuse.*
+### Targets — patterns and working directories **Ruled by the owner** (2026-10-13); expected sets **Approved by the owner** (2026-10-13)
 
-### Effective context — values PENDING
+| Target | Working directory | Pattern | Expected module set (`first_party_modules`), **Approved by the owner** (2026-10-13) as an expectation for preflight |
+|---|---|---|---|
+| manager — the audit and controller-manager components | repository root | `.` | `github.com/open-policy-agent/gatekeeper/v3` |
+| `gator` | repository root | `./cmd/gator` | `github.com/open-policy-agent/gatekeeper/v3` |
+
+Each pattern names one package of the only module, so each target is
+expected to match packages of that module only; that is an inference about
+the Go command's rules, **not measured**. No file in either directory
+carries a build constraint (shape facts). Class D designates no primary;
+B's primary designation of `.` is no longer operative. Buildability and
+pattern resolution are §14.4's collection-time checks.
+
+**Historical, no longer operative — the class-B inventory and primary
+designation drafted with batch 3.** Under its proposed class B, the draft
+recorded a provisional inventory of the six `package main` directories,
+each from the repository root with expected set
+`github.com/open-policy-agent/gatekeeper/v3`: `.` (the manager, proposed as
+primary), `./cmd/gator`, `./cmd/build/helmify`, `./test/export/fake-reader`,
+`./test/export/fake-subscriber` and `./test/externaldata/dummy-provider`.
+It followed B's enumeration of every buildable `main` package of the
+in-scope module, shipped or not, with buildability to be established at
+collection, and it designated the manager primary because the introduction
+presents Gatekeeper itself as the webhook (`website/docs/intro.md`, line
+12) and the CLI's page describes `gator` relative to it. The ruling of
+2026-10-13 makes the inventory and the designation inoperative; they are
+kept for the record and select nothing.
+
+### Effective context — measured 2026-10-13
 
 Policy: R3's ruled default policy, for each target. Shape facts bearing on
 it, observed: no `vendor/modules.txt`; no `go.work` in the repository.
-Values: **pending the owner's measurement on the collection host.**
+Values, from the owner's measurement of 2026-10-13 under [Effective
+context](#effective-context--policy-and-measured-values):
+`GOOS=linux`, `GOARCH=amd64`, `CGO_ENABLED=1`, toolchain go1.27.1, no inherited
+`GOFLAGS`, no `-modfile` or `-overlay`; build tags none and `tests=exclude` by
+policy; workspace: none in effect, measured; module mode `readonly`, derived.
 
-### Ownership configuration — ANTICIPATED
+### Ownership configuration — active under class D; ANTICIPATED, not established
 
-*Proposed:* none anticipated: one module, no workspace, no in-repo
-`replace`. Not established either way before collection.
+Class D analyses its targets "with ownership configuration active"
+(`spec/depmag_spec.md:2972`). *Proposed:* the configuration is active and
+no assertion is anticipated. The repository is one module with no
+workspace and no in-repo `replace`, so no §4.3 default would make a sibling
+module `local`, and the static evidence suggests no assertion; the active
+configuration would be empty unless measurement reveals a need. **Not
+established before collection:** which packages each target reaches, and
+whether any module other than the root is reached at all, are decided by
+the package graph at collection; the effective-context values are measured,
+2026-10-13.
+No configuration file is written and no digest is recorded.
 
 ## external-secrets/external-secrets
 
@@ -2655,15 +3866,15 @@ Values: **pending the owner's measurement on the collection host.**
 | Item | Value | Kind |
 |---|---|---|
 | Name | `external-secrets/external-secrets` | owner's |
-| SHA | `088f9e5ff057d35bd9f68779893b691abb948b33` (provisional) | observed locally |
-| §14.3 class | B — multiple binaries | *Proposed* |
-| Targets | a provisional inventory of two `package main` directories, `.` (primary) and `./cmd/esoctl` | *Proposed* |
+| SHA | `088f9e5ff057d35bd9f68779893b691abb948b33` (fixed for this registration) | observed locally; **Ruled by the owner** (2026-10-12) |
+| §14.3 class | D — monorepo / workspace | **Ruled by the owner** (2026-10-12) |
+| Targets | `.` and `./cmd/esoctl`, each from the repository root; every member of the universe below is selected | patterns **Ruled by the owner** (2026-10-13); expected sets **Approved by the owner** (2026-10-13) |
 | Composition row | controller / operator | owner's |
 | Origin pool | landscape (only pool) | owner's |
 | Stated purpose | quoted below | observed |
 | `go.mod` | sixty-five; root `go.mod` at the repository root | observed |
 | Vendors | no: no `vendor/modules.txt` | observed |
-| Why it and not another | below | *Proposed* |
+| Why it and not another | below | **Approved by the owner** (2026-10-13) |
 
 **Stated purpose, observed.** external-secrets at 088f9e5f, `README.md`,
 line 15 opens: "**External Secrets Operator** is a Kubernetes operator that
@@ -2673,12 +3884,17 @@ automatically injects the values into a [Kubernetes
 Secret](https://kubernetes.io/docs/concepts/configuration/secret/)." These
 words support the owner's row directly.
 
-**Why it and not another, *Proposed*.** external-secrets is a Kubernetes
-operator whose providers and generators are each their own module, all
-replaced in-repo into one root module that holds both its commands, so it
-gives the controller row a class-B case with a large, groupable module
-inventory and a provider set chosen by build tags. *The reading is the
-author's, recorded for the owner to confirm or refuse.*
+**Why it and not another — Approved by the owner (2026-10-13).**
+external-secrets
+documents a Kubernetes operator as three components run from one binary,
+beside a companion command with its own release, with its providers and
+generators each their own module replaced in-repo into the root that owns
+both, so it gives the controller row a class-D case whose components share
+one Go target and whose module inventory is large and groupable. It
+replaces the B-based sentence drafted with batch 4, which read the
+repository as "a
+class-B case with a large, groupable module inventory and a provider set
+chosen by build tags"; that sentence is historical and no longer operative.
 
 ### Shape facts (observed)
 
@@ -2731,31 +3947,50 @@ author's, recorded for the owner to confirm or refuse.*
   `generators.go` and `kubernetes.go` carry none. `Dockerfile.standalone`,
   line 13, builds without tags: `RUN go build -o external-secrets main.go`.
 
-### Module inventory — *Proposed*
+### Module inventory — **Ruled by the owner** (2026-10-13)
 
-Status and reason: *Proposed*, by group. Each group is defined by a path rule
-or an explicit list checkable from the pinned tree, and the groups reconcile
-to sixty-five.
+Status and reason: **Ruled by the owner** (2026-10-13), by group. Each group is
+defined by a path rule or an explicit list checkable from the pinned tree,
+and the groups reconcile to sixty-five.
 
-| Group | Rule defining it | Count | Status, *Proposed* | Reason |
+| Group | Rule defining it | Count | Status, **Ruled by the owner** (2026-10-13) | Reason |
 |---|---|---|---|---|
-| Root | the root `go.mod`, `github.com/external-secrets/external-secrets` | 1 | in scope | holds both `package main` directories and owns both targets |
-| Core libraries | explicit list: `apis/go.mod`, `runtime/go.mod` | 2 | omitted | hold no `package main`, so own no target |
-| Providers | every `go.mod` matching `providers/v1/*/go.mod` | 42 | omitted | hold no `package main`, so own no target |
-| Generators | every `go.mod` matching `generators/v1/*/go.mod` | 17 | omitted | hold no `package main`, so own no target |
-| End-to-end tests | `e2e/go.mod` | 1 | omitted | the end-to-end test module, which replaces the root; no `package main` |
-| Hack tools | every `go.mod` under `hack/` | 2 | omitted | hold no `package main`, so own no target |
+| Root | the root `go.mod`, `github.com/external-secrets/external-secrets` | 1 | in scope | the product's module: the ESO release builds its binary from it, `Makefile`, line 154, and `Dockerfile`, line 9, recorded below, and it holds both `package main` directories. That it owns every member of the universe below and both selected targets is a consequence |
+| Core libraries | explicit list: `apis/go.mod`, `runtime/go.mod` | 2 | omitted | library modules: the CRD types and shared utilities the root and the other modules require; they hold no `package main` |
+| Providers | every `go.mod` matching `providers/v1/*/go.mod` | 42 | omitted | library modules: each a provider library the root requires and replaces in-repo, selected into the binary by a build tag; they hold no `package main` |
+| Generators | every `go.mod` matching `generators/v1/*/go.mod` | 17 | omitted | library modules: each a generator library the root requires and replaces in-repo; they hold no `package main` |
+| End-to-end tests | `e2e/go.mod` | 1 | omitted | the end-to-end test module, which replaces the root and is not required by it; no `package main` |
+| Hack tools | every `go.mod` under `hack/` | 2 | omitted | tool-dependency modules, which the root does not require; they hold no `package main` |
 
-1 + 2 + 42 + 17 + 1 + 2 = 65, the full inventory. No exceptions.
+1 + 2 + 42 + 17 + 1 + 2 = 65, the full inventory. No exceptions. Each
+status is ruled by the owner, 2026-10-13; the ruling of 2026-10-12 had
+approved no module scope.
 
 Omission from scope is not an ownership classification: the omitted
 library modules are what the anticipated configuration below concerns.
 
-### Class: B, and why not A or D — *Proposed*
+### Class: D, and why not B or A — **Ruled by the owner**
 
-*Proposed: class B.* A, B and D are plausible.
+**Ruled by the owner, 2026-10-12: class D, over B and A.** D is plausible.
+The documentation names the core controller, certcontroller and webhook as
+components, `docs/api/controller-options.md`, line 8, and
+`docs/api/components.md`, line 10, quoted below; the chart deploys them
+separately, as three Deployments, below; and `esoctl` has its own release
+workflow, `.github/workflows/release_esoctl.yml`. The shared Go binary and
+image, the companion command, and the library and tool roles of the other
+modules were weighed against that evidence, and a shared Go target does not
+decide class. Under §14.3's preference, "Among plausible classes, prefer D,
+then B, then A" (`spec/depmag_spec.md:2974`), class D is ruled over B and
+A. The ruling approves no module scope, universe, selection rule, target,
+expected module set or ownership assertion. It reached this file relayed in
+a session brief. The class-D universe, selection rule and targets followed
+below as proposals and are since ruled, 2026-10-13; the ownership
+authorship is ruled the same day and the need for configuration is left to
+collection.
 
-**Two documented commands, by the documented-main test.**
+**Two documented commands, by the documented-main test.** These readings
+inform the universe below; qualification "does not select targets"
+(`spec/depmag_spec.md:2993`), and the universe and selection rule do.
 
 - The operator, the root package: `README.md`, line 15, as quoted; the
   release build at `Makefile`, line 154; `Dockerfile`, line 9, copies the
@@ -2772,10 +4007,21 @@ library modules are what the anticipated configuration below concerns.
   in the `cmd/esoctl` folder. This will result in a binary under
   `cmd/esoctl/bin`."
 
-**B over A, *Proposed*.** Two documented commands, so there is not one clear
-primary executable.
+C is unavailable: both `main` packages, the root and `cmd/esoctl`, qualify
+at step 2, ruled 2026-10-13 with the universe, so §14.3's condition for C
+fails.
 
-**B over D, *Proposed*.** From external-secrets' own evidence: its
+**The comparisons recorded before the ruling — historical, no longer
+operative.** The batch 4 draft proposed class B. Its B over A read two
+documented commands as leaving no one clear primary executable. Its B over
+D, kept next as recorded, read the repository as one documented product with
+a companion command. Those were conditional proposals on the evidence then
+recorded, not false claims; the ruling of 2026-10-12 weighed that evidence
+against the three documented components and found D plausible. They decide
+nothing.
+
+**B over D, as proposed before the ruling — historical.** From
+external-secrets' own evidence: its
 sixty-five modules, joined by in-repo `replace` directives, make D
 plausible. But the repository documents one product, the operator, with one
 companion command, and both are built from the root module; the other
@@ -2789,16 +4035,15 @@ selected by tags. The documentation presents none
 of the sixty-four as a component to deploy or run in its own right. There is
 no `go.work`. The module count informs the judgement but does not decide
 it, and another repository's reasons are not applied here as a test.
-*Flagged for owner review under the ruling of 2026-10-11 on the precedence
-among plausible classes:* this section reads D as plausible on its
-sixty-five modules, and its reason is that the repository documents one
-product, which is a better-fit argument that cannot override §14.3's
-preference, so whether D is plausible is not established and the class
-stays pending.
+*Flag of 2026-10-11, resolved 2026-10-12:* the section had read D as
+plausible on its sixty-five modules while arguing that the repository
+documents one product, a better-fit argument that cannot override §14.3's
+preference, so D's plausibility was unestablished; the owner's ruling
+establishes it, and class D is ruled.
 
-**Evidence bearing on D, read 2026-10-11; D's plausibility and the class
-stay pending.** external-secrets at 088f9e5f. The evidence is recorded on
-both sides, and this draft does not weigh one against the other.
+**Evidence bearing on D, read 2026-10-11; the ruling of 2026-10-12 rests on
+it.** external-secrets at 088f9e5f. The evidence is recorded on both sides,
+as the draft recorded it before the ruling.
 
 *Pulling toward D.* The repository documents three components:
 `docs/api/controller-options.md`, line 8, "The external-secrets binary
@@ -2863,57 +4108,175 @@ Sources searched: `README.md`; `docs/`, for "component",
 `values.yaml`; the `Makefile`'s build and image targets; and
 `.github/workflows/`. Within them, no provider or generator module is
 presented as an application to deploy or run on its own; that absence is
-bounded by those sources and searches. Whether this evidence makes D
-plausible, and so which class applies, is for the owner.
+bounded by those sources and searches. The owner's ruling of 2026-10-12
+found D plausible on this evidence.
 
-*The reading is the author's, recorded for the owner to confirm or refuse.*
+### Class D: documented application-target universe, subset and rule — **Ruled by the owner** (2026-10-13)
 
-### Targets — a provisional inventory, *Proposed*
+**Sources read.** `README.md` (line 15); `docs/api/controller-options.md`
+(lines 8, 10, 12, 55 and 72); `docs/api/components.md` (lines 10 and 22);
+the chart's `deploy/charts/external-secrets/templates/deployment.yaml`,
+`webhook-deployment.yaml` and `cert-controller-deployment.yaml`;
+`cmd/controller/root.go`, `webhook.go` and `certcontroller.go`; `main.go`;
+`cmd/esoctl/README.md`; `docs/guides/using-esoctl-tool.md`;
+`.github/workflows/release_esoctl.yml`; `.github/workflows/release.yml`
+(line 140); `Makefile` (lines 149 and 154); `Dockerfile` (lines 9 and 14);
+`docs/contributing/release.md`; `deploy/charts/external-secrets/Chart.yaml`
+and `values.yaml`; `docs/provider/bitwarden-secrets-manager.md` (line 14).
 
-| Target | Working directory | Pattern | Expected module set (`first_party_modules`), *Proposed* |
+**Universe — Ruled by the owner, 2026-10-13: two Go analysis targets** —
+`.`, carrying the three components the documentation names, and
+`./cmd/esoctl`, the companion command with its own release — none in a
+step-1 category. The ruling settles the readings that place programs inside
+and outside this universe, and the selection rule. The count was
+corrected from four to two at the owner's direction of 2026-10-12: a
+universe member is a Go analysis target, and the three components share
+one package and one pattern, so they are documented individually in the `.`
+row and counted once.
+
+| Universe member | `package main` directory | Owning module | Documentation, observed | Selected |
+|---|---|---|---|---|
+| `.` — the core controller, webhook and cert controller | `.` | root | *Core controller:* `docs/api/controller-options.md`, line 8, "The external-secrets binary includes three components: `core controller`, `certcontroller` and `webhook`.", and line 12, "The core controller is invoked without a subcommand and can be configured with the following flags:"; `docs/api/components.md`, line 10, "External Secrets comes with three components: `Core Controller`, `Webhook` and `Cert Controller`."; the chart's `deployment.yaml`, `kind: Deployment` (line 4), named by `external-secrets.fullname` (line 6), whose `args:` (line 72) pass flags and no subcommand; the root command, `cmd/controller/root.go`, line 133. *Webhook,* run as the subcommand `webhook`: `docs/api/controller-options.md`, line 72, "## Webhook Flags"; `docs/api/components.md`, line 10; the chart's `webhook-deployment.yaml`, `kind: Deployment` (line 3), named `-webhook` (line 5), `args:` at line 71 with `- webhook` at line 72; `cmd/controller/webhook.go`, line 60. *Cert controller,* run as the subcommand `certcontroller`: `docs/api/controller-options.md`, line 55, "## Cert Controller Flags"; `docs/api/components.md`, line 22, "Cert-controller is responsible for (1) generating TLS credentials which will be used by the webhook component and (2) injecting the certificate as `caBundle` into `Kind=CustomResourceDefinition` for conversion webhooks and `Kind=ValidatingWebhookConfiguration` for validating admission webhook."; the chart's `cert-controller-deployment.yaml`, `kind: Deployment` (line 3), named `-cert-controller` (line 5), `args:` at line 71 with `- certcontroller` at line 72; `cmd/controller/certcontroller.go`, line 47 | yes |
+| `./cmd/esoctl` | `cmd/esoctl` | root | its README, line 9, quoted above; `docs/guides/using-esoctl-tool.md`, line 1, "# Using the esoctl tool", line 3, "The tool can be found under `cmd/esoctl`.", and line 10, quoted above; its own release, `.github/workflows/release_esoctl.yml`, line 1, `name: Create Release for esoctl`, running GoReleaser with `args: release --clean` (line 115) in `workdir: cmd/esoctl` (line 116) | yes |
+
+The three components are one `package main`, the root: `main.go`, line 27,
+runs `controller.Execute()`; the core controller is the root command, and
+the webhook and cert controller are its subcommands, added at
+`cmd/controller/webhook.go`, line 243, and
+`cmd/controller/certcontroller.go`, line 202. A target is a pattern naming
+packages, so all three resolve to the same pattern, `.`, and the same
+matched packages; the `.` row documents the components as the repository
+documents them, and the universe counts the package once. Both `package
+main` directories of the repository are universe members, so no `main` is
+outside the universe.
+The separately built `bitwarden-sdk-server` the chart may deploy is outside
+this repository, as recorded above, and holds no `package main` here.
+
+**Selection rule — Ruled by the owner, 2026-10-13: every universe member is
+selected.** No subset is drawn, so no rule distinguishes chosen from
+omitted members. For the record: a rule following the ESO release line
+alone — the image the release
+promotes, `.github/workflows/release.yml`, line 140, `run: make
+docker.promote`, built from the root by `Makefile`, line 154 — would select
+`.`, the three components, and omit `./cmd/esoctl`, whose release is a
+separate workflow. It was not proposed, and the ruling of 2026-10-13
+rejects it rather than leaving it open: D registers documented application
+targets per component, and `esoctl` is one the repository documents and
+releases in its own right. *The reading was the author's; the owner rules
+it, 2026-10-13.*
+
+### Targets — patterns and working directories **Ruled by the owner** (2026-10-13); expected sets **Approved by the owner** (2026-10-13)
+
+| Target | Working directory | Pattern | Expected module set (`first_party_modules`), **Approved by the owner** (2026-10-13) as an expectation for preflight |
 |---|---|---|---|
-| operator — **primary**, *Proposed* | repository root | `.` | `github.com/external-secrets/external-secrets` |
+| operator — the core controller, webhook and cert controller | repository root | `.` | `github.com/external-secrets/external-secrets` |
 | `esoctl` | repository root | `./cmd/esoctl` | `github.com/external-secrets/external-secrets` |
 
-**This target set follows class B's enumeration of every buildable `main`
-package in the in-scope modules; it is not the documented-main evidence
-that decided the class.** As for containerd and gatekeeper, the two are a
-provisional inventory of `package main` directories, with buildability
-established at collection.
-**Primary designation, *Proposed*:** the README's line 15 names the product
-"External Secrets Operator", and `esoctl`'s README describes it as a tool
-for "external-secrets-operator related activities and helpers" (line 3);
-this draft reads that as designating the operator, `.`. *The reading is the
-author's, recorded for the owner to confirm or refuse.*
+Each pattern names one package of the root module, and with no `go.work`
+the module owning the matched package is the root; that is an inference
+about the Go command's rules, **not measured**. The sixty-one in-repo
+replacements do not enter either expected set: under R4 the set is the
+modules owning a matched package, and a replaced library owns none. Class D
+designates no primary; B's primary designation of `.` is no longer
+operative, while the facts it rested on stand as recorded below.
 
-### Effective context — values PENDING
+**Historical, no longer operative — the class-B inventory and primary
+designation drafted with batch 4.** Under class B, the draft recorded a
+provisional inventory of the two root-module `package main` directories,
+each from the repository root: `.`, the operator, proposed as primary, and
+`./cmd/esoctl`, with every expected set
+`github.com/external-secrets/external-secrets`. It followed B's enumeration
+of every buildable `main` package, conditional on class B, with
+buildability to be established at collection; its primary designation read
+the README's line 15, "External Secrets Operator", and `esoctl`'s README,
+line 3, "external-secrets-operator related activities and helpers", as
+designating the operator. The ruling of 2026-10-12 makes both inoperative.
+They are kept for the record and select nothing.
 
-Policy: R3's ruled default policy, for each target. Shape facts bearing on
-it, observed: no `vendor/modules.txt`; no `go.work` in the repository; and
-the repository's release build sets `-tags all_providers`, where the ruled
-policy sets no tags. What is observed is the forty-two provider
-**registration files** in `pkg/register` whose build constraints exclude
-them when no tag is set. They are files, not forty-two modules and not a
-measured amount of package surface; this draft does not predict what their
-exclusion does to the measured graph. The repository's own
-`Dockerfile.standalone` also builds without tags. Values: **pending the
-owner's measurement on the collection host.** The expected sets above are
-not expected to depend on the tags, since both patterns name root-module
-packages; that too is an inference, **not measured**.
+### Effective context — measured 2026-10-13
 
-### Ownership configuration — ANTICIPATED, not established
+Policy: R3's ruled default policy, for each target. Shape facts bearing on it,
+observed: no `vendor/modules.txt`; no `go.work` in the repository; and the
+repository's release build sets `-tags all_providers`, where the ruled policy
+sets no tags. What is observed is the forty-two provider **registration files**
+in `pkg/register` whose build constraints exclude them when no tag is set. They
+are files, not forty-two modules and not a measured amount of package surface;
+this draft does not predict what their exclusion does to the measured graph.
+The repository's own `Dockerfile.standalone` also builds without tags. Values,
+from the owner's measurement of 2026-10-13 under [Effective
+context](#effective-context--policy-and-measured-values): `GOOS=linux`,
+`GOARCH=amd64`, `CGO_ENABLED=1`, toolchain go1.27.1, no inherited `GOFLAGS`, no
+`-modfile` or `-overlay`; build tags none and `tests=exclude` by policy;
+workspace: none in effect, measured; module mode `readonly`, derived. The
+expected sets above are not expected to depend on the tags, since both patterns
+name root-module packages; that too is an inference, **not measured**.
 
-*Proposed:* the root replaces sixty-one in-repo modules (lines 6–66), so any
-of them a target reaches would be `local` by §4.3's `replace` row. This
-draft anticipates `first-party` assertions for those the targets reach,
-among them possibly `apis`, `runtime`, generator and provider modules. The
-static evidence does not tie generator reach to the provider tags:
-`pkg/register/generators.go` imports all seventeen generator modules and
-carries no build constraint. Whether a target reaches the register package
-at all is not measured. **The need is not established**: which modules are
-reached is decided by the package graph at collection, under the pending
-context values. Under R4, no such assertion would change either target's
-expected module set.
+### Ownership configuration — authorship **Ruled by the owner** (2026-10-13); need not established
+
+Class D analyses "with ownership configuration active"
+(`spec/depmag_spec.md:2972`). What would be active here rests on the static
+evidence, and the need is not established before collection.
+
+**Ruled by the owner, 2026-10-13.** The sixty-one modules in the recorded
+`apis`, `runtime`, provider and generator groups are External Secrets
+Operator code, on `docs/contributing/release.md`, lines 7–15, quoted above,
+and the fixed module inventory. When collection shows one of them reached,
+it is classified `first-party` through an explicit, recorded assertion;
+this includes a provider reached despite the build-tag expectation below. A
+matching path prefix is not used as a corpus-wide ownership rule, and the
+decision does not extend to `e2e` or the two `hack/` modules. It decides
+authorship, not reach: which modules each target reaches, and any
+ownerless paths, remain to be measured per target. At collection, the
+assertions actually applied, their configuration bytes and their digest are
+recorded, and configured results stay identifiable as such. The approved
+expected module sets do not change: under R4 no assertion alters them.
+
+*The defaults, with no configuration.* The root is the target-owning module
+of both targets, `first-party` by §4.3's first row
+(`spec/depmag_spec.md:620`). The root `go.mod` replaces sixty-one modules
+with directories inside the tree (lines 6–66), so any of them a target
+reaches is `local` by default, the row for a `replace` to a directory inside
+the analysis root, whose basis is "may be own code, may be a vendored fork"
+(`spec/depmag_spec.md:623`). That default attaches to a reachable
+dependency, not to every replaced module. Nothing is `local` by workspace
+membership: there is no `go.work`.
+
+*What the static evidence shows reached — not measured.* `main.go`, line 23,
+imports `pkg/register` for its side effects. Of that package's forty-four
+files, the two without a build constraint import `apis`
+(`pkg/register/kubernetes.go`, line 21, and `generators.go`, line 20), the
+`kubernetes` provider (`kubernetes.go`, line 22) and all seventeen generator
+modules (`generators.go`, lines 21–37). `cmd/controller` imports `apis` and
+`runtime` packages, and `cmd/esoctl` imports `apis` and `runtime/template`.
+Under the ruled policy, build tags none, the forty-two tag-constrained
+registration files are excluded, so the forty-one other providers are not
+reached through `pkg/register`; whether any is reached by another path is
+not read here. Under the repository's own `-tags all_providers`
+(`Makefile`, line 154), all forty-two would be.
+
+*Anticipated assertions, under the decision.* `first-party` for `apis` and
+`runtime`, which both targets import, and for the `kubernetes` provider and
+the seventeen generators, which `.` imports through the untagged
+registration files — if measurement confirms them reached. The evidence the
+decision rests on, that they are the project's own code and not a vendored
+fork: `docs/contributing/release.md`, lines 9–13, lists `/apis`,
+`/runtime`, `/providers/v1/*`, `/generators/v1/*` and `/` as the project's
+modules, and line 15 says "**All modules share the same version tag.**";
+and every module path is under the root's. The forty-one tag-constrained
+providers are covered by the same decision: none is shown reached under the
+ruled policy, and any the measured context reaches is asserted
+`first-party` on the same ground. No assertion for `e2e` or the two
+`hack/` modules, which the decision excludes: the root requires neither,
+and nothing read reaches them. Under R4, no assertion changes either
+target's expected module set.
+
+*Unresolved before collection.* Which replaced modules each target reaches,
+decided by the package graph at collection under the measured context, with
+build tags none by policy.
+The question §4.3 reserves to a person, "Everything else is `local` until a
+human says otherwise." (`spec/depmag_spec.md:627–628`), is answered for
+these sixty-one modules by the decision above. No configuration file is
+written and no digest is recorded; the need is not established.
 
 ## rook/rook
 
@@ -2922,15 +4285,15 @@ expected module set.
 | Item | Value | Kind |
 |---|---|---|
 | Name | `rook/rook` | owner's |
-| SHA | `b50d3d86efa83e7d2ddecac3c2b400fa1f11aa58` (provisional) | observed locally |
+| SHA | `b50d3d86efa83e7d2ddecac3c2b400fa1f11aa58` (fixed for this registration) | observed locally; **Ruled by the owner** (2026-10-12) |
 | §14.3 class | A — one clear primary executable | **Ruled by the owner** (2026-10-11) |
-| Target | `./cmd/rook` from the repository root | *Proposed* |
+| Target | `./cmd/rook` from the repository root | pattern **Ruled by the owner** (2026-10-13); expected set **Approved by the owner** (2026-10-13) |
 | Composition row | controller / operator; alternative cloud / infrastructure agents | owner's |
 | Origin pool | landscape (only pool) | owner's |
 | Stated purpose | quoted below | observed |
 | `go.mod` | two: the root, and `pkg/apis/go.mod` | observed |
 | Vendors | no: no `vendor/modules.txt` | observed |
-| Why it and not another | below | *Proposed* |
+| Why it and not another | below | **Approved by the owner** (2026-10-13) |
 
 **Stated purpose, observed.** rook at b50d3d86, `README.md`, line 16: "Rook
 is an open source **cloud-native storage orchestrator** for Kubernetes,
@@ -2940,11 +4303,11 @@ building on Kubernetes resources to deploy, configure, provision, scale,
 upgrade, and monitor Ceph." These words support the owner's row, a
 Kubernetes operator.
 
-**Why it and not another, *Proposed*.** Rook is a Kubernetes storage
-operator shipped as one binary from a two-member workspace whose second
-member is its API types, so it gives the controller row an A case in which
-a workspace is present but not a component structure. *The reading is the
-author's, recorded for the owner to confirm or refuse.*
+**Why it and not another — Approved by the owner (2026-10-13).**
+Rook is a Kubernetes
+storage operator shipped as one binary from a two-member workspace whose
+second member is its API types, so it gives the controller row an A case in
+which a workspace is present but not a component structure.
 
 ### Shape facts (observed)
 
@@ -2971,11 +4334,11 @@ author's, recorded for the owner to confirm or refuse.*
   was read with `find`, `readlink` and the `use` block, not resolved by the
   Go command.
 
-### Module inventory — *Proposed*
+### Module inventory — **Ruled by the owner** (2026-10-13)
 
-| `go.mod` location | Module path | Status, *Proposed* | Reason |
+| `go.mod` location | Module path | Status, **Ruled by the owner** (2026-10-13) | Reason |
 |---|---|---|---|
-| `go.mod` | `github.com/rook/rook` | in scope | owns the target |
+| `go.mod` | `github.com/rook/rook` | in scope | the product's module: the `Makefile`, line 92, builds `cmd/rook` from it and the image ships that one binary, recorded below. That it owns the target is a consequence |
 | `pkg/apis/go.mod` | `github.com/rook/rook/pkg/apis` | omitted | holds no `package main`, so owns no target; the API types the root requires and replaces in-repo |
 
 Two modules; no groups.
@@ -3010,33 +4373,38 @@ component. §14.3 D analyses "documented application targets per component"
 recorded evidence" (`:2999`); "a root `go.work` is evidence for D rather
 than a decision" (`:3000–3001`), and that is how the workspace file is
 weighed here. The ruling does not rest on D's target being the same as A's:
-an A-or-D case with one shared target stays live for argo-cd, and target
-identity decides no class.
+an A-or-D case with one shared target was then live for argo-cd, since
+ruled D on 2026-10-13, and target identity decides no class.
 
-**C is not plausible:** the product is the operator binary. *That sentence
-is the author's, recorded for the owner to confirm or refuse.*
+**C is unavailable:** `cmd/rook`, the ruled target, qualifies, so §14.3's
+condition for C fails; the product is the operator binary.
 
 The precedence flag of 2026-10-11 on these comparisons is resolved by the
 owner's ruling on the three class A comparisons; see
 [Conventions](#conventions).
 
-### Target — *Proposed*
+### Target — pattern and working directory **Ruled by the owner** (2026-10-13); expected set **Approved by the owner** (2026-10-13)
 
-| Target | Working directory | Pattern | Expected module set (`first_party_modules`), *Proposed* |
+| Target | Working directory | Pattern | Expected module set (`first_party_modules`), **Approved by the owner** (2026-10-13) as an expectation for preflight |
 |---|---|---|---|
 | `rook` | repository root | `./cmd/rook` | `github.com/rook/rook` |
 
-### Effective context — values PENDING
+### Effective context — measured 2026-10-13
 
 Policy: R3's ruled default policy. Shape facts bearing on it, observed: no
-`vendor/modules.txt`; a `go.work` at the repository root with the `use`
-list `.` and `./pkg/apis`. Values: **pending the owner's measurement on the
-collection host.** The root is a `use` member of the in-repository
-`go.work`, so under that workspace or none the pattern is expected to
-resolve to the root module; that is an inference about the Go command's
-rules, **not measured**. Whether it resolves as registered under the
-eventual effective workspace setting, for example an outside `go.work`
-named by `GOWORK`, is left open, as in fzf's caveat.
+`vendor/modules.txt`; a `go.work` at the repository root with the `use` list
+`.` and `./pkg/apis`. Values, from the owner's measurement of 2026-10-13 under
+[Effective context](#effective-context--policy-and-measured-values):
+`GOOS=linux`, `GOARCH=amd64`, `CGO_ENABLED=1`, toolchain go1.27.1, no inherited
+`GOFLAGS`, no `-modfile` or `-overlay`; build tags none and `tests=exclude` by
+policy; workspace: the root `go.work` in effect, measured, members
+`github.com/rook/rook` and `github.com/rook/rook/pkg/apis`; module mode
+`readonly`, derived. The root is a `use` member of
+the in-repository `go.work`, so under that workspace or none the pattern is
+expected to resolve to the root module; that is an inference about the Go
+command's rules, **not measured**. The measurement finds the root `go.work` in
+effect, not an outside one, so fzf's caveat about an outside `go.work` does not
+arise here; whether the pattern resolves is the preflight's.
 
 ### Ownership configuration — ANTICIPATED, not established
 
@@ -3054,15 +4422,15 @@ R4 the assertion would not change the target's expected module set.
 | Item | Value | Kind |
 |---|---|---|
 | Name | `grafana/loki` | owner's |
-| SHA | `7be2bb61a18df309321d351305e4b3066f0a3445` (provisional) | observed locally |
-| §14.3 class | D — monorepo / workspace | *Proposed* |
-| Targets | `./cmd/loki`, `./cmd/logcli`, `./cmd/loki-canary`, `./cmd/lokitool`, each from the repository root | *Proposed* |
+| SHA | `7be2bb61a18df309321d351305e4b3066f0a3445` (fixed for this registration) | observed locally; **Ruled by the owner** (2026-10-12) |
+| §14.3 class | D — monorepo / workspace | **Ruled by the owner** (2026-10-13) |
+| Targets | `./cmd/loki`, `./cmd/logcli`, `./cmd/loki-canary`, `./cmd/lokitool`, each from the repository root | patterns **Ruled by the owner** (2026-10-13); expected sets **Approved by the owner** (2026-10-13) |
 | Composition row | observability; alternative multi-binary or monorepo | owner's |
 | Origin pool | landscape (only pool) | owner's |
 | Stated purpose | quoted below | observed |
 | `go.mod` | five, one of them a placeholder; root `go.mod` at the repository root | observed |
 | Vendors | yes: `vendor/modules.txt` present | observed |
-| Why it and not another | below | *Proposed* |
+| Why it and not another | below | **Approved by the owner** (2026-10-13) |
 
 **Stated purpose, observed.** loki at 7be2bb61, `README.md`, line 10: "Loki
 is a horizontally-scalable, highly-available, multi-tenant log aggregation
@@ -3071,12 +4439,12 @@ system inspired by [Prometheus](https://prometheus.io/)." Line 24: "-
 storing logs and processing queries." These words support the owner's
 observability row.
 
-**Why it and not another, *Proposed*.** Loki ships a log-aggregation
-service with its command-line tools, and carries in the same tree a
-separately versioned Kubernetes operator and log-shipping plugins, so it
-gives the observability row a case with several documented components and
-two release lines. *The reading is the author's, recorded for the owner to
-confirm or refuse.*
+**Why it and not another — Approved by the owner (2026-10-13).**
+Loki ships a
+log-aggregation service with its command-line tools, and carries in the
+same tree a separately versioned Kubernetes operator and log-shipping
+plugins, so it gives the observability row a case with several documented
+components and two release lines.
 
 ### Shape facts (observed)
 
@@ -3110,9 +4478,15 @@ confirm or refuse.*
 - **Symbolic links:** seventeen. There is no `go.work`, so §14.3's
   workspace-escape rule has no `use` list to apply to.
 
-### Class: D, and why not A or B — *Proposed*
+### Class: D, and why not A or B — **Ruled by the owner**
 
-*Proposed: class D.* A, B and D are plausible.
+**Ruled by the owner, 2026-10-13: class D.** D is plausible on the
+repository's documented components: the Loki service and tools, an operator
+on its own release line, and plugins delivered into other programs. A and B
+may remain plausible; §14.3's preference selects D over them, "Among
+plausible classes, prefer D, then B, then A" (`spec/depmag_spec.md:2974`),
+and the two comparisons below are ruled on that basis. The draft had
+proposed class D with A, B and D plausible.
 
 **The evidence, observed.**
 
@@ -3133,28 +4507,38 @@ confirm or refuse.*
   and a Fluent Bit output plugin built as a shared library (`Makefile`, line
   533, `-buildmode=c-shared -o clients/cmd/fluent-bit/out_grafana_loki.so`).
 
-**D over A, *Proposed*.** Seventeen `main` packages qualify at step 2, below,
-on this draft's proposed readings and the owner's rulings L1 and L3; the
-release archive alone packs four. Either way there is not one clear primary
-executable.
+**D over A — Ruled by the owner, 2026-10-13.** The release archive's four
+commands are evidence for a multi-binary presentation; their number alone
+does not establish that A lacks a clear primary, so A may remain plausible,
+and D is selected over it by §14.3's preference on the documented
+components above. *Corrected with the ruling:* the draft had written that,
+with seventeen `main` packages qualifying at step 2 on its proposed
+readings and the rulings L1 and L3, and four in the release archive,
+"either way there is not one clear primary executable"; that overstated
+what the counts establish. The seventeen and the four stand as recorded
+below.
 
-**D over B, *Proposed*.** B is plausible: Loki is multi-binary, and B's rule
-would enumerate every buildable `main` package of the in-scope modules,
-twenty-three in the root module alone. D is proposed on Loki's own
-evidence: the repository documents and releases distinct components — the
-Loki service and its tools, an operator on its own release line, and
-plugins delivered into other programs — so analysing documented targets per
-component, under a stated selection rule, fits it better than treating it
-as one set of binaries. That the operator is a separate module informs this
+**D over B — Ruled by the owner, 2026-10-13.** B is plausible: Loki is
+multi-binary, and B's rule would enumerate every buildable `main` package of
+the in-scope modules,
+twenty-three in the root module alone. D is ruled over B on §14.3's
+preference, A and B possibly remaining plausible. The evidence the ruling
+weighed, as the draft recorded it: the repository documents and releases
+distinct components — the Loki service and its tools, an operator on its
+own release line, and plugins delivered into other programs — which the
+draft had read as fitting analysis of documented targets per component,
+under a stated selection rule, better than treatment as one set of
+binaries; that better-fit reading was the draft's, and the ruling rests on
+the preference. That the operator is a separate module informs this
 judgement but does not decide it, and no other repository's reasons are
 applied as a test. The owner's recorded alternative row for loki,
 multi-binary or monorepo, is the owner's and is not used here as evidence.
 
-**C is not plausible:** the products are services and commands.
+**C is unavailable:** the seventeen universe members qualify at step 2,
+`cmd/loki` among them, ruled 2026-10-13, so §14.3's condition for C fails;
+the products are services and commands.
 
-*The reading is the author's, recorded for the owner to confirm or refuse.*
-
-### Class D: documented application-target universe, subset and rule — *Proposed*
+### Class D: documented application-target universe, subset and rule — **Ruled by the owner** (2026-10-13)
 
 **Sources read.** `Makefile` (`all`, line 200; `dist`, lines 336–354;
 `images`, line 582; per-command targets from line 215); the release
@@ -3173,27 +4557,34 @@ cited; `cmd/logql-analyzer/docker-compose.yaml`; `operator/README.md`,
 `operator/internal/passthroughgateway/`; `.release-please-manifest.json`;
 `CHANGELOG.md`.
 
-**Universe, *Proposed*: seventeen application targets**, none in a step-1
-category, each presented by the repository as an application, a tool or a
+**Universe — Ruled by the owner, 2026-10-13: seventeen application
+targets**, none in a step-1 category, each presented by the repository as
+an application, a tool or a
 component in its own right under the clarified step 2. Twelve are presented by
 documentation pages or READMEs (`loki`, `logcli`, `loki-canary`, `lokitool`,
 `migrate`, `migrate-versions`, `deprecated-config-checker`, `dataobj-locality`,
 the Docker logging driver, the Fluent Bit plugin, `loki-operator` and
 `size-calculator`); three, `logline-util`, `dataobj-inspect` and
-`querycomparator`, by their own source's description of the command; one,
+`querycomparator`, by their own source's description of the command, the
+latter two's qualification **Ruled by the owner, 2026-10-13**; one,
 `querytee`, by its source-defined role, its changelog, its `Makefile` build,
 its Dockerfile and its image-publication evidence, with no documentation page
-or README presenting it; and one, `passthrough-gateway`, by the operator's
+or README presenting it, its qualification **Ruled by the owner,
+2026-10-13**; and one, `passthrough-gateway`, by the operator's
 documentation of the LokiStack Gateway's passthrough mode together with the
 manifest that deploys this executable as that gateway, its qualification
-**Ruled by the owner (L3)**: 12 + 3 + 1 + 1 = 17. L3 settles that one
-directory's qualification; the universe as a whole stays proposed. §14.3 D
+**Ruled by the owner (L3)**: 12 + 3 + 1 + 1 = 17. L3 and the ruling of
+2026-10-13 on the re-check readings settled those directories'
+qualification; the ruling of 2026-10-13 on the universe settles the
+universe as a whole, with the readings that place programs inside and
+outside it, and the selection rule below. §14.3 D
 speaks of "documented application targets" (`spec/depmag_spec.md:2972`),
 and the third rulings' historical formulation counted a `main` "only if the
 repository's own documentation presents it as something to run"
 (`docs/decisions/PENDING-DECISIONS.md:#`).
 Whether `querytee`'s evidence presents a documented application target under
-class D is the owner's judgement, and its place here is flagged accordingly.
+class D was the owner's judgement; the flag is resolved by the ruling of
+2026-10-13, which rules the reading as proposed.
 
 | Universe member | `package main` directory | Module | Documentation, observed | Selected |
 |---|---|---|---|---|
@@ -3210,13 +4601,14 @@ class D is the owner's judgement, and its place here is flagged accordingly.
 | `size-calculator` | `operator/cmd/size-calculator` | `operator` | `operator/docs/operator/storage_size_calculator.md`, line 1, "# Install Storage Size Calculator on OpenShift" | no — omitted by name |
 | `migrate-versions` | `tools/tsdb/migrate-versions` | root | `docs/sources/reference/tsdb-index-format/_index.md`, line 29: "To rewrite existing index files into another version, use the `tools/tsdb/migrate-versions` tool" | no — omitted by name |
 | `logline-util` — its qualification **Ruled by the owner (L1)** | `cmd/logline-util` | root | `cmd/logline-util/main.go`, line 1: "Package main implements the logline-util CLI for inspecting and converting logline index files."; line 3, `// Usage:`; line 5, the invocation `logline-util <command> [flags] <args>`; lines 7–11, its commands | no — omitted by name |
-| `querytee` — *Proposed* qualification | `cmd/querytee` | root | no documentation page or README presents it; its role is defined in its source, step-2 judgements below. The `Makefile` names it an executable, line 276, `loki-querytee: cmd/querytee/querytee ## build loki-querytee executable`, built at line 279; `cmd/querytee/Dockerfile`, line 15, `ENTRYPOINT [ "/usr/bin/querytee" ]`; its `main.go` builds a query proxy, line 70, `querytee.NewProxy(…)`, with no package comment stating a role. The release-PR workflows build an image artifact from that Dockerfile, `.github/workflows/minor-release-pr.yml` and `.github/workflows/patch-release-pr.yml`, line 974 of each, `file: "release/cmd/querytee/Dockerfile"`, and their `create-release-pr` job (line 27) lists `"querytee"` among the jobs it needs, line 39. `.github/workflows/build-loki-binary.yml` is a pull-request compile test (line 3, `name: Test Build Loki Binaries`) | no — omitted by name |
-| `dataobj-inspect` — *Proposed* qualification | `cmd/dataobj-inspect` | root | its source describes the command: `main.go`, line 16, `app := kingpin.New("dataobj-inspect", "A command-line tool to inspect data objects.")` | no — omitted by name |
-| `querycomparator` — *Proposed* qualification | `tools/querycomparator` | root | its source describes the command: `main.go`, line 10, `app := kingpin.New("querycomparator", "A command-line tool to compare query results between two hosts.")` | no — omitted by name |
+| `querytee` — its qualification **Ruled by the owner** (2026-10-13) | `cmd/querytee` | root | no documentation page or README presents it; its role is defined in its source, step-2 judgements below. The `Makefile` names it an executable, line 276, `loki-querytee: cmd/querytee/querytee ## build loki-querytee executable`, built at line 279; `cmd/querytee/Dockerfile`, line 15, `ENTRYPOINT [ "/usr/bin/querytee" ]`; its `main.go` builds a query proxy, line 70, `querytee.NewProxy(…)`, with no package comment stating a role. The release-PR workflows build an image artifact from that Dockerfile, `.github/workflows/minor-release-pr.yml` and `.github/workflows/patch-release-pr.yml`, line 974 of each, `file: "release/cmd/querytee/Dockerfile"`, and their `create-release-pr` job (line 27) lists `"querytee"` among the jobs it needs, line 39. `.github/workflows/build-loki-binary.yml` is a pull-request compile test (line 3, `name: Test Build Loki Binaries`) | no — omitted by name |
+| `dataobj-inspect` — its qualification **Ruled by the owner** (2026-10-13) | `cmd/dataobj-inspect` | root | its source describes the command: `main.go`, line 16, `app := kingpin.New("dataobj-inspect", "A command-line tool to inspect data objects.")` | no — omitted by name |
+| `querycomparator` — its qualification **Ruled by the owner** (2026-10-13) | `tools/querycomparator` | root | its source describes the command: `main.go`, line 10, `app := kingpin.New("querycomparator", "A command-line tool to compare query results between two hosts.")` | no — omitted by name |
 | `passthrough-gateway` — its qualification **Ruled by the owner (L3)** | `operator/cmd/passthrough-gateway` | `operator` | `operator/docs/user-guides/tenancy-modes.md`, line 20, the LokiStack Gateway; line 26, its passthrough row; lines 145–147, passthrough mode's features; deployed as that gateway by `operator/internal/manifests/gateway.go`, line 325, `Command: []string{"/bin/passthrough-gateway"},`; evidence below | no — omitted by name |
 
-**Selection rule, *Proposed*:** the targets are the commands the Loki release
-archive packages — `Makefile`, `dist`, lines 347–350 — which selects `loki`,
+**Selection rule — Ruled by the owner, 2026-10-13:** the targets are the
+commands the Loki release archive packages — the repository's own,
+`Makefile`, `dist`, lines 347–350 — which selects `loki`,
 `logcli`, `loki-canary` and `lokitool` and omits the other thirteen by name:
 `migrate`, `migrate-versions`, `logline-util`, `querytee`, `dataobj-inspect`,
 `querycomparator`, `deprecated-config-checker`, `dataobj-locality`, the Docker
@@ -3226,13 +4618,15 @@ repository's own: the release workflow runs it,
 `.github/workflows/minor-release-pr.yml`, line 139,
 `make dist packages`. The rule is the repository's own line between what the
 release archive carries and what it does not; it does not follow the operator's
-separate release line, which a different rule could. *The reading is the
-author's, recorded for the owner to confirm or refuse.* L1, L2 and L3 settle
-three individual readings only; the universe as a whole, the class, the
-selection rule, the module scope and the targets remain proposals.
+separate release line, which a different rule could. *The reading was the
+author's; the owner rules it, 2026-10-13.* L1, L2 and L3 and the ruling of
+2026-10-13 on the re-check readings settled eleven individual readings; the
+universe as a whole and the selection rule are ruled, 2026-10-13; the class
+and the module scope are ruled; the target patterns are ruled and the
+expected sets approved, 2026-10-13.
 
-**Step-2 judgements, re-checked 2026-10-10.** `querytee` is *Proposed* to
-qualify. What the pinned tree shows:
+**Step-2 judgements, re-checked 2026-10-10; Ruled by the owner, 2026-10-13,
+as proposed.** `querytee` qualifies. What the pinned tree shows:
 
 - a named executable: `Makefile`, line 276,
   `loki-querytee: cmd/querytee/querytee ## build loki-querytee executable`,
@@ -3261,18 +4655,19 @@ qualify. What the pinned tree shows:
 What it does not show: a documentation page or README presenting the program,
 or, from the workflows' names, a completed release. The comparison role bears
 both ways: it could be read as validation tooling at step 1, or as a proxy
-deployed in its own right at step 2. This draft proposes the second, since
-nothing records its role as subordinate to another target, and flags the
-reading for the owner. Whether the evidence presents a documented application
-target under class D is the owner's judgement. `dataobj-inspect` and
-`querycomparator` are *Proposed* to qualify on their source's own description
+deployed in its own right at step 2. This draft proposed the second, since
+nothing records its role as subordinate to another target, and flagged the
+reading for the owner; the owner rules it as proposed, 2026-10-13, the
+contrary evidence retained. `dataobj-inspect` and
+`querycomparator` qualify on their source's own description
 of each as "A command-line tool", with subcommands registered beneath it:
 `cmd/dataobj-inspect/main.go`, lines 17–20, `addDumpCommand(app)` through
 `addPrintStreamsCommand(app)`, and `tools/querycomparator/main.go`, lines
 11–13, `addCompareCommand(app)` through `addExecuteCommand(app)`. That is
 comparable to the in-source presentation of `logline-util`, which L1 ruled
 qualifies, though neither carries an explicit `Usage:` line as `logline-util`'s
-comment does; flagged for the owner. The plugins, the operator's
+comment does; the flag is resolved by the ruling of 2026-10-13. The plugins,
+the operator's
 `size-calculator` and `loki-canary` are presented as components or tools in
 their own right, not subordinate to another target of this repository, and keep
 their places.
@@ -3334,10 +4729,15 @@ from the pinned tree:
   `.github/workflows/operator-images.yaml`, lines 63–72, the job
   `publish-openshift-passthrough-gateway`.
 
-L3 settles this directory's qualification only; its place in the universe,
-and its omission by the selection rule, stay part of the proposals above.
+L3 settled this directory's qualification only; its place in the universe,
+and its omission by the selection rule, are ruled with the universe and
+the rule, 2026-10-13.
 
-**The other ten `package main` directories, *Proposed* except L2.**
+**The other ten `package main` directories.** The four step-1 exclusions
+are ruled with the universe, 2026-10-13, as the readings placing them
+outside it; the six step-2 readings are ruled, L2 on 2026-10-10 and the
+other five on 2026-10-13, each as proposed, with the contrary evidence
+recorded beside it retained.
 
 - *Excluded at step 1, on positive evidence of role:* `cmd/chunks-inspect`,
   internal tooling — its README, line 3, "Useful for Loki developers.";
@@ -3357,7 +4757,8 @@ and its omission by the selection rule, stay part of the proposals above.
     whose hardcoded bucket number and `/tmp` paths the owner reads as a
     developer reminder, not the repository presenting a target in its own
     right.
-  - `cmd/logql-analyzer` — *Proposed*: does not qualify. Its image is
+  - `cmd/logql-analyzer` — **Ruled by the owner, 2026-10-13: does not
+    qualify.** Its image is
     published by `.github/workflows/images.yml` ("Publish images", on push to
     `main` and branches matching `k[0-9]+*`, lines 710–715; the image at
     lines 10 and 63), which is not
@@ -3368,52 +4769,62 @@ and its omission by the selection rule, stay part of the proposals above.
     `docs/sources/query/analyzer/script.js`, line 94,
     `const baseAnalyzerHost = "https://logql-analyzer.grafana.net";`. On
     that evidence it is not presented as an application, tool or component
-    in its own right; flagged for the owner.
-  - `tools/bloom/filter-test` and `tools/bloom/inspector` — *Proposed*: do
-    not qualify. Their only presentation is the usage line each prints on
+    in its own right; the flag is resolved by the ruling.
+  - `tools/bloom/filter-test` and `tools/bloom/inspector` — **Ruled by the
+    owner, 2026-10-13: do not qualify.** Their only presentation is the
+    usage line each prints on
     bad input, `main.go`, line 31, `Usage: go run main.go -query '<logql>'
     -refs <file> [-v] BLOCK_DIRECTORY`, and line 14, `Usage: go run main.go
     BLOCK_DIRECTORY`, which this draft reads as developer instructions in the
     manner of L2 rather than as a documented command in the manner of L1's
-    package comment. A close call, flagged for the owner.
-  - `tools/dataobj-sort` and `operator/cmd/loki-broker` — *Proposed*: do
-    not qualify; neither source describes the command, and nothing else in
-    the tree presents them beyond, for `loki-broker`, the `operator/Makefile`
-    build target `cli`, line 139, `## Build loki-broker CLI binary`.
+    package comment. A close call, ruled as proposed.
+  - `tools/dataobj-sort` and `operator/cmd/loki-broker` — **Ruled by the
+    owner, 2026-10-13: do not qualify.** Neither source describes the
+    command, and nothing else in the tree presents them beyond, for
+    `loki-broker`, the `operator/Makefile` build target `cli`, line 139,
+    `## Build loki-broker CLI binary`, which the ruling retains as the
+    contrary evidence.
 
 17 + 4 + 6 = 27, all accounted for: seventeen in the universe, four excluded
-at step 1 and six outside the universe at step 2.
+at step 1 and six outside the universe at step 2 — the ten outside it, and
+the seventeen in it, as the ruling of 2026-10-13 records.
 
-### Module inventory — *Proposed*
+### Module inventory — **Ruled by the owner** (2026-10-13)
 
-| `go.mod` location | Module path | Status, *Proposed* | Reason |
+| `go.mod` location | Module path | Status, **Ruled by the owner** (2026-10-13) | Reason |
 |---|---|---|---|
-| `go.mod` | `github.com/grafana/loki/v3` | in scope | owns the four selected targets |
-| `pkg/push/go.mod` | `github.com/grafana/loki/pkg/push` | omitted | holds no `package main`, so owns no target; a library the root requires and replaces in-repo |
-| `operator/go.mod` | `github.com/grafana/loki/operator` | omitted | owns no selected target. It holds four `package main` directories: three universe members, `loki-operator`, `size-calculator` and `passthrough-gateway` (L3), each omitted by the selection rule; and `loki-broker`, proposed not to qualify at step 2 |
+| `go.mod` | `github.com/grafana/loki/v3` | in scope | the module of the Loki release archive analysed here: `Makefile`, `dist`, lines 347–350, packages binaries built from it, recorded above. That it owns the four selected targets is a consequence |
+| `pkg/push/go.mod` | `github.com/grafana/loki/pkg/push` | omitted | a library the root requires and replaces in-repo; it holds no `package main` |
+| `operator/go.mod` | `github.com/grafana/loki/operator` | omitted | the operator's own release line, separate from the Loki release archive analysed here: `.release-please-manifest.json`, line 3, versions it separately, with its own release workflows and images, recorded above. It holds four `package main` directories: three universe members, `loki-operator`, `size-calculator` and `passthrough-gateway` (L3), and `loki-broker`, ruled not to qualify at step 2, 2026-10-13. That the ruled selection rule omits the three members by name is a consequence recorded with the rule, not the ground for this omission |
 | `operator/api/loki/go.mod` | `github.com/grafana/loki/operator/api/loki` | omitted | holds no `package main`; the operator's API types |
 | `operator/.bingo/go.mod` | `_` | omitted | a placeholder for tool pinning, by its own line 1, holding no Go package |
 
-Five modules; no groups.
+Five modules; no groups. The statuses, the universe, the selection rule
+and the four target patterns are ruled, and the expected sets approved as
+expectations for the preflight, 2026-10-13.
 
-### Targets — *Proposed*
+### Targets — patterns and working directories **Ruled by the owner** (2026-10-13); expected sets **Approved by the owner** (2026-10-13)
 
-| Target | Working directory | Pattern | Expected module set (`first_party_modules`), *Proposed* |
+| Target | Working directory | Pattern | Expected module set (`first_party_modules`), **Approved by the owner** (2026-10-13) as an expectation for preflight |
 |---|---|---|---|
 | `loki` | repository root | `./cmd/loki` | `github.com/grafana/loki/v3` |
 | `logcli` | repository root | `./cmd/logcli` | `github.com/grafana/loki/v3` |
 | `loki-canary` | repository root | `./cmd/loki-canary` | `github.com/grafana/loki/v3` |
 | `lokitool` | repository root | `./cmd/lokitool` | `github.com/grafana/loki/v3` |
 
-### Effective context — values PENDING
+### Effective context — measured 2026-10-13
 
-Policy: R3's ruled default policy, for each target. Shape facts bearing on
-it, observed: `vendor/modules.txt` is present; no `go.work` in the
-repository. Vendoring is a shape fact, not a module-mode value. The omitted
-`operator` module's `toolchain go1.27.2` line owns no target here. Values:
-**pending the owner's measurement on the collection host.** That the
-expected sets above do not depend on those values is an inference, **not
-measured**.
+Policy: R3's ruled default policy, for each target. Shape facts bearing on it,
+observed: `vendor/modules.txt` is present; no `go.work` in the repository.
+Vendoring is a shape fact, not a module-mode value. The omitted `operator`
+module's `toolchain go1.27.2` line owns no target here. Values, from the
+owner's measurement of 2026-10-13 under [Effective
+context](#effective-context--policy-and-measured-values): `GOOS=linux`,
+`GOARCH=amd64`, `CGO_ENABLED=1`, toolchain go1.27.1, no inherited `GOFLAGS`, no
+`-modfile` or `-overlay`; build tags none and `tests=exclude` by policy;
+workspace: none in effect, measured; module mode `vendor`, derived from
+`vendor/modules.txt`. That the expected sets above do not depend on those
+values is an inference, **not measured**.
 
 ### Ownership configuration — ANTICIPATED, not established
 
@@ -3431,15 +4842,16 @@ expected module set.
 | Item | Value | Kind |
 |---|---|---|
 | Name | `hashicorp/nomad` | owner's |
-| SHA | `802823357fbaeb12d80d5407bcc04a914bdaa0fb` (provisional) | observed locally |
+| SHA | `802823357fbaeb12d80d5407bcc04a914bdaa0fb` (fixed for this registration) | observed locally; **Ruled by the owner** (2026-10-12) |
 | §14.3 class | B — multiple binaries | **Ruled by the owner** (N1) |
-| Targets | a provisional class-B candidate inventory of five root-module `package main` directories, listed below | provisional (N3); patterns, expected sets and the final buildable set *Proposed*, pending preflight |
+| Targets | a provisional class-B candidate inventory of five root-module `package main` directories, listed below | provisional (N3); the static inventory **Ruled by the owner** (2026-10-13); expected sets **Approved by the owner** (2026-10-13); spellings adopted as initial expectations (2026-10-13); the final buildable set pending the preflight |
+| Primary | `.` | **Ruled by the owner** (2026-10-13) |
 | Composition row | cloud / infrastructure agents; alternative CLI tools | owner's |
 | Origin pool | landscape (only pool) | owner's |
 | Stated purpose | quoted below | observed |
 | `go.mod` | four: the root, `api`, `jobspec2` and `tools` | observed |
 | Vendors | no: no `vendor/modules.txt` | observed |
-| Why it and not another | below | *Proposed* |
+| Why it and not another | below | **Approved by the owner** (2026-10-13) |
 
 **Stated purpose, observed.** nomad at 80282335, `README.md`, line 12:
 "Nomad is a simple and flexible workload orchestrator to deploy and manage
@@ -3451,14 +4863,14 @@ lines 1467–1468: "Starts the Nomad agent and runs until an interrupt is
 received. The agent may be a client and/or server." These words support the
 owner's row.
 
-**Why it and not another, *Proposed*.** Nomad runs as an agent on every
-node of a cluster from the same binary that serves as its CLI, and
+**Why it and not another — Approved by the owner (2026-10-13).**
+Nomad runs as an agent
+on every node of a cluster from the same binary that serves as its CLI, and
 documents a launcher for plugin developers beside it, built from the
 launcher's own README rather than by the release, so it gives the
 infrastructure-agent row a class-B case whose primary binary also fits its
-recorded CLI alternative. *The reading is the author's, recorded for the
-owner to confirm or refuse.* It replaces the A-based sentence drafted
-with batch 4.
+recorded CLI alternative. It replaces the A-based sentence drafted with
+batch 4.
 
 ### Shape facts (observed)
 
@@ -3492,9 +4904,9 @@ with batch 4.
 
 | `go.mod` location | Module path | Status | Reason |
 |---|---|---|---|
-| `go.mod` | `github.com/hashicorp/nomad` | in scope — *Proposed* | holds the five candidate `main` directories below |
-| `api/go.mod` | `github.com/hashicorp/nomad/api` | omitted — *Proposed* | holds no `package main`, so owns no target; the API client library the root requires and replaces in-repo |
-| `jobspec2/go.mod` | `github.com/hashicorp/nomad/jobspec2` | omitted — *Proposed* | holds no `package main`; a library the root requires and replaces in-repo |
+| `go.mod` | `github.com/hashicorp/nomad` | in scope — **Ruled by the owner** (2026-10-13) | the product's module: the release builds `nomad` from its root package, `GNUmakefile`, lines 90 and 100, recorded below; it holds the five candidate `main` directories below |
+| `api/go.mod` | `github.com/hashicorp/nomad/api` | omitted — **Ruled by the owner** (2026-10-13) | the API client library the root requires and replaces in-repo; it holds no `package main` |
+| `jobspec2/go.mod` | `github.com/hashicorp/nomad/jobspec2` | omitted — **Ruled by the owner** (2026-10-13) | a library the root requires and replaces in-repo; it holds no `package main` |
 | `tools/go.mod` | `github.com/hashicorp/nomad/tools` | omitted — **Ruled by the owner** (N2) | the roles its two `main` packages play, below |
 
 Four modules; no groups.
@@ -3531,59 +4943,92 @@ documented runnable commands:
   the example demonstrates the launcher and does not make the launcher an
   example. Its path establishes no step-1 category.
 
-**Plausible classes, *Proposed*:** A and B, with B ruled; D only weakly, on
-the shape of four modules. The batch 4 draft proposed that D was not
-plausible; on reflection, four modules give D some footing on shape, so
-this draft now reads it as weakly plausible, and the reason over D, below,
-stays *Proposed*. C
-is not plausible, *Proposed*: the product is a binary, not a library for
-import.
+**Plausible classes:** A and B, with B ruled; D is not plausible, **Ruled by
+the owner, 2026-10-12**, below. The batch 4 draft had proposed that D was
+not plausible, then read it as weakly plausible on the shape of four
+modules; the ruling settles the point. C is unavailable: the root `main`,
+`nomad`, and the launcher qualify (N1), so §14.3's condition for C fails;
+the product is a binary, not a library for import.
 
-**B over A — Ruled by the owner (N1).** With the launcher a documented
-runnable command beside `nomad`, there is not one clear primary
-executable.
+**B over A — Ruled by the owner (N1); restated by the owner, 2026-10-13.**
+A is plausible on the documented Nomad binary; B is plausible with the
+documented launcher beside it; and §14.3 prefers B: "Among plausible
+classes, prefer D, then B, then A" (`spec/depmag_spec.md:2974`). N1's
+class B and B-over-A conclusion stand.
+
+**Struck by the owner (2026-10-13)** — N1's original reason, preserved in
+place: with the launcher a documented runnable command beside `nomad`,
+"there is not one clear primary executable". It conflicts with the `.`
+primary ruled below and is withdrawn; the restatement above replaces it.
 
 **Struck by the owner (N1):** the batch 4 draft proposed class A over B,
 reading the launcher as internal tooling on its README's line 1. That
 comparison is withdrawn.
 
-**B over D, *Proposed*, not ruled.** On nomad's own evidence, its two
-documented commands are both in the root module. The release ships only
+**B over D — Ruled by the owner, 2026-10-12: D is not plausible.** The evidence
+recorded with the proposal, which the ruling weighed: on nomad's own evidence,
+its two documented commands are both in the root module. The release ships only
 `nomad`: the release build, `GNUmakefile`, lines 90 and 100, builds the root
 package, and nothing in the `GNUmakefile`, the `Dockerfile` or `.release/`
 builds the launcher, which only its README's own `go build`, line 17, builds.
 The other modules are the API client and job-specification libraries the root
 requires and replaces in-repo, and the tooling module above. There is no
-`go.work`. That reads as one product with a documented developer command
-beside it, rather than separately documented components. *The reading is the
-author's, recorded for the owner to confirm or refuse.* *Flagged for owner
-review under the ruling of 2026-10-11 on the precedence among plausible
-classes:* this section reads D as weakly plausible on the shape of four
-modules, and its reason is a better-fit argument that cannot override §14.3's
-preference for a plausible D, so whether D is plausible is not established;
-N1's ruled class B is not reopened here, and this proposed reason stays open.
+`go.work`. That reads as one product with a documented developer command beside
+it, rather than separately documented components. *The reading was the
+author's; the owner rules it, 2026-10-12.* *Flag of 2026-10-11, resolved
+2026-10-12.* The owner rules that D is not plausible. N1's launcher remains a
+documented runnable command, and the four-module shape is evidence; the
+repository presents the launcher as a plugin-developer command beside Nomad,
+`api` and `jobspec2` supply libraries, and N2 omits `tools`. Neither the
+launcher's absence from the release nor module count decides D. N1's class B
+and B over A stand; the other scope and target proposals remained open at
+that ruling, the scopes, the `.` primary and the static inventory since
+ruled, 2026-10-13.
 
-**Other `main` readings, *Proposed*,** not part of the owner's class ruling:
-`plugins/device/cmd/example/cmd` is an example — `main.go`, line 18, "factory
-returns a new instance of our example device plugin"; `drivers/docker/cmd`,
-whose only description is a source comment, `main.go`, lines 4–8, "This package
-provides a mechanism to build the Docker driver plugin as an external binary.
-The binary has two entry points; the docker driver and the docker plugin's
-logging child binary.", with a `go build -o` instruction. Re-grounded
-2026-10-10, *Proposed*: it serves two plugins, the docker task driver
-(`plugins.ServeCtx(factory)`, line 49, with `docker.NewDockerDriver`) and the
-docker logging child (`plugin.Serve`, line 35), and the repository presents it
-only as an alternative, external packaging of a driver the agent already builds
-in — `helper/pluginutils/catalog/register.go`, line 22,
+**Other `main` readings,** not part of the owner's class ruling:
+`plugins/device/cmd/example/cmd` is excluded at step 1 as an example,
+**Ruled by the owner, 2026-10-13** — `main.go`, line 18, "factory returns a
+new instance of our example device plugin".
+
+**`drivers/docker/cmd`: qualifies at step 2, Ruled by the owner,
+2026-10-13.** Its description is a source comment, `main.go`, lines 4–8,
+"This package provides a mechanism to build the Docker driver plugin as an
+external binary. The binary has two entry points; the docker driver and the
+docker plugin's logging child binary.", with a `go build -o` instruction.
+The owner reads that as presenting a buildable external Docker-driver
+plugin binary with two entry points — the driver and its logging child —
+and a build command. The counterevidence stands recorded: it serves two
+plugins, the docker task driver (`plugins.ServeCtx(factory)`, line 49, with
+`docker.NewDockerDriver`) and the docker logging child (`plugin.Serve`,
+line 35), and Nomad also registers the driver built in —
+`helper/pluginutils/catalog/register.go`, line 22,
 `RegisterDeferredConfig(docker.PluginID, docker.PluginConfig, docker.PluginLoader)`,
-and the same at `register_cgo.go`, line 24, for builds with cgo. On that
-documented role, not on the agent's use of it, it does not count separately.
-`demo/digitalocean/app`, `bench.go`, is not presented by anything in the tree,
-*Proposed*. The readings of `drivers/docker/cmd` and `demo/digitalocean/app`
-are judgements on thin documentation, flagged for the owner. These readings do
-not affect the target inventory, which class B enumerates regardless.
+and the same at `register_cgo.go`, line 24, for builds with cgo. Agent
+invocation alone decides nothing: "Invocation by another process, alone,
+does not establish a subordinate role" (`spec/depmag_spec.md:2988–2989`).
+The judgement rests on the external binary's documented responsibilities;
+it is consistent with the shim ruling of 2026-10-11 without applying that
+ruling as a test. *Superseded — the re-grounded reading of 2026-10-10,
+historical:* this draft had proposed that the repository presents the
+directory only as an alternative, external packaging of a driver the agent
+already builds in, and that on that documented role it does not count
+separately; the ruling supersedes that reading, and the evidence it cited
+is the counterevidence above.
 
-### Targets — a provisional class-B candidate inventory (N3)
+**`demo/digitalocean/app`: excluded at step 1 as a benchmark, Ruled by the
+owner, 2026-10-13.** Its `bench.go` supplies positive role evidence: line
+59 prints `benchmarking %d allocations`, line 77 reports
+`time to first running: %s`, and line 96 names the embedded job, `job
+"bench" {`. **Struck by the owner (2026-10-13)** — the draft's earlier
+ground, preserved in place: that the directory "is not presented by
+anything in the tree", a judgement on thin documentation flagged for the
+owner; the ruling resolves that flag on the positive evidence above. These
+readings do not affect the target inventory, which class B enumerates
+regardless of qualification, both directories included if buildable: "B
+every buildable `main` package over the in-scope modules whether or not it
+qualified" (`spec/depmag_spec.md:2994–2995`).
+
+### Targets — a provisional class-B candidate inventory (N3); the static inventory **Ruled by the owner** (2026-10-13); spellings adopted as initial expectations (2026-10-13)
 
 N3 is the owner's direction, in the Nomad correction pass, that these five
 directories be recorded as a provisional class-B candidate inventory. It
@@ -3596,41 +5041,56 @@ class.** The five directories below are the root module's `package main`
 directories, each checked against the pinned tree at 80282335: each holds a
 non-test file declaring `package main`, none of those files carries a
 `//go:build` line, and the nearest enclosing `go.mod` of each is the
-root's. They are a **provisional** candidate inventory. Registration runs
-no Go command; buildability is decided at collection by `go list`. The
-final buildable target set, the patterns, the expected
-`first_party_modules` sets and the in-scope status of the root remain
-*Proposed* and pending preflight; N3 approves none of them.
+root's. They are a **provisional** candidate inventory, ruled by the owner
+on 2026-10-13 as the recorded static `package main` inventory only.
+Registration runs no Go command; buildability is decided at collection by
+`go list`. **Initial pattern expectations — Ruled by the owner,
+2026-10-13:** the five root-relative spellings below are the registration's
+initial pattern expectations, their spellings fixed and their buildability
+left to the preflight, which scans every in-scope module for buildable
+mains independently of the registered patterns. The final buildable target
+set remains pending that preflight; N3 approves none of the five as
+targets. The expected `first_party_modules` sets are approved, 2026-10-13,
+as expectations for the preflight, which establishes no buildability. The
+root's in-scope status and the `.` primary are ruled, 2026-10-13.
 
-| Directory | File declaring `package main` | Pattern, *Proposed* | Expected module set (`first_party_modules`), *Proposed* |
+| Directory | File declaring `package main` | Pattern, initial expectation (2026-10-13) | Expected module set (`first_party_modules`), **Approved by the owner** (2026-10-13) as an expectation for preflight |
 |---|---|---|---|
-| `.` — **primary**, *Proposed* | `main.go` | `.` | `github.com/hashicorp/nomad` |
+| `.` — **primary, Ruled by the owner** (2026-10-13) | `main.go` | `.` | `github.com/hashicorp/nomad` |
 | `demo/digitalocean/app` | `bench.go` | `./demo/digitalocean/app` | `github.com/hashicorp/nomad` |
 | `drivers/docker/cmd` | `main.go` | `./drivers/docker/cmd` | `github.com/hashicorp/nomad` |
 | `plugins/device/cmd/example/cmd` | `main.go` | `./plugins/device/cmd/example/cmd` | `github.com/hashicorp/nomad` |
 | `plugins/shared/cmd/launcher` | `main.go` | `./plugins/shared/cmd/launcher` | `github.com/hashicorp/nomad` |
 
 Every pattern is given from the repository root, as the working directory.
-**Primary designation, *Proposed*:** B designates a primary "only where
-documentation does". The evidence is indirect: the agent command help
-quoted above is in package `agent`, `command/agent/command.go`, compiled
-into the binary built from the root package; the release builds only that
-package as `nomad` (`GNUmakefile`, line 90), and the README describes Nomad
-without naming any other command; this draft reads that as designating
-`.`, on documentation that does not name the root package as primary in
-so many words.
-*The reading is the author's, recorded for the owner to confirm or
-refuse.*
+**Primary designation — Ruled by the owner, 2026-10-13: `.` is primary.**
+B designates a primary "only where documentation does"
+(`spec/depmag_spec.md:2970`). The evidence is
+indirect but sufficient: `README.md`, line 27, presents Nomad as running
+"as a single binary and is entirely self contained"; the release builds the
+root package as `nomad`, `GNUmakefile`, line 90,
+`pkg/%/nomad: ## Build Nomad for GOOS_GOARCH, e.g. pkg/linux_amd64/nomad`;
+the agent command help quoted above is in package `agent`,
+`command/agent/command.go`, compiled into that binary; and the documented
+plugin launcher remains another command. The ruling rules the primary only,
+not nomad's final buildable target set. *The draft's reading before the
+ruling* had designated `.` on the same build evidence and on the README
+describing Nomad without naming any other command, on documentation that
+does not name the root package as primary in so many words.
 
-### Effective context — values PENDING
+### Effective context — measured 2026-10-13
 
-Policy: R3's ruled default policy, for each target. Shape facts bearing on
-it, observed: no `vendor/modules.txt`; no `go.work` in the repository; the
+Policy: R3's ruled default policy, for each target. Shape facts bearing on it,
+observed: no `vendor/modules.txt`; no `go.work` in the repository; the
 repository's own builds set `ui`, and in CI `codegen_generated`, where the
-ruled policy sets no tags. Values: **pending the owner's measurement on the
-collection host.** That the expected sets above do not depend on those
-values is an inference, **not measured**; what the tags change in the
-reached packages is not predicted here.
+ruled policy sets no tags. Values, from the owner's measurement of 2026-10-13
+under [Effective context](#effective-context--policy-and-measured-values):
+`GOOS=linux`, `GOARCH=amd64`, `CGO_ENABLED=1`, toolchain go1.27.1, no inherited
+`GOFLAGS`, no `-modfile` or `-overlay`; build tags none and `tests=exclude` by
+policy; workspace: none in effect, measured; module mode `readonly`, derived.
+That the expected sets above do not depend on those values is an inference,
+**not measured**; what the tags change in the reached packages is not predicted
+here.
 
 ### Ownership configuration — ANTICIPATED, not established
 
@@ -3648,15 +5108,15 @@ set.
 | Item | Value | Kind |
 |---|---|---|
 | Name | `cert-manager/cert-manager` | owner's |
-| SHA | `14cdf1b0a89afc5501b132e9265a90564fef91ee` (provisional) | observed locally |
-| §14.3 class | D — monorepo / workspace | *Proposed* |
-| Targets | `.` from each of `cmd/controller`, `cmd/webhook` and `cmd/cainjector` | *Proposed*; re-derived 2026-10-10 from five to three |
+| SHA | `14cdf1b0a89afc5501b132e9265a90564fef91ee` (fixed for this registration) | observed locally; **Ruled by the owner** (2026-10-12) |
+| §14.3 class | D — monorepo / workspace | **Ruled by the owner** (2026-10-13) |
+| Targets | `.` from each of `cmd/controller`, `cmd/webhook` and `cmd/cainjector` | patterns **Ruled by the owner** (2026-10-13); expected sets **Approved by the owner** (2026-10-13); re-derived 2026-10-10 from five to three |
 | Composition row | controller / operator | owner's |
 | Origin pool | landscape (only pool) | owner's |
 | Stated purpose | quoted below | observed |
 | `go.mod` | eight; root `go.mod` at the repository root | observed |
 | Vendors | no: no `vendor/modules.txt` | observed |
-| Why it and not another | below | *Proposed* |
+| Why it and not another | below | **Approved by the owner** (2026-10-13) |
 
 **Stated purpose, observed.** cert-manager at 14cdf1b0, `README.md`, line
 24: "cert-manager adds certificates and certificate issuers as resource
@@ -3669,13 +5129,16 @@ valid and up to date periodically, and attempt to renew certificates at an
 appropriate time before expiry." These words support the owner's row: a
 Kubernetes controller acting on its own resource types.
 
-**Why it and not another, *Proposed*.** cert-manager ships three
-Kubernetes components in their own right, and two binaries this draft does
-not count,
+**Why it and not another — Approved by the owner (2026-10-13).**
+cert-manager ships
+three Kubernetes components, each built from its own module and shipped in
+its own container, beside `acmesolver` and `startupapicheck`, which were
+ruled non-qualifying at step 2, so it gives the controller row a class-D
+case whose selected components are separate build units. *Superseded — the
+draft's wording, no longer operative:* cert-manager ships three Kubernetes
+components in their own right, and two binaries this draft does not count,
 each built from its own module and shipped as its own container, so it
-gives the controller row a case whose components are separate build
-units. *The reading is the author's, recorded for the
-owner to confirm or refuse.*
+gives the controller row a case whose components are separate build units.
 
 ### Shape facts (observed)
 
@@ -3706,10 +5169,26 @@ owner to confirm or refuse.*
   module, `test/e2e/bin/cloudflare-clean`.
 - **Symbolic links:** none.
 
-### Class: D, and why not A or B — *Proposed*
+### Class: D, and why not A or B — **Ruled by the owner**
 
-*Proposed: class D.* B and D are plausible; A is not, with three components
-documented and shipped in their own right.
+**Ruled by the owner, 2026-10-13: class D.** D is plausible on the
+separately built, packaged and documented controller, webhook and CA
+injector, and is preferred over B: "Among plausible classes, prefer D, then
+B, then A" (`spec/depmag_spec.md:2974`). `make/containers.mk`, line 19,
+names five container binaries,
+`BINS = controller acmesolver cainjector webhook startupapicheck`; the
+ruling does not describe all five as components. The webhook calls itself a
+component, `cmd/webhook/app/webhook.go`, lines 85–86, "The webhook component
+provides API validation, mutation and conversion functionality for
+cert-manager."; the CA injector calls itself an add-on,
+`cmd/cainjector/app/cainjector.go`, lines 72–73, "cert-manager CA injector
+is a Kubernetes addon to automate the injection of CA data into webhooks and
+APIServices from cert-manager certificates." The `acmesolver` ruling of
+2026-10-11 stands; the `startupapicheck` and `acmeprobe` readings, pending
+at the class ruling and distinct from it, are since ruled, 2026-10-13,
+below. The draft had proposed class D with B and D
+plausible. *The draft's reading, not ruled:* A is not plausible, with three
+components documented and shipped in their own right.
 
 **The evidence, observed.**
 
@@ -3771,23 +5250,24 @@ documented and shipped in their own right.
   the chart README, line 2024, "This startupapicheck is a Helm post-install
   hook that waits for the webhook endpoints to become available."
 
-**D over B, *Proposed*.** B is plausible: there are several binaries. D is
-proposed on cert-manager's own evidence: the repository builds, packages
-and documents its components separately — separate build directories,
-separate containers and separate chart sections — around a shared library
-module that each requires and replaces in-repo. Analysing the documented
-components under a selection rule fits that structure better than
-enumerating every buildable `main` package of the in-scope modules, which
-would bring in the solver and the startup check, and, with the root and
-`test/e2e` modules in scope, their six tool and test directories. That each
-component is its own module informs the judgement but does not decide it,
-and no other repository's reasons are applied as a test.
+**D over B — Ruled by the owner, 2026-10-13.** B is plausible: there are
+several binaries. D is preferred on cert-manager's own evidence: the
+repository builds, packages and documents its components separately —
+separate build directories, separate containers and separate chart sections
+— around a shared library module that each requires and replaces in-repo.
+Analysing the documented components under a selection rule fits that
+structure better than enumerating every buildable `main` package of the
+in-scope modules, which would bring in the solver and the startup check,
+and, with the root and `test/e2e` modules in scope, their six tool and test
+directories. That each component is its own module informs the judgement
+but does not decide it, and no other repository's reasons are applied as a
+test.
 
-**C is not plausible:** the product is the components.
+**C is unavailable:** the controller, webhook and CA injector `main`s
+qualify at step 2, ruled 2026-10-13 with the universe, so §14.3's condition
+for C fails; the product is the components.
 
-*The reading is the author's, recorded for the owner to confirm or refuse.*
-
-### Class D: documented application-target universe, subset and rule — *Proposed*
+### Class D: documented application-target universe, subset and rule — **Ruled by the owner** (2026-10-13)
 
 **Sources read.** `make/00_mod.mk` (lines 62–68); `make/server.mk` (lines 16
 and 25); `make/containers.mk` (line 19); `make/manifests.mk`;
@@ -3813,28 +5293,41 @@ starting them:
   started: it waits for the webhook endpoints. That role is a check on
   other targets' readiness, not a component of its own. Its documentation
   also calls it a Helm post-install hook, which describes when it runs,
-  not its role; the reading does not rest on that.
+  not its role; the reading does not rest on that. This reading is now
+  **Ruled by the owner, 2026-10-13**: `startupapicheck` does not qualify
+  at step 2; its documented job is to check cert-manager readiness and wait
+  for webhook endpoints as a Helm post-install hook,
+  `cmd/startupapicheck/main.go`, line 45, and the chart README, line 2024,
+  both quoted above, subordinate to the installed components.
 
 So the universe, rule, scope and targets below are re-derived from five to
-three. The solver's reading is ruled, above; the startup check's stays
-*Proposed* and flagged for the owner.
+three. The solver's reading is ruled, above, and the startup check's with
+it. A contrary ruling that `startupapicheck` qualified could have added a
+target, since the rule, since ruled, selects universe members shipped as
+containers; the ruling left the then-proposed three-member universe and
+selected targets as drafted, both since ruled.
 
-**Universe, *Proposed*: three documented application targets** —
-`controller`, `webhook` and `cainjector`, each presented as a component in
-its own right, above, none in a step-1 category.
+**Universe — Ruled by the owner, 2026-10-13: three documented application
+targets** — `controller`, `webhook` and `cainjector`, each presented as a
+component in its own right, above, none in a step-1 category; re-derived
+from five when `acmesolver` and `startupapicheck` were ruled not to
+qualify. The ruling settles the readings that place programs inside and
+outside this universe, and the selection rule.
 
-**Selection rule, *Proposed*:** the universe members the release ships as
-containers, `make/containers.mk`, line 19. It selects all three and omits no
-member of the universe. *The reading is the author's, recorded for the
-owner to confirm or refuse.*
+**Selection rule — Ruled by the owner, 2026-10-13:** the universe members
+the release ships as containers, `make/containers.mk`, line 19. It selects
+all three and omits no member of the universe. *The reading was the
+author's; the owner rules it, 2026-10-13.*
 
-**The other eight `package main` directories, *Proposed* except
-`cmd/acmesolver`'s ruled reading,** outside the
-universe at step 1 on positive evidence of role, or at step 2:
+**The other eight `package main` directories — readings Ruled by the
+owner, 2026-10-13, as placing them outside the universe, `cmd/acmesolver`'s
+ruled 2026-10-11 and `cmd/startupapicheck`'s and `acmeprobe`'s with the
+re-check readings of 2026-10-13 —** outside the universe at step 1 on
+positive evidence of role, or at step 2:
 
 - *Not presented in their own right, step 2:* `cmd/acmesolver`, **Ruled
-  by the owner, 2026-10-11**, and `cmd/startupapicheck`, *Proposed*, as
-  above. Both still ship as containers; shipping
+  by the owner, 2026-10-11**, and `cmd/startupapicheck`, **Ruled by the
+  owner, 2026-10-13**, as above. Both still ship as containers; shipping
   is evidence of the role, not a test of it.
 - *Internal tooling:* `hack/extractcrd`, run by `make/manifests.mk`, line
   145, `$(GO) run hack/extractcrd/main.go $< > $@`; `hack/prune-junit-xml`,
@@ -3852,59 +5345,85 @@ universe at step 1 on positive evidence of role, or at step 2:
   to dns-01 challenge."; its usage comment, lines 12–19, runs it with
   `go run prober.go` against the Let's Encrypt staging directory, and lines
   21–22 describe that run as "the test". A probe of an ACME CA for testing,
-  *Proposed* as a test helper.
+  **Ruled by the owner, 2026-10-13**, excluded at step 1 as a test helper:
+  it runs against an ACME CA and does not implement the CA. As a step-1
+  exclusion it is outside the universe, not a member omitted by the
+  selection rule.
 - *Outside at step 2, no category established:*
   `test/e2e/bin/cloudflare-clean`, which nothing in the tree references and
   no documentation presents.
 
 3 + 8 = 11, all accounted for.
 
-### Module inventory — *Proposed*
+### Module inventory — **Ruled by the owner** (2026-10-13)
 
-| `go.mod` location | Module path | Status, *Proposed* | Reason |
+| `go.mod` location | Module path | Status, **Ruled by the owner** (2026-10-13) | Reason |
 |---|---|---|---|
-| `cmd/controller/go.mod` | `github.com/cert-manager/cert-manager/controller-binary` | in scope | owns a selected target |
-| `cmd/webhook/go.mod` | `github.com/cert-manager/cert-manager/webhook-binary` | in scope | owns a selected target |
-| `cmd/cainjector/go.mod` | `github.com/cert-manager/cert-manager/cainjector-binary` | in scope | owns a selected target |
-| `cmd/acmesolver/go.mod` | `github.com/cert-manager/cert-manager/acmesolver-binary` | omitted | owns no selected target: its one `main` does not qualify at step 2 |
-| `cmd/startupapicheck/go.mod` | `github.com/cert-manager/cert-manager/startupapicheck-binary` | omitted | owns no selected target: its one `main` does not qualify at step 2 |
-| `go.mod` | `github.com/cert-manager/cert-manager` | omitted | owns no selected target; the shared library each component requires and replaces in-repo; its five `main` directories are outside the universe |
+| `cmd/controller/go.mod` | `github.com/cert-manager/cert-manager/controller-binary` | in scope | the controller component's own binary module, built and shipped as its own container by the release, `make/00_mod.mk`, lines 62–68, and `make/containers.mk`, line 19, recorded above. That it owns a selected target is a consequence |
+| `cmd/webhook/go.mod` | `github.com/cert-manager/cert-manager/webhook-binary` | in scope | the webhook component's own binary module, built and shipped by the same recipes. That it owns a selected target is a consequence |
+| `cmd/cainjector/go.mod` | `github.com/cert-manager/cert-manager/cainjector-binary` | in scope | the CA injector component's own binary module, built and shipped by the same recipes. That it owns a selected target is a consequence |
+| `cmd/acmesolver/go.mod` | `github.com/cert-manager/cert-manager/acmesolver-binary` | omitted | the binary module of the ACME solver, whose documented role is a step the controller performs, not a component — its one `main` does not qualify at step 2, ruled 2026-10-11; it holds no universe member |
+| `cmd/startupapicheck/go.mod` | `github.com/cert-manager/cert-manager/startupapicheck-binary` | omitted | the binary module of the startup check, whose documented role is a readiness check subordinate to the installed components — its one `main` does not qualify at step 2, ruled 2026-10-13; it holds no universe member |
+| `go.mod` | `github.com/cert-manager/cert-manager` | omitted | the shared library module each component requires and replaces in-repo; its five `main` directories are internal tooling, an example and a test helper, outside the universe on the roles recorded above |
 | `test/e2e/go.mod` | `github.com/cert-manager/cert-manager/e2e-tests` | omitted | end-to-end test module; its one `main` directory, `test/e2e/bin/cloudflare-clean`, is outside the universe |
 | `test/integration/go.mod` | `github.com/cert-manager/cert-manager/integration-tests` | omitted | integration test module |
 
-Eight modules, listed one by one: 3 in scope, 5 omitted.
+Eight modules, listed one by one: 3 in scope, 5 omitted; the statuses are
+ruled, 2026-10-13. The omission of the root and the proposed `first-party`
+assertion for it, below, concern different decisions.
 
-### Targets — *Proposed*
+### Targets — patterns and working directories **Ruled by the owner** (2026-10-13); expected sets **Approved by the owner** (2026-10-13)
 
 There is no `go.work`, and each component is its own module nested under the
 root, so a pattern given from the repository root would name a directory
 in another module. Each target is therefore `.` run from its module's
 directory, as the repository's own build does (`make/server.mk`, line 25).
 That pattern behaviour is an inference about the Go command's module rule,
-**not measured**. The three `target` strings would all read `.`; the
-working directory distinguishes them, and that recording choice is flagged
-for the owner.
+**not measured**. The three `target` strings all read `.`; the working
+directory distinguishes them. **Ruled by the owner, 2026-10-13:** three
+separate `.` patterns, run respectively from `cmd/controller`,
+`cmd/webhook` and `cmd/cainjector`. The patterns share a target string but
+have different registered expected `first_party_modules` sets, and a
+result's identity also includes "`effective_context`, `matched_packages`"
+and "the configuration's `digest`" (`spec/depmag_spec.md:2095–2096`), so
+the repeated string requires no new identity rule. Pattern resolution and
+the actual matched sets remain subject to the preflight.
 
-| Target | Working directory | Pattern | Expected module set (`first_party_modules`), *Proposed* |
+| Target | Working directory | Pattern | Expected module set (`first_party_modules`), **Approved by the owner** (2026-10-13) as an expectation for preflight |
 |---|---|---|---|
 | `controller` | `cmd/controller` | `.` | `github.com/cert-manager/cert-manager/controller-binary` |
 | `webhook` | `cmd/webhook` | `.` | `github.com/cert-manager/cert-manager/webhook-binary` |
 | `cainjector` | `cmd/cainjector` | `.` | `github.com/cert-manager/cert-manager/cainjector-binary` |
 
-### Effective context — values PENDING
+### Effective context — measured 2026-10-13
 
 Policy: R3's ruled default policy, for each target. Shape facts bearing on
 it, observed: no `vendor/modules.txt`; no `go.work` in the repository.
-Values: **pending the owner's measurement on the collection host.**
+Values, from the owner's measurement of 2026-10-13 under [Effective
+context](#effective-context--policy-and-measured-values):
+`GOOS=linux`, `GOARCH=amd64`, `CGO_ENABLED=1`, toolchain go1.27.1, no inherited
+`GOFLAGS`, no `-modfile` or `-overlay`; build tags none and `tests=exclude` by
+policy; workspace: none in effect, measured in each of the three target
+directories; module mode `readonly`, derived.
 
 ### Ownership configuration — ANTICIPATED, not established
 
 *Proposed:* each component module replaces the root,
 `github.com/cert-manager/cert-manager`, with `../../` (line 9 of each), so
-the root module, if reached, would be `local` by §4.3's `replace` row. This
-draft anticipates a `first-party` assertion for it, for each target. **The
-need is not established.** Under R4 it would not change any target's
-expected module set: the root owns no matched package of any target.
+the root module, if reached, would be `local` by §4.3's `replace` row. With
+no workspace in effect, measured, each target's analysis root is "the main
+module's root" (`spec/depmag_spec.md:159–160`), its component directory,
+so that `replace` points outside the analysis root — §4.3's row reading
+"same, plus path-leakage risk" (`spec/depmag_spec.md:624`) — and the class
+is `local` either way. A configuration written at the repository root
+would lie outside that analysis root, so under §14.4 the observation is
+"admitted only once those bytes are committed alongside the analysed
+repository, or archived with the observation and verified against the
+recorded digest" (`spec/depmag_spec.md:3092–3094`); that is a
+collection-time consequence, anticipated here, not a decision. This draft
+anticipates a `first-party` assertion for it, for each target. **The need
+is not established.** Under R4 it would not change any target's expected
+module set: the root owns no matched package of any target.
 
 ## jaegertracing/jaeger
 
@@ -3913,26 +5432,32 @@ expected module set: the root owns no matched package of any target.
 | Item | Value | Kind |
 |---|---|---|
 | Name | `jaegertracing/jaeger` | owner's |
-| SHA | `200047e6ccc68535b283714237f5621df67b9b97` (provisional) | observed locally |
-| §14.3 class | B — multiple binaries | *Proposed* |
-| Targets | a provisional inventory of ten `package main` directories of the root module, listed below; primary `./cmd/jaeger` | *Proposed* |
+| SHA | `200047e6ccc68535b283714237f5621df67b9b97` (fixed for this registration) | observed locally; **Ruled by the owner** (2026-10-12) |
+| §14.3 class | D — monorepo / workspace | **Ruled by the owner** (2026-10-12) |
+| Targets | `./cmd/jaeger` and `./cmd/remote-storage`, each from the repository root, under the selection rule below | patterns **Ruled by the owner** (2026-10-13); expected sets **Approved by the owner** (2026-10-13) |
 | Composition row | observability | owner's |
 | Origin pool | landscape; appears in both pools, landscape is the owner's choice | owner's |
 | Stated purpose | quoted below | observed |
 | `go.mod` | three; root `go.mod` at the repository root | observed |
 | Vendors | no: no `vendor/modules.txt` | observed |
-| Why it and not another | below | *Proposed* |
+| Why it and not another | below | **Approved by the owner** (2026-10-13) |
 
 **Stated purpose, observed.** jaeger at 200047e6, `README.md`, line 17:
 "# Jaeger - a Distributed Tracing System"; line 26: "# Run Jaeger
 all-in-one (includes UI, collector, query, and in-memory storage)". These
 words support the owner's observability row.
 
-**Why it and not another, *Proposed*.** Jaeger is a tracing system whose
-one module builds its main binary beside a remote-storage server and a set
-of Elasticsearch maintenance tools shipped in their own archive, so it
-gives the observability row a class-B case. *The reading is the author's,
-recorded for the owner to confirm or refuse.*
+**Why it and not another — Approved by the owner (2026-10-13).**
+Jaeger documents its
+tracing system as a main binary combining collector, query and ingester
+beside a remote-storage component, with Elasticsearch and anonymising
+utilities built from the same module and shipped through one release line,
+so it gives the observability row a class-D case whose components share one
+module. It replaces the B-based sentence drafted with batch 4, which read
+the
+repository as "a class-B case" of a main binary beside a remote-storage
+server and Elasticsearch tools; that sentence is historical and no longer
+operative.
 
 ### Shape facts (observed)
 
@@ -3956,22 +5481,45 @@ recorded for the owner to confirm or refuse.*
   `monitoring/jaeger-mixin/generate`, in its own module.
 - **Symbolic links:** one, a top-level `CLAUDE.md` → `AGENTS.md`.
 
-### Module inventory — *Proposed*
+### Module inventory — **Ruled by the owner** (2026-10-13)
 
-| `go.mod` location | Module path | Status, *Proposed* | Reason |
+| `go.mod` location | Module path | Status, **Ruled by the owner** (2026-10-13) | Reason |
 |---|---|---|---|
-| `go.mod` | `github.com/jaegertracing/jaeger` | in scope | holds the ten root-module `main` directories |
-| `internal/tools/go.mod` | `github.com/jaegertracing/jaeger/internal/tools` | omitted | holds no `package main`; a tool-dependency module, `//go:build tools` |
-| `monitoring/jaeger-mixin/generate/go.mod` | `github.com/jaegertracing/jaeger/monitoring/jaeger-mixin/generate` | omitted | a dashboard generator, run by `Makefile`, lines 180 and 283, `cd ./monitoring/jaeger-mixin/generate && go run .` |
+| `go.mod` | `github.com/jaegertracing/jaeger` | in scope | the module from which the release builds every binary: `CONTRIBUTING.md`, line 100, "cmd/ - All binaries go here", and the release archive, `scripts/build/package-deploy.sh`, line 45, recorded below. That it owns both selected targets and every member of the universe below is a consequence |
+| `internal/tools/go.mod` | `github.com/jaegertracing/jaeger/internal/tools` | omitted | owns no documented application target: it holds no `package main`, and its one Go file, `tools.go`, is a tool-dependency file constrained `//go:build tools` at line 4 |
+| `monitoring/jaeger-mixin/generate/go.mod` | `github.com/jaegertracing/jaeger/monitoring/jaeger-mixin/generate` | omitted | owns no documented application target: its one `package main` is a dashboard generator, internal tooling at step 1 — its package comment, `main.go`, lines 4–5, "Package main generates monitoring/jaeger-mixin/dashboard-for-grafana.json using the grafana-foundation-sdk Go builder API", and the `Makefile` runs it at lines 180 and 283, `cd ./monitoring/jaeger-mixin/generate && go run .` |
 
-Three modules; no groups.
+Three modules; no groups. The root `go.mod` carries no `=>` line and
+requires neither omitted module, so neither omission removes a module from
+any target's graph. Each status is ruled by the owner, 2026-10-13; the
+ruling of 2026-10-12 had approved no module scope.
 
-### Class: B, and why not A or D — *Proposed*
+### Class: D, and why not B or A — **Ruled by the owner**
 
-*Proposed: class B.* A and B are plausible; D is weakly plausible on the
-three modules.
+**Ruled by the owner, 2026-10-12: class D, over B and A.** D is plausible.
+`CONTRIBUTING.md`, line 107, calls `remote-storage` a component:
+"remote-storage/         - Component to enable sharing single-node storage
+implementations via Remote Storage API v2". Its README documents an API,
+line 3, "It implements the Jaeger Remote Storage gRPC API, enabling Jaeger
+components to use these storage backends remotely."; configuration, line 5,
+"## Configuration", with the flag at line 9, "Configure remote-storage
+using a YAML configuration file with the `--config-file` flag:"; and an
+admin endpoint, lines 20–22, `# Admin server: health check on /, metrics,
+/debug/pprof (default :17270)`, `admin:` and `endpoint: :17270`. It has its
+own image, `scripts/build/build-upload-docker-images.sh`, line 91,
+`build_image jaeger-remote-storage cmd/remote-storage true true`. The
+combined main binary, the utility labels, one module and one release line
+were weighed against that evidence. Under §14.3's preference, "Among
+plausible classes, prefer D, then B, then A" (`spec/depmag_spec.md:2974`),
+class D is ruled over B and A. The ruling approves no module scope,
+universe, selection rule, target, expected module set or ownership
+assertion; each of those followed below as a proposal, and all but the
+ownership anticipation are since ruled or approved, 2026-10-13. It reached
+this file relayed in a session brief.
 
-**Documented commands outside step 1's categories.**
+**Documented commands outside step 1's categories.** These readings inform
+the universe below; qualification "does not select targets"
+(`spec/depmag_spec.md:2993`), and the selection rule does.
 
 - `cmd/jaeger`: `CONTRIBUTING.md`, line 101, "jaeger/ - The main Jaeger
   binary (v2) that combines collector, query, and ingester"; its README,
@@ -3997,239 +5545,404 @@ three modules.
 utility that can generate a steady flow of simple traces useful for
 performance tuning"; it also ships, line 6, "The binary is available from
 the Releases page, as well as a Docker image", which step 1's category
-overrides, *Proposed*; `examples/hotrod`, an
+overrides, **Ruled by the owner, 2026-10-13**, as proposed;
+`examples/hotrod`, an
 example — its README, line 3, "This is a demo application"; the release
 archive packs it as `example-hotrod` (`package-deploy.sh`, line 46);
 `cmd/jaeger/internal/integration/jaeger-e2e`, a test helper, built by
 `scripts/makefiles/IntegrationTests.mk`, line 40; and
-`internal/storage/v1/cassandra/savetracetest`, a test helper, *Proposed* —
-its body writes one span to Cassandra and reads the trace back,
+`internal/storage/v1/cassandra/savetracetest`, a test helper, **Ruled by
+the owner, 2026-10-13**, as proposed — its body writes one span to
+Cassandra and reads the trace back,
 `main.go`, line 61, `spanStore.WriteSpan(span)`, and line 66,
 `spanReader.GetTrace(ctx, span.TraceID)`, logging each step; line 26 notes
-"this is going morph into a load testing framework for cassandra". These
-readings do not affect the class-B inventory, which enumerates both.
+"this is going morph into a load testing framework for cassandra". Under
+class D these readings bear on the universe, not on target selection: a
+`main` the repository's own evidence establishes as a benchmark, an example
+or a test helper is not a documented application target, so the four stay
+outside the universe below, and the selection rule is never applied to them.
+`tracegen`'s and `savetracetest`'s readings were *Proposed* and are ruled
+as proposed, 2026-10-13; neither directory joins the universe, and the
+selection rule is not applied to them. `CONTRIBUTING.md`, line 103, also
+lists `tracegen/` as a "Utility to generate a steady flow of simple
+traces", the same label it gives the Elasticsearch tools, and its image is
+built at `scripts/build/build-upload-docker-images.sh`, line 99; the
+benchmark reading rests on the README's "useful for performance tuning",
+and the label stands recorded beside it; that `tracegen` is outside the
+universe on its documented benchmark role, and not on carrying the same
+label, stands as part of the universe ruling of 2026-10-13.
 
-**B over A, *Proposed*.** Several commands are documented and shipped, so
-there is not one clear primary executable.
+**The comparisons recorded before the ruling — historical, no longer
+operative.** The batch 4 draft proposed class B. Its B over A read several
+documented and shipped commands as leaving no one clear primary executable.
+Its B over D read every documented command as built from one module and
+shipped in one release line, which runs two scripts:
+`.github/workflows/ci-release.yml` runs `scripts/build/package-deploy.sh` at
+line 107, packing `jaeger`, `example-hotrod` and the three Elasticsearch
+tools into archives, and `scripts/build/build-upload-docker-images.sh` at
+line 151, which builds the images, `remote-storage` and `anonymizer` among
+them (lines 91 and 100), so those two ship only as images; it read the two
+other modules as a tool-dependency module and a dashboard generator, not
+components, with no `go.work`. Those were conditional proposals on the
+evidence then recorded, not false claims: the ruling of 2026-10-12 weighed
+that evidence against `remote-storage`'s documented component status and
+found D plausible. They are kept for the record and decide nothing. *Flag of
+2026-10-11, resolved 2026-10-12:* the section had read D as weakly plausible
+while its reason called the other modules not components, leaving D's
+plausibility unestablished; the owner's ruling establishes it, and class D is
+ruled.
 
-**B over D, *Proposed*.** On Jaeger's own evidence, every documented command
-is built from one module and shipped in one release line, which runs two
-scripts: `.github/workflows/ci-release.yml` runs
-`scripts/build/package-deploy.sh` at line 107, packing `jaeger`,
-`example-hotrod` and the three Elasticsearch tools into archives, and
-`scripts/build/build-upload-docker-images.sh` at line 151, which builds the
-images, `remote-storage` and `anonymizer` among them (lines 91 and 100); those
-two ship only as images. The two other modules are a tool-dependency module
-and a dashboard generator, not components. There is no `go.work`. The
-repository reads as a multi-binary product. No other repository's reasons are
-applied as a test. *Flagged for owner review under the ruling of 2026-10-11 on
-the precedence among plausible classes:* this section reads D as weakly
-plausible on the three modules while its reason calls the two other modules a
-tool-dependency module and a dashboard generator, not components, so whether D
-is plausible is not established, and a better-fit reason cannot override
-§14.3's preference for a plausible D.
+**C is unavailable:** `cmd/jaeger` and `cmd/remote-storage` qualify at step
+2, ruled 2026-10-13 with the universe, so §14.3's condition for C fails; the
+product is the binaries.
 
-**C is not plausible:** the product is the binaries.
+### Class D: documented application-target universe, subset and rule — **Ruled by the owner** (2026-10-13)
 
-*The reading is the author's, recorded for the owner to confirm or refuse.*
+**Sources read.** `CONTRIBUTING.md` (lines 98–115, the repository layout);
+`README.md` (lines 17 and 26); `cmd/jaeger/README.md`;
+`cmd/remote-storage/README.md`; `cmd/es-index-cleaner/README.md`;
+`cmd/tracegen/README.md`; `examples/hotrod/README.md`;
+`cmd/anonymizer/main.go`; `scripts/build/package-deploy.sh` (lines 45–46
+and 57–59); `scripts/build/build-upload-docker-images.sh` (lines 91–100);
+`scripts/makefiles/Docker.mk` (lines 53–75);
+`scripts/makefiles/IntegrationTests.mk` (line 40);
+`.github/workflows/ci-release.yml` (lines 107 and 151);
+`internal/storage/v1/cassandra/savetracetest/main.go`;
+`monitoring/jaeger-mixin/generate/main.go`; `internal/tools/tools.go`.
+`cmd/anonymizer`, `cmd/es-rollover` and `cmd/esmapping-generator` carry no
+README.
 
-### Targets — a provisional inventory, *Proposed*
+**Universe — Ruled by the owner, 2026-10-13: six documented application
+targets**, the `main` directories the repository presents as its binary, a
+component or a utility to run, none in a step-1 category.
+`CONTRIBUTING.md`, line 100, introduces them,
+"cmd/                      - All binaries go here". The ruling settles the
+readings that place programs inside and outside this universe, and the
+selection rule.
 
-**This target set follows class B's enumeration of every buildable `main`
-package in the in-scope modules; it is not the documented-main evidence
-that decided the class.** §14.3 B analyses all buildable `main` packages of
-the in-scope module. The ten directories below are a **provisional
-inventory of `package main` directories, not a count of buildable
-targets**; buildability is established by the collection context and the
-`go list` preflight. Every pattern is given from the repository root, and
-every expected module set is `github.com/jaegertracing/jaeger`,
-*Proposed*.
+| Universe member | `package main` directory | Owning module | Documentation, observed | Selected |
+|---|---|---|---|---|
+| `jaeger` | `cmd/jaeger` | root | `CONTRIBUTING.md`, line 101, "jaeger/                 - The main Jaeger binary (v2) that combines collector, query, and ingester"; its README, line 3, "Jaeger V2 based on OpenTelemetry collector."; the README's quick start, line 26; packed in the release archive, `scripts/build/package-deploy.sh`, line 45 | yes |
+| `remote-storage` | `cmd/remote-storage` | root | `CONTRIBUTING.md`, line 107, "remote-storage/         - Component to enable sharing single-node storage implementations via Remote Storage API v2"; its README, lines 3, 5, 9 and 20–22, quoted above; its image, `scripts/build/build-upload-docker-images.sh`, line 91 | yes |
+| `es-index-cleaner` | `cmd/es-index-cleaner` | root | `CONTRIBUTING.md`, line 104, "es-index-cleaner/       - Utility to purge old indices from Elasticsearch"; its README, line 3; the tools archive, `package-deploy.sh`, line 57; its image, `build-upload-docker-images.sh`, line 94 | no — omitted by the rule |
+| `es-rollover` | `cmd/es-rollover` | root | `CONTRIBUTING.md`, line 105, "es-rollover/            - Utility to manage Elastic Search indices"; the tools archive, line 58; its image, line 95 | no — omitted by the rule |
+| `esmapping-generator` | `cmd/esmapping-generator` | root | `CONTRIBUTING.md`, line 106, "esmapping-generator/    - Utility to generate Elasticsearch mapping"; the tools archive, line 59; built for the Elasticsearch tool images by `scripts/makefiles/Docker.mk`, line 70 | no — omitted by the rule |
+| `anonymizer` | `cmd/anonymizer` | root | `CONTRIBUTING.md`, line 102, "anonymizer/             - Utility to anonymize traces from Jaeger query and save to file"; `main.go`, line 30, `Short: "Jaeger anonymizer hashes fields of a trace for easy sharing",`; its image, `build-upload-docker-images.sh`, line 100, and `Docker.mk`, line 59 | no — omitted by the rule |
 
-| Target | Pattern |
-|---|---|
-| `jaeger` — **primary**, *Proposed* | `./cmd/jaeger` |
-| `remote-storage` | `./cmd/remote-storage` |
-| `es-index-cleaner` | `./cmd/es-index-cleaner` |
-| `es-rollover` | `./cmd/es-rollover` |
-| `esmapping-generator` | `./cmd/esmapping-generator` |
-| `anonymizer` | `./cmd/anonymizer` |
-| `tracegen` | `./cmd/tracegen` |
-| `hotrod` | `./examples/hotrod` |
-| `jaeger-e2e` | `./cmd/jaeger/internal/integration/jaeger-e2e` |
-| `savetracetest` | `./internal/storage/v1/cassandra/savetracetest` |
+Outside the universe, by the step-1 readings above: `cmd/tracegen`, a
+benchmark tool, ruled with the re-check readings, 2026-10-13;
+`examples/hotrod`, an example, which `CONTRIBUTING.md`, line 110, lists as
+a "Demo application demonstrating tracing instrumentation";
+`cmd/jaeger/internal/integration/jaeger-e2e`, a test helper; and
+`internal/storage/v1/cassandra/savetracetest`, a test helper, ruled with
+the re-check readings, 2026-10-13. The `hotrod` and `jaeger-e2e` readings
+are ruled with the universe, 2026-10-13. Step-1 exclusions are outside the
+universe, not members omitted by the selection rule. The eleventh
+`package main`, `monitoring/jaeger-mixin/generate`, is the dashboard
+generator of an omitted module, above. 6 + 4 + 1 = 11, all accounted for:
+six in the universe and five outside it.
 
-**Primary designation, *Proposed*.** `CONTRIBUTING.md`, line 101, calls
-`cmd/jaeger` "The main Jaeger binary", and the README's quick start runs
-it, line 26; this draft reads that as designating `./cmd/jaeger`. *The
-reading is the author's, recorded for the owner to confirm or refuse.*
+**Selection rule — Ruled by the owner, 2026-10-13:** the targets are the
+universe members `CONTRIBUTING.md` presents as the main binary or a
+component, not as a utility. Lines 101–107 draw that line in the
+repository's own words:
+`jaeger/` is "The main Jaeger binary", `remote-storage/` is a "Component",
+and `anonymizer/`, `es-index-cleaner/`, `es-rollover/` and
+`esmapping-generator/` are each a "Utility to …". The rule selects
+`cmd/jaeger` and `cmd/remote-storage` and omits the four utilities by that
+label; two selected and four omitted account for all six. The release's
+packaging is consistent with the rule but is not its ground: `jaeger` goes
+into the main archive (`package-deploy.sh`, line 45), the three
+Elasticsearch utilities into a separate tools archive (lines 57–59), and
+`anonymizer` only into an image (`build-upload-docker-images.sh`, line 100);
+`remote-storage` also ships only as an image (line 91), so a rule following
+the release archive would omit the very component the ruling rests on, and
+is not proposed. *The reading was the author's; the owner rules it,
+2026-10-13.*
 
-### Effective context — values PENDING
+### Targets — patterns and working directories **Ruled by the owner** (2026-10-13); expected sets **Approved by the owner** (2026-10-13)
 
-Policy: R3's ruled default policy, for each target. Shape facts bearing on
-it, observed: no `vendor/modules.txt`; no `go.work` in the repository.
-Values: **pending the owner's measurement on the collection host.**
+| Target | Working directory | Pattern | Expected module set (`first_party_modules`), **Approved by the owner** (2026-10-13) as an expectation for preflight |
+|---|---|---|---|
+| `jaeger` | repository root | `./cmd/jaeger` | `github.com/jaegertracing/jaeger` |
+| `remote-storage` | repository root | `./cmd/remote-storage` | `github.com/jaegertracing/jaeger` |
 
-### Ownership configuration — ANTICIPATED
+Each pattern names one package of the root module. With no `go.work` and no
+in-repo `replace`, the only module owning either matched package is the
+root; that is an inference about the Go command's rules, **not measured**.
+Class D designates no primary: B's primary designation of `./cmd/jaeger` is
+no longer operative, while the fact it rested on, that `CONTRIBUTING.md`,
+line 101, calls `cmd/jaeger` "The main Jaeger binary", stands as recorded.
 
-*Proposed:* none anticipated: no workspace, no in-repo `replace`, and the
-root requires neither omitted module. Not established either way before
+**Historical, no longer operative — the class-B inventory and primary
+designation drafted with batch 4.** Under class B, the draft recorded a
+provisional inventory of the ten root-module `package main` directories,
+each from the repository root: `./cmd/jaeger`, proposed as primary;
+`./cmd/remote-storage`; `./cmd/es-index-cleaner`; `./cmd/es-rollover`;
+`./cmd/esmapping-generator`; `./cmd/anonymizer`; `./cmd/tracegen`;
+`./examples/hotrod`; `./cmd/jaeger/internal/integration/jaeger-e2e`; and
+`./internal/storage/v1/cassandra/savetracetest`, with every expected set
+`github.com/jaegertracing/jaeger`. That inventory followed B's enumeration
+of every buildable `main` package, conditional on class B; it was never a
+count of buildable targets. The ruling of 2026-10-12 makes it inoperative.
+It is kept for the record and selects nothing.
+
+### Effective context — measured 2026-10-13
+
+Policy: R3's ruled default policy, for each of the two targets. Shape facts
+bearing on it, observed: no `vendor/modules.txt`; no `go.work` in the
+repository. Values, from the owner's measurement of 2026-10-13 under [Effective
+context](#effective-context--policy-and-measured-values):
+`GOOS=linux`, `GOARCH=amd64`, `CGO_ENABLED=1`, toolchain go1.27.1, no inherited
+`GOFLAGS`, no `-modfile` or `-overlay`; build tags none and `tests=exclude` by
+policy; workspace: none in effect, measured; module mode `readonly`, derived.
+
+### Ownership configuration — ANTICIPATED, not established
+
+*Proposed:* none anticipated, and the active configuration would be empty.
+Class D analyses "with ownership configuration active"
+(`spec/depmag_spec.md:2972`); here there is no `go.work`, no in-repo
+`replace`, and the root `go.mod` requires neither omitted module, so no
+module reached from either target would be `local` by §4.3's defaults, and
+the one in-repo module reached, the root, is the target-owning module,
+`first-party` by §4.3's first row (`spec/depmag_spec.md:620`). No assertion
+is proposed. Unresolved before collection: nothing this document can
+identify; the package graph at collection confirms that no reached module
+falls under a `local` default. Not established either way before
 collection.
 
-## Proposals awaiting the owner
+## Proposals, as resolved at registration
 
-Every item below is this draft's, not the owner's. Items the owner has
+Every item below was the draft's, not the owner's. At registration every
+item is ruled, approved or superseded, except the anticipated ownership
+assertions in items 6, 9, 12, 14, 15, 16, 17 and 18, which collection's
+per-target ownership checks establish, and the final buildable target sets
+in items 5 and 16, which the §14.4 preflight establishes. Items the owner
 approved or held are in the [approval ledger](#approval-ledger) and are not
-repeated here.
+repeated here. Numbered entries keep their identities after a ruling, so
+that earlier references to an item's number stay meaningful: a resolved
+entry is marked as resolved where it stands. The approval ledger records
+the rulings themselves.
 
-**Batches 1 and 2, not expressly ruled:**
+**Batches 1 and 2**
 
 1. etcd: the comparison of D over A, and of D over B, recorded in its class
-   section. The owner approved class D on R2's reasoning; these
-   comparisons were not separately ruled.
-2. The comparative reasons recorded for testify (C over B), containerd (B
-   over A and over D) and caddy (A over C). restic's A over B is ruled.
+   section — ruled by the owner, 2026-10-12. Nothing in this item remains
+   proposed.
+2. containerd's comparative reason B over A — ruled by the owner,
+   2026-10-13, the old reason struck. restic's A over B, containerd's B
+   over D, etcd's D over A and D over B, testify's B not plausible and
+   caddy's C unavailable are ruled. Nothing in this item remains proposed.
 3. The expected module set (`first_party_modules`) of every target in
-   batches 1 and 2.
+   batches 1 and 2, flannel's `./cmd/install_conf` included — approved by
+   the owner, 2026-10-13, as expectations for the preflight. Nothing in
+   this item remains proposed.
 4. The module statuses of fzf, restic, viper and testify, including the
    omission of viper's `remote` and testify's `_codegen`; and containerd's
-   root module being in scope.
-5. containerd's class-B target set: the fifteen directories are a
-   provisional inventory, resolved through the context measurement and the
-   preflight.
+   root module being in scope — ruled by the owner, 2026-10-13. Nothing in
+   this item remains proposed.
+5. containerd's class-B target set: the fifteen directories are ruled a
+   static `package main` inventory and their spellings adopted as initial
+   expectations, 2026-10-13; the final buildable set is resolved by the
+   preflight under the measured context.
 
-**Batch 3, unruled except gitea's class and comparison, settled by the
-ruling on the three class A comparisons:**
+**Batch 3**
 
-6. argo-cd: class D over A and over B; the universe of two, the selection
-   rule and the omission of the GitOps Agent by name; the reading that its
-   eleven component commands are one target; the module statuses; target
-   `./cmd`; expected set `github.com/argoproj/argo-cd/v3`; the anticipated
-   `first-party` assertion for `gitops-engine`.
-7. gitea: root in scope; target `.`; expected set `gitea.dev`. Its class
-   A and A over B are ruled.
-8. helm: class A; root in scope and the test-fixture module omitted; target
-   `./cmd/helm`; expected set `helm.sh/helm/v4`.
-9. gatekeeper: class B over A and over D; the provisional six-target
-   inventory; primary `.`; expected set
-   `github.com/open-policy-agent/gatekeeper/v3`.
-10. external-secrets: class B over A and over D; the module inventory in six
-    groups; the provisional two-target inventory; primary `.`; expected set
-    `github.com/external-secrets/external-secrets`; the anticipated
-    `first-party` assertions for reached in-repo modules.
+6. argo-cd, under class D, ruled 2026-10-13 with D over A and D over B:
+   the anticipated `first-party` assertion for `gitops-engine`. Approved,
+   2026-10-13, as an expectation for the preflight: the expected set
+   `github.com/argoproj/argo-cd/v3`. Ruled, no
+   longer proposed: the universe of two, the selection rule and the
+   omission of the GitOps Agent by name, and the target `./cmd` from the
+   repository root, 2026-10-13, the agent's membership
+   under item 24. The reading
+   that the separately documented components sharing `./cmd` count once is
+   resolved under the owner's direction of 2026-10-12.
+7. gitea: its class A and A over B are ruled; its root's scope, its target
+   `.` from the repository root and its three step-1 readings are ruled,
+   and its expected set `gitea.dev` approved as an expectation for the
+   preflight, 2026-10-13. Nothing in this item remains proposed.
+8. helm, under class A, ruled 2026-10-13 with B not plausible. Its root's
+   scope, the test-fixture module's omission, its fixture `main` reading
+   and its target `./cmd/helm` from the repository root are ruled, and its
+   expected set `helm.sh/helm/v4` approved as an expectation for the
+   preflight, 2026-10-13. Nothing in this item remains proposed.
+9. gatekeeper, under class D, ruled 2026-10-13, its root's scope, its
+   universe of two Go analysis targets — `.`, the manager run as the audit
+   and controller-manager components, and `./cmd/gator` — its rule
+   selecting every member and the two target patterns from the repository
+   root ruled the same day, and the expected set
+   `github.com/open-policy-agent/gatekeeper/v3` approved as an expectation
+   for the preflight: the ownership
+   configuration active with no assertion anticipated. Its B over A and B
+   over D, its six-directory class-B inventory and its manager primary
+   designation are historical, no longer operative.
+10. external-secrets, under class D, ruled 2026-10-12, its module inventory
+    in six groups, its universe of two Go analysis targets — `.`, carrying
+    the core controller, webhook and cert controller, and `./cmd/esoctl` —
+    its rule selecting every member and the two target patterns, `.` and
+    `./cmd/esoctl` from the repository root, ruled 2026-10-13, and the
+    expected set `github.com/external-secrets/external-secrets` approved as
+    an expectation for the preflight. The anticipated `first-party`
+    assertions for `apis`, `runtime`, the `kubernetes` provider and the
+    seventeen generators are covered by the owner's ownership decision of
+    2026-10-13, which settles authorship for all sixty-one modules of those
+    groups, reach to be measured. Nothing in this item remains proposed. Its
+    B over A and B over D and its two-target class-B inventory are
+    historical, no longer operative.
 11. The five batch 3 sentences on why each repository and not another for
-    its row.
-12. The anticipation of no ownership assertion for gitea, helm and
-    gatekeeper.
-13. Batch 3's step-1 category readings: argo-cd's nine excluded directories,
-    gitea's three, helm's one and gatekeeper's four; external-secrets' reading
-    of `esoctl` as outside step 1's categories; and gatekeeper's root module
-    being in scope.
+    its row, gatekeeper's being the replacement drafted under class D, its
+    earlier sentence historical — approved by the owner, 2026-10-13,
+    argo-cd's, gitea's and external-secrets' as drafted and helm's and
+    gatekeeper's with the owner's replacement wording. Nothing in this item
+    remains proposed.
+12. The anticipation of no ownership assertion for gitea and helm, and for
+    gatekeeper under class D's active configuration.
+13. Batch 3's step-1 category readings — every one ruled, nothing in this
+    item remaining proposed. gitea's three and helm's one, 2026-10-13, on
+    the grounds recorded in their sections; argo-cd's nine excluded
+    directories,
+    gatekeeper's four and external-secrets' reading of `esoctl` as outside
+    step 1's categories, with the universe ruling of 2026-10-13;
+    gatekeeper's root module being in scope, 2026-10-13; and argo-cd's
+    GitOps Agent reading under item 24.
 
-**Batch 4, unruled except the nomad matters N1 and N2 settle, loki's L1,
-L2 and L3 readings, rook's class and comparisons, and cert-manager's
-`acmesolver` reading:**
+**Batch 4**
 
-14. rook: root in scope, `pkg/apis` omitted; target `./cmd/rook`; expected
-    set `github.com/rook/rook`; the anticipated `first-party` assertion for
-    `pkg/apis`. Its class A, A over B and A over D are ruled.
-15. loki: class D over A and over B; the universe of seventeen, including
-    the proposed `querytee`, `dataobj-inspect` and `querycomparator`
-    readings, with `logline-util` (L1) and `passthrough-gateway` (L3) as
-    ruled members; the selection rule (the release archive's four) and the
-    thirteen omitted by name; the readings of the other ten `main`
-    directories, except L2's. Also the module statuses; the four targets;
-    expected set `github.com/grafana/loki/v3`; the anticipated
-    `first-party` assertion for `pkg/push`.
-16. nomad, beyond what N1 and N2 settle: B over D; the root's in-scope
-    status and the omission of `api` and `jobspec2`; the readings of its
-    other `main` directories; the final buildable target set from the
-    provisional five (N3), their patterns and primary `.`; expected set
-    `github.com/hashicorp/nomad`; the anticipated assertions for `api` and
-    `jobspec2`; and the replacement "why it and not another" sentence.
-17. cert-manager: class D over B; the universe of three, re-derived from
-    five, and the selection rule selecting all three; the step-2 reading
-    of `startupapicheck` as not presented in its own right, `acmesolver`'s
-    being ruled; the readings of the other six `main` directories, including
-    `acmeprobe`; the module statuses; the three targets, each `.` from its
-    module directory; their expected sets; the anticipated assertion for
-    the root module.
-18. jaeger: class B over A and over D; the module statuses; the readings of
-    its `main` directories; the provisional ten-target inventory; primary
-    `./cmd/jaeger`; expected set `github.com/jaegertracing/jaeger`.
+14. rook: the anticipated `first-party` assertion for `pkg/apis`. Its
+    class A, A over B and A over D are ruled, and its module statuses and
+    its target `./cmd/rook` from the repository root, 2026-10-13; its
+    expected set `github.com/rook/rook` is approved as an expectation for
+    the preflight, 2026-10-13.
+15. loki, under class D, ruled 2026-10-13 with D over A and D over B: the
+    anticipated `first-party` assertion for `pkg/push`. Approved,
+    2026-10-13, as an expectation for the preflight: the expected set
+    `github.com/grafana/loki/v3`. Ruled, no longer
+    proposed, 2026-10-13: the four target patterns from the repository
+    root; the universe of seventeen as a whole, with every
+    reading placing a directory inside or outside it — `querytee`,
+    `dataobj-inspect` and `querycomparator` qualifying, `logline-util` (L1)
+    and `passthrough-gateway` (L3), the four step-1 exclusions and the six
+    step-2 readings (L2 and the five of 2026-10-13); the selection rule (the
+    release archive's four) and the thirteen omitted by name; and the module
+    statuses.
+16. nomad, beyond what N1, N2, the ruling of 2026-10-12 on B over D and
+    the rulings of 2026-10-13 settle: the final buildable target set from
+    the provisional five (N3), ruled a static inventory with its spellings
+    adopted as initial expectations on 2026-10-13, which the preflight
+    decides; and the anticipated assertions for `api` and `jobspec2`.
+    Ruled or
+    approved, no longer proposed, 2026-10-13: the replacement "why it and
+    not another" sentence; the readings of
+    `plugins/device/cmd/example/cmd` and `demo/digitalocean/app`, its
+    `drivers/docker/cmd` reading under item 21, the primary `.`, and the
+    expected set `github.com/hashicorp/nomad` of each entry, approved as an
+    expectation for the preflight.
+17. cert-manager, under class D, ruled 2026-10-13 with D over B: the
+    anticipated assertion for the root module. Approved, 2026-10-13, as
+    expectations for the preflight: the three targets' expected sets, the
+    `controller-binary`, `webhook-binary` and `cainjector-binary` modules
+    respectively. Ruled, no longer proposed: the three `.` patterns from
+    `cmd/controller`, `cmd/webhook` and `cmd/cainjector`, 2026-10-13;
+    the class; the `acmesolver` reading, 2026-10-11; the `startupapicheck`
+    and `acmeprobe` readings, 2026-10-13; the module statuses, 2026-10-13;
+    and, 2026-10-13, the universe of three re-derived from five, the
+    selection rule selecting all three, and the readings of the other five
+    `main` directories — `hack/extractcrd`, `hack/prune-junit-xml`,
+    `internal/generated/openapi/cmd/models-schema`,
+    `make/config/samplewebhook/sample` and `test/e2e/bin/cloudflare-clean` —
+    as outside the universe.
+18. jaeger, under class D, ruled 2026-10-12, its module statuses ruled
+    2026-10-13: the anticipation of no ownership assertion. Approved,
+    2026-10-13, as an expectation for the preflight: the two targets'
+    expected set `github.com/jaegertracing/jaeger`. Ruled, no longer
+    proposed,
+    2026-10-13: the two target patterns from the repository root; the
+    universe of six, the readings placing its `main`
+    directories inside or outside it (`tracegen`'s and `savetracetest`'s
+    under item 23), and the selection rule choosing `./cmd/jaeger` and
+    `./cmd/remote-storage`. Its B over A and B over D,
+    its ten-directory class-B inventory and its primary designation are
+    historical, no longer operative.
 19. The batch 4 sentences on why each repository and not another for its
-    row, for rook, loki, cert-manager and jaeger; nomad's is under item 16.
+    row, for rook, loki, cert-manager and jaeger; nomad's is under item 16
+    — approved by the owner, 2026-10-13, rook's, loki's and jaeger's as
+    drafted and cert-manager's with the owner's replacement wording.
+    Nothing in this item remains proposed.
 
-**From the re-check under the clarified step 2, 2026-10-10, unruled except
-item 20:**
+**Re-check under the clarified step 2, 2026-10-10**
 
 20. containerd: the shim, `containerd-stress` and `ctr` are ruled by the
     owner, 2026-10-11 — the shim and `ctr` qualify at step 2, and
     `containerd-stress` is excluded at step 1; nothing of this item remains
     a proposal.
 21. nomad: `drivers/docker/cmd` not counting, as an alternative packaging
-    of a built-in driver.
+    of a built-in driver — resolved against the proposal by the owner's
+    ruling of 2026-10-13: it qualifies at step 2. Nothing in this item
+    remains proposed.
 22. loki: `querytee` qualifying on its source-defined role, changelog,
     `Makefile` build, Dockerfile and image-publication evidence, with no
     documentation page or README presenting it;
     `dataobj-inspect` and `querycomparator` qualifying on their source
     descriptions; `logql-analyzer` not qualifying;
-    the two bloom tools, `dataobj-sort` and `loki-broker` not qualifying.
-23. jaeger: `tracegen` as a benchmark and `savetracetest` as a test helper.
-24. argo-cd: the GitOps Agent still qualifying under the clarified step 2.
+    the two bloom tools, `dataobj-sort` and `loki-broker` not qualifying —
+    all eight ruled as proposed by the owner, 2026-10-13. Nothing in this
+    item remains proposed.
+23. jaeger: `tracegen` as a benchmark and `savetracetest` as a test helper
+    — ruled as proposed by the owner, 2026-10-13. Nothing in this item
+    remains proposed.
+24. argo-cd: the GitOps Agent still qualifying under the clarified step 2
+    — ruled by the owner, 2026-10-13: it qualifies, and is a universe
+    member the release-based selection rule, since ruled, omits by name,
+    still selecting `./cmd`. Nothing in this item remains proposed.
 
-cert-manager's re-check readings of `startupapicheck` and `acmeprobe` are
-under item 17; its `acmesolver` reading is ruled.
+cert-manager's re-check readings of `startupapicheck` and `acmeprobe` were
+under item 17 and are ruled, 2026-10-13; its `acmesolver` reading is ruled,
+2026-10-11.
+
+**From the ruling of 2026-10-12 on flannel's class**
+
+25. flannel, under class B, ruled 2026-10-12: the replacement "why it and
+    not another" sentence — approved by the owner, 2026-10-13. The expected
+    module set of its second target, `./cmd/install_conf`, which item 3
+    also covered, is approved as an expectation for the preflight,
+    2026-10-13. Nothing in this item remains proposed.
 
 ## Open for the owner, not proposals
 
-- **Four sections flagged under the precedence ruling of 2026-10-11.**
-  containerd, nomad, jaeger and external-secrets each keep a less-preferred
-  class while a more-preferred one stands as plausible, or argue that the
-  recorded class fits better without resolving that plausibility. Each
-  section carries its own flag, stating what it says today and what is
-  unestablished; this entry does not restate them. A flag reopens no
-  decision: containerd's class B is approved, nomad's class B is ruled under
-  N1, and external-secrets' class is pending. The flags of restic, gitea and
-  rook are resolved by the owner's ruling on the three class A comparisons.
-- **flannel: whether B is plausible.** Its section now records a proposed B
-  comparison — the two shipped binaries and two `package main` directories
-  against the README's and the manifests' presentation of one agent with a
-  setup step. Whether B remains plausible on that record is open, and if it
-  does, §14.3 prefers B over A. The approved class A is unchanged, and the
-  comparison is this draft's proposal, not a reading the owner has given.
-- **containerd's B-over-A comparison.** The readings it rests on are now
-  ruled — `ctr` and the shim qualify, `containerd-stress` is excluded at
-  step 1 — so the recorded exposure that `containerd` might be the only
-  qualifying one of its four shipped commands is resolved. The comparison
-  itself stays a proposal, and containerd's precedence flag, on its B-over-D
-  comparison, is unchanged: qualification "does not by itself decide the class"
+- **containerd's B-over-A comparison — resolved 2026-10-13.** The readings
+  it rested on were ruled on 2026-10-11 — `ctr` and the shim qualify,
+  `containerd-stress` is excluded at step 1 — resolving the recorded
+  exposure that `containerd` might be the only qualifying one of its four
+  shipped commands; containerd's B over D was ruled on 2026-10-12. The
+  comparison itself is ruled on 2026-10-13, its old reason struck:
+  qualification "does not by itself decide the class"
   (`spec/depmag_spec.md:2992–2993`), and class B's rule registers "every
   buildable `main` package over the in-scope modules whether or not it
   qualified" (`:2994–2995`). The approved class B is not re-derived or
-  narrowed here.
-- **The remote-HEAD comparison** for all twenty pins, before the
-  registration commit; see
-  [The pins, and their standing](#the-pins-and-their-standing).
-- **The effective-context values** for every drafted target, under R3's
-  policy, measured on the collection host. etcd's held patterns depend on
-  the workspace value, and containerd's provisional inventory on the `GOOS`
-  value. gitea's image build and external-secrets' release build both use
-  build tags the ruled policy does not set. gitea's `toolchain go1.27.2`
-  line is not an admission failure (C1); whether to move the CI entry and
-  corpus pin to go1.27.2 is a separate owner decision, not made.
+  narrowed. Kept here for the record.
+- **The effective-context values — measured 2026-10-13, resolved.** The
+  values are recorded under Effective context; etcd's patterns are adopted
+  on the measured workspace, and containerd's inventory is read against
+  the measured `GOOS`. Still noted: gitea's image build and
+  external-secrets' release build both use build tags the ruled policy
+  does not set; gitea's `toolchain go1.27.2` line is not an admission
+  failure (C1), and whether to move the CI entry and corpus pin to
+  go1.27.2 is a separate owner decision, not made.
 - **How §14.4's sample clause is satisfied.** Open, with no formula
   proposed; see [§14.4's sample clause — open](#144s-sample-clause--open).
 - **A possible mismatch in the approved context-independence wording,
   reported (C5).** The approvals for caddy, goreleaser, nats-server and
   flannel give each pattern as context-independent "because the repository
   carries no `go.work` and the pattern names a package in the single module
-  that owns it". The workspace setting is still pending, and a `go.work`
-  outside the repository, for example one named by `GOWORK`, could be in
-  effect; the absence of a `go.work` in the repository does not by itself
-  settle resolution under that setting. That is the caveat fzf's section
-  keeps. Whether the approved wording is meant to hold unconditionally is
-  the owner's; it is reported here, not smoothed over, and the approvals
-  are recorded as given.
+  that owns it". A `go.work` outside the repository, for example one named
+  by `GOWORK`, could in principle be in effect, and the absence of a
+  `go.work` in the repository does not by itself settle resolution under
+  that setting; that is the caveat fzf's section keeps. The measurement of
+  2026-10-13 finds no workspace in effect for any of the four, so the
+  wording holds under this context. Whether it is meant to hold
+  unconditionally is the owner's; it is reported here, not smoothed over,
+  and the approvals are recorded as given.
 - **Build tags and toolchain lines the policy does not set.** nomad's own
   builds set `ui`, and in CI `codegen_generated`; loki's omitted `operator`
   module names `toolchain go1.27.2`, which by the same mechanism as C1

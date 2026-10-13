@@ -2496,7 +2496,8 @@ role that follows it — "work inside your own subdirectory of TMPDIR"
 (`ai-governance/roles/implementer.md:#`) — which, with TMPDIR at the shared
 root, creates that subdirectory inside the shared tree rather than in a
 directory belonging to this candidate. Nothing under `ai-governance/` is
-changed here. Observed, and relayed from the code review of `2ee3b12`: a
+changed here. Observed, and relayed from the code review on 2026-10-11 of a
+registration drafting commit since dropped from the candidate branch: a
 read-only listing of the shared root on 2026-10-11 at 21:25 CEST found
 `mc.log`, `mc2.log` to `mc10.log`, the seven `.txt` files — `gw.txt`,
 `conv.txt`, `es.txt`, `es2.txt`, `labels_before.txt`, `la.txt` and `lb.txt`
@@ -2525,11 +2526,11 @@ defect about how a path is spelled, resolved or displayed, where deleting the
 path deletes the evidence. No defect is named here.
 
 **How a finding on a record is classed.** Ruled by the owner on
-2026-09-28, replacing a rule recorded here on 2026-09-27 that gave a
+2026-09-28. It replaces the rule recorded here on 2026-09-27, which gave a
 "wording-only" repair one review and recorded further "wording issues" as
-known. "Wording-only" is not a property a finding has, nor a class, and a
-wording-only CORRECTNESS finding satisfied both halves of that rule. The
-rule now reads:
+known: "wording-only" is not a property a finding has, nor a class, and a
+wording-only CORRECTNESS finding satisfied both halves of that rule. The rule
+now reads:
 
 - A finding that a record asserts something untrue is CORRECTNESS and
   blocks, in prose or in code.

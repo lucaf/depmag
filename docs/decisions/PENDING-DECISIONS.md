@@ -1384,7 +1384,24 @@ and the owner marks the findings adopted from it as the reviewer's.
    registered revision is the default branch's HEAD at registration, recorded
    as a full SHA; a `go.mod` anywhere outside `vendor/` counts, following the
    pilot's practice; a root `go.work` is class D evidence and never a `go.mod`
-   substitute. (3) [4] `additional_repos` are included; a wider pool bounds
+   substitute. *Ruled 2026-10-12:* the twenty revisions are fixed for this
+   registration at the full SHAs already recorded in the registration draft,
+   and upstream movement does not require repinning. This supersedes the
+   formulation above, which stays on record as what was ruled before it. The
+   confirmatory study needs a predeclared, reproducible snapshot rather than
+   the newest code: the repositories were drawn from a fixed external pool, and
+   their SHAs are recorded before any confirmatory measurement, which is what
+   makes the selection auditable. Following a moving HEAD adds repeated
+   re-reading and review without improving that test, and risks the evidence
+   changing during registration itself. Reported triage, not an independently
+   verified measurement: of the twenty remotes compared on 2026-10-12, ten
+   differed from the SHAs recorded in the draft. The consequence is stated
+   rather than hidden — the dataset's claims describe those exact commits, not
+   current upstream code, so a later reader comparing a section against today's
+   upstream may find differences, which is expected. §14.4 is unaffected: it
+   requires resolution "at that target's pinned revision"
+   (`spec/depmag_spec.md:3101–3102`), which a fixed revision satisfies.
+   (3) [4] `additional_repos` are included; a wider pool bounds
    recall no less than a narrow one. (4) [5, 6] Table-of-contents anchors are
    out, naming no repository; `####` bullets and the two mis-indented bullets
    are in, kept labelled (this entry's note: the labels are the ledger's items
