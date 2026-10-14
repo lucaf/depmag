@@ -14,11 +14,15 @@ this file is a corpus observation, and nothing recorded here admits one.
 ## Collection checkouts — done, 2026-10-14
 
 One checkout per repository, separate from the owner's registration clones
-(`CORPUS` below) and outside them, under a directory (`CHECKOUTS`) below the
-user's home directory, where Colima's default home mount exposes it to the
-collection container. Each was made from its registration clone with Git
-alone; no Go command ran in `CORPUS`, and nothing was fetched over the
-network. Per repository, with the SHA from the registration's summary table:
+(`CORPUS` below) and outside them, under a directory (`CHECKOUTS`) in this
+candidate's temporary tree below the user's home directory. That location is
+chosen so that Colima's default home mount exposes it to the collection
+container; that the container sees it is expected, not yet checked. The
+checkouts are temporary: before the preflight they are re-verified with the
+commands below, or recreated with them, not assumed to exist. Each was made
+from its registration clone with Git alone; no Go command ran in `CORPUS`,
+and nothing was fetched over the network. Per repository, with the SHA from
+the registration's summary table:
 
 ```sh
 git clone --no-local --no-checkout CORPUS/<name> CHECKOUTS/<name>
@@ -30,22 +34,27 @@ and verified with:
 ```sh
 git -C CHECKOUTS/<name> rev-parse HEAD
 git -C CHECKOUTS/<name> rev-parse --verify --quiet '<SHA>^{commit}'
-git -C CHECKOUTS/<name> status --porcelain --ignored=no
+git -C CHECKOUTS/<name> status --porcelain --ignored
 git -C CHECKOUTS/<name> fsck --no-dangling --no-progress
-git -C CHECKOUTS/<name> ls-files | sort -f | uniq -di
-test -f CHECKOUTS/<name>/vendor/modules.txt
-test -f CHECKOUTS/<name>/go.work
+git -C CHECKOUTS/<name> ls-files |
+    awk -F/ '{p=""; for (i=1;i<=NF;i++) {p=(i==1?$i:p"/"$i); print p}}' |
+    sort -u | sort -f | uniq -di
+git -C CHECKOUTS/<name> ls-files | grep -E '(^|/)(vendor/modules\.txt|go\.work)$'
 ```
 
 with Git 2.50.1 on macOS 26.5. The checkouts are shallow, as their sources
 are. Their identity does not rest on the source clones: the commit SHA names
 the commit and its tree, and `git fsck` exited 0 in every checkout, verifying
-the stored objects against their hashes. The case-folding check matters
-because the checkouts sit on a case-insensitive file system that the
-container reads through the mount; a pair of paths differing only in case
-would leave one of them wrong on disk.
+the stored objects against their hashes. `status --porcelain --ignored`
+printed nothing, so no file in a checkout is untracked or ignored. The
+case-folding check covers every tracked path and every directory prefix of
+one; it matters because the checkouts sit on a case-insensitive file system
+that the container reads through the mount, where two paths differing only in
+case would leave one of them wrong on disk. The last command lists the
+tracked `vendor/modules.txt` and `go.work` files at any depth; the table
+gives those at the repository root.
 
-| Repository | `HEAD` equals the registered SHA | `status --porcelain` | `fsck` | Case-folded duplicate paths | `vendor/modules.txt` | `go.work` |
+| Repository | `HEAD` equals the registered SHA | `status --porcelain --ignored` | `fsck` | Case-folded duplicates | Root `vendor/modules.txt` | Root `go.work` |
 |---|---|---|---|---|---|---|
 | caddy | `d588d5c8f0a48a44851a218bbfc3d6edc0e4be17`, yes | empty | 0 | 0 | absent | absent |
 | etcd | `f061acd0902d489041448cdd19d71a345d27b9f5`, yes | empty | 0 | 0 | absent | present |
@@ -70,9 +79,18 @@ would leave one of them wrong on disk.
 
 The vendor and `go.work` columns agree with the registration's shape facts:
 containerd and loki carry `vendor/modules.txt`, and etcd and rook carry a root
-`go.work`. A file's presence is not a mode: the registered workspace and
-module modes are checked again inside the container before any target is
-resolved.
+`go.work`. No other `vendor/modules.txt` is tracked. Below the root, loki
+tracks five `go.work` files, all inside `vendor/`: under
+`vendor/github.com/go-openapi/` in `analysis`, `strfmt` and `swag`, and at
+`vendor/github.com/knadh/koanf/v2` and `vendor/zombiezen.com/go/sqlite`. The
+registration's loki section says "no `go.work` in the repository". That these
+files leave loki's workspace mode unaffected is an inference about where the
+Go command looks for `go.work` from a working directory, consistent with the
+owner's measurement of no workspace for loki; it is not a measurement made
+here. A file's presence is not a mode: inside the container, before any
+target is resolved, each repository's workspace mode is measured again, and
+its module mode, which the registration derived rather than measured, is
+measured for the first time.
 
 ## Execution context — image not yet verified
 
@@ -88,21 +106,30 @@ the registered `GOOS=linux`, `GOARCH=amd64`, `CGO_ENABLED=1`,
 its registered value.
 
 **Not done, 2026-10-14.** Whether the image is present locally at that digest
-has not been checked. The governed session's sandbox refused the connection to
-the Colima Docker socket, the client reporting `permission denied while
-trying to connect to the docker API` at `~/.colima/default/docker.sock`, and
-`colima list` run in the same sandbox reported the default profile as
-`Broken`; whether that reflects the virtual machine or only the sandbox was
-not established. No image was pulled and none substituted.
+has not been checked. From the governed session, connecting to the Colima
+Docker socket at `~/.colima/default/docker.sock` failed with `permission
+denied while trying to connect to the docker API`. The socket is owned by
+the session's user with mode `srw-------` (`stat -f '%Su %Sp'`, beside
+`id -un`), so its file permissions do not explain the refusal; that the
+command sandbox refused it is the probable cause, inferred, not
+distinguished by the message. `colima list` run in the same sandbox reported
+the default profile as `Broken`; whether that reflects the virtual machine or
+only the sandbox was not established. No image was pulled and none
+substituted.
 
 ## Module-cache priming
 
 Priming is a network step before the measured runs and outside them. The
 eighteen repositories that do not vendor are primed into one module cache,
-which the offline preflight container then mounts as its `GOMODCACHE`. Each
-event is recorded here with what was run, when, and against which `GOPROXY`;
-an entry stays pending until then, and the preflight does not start while any
-required entry is pending. The two vendoring repositories need no priming.
+which the offline preflight container then mounts as its `GOMODCACHE`. The
+owner's ruling asks, per repository, "does it vendor, and if not, when was
+the cache primed" (`docs/decisions/PENDING-DECISIONS.md:#`). This record also
+gives what was run and against which `GOPROXY`, the pilot's fuller form; it
+does not decide whether the registration's column should carry that, which
+the register leaves to the owner. An entry stays pending until its event is
+recorded, and the preflight does not start while any required entry is
+pending; a dependency that cannot be primed is raised to the owner. The two
+vendoring repositories need no priming.
 
 | Repository | Vendors at the pin | Priming |
 |---|---|---|
@@ -134,9 +161,14 @@ each runs from its registered working directory under its registered context,
 and this section records per target the command, the matched package import
 paths, their modules and `go.mod` locations, and the comparison with the
 registered expected set and module inventory. A mismatch halts analysis of
-that target and is reported here without changing the registration. A
-missing dependency in the cache is a setup failure, recorded under priming,
-not a failing target.
+that target and is reported here without changing the registration.
+Relayed from the brief for this pass: a missing dependency in the cache is a
+setup failure, recorded under priming, not a failing target. So that such a
+miss is reported as a missing module rather than as a network error, the
+preflight container is planned to set the rest of §9.2's offline contract,
+`GOPROXY=off`, `GONOPROXY=none` and `GOSUMDB=off`, beside the registered
+`GOTOOLCHAIN=local`; none of the three is among §2.2's graph-affecting
+inputs.
 
 ## Class B, confirmed independently — not started
 
@@ -146,22 +178,27 @@ import paths compared with the resolved registrations. containerd's complete
 static inventory of fifteen directories is kept in that comparison. Relayed
 from the brief for this pass, not this file's reading: an OS constraint may
 make a directory ineligible, while the optional `shim_tracing` tag alone does
-not make its package unbuildable. The registration records
-`./cmd/containerd-shim-runc-v2` as `main.go` under `//go:build linux` and
-`main_tracing.go` under `//go:build shim_tracing`.
+not make its package unbuildable. It is not measured here; it reads Go's
+build-constraint rule over the registration's record of
+`./cmd/containerd-shim-runc-v2`, `main.go` under `//go:build linux` and
+`main_tracing.go` under `//go:build shim_tracing`, and the scan checks it.
 
 ## Possible pre-measurement amendments
 
-None identified by measurement: no target has been resolved. One is
-anticipated by the registration's static reading, not measured: under
-`GOOS=linux` the Windows-only `./integration/images/volume-ownership/tools`
-in containerd is expected ineligible, and the registration leaves its outcome
-to the preflight. Any found are listed here for the owner to decide; none is
-made by collection.
+None identified: no target has been resolved. The registration's static
+reading expects containerd's Windows-only
+`./integration/images/volume-ownership/tools` to be ineligible under
+`GOOS=linux`, and assumes neither outcome for it: a recorded
+pre-measurement amendment, or a failing target under §14.4. The preflight
+decides which applies. Any amendment found is listed here for the owner to
+decide; none is made by collection.
 
 ## What follows the preflight
 
-Expected sets freeze only when the owner closes the corpus-wide preflight,
-after any amendments. The method by which §14.4's sample clause is satisfied
-is fixed before any corpus result is seen. Graph reach and per-target
-ownership checks follow the target preflight.
+"The expected sets freeze when the corpus-wide preflight closes, after any
+amendments and whether or not any were needed" (`spec/depmag_spec.md:3108–3109`).
+The method by which §14.4's sample clause is satisfied is open in the
+registration, where "The method for each is fixed before any result is seen,
+and where §14.4's answer bears on admission it is fixed before admission
+begins" (`docs/implementation/CORPUS-REGISTRATION.md:#`). Graph reach and
+per-target ownership checks follow the target preflight.
