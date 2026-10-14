@@ -118,8 +118,10 @@ registered SHA with empty `status --porcelain --ignored`. Rook's
 supplemental diagnostic separately verified its checkout clean before
 and after. Loki also tracks five `go.work` files below `vendor/`; they
 do not put its root in workspace mode. The registration's broader
-wording "no `go.work` in the repository" remains a separate wording
-correction. The effective workspace value was confirmed as none.
+wording "no `go.work` in the repository" has since been corrected there,
+by the post-registration wording amendment of commit 7523a98, completed in
+loki's shape facts by the commit that records this sentence. The effective
+workspace value was confirmed as none.
 
 ## Owner-run artifacts and effective context
 

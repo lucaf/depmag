@@ -4493,7 +4493,11 @@ components and two release lines.
     `module _ // Fake go.mod auto-created by 'bingo' for go -moddir compatibility with non-Go projects. Commit this file, together with other .mod files.`,
     with no `go` directive. The directory holds the tool-pinning files
     `bingo.mod` and `controller-gen.mod`, among others.
-- **`go.work`:** absent.
+- **`go.work`:** absent at the repository root; five tracked below
+  `vendor/`, which do not put the root in workspace mode. *Wording amended
+  after registration, 2026-10-14, completing the first amendment:* this
+  line read "absent", the same claim the effective-context section below
+  corrected; trigger: the preflight's checkout scan, as recorded there.
 - **Vendoring: yes.** `vendor/modules.txt` is present; line 954 reads
   `# github.com/grafana/loki/pkg/push v0.0.0-20250630054201-94c0ba7b0952 => ./pkg/push`.
 - **Two release lines.** `.release-please-manifest.json`, line 3,
@@ -4503,8 +4507,11 @@ components and two release lines.
 - **Directories declaring `package main`: twenty-seven.** Twenty-three in
   the root module, four in `operator`; they are accounted for in the
   universe below.
-- **Symbolic links:** seventeen. There is no `go.work`, so §14.3's
-  workspace-escape rule has no `use` list to apply to.
+- **Symbolic links:** seventeen. No `go.work` is in effect — none at the
+  root, and the five below `vendor/` are not in effect — so §14.3's
+  workspace-escape rule has no `use` list to apply to. *Wording amended
+  after registration, 2026-10-14, completing the first amendment:* the
+  premise read "There is no `go.work`"; trigger as above.
 
 ### Class: D, and why not A or B — **Ruled by the owner**
 
