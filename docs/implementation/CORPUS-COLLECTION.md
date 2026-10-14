@@ -1,28 +1,28 @@
 # Corpus collection provenance (§14.4)
 
-**Status: collection preparation in progress, 2026-10-14. The owner-run
-setup, priming and target preflight have not run.** This file records how
-the twenty registered repositories are prepared for collection: the
-checkouts, the module-cache priming, the execution context, and, when they
-run, the §14.4 target preflight and the independent class-B scan. It does
-not amend
-`docs/implementation/CORPUS-REGISTRATION.md`, and it does not rewrite that
-registration's priming column, which records what was true at registration.
+**Status: target preflight closed by the owner, 2026-10-14.** The owner
+approved Rook's supplemental resolution and dropping containerd's
+Windows-only directory as an unbuildable failing target. Forty-eight
+target patterns passed preflight; the registered expected module sets
+are frozen.
+The accepted registration is unchanged. This is post-registration
+collection provenance, not a corpus observation. No corpus observation
+has been admitted.
 
-Pattern resolution is a preflight check, not corpus measurement. Nothing in
-this file is a corpus observation, and nothing recorded here admits one.
+`CORPUS` denotes the evidence-only registration clones. No Go command ran
+there. `COLLECT_ROOT` denotes the owner-controlled collection directory
+holding `checkouts/`, `gomodcache/` and `runs/`. The registration's
+priming column records the state at registration and is not overwritten.
 
 ## Session checkouts (temporary) — done, 2026-10-14
 
-One checkout per repository, separate from the owner's registration clones
-(`CORPUS` below) and outside them, under a directory (`CHECKOUTS`) in this
-candidate's temporary tree below the user's home directory. That location is
-chosen so that Colima's default home mount exposes it to the collection
-container; that the container sees it is expected, not yet checked. These
-checkouts are temporary and are not the ones the preflight uses: the
-owner-run collection is to recreate the twenty, or verify existing ones, in
-an owner-controlled location with the same commands, and to record the
-result again. Each was made from its registration clone with Git alone; no Go
+One temporary checkout per repository was made in the candidate's scratch
+tree using Git alone. The owner-run setup later made separate checkouts
+under `COLLECT_ROOT/checkouts` at the same registered pins. The table below
+records the scratch check; the owner-run setup and preflight each verified
+their own twenty checkouts at the registered SHAs with clean worktrees.
+These checkouts are distinct from `CORPUS`.
+Each was made from its registration clone with Git alone; no Go
 command ran in `CORPUS`, and nothing was fetched over the network. Per
 repository, with the SHA from the registration's summary table:
 
@@ -50,7 +50,7 @@ every checkout. Their identity does not rest on the source clones: the commit
 SHA names the commit and its tree, and `git fsck` exited 0 in every checkout,
 verifying the stored objects against their hashes. `status --porcelain
 --ignored` printed nothing, so no file in a checkout is untracked or ignored;
-the owner-run collection is to run it as `git --no-optional-locks`, so that
+the owner-run setup and preflight ran it as `git --no-optional-locks`, so that
 it cannot refresh a checkout's index. The case-folding pipeline compares
 every tracked path and every directory prefix of one as `git ls-files`
 prints them, which C-quotes a non-ASCII path, so it covers ASCII names only.
@@ -110,251 +110,383 @@ at any depth; the table gives those at the repository root.
 | containerd | `3ea5bdbfbd9f25dd1720dd28552510c50bc85ca9`, yes | empty | 0 | 0 | present | absent |
 | argo-cd | `7f7a9dcf24b467f184e6194649977913028c6528`, yes | empty | 0 | 0 | absent | absent |
 
-The vendor and `go.work` columns agree with the registration's shape facts:
-containerd and loki carry `vendor/modules.txt`, and etcd and rook carry a root
-`go.work`. No other `vendor/modules.txt` is tracked. Below the root, loki
-tracks five `go.work` files, all inside `vendor/`: under
-`vendor/github.com/go-openapi/` in `analysis`, `strfmt` and `swag`, and at
-`vendor/github.com/knadh/koanf/v2` and `vendor/zombiezen.com/go/sqlite`. The
-registration's loki section says "no `go.work` in the repository". By the
-owner's direction of 2026-10-14, relayed, that wording needs a separately
-triggered post-registration correction, outside this collection, and it does
-not change the measured root workspace value. A file's presence is not a
-mode: inside the container, before any target is resolved, each registered
-working directory's workspace mode is to be measured again. Module mode,
-which the registration derived rather than measured, is to be observed for
-containerd and loki, where a vendored package resolving from `vendor/` shows
-vendor mode. For the other eighteen, `readonly` stays derived from the
-toolchain's rule, which keys on a `vendor` directory at the main module's
-root (for etcd and rook, the workspace root), with `GOFLAGS` empty. Tracked
-`vendor` directories, listed with `git ls-files | grep -E '(^|/)vendor/'`,
-sit at the root only in containerd and loki; elsewhere they are nomad's
-`ui/vendor`, two under argo-cd's `reposerver/repository/testdata`, and loki's
-`.github/vendor` and `tools/dev/k3d/vendor`, none at a main-module or
-workspace root.
+The vendor and `go.work` columns agree with the registration's shape
+facts: containerd and loki carry root `vendor/modules.txt`, and etcd and
+rook carry a root `go.work`. The owner-run setup confirmed these facts.
+The preflight's `checkouts-after.tsv` has twenty `OK` rows, each at its
+registered SHA with empty `status --porcelain --ignored`. Rook's
+supplemental diagnostic separately verified its checkout clean before
+and after. Loki also tracks five `go.work` files below `vendor/`; they
+do not put its root in workspace mode. The registration's broader
+wording "no `go.work` in the repository" remains a separate wording
+correction. The effective workspace value was confirmed as none.
 
-## Execution context — image not yet verified
+## Owner-run artifacts and effective context
 
-Every corpus preflight Go command is to run in a Colima-backed container from
-the official `golang:1.27.1-bookworm` image at digest
+Each run packed an archive under `COLLECT_ROOT/runs/`. The archives are
+owner-controlled evidence, not committed files. The setup, two priming
+and preflight runs have `index.tsv` with exact commands, exit status and
+UTC times; their `cmd/` directories hold raw output. The Rook
+diagnostic instead has `container.out`, `container.err`, before/after
+checkout identity and status files, `image-inspect.json`, `SUMMARY.txt`
+and `script.sha256`; it has no `index.tsv` or `cmd/` directory. Its
+exact script bytes are preserved below. The archive hashes identify
+the evidence used here.
+
+| Run directory (and .tar.gz archive) | Archive SHA-256 | Script SHA-256 | Purpose |
+|---|---|---|---|
+| `setup-20261014T124603Z-45572` | `e838a9b04619789cca155c79a89068d13777a8600ca8bf459c794d1a278c9c08` | `11f9c411a3077fcee1addb8040141604b8ae6f3b8832e41e9e8a9343981ec54d` | Checkouts, image, mounts |
+| `prime-20261014T124649Z-48675` | `96fa7e705d298b05944488543ac544fa95f2d7cb4554d9cf7c14d5bb23b8ac64` | `11f9c411a3077fcee1addb8040141604b8ae6f3b8832e41e9e8a9343981ec54d` | Initial priming |
+| `prime-20261014T140622Z-59222` | `5c09d22b9467526e41f9c0ded893ef3bebb29abd9b8e99da63429fb8da50492b` | `d27b4734439ef9be61c8f5f7287cbe70f271fd21e5c4b0c608c3b2224f55f7e5` | Flannel retry |
+| `preflight-20261014T141244Z-64110` | `3adcbf18375b47c0d0f489227c5ca2180a3de65d35abd9c5c4463415ccb550f6` | `11f9c411a3077fcee1addb8040141604b8ae6f3b8832e41e9e8a9343981ec54d` | Context, patterns, class B |
+| `rook-diagnostic-20261014T145538Z-73034` | `bdcbd53e7e320ac33212c65d5eddad058af400d73f57acde4e481013d9965f36` | `38311de990fdf727c0a8a99e7b682f10cc7873d9b9ff540df071faf644dbd126` | Offline Rook supplement |
+
+Setup exited 0: twenty clean pinned checkouts, the registered
+`golang:1.27.1-bookworm` image present at digest
 `sha256:8d48e12ec56735e9358640898b9d9b9fcca110612ed8a5567438c0a1baa24e66`,
-with `--platform linux/amd64`, `--network none` and `GOTOOLCHAIN=local`, the
-context the registration records under its effective-context section. Before
-any target is resolved, the container's `go env` values are to be checked against
-the registered `GOOS=linux`, `GOARCH=amd64`, `CGO_ENABLED=1`,
-`GOVERSION=go1.27.1` and empty `GOFLAGS`, with no `GOWORK`, `-modfile` or
-`-overlay` inherited; each registered working directory's workspace mode and,
-outside a workspace, its `go.mod`, and etcd's and rook's workspace members by
-module path and directory, against the registered values; and containerd's
-and loki's module mode as described above.
+read-only checkout mounts and a writable cache mount. Preflight used
+that image with `--platform linux/amd64`, `--network none`,
+`GOTOOLCHAIN=local`, `GOPROXY=off`, `GONOPROXY=none` and `GOSUMDB=off`.
+The writable cache allowed Go locks or metadata to be written after
+priming; its bytes were not assumed immutable. No download was possible
+in the offline container. Source checkouts stayed read-only and clean.
 
-**Planned mounts, by the owner's direction of 2026-10-14, relayed.** Every
-container that mounts the checkouts is to mount them read-only, and every
-container that mounts the module cache is to mount it writable, the offline
-preflight container included. In that container `--network none` and
-`GOPROXY=off` prevent any download, while Go may write lock files or
-metadata in the cache; the checkouts cannot change, and their cleanliness is
-to be verified again after the preflight with the same commands as before
-it. The cache's location and writability are not among §2.2's
-graph-affecting inputs, and `GOFLAGS` stays empty in the offline container,
-which the context checks are to confirm. Before priming, setup is to confirm
-from inside the offline container that the checkouts are mounted read-only
-and the cache writable, by the mount table and by a write that must fail on
-the one and succeed on the other.
-What actually ran is recorded here from the run's logs once the owner has run
-it; nothing in this section says that setup, priming or the preflight has
-run.
+The preflight's `context.tsv` has 112 rows: 107 `OK`, five
+`RECORDED` observations and no mismatch. The five rows without an
+expected-value comparison are:
 
-**Not done, 2026-10-14.** Whether the image is present locally at that digest
-has not been checked. From the governed session, connecting to the Colima
-Docker socket at `~/.colima/default/docker.sock` failed with `permission
-denied while trying to connect to the docker API`. The socket is owned by
-the session's user with mode `srw-------` (`stat -f '%Su %Sp'`, beside
-`id -un`), so its file permissions do not explain the refusal; that the
-command sandbox refused it is the probable cause, inferred, not
-distinguished by the message. `colima list` run in the same sandbox reported
-the default profile as `Broken`; whether that reflects the virtual machine or
-only the sandbox was not established, and Colima's actual status is unknown
-until the owner checks it. No image was pulled and none substituted.
+| `RECORDED` row | Observed value |
+|---|---|
+| `go version` | `go version go1.27.1 linux/amd64` |
+| `go env -changed` | `GONOPROXY='none' GOPROXY='off' GOSUMDB='off' GOTOOLCHAIN='local'` |
+| `uname -m` | `x86_64` |
+| `GOMOD in etcd/. (workspace mode)` | `/src/etcd/go.mod` |
+| `GOMOD in rook/. (workspace mode)` | `/src/rook/go.mod` |
 
-**The container steps are the owner's to run**, by the owner's direction of
-2026-10-14, relayed: the governed session does not retry the socket, change
-policy, or route container commands through another tool. The owner is to
-run one script, in three separate invocations — `setup`, `prime` and
-`preflight` — and each run directory it returns carries a copy of the script
-and its SHA-256; if the owner runs the script unchanged, that copy is where
-it is kept once the session's scratch tree is cleared. The script prepared
-for that, submitted alongside this candidate and outside it for independent
-code and semantic review, is SHA-256
-`11f9c411a3077fcee1addb8040141604b8ae6f3b8832e41e9e8a9343981ec54d`, checked
-2026-10-14 with `shasum -a 256`. Results entered here name the digest of the
-script that produced them; results from a script with any other digest are
-reviewed before they are entered.
+The compared rows checked `GOOS=linux`, `GOARCH=amd64`,
+`CGO_ENABLED=1`, `GOVERSION=go1.27.1`, empty `GOFLAGS`, the
+effective workspaces in etcd and rook, other working directories
+without a workspace, and the workspace member paths and directories.
+The two workspace `GOMOD` values are recorded observations, not
+workspace identities: the active `GOWORK` and member sets were
+compared separately. Containerd and loki packages resolved from
+their root `vendor/` directories. Readonly module mode for the other
+eighteen remains derived from the toolchain rule, their vendor facts
+and empty `GOFLAGS`; `go env` has no module-mode field.
 
-## Module-cache priming
+## Module-cache priming — complete, 2026-10-14
 
-Priming is a network step before the measured runs and outside them. The
-eighteen repositories that do not vendor are to be primed into one module
-cache, which the offline preflight container is then to mount, writable, as
-its `GOMODCACHE`. The owner's ruling asks, per repository, "does it vendor,
-and if not, when was the cache primed"
-(`docs/decisions/PENDING-DECISIONS.md:#`). This record will
-also give what was run and against which `GOPROXY`, the pilot's fuller form;
-it does not decide whether the registration's column should carry that,
-which the register leaves to the owner. A priming event is one per registered
-working directory, twenty in all: one for each of seventeen repositories and
-three for cert-manager, whose three targets are three modules, so its row is
-not discharged until all three are recorded. An entry stays pending until its
-events are recorded. By the owner's direction of 2026-10-14, relayed, the
-preflight does not start while the latest run of any required event is
-missing or failed, and there is no override: the owner reruns the failed
-event alone, as `prime <repo>:<workdir>`, and the gate is applied again when
-the preflight is next started. The eighteen share one cumulative cache, which
-later events extend; a repository's recorded priming time is when its own
-latest event succeeded, and a failed run stays in the per-event record
-beside the success that followed it. A dependency that cannot be primed is
-raised to the owner. The two vendoring repositories need no priming. Free space is
-to be measured before and during each event; no claim is made here that it
-suffices.
+Priming was a network step before the offline preflight, against
+`GOPROXY=https://proxy.golang.org,direct` in the pinned Go container.
+Containerd and loki vendor at the root and needed no priming. In seventeen
+other non-vendoring repositories, `go mod download -json all` succeeded
+in disposable checkout copies. Cert-manager needed three working-directory
+events, so eighteen non-vendoring repositories account for twenty events.
 
-| Repository | Vendors at the pin | Priming |
-|---|---|---|
-| caddy | no | pending |
-| etcd | no | pending |
-| gitea | no | pending |
-| nats-server | no | pending |
-| fzf | no | pending |
-| restic | no | pending |
-| goreleaser | no | pending |
-| helm | no | pending |
-| cert-manager | no | pending |
-| gatekeeper | no | pending |
-| external-secrets | no | pending |
-| rook | no | pending |
-| jaeger | no | pending |
-| loki | yes | not applicable |
-| nomad | no | pending |
-| flannel | no | pending |
-| viper | no | pending |
-| testify | no | pending |
-| containerd | yes | not applicable |
-| argo-cd | no | pending |
+The initial flannel event ended at `2026-10-14T13:00:04Z` with exit 1.
+Its JSON output reported `go.etcd.io/etcd/cache/v3@v3.7.2` as an unknown
+revision through a test-only dependency. The flannel-only retry loaded
+production packages with `go list -e -deps -buildvcs=false ./...` in
+the network-enabled priming container, rejecting any package or
+dependency error. It ended with exit 0, 775 `OK` package rows and no
+error row. This method follows the non-test import closure used by
+the registered `tests=exclude` policy, with no build tags; both
+flannel targets then loaded in the offline preflight. The retry
+therefore primed the registered graph, rather than the test-only
+dependency that made `go mod download all` fail. The failed revision
+is a fact about the pinned tree under the original priming command,
+not proof that every possible tests-included run would fail. A
+tests-included policy would require a new priming and preflight
+decision for flannel. Its script changed only the flannel priming
+method. The failed event remains in the event log beside its success.
 
-## Target preflight — not started
+Latest required event per working directory, with UTC completion time:
 
-The forty-nine registered patterns have not been resolved. When they are,
-each runs from its registered working directory under its registered context,
-and this section records per target the command, the matched package import
-paths, their modules and `go.mod` locations, and the comparison with the
-registered expected set and module inventory. A mismatch halts analysis of
-that target and is reported here without changing the registration. Each
-target is to be listed with `go list -e` and read for each matched package's
-`Incomplete`, `Error` and `DepsErrors`: without `-e`, `go list` reports only
-a listed package's own error, so a target whose dependency fails to load
-would pass, as the Go 1.27.1 toolchain's own
-`testdata/script/mod_list_bad_import.txt` records ("BUG: Today it
-succeeds."). A target is then `RUN-FAILED` where the container exits with a
-status other than Go's 1 or 2, `LOAD-ERROR` where `go list` fails or any
-matched package or dependency does not load, and otherwise compared on
-modules and `go.mod` locations.
-Relayed from the session brief of 2026-10-14 for this pass: a missing
-dependency in the cache is a setup failure, recorded under priming, not a
-failing target. It is relayed, not a rule of the specification or the
-decision register. So that such a miss is reported as a missing module rather
-than as a network error, the preflight container is planned to set the rest
-of §9.2's offline contract, `GOPROXY=off`, `GONOPROXY=none` and
-`GOSUMDB=off`, beside the registered `GOTOOLCHAIN=local`. Every
-package-loading `go list` is planned with `-buildvcs=false`, because stamping
-a `main` package's version-control information would run Git inside the
-container against checkouts it does not own. None of these is among §2.2's
-graph-affecting inputs. The script marks a load error whose text points at
-the cache or the checkouts mount as `SETUP-SUSPECT`; that is a heuristic on
-the error text, since the text names the miss and not its cause; it applies
-to a dependency's error as to the package's own. A `SETUP-SUSPECT` target or
-class-B result is raised to the owner with the priming run's `go mod
-download -json` output as evidence, where one exists, and collection enters
-nothing for it: whether it is a setup failure is the owner's to say.
+| Repository | Working directory | Success | Method | Exit |
+|---|---|---|---|---|
+| argo-cd | `.` | `2026-10-14T12:50:49Z` | module download | 0 |
+| caddy | `.` | `2026-10-14T12:52:56Z` | module download | 0 |
+| cert-manager | `cmd/cainjector` | `2026-10-14T12:53:40Z` | module download | 0 |
+| cert-manager | `cmd/controller` | `2026-10-14T12:54:13Z` | module download | 0 |
+| cert-manager | `cmd/webhook` | `2026-10-14T12:54:22Z` | module download | 0 |
+| etcd | `.` | `2026-10-14T12:56:17Z` | module download | 0 |
+| external-secrets | `.` | `2026-10-14T12:59:08Z` | module download | 0 |
+| flannel | `.` | `2026-10-14T14:06:54Z` | production graph load | 0 |
+| fzf | `.` | `2026-10-14T13:00:22Z` | module download | 0 |
+| gatekeeper | `.` | `2026-10-14T13:01:30Z` | module download | 0 |
+| gitea | `.` | `2026-10-14T13:03:23Z` | module download | 0 |
+| goreleaser | `.` | `2026-10-14T13:06:38Z` | module download | 0 |
+| helm | `.` | `2026-10-14T13:07:19Z` | module download | 0 |
+| jaeger | `.` | `2026-10-14T13:09:51Z` | module download | 0 |
+| nats-server | `.` | `2026-10-14T13:10:13Z` | module download | 0 |
+| nomad | `.` | `2026-10-14T13:12:52Z` | module download | 0 |
+| restic | `.` | `2026-10-14T13:14:12Z` | module download | 0 |
+| rook | `.` | `2026-10-14T13:16:38Z` | module download | 0 |
+| testify | `.` | `2026-10-14T13:16:59Z` | module download | 0 |
+| viper | `.` | `2026-10-14T13:17:20Z` | module download | 0 |
 
-## Class B, confirmed independently — not started
+All twenty latest required events exited 0 before preflight. The run's
+`priming-at-preflight.tsv` preserves the state the gate read, including
+the failed flannel event and its retry. The cache was shared and
+cumulative. The registration's "not yet primed" column still describes
+registration time.
 
-For containerd, nomad and flannel, every in-scope module — the root module in
-each — is to be scanned for buildable `main` packages without reference to
-the registered list, and the import paths compared with the registered
-patterns, each resolved to its own import path. The registration's
-fifteen-directory inventory for containerd is kept in that comparison, the
-sixteenth `package main` directory, under `testdata`, outside it. Relayed from the
-session brief of 2026-10-14 for this pass, not this file's reading: an OS
-constraint may make a directory ineligible, while the optional `shim_tracing`
-tag alone does not make its package unbuildable. It is not measured here; it
-reads Go's build-constraint rule over the registration's record of
-`./cmd/containerd-shim-runc-v2`, `main.go` under `//go:build linux` and
-`main_tracing.go` under `//go:build shim_tracing`, and the scan is to check
-it.
+## Target preflight — closed by the owner, 2026-10-14
 
-**The scan's scope and its buildability finding, by the owner's direction of
-2026-10-14, relayed.** Each in-scope module is to be scanned with `go list
-./...`: the registration records that scan for containerd's root module, and
-the owner directs it for all three. A `main` package that `go list` loads
-without package or dependency errors is the preflight's buildability
-finding; compilation is not the criterion, and nothing is compiled. A `main`
-package with no non-test Go file under the context is flagged for the owner
-and its buildability finding left as the criterion gives it, since under the
-registered test policy, `tests=exclude`, such a package has nothing to build;
-at the three pins no directory holds `package main` only in test files,
-compared with `comm` between the directories `git -C <checkout> grep -l -E
-'^package main([[:space:]]|$)' -- '*.go'` lists with and without
-`':!*_test.go'`. Static discovery of the directories holding a
-`package main` is kept as an audit: a directory the wildcard does not list is
-reported as such and is not registered by the scan. A registered pattern
-that is buildable but that the wildcard does not list is reported
-separately, for the owner. Both answers are fixed before any scan runs.
+All 49 registered patterns were attempted offline in their registered
+working directories and effective contexts with
+`go list -e -buildvcs=false`. The command supplied neither `-test`
+nor `-tags`, implementing the registered `tests=exclude` and
+build-tags-none policy; the context check found empty `GOFLAGS`, so
+no inherited flag supplied either option. The last column names
+the preflight archive's command ID: exact argv in `cmd/<id>.cmd`, output in
+`cmd/<id>.out` and errors in `cmd/<id>.err`. The Rook supplement is
+in its separate diagnostic archive. Every observed module and
+repository-relative `go.mod` below matches the registered expected
+module set and inventory location, including the incomplete
+containerd row. The comma-separated import-path field reproduces
+`targets.tsv`. A `MATCH` has no package or dependency load error.
 
-If either of a repository's class-B `go list` runs exits non-zero, its class-B
-result is not established: the script reports `SCAN-FAILED` and no other
-finding for it, the failure is raised to the owner, and collection enters
-nothing for it. The per-target verdicts for that repository's registered
-patterns are held with it until its class-B result is established, since
-§14.4 requires the scan before any corpus analysis produces a result.
+| No. | Repository | Workdir / pattern | Matched package import path(s) | Module | `go.mod` | Disposition | Command |
+|---:|---|---|---|---|---|---|---|
+| 1 | etcd | `.` / `./server` | `go.etcd.io/etcd/server/v3` | `go.etcd.io/etcd/server/v3` | `server/go.mod` | MATCH | `164-target-1-etcd` |
+| 2 | etcd | `.` / `./etcdctl` | `go.etcd.io/etcd/etcdctl/v3` | `go.etcd.io/etcd/etcdctl/v3` | `etcdctl/go.mod` | MATCH | `165-target-2-etcd` |
+| 3 | etcd | `.` / `./etcdutl` | `go.etcd.io/etcd/etcdutl/v3` | `go.etcd.io/etcd/etcdutl/v3` | `etcdutl/go.mod` | MATCH | `166-target-3-etcd` |
+| 4 | fzf | `.` / `.` | `github.com/junegunn/fzf` | `github.com/junegunn/fzf` | `go.mod` | MATCH | `167-target-4-fzf` |
+| 5 | restic | `.` / `./cmd/restic` | `github.com/restic/restic/cmd/restic` | `github.com/restic/restic` | `go.mod` | MATCH | `168-target-5-restic` |
+| 6 | viper | `.` / `./...` | `github.com/spf13/viper,github.com/spf13/viper/internal/encoding/dotenv,github.com/spf13/viper/internal/encoding/json,github.com/spf13/viper/internal/encoding/toml,github.com/spf13/viper/internal/encoding/yaml,github.com/spf13/viper/internal/features,github.com/spf13/viper/internal/testutil` | `github.com/spf13/viper` | `go.mod` | MATCH | `169-target-6-viper` |
+| 7 | testify | `.` / `./...` | `github.com/stretchr/testify,github.com/stretchr/testify/assert,github.com/stretchr/testify/assert/internal/unsafetests,github.com/stretchr/testify/assert/yaml,github.com/stretchr/testify/http,github.com/stretchr/testify/internal/difflib,github.com/stretchr/testify/internal/spew,github.com/stretchr/testify/mock,github.com/stretchr/testify/require,github.com/stretchr/testify/suite` | `github.com/stretchr/testify` | `go.mod` | MATCH | `170-target-7-testify` |
+| 8 | containerd | `.` / `./cmd/containerd` | `github.com/containerd/containerd/v2/cmd/containerd` | `github.com/containerd/containerd/v2` | `go.mod` | MATCH | `171-target-8-containerd` |
+| 9 | containerd | `.` / `./cmd/ctr` | `github.com/containerd/containerd/v2/cmd/ctr` | `github.com/containerd/containerd/v2` | `go.mod` | MATCH | `172-target-9-containerd` |
+| 10 | containerd | `.` / `./cmd/containerd-stress` | `github.com/containerd/containerd/v2/cmd/containerd-stress` | `github.com/containerd/containerd/v2` | `go.mod` | MATCH | `173-target-10-containerd` |
+| 11 | containerd | `.` / `./cmd/containerd-shim-runc-v2` | `github.com/containerd/containerd/v2/cmd/containerd-shim-runc-v2` | `github.com/containerd/containerd/v2` | `go.mod` | MATCH | `174-target-11-containerd` |
+| 12 | containerd | `.` / `./cmd/gen-manpages` | `github.com/containerd/containerd/v2/cmd/gen-manpages` | `github.com/containerd/containerd/v2` | `go.mod` | MATCH | `175-target-12-containerd` |
+| 13 | containerd | `.` / `./cmd/go-buildtag` | `github.com/containerd/containerd/v2/cmd/go-buildtag` | `github.com/containerd/containerd/v2` | `go.mod` | MATCH | `176-target-13-containerd` |
+| 14 | containerd | `.` / `./cmd/protoc-gen-go-fieldpath` | `github.com/containerd/containerd/v2/cmd/protoc-gen-go-fieldpath` | `github.com/containerd/containerd/v2` | `go.mod` | MATCH | `177-target-14-containerd` |
+| 15 | containerd | `.` / `./contrib/checkpoint` | `github.com/containerd/containerd/v2/contrib/checkpoint` | `github.com/containerd/containerd/v2` | `go.mod` | MATCH | `178-target-15-containerd` |
+| 16 | containerd | `.` / `./core/runtime/v2/example/cmd` | `github.com/containerd/containerd/v2/core/runtime/v2/example/cmd` | `github.com/containerd/containerd/v2` | `go.mod` | MATCH | `179-target-16-containerd` |
+| 17 | containerd | `.` / `./core/runtime/v2/example/sandbox/cmd` | `github.com/containerd/containerd/v2/core/runtime/v2/example/sandbox/cmd` | `github.com/containerd/containerd/v2` | `go.mod` | MATCH | `180-target-17-containerd` |
+| 18 | containerd | `.` / `./integration/failpoint/cmd/cni-bridge-fp` | `github.com/containerd/containerd/v2/integration/failpoint/cmd/cni-bridge-fp` | `github.com/containerd/containerd/v2` | `go.mod` | MATCH | `181-target-18-containerd` |
+| 19 | containerd | `.` / `./integration/failpoint/cmd/containerd-shim-runc-fp-v1` | `github.com/containerd/containerd/v2/integration/failpoint/cmd/containerd-shim-runc-fp-v1` | `github.com/containerd/containerd/v2` | `go.mod` | MATCH | `182-target-19-containerd` |
+| 20 | containerd | `.` / `./integration/failpoint/cmd/loopback-v2` | `github.com/containerd/containerd/v2/integration/failpoint/cmd/loopback-v2` | `github.com/containerd/containerd/v2` | `go.mod` | MATCH | `183-target-20-containerd` |
+| 21 | containerd | `.` / `./integration/failpoint/cmd/runc-fp` | `github.com/containerd/containerd/v2/integration/failpoint/cmd/runc-fp` | `github.com/containerd/containerd/v2` | `go.mod` | MATCH | `184-target-21-containerd` |
+| 22 | containerd | `.` / `./integration/images/volume-ownership/tools` | `github.com/containerd/containerd/v2/integration/images/volume-ownership/tools` | `github.com/containerd/containerd/v2` | `go.mod` | DROPPED (unbuildable) | `185-target-22-containerd` |
+| 23 | caddy | `.` / `./cmd/caddy` | `github.com/caddyserver/caddy/v2/cmd/caddy` | `github.com/caddyserver/caddy/v2` | `go.mod` | MATCH | `187-target-23-caddy` |
+| 24 | goreleaser | `.` / `.` | `github.com/goreleaser/goreleaser/v2` | `github.com/goreleaser/goreleaser/v2` | `go.mod` | MATCH | `188-target-24-goreleaser` |
+| 25 | nats-server | `.` / `.` | `github.com/nats-io/nats-server/v2` | `github.com/nats-io/nats-server/v2` | `go.mod` | MATCH | `189-target-25-nats-server` |
+| 26 | flannel | `.` / `.` | `github.com/flannel-io/flannel` | `github.com/flannel-io/flannel` | `go.mod` | MATCH | `190-target-26-flannel` |
+| 27 | flannel | `.` / `./cmd/install_conf` | `github.com/flannel-io/flannel/cmd/install_conf` | `github.com/flannel-io/flannel` | `go.mod` | MATCH | `191-target-27-flannel` |
+| 28 | argo-cd | `.` / `./cmd` | `github.com/argoproj/argo-cd/v3/cmd` | `github.com/argoproj/argo-cd/v3` | `go.mod` | MATCH | `192-target-28-argo-cd` |
+| 29 | gitea | `.` / `.` | `gitea.dev` | `gitea.dev` | `go.mod` | MATCH | `193-target-29-gitea` |
+| 30 | helm | `.` / `./cmd/helm` | `helm.sh/helm/v4/cmd/helm` | `helm.sh/helm/v4` | `go.mod` | MATCH | `194-target-30-helm` |
+| 31 | gatekeeper | `.` / `.` | `github.com/open-policy-agent/gatekeeper/v3` | `github.com/open-policy-agent/gatekeeper/v3` | `go.mod` | MATCH | `195-target-31-gatekeeper` |
+| 32 | gatekeeper | `.` / `./cmd/gator` | `github.com/open-policy-agent/gatekeeper/v3/cmd/gator` | `github.com/open-policy-agent/gatekeeper/v3` | `go.mod` | MATCH | `196-target-32-gatekeeper` |
+| 33 | external-secrets | `.` / `.` | `github.com/external-secrets/external-secrets` | `github.com/external-secrets/external-secrets` | `go.mod` | MATCH | `197-target-33-external-secrets` |
+| 34 | external-secrets | `.` / `./cmd/esoctl` | `github.com/external-secrets/external-secrets/cmd/esoctl` | `github.com/external-secrets/external-secrets` | `go.mod` | MATCH | `198-target-34-external-secrets` |
+| 35 | rook | `.` / `./cmd/rook` | `github.com/rook/rook/cmd/rook` | `github.com/rook/rook` | `go.mod` | MATCH (supplement) | `rook diagnostic` |
+| 36 | loki | `.` / `./cmd/loki` | `github.com/grafana/loki/v3/cmd/loki` | `github.com/grafana/loki/v3` | `go.mod` | MATCH | `201-target-36-loki` |
+| 37 | loki | `.` / `./cmd/logcli` | `github.com/grafana/loki/v3/cmd/logcli` | `github.com/grafana/loki/v3` | `go.mod` | MATCH | `202-target-37-loki` |
+| 38 | loki | `.` / `./cmd/loki-canary` | `github.com/grafana/loki/v3/cmd/loki-canary` | `github.com/grafana/loki/v3` | `go.mod` | MATCH | `203-target-38-loki` |
+| 39 | loki | `.` / `./cmd/lokitool` | `github.com/grafana/loki/v3/cmd/lokitool` | `github.com/grafana/loki/v3` | `go.mod` | MATCH | `204-target-39-loki` |
+| 40 | nomad | `.` / `.` | `github.com/hashicorp/nomad` | `github.com/hashicorp/nomad` | `go.mod` | MATCH | `205-target-40-nomad` |
+| 41 | nomad | `.` / `./demo/digitalocean/app` | `github.com/hashicorp/nomad/demo/digitalocean/app` | `github.com/hashicorp/nomad` | `go.mod` | MATCH | `206-target-41-nomad` |
+| 42 | nomad | `.` / `./drivers/docker/cmd` | `github.com/hashicorp/nomad/drivers/docker/cmd` | `github.com/hashicorp/nomad` | `go.mod` | MATCH | `207-target-42-nomad` |
+| 43 | nomad | `.` / `./plugins/device/cmd/example/cmd` | `github.com/hashicorp/nomad/plugins/device/cmd/example/cmd` | `github.com/hashicorp/nomad` | `go.mod` | MATCH | `208-target-43-nomad` |
+| 44 | nomad | `.` / `./plugins/shared/cmd/launcher` | `github.com/hashicorp/nomad/plugins/shared/cmd/launcher` | `github.com/hashicorp/nomad` | `go.mod` | MATCH | `209-target-44-nomad` |
+| 45 | cert-manager | `cmd/controller` / `.` | `github.com/cert-manager/cert-manager/controller-binary` | `github.com/cert-manager/cert-manager/controller-binary` | `cmd/controller/go.mod` | MATCH | `210-target-45-cert-manager` |
+| 46 | cert-manager | `cmd/webhook` / `.` | `github.com/cert-manager/cert-manager/webhook-binary` | `github.com/cert-manager/cert-manager/webhook-binary` | `cmd/webhook/go.mod` | MATCH | `211-target-46-cert-manager` |
+| 47 | cert-manager | `cmd/cainjector` / `.` | `github.com/cert-manager/cert-manager/cainjector-binary` | `github.com/cert-manager/cert-manager/cainjector-binary` | `cmd/cainjector/go.mod` | MATCH | `212-target-47-cert-manager` |
+| 48 | jaeger | `.` / `./cmd/jaeger` | `github.com/jaegertracing/jaeger/cmd/jaeger` | `github.com/jaegertracing/jaeger` | `go.mod` | MATCH | `213-target-48-jaeger` |
+| 49 | jaeger | `.` / `./cmd/remote-storage` | `github.com/jaegertracing/jaeger/cmd/remote-storage` | `github.com/jaegertracing/jaeger` | `go.mod` | MATCH | `214-target-49-jaeger` |
 
-containerd's `pkg/imageverifier/bindir/testdata/verifiers` is recorded outside
-its wildcard inventory, as the owner directs, relayed. At 3ea5bdbf it tracks nine
-files, each declaring `func main(` and none carrying a `//go:build` line,
-counted with `git grep`; its test, `pkg/imageverifier/bindir/bindir_test.go`,
-line 49, builds them one file at a time. The registration keeps that
-directory out of the inventory as expected not to be reached by `./...`, an
-inference it labels unmeasured; the scan's audit is to report whether the
-wildcard lists it.
+The original `targets.tsv` has 47 `MATCH`, one `LOAD-ERROR` and one
+`SETUP-SUSPECT`. Script exit 0 meant the checks completed, not that
+all targets passed. The two exceptional rows were disposed as follows.
 
-## Possible pre-measurement amendments
+**Containerd target 22: failing target dropped.** It matched its
+registered import path and module, but `Incomplete=true` and its
+package error says "build constraints exclude all Go files in
+/src/containerd/integration/images/volume-ownership/tools". Its sole
+`main` file is `integration/images/volume-ownership/tools/get_owner_windows.go`
+in containerd at `3ea5bdbf`; it declares `package main` at line 17,
+and its `_windows.go` suffix restricts it to Windows under registered
+`GOOS=linux`. The owner chose on 2026-10-14 to leave the
+registration unchanged and drop the unbuildable target under §14.4
+(`spec/depmag_spec.md:3117–3119`).
+Containerd retains fourteen buildable targets and remains in corpus.
 
-None identified: no target has been resolved. The registration's static
-reading expects containerd's Windows-only
-`./integration/images/volume-ownership/tools` to be ineligible under
-`GOOS=linux`, and assumes neither outcome for it: a recorded
-pre-measurement amendment, or a failing target under §14.4. The preflight is
-to establish, by the buildability finding above, whether it is buildable;
-whether the registration is amended is the owner's decision, and a target
-left uncorrected follows §14.4's failing-target rule. Any amendment found is
-listed here for the owner to decide; none is made by collection.
+**Rook target 35: original setup failure resolved.** The original
+command exited 1 with "go: updating go.sum: open
+/src/rook/go.work.sum: read-only file system", returning no package row.
+The checkout has no tracked `go.work.sum`. The offline diagnostic
+verified its checkout at registered SHA
+`b50d3d86efa83e7d2ddecac3c2b400fa1f11aa58`, clean before and
+after, and copied its files into a disposable writable directory
+inside the same pinned image. Under `--network none`, effective root
+workspace, Linux/amd64, cgo enabled, Go 1.27.1 and empty `GOFLAGS`,
+`go list -e -buildvcs=false -f <fields> ./cmd/rook` exited 0.
+It returned `github.com/rook/rook/cmd/rook`, `Name=main`, module
+`github.com/rook/rook`, root `go.mod`, `Incomplete=false`, and no
+package or dependency errors. `go.work`, root `go.mod` and
+`pkg/apis/go.mod` hashes were identical before and after in the
+disposable copy. A separate read-only host check on 2026-10-14
+used `git --no-optional-locks` to read the HEAD and
+`status --porcelain --ignored` of
+`COLLECT_ROOT/checkouts/rook`, then ran
+`shasum -a 256` on those three checkout files. The checkout was
+still clean at the registered SHA, and each host hash equaled the
+corresponding hash in the diagnostic archive's `container.out`:
 
-## What follows the preflight
+| File | Checkout and archived copy SHA-256 |
+|---|---|
+| `go.work` | `c7e6ec3786452e20e16831f83c3b0a60daf7be572ee5a32e5d26d199edd8dafd` |
+| `go.mod` | `b91facf5e56876b459c3edb12027b30895d670508ed79d7aef394834412b131e` |
+| `pkg/apis/go.mod` | `a4dced7da97d0a53ff80a15fd6e0f38de9c10660c665b17e8c6106a7c835e9db` |
 
-"The expected sets freeze when the corpus-wide preflight closes, after any
-amendments and whether or not any were needed" (`spec/depmag_spec.md:3108–3109`).
-The method by which §14.4's sample clause is satisfied is open in the
-registration, where "The method for each is fixed before any result is seen,
-and where §14.4's answer bears on admission it is fixed before admission
-begins" (`docs/implementation/CORPUS-REGISTRATION.md:#`). Graph reach and
-per-target ownership checks follow the target preflight.
+Go generated a six-line `go.work.sum` only in that disposable copy.
+The source-module and workspace files used by the successful load
+therefore matched the pinned checkout, and the original error was
+caused by the read-only checkout mount. The
+registered pattern and expected module and `go.mod` location resolved
+under the registered graph-affecting context. The owner approved this
+supplemental result on 2026-10-14. No registered value changed.
 
-One matter for that later measurement, open and outside this preflight:
-DepMag's own package listing, in `internal/gotool/gotool.go`, runs `go list
--deps -json` with no field list and no `-buildvcs=false`. In Go 1.27.1, read
-in the toolchain's `src/cmd/go/internal/list/list.go` and
-`src/cmd/go/internal/load/pkg.go`, `go list` computes a `main` package's
-build information, and with it version-control stamping, unless `-export` is
-absent and the `-json` field list names neither `Stale` nor `StaleReason`; a
-field-less `-json` names every field. Run inside the collection container
-against checkouts it does not own, that listing may meet the refusal the
-preflight avoids with `-buildvcs=false`. How measurement handles it is not
-decided here.
+## Class B — independent enumeration complete
+
+For each in-scope root module of containerd, nomad and flannel, the
+offline preflight independently ran `go list -e -buildvcs=false ./...`
+and compared the buildable `main` package import paths with registered
+patterns resolved to their own import paths. "Buildable" means loaded
+without package or dependency error, not compiled. All six Go list
+commands exited 0. Static tracked-file discovery was an audit of
+wildcard skips and did not add targets.
+
+| Repository | Buildable `main` paths from `./...` | Registered and buildable | Unregistered buildable | Registered and unbuildable | Wildcard-skip audit |
+|---|---:|---:|---:|---:|---|
+| containerd | 14 | 14 | 0 | 1, dropped above | `integration/images/volume-ownership/tools`; `pkg/imageverifier/bindir/testdata/verifiers` |
+| nomad | 5 | 5 | 0 | 0 | none |
+| flannel | 2 | 2 | 0 | 0 | none |
+
+The Windows-only containerd directory is in the registration's static
+inventory but not buildable on Linux. The `testdata` directory is
+outside the registered `./...` inventory: the Go wildcard reported
+no import path for it, and §14.4 makes the comparison on the package
+import paths `go list` reports (`spec/depmag_spec.md:3115–3117`).
+No unregistered buildable `main` package was found. The individual
+import paths are in the target table above. This satisfies §14.4's
+independent enumeration (`spec/depmag_spec.md:3111–3119`).
+
+## Rook diagnostic script — exact bytes
+
+The following script is copied byte-for-byte from the diagnostic
+invoked by the owner on 2026-10-14. Its SHA-256 is
+`38311de990fdf727c0a8a99e7b682f10cc7873d9b9ff540df071faf644dbd126`,
+matching the diagnostic archive's `script.sha256`. The archived
+output, checkout checks and image inspection are the evidence of
+what actually ran; this block makes the command reproducible after
+the temporary source path disappears. It is not executed by this
+documentation candidate.
+
+```bash
+#!/bin/bash
+# Offline diagnostic for the rook target after the registered preflight could
+# not write go.work.sum on its read-only checkout. This does not admit a result.
+set -euo pipefail
+
+COLLECT_ROOT=${COLLECT_ROOT:-$HOME/depmag-collection}
+CHECKOUT=$COLLECT_ROOT/checkouts/rook
+CACHE=$COLLECT_ROOT/gomodcache
+PIN=b50d3d86efa83e7d2ddecac3c2b400fa1f11aa58
+IMAGE=golang@sha256:8d48e12ec56735e9358640898b9d9b9fcca110612ed8a5567438c0a1baa24e66
+STAMP=$(date -u +%Y%m%dT%H%M%SZ)
+RUN=$COLLECT_ROOT/runs/rook-diagnostic-$STAMP-$$
+
+mkdir -p "$RUN"
+shasum -a 256 "$0" > "$RUN/script.sha256"
+printf '%s\n' "$IMAGE" > "$RUN/image.txt"
+git -C "$CHECKOUT" rev-parse HEAD > "$RUN/head-before.txt"
+git --no-optional-locks -C "$CHECKOUT" status --porcelain --ignored > "$RUN/status-before.txt"
+if [ "$(cat "$RUN/head-before.txt")" != "$PIN" ] || [ -s "$RUN/status-before.txt" ]; then
+    echo 'rook checkout is not clean at the registered SHA' >&2
+    exit 1
+fi
+docker --context colima image inspect "$IMAGE" > "$RUN/image-inspect.json"
+
+# The copied source is writable only inside this disposable container. The
+# checkout remains read-only; the cache is writable for Go locks and metadata.
+FORMAT='{{if or .Incomplete .Error .DepsErrors}}ERROR{{else}}OK{{end}}{{"\t"}}{{.ImportPath}}{{"\t"}}{{.Name}}{{"\t"}}{{with .Module}}{{.Path}}{{"\t"}}{{.GoMod}}{{else}}-{{"\t"}}-{{end}}{{"\t"}}{{.Incomplete}}{{"\t"}}{{with .Error}}{{printf "%q" .Err}}{{end}}{{"\t"}}{{range .DepsErrors}}{{printf "%q" .Err}};{{end}}'
+if docker --context colima run --rm --pull=never --platform linux/amd64 \
+    --network none \
+    -e GOTOOLCHAIN=local -e GOPROXY=off -e GONOPROXY=none -e GOSUMDB=off \
+    -e "FORMAT=$FORMAT" \
+    -v "$CHECKOUT:/src/rook:ro" -v "$CACHE:/go/pkg/mod" \
+    -w / "$IMAGE" bash -c '
+        set -euo pipefail
+        mkdir -p /work/rook
+        tar -C /src/rook --exclude=.git -cf - . | tar -C /work/rook -xf -
+        cd /work/rook
+        echo "CONTEXT"
+        go env GOOS GOARCH CGO_ENABLED GOVERSION GOWORK GOMOD GOFLAGS
+        echo "SOURCE HASHES BEFORE"
+        sha256sum go.work go.mod pkg/apis/go.mod > /tmp/rook-source-before.sha256
+        cat /tmp/rook-source-before.sha256
+        if [ -e go.work.sum ]; then echo "go.work.sum already present"; else echo "go.work.sum absent"; fi
+        if go list -e -buildvcs=false -f "$FORMAT" ./cmd/rook > /tmp/rook-target.tsv; then
+            list_rc=0
+        else
+            list_rc=$?
+        fi
+        echo "TARGET RESULT (go list exit $list_rc)"
+        cat /tmp/rook-target.tsv
+        echo "SOURCE HASHES AFTER"
+        sha256sum go.work go.mod pkg/apis/go.mod > /tmp/rook-source-after.sha256
+        cat /tmp/rook-source-after.sha256
+        if ! cmp -s /tmp/rook-source-before.sha256 /tmp/rook-source-after.sha256; then
+            echo "source module or workspace file changed" >&2
+            exit 1
+        fi
+        if [ -e go.work.sum ]; then
+            echo "GENERATED go.work.sum"
+            sha256sum go.work.sum
+            cat go.work.sum
+        else
+            echo "go.work.sum still absent"
+        fi
+        [ "$list_rc" -eq 0 ] && [ -s /tmp/rook-target.tsv ] &&
+            ! grep -q "^ERROR" /tmp/rook-target.tsv
+    ' > "$RUN/container.out" 2> "$RUN/container.err"; then
+    RC=0
+else
+    RC=$?
+fi
+
+git -C "$CHECKOUT" rev-parse HEAD > "$RUN/head-after.txt"
+git --no-optional-locks -C "$CHECKOUT" status --porcelain --ignored > "$RUN/status-after.txt"
+if [ "$(cat "$RUN/head-after.txt")" != "$PIN" ] || [ -s "$RUN/status-after.txt" ]; then
+    echo 'rook checkout changed during diagnostic' >&2
+    RC=1
+fi
+printf 'diagnostic exit=%s\nrun=%s\n' "$RC" "$RUN" > "$RUN/SUMMARY.txt"
+tar -C "$COLLECT_ROOT/runs" -czf "$RUN.tar.gz" "$(basename "$RUN")"
+cat "$RUN/SUMMARY.txt"
+exit "$RC"
+```
+
+## Preflight disposition and what follows
+
+The owner closed the corpus-wide target preflight on 2026-10-14 after
+the Rook supplement and containerd failing-target disposition. No
+expected-module or `go.mod` mismatch needs amendment. The 49
+registered expected sets freeze as §14.4 requires
+(`spec/depmag_spec.md:3099–3109`). The Windows-only target stays in
+the historical registration but contributes no admissible target.
+Forty-eight target patterns across twenty repositories passed
+target preflight and proceed to later checks. This is an eligibility
+count, not a count of admitted observations or measured results.
+
+The §14.4 sample-clause method remains to be fixed before any corpus
+result is seen. Graph reach, the eight groups of anticipated ownership
+assertions and per-target ownership completeness remain for
+collection. The separate C5 wording question and post-registration
+wording corrections do not change a preflight value. Nothing here
+admits an observation or reports a corpus analysis result.
