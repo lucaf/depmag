@@ -19,9 +19,9 @@ candidate's temporary tree below the user's home directory. That location is
 chosen so that Colima's default home mount exposes it to the collection
 container; that the container sees it is expected, not yet checked. These
 checkouts are temporary and are not the ones the preflight uses: the
-owner-run collection recreates the twenty, or verifies existing ones, in an
-owner-controlled location with the same commands, and records the result
-again. Each was made from its registration clone with Git alone; no Go
+owner-run collection is to recreate the twenty, or verify existing ones, in
+an owner-controlled location with the same commands, and to record the
+result again. Each was made from its registration clone with Git alone; no Go
 command ran in `CORPUS`, and nothing was fetched over the network. Per
 repository, with the SHA from the registration's summary table:
 
@@ -49,15 +49,40 @@ every checkout. Their identity does not rest on the source clones: the commit
 SHA names the commit and its tree, and `git fsck` exited 0 in every checkout,
 verifying the stored objects against their hashes. `status --porcelain
 --ignored` printed nothing, so no file in a checkout is untracked or ignored;
-the owner-run collection runs it as `git --no-optional-locks`, so that it
-cannot refresh a checkout's index. The case-folding pipeline folds ASCII
-only, over every tracked path and every directory prefix of one. A second
-check, a Python 3.14.5 program run with `python3 -I` over `git ls-files -z`,
-compared the same paths and prefixes after NFD normalization and
-`str.casefold`: no collision in any of the twenty, including caddy's one and
-gitea's seven non-ASCII paths. Case matters because the checkouts sit on a
-case-insensitive file system that the container reads through the mount,
-where two paths differing only in case would leave one of them wrong on disk.
+the owner-run collection is to run it as `git --no-optional-locks`, so that
+it cannot refresh a checkout's index. The case-folding pipeline compares
+every tracked path and every directory prefix of one as `git ls-files`
+prints them, which C-quotes a non-ASCII path, so it covers ASCII names only.
+A second check covers the rest: the program below, run with Python 3.14.5 as
+`python3 -I casefold.py CHECKOUTS <name>...`, compared the same paths and
+prefixes, read with `git ls-files -z`, after NFD normalization and
+`str.casefold`, and found no collision in any of the twenty, including
+caddy's one and gitea's seven non-ASCII paths.
+
+```python
+import sys, subprocess, unicodedata
+root = sys.argv[1]
+for name in sys.argv[2:]:
+    out = subprocess.run(["git", "-C", f"{root}/{name}", "ls-files", "-z"], capture_output=True, check=True).stdout
+    paths = [p.decode("utf-8", "surrogateescape") for p in out.split(b"\0") if p]
+    prefixes = set()
+    for p in paths:
+        parts = p.split("/")
+        for i in range(1, len(parts) + 1):
+            prefixes.add("/".join(parts[:i]))
+    seen, dups = {}, []
+    for p in sorted(prefixes):
+        k = unicodedata.normalize("NFD", p).casefold()
+        if k in seen and seen[k] != p:
+            dups.append((seen[k], p))
+        seen.setdefault(k, p)
+    nonascii = sum(1 for p in paths if not p.isascii())
+    print(f"{name} nonascii_paths={nonascii} nfd_casefold_collisions={len(dups)}")
+```
+
+Case matters because the checkouts sit on a case-insensitive file system that
+the container reads through the mount, where two paths differing only in case
+would leave one of them wrong on disk.
 The last command lists the tracked `vendor/modules.txt` and `go.work` files
 at any depth; the table gives those at the repository root.
 
@@ -109,12 +134,12 @@ workspace root.
 
 ## Execution context — image not yet verified
 
-Every corpus preflight Go command runs in a Colima-backed container from the
-official `golang:1.27.1-bookworm` image at digest
+Every corpus preflight Go command is to run in a Colima-backed container from
+the official `golang:1.27.1-bookworm` image at digest
 `sha256:8d48e12ec56735e9358640898b9d9b9fcca110612ed8a5567438c0a1baa24e66`,
 with `--platform linux/amd64`, `--network none` and `GOTOOLCHAIN=local`, the
 context the registration records under its effective-context section. Before
-any target is resolved, the container's `go env` values are checked against
+any target is resolved, the container's `go env` values are to be checked against
 the registered `GOOS=linux`, `GOARCH=amd64`, `CGO_ENABLED=1`,
 `GOVERSION=go1.27.1` and empty `GOFLAGS`, with no `GOWORK`, `-modfile` or
 `-overlay` inherited; each registered working directory's workspace mode and,
@@ -138,9 +163,11 @@ until the owner checks it. No image was pulled and none substituted.
 2026-10-14, relayed: the governed session does not retry the socket, change
 policy, or route container commands through another tool. The owner runs one
 script, in three separate invocations — setup, priming, preflight — and each
-run directory it returns carries a copy of the script and its SHA-256. The
-script prepared and reviewed for that is SHA-256
-`9115c844fa0ab01002e4c590a0d02b7cabc740b5118a138c731378580475bf10`, checked
+run directory it returns carries a copy of the script and its SHA-256, which
+is where the script is kept once the session's scratch tree is cleared. The
+script prepared for that, and submitted with this candidate for independent
+code and semantic review, is SHA-256
+`0b132a9d2b11569fd41b370b67237ddec875181df18bc0a05758dff089e6fcfe`, checked
 2026-10-14 with `shasum -a 256`. Results entered here name the digest of the
 script that produced them; results from a script with any other digest are
 reviewed before they are entered.
@@ -148,11 +175,11 @@ reviewed before they are entered.
 ## Module-cache priming
 
 Priming is a network step before the measured runs and outside them. The
-eighteen repositories that do not vendor are primed into one module cache,
-which the offline preflight container then mounts, read-only, as its
-`GOMODCACHE`. The
-owner's ruling asks, per repository, "does it vendor, and if not, when was
-the cache primed" (`docs/decisions/PENDING-DECISIONS.md:#`). This record will
+eighteen repositories that do not vendor are to be primed into one module
+cache, which the offline preflight container is then to mount, read-only, as
+its `GOMODCACHE`. The owner's ruling asks, per repository, "does it vendor,
+and if not, when was the cache primed"
+(`docs/decisions/PENDING-DECISIONS.md:#`). This record will
 also give what was run and against which `GOPROXY`, the pilot's fuller form;
 it does not decide whether the registration's column should carry that,
 which the register leaves to the owner. A priming event is one per registered
@@ -162,8 +189,8 @@ not discharged until all three are recorded. An entry stays pending until its
 events are recorded, and the preflight does not start while any required
 event is missing or failed, unless the owner explicitly overrides a failed
 one, which the run records; a dependency that cannot be primed is raised to
-the owner. The two vendoring repositories need no priming. Free space is
-measured before and during each event; no claim is made here that it
+the owner. The two vendoring repositories need no priming. Free space is to
+be measured before and during each event; no claim is made here that it
 suffices.
 
 | Repository | Vendors at the pin | Priming |
@@ -203,11 +230,16 @@ failing target. It is relayed, not a rule of the specification or the
 decision register. So that such a miss is reported as a missing module rather
 than as a network error, the preflight container is planned to set the rest
 of §9.2's offline contract, `GOPROXY=off`, `GONOPROXY=none` and
-`GOSUMDB=off`, beside the registered `GOTOOLCHAIN=local`. Every `go list` and
-`go build` is planned with `-buildvcs=false`, because stamping a `main`
-package's version-control information would run Git inside the container
-against checkouts it does not own. None of these is among §2.2's
-graph-affecting inputs.
+`GOSUMDB=off`, beside the registered `GOTOOLCHAIN=local`. Every
+package-loading `go list` and every `go build` is planned with
+`-buildvcs=false`, because stamping a `main` package's version-control
+information would run Git inside the container against checkouts it does
+not own. None of these is among §2.2's graph-affecting inputs. The script
+marks a load error whose text points at the cache or the mount as
+`SETUP-SUSPECT`; that is a heuristic on the error text, and such a target is
+entered here as a setup failure only where the priming record shows the
+module missing from the cache, since text of that kind may also follow other
+causes, such as an import that no `go.mod` requirement provides.
 
 ## Class B, confirmed independently — not started
 
@@ -215,7 +247,8 @@ For containerd, nomad and flannel, every in-scope module is to be scanned for
 buildable `main` packages without reference to the registered list, and the
 import paths compared with the resolved registrations. containerd's complete
 static inventory of fifteen directories is kept in that comparison. Relayed
-from the brief for this pass, not this file's reading: an OS constraint may
+from the session brief of 2026-10-14 for this pass, not this file's reading:
+an OS constraint may
 make a directory ineligible, while the optional `shim_tracing` tag alone does
 not make its package unbuildable. It is not measured here; it reads Go's
 build-constraint rule over the registration's record of
@@ -226,15 +259,18 @@ Two questions the scan reports on and does not decide, both the owner's:
 whether its scope is what `./...` reaches or every directory holding a
 `package main`, and whether "buildable" means that `go list` loads the
 package, §14.4's instrument, which does not type-check, or that it compiles.
-Each candidate is reported with both facts that bear on them: whether `./...`
-reaches it and whether it loads, with a compile check added for each
-unregistered candidate that loads. One case is known from the pinned tree:
-containerd at 3ea5bdbf tracks nine files in
-`pkg/imageverifier/bindir/testdata/verifiers`, each declaring `func main(`
-and none carrying a `//go:build` line, counted with `git grep`; its test,
-`pkg/imageverifier/bindir/bindir_test.go`, line 49, builds them one file at a
-time. The registration keeps that directory out of the inventory as not
-reached by `./...`.
+Each candidate, registered or not, is to be reported with the facts that bear
+on them: whether `go list ./...` lists it, which the wildcard does not for a
+`testdata`, `_` or `.` directory or for one whose files the build constraints
+exclude; whether it loads; and, for every `main` package that loads, whether
+it compiles. Fixing both answers before the scan's findings are read keeps
+the reading independent of the outcome; when they are fixed is the owner's to
+record. One case is known from the pinned tree: containerd at 3ea5bdbf tracks
+nine files in `pkg/imageverifier/bindir/testdata/verifiers`, each declaring
+`func main(` and none carrying a `//go:build` line, counted with `git grep`;
+its test, `pkg/imageverifier/bindir/bindir_test.go`, line 49, builds them one
+file at a time. The registration keeps that directory out of the inventory as
+expected not to be reached by `./...`, an inference it labels unmeasured.
 
 ## Possible pre-measurement amendments
 
@@ -257,3 +293,15 @@ registration, where "The method for each is fixed before any result is seen,
 and where §14.4's answer bears on admission it is fixed before admission
 begins" (`docs/implementation/CORPUS-REGISTRATION.md:#`). Graph reach and
 per-target ownership checks follow the target preflight.
+
+One matter for that later measurement, open and outside this preflight:
+DepMag's own package listing, in `internal/gotool/gotool.go`, runs `go list
+-deps -json` with no field list and no `-buildvcs=false`. In Go 1.27.1, read
+in the toolchain's `src/cmd/go/internal/list/list.go` and
+`src/cmd/go/internal/load/pkg.go`, `go list` computes a `main` package's
+build information, and with it version-control stamping, unless `-export` is
+absent and the `-json` field list names neither `Stale` nor `StaleReason`; a
+field-less `-json` names every field. Run inside the collection container
+against checkouts it does not own, that listing may meet the refusal the
+preflight avoids with `-buildvcs=false`. How measurement handles it is not
+decided here.
