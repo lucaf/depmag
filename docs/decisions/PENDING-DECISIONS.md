@@ -5,7 +5,7 @@ specification. An item listed here is not implementable until it has been
 resolved and written into the spec.
 
 **Status:** P1–P8, O1, O3, O4 and ADR-0003 are resolved and normative. O4's
-specification text — E6–E10 with the three §11 rows — is applied. Eight items
+specification text — E6–E10 with the three §11 rows — is applied. Nine items
 remain open. O2, corpus repository selection, is **partially resolved**: the
 five pilot repositories are pre-registered and, by a reversal of 2026-09-25,
 excluded from the confirmatory corpus; on 2026-09-26 the owner withdrew the
@@ -17,7 +17,9 @@ ADR-0001's absolute-path rule against §9.4's diagnostics clause, and O9,
 whether a repository under WSL's Windows-drive mount is in scope. O10 asks
 whether §14.4's corpus admission adopts ADR-0004 rule 3's second clause. O11
 asks what §14.5's repository aggregate is and how it is obtained for the
-corpus's multi-pattern repositories, cert-manager's among them.
+corpus's multi-pattern repositories, cert-manager's among them. O12 asks
+where the comparison ADR-0005 proposes for §14.6's target-scoping test is
+verified.
 
 **Not tracked here.** Defects found in the specification after a resolution
 was written are filed in `docs/implementation/DEFECTS.md`, not reopened as
@@ -1904,19 +1906,24 @@ and external-secrets, flannel, gatekeeper and jaeger two each.
 Eight have a candidate single-pattern aggregate command, relayed from the
 owner's brief of 2026-10-14. In seven of them every target's module is the
 root module, per that table's `go.mod` column, and the candidate is a `./...`
-spelling. The eighth is etcd, a workspace root, where §2.1 spells the
-whole-workspace analysis "as explicit member patterns or as a single
-import-path wildcard" (`spec/depmag_spec.md:65–66`), and its candidate is
-the wildcard. Cert-manager has none proposed. Whether the
-eight load is unmeasured: nothing has been run, and no command is drafted
-here.
+spelling. The eighth is etcd, whose candidate is an import-path wildcard.
+§2.1's whole-workspace spelling does not ground it: §2.1 gives that spelling
+"From a pure `go.work` root" (`spec/depmag_spec.md:63`), and etcd's root,
+with a `go.work` in effect, also holds a `go.mod`. Cert-manager has none
+proposed. Whether the eight load is unmeasured: nothing has been run, and no
+command is drafted here.
 
-**etcd needs a load check and a coverage check.** Its root module is out of
-scope: "etcd's root is omitted on the release boundary"
+**etcd needs a load check and a coverage check.** From etcd's root, `./...`
+resolves the root module, and that module is out of scope: "etcd's root is
+omitted on the release boundary"
 (`docs/implementation/CORPUS-REGISTRATION.md:#`) that `etcd_build` defines.
-A wildcard may therefore match more than the in-scope set, and the aggregate
-has to be defined against that set rather than against whatever the wildcard
-matches.
+That a workspace root which is also a member module matches only its own
+module under `./...` was measured by the code review of 2026-10-15, with
+go1.27.1 on a constructed workspace, not on etcd's checkout. Etcd therefore
+needs an aggregate spelling whose load and whose coverage against the
+in-scope set are both checked, rather than an aggregate taken as whatever a
+spelling matches. Which spelling, and what "repository aggregate" means for
+etcd, stay open with the rest of this entry.
 
 **Cert-manager is a normative question, not a spelling one.** Its three
 targets lie in three separate modules, with no workspace in effect — "none,
@@ -1965,6 +1972,26 @@ and unchanged; ADR-0005 leaves that choice here.
 
 Not answered here. Which reading, and then which spelling each repository
 uses, is not drafted in the change that drafts the method.
+
+### O12 — Where ADR-0005's target-scoping comparison is verified — *open*
+
+ADR-0005, Proposed, tests §14.6's "target scoping changes attribution"
+(`spec/depmag_spec.md:3150`) by comparing a target's and its repository
+aggregate's per-root `reachable_packages` relations, in both directions,
+read from two surface documents. Its fixture review found a fixture needed
+at acceptance. A §11 row can assert each document's per-root relations. It
+does not, by itself, test the comparison between them: the pairs found only
+on one side, both directions, and the per-repository boolean.
+
+Where that comparison is verified is unresolved. Two homes are open:
+
+- the comparison becomes analyzer behaviour, implemented and covered by an
+  executable fixture; or
+- it stays a reporting procedure outside the analyzer, with a specified
+  independent check.
+
+Not answered here, and no check is drafted. Until it is answered, the fixture
+obligation for accepting ADR-0005 is not complete.
 
 ---
 

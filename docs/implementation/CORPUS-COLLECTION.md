@@ -5,7 +5,8 @@ approved Rook's supplemental resolution and dropping containerd's
 Windows-only directory as an unbuildable failing target. Forty-eight
 target patterns passed preflight; the registered expected module sets
 are frozen.
-The accepted registration is unchanged. This is post-registration
+No registered value has changed; the registration's post-registration
+wording amendments are marked and recorded there. This is post-registration
 collection provenance, not a corpus observation. No corpus observation
 has been admitted.
 
@@ -117,7 +118,12 @@ The preflight's `checkouts-after.tsv` has twenty `OK` rows, each at its
 registered SHA with empty `status --porcelain --ignored`. Rook's
 supplemental diagnostic separately verified its checkout clean before
 and after. Loki also tracks five `go.work` files below `vendor/`; they
-do not put its root in workspace mode. The registration's broader
+do not put its root in workspace mode. The owner-run setup's per-repository
+`git ls-files` output, `cmd/<NNN>-setup-lsfiles-<name>.out` in
+`setup-20261014T124603Z-45572` (below), lists the tracked `go.work` files at
+any depth for all twenty: one at the root in etcd and in rook, five below
+`vendor/` in loki and none in the other seventeen, so loki alone has nested
+tracked `go.work` files. The registration's broader
 wording "no `go.work` in the repository" has since been corrected there,
 by the post-registration wording amendment of commit 7523a98, completed in
 loki's shape facts by the commit that records this sentence. The effective

@@ -314,6 +314,18 @@ where the relation differs in either direction — not merely where the sets
 differ — and a repository counts where at least one admitted target does.
 The alternatives are under *Alternatives considered*.
 
+**The boolean is not the ratio.** The surface ratio above is N/A where the
+aggregate's external surface is zero; that convention stands as proposed.
+The boolean is a separate quantity, and an N/A ratio does not make it N/A.
+It compares the target's and the aggregate's per-root relations in both
+directions: changed where they differ, unchanged where they are equal,
+including where both are empty. That holds only where both relations are
+complete. An empty relation can be a genuinely empty external closure or the
+trace of an unresolved `local` boundary, and a comparison in which either
+side's ownership is incomplete, or the aggregate's `S_X^local` is non-empty,
+is not scored changed or unchanged by default; it is the case left open
+under *Negative / tradeoffs*.
+
 **No wider availability problem for the nine.** For the multi-pattern
 repositories the test reads the same aggregate surface document the ratio
 needs, so whatever bounds the ratio's availability bounds the test
@@ -414,11 +426,19 @@ this is a normative amendment, and it would reach etcd as well. Left to O11.
 - The comparison needs a second surface document per repository, under the
   same effective context.
 - Not addressed, and noted by the semantic review: having no direct roots
-  does not by itself make a target admissible. Where a path through an
-  unresolved `local` package reaches an external package, that package has
-  no owner, `ownership_complete` is false, and §14.4 excludes the target.
-  Point 5 covers only the case it names, a target reaching no external
-  package.
+  does not by itself make a target admissible. §4.8 states
+  `ownership_complete  ⟺  ∀ reachable external p : owners(p) ≠ ∅`
+  (`spec/depmag_spec.md:1213`), and a package is ownerless only where
+  "every path to it leaves `F0` through an unresolved `local` module"
+  (`spec/depmag_spec.md:1216–1217`); "a `local` module sitting downstream
+  of a root is not a boundary" (`spec/depmag_spec.md:1218–1219`). An
+  unresolved `local` path alone therefore does not make ownership
+  incomplete. In the zero-direct-root case it does: no root exists to own a
+  package, so any reachable external package is ownerless,
+  `ownership_complete` is false, and §14.4 excludes the target
+  (`spec/depmag_spec.md:3089–3090`). Where no external package is
+  reachable, `ownership_complete` holds vacuously and the target can be
+  admitted, the case point 5 names. Point 5 covers only that case.
 - Not addressed: an aggregate whose own `ownership_complete` is false, or
   whose `S_X^local` is non-empty, while the target is admitted. A difference
   between such an aggregate's relation and the target's may reflect an
@@ -465,7 +485,10 @@ An acceptance would update, together with this record:
 
 - **§11, the matrix.** A row for the fixture below, following from the
   fixture review; §11 requires the matrix green "before any corpus
-  measurement" (`spec/depmag_spec.md:2602`).
+  measurement" (`spec/depmag_spec.md:2602`). The row asserts the two
+  surface documents' per-root relations; it does not by itself test the
+  comparison between them, whose verification is open as O12 (*Required
+  fixtures*, below).
 
 §14.5 may also be touched where the single-target extension and the N/A
 rules for a zero surface are written. Which section carries them is for the
@@ -512,6 +535,17 @@ Per-root counts are equal on both sides, each direction holds one pair, and
 `./cmd/u` is the negative. `internal/collect/testdata/reentry` supplies a
 case with different root sets and pairs in both directions, and a second
 negative.
+
+**What a §11 row covers, and what it does not.** A §11 row can assert each
+surface document's per-root relations — here `R_A` and `R_B` for `./cmd/t`,
+`./cmd/u` and the aggregate. It does not, by itself, test the comparison
+this record proposes between them: the pairs found only on one side, both
+directions, and the boolean. Where that comparison is verified is open as
+O12 in `docs/decisions/PENDING-DECISIONS.md`: as analyzer behaviour,
+implemented and covered by an executable fixture, or as a reporting
+procedure outside the analyzer with a specified independent check. This
+record does not choose. While O12 is open, the fixture obligation for
+accepting this record is not complete.
 
 ## Implementation notes
 
