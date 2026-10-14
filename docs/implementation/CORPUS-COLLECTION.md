@@ -11,7 +11,7 @@ registration's priming column, which records what was true at registration.
 Pattern resolution is a preflight check, not corpus measurement. Nothing in
 this file is a corpus observation, and nothing recorded here admits one.
 
-## Collection checkouts — done, 2026-10-14
+## Session checkouts (temporary) — done, 2026-10-14
 
 One checkout per repository, separate from the owner's registration clones
 (`CORPUS` below) and outside them, under a directory (`CHECKOUTS`) in this
@@ -35,6 +35,7 @@ and verified with:
 ```sh
 git -C CHECKOUTS/<name> rev-parse HEAD
 git -C CHECKOUTS/<name> rev-parse --verify --quiet '<SHA>^{commit}'
+git -C CHECKOUTS/<name> rev-parse --is-shallow-repository
 git -C CHECKOUTS/<name> status --porcelain --ignored
 git -C CHECKOUTS/<name> fsck --no-dangling --no-progress
 git -C CHECKOUTS/<name> ls-files |
@@ -43,17 +44,22 @@ git -C CHECKOUTS/<name> ls-files |
 git -C CHECKOUTS/<name> ls-files | grep -E '(^|/)(vendor/modules\.txt|go\.work)$'
 ```
 
-with Git 2.50.1 on macOS 26.5. The checkouts are shallow, as their sources
-are. Their identity does not rest on the source clones: the commit SHA names
-the commit and its tree, and `git fsck` exited 0 in every checkout, verifying
-the stored objects against their hashes. `status --porcelain --ignored`
-printed nothing, so no file in a checkout is untracked or ignored. The
-case-folding check covers every tracked path and every directory prefix of
-one; it matters because the checkouts sit on a case-insensitive file system
-that the container reads through the mount, where two paths differing only in
-case would leave one of them wrong on disk. The last command lists the
-tracked `vendor/modules.txt` and `go.work` files at any depth; the table
-gives those at the repository root.
+with Git 2.50.1 on macOS 26.5. `--is-shallow-repository` printed `true` in
+every checkout. Their identity does not rest on the source clones: the commit
+SHA names the commit and its tree, and `git fsck` exited 0 in every checkout,
+verifying the stored objects against their hashes. `status --porcelain
+--ignored` printed nothing, so no file in a checkout is untracked or ignored;
+the owner-run collection runs it as `git --no-optional-locks`, so that it
+cannot refresh a checkout's index. The case-folding pipeline folds ASCII
+only, over every tracked path and every directory prefix of one. A second
+check, a Python 3.14.5 program run with `python3 -I` over `git ls-files -z`,
+compared the same paths and prefixes after NFD normalization and
+`str.casefold`: no collision in any of the twenty, including caddy's one and
+gitea's seven non-ASCII paths. Case matters because the checkouts sit on a
+case-insensitive file system that the container reads through the mount,
+where two paths differing only in case would leave one of them wrong on disk.
+The last command lists the tracked `vendor/modules.txt` and `go.work` files
+at any depth; the table gives those at the repository root.
 
 | Repository | `HEAD` equals the registered SHA | `status --porcelain --ignored` | `fsck` | Case-folded duplicates | Root `vendor/modules.txt` | Root `go.work` |
 |---|---|---|---|---|---|---|
@@ -89,11 +95,17 @@ owner's direction of 2026-10-14, relayed, that wording needs a separately
 triggered post-registration correction, outside this collection, and it does
 not change the measured root workspace value. A file's presence is not a
 mode: inside the container, before any target is resolved, each registered
-working directory's workspace mode is measured again. Module mode, which the
-registration derived rather than measured, is observed for containerd and
-loki, where a vendored package resolving from `vendor/` shows vendor mode;
-for the other eighteen, `readonly` stays derived from the toolchain's rule,
-with `GOFLAGS` empty and no `vendor/modules.txt`.
+working directory's workspace mode is to be measured again. Module mode,
+which the registration derived rather than measured, is to be observed for
+containerd and loki, where a vendored package resolving from `vendor/` shows
+vendor mode. For the other eighteen, `readonly` stays derived from the
+toolchain's rule, which keys on a `vendor` directory at the main module's
+root (for etcd and rook, the workspace root), with `GOFLAGS` empty. Tracked
+`vendor` directories, listed with `git ls-files | grep -E '(^|/)vendor/'`,
+sit at the root only in containerd and loki; elsewhere they are nomad's
+`ui/vendor`, two under argo-cd's `reposerver/repository/testdata`, and loki's
+`.github/vendor` and `tools/dev/k3d/vendor`, none at a main-module or
+workspace root.
 
 ## Execution context — image not yet verified
 
@@ -105,9 +117,10 @@ context the registration records under its effective-context section. Before
 any target is resolved, the container's `go env` values are checked against
 the registered `GOOS=linux`, `GOARCH=amd64`, `CGO_ENABLED=1`,
 `GOVERSION=go1.27.1` and empty `GOFLAGS`, with no `GOWORK`, `-modfile` or
-`-overlay` inherited; each registered working directory's workspace mode, and
-etcd's and rook's workspace members, against the registered values; and
-containerd's and loki's module mode as described above.
+`-overlay` inherited; each registered working directory's workspace mode and,
+outside a workspace, its `go.mod`, and etcd's and rook's workspace members by
+module path and directory, against the registered values; and containerd's
+and loki's module mode as described above.
 
 **Not done, 2026-10-14.** Whether the image is present locally at that digest
 has not been checked. From the governed session, connecting to the Colima
@@ -126,7 +139,11 @@ until the owner checks it. No image was pulled and none substituted.
 policy, or route container commands through another tool. The owner runs one
 script, in three separate invocations — setup, priming, preflight — and each
 run directory it returns carries a copy of the script and its SHA-256. The
-results entered here name that digest.
+script prepared and reviewed for that is SHA-256
+`9115c844fa0ab01002e4c590a0d02b7cabc740b5118a138c731378580475bf10`, checked
+2026-10-14 with `shasum -a 256`. Results entered here name the digest of the
+script that produced them; results from a script with any other digest are
+reviewed before they are entered.
 
 ## Module-cache priming
 
@@ -135,14 +152,19 @@ eighteen repositories that do not vendor are primed into one module cache,
 which the offline preflight container then mounts, read-only, as its
 `GOMODCACHE`. The
 owner's ruling asks, per repository, "does it vendor, and if not, when was
-the cache primed" (`docs/decisions/PENDING-DECISIONS.md:#`). This record also
-gives what was run and against which `GOPROXY`, the pilot's fuller form; it
-does not decide whether the registration's column should carry that, which
-the register leaves to the owner. An entry stays pending until its event is
-recorded, and the preflight does not start while any required entry is
-pending; a dependency that cannot be primed is raised to the owner. The two
-vendoring repositories need no priming. Free space is measured before and
-during each event; no claim is made here that it suffices.
+the cache primed" (`docs/decisions/PENDING-DECISIONS.md:#`). This record will
+also give what was run and against which `GOPROXY`, the pilot's fuller form;
+it does not decide whether the registration's column should carry that,
+which the register leaves to the owner. A priming event is one per registered
+working directory, twenty in all: one for each of seventeen repositories and
+three for cert-manager, whose three targets are three modules, so its row is
+not discharged until all three are recorded. An entry stays pending until its
+events are recorded, and the preflight does not start while any required
+event is missing or failed, unless the owner explicitly overrides a failed
+one, which the run records; a dependency that cannot be primed is raised to
+the owner. The two vendoring repositories need no priming. Free space is
+measured before and during each event; no claim is made here that it
+suffices.
 
 | Repository | Vendors at the pin | Priming |
 |---|---|---|
@@ -175,13 +197,17 @@ and this section records per target the command, the matched package import
 paths, their modules and `go.mod` locations, and the comparison with the
 registered expected set and module inventory. A mismatch halts analysis of
 that target and is reported here without changing the registration.
-Relayed from the brief for this pass: a missing dependency in the cache is a
-setup failure, recorded under priming, not a failing target. So that such a
-miss is reported as a missing module rather than as a network error, the
-preflight container is planned to set the rest of §9.2's offline contract,
-`GOPROXY=off`, `GONOPROXY=none` and `GOSUMDB=off`, beside the registered
-`GOTOOLCHAIN=local`; none of the three is among §2.2's graph-affecting
-inputs.
+Relayed from the session brief of 2026-10-14 for this pass: a missing
+dependency in the cache is a setup failure, recorded under priming, not a
+failing target. It is relayed, not a rule of the specification or the
+decision register. So that such a miss is reported as a missing module rather
+than as a network error, the preflight container is planned to set the rest
+of §9.2's offline contract, `GOPROXY=off`, `GONOPROXY=none` and
+`GOSUMDB=off`, beside the registered `GOTOOLCHAIN=local`. Every `go list` and
+`go build` is planned with `-buildvcs=false`, because stamping a `main`
+package's version-control information would run Git inside the container
+against checkouts it does not own. None of these is among §2.2's
+graph-affecting inputs.
 
 ## Class B, confirmed independently — not started
 
@@ -196,6 +222,20 @@ build-constraint rule over the registration's record of
 `./cmd/containerd-shim-runc-v2`, `main.go` under `//go:build linux` and
 `main_tracing.go` under `//go:build shim_tracing`, and the scan checks it.
 
+Two questions the scan reports on and does not decide, both the owner's:
+whether its scope is what `./...` reaches or every directory holding a
+`package main`, and whether "buildable" means that `go list` loads the
+package, §14.4's instrument, which does not type-check, or that it compiles.
+Each candidate is reported with both facts that bear on them: whether `./...`
+reaches it and whether it loads, with a compile check added for each
+unregistered candidate that loads. One case is known from the pinned tree:
+containerd at 3ea5bdbf tracks nine files in
+`pkg/imageverifier/bindir/testdata/verifiers`, each declaring `func main(`
+and none carrying a `//go:build` line, counted with `git grep`; its test,
+`pkg/imageverifier/bindir/bindir_test.go`, line 49, builds them one file at a
+time. The registration keeps that directory out of the inventory as not
+reached by `./...`.
+
 ## Possible pre-measurement amendments
 
 None identified: no target has been resolved. The registration's static
@@ -203,7 +243,9 @@ reading expects containerd's Windows-only
 `./integration/images/volume-ownership/tools` to be ineligible under
 `GOOS=linux`, and assumes neither outcome for it: a recorded
 pre-measurement amendment, or a failing target under §14.4. The preflight
-decides which applies. Any amendment found is listed here for the owner to
+establishes whether it is buildable; whether the registration is amended is
+the owner's decision, and a target left uncorrected follows §14.4's
+failing-target rule. Any amendment found is listed here for the owner to
 decide; none is made by collection.
 
 ## What follows the preflight
