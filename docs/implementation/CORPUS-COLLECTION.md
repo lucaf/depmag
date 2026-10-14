@@ -17,12 +17,13 @@ One checkout per repository, separate from the owner's registration clones
 (`CORPUS` below) and outside them, under a directory (`CHECKOUTS`) in this
 candidate's temporary tree below the user's home directory. That location is
 chosen so that Colima's default home mount exposes it to the collection
-container; that the container sees it is expected, not yet checked. The
-checkouts are temporary: before the preflight they are re-verified with the
-commands below, or recreated with them, not assumed to exist. Each was made
-from its registration clone with Git alone; no Go command ran in `CORPUS`,
-and nothing was fetched over the network. Per repository, with the SHA from
-the registration's summary table:
+container; that the container sees it is expected, not yet checked. These
+checkouts are temporary and are not the ones the preflight uses: the
+owner-run collection recreates the twenty, or verifies existing ones, in an
+owner-controlled location with the same commands, and records the result
+again. Each was made from its registration clone with Git alone; no Go
+command ran in `CORPUS`, and nothing was fetched over the network. Per
+repository, with the SHA from the registration's summary table:
 
 ```sh
 git clone --no-local --no-checkout CORPUS/<name> CHECKOUTS/<name>
@@ -83,14 +84,16 @@ containerd and loki carry `vendor/modules.txt`, and etcd and rook carry a root
 tracks five `go.work` files, all inside `vendor/`: under
 `vendor/github.com/go-openapi/` in `analysis`, `strfmt` and `swag`, and at
 `vendor/github.com/knadh/koanf/v2` and `vendor/zombiezen.com/go/sqlite`. The
-registration's loki section says "no `go.work` in the repository". That these
-files leave loki's workspace mode unaffected is an inference about where the
-Go command looks for `go.work` from a working directory, consistent with the
-owner's measurement of no workspace for loki; it is not a measurement made
-here. A file's presence is not a mode: inside the container, before any
-target is resolved, each repository's workspace mode is measured again, and
-its module mode, which the registration derived rather than measured, is
-measured for the first time.
+registration's loki section says "no `go.work` in the repository". By the
+owner's direction of 2026-10-14, relayed, that wording needs a separately
+triggered post-registration correction, outside this collection, and it does
+not change the measured root workspace value. A file's presence is not a
+mode: inside the container, before any target is resolved, each registered
+working directory's workspace mode is measured again. Module mode, which the
+registration derived rather than measured, is observed for containerd and
+loki, where a vendored package resolving from `vendor/` shows vendor mode;
+for the other eighteen, `readonly` stays derived from the toolchain's rule,
+with `GOFLAGS` empty and no `vendor/modules.txt`.
 
 ## Execution context — image not yet verified
 
@@ -102,8 +105,9 @@ context the registration records under its effective-context section. Before
 any target is resolved, the container's `go env` values are checked against
 the registered `GOOS=linux`, `GOARCH=amd64`, `CGO_ENABLED=1`,
 `GOVERSION=go1.27.1` and empty `GOFLAGS`, with no `GOWORK`, `-modfile` or
-`-overlay` inherited, and each repository's workspace and module mode against
-its registered value.
+`-overlay` inherited; each registered working directory's workspace mode, and
+etcd's and rook's workspace members, against the registered values; and
+containerd's and loki's module mode as described above.
 
 **Not done, 2026-10-14.** Whether the image is present locally at that digest
 has not been checked. From the governed session, connecting to the Colima
@@ -114,14 +118,22 @@ the session's user with mode `srw-------` (`stat -f '%Su %Sp'`, beside
 command sandbox refused it is the probable cause, inferred, not
 distinguished by the message. `colima list` run in the same sandbox reported
 the default profile as `Broken`; whether that reflects the virtual machine or
-only the sandbox was not established. No image was pulled and none
-substituted.
+only the sandbox was not established, and Colima's actual status is unknown
+until the owner checks it. No image was pulled and none substituted.
+
+**The container steps are the owner's to run**, by the owner's direction of
+2026-10-14, relayed: the governed session does not retry the socket, change
+policy, or route container commands through another tool. The owner runs one
+script, in three separate invocations — setup, priming, preflight — and each
+run directory it returns carries a copy of the script and its SHA-256. The
+results entered here name that digest.
 
 ## Module-cache priming
 
 Priming is a network step before the measured runs and outside them. The
 eighteen repositories that do not vendor are primed into one module cache,
-which the offline preflight container then mounts as its `GOMODCACHE`. The
+which the offline preflight container then mounts, read-only, as its
+`GOMODCACHE`. The
 owner's ruling asks, per repository, "does it vendor, and if not, when was
 the cache primed" (`docs/decisions/PENDING-DECISIONS.md:#`). This record also
 gives what was run and against which `GOPROXY`, the pilot's fuller form; it
@@ -129,7 +141,8 @@ does not decide whether the registration's column should carry that, which
 the register leaves to the owner. An entry stays pending until its event is
 recorded, and the preflight does not start while any required entry is
 pending; a dependency that cannot be primed is raised to the owner. The two
-vendoring repositories need no priming.
+vendoring repositories need no priming. Free space is measured before and
+during each event; no claim is made here that it suffices.
 
 | Repository | Vendors at the pin | Priming |
 |---|---|---|
