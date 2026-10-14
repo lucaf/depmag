@@ -6,8 +6,16 @@ universes and selection rules, target patterns, expected module sets, and
 effective contexts before corpus analysis. No corpus observation existed
 when this document was registered. Collection requires recorded cache
 priming, the §14.4 preflight and any recorded pre-measurement amendments,
-per-target ownership checks, and resolution of the sample clause before
-results are reported.
+per-target ownership checks, and the sample clause's method, fixed before
+any corpus result is seen and, where it bears on admission, before
+admission begins. *Wording amended after registration, 2026-10-14:* this
+sentence read "resolution of the sample clause before results are
+reported", which contradicted the stricter timing of the open note under
+[§14.4's sample clause — open](#144s-sample-clause--open); the owner chose
+the strict form, relayed in the brief of 2026-10-14. Four wording
+amendments made after registration are marked where they stand, each with
+its trigger; none changes a registered pin, class, scope, target, expected
+set or effective-context value.
 
 This document is carried by one candidate registration commit against
 `main`, its drafting history squashed into it. The one-commit rule attaches
@@ -109,8 +117,13 @@ was marked as a proposal and is now ruled or approved.
 `path:#` for a record, names a file in **this** repository, and the citation
 check under `make check` resolves it against this repository: "A citation is
 a backticked `path:N`, `path:N–M`, or a bare `:N` continuing whichever file
-citation precedes it" (`internal/docs/citations_test.go:61–62`). That form is
-therefore reserved for files in this repository. A backticked path to a
+citation precedes it" (`internal/docs/citations_test.go:61–62` at `30a9d2d`).
+That form is therefore reserved for files in this repository. *Wording
+amended after registration, 2026-10-14:* the citation above is pinned to
+the registration commit, `30a9d2d`, so that it states the convention as it
+stood when this file was registered. Unpinned, it named whatever those two
+lines of the test file hold at the tip, and an edit there unrelated to this
+file would have failed this file's citation check. A backticked path to a
 corpus file would be resolved against this repository's file of the same
 name, and could pass against unrelated text.
 
@@ -1369,6 +1382,12 @@ directories also report no active workspace. Not measured but following
 from the pinned toolchain's default module-mode rule and the recorded
 vendor facts: module mode `vendor` for containerd and loki, whose pinned
 trees carry `vendor/modules.txt`, and `readonly` for the other eighteen.
+*Wording amended after registration, 2026-10-14:* for containerd and loki
+the value is no longer derivation alone. At the target preflight, relayed
+from the collection record, "Containerd and loki packages resolved from
+their root `vendor/` directories"
+(`docs/implementation/CORPUS-COLLECTION.md:#`). The other eighteen's
+`readonly` remains derived, as that record also says. No value changed.
 Policy, not measurement: build tags none, `tests=exclude`, and the toolchain
 pinned at go1.27.1, with which the measured `GOVERSION` agrees. Together
 these fill every field of "Graph-affecting inputs, all of which belong to
@@ -1377,12 +1396,12 @@ the result identity" (`spec/depmag_spec.md:143`): `GOOS`, `GOARCH`,
 workspace mode and members, test policy, and toolchain version. No gap
 remains for any target.
 
-| Repository | Workspace mode, measured | Module mode, derived |
+| Repository | Workspace mode, measured | Module mode, derived (containerd and loki: confirmed at the preflight, amended 2026-10-14) |
 |---|---|---|
 | etcd | root `go.work` in effect; members the fourteen modules of its inventory, one per `use` entry | `readonly` |
 | rook | root `go.work` in effect; members `github.com/rook/rook` and `github.com/rook/rook/pkg/apis`, its two `use` entries | `readonly` |
-| containerd | none | `vendor` |
-| loki | none | `vendor` |
+| containerd | none | `vendor`; packages resolved from the root `vendor/` at the preflight |
+| loki | none | `vendor`; packages resolved from the root `vendor/` at the preflight |
 | cert-manager | none, measured in each of `cmd/controller`, `cmd/webhook` and `cmd/cainjector` | `readonly` |
 | the other fifteen | none | `readonly` |
 
@@ -4815,7 +4834,15 @@ expectations for the preflight, 2026-10-13.
 ### Effective context — measured 2026-10-13
 
 Policy: R3's ruled default policy, for each target. Shape facts bearing on it,
-observed: `vendor/modules.txt` is present; no `go.work` in the repository.
+observed: `vendor/modules.txt` is present; no `go.work` at the repository
+root, and five tracked below `vendor/`, which do not put the root in
+workspace mode. *Wording amended after registration, 2026-10-14:* this
+sentence read "no `go.work` in the repository", though the recorded
+command behind it, `test -f go.work` under [Provenance of the observed
+facts](#provenance-of-the-observed-facts), tests the root only; the preflight's
+checkout scan, which lists tracked `go.work` files at any depth, found the
+five below `vendor/`, relayed from the collection record: "they do not put
+its root in workspace mode" (`docs/implementation/CORPUS-COLLECTION.md:#`).
 Vendoring is a shape fact, not a module-mode value. The omitted `operator`
 module's `toolchain go1.27.2` line owns no target here. Values, from the
 owner's measurement of 2026-10-13 under [Effective
