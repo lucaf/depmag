@@ -147,6 +147,19 @@ outside a workspace, its `go.mod`, and etcd's and rook's workspace members by
 module path and directory, against the registered values; and containerd's
 and loki's module mode as described above.
 
+**Planned mounts, by the owner's direction of 2026-10-14, relayed.** Every
+container is to mount the checkouts read-only and the module cache writable,
+the offline preflight container included. In that container `--network none`
+and `GOPROXY=off` prevent any download, while Go may write lock files or
+metadata in the cache; the checkouts cannot change, and their cleanliness is
+to be verified again after the preflight with the same commands as before
+it. Before priming, setup is to confirm from inside the offline container
+that the checkouts are mounted read-only and the cache writable, by the mount
+table and by a write that must fail on the one and succeed on the other.
+What actually ran is recorded here from the run's logs once the owner has run
+it; nothing in this section says that setup, priming or the preflight has
+run.
+
 **Not done, 2026-10-14.** Whether the image is present locally at that digest
 has not been checked. From the governed session, connecting to the Colima
 Docker socket at `~/.colima/default/docker.sock` failed with `permission
@@ -161,13 +174,14 @@ until the owner checks it. No image was pulled and none substituted.
 
 **The container steps are the owner's to run**, by the owner's direction of
 2026-10-14, relayed: the governed session does not retry the socket, change
-policy, or route container commands through another tool. The owner runs one
-script, in three separate invocations — setup, priming, preflight — and each
-run directory it returns carries a copy of the script and its SHA-256, which
-is where the script is kept once the session's scratch tree is cleared. The
-script prepared for that, and submitted with this candidate for independent
+policy, or route container commands through another tool. The owner is to
+run one script, in three separate invocations — `setup`, `prime` and
+`preflight` — and each run directory it returns carries a copy of the script
+and its SHA-256; if the owner runs the script unchanged, that copy is where
+it is kept once the session's scratch tree is cleared. The script prepared
+for that, submitted alongside this candidate and outside it for independent
 code and semantic review, is SHA-256
-`0b132a9d2b11569fd41b370b67237ddec875181df18bc0a05758dff089e6fcfe`, checked
+`88531a99fc4484b726e8d394f2763a50445c9f0e7bc18f1e6ff94d3c358ad0e2`, checked
 2026-10-14 with `shasum -a 256`. Results entered here name the digest of the
 script that produced them; results from a script with any other digest are
 reviewed before they are entered.
@@ -176,7 +190,7 @@ reviewed before they are entered.
 
 Priming is a network step before the measured runs and outside them. The
 eighteen repositories that do not vendor are to be primed into one module
-cache, which the offline preflight container is then to mount, read-only, as
+cache, which the offline preflight container is then to mount, writable, as
 its `GOMODCACHE`. The owner's ruling asks, per repository, "does it vendor,
 and if not, when was the cache primed"
 (`docs/decisions/PENDING-DECISIONS.md:#`). This record will
@@ -186,11 +200,13 @@ which the register leaves to the owner. A priming event is one per registered
 working directory, twenty in all: one for each of seventeen repositories and
 three for cert-manager, whose three targets are three modules, so its row is
 not discharged until all three are recorded. An entry stays pending until its
-events are recorded, and the preflight does not start while any required
-event is missing or failed, unless the owner explicitly overrides a failed
-one, which the run records; a dependency that cannot be primed is raised to
-the owner. The two vendoring repositories need no priming. Free space is to
-be measured before and during each event; no claim is made here that it
+events are recorded. By the owner's direction of 2026-10-14, relayed, the
+preflight does not start while the latest run of any required event is
+missing or failed, and there is no override: the owner reruns the failed
+event alone, as `prime <repo>:<workdir>`, and the gate is applied again when
+the preflight is next started. A dependency that cannot be primed is raised
+to the owner. The two vendoring repositories need no priming. Free space is
+to be measured before and during each event; no claim is made here that it
 suffices.
 
 | Repository | Vendors at the pin | Priming |
@@ -231,46 +247,49 @@ decision register. So that such a miss is reported as a missing module rather
 than as a network error, the preflight container is planned to set the rest
 of §9.2's offline contract, `GOPROXY=off`, `GONOPROXY=none` and
 `GOSUMDB=off`, beside the registered `GOTOOLCHAIN=local`. Every
-package-loading `go list` and every `go build` is planned with
-`-buildvcs=false`, because stamping a `main` package's version-control
-information would run Git inside the container against checkouts it does
-not own. None of these is among §2.2's graph-affecting inputs. The script
-marks a load error whose text points at the cache or the mount as
-`SETUP-SUSPECT`; that is a heuristic on the error text, and such a target is
-entered here as a setup failure only where the priming record shows the
-module missing from the cache, since text of that kind may also follow other
-causes, such as an import that no `go.mod` requirement provides.
+package-loading `go list` is planned with `-buildvcs=false`, because stamping
+a `main` package's version-control information would run Git inside the
+container against checkouts it does not own. None of these is among §2.2's
+graph-affecting inputs. The script marks a load error whose text points at
+the cache or the checkouts mount as `SETUP-SUSPECT`; that is a heuristic on
+the error text, since the text names the miss and not its cause. Such a
+target is entered here as a setup failure only where the priming run's
+`go mod download -json` output shows the module missing; otherwise it is
+raised to the owner with that evidence, and collection enters nothing for
+it.
 
 ## Class B, confirmed independently — not started
 
-For containerd, nomad and flannel, every in-scope module is to be scanned for
-buildable `main` packages without reference to the registered list, and the
-import paths compared with the resolved registrations. containerd's complete
-static inventory of fifteen directories is kept in that comparison. Relayed
-from the session brief of 2026-10-14 for this pass, not this file's reading:
-an OS constraint may
-make a directory ineligible, while the optional `shim_tracing` tag alone does
-not make its package unbuildable. It is not measured here; it reads Go's
-build-constraint rule over the registration's record of
+For containerd, nomad and flannel, every in-scope module — the root module in
+each — is to be scanned for buildable `main` packages without reference to
+the registered list, and the import paths compared with the registered
+patterns, each resolved to its own import path. containerd's complete static
+inventory of fifteen directories is kept in that comparison. Relayed from the
+session brief of 2026-10-14 for this pass, not this file's reading: an OS
+constraint may make a directory ineligible, while the optional `shim_tracing`
+tag alone does not make its package unbuildable. It is not measured here; it
+reads Go's build-constraint rule over the registration's record of
 `./cmd/containerd-shim-runc-v2`, `main.go` under `//go:build linux` and
-`main_tracing.go` under `//go:build shim_tracing`, and the scan checks it.
+`main_tracing.go` under `//go:build shim_tracing`, and the scan is to check
+it.
 
-Two questions the scan reports on and does not decide, both the owner's:
-whether its scope is what `./...` reaches or every directory holding a
-`package main`, and whether "buildable" means that `go list` loads the
-package, §14.4's instrument, which does not type-check, or that it compiles.
-Each candidate, registered or not, is to be reported with the facts that bear
-on them: whether `go list ./...` lists it, which the wildcard does not for a
-`testdata`, `_` or `.` directory or for one whose files the build constraints
-exclude; whether it loads; and, for every `main` package that loads, whether
-it compiles. Fixing both answers before the scan's findings are read keeps
-the reading independent of the outcome; when they are fixed is the owner's to
-record. One case is known from the pinned tree: containerd at 3ea5bdbf tracks
-nine files in `pkg/imageverifier/bindir/testdata/verifiers`, each declaring
-`func main(` and none carrying a `//go:build` line, counted with `git grep`;
-its test, `pkg/imageverifier/bindir/bindir_test.go`, line 49, builds them one
-file at a time. The registration keeps that directory out of the inventory as
-expected not to be reached by `./...`, an inference it labels unmeasured.
+**The scan's scope and its buildability finding, by the owner's direction of
+2026-10-14, relayed.** Each in-scope module is scanned with `go list ./...`,
+as the registration records. A `main` package that `go list` loads without
+package or dependency errors is the preflight's buildability finding;
+compilation is not the criterion, and nothing is compiled. Static discovery
+of the directories holding a `package main` is kept as an audit: a directory
+the wildcard does not list is reported as such and is not registered by the
+scan. Both answers were fixed before any scan ran.
+
+containerd's `pkg/imageverifier/bindir/testdata/verifiers` is recorded outside
+its wildcard inventory, as the owner directs. At 3ea5bdbf it tracks nine
+files, each declaring `func main(` and none carrying a `//go:build` line,
+counted with `git grep`; its test, `pkg/imageverifier/bindir/bindir_test.go`,
+line 49, builds them one file at a time. The registration keeps that
+directory out of the inventory as expected not to be reached by `./...`, an
+inference it labels unmeasured; the scan's audit is to report whether the
+wildcard lists it.
 
 ## Possible pre-measurement amendments
 
@@ -278,11 +297,11 @@ None identified: no target has been resolved. The registration's static
 reading expects containerd's Windows-only
 `./integration/images/volume-ownership/tools` to be ineligible under
 `GOOS=linux`, and assumes neither outcome for it: a recorded
-pre-measurement amendment, or a failing target under §14.4. The preflight
-establishes whether it is buildable; whether the registration is amended is
-the owner's decision, and a target left uncorrected follows §14.4's
-failing-target rule. Any amendment found is listed here for the owner to
-decide; none is made by collection.
+pre-measurement amendment, or a failing target under §14.4. The preflight is
+to establish, by the buildability finding above, whether it is buildable;
+whether the registration is amended is the owner's decision, and a target
+left uncorrected follows §14.4's failing-target rule. Any amendment found is
+listed here for the owner to decide; none is made by collection.
 
 ## What follows the preflight
 
