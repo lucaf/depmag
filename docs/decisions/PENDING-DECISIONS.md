@@ -5,7 +5,7 @@ specification. An item listed here is not implementable until it has been
 resolved and written into the spec.
 
 **Status:** P1–P8, O1, O3, O4 and ADR-0003 are resolved and normative. O4's
-specification text — E6–E10 with the three §11 rows — is applied. Seven items
+specification text — E6–E10 with the three §11 rows — is applied. Eight items
 remain open. O2, corpus repository selection, is **partially resolved**: the
 five pilot repositories are pre-registered and, by a reversal of 2026-09-25,
 excluded from the confirmatory corpus; on 2026-09-26 the owner withdrew the
@@ -15,7 +15,9 @@ that pool. Five are product questions: O5, reverse imports within first-party
 code, O6, graph-format output, O7, the domain of `owners(p)`, O8, the reach of
 ADR-0001's absolute-path rule against §9.4's diagnostics clause, and O9,
 whether a repository under WSL's Windows-drive mount is in scope. O10 asks
-whether §14.4's corpus admission adopts ADR-0004 rule 3's second clause.
+whether §14.4's corpus admission adopts ADR-0004 rule 3's second clause. O11
+asks what §14.5's repository aggregate is and how it is obtained for the
+corpus's multi-pattern repositories, cert-manager's among them.
 
 **Not tracked here.** Defects found in the specification after a resolution
 was written are filed in `docs/implementation/DEFECTS.md`, not reopened as
@@ -1889,6 +1891,80 @@ for the overlay row was refused on 2026-10-09 and the matrix is green with
 that repair accepted, as D36's count ledger records. Since it decides which
 targets the corpus may admit, it must be answered before the first
 confirmatory observation is admitted.
+
+### O11 — §14.5's repository aggregate for the multi-pattern repositories, and cert-manager's — *open*
+
+§14.5 requires "For multi-target repositories, record target-level and
+repository-aggregate surface" (`spec/depmag_spec.md:3134`). Nine of the
+twenty registered repositories have more than one preflight-passing pattern,
+counted from the target table of `docs/implementation/CORPUS-COLLECTION.md`:
+containerd fourteen, nomad five, loki four, etcd and cert-manager three each,
+and external-secrets, flannel, gatekeeper and jaeger two each.
+
+Eight have a candidate single-pattern aggregate command, relayed from the
+owner's brief of 2026-10-14. In seven of them every target's module is the
+root module, per that table's `go.mod` column, and the candidate is a `./...`
+spelling. The eighth is etcd, a workspace root, where §2.1 spells the
+whole-workspace analysis "as explicit member patterns or as a single
+import-path wildcard" (`spec/depmag_spec.md:65–66`), and its candidate is
+the wildcard. Cert-manager has none proposed. Whether the
+eight load is unmeasured: nothing has been run, and no command is drafted
+here.
+
+**etcd needs a load check and a coverage check.** Its root module is out of
+scope: "etcd's root is omitted on the release boundary"
+(`docs/implementation/CORPUS-REGISTRATION.md:#`) that `etcd_build` defines.
+A wildcard may therefore match more than the in-scope set, and the aggregate
+has to be defined against that set rather than against whatever the wildcard
+matches.
+
+**Cert-manager is a normative question, not a spelling one.** Its three
+targets lie in three separate modules, with no workspace in effect — "none,
+measured in each of" (`docs/implementation/CORPUS-REGISTRATION.md:#`) its
+three target directories. A `go.work` added to span them would change an
+input that belongs to the result's identity, "workspace mode (go.work in
+effect, and its members' module paths)" (`spec/depmag_spec.md:153`), so it
+does not yield the registered context. Changing §14.5's unit from the
+repository to the module would be a normative amendment, not a conforming
+reading, and it would reach etcd, whose three targets also lie in three
+modules, as well as cert-manager.
+
+D17 does not settle it. Where etcd's aggregate needs several patterns, D17
+is the defect that blocks them: "The arity check refuses any other count"
+(`docs/implementation/DEFECTS.md:#`), while "The collection layer
+accepts several patterns" (`docs/implementation/DEFECTS.md:#`). Repairing
+it would let one invocation carry several patterns. It would not let one
+invocation span modules with no workspace between them, which is
+cert-manager's case; that last point is an inference about the Go command's
+module loading, not measured here.
+
+**What the aggregate is, as well as how it is spelled.** Two readings of
+"repository aggregate" differ in substance: the union of a repository's
+registered or admitted target patterns, which is how the pilot's
+registration reads §14.5, and every package of its in-scope modules, which
+is what the `./...` candidates match. They can give different `F0`s, and
+so different attribution and a different aggregate surface, the numerator
+of §14.5's ratio; for a single-target repository the first makes the
+aggregate the target itself.
+Which reading §14.5 means is part of this question. By the corpus
+registration's timing it is answered and recorded before any corpus result
+is seen.
+
+**The consequence while it stays open.** ADR-0005, Proposed, proposes
+§14.6's target-scoping test on the same aggregate surface document §14.5's
+ratio needs, so an unresolved aggregate would also limit a complete
+target-scoping continuation reading. As that record proposes it, a report
+would then state §14.5 for the repositories where the aggregate was
+obtained, name the unresolved ones, and not claim §14.5 complete. Its
+single-target extension would need aggregates for repositories this entry
+does not list, rook's root workspace among them. If the answer is the
+union of targets, under which a single-target repository's aggregate is the
+target itself, this entry also asks whether single-target repositories are
+outside the target-scoping criterion's denominator or inside it as defined
+and unchanged; ADR-0005 leaves that choice here.
+
+Not answered here. Which reading, and then which spelling each repository
+uses, is not drafted in the change that drafts the method.
 
 ---
 

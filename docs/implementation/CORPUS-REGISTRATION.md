@@ -15,7 +15,8 @@ reported", which contradicted the stricter timing of the open note under
 the strict form, relayed in the brief of 2026-10-14. Four wording
 amendments made after registration are marked where they stand, each with
 its trigger; none changes a registered pin, class, scope, target, expected
-set or effective-context value.
+set or effective-context value. Two pointers added after registration, to a
+proposal for the sample clause, are marked the same way.
 
 This document is carried by one candidate registration commit against
 `main`, its drafting history squashed into it. The one-commit rule attaches
@@ -1268,6 +1269,14 @@ has no specified combination method for a multi-target repository.
 Provisional target counts are neither quotas nor weights. The method for
 each is fixed before any result is seen, and where §14.4's answer bears on
 admission it is fixed before admission begins.
+
+*Pointer added after registration, 2026-10-14, not the owner's:* a method
+is proposed in `docs/decisions/ADR-0005-corpus-sample-unit.md`, whose
+status is Proposed. The question above stays open until the owner accepts
+that record together with the corresponding update to
+`spec/depmag_spec.md`. Its §14.5 dependency, what the repository aggregate is
+and how it is obtained for the multi-pattern repositories, is recorded as
+O11 in `docs/decisions/PENDING-DECISIONS.md`.
 
 ## What each section records
 
@@ -5958,6 +5967,9 @@ under item 17 and are ruled, 2026-10-13; its `acmesolver` reading is ruled,
   go1.27.2 is a separate owner decision, not made.
 - **How §14.4's sample clause is satisfied.** Open, with no formula
   proposed; see [§14.4's sample clause — open](#144s-sample-clause--open).
+  *Since registration, 2026-10-14:* a method is proposed, not accepted, in
+  `docs/decisions/ADR-0005-corpus-sample-unit.md`; the note says what
+  closes it.
 - **A possible mismatch in the approved context-independence wording,
   reported (C5).** The approvals for caddy, goreleaser, nats-server and
   flannel give each pattern as context-independent "because the repository
