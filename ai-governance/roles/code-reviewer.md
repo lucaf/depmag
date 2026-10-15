@@ -62,10 +62,12 @@ them.
 Temporary files follow the same boundary. The launcher sets TMPDIR and GOTMPDIR
 alike to a directory belonging to this candidate, but a client may reset TMPDIR
 afterwards, so GOTMPDIR is the one to trust: work in your own subdirectory of
-GOTMPDIR, and override neither. Where TMPDIR names a shared root, a shell's mktemp
-and a test's t.TempDir() land at the shared scratch root instead, which is how
-files accumulate there unowned. make check pins TMPDIR from GOTMPDIR for its own
-recipes; a command you run yourself is yours to place.
+GOTMPDIR, and never override GOTMPDIR. Where TMPDIR names a shared root, a
+shell's `mktemp` and Go code calling `os.MkdirTemp("")`
+land at the shared scratch root instead, which is how files accumulate
+there unowned; a test's `t.TempDir()` reads GOTMPDIR and does not.
+`make check` pins TMPDIR from GOTMPDIR for its own recipes. For a command
+you run yourself, set TMPDIR to GOTMPDIR.
 
 Records outlive the scratch tree. Cite a path inside it only when the path is
 the finding itself — a spelling, a symlink, a resolution the path produces.

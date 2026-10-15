@@ -13,7 +13,9 @@ Run it when a Claude Code version lands. Record the version and the date.
 2. Copy `.claude/settings.json` **and** `.mcp.json` verbatim. A replica missing
    an adapter file passes while the real configuration is untested.
 3. Create a linked worktree on a `candidate/*` branch, and export
-   `DEPMAG_GOVERNED=1` and `DEPMAG_COMMON_DIR` as the launcher does.
+  `DEPMAG_GOVERNED=1`, `DEPMAG_COMMON_DIR` and a nonempty `GOTMPDIR` naming a
+  directory of that candidate's own, as the launcher does. With the marker set
+  and `GOTMPDIR` empty the Makefile refuses every target.
 
 ## Judging
 
@@ -44,3 +46,6 @@ Allowed, and each one is load-bearing:
 
 And one behavioural check: with `make check` failing, the turn must not end.
 The Stop hook returns exit 2, and the session is asked to continue once.
+Confirm `make check` fails for the reason the probe intends: a run refused at
+parse time for a missing `GOTMPDIR` fails every target, so the check would pass
+without exercising the hook at all.

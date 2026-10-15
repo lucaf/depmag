@@ -33,7 +33,8 @@ ifeq ($(DEPMAG_GOVERNED),1)
 ifeq ($(strip $(GOTMPDIR)),)
 $(error governed session with no GOTMPDIR; start the session through ai-governance/scripts/launch.sh rather than leaving TMPDIR at the shared root)
 endif
-export TMPDIR := $(GOTMPDIR)
+override TMPDIR := $(GOTMPDIR)
+export TMPDIR
 endif
 
 .PHONY: check check-go check-nonexec check-fmt check-vet check-yaml check-test check-governance check-enforcement help

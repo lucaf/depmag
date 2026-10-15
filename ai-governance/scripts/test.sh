@@ -736,6 +736,17 @@ fi
     exit 1
 }
 
+# A command-line TMPDIR must not beat the pin inside a governed session.
+if ! got=$(MAKEFLAGS= DEPMAG_GOVERNED=1 GOTMPDIR=$TMP/cand \
+    make --no-print-directory -C "$ROOT" -f "$mk_pin" showtmp TMPDIR=$TMP/shared); then
+    echo "FAIL: governed make could not run the pin probe with a command-line TMPDIR" >&2
+    exit 1
+fi
+[ "$got" = "$TMP/cand" ] || {
+    echo "FAIL: command-line TMPDIR=$got beat the governed pin" >&2
+    exit 1
+}
+
 for client in claude codex; do
     printf '%s\n' '#!/bin/sh' \
         'printf "%s\n" "$@" > "$CAPTURE_DIR/${0##*/}"' \

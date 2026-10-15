@@ -2510,10 +2510,20 @@ beside a candidate-specific `GOTMPDIR`.
 session:
 `printf 'DEPMAG_GOVERNED=%s\nTMPDIR=%s\nGOTMPDIR=%s\n' "${DEPMAG_GOVERNED:-unset}" "${TMPDIR:-unset}" "${GOTMPDIR:-unset}"`
 reported `DEPMAG_GOVERNED=1`, `TMPDIR=/tmp/claude-501`, and `GOTMPDIR` at the
-launcher's own candidate directory for that session. The divergence left open
-above is therefore the client's: the launcher exports both alike, and the client resets TMPDIR after
-launch. That root carries no project or session component, so it is shared
-across every project and session of the user, not only across sessions.
+launcher's own candidate directory for that session. What that shows is what a
+tool command sees; whether the client replaced its own environment or a
+per-command sandbox sets TMPDIR for each call is not established, and the
+to a sandbox-writable directory, which points at the sandbox. The root it names
+appears to carry no project or session component; that is read from the name,
+not measured.
+
+GOTMPDIR alone does not cover it. A test's `t.TempDir()` reads GOTMPDIR, so
+that path was already contained; what reads TMPDIR is the governance harness's
+own temporary tree, `mktemp -d "${TMPDIR:-/tmp}/depmag-governance-test.XXXXXX"`
+in `ai-governance/scripts/test.sh`, and `os.MkdirTemp("", "depmag-config")` in
+in `ai-governance/scripts/test.sh`, and `os.MkdirTemp("", "depmag-config")` in
+`internal/report/document_test.go` — measured by the governance review of
+2026-10-15 against the three toolchains the CI matrix names.
 Three changes follow. The `Makefile` pins TMPDIR from GOTMPDIR whenever
 `DEPMAG_GOVERNED` is 1, and where GOTMPDIR is empty it refuses to run at all
 rather than leave TMPDIR at the shared root, so `make check` and everything it
@@ -2524,8 +2534,11 @@ actually obtains, a client resetting TMPDIR, in place of the old "with them
 unset". And `ai-governance/scripts/test.sh` asserts what a recipe shell sees
 under the observed split, that a governed run with an empty GOTMPDIR fails
 naming its cause, and that an ungoverned run leaves a developer's TMPDIR
-alone. Codex is unmeasured: its launch currently fails before a session
-starts, which is a separate matter from this one.
+alone. Codex is unmeasured: its launch currently fails before a session starts, filed
+as D40. Conformance is therefore met for the client-independent half only, so
+this change is applied with an open acceptance blocker — in force on main, and
+not accepted until D40 is repaired, the live Codex check runs, and a neutral
+review sees the final repair and its evidence.
 
 **The scratch-citation rule and its ratchet.** Applied by the owner on
 2026-09-29. Every canonical role gains a paragraph: a path inside the shared
