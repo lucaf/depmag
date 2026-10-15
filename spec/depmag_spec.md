@@ -2636,6 +2636,7 @@ Fixture semantics are part of the specification. The matrix must be green before
 | low-lost / high-shared root | reassurance case | small marginal impact despite large subtree |
 | partially shrinking module | module semantics | affected ≠ fully removed |
 | multiple binaries | target isolation | root set differs by target |
+| `internal/scopecheck/testdata/scoping` and `ownersq`, as analyzer-produced target and aggregate `surface` documents | §14.6 target-scoping comparison | the registered checker tests run its entry point on the documents: pairs only in the target and only in the aggregate are found in both directions, the equal-root-and-package-set owner change is detected, and `changed` and `unchanged` verdicts and exit statuses match the relations |
 | local replace inside the analysis root | ownership inference | classified `local`, never silently first-party |
 | local replace to a vendored fork | under-reporting guard | classified `local`, listed as unclassified |
 | local replace outside the analysis root | ownership inference | classified `local`, absolute path never emitted |
@@ -2960,6 +2961,23 @@ Bands:
 > 25%       common        co-ownership is the primary finding
 ```
 
+For the corpus, the pooled figure is labelled a root-level rate, is reported
+beside the median, and is not the headline. The band is read off the median
+per-repository rate over admitted application repositories with a defined
+rate, and that denominator is reported with the figure. A disagreement
+between pooled and median rates across a band boundary is reported as a
+finding, not resolved in favour of either figure.
+
+A repository's rate is the pooled ratio over its admitted targets. A target
+reaching no external package has no roots, contributes to neither side of a
+pooled ratio, and has no rate of its own. A repository all of whose admitted
+targets have no roots remains listed as admitted with rate `N/A`; it is
+excluded from the rate median's denominator and is never scored 0%.
+
+Sensitivity is leave-one-repository-out within each figure's eligible
+stratum. Where fewer than four repositories have the quantity defined, the
+check reports `N/A` with the stratum's size.
+
 ### 14.3 Corpus target selection
 
 Target selection is pre-registered before data collection. Repositories are classified first.
@@ -3096,6 +3114,21 @@ analysis itself is valid either way; what is inadmissible is an assertion
 nobody else can reproduce. A target whose attribution is incomplete is
 either resolved by configuration or excluded, never partially counted. Corpus statistics must prevent one monorepo from dominating the sample.
 
+The corpus method is fixed and recorded before any corpus analysis result is
+computed or seen; any part bearing on admission is fixed before admission
+begins. For prevalence and continuation claims, the repository is the
+sampling unit: one data point per repository, whatever its target count,
+and only where it retains an admitted target. Target counts are neither
+quotas nor weights. Preflight-passing patterns and admitted observations are
+counted separately and reported side by side.
+
+Class C's `library_aggregate` targets are reported apart from application
+targets (§14.3). Each application prevalence rate and each §14.6 criterion
+states its own denominator: the admitted application repositories for which
+that quantity is defined, together with the number excluded as undefined.
+Groups smaller than four repositories are descriptive. The origin pool
+records how the sample was drawn and is not an outcome stratum.
+
 The registration records, for each target, the module set its pattern is
 expected to match. Before any corpus analysis produces a result, every
 registered target's pattern is resolved with `go list` at that target's
@@ -3138,6 +3171,44 @@ aggregate / target
 ```
 
 This quantifies the error introduced by flat repository-level attribution.
+The ratio compares external package surfaces; it is a surface statistic, not
+the §14.6 test of changed attribution.
+
+The repository aggregate is the packages of its registered in-scope modules
+under its fixed effective context. Where only the root module is in scope,
+that is the package set `./...` reports from the root. A directory the
+wildcard does not report, such as `testdata` or one excluded by build
+constraints, is outside that aggregate. Before an aggregate result is used,
+verify its command's package coverage against the in-scope set, including
+that each preflight-passing target's packages appear in the aggregate.
+Knowing which modules are in scope does not establish wildcard coverage.
+
+The aggregate is a diagnostic, not an admitted observation: §14.4's target
+admission gate does not apply to it, and its status does not change the
+admissibility of that repository's targets. Record its `ownership_complete`
+beside its figures. If it is false, the aggregate's ratios are `N/A` and
+excluded from their reported denominator, with the exclusion disclosed;
+its §14.6 comparison is unscored. A target with zero external package
+surface has ratio `N/A`. If the aggregate has zero external package surface,
+all its ratios are `N/A` and the repository has no §14.5 ratio summary.
+
+Compute the aggregate by one closure over the combined matched package set,
+never by adding surfaces of per-module analyses. Separate analyses use
+different first-party closures and frontiers: shared external surface may
+be counted twice, and paths stopped at a `local` sibling may be missed.
+Their sum need not reproduce one combined analysis (§2.5). Do not add a
+`go.work` absent from the registered context to obtain an aggregate:
+workspace mode is graph-affecting (§2.2), and that would mix a context
+change with the scope change measured here.
+
+Cert-manager is the explicit exception. Its in-scope targets occupy three
+modules with no workspace in effect, so no conforming repository aggregate
+is established under its registered contexts. Report its target surfaces;
+its aggregate ratio and §14.6 target-scoping comparison are undefined.
+Disclose its exclusion from both denominators and do not count it as
+unchanged. Other repositories remain bound by the aggregate requirement;
+in particular, etcd's aggregate covers its three in-scope modules under its
+registered workspace context and awaits a conforming multi-pattern CLI path.
 
 ### 14.6 Continuation criteria
 
@@ -3152,6 +3223,34 @@ absolute package surface is surprising
 shared ownership changes removal conclusions
 reverse ownership accelerates dependency tracing
 ```
+
+“Target scoping changes attribution” compares each admitted target's
+per-root `reachable_packages` relation with its repository aggregate's
+relation in both directions, using their `surface` documents (§8.4).
+Equal root sets and equal reachable-package sets do not establish equal
+relations. This reporting comparison applies to multi-target repositories
+and to single-target application repositories wherever an aggregate can be
+obtained under the fixed context. A target counts as changed if either
+relation has a (root, package) pair the other lacks; a repository counts if
+at least one of its admitted targets does.
+
+A comparison is unscored if either document has incomplete ownership or
+the aggregate has a root with non-empty `S_X^local`. The §14.5 ratio is
+reported beside a scored comparison but is not its test. A ratio of `N/A`
+from zero external surface can accompany a scored `changed` or `unchanged`
+verdict, including where both relations are empty. Where an aggregate
+cannot be obtained or the comparison cannot be scored, name the repository
+and exclude it from this criterion's denominator, never counting it as
+unchanged.
+
+The executable reporting checker in `internal/scopecheck` compares the two
+completed documents outside the analyzer. It refuses differing
+graph-affecting context inputs (§2.2.2), while a toolchain difference
+produces a warning. As a conservative corpus rule stricter than §4.7, it
+also refuses a configuration digest mismatch or configuration present on
+only one side. These refusals make no comparison; they do not produce a
+negative result. The checker and its §11 fixtures must pass before any
+corpus result is computed or seen.
 
 Reconsider only if **both** are broadly true:
 

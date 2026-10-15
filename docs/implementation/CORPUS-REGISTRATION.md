@@ -11,7 +11,7 @@ any corpus result is seen and, where it bears on admission, before
 admission begins. *Wording amended after registration, 2026-10-14:* this
 sentence read "resolution of the sample clause before results are
 reported", which contradicted the stricter timing of the open note under
-[§14.4's sample clause — open](#144s-sample-clause--open); the owner chose
+[§14.4's sample clause — resolved](#144s-sample-clause--resolved); the owner chose
 the strict form, relayed in the brief of 2026-10-14. Four wording
 amendments made after registration are marked where they stand, each with
 its trigger; none changes a registered pin, class, scope, target, expected
@@ -30,7 +30,7 @@ command was run against the read-only clones, following the pilot's
 practice: "Nothing in this file was produced by running"
 (`docs/implementation/PILOT-REGISTRATION.md:#`) those commands against
 its repositories. Under §14.4, "The registration itself runs no Go command"
-(`spec/depmag_spec.md:3123`); the effective-context values this file
+(`spec/depmag_spec.md:3156`); the effective-context values this file
 records were measured by the owner with `go env` in separate clean scratch
 checkouts at the twenty pins, as recorded under Effective context, and no
 target resolution or corpus analysis has run. Buildability and pattern
@@ -141,22 +141,22 @@ trees.
 **The documented-main test — Ruled by the owner, confirmed with batch 3;
 step 2 clarified by the owner's ruling of 2026-10-10.** §14.3 now states
 the test, and this file cites it rather than restating it: "A `main`
-package qualifies in two steps" (`spec/depmag_spec.md:2979`). Where this
+package qualifies in two steps" (`spec/depmag_spec.md:2997`). Where this
 file's sections say a `main` counts, or does not count separately, they
 mean that it qualifies, or does not, under this test.
 
 1. Step 1 excludes a `main` where "the repository's own evidence
    establishes" it as one of §14.3's four categories
-   (`spec/depmag_spec.md:2980`), and that evidence "must speak to the
-   package's role" (`:2981–2982`). As this file applies it, a repository
+   (`spec/depmag_spec.md:2998`), and that evidence "must speak to the
+   package's role" (`:2999–3000`). As this file applies it, a repository
    script that verifies or generates, named as such, speaks to an
    internal-tooling role, and a README calling something the project's
    benchmarking tool speaks to a benchmark role.
 2. **Ruled by the owner, 2026-10-10.** Step 2 is §14.3's text from "Second,
-   where no such category is established" (`spec/depmag_spec.md:2983`) to
+   where no such category is established" (`spec/depmag_spec.md:3001`) to
    "The registration records both the evidence and the judgement"
-   (`:2990`), including the general negative, "Invocation by another
-   process, alone, does not establish a subordinate role" (`:2988–2989`).
+   (`:3008`), including the general negative, "Invocation by another
+   process, alone, does not establish a subordinate role" (`:3006–3007`).
    It is what this file's sections call the clarified step 2.
 
 Two approved readings illustrate step 2: `etcdctl` is short-lived and
@@ -171,16 +171,16 @@ where its README gives installation instructions; that is why etcd's
 benchmarks stay excluded. Step 2 is what includes etcd's three dump
 commands. What qualification decides is limited by §14.3: "it does not by
 itself decide the class, and it does not select targets"
-(`spec/depmag_spec.md:2992–2993`); "Each class's own rule fixes those"
-(`:2993`), B's being "every buildable `main` package over the in-scope
-modules whether or not it qualified" (`:2994–2995`), and D's "the documented
+(`spec/depmag_spec.md:3010–3011`); "Each class's own rule fixes those"
+(`:3011`), B's being "every buildable `main` package over the in-scope
+modules whether or not it qualified" (`:3012–3013`), and D's "the documented
 application targets per component, which may be a subset under a recorded
-selection rule" (`:2996–2997`). "Class D is assigned by owner judgement on
-recorded evidence" (`:2999`).
+selection rule" (`:3014–3015`). "Class D is assigned by owner judgement on
+recorded evidence" (`:3017`).
 
 **The precedence among plausible classes — Ruled by the owner,
 2026-10-11.** §14.3's "Among plausible classes, prefer D, then B, then A"
-(`spec/depmag_spec.md:2974`) applies as written: an argument that another
+(`spec/depmag_spec.md:2992`) applies as written: an argument that another
 plausible class fits better cannot override it. Whether a class is
 plausible is owner judgement on recorded repository evidence; module
 count, a workspace file and the repository's own label are evidence, not
@@ -192,7 +192,7 @@ restic, B is not plausible, and its approved class A is unchanged. For
 gitea, class A, and B is not plausible. For rook, class A, and neither B
 nor D is plausible; the workspace file is weighed as §14.3 directs, "a root
 `go.work` is evidence for D rather than a decision"
-(`spec/depmag_spec.md:3000–3001`), and the ruling does not rest on D's
+(`spec/depmag_spec.md:3018–3019`), and the ruling does not rest on D's
 target being the same as A's: target identity decides no class. Each
 section states the ruled conclusion and its ground. The ruling settles no
 module scope, target pattern, expected module set or "why it and not
@@ -207,14 +207,14 @@ Ruled by the owner, 2026-10-11.** containerd's `ctr` qualifies at step 2,
 cert-manager's `acmesolver` does not qualify. Neither the shim nor
 `acmesolver` is ruled on being started by another process: "Invocation by
 another process, alone, does not establish a subordinate role"
-(`spec/depmag_spec.md:2988–2989`). What distinguishes them is that the
+(`spec/depmag_spec.md:3006–3007`). What distinguishes them is that the
 shim's documented responsibilities and policy are its own, while
 `acmesolver`'s are a step the controller performs by creating a pod. Each
 ground, with the contrary evidence, is recorded where the reading is. The
 ruling resolves the exposure that `containerd` might be the only qualifying
 one of its four shipped commands; it does not approve containerd's proposed
 B-over-A comparison, since qualification "does not by itself decide the
-class" (`:2992–2993`). It settles nothing else: not containerd's B-over-D
+class" (`:3010–3011`). It settles nothing else: not containerd's B-over-D
 comparison, its class-B target set or its root module's scope, nor
 cert-manager's `startupapicheck` and `acmeprobe` readings, its class or the
 rest of its proposals. It reached this file relayed in a session brief.
@@ -264,7 +264,7 @@ and R2's struck second reason stays struck. For testify, B is not plausible on
 the full record: its two `package main` directories are documented internal
 tools, neither qualifying under step 1, and class C's condition is satisfied
 across the pinned repository, "Class C applies only where no `main` package in
-the pinned repository qualifies" (`spec/depmag_spec.md:2974–2975`). C wins no
+the pinned repository qualifies" (`spec/depmag_spec.md:2992–2993`). C wins no
 preference over B: C is conditional, while the stated preference orders D, B
 and A. The approved class C and `./...` target stand. For caddy, C is
 unavailable: the `cmd/caddy` `main` qualifies, its README documenting building
@@ -285,7 +285,7 @@ Under B both buildable mains from the repository root are targets, `.` and
 `./cmd/install_conf`, the second identified by this ruling with its expected
 module set then proposed, since approved 2026-10-13; `flanneld` is primary. B
 registers every buildable `main` in scope whether or not it qualified
-(`spec/depmag_spec.md:2992–2995`). The rulings reached this file relayed in a
+(`spec/depmag_spec.md:3010–3013`). The rulings reached this file relayed in a
 session brief.
 
 **argo-cd — Ruled by the owner, 2026-10-13.** D is plausible for argo-cd, so
@@ -356,7 +356,7 @@ counterevidence stands recorded, that Nomad also registers the driver
 built in, `helper/pluginutils/catalog/register.go`, line 22, and
 `register_cgo.go`, line 24. Agent invocation alone decides nothing:
 "Invocation by another process, alone, does not establish a subordinate
-role" (`spec/depmag_spec.md:2988–2989`). The judgement rests on the
+role" (`spec/depmag_spec.md:3006–3007`). The judgement rests on the
 external binary's documented responsibilities; it is consistent with the
 shim ruling of 2026-10-11 without applying that ruling as a test.
 `demo/digitalocean/app` is untouched, and nomad's class-B candidate
@@ -412,8 +412,8 @@ cert-manager's controller, webhook and cainjector modules in scope and its
 other five modules omitted; jaeger's root in scope and its other two modules
 omitted. The scope reasons are repaired where they depended on a target
 selected later: §14.3 "fixes each as in scope or omitted before any target
-is selected" (`spec/depmag_spec.md:3016–3017`), and "An omission carries a
-reason drawn from the repository" (`:3017`); the ruling of 2026-10-09
+is selected" (`spec/depmag_spec.md:3034–3035`), and "An omission carries a
+reason drawn from the repository" (`:3035`); the ruling of 2026-10-09
 explains why, since otherwise "a module can leave scope by nobody looking
 at it" (`docs/decisions/PENDING-DECISIONS.md:#`). Each repaired row states
 the module's independent role, release boundary or protocol rule from the
@@ -483,7 +483,7 @@ because it conflicts with the approved `./cmd/containerd` primary. A is
 plausible on that documented primary; B is also plausible on the
 repository's multiple documented commands, `containerd`, `ctr` and the shim
 among them; and §14.3 prefers B: "Among plausible classes, prefer D, then
-B, then A" (`spec/depmag_spec.md:2974`). The approved class B, primary and
+B, then A" (`spec/depmag_spec.md:2992`). The approved class B, primary and
 `api` omission stand. `containerd-stress` remains excluded at step 1, which
 does not remove a buildable `main` from B's enumeration; buildability of
 the provisional inventory awaits the preflight. nomad: `.` is ruled
@@ -596,7 +596,7 @@ relayed in a session brief.
 
 **Class C wording, swept 2026-10-13.** "Class C applies only where no
 `main` package in the pinned repository qualifies"
-(`spec/depmag_spec.md:2974–2975`), so C is unavailable wherever an
+(`spec/depmag_spec.md:2992–2993`), so C is unavailable wherever an
 established qualifying `main` makes that condition fail. Every section
 whose class is A, B or D now names a qualifying `main` in its C statement,
 and the author's-reading closers those statements carried are removed,
@@ -608,7 +608,7 @@ unavailable" stands; historical and struck text keeps its status.
 
 **D dismissals resting on module or workspace shape, repaired 2026-10-13.**
 "Class D is assigned by owner judgement on recorded evidence, not by a
-mechanical property" (`spec/depmag_spec.md:2999–3000`), and gatekeeper's
+mechanical property" (`spec/depmag_spec.md:3017–3018`), and gatekeeper's
 ruled class D has one module, so a module count or the absence of `go.work`
 cannot by itself dismiss D. All twenty sections were searched. Direct
 mechanical inferences in fzf, restic, viper and caddy, and bare "D has no
@@ -638,14 +638,14 @@ file relayed in a session brief.
 
 **Maintenance note, 2026-10-10 — completed owner-side, 2026-10-11.** §14.3
 now states all three. The precedence ordering is "Among plausible classes,
-prefer D, then B, then A" (`spec/depmag_spec.md:2974`), with class C
+prefer D, then B, then A" (`spec/depmag_spec.md:2992`), with class C
 reserved for where "no `main` package in the pinned repository qualifies"
-(`:2975`). The two-step test is written as "A `main` package qualifies in
-two steps" (`:2979`), carrying the general negative, "Invocation by another
-process, alone, does not establish a subordinate role" (`:2988–2989`). And
+(`:2993`). The two-step test is written as "A `main` package qualifies in
+two steps" (`:2997`), carrying the general negative, "Invocation by another
+process, alone, does not establish a subordinate role" (`:3006–3007`). And
 the limit on what qualification decides is "Qualification informs
 classification; it does not by itself decide the class, and it does not
-select targets" (`:2992–2993`). The decision register records it under "the
+select targets" (`:3010–3011`). The decision register records it under "the
 second step of the documented-`main` test is clarified"
 (`docs/decisions/PENDING-DECISIONS.md:#`). The citations this file makes
 into §14.3 and §14.4 were rebased in that change.
@@ -795,7 +795,7 @@ The consequence is stated rather than hidden. The dataset's claims describe
 these exact commits, not current upstream code, so a later reader comparing
 a section against today's upstream may find differences, which is expected.
 §14.4 is unaffected: it requires resolution "at that target's pinned
-revision" (`spec/depmag_spec.md:3101–3102`), which a fixed revision
+revision" (`spec/depmag_spec.md:3134–3135`), which a fixed revision
 satisfies. The ruling reached this file relayed in a session brief.
 
 *Observed, batch 1.* `git rev-parse HEAD` in each of batch 1's five clones
@@ -1248,35 +1248,38 @@ change no approval status):
   [Open for the owner](#open-for-the-owner-not-proposals).
 - **C6.** Presentation repairs.
 
-### §14.4's sample clause — open
+### §14.4's sample clause — resolved
 
-**Approved by the owner** as the note's wording, relayed with the Nomad
-correction pass; the question it states stays open.
+**At registration:** the owner approved the wording of the open question,
+relayed with the Nomad correction pass. **Resolved with ADR-0005 and the
+corresponding updates to §§11 and 14.2–14.6:** the repository is the
+sampling unit for prevalence and continuation claims. The detailed method
+is normative in the specification and the Accepted ADR. The following
+paragraph preserves the question and constraints as they stood at
+registration time.
 
-**Open: how §14.4's sample clause is satisfied.** §14.4 requires that
+**Question as recorded: how §14.4's sample clause is satisfied.** §14.4 requires that
 "Corpus statistics must prevent one monorepo from dominating the sample"
-(`spec/depmag_spec.md:3097`). The mechanism is not chosen, and it is not
+(`spec/depmag_spec.md:3115`). The mechanism is not chosen, and it is not
 necessarily a weighting formula. §14.2's rates are a separate matter and
 already specified: the pooled rate, the individual ratios, and the median,
 whose resistance to "one large repository dominating"
-(`spec/depmag_spec.md:2950`) answers §14.2's own rate-skew concern rather
+(`spec/depmag_spec.md:2951`) answers §14.2's own rate-skew concern rather
 than §14.4's sample concern, which the owner's fourth rulings distinguish.
 Narrower points also open: a repository whose admitted targets have no
 roots has no §14.2 ratio; that the per-repository sums run over admitted
 targets follows from admission being per target but is not stated; and
-§14.5's repository-aggregate package surface (`spec/depmag_spec.md:3137`)
+§14.5's repository-aggregate package surface (`spec/depmag_spec.md:3170`)
 has no specified combination method for a multi-target repository.
 Provisional target counts are neither quotas nor weights. The method for
 each is fixed before any result is seen, and where §14.4's answer bears on
 admission it is fixed before admission begins.
 
-*Pointer added after registration, 2026-10-14, not the owner's:* a method
-is proposed in `docs/decisions/ADR-0005-corpus-sample-unit.md`, whose
-status is Proposed. The question above stays open until the owner accepts
-that record together with the corresponding update to
-`spec/depmag_spec.md`. Its §14.5 dependency, what the repository aggregate is
-and how it is obtained for the multi-pattern repositories, is recorded as
-O11 in `docs/decisions/PENDING-DECISIONS.md`.
+*Post-registration disposition:* the owner accepted
+`docs/decisions/ADR-0005-corpus-sample-unit.md` with the corresponding
+normative update to `spec/depmag_spec.md`. O11 and O12 in
+`docs/decisions/PENDING-DECISIONS.md` record the resolved aggregate and
+comparison decisions; D17 remains an implementation dependency for etcd.
 
 ## What each section records
 
@@ -1293,10 +1296,10 @@ and anticipated ownership configuration. Then, by R3, the effective-context
 policy, with the values the owner measured on 2026-10-13.
 
 Two rules of §14.3 bear on every section. "Class D is assigned by owner
-judgement on recorded evidence" (`spec/depmag_spec.md:2999`), and where more
+judgement on recorded evidence" (`spec/depmag_spec.md:3017`), and where more
 than one class is plausible the registration records "the reason for
 choosing it over each other plausible class"
-(`spec/depmag_spec.md:3003–3004`).
+(`spec/depmag_spec.md:3021–3022`).
 A historical formulation, kept for the record: the third rulings counted a
 `main` package for class purposes only where the repository's own
 documentation "presents it as something to run; examples, benchmarks,
@@ -1469,7 +1472,7 @@ shape into the services row in the repository's own build terms.
   none is a `use` directory or an ancestor of one. On these facts no `use`
   module lies outside the pinned tree, which is the condition under which
   §14.3 rules a candidate out: "a path that escapes the tree through a
-  symbolic link" (`spec/depmag_spec.md:3008–3009`) included. This was read
+  symbolic link" (`spec/depmag_spec.md:3026–3027`) included. This was read
   with `find` and the `use` block, not resolved by the Go command.
 - **Vendoring: none.** `vendor/modules.txt` is absent.
 - **`go` directives.** Every one of the fourteen `go.mod` files has `go 1.27`
@@ -1587,7 +1590,7 @@ decides it. The approved class D, universe and selection rule are unchanged. C
 is unavailable: qualifying `main` packages exist — the six universe members,
 approved under R1, `etcd` at `server` among them — and "Class C applies only
 where no `main` package in the pinned repository qualifies"
-(`spec/depmag_spec.md:2974–2975`).
+(`spec/depmag_spec.md:2992–2993`).
 
 **Struck by the owner (R2):** the draft gave a second reason for D over B,
 that D "is the class whose rule carries ownership configuration". It is not
@@ -2005,7 +2008,7 @@ distinguishes the two.
 | `go.mod` location | Module path | Status, **Ruled by the owner** (2026-10-13) | Reason |
 |---|---|---|---|
 | `go.mod` | `github.com/spf13/viper` | in scope — **designated**, **Ruled by the owner** (2026-10-13) | the module the README installs |
-| `remote/go.mod` | `github.com/spf13/viper/remote` | omitted, **Ruled by the owner** (2026-10-13) | §14.3 C registers "one designated in-scope module per repository" (`spec/depmag_spec.md:3025`); the documentation presents this module as an optional add-on, not the library |
+| `remote/go.mod` | `github.com/spf13/viper/remote` | omitted, **Ruled by the owner** (2026-10-13) | §14.3 C registers "one designated in-scope module per repository" (`spec/depmag_spec.md:3043`); the documentation presents this module as an optional add-on, not the library |
 
 Two modules; no groups. The approved target, `./...` from the repository
 root, is run from the root module's directory; the omission of `remote` and
@@ -2031,7 +2034,7 @@ D, not ruled:* D has no documented application target to register, since
 no `main` exists; the second module, `remote`, is the optional add-on the
 README tells users to blank-import, above, not a component; the module
 count and the absence of a workspace are not the ground. Class C
-analyses "`./...`, labelled `library_aggregate`" (`spec/depmag_spec.md:2971`).
+analyses "`./...`, labelled `library_aggregate`" (`spec/depmag_spec.md:2989`).
 
 ### Target — **Approved by the owner**
 
@@ -2111,7 +2114,7 @@ rather than a second library.
 | `go.mod` location | Module path | Status, **Ruled by the owner** (2026-10-13) | Reason |
 |---|---|---|---|
 | `go.mod` | `github.com/stretchr/testify` | in scope — **designated**, **Ruled by the owner** (2026-10-13) | the module the README installs |
-| `_codegen/go.mod` | `github.com/stretchr/testify/_codegen` | omitted, **Ruled by the owner** (2026-10-13) | §14.3 C registers "one designated in-scope module per repository" (`spec/depmag_spec.md:3025`); the repository uses this module as a code generator, not as a library |
+| `_codegen/go.mod` | `github.com/stretchr/testify/_codegen` | omitted, **Ruled by the owner** (2026-10-13) | §14.3 C registers "one designated in-scope module per repository" (`spec/depmag_spec.md:3043`); the repository uses this module as a code generator, not as a library |
 
 Two modules; no groups. The approved target, `./...` from the repository
 root, is run from the root module's directory; the omission of `_codegen`
@@ -2139,10 +2142,10 @@ CI script, `.ci.gofmt.sh`, line 11: `go run ./_readme-gofmt/main.go`.
 Neither qualifies under step 1. Class C's condition is satisfied across the
 pinned repository: no `main` package qualifies. "Class C applies only where
 no `main` package in the pinned repository qualifies"
-(`spec/depmag_spec.md:2974–2975`), and the test runs "over the whole pinned
-repository rather than over one module" (`:2976–2977`). C does not win a
+(`spec/depmag_spec.md:2992–2993`), and the test runs "over the whole pinned
+repository rather than over one module" (`:2994–2995`). C does not win a
 preference over B: C is conditional, while the stated preference, "prefer
-D, then B, then A" (`:2974`), orders D, B and A. The approved class C and
+D, then B, then A" (`:2992`), orders D, B and A. The approved class C and
 the `./...` target stand.
 
 *Historical, no longer operative:* the draft had offered this comparison as
@@ -2322,7 +2325,7 @@ original reason struck; the comparison with D is **Ruled by the owner,
   relationship is one-to-one, or one-to-many. It is entirely up to the shim
   to decide" (lines 94–95). It is not ruled on being started by containerd,
   which §14.3 excludes as a test: "Invocation by another process, alone,
-  does not establish a subordinate role" (`spec/depmag_spec.md:2988–2989`).
+  does not establish a subordinate role" (`spec/depmag_spec.md:3006–3007`).
   The draft's evidence of 2026-10-10 follows.
   `docs/runtime-v2.md`, line 79: "as the executable
   `containerd-shim-runc-v2`. This is invoked by containerd and starts the
@@ -2350,7 +2353,7 @@ README presents containerd as "available as a daemon". B is also plausible
 on the repository's multiple documented commands — `containerd`, `ctr` and
 the shim, each presented as a tool or component in its own right — and
 §14.3 prefers B: "Among plausible classes, prefer D, then B, then A"
-(`spec/depmag_spec.md:2974`). The approved class B, primary and `api`
+(`spec/depmag_spec.md:2992`). The approved class B, primary and `api`
 omission stand. `containerd-stress` remains excluded at step 1, which does
 not remove a buildable `main` from B's enumeration; buildability of the
 provisional inventory awaits the preflight.
@@ -2367,7 +2370,7 @@ the reason rested on — `ctr` and the shim qualify, `containerd-stress` is
 excluded at step 1 — which resolved the recorded exposure that `containerd`
 might be the only qualifying one of the four shipped commands, without
 approving the comparison: "Qualification informs classification; it does
-not by itself decide the class" (`spec/depmag_spec.md:2992–2993`). This
+not by itself decide the class" (`spec/depmag_spec.md:3010–3011`). This
 comparison does not assess containerd's other `package main` directories.
 On Windows,
 `Makefile.windows`, lines 25–26, also appends
@@ -2440,7 +2443,7 @@ does not establish buildability under all constraints, and all fifteen stay
 in the inventory. The preflight does not rely on these spellings to find
 mains: "every in-scope module is scanned with `go list` under the
 registered effective context for buildable `main` packages"
-(`spec/depmag_spec.md:3113–3115`), so an omitted main is discovered by
+(`spec/depmag_spec.md:3146–3148`), so an omitted main is discovered by
 that scan, not by resolving the registered patterns.
 
 | Directory and pattern | Files declaring `package main`, with each file's observed constraint | Observed constraint on the directory |
@@ -2475,15 +2478,15 @@ buildability under all constraints is the preflight's. The registered set is
 resolved, where
 necessary, through a recorded pre-measurement amendment: under §14.4, "A
 correction made then is a recorded pre-measurement amendment"
-(`spec/depmag_spec.md:3105`). A registered target left unbuildable follows
+(`spec/depmag_spec.md:3138`). A registered target left unbuildable follows
 §14.4's failure mechanics: "A registered target that is not buildable is a
 failing target, dropped, with its repository replaced only where it contributes
-no admissible target" (`spec/depmag_spec.md:3117–3119`). Neither outcome is
+no admissible target" (`spec/depmag_spec.md:3150–3152`). Neither outcome is
 assumed here for any directory; which applies is decided by the preflight
 under the measured context.
 
 **Primary designation — Approved by the owner.** B designates a primary
-"only where documentation does" (`spec/depmag_spec.md:2970`). The basis
+"only where documentation does" (`spec/depmag_spec.md:2988`). The basis
 recorded with the proposal,
 observed: the README's line 11 presents containerd as "available as a
 daemon", and `BUILDING.md`, line 26, names "the `containerd` daemon, and the
@@ -2575,7 +2578,7 @@ document building it, `$ cd caddy/cmd/caddy/` then `$ go build`, and line
 to bind to low ports unless otherwise specified in your config." C's
 condition, that no `main` package qualifies — "Class C applies only where
 no `main` package in the pinned repository qualifies"
-(`spec/depmag_spec.md:2974–2975`) — therefore fails, and the A-over-C
+(`spec/depmag_spec.md:2992–2993`) — therefore fails, and the A-over-C
 comparison is closed as unnecessary. The approved class A and target stand.
 The draft's readings of the other classes, not ruled: B has no second
 product binary to register, the record showing one product `package main`,
@@ -2911,7 +2914,7 @@ One module; no groups. The one-module scope is preserved by the ruling of
 
 **Ruled by the owner, 2026-10-12: B is plausible and, under §14.3's
 preference, flannel is class B.** "Among plausible classes, prefer D, then
-B, then A" (`spec/depmag_spec.md:2974`). The evidence the ruling names,
+B, then A" (`spec/depmag_spec.md:2992`). The evidence the ruling names,
 observed: `images/Dockerfile`, lines 26–29, build `flanneld`, the stage
 ending `make dist/flanneld` at line 29; line 32 builds `install-conf`,
 `CGO_ENABLED=0 go build -o dist/install-conf ./cmd/install_conf/`; and lines
@@ -2937,9 +2940,9 @@ qualifies, so §14.3's condition for C fails.
 does not qualify, which is one of the two illustrations the owner's ruling
 of 2026-10-10 names. Under B that reading selects nothing: "Qualification
 informs classification; it does not by itself decide the class, and it does
-not select targets" (`spec/depmag_spec.md:2992–2993`), and B registers
+not select targets" (`spec/depmag_spec.md:3010–3011`), and B registers
 "every buildable `main` package over the in-scope modules whether or not it
-qualified" (`:2994–2995`).
+qualified" (`:3012–3013`).
 
 **The step-2 reading, approved and preserved.** "Deployment helper" is not
 one of step 1's four categories, and the approved distinction does not rest
@@ -2998,7 +3001,7 @@ class B. *Open entry of 2026-10-11, resolved 2026-10-12.*
 **B registers every buildable `main` in scope whether or not it qualified:**
 "Each class's own rule fixes those: A the documented primary binary, B every
 buildable `main` package over the in-scope modules whether or not it
-qualified" (`spec/depmag_spec.md:2993–2995`). The two buildable mains
+qualified" (`spec/depmag_spec.md:3011–3013`). The two buildable mains
 enumerated from the repository root are the repository's two `package main`
 directories, `.` and `./cmd/install_conf` (shape facts above); `install-conf`
 is a target although, by the approved step-2 reading, it does not qualify.
@@ -3133,7 +3136,7 @@ do not line up one to one.
 
 **Ruled by the owner, 2026-10-13: class D.** D is plausible, so §14.3
 prefers it, "Among plausible classes, prefer D, then B, then A"
-(`spec/depmag_spec.md:2974`), and the class is D. The ground, observed:
+(`spec/depmag_spec.md:2992`), and the class is D. The ground, observed:
 Argo CD describes itself as having a component-based architecture,
 `docs/developer-guide/architecture/components.md`, lines 3–4, "Argo CD is
 designed with a component based architecture. The goal is to separate the
@@ -3684,7 +3687,7 @@ it proposed.
 
 **Ruled by the owner, 2026-10-13: class D.** D is plausible on Gatekeeper's
 own evidence and is preferred under §14.3, "Among plausible classes, prefer
-D, then B, then A" (`spec/depmag_spec.md:2974`). The evidence the ruling
+D, then B, then A" (`spec/depmag_spec.md:2992`). The evidence the ruling
 names, observed: `README.md`, line 18, sends the reader to the installation
 instructions "to deploy Gatekeeper components to your Kubernetes cluster."
 The chart has separate audit and controller-manager Deployments:
@@ -3734,7 +3737,7 @@ documented-main test — Ruled by the owner, 2026-10-13, as the readings
 placing them in the universe.** Qualification
 informs classification and, under D, universe membership; "it does not by
 itself decide the class, and it does not select targets"
-(`spec/depmag_spec.md:2992–2993`).
+(`spec/depmag_spec.md:3010–3011`).
 
 - The manager, the root package. Documented as something to deploy and
   run: `website/docs/install.md`, line 26, "### Deploying a Release using
@@ -3876,7 +3879,7 @@ policy; workspace: none in effect, measured; module mode `readonly`, derived.
 ### Ownership configuration — active under class D; ANTICIPATED, not established
 
 Class D analyses its targets "with ownership configuration active"
-(`spec/depmag_spec.md:2972`). *Proposed:* the configuration is active and
+(`spec/depmag_spec.md:2990`). *Proposed:* the configuration is active and
 no assertion is anticipated. The repository is one module with no
 workspace and no in-repo `replace`, so no §4.3 default would make a sibling
 module `local`, and the static evidence suggests no assertion; the active
@@ -4008,7 +4011,7 @@ workflow, `.github/workflows/release_esoctl.yml`. The shared Go binary and
 image, the companion command, and the library and tool roles of the other
 modules were weighed against that evidence, and a shared Go target does not
 decide class. Under §14.3's preference, "Among plausible classes, prefer D,
-then B, then A" (`spec/depmag_spec.md:2974`), class D is ruled over B and
+then B, then A" (`spec/depmag_spec.md:2992`), class D is ruled over B and
 A. The ruling approves no module scope, universe, selection rule, target,
 expected module set or ownership assertion. It reached this file relayed in
 a session brief. The class-D universe, selection rule and targets followed
@@ -4018,7 +4021,7 @@ collection.
 
 **Two documented commands, by the documented-main test.** These readings
 inform the universe below; qualification "does not select targets"
-(`spec/depmag_spec.md:2993`), and the universe and selection rule do.
+(`spec/depmag_spec.md:3011`), and the universe and selection rule do.
 
 - The operator, the root package: `README.md`, line 15, as quoted; the
   release build at `Makefile`, line 154; `Dockerfile`, line 9, copies the
@@ -4242,7 +4245,7 @@ name root-module packages; that too is an inference, **not measured**.
 ### Ownership configuration — authorship **Ruled by the owner** (2026-10-13); need not established
 
 Class D analyses "with ownership configuration active"
-(`spec/depmag_spec.md:2972`). What would be active here rests on the static
+(`spec/depmag_spec.md:2990`). What would be active here rests on the static
 evidence, and the need is not established before collection.
 
 **Ruled by the owner, 2026-10-13.** The sixty-one modules in the recorded
@@ -4397,9 +4400,9 @@ second member, `pkg/apis`, holds no `package main`: it supplies API types
 to the one documented operator, required and replaced in-repo by the root,
 so the repository documents no second independently documented application
 component. §14.3 D analyses "documented application targets per component"
-(`spec/depmag_spec.md:2972`), and assigns the class by "owner judgement on
-recorded evidence" (`:2999`); "a root `go.work` is evidence for D rather
-than a decision" (`:3000–3001`), and that is how the workspace file is
+(`spec/depmag_spec.md:2990`), and assigns the class by "owner judgement on
+recorded evidence" (`:3017`); "a root `go.work` is evidence for D rather
+than a decision" (`:3018–3019`), and that is how the workspace file is
 weighed here. The ruling does not rest on D's target being the same as A's:
 an A-or-D case with one shared target was then live for argo-cd, since
 ruled D on 2026-10-13, and target identity decides no class.
@@ -4519,7 +4522,7 @@ components and two release lines.
 repository's documented components: the Loki service and tools, an operator
 on its own release line, and plugins delivered into other programs. A and B
 may remain plausible; §14.3's preference selects D over them, "Among
-plausible classes, prefer D, then B, then A" (`spec/depmag_spec.md:2974`),
+plausible classes, prefer D, then B, then A" (`spec/depmag_spec.md:2992`),
 and the two comparisons below are ruled on that basis. The draft had
 proposed class D with A, B and D plausible.
 
@@ -4613,7 +4616,7 @@ manifest that deploys this executable as that gateway, its qualification
 qualification; the ruling of 2026-10-13 on the universe settles the
 universe as a whole, with the readings that place programs inside and
 outside it, and the selection rule below. §14.3 D
-speaks of "documented application targets" (`spec/depmag_spec.md:2972`),
+speaks of "documented application targets" (`spec/depmag_spec.md:2990`),
 and the third rulings' historical formulation counted a `main` "only if the
 repository's own documentation presents it as something to run"
 (`docs/decisions/PENDING-DECISIONS.md:#`).
@@ -4996,7 +4999,7 @@ the product is a binary, not a library for import.
 **B over A — Ruled by the owner (N1); restated by the owner, 2026-10-13.**
 A is plausible on the documented Nomad binary; B is plausible with the
 documented launcher beside it; and §14.3 prefers B: "Among plausible
-classes, prefer D, then B, then A" (`spec/depmag_spec.md:2974`). N1's
+classes, prefer D, then B, then A" (`spec/depmag_spec.md:2992`). N1's
 class B and B-over-A conclusion stand.
 
 **Struck by the owner (2026-10-13)** — N1's original reason, preserved in
@@ -5048,7 +5051,7 @@ line 35), and Nomad also registers the driver built in —
 `RegisterDeferredConfig(docker.PluginID, docker.PluginConfig, docker.PluginLoader)`,
 and the same at `register_cgo.go`, line 24, for builds with cgo. Agent
 invocation alone decides nothing: "Invocation by another process, alone,
-does not establish a subordinate role" (`spec/depmag_spec.md:2988–2989`).
+does not establish a subordinate role" (`spec/depmag_spec.md:3006–3007`).
 The judgement rests on the external binary's documented responsibilities;
 it is consistent with the shim ruling of 2026-10-11 without applying that
 ruling as a test. *Superseded — the re-grounded reading of 2026-10-10,
@@ -5069,7 +5072,7 @@ owner; the ruling resolves that flag on the positive evidence above. These
 readings do not affect the target inventory, which class B enumerates
 regardless of qualification, both directories included if buildable: "B
 every buildable `main` package over the in-scope modules whether or not it
-qualified" (`spec/depmag_spec.md:2994–2995`).
+qualified" (`spec/depmag_spec.md:3012–3013`).
 
 ### Targets — a provisional class-B candidate inventory (N3); the static inventory **Ruled by the owner** (2026-10-13); spellings adopted as initial expectations (2026-10-13)
 
@@ -5108,7 +5111,7 @@ root's in-scope status and the `.` primary are ruled, 2026-10-13.
 Every pattern is given from the repository root, as the working directory.
 **Primary designation — Ruled by the owner, 2026-10-13: `.` is primary.**
 B designates a primary "only where documentation does"
-(`spec/depmag_spec.md:2970`). The evidence is
+(`spec/depmag_spec.md:2988`). The evidence is
 indirect but sufficient: `README.md`, line 27, presents Nomad as running
 "as a single binary and is entirely self contained"; the release builds the
 root package as `nomad`, `GNUmakefile`, line 90,
@@ -5217,7 +5220,7 @@ gives the controller row a case whose components are separate build units.
 **Ruled by the owner, 2026-10-13: class D.** D is plausible on the
 separately built, packaged and documented controller, webhook and CA
 injector, and is preferred over B: "Among plausible classes, prefer D, then
-B, then A" (`spec/depmag_spec.md:2974`). `make/containers.mk`, line 19,
+B, then A" (`spec/depmag_spec.md:2992`). `make/containers.mk`, line 19,
 names five container binaries,
 `BINS = controller acmesolver cainjector webhook startupapicheck`; the
 ruling does not describe all five as components. The webhook calls itself a
@@ -5270,7 +5273,7 @@ components documented and shipped in their own right.
   (`cmd/controller/app/options/options.go`, lines 106–108). It is not ruled
   on being started by another process, which §14.3 excludes as a test
   either way: "Invocation by another process, alone, does not establish a
-  subordinate role" (`spec/depmag_spec.md:2988–2989`). What distinguishes it
+  subordinate role" (`spec/depmag_spec.md:3006–3007`). What distinguishes it
   from containerd's shim is that the shim's documented responsibilities and
   policy are its own, while `acmesolver`'s are a step the controller
   performs by creating a pod. The draft's evidence of 2026-10-10 follows.
@@ -5462,7 +5465,7 @@ is `local` either way. A configuration written at the repository root
 would lie outside that analysis root, so under §14.4 the observation is
 "admitted only once those bytes are committed alongside the analysed
 repository, or archived with the observation and verified against the
-recorded digest" (`spec/depmag_spec.md:3092–3094`); that is a
+recorded digest" (`spec/depmag_spec.md:3110–3112`); that is a
 collection-time consequence, anticipated here, not a decision. This draft
 anticipates a `first-party` assertion for it, for each target. **The need
 is not established.** Under R4 it would not change any target's expected
@@ -5553,7 +5556,7 @@ own image, `scripts/build/build-upload-docker-images.sh`, line 91,
 `build_image jaeger-remote-storage cmd/remote-storage true true`. The
 combined main binary, the utility labels, one module and one release line
 were weighed against that evidence. Under §14.3's preference, "Among
-plausible classes, prefer D, then B, then A" (`spec/depmag_spec.md:2974`),
+plausible classes, prefer D, then B, then A" (`spec/depmag_spec.md:2992`),
 class D is ruled over B and A. The ruling approves no module scope,
 universe, selection rule, target, expected module set or ownership
 assertion; each of those followed below as a proposal, and all but the
@@ -5562,7 +5565,7 @@ this file relayed in a session brief.
 
 **Documented commands outside step 1's categories.** These readings inform
 the universe below; qualification "does not select targets"
-(`spec/depmag_spec.md:2993`), and the selection rule does.
+(`spec/depmag_spec.md:3011`), and the selection rule does.
 
 - `cmd/jaeger`: `CONTRIBUTING.md`, line 101, "jaeger/ - The main Jaeger
   binary (v2) that combines collector, query, and ingester"; its README,
@@ -5744,7 +5747,7 @@ policy; workspace: none in effect, measured; module mode `readonly`, derived.
 
 *Proposed:* none anticipated, and the active configuration would be empty.
 Class D analyses "with ownership configuration active"
-(`spec/depmag_spec.md:2972`); here there is no `go.work`, no in-repo
+(`spec/depmag_spec.md:2990`); here there is no `go.work`, no in-repo
 `replace`, and the root `go.mod` requires neither omitted module, so no
 module reached from either target would be `local` by §4.3's defaults, and
 the one in-repo module reached, the root, is the target-owning module,
@@ -5960,9 +5963,9 @@ under item 17 and are ruled, 2026-10-13; its `acmesolver` reading is ruled,
   shipped commands; containerd's B over D was ruled on 2026-10-12. The
   comparison itself is ruled on 2026-10-13, its old reason struck:
   qualification "does not by itself decide the class"
-  (`spec/depmag_spec.md:2992–2993`), and class B's rule registers "every
+  (`spec/depmag_spec.md:3010–3011`), and class B's rule registers "every
   buildable `main` package over the in-scope modules whether or not it
-  qualified" (`:2994–2995`). The approved class B is not re-derived or
+  qualified" (`:3012–3013`). The approved class B is not re-derived or
   narrowed. Kept here for the record.
 - **The effective-context values — measured 2026-10-13, resolved.** The
   values are recorded under Effective context; etcd's patterns are adopted
@@ -5972,11 +5975,10 @@ under item 17 and are ruled, 2026-10-13; its `acmesolver` reading is ruled,
   does not set; gitea's `toolchain go1.27.2` line is not an admission
   failure (C1), and whether to move the CI entry and corpus pin to
   go1.27.2 is a separate owner decision, not made.
-- **How §14.4's sample clause is satisfied.** Open, with no formula
-  proposed; see [§14.4's sample clause — open](#144s-sample-clause--open).
-  *Since registration, 2026-10-14:* a method is proposed, not accepted, in
-  `docs/decisions/ADR-0005-corpus-sample-unit.md`; the note says what
-  closes it.
+- **How §14.4's sample clause is satisfied.** Resolved by the owner in
+  Accepted ADR-0005 and §§14.2–14.6; see
+  [§14.4's sample clause — resolved](#144s-sample-clause--resolved).
+  Nothing in this registration note admits a corpus observation.
 - **A possible mismatch in the approved context-independence wording,
   reported (C5).** The approvals for caddy, goreleaser, nats-server and
   flannel give each pattern as context-independent "because the repository

@@ -176,7 +176,7 @@ since the apply that followed; before that apply §9.4 listed the spelling as
 its second open question, and this entry recorded the ruling as
 conversational. The root itself renders as `.`, because `./` cleans to `.` — the
 §11 row, "`./` yields `Match=["."]` with the prefix dropped"
-(`spec/depmag_spec.md:2713`). Relative and import-path patterns pass through
+(`spec/depmag_spec.md:2714`). Relative and import-path patterns pass through
 unchanged. Measured at `74d42d9` with a binary built from it: from the
 repository root, `depmag surface <abs>/internal/model` prints
 `./internal/model` under `Target`, exit 0; on
@@ -1295,7 +1295,7 @@ screen's stronger claim holds anyway. For a `local` one it is not established:
 `replace` into a directory inside the analysis root as "may be own code, may be
 a vendored fork" (`:623`), and §4.2 says of that case "This is a fork of
 external code living inside the analysis root" (`:614`); and §11 carries a row
-for a local replace to a vendored fork (`:2640`). The specification licenses
+for a local replace to a vendored fork (`:2641`). The specification licenses
 "outside the third-party surface" — `local` does not contribute to it
 (`:212`) — and not the stronger claim.
 
@@ -1376,7 +1376,7 @@ candidate.** Three reasons, recorded so the posture is not reopened:
 - the replacement wording is a semantic choice, not a correction. §2.3 says a
   `local` module's ownership is "not established"
   (`spec/depmag_spec.md:209`) and §11 carries a row for a vendored fork
-  (`:2640`), so what the screen should say about such a subject needs its own
+  (`:2641`), so what the screen should say about such a subject needs its own
   drafting and review — the same shape as D18;
 - this batch exists because the specification does not yet carry the
   behaviour. Changing shipped, user-visible text ahead of the specification
@@ -2665,7 +2665,7 @@ row and the two observations are untouched by that commit and stay open.
   second carried its own gate, "until §6.1 lands", which had passed; all three
   quotations are of the row text before `47610fe`. That commit gave both
   invocations their `surface` command and dropped the gate
-  (`spec/depmag_spec.md:2712`, `:2715`). Neither is on the gap list as
+  (`spec/depmag_spec.md:2713`, `:2716`). Neither is on the gap list as
   unmappable as written. The file-argument row stays on it, its remaining
   shortfall in the registry's gap reason; gap batch 3 registered the
   stdlib-only row at `321da48`. The record's note, written on 2026-10-04:
@@ -2675,7 +2675,7 @@ row and the two observations are untouched by that commit and stay open.
   backslash row said "stage 1 does not see these and is not required to", a
   quotation of the row text before `47610fe`, which replaced it: stage 1 "is
   permitted to miss these", and stage 2 must refuse each as a reserved name
-  "whether or not stage 1 refused it first" (`spec/depmag_spec.md:2704`).
+  "whether or not stage 1 refused it first" (`spec/depmag_spec.md:2705`).
   Measured at `aeec316` by a probe calling
   `rejectPatterns`: stage 1 refuses `all\`, `x\..\all` and `std\` as reserved
   names, because `cleanPattern` rewrites backslashes before it cleans. The
@@ -2689,15 +2689,15 @@ row and the two observations are untouched by that commit and stay open.
   written, until gap batch 3 registered it at `321da48`, asserting stage 2's
   class on the records `go list` reports.
 - **An invariant wrong for its case.** §11's local-to-first-party row says
-  "promoted modules leave external surface" (`spec/depmag_spec.md:2644`), but
+  "promoted modules leave external surface" (`spec/depmag_spec.md:2645`), but
   a `local` module was never on that surface. The invariant the owner reads
   for it is the one the local-promotion quantification row states,
-  "the external surface is unchanged" (`spec/depmag_spec.md:2693`).
+  "the external surface is unchanged" (`spec/depmag_spec.md:2694`).
 - **Observations: two keys over one row.** In §11, the versioned-module
-  assertion rows at `spec/depmag_spec.md:2621` and `:2646` are the same
+  assertion rows at `spec/depmag_spec.md:2621` and `:2647` are the same
   semantic row, reached from the ownership-assertion cluster and the
   configuration cluster; the local-promotion rows at
-  `spec/depmag_spec.md:2644` and `:2693` are two keys over one fixture. One
+  `spec/depmag_spec.md:2645` and `:2694` are two keys over one fixture. One
   test may register both keys of each pair.
 
 
@@ -2711,7 +2711,7 @@ the exit code but the counterfactual"
 (`docs/decisions/ADR-0003-matched-packages.md:#`), that with the rule
 removed the same fixture reports two first-party modules and none external.
 §11's `all` row carries the same "with the rule removed the same fixture
-reports" (`spec/depmag_spec.md:2701`).
+reports" (`spec/depmag_spec.md:2702`).
 
 Measured on `versioned` at `aeec316`, on `vendorplain` at `ad7671a`, and
 both again by the reviews of `b8d5ce5` and `26a804c`, relayed from those
@@ -3622,8 +3622,8 @@ results"; that leaves the rule in place and does not reach the sentence's
 own description of a warning the tool issues. A `compare` command, given two
 results, is where the warning would be implemented. Its other half, a prior
 result to compare against, is §15's deferred "snapshots and snapshot
-diffing" (`spec/depmag_spec.md:3175`), deferred "until the analyzer is
-validated, and only on demonstrated demand" (`:3172`), so the warning waits
+diffing" (`spec/depmag_spec.md:3274`), deferred "until the analyzer is
+validated, and only on demonstrated demand" (`:3271`), so the warning waits
 on a decision §15 has deferred. Found while closing §11's two comparability
 rows, which the owner's `3a00f9a` reworded to what each result owes for the
 same reason; neither row cites this sentence now, and what each result
@@ -3840,13 +3840,13 @@ registered both at `321da48`.
 §11's reserved-names row for `std`, `cmd` and `main`, whose fixtures include
 "`std`/`cmd` among several patterns", had the invariant "exit 2" and ended
 "the mixed forms succeed today", a quotation of the row text before
-`47610fe`, which removed the clause (`spec/depmag_spec.md:2708`). §2.1 states
+`47610fe`, which removed the clause (`spec/depmag_spec.md:2709`). §2.1 states
 the rule that clause contradicted: rejection "applies when a rejected spelling
 appears anywhere in the argument list, not only as the sole pattern"
 (`spec/depmag_spec.md:113–117`), and `std`, `cmd` and `main` are reserved names
 in its table, whose list "is normative for reserved names"
 (`spec/depmag_spec.md:105`). The next row, "every rejected spelling in mixed
-position" (`spec/depmag_spec.md:2709`), is derived from that paragraph, not a
+position" (`spec/depmag_spec.md:2710`), is derived from that paragraph, not a
 competing reading: its general phrase governs and its enumeration is
 illustrative.
 
@@ -3856,7 +3856,7 @@ column states what must hold, not what a build once did. Two consequences,
 both the owner's to apply, and both applied by the owner at `47610fe`: the
 `std`/`cmd` row lost its closing clause, and the next row now states that
 "the list illustrates the rule and does not exhaust it"
-(`spec/depmag_spec.md:2709`).
+(`spec/depmag_spec.md:2710`).
 
 **Measured against §2.1.** At `afce3e9`, relayed from the registry's gap
 reason for the row: through `Collect` on `versioned`, `std` and `cmd` each
@@ -4994,7 +4994,7 @@ that reading's `--package` or `--module` form is offered. When both are
   differ in class has two classes, and "its kind" has the same problem. For a
   module the field would duplicate `Module.Ownership`
   (`spec/depmag_spec.md:1743`), against §8.1's "One source of truth per fact"
-  (`:2002`) and principle 24 (`:3246`). The machine-readable form is left
+  (`:2002`) and principle 24 (`:3345`). The machine-readable form is left
   undecided, to step 16 (O4); the no-number constraint is not (see
   *Cross-references*).
 - *"names its class as §4.3 classified it"* was undefined for the standard
@@ -5064,7 +5064,7 @@ that reading's `--package` or `--module` form is offered. When both are
     (`spec/depmag_spec.md:623`), and §4.2 says of the same case "This is a
     fork of external code living inside the analysis root" (`:614`); §2.3 calls
     the class "ownership not established" (`:209`), and §11 carries a row for
-    a local replace to a vendored fork (`:2640`). An earlier draft of this
+    a local replace to a vendored fork (`:2641`). An earlier draft of this
     bullet dismissed §4.3 as bearing nothing on the point; that check was run
     on lines inside §4.3.1 (`:701–731`), not on §4.3, which spans `:616–680`,
     and it was wrong. The shipped screen overclaims here, which is D19.
@@ -5284,15 +5284,15 @@ first-party package reading and a `local` module reading) and `dupimport`
   while a root's walk runs through it. §11 already names that shape at
   `spec/depmag_spec.md:2615`, "local module downstream of a direct root", on
   the same fixture and for a different purpose and invariant. Rows sharing a
-  fixture is ordinary: `spec/depmag_spec.md:2655` and `:2656` are both on
+  fixture is ordinary: `spec/depmag_spec.md:2656` and `:2657` are both on
   `sharedmodule`, and their tests name those rows —
   `TestWhoPackageQueryIsExactPackageOwnership`
   (`internal/collect/who_test.go:124–130`) and
   `TestWhoAmbiguousSubjectDemandsAKind` (`:163–170`).
-  `spec/depmag_spec.md:2654` is on
+  `spec/depmag_spec.md:2655` is on
   `sharedmodule` too, but that mapping is inferred: its test,
   `TestWhoSharedOwnerFixture` (`internal/collect/who_test.go:96–97`), cites
-  §11.4 rather than the row. `spec/depmag_spec.md:2653`, next to them, is on
+  §11.4 rather than the row. `spec/depmag_spec.md:2654`, next to them, is on
   `partialmodule` (`internal/collect/who_test.go:152`).
 - The third row names the flags, as §11's neighbouring rows do
   (`spec/depmag_spec.md:2631`, `:2632`), because the case is not buildable
@@ -5316,7 +5316,7 @@ not a fixture-for-row mapping, and the counts differ. Counting top-level
 bullets — `awk 'NR>=343 && NR<=369 && /^- /'
 docs/decisions/ADR-0001-ownership-configuration-discovery.md | wc -l` — the
 ADR lists 20 required fixtures, and §11 carries 14 rows for them at
-`spec/depmag_spec.md:2664–2677`. The arithmetic that reconciles the two:
+`spec/depmag_spec.md:2665–2678`. The arithmetic that reconciles the two:
 
 - two bullets have no row —
   `docs/decisions/ADR-0001-ownership-configuration-discovery.md:#` (`single
@@ -5324,7 +5324,7 @@ ADR lists 20 required fixtures, and §11 carries 14 rows for them at
   (`config outside the analysis root → origin and digest recorded`), a
   configuration outside that root. `:#` (`--config outside the analysis
   root`) is a third, different bullet, and §11's
-  `spec/depmag_spec.md:2677` is the verbatim row for that one, not for either of
+  `spec/depmag_spec.md:2678` is the verbatim row for that one, not for either of
   these;
 - four bullets collapse into one row:
   `docs/decisions/ADR-0001-ownership-configuration-discovery.md:#`
@@ -5332,14 +5332,14 @@ ADR lists 20 required fixtures, and §11 carries 14 rows for them at
   the four discovered-`.depmag.json` error cases — unreadable, a
   directory, invalid JSON, a malformed pattern — with
   `:#` (`missing / unreadable / malformed JSON`), the `--config` error
-  bullet, kept separate. §11 carries the four as `spec/depmag_spec.md:2673`
+  bullet, kept separate. §11 carries the four as `spec/depmag_spec.md:2674`
   together, and gives the `--config` bullet its own row,
-  `spec/depmag_spec.md:2672`;
+  `spec/depmag_spec.md:2673`;
 - two more collapse into one: `equal to the single discovered candidate`
   (`docs/decisions/ADR-0001-ownership-configuration-discovery.md:#`) and
   `resolving to the discovered candidate` (`:#`), both about `--config`
   naming the discovered candidate, are §11's
-  `spec/depmag_spec.md:2669`, whose outcome column merges them as "accepted;
+  `spec/depmag_spec.md:2670`, whose outcome column merges them as "accepted;
   `sources` records both origins".
 
 So 20 − 2 = 18 bullets with a row, less 3 for the first collapse and 1 for the
@@ -6224,7 +6224,7 @@ pins. Adding `∧ ¬DepOnly` to clause 1 fails that test: it drops `app/b
 [a.test]` from `matched_packages`, 5 seeds to 4. The record `app/a [a.test]`,
 which §9 does not name, is pinned under both targets by `Match` value by
 `TestSeedSignalsAsGoListReportsThem` (`internal/collect/testseeds_test.go:264`).
-§11 now carries one row per target (`spec/depmag_spec.md:2699–2700`).
+§11 now carries one row per target (`spec/depmag_spec.md:2700–2701`).
 
 **2. "Clauses 2 and 4 stand or fall together" named a clause the definition
 does not have.** §8's definition has two clauses; ADR-0003 numbers the binary
@@ -6238,7 +6238,7 @@ lists "a pattern matching no module in this target's graph"
 implementation, which files an unmatched rule (`Findings.UnmatchedRules`,
 `internal/ownership/classify.go:274`), pinned at
 `internal/collect/classify_test.go:122` (`unmatched_rules`). §11's row now says
-so (`spec/depmag_spec.md:2647`).
+so (`spec/depmag_spec.md:2648`).
 
 **Not carried, and not this candidate's output.** §8's "excluding the binary
 removes nothing from `F0`" (`spec/depmag_spec.md:1825`) is inherited from
@@ -6490,7 +6490,7 @@ renders replacement paths against it
 reword, measured with
 `grep -n -iE 'in-repository|out-of-repository|inside repository|outside repository|repository-relative|inside the repository|outside the repository'`:
 §4.2 at `spec/depmag_spec.md:614`; §4.3 at `:623`, `:624` and `:644`; §4.5 at
-`:795`; §9.4 at `:2427`; and §11 at `:2639` and `:2641`.
+`:795`; §9.4 at `:2427`; and §11 at `:2640` and `:2642`.
 
 Two corrections to this entry's earlier survey, which said "five further places"
 and named line 1747. That line is **not** a site: in §8 it reads "the

@@ -320,7 +320,7 @@ in containerd at `3ea5bdbf`; it declares `package main` at line 17,
 and its `_windows.go` suffix restricts it to Windows under registered
 `GOOS=linux`. The owner chose on 2026-10-14 to leave the
 registration unchanged and drop the unbuildable target under §14.4
-(`spec/depmag_spec.md:3117–3119`).
+(`spec/depmag_spec.md:3150–3152`).
 Containerd retains fourteen buildable targets and remains in corpus.
 
 **Rook target 35: original setup failure resolved.** The original
@@ -379,10 +379,10 @@ The Windows-only containerd directory is in the registration's static
 inventory but not buildable on Linux. The `testdata` directory is
 outside the registered `./...` inventory: the Go wildcard reported
 no import path for it, and §14.4 makes the comparison on the package
-import paths `go list` reports (`spec/depmag_spec.md:3115–3117`).
+import paths `go list` reports (`spec/depmag_spec.md:3148–3150`).
 No unregistered buildable `main` package was found. The individual
 import paths are in the target table above. This satisfies §14.4's
-independent enumeration (`spec/depmag_spec.md:3111–3119`).
+independent enumeration (`spec/depmag_spec.md:3144–3152`).
 
 ## Rook diagnostic script — exact bytes
 
@@ -486,15 +486,46 @@ The owner closed the corpus-wide target preflight on 2026-10-14 after
 the Rook supplement and containerd failing-target disposition. No
 expected-module or `go.mod` mismatch needs amendment. The 49
 registered expected sets freeze as §14.4 requires
-(`spec/depmag_spec.md:3099–3109`). The Windows-only target stays in
+(`spec/depmag_spec.md:3132–3142`). The Windows-only target stays in
 the historical registration but contributes no admissible target.
 Forty-eight target patterns across twenty repositories passed
 target preflight and proceed to later checks. This is an eligibility
 count, not a count of admitted observations or measured results.
 
-The §14.4 sample-clause method remains to be fixed before any corpus
-result is seen. Graph reach, the eight groups of anticipated ownership
-assertions and per-target ownership completeness remain for
-collection. The separate C5 wording question and post-registration
+At preflight close the §14.4 sample-clause method still had to be fixed
+before any corpus result was seen. The owner subsequently accepted
+ADR-0005 with the corresponding specification update. Graph reach, the
+eight groups of anticipated ownership assertions and per-target ownership
+completeness remain for collection. The separate C5 wording question and post-registration
 wording corrections do not change a preflight value. Nothing here
 admits an observation or reports a corpus analysis result.
+
+
+## Aggregate package coverage check — owner run, 2026-10-15
+
+This was an offline `go list` package-inventory check, not a DepMag graph
+analysis or an admitted corpus observation. The owner ran the script whose
+SHA-256 is
+`08e708f497d3f2935c12151eff3f336c5a74781300f0b3990cf91279c4c45258`.
+The archived run is `coverage-20261015T135711Z-24218.tar.gz`, SHA-256
+`2b54732d341ec4d7259c55bcfdb3f26a58fe674ba3d74b3b7a0386e4a0e14b83`.
+Its `SUMMARY.txt` reports:
+
+| Repository | Verdict | Aggregate packages | Resolved target packages / patterns |
+|---|---|---:|---:|
+| containerd | PASS | 279 | 14 / 14 |
+| nomad | PASS | 255 | 5 / 5 |
+| flannel | PASS | 28 | 2 / 2 |
+| loki | PASS | 377 | 4 / 4 |
+| gatekeeper | PASS | 121 | 2 / 2 |
+| external-secrets | PASS | 25 | 2 / 2 |
+| jaeger | PASS | 246 | 2 / 2 |
+
+For each row, PASS means the checkout was clean at its registered pin; the
+offline `./...` aggregate loaded with no error row; every listed package
+belonged to the in-scope root module and its root `go.mod`; the registered
+target patterns each resolved one package without an error row; and every
+target package appeared in the aggregate. The archive holds per-repository
+raw output and the script hash. These package counts are not external
+surface counts or §14.5 ratios. This check establishes no coverage for
+etcd, cert-manager, or the single-target application repositories.

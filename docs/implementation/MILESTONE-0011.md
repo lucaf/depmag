@@ -18,7 +18,7 @@ the two differ.
   (`:922-930`), §4.8's fields (`:1183-1187`), §8's views (`:1901-1916`) and
   their reasoning (`:1920-1923`, `:1936-1940`), *Empty is stated, not
   implied* (`:1942-1969`), §2.2.2, §3.3-§3.5, §6.4, §7.1 (`:1671`), §7.7,
-  §9.4, §10.2, §10.3, §14.4 (`spec/depmag_spec.md:3060-3084`), §16
+  §9.4, §10.2, §10.3, §14.4 (`spec/depmag_spec.md:3078-3102`), §16
   principle 24.
 - Line numbers follow the current specification. Principles are cited by number.
 
@@ -804,7 +804,7 @@ checked the citation check's teeth. Round 10 re-took that measurement and it
 is narrower than round 9 recorded: D25 carries eleven specification citations
 under the checker's antecedent rule, and a one-line perturbation of each is
 caught for eight and missed for three — `:623-624`,
-`spec/depmag_spec.md:158-162` and `spec/depmag_spec.md:2671-2672`, all
+`spec/depmag_spec.md:158-162` and `spec/depmag_spec.md:2672-2673`, all
 multi-line spans whose quoted anchor stays inside the shifted window. Both
 round-10 reviews measured the same three, independently. So a multi-line span
 can drift silently, which is on the plain list. The semantic review rated four

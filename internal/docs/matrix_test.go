@@ -211,6 +211,12 @@ var registry = map[string]registration{
 		"internal/collect:TestDirectRootsFrontierExtendsThroughReEnteredF0Member",
 		"internal/collect:TestDirectRootsFrontierRootFixtureExcludesReEnteredModule",
 	}, reading: "jointly: reentry has two main packages; ./cmd/direct has roots {x, y} and ./cmd/reentry has {x}. No single test compares the two"},
+	"`internal/scopecheck/testdata/scoping` and `ownersq`, as analyzer-produced target and aggregate `surface` documents": {tests: []string{
+		"internal/scopecheck:TestEqualCountsOnePairEachWay",
+		"internal/scopecheck:TestOwnersOfQDiffersBehindEqualSets",
+		"internal/scopecheck:TestUnchangedIsExitZero",
+		"internal/scopecheck:TestDocumentedInvocation",
+	}, reading: "the tests collect real surface documents from both fixture modules; scoping pins a pair in each direction, an unchanged target and the documented binary's exit statuses; ownersq pins a changed owner set despite equal root and package sets"},
 	"local replace inside the analysis root": {tests: []string{
 		"internal/collect:TestWhoReadingsOfDifferentClasses",
 		"internal/ownership:TestModuleReplacementStaysVersioned",

@@ -543,7 +543,7 @@ passed with `--config`. Every row-1 and row-2 run printed
   analysis root (`PILOT-REGISTRATION.md:729–732`). It is now outside, so the
   clause applies: §14.4 admits such an observation once its bytes are
   *"archived with the observation and verified against the recorded
-  digest"* (`spec/depmag_spec.md:2728–2731`).
+  digest"* (`spec/depmag_spec.md:2729–2732`).
   `docs/implementation/pilot-config/` is that archive, and the digests are
   verified.
 - **What is not exercised.** Configuration discovery, including the

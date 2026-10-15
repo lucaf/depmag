@@ -1,21 +1,14 @@
 # ADR-0005 — The corpus sampling unit for §14.4's sample clause, and §14.6's target-scoping test
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-10-14
+**Accepted:** 2026-10-15
 
-Drafted by an agent. `Proposed` is the only status an agent may assign; only
-the owner accepts (`GOVERNANCE.md`, *Authority*). Nothing below is the
-project's method until the owner accepts it and `spec/depmag_spec.md` is
-updated to match, and nothing here permits measurement to begin.
-
-Carries the open note *§14.4's sample clause — open* in
-`docs/implementation/CORPUS-REGISTRATION.md`, which stays open while this
-record is Proposed, and the narrower points that note lists. Its §14.5
-dependency is recorded as O11 in `docs/decisions/PENDING-DECISIONS.md`, and
-where its comparison is verified as O12. The owner ruled on both on
-2026-10-15; the rulings are recorded in those entries and carried below.
-They do not change this record's status: it is Proposed, and the method it
-describes is not in force.
+Drafted as Proposed by an agent and accepted by the owner together with the
+corresponding normative update to `spec/depmag_spec.md`. This record closes
+the registration's §14.4 sample-clause note and resolves O11 and O12 in
+`docs/decisions/PENDING-DECISIONS.md`. It fixes the reporting method;
+remaining aggregate acquisition and corpus admission gates still apply.
 
 ## Decision question
 
@@ -24,31 +17,31 @@ from the first.
 
 - **(a)** How do corpus statistics satisfy §14.4's "Corpus statistics must
   prevent one monorepo from dominating the sample"
-  (`spec/depmag_spec.md:3097`)? That covers what one data point is, how a
+  (`spec/depmag_spec.md:3115`)? That covers what one data point is, how a
   repository's rate is formed from its targets, what a repository with no
   roots contributes, how the corpus is stratified, how §14.2's bands are
   read, what sensitivity check accompanies them, and what the corpus's
   counts are called.
 - **(b)** What is the operational test for §14.6's "target scoping changes
-  attribution" (`spec/depmag_spec.md:3150`), which §14.6 lists and no
+  attribution" (`spec/depmag_spec.md:3221`), which §14.6 lists and no
   section defines?
 
 ## Context
 
 **What the specification says.** §14.2 reports three figures, the "pooled
 root-level rate", "per-repository rates" and the "median per-repository
-rate" (`spec/depmag_spec.md:2948–2950`), and reads the result against three
-bands (`:2957–2960`). §14.3 classifies repositories A–D and gives each class
+rate" (`spec/depmag_spec.md:2949–2951`), and reads the result against three
+bands (`:2958–2961`). §14.3 classifies repositories A–D and gives each class
 its own target rule; class B's is to "analyze all buildable `main` packages"
-(`:2970`), and class C's targets are "never pooled with application targets
-without stratification" (`:2971`). §14.4 fixes "One observation per target"
-(`:3062`), admits no confirmatory observation with `ownership_complete ==
+(`:2988`), and class C's targets are "never pooled with application targets
+without stratification" (`:2989`). §14.4 fixes "One observation per target"
+(`:3080`), admits no confirmatory observation with `ownership_complete ==
 false` (§14.4), and closes its admission paragraph with the sample clause.
 §14.5 asks, "For multi-target repositories", for target-level and
-repository-aggregate surface and their ratio (`:3134`). §14.6 lists seven
+repository-aggregate surface and their ratio (`:3167`). §14.6 lists seven
 continuation criteria.
 
-**What is open.** The registration's note states the question: "The
+**The question this decision closed.** The registration's note stated: "The
 mechanism is not chosen, and it is not necessarily a weighting formula"
 (`docs/implementation/CORPUS-REGISTRATION.md:#`). It separates §14.2's
 rate-skew concern, which the median answers, from §14.4's sample concern,
@@ -63,8 +56,8 @@ formed as the pooled one is, over the sums of its targets' roots. The
 decision register records the owner's direction of 2026-09-25 that §14.2
 decides this, and, as its own reading rather than a ruling, "the one ratio
 of a repository formed the same way as the pooled one"
-(`docs/decisions/PENDING-DECISIONS.md:#`). Point 3 below restates that
-reading as part of the proposal.
+(`docs/decisions/PENDING-DECISIONS.md:#`). Point 3 below adopts that
+reading.
 
 **Where the corpus stands.** The target preflight is closed: forty-eight
 patterns across twenty repositories passed it, which the collection record
@@ -155,9 +148,9 @@ re-enters first-party territory (`:273–283`).
 
 ## Decision
 
-Proposed. These seven points and the §14.6 test become the project's method
-only on the owner's acceptance together with the corresponding update to
-`spec/depmag_spec.md` (*Acceptance*, below).
+Accepted by the owner together with the corresponding update to
+`spec/depmag_spec.md`. These seven points and the §14.6 test are the corpus
+reporting method.
 
 ### 1. Timing
 
@@ -171,7 +164,7 @@ The clause governs corpus prevalence and continuation claims. For those, the
 repository is the sampling unit: one data point per repository whatever its
 target count, and only where it retains at least one admitted target.
 §14.2's pooled rate, "Σ co-owned roots / Σ total roots"
-(`spec/depmag_spec.md:2948`), is still reported, labelled a root-level
+(`spec/depmag_spec.md:2949`), is still reported, labelled a root-level
 figure, and is not the repository-sample headline.
 
 The ground: the sample was designed per repository, one section per
@@ -191,7 +184,7 @@ targets' rates.
 
 The forty-eight are preflight-passing patterns, never "admissible". Admission
 is still pending under §14.4: "no confirmatory observation is admitted with"
-(`spec/depmag_spec.md:3089–3090`) `ownership_complete == false`. Every
+(`spec/depmag_spec.md:3107–3108`) `ownership_complete == false`. Every
 denominator states the admitted count beside the preflight-passing count.
 
 ### 5. Zero-root cases
@@ -216,7 +209,7 @@ origin pools        landscape 14, awesome-go 6
 ```
 
 Class C is reported separately: its targets are "never pooled with
-application targets without stratification" (`spec/depmag_spec.md:2971`).
+application targets without stratification" (`spec/depmag_spec.md:2989`).
 
 Eighteen is the starting count of application repositories, not a
 denominator. Every rate and every §14.6 criterion carries its own reported
@@ -235,7 +228,7 @@ application repositories with a defined rate, that denominator reported with
 the figure. The pooled root-level figure is reported beside it. A
 disagreement between the two that crosses a band boundary is reported as the
 finding §14.2 anticipates — "Pooled and median disagreeing is itself a
-finding" (`spec/depmag_spec.md:2953`) — and is not resolved in favour of
+finding" (`spec/depmag_spec.md:2954`) — and is not resolved in favour of
 either.
 
 Sensitivity is leave-one-repository-out within each figure's own eligible
@@ -250,7 +243,7 @@ by construction.
 
 **The comparison.** §14.5's own purpose line is the criterion restated:
 "This quantifies the error introduced by flat repository-level attribution"
-(`spec/depmag_spec.md:3140`). The test compares a target with its
+(`spec/depmag_spec.md:3173`). The test compares a target with its
 repository's aggregate on the per-root `reachable_packages` relation —
 equivalently, on each package's owner set, which §8.4 reads as "`owners(p)`
 as the roots whose `reachable_packages` contain `p` (§4.8)"
@@ -294,27 +287,29 @@ here. The owner's rulings, recorded under O11 in
 
 1. "Repository aggregate" in §14.5 means every package in the repository's
    registered in-scope modules, under that repository's fixed context —
-   reading (b). It is a §14.5 diagnostic rather than another admitted corpus
+   reading (b). Where only the root module is in scope, the aggregate is the
+   package set `./...` reports there; wildcard-skipped directories are outside
+   it. It is a §14.5 diagnostic rather than another admitted corpus
    target, so §14.4's admission gate for registered targets does not reach
    it. That exemption settles nothing about incompleteness: each aggregate's
    ownership status is recorded beside its figures; an aggregate whose own
-   ownership is incomplete cannot score the §14.6 comparison; and no §14.5
-   ratio is reported for such an aggregate until the owner gives an explicit
-   rule for it, which is still required. Each proposed command's coverage
-   against the in-scope set is verified before its result is used.
+   ownership is incomplete cannot score the §14.6 comparison; its §14.5
+   ratios are `N/A`, excluded from that figure's denominator with the
+   exclusion disclosed. This does not change admission of its targets.
+   Each aggregate command's coverage against the in-scope set is verified
+   before its result is used.
 2. No synthetic workspace. The aggregate is not obtained by adding a
    `go.work` the repository does not have: workspace mode is graph-affecting
    — "workspace mode (go.work in effect, and its members' module paths)"
    (`spec/depmag_spec.md:153`) — so a ratio taken that way would mix a
    context change with the scope change §14.5 measures: "This quantifies
-   the error introduced by flat repository-level attribution" (`:3140`).
+   the error introduced by flat repository-level attribution" (`:3173`).
 3. No union of separate results. A repository's aggregate surface is
    computed from one closure over the combined package set, never by summing
    per-module analyses. Each run seeds its closure from its own matched
-   packages, so a sibling module is local in one analysis and first-party
-   in the combined analysis. Separate analyses use different first-party
-   closures and frontiers. Adding their surfaces cannot in general reproduce
-   one combined analysis: shared external surface may be counted twice,
+   packages. Separate analyses can use different first-party closures and
+   frontiers. Adding their surfaces cannot in general reproduce one
+   combined analysis: shared external surface may be counted twice,
    while paths stopped at a local sibling may be missed. The aggregate
    therefore requires one closure over the combined matched packages: "a
    widened `F0` moves the frontier outward (§2.5)"
@@ -344,11 +339,11 @@ Point 1's timing binds these as it binds the rest: they are recorded before
 any corpus result is computed or seen.
 
 **Single-target repositories.** §14.5 requires the aggregate only "For
-multi-target repositories" (`spec/depmag_spec.md:3134`). The check extends to
+multi-target repositories" (`spec/depmag_spec.md:3167`). The check extends to
 single-target application repositories as well, wherever a repository
 aggregate can be obtained under the fixed effective context: it is
 computable there and says how much flat attribution would overcharge that
-one target. This extension is still proposed, not ruled. Under ruling 1 it
+one target. This extension is accepted. Under ruling 1 it
 has content: a single-target repository's aggregate is its in-scope modules,
 not the target itself, so the question reading (a) raised — whether such
 repositories enter this criterion's denominator at all, or enter as defined
@@ -359,14 +354,14 @@ repository's own; whether rook's aggregate can be obtained in it is
 unmeasured, and no command for it is drafted.
 
 **The per-repository boolean.** §14.6 asks whether a criterion remains
-"common across real repositories" (`spec/depmag_spec.md:3144`), which needs
-a yes or no per repository. Proposed: a target counts as changed attribution
+"common across real repositories" (`spec/depmag_spec.md:3215`), which needs
+a yes or no per repository. A target counts as changed attribution
 where the relation differs in either direction — not merely where the sets
 differ — and a repository counts where at least one admitted target does.
 The alternatives are under *Alternatives considered*.
 
 **The boolean is not the ratio.** The surface ratio above is N/A where the
-aggregate's external surface is zero; that convention stands as proposed.
+aggregate's external surface is zero; that convention applies.
 The boolean is a separate quantity, and an N/A ratio does not make it N/A.
 It compares the target's and the aggregate's per-root relations in both
 directions: changed where they differ, unchanged where they are equal,
@@ -374,25 +369,32 @@ including where both are empty. That holds only where both relations are
 complete. An empty relation can be a genuinely empty external closure or the
 trace of an unresolved `local` boundary, and a comparison in which either
 side's ownership is incomplete, or the aggregate's `S_X^local` is non-empty,
-is not scored changed or unchanged by default; it is the case left open
-under *Negative / tradeoffs*.
+is unscored, rather than changed or unchanged.
 
 **Availability.** For the multi-pattern repositories the test reads the
 same aggregate surface document the ratio needs, so whatever bounds the
 ratio's availability bounds the test, with one difference ruling 1 makes:
 an aggregate whose own ownership is incomplete cannot score the test, and
-its ratio waits on a rule the owner has still to give. The single-target
-extension needs aggregates §14.5 does not. The bounds are recorded under O11
-in the decision register: whether the seven `./...` candidates load and
-cover their in-scope sets is unmeasured; etcd's multi-pattern aggregate
-waits on D17; and cert-manager's comparison and ratio are undefined under
+its ratios are `N/A`, excluded from their denominator with disclosure.
+The single-target extension needs aggregates §14.5 does not. The bounds are recorded under O11
+in the decision register. The seven root-module `./...` aggregates passed
+the owner-run package coverage check recorded in `docs/implementation/CORPUS-COLLECTION.md`:
+all loaded without error, remained in the root module, and included every
+preflight-passing target package. The script SHA-256 is
+`08e708f497d3f2935c12151eff3f336c5a74781300f0b3990cf91279c4c45258`;
+the run archive SHA-256 is
+`2b54732d341ec4d7259c55bcfdb3f26a58fe674ba3d74b3b7a0386e4a0e14b83`.
+These checks do not measure a DepMag graph. Etcd's multi-pattern aggregate
+waits on D17; cert-manager's comparison and ratio are undefined under
 ruling 5's exception, its exclusion from both denominators disclosed.
-Ruling 1's per-command coverage check stands for all nine repositories, and
-no command's coverage is marked verified from the registration's module
-scope: scope establishes which modules are in scope, not what a wildcard
-lists. A wildcard can under-cover — the preflight records containerd's
-`./...` skipping `integration/images/volume-ownership/tools`, a directory in
-the static inventory (`docs/implementation/CORPUS-COLLECTION.md:#`).
+Ruling 1's per-command coverage check remains for etcd and for aggregates
+required by the single-target extension. The seven results above were
+verified by their commands, not by the registration's module scope.
+Scope establishes which modules are in scope, not what a wildcard lists.
+A wildcard can under-cover. The preflight records that "The Windows-only
+containerd directory is in the registration's static inventory but not
+buildable on Linux" (`docs/implementation/CORPUS-COLLECTION.md:#`): `./...`
+skipped `integration/images/volume-ownership/tools`.
 
 ## Alternatives considered
 
@@ -437,7 +439,7 @@ flat attribution would charge, not whether attribution moved.
 
 ### Alternative G — the per-repository boolean, other readings
 
-The proposal is "any admitted target's relation differs". Recorded rather
+The adopted rule is "any admitted target's relation differs". Recorded rather
 than settled silently:
 
 - **Sets differ.** Counts a target only where its root set or its external
@@ -456,7 +458,7 @@ than settled silently:
 
 Would let cert-manager's three single-module targets each be their own
 aggregate. Rejected as a conforming reading: §14.5 names the repository, so
-this is a normative amendment, and it would reach etcd as well. Left to O11.
+this is a normative amendment, and it would reach etcd as well. This alternative was not adopted.
 
 ## Consequences
 
@@ -480,7 +482,7 @@ this is a normative amendment, and it would reach etcd as well. Left to O11.
   for the repositories where the aggregate was obtained, names the others,
   and does not claim §14.5 complete. Cert-manager is one of them by ruling
   5, and etcd is one until D17 is repaired.
-- This record proposes the per-repository boolean for the target-scoping
+- This record adopts the per-repository boolean for the target-scoping
   criterion and the denominator rule for every criterion. It does not say
   what share of repositories makes a §14.6 criterion "common"; §14.2's
   bands are written for the co-ownership rate.
@@ -497,7 +499,7 @@ this is a normative amendment, and it would reach etcd as well. Left to O11.
   incomplete. In the zero-direct-root case it does: no root exists to own a
   package, so any reachable external package is ownerless,
   `ownership_complete` is false, and §14.4 excludes the target
-  (`spec/depmag_spec.md:3089–3090`). Where no external package is
+  (`spec/depmag_spec.md:3107–3108`). Where no external package is
   reachable, `ownership_complete` holds vacuously and the target can be
   admitted, the case point 5 names. Point 5 covers only that case.
 - An aggregate whose own `ownership_complete` is false, or whose
@@ -505,9 +507,9 @@ this is a normative amendment, and it would reach etcd as well. Left to O11.
   between such an aggregate's relation and the target's may reflect an
   attribution gap, a scoping effect, or both. Ruling 1 settles the first
   half for the comparison: an aggregate whose own ownership is incomplete
-  cannot score it. Its §14.5 ratio is not reported until the owner gives an
-  explicit rule, which is still required. How to tell the two causes apart
-  is not addressed.
+  cannot score it. Its §14.5 ratios are `N/A`, excluded from their
+  denominator with disclosure. No attribution conclusion is drawn from
+  the unscored pair differences.
 - Nearly every multi-target repository may count as changed: any pair the
   aggregate has and the target lacks sets the boolean, as does any pair the
   target has and the aggregate lacks, and where a repository's targets'
@@ -518,19 +520,19 @@ this is a normative amendment, and it would reach etcd as well. Left to O11.
   of what the owner accepts or refuses.
 - §4.3.1 holds that a target spanning two modules is not comparable with one
   spanning a different pair. etcd's targets each match one module and its
-  aggregate would match several; the comparison this record proposes is
+  aggregate would match several; the comparison this record defines is
   across exactly that boundary, a tension already present in §14.5.
 
 ### Compatibility / migration
 
-No analyzer code changes. The comparison's checker is new code outside the
+No analyzer code changes. The comparison's checker is code outside the
 analyzer (*Implementation notes*). No observation exists, so nothing is
 re-scored. The pilot is a development set (§14.2) and is not re-reported
 under this method.
 
 ## Specification impact
 
-An acceptance would update, together with this record:
+The owner updated these specification sections with this acceptance:
 
 - **§14.2, reporting.** The pooled figure labelled root-level and not the
   repository-sample headline; the per-repository rate as the pooled ratio
@@ -557,8 +559,8 @@ An acceptance would update, together with this record:
   exception: target surfaces reported, aggregate ratio and target-scoping
   comparison undefined, exclusion from both denominators disclosed, never
   counted as unchanged. The incomplete-aggregate rule: such an aggregate
-  cannot score the §14.6 comparison, as ruled, and its §14.5 ratio follows
-  the owner's explicit rule once given; until then none is reported.
+  cannot score the §14.6 comparison, and its §14.5 ratios are `N/A`,
+  excluded from their denominator with disclosure.
 - **§14.6, the comparison and its availability (O12's ruling).** The
   comparison runs outside the analyzer, by the checker under
   *Implementation notes*; it is available only where an aggregate was
@@ -571,9 +573,8 @@ An acceptance would update, together with this record:
   documents' per-root relations would not test the comparison between
   them; this one does, through the checker.
 
-§14.5 may also be touched where the single-target extension and the N/A
-rules for a zero surface are written. Which section carries each item is for
-the specification update. This record proposes no specification text.
+The single-target extension and the zero-surface N/A rules are in the
+normative update. The executable comparison remains outside the analyzer.
 
 ## Required fixtures
 
@@ -584,11 +585,10 @@ compared there with the multi-pattern fixture ADR-0003 requires, "two
 patterns into different modules; union, deduplicated, ordered"
 (`docs/decisions/ADR-0003-matched-packages.md:#`).
 
-*Fixture review, 2026-10-14, relayed:* a fixture is needed at acceptance,
-not before. It belongs to the accepted change as a §11 matrix row with a
-registered test, green before the §14.6 test is applied to any corpus
-document. It is not added now: the "changed" verdict and the boolean are
-Proposed, and an expected value would encode an unresolved choice.
+*Fixture review, 2026-10-14, relayed:* a fixture was required at acceptance.
+The §11 matrix now registers the checker's executable fixtures. They run on
+analyzer-produced surface documents and must remain green before any corpus
+measurement.
 
 The review found no existing fixture with equal root sets and a differing
 relation, and found the second case alone insufficient: it shows one
@@ -620,7 +620,7 @@ negative.
 **What a §11 row covers, and what it does not.** A §11 row can assert each
 surface document's per-root relations — here `R_A` and `R_B` for `./cmd/t`,
 `./cmd/u` and the aggregate. It does not, by itself, test the comparison
-this record proposes between them: the pairs found only on one side, both
+this record defines between them: the pairs found only on one side, both
 directions, and the boolean.
 
 **O12's ruling, 2026-10-15.** The comparison stays outside the analyzer and
@@ -659,16 +659,17 @@ internal functions. They cover:
 - refusals: two documents from different effective contexts, a document
   that is not a `surface` document, a malformed one, and usage errors.
 
-Until they exist and pass, the fixture obligation for accepting this record
-is not complete.
+The checker and its fixtures exist and passed before this record was
+accepted. The §11 matrix keeps that obligation testable.
 
 ## Implementation notes
 
-The method is not in force. The comparison reads two
+The reporting method is in force. The comparison reads two
 surface documents the product already emits; no analyzer code is proposed.
-The aggregate commands for the nine multi-pattern repositories are not
-drafted here: drafting a measurement decision inside the record that
-proposes the method would defeat point 1. They follow O11.
+The registered aggregate coverage check has passed for seven root-module
+multi-target repositories. Aggregate acquisition for etcd and for the
+single-target extension remains subject to the rules above. Cert-manager's
+exception remains explicit.
 
 **The checker, by O12's ruling.** A `package main` at `internal/scopecheck`.
 It is a reporting checker outside the analyzer: it imports no analyzer
@@ -723,14 +724,15 @@ there.
   root with a non-empty `S_X^local` (*The boolean is not the ratio*, above);
   the pairs are still printed. 2: no comparison was made — a usage error, an
   unreadable or malformed file, a document that is not a `surface`
-  document, a `schema_version` other than 1, or effective contexts that
-  are not comparable; a diagnostic goes to standard error and nothing to
+  document, a `schema_version` other than 1, effective contexts that
+  are not comparable, or configurations whose digests differ or are present
+  on only one side; a diagnostic goes to standard error and nothing to
   standard output. A toolchain difference changes no exit status: its
   warning goes to standard error. A corpus report reads the verdict from the
   exit status and the pairs from the output.
 
-**Two rules about the toolchain.** They are separate, and neither stands in
-for the other.
+**Comparison and corpus identity rules.** These checks serve different
+purposes and do not stand in for one another.
 
 - *The checker follows §2.2.2.* "Two results are comparable only when every
   graph-affecting input above matches" (`spec/depmag_spec.md:191–192`), and
@@ -744,19 +746,20 @@ for the other.
   refused there. `declared_go` and `declared_toolchain`, the directives of
   the analysis root's file, are not compared. That is this checker's
   choice under §2.2, not something the specification settles: §2.2's list
-  is closed by its own words, "Graph-affecting inputs, all of which belong
-  to the result identity" (`spec/depmag_spec.md:143`), and the declared
-  directives are not on it while the running toolchain version is. It is
+  defines comparability as matching every graph-affecting input above
+  (`spec/depmag_spec.md:191–192`); the declared directives are not on that
+  list while the running toolchain version is. It is
   not a claim that the two analyses read the same files: a multi-module
   target and its aggregate can read different `go.mod` files at the same
   pin.
-- *The checker compares the configuration identity.* "Any result produced
-  under an ownership assertion is not comparable to one produced without"
-  (`spec/depmag_spec.md:1134`), and §8.4 puts "the configuration's
-  `digest`" (`spec/depmag_spec.md:2096`) in a result's identity. So a pair
-  in which one document carries a `config` and the other does not, or the
-  two carry different `config.digest` values, is refused with exit 2 and
-  no comparison output.
+- *The checker conservatively compares configuration identity.* §8.4 puts
+  the configuration's `digest` in a result's identity. As a corpus rule
+  stricter than §4.7's comparability rule for assertions, the checker
+  refuses a pair with a configuration on only one side or with different
+  `config.digest` values. Even an empty assertion set can therefore cause
+  a refusal. This deliberate choice can yield a spurious exit 2 rather
+  than an incorrect attribution verdict; the checker does not interpret
+  assertion sets. No comparison output is produced on exit 2.
 - *The corpus protocol requires a registered toolchain.* A result must be
   under its registered toolchain before that result is used. That is a check of each document against the registration, not
   of two documents against each other, and the checker does not make it: a
@@ -764,13 +767,13 @@ for the other.
   fail it.
 
 The checker computes no ratio and no per-repository boolean: the ratio is
-§14.5's and is read from the surface documents, and the boolean, still
-Proposed, would be formed over its targets' verdicts.
+§14.5's and is read from the surface documents; a report forms the
+per-repository boolean over its admitted targets' scored verdicts.
 
 ## Acceptance
 
-Change to `Accepted` only after explicit human approval and a corresponding
-normative update to `spec/depmag_spec.md`, and not before the checker under
-*Implementation notes* and its fixtures exist and pass — so before any
-corpus result is computed or seen (O12's ruling). Nothing in this record
-authorises measurement.
+The owner accepted this record with the corresponding normative update to
+`spec/depmag_spec.md`, after the checker and its fixtures passed. This fixes
+the corpus method before any corpus result is computed or seen. Acceptance
+does not waive the remaining admission, aggregate-acquisition or coverage
+requirements.
