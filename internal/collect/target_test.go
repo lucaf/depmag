@@ -917,9 +917,9 @@ func TestTheZeroMatchDiagnosticNamesOnlyTheFailingPattern(t *testing.T) {
 // the go.work, so ./... and ../app/... both render as ./app/... and
 // ../sib/... as ./sib/... (§9.4). The spellings are typed in the reverse of
 // byte order, with a byte-identical repeat, and with two patterns that differ
-// as typed but render alike: only removing repeats after rendering gives the
-// last one a single ./app/... entry. Each spelling records the same target
-// and analyses the same graph.
+// as typed but render alike, typed apart: only removing repeats after sorting
+// the rendered entries gives the last one a single ./app/... entry. Each
+// spelling records the same target and analyses the same graph.
 //
 // Collect is given a copy of what was typed, so that a Collect reordering
 // its caller's slice in place cannot also reorder the expectation.
@@ -931,7 +931,7 @@ func TestTargetIsSortedAndDeduplicatedAndTheTypedPatternsAreKept(t *testing.T) {
 		{"./...", "../sib/..."},
 		{"../sib/...", "./..."},
 		{"../sib/...", "./...", "../sib/...", "./..."},
-		{"../sib/...", "../app/...", "./..."},
+		{"../app/...", "../sib/...", "./..."},
 	} {
 		res, err := Collect(Options{Dir: dir, Patterns: slices.Clone(typed)})
 		if err != nil {

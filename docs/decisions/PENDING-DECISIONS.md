@@ -2,9 +2,10 @@
 
 **Review input only — NOT normative.** `spec/depmag_spec.md` is the normative
 specification. Nothing here is normative until it has been written into the
-spec, and accepted product behaviour follows the spec alone. An item may be
-ruled by the owner and implemented in an unaccepted candidate ahead of its
-text; that code remains candidate work until the text is written. Until
+spec, and accepted product behaviour follows the spec and Accepted ADRs. An
+item may be ruled by the owner and implemented ahead of its text; until the
+text is written, the behaviour is not normative, whatever branch holds it.
+Only `ai-governance/scripts/accept.sh` accepts code. Until
 2026-10-15 this header said an item "is not implementable until it has been
 resolved and written into the spec", which did not separate candidate
 implementation from accepted product behaviour.
@@ -21,12 +22,12 @@ code, O6, graph-format output, O7, the domain of `owners(p)`, O8, the reach of
 ADR-0001's absolute-path rule against §9.4's diagnostics clause, and O9,
 whether a repository under WSL's Windows-drive mount is in scope. O10 asks
 whether §14.4's corpus admission adopts ADR-0004 rule 3's second clause. O11 and O12 were resolved with the owner's acceptance of ADR-0005 and the
-corresponding updates to §§11 and 14.2–14.6. O11's remaining D17 dependency
-and coverage work are implementation and acquisition tasks, not open
-semantic decisions. O13, `target`'s identity order, is **ruled, with
-normative text pending**: the owner ruled it on 2026-10-15 and an
-unaccepted candidate implements it, but §9.4 and §11 do not yet carry it, so
-it is not among the seven open items and not yet Resolved.
+corresponding updates to §§11 and 14.2–14.6. O11's remaining coverage work
+is an implementation and acquisition task, not an open semantic decision.
+O13, `target`'s identity order, is **ruled, with normative text pending**:
+the owner ruled it on 2026-10-15, and on that date an unaccepted candidate
+implemented it, but §9.4 and §11 do not yet carry it, so it is not among the
+seven open items and not yet Resolved.
 
 **Not tracked here.** Defects found in the specification after a resolution
 was written are filed in `docs/implementation/DEFECTS.md`, not reopened as
@@ -1883,8 +1884,8 @@ graph-semantics one, and is left open here"
 
 It belongs in this ledger by the ledger's own model, which the owner's ruling
 of 2026-09-27, gap batch 2, closing round: 1 applies. The item asks whether
-§14.4's text changes, so it is not implementable until it is resolved and
-written into the specification.
+§14.4's text changes, so nothing it decides is normative until it is
+resolved and written into the specification.
 
 The consequence while it stays open: admission and the identity have
 different conditions, where before ADR-0004 they had the same one. A target
@@ -2132,13 +2133,14 @@ patterns rather than the list.
 identical. Import-path spellings that remain different under §9.4 remain
 different `target` entries.
 
-**Candidate implementation, pending §9.4 and §11 text.** On the unaccepted
-candidate branch `candidate/d17-surface`, `internal/collect/target.go`'s
-`renderTarget`, where `target` is built, sorts and deduplicates the rendered
-entries, pinned there by
+**Candidate implementation, pending §9.4 and §11 text.** On 2026-10-15, on
+the then unaccepted candidate branch `candidate/d17-surface`,
+`internal/collect/target.go`'s `renderTarget`, where `target` is built,
+sorted and deduplicated the rendered entries, pinned there by
 `TestTargetIsSortedAndDeduplicatedAndTheTypedPatternsAreKept` in
 `internal/collect` and `TestSurfaceTakesAMultiPatternTarget` in
-`cmd/depmag`. It is not accepted product behaviour.
+`cmd/depmag`. Until §9.4 and §11 carry the text, the behaviour is not
+normative, whatever branch holds it.
 
 **Normative text pending.** §9.4 takes the sort-and-deduplicate step, in the
 paragraph that already covers `target`'s normalization. §11 takes a case for

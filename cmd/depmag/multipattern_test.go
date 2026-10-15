@@ -45,13 +45,13 @@ func TestSurfaceTakesAMultiPatternTarget(t *testing.T) {
 	}{
 		// Fixture 2: "two patterns into different modules; union,
 		// deduplicated, ordered". Reversed, with a repeat, and with ../app/...
-		// beside ./..., which differ as typed and both render ./app/... against
-		// the analysis root workoutside, it is the same analysis.
+		// and ./... typed apart, which differ as typed and both render
+		// ./app/... against the analysis root workoutside, it is the same analysis.
 		{"two patterns into different modules", [][]string{
 			{"../sib/...", "./..."},
 			{"./...", "../sib/..."},
 			{"../sib/...", "./...", "./...", "../sib/..."},
-			{"../sib/...", "../app/...", "./..."},
+			{"../app/...", "../sib/...", "./..."},
 		}, []string{"./app/...", "./sib/..."}},
 		// Fixture 3: "intersecting resolutions appear once". ../sib and
 		// ../sib/... both resolve to example.com/wo/sib, which must appear

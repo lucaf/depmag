@@ -224,10 +224,12 @@ no other commit.
   declared development-set carry-overs on 2026-09-10; the owner reversed that
   on 2026-09-25, and they are excluded from the twenty (§14.2 clause 4;
   `docs/decisions/PENDING-DECISIONS.md`, O2, which keeps both decisions).
-- §14.5's `aggregate / target` statistic is not computed. It needs one
-  `surface` run over all of a multi-target repository's registered targets.
-  `surface` has taken a multi-pattern target since D17's `surface` half was
-  repaired; no such run is recorded here.
+- §14.5's `aggregate / target` statistic is not computed. Its repository
+  aggregate is the packages of the repository's registered in-scope modules
+  under its fixed effective context, with the command's package coverage
+  verified before the result is used (§14.5). `surface` has taken a
+  multi-pattern target since D17's `surface` half was repaired; no aggregate
+  run is recorded here.
 - Owner sets, which §14.4 requires for each direct root, are not recorded.
   The per-root files have no column for them.
 - Configuration discovery was not exercised. The two configured repositories
