@@ -39,7 +39,7 @@ func TestExitCodes(t *testing.T) {
 		{"a bare positional form is no longer a command", []string{"./cmd/alpha"}, exitError},
 		{"an unknown test policy fails", []string{"surface", "--tests=sometimes", "./cmd/alpha"}, exitError},
 		{"surface with no target fails", []string{"surface"}, exitError},
-		{"surface with two targets fails", []string{"surface", "./cmd/alpha", "./cmd/beta"}, exitError},
+		{"surface with two target patterns completes", []string{"surface", "./cmd/alpha", "./cmd/beta"}, exitOK},
 		{"impact with one argument fails", []string{"impact", "./cmd/alpha"}, exitError},
 		{"who with an unreachable subject fails", []string{"who", "./cmd/alpha", "x"}, exitError},
 		{"surface --json completes", []string{"surface", "--json", "./cmd/alpha"}, exitOK},

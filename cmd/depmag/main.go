@@ -36,17 +36,22 @@ func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
 // commands is §6.1's grammar as data, so the dispatcher cannot answer a
 // command the grammar does not declare, and cannot refuse one it does.
 //
-// All three are answered. `who` takes one TARGET and one subject, as `impact`
-// does: telling several target patterns apart from a subject is the open §6.1
-// question DEFECTS.md D17 records, which this table does not settle. --packages
-// and --all-paths are accepted by the parser and refused by name - see who().
+// All three are answered. `surface` takes one or more target patterns, since
+// its TARGET is its only parameter. `who` takes one TARGET and one subject, as
+// `impact` does: telling several target patterns apart from a subject is the
+// open §6.1 question DEFECTS.md D17 records, which this table does not settle.
+// --packages and --all-paths are accepted by the parser and refused by name -
+// see who().
 var commands = map[string]struct {
-	args  []string // positional parameter names, §6.1's spelling
+	args []string // positional parameter names, §6.1's spelling
+	// many is true where TARGET, args[0], is the only parameter, so every
+	// argument is one of its patterns (§2.1, §4.3.1, ADR-0003).
+	many  bool
 	short string
 }{
-	"surface": {[]string{"TARGET"}, "rank direct roots by marginal package surface"},
-	"impact":  {[]string{"TARGET", "DIRECT_ROOT"}, "marginal effect of dropping one direct root"},
-	"who":     {[]string{"TARGET", "MODULE_OR_PACKAGE"}, "trace an indirect subject back to its direct roots"},
+	"surface": {[]string{"TARGET"}, true, "rank direct roots by marginal package surface"},
+	"impact":  {[]string{"TARGET", "DIRECT_ROOT"}, false, "marginal effect of dropping one direct root"},
+	"who":     {[]string{"TARGET", "MODULE_OR_PACKAGE"}, false, "trace an indirect subject back to its direct roots"},
 }
 
 func usage(w io.Writer) {
@@ -122,7 +127,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 			return exitError
 		}
 	}
-	if fs.NArg() != len(spec.args) {
+	switch {
+	case spec.many && fs.NArg() == 0:
+		fmt.Fprintf(stderr, "depmag: %s takes one or more target patterns, %s; got none\n",
+			name, strings.Join(spec.args, " "))
+		fs.Usage()
+		return exitError
+	case !spec.many && fs.NArg() != len(spec.args):
 		fmt.Fprintf(stderr, "depmag: %s takes exactly %d argument(s), %s; got %d\n",
 			name, len(spec.args), strings.Join(spec.args, " "), fs.NArg())
 		fs.Usage()
@@ -135,11 +146,16 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return exitError
 	}
 
-	// One TARGET pattern, not one package (ADR-0003): §6.1's grammar takes a
-	// single TARGET and collect.Options.Patterns stays a slice because one
-	// pattern still resolves to many packages.
+	// A TARGET is one or more patterns, each resolving to many packages
+	// (§2.1, §4.3.1, ADR-0003). `surface` passes every argument as a pattern.
+	// `impact` and `who` pass their first only: which of several arguments is
+	// the subject is the §6.1 question DEFECTS.md D17 leaves open.
+	patterns := fs.Args()
+	if !spec.many {
+		patterns = patterns[:1]
+	}
 	res, err := collect.Collect(collect.Options{
-		Dir: dir, Patterns: []string{fs.Arg(0)}, Flags: f,
+		Dir: dir, Patterns: patterns, Flags: f,
 		Config: configPath, AllowDownload: allowDownload,
 	})
 	if err != nil {

@@ -45,8 +45,8 @@ func printedCommands(text string) []string {
 	return out
 }
 
-// printedTargets is one TARGET per fixture root the CLI accepts. The CLI takes
-// a single pattern (D17), so workoutside/app is given one.
+// printedTargets is one TARGET per fixture root the CLI accepts. Printed
+// commands take a single pattern (D17), so workoutside/app is given one.
 // TestPrintedCommandsCoverEveryFixture keeps the list from drifting.
 var printedTargets = []struct{ dir, pattern string }{
 	{"assertedexternal/app", "./cmd/app"},
