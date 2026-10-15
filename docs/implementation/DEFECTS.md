@@ -1102,11 +1102,16 @@ separate change.
 
 ### D17 — The CLI accepts one target pattern; §2.1, §4.3.1 and ADR-0003 define multi-pattern targets
 
-The command table fixes each command's positional arguments (`commands`,
-`cmd/depmag/main.go:43–49`). `surface` takes `TARGET`; `impact` and `who` take
-`TARGET` and one subject. The arity check refuses any other count (`fs.NArg() !=
-len(spec.args)`, `:125–130`). A target made of more than one pattern therefore
-cannot be given to any command.
+This heading states the defect as filed. Since `0d7d724` it holds for
+`impact` and `who` only: the `surface` half is repaired (below), and the
+entry stays under *Open* for the other two.
+
+**As filed, at `1db7225`.** The command table fixed each command's
+positional arguments (`commands`, `cmd/depmag/main.go:43–49` at `1db7225`).
+`surface` took `TARGET`; `impact` and `who` took `TARGET` and one subject.
+The entry then read: "The arity check refuses any other count
+(`fs.NArg() != len(spec.args)`, `:125–130`). A target made of more than one
+pattern therefore cannot be given to any command."
 
 The specification and an Accepted ADR define such targets:
 
@@ -1125,10 +1130,15 @@ slice, and tests pass `./...` with `../sib/...`:
 `TestFirstPartyClosureSeedsFromBothMatchedModules`
 (`internal/collect/firstparty_test.go:432–434`) and
 `TestExplicitMemberPatternsExcludeTheOutsideMember`
-(`workoutside_test.go:27–29`). Only the CLI refuses. The comment at
-`main.go:138–140` (`One TARGET pattern, not one package`) reads §6.1's grammar,
-`depmag surface TARGET`, as a single pattern. That reading is what this entry
-disputes, and the fix has to settle it.
+(`workoutside_test.go:27–29`). Only the CLI refused, and since `0d7d724` it
+refuses only for `impact` and `who`.
+
+The comment at `main.go:138–140` (`One TARGET pattern, not one package`) at
+`1db7225` read §6.1's grammar, `depmag surface TARGET`, as a single pattern.
+That reading is what this entry disputes. `0d7d724` replaced the comment; its
+successor (`cmd/depmag/main.go:149–152`, "A TARGET is one or more patterns")
+passes every argument of `surface` as a pattern and the first argument of
+`impact` and `who`.
 
 **Measured.** Run from the prometheus clone at the pilot's pinned commit,
 under the pilot's registered context, with the binary built from `d57c2bb`:
@@ -1146,33 +1156,64 @@ The run is recorded in `PILOT-OBSERVATIONS.md`, under §14.5. The author of
 that record ran it. Two reviewers of the record report reproducing it, and
 their runs are not in the repository.
 
-**Consequence.** No multi-pattern target can be analysed. That covers the
-whole-workspace spelling §4.3.1 gives, and the repository-aggregate surface
-that §14.5's `aggregate / target` needs for a multi-target repository. The
-pilot could not compute §14.5 for its rows 1 and 3.
+**Consequence, as filed.** No multi-pattern target could be analysed. That
+covered the whole-workspace spelling §4.3.1 gives, and the
+repository-aggregate surface that §14.5's `aggregate / target` needs for a
+multi-target repository. The pilot could not compute §14.5 for its rows 1
+and 3. Since `0d7d724`, `surface` accepts a multi-pattern target. The pilot's
+invocation above was not re-run against that commit, and nothing in this
+entry measures a §14.5 value. `impact` and `who` still cannot be given one.
 
-**What the fix has to decide.** For `impact` and `who` the last positional
-argument is a subject, not a pattern. Accepting several patterns therefore
-means deciding how the patterns and the subject are told apart. That is a
-§6.1 grammar decision, and it is not decided here.
+**What the rest of the fix has to decide.** For `impact` and `who` the last
+positional argument is a subject, not a pattern. Accepting several patterns
+therefore means deciding how the patterns and the subject are told apart.
+That is a §6.1 grammar decision, and it is not decided here. One reading is
+available: the last argument is the subject, and every argument before it is
+a pattern. Choosing that reading or requiring a separator is the owner's open
+choice, and it is not a blocker.
 
-**The tests that hold the single-pattern reading.**
-`cmd/depmag/main_test.go:42`, *"surface with two targets fails"*, expects
-exit 2 for `surface ./cmd/alpha ./cmd/beta`. It pins this defect. A fix
-reverses that expectation, and this entry is the record that justifies
-reversing it. The comment at `:266–267`, *"§6.1's grammar gives `who` a
-single TARGET"*, states the same reading for `who`. The case `wrong arity`
-(`:215`) refuses `who ./cmd/app`, which any grammar refuses, and also expects
-the message to contain *"takes exactly 2 argument"*, which is `who`'s exact
-arity under the single-pattern grammar: the table gives `who` two arguments
-(`MODULE_OR_PACKAGE`, `main.go:49`) and the arity check refuses any other
-count (`fs.NArg() != len(spec.args)`, `:125–127`). A multi-pattern grammar
-for `who` makes that wording false, so the fix changes that case
-(`wrong arity`, `main_test.go:215`) too.
+**The tests that held the single-pattern reading, at `1db7225`.**
+*"surface with two targets fails"* (`cmd/depmag/main_test.go:42` at
+`1db7225`) expected exit 2 for `surface ./cmd/alpha ./cmd/beta`. It pinned
+this defect, and `0d7d724` reverses that expectation, on this entry's record.
+The comment at `:266–267`, *"§6.1's grammar gives `who` a single TARGET"*,
+states the same reading for `who`. The case `wrong arity` (`:215`) refuses
+`who ./cmd/app`, which any grammar refuses, and also expects the message to
+contain *"takes exactly 2 argument"*, which is `who`'s exact arity under the
+single-pattern grammar: the table gave `who` two arguments
+(`MODULE_OR_PACKAGE`, `main.go:49` at `1db7225`) and the arity check refused
+any other count (`fs.NArg() != len(spec.args)`, `:125–127`). A multi-pattern
+grammar for `who` makes that wording false, so the `who` half of the fix
+changes that case too. Both still hold for `who`, which keeps its arity.
 
-**Filed, not fixed.** A product defect, found by the pilot. The grammar
-decision, a regression test that fails on it, and the fix belong to a
-separate change.
+**Partly fixed: the `surface` half, in `0d7d724`.** As filed, this entry
+closed: "**Filed, not fixed.** A product defect, found by the pilot. The
+grammar decision, a regression test that fails on it, and the fix belong to
+a separate change." That now holds for `impact` and `who` only. `surface`
+takes one or more patterns, `impact` and `who` keep their exact arity
+(`commands`, `cmd/depmag/main.go:45–55`), and the arity check reads the
+table (`case !spec.many && fs.NArg() != len(spec.args)`, `:136`). Pinned
+through `run()` by:
+
+- `TestSurfaceTakesAMultiPatternTarget`
+  (`cmd/depmag/multipattern_test.go:28`): ADR-0003's fixtures 2 and 3 on
+  `workoutside/app`, two patterns into different modules and three
+  overlapping ones, asserting `target`, `matched_packages` and
+  `first_party_modules` including their order;
+- `TestARejectedSpellingAnywhereInTheTargetIsRefused` (`:112`): §2.1's
+  rejection of a reserved or unanchored spelling beside a resolving pattern,
+  last, first or between two, which no command-line run could reach before;
+- `TestImpactAndWhoKeepTheirExactArity` (`:84`): two patterns and a subject
+  are still refused, on the arity;
+- `TestExitCodes`, whose case *"surface with two target patterns completes"*
+  (`main_test.go:42`) replaces the one above.
+
+Measured with `go test ./cmd/depmag -run
+'TestSurfaceTakesAMultiPatternTarget|TestARejectedSpelling|TestExitCodes'`,
+on `1db7225`'s `main.go` under the candidate's tests: both fixture subtests,
+all four rejection subtests and the reversed `TestExitCodes` case fail, and
+all pass on `0d7d724`'s. `TestImpactAndWhoKeepTheirExactArity` passes on
+both; it guards the half left open and pins no change.
 
 ### D18 — `impact` gives no `who` redirect for a reachable module that is not external
 

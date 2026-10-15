@@ -529,3 +529,132 @@ target package appeared in the aggregate. The archive holds per-repository
 raw output and the script hash. These package counts are not external
 surface counts or §14.5 ratios. This check establishes no coverage for
 etcd, cert-manager, or the single-target application repositories.
+
+### Coverage script — exact bytes
+
+The following script is copied byte-for-byte from the coverage check
+invoked by the owner on 2026-10-15. Its SHA-256 is
+`08e708f497d3f2935c12151eff3f336c5a74781300f0b3990cf91279c4c45258`,
+matching the archive's `script.sha256`. The archived output is the evidence
+of what actually ran; this block makes the command reproducible after the
+temporary source path disappears. It is not executed by this documentation
+candidate.
+
+```sh
+#!/bin/sh
+# Aggregate coverage check, owner-run. Reads only; admits no observation.
+set -eu
+
+COLLECT_ROOT=${COLLECT_ROOT:-$HOME/depmag-collection}
+CHECKOUTS=$COLLECT_ROOT/checkouts
+CACHE=$COLLECT_ROOT/gomodcache
+IMAGE=golang@sha256:8d48e12ec56735e9358640898b9d9b9fcca110612ed8a5567438c0a1baa24e66
+STAMP=$(date -u +%Y%m%dT%H%M%SZ)
+RUN=$COLLECT_ROOT/runs/coverage-$STAMP-$$
+mkdir -p "$RUN/cmd" "$RUN/patterns"
+shasum -a 256 "$0" > "$RUN/script.sha256"
+cat "$RUN/script.sha256"
+
+P=$RUN/patterns
+for x in ./cmd/containerd ./cmd/ctr ./cmd/containerd-stress; do echo "$x" >> "$P/containerd"; done
+for x in ./cmd/containerd-shim-runc-v2 ./cmd/gen-manpages; do echo "$x" >> "$P/containerd"; done
+for x in ./cmd/go-buildtag ./cmd/protoc-gen-go-fieldpath; do echo "$x" >> "$P/containerd"; done
+for x in ./contrib/checkpoint ./core/runtime/v2/example/cmd; do echo "$x" >> "$P/containerd"; done
+for x in ./core/runtime/v2/example/sandbox/cmd; do echo "$x" >> "$P/containerd"; done
+for x in ./integration/failpoint/cmd/cni-bridge-fp; do echo "$x" >> "$P/containerd"; done
+for x in ./integration/failpoint/cmd/containerd-shim-runc-fp-v1; do echo "$x" >> "$P/containerd"; done
+for x in ./integration/failpoint/cmd/loopback-v2; do echo "$x" >> "$P/containerd"; done
+for x in ./integration/failpoint/cmd/runc-fp; do echo "$x" >> "$P/containerd"; done
+for x in . ./demo/digitalocean/app ./drivers/docker/cmd; do echo "$x" >> "$P/nomad"; done
+for x in ./plugins/device/cmd/example/cmd; do echo "$x" >> "$P/nomad"; done
+for x in ./plugins/shared/cmd/launcher; do echo "$x" >> "$P/nomad"; done
+for x in . ./cmd/install_conf; do echo "$x" >> "$P/flannel"; done
+for x in ./cmd/loki ./cmd/logcli ./cmd/loki-canary ./cmd/lokitool; do echo "$x" >> "$P/loki"; done
+for x in . ./cmd/gator; do echo "$x" >> "$P/gatekeeper"; done
+for x in . ./cmd/esoctl; do echo "$x" >> "$P/external-secrets"; done
+for x in ./cmd/jaeger ./cmd/remote-storage; do echo "$x" >> "$P/jaeger"; done
+
+ROWS=$RUN/rows.txt
+: > "$ROWS"
+echo 'containerd|github.com/containerd/containerd/v2|3ea5bdbfbd9f25dd1720dd28552510c50bc85ca9' >> "$ROWS"
+echo 'nomad|github.com/hashicorp/nomad|802823357fbaeb12d80d5407bcc04a914bdaa0fb' >> "$ROWS"
+echo 'flannel|github.com/flannel-io/flannel|0f70536f15f281279dab39fb9d575c646c7eea34' >> "$ROWS"
+echo 'loki|github.com/grafana/loki/v3|7be2bb61a18df309321d351305e4b3066f0a3445' >> "$ROWS"
+echo 'gatekeeper|github.com/open-policy-agent/gatekeeper/v3|1c9f9b6ed1b3d1bc6a9b22a044f520cc43c8f454' >> "$ROWS"
+echo 'external-secrets|github.com/external-secrets/external-secrets|088f9e5ff057d35bd9f68779893b691abb948b33' >> "$ROWS"
+echo 'jaeger|github.com/jaegertracing/jaeger|200047e6ccc68535b283714237f5621df67b9b97' >> "$ROWS"
+
+FMT='{{if or .Incomplete .Error .DepsErrors}}ERROR{{else}}OK{{end}} {{.ImportPath}} {{with .Module}}{{.Path}} {{.GoMod}}{{else}}- -{{end}}'
+SUMMARY=$RUN/SUMMARY.txt
+: > "$SUMMARY"
+
+while read -r line; do
+  repo=$(echo "$line" | cut -d'|' -f1)
+  module=$(echo "$line" | cut -d'|' -f2)
+  sha=$(echo "$line" | cut -d'|' -f3)
+  echo "== $repo"
+  fails=""
+
+  head=$(git --no-optional-locks -C "$CHECKOUTS/$repo" rev-parse HEAD)
+  [ "$head" = "$sha" ] || fails="$fails pin"
+  dirty=$(git --no-optional-locks -C "$CHECKOUTS/$repo" status --porcelain --ignored | wc -l | tr -d ' ')
+  [ "$dirty" -eq 0 ] || fails="$fails dirty"
+
+  pats=$(tr '\n' ' ' < "$P/$repo")
+  npats=$(wc -l < "$P/$repo" | tr -d ' ')
+
+  agg=$RUN/cmd/$repo-aggregate.tsv
+  if docker --context colima run --rm --pull=never --platform linux/amd64 \
+	  --network none -e GOTOOLCHAIN=local -e GOPROXY=off -e GONOPROXY=none \
+	  -e GOSUMDB=off -e "FMT=$FMT" \
+	  -v "$CHECKOUTS:/src:ro" -v "$CACHE:/go/pkg/mod" \
+	  -w "/src/$repo" "$IMAGE" \
+	  sh -c 'go list -e -buildvcs=false -f "$FMT" ./...' \
+	  > "$agg" 2> "$RUN/cmd/$repo-aggregate.err"; then arc=0; else arc=$?; fi
+  [ "$arc" -eq 0 ] || fails="$fails aggregate_rc=$arc"
+
+  tgt=$RUN/cmd/$repo-targets.tsv
+  if docker --context colima run --rm --pull=never --platform linux/amd64 \
+	  --network none -e GOTOOLCHAIN=local -e GOPROXY=off -e GONOPROXY=none \
+	  -e GOSUMDB=off -e "FMT=$FMT" -e "PATS=$pats" \
+	  -v "$CHECKOUTS:/src:ro" -v "$CACHE:/go/pkg/mod" \
+	  -w "/src/$repo" "$IMAGE" \
+	  sh -c 'go list -e -buildvcs=false -f "$FMT" $PATS' \
+	  > "$tgt" 2> "$RUN/cmd/$repo-targets.err"; then trc=0; else trc=$?; fi
+  [ "$trc" -eq 0 ] || fails="$fails targets_rc=$trc"
+
+  apkgs=$(grep -c . "$agg" || true)
+  tpkgs=$(grep -c . "$tgt" || true)
+  [ "$apkgs" -gt 0 ] || fails="$fails aggregate_empty"
+  [ "$tpkgs" -gt 0 ] || fails="$fails targets_empty"
+  [ "$tpkgs" -eq "$npats" ] || fails="$fails target_count=$tpkgs/$npats"
+
+  aerr=$(awk '$1 == "ERROR"' "$agg" | grep -c . || true)
+  terr=$(awk '$1 == "ERROR"' "$tgt" | grep -c . || true)
+  [ "$aerr" -eq 0 ] || fails="$fails aggregate_errors=$aerr"
+  [ "$terr" -eq 0 ] || fails="$fails target_errors=$terr"
+
+  want=/src/$repo/go.mod
+  oos=$(awk -v m="$module" -v g="$want" '$3 != m || $4 != g' "$agg" | grep -c . || true)
+  [ "$oos" -eq 0 ] || fails="$fails out_of_scope=$oos"
+  awk -v m="$module" -v g="$want" '$3 != m || $4 != g {print}' "$agg" \
+	  > "$RUN/cmd/$repo-out-of-scope.txt" || true
+
+  awk '{print $2}' "$agg" | sort -u > "$RUN/cmd/$repo-agg.paths"
+  awk '{print $2}' "$tgt" | sort -u > "$RUN/cmd/$repo-tgt.paths"
+  comm -23 "$RUN/cmd/$repo-tgt.paths" "$RUN/cmd/$repo-agg.paths" \
+	  > "$RUN/cmd/$repo-missing.txt"
+  missing=$(grep -c . "$RUN/cmd/$repo-missing.txt" || true)
+  [ "$missing" -eq 0 ] || fails="$fails missing_targets=$missing"
+
+  if [ -z "$fails" ]; then verdict=PASS; else verdict="FAIL:$fails"; fi
+  printf '%s\t%s\tagg_pkgs=%s\ttgt_pkgs=%s/%s\n' \
+	  "$repo" "$verdict" "$apkgs" "$tpkgs" "$npats" >> "$SUMMARY"
+done < "$ROWS"
+
+echo
+cat "$SUMMARY"
+tar -C "$COLLECT_ROOT/runs" -czf "$RUN.tar.gz" "$(basename "$RUN")"
+shasum -a 256 "$RUN.tar.gz"
+echo "run=$RUN"
+```
