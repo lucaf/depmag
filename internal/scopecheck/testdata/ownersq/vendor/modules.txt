@@ -1,0 +1,6 @@
+# corp.example/a v1.0.0
+## explicit; go 1.24
+corp.example/a/p
+# corp.example/b v1.0.0
+## explicit; go 1.24
+corp.example/b/q
