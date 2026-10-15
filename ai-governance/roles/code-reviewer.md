@@ -67,7 +67,7 @@ shell's `mktemp` and Go code calling `os.MkdirTemp("")`
 land at the shared scratch root instead, which is how files accumulate
 there unowned; a test's `t.TempDir()` reads GOTMPDIR and does not.
 `make check` pins TMPDIR from GOTMPDIR for its own recipes. For a command
-you run yourself, set TMPDIR to GOTMPDIR.
+you run yourself, set TMPDIR to your own subdirectory of GOTMPDIR.
 
 Records outlive the scratch tree. Cite a path inside it only when the path is
 the finding itself — a spelling, a symlink, a resolution the path produces.
