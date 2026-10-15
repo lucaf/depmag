@@ -311,10 +311,14 @@ here. The owner's rulings, recorded under O11 in
 3. No union of separate results. A repository's aggregate surface is
    computed from one closure over the combined package set, never by summing
    per-module analyses. Each run seeds its closure from its own matched
-   packages, so a sibling module is external in one run and first-party in
-   another, and summing would count first-party code as third-party surface:
-   "a widened `F0` moves the frontier outward (§2.5)"
-   (`spec/depmag_spec.md:237–238`).
+   packages, so a sibling module is local in one analysis and first-party
+   in the combined analysis, and summing would count first-party code as
+   third-party surface: "a widened `F0` moves the frontier outward (§2.5)"
+   (`spec/depmag_spec.md:237–238`). The mechanism clause is the owner's
+   correction of 2026-10-15, grounded in "Everything else in the workspace
+   is `local` until asserted" (`spec/depmag_spec.md:705`) and "Only
+   `external` contributes to third-party surface" (`spec/depmag_spec.md:212`);
+   the rule itself is unchanged.
 4. Etcd: one aggregate over its three in-scope modules — server, etcdctl and
    etcdutl — under its existing workspace context. No conforming
    single-pattern spelling is established for a set of three of its fourteen
@@ -375,6 +379,12 @@ in the decision register: whether the seven `./...` candidates load and
 cover their in-scope sets is unmeasured; etcd's multi-pattern aggregate
 waits on D17; and cert-manager's comparison and ratio are undefined under
 ruling 5's exception, its exclusion from both denominators disclosed.
+Ruling 1's per-command coverage check stands for all nine repositories, and
+no command's coverage is marked verified from the registration's module
+scope: scope establishes which modules are in scope, not what a wildcard
+lists. A wildcard can under-cover — the preflight records containerd's
+`./...` skipping `integration/images/volume-ownership/tools`, a directory in
+the static inventory (`docs/implementation/CORPUS-COLLECTION.md:#`).
 
 ## Alternatives considered
 
@@ -625,6 +635,16 @@ internal functions. They cover:
   equal reachable-package sets {p, q}, with `q` reachable only through `B`
   on one side and through both on the other;
 - a comparison not scored because a document's ownership is incomplete;
+- the documented invocation, built and run as a corpus report runs it, so
+  that each exit status is the process's;
+- a comparison not scored with pairs on both sides, which is still not
+  scored "changed" and still prints them; and each unscored condition on
+  one side only;
+- root sets that differ, `internal/collect/testdata/reentry`; package sets
+  that differ under one root; and owner sets that differ where every owner
+  count is equal;
+- a toolchain difference, which is a warning, against graph-affecting
+  differences, which are refused;
 - refusals: two documents from different effective contexts, a document
   that is not a `surface` document, a malformed one, and usage errors.
 
@@ -639,23 +659,30 @@ The aggregate commands for the nine multi-pattern repositories are not
 drafted here: drafting a measurement decision inside the record that
 proposes the method would defeat point 1. They follow O11.
 
-**The checker, by O12's ruling.** A `package main` at `internal/scopecheck`,
-outside the analyzer: it imports no analyzer package and decodes the
-documents itself.
+**The checker, by O12's ruling.** A `package main` at `internal/scopecheck`.
+It is a reporting checker outside the analyzer: it imports no analyzer
+package, decodes the documents itself, and is not a depmag subcommand. It
+does not belong in `cmd/depmag`, and a later change should not move it
+there.
 
-- **Invocation.** From the DepMag module root:
+- **Invocation.** From the DepMag module root, build the program, then run
+  the binary, `BIN` being a path the report chooses:
 
   ```text
-  go run ./internal/scopecheck TARGET.json AGGREGATE.json
+  go build -o BIN ./internal/scopecheck
+  BIN TARGET.json AGGREGATE.json
   ```
 
   Exactly two arguments, each a file holding one complete `depmag surface
   --json` document as a successful run writes it: the target's first, its
-  repository aggregate's second. There are no flags.
+  repository aggregate's second. There are no flags. Not `go run`: it
+  reports every non-zero status of the program it runs as 1, so exits 2 and
+  3 would read as 1, `changed` — measured by the code review of 2026-10-15
+  with go1.27.1, relayed. The checker's test reads the block above from this
+  record and runs it.
 - **What it reads.** `schema_version`, which must be 1; `target`;
-  `effective_context`, which must be equal in the two documents, so that a
-  context change — a workspace added, ruling 2's case — is refused rather
-  than compared; `ownership_complete`; and under `surface.roots` each row's
+  `effective_context`, compared by §2.2.2's rule (*Two rules about the
+  toolchain*, below); `ownership_complete`; and under `surface.roots` each row's
   `root`, `reachable_packages` and `retained_via_local`. Every other field
   is ignored. A document with no `surface.roots` array is not a `surface`
   document and is refused; a root listed twice, or a package listed twice
@@ -667,6 +694,7 @@ documents itself.
   target              <the target document's target, as JSON>
   aggregate           <the aggregate document's target, as JSON>
   ownership_complete  target=<bool>  aggregate=<bool>
+  toolchain           target=<version>  aggregate=<version>
   retaining_via_local target=<roots>  aggregate=<roots>
   pairs               target=<n>  aggregate=<n>
   only_in_target      <root>  <package>      one line per pair
@@ -684,9 +712,30 @@ documents itself.
   the pairs are still printed. 2: no comparison was made — a usage error, an
   unreadable or malformed file, a document that is not a `surface`
   document, a `schema_version` other than 1, or effective contexts that
-  differ; a diagnostic goes to standard error and nothing to standard
-  output. A corpus report reads the verdict from the exit status and the
-  pairs from the output.
+  are not comparable; a diagnostic goes to standard error and nothing to
+  standard output. A toolchain difference changes no exit status: its
+  warning goes to standard error. A corpus report reads the verdict from the
+  exit status and the pairs from the output.
+
+**Two rules about the toolchain.** They are separate, and neither stands in
+for the other.
+
+- *The checker follows §2.2.2.* "Two results are comparable only when every
+  graph-affecting input above matches" (`spec/depmag_spec.md:191–192`), and
+  of the toolchain, "A difference is reported as a warning rather than a
+  hard incompatibility" (`spec/depmag_spec.md:194–195`). So a `toolchain`
+  difference is a warning on standard error, and the comparison proceeds.
+  Every other key of `effective_context` — GOOS, GOARCH, cgo, tags, module
+  mode, modfile and overlay identity, workspace, test policy, and any key
+  the checker does not know — must match, or the comparison is refused with
+  exit 2. A `go.work` the repository does not have, ruling 2's case, is
+  refused there. `declared_go` and `declared_toolchain`, the directives of
+  the analysis root's file, are not §2.2's inputs and are not compared.
+- *The corpus protocol requires a registered toolchain.* A result must be
+  under its registered toolchain before that result is used. That is a check of each document against the registration, not
+  of two documents against each other, and the checker does not make it: a
+  pair of documents it compares with a warning, or without one, may still
+  fail it.
 
 The checker computes no ratio and no per-repository boolean: the ratio is
 §14.5's and is read from the surface documents, and the boolean, still

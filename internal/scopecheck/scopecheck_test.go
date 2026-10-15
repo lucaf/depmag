@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -21,15 +22,16 @@ import (
 // The fixtures run the entry point, run, on surface documents the analyzer
 // writes from fixture modules: the documents are produced as `depmag surface
 // --json` produces them, through collect.Collect and report.SurfaceJSON, and
-// saved to files the checker is then given by name. TestBuiltCommand runs the
-// built program on the same files, so the exit status is the one a corpus
-// report reads.
+// saved to files the checker is then given by name. TestDocumentedInvocation
+// builds and runs the program by the commands ADR-0005 documents, read from
+// the record itself, so the exit status is the one a corpus report reads.
 //
 // Each fixture's expected relations were derived by hand from §2.4's F0 and
-// ADR-0004's R_X before the analyzer was run on it, and each test asserts the
-// documents' own shape - equal root sets, equal package sets - as well as the
-// checker's verdict, so that a fixture which stopped exercising the case it
-// is named for fails rather than passing on a weaker one.
+// ADR-0004's R_X before the analyzer was run on it. The tests named for a
+// shape - equal root and package sets, equal counts, unequal root sets -
+// assert that shape on the documents as well as the checker's verdict, so
+// that a fixture which stopped exercising its case fails rather than passing
+// on a weaker one.
 
 // surfaceFile analyses patterns in a fixture directory, relative to this
 // package, and writes the `surface` document to a file, returning its path.
@@ -184,6 +186,7 @@ func TestOwnersOfQDiffersBehindEqualSets(t *testing.T) {
 		"target\t[\"./cmd/t\"]",
 		"aggregate\t[\"./...\"]",
 		"ownership_complete\ttarget=true\taggregate=true",
+		toolchainLine(t, target, aggregate),
 		"retaining_via_local\ttarget=0\taggregate=0",
 		"pairs\ttarget=3\taggregate=2",
 		"only_in_target\tcorp.example/a\tcorp.example/b/q",
@@ -228,6 +231,7 @@ func TestEqualCountsOnePairEachWay(t *testing.T) {
 		"target\t[\"./cmd/t\"]",
 		"aggregate\t[\"./...\"]",
 		"ownership_complete\ttarget=true\taggregate=true",
+		toolchainLine(t, target, aggregate),
 		"retaining_via_local\ttarget=0\taggregate=0",
 		"pairs\ttarget=5\taggregate=5",
 		"only_in_target\tcorp.example/a\tcorp.example/b/q",
@@ -250,6 +254,7 @@ func TestUnchangedIsExitZero(t *testing.T) {
 		"target\t[\"./cmd/u\"]",
 		"aggregate\t[\"./...\"]",
 		"ownership_complete\ttarget=true\taggregate=true",
+		toolchainLine(t, target, aggregate),
 		"retaining_via_local\ttarget=0\taggregate=0",
 		"pairs\ttarget=5\taggregate=5",
 		"verdict\tunchanged",
@@ -262,15 +267,238 @@ func TestUnchangedIsExitZero(t *testing.T) {
 // TestIncompleteOwnershipIsUnscored: in ../collect/testdata/ownerless, every
 // path from cmd/app to corp.example/e leaves F0 through the unresolved local
 // module example.com/ol/tools, so e has no owner and ownership_complete is
-// false. A comparison with such a document is not scored either way, on
-// whichever side it stands.
+// false. A comparison with such a document is not scored.
+//
+// The rule is one-sided: either document incomplete is enough (ADR-0005,
+// *Implementation notes*; for the aggregate, O11's ruling 1). So it is tested
+// with exactly one side incomplete, each way, on two relations that are
+// otherwise equal - where a two-sided rule would score "unchanged".
 func TestIncompleteOwnershipIsUnscored(t *testing.T) {
 	incomplete := surfaceFile(t, "../collect/testdata/ownerless/app", []string{"./cmd/app"}, buildctx.Flags{})
 	code, out, _ := check(t, incomplete, incomplete)
 	if code != exitUnscored || !strings.Contains(out, "ownership_complete\ttarget=false\taggregate=false\n") ||
 		!strings.HasSuffix(out, "verdict\tunscored\n") {
-		t.Fatalf("exit %d, stdout:\n%s", code, out)
+		t.Fatalf("both incomplete: exit %d, stdout:\n%s", code, out)
 	}
+
+	target := surfaceFile(t, "testdata/scoping", []string{"./cmd/u"}, buildctx.Flags{})
+	aggregate := surfaceFile(t, "testdata/scoping", []string{"./..."}, buildctx.Flags{})
+	if code, _, _ := check(t, target, aggregate); code != exitUnchanged {
+		t.Fatalf("the complete pair is no longer unchanged (exit %d); the one-sided cases test nothing", code)
+	}
+	for _, c := range []struct {
+		name, target, aggregate, line string
+	}{
+		{"target only", setIncomplete(t, target), aggregate, "ownership_complete\ttarget=false\taggregate=true\n"},
+		{"aggregate only", target, setIncomplete(t, aggregate), "ownership_complete\ttarget=true\taggregate=false\n"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			code, out, _ := check(t, c.target, c.aggregate)
+			if code != exitUnscored || !strings.Contains(out, c.line) || !strings.HasSuffix(out, "verdict\tunscored\n") {
+				t.Fatalf("exit %d, stdout:\n%s", code, out)
+			}
+		})
+	}
+}
+
+// setIncomplete is a copy of the document at path with ownership_complete
+// false and nothing else changed.
+func setIncomplete(t *testing.T, path string) string {
+	t.Helper()
+	return mutate(t, readFile(t, path), func(doc map[string]any) {
+		if doc["ownership_complete"] != true {
+			t.Fatal("the document was not complete; the case tests nothing")
+		}
+		doc["ownership_complete"] = false
+	})
+}
+
+// TestUnscoredKeepsItsPairs: an unscored comparison whose relations differ.
+// It is not scored "changed", and its pairs are still printed - they are what
+// a reader needs to see why (ADR-0005, *Implementation notes*). testdata/scoping
+// ./cmd/t against ./... is TestEqualCountsOnePairEachWay's pair, with one
+// side's ownership_complete set false.
+func TestUnscoredKeepsItsPairs(t *testing.T) {
+	target := surfaceFile(t, "testdata/scoping", []string{"./cmd/t"}, buildctx.Flags{})
+	aggregate := surfaceFile(t, "testdata/scoping", []string{"./..."}, buildctx.Flags{})
+	for _, c := range []struct {
+		name, target, aggregate, line string
+	}{
+		{"aggregate incomplete", target, setIncomplete(t, aggregate), "ownership_complete\ttarget=true\taggregate=false"},
+		{"target incomplete", setIncomplete(t, target), aggregate, "ownership_complete\ttarget=false\taggregate=true"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			code, out, errs := check(t, c.target, c.aggregate)
+			want := strings.Join([]string{
+				"target\t[\"./cmd/t\"]",
+				"aggregate\t[\"./...\"]",
+				c.line,
+				toolchainLine(t, target, aggregate),
+				"retaining_via_local\ttarget=0\taggregate=0",
+				"pairs\ttarget=5\taggregate=5",
+				"only_in_target\tcorp.example/a\tcorp.example/b/q",
+				"only_in_aggregate\tcorp.example/a\tcorp.example/a/p",
+				"verdict\tunscored",
+			}, "\n") + "\n"
+			if code != exitUnscored || out != want || errs != "" {
+				t.Fatalf("exit %d, stderr %q, stdout:\n%s\nwant exit %d, stdout:\n%s", code, errs, out, exitUnscored, want)
+			}
+		})
+	}
+}
+
+// TestUnequalRootSets is ../collect/testdata/reentry, which ADR-0005 names
+// for this case: root sets that differ, and pairs in both directions.
+//
+// cmd/direct imports x and the first-party f; cmd/reentry imports x; x
+// imports f, f imports y, y imports z. Under ./cmd/reentry, F0 is
+// {cmd/reentry}: f is outside it, so the walk from x continues through f, and
+// the one root X has R_X = {x, y, z}. Under ./..., f is matched, so F0 is
+// {cmd/direct, cmd/reentry, f}: the walk from x stops at f, R_X = {x}, and
+// f -> y makes Y a root with R_Y = {y, z}. ./cmd/direct has f in its F0
+// already, and is the negative.
+func TestUnequalRootSets(t *testing.T) {
+	const dir = "../collect/testdata/reentry"
+	target := surfaceFile(t, dir, []string{"./cmd/reentry"}, buildctx.Flags{})
+	aggregate := surfaceFile(t, dir, []string{"./..."}, buildctx.Flags{})
+
+	tr, ar := relations(t, target), relations(t, aggregate)
+	if got, want := rootSet(tr), []string{"corp.example/x"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("target roots %v, want %v", got, want)
+	}
+	if got, want := rootSet(ar), []string{"corp.example/x", "corp.example/y"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("aggregate roots %v, want %v", got, want)
+	}
+
+	code, out, errs := check(t, target, aggregate)
+	want := strings.Join([]string{
+		"target\t[\"./cmd/reentry\"]",
+		"aggregate\t[\"./...\"]",
+		"ownership_complete\ttarget=true\taggregate=true",
+		toolchainLine(t, target, aggregate),
+		"retaining_via_local\ttarget=0\taggregate=0",
+		"pairs\ttarget=3\taggregate=3",
+		"only_in_target\tcorp.example/x\tcorp.example/y",
+		"only_in_target\tcorp.example/x\tcorp.example/z",
+		"only_in_aggregate\tcorp.example/y\tcorp.example/y",
+		"only_in_aggregate\tcorp.example/y\tcorp.example/z",
+		"verdict\tchanged",
+	}, "\n") + "\n"
+	if code != exitChanged || out != want || errs != "" {
+		t.Fatalf("exit %d, stderr %q, stdout:\n%s\nwant exit %d, stdout:\n%s", code, errs, out, exitChanged, want)
+	}
+
+	direct := surfaceFile(t, dir, []string{"./cmd/direct"}, buildctx.Flags{})
+	if code, out, _ := check(t, direct, aggregate); code != exitUnchanged || !strings.HasSuffix(out, "verdict\tunchanged\n") {
+		t.Fatalf("./cmd/direct: exit %d, stdout:\n%s", code, out)
+	}
+}
+
+// TestUnequalPackageSets: the same root on both sides, and a package one side
+// reaches and the other does not. testdata/extrapkg: cmd/t imports a (module
+// A); the first-party g, matched by ./... and imported by nothing, imports
+// a/extra. Under ./cmd/t, R_A = {a}; under ./..., g -> a/extra is a second
+// entry edge into A, and R_A = {a, a/extra}.
+func TestUnequalPackageSets(t *testing.T) {
+	target := surfaceFile(t, "testdata/extrapkg", []string{"./cmd/t"}, buildctx.Flags{})
+	aggregate := surfaceFile(t, "testdata/extrapkg", []string{"./..."}, buildctx.Flags{})
+
+	tr, ar := relations(t, target), relations(t, aggregate)
+	if !reflect.DeepEqual(rootSet(tr), rootSet(ar)) {
+		t.Fatalf("fixture no longer has equal root sets: %v and %v", rootSet(tr), rootSet(ar))
+	}
+	if got, want := packageSet(tr), []string{modA}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("target packages %v, want %v", got, want)
+	}
+	if got, want := packageSet(ar), []string{modA, "corp.example/a/extra"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("aggregate packages %v, want %v", got, want)
+	}
+
+	code, out, errs := check(t, target, aggregate)
+	want := strings.Join([]string{
+		"target\t[\"./cmd/t\"]",
+		"aggregate\t[\"./...\"]",
+		"ownership_complete\ttarget=true\taggregate=true",
+		toolchainLine(t, target, aggregate),
+		"retaining_via_local\ttarget=0\taggregate=0",
+		"pairs\ttarget=1\taggregate=2",
+		"only_in_aggregate\tcorp.example/a\tcorp.example/a/extra",
+		"verdict\tchanged",
+	}, "\n") + "\n"
+	if code != exitChanged || out != want || errs != "" {
+		t.Fatalf("exit %d, stderr %q, stdout:\n%s\nwant exit %d, stdout:\n%s", code, errs, out, exitChanged, want)
+	}
+}
+
+// TestOwnerSwapAtEqualCardinality: owner sets differ where every owner count
+// is equal. Roots, packages and the pair total are equal on both sides, every
+// package has exactly one owner on each side, and none is co-owned; b/r's one
+// owner is A in the target and B in the aggregate. A test on owner counts, on
+// the co-owned set, or on pair totals reports no change.
+//
+// testdata/ownerswap: cmd/t imports a (module A) and b (module B); a imports
+// the first-party g, and g imports b/r (module B). Under ./cmd/t, g is
+// outside F0, so the walk from a continues to b/r: R_A = {a, b/r}, R_B = {b}.
+// Under ./..., g is in F0: the walk from a stops at it, R_A = {a}, and g -> b/r
+// is an entry edge into B, R_B = {b, b/r}.
+func TestOwnerSwapAtEqualCardinality(t *testing.T) {
+	target := surfaceFile(t, "testdata/ownerswap", []string{"./cmd/t"}, buildctx.Flags{})
+	aggregate := surfaceFile(t, "testdata/ownerswap", []string{"./..."}, buildctx.Flags{})
+
+	tr, ar := relations(t, target), relations(t, aggregate)
+	assertSameSets(t, tr, ar)
+	for _, p := range packageSet(tr) {
+		if len(owners(tr, p)) != 1 || len(owners(ar, p)) != 1 {
+			t.Fatalf("fixture no longer has one owner per package: owners(%s) %v and %v", p, owners(tr, p), owners(ar, p))
+		}
+	}
+	const pkgR = "corp.example/b/r"
+	if got, want := owners(tr, pkgR), []string{modA}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("target owners(b/r) %v, want %v", got, want)
+	}
+	if got, want := owners(ar, pkgR), []string{modB}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("aggregate owners(b/r) %v, want %v", got, want)
+	}
+
+	code, out, errs := check(t, target, aggregate)
+	want := strings.Join([]string{
+		"target\t[\"./cmd/t\"]",
+		"aggregate\t[\"./...\"]",
+		"ownership_complete\ttarget=true\taggregate=true",
+		toolchainLine(t, target, aggregate),
+		"retaining_via_local\ttarget=0\taggregate=0",
+		"pairs\ttarget=3\taggregate=3",
+		"only_in_target\tcorp.example/a\tcorp.example/b/r",
+		"only_in_aggregate\tcorp.example/b\tcorp.example/b/r",
+		"verdict\tchanged",
+	}, "\n") + "\n"
+	if code != exitChanged || out != want || errs != "" {
+		t.Fatalf("exit %d, stderr %q, stdout:\n%s\nwant exit %d, stdout:\n%s", code, errs, out, exitChanged, want)
+	}
+}
+
+// toolchainLine is the `toolchain` record for two documents, from their own
+// effective_context: the toolchain is the one that ran the analysis, so a
+// golden cannot name it.
+func toolchainLine(t *testing.T, target, aggregate string) string {
+	t.Helper()
+	return fmt.Sprintf("toolchain\ttarget=%s\taggregate=%s", toolchainOf(t, target), toolchainOf(t, aggregate))
+}
+
+func toolchainOf(t *testing.T, path string) string {
+	t.Helper()
+	var doc struct {
+		EffectiveContext struct {
+			Toolchain *string `json:"toolchain"`
+		} `json:"effective_context"`
+	}
+	if err := json.Unmarshal([]byte(readFile(t, path)), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc.EffectiveContext.Toolchain == nil {
+		t.Fatal("the document records no toolchain")
+	}
+	return *doc.EffectiveContext.Toolchain
 }
 
 // TestAggregateRetainingViaLocalIsUnscored: in
@@ -297,6 +525,14 @@ func TestAggregateRetainingViaLocalIsUnscored(t *testing.T) {
 	code, out, _ = check(t, local, aggregate)
 	if code != exitUnchanged || !strings.Contains(out, "retaining_via_local\ttarget=1\taggregate=0\n") {
 		t.Fatalf("target-only S_X^local: exit %d, stdout:\n%s", code, out)
+	}
+
+	// The aggregate alone retaining is enough: the target's emptied, the
+	// aggregate's kept. A rule that needed both sides would score this.
+	code, out, _ = check(t, aggregate, local)
+	if code != exitUnscored || !strings.Contains(out, "retaining_via_local\ttarget=0\taggregate=1\n") ||
+		!strings.HasSuffix(out, "verdict\tunscored\n") {
+		t.Fatalf("aggregate-only S_X^local: exit %d, stdout:\n%s", code, out)
 	}
 }
 
@@ -332,14 +568,59 @@ func rows(t *testing.T, doc map[string]any) []map[string]any {
 }
 
 // TestDifferentContextsAreRefused: the same target under --tests=include has
-// a different effective_context, as a go.work the repository does not have
-// would (O11's ruling 2). No comparison is made and nothing is printed.
+// a different effective_context. No comparison is made and nothing is
+// printed.
 func TestDifferentContextsAreRefused(t *testing.T) {
 	runtime := surfaceFile(t, "testdata/scoping", []string{"./cmd/t"}, buildctx.Flags{})
 	tests := surfaceFile(t, "testdata/scoping", []string{"./..."}, buildctx.Flags{Tests: "include"})
 	code, out, errs := check(t, runtime, tests)
-	if code != exitError || out != "" || !strings.Contains(errs, "effective_context differ") {
+	if code != exitError || out != "" || !strings.Contains(errs, "effective_context differ in tests") {
 		t.Fatalf("exit %d, stdout %q, stderr %q", code, out, errs)
+	}
+}
+
+// TestContextRuleFollowsComparability is §2.2.2's split: a toolchain
+// difference is a warning and the comparison proceeds; a graph-affecting
+// difference is refused - a workspace the repository does not have among
+// them, O11's ruling 2 - and so is a key this checker does not know. The
+// analysis root's declared directives are not §2.2 inputs and are not
+// compared.
+func TestContextRuleFollowsComparability(t *testing.T) {
+	target := surfaceFile(t, "testdata/scoping", []string{"./cmd/u"}, buildctx.Flags{})
+	aggregate := surfaceFile(t, "testdata/scoping", []string{"./..."}, buildctx.Flags{})
+	setContext := func(key string, v any) string {
+		return mutate(t, readFile(t, aggregate), func(doc map[string]any) {
+			doc["effective_context"].(map[string]any)[key] = v
+		})
+	}
+
+	code, out, errs := check(t, target, setContext("toolchain", "go0.0.1"))
+	if code != exitUnchanged || !strings.Contains(errs, "warning: the documents' toolchains differ") ||
+		!strings.Contains(out, "toolchain\ttarget="+toolchainOf(t, target)+"\taggregate=go0.0.1\n") {
+		t.Fatalf("toolchain: exit %d, stderr %q, stdout:\n%s", code, errs, out)
+	}
+
+	for _, c := range []struct {
+		key  string
+		v    any
+		want string
+	}{
+		{"workspace", []any{"example.com/ts", "example.com/synthetic"}, "differ in workspace"},
+		{"goos", "plan9", "differ in goos"},
+		{"unknown_input", true, "differ in unknown_input"},
+	} {
+		t.Run(c.key, func(t *testing.T) {
+			code, out, errs := check(t, target, setContext(c.key, c.v))
+			if code != exitError || out != "" || !strings.Contains(errs, c.want) {
+				t.Fatalf("exit %d, stdout %q, stderr %q", code, out, errs)
+			}
+		})
+	}
+
+	for _, key := range []string{"declared_go", "declared_toolchain"} {
+		if code, _, errs := check(t, target, setContext(key, "9.9")); code != exitUnchanged || errs != "" {
+			t.Fatalf("%s: exit %d, stderr %q", key, code, errs)
+		}
 	}
 }
 
@@ -421,22 +702,76 @@ func mustAbs(t *testing.T, dir string) string {
 	return abs
 }
 
-// TestBuiltCommand builds the program and runs it as a corpus report would,
-// so that each exit status is the process's, through os.Exit, and not only
-// run's return value.
-func TestBuiltCommand(t *testing.T) {
+// The invocation ADR-0005 documents, exactly. TestDocumentedInvocation reads
+// it from the record and fails if the record says anything else, so the
+// commands it runs are the record's and not this file's.
+var documentedInvocation = []string{
+	"go build -o BIN ./internal/scopecheck",
+	"BIN TARGET.json AGGREGATE.json",
+}
+
+// invocationIn returns the lines of the first ```text block after the
+// *Invocation.* label in an ADR, with their list indentation removed.
+func invocationIn(t *testing.T, record string) []string {
+	t.Helper()
+	i := strings.Index(record, "**Invocation.**")
+	if i < 0 {
+		t.Fatal("the record has no **Invocation.** label")
+	}
+	var lines []string
+	in := false
+	for _, l := range strings.Split(record[i:], "\n") {
+		l = strings.TrimSpace(l)
+		switch {
+		case !in && l == "```text":
+			in = true
+		case in && l == "```":
+			return lines
+		case in:
+			lines = append(lines, l)
+		}
+	}
+	t.Fatal("the invocation block is not closed")
+	return nil
+}
+
+// TestDocumentedInvocation runs the documented path - build the program, run
+// the binary - from the module root, as a corpus report would, and reads each
+// exit status from the process. `go run` is not that path: it reports every
+// non-zero status of the program as 1 (code review of 2026-10-15, go1.27.1),
+// so the records must not name it.
+func TestDocumentedInvocation(t *testing.T) {
+	root := mustAbs(t, "../..")
+	adr := readFile(t, filepath.Join(root, "docs/decisions/ADR-0005-corpus-sample-unit.md"))
+	if got := invocationIn(t, adr); !reflect.DeepEqual(got, documentedInvocation) {
+		t.Fatalf("ADR-0005 documents %q; this test runs %q", got, documentedInvocation)
+	}
+	register := readFile(t, filepath.Join(root, "docs/decisions/PENDING-DECISIONS.md"))
+	for _, l := range documentedInvocation {
+		if !strings.Contains(register, "`"+l+"`") {
+			t.Fatalf("O12 does not state %q", l)
+		}
+	}
+	for name, text := range map[string]string{"ADR-0005": adr, "the register": register,
+		"scopecheck.go": readFile(t, "scopecheck.go")} {
+		if strings.Contains(text, "go run ./internal/scopecheck") {
+			t.Fatalf("%s names `go run ./internal/scopecheck`, which loses exits 2 and 3", name)
+		}
+	}
+
 	bin := filepath.Join(t.TempDir(), "scopecheck")
-	r := gotool.NewRunner(".", false)
-	build := exec.Command(r.Bin, "build", "-o", bin, ".")
-	build.Env = r.Environ
-	if out, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("go build: %v\n%s", err, out)
+	build := strings.Fields(strings.ReplaceAll(documentedInvocation[0], "BIN", bin))
+	r := gotool.NewRunner(root, false)
+	cmd := exec.Command(r.Bin, build[1:]...)
+	cmd.Dir, cmd.Env = root, r.Environ
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%s: %v\n%s", documentedInvocation[0], err, out)
 	}
 
 	scopingT := surfaceFile(t, "testdata/scoping", []string{"./cmd/t"}, buildctx.Flags{})
 	scopingU := surfaceFile(t, "testdata/scoping", []string{"./cmd/u"}, buildctx.Flags{})
 	scopingAll := surfaceFile(t, "testdata/scoping", []string{"./..."}, buildctx.Flags{})
-	incomplete := surfaceFile(t, "../collect/testdata/ownerless/app", []string{"./cmd/app"}, buildctx.Flags{})
+	incomplete := setIncomplete(t, scopingAll)
 
 	for _, c := range []struct {
 		name string
@@ -446,10 +781,15 @@ func TestBuiltCommand(t *testing.T) {
 		{"unchanged", []string{scopingU, scopingAll}, exitUnchanged},
 		{"changed", []string{scopingT, scopingAll}, exitChanged},
 		{"no comparison", []string{scopingT}, exitError},
-		{"unscored", []string{incomplete, incomplete}, exitUnscored},
+		{"unscored", []string{scopingT, incomplete}, exitUnscored},
 	} {
 		t.Run(c.name, func(t *testing.T) {
+			line := strings.Fields(documentedInvocation[1])
+			if line[0] != "BIN" || len(line) != 3 {
+				t.Fatalf("unexpected run line %q", documentedInvocation[1])
+			}
 			cmd := exec.Command(bin, c.args...)
+			cmd.Dir = root
 			var stdout bytes.Buffer
 			cmd.Stdout = &stdout
 			err := cmd.Run()

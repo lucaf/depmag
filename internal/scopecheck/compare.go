@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"sort"
+	"strings"
 )
 
 // schemaVersion is the §8.4 `schema_version` this checker reads. A document
@@ -36,9 +37,11 @@ type rawDocument struct {
 
 // document is one surface document, reduced to what the comparison needs.
 type document struct {
-	target   string // the `target` field, re-encoded as compact JSON
-	context  string // `effective_context`, canonical: see canonical
-	complete bool   // `ownership_complete`
+	target string // the `target` field, re-encoded as compact JSON
+	// context is `effective_context`, each key's value canonical (see
+	// canonical); compareContexts reads it.
+	context  map[string]string
+	complete bool // `ownership_complete`
 	// relation is the per-root `reachable_packages` relation as (root,
 	// package) pairs.
 	relation map[pair]bool
@@ -82,7 +85,7 @@ func parseDocument(b []byte) (*document, error) {
 	if raw.OwnershipComplete == nil {
 		return nil, errors.New("no ownership_complete")
 	}
-	ctx, err := canonical(raw.EffectiveContext)
+	ctx, err := contextOf(raw.EffectiveContext)
 	if err != nil {
 		return nil, fmt.Errorf("effective_context: %v", err)
 	}
@@ -127,25 +130,95 @@ func parseDocument(b []byte) (*document, error) {
 	return d, nil
 }
 
-// canonical re-encodes a JSON object with its keys sorted at every level, so
-// that two documents written with the same context compare equal whatever
+// contextOf reads `effective_context` as an object, each value canonical.
+func contextOf(raw json.RawMessage) (map[string]string, error) {
+	if len(raw) == 0 || string(raw) == "null" {
+		return nil, errors.New("absent")
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		return nil, errors.New("not an object")
+	}
+	out := map[string]string{}
+	for k, v := range fields {
+		c, err := canonical(v)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %v", k, err)
+		}
+		out[k] = c
+	}
+	return out, nil
+}
+
+// canonical re-encodes a JSON value with object keys sorted at every level,
+// so that two documents written with the same context compare equal whatever
 // their key order or whitespace.
 func canonical(raw json.RawMessage) (string, error) {
-	if len(raw) == 0 {
-		return "", errors.New("absent")
-	}
 	var v any
 	if err := json.Unmarshal(raw, &v); err != nil {
 		return "", err
-	}
-	if _, ok := v.(map[string]any); !ok {
-		return "", errors.New("not an object")
 	}
 	b, err := json.Marshal(v) // encoding/json sorts map keys
 	if err != nil {
 		return "", err
 	}
 	return string(b), nil
+}
+
+// The context keys compareContexts does not require equal. Every other key,
+// one this checker does not know included, must match.
+//
+// §2.2.2: "Two results are comparable only when every graph-affecting input
+// above matches", and of the toolchain, "A difference is reported as a
+// warning rather than a hard incompatibility". So `toolchain` differing is a
+// warning. `declared_go` and `declared_toolchain` are the directives of the
+// analysis root's file, not inputs in §2.2's list, so they are not compared;
+// whether they should be is reported as a question in ADR-0005.
+//
+// That the corpus protocol requires a result under its registered toolchain
+// before it is used is a separate rule, not checked here: this compares two
+// documents with each other, not either with a registration.
+const contextToolchain = "toolchain"
+
+var contextNotCompared = map[string]bool{"declared_go": true, "declared_toolchain": true}
+
+// compareContexts returns the warnings two comparable contexts carry, or an
+// error naming every key in which they are not comparable.
+func compareContexts(t, a map[string]string) ([]string, error) {
+	keys := map[string]bool{}
+	for k := range t {
+		keys[k] = true
+	}
+	for k := range a {
+		keys[k] = true
+	}
+	var differ []string
+	var warnings []string
+	for k := range keys {
+		tv, tok := t[k]
+		av, aok := a[k]
+		if tok && aok && tv == av || contextNotCompared[k] {
+			continue
+		}
+		if k == contextToolchain {
+			warnings = append(warnings, fmt.Sprintf("the documents' toolchains differ, %s and %s; "+
+				"§2.2.2 reports this as a warning, not an incompatibility", orAbsent(tv, tok), orAbsent(av, aok)))
+			continue
+		}
+		differ = append(differ, k)
+	}
+	if len(differ) > 0 {
+		sort.Strings(differ)
+		return nil, fmt.Errorf("the two documents' effective_context differ in %s", strings.Join(differ, ", "))
+	}
+	return warnings, nil
+}
+
+func orAbsent(v string, ok bool) string {
+	if !ok {
+		return "absent"
+	}
+	return v
 }
 
 type verdict string
@@ -214,6 +287,8 @@ func (c comparison) write(w io.Writer) error {
 	fmt.Fprintf(bw, "target\t%s\n", c.target.target)
 	fmt.Fprintf(bw, "aggregate\t%s\n", c.aggregate.target)
 	fmt.Fprintf(bw, "ownership_complete\ttarget=%t\taggregate=%t\n", c.target.complete, c.aggregate.complete)
+	fmt.Fprintf(bw, "toolchain\ttarget=%s\taggregate=%s\n",
+		toolchainField(c.target), toolchainField(c.aggregate))
 	fmt.Fprintf(bw, "retaining_via_local\ttarget=%d\taggregate=%d\n", c.target.retainingLocal, c.aggregate.retainingLocal)
 	fmt.Fprintf(bw, "pairs\ttarget=%d\taggregate=%d\n", len(c.target.relation), len(c.aggregate.relation))
 	for _, p := range c.onlyInTarget {
@@ -224,4 +299,18 @@ func (c comparison) write(w io.Writer) error {
 	}
 	fmt.Fprintf(bw, "verdict\t%s\n", c.verdict)
 	return bw.Flush()
+}
+
+// toolchainField is a document's `toolchain` for the report: the string
+// unquoted, or null.
+func toolchainField(d *document) string {
+	v, ok := d.context[contextToolchain]
+	if !ok {
+		return "absent"
+	}
+	var s string
+	if json.Unmarshal([]byte(v), &s) == nil {
+		return s
+	}
+	return v
 }

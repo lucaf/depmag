@@ -11,12 +11,20 @@
 // ADR-0005 is Proposed. That this program exists puts no part of its method
 // in force and authorises no measurement.
 //
-// Usage, from the module root:
+// It is a reporting checker outside the analyzer: it imports no analyzer
+// package and is not a depmag subcommand, so it does not belong in
+// cmd/depmag (ADR-0005, *Implementation notes*).
 //
-//	go run ./internal/scopecheck TARGET.json AGGREGATE.json
+// Usage, from the module root, building the program and running the binary:
 //
-// It imports no analyzer package: the documents are its only input, decoded
-// here, so the check is independent of the code that wrote them. The
+//	go build -o BIN ./internal/scopecheck
+//	BIN TARGET.json AGGREGATE.json
+//
+// Not `go run`: it reports every non-zero status of the program it runs as 1,
+// so exits 2 and 3 would read as 1, "changed".
+//
+// The documents are its only input, decoded here, so the check is
+// independent of the code that wrote them. The
 // invocation, output and exit status are specified in ADR-0005's
 // *Implementation notes*.
 //
@@ -68,10 +76,14 @@ func run(args []string, stdout, stderr io.Writer) int {
 		docs[i] = d
 	}
 	target, aggregate := docs[0], docs[1]
-	if target.context != aggregate.context {
-		fmt.Fprintln(stderr, "scopecheck: the two documents' effective_context differ; a comparison "+
-			"across contexts would mix a context change with the scope change it measures, so none is made")
+	warnings, err := compareContexts(target.context, aggregate.context)
+	if err != nil {
+		fmt.Fprintf(stderr, "scopecheck: %v; a comparison across contexts would mix a context change "+
+			"with the scope change it measures, so none is made\n", err)
 		return exitError
+	}
+	for _, w := range warnings {
+		fmt.Fprintln(stderr, "scopecheck: warning:", w)
 	}
 
 	c := compare(target, aggregate)

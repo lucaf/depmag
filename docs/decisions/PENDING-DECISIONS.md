@@ -1983,10 +1983,17 @@ surface, the numerator of §14.5's ratio. Ruling 1 below chooses the second.
 3. **No union of separate results.** A repository's aggregate surface is
    computed from one closure over the combined package set, never by summing
    per-module analyses. Each run seeds its closure from its own matched
-   packages, so a sibling module is external in one run and first-party in
-   another, and summing would count first-party code as third-party surface.
-   The mechanism is §2.5's: "a widened `F0` moves the frontier outward
-   (§2.5)" (`spec/depmag_spec.md:237–238`).
+   packages, so a sibling module is local in one analysis and first-party
+   in the combined analysis, and summing would count first-party code as
+   third-party surface. The mechanism is §2.5's: "a widened `F0` moves the
+   frontier outward (§2.5)" (`spec/depmag_spec.md:237–238`).
+
+   The mechanism clause is as the owner corrected it on 2026-10-15, where it
+   first read "external in one run and first-party in another". The ground:
+   "Everything else in the workspace is `local` until asserted"
+   (`spec/depmag_spec.md:705`), and "Only `external` contributes to
+   third-party surface" (`spec/depmag_spec.md:212`). The no-union rule is
+   unchanged; only its mechanism is restated.
 4. **Etcd.** One aggregate over its three in-scope modules — server, etcdctl
    and etcdutl, "the three modules whose directory is a `cd` target of
    `etcd_build`" (`docs/implementation/CORPUS-REGISTRATION.md:#`) — under its
@@ -2012,7 +2019,14 @@ surface, the numerator of §14.5's ratio. Ruling 1 below chooses the second.
   ownership is incomplete, which ruling 1 records as still required; until
   it is given, no ratio is reported for such an aggregate;
 - each proposed aggregate command's coverage against its repository's
-  in-scope set, verified before its result is used. No command is drafted
+  in-scope set, verified before its result is used, for all nine
+  repositories. No command's coverage is taken as verified from the
+  registration's module scope: scope establishes which modules are in
+  scope, not what a wildcard lists, and a wildcard can under-cover — of a
+  directory containerd's `./...` scan skipped, the collection record says
+  "The Windows-only containerd directory is in the registration's static
+  inventory but not buildable on Linux"
+  (`docs/implementation/CORPUS-COLLECTION.md:#`). No command is drafted
   here, and none has been run;
 - the specification update: §14.5's aggregate definition, the
   no-synthetic-workspace and no-union rules, cert-manager's exception, and
@@ -2065,10 +2079,13 @@ computed or seen.
 **The reporting procedure.** ADR-0005's *Implementation notes* specify it in
 full; in short:
 
-- **invocation:** from the DepMag module root,
-  `go run ./internal/scopecheck TARGET.json AGGREGATE.json`, each argument a
-  file holding one complete `depmag surface --json` document, the target's
-  first and its repository aggregate's second;
+- **invocation:** from the DepMag module root, build the program and run
+  the binary — `go build -o BIN ./internal/scopecheck`, then
+  `BIN TARGET.json AGGREGATE.json` — each argument a file holding one
+  complete `depmag surface --json` document, the target's first and its
+  repository aggregate's second. Not `go run`, which reports every non-zero
+  status of the program it runs as 1 (measured by the code review of
+  2026-10-15 with go1.27.1, relayed);
 - **what it reads:** `schema_version`, `target`, `effective_context`,
   `ownership_complete`, and under `surface.roots` each row's `root`,
   `reachable_packages` and `retained_via_local`;
@@ -2081,17 +2098,20 @@ full; in short:
   `ownership_complete` is false or the aggregate retains surface through an
   unresolved `local` boundary, and 2 where no comparison was made —
   a usage error, an unreadable or malformed file, a document that is not a
-  `surface` document, or two documents whose effective contexts differ. On
-  2 nothing is printed on standard output.
+  `surface` document, or two documents whose effective contexts are not
+  comparable under §2.2.2. A toolchain difference alone is §2.2.2's
+  warning: it goes to standard error and the comparison proceeds. On 2
+  nothing is printed on standard output.
 
 Its fixtures run that entry point on `surface` documents the analyzer
 produces, and include the case that defeats the weaker tests: equal
 direct-root sets {A, B} and equal reachable-package sets {p, q}, with `q`
 reachable only through `B` on one side and through both on the other.
 
-**What remains.** The checker is implemented as `internal/scopecheck`, with
-its fixtures; until that package exists and its tests pass, the obligation
-above is not met. Its passing is a precondition of accepting ADR-0005 and is
+**What remains.** The checker is implemented in this candidate as
+`internal/scopecheck`, with its fixtures, in a commit after the one that
+first recorded this ruling; until that package exists and its tests pass,
+the obligation above is not met. Its passing is a precondition of accepting ADR-0005 and is
 not that acceptance. The specification update carries §14.6's comparison and
 its availability rule, and the §11 row the checker's fixture needs
 (ADR-0005, *Specification impact*); no text is drafted. This entry stays
