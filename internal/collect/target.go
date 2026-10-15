@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -120,6 +121,12 @@ func cleanPattern(p string) string {
 // prefix dropped". A pattern outside the analysis root keeps its leading `..`
 // (§9.4 leaves that case open).
 //
+// The rendered entries are then sorted in byte order and repeats removed, on
+// the owner's ruling of 2026-10-15 (PENDING-DECISIONS.md O13): `target` is
+// part of result identity (§8.4), and the order or repetition of the typed
+// patterns does not change the analysis. What was typed stays in
+// Result.invoked, which the printed command renders (D30).
+//
 // Everything is read lexically, as the toolchain resolved the pattern: the
 // working directory as spelled (the Go command is given it as PWD,
 // gotool.withPWD), the analysis root as the Go command reports it from there,
@@ -174,7 +181,9 @@ func renderTarget(root, dir string, patterns []string, provenance map[model.Pack
 				"filesystem root, which output never carries; no result is recorded", i+1)
 		}
 	}
-	return out, nil
+	// Sorted after the check above, whose message counts typed patterns.
+	slices.Sort(out)
+	return slices.Compact(out), nil
 }
 
 // climbsToFilesystemRoot reports a rendered target whose leading `..`

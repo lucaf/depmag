@@ -18,7 +18,10 @@ whether a repository under WSL's Windows-drive mount is in scope. O10 asks
 whether §14.4's corpus admission adopts ADR-0004 rule 3's second clause. O11 and O12 were resolved with the owner's acceptance of ADR-0005 and the
 corresponding updates to §§11 and 14.2–14.6. O11's remaining D17 dependency
 and coverage work are implementation and acquisition tasks, not open
-semantic decisions.
+semantic decisions. O13, `target`'s identity order, is **ruled, with
+normative text pending**: the owner ruled it on 2026-10-15 and the
+implementation follows the ruling, but §9.4 and §11 do not yet carry it, so
+it is not among the seven open items and not yet Resolved.
 
 **Not tracked here.** Defects found in the specification after a resolution
 was written are filed in `docs/implementation/DEFECTS.md`, not reopened as
@@ -1940,11 +1943,12 @@ reading, and it would reach etcd, whose three targets also lie in three
 modules, as well as cert-manager.
 
 D17 does not settle it. Where etcd's aggregate needs several patterns, D17
-is the defect that blocks them: "The arity check refuses any other count"
+was the defect that blocked them: "The arity check refuses any other count"
 (`docs/implementation/DEFECTS.md:#`), while "The collection layer
-accepts several patterns" (`docs/implementation/DEFECTS.md:#`). Repairing
-it would let one invocation carry several patterns. It would not let one
-invocation span modules with no workspace between them, which is
+accepts several patterns" (`docs/implementation/DEFECTS.md:#`). Its
+`surface` half is repaired at `0d7d724`, so one `surface` invocation can
+carry several patterns; `impact` and `who` still take one. That does not let
+one invocation span modules with no workspace between them, which is
 cert-manager's case; that last point is an inference about the Go command's
 module loading, not measured here.
 
@@ -2008,10 +2012,12 @@ surface, the numerator of §14.5's ratio. Ruling 1 below chooses the second.
    `etcd_build`" (`docs/implementation/CORPUS-REGISTRATION.md:#`) — under its
    existing workspace context. No conforming single-pattern spelling is
    established for a set of three of its fourteen modules, so the chosen path
-   is a multi-pattern aggregate, currently blocked at the CLI by D17: "A
-   target made of more than one pattern therefore cannot be given to any
-   command" (`docs/implementation/DEFECTS.md:#`). This entry records that
-   dependency; D17 is not repaired here.
+   is a multi-pattern aggregate, blocked at the CLI by D17 when this entry
+   was written: "A target made of more than one pattern therefore cannot be
+   given to any command" (`docs/implementation/DEFECTS.md:#`). This entry
+   records that dependency and repairs none of D17. D17's `surface` half was
+   repaired later, at `0d7d724`; this register records no etcd aggregate
+   run against it.
 5. **Cert-manager.** Under its registered no-workspace contexts — "none,
    measured in each of" its three target directories, as the paragraph
    above cites — no conforming repository aggregate is established. The
@@ -2093,6 +2099,37 @@ reachable only through `B` on one side and through both on the other.
 before ADR-0005 was accepted. The owner placed their executable comparison
 fixture in §11 and the availability rule in §14.6 in the same normative
 change. The checker remains a reporting procedure outside the analyzer.
+
+### O13 — target identity order — owner ruled; normative text pending
+
+`surface` takes several target patterns since `0d7d724` (DEFECTS.md D17's
+`surface` half). `target` then recorded one entry per typed pattern, in typed
+order, so a reordered or repeated pattern gave the same analysis a different
+`target`. `target` is part of result identity: "A result's identity is its
+`target`, `effective_context`, `matched_packages`,"
+(`spec/depmag_spec.md:2095`). No specification sentence stated the list's
+order or its repeats; §9.4 normalizes each entry, and states that "patterns
+the toolchain resolves alike record one `target` wherever they were typed"
+(`spec/depmag_spec.md:2429`).
+
+**Owner ruling of 2026-10-15.** After §9.4 renders each pattern, the target
+entries are sorted in byte order and duplicates removed. The typed arguments
+are kept separately, for the printed command, which D30 already separates as
+what runs where the user stands. The graph does not change; emitted output
+and result identity do (§8.4, `spec/depmag_spec.md:2095`). This is a new
+ruling: no existing sentence specified list order or repeats.
+
+**Implemented** in `internal/collect/target.go`'s `renderTarget`, where
+`target` is built, and pinned by
+`TestTargetIsSortedAndDeduplicatedAndTheTypedPatternsAreKept` in
+`internal/collect` and `TestSurfaceTakesAMultiPatternTarget` in
+`cmd/depmag`.
+
+**Normative text pending.** §9.4 takes the sort-and-deduplicate step, in the
+paragraph that already covers `target`'s normalization. §11 takes a case for
+reversed and repeated patterns. §8.4's identity rule needs no duplicate
+wording. The owner marks this item Resolved when that specification update
+is applied, as *Maintenance* below requires.
 
 ---
 

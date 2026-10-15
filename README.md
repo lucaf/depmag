@@ -9,9 +9,10 @@ A target-scoped Go dependency surface, ownership, and reverse-attribution analyz
 > flags are refused by name as not implemented. `--tests=only` does not yet
 > project reports to test-only surface (§13.1 step 14). Output is
 > human-readable only; `--json` is refused as not implemented, and
-> machine-readable output is step 16. Each command takes exactly one target
-> pattern: a multi-pattern target, which §2.1 and §4.3.1 define, is refused
-> (`docs/implementation/DEFECTS.md`, D17). `spec/depmag_spec.md` is normative.
+> machine-readable output is step 16. `surface` takes one or more target
+> patterns; `impact` and `who` take exactly one, and refuse a multi-pattern
+> target, which §2.1 and §4.3.1 define (`docs/implementation/DEFECTS.md`,
+> D17). `spec/depmag_spec.md` is normative.
 
 ## The problem
 

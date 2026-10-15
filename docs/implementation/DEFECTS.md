@@ -1196,24 +1196,29 @@ table (`case !spec.many && fs.NArg() != len(spec.args)`, `:136`). Pinned
 through `run()` by:
 
 - `TestSurfaceTakesAMultiPatternTarget`
-  (`cmd/depmag/multipattern_test.go:28`): ADR-0003's fixtures 2 and 3 on
+  (`cmd/depmag/multipattern_test.go:30`): ADR-0003's fixtures 2 and 3 on
   `workoutside/app`, two patterns into different modules and three
   overlapping ones, asserting `target`, `matched_packages` and
-  `first_party_modules` including their order;
-- `TestARejectedSpellingAnywhereInTheTargetIsRefused` (`:112`): §2.1's
+  `first_party_modules` including their order. At `0d7d724` it pinned
+  `target` in typed order; since the owner's ruling of 2026-10-15
+  (`PENDING-DECISIONS.md`, O13) it pins `target` sorted in byte order with
+  repeats removed, and a reversed and a repeated spelling writing the same
+  document;
+- `TestARejectedSpellingAnywhereInTheTargetIsRefused` (`:125`): §2.1's
   rejection of a reserved or unanchored spelling beside a resolving pattern,
   last, first or between two, which no command-line run could reach before;
-- `TestImpactAndWhoKeepTheirExactArity` (`:84`): two patterns and a subject
+- `TestImpactAndWhoKeepTheirExactArity` (`:97`): two patterns and a subject
   are still refused, on the arity;
 - `TestExitCodes`, whose case *"surface with two target patterns completes"*
   (`main_test.go:42`) replaces the one above.
 
-Measured with `go test ./cmd/depmag -run
-'TestSurfaceTakesAMultiPatternTarget|TestARejectedSpelling|TestExitCodes'`,
-on `1db7225`'s `main.go` under the candidate's tests: both fixture subtests,
-all four rejection subtests and the reversed `TestExitCodes` case fail, and
-all pass on `0d7d724`'s. `TestImpactAndWhoKeepTheirExactArity` passes on
-both; it guards the half left open and pins no change.
+Measured with `go test -count=1 ./cmd/depmag -run
+'TestSurfaceTakesAMultiPatternTarget|TestARejectedSpellingAnywhereInTheTargetIsRefused|TestImpactAndWhoKeepTheirExactArity|TestExitCodes'`
+on a `git archive` of `0d7d724`, with `cmd/depmag/main.go` taken from
+`1db7225`: both fixture subtests, all four rejection subtests and the
+reversed `TestExitCodes` case fail, and `TestImpactAndWhoKeepTheirExactArity`
+passes; with `0d7d724`'s own `main.go` all pass. The arity test passes on
+both: it guards the half left open and pins no change.
 
 ### D18 — `impact` gives no `who` redirect for a reachable module that is not external
 
@@ -3912,9 +3917,9 @@ the pattern, which §2.1 also requires, was asserted by class only there and
 is relayed at `afce3e9`; since gap batch 3, at `321da48`, the same test
 asserts the diagnostic's exact text for `std` and `cmd` in both orders.
 `main` in mixed position is covered by the same test's `./cmd/v main`.
-Through the CLI no mixed form can be typed:
-`surface` takes exactly one target, and `depmag surface ./... std` on
-`versioned` exits 2 on arity, re-run at `a012e72`.
+Until `0d7d724`, through the CLI no mixed form could be typed:
+`surface` took exactly one target, and `depmag surface ./... std` on
+`versioned` exited 2 on arity, re-run at `a012e72`.
 
 ### D41 — No §11 row carried ADR-0004 rule 3's guard on the §3.4 identity
 

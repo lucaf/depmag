@@ -2,6 +2,8 @@ package collect
 
 import (
 	"errors"
+	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -900,5 +902,47 @@ func TestTheZeroMatchDiagnosticNamesOnlyTheFailingPattern(t *testing.T) {
 				t.Errorf("diagnostic %q names ./cmd/alpha, which resolved", err)
 			}
 		})
+	}
+}
+
+// TestTargetIsSortedAndDeduplicatedAndTheTypedPatternsAreKept is the owner's
+// ruling of 2026-10-15 (PENDING-DECISIONS.md O13): after §9.4 renders each
+// pattern, `target` is sorted in byte order with repeats removed, because it
+// is part of result identity (§8.4) and the order or repetition of typed
+// patterns does not change the analysis. What was typed is kept for the
+// printed command (D30), which CommandTarget renders, in typed order with any
+// repeat.
+//
+// On workoutside/app, typed in the reverse of byte order and with a repeat:
+// each spelling records the same target and analyses the same graph.
+func TestTargetIsSortedAndDeduplicatedAndTheTypedPatternsAreKept(t *testing.T) {
+	dir := filepath.Join(fixture(t, "workoutside"), "app")
+	want := []string{"./app/...", "./sib/..."}
+	var first *Result
+	for _, typed := range [][]string{
+		{"./...", "../sib/..."},
+		{"../sib/...", "./..."},
+		{"../sib/...", "./...", "../sib/...", "./..."},
+	} {
+		res, err := Collect(Options{Dir: dir, Patterns: typed})
+		if err != nil {
+			t.Fatalf("%v: %v", typed, err)
+		}
+		if !slices.Equal(res.Target, want) {
+			t.Errorf("%v: target %q, want %q", typed, res.Target, want)
+		}
+		if got, ok := res.CommandTarget(); !ok || !slices.Equal(got, typed) {
+			t.Errorf("%v: CommandTarget = %q (ok %v), want what was typed", typed, got, ok)
+		}
+		if first == nil {
+			first = res
+			continue
+		}
+		if !slices.Equal(res.MatchedPackages, first.MatchedPackages) {
+			t.Errorf("%v: matched_packages %q, want %q", typed, res.MatchedPackages, first.MatchedPackages)
+		}
+		if !reflect.DeepEqual(res.Packages, first.Packages) || !reflect.DeepEqual(res.Modules, first.Modules) {
+			t.Errorf("%v: analysed a different graph from %v", typed, first.invoked.patterns)
+		}
 	}
 }

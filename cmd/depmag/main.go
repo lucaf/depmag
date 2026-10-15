@@ -118,8 +118,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 
 	// Go's flag package stops at the first non-flag argument, so a flag typed
-	// after the positional arguments silently becomes one of them and would
-	// otherwise surface as a confusing arity error. Named for what it is.
+	// after the positional arguments silently becomes one of them: an arity
+	// error for `impact` and `who`, a pattern for `surface`. Named for what it is.
 	for _, a := range fs.Args() {
 		if strings.HasPrefix(a, "-") {
 			fmt.Fprintf(stderr, "depmag: %q looks like a flag but follows the arguments; "+
