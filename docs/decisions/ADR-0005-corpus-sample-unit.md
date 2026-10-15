@@ -325,10 +325,12 @@ here. The owner's rulings, recorded under O11 in
 4. Etcd: one aggregate over its three in-scope modules — server, etcdctl and
    etcdutl — under its existing workspace context. No conforming
    single-pattern spelling is established for a set of three of its fourteen
-   modules, so the chosen path is a multi-pattern aggregate, currently
-   blocked at the CLI by D17: "A target made of more than one pattern
-   therefore cannot be given to any command"
-   (`docs/implementation/DEFECTS.md:#`). D17 is not repaired by this record.
+   modules, so the chosen path is a multi-pattern aggregate. D17 still
+   blocked that CLI path when this ADR was accepted: "A target made of more
+   than one pattern therefore cannot be given to any command"
+   (`docs/implementation/DEFECTS.md:#`). This ADR did not repair D17. Its
+   `surface` half was later repaired at `0d7d724`; etcd's per-command
+   coverage check remains.
 5. Cert-manager: under its registered no-workspace contexts no conforming
    repository aggregate is established. An explicit §14.5 exception: its
    target surfaces are reported; its aggregate ratio and its §14.6
@@ -385,8 +387,9 @@ preflight-passing target package. The script SHA-256 is
 the run archive SHA-256 is
 `2b54732d341ec4d7259c55bcfdb3f26a58fe674ba3d74b3b7a0386e4a0e14b83`.
 These checks do not measure a DepMag graph. Etcd's multi-pattern aggregate
-waits on D17; cert-manager's comparison and ratio are undefined under
-ruling 5's exception, its exclusion from both denominators disclosed.
+still needs its per-command coverage check; cert-manager's comparison and
+ratio are undefined under ruling 5's exception, its exclusion from both
+denominators disclosed.
 Ruling 1's per-command coverage check remains for etcd and for aggregates
 required by the single-target extension. The seven results above were
 verified by their commands, not by the registration's module scope.
@@ -481,7 +484,8 @@ this is a normative amendment, and it would reach etcd as well. This alternative
   data point. A report states §14.5, and the §14.6 target-scoping reading,
   for the repositories where the aggregate was obtained, names the others,
   and does not claim §14.5 complete. Cert-manager is one of them by ruling
-  5, and etcd is one until D17 is repaired.
+  5. Etcd has no recorded aggregate; its command still needs a coverage
+  check.
 - This record adopts the per-repository boolean for the target-scoping
   criterion and the denominator rule for every criterion. It does not say
   what share of repositories makes a §14.6 criterion "common"; §14.2's

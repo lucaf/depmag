@@ -24,10 +24,8 @@ whether a repository under WSL's Windows-drive mount is in scope. O10 asks
 whether §14.4's corpus admission adopts ADR-0004 rule 3's second clause. O11 and O12 were resolved with the owner's acceptance of ADR-0005 and the
 corresponding updates to §§11 and 14.2–14.6. O11's remaining coverage work
 is an implementation and acquisition task, not an open semantic decision.
-O13, `target`'s identity order, is **ruled, with normative text pending**:
-the owner ruled it on 2026-10-15, and on that date an unaccepted candidate
-implemented it, but §9.4 and §11 do not yet carry it, so it is not among the
-seven open items and not yet Resolved.
+O13, `target`'s identity order, is **Resolved** in §§9.4 and 11 by the
+owner's ruling of 2026-10-15. It is not among the seven open items.
 
 **Not tracked here.** Defects found in the specification after a resolution
 was written are filed in `docs/implementation/DEFECTS.md`, not reopened as
@@ -2108,7 +2106,7 @@ before ADR-0005 was accepted. The owner placed their executable comparison
 fixture in §11 and the availability rule in §14.6 in the same normative
 change. The checker remains a reporting procedure outside the analyzer.
 
-### O13 — target identity order — owner ruled; normative text pending
+### O13 — target identity order — Resolved (§§9.4 and 11)
 
 `surface` takes several target patterns since `0d7d724` (DEFECTS.md D17's
 `surface` half). `target` then recorded one entry per typed pattern, in typed
@@ -2133,20 +2131,16 @@ patterns rather than the list.
 identical. Import-path spellings that remain different under §9.4 remain
 different `target` entries.
 
-**Candidate implementation, pending §9.4 and §11 text.** On 2026-10-15, on
-the then unaccepted candidate branch `candidate/d17-surface`,
-`internal/collect/target.go`'s `renderTarget`, where `target` is built,
-sorted and deduplicated the rendered entries, pinned there by
+**Implementation.** `internal/collect/target.go`'s `renderTarget`, where
+`target` is built, sorts and deduplicates the rendered entries.
 `TestTargetIsSortedAndDeduplicatedAndTheTypedPatternsAreKept` in
 `internal/collect` and `TestSurfaceTakesAMultiPatternTarget` in
-`cmd/depmag`. Until §9.4 and §11 carry the text, the behaviour is not
-normative, whatever branch holds it.
+`cmd/depmag` pin the rule.
 
-**Normative text pending.** §9.4 takes the sort-and-deduplicate step, in the
-paragraph that already covers `target`'s normalization. §11 takes a case for
-reversed and repeated patterns. §8.4's identity rule needs no duplicate
-wording. The owner marks this item Resolved when that specification update
-is applied, as *Maintenance* below requires.
+**Resolution.** The owner wrote the sort-and-deduplicate rule into §9.4's
+`target` normalization paragraph and extended §11's two-module workspace
+row with the reversed-and-repeated-pattern case. §8.4's identity rule
+needed no duplicate wording.
 
 ---
 
