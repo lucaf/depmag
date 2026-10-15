@@ -26,7 +26,12 @@ type rawDocument struct {
 	Target            *[]string       `json:"target"`
 	EffectiveContext  json.RawMessage `json:"effective_context"`
 	OwnershipComplete *bool           `json:"ownership_complete"`
-	Surface           *struct {
+	// Config is omitted from a document produced with no configuration
+	// (§8's ConfigRef, emitted with omitempty).
+	Config *struct {
+		Digest *string `json:"digest"`
+	} `json:"config"`
+	Surface *struct {
 		Roots *[]struct {
 			Root              *string   `json:"root"`
 			ReachablePackages *[]string `json:"reachable_packages"`
@@ -42,6 +47,9 @@ type document struct {
 	// canonical); compareContexts reads it.
 	context  map[string]string
 	complete bool // `ownership_complete`
+	// config is the configuration's `digest`, or "" where the document
+	// carries no configuration.
+	config string
 	// relation is the per-root `reachable_packages` relation as (root,
 	// package) pairs.
 	relation map[pair]bool
@@ -99,6 +107,12 @@ func parseDocument(b []byte) (*document, error) {
 		context:  ctx,
 		complete: *raw.OwnershipComplete,
 		relation: map[pair]bool{},
+	}
+	if raw.Config != nil {
+		if raw.Config.Digest == nil || *raw.Config.Digest == "" {
+			return nil, errors.New("config has no digest")
+		}
+		d.config = *raw.Config.Digest
 	}
 	roots := map[string]bool{}
 	for i, row := range *raw.Surface.Roots {
@@ -171,9 +185,13 @@ func canonical(raw json.RawMessage) (string, error) {
 // §2.2.2: "Two results are comparable only when every graph-affecting input
 // above matches", and of the toolchain, "A difference is reported as a
 // warning rather than a hard incompatibility". So `toolchain` differing is a
-// warning. `declared_go` and `declared_toolchain` are the directives of the
-// analysis root's file, not inputs in §2.2's list, so they are not compared;
-// whether they should be is reported as a question in ADR-0005.
+// warning. `declared_go` and `declared_toolchain`, the directives of the
+// analysis root's file, are not compared. That is this checker's choice under
+// §2.2, which closes its list by its own words, "Graph-affecting inputs, all
+// of which belong to the result identity"; the declared directives are not
+// on it, while the running toolchain version is. It is not a claim that the
+// two analyses read the same files: a multi-module target and its aggregate
+// can read different go.mod files at the same pin.
 //
 // That the corpus protocol requires a result under its registered toolchain
 // before it is used is a separate rule, not checked here: this compares two
@@ -212,6 +230,23 @@ func compareContexts(t, a map[string]string) ([]string, error) {
 		return nil, fmt.Errorf("the two documents' effective_context differ in %s", strings.Join(differ, ", "))
 	}
 	return warnings, nil
+}
+
+// compareConfigs refuses a pair whose configuration identities differ: "Any
+// result produced under an ownership assertion is not comparable to one
+// produced without" (§4.7), and §8.4 puts the configuration's digest in a
+// result's identity. Configuration on one side only is a difference.
+func compareConfigs(t, a string) error {
+	switch {
+	case t == a:
+		return nil
+	case t == "":
+		return errors.New("only the aggregate document carries an ownership configuration")
+	case a == "":
+		return errors.New("only the target document carries an ownership configuration")
+	default:
+		return fmt.Errorf("the two documents' configuration digests differ, %s and %s", t, a)
+	}
 }
 
 func orAbsent(v string, ok bool) string {

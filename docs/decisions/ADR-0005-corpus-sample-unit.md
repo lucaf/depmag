@@ -312,13 +312,21 @@ here. The owner's rulings, recorded under O11 in
    computed from one closure over the combined package set, never by summing
    per-module analyses. Each run seeds its closure from its own matched
    packages, so a sibling module is local in one analysis and first-party
-   in the combined analysis, and summing would count first-party code as
-   third-party surface: "a widened `F0` moves the frontier outward (§2.5)"
+   in the combined analysis. Separate analyses use different first-party
+   closures and frontiers. Adding their surfaces cannot in general reproduce
+   one combined analysis: shared external surface may be counted twice,
+   while paths stopped at a local sibling may be missed. The aggregate
+   therefore requires one closure over the combined matched packages: "a
+   widened `F0` moves the frontier outward (§2.5)"
    (`spec/depmag_spec.md:237–238`). The mechanism clause is the owner's
    correction of 2026-10-15, grounded in "Everything else in the workspace
-   is `local` until asserted" (`spec/depmag_spec.md:705`) and "Only
-   `external` contributes to third-party surface" (`spec/depmag_spec.md:212`);
-   the rule itself is unchanged.
+   is `local` until asserted" (`spec/depmag_spec.md:705`); the explanation
+   that follows it is the owner's second correction of the same day,
+   grounded in "Only `external` contributes to third-party surface"
+   (`spec/depmag_spec.md:212`) and in the traversal of `F0`, which "stops
+   at the first edge leaving it, in either direction: an external package,
+   or a `local` package whose ownership has not been established"
+   (`spec/depmag_spec.md:230–232`). The rule itself is unchanged.
 4. Etcd: one aggregate over its three in-scope modules — server, etcdctl and
    etcdutl — under its existing workspace context. No conforming
    single-pattern spelling is established for a set of three of its fourteen
@@ -644,7 +652,10 @@ internal functions. They cover:
   that differ under one root; and owner sets that differ where every owner
   count is equal;
 - a toolchain difference, which is a warning, against graph-affecting
-  differences, which are refused;
+  differences, which are refused; and a configuration on one side only, or
+  two different configuration digests, both refused;
+- an unscored comparison, by `S_X^local`, whose relations differ; and a
+  difference lying wholly under a root only one side has;
 - refusals: two documents from different effective contexts, a document
   that is not a `surface` document, a malformed one, and usage errors.
 
@@ -682,7 +693,8 @@ there.
   record and runs it.
 - **What it reads.** `schema_version`, which must be 1; `target`;
   `effective_context`, compared by §2.2.2's rule (*Two rules about the
-  toolchain*, below); `ownership_complete`; and under `surface.roots` each row's
+  toolchain*, below); `config`, compared by its `digest` (the same section);
+  `ownership_complete`; and under `surface.roots` each row's
   `root`, `reachable_packages` and `retained_via_local`. Every other field
   is ignored. A document with no `surface.roots` array is not a `surface`
   document and is refused; a root listed twice, or a package listed twice
@@ -730,7 +742,21 @@ for the other.
   the checker does not know — must match, or the comparison is refused with
   exit 2. A `go.work` the repository does not have, ruling 2's case, is
   refused there. `declared_go` and `declared_toolchain`, the directives of
-  the analysis root's file, are not §2.2's inputs and are not compared.
+  the analysis root's file, are not compared. That is this checker's
+  choice under §2.2, not something the specification settles: §2.2's list
+  is closed by its own words, "Graph-affecting inputs, all of which belong
+  to the result identity" (`spec/depmag_spec.md:143`), and the declared
+  directives are not on it while the running toolchain version is. It is
+  not a claim that the two analyses read the same files: a multi-module
+  target and its aggregate can read different `go.mod` files at the same
+  pin.
+- *The checker compares the configuration identity.* "Any result produced
+  under an ownership assertion is not comparable to one produced without"
+  (`spec/depmag_spec.md:1134`), and §8.4 puts "the configuration's
+  `digest`" (`spec/depmag_spec.md:2096`) in a result's identity. So a pair
+  in which one document carries a `config` and the other does not, or the
+  two carry different `config.digest` values, is refused with exit 2 and
+  no comparison output.
 - *The corpus protocol requires a registered toolchain.* A result must be
   under its registered toolchain before that result is used. That is a check of each document against the registration, not
   of two documents against each other, and the checker does not make it: a

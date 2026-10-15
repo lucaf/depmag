@@ -82,6 +82,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 			"with the scope change it measures, so none is made\n", err)
 		return exitError
 	}
+	if err := compareConfigs(target.config, aggregate.config); err != nil {
+		fmt.Fprintf(stderr, "scopecheck: %v; results under different ownership configurations "+
+			"are not comparable, so none is made\n", err)
+		return exitError
+	}
 	for _, w := range warnings {
 		fmt.Fprintln(stderr, "scopecheck: warning:", w)
 	}

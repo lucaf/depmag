@@ -1984,16 +1984,26 @@ surface, the numerator of §14.5's ratio. Ruling 1 below chooses the second.
    computed from one closure over the combined package set, never by summing
    per-module analyses. Each run seeds its closure from its own matched
    packages, so a sibling module is local in one analysis and first-party
-   in the combined analysis, and summing would count first-party code as
-   third-party surface. The mechanism is §2.5's: "a widened `F0` moves the
-   frontier outward (§2.5)" (`spec/depmag_spec.md:237–238`).
+   in the combined analysis. Separate analyses use different first-party
+   closures and frontiers. Adding their surfaces cannot in general
+   reproduce one combined analysis: shared external surface may be counted
+   twice, while paths stopped at a local sibling may be missed. The
+   aggregate therefore requires one closure over the combined matched
+   packages. The mechanism is §2.5's: "a widened `F0` moves the frontier
+   outward (§2.5)" (`spec/depmag_spec.md:237–238`).
 
    The mechanism clause is as the owner corrected it on 2026-10-15, where it
-   first read "external in one run and first-party in another". The ground:
-   "Everything else in the workspace is `local` until asserted"
-   (`spec/depmag_spec.md:705`), and "Only `external` contributes to
-   third-party surface" (`spec/depmag_spec.md:212`). The no-union rule is
-   unchanged; only its mechanism is restated.
+   first read "external in one run and first-party in another", on the
+   ground "Everything else in the workspace is `local` until asserted"
+   (`spec/depmag_spec.md:705`). The explanation after it is the owner's
+   second correction of the same day, where it first read "and summing
+   would count first-party code as third-party surface". Its ground: "Only
+   `external` contributes to third-party surface"
+   (`spec/depmag_spec.md:212`), and the traversal of `F0`, which "stops at
+   the first edge leaving it, in either direction: an external package, or
+   a `local` package whose ownership has not been established"
+   (`spec/depmag_spec.md:230–232`). The no-union rule is unchanged; only its
+   mechanism and explanation are restated.
 4. **Etcd.** One aggregate over its three in-scope modules — server, etcdctl
    and etcdutl, "the three modules whose directory is a `cd` target of
    `etcd_build`" (`docs/implementation/CORPUS-REGISTRATION.md:#`) — under its
