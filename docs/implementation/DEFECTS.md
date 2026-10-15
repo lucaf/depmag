@@ -6845,3 +6845,46 @@ every toolchain that runs it.
 or a pull request (`.github/workflows/check.yml`), and `accept.sh` does not
 push: it names neither `push` nor `origin`. So the matrix runs when the
 owner pushes `main` by hand after acceptance, and nothing schedules that.
+
+### D40 — `launch.sh codex` cannot start a session; Codex's own sandbox helper refuses to exec the Codex binary
+
+**Filed, not fixed.** Observed by the owner on 2026-10-15.
+`ai-governance/scripts/launch.sh codex tmpfix-codex` created the worktree and
+branch — "Preparing worktree (new branch 'candidate/tmpfix-codex')" — and then
+failed before any session existed:
+
+```text
+Error: Failed to start a fresh session through the app server: thread/start
+failed during TUI bootstrap: thread/start failed: error creating thread:
+failed to load AGENTS.md instructions for environment `local`: fs sandbox
+helper failed with status exit status: 71: sandbox-exec: execvp() of
+'~/.local/bin/codex' failed: Operation not permitted (code -32603)
+```
+
+with the home prefix elided from the path the error prints. Two startup
+warnings came with it: "Running without the shared background server:
+command-line configuration overrides (-c, --enable, --disable, or --search)
+requires embedded mode", and that `--dangerously-bypass-hook-trust` was
+enabled.
+
+The installation is not the fault. `codex --version` prints `codex-cli
+0.162.1`, and the binary is a symlink into a versioned package directory dated
+14 October 2026. So the failure is in how the launcher invokes Codex, not in
+Codex's presence.
+
+A reading, not measured: the first warning says the `-c` overrides
+`ai-governance/scripts/launch.sh` passes were not applied, so Codex ran under
+its own default sandbox profile, which then refused to exec its own binary
+through its fs sandbox helper. On that reading a client upgrade changed the
+contract the codex adapter relies on. What actually denies the exec has not
+been established.
+
+Consequence. No governed Codex session can start, so for that adapter the live
+half of "conformance tests on every supported client adapter"
+(`GOVERNANCE.md:231`) cannot be run. The TMPDIR pin D36 records is unaffected
+in substance: it keys on `DEPMAG_GOVERNED` and `GOTMPDIR`, which the launcher
+sets for both clients and which `ai-governance/scripts/test.sh` asserts for
+both from the launcher's side.
+
+The repair is a governance change to the codex adapter and the launcher, with
+its own failure statement, conformance test and review. Not attempted here.
