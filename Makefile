@@ -20,6 +20,22 @@ HAVE_GO := $(wildcard go.mod)
 FIND_EXCLUDE := -not -path './vendor/*' -not -path '*/vendor/*' \
                 -not -path './testdata/*' -not -path '*/testdata/*'
 
+# A governed session's client may reset TMPDIR after the launcher exports it
+# (DEFECTS.md D36), so recipe shells take the candidate's directory from
+# GOTMPDIR, which the launcher sets alike and which survives. Outside a
+# governed session the developer's own TMPDIR is correct and is left alone.
+# A governed session with no GOTMPDIR is a misconfiguration, not a case to
+# degrade through: every target fails, `help` included, rather than leaving
+# temporary files at the shared root. `strip` tests emptiness only; the
+# exported value is GOTMPDIR verbatim, since stripping collapses repeated
+# spaces inside a path.
+ifeq ($(DEPMAG_GOVERNED),1)
+ifeq ($(strip $(GOTMPDIR)),)
+$(error governed session with no GOTMPDIR; start the session through ai-governance/scripts/launch.sh rather than leaving TMPDIR at the shared root)
+endif
+export TMPDIR := $(GOTMPDIR)
+endif
+
 .PHONY: check check-go check-nonexec check-fmt check-vet check-yaml check-test check-governance check-enforcement help
 
 ## check: everything. What CI and the agent completion adapters run.

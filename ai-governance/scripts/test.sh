@@ -693,6 +693,49 @@ mkdir -p "$TMP/bin" "$TMP/capture" "$TMP/codexhome"
 
 export DEPMAG_TMP_ROOT=$TMP/tmp
 
+# The Makefile pins TMPDIR from GOTMPDIR inside a governed session, because a
+# client may reset TMPDIR after the launcher exports it (DEFECTS.md D36).
+# Asserted on what a recipe shell sees, not on a line in the Makefile: a guard
+# written the wrong way round would satisfy a textual check and still leave
+# temporary files at the shared scratch root.
+mk_pin=$TMP/tmppin.mk
+printf '%s\n' 'include Makefile' '' '.PHONY: showtmp' 'showtmp:' > "$mk_pin"
+printf '\t@echo "$$TMPDIR"\n' >> "$mk_pin"
+mkdir -p "$TMP/cand" "$TMP/shared"
+
+# The observed split: candidate GOTMPDIR beside a shared-root TMPDIR.
+if ! got=$(MAKEFLAGS= DEPMAG_GOVERNED=1 GOTMPDIR=$TMP/cand TMPDIR=$TMP/shared \
+    make --no-print-directory -C "$ROOT" -f "$mk_pin" showtmp); then
+    echo "FAIL: governed make could not run the pin probe" >&2
+    exit 1
+fi
+[ "$got" = "$TMP/cand" ] || {
+    echo "FAIL: governed recipe saw TMPDIR=$got, not the candidate directory (D36)" >&2
+    exit 1
+}
+
+# The misconfiguration: governed with no GOTMPDIR must fail, and say why.
+if out=$(MAKEFLAGS= DEPMAG_GOVERNED=1 GOTMPDIR= TMPDIR=$TMP/shared \
+    make --no-print-directory -C "$ROOT" -f "$mk_pin" showtmp 2>&1); then
+    echo "FAIL: governed make with an empty GOTMPDIR printed '$out' instead of failing" >&2
+    exit 1
+fi
+case $out in
+    *"governed session with no GOTMPDIR"*) ;;
+    *) echo "FAIL: empty GOTMPDIR failed without naming the cause: $out" >&2; exit 1 ;;
+esac
+
+# The developer: ungoverned, GOTMPDIR set for their own reasons, TMPDIR theirs.
+if ! got=$(unset DEPMAG_GOVERNED; MAKEFLAGS= GOTMPDIR=$TMP/cand TMPDIR=$TMP/shared \
+    make --no-print-directory -C "$ROOT" -f "$mk_pin" showtmp); then
+    echo "FAIL: ungoverned make could not run the pin probe" >&2
+    exit 1
+fi
+[ "$got" = "$TMP/shared" ] || {
+    echo "FAIL: ungoverned recipe saw TMPDIR=$got; a developer's TMPDIR is left alone" >&2
+    exit 1
+}
+
 for client in claude codex; do
     printf '%s\n' '#!/bin/sh' \
         'printf "%s\n" "$@" > "$CAPTURE_DIR/${0##*/}"' \

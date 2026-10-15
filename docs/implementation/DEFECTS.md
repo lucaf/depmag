@@ -2493,7 +2493,7 @@ implementer reported leaving its own files there: `mc.log` and `mc2.log` to
 there is what this session wrote, has not been checked; a generic name at a
 shared root establishes neither. What is new is where the contract sends a
 role that follows it — "work inside your own subdirectory of TMPDIR"
-(`ai-governance/roles/implementer.md:#`) — which, with TMPDIR at the shared
+(`ai-governance/roles/implementer.md:48–49` at `e180cbe`) — which, with TMPDIR at the shared
 root, creates that subdirectory inside the shared tree rather than in a
 directory belonging to this candidate. Nothing under `ai-governance/` is
 changed here. Observed, and relayed from the code review on 2026-10-11 of a
@@ -2505,6 +2505,27 @@ read-only listing of the shared root on 2026-10-11 at 21:25 CEST found
 there does not show who wrote them. That reviewer's own session, a separate
 reviewer session later on 2026-10-11, likewise had a shared-root `TMPDIR`
 beside a candidate-specific `GOTMPDIR`.
+
+**Repaired by the owner on 2026-10-15.** Measured first, in a governed Claude
+session:
+`printf 'DEPMAG_GOVERNED=%s\nTMPDIR=%s\nGOTMPDIR=%s\n' "${DEPMAG_GOVERNED:-unset}" "${TMPDIR:-unset}" "${GOTMPDIR:-unset}"`
+reported `DEPMAG_GOVERNED=1`, `TMPDIR=/tmp/claude-501`, and `GOTMPDIR` at the
+launcher's own candidate directory for that session. The divergence left open
+above is therefore the client's: the launcher exports both alike, and the client resets TMPDIR after
+launch. That root carries no project or session component, so it is shared
+across every project and session of the user, not only across sessions.
+Three changes follow. The `Makefile` pins TMPDIR from GOTMPDIR whenever
+`DEPMAG_GOVERNED` is 1, and where GOTMPDIR is empty it refuses to run at all
+rather than leave TMPDIR at the shared root, so `make check` and everything it
+runs place their temporary files in the candidate's directory. Every canonical
+role now sends a role to "work in your own subdirectory of GOTMPDIR"
+(`ai-governance/roles/implementer.md:#`). Each states the condition that
+actually obtains, a client resetting TMPDIR, in place of the old "with them
+unset". And `ai-governance/scripts/test.sh` asserts what a recipe shell sees
+under the observed split, that a governed run with an empty GOTMPDIR fails
+naming its cause, and that an ungoverned run leaves a developer's TMPDIR
+alone. Codex is unmeasured: its launch currently fails before a session
+starts, which is a separate matter from this one.
 
 **The scratch-citation rule and its ratchet.** Applied by the owner on
 2026-09-29. Every canonical role gains a paragraph: a path inside the shared

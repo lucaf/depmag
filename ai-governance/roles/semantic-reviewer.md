@@ -47,11 +47,12 @@ directory, so "its own session scratch directory" is not a boundary between
 them.
 
 Temporary files follow the same boundary. The launcher sets TMPDIR and GOTMPDIR
-to a directory belonging to this candidate; do not override them, and work
-inside your own subdirectory of TMPDIR as you do under the session scratch.
-With them unset, the Go command's work directories and a test's t.TempDir()
-land at the shared scratch root instead, which is how files accumulate there
-unowned.
+alike to a directory belonging to this candidate, but a client may reset TMPDIR
+afterwards, so GOTMPDIR is the one to trust: work in your own subdirectory of
+GOTMPDIR, and override neither. Where TMPDIR names a shared root, a shell's mktemp
+and a test's t.TempDir() land at the shared scratch root instead, which is how
+files accumulate there unowned. make check pins TMPDIR from GOTMPDIR for its own
+recipes; a command you run yourself is yours to place.
 
 Records outlive the scratch tree. Cite a path inside it only when the path is
 the finding itself — a spelling, a symlink, a resolution the path produces.
