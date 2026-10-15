@@ -11,7 +11,11 @@ updated to match, and nothing here permits measurement to begin.
 Carries the open note *§14.4's sample clause — open* in
 `docs/implementation/CORPUS-REGISTRATION.md`, which stays open while this
 record is Proposed, and the narrower points that note lists. Its §14.5
-dependency is recorded as O11 in `docs/decisions/PENDING-DECISIONS.md`.
+dependency is recorded as O11 in `docs/decisions/PENDING-DECISIONS.md`, and
+where its comparison is verified as O12. The owner ruled on both on
+2026-10-15; the rulings are recorded in those entries and carried below.
+They do not change this record's status: it is Proposed, and the method it
+describes is not in force.
 
 ## Decision question
 
@@ -276,36 +280,71 @@ in the second case it is 1 while two owner sets changed. Where a target's
 external surface is zero its ratio is N/A; where a repository's aggregate
 surface is zero, all its ratios are N/A and it has no §14.5 summary.
 
-**What the aggregate is — open, and bound by point 1.** "Repository
-aggregate" has two readings. (a) The union of the repository's registered,
-or admitted, target patterns. (b) Every package of its in-scope modules, as
-a `./...` over them matches. Earlier records use (a): the pilot's
-registration says §14.5's statistic "is computed over the target set this
-criterion produces" (`docs/implementation/PILOT-REGISTRATION.md:#`). The
-candidate aggregate commands relayed under O11 are spelled as (b), etcd's
-wildcard possibly matching more than its in-scope modules. The readings
-differ in substance, not only in spelling: under (b) a first-party package
+**What the aggregate is — the owner's rulings of 2026-10-15.** "Repository
+aggregate" had two readings. (a) The union of the repository's registered,
+or admitted, target patterns, which the pilot's registration uses: §14.5's
+statistic "is computed over the target set this criterion produces"
+(`docs/implementation/PILOT-REGISTRATION.md:#`). (b) Every package of its
+in-scope modules. They differ in substance: under (b) a first-party package
 that is in no registered target's `F0` can enter the aggregate's `F0` and
 move the frontier with no second target at all — the fixture review of
 2026-10-14 measured this on `internal/collect/testdata/testmodes`, relayed
-here — and under (a) a single-target repository's aggregate is the target
-itself, so its comparison is empty, and its ratio is 1 where its external
-surface is nonzero and N/A where it is zero. This record does not choose.
-The choice is recorded as open under O11, and under point 1 it is made and
-recorded before any corpus result is computed or seen.
+here. The owner's rulings, recorded under O11 in
+`docs/decisions/PENDING-DECISIONS.md` and carried here as given:
+
+1. "Repository aggregate" in §14.5 means every package in the repository's
+   registered in-scope modules, under that repository's fixed context —
+   reading (b). It is a §14.5 diagnostic rather than another admitted corpus
+   target, so §14.4's admission gate for registered targets does not reach
+   it. That exemption settles nothing about incompleteness: each aggregate's
+   ownership status is recorded beside its figures; an aggregate whose own
+   ownership is incomplete cannot score the §14.6 comparison; and no §14.5
+   ratio is reported for such an aggregate until the owner gives an explicit
+   rule for it, which is still required. Each proposed command's coverage
+   against the in-scope set is verified before its result is used.
+2. No synthetic workspace. The aggregate is not obtained by adding a
+   `go.work` the repository does not have: workspace mode is graph-affecting
+   — "workspace mode (go.work in effect, and its members' module paths)"
+   (`spec/depmag_spec.md:153`) — so a ratio taken that way would mix a
+   context change with the scope change §14.5 measures: "This quantifies
+   the error introduced by flat repository-level attribution" (`:3140`).
+3. No union of separate results. A repository's aggregate surface is
+   computed from one closure over the combined package set, never by summing
+   per-module analyses. Each run seeds its closure from its own matched
+   packages, so a sibling module is external in one run and first-party in
+   another, and summing would count first-party code as third-party surface:
+   "a widened `F0` moves the frontier outward (§2.5)"
+   (`spec/depmag_spec.md:237–238`).
+4. Etcd: one aggregate over its three in-scope modules — server, etcdctl and
+   etcdutl — under its existing workspace context. No conforming
+   single-pattern spelling is established for a set of three of its fourteen
+   modules, so the chosen path is a multi-pattern aggregate, currently
+   blocked at the CLI by D17: "A target made of more than one pattern
+   therefore cannot be given to any command"
+   (`docs/implementation/DEFECTS.md:#`). D17 is not repaired by this record.
+5. Cert-manager: under its registered no-workspace contexts no conforming
+   repository aggregate is established. An explicit §14.5 exception: its
+   target surfaces are reported; its aggregate ratio and its §14.6
+   target-scoping comparison are undefined; its exclusion from both
+   denominators is disclosed. It is not counted as "unchanged".
+
+Point 1's timing binds these as it binds the rest: they are recorded before
+any corpus result is computed or seen.
 
 **Single-target repositories.** §14.5 requires the aggregate only "For
 multi-target repositories" (`spec/depmag_spec.md:3134`). The check extends to
 single-target application repositories as well, wherever a repository
 aggregate can be obtained under the fixed effective context: it is
 computable there and says how much flat attribution would overcharge that
-one target. The extension has content only under reading (b) above, and is
-conditional on O11's answer. Under reading (a), whether single-target
-repositories enter this criterion's denominator at all, or enter as
-defined and unchanged, is also part of O11's answer. Single-target
-repositories are not among the nine O11 lists, and one of them, rook, has a
-root `go.work` in effect, so its aggregate raises the workspace questions
-O11 records for etcd.
+one target. This extension is still proposed, not ruled. Under ruling 1 it
+has content: a single-target repository's aggregate is its in-scope modules,
+not the target itself, so the question reading (a) raised — whether such
+repositories enter this criterion's denominator at all, or enter as defined
+and unchanged — does not arise. Single-target repositories are not among
+the nine O11 lists, and one of them, rook, has a root `go.work` in effect.
+Rulings 1 and 2 fix the context any aggregate is taken in as the
+repository's own; whether rook's aggregate can be obtained in it is
+unmeasured, and no command for it is drafted.
 
 **The per-repository boolean.** §14.6 asks whether a criterion remains
 "common across real repositories" (`spec/depmag_spec.md:3144`), which needs
@@ -326,13 +365,16 @@ side's ownership is incomplete, or the aggregate's `S_X^local` is non-empty,
 is not scored changed or unchanged by default; it is the case left open
 under *Negative / tradeoffs*.
 
-**No wider availability problem for the nine.** For the multi-pattern
-repositories the test reads the same aggregate surface document the ratio
-needs, so whatever bounds the ratio's availability bounds the test
-identically. The single-target extension needs aggregates §14.5 does not.
-That bound is recorded as O11 in the decision
-register: the aggregate's spelling is unmeasured for the eight candidate
-repositories, and cert-manager has none proposed.
+**Availability.** For the multi-pattern repositories the test reads the
+same aggregate surface document the ratio needs, so whatever bounds the
+ratio's availability bounds the test, with one difference ruling 1 makes:
+an aggregate whose own ownership is incomplete cannot score the test, and
+its ratio waits on a rule the owner has still to give. The single-target
+extension needs aggregates §14.5 does not. The bounds are recorded under O11
+in the decision register: whether the seven `./...` candidates load and
+cover their in-scope sets is unmeasured; etcd's multi-pattern aggregate
+waits on D17; and cert-manager's comparison and ratio are undefined under
+ruling 5's exception, its exclusion from both denominators disclosed.
 
 ## Alternatives considered
 
@@ -416,9 +458,10 @@ this is a normative amendment, and it would reach etcd as well. Left to O11.
 - Small strata are descriptive only. Class B and class C carry no
   sensitivity check, and neither do the four composition rows of two.
 - A repository whose aggregate cannot be obtained has no target-scoping
-  data point. Until O11 is resolved, a report states §14.5, and the §14.6
-  target-scoping reading, for the repositories where the aggregate was
-  obtained, names the unresolved ones, and does not claim §14.5 complete.
+  data point. A report states §14.5, and the §14.6 target-scoping reading,
+  for the repositories where the aggregate was obtained, names the others,
+  and does not claim §14.5 complete. Cert-manager is one of them by ruling
+  5, and etcd is one until D17 is repaired.
 - This record proposes the per-repository boolean for the target-scoping
   criterion and the denominator rule for every criterion. It does not say
   what share of repositories makes a §14.6 criterion "common"; §14.2's
@@ -439,18 +482,20 @@ this is a normative amendment, and it would reach etcd as well. Left to O11.
   (`spec/depmag_spec.md:3089–3090`). Where no external package is
   reachable, `ownership_complete` holds vacuously and the target can be
   admitted, the case point 5 names. Point 5 covers only that case.
-- Not addressed: an aggregate whose own `ownership_complete` is false, or
-  whose `S_X^local` is non-empty, while the target is admitted. A difference
+- An aggregate whose own `ownership_complete` is false, or whose
+  `S_X^local` is non-empty, while the target is admitted. A difference
   between such an aggregate's relation and the target's may reflect an
-  attribution gap, a scoping effect, or both, and this record does not say
-  how to tell them apart.
-- Under either reading of the aggregate, nearly every multi-target
-  repository may count as changed: any pair the aggregate has and the
-  target lacks sets the boolean, as does any pair the target has and the
-  aggregate lacks, and where a repository's targets' relations are not
-  all equal, one aggregate cannot equal every one of them. Under reading (b),
-  first-party packages in no target's `F0` can add or remove further
-  pairs.
+  attribution gap, a scoping effect, or both. Ruling 1 settles the first
+  half for the comparison: an aggregate whose own ownership is incomplete
+  cannot score it. Its §14.5 ratio is not reported until the owner gives an
+  explicit rule, which is still required. How to tell the two causes apart
+  is not addressed.
+- Nearly every multi-target repository may count as changed: any pair the
+  aggregate has and the target lacks sets the boolean, as does any pair the
+  target has and the aggregate lacks, and where a repository's targets'
+  relations are not all equal, one aggregate cannot equal every one of them.
+  Under ruling 1's reading, first-party packages in no target's `F0` can add
+  or remove further pairs.
   Whether that is what "target scoping changes attribution" means is part
   of what the owner accepts or refuses.
 - §4.3.1 holds that a target spanning two modules is not comparable with one
@@ -460,8 +505,10 @@ this is a normative amendment, and it would reach etcd as well. Left to O11.
 
 ### Compatibility / migration
 
-No code changes. No observation exists, so nothing is re-scored. The pilot is
-a development set (§14.2) and is not re-reported under this method.
+No analyzer code changes. The comparison's checker is new code outside the
+analyzer (*Implementation notes*). No observation exists, so nothing is
+re-scored. The pilot is a development set (§14.2) and is not re-reported
+under this method.
 
 ## Specification impact
 
@@ -483,16 +530,32 @@ An acceptance would update, together with this record:
   aggregate, in both directions; the per-repository boolean; every criterion
   with its own reported denominator and its undefined count.
 
-- **§11, the matrix.** A row for the fixture below, following from the
-  fixture review; §11 requires the matrix green "before any corpus
-  measurement" (`spec/depmag_spec.md:2602`). The row asserts the two
-  surface documents' per-root relations; it does not by itself test the
-  comparison between them, whose verification is open as O12 (*Required
-  fixtures*, below).
+- **§14.5, the aggregate (O11's rulings).** The aggregate's definition:
+  every package in the repository's registered in-scope modules, under that
+  repository's fixed context, a §14.5 diagnostic outside §14.4's admission
+  gate, with each aggregate's ownership status recorded beside its figures.
+  The no-synthetic-workspace rule. The no-union rule: one closure over the
+  combined package set, never a sum of per-module analyses. Cert-manager's
+  exception: target surfaces reported, aggregate ratio and target-scoping
+  comparison undefined, exclusion from both denominators disclosed, never
+  counted as unchanged. The incomplete-aggregate rule: such an aggregate
+  cannot score the §14.6 comparison, as ruled, and its §14.5 ratio follows
+  the owner's explicit rule once given; until then none is reported.
+- **§14.6, the comparison and its availability (O12's ruling).** The
+  comparison runs outside the analyzer, by the checker under
+  *Implementation notes*; it is available only where an aggregate was
+  obtained and scored, and where it is not, the repository is named and
+  excluded from the criterion's reported denominator.
+- **§11, the matrix.** The row the checker needs: the fixture below, with a
+  registered test that runs the checker's entry point on the analyzer's
+  own surface documents. §11 requires the matrix green "before any corpus
+  measurement" (`spec/depmag_spec.md:2602`). A row asserting only the two
+  documents' per-root relations would not test the comparison between
+  them; this one does, through the checker.
 
 §14.5 may also be touched where the single-target extension and the N/A
-rules for a zero surface are written. Which section carries them is for the
-specification update. This record proposes no specification text.
+rules for a zero surface are written. Which section carries each item is for
+the specification update. This record proposes no specification text.
 
 ## Required fixtures
 
@@ -540,22 +603,99 @@ negative.
 surface document's per-root relations — here `R_A` and `R_B` for `./cmd/t`,
 `./cmd/u` and the aggregate. It does not, by itself, test the comparison
 this record proposes between them: the pairs found only on one side, both
-directions, and the boolean. Where that comparison is verified is open as
-O12 in `docs/decisions/PENDING-DECISIONS.md`: as analyzer behaviour,
-implemented and covered by an executable fixture, or as a reporting
-procedure outside the analyzer with a specified independent check. This
-record does not choose. While O12 is open, the fixture obligation for
-accepting this record is not complete.
+directions, and the boolean.
+
+**O12's ruling, 2026-10-15.** The comparison stays outside the analyzer and
+is executable: a checker that reads two completed surface documents and
+tests the per-root `reachable_packages` relation difference in both
+directions. The rows it reads are already emitted, "under `roots` one row
+per direct root" (`spec/depmag_spec.md:2135`), and the equivalence is the
+spec's, "`owners(p)` as the roots whose `reachable_packages` contain `p`
+(§4.8)" (`spec/depmag_spec.md:2130–2131`). **Deadline:** the checker and its
+fixtures must exist and pass before this record becomes Accepted, hence
+before any corpus result is computed or seen.
+
+The checker's fixtures run its entry point (*Implementation notes*) on
+surface documents the analyzer produces from fixture modules, not only its
+internal functions. They cover:
+
+- the shape above: per-root counts equal, one pair in each direction, and
+  `./cmd/u` against the aggregate as the negative;
+- the case that defeats the weaker tests: equal direct-root sets {A, B} and
+  equal reachable-package sets {p, q}, with `q` reachable only through `B`
+  on one side and through both on the other;
+- a comparison not scored because a document's ownership is incomplete;
+- refusals: two documents from different effective contexts, a document
+  that is not a `surface` document, a malformed one, and usage errors.
+
+Until they exist and pass, the fixture obligation for accepting this record
+is not complete.
 
 ## Implementation notes
 
-Nothing here is implemented. The comparison reads two surface documents the
-product already emits; no product code is proposed. The aggregate commands
-for the nine multi-pattern repositories are not drafted here: drafting a
-measurement decision inside the record that proposes the method would defeat
-point 1. They follow O11.
+The method is not in force. The comparison reads two
+surface documents the product already emits; no analyzer code is proposed.
+The aggregate commands for the nine multi-pattern repositories are not
+drafted here: drafting a measurement decision inside the record that
+proposes the method would defeat point 1. They follow O11.
+
+**The checker, by O12's ruling.** A `package main` at `internal/scopecheck`,
+outside the analyzer: it imports no analyzer package and decodes the
+documents itself.
+
+- **Invocation.** From the DepMag module root:
+
+  ```text
+  go run ./internal/scopecheck TARGET.json AGGREGATE.json
+  ```
+
+  Exactly two arguments, each a file holding one complete `depmag surface
+  --json` document as a successful run writes it: the target's first, its
+  repository aggregate's second. There are no flags.
+- **What it reads.** `schema_version`, which must be 1; `target`;
+  `effective_context`, which must be equal in the two documents, so that a
+  context change — a workspace added, ruling 2's case — is refused rather
+  than compared; `ownership_complete`; and under `surface.roots` each row's
+  `root`, `reachable_packages` and `retained_via_local`. Every other field
+  is ignored. A document with no `surface.roots` array is not a `surface`
+  document and is refused; a root listed twice, or a package listed twice
+  in one row, is refused as malformed.
+- **What it prints.** On standard output, one record per line, fields
+  separated by a tab, in this order:
+
+  ```text
+  target              <the target document's target, as JSON>
+  aggregate           <the aggregate document's target, as JSON>
+  ownership_complete  target=<bool>  aggregate=<bool>
+  retaining_via_local target=<roots>  aggregate=<roots>
+  pairs               target=<n>  aggregate=<n>
+  only_in_target      <root>  <package>      one line per pair
+  only_in_aggregate   <root>  <package>      one line per pair
+  verdict             unchanged | changed | unscored
+  ```
+
+  `retaining_via_local` counts the roots whose `retained_via_local` is
+  non-empty, the roots with a non-empty `S_X^local`. Pairs are sorted by
+  root, then package, in byte order.
+- **Exit status.** 0, `unchanged`: both relations are equal, including both
+  empty. 1, `changed`: they differ in either direction. 3, `unscored`:
+  either document's `ownership_complete` is false, or the aggregate has a
+  root with a non-empty `S_X^local` (*The boolean is not the ratio*, above);
+  the pairs are still printed. 2: no comparison was made — a usage error, an
+  unreadable or malformed file, a document that is not a `surface`
+  document, a `schema_version` other than 1, or effective contexts that
+  differ; a diagnostic goes to standard error and nothing to standard
+  output. A corpus report reads the verdict from the exit status and the
+  pairs from the output.
+
+The checker computes no ratio and no per-repository boolean: the ratio is
+§14.5's and is read from the surface documents, and the boolean, still
+Proposed, would be formed over its targets' verdicts.
 
 ## Acceptance
 
 Change to `Accepted` only after explicit human approval and a corresponding
-normative update to `spec/depmag_spec.md`.
+normative update to `spec/depmag_spec.md`, and not before the checker under
+*Implementation notes* and its fixtures exist and pass — so before any
+corpus result is computed or seen (O12's ruling). Nothing in this record
+authorises measurement.

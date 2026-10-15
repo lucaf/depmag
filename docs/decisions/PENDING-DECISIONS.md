@@ -19,7 +19,9 @@ whether §14.4's corpus admission adopts ADR-0004 rule 3's second clause. O11
 asks what §14.5's repository aggregate is and how it is obtained for the
 corpus's multi-pattern repositories, cert-manager's among them. O12 asks
 where the comparison ADR-0005 proposes for §14.6's target-scoping test is
-verified.
+verified. The owner ruled on O11 and O12 on 2026-10-15. Both stay open: the
+maintenance rule below resolves an item only together with its specification
+update, and each entry records its rulings and what remains.
 
 **Not tracked here.** Defects found in the specification after a resolution
 was written are filed in `docs/implementation/DEFECTS.md`, not reopened as
@@ -1913,17 +1915,20 @@ with a `go.work` in effect, also holds a `go.mod`. Cert-manager has none
 proposed. Whether the eight load is unmeasured: nothing has been run, and no
 command is drafted here.
 
-**etcd needs a load check and a coverage check.** From etcd's root, `./...`
-resolves the root module, and that module is out of scope: "etcd's root is
-omitted on the release boundary"
+**etcd needs a load check and a coverage check.** That `./...` from etcd's
+root would match the root module alone is an inference about the Go
+command's package-matching rules, not a measurement on etcd: no `./...` was
+run there, and the class-B scans ran it only "For each in-scope root module
+of containerd, nomad and flannel"
+(`docs/implementation/CORPUS-COLLECTION.md:#`). The root module is out of
+scope: "etcd's root is omitted on the release boundary"
 (`docs/implementation/CORPUS-REGISTRATION.md:#`) that `etcd_build` defines.
-That a workspace root which is also a member module matches only its own
-module under `./...` was measured by the code review of 2026-10-15, with
-go1.27.1 on a constructed workspace, not on etcd's checkout. Etcd therefore
-needs an aggregate spelling whose load and whose coverage against the
+What was measured, by the code review of 2026-10-15 with go1.27.1 on a
+constructed workspace and not on etcd's checkout, is that a workspace root
+which is also a member module matches only its own module under `./...`.
+Etcd therefore needs an aggregate whose load and whose coverage against the
 in-scope set are both checked, rather than an aggregate taken as whatever a
-spelling matches. Which spelling, and what "repository aggregate" means for
-etcd, stay open with the rest of this entry.
+spelling matches. Ruling 4 below chooses its form.
 
 **Cert-manager is a normative question, not a spelling one.** Its three
 targets lie in three separate modules, with no workspace in effect — "none,
@@ -1946,32 +1951,91 @@ cert-manager's case; that last point is an inference about the Go command's
 module loading, not measured here.
 
 **What the aggregate is, as well as how it is spelled.** Two readings of
-"repository aggregate" differ in substance: the union of a repository's
-registered or admitted target patterns, which is how the pilot's
-registration reads §14.5, and every package of its in-scope modules, which
-is what the `./...` candidates match. They can give different `F0`s, and
-so different attribution and a different aggregate surface, the numerator
-of §14.5's ratio; for a single-target repository the first makes the
-aggregate the target itself.
-Which reading §14.5 means is part of this question. By the corpus
-registration's timing it is answered and recorded before any corpus result
-is seen.
+"repository aggregate" were open, and they differ in substance: the union
+of a repository's registered or admitted target patterns, which is how the
+pilot's registration reads §14.5, and every package of its in-scope
+modules, which is what the `./...` candidates match. They can give
+different `F0`s, and so different attribution and a different aggregate
+surface, the numerator of §14.5's ratio. Ruling 1 below chooses the second.
+
+**Owner rulings of 2026-10-15.** Recorded as the owner gave them.
+
+1. **What the aggregate is.** "Repository aggregate" in §14.5, which asks to
+   "record target-level and repository-aggregate surface"
+   (`spec/depmag_spec.md:3134`), means every package in the repository's
+   registered in-scope modules, under that repository's fixed context. It is
+   a §14.5 diagnostic rather than another admitted corpus target, so §14.4's
+   admission gate for registered targets does not reach it.
+
+   That exemption settles nothing about incompleteness. Each aggregate's
+   ownership status is recorded beside its figures; an aggregate whose own
+   ownership is incomplete cannot score the §14.6 comparison; and no §14.5
+   ratio is reported for such an aggregate until the owner gives an explicit
+   rule for it. That rule is still required. Each proposed command's coverage
+   against the in-scope set is verified before its result is used.
+2. **No synthetic workspace.** The aggregate is not obtained by adding a
+   `go.work` the repository does not have. Workspace mode is
+   graph-affecting — "workspace mode (go.work in effect, and its members'
+   module paths)" (`spec/depmag_spec.md:153`) — so a ratio taken that way
+   would mix a context change with the scope change §14.5 measures: "This
+   quantifies the error introduced by flat repository-level attribution"
+   (`:3140`).
+3. **No union of separate results.** A repository's aggregate surface is
+   computed from one closure over the combined package set, never by summing
+   per-module analyses. Each run seeds its closure from its own matched
+   packages, so a sibling module is external in one run and first-party in
+   another, and summing would count first-party code as third-party surface.
+   The mechanism is §2.5's: "a widened `F0` moves the frontier outward
+   (§2.5)" (`spec/depmag_spec.md:237–238`).
+4. **Etcd.** One aggregate over its three in-scope modules — server, etcdctl
+   and etcdutl, "the three modules whose directory is a `cd` target of
+   `etcd_build`" (`docs/implementation/CORPUS-REGISTRATION.md:#`) — under its
+   existing workspace context. No conforming single-pattern spelling is
+   established for a set of three of its fourteen modules, so the chosen path
+   is a multi-pattern aggregate, currently blocked at the CLI by D17: "A
+   target made of more than one pattern therefore cannot be given to any
+   command" (`docs/implementation/DEFECTS.md:#`). This entry records that
+   dependency; D17 is not repaired here.
+5. **Cert-manager.** Under its registered no-workspace contexts — "none,
+   measured in each of" its three target directories, as the paragraph
+   above cites — no conforming repository aggregate is established. The
+   explicit §14.5 exception for it: its target surfaces are reported; its
+   aggregate ratio and its §14.6 target-scoping comparison are undefined;
+   its exclusion from both denominators is disclosed. It is not counted as
+   "unchanged".
+
+**What remains.** Implementation and owner work, none of it done here:
+
+- etcd's aggregate method, pending D17: until D17 is repaired no command can
+  carry the multi-pattern aggregate ruling 4 chooses;
+- the owner's explicit rule for the §14.5 ratio of an aggregate whose own
+  ownership is incomplete, which ruling 1 records as still required; until
+  it is given, no ratio is reported for such an aggregate;
+- each proposed aggregate command's coverage against its repository's
+  in-scope set, verified before its result is used. No command is drafted
+  here, and none has been run;
+- the specification update: §14.5's aggregate definition, the
+  no-synthetic-workspace and no-union rules, cert-manager's exception, and
+  the incomplete-aggregate rule once given. ADR-0005's *Specification
+  impact* lists them with §14.6's and §11's items; no text is drafted.
 
 **The consequence while it stays open.** ADR-0005, Proposed, proposes
 §14.6's target-scoping test on the same aggregate surface document §14.5's
-ratio needs, so an unresolved aggregate would also limit a complete
-target-scoping continuation reading. As that record proposes it, a report
-would then state §14.5 for the repositories where the aggregate was
-obtained, name the unresolved ones, and not claim §14.5 complete. Its
-single-target extension would need aggregates for repositories this entry
-does not list, rook's root workspace among them. If the answer is the
-union of targets, under which a single-target repository's aggregate is the
-target itself, this entry also asks whether single-target repositories are
-outside the target-scoping criterion's denominator or inside it as defined
-and unchanged; ADR-0005 leaves that choice here.
+ratio needs, so a repository with no aggregate also has no target-scoping
+data point. As that record proposes it, a report states §14.5 for the
+repositories where the aggregate was obtained, names the others, and does
+not claim §14.5 complete. Ruling 1 chooses the in-scope-modules reading, so
+the question this entry asked under the union reading — whether
+single-target repositories are outside the target-scoping criterion's
+denominator or inside it as defined and unchanged — does not arise. Whether
+ADR-0005's single-target extension, which would need aggregates for
+repositories this entry does not list, rook's root workspace among them,
+is adopted remains part of that record's acceptance.
 
-Not answered here. Which reading, and then which spelling each repository
-uses, is not drafted in the change that drafts the method.
+**Why it stays open.** The maintenance rule below moves an item to
+**Resolved** only with its specification update in the same change, and the
+change that records these rulings does not edit `spec/depmag_spec.md`. The
+owner closes this entry beside the normative update.
 
 ### O12 — Where ADR-0005's target-scoping comparison is verified — *open*
 
@@ -1983,15 +2047,56 @@ at acceptance. A §11 row can assert each document's per-root relations. It
 does not, by itself, test the comparison between them: the pairs found only
 on one side, both directions, and the per-repository boolean.
 
-Where that comparison is verified is unresolved. Two homes are open:
+Two homes were open: the comparison as analyzer behaviour, implemented and
+covered by an executable fixture, or as a reporting procedure outside the
+analyzer, with a specified independent check.
 
-- the comparison becomes analyzer behaviour, implemented and covered by an
-  executable fixture; or
-- it stays a reporting procedure outside the analyzer, with a specified
-  independent check.
+**Owner ruling of 2026-10-15.** The comparison stays outside the analyzer and
+is executable: a checker that reads two completed surface documents and
+tests the per-root `reachable_packages` relation difference in both
+directions. The rows it reads are already emitted — "under `roots` one row
+per direct root" (`spec/depmag_spec.md:2135`), each with its
+`reachable_packages` — and the equivalence is the spec's: "`owners(p)` as
+the roots whose `reachable_packages` contain `p` (§4.8)"
+(`spec/depmag_spec.md:2130–2131`). The checker and its fixtures must exist
+and pass before ADR-0005 becomes Accepted, hence before any corpus result is
+computed or seen.
 
-Not answered here, and no check is drafted. Until it is answered, the fixture
-obligation for accepting ADR-0005 is not complete.
+**The reporting procedure.** ADR-0005's *Implementation notes* specify it in
+full; in short:
+
+- **invocation:** from the DepMag module root,
+  `go run ./internal/scopecheck TARGET.json AGGREGATE.json`, each argument a
+  file holding one complete `depmag surface --json` document, the target's
+  first and its repository aggregate's second;
+- **what it reads:** `schema_version`, `target`, `effective_context`,
+  `ownership_complete`, and under `surface.roots` each row's `root`,
+  `reachable_packages` and `retained_via_local`;
+- **what it prints:** on standard output, one tab-separated record per line:
+  both documents' targets, both ownership statuses, the pair counts, every
+  (root, package) pair found only in the target and every pair found only
+  in the aggregate, and a verdict;
+- **exit status:** 0 where the two relations are equal, 1 where they differ,
+  3 where the comparison is not scored because either document's
+  `ownership_complete` is false or the aggregate retains surface through an
+  unresolved `local` boundary, and 2 where no comparison was made —
+  a usage error, an unreadable or malformed file, a document that is not a
+  `surface` document, or two documents whose effective contexts differ. On
+  2 nothing is printed on standard output.
+
+Its fixtures run that entry point on `surface` documents the analyzer
+produces, and include the case that defeats the weaker tests: equal
+direct-root sets {A, B} and equal reachable-package sets {p, q}, with `q`
+reachable only through `B` on one side and through both on the other.
+
+**What remains.** The checker is implemented as `internal/scopecheck`, with
+its fixtures; until that package exists and its tests pass, the obligation
+above is not met. Its passing is a precondition of accepting ADR-0005 and is
+not that acceptance. The specification update carries §14.6's comparison and
+its availability rule, and the §11 row the checker's fixture needs
+(ADR-0005, *Specification impact*); no text is drafted. This entry stays
+open by the maintenance rule below, and the owner closes it beside the
+normative update.
 
 ---
 
