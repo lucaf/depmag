@@ -1279,7 +1279,8 @@ admission it is fixed before admission begins.
 `docs/decisions/ADR-0005-corpus-sample-unit.md` with the corresponding
 normative update to `spec/depmag_spec.md`. O11 and O12 in
 `docs/decisions/PENDING-DECISIONS.md` record the resolved aggregate and
-comparison decisions; D17 remains an implementation dependency for etcd.
+comparison decisions; D17 was then an implementation dependency for etcd.
+Its `surface` half was repaired later, at `0d7d724`.
 
 ## What each section records
 

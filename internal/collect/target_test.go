@@ -913,8 +913,16 @@ func TestTheZeroMatchDiagnosticNamesOnlyTheFailingPattern(t *testing.T) {
 // printed command (D30), which CommandTarget renders, in typed order with any
 // repeat.
 //
-// On workoutside/app, typed in the reverse of byte order and with a repeat:
-// each spelling records the same target and analyses the same graph.
+// Typed from workoutside/app. The analysis root is workoutside, which holds
+// the go.work, so ./... and ../app/... both render as ./app/... and
+// ../sib/... as ./sib/... (§9.4). The spellings are typed in the reverse of
+// byte order, with a byte-identical repeat, and with two patterns that differ
+// as typed but render alike: only removing repeats after rendering gives the
+// last one a single ./app/... entry. Each spelling records the same target
+// and analyses the same graph.
+//
+// Collect is given a copy of what was typed, so that a Collect reordering
+// its caller's slice in place cannot also reorder the expectation.
 func TestTargetIsSortedAndDeduplicatedAndTheTypedPatternsAreKept(t *testing.T) {
 	dir := filepath.Join(fixture(t, "workoutside"), "app")
 	want := []string{"./app/...", "./sib/..."}
@@ -923,8 +931,9 @@ func TestTargetIsSortedAndDeduplicatedAndTheTypedPatternsAreKept(t *testing.T) {
 		{"./...", "../sib/..."},
 		{"../sib/...", "./..."},
 		{"../sib/...", "./...", "../sib/...", "./..."},
+		{"../sib/...", "../app/...", "./..."},
 	} {
-		res, err := Collect(Options{Dir: dir, Patterns: typed})
+		res, err := Collect(Options{Dir: dir, Patterns: slices.Clone(typed)})
 		if err != nil {
 			t.Fatalf("%v: %v", typed, err)
 		}

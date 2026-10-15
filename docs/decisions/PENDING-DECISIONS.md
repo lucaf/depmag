@@ -1,8 +1,13 @@
 # Pending semantic and acquisition decisions
 
 **Review input only — NOT normative.** `spec/depmag_spec.md` is the normative
-specification. An item listed here is not implementable until it has been
-resolved and written into the spec.
+specification. Nothing here is normative until it has been written into the
+spec, and accepted product behaviour follows the spec alone. An item may be
+ruled by the owner and implemented in an unaccepted candidate ahead of its
+text; that code remains candidate work until the text is written. Until
+2026-10-15 this header said an item "is not implementable until it has been
+resolved and written into the spec", which did not separate candidate
+implementation from accepted product behaviour.
 
 **Status:** P1–P8, O1, O3, O4 and ADR-0003 are resolved and normative. O4's
 specification text — E6–E10 with the three §11 rows — is applied. Seven items
@@ -19,8 +24,8 @@ whether §14.4's corpus admission adopts ADR-0004 rule 3's second clause. O11 an
 corresponding updates to §§11 and 14.2–14.6. O11's remaining D17 dependency
 and coverage work are implementation and acquisition tasks, not open
 semantic decisions. O13, `target`'s identity order, is **ruled, with
-normative text pending**: the owner ruled it on 2026-10-15 and the
-implementation follows the ruling, but §9.4 and §11 do not yet carry it, so
+normative text pending**: the owner ruled it on 2026-10-15 and an
+unaccepted candidate implements it, but §9.4 and §11 do not yet carry it, so
 it is not among the seven open items and not yet Resolved.
 
 **Not tracked here.** Defects found in the specification after a resolution
@@ -293,11 +298,12 @@ measured while the pilot was being registered, on a scratch tree of
 Kubernetes' shape, and its record calls the run
 "that candidate author's scratch run" (`docs/implementation/DEFECTS.md:#`);
 that D16 counts as the pilot shaping the tool is the owner's statement,
-relayed here, not this entry's own measurement. Both defects stand as filed:
-D16 ("Filed, not fixed. A product defect, not a process one",
-`docs/implementation/DEFECTS.md:#`) and D17 ("Filed, not fixed. A product
-defect, found by the pilot", `:#`). The records show both found and filed,
-not fixed. The owner's sentence: re-measuring what was tuned against is a
+relayed here, not this entry's own measurement. When this was written both
+defects stood as filed: D16 ("Filed, not fixed. A product defect, not a
+process one", `docs/implementation/DEFECTS.md:#`) and D17 ("Filed, not
+fixed. A product defect, found by the pilot", `:#`). The records showed both
+found and filed, not fixed. D17's `surface` half was repaired later, at
+`0d7d724`; its `impact` and `who` half stands as filed. The owner's sentence: re-measuring what was tuned against is a
 different cost than it looked when the set was hypothetical.
 
 The two pilot records keep the decision they were written under and carry a
@@ -1914,7 +1920,8 @@ spelling. The eighth is etcd, whose candidate is an import-path wildcard.
 with a `go.work` in effect, also holds a `go.mod`. Cert-manager has none
 proposed. That was the state when this question was opened. Seven root-module
 `./...` aggregates have since passed the owner-run coverage check recorded
-in `docs/implementation/CORPUS-COLLECTION.md`; etcd still awaits D17.
+in `docs/implementation/CORPUS-COLLECTION.md`. Etcd then awaited D17, whose
+`surface` half was repaired later, at `0d7d724`.
 
 **etcd needs a load check and a coverage check.** That `./...` from etcd's
 root would match the root module alone is an inference about the Go
@@ -2030,8 +2037,8 @@ surface, the numerator of §14.5's ratio. Ruling 1 below chooses the second.
 §14.6, with its executable checker registered in §11. The owner-run
 coverage check passed for the seven root-module aggregates; its script and
 archive hashes are recorded in `docs/implementation/CORPUS-COLLECTION.md`.
-Etcd's conforming multi-pattern CLI path still awaits D17 and its own
-coverage check. Aggregates needed for single-target application repositories
+D17 no longer blocks etcd's multi-pattern CLI path: its `surface` half was
+repaired at `0d7d724`. Etcd's aggregate still awaits its own coverage check. Aggregates needed for single-target application repositories
 also require command coverage checks. Cert-manager has the explicit exception
 in §14.5. None of these remaining implementation or acquisition tasks
 reopens the semantic ruling or admits a corpus observation.
@@ -2117,13 +2124,21 @@ entries are sorted in byte order and duplicates removed. The typed arguments
 are kept separately, for the printed command, which D30 already separates as
 what runs where the user stands. The graph does not change; emitted output
 and result identity do (§8.4, `spec/depmag_spec.md:2095`). This is a new
-ruling: no existing sentence specified list order or repeats.
+ruling: §2.1's canonical-form rule and D30's identity principle support it
+without specifying list order or repeats, and §2.1 governs individual
+patterns rather than the list.
 
-**Implemented** in `internal/collect/target.go`'s `renderTarget`, where
-`target` is built, and pinned by
+**What a duplicate is.** Duplicates are entries whose rendered strings are
+identical. Import-path spellings that remain different under §9.4 remain
+different `target` entries.
+
+**Candidate implementation, pending §9.4 and §11 text.** On the unaccepted
+candidate branch `candidate/d17-surface`, `internal/collect/target.go`'s
+`renderTarget`, where `target` is built, sorts and deduplicates the rendered
+entries, pinned there by
 `TestTargetIsSortedAndDeduplicatedAndTheTypedPatternsAreKept` in
 `internal/collect` and `TestSurfaceTakesAMultiPatternTarget` in
-`cmd/depmag`.
+`cmd/depmag`. It is not accepted product behaviour.
 
 **Normative text pending.** §9.4 takes the sort-and-deduplicate step, in the
 paragraph that already covers `target`'s normalization. §11 takes a case for

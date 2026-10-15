@@ -1204,10 +1204,10 @@ through `run()` by:
   (`PENDING-DECISIONS.md`, O13) it pins `target` sorted in byte order with
   repeats removed, and a reversed and a repeated spelling writing the same
   document;
-- `TestARejectedSpellingAnywhereInTheTargetIsRefused` (`:125`): §2.1's
+- `TestARejectedSpellingAnywhereInTheTargetIsRefused` (`:127`): §2.1's
   rejection of a reserved or unanchored spelling beside a resolving pattern,
   last, first or between two, which no command-line run could reach before;
-- `TestImpactAndWhoKeepTheirExactArity` (`:97`): two patterns and a subject
+- `TestImpactAndWhoKeepTheirExactArity` (`:99`): two patterns and a subject
   are still refused, on the arity;
 - `TestExitCodes`, whose case *"surface with two target patterns completes"*
   (`main_test.go:42`) replaces the one above.

@@ -8,8 +8,8 @@ A target-scoped Go dependency surface, ownership, and reverse-attribution analyz
 > `who` accepts `--module` and `--package`; its `--packages` and `--all-paths`
 > flags are refused by name as not implemented. `--tests=only` does not yet
 > project reports to test-only surface (§13.1 step 14). Output is
-> human-readable only; `--json` is refused as not implemented, and
-> machine-readable output is step 16. `surface` takes one or more target
+> human-readable by default; `--json` writes §8.4's machine-readable document
+> for each command. `surface` takes one or more target
 > patterns; `impact` and `who` take exactly one, and refuse a multi-pattern
 > target, which §2.1 and §4.3.1 define (`docs/implementation/DEFECTS.md`,
 > D17). `spec/depmag_spec.md` is normative.
@@ -224,9 +224,10 @@ no other commit.
   declared development-set carry-overs on 2026-09-10; the owner reversed that
   on 2026-09-25, and they are excluded from the twenty (§14.2 clause 4;
   `docs/decisions/PENDING-DECISIONS.md`, O2, which keeps both decisions).
-- §14.5's `aggregate / target` statistic is not computed. It needs one run
-  over all of a multi-target repository's registered targets, and the CLI
-  refuses a multi-pattern target (D17).
+- §14.5's `aggregate / target` statistic is not computed. It needs one
+  `surface` run over all of a multi-target repository's registered targets.
+  `surface` has taken a multi-pattern target since D17's `surface` half was
+  repaired; no such run is recorded here.
 - Owner sets, which §14.4 requires for each direct root, are not recorded.
   The per-root files have no column for them.
 - Configuration discovery was not exercised. The two configured repositories
