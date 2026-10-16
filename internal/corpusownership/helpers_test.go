@@ -32,6 +32,8 @@ type fakeExec struct {
 	// other command.
 	real  map[string]bool
 	other func(argv []string) Result
+	// image is the only image docker inspects successfully.
+	image string
 }
 
 // dockerRun is a parsed `docker run`.
@@ -63,6 +65,14 @@ func (f *fakeExec) Run(argv []string) Result {
 	switch argv[0] {
 	case "git":
 		repo := filepath.Base(argv[3])
+		if argv[1] != "--no-optional-locks" || argv[2] != "-C" {
+			return Result{Exit: 129, Stderr: []byte("fake git: unexpected invocation")}
+		}
+		want := map[string][]string{"rev-parse": {"HEAD"}, "status": {"--porcelain", "--ignored"},
+			"ls-tree": {"-r", "--name-only", f.heads[repo]}}
+		if w, ok := want[argv[4]]; ok && strings.Join(argv[5:], " ") != strings.Join(w, " ") {
+			return Result{Exit: 129, Stderr: []byte("fake git: unexpected arguments")}
+		}
 		switch argv[4] {
 		case "rev-parse":
 			return ok(f.heads[repo] + "\n")
@@ -104,6 +114,9 @@ func (f *fakeExec) Run(argv []string) Result {
 		}
 	case "docker":
 		if argv[1] == "image" {
+			if argv[len(argv)-1] != f.image {
+				return Result{Exit: 1, Stderr: []byte("No such image")}
+			}
 			return ok("[{}]")
 		}
 		run := parseDockerRun(argv)
@@ -289,6 +302,7 @@ func newHarnessWith(t *testing.T, m *Manifest) *harness {
 	for _, r := range m.Repositories {
 		f.heads[r.Name] = r.Pin
 	}
+	f.image = m.Image
 	st := Store{Root: filepath.Join(root, "store")}
 	dir := st.path("sessions", "test")
 	if err := os.MkdirAll(dir, 0o755); err != nil {

@@ -82,9 +82,11 @@ not read the manifest's constants.
 
 ## Evidence store
 
-One append-only directory, `$STORE` below. A directory is created
-exclusively and a file once (`writeNew`, `O_EXCL`, mode 0444); nothing is
-rewritten or replaced.
+One append-only directory, `$STORE` below. Attempt and configuration
+directories are created exclusively, and every file the runner writes is
+written once (`writeNew`, `O_EXCL`, mode 0444); nothing is rewritten or
+replaced. The files under an attempt's `container/` are written by Rook's
+copy wrapper inside the container, once per attempt.
 
 ```text
 sessions/<UTC>-<stage>-<pid>/  runner.bin (the runner's own bytes), manifest.json,
@@ -131,8 +133,9 @@ go version -m "$BIN/corpusownership" "$BIN/scopecheck" "$BIN/depmag-linux-amd64"
 shasum -a 256 "$BIN"/*
 
 R=$BIN/corpusownership
-C="-store $STORE -checkouts $COLLECT_ROOT/checkouts -tools-commit $COMMIT"
-D="$C -cache $COLLECT_ROOT/gomodcache -depmag $BIN/depmag-linux-amd64 -docker-context colima"
+# Arrays, so that zsh and bash both pass each flag as its own argument.
+C=(-store "$STORE" -checkouts "$COLLECT_ROOT/checkouts" -tools-commit "$COMMIT")
+D=("${C[@]}" -cache "$COLLECT_ROOT/gomodcache" -depmag "$BIN/depmag-linux-amd64" -docker-context colima)
 ```
 
 Each stage copies the tools it uses into its session, verifies that each
@@ -140,28 +143,33 @@ copy was built from `$COMMIT` with `vcs.modified=false` (depmag also for
 `linux/amd64`), records its SHA-256 and build information, and runs the
 copy. `go run` is never used: it reports every non-zero status as 1.
 
-1. **Initial collection** — `$R collect $D` (all targets) or
-   `$R collect $D -targets etcd-01,etcd-02`.
-2. **Initial aggregates** — `$R aggregate $D` (all seventeen) or
+1. **Initial collection** — `"$R" collect "${D[@]}"` (all targets) or
+   `"$R" collect "${D[@]}" -targets etcd-01,etcd-02`.
+2. **Initial aggregates** — `"$R" aggregate "${D[@]}"` (all seventeen) or
    `-repos etcd`.
-3. **Ownership review** — `$R review -store $STORE -checkouts $COLLECT_ROOT/checkouts`.
-4. **Archive a configuration** — `$R configure -store $STORE -checkouts
+3. **Ownership review** — `"$R" review -store $STORE -checkouts $COLLECT_ROOT/checkouts`.
+4. **Archive a configuration** — `"$R" configure -store $STORE -checkouts
    $COLLECT_ROOT/checkouts -repo <repo> -file <config.json> -evidence
    <evidence.json>`; it prints the configuration's SHA-256.
-5. **Configured reruns** — `$R collect $D -targets <ids> -config <sha256>
-   -reason "<why>"` and `$R aggregate $D -repos <repo> -config <sha256>
+5. **Configured reruns** — `"$R" collect "${D[@]}" -targets <ids> -config <sha256>
+   -reason "<why>"` and `"$R" aggregate "${D[@]}" -repos <repo> -config <sha256>
    -reason "<why>"`.
-6. **Admission** — `$R admit -store $STORE -tools-commit $COMMIT
+6. **Admission** — `"$R" admit -store $STORE -tools-commit $COMMIT
    [-exclusions <file>]`.
-7. **Comparison** — `$R compare -store $STORE -tools-commit $COMMIT
+7. **Comparison** — `"$R" compare -store $STORE -tools-commit $COMMIT
    -scopecheck $BIN/scopecheck`.
-8. **Final archive** — `$R pack -store $STORE -out
+8. **Final archive** — `"$R" pack -store $STORE -out
    $COLLECT_ROOT/runs/ownership-$(date -u +%Y%m%dT%H%M%SZ).tar.gz`; it
    prints the archive's SHA-256 and writes it beside the archive.
 
-`collect` and `aggregate` exit 1 when any attempt produced no usable
-document, so the owner sees it; the failed attempt is kept either way.
-Exit 2 means the stage could not run. `-manifest` replaces the embedded
+`collect` exits 1 when any attempt produced no usable document or its
+configuration check failed, and `aggregate` when any attempt produced no
+usable document; the attempt is kept either way. Exit 2 means the stage
+stopped: before any attempt (a missing flag, an unverified tool, a missing
+image), or part-way, when a later target is refused (for example, it has
+earlier attempts and no `-reason` was given), in which case the attempts
+made before it remain. A stage names targets explicitly with `-targets`;
+after a partial run, list the targets not yet attempted. `-manifest` replaces the embedded
 manifest and exists for the tests; owner runs omit it, and each session
 records which manifest it used by SHA-256.
 
@@ -258,8 +266,9 @@ guessed at.
 }
 ```
 
-It refuses the file unless it is a §4.6 configuration (unknown keys and a
-repeated pattern refused, as depmag refuses them), every declared rule has
+It refuses the file unless it parses as depmag's discovery parses a §4.6
+configuration (unknown keys, a pattern outside §4.6's language and a
+repeated pattern refused), every declared rule has
 evidence and no evidence names an undeclared rule, every cited line reads
 exactly as quoted at the pin (`git show PIN:path`), a response names
 triggering attempts that exist in the store, and an authority is stated.
@@ -316,7 +325,7 @@ and `admission.tsv`. The statuses are distinct:
 
 | Gate | Authority | Input evidence | Failure | Test |
 |---|---|---|---|---|
-| G1 attempt complete, planned from this manifest | role contracts: a measured claim "must name what was run" | `attempt.json`, manifest SHA-256 | `evidence_failure` | `TestEvidenceGates` (another manifest, interrupted attempt) |
+| G1 attempt complete, planned from this manifest | role contracts: a measured claim "must name what was run" | `attempt.json`, manifest SHA-256 | `evidence_failure`; `execution_failure` when there is no attempt at all | `TestEvidenceGates` (another manifest, interrupted attempt) |
 | G2 depmag is the verified build of `-tools-commit` | same | the attempt's depmag identity | `evidence_failure` | `TestEvidenceGates` (depmag of another commit) |
 | G3 checkout at its pin and clean, before and after | §14.4, resolution "at that target's pinned revision"; registration, "The twenty revisions are fixed at the full SHAs" | host `rev-parse`, `status --porcelain --ignored` | `evidence_failure` | `TestCheckoutNotCleanAtPin` |
 | G4 Rook's copy analysed the recorded files unchanged | collection record, Rook's supplement and coverage round 2 | copy hashes, `go.sum` hashes, depmag's exit in the copy | `evidence_failure` | `TestEvidenceGates` (copy cases), `TestCopyWrapperThatDidNotRunDepmag` |
@@ -364,8 +373,15 @@ recorded with its evidence. A final exclusion is the owner's file:
 [{"target": "loki-36", "attempt": "loki-36/002", "reason": "…", "decided_by": "owner", "date": "YYYY-MM-DD"}]
 ```
 
-It must name the latest attempt and cannot exclude an eligible one. An
-initial `unresolved_ownership` is not an exclusion: §14.4, "A target whose
+It must name the latest attempt and cannot exclude an eligible one.
+
+`admission.json` carries the §14.4 observation fields for every attempt
+with a document, so the owner can see what a non-eligible attempt reported;
+only an `eligible` one is an admitted observation. `repository_kind` is the
+§14.3 class letter; `target_kind` and `selection_basis` are read from the
+registration section the observation names.
+
+An initial `unresolved_ownership` is not an exclusion: §14.4, "A target whose
 attribution is incomplete is either resolved by configuration or excluded,
 never partially counted."
 
@@ -412,8 +428,9 @@ of what it mounted, not by reading the documents. Whether the two documents
 are comparable is scopecheck's decision; the runner does not reimplement
 it. The runner checks only the aggregate against what was fixed for it: the
 aggregate command's rendered `target`, the registered context, the
-in-scope modules, its checkout and copy evidence and its configuration
-bytes. Without such an aggregate, the comparison is recorded `unavailable`
+in-scope modules, its checkout and copy evidence, its configuration bytes,
+and that it was planned from the same manifest and produced by the verified
+depmag of `-tools-commit`, as a target's attempt must be. Without such an aggregate, the comparison is recorded `unavailable`
 with the reason (no aggregate under this configuration, cache gap,
 execution failure), never borrowed from another configuration.
 
@@ -451,16 +468,17 @@ Beyond admission, these refuse or mark evidence the procedure depends on.
 | R6 configuration and evidence checks (repository, origin, trigger, authority, rule coverage, lines at pin, parse) | §14.4 reproducibility; owner ruling of 2026-09-25 on planned and response configurations | not archived | `TestConfigureRefuses` |
 | R7 archived bytes are archived once and still hash to their name | §14.4, "verified against the recorded digest" | refused; G8 | `TestConfigurationTampering` |
 | R8 cache gap only on the offline-lookup diagnostic, never a container failure | brief: a non-zero exit alone does not prove a cache gap | `execution_failure` | `TestCacheGapClassification` |
-| R9 the aggregate's evidence, configuration and identity hold | §14.5, coverage "against the in-scope set" | comparison `unavailable` | `TestAggregateEvidenceChecks`, `TestAggregateDiagnosticStates` |
+| R9 the aggregate's producer, evidence, configuration and identity hold | §14.5, coverage "against the in-scope set" | comparison `unavailable` | `TestAggregateEvidenceChecks`, `TestAggregateDiagnosticStates`, `TestAggregateFromAnotherProducer` |
 | R10 scopecheck's status and output agree | ADR-0005 implementation notes | `checker_failure` | `TestScopecheckOutputIsPreserved` |
 | R11 a ruling covers only its groups' modules, at its count, with replace evidence | registration's external-secrets ruling | review stops | `TestReviewAppliesTheRulingWithinItsScope`, `TestReviewStopsWhenTheRulingsCountDiffers`, `TestReviewNeedsTheReplaceLine` |
 | R12, R13 Rook's wrapper ran depmag; recorded files and `go.sum` unchanged | collection record | G4 | `TestCopyWrapperThatDidNotRunDepmag`, `TestEvidenceGates` |
 | R14 `effective_context` has exactly the schema's keys | §2.2, the inputs that "belong to the result identity" | malformed | `TestEmittedSchemaHasTheDerivedViews` |
 | R15, R16 the archive is new and outside the store; evidence files are written once | brief: preserve evidence | refused | `TestPackRefusesItsOwnStore`, `TestWriteNewRefusesAnExistingFile`, `TestBuiltRunnerEndToEnd` |
 
-Each gate is marked `// gate:` in the code. Each was bypassed by a
-disposable mutation in a scratch copy and its tests failed; the commands
-and statuses are review evidence, not part of this record.
+Each gate is marked `// gate:` in the code, so that a single-gate bypass
+can be applied to a scratch copy and `go test -count=1
+./internal/corpusownership/` run against it. The results of such runs are
+review evidence for a candidate and are not recorded here.
 
 ## Handoff and later evidence
 
@@ -472,6 +490,23 @@ trigger. After admission and comparison, `pack` produces the archive whose
 SHA-256 identifies the evidence. A later session reads the same store, so
 every later attempt refers to the earlier ones by ID.
 
+## Residual risks
+
+- No test runs real docker, colima or the copy wrapper under the image's
+  GNU tools; the tests substitute the executor, and the built runner is
+  driven end to end with a fake docker.
+- Two runner invocations against one store at once are not locked against
+  each other, and could each make an attempt that does not list the other.
+  Run one stage at a time.
+- The evidence carries absolute host paths: the argv, the session's
+  arguments and the binaries. The archive is owner evidence, not canonical
+  output.
+- The runner archives its own bytes and build information but does not
+  require its own build to be `-tools-commit`; the owner builds it with the
+  tools, as above.
+- §14.5's coverage of each target's packages by its aggregate rests on the
+  coverage records; the runner does not re-check it.
+
 ## Not decided here
 
 - The registration's anticipated assertions other than external-secrets'
@@ -481,3 +516,21 @@ every later attempt refers to the earlier ones by ID.
   separate owner-run acquisition decision.
 - Reporting rates, medians and the per-repository §14.6 boolean are the
   report's, after admission; the runner computes no rate.
+- Whether an aggregate showing a ruled external-secrets module `local`
+  counts as "collection shows one of them reached". The ruling says which
+  modules "each target reaches … remain to be measured per target"; the
+  review drafts from targets and the aggregate together, because scopecheck
+  refuses a pair whose configurations differ, so one configuration serves
+  the repository. The owner decides whether to archive such a draft as is.
+- The §14.5 ratio for single-target repositories. §14.5 states the
+  statistic "For multi-target repositories" and the runner records none for
+  a single-target one; ADR-0005 describes what the single-target extension
+  would say. The documents are archived, so a report can compute it if the
+  owner so rules.
+- `ownership_assertions` is taken from the declared rules, not the applied
+  ones; §14.4 does not say which. The observation keeps both lists and each
+  asserted module's rules, so nothing is lost if the owner chooses the other.
+- G1 binds every attempt to the manifest's exact bytes. Any later manifest
+  change, even one not touching a given target, makes every earlier attempt
+  an `evidence_failure` and requires re-collection. The owner should fix the
+  manifest before stage 1.

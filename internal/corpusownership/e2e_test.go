@@ -61,8 +61,14 @@ func runCmd(t *testing.T, dir string, env []string, name string, args ...string)
 
 func gitCommitAll(t *testing.T, dir string) string {
 	t.Helper()
+	var env []string
+	for _, e := range os.Environ() {
+		if !strings.HasPrefix(e, "GIT_") {
+			env = append(env, e)
+		}
+	}
 	g := func(args ...string) string {
-		return runCmd(t, dir, os.Environ(), "git", append([]string{"-c", "user.name=test", "-c", "user.email=test@example.invalid",
+		return runCmd(t, dir, env, "git", append([]string{"-c", "user.name=test", "-c", "user.email=test@example.invalid",
 			"-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "-c", "init.defaultBranch=main"}, args...)...)
 	}
 	g("init", "-q")
@@ -182,7 +188,7 @@ func TestBuiltRunnerEndToEnd(t *testing.T) {
 	// A depmag of another commit is refused before anything runs.
 	other := append([]string{"collect"}, common...)
 	other = append(other, "-checkouts", checkouts, "-cache", filepath.Join(work, "cache"), "-depmag", depmag,
-		"-tools-commit", strings.Repeat("f", 40), "-docker", self)
+		"-tools-commit", strings.Repeat("f", 40), "-docker", self, "-reason", "probe the tool check")
 	stage(2, other...)
 
 	archive := filepath.Join(work, "evidence.tar.gz")

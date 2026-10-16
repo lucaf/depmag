@@ -55,6 +55,12 @@ func (s *Session) aggregateStatus(r *Repository, config string) AggregateStatus 
 	st.Attempt, st.Acquisition, st.CacheGap = latest.ID, latest.Acquisition, latest.CacheGapModules
 	doc, _, err := s.Store.attemptDocument(latest)
 	switch {
+	// gate:R9d the aggregate was planned from this manifest and produced by
+	// the verified depmag of -tools-commit, as a target's attempt must be.
+	case latest.ManifestSHA256 != s.ManifestSHA256 || latest.Tool.SHA256 == "" ||
+		checkTool(latest.Tool, "github.com/lucaf/depmag/cmd/depmag", s.M.Platform, s.Opt.ToolsCommit) != nil:
+		st.Status, st.Why = "unavailable", "the aggregate was not produced by the verified depmag of -tools-commit from this manifest"
+		return st
 	case latest.Acquisition == "cache_gap":
 		st.Status, st.Why = "unavailable", "cache gap: the offline analysis could not load its dependency closure"
 		return st
@@ -66,8 +72,8 @@ func (s *Session) aggregateStatus(r *Repository, config string) AggregateStatus 
 		st.Status, st.Why = "unavailable", "the checkout or the disposable copy was not verified"
 		return st
 	// gate:R9b the aggregate's configuration is the bytes its run used.
-	case !strings.HasPrefix(configDigestCheck(latest, doc, s.archivedOrNil(config)), "ok"):
-		st.Status, st.Why = "unavailable", configDigestCheck(latest, doc, s.archivedOrNil(config))
+	case !strings.HasPrefix(configDigestCheck(latest, doc, s.configBytes(latest)), "ok"):
+		st.Status, st.Why = "unavailable", configDigestCheck(latest, doc, s.configBytes(latest))
 		return st
 	}
 	// gate:R9c the aggregate is this repository's registered aggregate.
@@ -81,12 +87,14 @@ func (s *Session) aggregateStatus(r *Repository, config string) AggregateStatus 
 	return st
 }
 
-func (s *Session) archivedOrNil(config string) []byte {
-	if config == "none" {
-		return nil
+// configBytes is the configuration an attempt used: its archived bytes, or
+// the copy of what discovery found in the checkout; nil for none.
+func (s *Session) configBytes(at *Attempt) []byte {
+	if at.Config != "none" {
+		_, b, _ := s.Store.loadConfig(at.Config)
+		return b
 	}
-	_, b, _ := s.Store.loadConfig(config)
-	return b
+	return discoveredBytes(s.Store.attemptDir(at), at.Discovered)
 }
 
 // aggregateIdentity checks the aggregate against what was fixed for it: its
@@ -184,7 +192,7 @@ func (s *Session) compareTarget(ad Admission) (Comparison, error) {
 	// with no output is a refusal; anything else is a checker failure.
 	case scored && lines[len(lines)-1] == "verdict\t"+v:
 		c.Outcome = v
-	case exit == 2 && len(res.Stdout) == 0:
+	case exit == 2 && len(res.Stdout) == 0 && strings.HasPrefix(string(res.Stderr), "scopecheck: "):
 		c.Outcome = "refused: " + strings.TrimSpace(string(res.Stderr))
 	default:
 		c.Outcome = fmt.Sprintf("checker_failure: exit %d %s", exit, res.StartError)

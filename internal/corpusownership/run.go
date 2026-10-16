@@ -99,7 +99,7 @@ func (s *Session) discover(a analysis, dir string) ([]DiscoveredConfig, error) {
 		cands = append(cands, cand{"module:" + a.modules[i] + ":.depmag.json", path.Dir(gm)})
 	}
 	var out []DiscoveredConfig
-	for i, c := range cands {
+	for _, c := range cands {
 		rel := path.Join(c.root, ".depmag.json")
 		full := filepath.Join(s.checkout(a.repo.Name), filepath.FromSlash(rel))
 		fi, err := os.Lstat(full)
@@ -116,7 +116,9 @@ func (s *Session) discover(a analysis, dir string) ([]DiscoveredConfig, error) {
 				return nil, err
 			}
 			d.SHA256 = sha256Hex(b)
-			if err := writeNew(filepath.Join(dir, fmt.Sprintf("discovered-%d.depmag.json", i)), b); err != nil {
+			// Numbered by its place in the attempt's discovered list, which is
+			// how admission reads it back.
+			if err := writeNew(filepath.Join(dir, fmt.Sprintf("discovered-%d.depmag.json", len(out))), b); err != nil {
 				return nil, err
 			}
 		}
@@ -157,6 +159,14 @@ func (s *Session) runAnalysis(a analysis) (*Attempt, error) {
 		}
 		cfgBytes = b
 	}
+	var acq []byte
+	if a.acqEvid != "" {
+		b, err := os.ReadFile(a.acqEvid)
+		if err != nil {
+			return nil, err
+		}
+		acq = b
+	}
 	dir, n, err := newNumbered(s.Store.path(kindDir(a.kind), a.subject))
 	if err != nil {
 		return nil, err
@@ -164,15 +174,11 @@ func (s *Session) runAnalysis(a analysis) (*Attempt, error) {
 	at := &Attempt{ID: fmt.Sprintf("%s/%03d", a.subject, n), Kind: a.kind, Subject: a.subject, Session: s.Name,
 		ManifestSHA256: s.ManifestSHA256, Purpose: a.purpose, Reason: a.reason, Previous: ids(prior),
 		Config: a.config, Tool: s.Depmag, Discovered: []DiscoveredConfig{}}
-	if a.acqEvid != "" {
-		b, err := os.ReadFile(a.acqEvid)
-		if err != nil {
+	if acq != nil {
+		if err := writeNew(filepath.Join(dir, "acquisition-evidence"), acq); err != nil {
 			return nil, err
 		}
-		if err := writeNew(filepath.Join(dir, "acquisition-evidence"), b); err != nil {
-			return nil, err
-		}
-		at.AcquisitionEvidence = sha256Hex(b)
+		at.AcquisitionEvidence = sha256Hex(acq)
 	}
 	if at.Discovered, err = s.discover(a, dir); err != nil {
 		return nil, err

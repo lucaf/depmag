@@ -209,6 +209,10 @@ func TestConfigureRefuses(t *testing.T) {
 		{"line out of range", good, func(e *Evidence) { e.Assertions[0].Evidence[0].Line = 99 }, "has no line"},
 		{"response without its trigger", good, func(e *Evidence) { e.Origin = "response" }, "names the attempts"},
 		{"trigger not in the store", good, func(e *Evidence) { e.Origin, e.TriggeredBy = "response", []string{"ext-04/009"} }, "not in the store"},
+		{"trigger of another repository", good, func(e *Evidence) { e.Origin, e.TriggeredBy = "response", []string{"alpha-01/001"} }, "not an attempt of ext"},
+		{"malformed trigger", good, func(e *Evidence) { e.Origin, e.TriggeredBy = "response", []string{"../x/001"} }, "not an attempt of ext"},
+		{"empty pattern", `{"ownership":{"first_party":[""]}}`, func(*Evidence) {}, "not an exact module path"},
+		{"infix wildcard", `{"ownership":{"first_party":["a/*/b"]}}`, func(*Evidence) {}, "not an exact module path"},
 		{"no authority", good, func(e *Evidence) { e.Authority = " " }, "authority"},
 		{"other origin", good, func(e *Evidence) { e.Origin = "anticipated" }, "neither planned nor response"},
 		{"other repository", good, func(e *Evidence) { e.Repository = "alpha" }, "is for"},
@@ -236,9 +240,11 @@ func TestConfigureRefuses(t *testing.T) {
 
 func TestPackRefusesItsOwnStore(t *testing.T) {
 	store := t.TempDir()
-	var out, errb bytes.Buffer
-	if code := pack(store, filepath.Join(store, "x.tar.gz"), &out, &errb); code != exitUsage {
-		t.Fatalf("exit %d", code)
+	for _, out := range []string{filepath.Join(store, "x.tar.gz"), filepath.Join(store, "..x.tar.gz")} {
+		var o, e bytes.Buffer
+		if code := pack(store, out, &o, &e); code != exitUsage {
+			t.Fatalf("%s: exit %d", out, code)
+		}
 	}
 }
 

@@ -72,19 +72,21 @@ func parseTables(doc string) ([]mdTable, error) {
 			continue
 		}
 		header, ok := splitRow(l)
-		if !ok || i+1 >= len(lines) {
+		if !ok {
 			continue
 		}
-		sep, ok := splitRow(lines[i+1])
-		if !ok || len(sep) != len(header) {
-			continue
+		// A pipe row is either a table's header or inside a table: a row
+		// standing apart from any table is malformed, not skipped.
+		sep, sepOK := []string(nil), false
+		if i+1 < len(lines) {
+			sep, sepOK = splitRow(lines[i+1])
 		}
-		isSep := true
+		isSep := sepOK && len(sep) == len(header)
 		for _, c := range sep {
 			isSep = isSep && separatorCell.MatchString(c)
 		}
 		if !isSep {
-			continue
+			return nil, fmt.Errorf("under %q: row %q belongs to no table", h2, l)
 		}
 		t := mdTable{h2: h2, h3: h3, header: header, line: i + 1}
 		j := i + 2
@@ -986,16 +988,28 @@ func TestParserRejectsMalformedRecords(t *testing.T) {
 		{"duplicate row number", strings.Replace(controlledCollection, "| 4 | containerd", "| 2 | containerd", 1), "appears twice"},
 		{"short pin", strings.Replace(controlledCollection, "`1111111111111111111111111111111111111111`, yes", "`1111`, yes", 1), "malformed"},
 		{"pin not confirmed", strings.Replace(controlledCollection, "`1111111111111111111111111111111111111111`, yes", "`1111111111111111111111111111111111111111`, no", 1), "malformed"},
+		{"two coverage tables under one heading", controlledCollection + "\n## Coverage\n\n" + coverageTable + "\n" + coverageTable, "ambiguous"},
+		{"stray row after the target table", strings.Replace(controlledCollection,
+			"| 5 | rook |", "| 4b | containerd | `.` / `./x` | `x` | `ex.com/c` | `go.mod` | MATCH | `x` |\n\n| 5 | rook |", 1), "no table"},
 		{"duplicate checkout", strings.Replace(controlledCollection, "| rook | `2222", "| alpha | `2222", 1), "appears twice"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			_, err := readCollection(c.doc)
+			if c.name == "two coverage tables under one heading" {
+				tables, perr := parseTables(c.doc)
+				if perr != nil {
+					t.Fatal(perr)
+				}
+				_, err = findTable(tables, "Coverage", coverageHeader, false)
+			}
 			if err == nil || !strings.Contains(err.Error(), c.want) {
 				t.Fatalf("error %v, want one containing %q", err, c.want)
 			}
 		})
 	}
 }
+
+const coverageTable = "| Repository | Verdict | Aggregate packages | Resolved target packages / patterns |\n|---|---|---:|---:|\n| alpha | PASS | 3 | 2 / 2 |\n"
 
 // controlledRegistration is one repository's registration, enough for the
 // registration check to read every fixed value.

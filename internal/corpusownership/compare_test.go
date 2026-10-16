@@ -23,7 +23,7 @@ func TestMain(m *testing.M) {
 	if os.Getenv(fakeDockerEnv) != "" {
 		os.Exit(fakeDocker())
 	}
-	dir, err := os.MkdirTemp("", "corpusownership-test-")
+	dir, err := os.MkdirTemp(os.Getenv("GOTMPDIR"), "corpusownership-test-")
 	if err != nil {
 		panic(err)
 	}
@@ -224,6 +224,7 @@ func TestScopecheckOutputIsPreserved(t *testing.T) {
 		{"verdict disagrees with exit", Result{Exit: 0, Stdout: []byte("verdict\tchanged\n")}, "checker_failure"},
 		{"exit 2 with output", Result{Exit: 2, Stdout: []byte("verdict\tunchanged\n")}, "checker_failure"},
 		{"unknown exit", Result{Exit: 4}, "checker_failure"},
+		{"exit 2 from a panic", Result{Exit: 2, Stderr: []byte("panic: runtime error\n")}, "checker_failure"},
 		{"not started", Result{Exit: -1, StartError: "no such file"}, "checker_failure"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -445,4 +446,28 @@ func TestAggregateEvidenceChecks(t *testing.T) {
 			t.Fatalf("comparison %+v", c)
 		}
 	})
+}
+
+// TestAggregateFromAnotherProducer: an aggregate made by another depmag, or
+// planned from another manifest, is not paired with the target.
+func TestAggregateFromAnotherProducer(t *testing.T) {
+	for name, mut := range map[string]func(h *harness){
+		"another depmag":   func(h *harness) { h.s.Depmag.Revision = strings.Repeat("f", 40) },
+		"another manifest": func(h *harness) { h.s.ManifestSHA256 = strings.Repeat("0", 64) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHarness(t)
+			h.answer(func(run dockerRun) Result { return ok(h.goodDoc(run)) })
+			h.collect("alpha-01", "none", "")
+			saved := *h.s
+			mut(h)
+			if _, err := h.s.aggregate([]string{"alpha"}, "none", "", ""); err != nil {
+				t.Fatal(err)
+			}
+			*h.s = saved
+			if c := compareOne(t, h, "alpha-01"); !strings.HasPrefix(c.Outcome, "unavailable: the aggregate was not produced") {
+				t.Fatalf("comparison %+v", c)
+			}
+		})
+	}
 }

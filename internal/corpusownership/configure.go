@@ -5,9 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -25,11 +25,10 @@ func parseConfigRules(b []byte) ([]Rule, error) {
 	}
 	dec := json.NewDecoder(bytes.NewReader(b))
 	dec.DisallowUnknownFields()
+	// Like depmag's discovery (internal/ownership's parse), the first JSON
+	// value is the configuration.
 	if err := dec.Decode(&f); err != nil {
 		return nil, err
-	}
-	if _, err := dec.Token(); err != io.EOF {
-		return nil, errors.New("more than one JSON value")
 	}
 	rules := []Rule{}
 	seen := map[string]bool{}
@@ -38,6 +37,10 @@ func parseConfigRules(b []byte) ([]Rule, error) {
 		patterns []string
 	}{{"first_party", f.Ownership.FirstParty}, {"external", f.Ownership.External}} {
 		for _, p := range g.patterns {
+			// §4.6's pattern language, as depmag enforces it.
+			if star := strings.Count(p, "*"); p == "" || star > 1 || star == 1 && !strings.HasSuffix(p, "/*") {
+				return nil, fmt.Errorf("pattern %q is not an exact module path or a terminal /* prefix", p)
+			}
 			if seen[p] {
 				return nil, fmt.Errorf("pattern %q is declared twice", p)
 			}
@@ -188,6 +191,11 @@ func (s *Session) configure(repo, configFile, evidenceFile string) (*ConfigRecor
 	}
 	// gate:R6b each triggering attempt is in the store.
 	for _, id := range ev.TriggeredBy {
+		subject := strings.SplitN(id, "/", 2)[0]
+		t, isTarget := s.M.target(subject)
+		if !attemptID.MatchString(id) || !(isTarget && t.Repository == repo || subject == repo) {
+			return nil, fmt.Errorf("triggering attempt %q is not an attempt of %s", id, repo)
+		}
 		if !s.Store.attemptExists(id) {
 			return nil, fmt.Errorf("triggering attempt %q is not in the store", id)
 		}
@@ -242,7 +250,12 @@ func (s *Session) configure(repo, configFile, evidenceFile string) (*ConfigRecor
 	return rec, nil
 }
 
+var attemptID = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]*/[0-9]{3,}$`)
+
 func (s Store) attemptExists(id string) bool {
+	if !attemptID.MatchString(id) {
+		return false
+	}
 	for _, kind := range []string{"attempts", "aggregates"} {
 		if _, err := os.Stat(filepath.Join(s.path(kind, filepath.FromSlash(id)), "attempt.json")); err == nil {
 			return true

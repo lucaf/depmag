@@ -119,6 +119,18 @@ func run(args []string, ex Executor, stdout, stderr io.Writer) int {
 	if err := fs.Parse(args[1:]); err != nil {
 		return exitUsage
 	}
+	// Paths are made absolute once: docker -v needs them so, and the pack
+	// containment check compares them.
+	for _, p := range []*string{&opt.Store, &opt.Checkouts, &opt.Cache, &out} {
+		if *p != "" {
+			abs, err := filepath.Abs(*p)
+			if err != nil {
+				fmt.Fprintln(stderr, "corpusownership:", err)
+				return exitUsage
+			}
+			*p = abs
+		}
+	}
 	if fs.NArg() > 0 {
 		fmt.Fprintf(stderr, "corpusownership: unexpected arguments %q\n", fs.Args())
 		return exitUsage
@@ -242,7 +254,7 @@ func pack(store, out string, stdout, stderr io.Writer) int {
 		return exitUsage
 	}
 	// gate:R15 the archive is new and outside the store it archives.
-	if rel, err := filepath.Rel(store, out); err == nil && !strings.HasPrefix(rel, "..") {
+	if rel, err := filepath.Rel(store, out); err != nil || rel == "." || rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		fmt.Fprintln(stderr, "corpusownership: the archive may not be written inside the store it archives")
 		return exitUsage
 	}

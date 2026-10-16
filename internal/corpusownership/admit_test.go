@@ -646,3 +646,27 @@ func TestWriteNewRefusesAnExistingFile(t *testing.T) {
 		t.Fatalf("contents %q", b)
 	}
 }
+
+// TestDiscoveryInAWorkspaceMember: a configuration committed at a module root
+// that is not the workspace root is archived and read back as the same file.
+func TestDiscoveryInAWorkspaceMember(t *testing.T) {
+	m := testManifest()
+	ws := baseContext()
+	ws.Workspace = []string{"ex.com/ws", "ex.com/ws/sub"}
+	m.Repositories = append(m.Repositories, Repository{Name: "ws", Pin: pinAlpha, Class: "A", RegistrationSection: "o/ws", Context: ws,
+		Aggregate: &Aggregate{Workdir: ".", Patterns: []string{"./..."}, CoverageEvidence: CoverageEvidence{"c.tar.gz", strings.Repeat("a", 64)}}})
+	m.Targets = append(m.Targets, Target{Row: 7, Repository: "ws", Workdir: ".", Pattern: "./sub/cmd/x",
+		FirstPartyModules: []string{"ex.com/ws/sub"}, GoMod: []string{"sub/go.mod"}})
+	h := newHarnessWith(t, m)
+	body := `{"ownership":{"first_party":["ex.com/ws/lib"]}}`
+	sum := sha256Hex([]byte(body))
+	h.writeCheckoutFile("ws", "sub/.depmag.json", body)
+	h.answer(func(run dockerRun) Result {
+		return ok(h.goodDoc(run, withConfig(sum, []ConfigSource{{Kind: "module", Owner: "ex.com/ws/sub"}}, []Rule{{"first_party", "ex.com/ws/lib"}})))
+	})
+	at := h.collect("ws-07", "none", "")
+	if !strings.HasPrefix(at.ConfigDigestCheck, "ok") {
+		t.Fatalf("digest check %q", at.ConfigDigestCheck)
+	}
+	wantStatus(t, h.admit("ws-07"), statusEligible, "")
+}
