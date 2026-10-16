@@ -192,7 +192,8 @@ func (s *Session) compareTarget(ad Admission) (Comparison, error) {
 	// with no output is a refusal; anything else is a checker failure.
 	case scored && lines[len(lines)-1] == "verdict\t"+v:
 		c.Outcome = v
-	case exit == 2 && len(res.Stdout) == 0 && strings.HasPrefix(string(res.Stderr), "scopecheck: "):
+	case exit == 2 && len(res.Stdout) == 0 && strings.HasPrefix(string(res.Stderr), "scopecheck: ") &&
+		!strings.Contains(string(res.Stderr), "panic:"):
 		c.Outcome = "refused: " + strings.TrimSpace(string(res.Stderr))
 	default:
 		c.Outcome = fmt.Sprintf("checker_failure: exit %d %s", exit, res.StartError)

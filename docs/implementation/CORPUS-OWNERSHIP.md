@@ -147,19 +147,19 @@ copy. `go run` is never used: it reports every non-zero status as 1.
    `"$R" collect "${D[@]}" -targets etcd-01,etcd-02`.
 2. **Initial aggregates** — `"$R" aggregate "${D[@]}"` (all seventeen) or
    `-repos etcd`.
-3. **Ownership review** — `"$R" review -store $STORE -checkouts $COLLECT_ROOT/checkouts`.
-4. **Archive a configuration** — `"$R" configure -store $STORE -checkouts
-   $COLLECT_ROOT/checkouts -repo <repo> -file <config.json> -evidence
+3. **Ownership review** — `"$R" review -store "$STORE" -checkouts "$COLLECT_ROOT/checkouts"`.
+4. **Archive a configuration** — `"$R" configure -store "$STORE" -checkouts
+   "$COLLECT_ROOT/checkouts" -repo <repo> -file <config.json> -evidence
    <evidence.json>`; it prints the configuration's SHA-256.
 5. **Configured reruns** — `"$R" collect "${D[@]}" -targets <ids> -config <sha256>
    -reason "<why>"` and `"$R" aggregate "${D[@]}" -repos <repo> -config <sha256>
    -reason "<why>"`.
-6. **Admission** — `"$R" admit -store $STORE -tools-commit $COMMIT
+6. **Admission** — `"$R" admit -store "$STORE" -tools-commit "$COMMIT"
    [-exclusions <file>]`.
-7. **Comparison** — `"$R" compare -store $STORE -tools-commit $COMMIT
-   -scopecheck $BIN/scopecheck`.
-8. **Final archive** — `"$R" pack -store $STORE -out
-   $COLLECT_ROOT/runs/ownership-$(date -u +%Y%m%dT%H%M%SZ).tar.gz`; it
+7. **Comparison** — `"$R" compare -store "$STORE" -tools-commit "$COMMIT"
+   -scopecheck "$BIN/scopecheck"`.
+8. **Final archive** — `"$R" pack -store "$STORE" -out
+   "$COLLECT_ROOT/runs/ownership-$(date -u +%Y%m%dT%H%M%SZ).tar.gz"`; it
    prints the archive's SHA-256 and writes it beside the archive.
 
 `collect` exits 1 when any attempt produced no usable document or its
@@ -325,13 +325,13 @@ and `admission.tsv`. The statuses are distinct:
 
 | Gate | Authority | Input evidence | Failure | Test |
 |---|---|---|---|---|
-| G1 attempt complete, planned from this manifest | role contracts: a measured claim "must name what was run" | `attempt.json`, manifest SHA-256 | `evidence_failure`; `execution_failure` when there is no attempt at all | `TestEvidenceGates` (another manifest, interrupted attempt) |
-| G2 depmag is the verified build of `-tools-commit` | same | the attempt's depmag identity | `evidence_failure` | `TestEvidenceGates` (depmag of another commit) |
+| G1 attempt complete, planned from this manifest | role contracts: a measured claim "must name what was run" | `attempt.json`, manifest SHA-256 | `evidence_failure`; `execution_failure` when there is no attempt at all | `TestEvidenceGates` (another manifest, interrupted attempt), `TestNoAttemptIsAnExecutionFailure` |
+| G2 depmag is the verified build of `-tools-commit` | same | the attempt's depmag identity | `evidence_failure` | `TestEvidenceGates` (depmag of another commit), `TestEmptyToolIdentityIsRefused` |
 | G3 checkout at its pin and clean, before and after | §14.4, resolution "at that target's pinned revision"; registration, "The twenty revisions are fixed at the full SHAs" | host `rev-parse`, `status --porcelain --ignored` | `evidence_failure` | `TestCheckoutNotCleanAtPin` |
-| G4 Rook's copy analysed the recorded files unchanged | collection record, Rook's supplement and coverage round 2 | copy hashes, `go.sum` hashes, depmag's exit in the copy | `evidence_failure` | `TestEvidenceGates` (copy cases), `TestCopyWrapperThatDidNotRunDepmag` |
+| G4 Rook's copy analysed the recorded files unchanged | collection record, Rook's supplement and coverage round 2 | copy hashes, `go.sum` hashes, depmag's exit in the copy | `evidence_failure` | `TestEvidenceGates` (copy cases), `TestCopyWrapperThatDidNotRunDepmag`, `TestCopyExitStatusMustAgree`, `TestCopyInvocation` |
 | G5 exit 0 and one well-formed surface document | §8.4, "`--json` writes one document, and only when the command exits 0" | exit, stdout | `execution_failure` | `TestExecutionFailures` |
 | G6 `target`, `effective_context`, `first_party_modules` equal the registration | §14.4, "An observation is admissible only where its `target`, its `effective_context` and its `first_party_modules` each equal what the registration fixed" | the document; manifest | `identity_mismatch` | `TestIdentityMismatches` |
-| G7 the document's configuration is the bytes the run used | §14.4, "archived with the observation and verified against the recorded digest"; §4.6, "its digest and its parse use the same bytes" | `config`, archived or discovered bytes | `configuration_unverified` | `TestConfigurationDiscovery`, `TestConfiguredRerun`, `TestConfigurationTampering`, `TestConfiguredRunSourcesAndDiscovery`, `TestRegistrationIsNotRunIdentity` |
+| G7 the document's configuration is the bytes the run used | §14.4, "archived with the observation and verified against the recorded digest"; §4.6, "its digest and its parse use the same bytes" | `config`, archived or discovered bytes | `configuration_unverified` | `TestConfigurationDiscovery`, `TestDiscoveryInAWorkspaceMember`, `TestConfiguredRerun`, `TestConfigurationTampering`, `TestConfiguredRunSourcesAndDiscovery`, `TestRegistrationIsNotRunIdentity` |
 | G8 those bytes are reproducible | §14.4, "what is inadmissible is an assertion nobody else can reproduce" | `configs/<sha256>/` or the discovered copy | `configuration_unverified` | `TestConfigurationTampering`, `TestConfigurationDiscovery`, `TestConfiguredRunSourcesAndDiscovery` |
 | G9 `ownership_complete` | §14.4, "no confirmatory observation is admitted with `ownership_complete == false`" | the document | `unresolved_ownership` | `TestIncompleteOwnershipIsUnderReview`, `TestConfiguredRerun` |
 
@@ -373,10 +373,11 @@ recorded with its evidence. A final exclusion is the owner's file:
 [{"target": "loki-36", "attempt": "loki-36/002", "reason": "…", "decided_by": "owner", "date": "YYYY-MM-DD"}]
 ```
 
-It must name the latest attempt and cannot exclude an eligible one.
+It must name the latest attempt and cannot exclude an eligible one, and it
+needs a reason, the owner and a date (`TestExclusionChecks`).
 
 `admission.json` carries the §14.4 observation fields for every attempt
-with a document, so the owner can see what a non-eligible attempt reported;
+that passes G1–G5, so the owner can see what a non-eligible attempt reported;
 only an `eligible` one is an admitted observation. `repository_kind` is the
 §14.3 class letter; `target_kind` and `selection_basis` are read from the
 registration section the observation names.
@@ -438,8 +439,8 @@ The archived scopecheck runs as
 `scopecheck TARGET-ATTEMPT/stdout AGGREGATE-ATTEMPT/stdout`. Its stdout,
 stderr, warnings and real exit status are archived. 0 is `unchanged`, 1
 `changed` and 3 `unscored`, each only when the output's last line states
-the same verdict; 2 is `refused` and only with empty stdout; anything else
-is `checker_failure`. A refusal is never an `unchanged` verdict (§14.6,
+the same verdict; 2 is `refused` only with empty stdout and scopecheck's own `scopecheck: `
+diagnostic on stderr, with no panic; anything else is `checker_failure`. A refusal is never an `unchanged` verdict (§14.6,
 "These refusals make no comparison; they do not produce a negative
 result"). `TestScopecheckStatusesPropagate` runs the built scopecheck on
 documents depmag wrote for scopecheck's `scoping` fixture and obtains all
@@ -461,19 +462,19 @@ Beyond admission, these refuse or mark evidence the procedure depends on.
 | Gate | Authority | Failure | Test |
 |---|---|---|---|
 | R1 nothing runs on a checkout not clean at its pin | collection record's setup and preflight practice | attempt not run | `TestCheckoutNotCleanAtPin` |
-| R2 a later attempt states its reason and lists earlier ones | brief: incomplete results are not silently overwritten | stage refused | `TestReruns`, `TestBuiltRunnerEndToEnd` |
-| R3 a rerun after a cache gap names acquisition evidence | brief: later reruns refer to the failure and the owner's evidence | stage refused | `TestAggregateFailuresLeaveTargetsAlone` |
+| R2 a later attempt states its reason and lists earlier ones | brief: incomplete results are not silently overwritten | stage refused | `TestReruns`, `TestEveryEarlierAttemptIsListed`, `TestBuiltRunnerEndToEnd` |
+| R3 a rerun after a cache gap names acquisition evidence | brief: later reruns refer to the failure and the owner's evidence | stage refused | `TestAggregateFailuresLeaveTargetsAlone`, `TestMissingAcquisitionEvidenceLeavesNoAttempt` |
 | R4 each tool is the unmodified build of `-tools-commit` | role contracts: name what was run | stage refused | `TestBuiltRunnerEndToEnd`, `TestToolsCheckedBeforeUse` |
 | R5 the registered image is present | registration: the image by digest | stage refused | `TestImageMustBeInspectable` |
 | R6 configuration and evidence checks (repository, origin, trigger, authority, rule coverage, lines at pin, parse) | §14.4 reproducibility; owner ruling of 2026-09-25 on planned and response configurations | not archived | `TestConfigureRefuses` |
 | R7 archived bytes are archived once and still hash to their name | §14.4, "verified against the recorded digest" | refused; G8 | `TestConfigurationTampering` |
-| R8 cache gap only on the offline-lookup diagnostic, never a container failure | brief: a non-zero exit alone does not prove a cache gap | `execution_failure` | `TestCacheGapClassification` |
-| R9 the aggregate's producer, evidence, configuration and identity hold | §14.5, coverage "against the in-scope set" | comparison `unavailable` | `TestAggregateEvidenceChecks`, `TestAggregateDiagnosticStates`, `TestAggregateFromAnotherProducer` |
-| R10 scopecheck's status and output agree | ADR-0005 implementation notes | `checker_failure` | `TestScopecheckOutputIsPreserved` |
+| R8 cache gap only on the offline-lookup diagnostic, never a container failure | brief: a non-zero exit alone does not prove a cache gap | `execution_failure` | `TestCacheGapClassification`, `TestContainerStartFailuresAreNotCacheGaps` |
+| R9 the aggregate's producer, evidence, configuration and identity hold | §14.5, coverage "against the in-scope set" | comparison `unavailable` | `TestAggregateEvidenceChecks`, `TestAggregateDiagnosticStates`, `TestAggregateFromAnotherProducer`, `TestAggregateClauses`, `TestAggregateWithDiscoveredConfiguration`, `TestEmptyToolIdentityIsRefused` |
+| R10 scopecheck's status and output agree | ADR-0005 implementation notes | `checker_failure` | `TestScopecheckOutputIsPreserved`, `TestScopecheckPanicAfterAWarning` |
 | R11 a ruling covers only its groups' modules, at its count, with replace evidence | registration's external-secrets ruling | review stops | `TestReviewAppliesTheRulingWithinItsScope`, `TestReviewStopsWhenTheRulingsCountDiffers`, `TestReviewNeedsTheReplaceLine` |
 | R12, R13 Rook's wrapper ran depmag; recorded files and `go.sum` unchanged | collection record | G4 | `TestCopyWrapperThatDidNotRunDepmag`, `TestEvidenceGates` |
 | R14 `effective_context` has exactly the schema's keys | §2.2, the inputs that "belong to the result identity" | malformed | `TestEmittedSchemaHasTheDerivedViews` |
-| R15, R16 the archive is new and outside the store; evidence files are written once | brief: preserve evidence | refused | `TestPackRefusesItsOwnStore`, `TestWriteNewRefusesAnExistingFile`, `TestBuiltRunnerEndToEnd` |
+| R15, R16 the archive is new and outside the store; evidence files are written once | brief: preserve evidence | refused | `TestPackRefusesItsOwnStore`, `TestPackRefusesAnAliasOfItsStore`, `TestPackNeverOverwrites`, `TestWriteNewRefusesAnExistingFile`, `TestBuiltRunnerEndToEnd` |
 
 Each gate is marked `// gate:` in the code, so that a single-gate bypass
 can be applied to a scratch copy and `go test -count=1

@@ -210,7 +210,8 @@ func TestConfigureRefuses(t *testing.T) {
 		{"response without its trigger", good, func(e *Evidence) { e.Origin = "response" }, "names the attempts"},
 		{"trigger not in the store", good, func(e *Evidence) { e.Origin, e.TriggeredBy = "response", []string{"ext-04/009"} }, "not in the store"},
 		{"trigger of another repository", good, func(e *Evidence) { e.Origin, e.TriggeredBy = "response", []string{"alpha-01/001"} }, "not an attempt of ext"},
-		{"malformed trigger", good, func(e *Evidence) { e.Origin, e.TriggeredBy = "response", []string{"../x/001"} }, "not an attempt of ext"},
+		{"traversal trigger", good, func(e *Evidence) { e.Origin, e.TriggeredBy = "response", []string{"ext/../alpha-01/001"} }, "not an attempt of ext"},
+		{"double wildcard", `{"ownership":{"first_party":["a/*/*"]}}`, func(*Evidence) {}, "not an exact module path"},
 		{"empty pattern", `{"ownership":{"first_party":[""]}}`, func(*Evidence) {}, "not an exact module path"},
 		{"infix wildcard", `{"ownership":{"first_party":["a/*/b"]}}`, func(*Evidence) {}, "not an exact module path"},
 		{"no authority", good, func(e *Evidence) { e.Authority = " " }, "authority"},
@@ -220,6 +221,9 @@ func TestConfigureRefuses(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			h := newHarness(t)
 			h.writeCheckoutFile("ext", "go.mod", "module ex.com/ext\n\nreplace ex.com/ext/apis => ./apis\n")
+			// alpha-01/001 exists, so only the trigger's own checks refuse it.
+			h.answer(func(run dockerRun) Result { return ok(h.goodDoc(run)) })
+			h.collect("alpha-01", "none", "")
 			e := base()
 			c.ev(&e)
 			dir := t.TempDir()
@@ -240,7 +244,7 @@ func TestConfigureRefuses(t *testing.T) {
 
 func TestPackRefusesItsOwnStore(t *testing.T) {
 	store := t.TempDir()
-	for _, out := range []string{filepath.Join(store, "x.tar.gz"), filepath.Join(store, "..x.tar.gz")} {
+	for _, out := range []string{filepath.Join(store, "x.tar.gz"), filepath.Join(store, "..x.tar.gz"), store} {
 		var o, e bytes.Buffer
 		if code := pack(store, out, &o, &e); code != exitUsage {
 			t.Fatalf("%s: exit %d", out, code)

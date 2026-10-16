@@ -254,7 +254,8 @@ func pack(store, out string, stdout, stderr io.Writer) int {
 		return exitUsage
 	}
 	// gate:R15 the archive is new and outside the store it archives.
-	if rel, err := filepath.Rel(store, out); err != nil || rel == "." || rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+	if rel, err := filepath.Rel(store, out); err != nil || rel == "." || rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) ||
+		withinByIdentity(store, out) {
 		fmt.Fprintln(stderr, "corpusownership: the archive may not be written inside the store it archives")
 		return exitUsage
 	}
@@ -282,6 +283,24 @@ func pack(store, out string, stdout, stderr io.Writer) int {
 	}
 	fmt.Fprintf(stdout, "%s  %s\n", sum, out)
 	return exitOK
+}
+
+// withinByIdentity reports whether out, or a directory above it, is the store
+// itself, compared by file identity so that a symbolic link or a case-folded
+// spelling of the store's path is caught as well as its literal path.
+func withinByIdentity(store, out string) bool {
+	si, err := os.Stat(store)
+	if err != nil {
+		return false
+	}
+	for d := out; ; d = filepath.Dir(d) {
+		if di, err := os.Stat(d); err == nil && os.SameFile(si, di) {
+			return true
+		}
+		if filepath.Dir(d) == d {
+			return false
+		}
+	}
 }
 
 func writeTar(w io.Writer, store string) error {

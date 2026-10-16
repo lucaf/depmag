@@ -989,8 +989,7 @@ func TestParserRejectsMalformedRecords(t *testing.T) {
 		{"short pin", strings.Replace(controlledCollection, "`1111111111111111111111111111111111111111`, yes", "`1111`, yes", 1), "malformed"},
 		{"pin not confirmed", strings.Replace(controlledCollection, "`1111111111111111111111111111111111111111`, yes", "`1111111111111111111111111111111111111111`, no", 1), "malformed"},
 		{"two coverage tables under one heading", controlledCollection + "\n## Coverage\n\n" + coverageTable + "\n" + coverageTable, "ambiguous"},
-		{"stray row after the target table", strings.Replace(controlledCollection,
-			"| 5 | rook |", "| 4b | containerd | `.` / `./x` | `x` | `ex.com/c` | `go.mod` | MATCH | `x` |\n\n| 5 | rook |", 1), "no table"},
+		{"stray row after the target table", strings.Replace(controlledCollection, "| 5 | rook |", "\n| 5 | rook |", 1), "no table"},
 		{"duplicate checkout", strings.Replace(controlledCollection, "| rook | `2222", "| alpha | `2222", 1), "appears twice"},
 	} {
 		t.Run(c.name, func(t *testing.T) {

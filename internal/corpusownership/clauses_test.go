@@ -212,3 +212,137 @@ func TestEmptyAssertionsAreAList(t *testing.T) {
 		t.Fatalf("ownership_assertions for no rules encodes as %s", b)
 	}
 }
+
+// TestAnalysisRootOfAWorkspace: with a workspace in effect the analysis
+// root is the go.work directory, the repository root, whatever module owns
+// the target; etcd's rows render as written here.
+func TestAnalysisRootOfAWorkspace(t *testing.T) {
+	ws := baseContext()
+	ws.Workspace = []string{"go.etcd.io/etcd/server/v3", "go.etcd.io/etcd/v3"}
+	got, err := expectedTarget(Target{Workdir: ".", Pattern: "./server", GoMod: []string{"server/go.mod"}}, Repository{Context: ws})
+	if err != nil || !reflect.DeepEqual(got, []string{"./server"}) {
+		t.Fatalf("etcd ./server renders %q, %v", got, err)
+	}
+	// Without a workspace the analysis root is server/'s module root.
+	got, err = expectedTarget(Target{Workdir: ".", Pattern: "./server", GoMod: []string{"server/go.mod"}}, Repository{Context: baseContext()})
+	if err != nil || !reflect.DeepEqual(got, []string{"."}) {
+		t.Fatalf("without a workspace ./server renders %q, %v", got, err)
+	}
+}
+
+func TestEmptyToolIdentityIsRefused(t *testing.T) {
+	h := newHarness(t)
+	h.s.Depmag.SHA256 = ""
+	h.answer(func(run dockerRun) Result { return ok(h.goodDoc(run)) })
+	h.collect("alpha-01", "none", "")
+	if _, err := h.s.aggregate([]string{"alpha"}, "none", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	wantStatus(t, h.admit("alpha-01"), statusEvidence, "G2")
+	h.s.Depmag.SHA256 = strings.Repeat("d", 64)
+	h.collect("alpha-01", "none", "rerun with an identified depmag")
+	if c := compareOne(t, h, "alpha-01"); !strings.HasPrefix(c.Outcome, "unavailable: the aggregate was not produced") {
+		t.Fatalf("comparison %+v", c)
+	}
+}
+
+// TestCopyInvocation pins Rook's wrapper invocation as TestContainerInvocation
+// pins the plain one.
+func TestCopyInvocation(t *testing.T) {
+	h := newHarness(t)
+	var got dockerRun
+	h.answer(func(run dockerRun) Result { got = run; return ok(h.goodDoc(run)) })
+	h.collect("rook-03", "none", "")
+	a := strings.Join(got.argv, " ")
+	for _, want := range []string{"--network none", "/checkouts/rook:/src/rook:ro", "-e INTEGRITY=go.mod go.work",
+		"-w / " + h.m.Image + " /bin/bash -c", "corpusownership-copy /src/rook /work/rook . " + containerDepmag + " surface --json --tests=exclude ./cmd/rook"} {
+		if !strings.Contains(a, want) {
+			t.Errorf("argv lacks %q:\n%s", want, a)
+		}
+	}
+}
+
+func TestUnconfiguredAssertionsAreAnEmptyList(t *testing.T) {
+	h := newHarness(t)
+	h.answer(func(run dockerRun) Result { return ok(h.goodDoc(run)) })
+	h.collect("alpha-01", "none", "")
+	b, _ := json.Marshal(h.admit("alpha-01").Observation)
+	if !strings.Contains(string(b), `"ownership_assertions":[]`) {
+		t.Fatalf("observation %s", b)
+	}
+}
+
+func TestNoAttemptIsAnExecutionFailure(t *testing.T) {
+	h := newHarness(t)
+	wantStatus(t, h.admit("alpha-01"), statusExecution, "G1")
+}
+
+func TestMissingAcquisitionEvidenceLeavesNoAttempt(t *testing.T) {
+	h := newHarness(t)
+	h.answer(func(run dockerRun) Result { return ok(h.goodDoc(run)) })
+	if _, err := h.s.aggregate([]string{"alpha"}, "none", "", filepath.Join(t.TempDir(), "missing")); err == nil {
+		t.Fatal("a missing evidence file was accepted")
+	}
+	if n := len(h.s.Store.loadAttempts("aggregate", "alpha")); n != 0 {
+		t.Fatalf("%d attempts left behind", n)
+	}
+}
+
+func TestConfigurationParseMatchesDepmag(t *testing.T) {
+	rules, err := parseConfigRules([]byte(`{"ownership":{"first_party":["a"]}} trailing`))
+	if err != nil || len(rules) != 1 {
+		t.Fatalf("depmag reads the first JSON value; the runner read %v, %v", rules, err)
+	}
+}
+
+func TestScopecheckPanicAfterAWarning(t *testing.T) {
+	h := newHarness(t)
+	h.answer(func(run dockerRun) Result { return ok(h.goodDoc(run)) })
+	h.fake.other = func([]string) Result {
+		return Result{Exit: 2, Stderr: []byte("scopecheck: warning: x\npanic: boom\n")}
+	}
+	h.s.Scopecheck = ToolIdentity{Path: "scopecheck-fake"}
+	h.collect("alpha-01", "none", "")
+	if _, err := h.s.aggregate([]string{"alpha"}, "none", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	if c := compareOne(t, h, "alpha-01"); !strings.HasPrefix(c.Outcome, "checker_failure") {
+		t.Fatalf("outcome %q", c.Outcome)
+	}
+}
+
+// TestPackNeverOverwrites: an existing archive, even a writable one, is left
+// exactly as it was.
+func TestPackNeverOverwrites(t *testing.T) {
+	dir := t.TempDir()
+	store := filepath.Join(dir, "store")
+	_ = os.MkdirAll(store, 0o755)
+	_ = os.WriteFile(filepath.Join(store, "f"), []byte("x"), 0o644)
+	out := filepath.Join(dir, "evidence.tar.gz")
+	_ = os.WriteFile(out, []byte("earlier archive"), 0o644)
+	var o, e strings.Builder
+	if code := pack(store, out, &o, &e); code != exitUsage {
+		t.Fatalf("exit %d", code)
+	}
+	if b, _ := os.ReadFile(out); string(b) != "earlier archive" {
+		t.Fatalf("the existing archive was rewritten: %q", b)
+	}
+}
+
+// TestPackRefusesAnAliasOfItsStore: a symbolic link to the store is the store.
+func TestPackRefusesAnAliasOfItsStore(t *testing.T) {
+	dir := t.TempDir()
+	store := filepath.Join(dir, "store")
+	_ = os.MkdirAll(store, 0o755)
+	link := filepath.Join(dir, "link")
+	if err := os.Symlink(store, link); err != nil {
+		t.Skip("cannot make a symbolic link here:", err)
+	}
+	var o, e strings.Builder
+	if code := pack(store, filepath.Join(link, "y.tar.gz"), &o, &e); code != exitUsage {
+		t.Fatalf("exit %d: an archive was written inside its store through a link", code)
+	}
+	if _, err := os.Stat(filepath.Join(store, "y.tar.gz")); err == nil {
+		t.Fatal("the archive exists inside the store")
+	}
+}

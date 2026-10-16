@@ -222,7 +222,7 @@ func TestScopecheckOutputIsPreserved(t *testing.T) {
 		{"warning kept", Result{Stdout: []byte("verdict\tunchanged\n"),
 			Stderr: []byte("scopecheck: warning: the documents' toolchains differ\n")}, "unchanged"},
 		{"verdict disagrees with exit", Result{Exit: 0, Stdout: []byte("verdict\tchanged\n")}, "checker_failure"},
-		{"exit 2 with output", Result{Exit: 2, Stdout: []byte("verdict\tunchanged\n")}, "checker_failure"},
+		{"exit 2 with output", Result{Exit: 2, Stdout: []byte("verdict\tunchanged\n"), Stderr: []byte("scopecheck: write error\n")}, "checker_failure"},
 		{"unknown exit", Result{Exit: 4}, "checker_failure"},
 		{"exit 2 from a panic", Result{Exit: 2, Stderr: []byte("panic: runtime error\n")}, "checker_failure"},
 		{"not started", Result{Exit: -1, StartError: "no such file"}, "checker_failure"},
