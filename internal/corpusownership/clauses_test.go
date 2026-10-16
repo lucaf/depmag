@@ -1,8 +1,11 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -344,5 +347,87 @@ func TestPackRefusesAnAliasOfItsStore(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(store, "y.tar.gz")); err == nil {
 		t.Fatal("the archive exists inside the store")
+	}
+}
+
+// TestPackRefusesALinkBelowItsStore: a link into a directory of the store
+// reaches the store as surely as one to the store itself.
+func TestPackRefusesALinkBelowItsStore(t *testing.T) {
+	dir := t.TempDir()
+	store := filepath.Join(dir, "store")
+	_ = os.MkdirAll(filepath.Join(store, "sessions"), 0o755)
+	link := filepath.Join(dir, "runs")
+	if err := os.Symlink(filepath.Join(store, "sessions"), link); err != nil {
+		t.Skip("cannot make a symbolic link here:", err)
+	}
+	var o, e strings.Builder
+	if code := pack(store, filepath.Join(link, "y.tar.gz"), &o, &e); code != exitUsage {
+		t.Fatalf("exit %d", code)
+	}
+}
+
+// TestPackLeavesNothingWhenItFails: a refused pack leaves no archive and no
+// archive beside a stale digest.
+func TestPackLeavesNothingWhenItFails(t *testing.T) {
+	dir := t.TempDir()
+	var o, e strings.Builder
+	out := filepath.Join(dir, "a.tar.gz")
+	if code := pack(filepath.Join(dir, "missing"), out, &o, &e); code != exitUsage {
+		t.Fatalf("missing store: exit %d", code)
+	}
+	if _, err := os.Stat(out); err == nil {
+		t.Fatal("an archive was left for a missing store")
+	}
+	store := filepath.Join(dir, "store")
+	_ = os.MkdirAll(store, 0o755)
+	_ = os.WriteFile(out+".sha256", []byte("stale"), 0o644)
+	if code := pack(store, out, &o, &e); code != exitUsage {
+		t.Fatalf("existing digest: exit %d", code)
+	}
+	if _, err := os.Stat(out); err == nil {
+		t.Fatal("an archive was written beside a stale digest")
+	}
+}
+
+// TestCopyScriptRuns runs the wrapper's own bytes with bash on a controlled
+// tree, with a stand-in for depmag: the copy excludes .git, the recorded
+// files are hashed before and after, depmag's own status is recorded and
+// passed through, and its stdout is the only stdout.
+func TestCopyScriptRuns(t *testing.T) {
+	for _, tool := range []string{"bash", "tar", "sha256sum", "find", "xargs"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			t.Skip(tool, "is not available")
+		}
+	}
+	dir := t.TempDir()
+	src, work, out := filepath.Join(dir, "src"), filepath.Join(dir, "work"), filepath.Join(dir, "out")
+	for _, d := range []string{filepath.Join(src, ".git"), filepath.Join(src, "pkg/apis"), out} {
+		_ = os.MkdirAll(d, 0o755)
+	}
+	files := map[string]string{"go.mod": "module ex.com/rook\n", "go.work": "go 1.26\n", "pkg/apis/go.mod": "module ex.com/rook/apis\n",
+		"go.sum": "x v1 h1:y\n", ".git/HEAD": "ref\n"}
+	for name, body := range files {
+		_ = os.WriteFile(filepath.Join(src, name), []byte(body), 0o644)
+	}
+	cmd := exec.Command("bash", "-c", copyScript, "corpusownership-copy", src, work, ".",
+		"sh", "-c", `test ! -e .git && printf document; exit 3`)
+	cmd.Env = append(os.Environ(), "OUT="+out, "INTEGRITY=go.mod go.work pkg/apis/go.mod")
+	var stdout bytes.Buffer
+	cmd.Stdout = &stdout
+	err := cmd.Run()
+	var ee *exec.ExitError
+	if !errors.As(err, &ee) || ee.ExitCode() != 3 {
+		t.Fatalf("exit %v, want depmag's 3", err)
+	}
+	if stdout.String() != "document" {
+		t.Fatalf("stdout %q: the copy kept .git, or the wrapper wrote to stdout", stdout.String())
+	}
+	want := map[string]string{}
+	for _, f := range []string{"go.mod", "go.work", "pkg/apis/go.mod"} {
+		want[f] = sha256Hex([]byte(files[f]))
+	}
+	c := copyIntegrity(out, &DisposableCopy{IntegrityFiles: want}, 3)
+	if !c.OK {
+		t.Fatalf("integrity of a faithful copy: %+v", c)
 	}
 }

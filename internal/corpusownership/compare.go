@@ -192,8 +192,7 @@ func (s *Session) compareTarget(ad Admission) (Comparison, error) {
 	// with no output is a refusal; anything else is a checker failure.
 	case scored && lines[len(lines)-1] == "verdict\t"+v:
 		c.Outcome = v
-	case exit == 2 && len(res.Stdout) == 0 && strings.HasPrefix(string(res.Stderr), "scopecheck: ") &&
-		!strings.Contains(string(res.Stderr), "panic:"):
+	case exit == 2 && len(res.Stdout) == 0 && onlyRefusal(res.Stderr):
 		c.Outcome = "refused: " + strings.TrimSpace(string(res.Stderr))
 	default:
 		c.Outcome = fmt.Sprintf("checker_failure: exit %d %s", exit, res.StartError)
@@ -203,6 +202,22 @@ func (s *Session) compareTarget(ad Admission) (Comparison, error) {
 		"aggregate_attempt": c.Aggregate.Attempt, "scopecheck": s.Scopecheck, "outcome": c.Outcome,
 		"written_utc": time.Now().UTC()})
 	return c, err
+}
+
+// onlyRefusal reports whether stderr holds scopecheck's own diagnostics and
+// nothing else: at least one line, every line written by scopecheck, none a
+// warning. A runtime panic or abort writes lines that are not its own.
+func onlyRefusal(stderr []byte) bool {
+	lines := strings.Split(strings.TrimRight(string(stderr), "\n"), "\n")
+	if len(stderr) == 0 {
+		return false
+	}
+	for _, l := range lines {
+		if !strings.HasPrefix(l, "scopecheck: ") || strings.HasPrefix(l, "scopecheck: warning:") {
+			return false
+		}
+	}
+	return true
 }
 
 // ratio is §14.5's aggregate / target, with its undefined cases: a target or

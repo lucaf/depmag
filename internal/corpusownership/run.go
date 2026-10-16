@@ -34,23 +34,24 @@ const (
 // and stderr pass through unchanged; the hashes and depmag's own exit
 // status go to /out, so a wrapper failure is not mistaken for depmag's.
 const copyScript = `set -euo pipefail
+out=${OUT:-/out}
 src=$1 work=$2 wd=$3
 shift 3
 mkdir -p "$work"
 tar -C "$src" --exclude=.git -cf - . | tar -C "$work" -xf -
 cd "$work"
-sha256sum -- $INTEGRITY > /out/integrity-before.sha256
-find . -name go.sum -not -path './vendor/*' | LC_ALL=C sort | xargs -r sha256sum -- > /out/gosum-before.sha256
+sha256sum -- $INTEGRITY > "$out"/integrity-before.sha256
+find . -name go.sum -not -path './vendor/*' | LC_ALL=C sort | xargs -r sha256sum -- > "$out"/gosum-before.sha256
 cd "$work/$wd"
 set +e
 "$@"
 rc=$?
 set -e
-printf '%s\n' "$rc" > /out/depmag-exit
+printf '%s\n' "$rc" > "$out"/depmag-exit
 cd "$work"
-sha256sum -- $INTEGRITY > /out/integrity-after.sha256
-find . -name go.sum -not -path './vendor/*' | LC_ALL=C sort | xargs -r sha256sum -- > /out/gosum-after.sha256
-if [ -e go.work.sum ]; then cp go.work.sum /out/generated-go.work.sum; fi
+sha256sum -- $INTEGRITY > "$out"/integrity-after.sha256
+find . -name go.sum -not -path './vendor/*' | LC_ALL=C sort | xargs -r sha256sum -- > "$out"/gosum-after.sha256
+if [ -e go.work.sum ]; then cp go.work.sum "$out"/generated-go.work.sum; fi
 exit "$rc"
 `
 

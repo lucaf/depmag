@@ -215,7 +215,8 @@ before and after and the runner compares them with the record's hashes; it
 also requires the copy's `go.sum` files to hash the same before and after,
 and depmag's own exit status to equal the container's. The wrapper's exact
 bytes are `copyScript` in `run.go` and are recorded in each attempt's
-`command.json`. The checkout itself is never written.
+`command.json`; its output directory is `/out`, overridable only so that
+`TestCopyScriptRuns` can run those bytes with bash on a controlled tree. The checkout itself is never written.
 
 ## Stage 2: ownership review and configured reruns
 
@@ -328,9 +329,9 @@ and `admission.tsv`. The statuses are distinct:
 | G1 attempt complete, planned from this manifest | role contracts: a measured claim "must name what was run" | `attempt.json`, manifest SHA-256 | `evidence_failure`; `execution_failure` when there is no attempt at all | `TestEvidenceGates` (another manifest, interrupted attempt), `TestNoAttemptIsAnExecutionFailure` |
 | G2 depmag is the verified build of `-tools-commit` | same | the attempt's depmag identity | `evidence_failure` | `TestEvidenceGates` (depmag of another commit), `TestEmptyToolIdentityIsRefused` |
 | G3 checkout at its pin and clean, before and after | §14.4, resolution "at that target's pinned revision"; registration, "The twenty revisions are fixed at the full SHAs" | host `rev-parse`, `status --porcelain --ignored` | `evidence_failure` | `TestCheckoutNotCleanAtPin` |
-| G4 Rook's copy analysed the recorded files unchanged | collection record, Rook's supplement and coverage round 2 | copy hashes, `go.sum` hashes, depmag's exit in the copy | `evidence_failure` | `TestEvidenceGates` (copy cases), `TestCopyWrapperThatDidNotRunDepmag`, `TestCopyExitStatusMustAgree`, `TestCopyInvocation` |
+| G4 Rook's copy analysed the recorded files unchanged | collection record, Rook's supplement and coverage round 2 | copy hashes, `go.sum` hashes, depmag's exit in the copy | `evidence_failure` | `TestEvidenceGates` (copy cases), `TestCopyWrapperThatDidNotRunDepmag`, `TestCopyExitStatusMustAgree`, `TestCopyInvocation`, `TestCopyScriptRuns` |
 | G5 exit 0 and one well-formed surface document | §8.4, "`--json` writes one document, and only when the command exits 0" | exit, stdout | `execution_failure` | `TestExecutionFailures` |
-| G6 `target`, `effective_context`, `first_party_modules` equal the registration | §14.4, "An observation is admissible only where its `target`, its `effective_context` and its `first_party_modules` each equal what the registration fixed" | the document; manifest | `identity_mismatch` | `TestIdentityMismatches` |
+| G6 `target`, `effective_context`, `first_party_modules` equal the registration | §14.4, "An observation is admissible only where its `target`, its `effective_context` and its `first_party_modules` each equal what the registration fixed" | the document; manifest | `identity_mismatch` | `TestIdentityMismatches`, `TestRenderTarget`, `TestAnalysisRootOfAWorkspace` |
 | G7 the document's configuration is the bytes the run used | §14.4, "archived with the observation and verified against the recorded digest"; §4.6, "its digest and its parse use the same bytes" | `config`, archived or discovered bytes | `configuration_unverified` | `TestConfigurationDiscovery`, `TestDiscoveryInAWorkspaceMember`, `TestConfiguredRerun`, `TestConfigurationTampering`, `TestConfiguredRunSourcesAndDiscovery`, `TestRegistrationIsNotRunIdentity` |
 | G8 those bytes are reproducible | §14.4, "what is inadmissible is an assertion nobody else can reproduce" | `configs/<sha256>/` or the discovered copy | `configuration_unverified` | `TestConfigurationTampering`, `TestConfigurationDiscovery`, `TestConfiguredRunSourcesAndDiscovery` |
 | G9 `ownership_complete` | §14.4, "no confirmatory observation is admitted with `ownership_complete == false`" | the document | `unresolved_ownership` | `TestIncompleteOwnershipIsUnderReview`, `TestConfiguredRerun` |
@@ -359,7 +360,7 @@ boundary or ownership is incomplete): §14.1's co-ownership statistic counts
 retention through another root only, §3.4's identity is asserted only with
 complete ownership and every `S_X^local` empty, and §14.6 leaves a
 comparison unscored only for incomplete ownership on either side or
-aggregate-side `S_X^local`. `TestTargetSideLocalRetentionIsAdmissible`.
+aggregate-side `S_X^local`. `TestTargetSideLocalRetentionIsAdmissible`; `TestUnconfiguredAssertionsAreAnEmptyList` pins `[]` for no configuration.
 
 ### Human judgements
 
@@ -439,8 +440,10 @@ The archived scopecheck runs as
 `scopecheck TARGET-ATTEMPT/stdout AGGREGATE-ATTEMPT/stdout`. Its stdout,
 stderr, warnings and real exit status are archived. 0 is `unchanged`, 1
 `changed` and 3 `unscored`, each only when the output's last line states
-the same verdict; 2 is `refused` only with empty stdout and scopecheck's own `scopecheck: `
-diagnostic on stderr, with no panic; anything else is `checker_failure`. A refusal is never an `unchanged` verdict (§14.6,
+the same verdict; 2 is `refused` only with empty stdout and a stderr whose every line is
+scopecheck's own `scopecheck: ` diagnostic and none a warning (scopecheck
+warns only after every refusal check has passed); anything else, a runtime
+panic or abort included, is `checker_failure`. A refusal is never an `unchanged` verdict (§14.6,
 "These refusals make no comparison; they do not produce a negative
 result"). `TestScopecheckStatusesPropagate` runs the built scopecheck on
 documents depmag wrote for scopecheck's `scoping` fixture and obtains all
@@ -470,11 +473,11 @@ Beyond admission, these refuse or mark evidence the procedure depends on.
 | R7 archived bytes are archived once and still hash to their name | §14.4, "verified against the recorded digest" | refused; G8 | `TestConfigurationTampering` |
 | R8 cache gap only on the offline-lookup diagnostic, never a container failure | brief: a non-zero exit alone does not prove a cache gap | `execution_failure` | `TestCacheGapClassification`, `TestContainerStartFailuresAreNotCacheGaps` |
 | R9 the aggregate's producer, evidence, configuration and identity hold | §14.5, coverage "against the in-scope set" | comparison `unavailable` | `TestAggregateEvidenceChecks`, `TestAggregateDiagnosticStates`, `TestAggregateFromAnotherProducer`, `TestAggregateClauses`, `TestAggregateWithDiscoveredConfiguration`, `TestEmptyToolIdentityIsRefused` |
-| R10 scopecheck's status and output agree | ADR-0005 implementation notes | `checker_failure` | `TestScopecheckOutputIsPreserved`, `TestScopecheckPanicAfterAWarning` |
+| R10 scopecheck's status and output agree | ADR-0005 implementation notes | `checker_failure` | `TestScopecheckOutputIsPreserved`, `TestScopecheckPanicAfterAWarning`, `TestScopecheckStatusesPropagate` |
 | R11 a ruling covers only its groups' modules, at its count, with replace evidence | registration's external-secrets ruling | review stops | `TestReviewAppliesTheRulingWithinItsScope`, `TestReviewStopsWhenTheRulingsCountDiffers`, `TestReviewNeedsTheReplaceLine` |
 | R12, R13 Rook's wrapper ran depmag; recorded files and `go.sum` unchanged | collection record | G4 | `TestCopyWrapperThatDidNotRunDepmag`, `TestEvidenceGates` |
-| R14 `effective_context` has exactly the schema's keys | §2.2, the inputs that "belong to the result identity" | malformed | `TestEmittedSchemaHasTheDerivedViews` |
-| R15, R16 the archive is new and outside the store; evidence files are written once | brief: preserve evidence | refused | `TestPackRefusesItsOwnStore`, `TestPackRefusesAnAliasOfItsStore`, `TestPackNeverOverwrites`, `TestWriteNewRefusesAnExistingFile`, `TestBuiltRunnerEndToEnd` |
+| R14 `effective_context` has exactly the schema's keys | §2.2, the inputs that "belong to the result identity" | malformed | `TestEmittedSchemaHasTheDerivedViews`, `TestConfigurationParseMatchesDepmag` |
+| R15, R16 the archive is new and outside the store, compared by file identity after resolving links; evidence files are written once | brief: preserve evidence | refused | `TestPackRefusesItsOwnStore`, `TestPackRefusesAnAliasOfItsStore`, `TestPackRefusesALinkBelowItsStore`, `TestPackNeverOverwrites`, `TestPackLeavesNothingWhenItFails`, `TestWriteNewRefusesAnExistingFile`, `TestBuiltRunnerEndToEnd` |
 
 Each gate is marked `// gate:` in the code, so that a single-gate bypass
 can be applied to a scratch copy and `go test -count=1

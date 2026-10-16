@@ -224,6 +224,9 @@ func TestScopecheckOutputIsPreserved(t *testing.T) {
 		{"verdict disagrees with exit", Result{Exit: 0, Stdout: []byte("verdict\tchanged\n")}, "checker_failure"},
 		{"exit 2 with output", Result{Exit: 2, Stdout: []byte("verdict\tunchanged\n"), Stderr: []byte("scopecheck: write error\n")}, "checker_failure"},
 		{"unknown exit", Result{Exit: 4}, "checker_failure"},
+		{"exit 2 without scopecheck's diagnostic", Result{Exit: 2, Stderr: []byte("fatal error: out of memory\n")}, "checker_failure"},
+		{"exit 3 with a diagnostic", Result{Exit: 3, Stderr: []byte("scopecheck: x\n")}, "checker_failure"},
+		{"exit 2 after a warning, then an abort", Result{Exit: 2, Stderr: []byte("scopecheck: warning: x\nfatal error: runtime: out of memory\n")}, "checker_failure"},
 		{"exit 2 from a panic", Result{Exit: 2, Stderr: []byte("panic: runtime error\n")}, "checker_failure"},
 		{"not started", Result{Exit: -1, StartError: "no such file"}, "checker_failure"},
 	} {

@@ -254,9 +254,16 @@ func pack(store, out string, stdout, stderr io.Writer) int {
 		return exitUsage
 	}
 	// gate:R15 the archive is new and outside the store it archives.
-	if rel, err := filepath.Rel(store, out); err != nil || rel == "." || rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) ||
-		withinByIdentity(store, out) {
+	if withinByIdentity(store, out) {
 		fmt.Fprintln(stderr, "corpusownership: the archive may not be written inside the store it archives")
+		return exitUsage
+	}
+	if fi, err := os.Stat(store); err != nil || !fi.IsDir() {
+		fmt.Fprintln(stderr, "corpusownership: -store is not a directory:", store)
+		return exitUsage
+	}
+	if _, err := os.Lstat(out + ".sha256"); err == nil {
+		fmt.Fprintln(stderr, "corpusownership:", out+".sha256", "already exists")
 		return exitUsage
 	}
 	f, err := os.OpenFile(out, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o444)
@@ -269,6 +276,8 @@ func pack(store, out string, stdout, stderr io.Writer) int {
 		err = cerr
 	}
 	if err != nil {
+		// The partial archive is this invocation's own; it is not evidence.
+		os.Remove(out)
 		fmt.Fprintln(stderr, "corpusownership:", err)
 		return exitUsage
 	}
@@ -287,11 +296,24 @@ func pack(store, out string, stdout, stderr io.Writer) int {
 
 // withinByIdentity reports whether out, or a directory above it, is the store
 // itself, compared by file identity so that a symbolic link or a case-folded
-// spelling of the store's path is caught as well as its literal path.
+// spelling of the store's path is caught as well as its literal path. The
+// path is walked after resolving the links of its deepest existing ancestor,
+// so a link into a directory below the store is caught too.
 func withinByIdentity(store, out string) bool {
 	si, err := os.Stat(store)
 	if err != nil {
 		return false
+	}
+	existing, rest := out, ""
+	for {
+		if _, err := os.Lstat(existing); err == nil || filepath.Dir(existing) == existing {
+			break
+		}
+		rest = filepath.Join(filepath.Base(existing), rest)
+		existing = filepath.Dir(existing)
+	}
+	if r, err := filepath.EvalSymlinks(existing); err == nil {
+		out = filepath.Join(r, rest)
 	}
 	for d := out; ; d = filepath.Dir(d) {
 		if di, err := os.Stat(d); err == nil && os.SameFile(si, di) {
