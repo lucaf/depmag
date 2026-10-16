@@ -1,0 +1,1167 @@
+{
+  "manifest_version": 1,
+  "image": "golang@sha256:8d48e12ec56735e9358640898b9d9b9fcca110612ed8a5567438c0a1baa24e66",
+  "platform": "linux/amd64",
+  "container_env": [
+    "GOOS=linux",
+    "GOARCH=amd64",
+    "CGO_ENABLED=1",
+    "GOENV=off",
+    "GOFLAGS=",
+    "GOWORK=",
+    "GOTOOLCHAIN=local",
+    "GOPROXY=off",
+    "GONOPROXY=none",
+    "GOSUMDB=off"
+  ],
+  "repositories": [
+    {
+      "name": "etcd",
+      "pin": "f061acd0902d489041448cdd19d71a345d27b9f5",
+      "class": "D",
+      "registration_section": "etcd-io/etcd",
+      "context": {
+        "goos": "linux",
+        "goarch": "amd64",
+        "cgo": true,
+        "tags": [],
+        "module_mode": "readonly",
+        "modfile": null,
+        "overlay": null,
+        "workspace": [
+          "go.etcd.io/etcd/api/v3",
+          "go.etcd.io/etcd/cache/v3",
+          "go.etcd.io/etcd/client/pkg/v3",
+          "go.etcd.io/etcd/client/v3",
+          "go.etcd.io/etcd/etcdctl/v3",
+          "go.etcd.io/etcd/etcdutl/v3",
+          "go.etcd.io/etcd/pkg/v3",
+          "go.etcd.io/etcd/server/v3",
+          "go.etcd.io/etcd/tests/v3",
+          "go.etcd.io/etcd/tests/v3/pkg",
+          "go.etcd.io/etcd/tools/rw-heatmaps/v3",
+          "go.etcd.io/etcd/tools/testgrid-analysis/v3",
+          "go.etcd.io/etcd/tools/v3",
+          "go.etcd.io/etcd/v3"
+        ],
+        "tests": "exclude",
+        "toolchain": "go1.27.1"
+      },
+      "aggregate": {
+        "workdir": ".",
+        "patterns": [
+          "./server/...",
+          "./etcdctl/...",
+          "./etcdutl/..."
+        ],
+        "coverage_evidence": {
+          "archive": "coverage2-20261016T083219Z-88653.tar.gz",
+          "sha256": "e705fa1f6db3a5c2cba5af9a1a97149f372b225213fbb823b40d38c0e6ea26dd"
+        }
+      }
+    },
+    {
+      "name": "fzf",
+      "pin": "33a3456921a17c53f42f8610783b6d379d652d3e",
+      "class": "A",
+      "registration_section": "junegunn/fzf",
+      "context": {
+        "goos": "linux",
+        "goarch": "amd64",
+        "cgo": true,
+        "tags": [],
+        "module_mode": "readonly",
+        "modfile": null,
+        "overlay": null,
+        "workspace": [],
+        "tests": "exclude",
+        "toolchain": "go1.27.1"
+      },
+      "aggregate": {
+        "workdir": ".",
+        "patterns": [
+          "./..."
+        ],
+        "coverage_evidence": {
+          "archive": "coverage2-20261016T083219Z-88653.tar.gz",
+          "sha256": "e705fa1f6db3a5c2cba5af9a1a97149f372b225213fbb823b40d38c0e6ea26dd"
+        }
+      }
+    },
+    {
+      "name": "restic",
+      "pin": "5127c4abf921857fde4ae51f566c86028c8c2911",
+      "class": "A",
+      "registration_section": "restic/restic",
+      "context": {
+        "goos": "linux",
+        "goarch": "amd64",
+        "cgo": true,
+        "tags": [],
+        "module_mode": "readonly",
+        "modfile": null,
+        "overlay": null,
+        "workspace": [],
+        "tests": "exclude",
+        "toolchain": "go1.27.1"
+      },
+      "aggregate": {
+        "workdir": ".",
+        "patterns": [
+          "./..."
+        ],
+        "coverage_evidence": {
+          "archive": "coverage2-20261016T083219Z-88653.tar.gz",
+          "sha256": "e705fa1f6db3a5c2cba5af9a1a97149f372b225213fbb823b40d38c0e6ea26dd"
+        }
+      }
+    },
+    {
+      "name": "viper",
+      "pin": "528f7416c4b56a4948673984b190bf8713f0c3c4",
+      "class": "C",
+      "registration_section": "spf13/viper",
+      "context": {
+        "goos": "linux",
+        "goarch": "amd64",
+        "cgo": true,
+        "tags": [],
+        "module_mode": "readonly",
+        "modfile": null,
+        "overlay": null,
+        "workspace": [],
+        "tests": "exclude",
+        "toolchain": "go1.27.1"
+      }
+    },
+    {
+      "name": "testify",
+      "pin": "87a7b9d57689f6579db2da795ab8deeab29cb724",
+      "class": "C",
+      "registration_section": "stretchr/testify",
+      "context": {
+        "goos": "linux",
+        "goarch": "amd64",
+        "cgo": true,
+        "tags": [],
+        "module_mode": "readonly",
+        "modfile": null,
+        "overlay": null,
+        "workspace": [],
+        "tests": "exclude",
+        "toolchain": "go1.27.1"
+      }
+    },
+    {
+      "name": "containerd",
+      "pin": "3ea5bdbfbd9f25dd1720dd28552510c50bc85ca9",
+      "class": "B",
+      "registration_section": "containerd/containerd",
+      "context": {
+        "goos": "linux",
+        "goarch": "amd64",
+        "cgo": true,
+        "tags": [],
+        "module_mode": "vendor",
+        "modfile": null,
+        "overlay": null,
+        "workspace": [],
+        "tests": "exclude",
+        "toolchain": "go1.27.1"
+      },
+      "aggregate": {
+        "workdir": ".",
+        "patterns": [
+          "./..."
+        ],
+        "coverage_evidence": {
+          "archive": "coverage-20261015T135711Z-24218.tar.gz",
+          "sha256": "2b54732d341ec4d7259c55bcfdb3f26a58fe674ba3d74b3b7a0386e4a0e14b83"
+        }
+      }
+    },
+    {
+      "name": "caddy",
+      "pin": "d588d5c8f0a48a44851a218bbfc3d6edc0e4be17",
+      "class": "A",
+      "registration_section": "caddyserver/caddy",
+      "context": {
+        "goos": "linux",
+        "goarch": "amd64",
+        "cgo": true,
+        "tags": [],
+        "module_mode": "readonly",
+        "modfile": null,
+        "overlay": null,
+        "workspace": [],
+        "tests": "exclude",
+        "toolchain": "go1.27.1"
+      },
+      "aggregate": {
+        "workdir": ".",
+        "patterns": [
+          "./..."
+        ],
+        "coverage_evidence": {
+          "archive": "coverage2-20261016T083219Z-88653.tar.gz",
+          "sha256": "e705fa1f6db3a5c2cba5af9a1a97149f372b225213fbb823b40d38c0e6ea26dd"
+        }
+      }
+    },
+    {
+      "name": "goreleaser",
+      "pin": "ccaac66e8d36f5ce989ea129314af17bc26e650e",
+      "class": "A",
+      "registration_section": "goreleaser/goreleaser",
+      "context": {
+        "goos": "linux",
+        "goarch": "amd64",
+        "cgo": true,
+        "tags": [],
+        "module_mode": "readonly",
+        "modfile": null,
+        "overlay": null,
+        "workspace": [],
+        "tests": "exclude",
+        "toolchain": "go1.27.1"
+      },
+      "aggregate": {
+        "workdir": ".",
+        "patterns": [
+          "./..."
+        ],
+        "coverage_evidence": {
+          "archive": "coverage2-20261016T083219Z-88653.tar.gz",
+          "sha256": "e705fa1f6db3a5c2cba5af9a1a97149f372b225213fbb823b40d38c0e6ea26dd"
+        }
+      }
+    },
+    {
+      "name": "nats-server",
+      "pin": "64dda80fdd87b41b2afcdc5faf5d846db6c189b0",
+      "class": "A",
+      "registration_section": "nats-io/nats-server",
+      "context": {
+        "goos": "linux",
+        "goarch": "amd64",
+        "cgo": true,
+        "tags": [],
+        "module_mode": "readonly",
+        "modfile": null,
+        "overlay": null,
+        "workspace": [],
+        "tests": "exclude",
+        "toolchain": "go1.27.1"
+      },
+      "aggregate": {
+        "workdir": ".",
+        "patterns": [
+          "./..."
+        ],
+        "coverage_evidence": {
+          "archive": "coverage2-20261016T083219Z-88653.tar.gz",
+          "sha256": "e705fa1f6db3a5c2cba5af9a1a97149f372b225213fbb823b40d38c0e6ea26dd"
+        }
+      }
+    },
+    {
+      "name": "flannel",
+      "pin": "0f70536f15f281279dab39fb9d575c646c7eea34",
+      "class": "B",
+      "registration_section": "flannel-io/flannel",
+      "context": {
+        "goos": "linux",
+        "goarch": "amd64",
+        "cgo": true,
+        "tags": [],
+        "module_mode": "readonly",
+        "modfile": null,
+        "overlay": null,
+        "workspace": [],
+        "tests": "exclude",
+        "toolchain": "go1.27.1"
+      },
+      "aggregate": {
+        "workdir": ".",
+        "patterns": [
+          "./..."
+        ],
+        "coverage_evidence": {
+          "archive": "coverage-20261015T135711Z-24218.tar.gz",
+          "sha256": "2b54732d341ec4d7259c55bcfdb3f26a58fe674ba3d74b3b7a0386e4a0e14b83"
+        }
+      }
+    },
+    {
+      "name": "argo-cd",
+      "pin": "7f7a9dcf24b467f184e6194649977913028c6528",
+      "class": "D",
+      "registration_section": "argoproj/argo-cd",
+      "context": {
+        "goos": "linux",
+        "goarch": "amd64",
+        "cgo": true,
+        "tags": [],
+        "module_mode": "readonly",
+        "modfile": null,
+        "overlay": null,
+        "workspace": [],
+        "tests": "exclude",
+        "toolchain": "go1.27.1"
+      },
+      "aggregate": {
+        "workdir": ".",
+        "patterns": [
+          "./..."
+        ],
+        "coverage_evidence": {
+          "archive": "coverage2-20261016T083219Z-88653.tar.gz",
+          "sha256": "e705fa1f6db3a5c2cba5af9a1a97149f372b225213fbb823b40d38c0e6ea26dd"
+        }
+      }
+    },
+    {
+      "name": "gitea",
+      "pin": "251e697b0a0f02118b9f167fa41095a626050786",
+      "class": "A",
+      "registration_section": "go-gitea/gitea",
+      "context": {
+        "goos": "linux",
+        "goarch": "amd64",
+        "cgo": true,
+        "tags": [],
+        "module_mode": "readonly",
+        "modfile": null,
+        "overlay": null,
+        "workspace": [],
+        "tests": "exclude",
+        "toolchain": "go1.27.1"
+      },
+      "aggregate": {
+        "workdir": ".",
+        "patterns": [
+          "./..."
+        ],
+        "coverage_evidence": {
+          "archive": "coverage2-20261016T083219Z-88653.tar.gz",
+          "sha256": "e705fa1f6db3a5c2cba5af9a1a97149f372b225213fbb823b40d38c0e6ea26dd"
+        }
+      }
+    },
+    {
+      "name": "helm",
+      "pin": "dc56a44fee5ac036807348bc48653bc93d714953",
+      "class": "A",
+      "registration_section": "helm/helm",
+      "context": {
+        "goos": "linux",
+        "goarch": "amd64",
+        "cgo": true,
+        "tags": [],
+        "module_mode": "readonly",
+        "modfile": null,
+        "overlay": null,
+        "workspace": [],
+        "tests": "exclude",
+        "toolchain": "go1.27.1"
+      },
+      "aggregate": {
+        "workdir": ".",
+        "patterns": [
+          "./..."
+        ],
+        "coverage_evidence": {
+          "archive": "coverage2-20261016T083219Z-88653.tar.gz",
+          "sha256": "e705fa1f6db3a5c2cba5af9a1a97149f372b225213fbb823b40d38c0e6ea26dd"
+        }
+      }
+    },
+    {
+      "name": "gatekeeper",
+      "pin": "1c9f9b6ed1b3d1bc6a9b22a044f520cc43c8f454",
+      "class": "D",
+      "registration_section": "open-policy-agent/gatekeeper",
+      "context": {
+        "goos": "linux",
+        "goarch": "amd64",
+        "cgo": true,
+        "tags": [],
+        "module_mode": "readonly",
+        "modfile": null,
+        "overlay": null,
+        "workspace": [],
+        "tests": "exclude",
+        "toolchain": "go1.27.1"
+      },
+      "aggregate": {
+        "workdir": ".",
+        "patterns": [
+          "./..."
+        ],
+        "coverage_evidence": {
+          "archive": "coverage-20261015T135711Z-24218.tar.gz",
+          "sha256": "2b54732d341ec4d7259c55bcfdb3f26a58fe674ba3d74b3b7a0386e4a0e14b83"
+        }
+      }
+    },
+    {
+      "name": "external-secrets",
+      "pin": "088f9e5ff057d35bd9f68779893b691abb948b33",
+      "class": "D",
+      "registration_section": "external-secrets/external-secrets",
+      "context": {
+        "goos": "linux",
+        "goarch": "amd64",
+        "cgo": true,
+        "tags": [],
+        "module_mode": "readonly",
+        "modfile": null,
+        "overlay": null,
+        "workspace": [],
+        "tests": "exclude",
+        "toolchain": "go1.27.1"
+      },
+      "aggregate": {
+        "workdir": ".",
+        "patterns": [
+          "./..."
+        ],
+        "coverage_evidence": {
+          "archive": "coverage-20261015T135711Z-24218.tar.gz",
+          "sha256": "2b54732d341ec4d7259c55bcfdb3f26a58fe674ba3d74b3b7a0386e4a0e14b83"
+        }
+      },
+      "ownership_ruling": {
+        "id": "external-secrets-2026-10-13",
+        "authority": "CORPUS-REGISTRATION.md, external-secrets/external-secrets, \"Ownership configuration — authorship Ruled by the owner (2026-10-13)\": the sixty-one apis, runtime, provider and generator modules are asserted first-party when collection shows one reached; not e2e or the two hack/ modules",
+        "go_mod_groups": [
+          "apis/go.mod",
+          "runtime/go.mod",
+          "generators/v1/*/go.mod",
+          "providers/v1/*/go.mod"
+        ],
+        "count": 61,
+        "class": "first_party"
+      }
+    },
+    {
+      "name": "rook",
+      "pin": "b50d3d86efa83e7d2ddecac3c2b400fa1f11aa58",
+      "class": "A",
+      "registration_section": "rook/rook",
+      "context": {
+        "goos": "linux",
+        "goarch": "amd64",
+        "cgo": true,
+        "tags": [],
+        "module_mode": "readonly",
+        "modfile": null,
+        "overlay": null,
+        "workspace": [
+          "github.com/rook/rook",
+          "github.com/rook/rook/pkg/apis"
+        ],
+        "tests": "exclude",
+        "toolchain": "go1.27.1"
+      },
+      "disposable_copy": {
+        "integrity_files": {
+          "go.work": "c7e6ec3786452e20e16831f83c3b0a60daf7be572ee5a32e5d26d199edd8dafd",
+          "go.mod": "b91facf5e56876b459c3edb12027b30895d670508ed79d7aef394834412b131e",
+          "pkg/apis/go.mod": "a4dced7da97d0a53ff80a15fd6e0f38de9c10660c665b17e8c6106a7c835e9db"
+        }
+      },
+      "aggregate": {
+        "workdir": ".",
+        "patterns": [
+          "./..."
+        ],
+        "coverage_evidence": {
+          "archive": "coverage2-20261016T083219Z-88653.tar.gz",
+          "sha256": "e705fa1f6db3a5c2cba5af9a1a97149f372b225213fbb823b40d38c0e6ea26dd"
+        }
+      }
+    },
+    {
+      "name": "loki",
+      "pin": "7be2bb61a18df309321d351305e4b3066f0a3445",
+      "class": "D",
+      "registration_section": "grafana/loki",
+      "context": {
+        "goos": "linux",
+        "goarch": "amd64",
+        "cgo": true,
+        "tags": [],
+        "module_mode": "vendor",
+        "modfile": null,
+        "overlay": null,
+        "workspace": [],
+        "tests": "exclude",
+        "toolchain": "go1.27.1"
+      },
+      "aggregate": {
+        "workdir": ".",
+        "patterns": [
+          "./..."
+        ],
+        "coverage_evidence": {
+          "archive": "coverage-20261015T135711Z-24218.tar.gz",
+          "sha256": "2b54732d341ec4d7259c55bcfdb3f26a58fe674ba3d74b3b7a0386e4a0e14b83"
+        }
+      }
+    },
+    {
+      "name": "nomad",
+      "pin": "802823357fbaeb12d80d5407bcc04a914bdaa0fb",
+      "class": "B",
+      "registration_section": "hashicorp/nomad",
+      "context": {
+        "goos": "linux",
+        "goarch": "amd64",
+        "cgo": true,
+        "tags": [],
+        "module_mode": "readonly",
+        "modfile": null,
+        "overlay": null,
+        "workspace": [],
+        "tests": "exclude",
+        "toolchain": "go1.27.1"
+      },
+      "aggregate": {
+        "workdir": ".",
+        "patterns": [
+          "./..."
+        ],
+        "coverage_evidence": {
+          "archive": "coverage-20261015T135711Z-24218.tar.gz",
+          "sha256": "2b54732d341ec4d7259c55bcfdb3f26a58fe674ba3d74b3b7a0386e4a0e14b83"
+        }
+      }
+    },
+    {
+      "name": "cert-manager",
+      "pin": "14cdf1b0a89afc5501b132e9265a90564fef91ee",
+      "class": "D",
+      "registration_section": "cert-manager/cert-manager",
+      "context": {
+        "goos": "linux",
+        "goarch": "amd64",
+        "cgo": true,
+        "tags": [],
+        "module_mode": "readonly",
+        "modfile": null,
+        "overlay": null,
+        "workspace": [],
+        "tests": "exclude",
+        "toolchain": "go1.27.1"
+      },
+      "aggregate_exception": "§14.5: \"Cert-manager is the explicit exception\"; no conforming repository aggregate under its registered contexts, so its aggregate ratio and §14.6 target-scoping comparison are undefined"
+    },
+    {
+      "name": "jaeger",
+      "pin": "200047e6ccc68535b283714237f5621df67b9b97",
+      "class": "D",
+      "registration_section": "jaegertracing/jaeger",
+      "context": {
+        "goos": "linux",
+        "goarch": "amd64",
+        "cgo": true,
+        "tags": [],
+        "module_mode": "readonly",
+        "modfile": null,
+        "overlay": null,
+        "workspace": [],
+        "tests": "exclude",
+        "toolchain": "go1.27.1"
+      },
+      "aggregate": {
+        "workdir": ".",
+        "patterns": [
+          "./..."
+        ],
+        "coverage_evidence": {
+          "archive": "coverage-20261015T135711Z-24218.tar.gz",
+          "sha256": "2b54732d341ec4d7259c55bcfdb3f26a58fe674ba3d74b3b7a0386e4a0e14b83"
+        }
+      }
+    }
+  ],
+  "targets": [
+    {
+      "row": 1,
+      "repository": "etcd",
+      "workdir": ".",
+      "pattern": "./server",
+      "first_party_modules": [
+        "go.etcd.io/etcd/server/v3"
+      ],
+      "gomod": [
+        "server/go.mod"
+      ]
+    },
+    {
+      "row": 2,
+      "repository": "etcd",
+      "workdir": ".",
+      "pattern": "./etcdctl",
+      "first_party_modules": [
+        "go.etcd.io/etcd/etcdctl/v3"
+      ],
+      "gomod": [
+        "etcdctl/go.mod"
+      ]
+    },
+    {
+      "row": 3,
+      "repository": "etcd",
+      "workdir": ".",
+      "pattern": "./etcdutl",
+      "first_party_modules": [
+        "go.etcd.io/etcd/etcdutl/v3"
+      ],
+      "gomod": [
+        "etcdutl/go.mod"
+      ]
+    },
+    {
+      "row": 4,
+      "repository": "fzf",
+      "workdir": ".",
+      "pattern": ".",
+      "first_party_modules": [
+        "github.com/junegunn/fzf"
+      ],
+      "gomod": [
+        "go.mod"
+      ]
+    },
+    {
+      "row": 5,
+      "repository": "restic",
+      "workdir": ".",
+      "pattern": "./cmd/restic",
+      "first_party_modules": [
+        "github.com/restic/restic"
+      ],
+      "gomod": [
+        "go.mod"
+      ]
+    },
+    {
+      "row": 6,
+      "repository": "viper",
+      "workdir": ".",
+      "pattern": "./...",
+      "first_party_modules": [
+        "github.com/spf13/viper"
+      ],
+      "gomod": [
+        "go.mod"
+      ]
+    },
+    {
+      "row": 7,
+      "repository": "testify",
+      "workdir": ".",
+      "pattern": "./...",
+      "first_party_modules": [
+        "github.com/stretchr/testify"
+      ],
+      "gomod": [
+        "go.mod"
+      ]
+    },
+    {
+      "row": 8,
+      "repository": "containerd",
+      "workdir": ".",
+      "pattern": "./cmd/containerd",
+      "first_party_modules": [
+        "github.com/containerd/containerd/v2"
+      ],
+      "gomod": [
+        "go.mod"
+      ]
+    },
+    {
+      "row": 9,
+      "repository": "containerd",
+      "workdir": ".",
+      "pattern": "./cmd/ctr",
+      "first_party_modules": [
+        "github.com/containerd/containerd/v2"
+      ],
+      "gomod": [
+        "go.mod"
+      ]
+    },
+    {
+      "row": 10,
+      "repository": "containerd",
+      "workdir": ".",
+      "pattern": "./cmd/containerd-stress",
+      "first_party_modules": [
+        "github.com/containerd/containerd/v2"
+      ],
+      "gomod": [
+        "go.mod"
+      ]
+    },
+    {
+      "row": 11,
+      "repository": "containerd",
+      "workdir": ".",
+      "pattern": "./cmd/containerd-shim-runc-v2",
+      "first_party_modules": [
+        "github.com/containerd/containerd/v2"
+      ],
+      "gomod": [
+        "go.mod"
+      ]
+    },
+    {
+      "row": 12,
+      "repository": "containerd",
+      "workdir": ".",
+      "pattern": "./cmd/gen-manpages",
+      "first_party_modules": [
+        "github.com/containerd/containerd/v2"
+      ],
+      "gomod": [
+        "go.mod"
+      ]
+    },
+    {
+      "row": 13,
+      "repository": "containerd",
+      "workdir": ".",
+      "pattern": "./cmd/go-buildtag",
+      "first_party_modules": [
+        "github.com/containerd/containerd/v2"
+      ],
+      "gomod": [
+        "go.mod"
+      ]
+    },
+    {
+      "row": 14,
+      "repository": "containerd",
+      "workdir": ".",
+      "pattern": "./cmd/protoc-gen-go-fieldpath",
+      "first_party_modules": [
+        "github.com/containerd/containerd/v2"
+      ],
+      "gomod": [
+        "go.mod"
+      ]
+    },
+    {
+      "row": 15,
+      "repository": "containerd",
+      "workdir": ".",
+      "pattern": "./contrib/checkpoint",
+      "first_party_modules": [
+        "github.com/containerd/containerd/v2"
+      ],
+      "gomod": [
+        "go.mod"
+      ]
+    },
+    {
+      "row": 16,
+      "repository": "containerd",
+      "workdir": ".",
+      "pattern": "./core/runtime/v2/example/cmd",
+      "first_party_modules": [
+        "github.com/containerd/containerd/v2"
+      ],
+      "gomod": [
+        "go.mod"
+      ]
+    },
+    {
+      "row": 17,
+      "repository": "containerd",
+      "workdir": ".",
+      "pattern": "./core/runtime/v2/example/sandbox/cmd",
+      "first_party_modules": [
+        "github.com/containerd/containerd/v2"
+      ],
+      "gomod": [
+        "go.mod"
+      ]
+    },
+    {
+      "row": 18,
+      "repository": "containerd",
+      "workdir": ".",
+      "pattern": "./integration/failpoint/cmd/cni-bridge-fp",
+      "first_party_modules": [
+        "github.com/containerd/containerd/v2"
+      ],
+      "gomod": [
+        "go.mod"
+      ]
+    },
+    {
+      "row": 19,
+      "repository": "containerd",
+      "workdir": ".",
+      "pattern": "./integration/failpoint/cmd/containerd-shim-runc-fp-v1",
+      "first_party_modules": [
+        "github.com/containerd/containerd/v2"
+      ],
+      "gomod": [
+        "go.mod"
+      ]
+    },
+    {
+      "row": 20,
+      "repository": "containerd",
+      "workdir": ".",
+      "pattern": "./integration/failpoint/cmd/loopback-v2",
+      "first_party_modules": [
+        "github.com/containerd/containerd/v2"
+      ],
+      "gomod": [
+        "go.mod"
+      ]
+    },
+    {
+      "row": 21,
+      "repository": "containerd",
+      "workdir": ".",
+      "pattern": "./integration/failpoint/cmd/runc-fp",
+      "first_party_modules": [
+        "github.com/containerd/containerd/v2"
+      ],
+      "gomod": [
+        "go.mod"
+      ]
+    },
+    {
+      "row": 23,
+      "repository": "caddy",
+      "workdir": ".",
+      "pattern": "./cmd/caddy",
+      "first_party_modules": [
+        "github.com/caddyserver/caddy/v2"
+      ],
+      "gomod": [
+        "go.mod"
+      ]
+    },
+    {
+      "row": 24,
+      "repository": "goreleaser",
+      "workdir": ".",
+      "pattern": ".",
+      "first_party_modules": [
+        "github.com/goreleaser/goreleaser/v2"
+      ],
+      "gomod": [
+        "go.mod"
+      ]
+    },
+    {
+      "row": 25,
+      "repository": "nats-server",
+      "workdir": ".",
+      "pattern": ".",
+      "first_party_modules": [
+        "github.com/nats-io/nats-server/v2"
+      ],
+      "gomod": [
+        "go.mod"
+      ]
+    },
+    {
+      "row": 26,
+      "repository": "flannel",
+      "workdir": ".",
+      "pattern": ".",
+      "first_party_modules": [
+        "github.com/flannel-io/flannel"
+      ],
+      "gomod": [
+        "go.mod"
+      ]
+    },
+    {
+      "row": 27,
+      "repository": "flannel",
+      "workdir": ".",
+      "pattern": "./cmd/install_conf",
+      "first_party_modules": [
+        "github.com/flannel-io/flannel"
+      ],
+      "gomod": [
+        "go.mod"
+      ]
+    },
+    {
+      "row": 28,
+      "repository": "argo-cd",
+      "workdir": ".",
+      "pattern": "./cmd",
+      "first_party_modules": [
+        "github.com/argoproj/argo-cd/v3"
+      ],
+      "gomod": [
+        "go.mod"
+      ]
+    },
+    {
+      "row": 29,
+      "repository": "gitea",
+      "workdir": ".",
+      "pattern": ".",
+      "first_party_modules": [
+        "gitea.dev"
+      ],
+      "gomod": [
+        "go.mod"
+      ]
+    },
+    {
+      "row": 30,
+      "repository": "helm",
+      "workdir": ".",
+      "pattern": "./cmd/helm",
+      "first_party_modules": [
+        "helm.sh/helm/v4"
+      ],
+      "gomod": [
+        "go.mod"
+      ]
+    },
+    {
+      "row": 31,
+      "repository": "gatekeeper",
+      "workdir": ".",
+      "pattern": ".",
+      "first_party_modules": [
+        "github.com/open-policy-agent/gatekeeper/v3"
+      ],
+      "gomod": [
+        "go.mod"
+      ]
+    },
+    {
+      "row": 32,
+      "repository": "gatekeeper",
+      "workdir": ".",
+      "pattern": "./cmd/gator",
+      "first_party_modules": [
+        "github.com/open-policy-agent/gatekeeper/v3"
+      ],
+      "gomod": [
+        "go.mod"
+      ]
+    },
+    {
+      "row": 33,
+      "repository": "external-secrets",
+      "workdir": ".",
+      "pattern": ".",
+      "first_party_modules": [
+        "github.com/external-secrets/external-secrets"
+      ],
+      "gomod": [
+        "go.mod"
+      ]
+    },
+    {
+      "row": 34,
+      "repository": "external-secrets",
+      "workdir": ".",
+      "pattern": "./cmd/esoctl",
+      "first_party_modules": [
+        "github.com/external-secrets/external-secrets"
+      ],
+      "gomod": [
+        "go.mod"
+      ]
+    },
+    {
+      "row": 35,
+      "repository": "rook",
+      "workdir": ".",
+      "pattern": "./cmd/rook",
+      "first_party_modules": [
+        "github.com/rook/rook"
+      ],
+      "gomod": [
+        "go.mod"
+      ]
+    },
+    {
+      "row": 36,
+      "repository": "loki",
+      "workdir": ".",
+      "pattern": "./cmd/loki",
+      "first_party_modules": [
+        "github.com/grafana/loki/v3"
+      ],
+      "gomod": [
+        "go.mod"
+      ]
+    },
+    {
+      "row": 37,
+      "repository": "loki",
+      "workdir": ".",
+      "pattern": "./cmd/logcli",
+      "first_party_modules": [
+        "github.com/grafana/loki/v3"
+      ],
+      "gomod": [
+        "go.mod"
+      ]
+    },
+    {
+      "row": 38,
+      "repository": "loki",
+      "workdir": ".",
+      "pattern": "./cmd/loki-canary",
+      "first_party_modules": [
+        "github.com/grafana/loki/v3"
+      ],
+      "gomod": [
+        "go.mod"
+      ]
+    },
+    {
+      "row": 39,
+      "repository": "loki",
+      "workdir": ".",
+      "pattern": "./cmd/lokitool",
+      "first_party_modules": [
+        "github.com/grafana/loki/v3"
+      ],
+      "gomod": [
+        "go.mod"
+      ]
+    },
+    {
+      "row": 40,
+      "repository": "nomad",
+      "workdir": ".",
+      "pattern": ".",
+      "first_party_modules": [
+        "github.com/hashicorp/nomad"
+      ],
+      "gomod": [
+        "go.mod"
+      ]
+    },
+    {
+      "row": 41,
+      "repository": "nomad",
+      "workdir": ".",
+      "pattern": "./demo/digitalocean/app",
+      "first_party_modules": [
+        "github.com/hashicorp/nomad"
+      ],
+      "gomod": [
+        "go.mod"
+      ]
+    },
+    {
+      "row": 42,
+      "repository": "nomad",
+      "workdir": ".",
+      "pattern": "./drivers/docker/cmd",
+      "first_party_modules": [
+        "github.com/hashicorp/nomad"
+      ],
+      "gomod": [
+        "go.mod"
+      ]
+    },
+    {
+      "row": 43,
+      "repository": "nomad",
+      "workdir": ".",
+      "pattern": "./plugins/device/cmd/example/cmd",
+      "first_party_modules": [
+        "github.com/hashicorp/nomad"
+      ],
+      "gomod": [
+        "go.mod"
+      ]
+    },
+    {
+      "row": 44,
+      "repository": "nomad",
+      "workdir": ".",
+      "pattern": "./plugins/shared/cmd/launcher",
+      "first_party_modules": [
+        "github.com/hashicorp/nomad"
+      ],
+      "gomod": [
+        "go.mod"
+      ]
+    },
+    {
+      "row": 45,
+      "repository": "cert-manager",
+      "workdir": "cmd/controller",
+      "pattern": ".",
+      "first_party_modules": [
+        "github.com/cert-manager/cert-manager/controller-binary"
+      ],
+      "gomod": [
+        "cmd/controller/go.mod"
+      ]
+    },
+    {
+      "row": 46,
+      "repository": "cert-manager",
+      "workdir": "cmd/webhook",
+      "pattern": ".",
+      "first_party_modules": [
+        "github.com/cert-manager/cert-manager/webhook-binary"
+      ],
+      "gomod": [
+        "cmd/webhook/go.mod"
+      ]
+    },
+    {
+      "row": 47,
+      "repository": "cert-manager",
+      "workdir": "cmd/cainjector",
+      "pattern": ".",
+      "first_party_modules": [
+        "github.com/cert-manager/cert-manager/cainjector-binary"
+      ],
+      "gomod": [
+        "cmd/cainjector/go.mod"
+      ]
+    },
+    {
+      "row": 48,
+      "repository": "jaeger",
+      "workdir": ".",
+      "pattern": "./cmd/jaeger",
+      "first_party_modules": [
+        "github.com/jaegertracing/jaeger"
+      ],
+      "gomod": [
+        "go.mod"
+      ]
+    },
+    {
+      "row": 49,
+      "repository": "jaeger",
+      "workdir": ".",
+      "pattern": "./cmd/remote-storage",
+      "first_party_modules": [
+        "github.com/jaegertracing/jaeger"
+      ],
+      "gomod": [
+        "go.mod"
+      ]
+    }
+  ]
+}
