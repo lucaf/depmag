@@ -3105,7 +3105,7 @@ Per direct root: `REACH`, `LOST`, `SHARED`, affected modules, fully removed modu
 
 No repository enters the dataset without its class and target-selection
 rationale recorded, and **no confirmatory observation is admitted with
-`ownership_complete == false`**.
+`ownership_complete == false`**. A non-empty `S_X^local` does not by itself bar an otherwise admissible target with complete ownership; §14.1's retention distinction, §3.4's identity guard and §14.6's separate comparison conditions still apply.
 
 An observation whose ownership configuration lies outside the analysis root is
 admitted only once those bytes are committed alongside the analysed repository,
@@ -3208,7 +3208,7 @@ its aggregate ratio and §14.6 target-scoping comparison are undefined.
 Disclose its exclusion from both denominators and do not count it as
 unchanged. Other repositories remain bound by the aggregate requirement;
 in particular, etcd's aggregate covers its three in-scope modules under its
-registered workspace context. The multi-pattern `surface` CLI path is available; its per-command coverage still has to be verified before use.
+registered workspace context. The multi-pattern `surface` CLI path is available; its per-command package coverage passed the owner's check of 2026-10-16.
 
 ### 14.6 Continuation criteria
 

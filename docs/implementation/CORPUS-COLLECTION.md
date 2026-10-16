@@ -658,3 +658,76 @@ tar -C "$COLLECT_ROOT/runs" -czf "$RUN.tar.gz" "$(basename "$RUN")"
 shasum -a 256 "$RUN.tar.gz"
 echo "run=$RUN"
 ```
+
+## Aggregate package coverage, round 2 — owner run, 2026-10-16
+
+The owner ran an offline `go list` package-inventory check for etcd and the
+nine single-target application repositories. The archived run is
+`coverage2-20261016T083219Z-88653.tar.gz`, SHA-256
+`e705fa1f6db3a5c2cba5af9a1a97149f372b225213fbb823b40d38c0e6ea26dd`.
+It contains the exact executed bytes in `script.sh`, SHA-256
+`5bc147ee2f4bd47ab6e69c375fdf64c6dd3fb24e155c4e911ac5aa0d504bd3e4`,
+together with `script.sha256`, the patterns and expected module/`go.mod`
+pairs, per-command output, exit statuses and recorded contexts. The
+archived `exit-status.txt` is 0. The script is preserved in the archive,
+so reproduction does not depend on its former `/tmp` path.
+
+Its `SUMMARY.txt` reports:
+
+| Repository | Verdict | Aggregate packages | Resolved target packages / patterns |
+|---|---|---:|---:|
+| etcd | PASS | 62 | 3 / 3 |
+| caddy | PASS | 49 | 1 / 1 |
+| fzf | PASS | 6 | 1 / 1 |
+| restic | PASS | 62 | 1 / 1 |
+| goreleaser | PASS | 130 | 1 / 1 |
+| nats-server | PASS | 21 | 1 / 1 |
+| argo-cd | PASS | 248 | 1 / 1 |
+| gitea | PASS | 390 | 1 / 1 |
+| helm | PASS | 72 | 1 / 1 |
+| rook | PASS | 110 | 1 / 1 |
+
+Etcd's aggregate patterns were `./server/... ./etcdctl/... ./etcdutl/...`,
+in one `go list` invocation from its workspace root. Its listed packages
+belonged to exactly the registered server, etcdctl and etcdutl module and
+`go.mod` pairs; no omitted module appeared. Each of the other nine
+aggregates used `./...` from the root and listed packages only in its
+registered in-scope root module, with its root `go.mod`.
+
+For every repository, PASS required its source checkout to be clean at
+the registered pin before and after the commands; the aggregate to be
+non-empty, to load without an error or malformed row, and to cover exactly
+the expected set of module/`go.mod` pairs; and each registered target,
+resolved separately, to return its one preflight import path in the
+expected module and appear in the aggregate's package list.
+
+Commands used the registered pinned image and explicitly set `GOOS=linux`,
+`GOARCH=amd64` and `CGO_ENABLED=1`, with `GOENV=off`, empty `GOFLAGS` and
+empty `GOWORK` (automatic workspace discovery). They then checked the
+reported platform, cgo setting, Go 1.27.1, flags, workspace and root
+`go.mod` against expected context values. They ran with no network and
+`GOTOOLCHAIN=local`. The root workspace remained active for etcd and rook;
+none was active for the other eight.
+The commands explicitly passed `-mod=readonly`. This enforces the
+registered module mode; it does not independently measure the toolchain's
+default-mode derivation. The archive retains each command's expected and
+observed context.
+
+Rook used the accepted diagnostic's disposable-copy approach because its
+load needs a writable `go.work.sum`. Its checkout stayed read-only;
+each command ran on a fresh copy at `/work/rook` inside its disposable
+container. The expected `go.mod` location was correspondingly
+`/work/rook/go.mod`. Its existing workspace was used, not a synthetic
+one. Hashes of `go.work`, the two `go.mod` files and the present
+`go.sum` files matched before and after each command. Go generated
+`go.work.sum` only in the copies; those generated files and the source
+hashes are archived. Host checkout pin and cleanliness checks passed
+before and after as well.
+
+All seventeen application repositories with conforming aggregates have
+passed package coverage: the seven from 2026-10-15 and the ten above.
+Cert-manager retains its explicit §14.5 exception. These package counts
+are not external surface counts or §14.5 ratios. Neither run computed a
+DepMag graph, established ownership completeness or admitted an
+observation. Per-target ownership checks and DepMag target and aggregate
+analysis remain.

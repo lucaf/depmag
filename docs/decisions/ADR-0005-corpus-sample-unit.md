@@ -329,8 +329,9 @@ here. The owner's rulings, recorded under O11 in
    blocked that CLI path when this ADR was accepted: "A target made of more
    than one pattern therefore cannot be given to any command"
    (`docs/implementation/DEFECTS.md:#`). This ADR did not repair D17. Its
-   `surface` half was later repaired at `0d7d724`; etcd's per-command
-   coverage check remains.
+   `surface` half was later repaired at `0d7d724`. Etcd's per-command
+   package coverage passed in the owner's 2026-10-16 run, recorded under
+   *Availability* below; no DepMag aggregate analysis is recorded.
 5. Cert-manager: under its registered no-workspace contexts no conforming
    repository aggregate is established. An explicit §14.5 exception: its
    target surfaces are reported; its aggregate ratio and its §14.6
@@ -352,8 +353,10 @@ repositories enter this criterion's denominator at all, or enter as defined
 and unchanged — does not arise. Single-target repositories are not among
 the nine O11 lists, and one of them, rook, has a root `go.work` in effect.
 Rulings 1 and 2 fix the context any aggregate is taken in as the
-repository's own; whether rook's aggregate can be obtained in it is
-unmeasured, and no command for it is drafted.
+repository's own. Rook's `./...` passed the owner's 2026-10-16 package
+coverage check under its registered workspace, using a verified disposable
+copy as the collection record describes. That establishes package
+coverage; no DepMag aggregate analysis is recorded.
 
 **The per-repository boolean.** §14.6 asks whether a criterion remains
 "common across real repositories" (`spec/depmag_spec.md:3215`), which needs
@@ -380,19 +383,27 @@ an aggregate whose own ownership is incomplete cannot score the test, and
 its ratios are `N/A`, excluded from their denominator with disclosure.
 The single-target extension needs aggregates §14.5 does not. The bounds are recorded under O11
 in the decision register. The seven root-module `./...` aggregates passed
-the owner-run package coverage check recorded in `docs/implementation/CORPUS-COLLECTION.md`:
+the first owner-run package coverage check, on 2026-10-15, recorded in
+`docs/implementation/CORPUS-COLLECTION.md`:
 all loaded without error, remained in the root module, and included every
 preflight-passing target package. The script SHA-256 is
 `08e708f497d3f2935c12151eff3f336c5a74781300f0b3990cf91279c4c45258`;
 the run archive SHA-256 is
 `2b54732d341ec4d7259c55bcfdb3f26a58fe674ba3d74b3b7a0386e4a0e14b83`.
-These checks do not measure a DepMag graph. Etcd's multi-pattern aggregate
-still needs its per-command coverage check; cert-manager's comparison and
-ratio are undefined under ruling 5's exception, its exclusion from both
-denominators disclosed.
-Ruling 1's per-command coverage check remains for etcd and for aggregates
-required by the single-target extension. The seven results above were
-verified by their commands, not by the registration's module scope.
+The second owner-run package coverage check, on 2026-10-16, passed for
+etcd's three-pattern aggregate and the nine single-target application
+repositories' `./...` aggregates. Its archived script SHA-256 is
+`5bc147ee2f4bd47ab6e69c375fdf64c6dd3fb24e155c4e911ac5aa0d504bd3e4`;
+its run archive SHA-256 is
+`e705fa1f6db3a5c2cba5af9a1a97149f372b225213fbb823b40d38c0e6ea26dd`.
+The collection record states: "All seventeen application repositories
+with conforming aggregates have passed package coverage"
+(`docs/implementation/CORPUS-COLLECTION.md:#`).
+Both runs are package inventories, not DepMag graph analyses.
+Cert-manager's comparison and ratio remain undefined under ruling 5's
+exception, its exclusion from both denominators disclosed.
+All seventeen coverage results were verified by their commands, not by
+the registration's module scope.
 Scope establishes which modules are in scope, not what a wildcard lists.
 A wildcard can under-cover. The preflight records that "The Windows-only
 containerd directory is in the registration's static inventory but not
@@ -484,8 +495,8 @@ this is a normative amendment, and it would reach etcd as well. This alternative
   data point. A report states §14.5, and the §14.6 target-scoping reading,
   for the repositories where the aggregate was obtained, names the others,
   and does not claim §14.5 complete. Cert-manager is one of them by ruling
-  5. Etcd has no recorded aggregate; its command still needs a coverage
-  check.
+  5. Etcd's command has passed package coverage; its DepMag aggregate
+  analysis remains to be run before any surface or comparison is reported.
 - This record adopts the per-repository boolean for the target-scoping
   criterion and the denominator rule for every criterion. It does not say
   what share of repositories makes a §14.6 criterion "common"; §14.2's
@@ -670,10 +681,10 @@ accepted. The §11 matrix keeps that obligation testable.
 
 The reporting method is in force. The comparison reads two
 surface documents the product already emits; no analyzer code is proposed.
-The registered aggregate coverage check has passed for seven root-module
-multi-target repositories. Aggregate acquisition for etcd and for the
-single-target extension remains subject to the rules above. Cert-manager's
-exception remains explicit.
+The registered aggregate package coverage checks have passed for all
+seventeen application repositories with conforming aggregates, as recorded
+under *Availability* above. Per-target ownership checks and DepMag target
+and aggregate analysis remain. Cert-manager's exception remains explicit.
 
 **The checker, by O12's ruling.** A `package main` at `internal/scopecheck`.
 It is a reporting checker outside the analyzer: it imports no analyzer

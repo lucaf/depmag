@@ -11,7 +11,7 @@ resolved and written into the spec", which did not separate candidate
 implementation from accepted product behaviour.
 
 **Status:** P1–P8, O1, O3, O4 and ADR-0003 are resolved and normative. O4's
-specification text — E6–E10 with the three §11 rows — is applied. Seven items
+specification text — E6–E10 with the three §11 rows — is applied. Six items
 remain open. O2, corpus repository selection, is **partially resolved**: the
 five pilot repositories are pre-registered and, by a reversal of 2026-09-25,
 excluded from the confirmatory corpus; on 2026-09-26 the owner withdrew the
@@ -20,12 +20,16 @@ with their derived pool lists, and the twenty are the owner's to select from
 that pool. Five are product questions: O5, reverse imports within first-party
 code, O6, graph-format output, O7, the domain of `owners(p)`, O8, the reach of
 ADR-0001's absolute-path rule against §9.4's diagnostics clause, and O9,
-whether a repository under WSL's Windows-drive mount is in scope. O10 asks
-whether §14.4's corpus admission adopts ADR-0004 rule 3's second clause. O11 and O12 were resolved with the owner's acceptance of ADR-0005 and the
-corresponding updates to §§11 and 14.2–14.6. O11's remaining coverage work
-is an implementation and acquisition task, not an open semantic decision.
-O13, `target`'s identity order, is **Resolved** in §§9.4 and 11 by the
-owner's ruling of 2026-10-15. It is not among the seven open items.
+whether a repository under WSL's Windows-drive mount is in scope. O10 is
+**Resolved** in §14.4 by the owner's ruling of 2026-10-16: the existing
+ownership admission condition is retained. O11 and O12 were resolved with
+the owner's acceptance of ADR-0005 and the corresponding updates to §§11
+and 14.2–14.6. O11's package coverage checks are complete for all seventeen
+application repositories with conforming aggregates, as the collection
+record states; ownership checks and DepMag target and aggregate analysis
+remain collection tasks. O13, `target`'s identity order, is **Resolved** in §§9.4
+and 11 by the owner's ruling of 2026-10-15. It is not among the six open
+items.
 
 **Not tracked here.** Defects found in the specification after a resolution
 was written are filed in `docs/implementation/DEFECTS.md`, not reopened as
@@ -239,6 +243,64 @@ fails seven test functions: in `cmd/depmag`,
 `TestWhoNonExternalAnswerHasNoNumberUnderTestsOnlyOrAssertions`. A
 standard-library subject can only be a package: the standard library has no
 module.
+
+### O10 — Whether §14.4's corpus admission adopts ADR-0004 rule 3's second clause — Resolved (§14.4)
+
+ADR-0004, Accepted, checks the §3.4 identity only when `ownership_complete`
+is true and every `S_X^local` is empty (rule 3). It deliberately leaves
+§14.4's corpus-admission condition at the first clause alone, and records
+what follows: a D8-shaped target is "admitted to the corpus with its §3.4
+identity unchecked"
+(`docs/decisions/ADR-0004-frontier-stopping-traversal.md:#`). Of rule 3's
+two clauses, §14.4 admits on the first alone: "no confirmatory observation is
+admitted with" (`spec/depmag_spec.md:3107–3108`) `ownership_complete ==
+false`, and §4.8's Rules say the same. ADR-0004 left whether §14.4 should
+adopt rule 3's second clause as a corpus-protocol question, "not a
+graph-semantics one, and is left open here"
+(`docs/decisions/ADR-0004-frontier-stopping-traversal.md:#`).
+
+The question belonged in this ledger by the ledger's own model, which the
+owner's ruling of 2026-09-27, gap batch 2, closing round: 1 applies. It
+asked whether §14.4's text should change; its resolution is now written
+into that section.
+
+The consequence recorded when O10 opened was that admission and the
+identity had different conditions, where before ADR-0004 they had the same
+one. A target with complete attribution, some root of which retains surface
+only across an
+unresolved `local` boundary, is admissible, and its cross-check is not run.
+ADR-0004 states that this is consistent rather than contradictory, since
+§14.1 treats local retention as its own statistic, and recorded it as a
+consequence worth stating. D8's geometry is built as
+`internal/collect/testdata/localboundary`, so the shape is not hypothetical.
+
+No §14.4 text was drafted when O10 opened. Nothing was blocked by it
+while §11's matrix was not green (`DEFECTS.md` D36); gap batch 7's footing
+for the overlay row was refused on 2026-10-09 and the matrix became green
+with that repair accepted, as D36's count ledger records. The timing
+requirement recorded then was that O10 "must be answered before the first
+confirmatory observation is admitted"; the ruling below meets it.
+
+**Owner ruling of 2026-10-16; resolution in §14.4.** Retain the existing
+ownership admission condition and reject adding a requirement that every
+`S_X^local` be empty. The clarification states: "A non-empty `S_X^local`
+does not by itself bar an otherwise admissible target with complete
+ownership" (`spec/depmag_spec.md:3108`). All other admission requirements
+remain, including the registered target, effective context and
+first-party module set, and reproducible configuration bytes.
+
+The three separate conditions remain separate:
+
+- §14.1 counts retention through another root as co-ownership, not
+  retention via an unresolved local boundary.
+- §3.4's identity is asserted only with complete ownership and empty
+  `S_X^local` for every direct root, as ADR-0004 rule 3 requires.
+- §14.6 leaves a comparison unscored for incomplete ownership on either
+  side or non-empty `S_X^local` on the aggregate side. Target-side
+  `S_X^local` alone does not prevent scoring; all other context,
+  configuration and scoring conditions must still pass.
+
+This resolves O10 before the first confirmatory observation is admitted.
 
 ---
 
@@ -1865,42 +1927,6 @@ measured, because §2.2's identity list does not name the host: two analyses on
 different hosts record the same `GOOS` and the same effective context, so the
 specification calls them comparable whether or not they are.
 
-### O10 — Whether §14.4's corpus admission adopts ADR-0004 rule 3's second clause — *open*
-
-ADR-0004, Accepted, checks the §3.4 identity only when `ownership_complete`
-is true and every `S_X^local` is empty (rule 3). It deliberately leaves
-§14.4's corpus-admission condition at the first clause alone, and records
-what follows: a D8-shaped target is "admitted to the corpus with its §3.4
-identity unchecked"
-(`docs/decisions/ADR-0004-frontier-stopping-traversal.md:#`). Of rule 3's
-two clauses, §14.4 admits on the first alone: "no confirmatory observation is
-admitted with" (`spec/depmag_spec.md:3107–3108`) `ownership_complete ==
-false`, and §4.8's Rules say the same. Whether §14.4 should adopt rule 3's
-second clause ADR-0004 calls a corpus-protocol question, "not a
-graph-semantics one, and is left open here"
-(`docs/decisions/ADR-0004-frontier-stopping-traversal.md:#`).
-
-It belongs in this ledger by the ledger's own model, which the owner's ruling
-of 2026-09-27, gap batch 2, closing round: 1 applies. The item asks whether
-§14.4's text changes, so nothing it decides is normative until it is
-resolved and written into the specification.
-
-The consequence while it stays open: admission and the identity have
-different conditions, where before ADR-0004 they had the same one. A target
-with complete attribution, some root of which retains surface only across an
-unresolved `local` boundary, is admissible, and its cross-check is not run.
-ADR-0004 states that this is consistent rather than contradictory, since
-§14.1 treats local retention as its own statistic, and recorded it as a
-consequence worth stating. D8's geometry is built as
-`internal/collect/testdata/localboundary`, so the shape is not hypothetical.
-
-Not answered here, and no §14.4 text is drafted. Nothing was blocked by it
-while §11's matrix was not green (`DEFECTS.md` D36); gap batch 7's footing
-for the overlay row was refused on 2026-10-09 and the matrix is green with
-that repair accepted, as D36's count ledger records. Since it decides which
-targets the corpus may admit, it must be answered before the first
-confirmatory observation is admitted.
-
 ### O11 — §14.5's repository aggregate for the multi-pattern repositories, and cert-manager's — Resolved (§§14.5–14.6)
 
 §14.5 requires "For multi-target repositories, record target-level and
@@ -1910,19 +1936,22 @@ counted from the target table of `docs/implementation/CORPUS-COLLECTION.md`:
 containerd fourteen, nomad five, loki four, etcd and cert-manager three each,
 and external-secrets, flannel, gatekeeper and jaeger two each.
 
-Eight have a candidate single-pattern aggregate command, relayed from the
-owner's brief of 2026-10-14. In seven of them every target's module is the
-root module, per that table's `go.mod` column, and the candidate is a `./...`
-spelling. The eighth is etcd, whose candidate is an import-path wildcard.
+**Initial candidates, 2026-10-14.** Eight had a candidate single-pattern
+aggregate command, relayed from the owner's brief of that date. In seven
+of them every target's module was the root module, per that table's
+`go.mod` column, and the candidate was a `./...` spelling. The eighth
+was etcd, whose candidate was an import-path wildcard.
 §2.1's whole-workspace spelling does not ground it: §2.1 gives that spelling
 "From a pure `go.work` root" (`spec/depmag_spec.md:63`), and etcd's root,
 with a `go.work` in effect, also holds a `go.mod`. Cert-manager has none
-proposed. That was the state when this question was opened. Seven root-module
-`./...` aggregates have since passed the owner-run coverage check recorded
-in `docs/implementation/CORPUS-COLLECTION.md`. Etcd then awaited D17, whose
-`surface` half was repaired later, at `0d7d724`.
+proposed. That was the state when this question was opened. The owner-run
+coverage check of 2026-10-15 passed for seven root-module `./...`
+aggregates. Etcd then awaited D17, whose `surface` half was repaired later,
+at `0d7d724`. The owner's second package-inventory run, on 2026-10-16,
+passed for etcd and the nine single-target application repositories, as
+recorded in `docs/implementation/CORPUS-COLLECTION.md`.
 
-**etcd needs a load check and a coverage check.** That `./...` from etcd's
+**Why etcd required load and coverage checks.** That `./...` from etcd's
 root would match the root module alone is an inference about the Go
 command's package-matching rules, not a measurement on etcd: no `./...` was
 run there, and the class-B scans ran it only "For each in-scope root module
@@ -1933,9 +1962,11 @@ scope: "etcd's root is omitted on the release boundary"
 What was measured, by the code review of 2026-10-15 with go1.27.1 on a
 constructed workspace and not on etcd's checkout, is that a workspace root
 which is also a member module matches only its own module under `./...`.
-Etcd therefore needs an aggregate whose load and whose coverage against the
-in-scope set are both checked, rather than an aggregate taken as whatever a
-spelling matches. Ruling 4 below chooses its form.
+Etcd therefore required an aggregate command whose load and whose coverage
+against the in-scope set were both checked, rather than an aggregate taken
+as whatever a spelling matches. Ruling 4 below chose its form. The owner's
+2026-10-16 package-inventory run passed those checks for the three-pattern
+command; no DepMag aggregate analysis is recorded.
 
 **Cert-manager was a normative question, not a spelling one.** Its three
 targets lie in three separate modules, with no workspace in effect — "none,
@@ -2022,8 +2053,9 @@ surface, the numerator of §14.5's ratio. Ruling 1 below chooses the second.
    was written: "A target made of more than one pattern therefore cannot be
    given to any command" (`docs/implementation/DEFECTS.md:#`). This entry
    records that dependency and repairs none of D17. D17's `surface` half was
-   repaired later, at `0d7d724`; this register records no etcd aggregate
-   run against it.
+   repaired later, at `0d7d724`. The three-pattern package inventory
+   passed the owner's 2026-10-16 coverage check; no DepMag aggregate
+   analysis is recorded.
 5. **Cert-manager.** Under its registered no-workspace contexts — "none,
    measured in each of" its three target directories, as the paragraph
    above cites — no conforming repository aggregate is established. The
@@ -2034,13 +2066,17 @@ surface, the numerator of §14.5's ratio. Ruling 1 below chooses the second.
 
 **Resolution and remaining work.** The accepted method is in §14.5 and
 §14.6, with its executable checker registered in §11. The owner-run
-coverage check passed for the seven root-module aggregates; its script and
-archive hashes are recorded in `docs/implementation/CORPUS-COLLECTION.md`.
-D17 no longer blocks etcd's multi-pattern CLI path: its `surface` half was
-repaired at `0d7d724`. Etcd's aggregate still awaits its own coverage check. Aggregates needed for single-target application repositories
-also require command coverage checks. Cert-manager has the explicit exception
-in §14.5. None of these remaining implementation or acquisition tasks
-reopens the semantic ruling or admits a corpus observation.
+package coverage checks of 2026-10-15 and 2026-10-16 passed for all
+seventeen application repositories with conforming aggregates:
+the first seven root-module aggregates, then etcd and the nine
+single-target application repositories. The collection record states
+"All seventeen application repositories with conforming aggregates have
+passed package coverage" (`docs/implementation/CORPUS-COLLECTION.md:#`).
+It records both runs' script and archive hashes. D17 no longer blocks
+etcd's multi-pattern `surface` CLI path, repaired at `0d7d724`.
+Cert-manager keeps its explicit §14.5 exception. Ownership checks and
+DepMag target and aggregate analysis remain; these inventory checks admit
+no observation and report no corpus graph result.
 
 
 ### O12 — Where ADR-0005's target-scoping comparison is verified — Resolved (§§11 and 14.6)
