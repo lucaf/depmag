@@ -121,9 +121,11 @@ type Comparison struct {
 	Target    string          `json:"target"`
 	Admission string          `json:"admission"`
 	Aggregate AggregateStatus `json:"aggregate"`
-	// Outcome is unchanged, changed or unscored when scopecheck compared the
-	// pair; refused when it made no comparison (exit 2); checker_failure for
-	// anything else; otherwise why no comparison was attempted.
+	// Outcome is unchanged, changed or unscored when scopecheck's exit status
+	// and its output's final verdict line agree; refused when it made no
+	// comparison (exit 2, no stdout, and every stderr line its own
+	// non-warning `scopecheck: ` diagnostic); checker_failure for anything
+	// else; otherwise why no comparison was attempted.
 	Outcome  string   `json:"outcome"`
 	Record   string   `json:"record,omitempty"`
 	Exit     *int     `json:"scopecheck_exit,omitempty"`
@@ -161,10 +163,10 @@ func (s *Session) compareTarget(ad Admission) (Comparison, error) {
 		c.Outcome, c.Ratio = "unavailable: "+c.Aggregate.Why, "unavailable: "+c.Aggregate.Why
 		return c, nil
 	}
+	// §14.6: "The §14.5 ratio is reported beside a scored comparison but is
+	// not its test", for single-target application repositories as for
+	// multi-target ones.
 	c.Ratio = ratio(ad.Observation.ExternalPackages, c.Aggregate)
-	if n := len(s.repoTargets(r.Name)); n < 2 {
-		c.Ratio = "not reported: §14.5's statistic is for multi-target repositories"
-	}
 
 	dir, _, err := newNumbered(s.Store.path("comparisons", ad.Target))
 	if err != nil {
@@ -189,7 +191,8 @@ func (s *Session) compareTarget(ad Admission) (Comparison, error) {
 	lines := strings.Split(strings.TrimSuffix(string(res.Stdout), "\n"), "\n")
 	switch v, scored := verdictForExit[exit]; {
 	// gate:R10 a verdict is the exit status and the output agreeing; exit 2
-	// with no output is a refusal; anything else is a checker failure.
+	// with no output and only scopecheck's own non-warning diagnostics on
+	// stderr is a refusal; anything else is a checker failure.
 	case scored && lines[len(lines)-1] == "verdict\t"+v:
 		c.Outcome = v
 	case exit == 2 && len(res.Stdout) == 0 && onlyRefusal(res.Stderr):
@@ -233,16 +236,6 @@ func ratio(target int, a AggregateStatus) string {
 		return "N/A: target has zero external package surface"
 	}
 	return fmt.Sprintf("%d/%d", *a.ExternalPackages, target)
-}
-
-func (s *Session) repoTargets(repo string) []Target {
-	var out []Target
-	for _, t := range s.M.Targets {
-		if t.Repository == repo {
-			out = append(out, t)
-		}
-	}
-	return out
 }
 
 func (s *Session) compare(targets []Target) ([]Comparison, error) {

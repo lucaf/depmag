@@ -55,6 +55,17 @@ The count, 48, is what the accepted dispositions currently yield. It is not
 a quota: `records_test.go` derives the expected rows from the records each
 time `make check` runs and compares membership.
 
+**The manifest is fixed before stage 1.** Every attempt records the
+SHA-256 of the whole manifest it was planned from, and admission (G1)
+reads an attempt only under that same manifest. This whole-manifest binding
+is the chosen evidence policy, kept deliberately: changing the manifest's
+bytes, for any row, requires collection under the new manifest rather than
+silently reusing attempts made under the old one. There is no row-level
+binding. §14.4's provision for "a recorded pre-measurement amendment to the
+registration" belongs to the preflight, before measurement; it does not
+authorise changing frozen registered expectations during collection, and
+the expected sets froze "when the corpus-wide preflight closes".
+
 ### Fidelity under `make check`
 
 `internal/corpusownership/records_test.go` parses the records and compares:
@@ -241,8 +252,10 @@ by exact module path, only those of them that an unconfigured attempt of the
 repository's targets or aggregate shows as `local`. Each assertion carries
 two lines read at the pin: the module's own `module` directive and the
 root `go.mod`'s `replace` of it. The draft is `origin: "response"`, names
-the attempts that triggered it, and goes to `sessions/<…>/drafts/`. It is
-not used until the owner archives it.
+the attempts that triggered it — target or aggregate — and goes to
+`sessions/<…>/drafts/`. An aggregate attempt showing a module reached does
+not establish that any target reaches it; it is named as the trigger for
+what it is. The draft is not used until the owner archives it.
 
 **Everything else is the owner's decision.** The registration's other
 anticipated assertions (etcd, argo-cd, gatekeeper, loki, rook and others)
@@ -438,6 +451,16 @@ depmag of `-tools-commit`, as a target's attempt must be. Without such an aggreg
 with the reason (no aggregate under this configuration, cache gap,
 execution failure), never borrowed from another configuration.
 
+Matching configuration identity is required of each compared
+target/aggregate pair, not of every target in a repository. Different
+targets of one repository may run under different configurations, provided
+each has an aggregate run under the same digest as itself. One
+configuration shared by a repository's targets and its aggregate is
+permitted, not required. A shared configuration can leave rules unmatched in
+a particular target; they remain declared rules, are reported as the
+document's `findings.unmatched_rules`, and are kept apart from that target's
+`classification.applied_rules`.
+
 The archived scopecheck runs as
 `scopecheck TARGET-ATTEMPT/stdout AGGREGATE-ATTEMPT/stdout`. Its stdout,
 stderr, warnings and real exit status are archived. 0 is `unchanged`, 1
@@ -452,9 +475,12 @@ documents depmag wrote for scopecheck's `scoping` fixture and obtains all
 four; `TestScopecheckOutputIsPreserved` covers warnings and inconsistent
 output.
 
-Beside a comparison, the §14.5 ratio is recorded for multi-target
-repositories as `aggregate/target` external packages, the count §8.4
-defines, or as N/A with its reason: aggregate ownership incomplete
+Beside every application comparison — single-target and multi-target
+repositories alike — the §14.5 ratio is recorded as `aggregate/target`
+external packages, the count §8.4 defines. This implements §14.6: "The
+§14.5 ratio is reported beside a scored comparison but is not its test." It
+changes neither admission nor scopecheck's verdict. Where it is undefined it
+is recorded as N/A with its reason: aggregate ownership incomplete
 (excluded from the denominator), zero aggregate surface, or zero target
 surface. Cert-manager is `undefined` under its exception, class C
 `not_applicable`, and a missing aggregate `unavailable`. Nothing is
@@ -480,6 +506,14 @@ Beyond admission, these refuse or mark evidence the procedure depends on.
 | R12, R13 Rook's wrapper ran depmag; recorded files and `go.sum` unchanged | collection record | G4 | `TestCopyWrapperThatDidNotRunDepmag`, `TestEvidenceGates` |
 | R14 `effective_context` has exactly the schema's keys | §2.2, the inputs that "belong to the result identity" | malformed | `TestEmittedSchemaHasTheDerivedViews` |
 | R15, R16 the archive is new and outside the store, compared by file identity after resolving links; evidence files are written once | brief: preserve evidence | refused | `TestPackRefusesItsOwnStore`, `TestPackRefusesAnAliasOfItsStore`, `TestPackRefusesALinkBelowItsStore`, `TestPackNeverOverwrites`, `TestPackLeavesNothingWhenItFails`, `TestPackRemovesAPartialArchive`, `TestPackCleansItsPath`, `TestPackArchivesOnlyAStoreDirectory`, `TestWriteNewRefusesAnExistingFile`, `TestBuiltRunnerEndToEnd` |
+
+### Reporting invariants
+
+Not admission gates: these say what a report carries beside a result.
+
+| Invariant | Authority | Test |
+|---|---|---|
+| The §14.5 ratio, `aggregate/target` external packages, is reported beside every application comparison, single-target included; zero target or aggregate surface and incomplete aggregate ownership give N/A with the reason, cert-manager `undefined`, class C `not_applicable` | §14.6, "The §14.5 ratio is reported beside a scored comparison but is not its test"; §14.5's N/A cases | `TestRatioBesideEveryApplicationComparison`, `TestRatio` |
 
 Each gate is marked `// gate:` in the code, so that a single-gate bypass
 can be applied to a scratch copy and `go test -count=1
@@ -529,21 +563,23 @@ every later attempt refers to the earlier ones by ID.
   separate owner-run acquisition decision.
 - Reporting rates, medians and the per-repository §14.6 boolean are the
   report's, after admission; the runner computes no rate.
-- Whether an aggregate showing a ruled external-secrets module `local`
-  counts as "collection shows one of them reached". The ruling says which
-  modules "each target reaches … remain to be measured per target"; the
-  review drafts from targets and the aggregate together, because scopecheck
-  refuses a pair whose configurations differ, so one configuration serves
-  the repository. The owner decides whether to archive such a draft as is.
-- The §14.5 ratio for single-target repositories. §14.5 states the
-  statistic "For multi-target repositories" and the runner records none for
-  a single-target one; ADR-0005 describes what the single-target extension
-  would say. The documents are archived, so a report can compute it if the
-  owner so rules.
-- `ownership_assertions` is taken from the declared rules, not the applied
-  ones; §14.4 does not say which. The observation keeps both lists and each
-  asserted module's rules, so nothing is lost if the owner chooses the other.
-- G1 binds every attempt to the manifest's exact bytes. Any later manifest
-  change, even one not touching a given target, makes every earlier attempt
-  an `evidence_failure` and requires re-collection. The owner should fix the
-  manifest before stage 1.
+
+## Dispositions under the repair brief of 2026-10-16
+
+These were open questions in this record. They are settled as follows by
+the owner-authorised repair brief of 2026-10-16, which instructs the procedure; none is a new
+normative decision or an earlier ruling.
+
+- External-secrets may produce aggregate-triggered drafts within the
+  existing sixty-one-module ruling of 2026-10-13. The triggering analysis
+  stays identified in the draft's `triggered_by`. An aggregate showing reach
+  does not establish that a target reaches the same module. The owner still
+  archives the draft with `configure` before it is used.
+- `ownership_assertions` records the declared rules. Applied rules
+  (`classification.applied_rules`) and per-module assertion provenance
+  (`modules_decided_by_assertion`) are kept separately, so an unmatched
+  declaration and an applied assertion remain distinguishable.
+- Single-target ratios implement the existing §14.6 requirement quoted
+  under Stage 5; they are reported, not newly decided.
+- Configuration pairing is per compared pair, and the manifest is bound
+  whole and fixed before stage 1, both as stated above.

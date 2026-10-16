@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -195,17 +196,6 @@ func TestRatio(t *testing.T) {
 		if got := ratio(c.target, c.a); !strings.HasPrefix(got, c.want) {
 			t.Errorf("ratio(%d, ...) = %q, want %q", c.target, got, c.want)
 		}
-	}
-	h := newHarness(t)
-	h.fake.other = func([]string) Result { return Result{Stdout: []byte("verdict\tunchanged\n")} }
-	h.s.Scopecheck = ToolIdentity{Path: "scopecheck-fake"}
-	h.answer(func(run dockerRun) Result { return ok(h.goodDoc(run)) })
-	h.collect("rook-03", "none", "")
-	if _, err := h.s.aggregate([]string{"rook"}, "none", "", ""); err != nil {
-		t.Fatal(err)
-	}
-	if c := compareOne(t, h, "rook-03"); !strings.HasPrefix(c.Ratio, "not reported") {
-		t.Fatalf("a single-target repository's ratio: %q", c.Ratio)
 	}
 }
 
@@ -524,6 +514,89 @@ func TestPackArchivesOnlyAStoreDirectory(t *testing.T) {
 	for _, f := range []string{out, out + ".sha256"} {
 		if _, err := os.Stat(f); err == nil {
 			t.Fatalf("%s was written", f)
+		}
+	}
+}
+
+// withSurface gives a document's one root n distinct reachable external
+// packages, all lost, so its external package count is n.
+func withSurface(n int) func(map[string]any) {
+	return func(d map[string]any) {
+		var pkgs []string
+		for i := 0; i < n; i++ {
+			pkgs = append(pkgs, fmt.Sprintf("ex.com/dep/p%02d", i))
+		}
+		roots := []any{}
+		if n > 0 {
+			roots = append(roots, map[string]any{"root": "ex.com/dep", "reachable_packages": pkgs, "lost_packages": pkgs,
+				"retained_by_root": []string{}, "retained_via_local": []string{}, "shared": 0,
+				"affected_modules": []string{"ex.com/dep"}, "fully_removed_modules": []string{"ex.com/dep"}})
+		} else {
+			d["surface"].(map[string]any)["external_modules"] = 0
+		}
+		d["surface"].(map[string]any)["roots"] = roots
+	}
+}
+
+// TestRatioBesideEveryApplicationComparison: §14.6, "The §14.5 ratio is
+// reported beside a scored comparison but is not its test", for
+// single-target application repositories as for multi-target ones. The
+// expected values are written out here, not computed by ratio().
+func TestRatioBesideEveryApplicationComparison(t *testing.T) {
+	for _, c := range []struct {
+		name, target, repo string
+		targetN, aggN      int
+		aggIncomplete      bool
+		want               string
+	}{
+		{"single target, 12 over 3", "rook-03", "rook", 3, 12, false, "12/3"},
+		{"single target, 15 over 5", "ext-04", "ext", 5, 15, false, "15/5"},
+		{"multi-target, 10 over 4", "alpha-01", "alpha", 4, 10, false, "10/4"},
+		{"single target, zero target surface", "ext-04", "ext", 0, 15, false, "N/A: target has zero external package surface"},
+		{"single target, zero aggregate surface", "ext-04", "ext", 5, 0, false, "N/A: aggregate has zero external package surface"},
+		{"single target, aggregate ownership incomplete", "ext-04", "ext", 5, 15, true,
+			"N/A: aggregate ownership incomplete; excluded from the ratio denominator"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			h := newHarness(t)
+			h.fake.other = func([]string) Result { return Result{Stdout: []byte("verdict\tunchanged\n")} }
+			h.s.Scopecheck = ToolIdentity{Path: "scopecheck-fake"}
+			h.answer(func(run dockerRun) Result {
+				if strings.Join(run.patterns, " ") == "./..." {
+					opts := []func(map[string]any){withSurface(c.aggN)}
+					if c.aggIncomplete {
+						opts = append(opts, withField("ownership_complete", false))
+					}
+					return ok(h.goodDoc(run, opts...))
+				}
+				return ok(h.goodDoc(run, withSurface(c.targetN)))
+			})
+			h.collect(c.target, "none", "")
+			if _, err := h.s.aggregate([]string{c.repo}, "none", "", ""); err != nil {
+				t.Fatal(err)
+			}
+			ad := h.admit(c.target)
+			wantStatus(t, ad, statusEligible, "")
+			got, err := h.s.compareTarget(ad)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Ratio != c.want {
+				t.Fatalf("ratio %q, want %q", got.Ratio, c.want)
+			}
+			// The ratio changes neither admission nor the verdict.
+			if got.Outcome != "unchanged" || got.Admission != statusEligible {
+				t.Fatalf("outcome %q, admission %q", got.Outcome, got.Admission)
+			}
+		})
+	}
+	// The cases without a comparison keep their own statements.
+	h := newHarness(t)
+	h.answer(func(run dockerRun) Result { return ok(h.goodDoc(run)) })
+	for id, want := range map[string]string{"certm-06": "undefined: §14.5 exception", "lib-05": "not_applicable"} {
+		h.collect(id, "none", "")
+		if c := compareOne(t, h, id); c.Ratio != want {
+			t.Errorf("%s ratio %q, want %q", id, c.Ratio, want)
 		}
 	}
 }
