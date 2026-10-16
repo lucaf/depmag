@@ -270,7 +270,7 @@ func (s *Session) containerArgv(a analysis, dir string) []string {
 		return m
 	}())
 	argv = append(argv, "-v", filepath.Join(dir, "container")+":"+containerOut,
-		"-e", "INTEGRITY="+strings.Join(files, " "), "-w", "/", s.M.Image,
+		"-e", "INTEGRITY="+strings.Join(files, " "), "-e", "OUT="+containerOut, "-w", "/", s.M.Image,
 		"/bin/bash", "-c", copyScript, "corpusownership-copy", src, containerWork+"/"+a.repo.Name, a.workdir)
 	_ = os.MkdirAll(filepath.Join(dir, "container"), 0o755)
 	return append(argv, depmag...)

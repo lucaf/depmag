@@ -70,6 +70,13 @@ func TestEmittedSchemaHasTheDerivedViews(t *testing.T) {
 		func(m map[string]any) { delete(m["classification"].(map[string]any), "applied_rules") },
 		func(m map[string]any) { delete(m["effective_context"].(map[string]any), "tests") },
 		func(m map[string]any) { m["effective_context"].(map[string]any)["new_input"] = "x" },
+		func(m map[string]any) {
+			// The same number of keys, one renamed: an unknown key in place of
+			// one this schema version names.
+			c := m["effective_context"].(map[string]any)
+			c["new_input"] = c["declared_go"]
+			delete(c, "declared_go")
+		},
 		func(m map[string]any) { delete(m, "ownership_complete") },
 	} {
 		if _, err := parseDocument(edit(t, b.Bytes(), drop)); err == nil {

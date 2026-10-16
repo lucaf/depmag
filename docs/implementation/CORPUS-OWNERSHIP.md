@@ -215,8 +215,10 @@ before and after and the runner compares them with the record's hashes; it
 also requires the copy's `go.sum` files to hash the same before and after,
 and depmag's own exit status to equal the container's. The wrapper's exact
 bytes are `copyScript` in `run.go` and are recorded in each attempt's
-`command.json`; its output directory is `/out`, overridable only so that
-`TestCopyScriptRuns` can run those bytes with bash on a controlled tree. The checkout itself is never written.
+`command.json`; its output directory is `/out`, passed explicitly as `-e OUT=/out` and
+overridable only so that `TestCopyScriptRuns` and
+`TestCopyScriptSeesChangesInTheCopy` can run those bytes with bash on a
+controlled tree. The checkout itself is never written.
 
 ## Stage 2: ownership review and configured reruns
 
@@ -329,7 +331,7 @@ and `admission.tsv`. The statuses are distinct:
 | G1 attempt complete, planned from this manifest | role contracts: a measured claim "must name what was run" | `attempt.json`, manifest SHA-256 | `evidence_failure`; `execution_failure` when there is no attempt at all | `TestEvidenceGates` (another manifest, interrupted attempt), `TestNoAttemptIsAnExecutionFailure` |
 | G2 depmag is the verified build of `-tools-commit` | same | the attempt's depmag identity | `evidence_failure` | `TestEvidenceGates` (depmag of another commit), `TestEmptyToolIdentityIsRefused` |
 | G3 checkout at its pin and clean, before and after | §14.4, resolution "at that target's pinned revision"; registration, "The twenty revisions are fixed at the full SHAs" | host `rev-parse`, `status --porcelain --ignored` | `evidence_failure` | `TestCheckoutNotCleanAtPin` |
-| G4 Rook's copy analysed the recorded files unchanged | collection record, Rook's supplement and coverage round 2 | copy hashes, `go.sum` hashes, depmag's exit in the copy | `evidence_failure` | `TestEvidenceGates` (copy cases), `TestCopyWrapperThatDidNotRunDepmag`, `TestCopyExitStatusMustAgree`, `TestCopyInvocation`, `TestCopyScriptRuns` |
+| G4 Rook's copy analysed the recorded files unchanged | collection record, Rook's supplement and coverage round 2 | copy hashes, `go.sum` hashes, depmag's exit in the copy | `evidence_failure` | `TestEvidenceGates` (copy cases), `TestCopyWrapperThatDidNotRunDepmag`, `TestCopyExitStatusMustAgree`, `TestCopyInvocation`, `TestCopyScriptRuns`, `TestCopyScriptSeesChangesInTheCopy` |
 | G5 exit 0 and one well-formed surface document | §8.4, "`--json` writes one document, and only when the command exits 0" | exit, stdout | `execution_failure` | `TestExecutionFailures` |
 | G6 `target`, `effective_context`, `first_party_modules` equal the registration | §14.4, "An observation is admissible only where its `target`, its `effective_context` and its `first_party_modules` each equal what the registration fixed" | the document; manifest | `identity_mismatch` | `TestIdentityMismatches`, `TestRenderTarget`, `TestAnalysisRootOfAWorkspace` |
 | G7 the document's configuration is the bytes the run used | §14.4, "archived with the observation and verified against the recorded digest"; §4.6, "its digest and its parse use the same bytes" | `config`, archived or discovered bytes | `configuration_unverified` | `TestConfigurationDiscovery`, `TestDiscoveryInAWorkspaceMember`, `TestConfiguredRerun`, `TestConfigurationTampering`, `TestConfiguredRunSourcesAndDiscovery`, `TestRegistrationIsNotRunIdentity` |
@@ -469,15 +471,15 @@ Beyond admission, these refuse or mark evidence the procedure depends on.
 | R3 a rerun after a cache gap names acquisition evidence | brief: later reruns refer to the failure and the owner's evidence | stage refused | `TestAggregateFailuresLeaveTargetsAlone`, `TestMissingAcquisitionEvidenceLeavesNoAttempt` |
 | R4 each tool is the unmodified build of `-tools-commit` | role contracts: name what was run | stage refused | `TestBuiltRunnerEndToEnd`, `TestToolsCheckedBeforeUse` |
 | R5 the registered image is present | registration: the image by digest | stage refused | `TestImageMustBeInspectable` |
-| R6 configuration and evidence checks (repository, origin, trigger, authority, rule coverage, lines at pin, parse) | §14.4 reproducibility; owner ruling of 2026-09-25 on planned and response configurations | not archived | `TestConfigureRefuses` |
+| R6 configuration and evidence checks (repository, origin, trigger, authority, rule coverage, lines at pin, parse) | §14.4 reproducibility; owner ruling of 2026-09-25 on planned and response configurations | not archived | `TestConfigureRefuses`, `TestConfigurationParseMatchesDepmag` |
 | R7 archived bytes are archived once and still hash to their name | §14.4, "verified against the recorded digest" | refused; G8 | `TestConfigurationTampering` |
 | R8 cache gap only on the offline-lookup diagnostic, never a container failure | brief: a non-zero exit alone does not prove a cache gap | `execution_failure` | `TestCacheGapClassification`, `TestContainerStartFailuresAreNotCacheGaps` |
 | R9 the aggregate's producer, evidence, configuration and identity hold | §14.5, coverage "against the in-scope set" | comparison `unavailable` | `TestAggregateEvidenceChecks`, `TestAggregateDiagnosticStates`, `TestAggregateFromAnotherProducer`, `TestAggregateClauses`, `TestAggregateWithDiscoveredConfiguration`, `TestEmptyToolIdentityIsRefused` |
 | R10 scopecheck's status and output agree | ADR-0005 implementation notes | `checker_failure` | `TestScopecheckOutputIsPreserved`, `TestScopecheckPanicAfterAWarning`, `TestScopecheckStatusesPropagate` |
 | R11 a ruling covers only its groups' modules, at its count, with replace evidence | registration's external-secrets ruling | review stops | `TestReviewAppliesTheRulingWithinItsScope`, `TestReviewStopsWhenTheRulingsCountDiffers`, `TestReviewNeedsTheReplaceLine` |
 | R12, R13 Rook's wrapper ran depmag; recorded files and `go.sum` unchanged | collection record | G4 | `TestCopyWrapperThatDidNotRunDepmag`, `TestEvidenceGates` |
-| R14 `effective_context` has exactly the schema's keys | §2.2, the inputs that "belong to the result identity" | malformed | `TestEmittedSchemaHasTheDerivedViews`, `TestConfigurationParseMatchesDepmag` |
-| R15, R16 the archive is new and outside the store, compared by file identity after resolving links; evidence files are written once | brief: preserve evidence | refused | `TestPackRefusesItsOwnStore`, `TestPackRefusesAnAliasOfItsStore`, `TestPackRefusesALinkBelowItsStore`, `TestPackNeverOverwrites`, `TestPackLeavesNothingWhenItFails`, `TestWriteNewRefusesAnExistingFile`, `TestBuiltRunnerEndToEnd` |
+| R14 `effective_context` has exactly the schema's keys | §2.2, the inputs that "belong to the result identity" | malformed | `TestEmittedSchemaHasTheDerivedViews` |
+| R15, R16 the archive is new and outside the store, compared by file identity after resolving links; evidence files are written once | brief: preserve evidence | refused | `TestPackRefusesItsOwnStore`, `TestPackRefusesAnAliasOfItsStore`, `TestPackRefusesALinkBelowItsStore`, `TestPackNeverOverwrites`, `TestPackLeavesNothingWhenItFails`, `TestPackRemovesAPartialArchive`, `TestPackCleansItsPath`, `TestWriteNewRefusesAnExistingFile`, `TestBuiltRunnerEndToEnd` |
 
 Each gate is marked `// gate:` in the code, so that a single-gate bypass
 can be applied to a scratch copy and `go test -count=1
@@ -510,6 +512,9 @@ every later attempt refers to the earlier ones by ID.
   tools, as above.
 - §14.5's coverage of each target's packages by its aggregate rests on the
   coverage records; the runner does not re-check it.
+- `pack` keeps its archive out of the store by comparing file identity
+  (device and inode) after resolving links; on a file system whose inode
+  numbers are not stable that comparison would not hold.
 
 ## Not decided here
 

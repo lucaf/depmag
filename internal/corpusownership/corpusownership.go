@@ -253,13 +253,13 @@ func pack(store, out string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "corpusownership: pack needs -store and -out")
 		return exitUsage
 	}
+	// Cleaned here, not only by the caller: withinByIdentity walks the
+	// path's parents, and an uncleaned `link/..` names a different directory
+	// textually than it does to the kernel.
+	store, out = filepath.Clean(store), filepath.Clean(out)
 	// gate:R15 the archive is new and outside the store it archives.
 	if withinByIdentity(store, out) {
 		fmt.Fprintln(stderr, "corpusownership: the archive may not be written inside the store it archives")
-		return exitUsage
-	}
-	if fi, err := os.Stat(store); err != nil || !fi.IsDir() {
-		fmt.Fprintln(stderr, "corpusownership: -store is not a directory:", store)
 		return exitUsage
 	}
 	if _, err := os.Lstat(out + ".sha256"); err == nil {

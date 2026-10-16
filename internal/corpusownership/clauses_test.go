@@ -257,7 +257,7 @@ func TestCopyInvocation(t *testing.T) {
 	h.answer(func(run dockerRun) Result { got = run; return ok(h.goodDoc(run)) })
 	h.collect("rook-03", "none", "")
 	a := strings.Join(got.argv, " ")
-	for _, want := range []string{"--network none", "/checkouts/rook:/src/rook:ro", "-e INTEGRITY=go.mod go.work",
+	for _, want := range []string{"--network none", "/checkouts/rook:/src/rook:ro", "-e INTEGRITY=go.mod go.work", "-e OUT=/out",
 		"-w / " + h.m.Image + " /bin/bash -c", "corpusownership-copy /src/rook /work/rook . " + containerDepmag + " surface --json --tests=exclude ./cmd/rook"} {
 		if !strings.Contains(a, want) {
 			t.Errorf("argv lacks %q:\n%s", want, a)
@@ -429,5 +429,80 @@ func TestCopyScriptRuns(t *testing.T) {
 	c := copyIntegrity(out, &DisposableCopy{IntegrityFiles: want}, 3)
 	if !c.OK {
 		t.Fatalf("integrity of a faithful copy: %+v", c)
+	}
+}
+
+// TestPackRemovesAPartialArchive: a store holding something tar refuses fails
+// after the archive is open; the partial archive is removed.
+func TestPackRemovesAPartialArchive(t *testing.T) {
+	dir := t.TempDir()
+	store := filepath.Join(dir, "store")
+	_ = os.MkdirAll(store, 0o755)
+	if err := os.Symlink("a", filepath.Join(store, "z")); err != nil {
+		t.Skip("cannot make a symbolic link here:", err)
+	}
+	out := filepath.Join(dir, "a.tar.gz")
+	var o, e strings.Builder
+	if code := pack(store, out, &o, &e); code != exitUsage {
+		t.Fatalf("exit %d", code)
+	}
+	if _, err := os.Stat(out); err == nil {
+		t.Fatal("a partial archive was left")
+	}
+}
+
+// TestCopyScriptSeesChangesInTheCopy: a stand-in that changes the copy's
+// go.mod or go.sum during the analysis is caught by the after-hashes, which
+// must therefore be taken of the copy, after the analysis.
+func TestCopyScriptSeesChangesInTheCopy(t *testing.T) {
+	for _, tool := range []string{"bash", "tar", "sha256sum", "find", "xargs"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			t.Skip(tool, "is not available")
+		}
+	}
+	for _, file := range []string{"go.mod", "go.sum"} {
+		t.Run(file, func(t *testing.T) {
+			dir := t.TempDir()
+			src, work, out := filepath.Join(dir, "src"), filepath.Join(dir, "work"), filepath.Join(dir, "out")
+			_ = os.MkdirAll(filepath.Join(src, "pkg/apis"), 0o755)
+			_ = os.MkdirAll(out, 0o755)
+			files := map[string]string{"go.mod": "module ex.com/rook\n", "go.work": "go 1.26\n", "pkg/apis/go.mod": "module ex.com/rook/apis\n", "go.sum": "x v1 h1:y\n"}
+			for name, body := range files {
+				_ = os.WriteFile(filepath.Join(src, name), []byte(body), 0o644)
+			}
+			cmd := exec.Command("bash", "-c", copyScript, "corpusownership-copy", src, work, ".",
+				"sh", "-c", "printf x >> "+file+"; printf document; exit 0")
+			cmd.Env = append(os.Environ(), "OUT="+out, "INTEGRITY=go.mod go.work pkg/apis/go.mod")
+			if err := cmd.Run(); err != nil {
+				t.Fatal(err)
+			}
+			want := map[string]string{}
+			for _, f := range []string{"go.mod", "go.work", "pkg/apis/go.mod"} {
+				want[f] = sha256Hex([]byte(files[f]))
+			}
+			if c := copyIntegrity(out, &DisposableCopy{IntegrityFiles: want}, 0); c.OK {
+				t.Fatalf("a change to the copy's %s during the analysis was not seen", file)
+			}
+			if b, _ := os.ReadFile(filepath.Join(src, file)); string(b) != files[file] {
+				t.Fatal("the source was written")
+			}
+		})
+	}
+}
+
+// TestPackCleansItsPath: an uncleaned `link/..` output is judged where it
+// lands.
+func TestPackCleansItsPath(t *testing.T) {
+	dir := t.TempDir()
+	store := filepath.Join(dir, "store")
+	_ = os.MkdirAll(filepath.Join(store, "sessions"), 0o755)
+	link := filepath.Join(dir, "runs")
+	if err := os.Symlink(filepath.Join(store, "sessions"), link); err != nil {
+		t.Skip("cannot make a symbolic link here:", err)
+	}
+	var o, e strings.Builder
+	pack(store, link+"/../y.tar.gz", &o, &e)
+	if _, err := os.Stat(filepath.Join(store, "y.tar.gz")); err == nil {
+		t.Fatal("an archive was written inside the store")
 	}
 }
