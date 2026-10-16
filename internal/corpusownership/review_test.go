@@ -70,17 +70,25 @@ func TestEmittedSchemaHasTheDerivedViews(t *testing.T) {
 		func(m map[string]any) { delete(m["classification"].(map[string]any), "applied_rules") },
 		func(m map[string]any) { delete(m["effective_context"].(map[string]any), "tests") },
 		func(m map[string]any) { m["effective_context"].(map[string]any)["new_input"] = "x" },
-		func(m map[string]any) {
-			// The same number of keys, one renamed: an unknown key in place of
-			// one this schema version names.
-			c := m["effective_context"].(map[string]any)
-			c["new_input"] = c["declared_go"]
-			delete(c, "declared_go")
-		},
 		func(m map[string]any) { delete(m, "ownership_complete") },
 	} {
 		if _, err := parseDocument(edit(t, b.Bytes(), drop)); err == nil {
 			t.Fatal("a document missing a field the runner reads was accepted")
+		}
+	}
+	// The same number of keys, one renamed: an unknown key in place of each
+	// key the emitted document carries, in turn.
+	var emitted map[string]map[string]any
+	_ = json.Unmarshal(b.Bytes(), &emitted)
+	for key := range emitted["effective_context"] {
+		key := key
+		renamed := edit(t, b.Bytes(), func(m map[string]any) {
+			c := m["effective_context"].(map[string]any)
+			c["new_input"] = c[key]
+			delete(c, key)
+		})
+		if _, err := parseDocument(renamed); err == nil {
+			t.Fatalf("a document with %s renamed to an unknown key was accepted", key)
 		}
 	}
 	unconfigured, err := parseDocument(realDocs(t)["./cmd/t"])

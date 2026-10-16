@@ -227,6 +227,7 @@ func TestScopecheckOutputIsPreserved(t *testing.T) {
 		{"exit 2 without scopecheck's diagnostic", Result{Exit: 2, Stderr: []byte("fatal error: out of memory\n")}, "checker_failure"},
 		{"exit 2 with a warning, then a write error", Result{Exit: 2, Stderr: []byte("scopecheck: warning: x\nscopecheck: write /dev/stdout: no space left on device\n")}, "checker_failure"},
 		{"exit 2 with a diagnostic, then an abort", Result{Exit: 2, Stderr: []byte("scopecheck: target document: x\nfatal error: y\n")}, "checker_failure"},
+		{"exit 2 with a foreign line, then a diagnostic", Result{Exit: 2, Stderr: []byte("fatal error: x\nscopecheck: target document: y\n")}, "checker_failure"},
 		{"exit 2 with only a warning", Result{Exit: 2, Stderr: []byte("scopecheck: warning: the documents' toolchains differ\n")}, "checker_failure"},
 		{"exit 3 with a diagnostic", Result{Exit: 3, Stderr: []byte("scopecheck: x\n")}, "checker_failure"},
 		{"exit 2 after a warning, then an abort", Result{Exit: 2, Stderr: []byte("scopecheck: warning: x\nfatal error: runtime: out of memory\n")}, "checker_failure"},

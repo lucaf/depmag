@@ -29,9 +29,10 @@ type Manifest struct {
 	// Image is the registered collection image, by digest.
 	Image    string `json:"image"`
 	Platform string `json:"platform"`
-	// ContainerEnv is every variable the runner sets in the container: the
-	// registered platform and cgo, no inherited GOFLAGS, GOENV or GOWORK, and
-	// §9.2's offline contract.
+	// ContainerEnv is the Go environment the runner sets in every container:
+	// the registered platform and cgo, no inherited GOFLAGS, GOENV or GOWORK,
+	// and §9.2's offline contract. Rook's copy wrapper is also given INTEGRITY
+	// and OUT, which are the wrapper's, not Go's.
 	ContainerEnv []string     `json:"container_env"`
 	Repositories []Repository `json:"repositories"`
 	Targets      []Target     `json:"targets"`

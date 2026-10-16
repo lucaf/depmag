@@ -257,6 +257,12 @@ func pack(store, out string, stdout, stderr io.Writer) int {
 	// path's parents, and an uncleaned `link/..` names a different directory
 	// textually than it does to the kernel.
 	store, out = filepath.Clean(store), filepath.Clean(out)
+	// The store is a directory: WalkDir would archive a regular file given
+	// as -store, and print its digest as the evidence's.
+	if fi, err := os.Stat(store); err != nil || !fi.IsDir() {
+		fmt.Fprintln(stderr, "corpusownership: -store is not a directory:", store)
+		return exitUsage
+	}
 	// gate:R15 the archive is new and outside the store it archives.
 	if withinByIdentity(store, out) {
 		fmt.Fprintln(stderr, "corpusownership: the archive may not be written inside the store it archives")

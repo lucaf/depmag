@@ -256,8 +256,11 @@ func TestCopyInvocation(t *testing.T) {
 	var got dockerRun
 	h.answer(func(run dockerRun) Result { got = run; return ok(h.goodDoc(run)) })
 	h.collect("rook-03", "none", "")
+	if got.env["OUT"] != "/out" {
+		t.Errorf("OUT=%q, want /out", got.env["OUT"])
+	}
 	a := strings.Join(got.argv, " ")
-	for _, want := range []string{"--network none", "/checkouts/rook:/src/rook:ro", "-e INTEGRITY=go.mod go.work", "-e OUT=/out",
+	for _, want := range []string{"--network none", "/checkouts/rook:/src/rook:ro", "-e INTEGRITY=go.mod go.work",
 		"-w / " + h.m.Image + " /bin/bash -c", "corpusownership-copy /src/rook /work/rook . " + containerDepmag + " surface --json --tests=exclude ./cmd/rook"} {
 		if !strings.Contains(a, want) {
 			t.Errorf("argv lacks %q:\n%s", want, a)
@@ -504,5 +507,23 @@ func TestPackCleansItsPath(t *testing.T) {
 	pack(store, link+"/../y.tar.gz", &o, &e)
 	if _, err := os.Stat(filepath.Join(store, "y.tar.gz")); err == nil {
 		t.Fatal("an archive was written inside the store")
+	}
+}
+
+// TestPackArchivesOnlyAStoreDirectory: a regular file given as the store is
+// refused, and nothing is written.
+func TestPackArchivesOnlyAStoreDirectory(t *testing.T) {
+	dir := t.TempDir()
+	store := filepath.Join(dir, "storefile")
+	_ = os.WriteFile(store, []byte("not a store\n"), 0o644)
+	out := filepath.Join(dir, "a.tar.gz")
+	var o, e strings.Builder
+	if code := pack(store, out, &o, &e); code != exitUsage {
+		t.Fatalf("exit %d", code)
+	}
+	for _, f := range []string{out, out + ".sha256"} {
+		if _, err := os.Stat(f); err == nil {
+			t.Fatalf("%s was written", f)
+		}
 	}
 }

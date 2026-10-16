@@ -479,7 +479,7 @@ Beyond admission, these refuse or mark evidence the procedure depends on.
 | R11 a ruling covers only its groups' modules, at its count, with replace evidence | registration's external-secrets ruling | review stops | `TestReviewAppliesTheRulingWithinItsScope`, `TestReviewStopsWhenTheRulingsCountDiffers`, `TestReviewNeedsTheReplaceLine` |
 | R12, R13 Rook's wrapper ran depmag; recorded files and `go.sum` unchanged | collection record | G4 | `TestCopyWrapperThatDidNotRunDepmag`, `TestEvidenceGates` |
 | R14 `effective_context` has exactly the schema's keys | §2.2, the inputs that "belong to the result identity" | malformed | `TestEmittedSchemaHasTheDerivedViews` |
-| R15, R16 the archive is new and outside the store, compared by file identity after resolving links; evidence files are written once | brief: preserve evidence | refused | `TestPackRefusesItsOwnStore`, `TestPackRefusesAnAliasOfItsStore`, `TestPackRefusesALinkBelowItsStore`, `TestPackNeverOverwrites`, `TestPackLeavesNothingWhenItFails`, `TestPackRemovesAPartialArchive`, `TestPackCleansItsPath`, `TestWriteNewRefusesAnExistingFile`, `TestBuiltRunnerEndToEnd` |
+| R15, R16 the archive is new and outside the store, compared by file identity after resolving links; evidence files are written once | brief: preserve evidence | refused | `TestPackRefusesItsOwnStore`, `TestPackRefusesAnAliasOfItsStore`, `TestPackRefusesALinkBelowItsStore`, `TestPackNeverOverwrites`, `TestPackLeavesNothingWhenItFails`, `TestPackRemovesAPartialArchive`, `TestPackCleansItsPath`, `TestPackArchivesOnlyAStoreDirectory`, `TestWriteNewRefusesAnExistingFile`, `TestBuiltRunnerEndToEnd` |
 
 Each gate is marked `// gate:` in the code, so that a single-gate bypass
 can be applied to a scratch copy and `go test -count=1
@@ -512,6 +512,10 @@ every later attempt refers to the earlier ones by ID.
   tools, as above.
 - §14.5's coverage of each target's packages by its aggregate rests on the
   coverage records; the runner does not re-check it.
+- A scopecheck stdout write failure with no warning before it would be
+  labelled `refused` rather than `checker_failure`; both are non-verdicts,
+  the stderr is kept, and the runner captures stdout in memory, where that
+  write does not fail.
 - `pack` keeps its archive out of the store by comparing file identity
   (device and inode) after resolving links; on a file system whose inode
   numbers are not stable that comparison would not hold.
