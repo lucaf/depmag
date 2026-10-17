@@ -1,6 +1,8 @@
 # Corpus report — replacement plan (§14 results from the archived ownership collection)
 
-**Status: plan only, 2026-10-17. Nothing here is implemented.** This record
+**Status: plan only, 2026-10-17, corrected the same day on the owner's
+brief (analysis root; the 24.99% band case; the six choices of §9 decided).
+Nothing here is implemented.** This record
 fixes the verification boundary and the carry-forward table for the
 replacement of the unaccepted `candidate/corpus-report` branch. Implementation
 begins only after the owner confirms this plan. Every test named below is
@@ -147,11 +149,14 @@ comparing working directory, pattern, expected module set, class, pin,
 effective context and aggregate command); and the collection record's target
 table, read only for row numbers, repositories and dispositions, so that the
 rows the manifest lacks (the `DROPPED (unbuildable)` row 22) are listed with
-their disposition. *Design choice for the owner (§9, Q1):* the retained
-branch restated a full parser of both records (`records.go`, 333 lines) and
-held it to the manifest check by a second test; this plan reads identity from
-the manifest and relies on `main`'s fidelity tests, which already assert the
-three §14.4 identity values against the registration.
+their disposition. *Decided by the owner (§9, Q1):* registration identity
+is read from the committed manifest, and the command verifies that its digest
+equals the manifest every archived session ran from (§4.2, check 1). The
+existing automated fidelity tests in `internal/corpusownership`, which hold
+the manifest to the registration and the collection record, are preserved
+unchanged; that agreement stays automated and is not downgraded to a one-time
+manual observation, and no second registration parser is introduced. The
+retained branch's restated parser (`records.go`, 333 lines) is not reused.
 
 Every record is decoded strictly: field names written out, unknown fields
 refused, exactly one JSON value, so that a renamed field fails rather than
@@ -208,8 +213,12 @@ is exactly this list.
    the runner's `not_compared` disposition and no checker record.
 6. **Registered identity, re-checked by the command.** For every admitted
    document: `target` equals the registered pattern rendered from its
-   analysis root (workspace root where a workspace is in effect, else the
-   working directory); `effective_context` equals the manifest's registered
+   analysis root, which follows the accepted runner's `analysisRoot`
+   (`internal/corpusownership/manifest.go:245–253`): the registered workspace
+   root where a workspace is in effect (`if len(ctx.Workspace) > 0 { return
+   ".", nil }`), and otherwise the main module's root, the directory of the
+   target's one registered `go.mod` (`return path.Dir(gomod[0]), nil`), which
+   is not necessarily the working directory; `effective_context` equals the manifest's registered
    context key by key with no key beyond schema version 1's;
    `first_party_modules` equals the registered expected set.
 7. **Ownership completeness.** Every admitted document has
@@ -235,8 +244,10 @@ is exactly this list.
 10. **Aggregates.** For each application repository with a registered
     aggregate command: the aggregate attempt paired with each of its targets
     is the latest aggregate attempt under that target's configuration; its
-    document's `target` is the registered command rendered from the aggregate
-    root; its context is the registered one; its `first_party_modules` is the
+    document's `target` is the registered command rendered from the same
+    analysis root rule as check 6, the runner's `analysisRoot`: the
+    registered workspace root where a workspace is in effect, otherwise the
+    main module's root; its context is the registered one; its `first_party_modules` is the
     union of its targets' expected sets; its `ownership_complete` and roots
     retaining via local are recorded beside its figures. Class C repositories
     and the §14.5 exception have no aggregate attempt. The set of
@@ -333,13 +344,15 @@ or targets.
 
 Archive identifiers, hashes, dates, citations, relayed owner judgements and
 explicitly labelled manual observations are authored, outside generated
-blocks. A planned lexical guard, not a sentence classifier, keeps computed
-figures out of authored text: every digit run in an authored block must match
-one of a short listed set of shapes (a date, a hexadecimal digest of at least
-twelve digits, a `§n.n` section, a `path:N` citation, a session name, an ADR
-or defect number, a Go version); any other number in authored text fails the
-test, which names it. The guard decides where a number may live; it decides
-nothing about what a sentence claims, and review does that.
+blocks. *Decided by the owner (§9, Q5):* no lexical guard over authored
+text is planned. An allowlist of numeric forms cannot establish that authored
+text contains no calculated figure, and the initial replacement needs no
+further assurance mechanism. What is checked is that every numerical result
+supporting the conclusions, the §14.6 criteria figures included, is
+generated, and that its committed rendering equals its regeneration.
+Authored interpretation and provenance are reviewed for factual accuracy by
+the reviews of §8; regeneration verifies nothing about the meaning of
+English prose, and the record does not claim that it does.
 
 No machine-local path enters any output: archived evidence is named by the
 archive's name, its SHA-256 and the archive-relative member path; a host path
@@ -353,7 +366,8 @@ on a session's command line is recorded as `…/<basename>`.
 | External-secrets' configuration rests on the owner's ruling of 2026-10-13 in the registration | committed record | `docs/implementation/CORPUS-REGISTRATION.md`, the external-secrets section; the evidence file cites it; a reused test holds the evidence file to that ruling when the archive is present |
 | Why each configured rerun was made | computed where the archive carries the value | the initial attempt's `ownership_complete` and `unresolved_local_boundaries` (emitted in `attempts.tsv`), the rerun's `reason` and `purpose` verbatim; the three-way categorisation of the retained record becomes a generated block |
 | In etcd-01 the server rule changed a module's `decided_by` from `target` to `assertion` without changing its class | manual observation | read by hand from the `modules` of `attempts/etcd-01/001/stdout` and `attempts/etcd-01/002/stdout`; labelled so, and not used in any figure |
-| The tools' build identity names the tools commit | computed | §4.2 check 1; no longer measured by hand |
+| The tools' build identity names the tools commit, and each tool's bytes hash to its recorded digest | computed, emitted in `tools.tsv` | §4.2 check 1, from the archived bytes and identity files; the retained record's `tar -xzOf … \| shasum -a 256` measurements are an explicitly identified cross-check, never the source of a generated value |
+| The `previous_attempts` chain of every attempt lists exactly the earlier records of its subject | computed, emitted in `attempts.tsv` | §4.2 check 4; the retained record's hand reading of the 96 files is a cross-check only |
 | Interpretation of the separated reading (the two groups differ in class as well as configuration) | interpretation | labelled interpretation in the record; nothing is computed from it |
 
 ### 4.6 What it does not claim
@@ -391,7 +405,7 @@ the planned regression test that holds the behaviour.
 | (brief) | Malformed archive input must be rejected cleanly rather than crash | the retained record (`CORPUS-RESULTS.md` lines 235–242 at `e6793a69`) reports 39 mutations whose subtest failed "by a panic of the reconciliation, the record parser or the archive reader on the invalid input" | every reader validates before indexing; the command's entry converts any remaining panic into exit 2 with a diagnostic, nothing written; a panic reaching that guard is a defect to fix, not an accepted path | `TestMalformedInputIsRefusedCleanly`: table-driven over a truncated gzip, a non-tar, an absolute member, a duplicate member, a member outside the top directory, an empty `admission.json`, trailing JSON, missing and mistyped fields, unknown keys, a short `admission.tsv` row, an empty `exit` file, a document with duplicate roots, non-UTF-8 bytes; each: exit 2, no file written, stderr names the condition, no `panic` or `goroutine` text |
 | (brief) | Class D must be verified by membership, per admitted target, against the configuration its run used, not by a count and not by a configuration's presence in the archive | the retained command has no class D check; the record's sentence "All seven class D repositories … are configured" was a claim-registry derivation over counts | §4.2 checks 8 and 9 | `TestClassDConfigurationByMembership`: a class D target admitted unconfigured; a configuration archived but named by no attempt; two targets of one class D repository under different digests; a document digest differing from the attempt's; each expected finding named, and the generated class D block's contents written by hand |
 | (brief) | Synthetic cases must distinguish configured targets from configured reruns, and application repositories from repositories with a scored comparison | retained `claims_test.go` lines 632–700 (`TestDerivationSourcesBindTheirQuantity`) made the distinction through claim-registry source expressions, which this plan removes | the quantities are separate columns with separate generators: `configured` (admitted under a configuration) against `configured_reruns` (attempts of purpose `configured` after the first); `application repositories`, `outside the exception`, and `with a scored boolean` as three named denominators | `TestCoincidingQuantitiesDiffer`: a store with two configured targets and one configured rerun; a derivation with three application repositories of which one is scored, one undefined and one unscored; every expected figure written by hand |
-| (retained) | Medians must show their middle observations with exact values; bands are read off unrounded values | retained `stats.go` `medianObs`, `band`; `TestMedianShowsItsMiddleObservations`, `TestBandsAreReadOffUnroundedValues` | reused after inspection | the two tests reused, plus the boundary cases 1/10, 1/4 exactly, and 2499/10000 |
+| (retained) | Medians must show their middle observations with exact values; bands are read off unrounded values | retained `stats.go` `medianObs`, `band`; `TestMedianShowsItsMiddleObservations`, `TestBandsAreReadOffUnroundedValues` | reused after inspection | the two tests reused, plus the boundary cases of §6: 1/10 and 1/4 exactly (inconclusive), 2499/10000 (24.99%, inconclusive), 2501/10000 (common), 999/10000 (rare), 1001/10000 (inconclusive) |
 | (retained) | A root retained only via a local boundary counts in denominators and in no numerator, end to end | `TestLocalOnlyRetentionEndToEnd` | reused | reused on the hand-worked fixture (§6) |
 | (retained) | A not-admitted target is accounted and never compared; an admitted target with no comparison row is never unchanged | `TestNotAdmittedTargetIsAccounted`, `TestMissingComparisonIsNeverUnchanged` | reused | reused |
 | (retained) | The archive-backed test fails closed when the archive is absent or wrong | `TestArchiveComparisonFailsClosed`, `TestArchiveTestFailsWithoutItsArchive` | reused; this is what the third `make check` status of §8 measures | reused |
@@ -404,8 +418,8 @@ Removed, and what replaces their obligation: `conditions.json` and
 `TestRenderedValuesAreWholeTokens`, `TestRecordStatesTheInventory`,
 `TestInventoryCounts`, `TestEveryEntryHasItsRegressionAssertion`, and the
 mutation driver `mutation_test.go`. Their obligation — that the record's
-figures are the computed ones — is met by generation from one source, the
-regeneration check and the lexical guard (§4.4); their other obligation —
+figures are the computed ones — is met by generation from one source and the
+regeneration check (§4.4), with authored text reviewed; their other obligation —
 that each check detects what it claims — is met by the regression tests
 above, the hand-worked fixtures and the adversarial cases (§6). No mutation
 sweep is committed; a mutation run by hand during verification is reported
@@ -422,13 +436,20 @@ with the regenerated ones: byte equality where a table's format is unchanged
 `sensitivity.tsv`, `criteria.tsv`), numerical agreement where presentation
 changes (planned changed: `membership.tsv`, which gains the per-purpose
 columns of §5 row S2). Every difference is explained in the stop report; an
-unexplained discrepancy is blocking. *Design choice (§9, Q3):* the retained
-tables are committed under `internal/corpusreport/testdata/retained-e6793a69/`
-with a note of their origin, so the comparison is a test that survives the
-retained branch's deletion; the copies' SHA-256s are reported.
+unexplained discrepancy is blocking. *Decided by the owner (§9, Q3):* the
+retained tables are committed under
+`internal/corpusreport/testdata/retained-e6793a69/` as frozen regression
+fixtures, each labelled with its provenance (the branch, the tip
+`e6793a69fbdeb39e30c076031ba62abf1db6937e`, the `git show` command and the
+copy's SHA-256). They are comparison fixtures only: no generator reads them,
+and no generated table or block is derived from them. Unchanged formats are
+compared byte for byte; changed formats by named quantities, each quantity's
+old and new cell named, with every difference explained.
 
 This comparison is a strong check and not proof of correctness: both
-implementations read the same archive and could share a wrong rule. So:
+implementations read the same archive and could share a wrong rule, so
+agreement with the old implementation does not establish correctness. The
+independently hand-worked fixtures below are retained for that reason:
 
 **Hand-worked fixtures**, whose expected values are calculated by hand before
 the implementation runs and recorded with their arithmetic in the fixture's
@@ -447,8 +468,12 @@ defined at four and `N/A` at three, each §14.6 row, each descriptive ratio
 summary and each denominator.
 
 **Adversarial cases with independently calculated answers**, small and
-named: a median over an even count with a tie; rates of exactly 1/10 and 1/4
-(inconclusive) against 2499/10000 (rare side of 25.00%); a repository whose
+named: a median over an even count with a tie; the band boundaries, derived
+from exact unrounded values: 1/10 and 1/4 exactly are inconclusive, both
+boundaries belonging to that band; 2499/10000 is 24.99%, inconclusive, and
+2501/10000 is 25.01%, common; 999/10000 is 9.99%, rare, and 1001/10000 is
+10.01%, inconclusive; a value that prints as 25.00% after rounding is banded
+from its exact value, never from the printed one; a repository whose
 only changed target is unscored elsewhere; a target whose pairs differ in
 both directions; a checker output byte-identical except for pair order; a
 configuration archived twice under two digests with one policy (the
@@ -494,8 +519,7 @@ the normative questions.
    the class D and attempt-purpose cases included.
 4. Write the calculations of §4.3, reusing `retention.go` and `stats.go`
    after inspection, with the hand-worked fixture and adversarial cases.
-5. Write the generators of §4.4: tables, generated blocks, `-check` mode,
-   lexical guard.
+5. Write the generators of §4.4: tables, generated blocks, `-check` mode.
 6. Author `CORPUS-RESULTS.md` around the generated blocks and the new
    provenance section of `CORPUS-COLLECTION.md` (authored provenance only,
    no counts; every count lives in `CORPUS-RESULTS.md`); add
@@ -537,9 +561,10 @@ command opens one file. Canonical output: tables are deterministic (sorted
 keys, fixed formats) so regeneration is byte-stable; a test regenerates
 twice. Machine-local paths: refused by test. The archive-backed test writes
 only under `t.TempDir()`, which reads `GOTMPDIR`; the session works in its
-own subdirectory of `GOTMPDIR`. The lexical guard may need its allowed shapes
-extended during authoring; an extension is a reviewed change to the test, not
-a silent allowlist.
+own subdirectory of `GOTMPDIR`. Authored text can state a figure that the
+generated blocks do not support; no mechanism here detects that, and the
+reviews of step 9 read the authored interpretation and provenance for factual
+accuracy.
 
 **Completion checks.** `git status --porcelain` empty; every planned test
 present and passing uncached; the three `make check` statuses recorded;
@@ -547,26 +572,54 @@ regeneration byte-equal to the committed record and tables; the regression
 differences explained; the three reviews obtained at the final tip with no
 unresolved blocking finding; the candidate branch and full tip SHA reported.
 
-## 9. Decisions requested from the owner at confirmation
+## 9. Implementation choices, decided by the owner on 2026-10-17
 
-- **Q1 Registration source.** Read identity from the committed manifest, held
-  to the records by `main`'s fidelity tests (recommended, §4.1), or restate a
-  full parser of both records as the retained branch did.
-- **Q2 Package path.** Reuse `internal/corpusreport` for the new package
-  (recommended; nothing of the retained package is inherited by this branch).
-- **Q3 Retained tables as test data.** Commit the fourteen tables from
-  `e6793a69` under `testdata/` for a durable regression test (recommended,
-  §6), or run the comparison once and report it.
-- **Q4 Collection record section.** Authored provenance only, every count in
-  `CORPUS-RESULTS.md` (recommended, §4.4), or generated blocks in both
-  records.
-- **Q5 Lexical guard.** Keep the digit-shape guard of §4.4 (recommended), or
-  rely on review alone for authored text.
-- **Q6 New base tables.** Add `attempts.tsv` (every attempt with purpose,
-  configuration, exit, outcome, ownership and unresolved boundaries) and
-  `tools.tsv` (every archived tool's digest and identity) beside the retained
-  table set (recommended), or fold them into existing tables and accept the
-  format changes in the regression.
+Recorded from the owner's correction brief of 2026-10-17; each binds the
+implementation.
+
+- **Q1 Registration source.** Registration identity is read from the
+  committed `internal/corpusownership/manifest.json`, and the command
+  verifies that its digest equals the manifest the archived runner used, in
+  every session. The existing automated manifest fidelity tests are
+  preserved, including their agreement with the registration and the
+  collection record; that agreement is not downgraded to a one-time manual
+  observation, and no other registration parser is introduced (§4.1).
+- **Q2 Package path.** The replacement implementation is
+  `internal/corpusreport`.
+- **Q3 Retained tables.** The tables from
+  `e6793a69fbdeb39e30c076031ba62abf1db6937e` are committed as frozen
+  regression fixtures, clearly labelled with their provenance. They are
+  comparison fixtures and never a source for the generated report. Unchanged
+  formats are compared byte for byte, changed formats by named quantities,
+  every difference explained. The independently hand-worked fixtures are
+  retained, because agreement with the old implementation does not establish
+  correctness (§6).
+- **Q4 Collection record section.** The new section of
+  `CORPUS-COLLECTION.md` is authored provenance. Calculated counts and
+  results live in generated content and are referenced from the provenance
+  section, never repeated there by hand. The historical sections and their
+  existing provenance are preserved (§4.4, step 6).
+- **Q5 No lexical guard.** The digit-shape guard is removed from this plan.
+  An allowlist of numeric forms cannot establish that authored text contains
+  no calculated figure, and the initial replacement needs no further
+  assurance mechanism. The numerical results supporting the conclusions,
+  the §14.6 criteria figures included, are generated, and their committed
+  rendering is checked against regeneration. Authored interpretation and
+  provenance are reviewed for factual accuracy. Regeneration is never
+  claimed to verify the meaning of English prose (§4.4).
+- **Q6 New base tables.** `attempts.tsv` and `tools.tsv` are generated.
+  Attempt counts are derived from validated attempt records and their actual
+  purposes. Tool identities and digests are verified against the archived
+  bytes. Any hand measurement retained from the earlier record is an
+  explicitly identified cross-check, never the source of a generated value
+  (§4.2 checks 1 and 4, §4.5).
+
+The remaining boundary and carry-forward obligations stand as written: the
+class D configuration checks, correct population membership, admission and
+identity validation, malformed-input rejection and the independent
+calculation fixtures are retained through any simplification. Both readings
+of configured versus combined reporting are kept with no unconditional
+combined headline, and the normative question stays unresolved (§7).
 
 ## 10. The stop report after implementation
 
