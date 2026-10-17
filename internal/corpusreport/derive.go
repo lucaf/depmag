@@ -338,7 +338,14 @@ func strata(repos []RepoResult) []stratumDef {
 		with("row: "+c, "application", row[c])
 	}
 	for _, c := range sortedKeysList(conf) {
-		out = append(out, stratumDef{c + " application", "application", conf[c], "homogeneous: " + c})
+		label := "homogeneous: " + c
+		switch c {
+		case "mixed":
+			label = "mixed targets: admitted targets of both kinds; in neither the configured nor the unconfigured part"
+		case "-":
+			continue
+		}
+		out = append(out, stratumDef{c + " application", "application", conf[c], label})
 	}
 	with("class C", "library_aggregate", lib)
 	return out
@@ -461,9 +468,18 @@ func criteria(d *Derived) []CriterionRow {
 				s = x
 			}
 		}
-		var changed, scored, excluded []string
+		var changed, scored, excluded, mixed []string
 		for _, r := range d.Repos {
-			if r.Stratum != "application" || st.configured != "" && r.Configured != st.configured {
+			if r.Stratum != "application" {
+				continue
+			}
+			if st.configured != "" && r.Configured != st.configured {
+				// A repository in neither part is named in both of its
+				// criteria, so that no denominator of the separated reading
+				// drops it silently.
+				if r.Configured == "mixed" {
+					mixed = append(mixed, r.Repository+" (mixed: targets of both kinds)")
+				}
 				continue
 			}
 			switch r.Scoping {
@@ -481,10 +497,12 @@ func criteria(d *Derived) []CriterionRow {
 			co = fmt.Sprintf("median per-repository co-ownership rate %s = %s, band %s; pooled root-level %s = %s, band %s",
 				exact(s.Median), pct(s.Median), s.MedianBand, s.Pooled, pct(s.Pooled.Rat()), s.PooledBand)
 		}
+		coExcluded := append(append([]string(nil), s.Undefined...), mixed...)
+		excluded = append(excluded, mixed...)
 		out = append(out,
 			CriterionRow{st.stratum, "a direct root is also reachable transitively",
 				fmt.Sprintf("%d admitted repositories with a defined rate", len(s.Defined)),
-				listOrNone(len(s.Undefined), s.Undefined), co},
+				listOrNone(len(coExcluded), coExcluded), co},
 			CriterionRow{st.stratum, "target scoping changes attribution",
 				fmt.Sprintf("%d admitted repositories with a scored boolean", len(scored)),
 				listOrNone(len(excluded), excluded), fmt.Sprintf("%d of %d changed", len(changed), len(scored))})

@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -331,12 +332,13 @@ const retainedDir = "testdata/retained-e6793a69"
 //     those rows. Every other cell is equal.
 //   - membership.tsv: the new table carries the per-purpose columns of plan
 //     §5 (S2): readable, rerun_attempts, configured_attempts,
-//     configured_first, unreadable_attempts. The retained columns, by name,
-//     are equal cell for cell in every row; the new columns on this
-//     archive read: readable true, rerun_attempts 0, configured_attempts =
-//     configured_reruns, configured_first 0, unreadable_attempts 0 in every
-//     row with attempts, as the attempt-purposes block of the record states
-//     from the same table.
+//     configured_first, other_purpose_attempts, unreadable_attempts. The
+//     retained columns, by name, are equal cell for cell in every row; the
+//     new columns on this archive read: readable true, rerun_attempts 0,
+//     configured_attempts = configured_reruns, configured_first 0,
+//     other_purpose_attempts 0, unreadable_attempts 0 in every row with
+//     attempts, as the attempt-purposes block of the record states from the
+//     same table.
 //   - tools.tsv and attempts.tsv are new (plan §9, Q6) and have no retained
 //     counterpart.
 func TestRegressionAgainstRetainedTables(t *testing.T) {
@@ -358,7 +360,7 @@ func TestRegressionAgainstRetainedTables(t *testing.T) {
 			if o == n {
 				continue
 			}
-			if col == "roots_retaining_via_local" && o == "0" && n == "-" && now.rows[i][now.col("status")] != "available" {
+			if col == "roots_retaining_via_local" && o == "0" && n == "-" && map[string]bool{"viper": true, "testify": true, "cert-manager": true}[now.rows[i][0]] {
 				continue
 			}
 			t.Errorf("aggregates.tsv row %s %s: retained %q, now %q", now.rows[i][0], col, o, n)
@@ -380,7 +382,7 @@ func TestRegressionAgainstRetainedTables(t *testing.T) {
 			t.Errorf("membership.tsv row %s: readable %q, unreadable %q", now.rows[i][0], now.rows[i][now.col("readable")], now.rows[i][now.col("unreadable_attempts")])
 		}
 		if now.rows[i][now.col("attempts")] != "0" && (now.rows[i][now.col("rerun_attempts")] != "0" || now.rows[i][now.col("configured_first")] != "0" ||
-			now.rows[i][now.col("configured_attempts")] != now.rows[i][now.col("configured_reruns")]) {
+			now.rows[i][now.col("other_purpose_attempts")] != "0" || now.rows[i][now.col("configured_attempts")] != now.rows[i][now.col("configured_reruns")]) {
 			t.Errorf("membership.tsv row %s: the new columns read %v", now.rows[i][0], now.rows[i])
 		}
 	}
@@ -434,10 +436,14 @@ func TestConfigurationAuthorityEvidence(t *testing.T) {
 		t.Fatal(err)
 	}
 	reg := string(readFile(t, filepath.Join(moduleRoot, registrationRecord)))
-	if !strings.Contains(reg, "### Ownership configuration — authorship **Ruled by the owner** (2026-10-13); need not established") {
+	const heading = "### Ownership configuration — authorship **Ruled by the owner** (2026-10-13); need not established"
+	if !strings.Contains(reg, heading) {
 		t.Error("the registration no longer carries external-secrets' ruling heading of 2026-10-13")
 	}
-	relayed, committed := 0, 0
+	// The heading's text, emphasis aside, as the evidence file quotes it.
+	quoted := strings.ReplaceAll(strings.TrimPrefix(strings.SplitN(heading, ";", 2)[0], "### "), "**", "")
+	var relayed []string
+	committed := 0
 	for _, d := range ev.subjects("configs") {
 		var e ConfigEvidence
 		if err := strict(ev.Files["configs/"+d+"/evidence.json"], &e); err != nil {
@@ -446,17 +452,19 @@ func TestConfigurationAuthorityEvidence(t *testing.T) {
 		switch {
 		case e.Repository == "external-secrets":
 			committed++
-			if !strings.Contains(e.Authority, "CORPUS-REGISTRATION.md") || !strings.Contains(e.Authority, "2026-10-13") {
-				t.Errorf("external-secrets' evidence does not cite the registration's ruling of 2026-10-13: %q", e.Authority)
+			if !strings.Contains(e.Authority, "CORPUS-REGISTRATION.md") || !strings.Contains(e.Authority, `"`+quoted+`"`) {
+				t.Errorf("external-secrets' evidence does not quote the registration's heading %q: %q", quoted, e.Authority)
 			}
 		default:
-			relayed++
+			relayed = append(relayed, e.Repository)
 			if !strings.Contains(e.Authority, "session conversation") || !strings.Contains(e.Authority, "2026-10-16") {
 				t.Errorf("%s's evidence does not state a conversation approval of 2026-10-16: %q", e.Repository, e.Authority)
 			}
 		}
 	}
-	if committed != 1 || relayed != 8 {
-		t.Errorf("%d committed and %d relayed authorities, want 1 and 8", committed, relayed)
+	sort.Strings(relayed)
+	// Plan §4.5: the eight configurations resting on the relayed approval.
+	if want := "argo-cd,cert-manager,etcd,gatekeeper,jaeger,loki,nomad,rook"; committed != 1 || strings.Join(relayed, ",") != want {
+		t.Errorf("committed %d, relayed %v; want external-secrets alone and %s", committed, relayed, want)
 	}
 }

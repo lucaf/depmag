@@ -843,6 +843,35 @@ func tsvRow(t *testing.T, tb table, key string) map[string]string {
 	return nil
 }
 
+// tsvRowBy is the row of a generated table whose cell in column col is
+// key, by column.
+func tsvRowBy(t *testing.T, tb table, col, key string) map[string]string {
+	t.Helper()
+	lines := strings.Split(strings.TrimSuffix(string(tb.bytes()), "\n"), "\n")
+	header := strings.Split(lines[0], "\t")
+	at := -1
+	for i, h := range header {
+		if h == col {
+			at = i
+		}
+	}
+	if at < 0 {
+		t.Fatalf("%s has no column %s", tb.name, col)
+	}
+	for _, l := range lines[1:] {
+		c := strings.Split(l, "\t")
+		if c[at] == key {
+			out := map[string]string{}
+			for i, h := range header {
+				out[h] = c[i]
+			}
+			return out
+		}
+	}
+	t.Fatalf("%s has no row with %s %s", tb.name, col, key)
+	return nil
+}
+
 // tableNamed is the table of the given name.
 func tableNamed(t *testing.T, ts []table, name string) table {
 	t.Helper()

@@ -100,9 +100,9 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 	out["evidence"] = mdTableOf([]string{"Item", "Value", "How it was measured"}, [][]string{
 		{"Archive SHA-256", "`" + b.ArchiveSHA256 + "`", "the command's digest of the bytes it read; `archive.tsv`"},
 		{"Manifest SHA-256", "`" + b.ManifestSHA256 + "`", "the committed `internal/corpusownership/manifest.json`; every archived session's copy hashes to it (`sessions.tsv`, `manifest_ok`)"},
-		{"Runner digests", digestsCell(toolDigests["runner"]), fmt.Sprintf("computed from `runner.bin` in each of %d sessions; `tools.tsv`", toolSessions["runner"])},
-		{"depmag digests", digestsCell(toolDigests["depmag"]), fmt.Sprintf("computed from `tools/depmag` in each of %d sessions archiving one; `tools.tsv`", toolSessions["depmag"])},
-		{"scopecheck digests", digestsCell(toolDigests["scopecheck"]), fmt.Sprintf("computed from `tools/scopecheck` in each of %d sessions archiving one; `tools.tsv`", toolSessions["scopecheck"])},
+		{"Runner digests", digestsCell(toolDigests["runner"]), "computed from `runner.bin` in each of " + plural(toolSessions["runner"], "session") + "; `tools.tsv`"},
+		{"depmag digests", digestsCell(toolDigests["depmag"]), "computed from `tools/depmag` in each of " + plural(toolSessions["depmag"], "session") + " archiving one; `tools.tsv`"},
+		{"scopecheck digests", digestsCell(toolDigests["scopecheck"]), "computed from `tools/scopecheck` in each of " + plural(toolSessions["scopecheck"], "session") + " archiving one; `tools.tsv`"},
 		{"Admission session", names(admit), "the archive's `admit` sessions, `sessions.tsv`"},
 		{"Comparison session", names(compare), "the archive's `compare` sessions, `sessions.tsv`"},
 		{"Sessions", fmt.Sprintf("%d: %s", len(b.Sessions), strings.Join(stageCounts, ", ")), "`sessions.tsv`"},
@@ -189,7 +189,7 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 	}
 	mc = append(mc, []string{"Admitted targets counted (target rows)", fmt.Sprint(len(b.Targets)), "`targets.tsv`"})
 	mc = append(mc, []string{"Admitted application targets, repositories", fmt.Sprintf("%d, %d", len(appTargets), len(appRepos)), names(sortedSet(appRepos))})
-	mc = append(mc, []string{"Admitted class C targets, repositories", fmt.Sprintf("%d, %d", len(libTargets), len(libRepos)), names(libTargets)})
+	mc = append(mc, []string{"Admitted class C targets, repositories", fmt.Sprintf("%d, %d", len(libTargets), len(libRepos)), names(sortedSet(libRepos))})
 	out["membership-counts"] = mdTableOf([]string{"Quantity", "Count", "Members"}, mc)
 
 	// preflight-passing beside admitted, per repository
@@ -219,7 +219,6 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 	// attempt purposes
 	type purposeCount struct{ attempts, initial, rerun, configured, first, reruns, unreadable, unknown int }
 	pc := map[string]*purposeCount{"target": {}, "aggregate": {}}
-	firstOf := map[string]bool{}
 	for _, a := range b.Attempts {
 		c := pc[a.Kind]
 		c.attempts++
@@ -227,8 +226,9 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 			c.unreadable++
 			continue
 		}
-		isFirst := !firstOf[a.Kind+"/"+a.Subject]
-		firstOf[a.Kind+"/"+a.Subject] = true
+		// First of its subject: the attempt whose previous_attempts is
+		// empty, which check 4 holds to the store's numbering.
+		isFirst := len(a.Previous) == 0
 		switch a.Purpose {
 		case "initial":
 			c.initial++
@@ -340,21 +340,47 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 			classD = append(classD, r.Repository)
 		}
 	}
-	cuBy := map[string]ConfigUseRow{}
-	for _, c := range b.Configurations {
-		cuBy[c.Target] = c
+	// Every target the runner admitted in a class D repository is listed,
+	// counted or not: the configuration its admitted attempt mounted, read
+	// from that attempt's record, whether those bytes are archived under
+	// their digest, and whether the target is counted.
+	isD := map[string]bool{}
+	for _, r := range classD {
+		isD[r] = true
+	}
+	attemptBy := map[string]AttemptRow{}
+	for _, a := range b.Attempts {
+		attemptBy[a.Attempt] = a
+	}
+	verified := map[string]bool{}
+	for _, c := range b.Configs {
+		if c.BytesOK {
+			verified[c.Digest] = true
+		}
+	}
+	counted := map[string]bool{}
+	for _, t := range b.Targets {
+		counted[t.Target] = true
 	}
 	var dr [][]string
 	digestsOf := map[string]map[string]bool{}
-	for _, t := range b.Targets {
-		if t.Class != "D" {
+	for _, m := range b.Membership {
+		if !isD[m.Repository] || m.Admission != "eligible" {
 			continue
 		}
-		if digestsOf[t.Repository] == nil {
-			digestsOf[t.Repository] = map[string]bool{}
+		cfg := attemptBy[m.Latest].Config
+		if cfg == "" {
+			cfg = "-"
 		}
-		digestsOf[t.Repository][t.Config] = true
-		dr = append(dr, []string{t.Repository, t.Target, t.Attempt, yesNo(t.Configured), short(t.Config), cuBy[t.Target].BytesVerified})
+		bytesOK := "-"
+		if cfg != "none" && cfg != "-" {
+			bytesOK = yesNo(verified[cfg])
+			if digestsOf[m.Repository] == nil {
+				digestsOf[m.Repository] = map[string]bool{}
+			}
+			digestsOf[m.Repository][cfg] = true
+		}
+		dr = append(dr, []string{m.Repository, m.Target, m.Latest, yesNo(cfg != "none" && cfg != "-"), short(cfg), bytesOK, yesNo(counted[m.Target])})
 	}
 	var multi []string
 	for _, r := range classD {
@@ -363,7 +389,7 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 		}
 	}
 	out["class-d"] = "Class D repositories, by membership from the manifest's class letters: " + countAnd(classD) + ".\n\n" +
-		mdTableOf([]string{"Repository", "Target", "Admitted attempt", "Configured", "Configuration digest", "Bytes verified"}, dr) +
+		mdTableOf([]string{"Repository", "Target", "Admitted attempt", "Configured", "Configuration digest", "Bytes archived under the digest", "Counted"}, dr) +
 		"\nClass D repositories whose admitted targets used more than one configuration digest: " + names(multi) + ".\n"
 
 	// targets
@@ -411,7 +437,8 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 
 	// aggregates
 	var ag [][]string
-	var registered, available []string
+	var registered []string
+	availableSet, partial := map[string]bool{}, map[string]bool{}
 	for _, r := range b.Registration {
 		if r.hasAggregate() {
 			registered = append(registered, r.Repository)
@@ -421,9 +448,19 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 		ext, roots, local := "-", "-", "-"
 		if a.Status == "available" {
 			ext, roots, local = fmt.Sprint(a.ExternalPackages), fmt.Sprint(a.DirectRoots), fmt.Sprint(a.RetainingViaLocal)
-			available = append(available, a.Repository)
+			availableSet[a.Repository] = true
+		} else if a.Status == "unavailable" {
+			partial[a.Repository] = true
 		}
 		ag = append(ag, []string{a.Repository, a.Status, a.Attempt, short(a.Config), a.OwnershipComplete, local, ext, roots})
+	}
+	// A repository is listed once, and only where the aggregate under
+	// every configuration its targets ran under is available.
+	var available []string
+	for r := range availableSet {
+		if !partial[r] {
+			available = append(available, r)
+		}
 	}
 	sort.Strings(registered)
 	sort.Strings(available)
@@ -500,9 +537,9 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 	var onlyTargetToo, aggregateOnly []string
 	for _, c := range b.Comparisons {
 		if c.RatioStatus == "defined" && c.AggregateExternal == c.TargetExternal {
-			r1 = append(r1, []string{c.Target, fmt.Sprintf("%d/%d", c.AggregateExternal, c.TargetExternal), c.Outcome, fmt.Sprint(c.OnlyTarget), fmt.Sprint(c.OnlyAggregate)})
+			r1 = append(r1, []string{c.Target, fmt.Sprintf("%d/%d", c.AggregateExternal, c.TargetExternal), c.Outcome, optCount(c.OnlyTarget, c.Record != "-"), optCount(c.OnlyAggregate, c.Record != "-")})
 		}
-		if c.Outcome == "changed" {
+		if c.Outcome == "changed" && c.Record != "-" {
 			if c.OnlyTarget > 0 {
 				onlyTargetToo = append(onlyTargetToo, c.Target)
 			} else {
@@ -636,6 +673,38 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 		{"Pooled, leave-one-repository-out", looP(app), "configured: " + looP(cfg) + "; unconfigured: " + looP(unc)},
 		{"Target scoping changes attribution", scopingCell("application"), "configured: " + scopingCell("configured application") + "; unconfigured: " + scopingCell("unconfigured application")},
 	})
+	var neither []string
+	for _, r := range d.Repos {
+		if r.Stratum == "application" && r.Configured != "configured" && r.Configured != "unconfigured" {
+			neither = append(neither, r.Repository+" ("+r.Configured+")")
+		}
+	}
+	out["two-readings"] += "\nApplication repositories in neither the configured nor the unconfigured part: " + names(neither) + ".\n"
+
+	// The three named denominators of the target-scoping criterion, by
+	// membership, under each reading: the application repositories, those
+	// outside the §14.5 exception, and those with a scored boolean.
+	var dr2 [][]string
+	for _, part := range []struct{ name, configured string }{{"all", ""}, {"configured", "configured"}, {"unconfigured", "unconfigured"}} {
+		var appRepos, outside, scored, changed []string
+		for _, r := range d.Repos {
+			if r.Stratum != "application" || part.configured != "" && r.Configured != part.configured {
+				continue
+			}
+			appRepos = append(appRepos, r.Repository)
+			if r.Scoping != "undefined: §14.5 exception" {
+				outside = append(outside, r.Repository)
+			}
+			if r.Scoping == "changed" || r.Scoping == "unchanged" {
+				scored = append(scored, r.Repository)
+			}
+			if r.Scoping == "changed" {
+				changed = append(changed, r.Repository)
+			}
+		}
+		dr2 = append(dr2, []string{part.name, countAnd(appRepos), countAnd(outside), countAnd(scored), countAnd(changed)})
+	}
+	out["scoping-denominators"] = mdTableOf([]string{"Reading", "Application repositories", "Outside the §14.5 exception", "With a scored boolean", "Changed"}, dr2)
 
 	// §14.6 criteria
 	coRow := func(name string) string {
@@ -666,16 +735,27 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 	})
 
 	// findings
-	if len(b.Findings) == 0 && len(d.Findings) == 0 {
+	// b.Findings already holds the derivation's findings: the command
+	// merges them before writing findings.tsv, and the committed table
+	// carries them.
+	if len(b.Findings) == 0 {
 		out["findings"] = "No finding: `findings.tsv` is empty, and the derivation reports none.\n"
 	} else {
 		var fr [][]string
-		for _, f := range append(append([]FindingRow(nil), b.Findings...), d.Findings...) {
+		for _, f := range b.Findings {
 			fr = append(fr, []string{f.Check, f.Condition, f.Kind, f.Subject, f.Detail})
 		}
 		out["findings"] = mdTableOf([]string{"Check", "Condition", "Kind", "Subject", "Detail"}, fr)
 	}
 	return out
+}
+
+// plural prints a count with its noun.
+func plural(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+	return fmt.Sprintf("%d %ss", n, noun)
 }
 
 func digestsCell(set map[string]bool) string {

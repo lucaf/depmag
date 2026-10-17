@@ -4,6 +4,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -60,8 +63,10 @@ func TestSyntheticStoreReconciles(t *testing.T) {
 	// its latest configured aggregate, not the earlier one nor the later
 	// unconfigured one; delta's unconfigured targets pair the latest
 	// unconfigured aggregate, not the later configured one.
-	if a := aggregateRowOf(b, "alpha"); a.Attempt != "alpha/003" || a.Earlier != "alpha/001,alpha/002,alpha/004" {
-		t.Errorf("alpha's aggregate row %+v, want alpha/003 with the three others earlier", a)
+	// earlier_attempts lists the attempts before the paired one, not the
+	// later alpha/004.
+	if a := aggregateRowOf(b, "alpha"); a.Attempt != "alpha/003" || a.Earlier != "alpha/001,alpha/002" {
+		t.Errorf("alpha's aggregate row %+v, want alpha/003 with alpha/001 and alpha/002 earlier", a)
 	}
 	if a := aggregateRowOf(b, "delta"); a.Attempt != "delta/002" || a.Config != "none" {
 		t.Errorf("delta's aggregate row %+v, want delta/002 under none", a)
@@ -190,8 +195,8 @@ func TestEveryAttemptPurposeIsAccounted(t *testing.T) {
 	}
 	// attempts.tsv lists every attempt with its purpose verbatim.
 	at := tableNamed(t, baseTables(b), "attempts.tsv")
-	if r := tsvRow(t, at, "target"); r["kind"] != "target" {
-		t.Fatal("attempts.tsv has no target rows")
+	if r := tsvRowBy(t, at, "attempt", "delta-05/002"); r["kind"] != "target" || r["purpose"] != "rerun" || r["previous_attempts"] != "delta-05/001" {
+		t.Errorf("attempts.tsv delta-05/002: %v", r)
 	}
 	purposes := map[string]string{}
 	for _, a := range b.Attempts {
@@ -256,7 +261,7 @@ func TestContradictingAttemptIsRejectedNotRepaired(t *testing.T) {
 			t.Errorf("%s: no attempt-identity/%s finding:\n%s", cond, cond, findingsOf(b))
 		}
 		m := memberRow(t, b, "alpha-01")
-		if m.Readable || m.Unreadable != 1 || m.Accounting != "unreadable: attempt alpha-01/001 contradicts its directory" {
+		if m.Readable || m.Unreadable != 1 || m.Accounting != "unreadable: attempt alpha-01/001 (see findings)" {
 			t.Errorf("%s: alpha-01's membership row %+v", cond, m)
 		}
 		row := tsvRow(t, tableNamed(t, baseTables(b), "membership.tsv"), "1")
@@ -297,14 +302,14 @@ func TestContradictingAttemptIsRejectedNotRepaired(t *testing.T) {
 			t.Errorf("aggregate %s: no attempt-identity finding:\n%s", cond, findingsOf(b))
 		}
 		a := aggregateRowOf(b, "alpha")
-		if a.Status != "unavailable" || a.Attempt != "-" || a.Why != "contradicting attempt alpha/003" || a.Cond != "contradicting-attempt" {
+		if a.Status != "unavailable" || a.Attempt != "-" || a.Why != "unreadable attempt alpha/003 (see findings)" || a.Cond != "unreadable-attempt" {
 			t.Errorf("aggregate %s: alpha's aggregate row %+v; want unavailable with no fallback pairing", cond, a)
 		}
 		c := comparisonRowOf(b, "alpha-01")
 		if c == nil || c.Outcome != "unavailable" || c.AggregateAttempt != "-" || c.AggregateExternal != noValue {
 			t.Errorf("aggregate %s: alpha-01's comparison row %+v", cond, c)
 		}
-		if !hasFinding(b, "comparison-no-aggregate", "contradicting-attempt", "alpha-01") {
+		if !hasFinding(b, "comparison-no-aggregate", "unreadable-attempt", "alpha-01") {
 			t.Errorf("aggregate %s: no comparison-no-aggregate finding", cond)
 		}
 		if targetRowOf(b, "alpha-01") == nil {
@@ -313,28 +318,35 @@ func TestContradictingAttemptIsRejectedNotRepaired(t *testing.T) {
 	}
 }
 
-// TestClassDConfigurationByMembership (plan §5, class D): a class D target
-// admitted unconfigured; a configuration archived but named by no attempt;
-// two targets of one class D repository under different digests; a document
-// digest differing from the attempt's.
+// TestClassDConfigurationByMembership (plan §5, class D): every admitted
+// target of a class D repository is checked, by its own admitted attempt,
+// against the configuration that attempt mounted: a class D target
+// admitted unconfigured; one configured and one unconfigured target in one
+// class D repository; a configuration archived but named by no attempt;
+// two targets of one class D repository under different digests; a
+// document digest differing from the attempt's.
 func TestClassDConfigurationByMembership(t *testing.T) {
+	block := func(b *Base) string {
+		d, err := derive(b.Registration, b.Targets, b.Comparisons)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return renderBlocks(b, d)["class-d"]
+	}
+	head := "| Repository | Target | Admitted attempt | Configured | Configuration digest | Bytes archived under the digest | Counted |\n" +
+		"|---|---|---|---|---|---|---|\n"
 	// The baseline's generated block, written by hand.
 	b := newFixture().build(t)
-	d, err := derive(b.Registration, b.Targets, b.Comparisons)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := "Class D repositories, by membership from the manifest's class letters: 1: cert-manager.\n\n" +
-		"| Repository | Target | Admitted attempt | Configured | Configuration digest | Bytes verified |\n" +
-		"|---|---|---|---|---|---|\n" +
-		"| cert-manager | cert-manager-03 | cert-manager-03/002 | yes | " + fxDigestC[:12] + " | yes |\n" +
+	want := "Class D repositories, by membership from the manifest's class letters: 1: cert-manager.\n\n" + head +
+		"| cert-manager | cert-manager-03 | cert-manager-03/002 | yes | " + fxDigestC[:12] + " | yes | yes |\n" +
 		"\nClass D repositories whose admitted targets used more than one configuration digest: none.\n"
-	if got := renderBlocks(b, d)["class-d"]; got != want {
+	if got := block(b); got != want {
 		t.Errorf("class-d block:\n%s\nwant:\n%s", got, want)
 	}
 
 	// cert-manager-03's admitted attempt unconfigured: a rerun under no
-	// configuration. The archived configuration C is then named by no
+	// configuration. It is a finding, it is not counted, and the block
+	// still lists it. The archived configuration C is then named by no
 	// admitted attempt.
 	s := fxBaselineSpec()
 	cm := s.target("cert-manager-03")
@@ -344,38 +356,72 @@ func TestClassDConfigurationByMembership(t *testing.T) {
 	if !hasFinding(b, "class-d", "unconfigured", "cert-manager-03") {
 		t.Errorf("an unconfigured class D target is not a finding:\n%s", findingsOf(b))
 	}
+	if targetRowOf(b, "cert-manager-03") != nil || memberRow(t, b, "cert-manager-03").Accounting != "not counted: see findings" {
+		t.Errorf("an unconfigured class D target is counted: %+v", memberRow(t, b, "cert-manager-03"))
+	}
 	for _, c := range b.Configs {
 		if c.Digest == fxDigestC && len(c.UsedBy) != 0 {
 			t.Errorf("configuration C is used by %v; no admitted attempt names it", c.UsedBy)
 		}
 	}
-	if tr := targetRowOf(b, "cert-manager-03"); tr == nil || tr.Configured {
-		t.Errorf("cert-manager-03's target row %+v", tr)
+	want = "Class D repositories, by membership from the manifest's class letters: 1: cert-manager.\n\n" + head +
+		"| cert-manager | cert-manager-03 | cert-manager-03/002 | no | none | - | no |\n" +
+		"\nClass D repositories whose admitted targets used more than one configuration digest: none.\n"
+	if got := block(b); got != want {
+		t.Errorf("class-d block with an unconfigured class D target:\n%s\nwant:\n%s", got, want)
 	}
 
-	// Two targets of one class D repository under different digests: delta
-	// made class D, delta-05 under E and delta-06 under Z (alpha's, which
-	// is also a finding of its own), each paired under its own digest.
+	// One configured and one unconfigured target of one class D
+	// repository: delta made class D, delta-05 under E (paired with
+	// delta/003), delta-06 unconfigured (paired with delta/002). Only
+	// delta-06 is a finding, and "none" is not a second digest.
+	ws := []string{"example.com/delta/a", "example.com/delta/b"}
 	s = fxBaselineSpec()
 	s.repo("delta").class = "D"
-	ws := []string{"example.com/delta/a", "example.com/delta/b"}
+	d5 := s.target("delta-05")
+	d5.config, d5.doc = fxDigestE, fxDoc([]string{"./a"}, []string{"example.com/delta/a"}, ws, fxDigestE, fxRoot("C", "c/1"))
+	b = s.render().build(t)
+	var classD []string
+	for _, f := range b.Findings {
+		if f.Check == "class-d" {
+			classD = append(classD, f.Subject)
+		}
+	}
+	if strings.Join(classD, ",") != "delta-06" {
+		t.Errorf("class-d findings for %v, want delta-06 alone:\n%s", classD, findingsOf(b))
+	}
+	if targetRowOf(b, "delta-05") == nil || targetRowOf(b, "delta-06") != nil {
+		t.Errorf("delta-05 counted %t, delta-06 counted %t; want true and false", targetRowOf(b, "delta-05") != nil, targetRowOf(b, "delta-06") != nil)
+	}
+	want = "Class D repositories, by membership from the manifest's class letters: 2: cert-manager, delta.\n\n" + head +
+		"| cert-manager | cert-manager-03 | cert-manager-03/002 | yes | " + fxDigestC[:12] + " | yes | yes |\n" +
+		"| delta | delta-05 | delta-05/001 | yes | " + fxDigestE[:12] + " | yes | yes |\n" +
+		"| delta | delta-06 | delta-06/001 | no | none | - | no |\n" +
+		"\nClass D repositories whose admitted targets used more than one configuration digest: none.\n"
+	if got := block(b); got != want {
+		t.Errorf("class-d block with one configured and one unconfigured target:\n%s\nwant:\n%s", got, want)
+	}
+
+	// Two targets of one class D repository under two of its own digests,
+	// delta-05 under E and delta-06 under W, each paired under its own: no
+	// finding, and the repository is named as using more than one digest.
+	s = fxBaselineSpec()
+	s.repo("delta").class = "D"
 	d5, d6 := s.target("delta-05"), s.target("delta-06")
 	d5.config, d5.doc = fxDigestE, fxDoc([]string{"./a"}, []string{"example.com/delta/a"}, ws, fxDigestE, fxRoot("C", "c/1"))
-	d6.config, d6.doc = fxDigestZ, fxDoc([]string{"./b"}, []string{"example.com/delta/b"}, ws, fxDigestZ, fxRoot("C", "c/1"))
+	d6.config, d6.doc = fxDigestW, fxDoc([]string{"./b"}, []string{"example.com/delta/b"}, ws, fxDigestW, fxRoot("C", "c/1"))
 	deltaAgg := func(config string) map[string]any {
 		return fxDoc([]string{"./a/...", "./b/..."}, ws, ws, config, fxRoot("C", "c/1"))
 	}
-	s.aggregates = append(s.aggregates, &fxAggregate{"delta", 4, fxDigestZ, deltaAgg(fxDigestZ)})
+	s.aggregates = append(s.aggregates, &fxAggregate{"delta", 4, fxDigestW, deltaAgg(fxDigestW)})
+	s.configs = []fxArchivedConfig{
+		{fxDigest, "alpha", sConf, "alpha-01/001"}, {fxDigestE, "delta", sConfE, "delta/001"},
+		{fxDigestZ, "alpha", sConfZ, "alpha/002"}, {fxDigestC, "cert-manager", sConfC, "cert-manager-03/001"},
+		{fxDigestW, "delta", sConfW, "delta-06/001"},
+	}
 	b = s.render().build(t)
-	d, err = derive(b.Registration, b.Targets, b.Comparisons)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if hasFinding(b, "class-d", "unconfigured", "") {
-		t.Errorf("two configured class D targets under different digests are reported unconfigured:\n%s", findingsOf(b))
-	}
-	if !hasFinding(b, "config-repo", "mismatch", fxDigestZ) {
-		t.Errorf("alpha's configuration used by delta-06 is not a finding:\n%s", findingsOf(b))
+	if len(b.Findings) != 0 {
+		t.Errorf("two configured class D targets under two of their repository's digests have findings:\n%s", findingsOf(b))
 	}
 	deltaRows := map[string]string{}
 	for _, a := range b.Aggregates {
@@ -383,8 +429,8 @@ func TestClassDConfigurationByMembership(t *testing.T) {
 			deltaRows[a.Config] = a.Attempt
 		}
 	}
-	if len(deltaRows) != 2 || deltaRows[fxDigestE] != "delta/003" || deltaRows[fxDigestZ] != "delta/004" {
-		t.Errorf("delta's aggregate rows %v; want one per digest, E paired with delta/003 and Z with delta/004", deltaRows)
+	if len(deltaRows) != 2 || deltaRows[fxDigestE] != "delta/003" || deltaRows[fxDigestW] != "delta/004" {
+		t.Errorf("delta's aggregate rows %v; want one per digest, E paired with delta/003 and W with delta/004", deltaRows)
 	}
 	if c := comparisonRowOf(b, "delta-05"); c.AggregateAttempt != "delta/003" {
 		t.Errorf("delta-05 paired %s, want delta/003", c.AggregateAttempt)
@@ -392,18 +438,30 @@ func TestClassDConfigurationByMembership(t *testing.T) {
 	if c := comparisonRowOf(b, "delta-06"); c.AggregateAttempt != "delta/004" {
 		t.Errorf("delta-06 paired %s, want delta/004", c.AggregateAttempt)
 	}
-	block := renderBlocks(b, d)["class-d"]
-	if !strings.Contains(block, "by membership from the manifest's class letters: 2: cert-manager, delta.") ||
-		!strings.HasSuffix(block, "used more than one configuration digest: delta.\n") {
-		t.Errorf("class-d block with two digests:\n%s", block)
+	if got := block(b); !strings.Contains(got, "by membership from the manifest's class letters: 2: cert-manager, delta.") ||
+		!strings.HasSuffix(got, "used more than one configuration digest: delta.\n") {
+		t.Errorf("class-d block with two digests:\n%s", got)
+	}
+
+	// A configuration of another repository mounted for a target: alpha's
+	// configuration under delta-06 is a finding naming the target, which is
+	// not counted.
+	s = fxBaselineSpec()
+	d6 = s.target("delta-06")
+	d6.config, d6.doc = fxDigestZ, fxDoc([]string{"./b"}, []string{"example.com/delta/b"}, ws, fxDigestZ, fxRoot("C", "c/1"))
+	s.aggregates = append(s.aggregates, &fxAggregate{"delta", 4, fxDigestZ, deltaAgg(fxDigestZ)})
+	b = s.render().build(t)
+	if !hasFinding(b, "config-repo", "mismatch", "delta-06") || targetRowOf(b, "delta-06") != nil {
+		t.Errorf("a configuration of another repository is counted:\n%s", findingsOf(b))
 	}
 
 	// The admitted document's digest differs from the attempt's: the bytes
-	// are not verified, and the class D target is a finding.
+	// are not verified, the class D target is a finding and not counted.
 	f := newFixture()
 	f.obj(t, "attempts/cert-manager-03/002/stdout", func(m map[string]any) { m["config"].(map[string]any)["digest"] = fxDigestE })
 	b = f.build(t)
-	if !hasFinding(b, "config-bytes", "document-digest", "cert-manager-03") || !hasFinding(b, "class-d", "unconfigured", "cert-manager-03") {
+	if !hasFinding(b, "config-bytes", "document-digest", "cert-manager-03") || !hasFinding(b, "class-d", "unconfigured", "cert-manager-03") ||
+		targetRowOf(b, "cert-manager-03") != nil {
 		t.Errorf("a document digest differing from the attempt's:\n%s", findingsOf(b))
 	}
 	// A configuration present in the archive under a digest no attempt
@@ -419,49 +477,72 @@ func TestClassDConfigurationByMembership(t *testing.T) {
 
 // TestAvailableAggregatesAreListedByMembership (plan §5, C3): the
 // repositories with an aggregate are listed by name from the manifest and
-// from the store and compared as lists, so that a swapped aggregate or a
-// missing one is seen though the count is unchanged.
+// from the store, once each, and compared as lists, so that a swapped
+// aggregate, a missing one, or a repository with one of its two pairings
+// missing is seen though the count is unchanged.
 func TestAvailableAggregatesAreListedByMembership(t *testing.T) {
-	b := newFixture().build(t)
-	d, err := derive(b.Registration, b.Targets, b.Comparisons)
-	if err != nil {
-		t.Fatal(err)
+	blockOf := func(b *Base) string {
+		d, err := derive(b.Registration, b.Targets, b.Comparisons)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return renderBlocks(b, d)["available-aggregates"]
 	}
+	b := newFixture().build(t)
 	want := "- Repositories whose registration names an aggregate command: 2: alpha, delta.\n" +
 		"- Repositories whose paired aggregate is available in the store: 2: alpha, delta.\n" +
 		"- Comparison by membership: the two lists are equal.\n" +
 		"- Available aggregates with incomplete ownership: none; with a root retaining via a local boundary: none.\n"
-	if got := renderBlocks(b, d)["available-aggregates"]; got != want {
+	if got := blockOf(b); got != want {
 		t.Errorf("available-aggregates block:\n%s\nwant:\n%s", got, want)
 	}
-	// alpha's and delta's paired aggregate documents swapped: both still
-	// "available", both findings naming the target that is not the
-	// registered command's.
-	f := newFixture()
+	// The hand-worked store, where delta is paired under E and W: each
+	// repository once, written by hand. golf's aggregate is available
+	// with incomplete ownership.
+	b = hwSpec().render().build(t)
+	want = "- Repositories whose registration names an aggregate command: 9: alpha, bravo, delta, foxtrot, golf, hotel, india, juliet, kilo.\n" +
+		"- Repositories whose paired aggregate is available in the store: 9: alpha, bravo, delta, foxtrot, golf, hotel, india, juliet, kilo.\n" +
+		"- Comparison by membership: the two lists are equal.\n" +
+		"- Available aggregates with incomplete ownership: golf; with a root retaining via a local boundary: none.\n"
+	if got := blockOf(b); got != want {
+		t.Errorf("hand-worked available-aggregates block:\n%s\nwant:\n%s", got, want)
+	}
+	// The hand-worked store with delta/002, its W pairing, removed: delta
+	// is not available, though one of its pairings is.
+	f := hwSpec().render()
+	f.remove("aggregates/delta/002/")
+	b = f.build(t)
+	if got := blockOf(b); !strings.Contains(got, "available in the store: 8: alpha, bravo, foxtrot, golf, hotel, india, juliet, kilo.") ||
+		!strings.Contains(got, "the two lists differ: registered but unavailable delta; available but unregistered none") {
+		t.Errorf("available-aggregates block with one of delta's pairings missing:\n%s", got)
+	}
+	// alpha's and delta's paired aggregate documents swapped: each is a
+	// finding naming the target that is not the registered command's, and
+	// neither pairs with anything.
+	f = newFixture()
 	alpha, delta := f.files["aggregates/alpha/003/stdout"], f.files["aggregates/delta/002/stdout"]
 	f.files["aggregates/alpha/003/stdout"], f.files["aggregates/delta/002/stdout"] = delta, alpha
 	b = f.build(t)
 	if !hasFinding(b, "aggregate-target", "mismatch", "alpha "+fxDigest) || !hasFinding(b, "aggregate-target", "mismatch", "delta none") {
 		t.Errorf("swapped aggregates are not found:\n%s", findingsOf(b))
 	}
-	// delta's aggregates removed and one archived for cert-manager, which
-	// §14.5 excepts: the count of aggregate subjects is unchanged, the lists
-	// differ.
+	if got := blockOf(b); !strings.Contains(got, "available in the store: 0: none.") || !strings.Contains(got, "registered but unavailable alpha, delta") {
+		t.Errorf("available-aggregates block with swapped aggregates:\n%s", got)
+	}
+	// alpha's aggregates removed, alpha being the first name, and one
+	// archived for cert-manager, which §14.5 excepts: the count of
+	// aggregate subjects is unchanged, the lists differ, and alpha is the
+	// one named.
 	f = newFixture()
-	f.remove("aggregates/delta/")
-	f.copyDir("aggregates/alpha/001", "aggregates/cert-manager/001")
+	f.remove("aggregates/alpha/")
+	f.copyDir("aggregates/delta/001", "aggregates/cert-manager/001")
 	f.obj(t, "aggregates/cert-manager/001/attempt.json", func(m map[string]any) { m["id"], m["subject"] = "cert-manager/001", "cert-manager" })
 	b = f.build(t)
-	d, err = derive(b.Registration, b.Targets, b.Comparisons)
-	if err != nil {
-		t.Fatal(err)
-	}
-	got := renderBlocks(b, d)["available-aggregates"]
-	if !strings.Contains(got, "names an aggregate command: 2: alpha, delta.") || !strings.Contains(got, "available in the store: 1: alpha.") ||
-		!strings.Contains(got, "the two lists differ: registered but unavailable delta; available but unregistered none") {
+	if got := blockOf(b); !strings.Contains(got, "names an aggregate command: 2: alpha, delta.") || !strings.Contains(got, "available in the store: 1: delta.") ||
+		!strings.Contains(got, "the two lists differ: registered but unavailable alpha; available but unregistered none") {
 		t.Errorf("available-aggregates block after removal and substitution:\n%s", got)
 	}
-	if !hasFinding(b, "aggregate-exception-attempts", "attempts", "cert-manager") || !hasFinding(b, "comparison-no-aggregate", "no-attempt", "delta-05") {
+	if !hasFinding(b, "aggregate-exception-attempts", "attempts", "cert-manager") || !hasFinding(b, "comparison-no-aggregate", "no-attempt", "alpha-01") {
 		t.Errorf("findings:\n%s", findingsOf(b))
 	}
 }
@@ -569,25 +650,48 @@ func TestAdversarialStoreCases(t *testing.T) {
 	if !hasFinding(b, "run-output", "mismatch", "alpha-01") {
 		t.Errorf("a reordered checker output is not a finding:\n%s", findingsOf(b))
 	}
-	if c := comparisonRowOf(b, "alpha-01"); c.Authenticated == "yes" {
-		t.Error("a reordered checker output authenticated")
+	if c := comparisonRowOf(b, "alpha-01"); c.Authenticated == "yes" || c.Outcome != "unauthenticated" {
+		t.Errorf("a reordered checker output: authenticated %q, outcome %q; want not authenticated and no verdict", c.Authenticated, c.Outcome)
+	}
+	d, err := derive(b.Registration, b.Targets, b.Comparisons)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := repoNamed(t, d, "alpha"); r.Scoping != "unscored" {
+		t.Errorf("alpha is scored %q from an unauthenticated run, want unscored", r.Scoping)
 	}
 }
 
 // TestColumnContract (plan §5, F7/code-5): every base table has a typed
-// schema; for every column one invalid cell, including "-" in each
-// non-absent column and an unlisted enumeration value, is refused with the
-// column and row named; a valid table round-trips.
+// schema; free text is admitted only where a runner string is carried
+// verbatim and nothing derives from it; for every column one invalid cell,
+// including "-" in each column that always has a value and an unlisted
+// enumeration value, is refused with the column and row named; the cells
+// the derivation branches on are closed, and each table's cross-cell
+// invariants hold; a valid table round-trips.
 func TestColumnContract(t *testing.T) {
-	b := newFixture().build(t)
+	b := hwSpec().render().build(t)
 	tables := baseTables(b)
 	schemas := baseSchemas()
 	if len(tables) != len(schemas) {
 		t.Fatalf("%d base tables, %d schemas", len(tables), len(schemas))
 	}
+	schemaOf := map[string]schema{}
 	for i, s := range schemas {
+		schemaOf[s.name] = s
 		if tables[i].name != s.name || strings.Join(tables[i].header, "\t") != strings.Join(s.header(), "\t") {
 			t.Errorf("%s: header %v, schema %v", tables[i].name, tables[i].header, s.header())
+		}
+	}
+	// Free text only in the verbatim runner strings and the findings'
+	// subject and detail; none of them is read by any derivation.
+	verbatim := map[string]bool{"sessions.tsv result": true, "sessions.tsv error": true, "attempts.tsv reason": true,
+		"findings.tsv subject": true, "findings.tsv detail": true}
+	for _, s := range schemas {
+		for _, c := range s.cols {
+			if (c.kind == kText) != verbatim[s.name+" "+c.name] {
+				t.Errorf("%s column %s: free text %t, want %t", s.name, c.name, c.kind == kText, verbatim[s.name+" "+c.name])
+			}
 		}
 	}
 	// Round trip: the rendered tables read back and re-rendered are the
@@ -605,11 +709,12 @@ func TestColumnContract(t *testing.T) {
 			t.Errorf("%s does not round-trip:\n%s\nwant\n%s", tb.name, tb.bytes(), tables[i].bytes())
 		}
 	}
-	// One invalid cell per column, in a table with at least one row.
+	// One invalid cell per column, in each table's first row (findings.tsv,
+	// empty here, is given one).
 	for i, s := range schemas {
-		tb := tables[i]
-		if len(tb.rows) == 0 {
-			continue
+		base := tables[i].rows
+		if len(base) == 0 {
+			base = [][]string{{"some-check", "some-condition", "membership", "a subject", "a detail"}}
 		}
 		for j, c := range s.cols {
 			var invalid string
@@ -618,22 +723,21 @@ func TestColumnContract(t *testing.T) {
 				// Present where absent, or absent where present.
 				cells := map[string]string{}
 				for k, cc := range s.cols {
-					cells[cc.name] = tb.rows[0][k]
+					cells[cc.name] = base[0][k]
 				}
 				if c.when(cells) {
 					invalid = "-"
 				} else {
 					invalid = "7"
 				}
+			case c.kind == kText:
+				invalid = ""
 			case c.absent:
 				invalid = "\x7f not a value"
-				if c.kind == kText {
-					continue
-				}
 			default:
 				invalid = "-"
 			}
-			rows := [][]string{append([]string(nil), tb.rows[0]...)}
+			rows := [][]string{append([]string(nil), base[0]...)}
 			rows[0][j] = invalid
 			err := s.validate(rows)
 			if err == nil {
@@ -648,22 +752,74 @@ func TestColumnContract(t *testing.T) {
 			if c.kind != kEnum {
 				continue
 			}
-			rows := [][]string{append([]string(nil), tb.rows[0]...)}
+			rows := [][]string{append([]string(nil), base[0]...)}
 			rows[0][j] = "unlisted"
-			if err := s.validate(rows); err == nil || !strings.Contains(err.Error(), c.name) {
+			if err := s.validate(rows); err == nil || !strings.Contains(err.Error(), s.name+":2 "+c.name) {
 				t.Errorf("%s column %s accepts an unlisted value: %v", s.name, c.name, err)
 			}
 		}
 	}
-	// The absent value in a count column reaches no derivation: the
-	// outcome column of comparisons.tsv refuses "-", and a defined ratio
-	// over a zero surface is refused.
-	co := tableNamed(t, tables, "comparisons.tsv")
-	rows := [][]string{append([]string(nil), co.rows[0]...)}
-	rows[0][2] = "-"
-	if err := schemas[10].validate(rows); err == nil || !strings.Contains(err.Error(), "outcome") {
-		t.Errorf("'-' in outcome is accepted: %v", err)
+	// The cells the derivation branches on, and the cross-cell
+	// invariants, on the hand-worked tables: each edit is refused by
+	// readBase, naming the table, the row and the column or invariant.
+	for _, c := range []struct {
+		name, table, keyCol, key string
+		cells                    map[string]string
+		want                     string
+	}{
+		{"invented ratio status", "comparisons.tsv", "target", "hotel-11", map[string]string{"ratio_status": "N/A: invented", "ratio": "-", "ratio_decimal": "-"}, `comparisons.tsv:\d+ ratio_status`},
+		{"misspelt §14.5 exception", "registration.tsv", "repository", "cert-manager", map[string]string{"aggregate": "exception(§14.5)"}, `registration.tsv:\d+ aggregate`},
+		{"invented composition row", "registration.tsv", "repository", "kilo", map[string]string{"composition_row": "invented row"}, `registration.tsv:\d+ composition_row`},
+		{"retention classes not summing to the roots", "targets.tsv", "target", "india-12", map[string]string{"retained_through_another_root": "2"}, `targets.tsv:\d+: the three retention classes do not sum`},
+		{"a target subject without its row number", "attempts.tsv", "attempt", "alpha-01/001", map[string]string{"subject": "alpha", "attempt": "alpha/001"}, `attempts.tsv:\d+: subject is not of the row's kind`},
+		{"the absent value in outcome", "comparisons.tsv", "target", "alpha-01", map[string]string{"outcome": "-"}, `comparisons.tsv:\d+ outcome`},
+		{"a scored outcome from an unauthenticated run", "comparisons.tsv", "target", "alpha-01", map[string]string{"authenticated": "no: reordered"}, `comparisons.tsv:\d+: a scored outcome needs an authenticated record`},
+		{"a class C cell on an application repository", "registration.tsv", "repository", "alpha", map[string]string{"aggregate": "none: class C, the target is already ./..."}, `registration.tsv:\d+: class C and the class C aggregate cell disagree`},
+		{"attempts by purpose not summing", "membership.tsv", "target", "alpha-01", map[string]string{"initial_attempts": "2"}, `membership.tsv:\d+: the attempts by purpose do not sum`},
+		{"a defined ratio over a zero surface", "comparisons.tsv", "target", "alpha-01", map[string]string{"target_external": "0", "ratio": "8/0"}, `base-tables/ratio`},
+		{"a comparison of a target not counted", "comparisons.tsv", "target", "alpha-01", map[string]string{"target": "alpha-99", "target_attempt": "alpha-99/001"}, `base-tables/reference`},
+		{"a target of an unregistered class", "targets.tsv", "target", "alpha-01", map[string]string{"class": "B"}, `base-tables/reference`},
+	} {
+		d := t.TempDir()
+		if err := writeTables(d, tables); err != nil {
+			t.Fatal(err)
+		}
+		tb := tableNamed(t, tables, c.table)
+		row := tsvRowBy(t, tb, c.keyCol, c.key)
+		for k, v := range c.cells {
+			row[k] = v
+		}
+		var edited []string
+		for _, r := range tb.rows {
+			if r[colIndex(t, tb, c.keyCol)] == c.key {
+				var cells []string
+				for _, h := range tb.header {
+					cells = append(cells, row[h])
+				}
+				r = cells
+			}
+			edited = append(edited, strings.Join(r, "\t"))
+		}
+		body := strings.Join(tb.header, "\t") + "\n" + strings.Join(edited, "\n") + "\n"
+		if err := os.WriteFile(filepath.Join(d, c.table), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		_, err := readBase(d)
+		if err == nil || !regexp.MustCompile(c.want).MatchString(err.Error()) {
+			t.Errorf("%s: readBase gives %v, want a refusal matching %s", c.name, err, c.want)
+		}
 	}
+}
+
+func colIndex(t *testing.T, tb table, col string) int {
+	t.Helper()
+	for i, h := range tb.header {
+		if h == col {
+			return i
+		}
+	}
+	t.Fatalf("%s has no column %s", tb.name, col)
+	return -1
 }
 
 // TestRecordNumbers: a record directory's name is read as the runner writes

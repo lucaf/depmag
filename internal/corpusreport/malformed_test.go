@@ -1,9 +1,11 @@
 package main
 
 import (
+	"archive/tar"
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -86,7 +88,23 @@ func TestMalformedInputIsRefusedCleanly(t *testing.T) {
 	full := newFixture().tarball(t)
 	cases := []tc{
 		{name: "truncated gzip", raw: func(t *testing.T) []byte { return full[:len(full)/2] }, names: "archive/"},
-		{name: "not a tar", raw: func(t *testing.T) []byte { return []byte("not an archive at all") }, names: "archive/gzip"},
+		{name: "not a gzip", raw: func(t *testing.T) []byte { return []byte("not an archive at all") }, names: "archive/gzip"},
+		{name: "a gzip that is not a tar", raw: func(t *testing.T) []byte { return gzipped(t, []byte("plain text, compressed, not a tar archive\n")) }, names: "archive/tar"},
+		{name: "a parent-directory element inside the store", raw: func(t *testing.T) []byte {
+			return tarballWith(t, newFixture(), tarEntry{"store/attempts/../extra.txt", tar.TypeReg, []byte("x")})
+		}, names: "archive/parent"},
+		{name: "a name both a file and a directory", raw: func(t *testing.T) []byte {
+			return tarballWith(t, newFixture(), tarEntry{"store/attempts/alpha-01/001/exit/", tar.TypeDir, nil})
+		}, names: "archive/file-and-directory"},
+		{name: "a directory listed twice", raw: func(t *testing.T) []byte {
+			return tarballWith(t, newFixture(), tarEntry{"store/configs/", tar.TypeDir, nil}, tarEntry{"store/configs/", tar.TypeDir, nil})
+		}, names: "archive/duplicate"},
+		{name: "a member name with a newline", raw: func(t *testing.T) []byte {
+			return tarballWith(t, newFixture(), tarEntry{"store/attempts/al\npha-01/001/exit", tar.TypeReg, []byte("0\n")})
+		}, names: "archive/name-bytes"},
+		{name: "a symbolic link", raw: func(t *testing.T) []byte {
+			return tarballWith(t, newFixture(), tarEntry{"store/attempts/alpha-01/link", tar.TypeSymlink, nil})
+		}, names: "archive/not-regular"},
 		{name: "absolute member", raw: func(t *testing.T) []byte {
 			f := newFixture()
 			f.files["/etc/passwd"] = []byte("x")
@@ -124,10 +142,30 @@ func TestMalformedInputIsRefusedCleanly(t *testing.T) {
 				s["roots"] = append(roots, roots[0])
 			})
 		}, names: "document/root-duplicate"},
-		{name: "non-UTF-8 bytes", edit: func(f *fixture) {
-			f.files["sessions/"+sAdmit+"/comparisons.json"] = []byte{0xff, 0xfe, '{'}
-			f.files["sessions/"+sCompare+"/comparisons.json"] = []byte{0xff, 0xfe, '{'}
+		{name: "bytes that are not UTF-8 inside a JSON string", edit: func(f *fixture) {
+			b := f.files["attempts/alpha-01/001/attempt.json"]
+			f.files["attempts/alpha-01/001/attempt.json"] = bytes.Replace(b, []byte(`"outcome": "document"`), []byte("\"outcome\": \"docu\xffment\""), 1)
+		}, names: "archive/utf8"},
+		{name: "invalid JSON in comparisons.json", edit: func(f *fixture) {
+			f.files["sessions/"+sCompare+"/comparisons.json"] = []byte("{")
 		}, names: "comparison-json/parse"},
+		{name: "a key named twice in attempt.json", edit: func(f *fixture) {
+			b := f.files["attempts/alpha-01/001/attempt.json"]
+			f.files["attempts/alpha-01/001/attempt.json"] = bytes.Replace(b, []byte(`"purpose": "configured"`), []byte(`"purpose": "oops", "purpose": "configured"`), 1)
+		}, names: "strict/duplicate-key"},
+		{name: "a package listed twice in one root row", edit: func(f *fixture) {
+			f.obj(t, "attempts/beta-02/001/stdout", func(m map[string]any) {
+				r := m["surface"].(map[string]any)["roots"].([]any)[0].(map[string]any)
+				r["reachable_packages"] = []any{"b/1", "b/1"}
+			})
+		}, names: "document/package-duplicate"},
+		{name: "a store named by a relative path", edit: func(f *fixture) {
+			for k := range f.files {
+				if strings.HasSuffix(k, "/session.json") {
+					f.obj(t, k, func(m map[string]any) { m["args"].([]any)[1] = "store" })
+				}
+			}
+		}, names: "fatal/store-path"},
 		{name: "missing session member", edit: func(f *fixture) { delete(f.files, "sessions/"+sAdmit+"/session-end.json") }, names: "archive/missing"},
 		{name: "manifest target naming no repository", edit: func(f *fixture) {
 			f.manifests(t, func(m map[string]any) { m["targets"].([]any)[1].(map[string]any)["repository"] = "zeta" })
@@ -161,10 +199,63 @@ func TestMalformedInputIsRefusedCleanly(t *testing.T) {
 			t.Errorf("%s: the diagnostic carries panic text:\n%s", c.name, stderr)
 		}
 	}
-	// The entry guard: a panic below run is exit 2 with a diagnostic.
+}
+
+// TestPanicGuard: a panic below run is exit 2 with a one-line diagnostic,
+// no stack trace. The body is substituted so that the panic is real.
+func TestPanicGuard(t *testing.T) {
+	saved := runBody
+	defer func() { runBody = saved }()
+	runBody = func([]string, io.Writer) int { panic("a defect below the command") }
 	var buf bytes.Buffer
-	if code := run([]string{"-check", "-root", "\x00"}, &buf); code != 2 || strings.Contains(buf.String(), "goroutine") {
-		t.Errorf("a refused root exits %d: %s", code, buf.String())
+	code := run(nil, &buf)
+	if code != 2 || !strings.Contains(buf.String(), "corpusreport: internal error: a defect below the command") || strings.Contains(buf.String(), "goroutine") {
+		t.Errorf("a panic below run exits %d with %q", code, buf.String())
+	}
+}
+
+// TestGenerateRefusesTablesItsCheckWouldRefuse (code review C3): a store
+// whose tables would break the column contract is refused before anything
+// is written, so a generate run never leaves tables its own -check
+// refuses. A session directory whose name is not a runner session name is
+// such a store.
+func TestGenerateRefusesTablesItsCheckWouldRefuse(t *testing.T) {
+	f := newFixture()
+	f.copyDir("sessions/"+sCollect, "sessions/oddname")
+	code, stderr, out := runCommand(t, f)
+	if code != 2 || !strings.Contains(stderr, "breaks the column contract") {
+		t.Fatalf("exit %d:\n%s", code, stderr)
+	}
+	if _, err := os.Stat(out); !os.IsNotExist(err) {
+		t.Fatalf("the refused run wrote %s", out)
+	}
+}
+
+// TestRecordWriteFailureIsNamed (code review C7): where the tables are
+// written and the record cannot be, the exit is 2 and the diagnostic says
+// which was written.
+func TestRecordWriteFailureIsNamed(t *testing.T) {
+	rec := filepath.Join(t.TempDir(), "R.md")
+	doc, err := os.ReadFile(resultsDoc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(rec, doc, 0o444); err != nil {
+		t.Fatal(err)
+	}
+	code, stderr, _ := runCommand(t, newFixture(), "-record", rec)
+	if code != 2 || !strings.Contains(stderr, "the tables were written; the record was not") {
+		t.Fatalf("exit %d:\n%s", code, stderr)
+	}
+}
+
+// TestCheckWritesNothing: -check refuses -out and -record.
+func TestCheckWritesNothing(t *testing.T) {
+	for _, extra := range [][]string{{"-out", t.TempDir()}, {"-record", filepath.Join(t.TempDir(), "R.md")}} {
+		var buf bytes.Buffer
+		if code := run(append([]string{"-check", "-root", moduleRoot}, extra...), &buf); code != 2 || !strings.Contains(buf.String(), "-check writes nothing") {
+			t.Errorf("-check %v exits %d: %s", extra, code, buf.String())
+		}
 	}
 }
 
@@ -181,8 +272,26 @@ func TestFindingsExitOne(t *testing.T) {
 	if err != nil || !strings.Contains(string(b), "attempt-purpose\tunknown") {
 		t.Fatalf("findings.tsv: %v\n%s", err, b)
 	}
-	// What was written reads back under the contract.
-	if _, err := readBase(out); err != nil {
+	// What was written reads back under the contract, and the target with
+	// the finding is accounted and not counted.
+	back, err := readBase(out)
+	if err != nil {
 		t.Fatalf("the written tables are refused: %v", err)
+	}
+	if m := memberRow(t, back, "beta-02"); m.OtherPurpose != 1 || m.Accounting != "not counted: see findings" {
+		t.Errorf("beta-02's membership row %+v", m)
+	}
+	if targetRowOf(back, "beta-02") != nil {
+		t.Error("beta-02 is counted though its admitted attempt's purpose is unknown")
+	}
+	// A finding is rendered once in the findings block, though both the
+	// archive's checks and the derivation pass through it.
+	d, err := derive(back.Registration, back.Targets, back.Comparisons)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.Findings = append(d.Findings, back.Findings...)
+	if n := strings.Count(renderBlocks(back, d)["findings"], "| attempt-purpose | unknown |"); n != 1 {
+		t.Errorf("the finding is rendered %d times", n)
 	}
 }

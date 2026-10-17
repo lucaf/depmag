@@ -122,13 +122,13 @@ func baseTables(b *Base) []table {
 		ses.rows = append(ses.rows, row(s.Name, s.Stage, s.Started, s.Ended, s.ManifestOK, s.RunnerOK, s.ToolsOK, s.Flags, s.Result, s.Error))
 	}
 	mem := table{name: "membership.tsv", header: []string{"row", "target", "repository", "record_disposition", "in_archived_manifest", "readable",
-		"attempts", "initial_attempts", "rerun_attempts", "configured_attempts", "configured_first", "configured_reruns", "unreadable_attempts",
+		"attempts", "initial_attempts", "rerun_attempts", "configured_attempts", "configured_first", "configured_reruns", "other_purpose_attempts", "unreadable_attempts",
 		"latest_attempt", "admission", "configured", "checker_records", "comparison_outcome", "accounting"}}
 	for _, m := range b.Membership {
 		p := m.Readable
 		mem.rows = append(mem.rows, row(m.Row, m.Target, m.Repository, m.Disposition, m.InManifest, m.Readable,
 			optCount(m.Attempts, p), optCount(m.Initial, p), optCount(m.Reruns, p), optCount(m.ConfiguredAttempts, p),
-			optCount(m.ConfiguredFirst, p), optCount(m.ConfiguredReruns, p), m.Unreadable,
+			optCount(m.ConfiguredFirst, p), optCount(m.ConfiguredReruns, p), optCount(m.OtherPurpose, p), m.Unreadable,
 			m.Latest, m.Admission, m.Configured, m.ComparisonRecords, m.ComparisonOutcome, m.Accounting))
 	}
 	at := table{name: "attempts.tsv", header: []string{"kind", "subject", "attempt", "readable", "identity", "session", "purpose", "config",
@@ -280,6 +280,8 @@ type col struct {
 type schema struct {
 	name string
 	cols []col
+	// rowCheck is the table's cross-cell invariant, "" where it holds.
+	rowCheck func(c map[string]string) string
 }
 
 var (
@@ -300,7 +302,26 @@ var (
 	reRatio    = regexp.MustCompile(`^[0-9]+/[0-9]+$`)
 	reDecimal  = regexp.MustCompile(`^[0-9]+\.[0-9]{4}$`)
 	reWord     = regexp.MustCompile(`^[a-z_]+$`)
-	reFirst    = regexp.MustCompile(`^(initial|rerun|configured|[a-z_]+)$`)
+	reFirst    = regexp.MustCompile(`^[a-z_]+$`)
+	reMainPath = regexp.MustCompile(`^github\.com/lucaf/depmag(/[a-z]+)+$`)
+	reIdentity = regexp.MustCompile(`^(ok|(id|kind|subject|missing): .+)$`)
+	reOutcome  = regexp.MustCompile(`^(document|no_document|interrupted.*|malformed: .+)$`)
+	reDigestCk = regexp.MustCompile(`^(ok|ok: .+|fail: .+|not applicable: .+)$`)
+	reFlags    = regexp.MustCompile(`^(-[a-z-]+=[^\t]*)( -[a-z-]+=[^\t]*)*$`)
+	reAggCmd   = regexp.MustCompile(`^(none: class C, the target is already \./\.\.\.|exception \(§14\.5\)|[A-Za-z0-9_./-]+( \./[A-Za-z0-9_./-]*)+)$`)
+	reAuthN    = regexp.MustCompile(`^(yes|no: .+)$`)
+	reAccount  = regexp.MustCompile(`^(compared: one checker run|no checker run: (class C, outside §14\.6's application comparison|cert-manager's §14\.5 exception)|not collected: (MATCH|MATCH \(supplement\)|DROPPED \(unbuildable\)) in the collection record|not admitted: [a-z_]+|not counted: see findings|unreadable: attempt .+ \(see findings\)|unexplained)$`)
+	reCondName = regexp.MustCompile(`^[a-z0-9-]+$`)
+	reJSON     = regexp.MustCompile(`^\{.*\}$`)
+	reWhyAgg   = regexp.MustCompile(`^(class C: .+|§14\.5's explicit exception: .+|no aggregate attempt under the targets' configuration|no admitted target names a configuration to pair under|unreadable attempt .+ \(see findings\)|the paired attempt .+)$`)
+
+	// compositionRows are §14.3's composition rows as the registration's
+	// summary table spells them.
+	compositionRows = []string{"CLI tools", "cloud / infrastructure agents", "controller / operator", "libraries", "multi-binary or monorepo", "observability", "services / APIs"}
+	ratioStatuses   = []string{"defined", "N/A: aggregate ownership incomplete; excluded from the ratio denominator", "N/A: aggregate has zero external package surface",
+		"N/A: target has zero external package surface", "N/A: no aggregate available", "not_applicable: class C", "undefined: §14.5 exception"}
+	authorities = []string{"relayed: owner approval in the session conversation of 2026-10-16, recorded in the archive's evidence.json",
+		"committed: an owner ruling in CORPUS-REGISTRATION.md", "unclassified"}
 )
 
 func yesNoCol(name string, absent bool) col {
@@ -317,21 +338,21 @@ func baseSchemas() []schema {
 		{"archive.tsv", []col{
 			{name: "field", kind: kEnum, enum: []string{"archive_sha256", "manifest_sha256", "findings"}},
 			{name: "value", kind: kRe, re: regexp.MustCompile(`^([0-9a-f]{64}|[0-9]+)$`)},
-		}},
+		}, nil},
 		{"tools.tsv", []col{
 			{name: "session", kind: kRe, re: reSession}, {name: "stage", kind: kRe, re: reWord},
 			{name: "tool", kind: kEnum, enum: []string{"runner", "depmag", "scopecheck"}},
 			{name: "digest", kind: kRe, re: reSHA256, absent: true}, {name: "recorded_digest", kind: kRe, re: reSHA256, absent: true},
-			{name: "main_path", kind: kText, absent: true}, {name: "platform", kind: kRe, re: rePlatform, absent: true},
-			{name: "revision", kind: kRe, re: reCommit, absent: true}, {name: "modified", kind: kText, absent: true},
+			{name: "main_path", kind: kRe, re: reMainPath, absent: true}, {name: "platform", kind: kRe, re: rePlatform, absent: true},
+			{name: "revision", kind: kRe, re: reCommit, absent: true}, {name: "modified", kind: kEnum, enum: []string{"true", "false"}, absent: true},
 			yesNoCol("ok", false),
-		}},
+		}, nil},
 		{"sessions.tsv", []col{
 			{name: "session", kind: kRe, re: reSession}, {name: "stage", kind: kRe, re: reWord},
 			{name: "started_utc", kind: kRe, re: reTime}, {name: "ended_utc", kind: kRe, re: reTime},
 			yesNoCol("manifest_ok", false), yesNoCol("runner_ok", false), yesNoCol("tools_ok", true),
-			{name: "flags", kind: kText, absent: true}, {name: "result", kind: kText, absent: true}, {name: "error", kind: kText, absent: true},
-		}},
+			{name: "flags", kind: kRe, re: reFlags, absent: true}, {name: "result", kind: kText, absent: true}, {name: "error", kind: kText, absent: true},
+		}, nil},
 		{"membership.tsv", []col{
 			{name: "row", kind: kCount}, {name: "target", kind: kRe, re: reTarget}, {name: "repository", kind: kRe, re: reRepo},
 			{name: "record_disposition", kind: kEnum, enum: []string{"MATCH", "MATCH (supplement)", "DROPPED (unbuildable)"}},
@@ -339,28 +360,63 @@ func baseSchemas() []schema {
 			{name: "attempts", kind: kOptCount, when: readable}, {name: "initial_attempts", kind: kOptCount, when: readable},
 			{name: "rerun_attempts", kind: kOptCount, when: readable}, {name: "configured_attempts", kind: kOptCount, when: readable},
 			{name: "configured_first", kind: kOptCount, when: readable}, {name: "configured_reruns", kind: kOptCount, when: readable},
-			{name: "unreadable_attempts", kind: kCount},
+			{name: "other_purpose_attempts", kind: kOptCount, when: readable}, {name: "unreadable_attempts", kind: kCount},
 			{name: "latest_attempt", kind: kRe, re: reAttempt, absent: true}, {name: "admission", kind: kRe, re: reWord, absent: true},
 			{name: "configured", kind: kEnum, enum: []string{"true", "false"}, absent: true}, {name: "checker_records", kind: kCount},
-			{name: "comparison_outcome", kind: kRe, re: reWord, absent: true}, {name: "accounting", kind: kText},
+			{name: "comparison_outcome", kind: kEnum, enum: comparisonOutcomes, absent: true}, {name: "accounting", kind: kRe, re: reAccount},
+		}, func(c map[string]string) string {
+			if c["readable"] == "true" && c["attempts"] != "-" {
+				if atoiOrZero(c["initial_attempts"])+atoiOrZero(c["rerun_attempts"])+atoiOrZero(c["configured_attempts"])+atoiOrZero(c["other_purpose_attempts"]) != atoiOrZero(c["attempts"]) {
+					return "the attempts by purpose do not sum to attempts"
+				}
+				if atoiOrZero(c["configured_first"])+atoiOrZero(c["configured_reruns"]) != atoiOrZero(c["configured_attempts"]) {
+					return "configured first and configured reruns do not sum to configured attempts"
+				}
+			}
+			if !strings.HasPrefix(c["target"], c["repository"]+"-") {
+				return "target is not the repository's"
+			}
+			return ""
 		}},
 		{"attempts.tsv", []col{
 			{name: "kind", kind: kEnum, enum: []string{"target", "aggregate"}}, {name: "subject", kind: kRe, re: reSubject},
-			{name: "attempt", kind: kRe, re: reAttempt}, {name: "readable", kind: kBool}, {name: "identity", kind: kText},
+			{name: "attempt", kind: kRe, re: reAttempt}, {name: "readable", kind: kBool}, {name: "identity", kind: kRe, re: reIdentity},
 			{name: "session", kind: kRe, re: reSession, absent: true}, {name: "purpose", kind: kRe, re: reFirst, absent: true},
 			{name: "config", kind: kRe, re: reConfig, absent: true},
 			{name: "previous_attempts", kind: kList, re: regexp.MustCompile(`^(none|[a-z0-9][a-z0-9.-]*(-[0-9]{2,})?/[0-9]{3,})$`), sep: ";", absent: true},
 			yesNoCol("previous_ok", true), yesNoCol("tool_ok", true), yesNoCol("checkout_ok", true), yesNoCol("copy_ok", true),
-			{name: "exit", kind: kInt, absent: true}, {name: "outcome", kind: kText, absent: true}, yesNoCol("exit_file_ok", true),
+			{name: "exit", kind: kInt, absent: true}, {name: "outcome", kind: kRe, re: reOutcome, absent: true}, yesNoCol("exit_file_ok", true),
 			{name: "ownership_complete", kind: kEnum, enum: []string{"true", "false"}, absent: true},
 			{name: "unresolved_local_boundaries", kind: kOptCount, when: withDoc}, {name: "local_modules", kind: kOptCount, when: withDoc},
-			{name: "config_digest_check", kind: kText, absent: true}, {name: "reason", kind: kText, absent: true},
+			{name: "config_digest_check", kind: kRe, re: reDigestCk, absent: true}, {name: "reason", kind: kText, absent: true},
+		}, func(c map[string]string) string {
+			if (c["kind"] == "target") != reTarget.MatchString(c["subject"]) {
+				return "subject is not of the row's kind"
+			}
+			if !strings.HasPrefix(c["attempt"], c["subject"]+"/") {
+				return "attempt is not the subject's"
+			}
+			if (c["readable"] == "true") != (c["identity"] == "ok") {
+				return "readable disagrees with identity"
+			}
+			if c["readable"] == "true" && (c["session"] == "-" || c["purpose"] == "-" || c["config"] == "-" || c["exit"] == "-" || c["outcome"] == "-") {
+				return "a readable attempt lacks a value"
+			}
+			return ""
 		}},
 		{"registration.tsv", []col{
 			{name: "repository", kind: kRe, re: reRepo}, {name: "section", kind: kRe, re: reSection},
-			{name: "class", kind: kEnum, enum: []string{"A", "B", "C", "D"}}, {name: "composition_row", kind: kText, absent: true},
-			{name: "origin_pool", kind: kRe, re: regexp.MustCompile(`^[a-z-]+$`), absent: true}, {name: "pin", kind: kRe, re: reCommit},
-			{name: "preflight_passing_targets", kind: kCount}, {name: "aggregate", kind: kText},
+			{name: "class", kind: kEnum, enum: []string{"A", "B", "C", "D"}}, {name: "composition_row", kind: kEnum, enum: compositionRows, absent: true},
+			{name: "origin_pool", kind: kEnum, enum: []string{"landscape", "awesome-go"}, absent: true}, {name: "pin", kind: kRe, re: reCommit},
+			{name: "preflight_passing_targets", kind: kCount}, {name: "aggregate", kind: kRe, re: reAggCmd},
+		}, func(c map[string]string) string {
+			if (c["class"] == "C") != strings.HasPrefix(c["aggregate"], "none: class C") {
+				return "class C and the class C aggregate cell disagree"
+			}
+			if (c["repository"] == "cert-manager") != (c["aggregate"] == "exception (§14.5)") {
+				return "the §14.5 exception names cert-manager alone"
+			}
+			return ""
 		}},
 		{"targets.tsv", []col{
 			{name: "target", kind: kRe, re: reTarget}, {name: "repository", kind: kRe, re: reRepo},
@@ -369,6 +425,24 @@ func baseSchemas() []schema {
 			{name: "external_packages", kind: kCount}, {name: "external_modules", kind: kCount}, {name: "direct_roots", kind: kCount},
 			{name: "retained_through_another_root", kind: kCount}, {name: "retained_only_via_local", kind: kCount},
 			{name: "not_retained", kind: kCount}, {name: "roots_with_s_local", kind: kCount}, {name: "own_package_in_retained_by_root", kind: kCount},
+		}, func(c map[string]string) string {
+			roots := atoiOrZero(c["direct_roots"])
+			if atoiOrZero(c["retained_through_another_root"])+atoiOrZero(c["retained_only_via_local"])+atoiOrZero(c["not_retained"]) != roots {
+				return "the three retention classes do not sum to direct_roots"
+			}
+			if atoiOrZero(c["roots_with_s_local"]) > roots || atoiOrZero(c["own_package_in_retained_by_root"]) > roots {
+				return "a per-root count exceeds direct_roots"
+			}
+			if c["ownership_complete"] != "true" {
+				return "an admitted target with incomplete ownership"
+			}
+			if (c["configured"] == "true") != (c["config"] != "none") {
+				return "configured disagrees with config"
+			}
+			if !strings.HasPrefix(c["target"], c["repository"]+"-") || !strings.HasPrefix(c["attempt"], c["target"]+"/") {
+				return "target, repository and attempt disagree"
+			}
+			return ""
 		}},
 		{"configurations.tsv", []col{
 			{name: "target", kind: kRe, re: reTarget}, {name: "repository", kind: kRe, re: reRepo}, {name: "configured", kind: kBool},
@@ -376,40 +450,76 @@ func baseSchemas() []schema {
 			{name: "declared_rules", kind: kList, re: reRule, sep: "; ", absent: true}, {name: "ownership_assertions", kind: kList, re: reRule, sep: ";", absent: true},
 			{name: "applied_rules", kind: kList, re: reRule, sep: "; ", absent: true}, {name: "modules_decided_by_assertion", kind: kList, re: reModRule, sep: ";", absent: true},
 			{name: "unmatched_rules", kind: kList, re: reRule, sep: "; ", absent: true},
+		}, func(c map[string]string) string {
+			if (c["configured"] == "true") != (c["config"] != "none") || (c["configured"] == "true") != (c["bytes_verified"] != "-") {
+				return "configured, config and bytes_verified disagree"
+			}
+			return ""
 		}},
 		{"configs.tsv", []col{
-			{name: "digest", kind: kRe, re: reSHA256}, {name: "repository", kind: kRe, re: reRepo}, {name: "origin", kind: kText},
+			{name: "digest", kind: kRe, re: reSHA256}, {name: "repository", kind: kRe, re: reRepo}, {name: "origin", kind: kRe, re: reWord},
 			{name: "configure_session", kind: kRe, re: reSession}, {name: "bytes_hash_to_digest", kind: kBool}, {name: "bytes", kind: kCount},
-			{name: "declared_rules", kind: kList, re: reRule, sep: "; ", absent: true}, {name: "canonical_policy", kind: kText},
-			{name: "authority", kind: kText}, {name: "triggered_by", kind: kList, re: reAttempt, sep: ";", absent: true},
+			{name: "declared_rules", kind: kList, re: reRule, sep: "; ", absent: true}, {name: "canonical_policy", kind: kRe, re: reJSON},
+			{name: "authority", kind: kEnum, enum: authorities}, {name: "triggered_by", kind: kList, re: reAttempt, sep: ";", absent: true},
 			{name: "used_by", kind: kList, re: reTarget, sep: ";", absent: true}, {name: "review_draft_with_these_bytes", kind: kRe, re: reSession, absent: true},
-		}},
+		}, nil},
 		{"aggregates.tsv", []col{
 			{name: "repository", kind: kRe, re: reRepo}, {name: "status", kind: kEnum, enum: []string{"available", "unavailable", "not_applicable", "undefined"}},
 			{name: "attempt", kind: kRe, re: reAttempt, absent: true}, {name: "config", kind: kRe, re: reConfig, absent: true},
 			{name: "earlier_attempts", kind: kList, re: reAttempt, sep: ",", absent: true},
 			{name: "ownership_complete", kind: kEnum, enum: []string{"true", "false"}, absent: true},
 			{name: "roots_retaining_via_local", kind: kOptCount, when: available}, {name: "external_packages", kind: kOptCount, when: available},
-			{name: "direct_roots", kind: kOptCount, when: available}, {name: "why", kind: kText, absent: true},
+			{name: "direct_roots", kind: kOptCount, when: available}, {name: "why", kind: kRe, re: reWhyAgg, absent: true},
+		}, func(c map[string]string) string {
+			if (c["status"] == "available") != (c["ownership_complete"] != "-") || (c["status"] == "available") != (c["why"] == "-") {
+				return "status, ownership_complete and why disagree"
+			}
+			if c["attempt"] != "-" && !strings.HasPrefix(c["attempt"], c["repository"]+"/") {
+				return "attempt is not the repository's"
+			}
+			return ""
 		}},
 		{"comparisons.tsv", []col{
 			{name: "target", kind: kRe, re: reTarget}, {name: "repository", kind: kRe, re: reRepo},
-			{name: "outcome", kind: kEnum, enum: []string{"changed", "unchanged", "unscored", "not_applicable", "undefined", "unavailable"}},
+			{name: "outcome", kind: kEnum, enum: comparisonOutcomes},
 			{name: "record", kind: kRe, re: reMember, absent: true}, {name: "exit", kind: kInt, absent: true},
 			{name: "target_attempt", kind: kRe, re: reAttempt}, {name: "aggregate_attempt", kind: kRe, re: reAttempt, absent: true},
 			{name: "pairs_target", kind: kOptCount, when: run}, {name: "pairs_aggregate", kind: kOptCount, when: run},
 			{name: "only_in_target", kind: kOptCount, when: run}, {name: "only_in_aggregate", kind: kOptCount, when: run},
 			{name: "target_external", kind: kCount}, {name: "aggregate_external", kind: kOptCount, when: paired},
-			{name: "ratio_status", kind: kText}, {name: "ratio", kind: kRe, re: reRatio, absent: true},
-			{name: "ratio_decimal", kind: kRe, re: reDecimal, absent: true}, {name: "authenticated", kind: kText, absent: true},
+			{name: "ratio_status", kind: kEnum, enum: ratioStatuses}, {name: "ratio", kind: kRe, re: reRatio, absent: true},
+			{name: "ratio_decimal", kind: kRe, re: reDecimal, absent: true}, {name: "authenticated", kind: kRe, re: reAuthN, absent: true},
+		}, func(c map[string]string) string {
+			scored := c["outcome"] == "changed" || c["outcome"] == "unchanged" || c["outcome"] == "unscored"
+			if scored != (c["record"] != "-") || scored != (c["authenticated"] == "yes") {
+				return "a scored outcome needs an authenticated record, and only one"
+			}
+			if c["outcome"] == "unauthenticated" && !strings.HasPrefix(c["authenticated"], "no: ") {
+				return "an unauthenticated outcome says why"
+			}
+			if (c["ratio_status"] == "defined") != (c["ratio"] != "-") || (c["ratio_status"] == "defined") != (c["ratio_decimal"] != "-") {
+				return "ratio_status, ratio and ratio_decimal disagree"
+			}
+			if c["record"] != "-" && c["aggregate_attempt"] == "-" {
+				return "a checker record with no paired aggregate"
+			}
+			if !strings.HasPrefix(c["target"], c["repository"]+"-") || !strings.HasPrefix(c["target_attempt"], c["target"]+"/") {
+				return "target, repository and target_attempt disagree"
+			}
+			return ""
 		}},
 		{"findings.tsv", []col{
-			{name: "check", kind: kText}, {name: "condition", kind: kText},
+			{name: "check", kind: kRe, re: reCondName}, {name: "condition", kind: kRe, re: reCondName},
 			{name: "kind", kind: kEnum, enum: []string{"session", "membership", "admission", "authentication", "identity", "configuration", "aggregate", "comparison"}},
 			{name: "subject", kind: kText}, {name: "detail", kind: kText},
-		}},
+		}, nil},
 	}
 }
+
+// comparisonOutcomes are the dispositions a comparison row may carry: the
+// checker's three verdicts, the two no-run dispositions, no aggregate, and a
+// run that did not authenticate.
+var comparisonOutcomes = []string{"changed", "unchanged", "unscored", "not_applicable", "undefined", "unavailable", "unauthenticated"}
 
 func (s schema) header() []string {
 	out := make([]string, len(s.cols))
@@ -505,6 +615,11 @@ func (s schema) validate(rows [][]string) error {
 			case kText:
 			}
 		}
+		if s.rowCheck != nil {
+			if why := s.rowCheck(cells); why != "" {
+				problems = append(problems, fmt.Sprintf("%s:%d: %s", s.name, i+2, why))
+			}
+		}
 	}
 	if len(problems) > 0 {
 		return refuse("base-tables", "contract", "%s", strings.Join(problems, "; "))
@@ -592,7 +707,7 @@ func readBase(dir string) (*Base, error) {
 		b.Membership = append(b.Membership, MemberRow{Row: r.count("row"), Target: r["target"], Repository: r["repository"], Disposition: r["record_disposition"],
 			InManifest: r.boolean("in_archived_manifest"), Readable: r.boolean("readable"), Attempts: r.count("attempts"), Initial: r.count("initial_attempts"),
 			Reruns: r.count("rerun_attempts"), ConfiguredAttempts: r.count("configured_attempts"), ConfiguredFirst: r.count("configured_first"),
-			ConfiguredReruns: r.count("configured_reruns"), Unreadable: r.count("unreadable_attempts"), Latest: r["latest_attempt"], Admission: r["admission"],
+			ConfiguredReruns: r.count("configured_reruns"), OtherPurpose: r.count("other_purpose_attempts"), Unreadable: r.count("unreadable_attempts"), Latest: r["latest_attempt"], Admission: r["admission"],
 			Configured: r["configured"], ComparisonRecords: r.count("checker_records"), ComparisonOutcome: r["comparison_outcome"], Accounting: r["accounting"]})
 	}
 	for _, r := range rows["attempts.tsv"] {
@@ -657,7 +772,55 @@ func readBase(dir string) (*Base, error) {
 	if findings != len(b.Findings) {
 		return nil, refuse("base-tables", "findings-count", "archive.tsv counts %d findings; findings.tsv holds %d", findings, len(b.Findings))
 	}
+	if err := crossReferences(b); err != nil {
+		return nil, err
+	}
 	return b, nil
+}
+
+// crossReferences holds the base tables to one another: every row the
+// derivation reads names a registered repository, with that repository's
+// class, and every comparison and configuration row names a counted
+// target of its own repository, once.
+func crossReferences(b *Base) error {
+	class := map[string]string{}
+	for _, r := range b.Registration {
+		if _, dup := class[r.Repository]; dup {
+			return refuse("base-tables", "reference", "registration.tsv lists %s twice", r.Repository)
+		}
+		class[r.Repository] = r.Class
+	}
+	repoOf := map[string]string{}
+	for _, t := range b.Targets {
+		c, ok := class[t.Repository]
+		if !ok || c != t.Class {
+			return refuse("base-tables", "reference", "targets.tsv %s names repository %s of class %s, which registration.tsv does not", t.Target, t.Repository, t.Class)
+		}
+		if _, dup := repoOf[t.Target]; dup {
+			return refuse("base-tables", "reference", "targets.tsv lists %s twice", t.Target)
+		}
+		repoOf[t.Target] = t.Repository
+	}
+	seen := map[string]bool{}
+	for _, c := range b.Comparisons {
+		if repoOf[c.Target] != c.Repository || seen[c.Target] {
+			return refuse("base-tables", "reference", "comparisons.tsv %s is not one row of a counted target of %s", c.Target, c.Repository)
+		}
+		seen[c.Target] = true
+	}
+	seen = map[string]bool{}
+	for _, c := range b.Configurations {
+		if repoOf[c.Target] != c.Repository || seen[c.Target] {
+			return refuse("base-tables", "reference", "configurations.tsv %s is not one row of a counted target of %s", c.Target, c.Repository)
+		}
+		seen[c.Target] = true
+	}
+	for _, m := range b.Membership {
+		if _, ok := class[m.Repository]; !ok && m.InManifest {
+			return refuse("base-tables", "reference", "membership.tsv row %d names repository %s, which registration.tsv does not", m.Row, m.Repository)
+		}
+	}
+	return nil
 }
 
 func dash(s string) string {

@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // Evidence is the archived evidence store, read in one pass from the
@@ -40,7 +41,8 @@ type Evidence struct {
 	Dirs map[string]bool
 }
 
-// readArchive reads and verifies the archive. Nothing is written anywhere.
+// readArchive verifies the archive's digest over the whole file before
+// parsing any of it, then reads it. Nothing is written anywhere.
 func readArchive(name, want string) (*Evidence, error) {
 	f, err := os.Open(name)
 	if err != nil {
@@ -48,20 +50,21 @@ func readArchive(name, want string) (*Evidence, error) {
 	}
 	defer f.Close()
 	h := sha256.New()
-	tee := io.TeeReader(f, h)
-	ev, err := readStore(tee)
+	if _, err := io.Copy(h, f); err != nil {
+		return nil, refuse("archive", "read", "%v", err)
+	}
+	sum := hex.EncodeToString(h.Sum(nil))
+	if sum != want {
+		return nil, refuse("archive", "digest", "archive SHA-256 is %s, expected %s", sum, want)
+	}
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		return nil, refuse("archive", "read", "%v", err)
+	}
+	ev, err := readStore(f)
 	if err != nil {
 		return nil, err
 	}
-	// The gzip reader may stop short of the file's end; the digest is of
-	// the whole file.
-	if _, err := io.Copy(io.Discard, tee); err != nil {
-		return nil, refuse("archive", "read", "%v", err)
-	}
-	ev.SHA256 = hex.EncodeToString(h.Sum(nil))
-	if ev.SHA256 != want {
-		return nil, refuse("archive", "digest", "archive SHA-256 is %s, expected %s", ev.SHA256, want)
-	}
+	ev.SHA256 = sum
 	return ev, nil
 }
 
@@ -82,19 +85,21 @@ func readStore(r io.Reader) (*Evidence, error) {
 		if err != nil {
 			return nil, refuse("archive", "tar", "%v", err)
 		}
-		clean := path.Clean(hdr.Name)
-		if path.IsAbs(clean) {
+		if !utf8.ValidString(hdr.Name) || strings.ContainsAny(hdr.Name, "\t\n\r\x00") {
+			return nil, refuse("archive", "name-bytes", "archive member %q has a name the runner never writes", hdr.Name)
+		}
+		if path.IsAbs(hdr.Name) {
 			return nil, refuse("archive", "absolute", "archive member %q is an absolute path", hdr.Name)
 		}
-		if clean == ".." {
-			return nil, refuse("archive", "parent-itself", "archive member %q is the store's parent", hdr.Name)
+		for _, elem := range strings.Split(strings.TrimSuffix(hdr.Name, "/"), "/") {
+			if elem == ".." {
+				return nil, refuse("archive", "parent", "archive member %q has a parent-directory element", hdr.Name)
+			}
+			if elem == "" || elem == "." {
+				return nil, refuse("archive", "empty-element", "archive member %q has an empty or self element", hdr.Name)
+			}
 		}
-		if strings.HasPrefix(clean, "../") {
-			return nil, refuse("archive", "parent", "archive member %q escapes the store", hdr.Name)
-		}
-		if clean == "." {
-			return nil, refuse("archive", "empty-name", "archive member %q names nothing", hdr.Name)
-		}
+		clean := path.Clean(hdr.Name)
 		top, rel, _ := strings.Cut(clean, "/")
 		if ev.Top == "" {
 			ev.Top = top
@@ -103,6 +108,12 @@ func readStore(r io.Reader) (*Evidence, error) {
 			return nil, refuse("archive", "two-tops", "archive has two top-level directories, %s and %s", ev.Top, top)
 		}
 		if hdr.Typeflag == tar.TypeDir {
+			if ev.Dirs[rel] {
+				return nil, refuse("archive", "duplicate", "archive lists directory %s twice", rel)
+			}
+			if _, isFile := ev.Digest[rel]; isFile {
+				return nil, refuse("archive", "file-and-directory", "archive lists %s as a file and as a directory", rel)
+			}
 			ev.Dirs[rel] = true
 			continue
 		}
@@ -122,9 +133,20 @@ func readStore(r io.Reader) (*Evidence, error) {
 		if _, dup := ev.Digest[rel]; dup {
 			return nil, refuse("archive", "duplicate", "archive lists %s twice", rel)
 		}
+		if ev.Dirs[rel] {
+			return nil, refuse("archive", "file-and-directory", "archive lists %s as a file and as a directory", rel)
+		}
+		for d := path.Dir(rel); d != "." && d != "/"; d = path.Dir(d) {
+			if _, isFile := ev.Digest[d]; isFile {
+				return nil, refuse("archive", "file-and-directory", "archive lists %s as a file and as a directory", d)
+			}
+		}
 		ev.Digest[rel] = hex.EncodeToString(sum[:])
 		switch {
 		case isDocument(rel):
+			if !utf8.Valid(b) {
+				return nil, refuse("archive", "utf8", "archive member %s holds bytes that are not UTF-8", rel)
+			}
 			d, err := parseDoc(b)
 			if err != nil {
 				ev.DocErr[rel] = err
@@ -134,6 +156,11 @@ func readStore(r io.Reader) (*Evidence, error) {
 		case path.Base(rel) == "runner.bin" || path.Dir(rel) != "." && path.Base(path.Dir(rel)) == "tools" && !strings.HasSuffix(rel, ".json"):
 			// Executables: their digest is what is checked.
 		default:
+			// Every other member is a text record the runner wrote; bytes
+			// that are not UTF-8 would be silently replaced on decoding.
+			if !utf8.Valid(b) {
+				return nil, refuse("archive", "utf8", "archive member %s holds bytes that are not UTF-8", rel)
+			}
 			ev.Files[rel] = b
 		}
 	}

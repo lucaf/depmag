@@ -199,19 +199,20 @@ func TestSensitivity(t *testing.T) {
 	// Leaving out a, b, c, d: medians 3/10, 3/10, 2/10, 2/10; pooled 9/30,
 	// 8/30, 7/30, 6/30.
 	want := map[string][2]string{"a": {"3/10", "9/30"}, "b": {"3/10", "8/30"}, "c": {"1/5", "7/30"}, "d": {"1/5", "6/30"}}
-	n := 0
+	var leftOut []string
 	for _, l := range d.Sensitivity {
 		if l.Stratum != "class A" {
 			continue
 		}
-		n++
+		leftOut = append(leftOut, l.LeftOut)
 		w := want[l.LeftOut]
 		if !eqRat(l.Median, rat(w[0])) || l.Pooled.String() != w[1] {
 			t.Errorf("leaving out %s: median %v pooled %v, want %s and %s", l.LeftOut, l.Median, l.Pooled, w[0], w[1])
 		}
 	}
-	if n != 4 || !eqRat(a.LOOMedianLo, rat("1/5")) || !eqRat(a.LOOMedianHi, rat("3/10")) {
-		t.Errorf("%d rows, median range %v–%v; want 4 rows, 1/5–3/10", n, a.LOOMedianLo, a.LOOMedianHi)
+	// The rows are one per defined repository, each left out once.
+	if strings.Join(leftOut, ",") != "a,b,c,d" || !eqRat(a.LOOMedianLo, rat("1/5")) || !eqRat(a.LOOMedianHi, rat("3/10")) {
+		t.Errorf("rows leaving out %v, median range %v–%v; want a,b,c,d and 1/5–3/10", leftOut, a.LOOMedianLo, a.LOOMedianHi)
 	}
 	if !eqRat(a.LOOPooledLo, rat("1/5")) || !eqRat(a.LOOPooledHi, rat("3/10")) {
 		t.Errorf("pooled range %v–%v, want 1/5–3/10", a.LOOPooledLo, a.LOOPooledHi)
@@ -484,63 +485,5 @@ func TestStrataSplitByConfiguration(t *testing.T) {
 	s, loo = stratum("class A, unconfigured", "application", got["class A, unconfigured"].members, repos)
 	if s.Sensitivity != "N/A: 1 repositories with a defined rate in a stratum of 1" || loo != nil {
 		t.Fatalf("class A's unconfigured part: %q, %d rows", s.Sensitivity, len(loo))
-	}
-}
-
-// TestCoincidingQuantitiesDiffer (plan §5): quantities that coincided in the
-// archive are evaluated where they differ. A store with two configured
-// targets and one configured rerun: the configured count reads the admitted
-// targets under a configuration, the configured-rerun count the attempts of
-// purpose configured after the first; here they are 2 and 1. A derivation
-// with three application repositories of which one is scored, one undefined
-// and one unscored: the three denominators, application repositories,
-// repositories outside the exception and repositories with a scored
-// boolean, are 3, 2 and 1.
-func TestCoincidingQuantitiesDiffer(t *testing.T) {
-	// alpha-01 configured on its first attempt (no rerun); cert-manager-03
-	// configured on its second (one rerun): two configured targets, one
-	// configured rerun.
-	b := newFixture().build(t)
-	configured, reruns := 0, 0
-	for _, r := range b.Targets {
-		if r.Configured {
-			configured++
-		}
-	}
-	for _, m := range b.Membership {
-		reruns += m.ConfiguredReruns
-	}
-	if configured != 2 || reruns != 1 {
-		t.Errorf("configured targets %d, configured reruns %d; want 2 and 1", configured, reruns)
-	}
-	mem := tableNamed(t, baseTables(b), "membership.tsv")
-	if r := tsvRow(t, mem, "1"); r["configured"] != "true" || r["configured_reruns"] != "0" || r["configured_first"] != "1" {
-		t.Errorf("alpha-01's membership cells %v", r)
-	}
-	if r := tsvRow(t, mem, "3"); r["configured"] != "true" || r["configured_reruns"] != "1" || r["configured_first"] != "0" {
-		t.Errorf("cert-manager-03's membership cells %v", r)
-	}
-
-	m := []RepoMeta{meta("s", "A"), meta("u", "B"), meta("cert-manager", "D")}
-	ts := []TargetRow{tgt("s", "s-1", 1, 0, false), tgt("u", "u-1", 1, 0, false), tgt("cert-manager", "cm-1", 1, 0, true)}
-	cs := []ComparisonRow{comp("s", "s-1", "unchanged", 5, 5, "defined"), comp("u", "u-1", "unscored", 5, 5, "defined"),
-		{Target: "cm-1", Repository: "cert-manager", Outcome: "undefined", RatioStatus: "undefined: §14.5 exception"}}
-	d := mustDerive(t, m, ts, cs)
-	app := stratumNamed(t, d, "application")
-	outside := 0
-	for _, r := range d.Repos {
-		if r.Stratum == "application" && r.Scoping != "undefined: §14.5 exception" {
-			outside++
-		}
-	}
-	var c CriterionRow
-	for _, x := range d.Criteria {
-		if x.Stratum == "application" && x.Criterion == "target scoping changes attribution" {
-			c = x
-		}
-	}
-	if len(app.Members) != 3 || outside != 2 || c.Denominator != "1 admitted repositories with a scored boolean" ||
-		c.Excluded != "2: u (unscored),cert-manager (undefined: §14.5 exception)" {
-		t.Errorf("application %d, outside the exception %d, criterion %+v", len(app.Members), outside, c)
 	}
 }

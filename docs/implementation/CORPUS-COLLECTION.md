@@ -767,30 +767,32 @@ changed, and the archive was never extracted.
 
 ### Stages
 
-The run proceeded through the runner's stages in UTC order: one collect
-session over every manifest target without configuration and one aggregate
+The run proceeded through the runner's stages in UTC order: a collect
+session over every manifest target without configuration and an aggregate
 session over every registered aggregate command without configuration; a
 review session that drafted external-secrets' configuration within the
-registration's ruling of 2026-10-13; one configure session per configured
-repository, each archiving one configuration under the SHA-256 of its
-bytes with its evidence file; one collect and one aggregate session per
-configured repository rerunning its targets and its aggregate under that
-configuration, each naming the same `-reason`; a second review session; the
-one admit session; and the one compare session. Every session's manifest is
-the embedded manifest of the tools commit, which is the committed
-`internal/corpusownership/manifest.json`. The sessions by stage, with their
-names, are in the *Evidence* section of `CORPUS-RESULTS.md`; `sessions.tsv`
-lists each with its flags and result.
+registration's ruling of 2026-10-13; configure sessions, each archiving one
+configuration under the SHA-256 of its bytes with its evidence file; for
+each configured repository, a collect session rerunning its targets under
+its configuration and, where the repository has a registered aggregate
+command, an aggregate session rerunning its aggregate under the same
+configuration, each naming the same `-reason` (cert-manager, under §14.5's
+exception, has no aggregate); a further review session; the admit session;
+and the compare session. Every session's manifest is the embedded manifest
+of the tools commit, which is the committed
+`internal/corpusownership/manifest.json`. How many sessions of each stage
+there are, with their names, is in the *Evidence* section of
+`CORPUS-RESULTS.md`; `sessions.tsv` lists each with its flags and result.
 
 ### Configurations and their approval
 
 Each configuration is archived as the member
 `ownership/configs/<digest>/config.json` of the archive, with its evidence
 file `ownership/configs/<digest>/evidence.json` beside it, whose
-`authority` field states what the configuration rests on. Two kinds of
-authority stand behind them, and they are not the same. External-secrets'
-evidence file cites the owner's ruling of 2026-10-13 under the
-registration's external-secrets section, "Ownership configuration —
+`authority` field states what the configuration rests on. The authority
+behind them is not of one kind. External-secrets' evidence file cites the
+owner's ruling of 2026-10-13 under the registration's external-secrets
+section, "Ownership configuration —
 authorship **Ruled by the owner** (2026-10-13); need not established"
 (`docs/implementation/CORPUS-REGISTRATION.md:#`); its bytes are the draft
 the first review session wrote within that ruling's scope. The other

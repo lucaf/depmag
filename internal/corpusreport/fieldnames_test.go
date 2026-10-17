@@ -135,9 +135,13 @@ func TestRunnerFieldNamesMatchTheRunner(t *testing.T) {
 	if !strings.Contains(string(b), "// initial | rerun | configured") {
 		t.Error("the runner's store.go no longer declares the three purposes this report accounts")
 	}
-	for p := range purposes {
-		if !strings.Contains(string(b), "// initial | rerun | configured") || !strings.Contains("initial rerun configured", p) {
-			t.Errorf("purpose %q is not the runner's", p)
+	runnerPurposes := strings.Fields(strings.ReplaceAll("initial | rerun | configured", "|", " "))
+	if len(purposes) != len(runnerPurposes) {
+		t.Errorf("%d purposes accounted, the runner declares %d", len(purposes), len(runnerPurposes))
+	}
+	for _, p := range runnerPurposes {
+		if !purposes[p] {
+			t.Errorf("the runner's purpose %q is not accounted", p)
 		}
 	}
 }

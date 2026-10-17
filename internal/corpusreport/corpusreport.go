@@ -21,8 +21,9 @@
 //
 // The first form writes the base and derived tables to -out and fills the
 // record's generated blocks in place. Exit 0: written, no finding; 1:
-// written, with findings in findings.tsv and on standard error; 2: nothing
-// written. The second form writes nothing: it reads the committed base
+// written, with findings in findings.tsv and on standard error; 2: refused
+// before anything was written, except that a record that cannot be written
+// after the tables were is reported as such. The second form writes nothing: it reads the committed base
 // tables under the column contract, regenerates the derived tables and
 // every generated block, and compares them byte for byte with the committed
 // files; given the archive, it regenerates the base tables as well and
@@ -41,6 +42,10 @@ import (
 
 func main() { os.Exit(run(os.Args[1:], os.Stderr)) }
 
+// runBody is the command below the panic guard; a test substitutes it to
+// exercise the guard.
+var runBody = runInner
+
 const (
 	collectionRecord   = "docs/implementation/CORPUS-COLLECTION.md"
 	registrationRecord = "docs/implementation/CORPUS-REGISTRATION.md"
@@ -58,7 +63,7 @@ func run(args []string, stderr io.Writer) (code int) {
 			code = 2
 		}
 	}()
-	return runInner(args, stderr)
+	return runBody(args, stderr)
 }
 
 func runInner(args []string, stderr io.Writer) int {
@@ -113,6 +118,9 @@ func runInner(args []string, stderr io.Writer) int {
 		}
 	}
 	if *check {
+		if *out != "" || *record != "" {
+			return fail("-check writes nothing: -out and -record do not apply")
+		}
 		return runCheck(*root, base, stderr)
 	}
 	if !withArchive || *out == "" {
@@ -137,12 +145,21 @@ func runInner(args []string, stderr io.Writer) int {
 			return fail("record: %v", err)
 		}
 	}
-	if err := writeTables(*out, append(baseTables(base), derivedTables(d)...)); err != nil {
+	// What is written must read back under the column contract: the
+	// tables are validated before anything is written, so a generate run
+	// never leaves tables its own -check refuses.
+	tables := baseTables(base)
+	for i, s := range baseSchemas() {
+		if err := s.validate(tables[i].rows); err != nil {
+			return fail("the generated %s breaks the column contract: %v", tables[i].name, err)
+		}
+	}
+	if err := writeTables(*out, append(tables, derivedTables(d)...)); err != nil {
 		return fail("%v", err)
 	}
 	if *record != "" {
 		if err := os.WriteFile(*record, []byte(spliced), 0o644); err != nil {
-			return fail("%v", err)
+			return fail("the tables were written; the record was not: %v", err)
 		}
 	}
 	return reportFindings(stderr, base.Findings)
@@ -180,11 +197,20 @@ func runCheck(root string, fromArchive *Base, stderr io.Writer) int {
 			fmt.Fprintf(stderr, "corpusreport: finding: %s %s %s: %s\n", f.Check, f.Kind, f.Subject, f.Detail)
 		}
 	}
-	// The committed findings.tsv already holds the derivation's findings;
-	// derive again from the committed base tables and compare.
+	// The committed findings.tsv holds the derivation's findings as well;
+	// derive again from the committed base tables and hold it to them.
 	d, err := derive(committed.Registration, committed.Targets, committed.Comparisons)
 	if err != nil {
 		return fail("%v", err)
+	}
+	for _, f := range d.Findings {
+		found := false
+		for _, c := range committed.Findings {
+			found = found || c == f
+		}
+		if !found {
+			differ = append(differ, "findings.tsv (the derivation finds "+f.Check+" "+f.Subject+", which the committed table lacks)")
+		}
 	}
 	for _, t := range derivedTables(d) {
 		want, err := os.ReadFile(filepath.Join(dir, t.name))

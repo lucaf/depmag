@@ -219,19 +219,20 @@ func TestHandWorkedFixture(t *testing.T) {
 	// Leave-one-out rows of the application stratum, by repository left out.
 	loo := map[string][2]string{"alpha": {"7/24", "15/32"}, "bravo": {"11/30", "15/29"}, "cert-manager": {"11/30", "16/33"}, "delta": {"7/24", "14/29"},
 		"golf": {"11/30", "16/32"}, "hotel": {"11/30", "15/30"}, "india": {"7/24", "15/32"}, "juliet": {"7/24", "7/24"}, "kilo": {"13/40", "15/31"}}
-	n := 0
+	var leftOut []string
 	for _, l := range d.Sensitivity {
 		if l.Stratum != "application" {
 			continue
 		}
-		n++
+		leftOut = append(leftOut, l.LeftOut)
 		w := loo[l.LeftOut]
 		if exact(l.Median) != w[0] || l.Pooled.String() != w[1] {
 			t.Errorf("application, %s left out: median %s pooled %s, want %s and %s", l.LeftOut, exact(l.Median), l.Pooled, w[0], w[1])
 		}
 	}
-	if n != 9 {
-		t.Errorf("%d leave-one-out rows for the application stratum, want 9", n)
+	// One row per defined repository, each left out once, in name order.
+	if strings.Join(leftOut, ",") != "alpha,bravo,cert-manager,delta,golf,hotel,india,juliet,kilo" {
+		t.Errorf("the application stratum's leave-one-out rows leave out %v", leftOut)
 	}
 
 	// §14.6 criteria.

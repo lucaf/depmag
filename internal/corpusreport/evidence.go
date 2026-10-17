@@ -298,6 +298,9 @@ type ConfigEvidence struct {
 // strict decodes exactly one JSON value into v, refusing unknown fields. It
 // is the shared decoder of every runner record.
 func strict(b []byte, v any) error {
+	if err := duplicateKeys(b); err != nil {
+		return refuse("strict", "duplicate-key", "%v", err)
+	}
 	dec := json.NewDecoder(bytes.NewReader(b))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(v); err != nil {
@@ -307,6 +310,55 @@ func strict(b []byte, v any) error {
 		return refuse("strict", "trailing", "more than one JSON value")
 	}
 	return nil
+}
+
+// duplicateKeys refuses a JSON value with an object that names one key
+// twice, which encoding/json would decode silently, keeping the last.
+func duplicateKeys(b []byte) error {
+	dec := json.NewDecoder(bytes.NewReader(b))
+	type frame struct {
+		obj    bool
+		keys   map[string]bool
+		expect bool // in an object, the next string token is a key
+	}
+	var stack []*frame
+	for {
+		tok, err := dec.Token()
+		if err == io.EOF {
+			return nil
+		}
+		if err != nil {
+			return nil // a syntax error is the decoder's to report
+		}
+		var top *frame
+		if len(stack) > 0 {
+			top = stack[len(stack)-1]
+		}
+		if d, ok := tok.(json.Delim); ok {
+			switch d {
+			case '{', '[':
+				if top != nil && top.obj {
+					top.expect = true
+				}
+				stack = append(stack, &frame{obj: d == '{', keys: map[string]bool{}, expect: d == '{'})
+			case '}', ']':
+				stack = stack[:len(stack)-1]
+			}
+			continue
+		}
+		if top != nil && top.obj {
+			if top.expect {
+				k, _ := tok.(string)
+				if top.keys[k] {
+					return fmt.Errorf("an object names key %q twice", k)
+				}
+				top.keys[k] = true
+				top.expect = false
+			} else {
+				top.expect = true
+			}
+		}
+	}
 }
 
 // Doc is a `depmag surface --json` document reduced to what the report reads.
@@ -384,6 +436,9 @@ type rawDoc struct {
 // parseDoc decodes one complete surface document. Each refusal is its own
 // condition of check "document".
 func parseDoc(b []byte) (*Doc, error) {
+	if err := duplicateKeys(b); err != nil {
+		return nil, refuse("document", "duplicate-key", "%v", err)
+	}
 	dec := json.NewDecoder(bytes.NewReader(b))
 	var raw rawDoc
 	if err := dec.Decode(&raw); err != nil {
@@ -503,10 +558,27 @@ func parseDoc(b []byte) (*Doc, error) {
 		if seen[*r.Root] {
 			return nil, refuse("document", "root-duplicate", "root %s has more than one row", *r.Root)
 		}
+		for name, list := range map[string][]string{"reachable_packages": *r.ReachablePackages, "retained_by_root": *r.RetainedByRoot, "retained_via_local": *r.RetainedViaLocal} {
+			if dup := firstDuplicate(list); dup != "" {
+				return nil, refuse("document", "package-duplicate", "root %s lists %s twice in %s", *r.Root, dup, name)
+			}
+		}
 		seen[*r.Root] = true
 		d.Roots = append(d.Roots, DocRoot{*r.Root, *r.ReachablePackages, *r.RetainedByRoot, *r.RetainedViaLocal})
 	}
 	return d, nil
+}
+
+// firstDuplicate is the first element a list names twice, "" if none.
+func firstDuplicate(xs []string) string {
+	seen := map[string]bool{}
+	for _, x := range xs {
+		if seen[x] {
+			return x
+		}
+		seen[x] = true
+	}
+	return ""
 }
 
 // ExternalPackages is §8.4's target external package count: "the distinct
