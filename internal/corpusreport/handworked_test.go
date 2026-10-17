@@ -108,7 +108,7 @@ func TestHandWorkedFixture(t *testing.T) {
 	if len(b.Findings) != 0 {
 		t.Fatalf("the hand-worked store has findings:\n%s", findingsOf(b))
 	}
-	d, err := derive(b.Registration, b.Targets, b.Comparisons)
+	d, err := deriveBase(b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +166,7 @@ func TestHandWorkedFixture(t *testing.T) {
 		"charlie":      {"stratum": "library_aggregate", "rate": "0/1", "target_scoping": "not_applicable: class C", "descriptive_ratio_summary": "not_applicable: class C", "ratios_defined": "0", "ratios_undefined": "0"},
 		"delta":        {"rate": "2/5", "rate_percent": "40.00%", "direct_roots": "5", "co_owned_roots": "2", "target_scoping": "changed", "targets_changed": "3", "targets_compared": "3", "ratios_defined": "3", "ratios_undefined": "0", "descriptive_ratio_median": "1", "descriptive_ratio_median_decimal": "1.0000", "descriptive_ratio_median_middle": "delta-07 3/3", "descriptive_ratio_min": "3/3", "descriptive_ratio_max": "3/1", "configuration": "configured", "configs": sortedDigests(fxDigestE, fxDigestW)},
 		"foxtrot":      {"rate": "N/A: no admitted target has a root", "rate_percent": "N/A", "zero_root_targets": "1", "target_scoping": "unchanged", "targets_scored": "1", "ratios_undefined": "1", "ratios_undefined_why": "1 × N/A: aggregate has zero external package surface", "descriptive_ratio_summary": "none: aggregate has zero external package surface"},
-		"golf":         {"rate": "0/2", "rate_percent": "0.00%", "retained_only_via_local": "1", "target_scoping": "unscored", "targets_scored": "0", "targets_compared": "1", "ratios_undefined": "1", "ratios_undefined_why": "1 × N/A: aggregate ownership incomplete; excluded from the ratio denominator", "descriptive_ratio_summary": "none: no defined ratio"},
+		"golf":         {"rate": "0/2", "rate_percent": "0.00%", "retained_only_via_local": "1", "target_scoping": "unscored: golf-10 unscored by the checker", "targets_scored": "0", "targets_compared": "1", "ratios_undefined": "1", "ratios_undefined_why": "1 × N/A: aggregate ownership incomplete; excluded from the ratio denominator", "descriptive_ratio_summary": "none: no defined ratio"},
 		"hotel":        {"rate": "1/4", "rate_percent": "25.00%", "target_scoping": "unchanged", "descriptive_ratio_median_middle": "hotel-11 5/5"},
 		"india":        {"rate": "1/2", "rate_percent": "50.00%", "target_scoping": "unchanged", "descriptive_ratio_median_middle": "india-12 2/2"},
 		"juliet":       {"rate": "9/10", "rate_percent": "90.00%", "target_scoping": "unchanged", "descriptive_ratio_median_middle": "juliet-13 10/10"},
@@ -197,14 +197,14 @@ func TestHandWorkedFixture(t *testing.T) {
 			"pooled": "2/6", "pooled_percent": "33.33%", "pooled_band": "common", "band_disagreement": "yes: median inconclusive, pooled common",
 			"sensitivity": "N/A: 2 repositories with a defined rate in a stratum of 2"},
 		"row: CLI tools":                {"median": "5/12", "pooled": "4/11", "sensitivity": "defined: 4 left out in turn", "configuration": "homogeneous: unconfigured"},
-		"row: controller / operator":    {"median": "0", "median_percent": "0.00%", "median_band": "rare", "median_middle": "cert-manager 0/1", "pooled": "0/1", "pooled_band": "rare", "sensitivity": "N/A: 1 repositories with a defined rate in a stratum of 1"},
-		"row: multi-binary or monorepo": {"median": "2/5", "median_band": "common", "pooled": "2/5", "sensitivity": "N/A: 1 repositories with a defined rate in a stratum of 1"},
+		"row: controller / operator":    {"median": "0", "median_percent": "0.00%", "median_band": "rare", "median_middle": "cert-manager 0/1", "pooled": "0/1", "pooled_band": "rare", "sensitivity": "N/A: 1 repository with a defined rate in a stratum of 1"},
+		"row: multi-binary or monorepo": {"median": "2/5", "median_band": "common", "pooled": "2/5", "sensitivity": "N/A: 1 repository with a defined rate in a stratum of 1"},
 		"row: services / APIs":          {"median": "1/5", "median_band": "inconclusive", "pooled": "10/17", "band_disagreement": "yes: median inconclusive, pooled common"},
 		"configured application":        {"configuration": "homogeneous: configured", "repositories": "cert-manager,delta", "median": "1/5", "pooled": "2/6", "band_disagreement": "yes: median inconclusive, pooled common"},
 		"unconfigured application": {"configuration": "homogeneous: unconfigured", "repositories": "alpha,bravo,foxtrot,golf,hotel,india,juliet,kilo", "rate_defined": "7: alpha,bravo,golf,hotel,india,juliet,kilo", "rate_undefined": "1: foxtrot",
 			"median": "1/3", "median_percent": "33.33%", "median_band": "common", "median_middle": "kilo 1/3", "pooled": "14/28", "pooled_percent": "50.00%", "pooled_band": "common",
 			"sensitivity": "defined: 7 left out in turn", "loo_median_min": "29.17%", "loo_median_max": "41.67%", "loo_pooled_min": "27.78%", "loo_pooled_max": "56.52%", "loo_pooled_bands": "common"},
-		"class C": {"kind": "library_aggregate", "repositories": "charlie", "median": "0", "median_band": "rare", "median_middle": "charlie 0/1", "pooled": "0/1", "pooled_band": "rare", "sensitivity": "N/A: 1 repositories with a defined rate in a stratum of 1"},
+		"class C": {"kind": "library_aggregate", "repositories": "charlie", "median": "0", "median_band": "rare", "median_middle": "charlie 0/1", "pooled": "0/1", "pooled_band": "rare", "sensitivity": "N/A: 1 repository with a defined rate in a stratum of 1"},
 	}
 	for name, want := range strata {
 		check("strata.tsv", name, want)
@@ -241,12 +241,12 @@ func TestHandWorkedFixture(t *testing.T) {
 		crit[c.Stratum+"|"+c.Criterion] = c
 	}
 	for key, want := range map[string]CriterionRow{
-		"application|a direct root is also reachable transitively":              {Denominator: "9 admitted repositories with a defined rate", Excluded: "1: foxtrot", Measured: "median per-repository co-ownership rate 1/3 = 33.33%, band common; pooled root-level 16/34 = 47.06%, band common"},
-		"application|target scoping changes attribution":                        {Denominator: "8 admitted repositories with a scored boolean", Excluded: "2: cert-manager (undefined: §14.5 exception),golf (unscored)", Measured: "3 of 8 changed"},
+		"application|a direct root is also reachable transitively":              {Denominator: "9 admitted repositories with a defined rate", Excluded: "1: foxtrot (N/A: no admitted target has a root)", Measured: "median per-repository co-ownership rate 1/3 = 33.33%, band common; pooled root-level 16/34 = 47.06%, band common"},
+		"application|target scoping changes attribution":                        {Denominator: "8 admitted repositories with a scored boolean", Excluded: "2: cert-manager (undefined: §14.5 exception),golf (unscored: golf-10 unscored by the checker)", Measured: "3 of 8 changed"},
 		"configured application|a direct root is also reachable transitively":   {Denominator: "2 admitted repositories with a defined rate", Excluded: "0", Measured: "median per-repository co-ownership rate 1/5 = 20.00%, band inconclusive; pooled root-level 2/6 = 33.33%, band common"},
-		"configured application|target scoping changes attribution":             {Denominator: "1 admitted repositories with a scored boolean", Excluded: "1: cert-manager (undefined: §14.5 exception)", Measured: "1 of 1 changed"},
-		"unconfigured application|a direct root is also reachable transitively": {Denominator: "7 admitted repositories with a defined rate", Excluded: "1: foxtrot", Measured: "median per-repository co-ownership rate 1/3 = 33.33%, band common; pooled root-level 14/28 = 50.00%, band common"},
-		"unconfigured application|target scoping changes attribution":           {Denominator: "7 admitted repositories with a scored boolean", Excluded: "1: golf (unscored)", Measured: "2 of 7 changed"},
+		"configured application|target scoping changes attribution":             {Denominator: "1 admitted repository with a scored boolean", Excluded: "1: cert-manager (undefined: §14.5 exception)", Measured: "1 of 1 changed"},
+		"unconfigured application|a direct root is also reachable transitively": {Denominator: "7 admitted repositories with a defined rate", Excluded: "1: foxtrot (N/A: no admitted target has a root)", Measured: "median per-repository co-ownership rate 1/3 = 33.33%, band common; pooled root-level 14/28 = 50.00%, band common"},
+		"unconfigured application|target scoping changes attribution":           {Denominator: "7 admitted repositories with a scored boolean", Excluded: "1: golf (unscored: golf-10 unscored by the checker)", Measured: "2 of 7 changed"},
 	} {
 		got := crit[key]
 		if got.Denominator != want.Denominator || got.Excluded != want.Excluded || got.Measured != want.Measured {
@@ -257,7 +257,7 @@ func TestHandWorkedFixture(t *testing.T) {
 	// disagreement-free application figures and the configured stratum's
 	// inconclusive median.
 	blocks := renderBlocks(b, d)
-	if !strings.Contains(blocks["two-readings"], "| Median per-repository co-ownership rate, band | 33.33% over 9, *common*, from kilo 1/3 | configured: 20.00% over 2, *inconclusive*, from cert-manager 0/1; delta 2/5; unconfigured: 33.33% over 7, *common*, from kilo 1/3 |") {
+	if !strings.Contains(blocks["two-readings"], "| Median per-repository co-ownership rate, band | 33.33% over 9, *common*, from kilo 1/3 | configured: 20.00% over 2, *inconclusive, descriptive*, from cert-manager 0/1; delta 2/5; unconfigured: 33.33% over 7, *common*, from kilo 1/3 |") {
 		t.Errorf("two-readings block:\n%s", blocks["two-readings"])
 	}
 	if !strings.Contains(blocks["strata"], "Strata whose median and pooled bands disagree: class B, class D, row: services / APIs, configured application.") {

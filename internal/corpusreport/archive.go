@@ -15,8 +15,8 @@ import (
 	"unicode/utf8"
 )
 
-// Evidence is the archived evidence store, read in one pass from the
-// archive and never extracted. Paths are store-relative: the archive's one
+// Evidence is the archived evidence store, read from the archive after its
+// digest is verified over the whole file, and never extracted. Paths are store-relative: the archive's one
 // top-level directory, the store, is stripped.
 //
 // Reused from candidate/corpus-report at e6793a69 after inspection
@@ -77,6 +77,22 @@ func readStore(r io.Reader) (*Evidence, error) {
 	tr := tar.NewReader(gz)
 	ev := &Evidence{Files: map[string][]byte{}, Digest: map[string]string{}, Docs: map[string]*Doc{},
 		DocErr: map[string]error{}, Dirs: map[string]bool{}}
+	// under is every path some member already listed lies beneath, so that
+	// a file is refused wherever a directory is implied, in either order.
+	under := map[string]bool{}
+	fileAbove := func(rel string) string {
+		for d := path.Dir(rel); d != "." && d != "/"; d = path.Dir(d) {
+			if _, isFile := ev.Digest[d]; isFile {
+				return d
+			}
+		}
+		return ""
+	}
+	note := func(rel string) {
+		for d := path.Dir(rel); d != "." && d != "/"; d = path.Dir(d) {
+			under[d] = true
+		}
+	}
 	for {
 		hdr, err := tr.Next()
 		if err == io.EOF {
@@ -85,7 +101,7 @@ func readStore(r io.Reader) (*Evidence, error) {
 		if err != nil {
 			return nil, refuse("archive", "tar", "%v", err)
 		}
-		if !utf8.ValidString(hdr.Name) || strings.ContainsAny(hdr.Name, "\t\n\r\x00") {
+		if !utf8.ValidString(hdr.Name) || strings.IndexFunc(hdr.Name, func(r rune) bool { return r < 0x20 || r == 0x7f }) >= 0 {
 			return nil, refuse("archive", "name-bytes", "archive member %q has a name the runner never writes", hdr.Name)
 		}
 		if path.IsAbs(hdr.Name) {
@@ -114,7 +130,11 @@ func readStore(r io.Reader) (*Evidence, error) {
 			if _, isFile := ev.Digest[rel]; isFile {
 				return nil, refuse("archive", "file-and-directory", "archive lists %s as a file and as a directory", rel)
 			}
+			if d := fileAbove(rel); d != "" {
+				return nil, refuse("archive", "file-and-directory", "archive lists %s as a file and as a directory", d)
+			}
 			ev.Dirs[rel] = true
+			note(rel)
 			continue
 		}
 		// The store is written by the runner as directories and files; a
@@ -133,15 +153,14 @@ func readStore(r io.Reader) (*Evidence, error) {
 		if _, dup := ev.Digest[rel]; dup {
 			return nil, refuse("archive", "duplicate", "archive lists %s twice", rel)
 		}
-		if ev.Dirs[rel] {
+		if ev.Dirs[rel] || under[rel] {
 			return nil, refuse("archive", "file-and-directory", "archive lists %s as a file and as a directory", rel)
 		}
-		for d := path.Dir(rel); d != "." && d != "/"; d = path.Dir(d) {
-			if _, isFile := ev.Digest[d]; isFile {
-				return nil, refuse("archive", "file-and-directory", "archive lists %s as a file and as a directory", d)
-			}
+		if d := fileAbove(rel); d != "" {
+			return nil, refuse("archive", "file-and-directory", "archive lists %s as a file and as a directory", d)
 		}
 		ev.Digest[rel] = hex.EncodeToString(sum[:])
+		note(rel)
 		switch {
 		case isDocument(rel):
 			if !utf8.Valid(b) {
@@ -155,6 +174,11 @@ func readStore(r io.Reader) (*Evidence, error) {
 			}
 		case path.Base(rel) == "runner.bin" || path.Dir(rel) != "." && path.Base(path.Dir(rel)) == "tools" && !strings.HasSuffix(rel, ".json"):
 			// Executables: their digest is what is checked.
+		case notDecoded(rel):
+			// Bytes the report keeps and never decodes: a build's standard
+			// error and the disposable copy's files are listed by layout
+			// (store-layout) and read as nothing else.
+			ev.Files[rel] = b
 		default:
 			// Every other member is a text record the runner wrote; bytes
 			// that are not UTF-8 would be silently replaced on decoding.
@@ -168,6 +192,16 @@ func readStore(r io.Reader) (*Evidence, error) {
 		return nil, refuse("archive", "empty", "archive is empty")
 	}
 	return ev, nil
+}
+
+// notDecoded is a member the report never reads as text: an attempt's or
+// an aggregate's standard error, and the files under its container/.
+func notDecoded(rel string) bool {
+	parts := strings.Split(rel, "/")
+	if len(parts) < 4 || parts[0] != "attempts" && parts[0] != "aggregates" {
+		return false
+	}
+	return len(parts) == 4 && parts[3] == "stderr" || len(parts) == 5 && parts[3] == "container"
 }
 
 // isDocument is an attempt's or an aggregate's stdout.
@@ -298,7 +332,10 @@ func (ev *Evidence) badNumbers(kind, subject string) [][2]string {
 	return out
 }
 
-// sessions lists the session directories, in name order, which is UTC order.
+// sessions lists the session directories, in name order. A name carries
+// its session's start to the second only, so name order is not start
+// order within one second; the sessions block orders by the recorded
+// start time (byStart).
 func (ev *Evidence) sessions() []string {
 	return ev.subjects("sessions")
 }

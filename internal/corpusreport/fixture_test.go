@@ -77,10 +77,19 @@ type fxRepo struct {
 	name, class, pin string
 	workspace        []string
 	copied           bool
-	aggWorkdir       string   // "" for none
-	aggPatterns      []string // the registered aggregate command's patterns
+	integrity        map[string]string // the disposable copy's integrity files; empty when nil
+	aggWorkdir       string            // "" for none
+	aggPatterns      []string          // the registered aggregate command's patterns
 	exception        bool
 	composition      string
+}
+
+func (r *fxRepo) integrityFiles() map[string]string {
+	out := map[string]string{}
+	for k, v := range r.integrity {
+		out[k] = v
+	}
+	return out
 }
 
 // fxAttempt is one earlier attempt of a target, before its admitted one.
@@ -442,7 +451,7 @@ func (s *fxSpec) render() *fixture {
 	for _, r := range s.repos {
 		m := map[string]any{"name": r.name, "pin": r.pin, "class": r.class, "registration_section": "o/" + r.name, "context": fxRegisteredContext(r.workspace)}
 		if r.copied {
-			m["disposable_copy"] = map[string]any{"integrity_files": map[string]string{}}
+			m["disposable_copy"] = map[string]any{"integrity_files": r.integrityFiles()}
 		}
 		if r.aggWorkdir != "" {
 			m["aggregate"] = map[string]any{"workdir": r.aggWorkdir, "patterns": r.aggPatterns, "coverage_evidence": map[string]any{}}
@@ -524,7 +533,7 @@ func (s *fxSpec) render() *fixture {
 			a["reason"] = fxReason
 		}
 		if r.copied {
-			a["copy_integrity"] = map[string]any{"before": map[string]string{}, "after": map[string]string{}, "ok": true}
+			a["copy_integrity"] = map[string]any{"before": r.integrityFiles(), "after": r.integrityFiles(), "ok": true}
 		}
 		put(kind+"/"+id+"/attempt.json", js(a))
 		put(kind+"/"+id+"/exit", []byte("0\n"))

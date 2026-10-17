@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"reflect"
 	"sort"
 	"strings"
 	"time"
@@ -301,6 +302,9 @@ func strict(b []byte, v any) error {
 	if err := duplicateKeys(b); err != nil {
 		return refuse("strict", "duplicate-key", "%v", err)
 	}
+	if err := exactKeys(b, reflect.TypeOf(v)); err != nil {
+		return refuse("strict", "key-spelling", "%v", err)
+	}
 	dec := json.NewDecoder(bytes.NewReader(b))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(v); err != nil {
@@ -310,6 +314,105 @@ func strict(b []byte, v any) error {
 		return refuse("strict", "trailing", "more than one JSON value")
 	}
 	return nil
+}
+
+// exactKeys refuses a key that is not spelled exactly as its field's name:
+// encoding/json matches a key to a field without regard to case, so that
+// {"TARGET": …}, or "target" beside "Target", would fill one field
+// silently. Map keys are data and are not checked.
+func exactKeys(b []byte, t reflect.Type) error {
+	var raw any
+	if err := json.Unmarshal(b, &raw); err != nil {
+		return nil // the decoder reports a syntax error
+	}
+	return exactKeysOf(raw, t, "$")
+}
+
+var rawMessageType = reflect.TypeOf(json.RawMessage{})
+
+func exactKeysOf(v any, t reflect.Type, at string) error {
+	for t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	if t == rawMessageType {
+		return nil
+	}
+	switch t.Kind() {
+	case reflect.Struct:
+		obj, ok := v.(map[string]any)
+		if !ok {
+			return nil
+		}
+		fields := jsonFields(t)
+		keys := make([]string, 0, len(obj))
+		for k := range obj {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			ft, ok := fields[k]
+			if !ok {
+				return fmt.Errorf("%s: key %q is not a field's exact name", at, k)
+			}
+			if err := exactKeysOf(obj[k], ft, at+"."+k); err != nil {
+				return err
+			}
+		}
+	case reflect.Map:
+		obj, ok := v.(map[string]any)
+		if !ok {
+			return nil
+		}
+		for k, x := range obj {
+			if err := exactKeysOf(x, t.Elem(), at+"["+k+"]"); err != nil {
+				return err
+			}
+		}
+	case reflect.Slice, reflect.Array:
+		arr, ok := v.([]any)
+		if !ok {
+			return nil
+		}
+		for i, x := range arr {
+			if err := exactKeysOf(x, t.Elem(), fmt.Sprintf("%s[%d]", at, i)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// jsonFields are a struct's fields by the names encoding/json gives them.
+func jsonFields(t reflect.Type) map[string]reflect.Type {
+	out := map[string]reflect.Type{}
+	for i := 0; i < t.NumField(); i++ {
+		f := t.Field(i)
+		tag := f.Tag.Get("json")
+		if tag == "-" {
+			continue
+		}
+		name, _, _ := strings.Cut(tag, ",")
+		if f.Anonymous && name == "" {
+			ft := f.Type
+			for ft.Kind() == reflect.Pointer {
+				ft = ft.Elem()
+			}
+			if ft.Kind() == reflect.Struct {
+				for k, v := range jsonFields(ft) {
+					out[k] = v
+				}
+				continue
+			}
+		}
+		if !f.IsExported() {
+			continue
+		}
+		if name == "" {
+			name = f.Name
+		}
+		out[name] = f.Type
+	}
+	return out
 }
 
 // duplicateKeys refuses a JSON value with an object that names one key

@@ -217,7 +217,7 @@ func TestSensitivity(t *testing.T) {
 	if !eqRat(a.LOOPooledLo, rat("1/5")) || !eqRat(a.LOOPooledHi, rat("3/10")) {
 		t.Errorf("pooled range %v–%v, want 1/5–3/10", a.LOOPooledLo, a.LOOPooledHi)
 	}
-	if b := stratumNamed(t, d, "class B"); b.Sensitivity != "N/A: 1 repositories with a defined rate in a stratum of 2" {
+	if b := stratumNamed(t, d, "class B"); b.Sensitivity != "N/A: 1 repository with a defined rate in a stratum of 2" {
 		t.Errorf("class B sensitivity %q", b.Sensitivity)
 	}
 	if app := stratumNamed(t, d, "application"); app.Sensitivity != "defined: 5 left out in turn" {
@@ -320,7 +320,7 @@ func TestScopingBoolean(t *testing.T) {
 		comp("four", "four-1", "changed", 9, 9, "defined"), comp("four", "four-2", "unscored", 9, 3, "defined"),
 	}
 	d := mustDerive(t, m, ts, cs)
-	for name, want := range map[string]string{"one": "unchanged", "two": "changed", "three": "unscored", "four": "changed",
+	for name, want := range map[string]string{"one": "unchanged", "two": "changed", "three": "unscored: three-2 unscored by the checker", "four": "changed",
 		"cert-manager": "undefined: §14.5 exception", "lib": "not_applicable: class C"} {
 		if got := repoNamed(t, d, name).Scoping; got != want {
 			t.Errorf("%s: %s, want %s", name, got, want)
@@ -333,7 +333,7 @@ func TestScopingBoolean(t *testing.T) {
 		}
 	}
 	if c.Measured != "2 of 3 changed" || c.Denominator != "3 admitted repositories with a scored boolean" ||
-		c.Excluded != "2: three (unscored),cert-manager (undefined: §14.5 exception)" {
+		c.Excluded != "2: three (unscored: three-2 unscored by the checker),cert-manager (undefined: §14.5 exception)" {
 		t.Errorf("criterion %+v", c)
 	}
 }
@@ -348,18 +348,16 @@ func TestIncompleteOwnershipIsRefused(t *testing.T) {
 
 // TestMissingComparisonIsNeverUnchanged: a repository whose admitted target
 // has no comparison row is not scored unchanged, whatever its other targets
-// say, and the missing row is a finding.
+// say, and the target is named with what it lacks. (readBase refuses such
+// tables, crossReferences; derive alone reports the repository unscored.)
 func TestMissingComparisonIsNeverUnchanged(t *testing.T) {
 	m := []RepoMeta{meta("r", "B"), meta("s", "A")}
 	ts := []TargetRow{tgt("r", "r-1", 1, 0, false), tgt("r", "r-2", 1, 0, false), tgt("s", "s-1", 1, 0, false)}
 	cs := []ComparisonRow{comp("r", "r-1", "unchanged", 5, 5, "defined"), comp("s", "s-1", "unchanged", 5, 5, "defined")}
 	d := mustDerive(t, m, ts, cs)
 	r := repoNamed(t, d, "r")
-	if r.Scoping != "unscored: no comparison row for r-2" || r.ScopingTargets != 2 || r.ScopingScored != 1 {
+	if r.Scoping != "unscored: r-2 no comparison row" || r.ScopingTargets != 2 || r.ScopingScored != 1 {
 		t.Errorf("r: %q, %d scored of %d admitted", r.Scoping, r.ScopingScored, r.ScopingTargets)
-	}
-	if len(d.Findings) != 1 || d.Findings[0].Check != "derive-missing-comparison" || d.Findings[0].Subject != "r-2" {
-		t.Errorf("findings %+v, want one derive-missing-comparison for r-2", d.Findings)
 	}
 	var c CriterionRow
 	for _, x := range d.Criteria {
@@ -367,13 +365,104 @@ func TestMissingComparisonIsNeverUnchanged(t *testing.T) {
 			c = x
 		}
 	}
-	if c.Measured != "0 of 1 changed" || c.Excluded != "1: r (unscored: no comparison row for r-2)" {
+	if c.Measured != "0 of 1 changed" || c.Excluded != "1: r (unscored: r-2 no comparison row)" {
 		t.Errorf("criterion %+v", c)
 	}
 	cs[0].Outcome = "changed"
 	d = mustDerive(t, m, ts, cs)
-	if r := repoNamed(t, d, "r"); r.Scoping != "changed" || len(d.Findings) != 1 {
-		t.Errorf("with one changed target: %q, %d findings", r.Scoping, len(d.Findings))
+	if r := repoNamed(t, d, "r"); r.Scoping != "changed" {
+		t.Errorf("with one changed target: %q", r.Scoping)
+	}
+}
+
+// TestUncountedAdmittedTargetIsAccounted is semantic finding 1's
+// counterexample at 254b408: a repository with one validated unchanged
+// target and one runner-admitted target the command could not validate was
+// scored unchanged over the reduced set. Every admitted target is in the
+// boolean and the rate: unchanged needs every one; a validated changed
+// target is changed whatever the other lacks; the rate is unavailable,
+// naming the target, and the repository adds nothing to the pooled rate.
+func TestUncountedAdmittedTargetIsAccounted(t *testing.T) {
+	m := []RepoMeta{meta("r", "B"), meta("s", "A"), meta("u", "A"), meta("v", "A")}
+	ts := []TargetRow{tgt("r", "r-1", 4, 1, false), tgt("s", "s-1", 2, 1, false), tgt("u", "u-1", 2, 2, false), tgt("v", "v-1", 2, 0, false)}
+	cs := []ComparisonRow{comp("r", "r-1", "unchanged", 5, 5, "defined"), comp("s", "s-1", "unchanged", 5, 5, "defined"),
+		comp("u", "u-1", "unchanged", 5, 5, "defined"), comp("v", "v-1", "unchanged", 5, 5, "defined")}
+	admitted := []AdmittedTarget{
+		{Target: "r-1", Repository: "r", Configured: "false"},
+		{Target: "r-2", Repository: "r", Configured: "false", Why: "findings on its admitted attempt r-2/001"},
+		{Target: "s-1", Repository: "s", Configured: "false"}, {Target: "u-1", Repository: "u", Configured: "false"},
+		{Target: "v-1", Repository: "v", Configured: "false"},
+	}
+	d, err := deriveWith(m, admitted, ts, cs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := repoNamed(t, d, "r")
+	if r.Scoping != "unscored: r-2 target not validated: findings on its admitted attempt r-2/001" || r.ScopingTargets != 2 || r.ScopingScored != 1 {
+		t.Errorf("r: %q, %d scored of %d admitted", r.Scoping, r.ScopingScored, r.ScopingTargets)
+	}
+	if r.Rate != nil || r.RateWhy != "unavailable: admitted targets not validated: r-2" || r.Admitted != 2 || r.Validated != 1 {
+		t.Errorf("r: rate %v %q, %d admitted, %d validated", r.Rate, r.RateWhy, r.Admitted, r.Validated)
+	}
+	var app StratumResult
+	for _, s := range d.Strata {
+		if s.Name == "application" {
+			app = s
+		}
+	}
+	// s 1/2, u 2/2, v 0/2 defined; r unavailable and out of both figures.
+	if app.Pooled == nil || app.Pooled.String() != "3/6" || strings.Join(app.Undefined, ",") != "r" {
+		t.Errorf("application: pooled %v, undefined %v; want 3/6 without r", app.Pooled, app.Undefined)
+	}
+	cs[0].Outcome = "changed"
+	d, _ = deriveWith(m, admitted, ts, cs)
+	if r := repoNamed(t, d, "r"); r.Scoping != "changed" || r.ScopingChanged != 1 {
+		t.Errorf("with the validated target changed: %q", r.Scoping)
+	}
+}
+
+// TestRepositoryBooleanNamesEachCause: an unscored repository names every
+// admitted target without a validated scored comparison and what it lacks.
+func TestRepositoryBooleanNamesEachCause(t *testing.T) {
+	m := []RepoMeta{meta("r", "B")}
+	ts := []TargetRow{tgt("r", "r-1", 1, 0, false), tgt("r", "r-2", 1, 0, false), tgt("r", "r-3", 1, 0, false), tgt("r", "r-4", 1, 0, false),
+		tgt("r", "r-5", 1, 0, false), tgt("r", "r-6", 1, 0, false)}
+	cs := []ComparisonRow{comp("r", "r-1", "unchanged", 5, 5, "defined"), comp("r", "r-2", "unscored", 5, 5, "defined"),
+		comp("r", "r-3", "refused", 5, 5, "defined"), comp("r", "r-4", "checker_failure", 5, 5, "defined"),
+		comp("r", "r-5", "unauthenticated", 5, 5, "defined"), comp("r", "r-6", "unavailable", 5, 5, "N/A: no aggregate available")}
+	d := mustDerive(t, m, ts, cs)
+	want := "unscored: r-2 unscored by the checker; r-3 refused by the checker; r-4 checker failure; r-5 comparison not authenticated; r-6 no validated aggregate"
+	if r := repoNamed(t, d, "r"); r.Scoping != want {
+		t.Errorf("r: %q\nwant %q", r.Scoping, want)
+	}
+}
+
+// TestMixedRepositoryIsInNeitherPart: a repository whose admitted targets
+// are configured and unconfigured is one repository observation, mixed,
+// named in both separated criteria as excluded, and in neither part.
+func TestMixedRepositoryIsInNeitherPart(t *testing.T) {
+	m := []RepoMeta{meta("r", "B"), meta("s", "A")}
+	ts := []TargetRow{tgt("r", "r-1", 2, 1, true), tgt("r", "r-2", 2, 1, false), tgt("s", "s-1", 2, 1, false)}
+	cs := []ComparisonRow{comp("r", "r-1", "changed", 5, 5, "defined"), comp("r", "r-2", "unchanged", 5, 5, "defined"), comp("s", "s-1", "unchanged", 5, 5, "defined")}
+	d := mustDerive(t, m, ts, cs)
+	if r := repoNamed(t, d, "r"); r.Configured != "mixed" || r.Rate == nil || r.Rate.String() != "2/4" {
+		t.Errorf("r: %q, rate %v", r.Configured, r.Rate)
+	}
+	for _, c := range d.Criteria {
+		if c.Stratum == "application" {
+			if strings.Contains(c.Excluded, "mixed") {
+				t.Errorf("the combined reading excludes the mixed repository: %+v", c)
+			}
+			continue
+		}
+		if !strings.Contains(c.Excluded, "r (mixed: its admitted targets are configured and unconfigured, so it is in neither homogeneous part)") {
+			t.Errorf("%s %s does not name r's exclusion: %q", c.Stratum, c.Criterion, c.Excluded)
+		}
+	}
+	for _, s := range d.Strata {
+		if (s.Name == "configured application" || s.Name == "unconfigured application") && containsString(s.Members, "r") {
+			t.Errorf("%s holds the mixed repository", s.Name)
+		}
 	}
 }
 
@@ -483,7 +572,7 @@ func TestStrataSplitByConfiguration(t *testing.T) {
 		t.Fatalf("class A's configured part: %q, %d rows", s.Sensitivity, len(loo))
 	}
 	s, loo = stratum("class A, unconfigured", "application", got["class A, unconfigured"].members, repos)
-	if s.Sensitivity != "N/A: 1 repositories with a defined rate in a stratum of 1" || loo != nil {
+	if s.Sensitivity != "N/A: 1 repository with a defined rate in a stratum of 1" || loo != nil {
 		t.Fatalf("class A's unconfigured part: %q, %d rows", s.Sensitivity, len(loo))
 	}
 }

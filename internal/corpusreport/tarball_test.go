@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"sort"
+	"strings"
 	"testing"
 )
 
@@ -113,4 +114,46 @@ func tarballDuplicate(t *testing.T, f *fixture, dup string) []byte {
 	tw.Close()
 	gz.Close()
 	return buf.Bytes()
+}
+
+// TestStoreLayoutAcceptsWhatTheRunnerWrites: the runner's own layout with
+// Rook's disposable-copy files reads with no finding, and bytes the report
+// never decodes, an attempt's standard error, need not be UTF-8.
+func TestStoreLayoutAcceptsWhatTheRunnerWrites(t *testing.T) {
+	f := newFixture()
+	for _, n := range []string{"depmag-exit", "generated-go.work.sum", "gosum-after.sha256", "gosum-before.sha256", "integrity-after.sha256", "integrity-before.sha256"} {
+		f.files["attempts/alpha-01/001/container/"+n] = []byte("x\n")
+	}
+	f.files["attempts/alpha-01/001/stderr"] = []byte("go: \xff\n")
+	if b := f.build(t); len(b.Findings) != 0 {
+		t.Errorf("the runner's layout has findings:\n%s", findingsOf(b))
+	}
+}
+
+// TestStrayDirectoryIsAFinding (fixture review F8): a directory where the
+// runner makes none is reported and never read; one where it does is not.
+func TestStrayDirectoryIsAFinding(t *testing.T) {
+	f := newFixture()
+	for _, c := range []struct {
+		dir   string
+		stray bool
+	}{
+		{"store/notes/", true}, {"store/configs/" + fxDigest + "/sub/", true}, {"store/comparisons/alpha-01/001/sub/", true},
+		{"store/attempts/beta-02/001/container/", true}, {"store/attempts/alpha-01/001/container/", false}, {"store/sessions/" + sAdmit + "/drafts/", false},
+	} {
+		tarball := tarballWith(t, f, tarEntry{c.dir, tar.TypeDir, nil})
+		ev, err := readStore(bytes.NewReader(tarball))
+		if err != nil {
+			t.Fatalf("%s: %v", c.dir, err)
+		}
+		ev.SHA256 = sha256Hex(tarball)
+		b, err := build(ev, f.options())
+		if err != nil {
+			t.Fatalf("%s: %v", c.dir, err)
+		}
+		rel := strings.TrimSuffix(strings.TrimPrefix(c.dir, "store/"), "/")
+		if got := hasFinding(b, "store-layout", "unexpected-directory", rel); got != c.stray {
+			t.Errorf("%s: a stray-directory finding %t, want %t:\n%s", c.dir, got, c.stray, findingsOf(b))
+		}
+	}
 }

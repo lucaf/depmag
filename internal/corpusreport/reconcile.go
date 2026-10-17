@@ -7,9 +7,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"path"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // The checks of CORPUS-REPORT-PLAN.md §4.2, in order. Each failed check is
@@ -147,10 +149,14 @@ type ConfigRow struct {
 	BytesOK                             bool
 	Bytes                               int
 	DeclaredRules                       []Rule
-	Canonical, AuthorityKind            string
-	TriggeredBy                         []string
-	UsedBy                              []string
-	Draft                               string
+	Canonical                           string
+	// AuthorityText is the evidence file's authority field, verbatim: the
+	// archive supplies no structured category, and nothing here classifies
+	// the text.
+	AuthorityText string
+	TriggeredBy   []string
+	UsedBy        []string
+	Draft         string
 }
 
 type AggregateRow struct {
@@ -188,23 +194,21 @@ type builder struct {
 	// directory; a subject with any has nothing computed from it.
 	unreadable map[string][]string
 	disp       map[string]Comparison
+	// The pipeline's state (pipeline.go): what each finding invalidates,
+	// and the candidates selection reads.
+	inv           invalid
+	cand          map[string]*targetCand
+	candOrder     []string
+	agg           map[string]*aggCand
+	aggOrder      []string
+	comp          map[string]*compCand
+	configSession map[string]string // a configuration's configure session
 }
 
 // find records that one condition of one check failed.
 func (bd *builder) find(check, cond, kind, subject, format string, a ...any) {
 	bd.b.Findings = append(bd.b.Findings, FindingRow{check, cond, kind, subject, fmt.Sprintf(format, a...)})
-}
-
-// flagged says whether any finding so far names the subject: a target or
-// an aggregate that any check has found against is not an input to any
-// figure (plan §4.3, "From validated inputs only").
-func (bd *builder) flagged(subject string) bool {
-	for _, f := range bd.b.Findings {
-		if f.Subject == subject {
-			return true
-		}
-	}
-	return false
+	bd.inv.add(bd.scopeOf(check, cond, subject), subject, check+"/"+cond)
 }
 
 // build reads the base tables. It returns an error only when the archive or
@@ -212,7 +216,8 @@ func (bd *builder) flagged(subject string) bool {
 // finding.
 func build(ev *Evidence, opt Options) (*Base, error) {
 	bd := &builder{ev: ev, opt: opt, b: &Base{ArchiveSHA256: ev.SHA256},
-		adm: map[string]Admission{}, docs: map[string]*Doc{}, atts: map[string]*Attempt{}, unreadable: map[string][]string{}}
+		adm: map[string]Admission{}, docs: map[string]*Doc{}, atts: map[string]*Attempt{}, unreadable: map[string][]string{},
+		cand: map[string]*targetCand{}, agg: map[string]*aggCand{}, comp: map[string]*compCand{}, configSession: map[string]string{}}
 	if err := bd.sessions(); err != nil {
 		return nil, err
 	}
@@ -226,14 +231,16 @@ func build(ev *Evidence, opt Options) (*Base, error) {
 	if err := bd.admission(); err != nil {
 		return nil, err
 	}
-	bd.targets()
+	// Every check runs before any input is selected (pipeline.go).
+	bd.targetChecks()
 	if err := bd.configs(); err != nil {
 		return nil, err
 	}
-	bd.aggregates()
-	if err := bd.comparisons(); err != nil {
+	bd.aggregateChecks()
+	if err := bd.comparisonChecks(); err != nil {
 		return nil, err
 	}
+	bd.selectInputs()
 	bd.accounting()
 	sortFindings(bd.b.Findings)
 	return bd.b, nil
@@ -335,7 +342,9 @@ func (bd *builder) sessions() error {
 		if err := strict(b, &en); err != nil {
 			return refuse("session-end-json", "parse", "%s/session-end.json: %v", dir, err)
 		}
-		row.Stage, row.Started, row.Ended = st.Stage, st.Started.UTC().Format("2006-01-02T15:04:05Z"), en.Ended.UTC().Format("2006-01-02T15:04:05Z")
+		// The exact times, so that the order of sessions started within one
+		// second is the archive's.
+		row.Stage, row.Started, row.Ended = st.Stage, st.Started.UTC().Format(time.RFC3339Nano), en.Ended.UTC().Format(time.RFC3339Nano)
 		if !strings.Contains(name, "-"+st.Stage+"-") {
 			bd.find("session-stage", "name", "session", name, "session.json names stage %s", st.Stage)
 		}
@@ -426,7 +435,7 @@ func (bd *builder) sessions() error {
 			}
 		}
 		row.Flags = strings.Join(flags, " ")
-		row.Error = en.Summary.Error
+		row.Error = textForOutput(en.Summary.Error)
 		row.Result = compactResult(en.Summary.Result)
 		if st.Stage == "admit" {
 			admit = append(admit, name)
@@ -460,7 +469,7 @@ func (bd *builder) sessions() error {
 		}
 	}
 	if path.Base(bd.store) != bd.ev.Top {
-		bd.find("session-store-name", "name", "session", "-", "the sessions' store is named %s, the archive's top directory %s", path.Base(bd.store), bd.ev.Top)
+		bd.find("session-store-name", "name", "session", "store", "the sessions' store is named %s, the archive's top directory %s", path.Base(bd.store), bd.ev.Top)
 	}
 	if len(admit) != 1 {
 		bd.find("session-named", "admit-count", "session", bd.opt.AdmitSession, "the archive holds %d admit sessions", len(admit))
@@ -486,6 +495,19 @@ func (bd *builder) sessions() error {
 // pathForOutput is a host path reduced to its base name, so that no
 // machine-local path reaches a table.
 func pathForOutput(p string) string { return "…/" + path.Base(p) }
+
+// hostPath is an absolute path inside free text: a word that begins with a
+// slash.
+var hostPath = regexp.MustCompile(`(^|[\s("'])(/[^\s"')]+)`)
+
+// textForOutput is archived free text with every host path in it reduced
+// to its base name, as pathForOutput does; nothing else is changed.
+func textForOutput(s string) string {
+	return hostPath.ReplaceAllStringFunc(s, func(m string) string {
+		sub := hostPath.FindStringSubmatch(m)
+		return sub[1] + pathForOutput(sub[2])
+	})
+}
 
 func compactResult(raw json.RawMessage) string {
 	var list []string
@@ -657,6 +679,26 @@ func (bd *builder) storeLayout() {
 			bd.find("store-layout", "unexpected", "membership", rel, "a member where the runner writes none")
 		}
 	}
+	// A directory is where the runner makes one: the kinds, their
+	// subjects, the numbered records, Rook's container/, and anything
+	// within a session.
+	for _, rel := range sortedSet(bd.ev.Dirs) {
+		parts := strings.Split(rel, "/")
+		ok := rel == ""
+		switch parts[0] {
+		case "sessions":
+			ok = true
+		case "attempts", "aggregates":
+			ok = len(parts) <= 3 || len(parts) == 4 && parts[3] == "container" && copied[parts[1]]
+		case "comparisons":
+			ok = len(parts) <= 3
+		case "configs":
+			ok = len(parts) <= 2
+		}
+		if !ok {
+			bd.find("store-layout", "unexpected-directory", "membership", rel, "a directory where the runner makes none")
+		}
+	}
 	known := map[string]map[string]bool{"attempts": targets, "aggregates": repos, "comparisons": targets}
 	for _, kind := range []string{"attempts", "aggregates", "comparisons"} {
 		for _, s := range bd.ev.subjects(kind) {
@@ -780,7 +822,14 @@ func (bd *builder) attempts() error {
 			}
 			row.Readable = true
 			bd.atts[s.kind+"/"+id] = at
-			row.Session, row.Purpose, row.Config, row.Reason = at.Session, at.Purpose, at.Config, at.Reason
+			// The purpose cell is closed: one of the runner's three, or
+			// "other", whose verbatim value the attempt-purpose finding
+			// carries.
+			purpose := at.Purpose
+			if !purposes[purpose] {
+				purpose = "other"
+			}
+			row.Session, row.Purpose, row.Config, row.Reason = at.Session, purpose, at.Config, textForOutput(at.Reason)
 			row.Previous, row.Exit, row.Outcome, row.ConfigDigestCheck = at.Previous, at.Exit, at.Outcome, at.ConfigDigestCheck
 			if row.Previous == nil {
 				row.Previous = []string{}
@@ -1161,194 +1210,6 @@ func expectedTarget(t Target, ctx map[string]json.RawMessage) ([]string, string,
 	return renderTarget(t.Workdir, root, []string{t.Pattern})
 }
 
-// targets is checks 5 (the observation against its document), 6
-// (registered identity), 7 (ownership completeness), 8 (configuration
-// identity and use) and 9 (class D by membership), for every admitted
-// target.
-func (bd *builder) targets() {
-	for _, t := range bd.m.Targets {
-		a, ok := bd.adm[t.ID()]
-		if !ok || a.Status != "eligible" {
-			continue
-		}
-		if len(bd.unreadable[t.ID()]) > 0 || bd.flagged(t.ID()) || bd.flagged("attempts/"+a.Attempt) {
-			// Reported by check 4 or 5; nothing is computed from the target.
-			continue
-		}
-		r := bd.repo(t.Repository)
-		at, ok := bd.atts["attempts/"+a.Attempt]
-		if !ok {
-			bd.find("admission-attempt", "absent", "admission", t.ID(), "admission names attempt %s, which the store does not hold", a.Attempt)
-			continue
-		}
-		bd.checkAttemptProduced(t.ID(), at)
-		d := bd.ev.Docs["attempts/"+a.Attempt+"/stdout"]
-		if d == nil {
-			bd.find("attempt-doc", "absent", "authentication", t.ID(), "the admitted attempt %s produced no document", a.Attempt)
-			continue
-		}
-		bd.identity(t, r, d)
-		o := a.Observation
-		if o == nil {
-			bd.find("admission-observation", "absent", "admission", t.ID(), "an eligible entry carries no observation")
-			continue
-		}
-		// Check 7: §14.1 and §14.4 admit no incomplete ownership; such a
-		// target is a finding and is not counted.
-		if !d.OwnershipComplete {
-			bd.find("ownership-complete", "false", "authentication", t.ID(), "an admitted document has ownership_complete false; the target is not counted")
-			continue
-		}
-		ret, err := retention(d)
-		if err != nil {
-			bd.find("retention", condOf(err), "authentication", t.ID(), "%v", err)
-			continue
-		}
-		row := TargetRow{Target: t.ID(), Repository: t.Repository, Class: r.Class, Attempt: a.Attempt,
-			Configured: d.Config != nil, Config: at.Config, OwnershipComplete: d.OwnershipComplete,
-			ExternalPackages: d.ExternalPackages(), ExternalModules: d.ExternalModules, Retention: ret}
-
-		// Check 5: the observation the runner admitted is the one the
-		// document gives.
-		var declared []Rule
-		if d.Config != nil {
-			declared = d.Config.DeclaredRules
-		}
-		var asserted []string
-		var assertedMods []DocModule
-		for _, m := range d.Modules {
-			if m.DecidedBy == "assertion" {
-				asserted = append(asserted, m.Module+" <- "+rulesString(m.Rules))
-				assertedMods = append(assertedMods, m)
-			}
-		}
-		differs := func(got, want any) bool { return jsonOf(got) != jsonOf(want) }
-		if differs(o.Target, d.Target) {
-			bd.find("observation-target", "mismatch", "authentication", t.ID(), "observation target %v; the document %v", o.Target, d.Target)
-		}
-		if o.OwnershipComplete != d.OwnershipComplete {
-			bd.find("observation-ownership", "mismatch", "authentication", t.ID(), "observation ownership_complete %t; the document %t", o.OwnershipComplete, d.OwnershipComplete)
-		}
-		if o.ExternalPackages != d.ExternalPackages() {
-			bd.find("observation-external-packages", "mismatch", "authentication", t.ID(), "observation external_packages %d; the document gives %d", o.ExternalPackages, d.ExternalPackages())
-		}
-		if o.ExternalModules != d.ExternalModules {
-			bd.find("observation-external-modules", "mismatch", "authentication", t.ID(), "observation external_modules %d; the document %d", o.ExternalModules, d.ExternalModules)
-		}
-		if o.DirectRoots != len(d.Roots) {
-			bd.find("observation-direct-roots", "mismatch", "authentication", t.ID(), "observation direct_roots %d; the document has %d", o.DirectRoots, len(d.Roots))
-		}
-		if o.Configured != (d.Config != nil) {
-			bd.find("observation-configured", "mismatch", "authentication", t.ID(), "observation configured %t; the document's config present %t", o.Configured, d.Config != nil)
-		}
-		if differs(nonNil(o.DeclaredRules), nonNil(declared)) {
-			bd.find("observation-declared", "mismatch", "authentication", t.ID(), "observation declared_rules %v; the document %v", o.DeclaredRules, declared)
-		}
-		if differs(nonNil(o.AppliedRules), nonNil(d.AppliedRules)) {
-			bd.find("observation-applied", "mismatch", "authentication", t.ID(), "observation applied_rules %v; the document %v", o.AppliedRules, d.AppliedRules)
-		}
-		if differs(o.AssertedBy, nonNilMods(assertedMods)) {
-			bd.find("observation-asserted", "mismatch", "authentication", t.ID(), "observation modules_decided_by_assertion differ from the document's")
-		}
-		if differs(o.RetainingViaLocal, d.RetainingViaLocal()) {
-			bd.find("observation-local", "mismatch", "authentication", t.ID(), "observation roots_retaining_via_local %v; the document %v", o.RetainingViaLocal, d.RetainingViaLocal())
-		}
-		if o.Repository != t.Repository {
-			bd.find("observation-repository", "mismatch", "authentication", t.ID(), "observation repository %s; the manifest's %s", o.Repository, t.Repository)
-		}
-		if o.RegistrationSection != r.RegistrationSection {
-			bd.find("observation-section", "mismatch", "authentication", t.ID(), "observation registration_section %s; the manifest's %s", o.RegistrationSection, r.RegistrationSection)
-		}
-		if (o.Configuration != nil) != (at.Config != "none") {
-			bd.find("observation-configuration", "presence", "authentication", t.ID(), "observation configuration present %t; the run mounted %s", o.Configuration != nil, at.Config)
-		}
-		if o.Configuration != nil && at.Config != "none" && o.Configuration.Digest != at.Config {
-			bd.find("observation-configuration", "digest", "authentication", t.ID(), "observation configuration %s; the run mounted %s", o.Configuration.Digest, at.Config)
-		}
-		if o.RepositoryKind != r.Class {
-			bd.find("observation-kind", "mismatch", "authentication", t.ID(), "observation repository_kind %s; the manifest's class %s", o.RepositoryKind, r.Class)
-		}
-		if differs(json.RawMessage(compactJSON(o.EffectiveContext)), contextOf(d)) {
-			bd.find("observation-context", "mismatch", "authentication", t.ID(), "observation effective_context differs from the document's")
-		}
-		// Check 8: configuration identity and use.
-		cu := ConfigUseRow{Target: t.ID(), Repository: t.Repository, Configured: d.Config != nil, Config: at.Config,
-			DeclaredRules: declared, Assertions: o.OwnershipAssertions, AppliedRules: d.AppliedRules,
-			AssertedModules: asserted, UnmatchedRules: d.UnmatchedRules, BytesVerified: "-"}
-		if d.Config != nil && at.Config == "none" {
-			bd.find("config-presence", "document-only", "configuration", t.ID(), "the document reports a configuration the run did not mount")
-		}
-		if d.Config == nil && at.Config != "none" {
-			bd.find("config-presence", "attempt-only", "configuration", t.ID(), "the run mounted configuration %s and the document reports none", at.Config)
-		}
-		if len(at.Discovered) > 0 {
-			bd.find("config-presence", "discovered", "configuration", t.ID(), "the run discovered %d configuration file(s), which this report does not verify", len(at.Discovered))
-		}
-		if d.Config != nil && at.Config != "none" {
-			bd.configBytes(t.ID(), at, d, &cu)
-			// The configuration is the target's own repository's.
-			var rec ConfigRecord
-			if rb, ok := bd.ev.Files["configs/"+at.Config+"/record.json"]; ok && strict(rb, &rec) == nil && rec.Repository != t.Repository {
-				bd.find("config-repo", "mismatch", "configuration", t.ID(), "the run mounted a configuration of %s", rec.Repository)
-			}
-			wantA := []string{}
-			if rules, err := configRules(bd.ev.Files["configs/"+at.Config+"/config.json"]); err == nil {
-				for _, r := range rules {
-					wantA = append(wantA, assertionString(r))
-				}
-			}
-			if !equalStrings(o.OwnershipAssertions, wantA) {
-				bd.find("config-assertions", "mismatch", "configuration", t.ID(), "ownership_assertions %v; the bytes declare %v", o.OwnershipAssertions, wantA)
-			}
-			if at.ConfigDigestCheck != "ok" {
-				bd.find("config-digest-check", "not-ok", "configuration", t.ID(), "the attempt's config_digest_check is %q", at.ConfigDigestCheck)
-			}
-		}
-		if d.Config == nil && len(o.OwnershipAssertions) != 0 {
-			bd.find("config-unconfigured-assertions", "present", "configuration", t.ID(), "an unconfigured observation carries ownership_assertions %v", o.OwnershipAssertions)
-		}
-		// Every applied and every unmatched rule is a declared one, and no rule
-		// is both: §8, "the complement".
-		decl := map[Rule]bool{}
-		for _, r := range declared {
-			decl[r] = true
-		}
-		applied := map[Rule]bool{}
-		for _, r := range d.AppliedRules {
-			applied[r] = true
-			if !decl[r] {
-				bd.find("rule-applied-undeclared", "undeclared", "configuration", t.ID(), "applied rule %v is not declared", r)
-			}
-		}
-		for _, r := range d.UnmatchedRules {
-			if !decl[r] {
-				bd.find("rule-unmatched-undeclared", "undeclared", "configuration", t.ID(), "unmatched rule %v is not declared", r)
-			}
-			if applied[r] {
-				bd.find("rule-unmatched-applied", "both", "configuration", t.ID(), "rule %v is both applied and unmatched", r)
-			}
-		}
-		if len(d.AppliedRules)+len(d.UnmatchedRules) != len(declared) {
-			bd.find("rule-partition", "count", "configuration", t.ID(), "%d applied and %d unmatched rules do not partition %d declared", len(d.AppliedRules), len(d.UnmatchedRules), len(declared))
-		}
-		// Check 9: class D by membership. §14.3 analyses class D "with
-		// ownership configuration active"; each admitted target of a class D
-		// repository ran under a configuration whose bytes are archived and
-		// verified, or it is a finding.
-		if r.Class == "D" && !(d.Config != nil && at.Config != "none" && cu.BytesVerified == "yes") {
-			bd.find("class-d", "unconfigured", "configuration", t.ID(), "a class D target's admitted attempt ran without a verified active configuration (configured %t, bytes verified %s)", d.Config != nil, cu.BytesVerified)
-		}
-		// A target any check found against is not counted: its findings
-		// are reported, and no figure reads it.
-		if bd.flagged(t.ID()) || bd.flagged("attempts/"+a.Attempt) {
-			continue
-		}
-		bd.docs[t.ID()] = d
-		bd.b.Targets = append(bd.b.Targets, row)
-		bd.b.Configurations = append(bd.b.Configurations, cu)
-	}
-}
-
 // configBytes checks a configured run's archived bytes against what the run
 // mounted and the document reports, one condition at a time.
 func (bd *builder) configBytes(id string, at *Attempt, d *Doc, cu *ConfigUseRow) {
@@ -1407,6 +1268,8 @@ func compactJSON(b []byte) []byte {
 	}
 	return buf.Bytes()
 }
+
+func jsonRaw(b []byte) json.RawMessage { return json.RawMessage(b) }
 
 func contextOf(d *Doc) json.RawMessage {
 	b, _ := json.Marshal(d.Context)
@@ -1473,26 +1336,17 @@ func canonicalJSON(b []byte) (string, error) {
 	return string(out), err
 }
 
-// authorityKind reads what kind of authority an evidence file states. It
-// classifies the statement and does not establish it.
-func authorityKind(s string) string {
-	if strings.Contains(s, "session conversation") {
-		return "relayed: owner approval in the session conversation of 2026-10-16, recorded in the archive's evidence.json"
-	}
-	if strings.Contains(s, "CORPUS-REGISTRATION.md") {
-		return "committed: an owner ruling in CORPUS-REGISTRATION.md"
-	}
-	return "unclassified"
-}
-
 // configs reads every archived configuration: its bytes, record and
 // evidence file. A configuration present under configs/ is evidence of
 // nothing until an attempt names it; the used_by column says which do.
 func (bd *builder) configs() error {
+	// A configuration is used by the admitted targets whose admitted attempt
+	// mounted it; one present under configs/ is evidence of nothing until an
+	// attempt names it.
 	used := map[string][]string{}
-	for _, t := range bd.b.Targets {
-		if t.Config != "none" {
-			used[t.Config] = append(used[t.Config], t.Target)
+	for _, id := range bd.candOrder {
+		if c := bd.cand[id]; c.at != nil && c.at.Config != "none" {
+			used[c.at.Config] = append(used[c.at.Config], id)
 		}
 	}
 	sessions := map[string]SessionRow{}
@@ -1531,10 +1385,8 @@ func (bd *builder) configs() error {
 				row.Draft = s.Name
 			}
 		}
-		row.AuthorityKind, row.TriggeredBy = authorityKind(evd.Authority), evd.TriggeredBy
-		if row.AuthorityKind == "unclassified" {
-			bd.find("config-authority", "unclassified", "configuration", d, "the evidence file's authority is neither a named committed record nor a stated conversation approval")
-		}
+		row.AuthorityText, row.TriggeredBy = textForOutput(evd.Authority), evd.TriggeredBy
+		bd.configSession[d] = rec.Session
 		if !ok {
 			bd.find("config-record", "bytes-absent", "configuration", d, "configs/%s has no config.json", d)
 		}
@@ -1581,15 +1433,6 @@ func (bd *builder) configs() error {
 			}
 		}
 		bd.b.Configs = append(bd.b.Configs, row)
-	}
-	return nil
-}
-
-func (bd *builder) targetRow(id string) *TargetRow {
-	for i := range bd.b.Targets {
-		if bd.b.Targets[i].Target == id {
-			return &bd.b.Targets[i]
-		}
 	}
 	return nil
 }
@@ -1648,292 +1491,6 @@ func aggregateRoot(workdir string, workspace bool) string {
 	return workdir
 }
 
-// aggregates is check 10: per repository and per configuration its admitted
-// targets ran under, the aggregate those targets were paired with. No check
-// assumes one configuration per repository: a repository whose targets ran
-// under two digests has two rows, and each target is paired under its own.
-// An aggregate is a §14.5 diagnostic, never an admitted observation.
-func (bd *builder) aggregates() {
-	for _, r := range bd.m.Repositories {
-		configs := map[string]bool{}
-		for _, t := range bd.b.Targets {
-			if t.Repository == r.Name {
-				configs[t.Config] = true
-			}
-		}
-		if len(configs) == 0 {
-			configs["-"] = true
-		}
-		for _, config := range sortedSet(configs) {
-			bd.aggregateUnder(r, config)
-		}
-	}
-}
-
-// aggregateUnder reads the aggregate of one repository under one
-// configuration.
-func (bd *builder) aggregateUnder(r Repository, config string) {
-	row := AggregateRow{Repository: r.Name, OwnershipComplete: "-", Attempt: "-", Config: config, Earlier: "-"}
-	if r.Class == "C" {
-		row.Status, row.Why = "not_applicable", "class C: its target is already ./..., and §14.6's comparison applies to application repositories"
-		if len(bd.ev.numbered("aggregates", r.Name)) > 0 {
-			bd.find("aggregate-classc", "attempts", "aggregate", r.Name, "a class C repository has aggregate attempts")
-		}
-		bd.b.Aggregates = append(bd.b.Aggregates, row)
-		return
-	}
-	if r.Aggregate == nil {
-		row.Status, row.Why = "undefined", "§14.5's explicit exception: no conforming repository aggregate under its registered contexts"
-		if r.Name != "cert-manager" {
-			bd.find("aggregate-exception-repo", "not-cert-manager", "aggregate", r.Name, "the manifest gives an aggregate exception to a repository §14.5 does not name")
-		}
-		if len(bd.ev.numbered("aggregates", r.Name)) > 0 {
-			bd.find("aggregate-exception-attempts", "attempts", "aggregate", r.Name, "a repository under §14.5's exception has aggregate attempts")
-		}
-		bd.b.Aggregates = append(bd.b.Aggregates, row)
-		return
-	}
-	ctx, _ := registeredContext(r)
-	// The aggregate's root is the main module root of each of its targets
-	// where no workspace is in effect.
-	if !hasWorkspace(ctx) {
-		for _, t := range bd.m.Targets {
-			if t.Repository != r.Name {
-				continue
-			}
-			root, _, err := analysisRoot(t.GoMod, false)
-			if err != nil || root != r.Aggregate.Workdir {
-				bd.find("aggregate-root", "mismatch", "aggregate", r.Name+" "+config, "the registered aggregate command's directory %q is not the main module root %q of %s", r.Aggregate.Workdir, root, t.ID())
-			}
-		}
-	}
-	if config == "-" {
-		row.Status, row.Why, row.Cond = "unavailable", "no admitted target names a configuration to pair under", "no-target"
-		bd.b.Aggregates = append(bd.b.Aggregates, row)
-		return
-	}
-	a, earlier, why := bd.latestAggregate(r.Name, config)
-	row.Earlier = strings.Join(earlier, ",")
-	if row.Earlier == "" {
-		row.Earlier = "-"
-	}
-	if why != "" {
-		row.Status, row.Why, row.Cond = "unavailable", why, "unreadable-attempt"
-		bd.b.Aggregates = append(bd.b.Aggregates, row)
-		return
-	}
-	if a == nil {
-		row.Status, row.Why, row.Cond = "unavailable", "no aggregate attempt under the targets' configuration", "no-attempt"
-		bd.b.Aggregates = append(bd.b.Aggregates, row)
-		return
-	}
-	subject := r.Name + " " + config
-	row.Attempt = a.ID
-	bd.checkAttemptProduced(r.Name+" aggregate", a)
-	d := bd.ev.Docs["aggregates/"+a.ID+"/stdout"]
-	if d == nil {
-		row.Status, row.Why, row.Cond = "unavailable", "the paired attempt produced no document", "document"
-		bd.b.Aggregates = append(bd.b.Aggregates, row)
-		return
-	}
-	want, cond, err := renderTarget(r.Aggregate.Workdir, aggregateRoot(r.Aggregate.Workdir, hasWorkspace(ctx)), r.Aggregate.Patterns)
-	if err != nil {
-		bd.find("aggregate-target", cond, "aggregate", subject, "the registered aggregate command does not render: %v", err)
-	}
-	if err == nil && !equalStrings(d.Target, want) {
-		bd.find("aggregate-target", "mismatch", "aggregate", subject, "aggregate target %v, the registered command's %v", d.Target, want)
-	}
-	for _, issue := range contextMismatch(ctx, d.Context) {
-		bd.find("aggregate-context", issue.Cond, "aggregate", subject, "%s", issue.Detail)
-	}
-	if want := bd.aggregateModules(r.Name); !equalStrings(d.FirstPartyModules, want) {
-		bd.find("aggregate-first-party", "mismatch", "aggregate", subject, "first_party_modules %q; the union of its targets' expected modules is %q", d.FirstPartyModules, want)
-	}
-	if d.Config == nil && a.Config != "none" {
-		bd.find("aggregate-config", "document-missing", "aggregate", subject, "the run mounted %s and the document reports no configuration", a.Config)
-	}
-	if d.Config != nil && a.Config == "none" {
-		bd.find("aggregate-config", "document-unexpected", "aggregate", subject, "the document reports a configuration the run did not mount")
-	}
-	if d.Config != nil && a.Config != "none" && d.Config.Digest != a.Config {
-		bd.find("aggregate-config", "digest", "aggregate", subject, "the document reports %s; the run mounted %s", d.Config.Digest, a.Config)
-	}
-	if a.Config != "none" {
-		b, ok := bd.ev.Files["configs/"+a.Config+"/config.json"]
-		if !ok || sha256Hex(b) != a.Config {
-			bd.find("aggregate-config", "bytes", "aggregate", subject, "the mounted configuration %s is not archived under its digest", a.Config)
-		}
-		// Check 8 for a configured aggregate attempt: the document declares
-		// the bytes' rules, the applied and unmatched rules partition them,
-		// and the runner's digest check passed.
-		if ok && d.Config != nil {
-			if rules, err := configRules(b); err == nil && jsonOf(rules) != jsonOf(d.Config.DeclaredRules) {
-				bd.find("aggregate-config", "rules", "aggregate", subject, "the bytes declare %v; the document %v", rules, d.Config.DeclaredRules)
-			}
-			if len(d.AppliedRules)+len(d.UnmatchedRules) != len(d.Config.DeclaredRules) {
-				bd.find("aggregate-config", "partition", "aggregate", subject, "%d applied and %d unmatched rules do not partition %d declared", len(d.AppliedRules), len(d.UnmatchedRules), len(d.Config.DeclaredRules))
-			}
-		}
-		if a.ConfigDigestCheck != "ok" {
-			bd.find("aggregate-config", "digest-check", "aggregate", subject, "the attempt's config_digest_check is %q", a.ConfigDigestCheck)
-		}
-	}
-	if bd.flagged(subject) || bd.flagged(r.Name+" aggregate") || bd.flagged("aggregates/"+a.ID) {
-		// Reported above; an aggregate a check found against pairs with
-		// nothing.
-		row.Status, row.Why, row.Cond = "unavailable", "the paired attempt "+a.ID+" fails validation: see findings", "validation"
-		bd.b.Aggregates = append(bd.b.Aggregates, row)
-		return
-	}
-	row.Status, row.OwnershipComplete = "available", strconv.FormatBool(d.OwnershipComplete)
-	row.RetainingViaLocal, row.ExternalPackages, row.DirectRoots = len(d.RetainingViaLocal()), d.ExternalPackages(), len(d.Roots)
-	bd.b.Aggregates = append(bd.b.Aggregates, row)
-}
-
-var verdictForExit = map[int]string{0: "unchanged", 1: "changed", 3: "unscored"}
-
-// comparisons is check 11: comparisons.json and every checker run's record,
-// each run authenticated against its archived inputs.
-func (bd *builder) comparisons() error {
-	dir := "sessions/" + bd.opt.CompareSession
-	b, err := bd.file(dir + "/comparisons.json")
-	if err != nil {
-		return err
-	}
-	var cs []Comparison
-	if err := strict(b, &cs); err != nil {
-		return refuse("comparison-json", "parse", "comparisons.json: %v", err)
-	}
-	byTarget := map[string]Comparison{}
-	for _, c := range cs {
-		if _, dup := byTarget[c.Target]; dup {
-			bd.find("comparison-dup", "duplicate", "comparison", c.Target, "comparisons.json has two dispositions")
-		}
-		byTarget[c.Target] = c
-	}
-	bd.disp = byTarget
-	for id, a := range bd.adm {
-		if _, ok := byTarget[id]; !ok && a.Status == "eligible" {
-			bd.find("comparison-missing", "absent", "comparison", id, "an admitted target has no comparison disposition")
-		}
-	}
-	for id := range byTarget {
-		if _, ok := bd.adm[id]; !ok {
-			bd.find("comparison-extra", "unknown", "comparison", id, "a comparison disposition for a target admission does not list")
-		}
-	}
-	// The store's comparison records are exactly the runs comparisons.json
-	// names, one per target.
-	for _, s := range bd.ev.subjects("comparisons") {
-		ns := bd.ev.numbered("comparisons", s)
-		c, ok := byTarget[s]
-		rec, _ := bd.rel(c.Record)
-		if len(ns) != 1 {
-			bd.find("comparison-records", "count", "comparison", s, "the store holds %d checker records %v", len(ns), ns)
-		}
-		if !ok {
-			bd.find("comparison-records", "unnamed", "comparison", s, "comparisons.json names no disposition for a stored checker record")
-		}
-		if ok && len(ns) == 1 && rec != "comparisons/"+ns[0] {
-			bd.find("comparison-records", "path", "comparison", s, "comparisons.json names another record; the store's is %s", ns[0])
-		}
-	}
-	scopeID := ToolIdentity{}
-	ib, err := bd.file(dir + "/tools/scopecheck.identity.json")
-	if err != nil {
-		return err
-	}
-	if err := strict(ib, &scopeID); err != nil {
-		return refuse("comparison-tool-json", "parse", "tools/scopecheck.identity.json: %v", err)
-	}
-	for _, t := range bd.m.Targets {
-		c, ok := byTarget[t.ID()]
-		if ok && c.Admission != bd.adm[t.ID()].Status {
-			bd.find("comparison-admission", "mismatch", "comparison", t.ID(), "the disposition was made under admission %q; admission.json gives %q", c.Admission, bd.adm[t.ID()].Status)
-		}
-		if ok && c.Aggregate.Repository != t.Repository {
-			bd.find("comparison-aggregate-repository", "mismatch", "comparison", t.ID(), "the disposition's aggregate is %s's", c.Aggregate.Repository)
-		}
-		tr := bd.targetRow(t.ID())
-		if !ok || tr == nil {
-			continue
-		}
-		r := bd.repo(t.Repository)
-		row := ComparisonRow{Target: t.ID(), Repository: t.Repository, Outcome: c.Outcome, Record: "-", Exit: "-",
-			TargetAttempt: tr.Attempt, AggregateAttempt: "-", TargetExternal: tr.ExternalPackages, AggregateExternal: noValue,
-			Authenticated: "-"}
-		agg := bd.aggregateRow(t.Repository, tr.Config)
-		if r.Class == "C" {
-			row.RatioStatus = "not_applicable: class C"
-			if c.Outcome != "not_applicable" {
-				bd.find("comparison-classc", "outcome", "comparison", t.ID(), "class C disposition is %q", c.Outcome)
-			}
-			if c.Ratio != "not_applicable" {
-				bd.find("comparison-classc", "ratio", "comparison", t.ID(), "class C ratio is %q", c.Ratio)
-			}
-			if c.Record != "" {
-				bd.find("comparison-classc", "record", "comparison", t.ID(), "a class C disposition names a checker record")
-			}
-			row.Outcome = "not_applicable"
-			bd.b.Comparisons = append(bd.b.Comparisons, row)
-			continue
-		}
-		if r.Aggregate == nil {
-			row.RatioStatus = "undefined: §14.5 exception"
-			if !strings.HasPrefix(c.Outcome, "undefined: ") {
-				bd.find("comparison-exception", "outcome", "comparison", t.ID(), "exception disposition is %q", c.Outcome)
-			}
-			if !strings.HasPrefix(c.Ratio, "undefined: ") {
-				bd.find("comparison-exception", "ratio", "comparison", t.ID(), "exception ratio is %q", c.Ratio)
-			}
-			if c.Record != "" {
-				bd.find("comparison-exception", "record", "comparison", t.ID(), "an exception disposition names a checker record")
-			}
-			row.Outcome = "undefined"
-			bd.b.Comparisons = append(bd.b.Comparisons, row)
-			continue
-		}
-		row.AggregateAttempt = agg.Attempt
-		row.AggregateExternal = agg.ExternalPackages
-		row.RatioStatus = ratioStatus(tr.ExternalPackages, agg)
-		if want := ratioString(tr.ExternalPackages, agg); want != c.Ratio {
-			bd.find("comparison-ratio", "mismatch", "comparison", t.ID(), "comparisons.json ratio %q; the documents give %q", c.Ratio, want)
-		}
-		if c.Aggregate.Attempt != agg.Attempt && agg.Status == "available" {
-			bd.find("comparison-pairing", "attempt", "comparison", t.ID(), "comparisons.json pairs aggregate %s; the store's latest under %s is %s", c.Aggregate.Attempt, tr.Config, agg.Attempt)
-		}
-		if c.Aggregate.Config != tr.Config {
-			bd.find("comparison-pairing", "config", "comparison", t.ID(), "comparisons.json pairs under configuration %s; the target ran under %s", c.Aggregate.Config, tr.Config)
-		}
-		if c.Aggregate.Status != agg.Status {
-			bd.find("comparison-pairing", "status", "comparison", t.ID(), "comparisons.json records aggregate status %s; the store's is %s", c.Aggregate.Status, agg.Status)
-		}
-		if agg.Status != "available" {
-			row.Outcome = "unavailable"
-			row.AggregateExternal = noValue
-			row.RatioStatus = "N/A: no aggregate available"
-			bd.find("comparison-no-aggregate", agg.Cond, "comparison", t.ID(), "no aggregate is available: %s", agg.Why)
-			bd.b.Comparisons = append(bd.b.Comparisons, row)
-			continue
-		}
-		if err := bd.authenticateRun(t.ID(), c, &row, scopeID); err != nil {
-			return err
-		}
-		bd.b.Comparisons = append(bd.b.Comparisons, row)
-	}
-	return nil
-}
-
-// aggregateRow is the repository's aggregate under one configuration.
-func (bd *builder) aggregateRow(repo, config string) AggregateRow {
-	for _, a := range bd.b.Aggregates {
-		if a.Repository == repo && a.Config == config {
-			return a
-		}
-	}
-	return AggregateRow{Status: "unavailable", Attempt: "-", Cond: "no-row", Why: "no aggregate row under the target's configuration"}
-}
-
 // ratioStatus is §14.5's ratio with its N/A cases, in the order §14.5 and
 // §14.6 state them: an incomplete aggregate first, then a zero aggregate,
 // whose ratios are all N/A, then a zero target.
@@ -1956,122 +1513,6 @@ func ratioString(target int, a AggregateRow) string {
 		return s
 	}
 	return fmt.Sprintf("%d/%d", a.ExternalPackages, target)
-}
-
-// authenticateRun checks one checker run: the tool that ran, the two inputs
-// it was given, its exit, its verdict, and its output against the relation
-// difference the two archived documents give.
-func (bd *builder) authenticateRun(id string, c Comparison, row *ComparisonRow, scopeID ToolIdentity) error {
-	var problems []string
-	fail := func(check, cond, format string, a ...any) {
-		problems = append(problems, fmt.Sprintf(format, a...))
-		bd.find(check, cond, "comparison", id, format, a...)
-	}
-	rec, ok := bd.rel(c.Record)
-	if !ok {
-		fail("run-record", "absent", "no checker record under the store")
-		row.Authenticated, row.Outcome = "no: no record under the store", "unauthenticated"
-		return nil
-	}
-	row.Record = bd.member(rec)
-	var run CheckerRun
-	if err := strict(bd.ev.Files[rec+"/comparison.json"], &run); err != nil {
-		fail("run-json", "parse", "comparison.json: %v", err)
-	}
-	exit, err := strconv.Atoi(strings.TrimSpace(string(bd.ev.Files[rec+"/exit"])))
-	if err != nil {
-		return refuse("run-exit-file", "parse", "%s/exit: %v", rec, err)
-	}
-	row.Exit = strconv.Itoa(exit)
-	if c.Exit == nil {
-		fail("run-exit-recorded", "absent", "comparisons.json records no exit, exit file %d", exit)
-	}
-	if c.Exit != nil && *c.Exit != exit {
-		fail("run-exit-recorded", "differs", "comparisons.json exit %d, exit file %d", *c.Exit, exit)
-	}
-	sc := "sessions/" + bd.opt.CompareSession + "/tools/scopecheck"
-	if len(run.Argv) != 3 {
-		fail("run-argv", "length", "argv has %d elements", len(run.Argv))
-		run.Argv = append(run.Argv, "", "", "")
-	}
-	if p, _ := bd.rel(run.Argv[0]); p != sc {
-		fail("run-tool-path", "mismatch", "the checker that ran is not the session's archived scopecheck")
-	}
-	if run.Scopecheck != scopeID {
-		fail("run-tool-record", "mismatch", "the run's recorded checker identity is not the session's archived scopecheck identity")
-	}
-	_, archived := bd.ev.Digest[sc]
-	if !archived {
-		fail("run-tool-bytes", "absent", "the session's scopecheck is not archived")
-	}
-	if archived && bd.ev.Digest[sc] != scopeID.SHA256 {
-		fail("run-tool-bytes", "mismatch", "the session's scopecheck bytes hash to %s, its identity says %s", bd.ev.Digest[sc], scopeID.SHA256)
-	}
-	if cond, err := checkTool(run.Scopecheck, "scopecheck", bd.opt.ToolsCommit); err != nil {
-		fail("run-tool-identity", cond, "scopecheck: %v", err)
-	}
-	tgt, _ := bd.rel(run.Argv[1])
-	agg, _ := bd.rel(run.Argv[2])
-	if tgt != "attempts/"+row.TargetAttempt+"/stdout" {
-		fail("run-target-input", "path", "the target input is not the admitted attempt %s", row.TargetAttempt)
-	}
-	if run.TargetAttempt != row.TargetAttempt {
-		fail("run-target-input", "recorded", "the run records target attempt %s, not the admitted %s", run.TargetAttempt, row.TargetAttempt)
-	}
-	if agg != "aggregates/"+row.AggregateAttempt+"/stdout" {
-		fail("run-aggregate-input", "path", "the aggregate input is not the paired aggregate %s", row.AggregateAttempt)
-	}
-	if run.AggregateAttempt != row.AggregateAttempt {
-		fail("run-aggregate-input", "recorded", "the run records aggregate attempt %s, not the paired %s", run.AggregateAttempt, row.AggregateAttempt)
-	}
-	v, scored := verdictForExit[exit]
-	out := string(bd.ev.Files[rec+"/stdout"])
-	lines := strings.Split(strings.TrimSuffix(out, "\n"), "\n")
-	if !scored {
-		fail("run-exit-verdict", "unknown", "exit %d is no verdict", exit)
-	}
-	if lines[len(lines)-1] != "verdict\t"+v {
-		fail("run-last-line", "mismatch", "exit %d, last line %q", exit, lines[len(lines)-1])
-	}
-	if c.Outcome != v {
-		fail("run-outcome", "mismatch", "comparisons.json outcome %q; the exit gives %q", c.Outcome, v)
-	}
-	if run.Outcome != v {
-		fail("run-outcome-record", "mismatch", "comparison.json outcome %q; the exit gives %q", run.Outcome, v)
-	}
-	td, ad := bd.ev.Docs[tgt], bd.ev.Docs[agg]
-	if td == nil {
-		fail("run-inputs-parse", "target", "the target input does not parse")
-	}
-	if ad == nil {
-		fail("run-inputs-parse", "aggregate", "the aggregate input does not parse")
-	}
-	if td != nil && ad != nil {
-		want, onlyT, onlyA, verdict := expectedOutput(td, ad)
-		row.PairsTarget, row.PairsAggregate, row.OnlyTarget, row.OnlyAggregate = len(td.Pairs()), len(ad.Pairs()), onlyT, onlyA
-		if out != want {
-			fail("run-output", "mismatch", "stdout is not the relation difference of its two inputs")
-		}
-		if verdict != v {
-			fail("run-verdict", "mismatch", "the inputs give verdict %s; the run %s", verdict, v)
-		}
-	}
-	if stderr := string(bd.ev.Files[rec+"/stderr"]); stderr != "" {
-		fail("run-stderr", "nonempty", "stderr is not empty")
-	}
-	if len(c.Warnings) != 0 {
-		fail("run-warnings", "present", "comparisons.json records warnings %v", c.Warnings)
-	}
-	if len(problems) == 0 {
-		// The verdict is read from the exit status, which every record of
-		// the run has been held to.
-		row.Authenticated, row.Outcome = "yes", v
-		return nil
-	}
-	// A run that does not authenticate yields no verdict: its repository
-	// is never scored from it, and never counted as unchanged.
-	row.Authenticated, row.Outcome = "no: "+strings.Join(problems, "; "), "unauthenticated"
-	return nil
 }
 
 // expectedOutput is the record set ADR-0005 fixes for the checker's standard
@@ -2118,117 +1559,3 @@ func expectedOutput(t, a *Doc) (string, int, int, string) {
 	fmt.Fprintf(&b, "verdict\t%s\n", verdict)
 	return b.String(), len(ot), len(oa), verdict
 }
-
-// accounting is the membership table: every registered row, what became of
-// it, and, for every admitted target without a checker run, the reason by
-// name. An admitted target whose omission no rule explains is a finding.
-func (bd *builder) accounting() {
-	inManifest := map[int]bool{}
-	for _, t := range bd.m.Targets {
-		inManifest[t.Row] = true
-	}
-	comp := map[string]ComparisonRow{}
-	for _, c := range bd.b.Comparisons {
-		comp[c.Target] = c
-	}
-	for _, r := range bd.rows {
-		row := MemberRow{Row: r.Row, Target: r.ID(), Repository: r.Repo, Disposition: r.Disposition,
-			InManifest: inManifest[r.Row], Latest: "-", Admission: "-", Configured: "-", ComparisonOutcome: "-", Readable: true}
-		ns := bd.ev.numbered("attempts", r.ID())
-		row.Attempts = len(ns)
-		row.Unreadable = len(bd.unreadable[r.ID()])
-		if row.Unreadable > 0 {
-			row.Readable = false
-			row.Accounting = "unreadable: attempt " + strings.Join(bd.unreadable[r.ID()], ",") + " (see findings)"
-			row.ComparisonRecords = len(bd.ev.numbered("comparisons", r.ID()))
-			bd.b.Membership = append(bd.b.Membership, row)
-			continue
-		}
-		if len(ns) > 0 {
-			row.Latest = ns[len(ns)-1]
-		}
-		for i, id := range ns {
-			at := bd.atts["attempts/"+id]
-			switch at.Purpose {
-			case "initial":
-				row.Initial++
-			case "rerun":
-				row.Reruns++
-			case "configured":
-				row.ConfiguredAttempts++
-				if i == 0 {
-					row.ConfiguredFirst++
-				} else {
-					row.ConfiguredReruns++
-				}
-			default:
-				row.OtherPurpose++
-			}
-		}
-		if row.OtherPurpose > 0 {
-			bd.find("attempt-purpose", "sum", "membership", r.ID(), "%d initial, %d rerun and %d configured attempts do not sum to %d; %d have another purpose", row.Initial, row.Reruns, row.ConfiguredAttempts, row.Attempts, row.OtherPurpose)
-		}
-		if a, ok := bd.adm[r.ID()]; ok {
-			row.Admission = a.Status
-			if a.Observation != nil {
-				row.Configured = strconv.FormatBool(a.Observation.Configured)
-			}
-		}
-		row.ComparisonRecords = len(bd.ev.numbered("comparisons", r.ID()))
-		c, hasC := comp[r.ID()]
-		if hasC {
-			row.ComparisonOutcome = c.Outcome
-		}
-		repo := bd.repo(r.Repo)
-		if !r.Accepted {
-			row.Accounting = "not collected: " + r.Disposition + " in the collection record"
-			if row.Attempts > 0 {
-				bd.find("accounting-dropped", "attempts", "membership", r.ID(), "a row the record disposes %s has attempts", r.Disposition)
-			}
-			if row.ComparisonRecords > 0 {
-				bd.find("accounting-dropped", "records", "membership", r.ID(), "a row the record disposes %s has checker records", r.Disposition)
-			}
-			bd.b.Membership = append(bd.b.Membership, row)
-			continue
-		}
-		if row.Admission != "eligible" {
-			row.Accounting = "not admitted: " + row.Admission
-			if row.ComparisonRecords > 0 {
-				bd.find("accounting-not-admitted", "records", "membership", r.ID(), "a target not admitted (%s) has checker records", row.Admission)
-			}
-			if d := bd.disp[r.ID()]; d.Outcome != "not_compared: target not admitted ("+row.Admission+")" {
-				bd.find("accounting-not-admitted", "outcome", "membership", r.ID(), "a target not admitted (%s) has disposition %q", row.Admission, d.Outcome)
-			}
-			if d := bd.disp[r.ID()]; d.Ratio != "N/A: target not admitted" {
-				bd.find("accounting-not-admitted", "ratio", "membership", r.ID(), "a target not admitted (%s) has ratio %q", row.Admission, d.Ratio)
-			}
-			bd.b.Membership = append(bd.b.Membership, row)
-			continue
-		}
-		if bd.targetRow(r.ID()) == nil {
-			// Admitted by the runner and refused here (checks 5–8).
-			row.Accounting = "not counted: see findings"
-			bd.b.Membership = append(bd.b.Membership, row)
-			continue
-		}
-		compared := row.ComparisonRecords == 1 && verdictKnown(row.ComparisonOutcome)
-		exception := r.Repo == "cert-manager" && row.ComparisonOutcome == "undefined" && row.ComparisonRecords == 0
-		classC := repo != nil && repo.Class == "C" && row.ComparisonOutcome == "not_applicable" && row.ComparisonRecords == 0
-		row.Accounting = "unexplained"
-		if classC {
-			row.Accounting = "no checker run: class C, outside §14.6's application comparison"
-		}
-		if exception {
-			row.Accounting = "no checker run: cert-manager's §14.5 exception"
-		}
-		if compared {
-			row.Accounting = "compared: one checker run"
-		}
-		if row.Accounting == "unexplained" {
-			bd.find("accounting-unexplained", "unexplained", "membership", r.ID(), "an admitted target with %d checker records and disposition %q is not accounted for", row.ComparisonRecords, row.ComparisonOutcome)
-		}
-		bd.b.Membership = append(bd.b.Membership, row)
-	}
-}
-
-func verdictKnown(o string) bool { return o == "unchanged" || o == "changed" || o == "unscored" }

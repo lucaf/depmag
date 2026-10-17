@@ -50,6 +50,20 @@ path enters this record or the tables.
 | Findings | 0 | `findings.tsv` |
 <!-- end: evidence -->
 
+**Manual observation, made at the repair of 254b408 and not used in any
+figure.** A script outside the repository read the archive in memory with
+Python's `tarfile`, after `shasum -a 256` gave the expected digest, and
+extracted nothing. No member name carries a control byte or an empty, self
+or parent element; no name is both a file and a directory; every member the
+command decodes is UTF-8, and no JSON member names a key twice or in two
+cases; every member and every directory is where the runner writes one. The
+attempts of Rook, the one repository with a disposable copy,
+`attempts/rook-35/001`, `attempts/rook-35/002`, `aggregates/rook/001` and
+`aggregates/rook/002`, each record in `attempt.json` a `copy_integrity`
+whose `before` and `after` equal the manifest's populated
+`integrity_files`, `go.work`, `go.mod` and `pkg/apis/go.mod`, with `ok`
+true. The command's own checks find the same on this archive (*Findings*).
+
 Every archived executable, by bytes and by its identity file (check 1 of
 the plan): the runner of every session, the `depmag` of every collect and
 aggregate session, the `scopecheck` of the compare session. The retained
@@ -66,7 +80,7 @@ their source.
 <!-- end: tools -->
 
 <!-- generated: sessions -->
-| Stage | Sessions | Names, in UTC order |
+| Stage | Sessions | Names, in order of their recorded start time |
 |---|---|---|
 | collect | 10 | 20261016T144950Z-collect-76348, 20261016T163127Z-collect-85035, 20261016T163158Z-collect-85088, 20261016T163250Z-collect-85266, 20261016T163316Z-collect-85401, 20261016T163424Z-collect-85548, 20261016T163451Z-collect-85645, 20261016T163624Z-collect-85835, 20261016T163712Z-collect-85900, 20261016T163746Z-collect-85981 |
 | aggregate | 9 | 20261016T145716Z-aggregate-77366, 20261016T163152Z-aggregate-85074, 20261016T163225Z-aggregate-85175, 20261016T163301Z-aggregate-85311, 20261016T163405Z-aggregate-85522, 20261016T163604Z-aggregate-85786, 20261016T163653Z-aggregate-85874, 20261016T163734Z-aggregate-85933, 20261016T163817Z-aggregate-86043 |
@@ -99,23 +113,33 @@ go build -o "$BIN" ./internal/corpusreport
     -comparison-session 20261016T164347Z-compare-87421
 ```
 
-The first command reads the archive in one pass without extracting it,
-stops with exit 2 and writes nothing if the digest differs or any record
-cannot be read as what it must be, holds the base tables it is about to
-write to the column contract and stops the same way if they break it,
-then writes every table under `docs/implementation/corpus-data/` and fills
-this record's generated blocks in place; it exits 0 with no finding and 1
-with findings, listed in `findings.tsv` and in the *Findings* block below.
-The second command needs no archive and writes nothing: it reads the
-committed base tables under the column contract (every column typed,
-enumerations closed, the absent value `-` admitted only where the schema
-says, and each table's cross-cell invariants held), regenerates the derived
-tables and every generated block, holds `findings.tsv` to the derivation's
-findings, and compares them with the committed files, exit 0 if equal and 1
-naming each difference. The third does the same and regenerates the base
-tables from the archive as well. Measured on 2026-10-17 with the program
-as committed beside this record: the first command exited 0 with no
-finding; the second and third exited 0.
+The first command reads the whole archive file once to verify its SHA-256
+and, only if it matches, reads the file a second time, member by member,
+without extracting it. It stops with exit 2 and writes nothing if the digest
+differs, if a member's name or the store's layout is one the reader refuses,
+or if any record cannot be read as what it must be. It runs every check
+before it selects any calculation's inputs (*Membership and admission*).
+The base tables it is about to write are read back from their encoded bytes
+under the complete contract: every column typed, enumerations closed, the
+absent value `-` admitted only where the schema says, each table's
+cross-cell invariants and the references between tables; tables that break
+it stop the command the same way, and the derivation and every block are
+computed from what was read back. Each table is written through a temporary
+file renamed into place; a table that cannot be written stops the command
+with exit 2, naming the tables already written, and a record that cannot be
+written after the tables were is reported so, also exit 2. Otherwise the
+command exits 0 with no finding and 1 with findings, listed in
+`findings.tsv` and in the *Findings* block below. An unscored, unavailable,
+refused, not validated or undefined comparison is an outcome in
+`comparisons.tsv`, not an exit status. The second command needs no archive
+and writes nothing: it reads the committed base tables under the same
+contract, regenerates the derived tables and every generated block from them
+alone, and compares them with the committed files: exit 0 if equal, 1
+naming each difference, 2 on a refusal. The third does the same and
+regenerates the base tables from the archive as well. Measured on
+2026-10-18 with the program as committed beside this record, after
+`shasum -a 256` gave the expected digest for the archive: the first command
+exited 0 with no finding; the second and third exited 0.
 
 What `make check` enforces depends on whether `DEPMAG_COLLECT_ROOT` is set.
 Unset, `TestCommittedRecordFollowsFromCommittedTables` runs the second
@@ -154,41 +178,45 @@ admitted with `ownership_complete == false`" (`:3107–3108`). The counts:
 <!-- generated: membership-counts -->
 | Quantity | Count | Members |
 |---|---|---|
-| Rows of the collection record's target table | 49 | all rows |
+| Registered: rows of the collection record's target table | 49 | all rows |
 | Rows disposed `DROPPED (unbuildable)` | 1 | containerd-22 |
 | Rows disposed `MATCH` | 47 | etcd-01, etcd-02, etcd-03, fzf-04, restic-05, viper-06, testify-07, containerd-08, containerd-09, containerd-10, containerd-11, containerd-12, containerd-13, containerd-14, containerd-15, containerd-16, containerd-17, containerd-18, containerd-19, containerd-20, containerd-21, caddy-23, goreleaser-24, nats-server-25, flannel-26, flannel-27, argo-cd-28, gitea-29, helm-30, gatekeeper-31, gatekeeper-32, external-secrets-33, external-secrets-34, loki-36, loki-37, loki-38, loki-39, nomad-40, nomad-41, nomad-42, nomad-43, nomad-44, cert-manager-45, cert-manager-46, cert-manager-47, jaeger-48, jaeger-49 |
 | Rows disposed `MATCH (supplement)` | 1 | rook-35 |
-| Accepted rows (preflight-passing targets) | 48 | the rows not dropped |
+| Preflight-passing: the rows not dropped | 48 | the record's accepted rows |
 | Targets in the manifest | 48 | the rows `in_archived_manifest` |
 | Admission `eligible` | 48 | etcd-01, etcd-02, etcd-03, fzf-04, restic-05, viper-06, testify-07, containerd-08, containerd-09, containerd-10, containerd-11, containerd-12, containerd-13, containerd-14, containerd-15, containerd-16, containerd-17, containerd-18, containerd-19, containerd-20, containerd-21, caddy-23, goreleaser-24, nats-server-25, flannel-26, flannel-27, argo-cd-28, gitea-29, helm-30, gatekeeper-31, gatekeeper-32, external-secrets-33, external-secrets-34, rook-35, loki-36, loki-37, loki-38, loki-39, nomad-40, nomad-41, nomad-42, nomad-43, nomad-44, cert-manager-45, cert-manager-46, cert-manager-47, jaeger-48, jaeger-49 |
-| Admitted targets counted (target rows) | 48 | `targets.tsv` |
+| Runner-admitted: admission `eligible` | 48 | every one accounted below, validated or not |
+| Validated and counted (target rows) | 48 | `targets.tsv` |
+| Runner-admitted, not validated | 0 | none |
 | Admitted application targets, repositories | 46, 18 | argo-cd, caddy, cert-manager, containerd, etcd, external-secrets, flannel, fzf, gatekeeper, gitea, goreleaser, helm, jaeger, loki, nats-server, nomad, restic, rook |
 | Admitted class C targets, repositories | 2, 2 | testify, viper |
 <!-- end: membership-counts -->
 
 <!-- generated: preflight-and-admitted -->
-| Repository | Class | Preflight-passing targets | Admitted targets |
-|---|---|---|---|
-| argo-cd | D | 1 | 1 |
-| caddy | A | 1 | 1 |
-| cert-manager | D | 3 | 3 |
-| containerd | B | 14 | 14 |
-| etcd | D | 3 | 3 |
-| external-secrets | D | 2 | 2 |
-| flannel | B | 2 | 2 |
-| fzf | A | 1 | 1 |
-| gatekeeper | D | 2 | 2 |
-| gitea | A | 1 | 1 |
-| goreleaser | A | 1 | 1 |
-| helm | A | 1 | 1 |
-| jaeger | D | 2 | 2 |
-| loki | D | 4 | 4 |
-| nats-server | A | 1 | 1 |
-| nomad | B | 5 | 5 |
-| restic | A | 1 | 1 |
-| rook | A | 1 | 1 |
-| testify | C | 1 | 1 |
-| viper | C | 1 | 1 |
+| Repository | Class | Preflight-passing targets | Runner-admitted targets | Validated targets |
+|---|---|---|---|---|
+| argo-cd | D | 1 | 1 | 1 |
+| caddy | A | 1 | 1 | 1 |
+| cert-manager | D | 3 | 3 | 3 |
+| containerd | B | 14 | 14 | 14 |
+| etcd | D | 3 | 3 | 3 |
+| external-secrets | D | 2 | 2 | 2 |
+| flannel | B | 2 | 2 | 2 |
+| fzf | A | 1 | 1 | 1 |
+| gatekeeper | D | 2 | 2 | 2 |
+| gitea | A | 1 | 1 | 1 |
+| goreleaser | A | 1 | 1 | 1 |
+| helm | A | 1 | 1 | 1 |
+| jaeger | D | 2 | 2 | 2 |
+| loki | D | 4 | 4 | 4 |
+| nats-server | A | 1 | 1 | 1 |
+| nomad | B | 5 | 5 | 5 |
+| restic | A | 1 | 1 | 1 |
+| rook | A | 1 | 1 | 1 |
+| testify | C | 1 | 1 | 1 |
+| viper | C | 1 | 1 | 1 |
+
+Registered repositories with no admitted target: none.
 <!-- end: preflight-and-admitted -->
 
 The admissibility identity of §14.4, "An observation is admissible only
@@ -206,10 +234,28 @@ no key beyond schema version 1's; its `first_party_modules` must equal the
 registered expected set. Every admitted observation is also held, field for
 field, to the document it was admitted from; every attempt in the store is
 held to its own evidence; and every admitted document has complete
-ownership. A target any of these checks finds against, or whose admitted
-attempt any check finds against, is reported and not counted: no table row
-and no figure reads it, and the membership table accounts it as `not
-counted: see findings`. The findings of all of these are in the *Findings*
+ownership.
+
+**Validation before selection.** Every check runs before any input is
+selected, so that a finding discovered late, in the session, configuration
+or comparison checks, leaves nothing that depends on it counted. A finding
+makes the evidence its check is about not an input, and through it exactly
+the calculations that read that evidence. A target's surface, and with it
+its co-ownership figures, depends on its admission, its admitted attempt,
+the session that ran it and the configuration that attempt mounted; its
+comparison depends on that surface, the aggregate paired under its
+configuration, the comparison session and its own checker record. A target
+whose surface a finding touches is not counted: no target row and no
+co-ownership figure reads it. It stays in the accounting as runner-admitted,
+with the comparison outcome `not_validated`, and the membership table names
+the cause, such as `not counted: findings on its admitted attempt …`. A
+comparison's finding takes out that comparison alone; an aggregate's, only
+the comparisons paired with it under that one configuration; a finding on a
+session or a configuration that no admitted target depends on takes out
+nothing; a statistical finding, such as a band disagreement, invalidates no
+input. The four populations stay distinct in the counts above: the
+registered rows, the preflight-passing rows, the runner-admitted targets,
+and the validated targets counted. The findings are in the *Findings*
 block.
 
 <!-- generated: membership -->
@@ -267,7 +313,9 @@ block.
 <!-- end: membership -->
 
 **Attempts, by purpose.** Every attempt in the store, target and aggregate,
-admitted or not, is listed in `attempts.tsv` with its purpose read verbatim.
+admitted or not, is listed in `attempts.tsv` with its purpose: one of the
+runner's three, or `other`, whose verbatim value the purpose finding
+carries.
 The runner's purposes are three, `initial`, `rerun` and `configured`
 (`internal/corpusownership/store.go:158`, "initial | rerun | configured"),
 and the command accounts for all three: an attempt of purpose `configured`
@@ -299,33 +347,49 @@ the aggregate paired under that target's configuration; its exit status, the
 last line of its output and both records of its outcome agree; its standard
 error is empty; and its standard output is, byte for byte, the record set
 ADR-0005 fixes, recomputed from the two archived documents, with the
-verdict §14.6 gives them. The recorded ratio equals the one the two
-documents give. The verdict counted is the one the exit status gives, read
+verdict §14.6 gives them. Where the paired aggregate is validated, the
+recorded ratio is held to the one the two documents give; with no validated
+aggregate no ratio is computed and none is compared. The verdict counted
+is the one the exit status gives, read
 only from a run that authenticates in every one of these respects, as
 ADR-0005 has it, "A corpus report reads the verdict from the exit status"
-(`docs/decisions/ADR-0005-corpus-sample-unit.md:#`). A run that does not
-authenticate is `unauthenticated`: it yields no verdict, and its repository
-is never scored from it and never counted as unchanged. An aggregate any
-check finds against pairs with nothing, and its targets' comparisons are
-`unavailable`.
+(`docs/decisions/ADR-0005-corpus-sample-unit.md:#`). Every comparison row
+has an explicit outcome. A run that authenticates gives one of the three
+verdicts or, where the runner recorded one, `refused` (exit 2, no output,
+and a standard error of `scopecheck`'s own non-warning diagnostics) or
+`checker_failure`, each an authenticated record that no comparison was
+made. A run that does not authenticate, or a comparison any check finds
+against, is `unauthenticated`: it yields no verdict, and its repository is
+never scored from it and never counted as unchanged, while the target's own
+surface is still counted. An aggregate any check finds against pairs with
+nothing, and the comparisons paired with it under its configuration are
+`unavailable`; an aggregate of the same repository under another
+configuration is unaffected. A target whose surface is not counted has the
+outcome `not_validated`; class C targets have `not_applicable`, and
+cert-manager's `undefined`.
 
 <!-- generated: comparison-dispositions -->
-| Disposition | Targets | Members |
+| Outcome | Targets | Members |
 |---|---|---|
 | `changed` | 40 | etcd-01, etcd-02, etcd-03, restic-05, containerd-08, containerd-09, containerd-10, containerd-11, containerd-12, containerd-13, containerd-14, containerd-15, containerd-16, containerd-17, containerd-18, containerd-19, containerd-20, containerd-21, goreleaser-24, flannel-26, flannel-27, argo-cd-28, gitea-29, helm-30, gatekeeper-31, gatekeeper-32, external-secrets-33, external-secrets-34, rook-35, loki-36, loki-37, loki-38, loki-39, nomad-40, nomad-41, nomad-42, nomad-43, nomad-44, jaeger-48, jaeger-49 |
 | `unchanged` | 3 | fzf-04, caddy-23, nats-server-25 |
 | `unscored` | 0 | none |
-| `undefined` | 3 | cert-manager-45, cert-manager-46, cert-manager-47 |
-| `not_applicable` | 2 | viper-06, testify-07 |
+| `refused` | 0 | none |
+| `checker_failure` | 0 | none |
+| `unauthenticated` | 0 | none |
 | `unavailable` | 0 | none |
+| `not_validated` | 0 | none |
+| `not_applicable` | 2 | viper-06, testify-07 |
+| `undefined` | 3 | cert-manager-45, cert-manager-46, cert-manager-47 |
 <!-- end: comparison-dispositions -->
 
 <!-- generated: authentication -->
 | Quantity | Count | Members |
 |---|---|---|
 | Checker runs recorded | 43 | targets with a checker record |
-| Checker runs authenticated | 43 | `comparisons.tsv`, `authenticated` yes |
+| Checker runs authenticated | 43 | `comparisons.tsv`, `authenticated` yes: a verdict, a refusal or a checker failure |
 | Checker runs not authenticated | 0 | none |
+| Comparisons needing a checker run with none recorded | 0 | none |
 | Attempts in the store | 96 | `attempts.tsv` |
 | Attempts whose own evidence verifies | 96 | readable; tool, checkout, copy, exit file and `previous_attempts` ok |
 | Attempts whose own evidence does not verify | 0 | none |
@@ -359,7 +423,16 @@ same for the corpus, "configured and unconfigured observations are
 reported separately and never pooled"
 (`docs/implementation/CORPUS-OWNERSHIP.md:#`). "Configured" means a
 configuration was in effect for the admitted attempt, whether or not it
-declares a rule. A configuration present under `configs/` is evidence of
+declares a rule, as the runner's procedure fixes it: "A configuration that
+declares no rules is still a configuration"
+(`docs/implementation/CORPUS-OWNERSHIP.md:#`). Gatekeeper's and Jaeger's
+empty configurations therefore count as configured, because the checks
+below verify their archived bytes, their digests and their actual use by
+each admitted attempt; their policies declare zero rules, and use does not
+require an applied assertion. The owner's approval of those two empty
+configurations is the one the archive relays (*Authority*, below); this
+record adds no ruling of its own. A configuration present under `configs/`
+is evidence of
 nothing until an attempt names it: the last column of the first table
 below counts the admitted targets whose attempt mounted each one, and the
 command verifies, for every such attempt, that the archived bytes hash to
@@ -368,17 +441,17 @@ rules parsed from those bytes in §8's canonical order, and that the applied
 and unmatched rules partition the declared ones.
 
 <!-- generated: configs -->
-| Digest | Repository | Origin | Declared rules | Bytes | Canonical policy | Authority stated | Admitted targets using it |
+| Digest | Repository | Origin | Declared rules | Bytes | Canonical policy | Authority text, relayed in the archive and not authenticated | Admitted targets using it |
 |---|---|---|---|---|---|---|---|
-| 15dbbfbc2ccc | argo-cd | response | 1 | 105 | `{"ownership":{"first_party":["github.com/argoproj/argo-cd/gitops-engine/v3"]}}` | relayed: owner approval in the session conversation of 2026-10-16, recorded in the archive's evidence.json | 1: argo-cd-28 |
-| 56844d419e08 | gatekeeper | response | 0 | 22 | `{"ownership":{}}` | relayed: owner approval in the session conversation of 2026-10-16, recorded in the archive's evidence.json | 2: gatekeeper-31, gatekeeper-32 |
-| 6a3d88258019 | loki | response | 1 | 93 | `{"ownership":{"first_party":["github.com/grafana/loki/pkg/push"]}}` | relayed: owner approval in the session conversation of 2026-10-16, recorded in the archive's evidence.json | 4: loki-36, loki-37, loki-38, loki-39 |
-| 865bcf4bf6a1 | cert-manager | response | 1 | 97 | `{"ownership":{"first_party":["github.com/cert-manager/cert-manager"]}}` | relayed: owner approval in the session conversation of 2026-10-16, recorded in the archive's evidence.json | 3: cert-manager-45, cert-manager-46, cert-manager-47 |
-| a17d396283ca | jaeger | response | 0 | 24 | `{"ownership":{}}` | relayed: owner approval in the session conversation of 2026-10-16, recorded in the archive's evidence.json | 2: jaeger-48, jaeger-49 |
-| ada8f4a0e9c6 | rook | response | 1 | 90 | `{"ownership":{"first_party":["github.com/rook/rook/pkg/apis"]}}` | relayed: owner approval in the session conversation of 2026-10-16, recorded in the archive's evidence.json | 1: rook-35 |
-| b10430378d69 | nomad | response | 2 | 136 | `{"ownership":{"first_party":["github.com/hashicorp/nomad/api","github.com/hashicorp/nomad/jobspec2"]}}` | relayed: owner approval in the session conversation of 2026-10-16, recorded in the archive's evidence.json | 5: nomad-40, nomad-41, nomad-42, nomad-43, nomad-44 |
-| c5983c85521a | etcd | response | 5 | 224 | `{"ownership":{"first_party":["go.etcd.io/etcd/api/v3","go.etcd.io/etcd/client/pkg/v3","go.etcd.io/etcd/client/v3","go.etcd.io/etcd/pkg/v3","go.etcd.io/etcd/server/v3"]}}` | relayed: owner approval in the session conversation of 2026-10-16, recorded in the archive's evidence.json | 3: etcd-01, etcd-02, etcd-03 |
-| e64e683376af | external-secrets | response | 26 | 1996 | 26 rules; in full in configs.tsv | committed: an owner ruling in CORPUS-REGISTRATION.md | 2: external-secrets-33, external-secrets-34 |
+| 15dbbfbc2ccc | argo-cd | response | 1 | 105 | `{"ownership":{"first_party":["github.com/argoproj/argo-cd/gitops-engine/v3"]}}` | in `configs.tsv`, `authority_text` | 1: argo-cd-28 |
+| 56844d419e08 | gatekeeper | response | 0 | 22 | `{"ownership":{}}` | in `configs.tsv`, `authority_text` | 2: gatekeeper-31, gatekeeper-32 |
+| 6a3d88258019 | loki | response | 1 | 93 | `{"ownership":{"first_party":["github.com/grafana/loki/pkg/push"]}}` | in `configs.tsv`, `authority_text` | 4: loki-36, loki-37, loki-38, loki-39 |
+| 865bcf4bf6a1 | cert-manager | response | 1 | 97 | `{"ownership":{"first_party":["github.com/cert-manager/cert-manager"]}}` | in `configs.tsv`, `authority_text` | 3: cert-manager-45, cert-manager-46, cert-manager-47 |
+| a17d396283ca | jaeger | response | 0 | 24 | `{"ownership":{}}` | in `configs.tsv`, `authority_text` | 2: jaeger-48, jaeger-49 |
+| ada8f4a0e9c6 | rook | response | 1 | 90 | `{"ownership":{"first_party":["github.com/rook/rook/pkg/apis"]}}` | in `configs.tsv`, `authority_text` | 1: rook-35 |
+| b10430378d69 | nomad | response | 2 | 136 | `{"ownership":{"first_party":["github.com/hashicorp/nomad/api","github.com/hashicorp/nomad/jobspec2"]}}` | in `configs.tsv`, `authority_text` | 5: nomad-40, nomad-41, nomad-42, nomad-43, nomad-44 |
+| c5983c85521a | etcd | response | 5 | 224 | `{"ownership":{"first_party":["go.etcd.io/etcd/api/v3","go.etcd.io/etcd/client/pkg/v3","go.etcd.io/etcd/client/v3","go.etcd.io/etcd/pkg/v3","go.etcd.io/etcd/server/v3"]}}` | in `configs.tsv`, `authority_text` | 3: etcd-01, etcd-02, etcd-03 |
+| e64e683376af | external-secrets | response | 26 | 1996 | 26 rules; in full in configs.tsv | in `configs.tsv`, `authority_text` | 2: external-secrets-33, external-secrets-34 |
 <!-- end: configs -->
 
 <!-- generated: configured -->
@@ -449,8 +522,9 @@ configured rerun is set beside its subject's initial attempt: whether that
 attempt's ownership was complete, how many unresolved local boundaries it
 had, and how many modules it classified `local`. The *measurement signal*
 column is read from those three values; whether the repository is class D
-is read from the manifest. The archived `reason` is one sentence shared by
-every configured attempt (the second table below); it names class D policy
+is read from the manifest. The archived `reason` is the same two-sentence
+text for every configured attempt (the second table below); it names class D
+policy
 as the ground for the empty Gatekeeper and Jaeger configurations, and for
 the other configured reruns it does not say which of the two grounds
 applied, which is not decided here: a class D repository is configured
@@ -500,8 +574,13 @@ shared repository configuration.
 | 31 | `Owner-approved ownership configuration following initial review; preserve all initial attempts. Empty Gatekeeper/Jaeger configurations satisfy class D active-configuration policy.` |
 <!-- end: rerun-reasons -->
 
-**Authority.** The evidence files state their authority in words, which
-the first table of this section classifies by kind and does not establish:
+**Authority.** The evidence files state their authority in words. The
+archive supplies no structured category, and the command derives nothing
+from those words: `configs.tsv` carries each verbatim, as `authority_text`,
+with each host path in it reduced to its base name, and the first table of
+this section points to it. Matching words in that text would authenticate
+no approval, and nothing here does so. What follows is a manual reading of
+the archived text, labelled as such:
 
 - **Read in a committed record.** External-secrets' configuration cites the
   owner's ruling of 2026-10-13 in the registration, under the heading
@@ -510,8 +589,9 @@ the first table of this section classifies by kind and does not establish:
   (`docs/implementation/CORPUS-REGISTRATION.md:#`), which "decides
   authorship, not reach". `TestConfigurationAuthorityEvidence` reads that
   evidence file from the archive, when the archive is present, and requires
-  its `authority` to quote that heading's text, emphasis aside, and the
-  registration still to carry the heading.
+  its `authority` to quote the heading's text before its semicolon, emphasis
+  aside, and the registration still to carry the whole heading; that holds
+  this description to the archived text and authenticates nothing.
 - **Relayed from the owner's conversation of 2026-10-16.** The other
   configurations rest on an approval the owner gave in the session
   conversation of 2026-10-16, after reviewing a decisions file outside the
@@ -577,7 +657,9 @@ no `impact` payload was read. The weaker reading, a root's own
 <!-- end: retention-counts -->
 
 A target with no direct root is admitted, contributes to neither side of a
-pooled ratio, has no rate of its own and has §14.5 ratio N/A; its §14.6
+pooled ratio and has no rate of its own; with no root it has no external
+package surface, so its §14.5 ratio is N/A, reported as a zero target
+surface unless an aggregate condition takes precedence (*§14.5*); its §14.6
 verdict can still be scored, which §14.6 provides for: "A ratio of `N/A`
 from zero external surface can accompany a scored `changed` or `unchanged`
 verdict" (`spec/depmag_spec.md:3239–3241`). The local-only cause is
@@ -695,13 +777,19 @@ over its admitted targets" (`spec/depmag_spec.md:2971`), its co-owned roots
 over its direct roots summed over its targets, never a mean of target
 rates; a repository all of whose admitted targets have no roots "remains
 listed as admitted with rate `N/A`; it is excluded from the rate median's
-denominator and is never scored 0%" (`:2974–2975`). Target scoping is
-ADR-0005's per-repository boolean over every admitted target: changed where
-at least one admitted target is scored changed, unchanged only where every
-admitted target is scored unchanged, otherwise unscored and excluded from
-the criterion's denominator, never counted as unchanged; it is not the
-ratio, since "The boolean is a separate quantity, and an N/A ratio does not
-make it N/A" (`docs/decisions/ADR-0005-corpus-sample-unit.md:#`).
+denominator and is never scored 0%" (`:2974–2975`). Both are accounted over
+every target the runner admitted, not over the targets this command could
+validate: where an admitted target is not validated, the repository's rate
+is unavailable, naming the target, and is in neither the median nor the
+pooled rate, rather than a full rate computed from fewer targets. Target
+scoping is ADR-0005's per-repository boolean over every admitted target:
+changed where at least one validated comparison is changed, whatever another
+admitted target lacks; unchanged only where every admitted target has a
+validated comparison scored unchanged; otherwise unscored, naming each
+admitted target that lacks one and what it lacks, excluded from the
+criterion's denominator and never counted as unchanged. It is not the ratio,
+since "The boolean is a separate quantity, and an N/A ratio does not make it
+N/A" (`docs/decisions/ADR-0005-corpus-sample-unit.md:#`).
 
 The column of §14.5 ratio medians and ranges is a **descriptive
 presentation, not a specification requirement**: the median of the
@@ -712,28 +800,28 @@ repository has no §14.5 ratio summary" (`spec/depmag_spec.md:3193`)
 presupposes one; any normative definition is the owner's (*Findings*).
 
 <!-- generated: repositories -->
-| Repository | Class | Composition row | Configuration | Admitted / preflight-passing targets | Zero-root targets | Direct roots (Σ) | Co-owned (Σ) | Retained only via local (Σ) | Repository rate | Target scoping | Descriptive presentation: median and range of §14.5 ratios | Ratios defined / undefined |
+| Repository | Class | Composition row | Configuration | Admitted / validated / preflight-passing targets | Zero-root targets | Direct roots (Σ), validated targets | Co-owned (Σ) | Retained only via local (Σ) | Repository rate | Target scoping | Descriptive presentation: median and range of §14.5 ratios | Ratios defined / undefined |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| argo-cd | D | multi-binary or monorepo | configured | 1 / 1 | 0 | 124 | 73 | 0 | 73/124 = 58.87% | changed (1 of 1 targets changed) | median 1.0172, from argo-cd-28 1894/1862; range 1894/1862 to 1894/1862 | 1 / 0 |
-| caddy | A | services / APIs | unconfigured | 1 / 1 | 0 | 52 | 30 | 0 | 30/52 = 57.69% | unchanged (0 of 1 targets changed) | median 1.0000, from caddy-23 745/745; range 745/745 to 745/745 | 1 / 0 |
-| cert-manager | D | controller / operator | configured | 3 / 3 | 0 | 72 | 42 | 0 | 42/72 = 58.33% | undefined: §14.5 exception (0 of 0 targets changed) | undefined: §14.5 exception; no aggregate ratio | 0 / 3 |
-| containerd | B | multi-binary or monorepo | unconfigured | 14 / 14 | 1 | 294 | 126 | 0 | 126/294 = 42.86% | changed (14 of 14 targets changed) | median 4.0915, from containerd-17 581/142; range 581/555 to 581/4 | 13 / 1 |
-| etcd | D | services / APIs | configured | 3 / 3 | 0 | 71 | 21 | 0 | 21/71 = 29.58% | changed (3 of 3 targets changed) | median 1.3394, from etcd-03 296/221; range 296/263 to 296/159 | 3 / 0 |
-| external-secrets | D | controller / operator | configured | 2 / 2 | 0 | 87 | 42 | 0 | 42/87 = 48.28% | changed (2 of 2 targets changed) | median 1.5988, from external-secrets-33 1334/1334; external-secrets-34 1334/607; range 1334/1334 to 1334/607 | 2 / 0 |
-| flannel | B | cloud / infrastructure agents | unconfigured | 2 / 2 | 1 | 23 | 9 | 0 | 9/23 = 39.13% | changed (2 of 2 targets changed) | median 1.0000, from flannel-26 510/510; range 510/510 to 510/510 | 1 / 1 |
-| fzf | A | CLI tools | unconfigured | 1 / 1 | 0 | 6 | 1 | 0 | 1/6 = 16.67% | unchanged (0 of 1 targets changed) | median 1.0000, from fzf-04 8/8; range 8/8 to 8/8 | 1 / 0 |
-| gatekeeper | D | controller / operator | configured | 2 / 2 | 0 | 61 | 43 | 0 | 43/61 = 70.49% | changed (2 of 2 targets changed) | median 1.1450, from gatekeeper-31 1357/1300; gatekeeper-32 1357/1089; range 1357/1300 to 1357/1089 | 2 / 0 |
-| gitea | A | services / APIs | unconfigured | 1 / 1 | 0 | 93 | 36 | 0 | 36/93 = 38.71% | changed (1 of 1 targets changed) | median 1.0252, from gitea-29 733/715; range 733/715 to 733/715 | 1 / 0 |
-| goreleaser | A | CLI tools | unconfigured | 1 / 1 | 0 | 51 | 26 | 0 | 26/51 = 50.98% | changed (1 of 1 targets changed) | median 1.0324, from goreleaser-24 1496/1449; range 1496/1449 to 1496/1449 | 1 / 0 |
-| helm | A | CLI tools | unconfigured | 1 / 1 | 0 | 39 | 20 | 0 | 20/39 = 51.28% | changed (1 of 1 targets changed) | median 1.3322, from helm-30 1195/897; range 1195/897 to 1195/897 | 1 / 0 |
-| jaeger | D | observability | configured | 2 / 2 | 0 | 145 | 82 | 0 | 82/145 = 56.55% | changed (2 of 2 targets changed) | median 1.2195, from jaeger-48 2255/2241; jaeger-49 2255/1574; range 2255/2241 to 2255/1574 | 2 / 0 |
-| loki | D | observability | configured | 4 / 4 | 0 | 358 | 205 | 0 | 205/358 = 57.26% | changed (4 of 4 targets changed) | median 1.0921, from loki-36 1574/1494; loki-39 1574/1392; range 1574/1496 to 1574/604 | 4 / 0 |
-| nats-server | A | services / APIs | unconfigured | 1 / 1 | 0 | 8 | 2 | 0 | 2/8 = 25.00% | unchanged (0 of 1 targets changed) | median 1.0000, from nats-server-25 24/24; range 24/24 to 24/24 | 1 / 0 |
-| nomad | B | cloud / infrastructure agents | configured | 5 / 5 | 0 | 296 | 146 | 0 | 146/296 = 49.32% | changed (5 of 5 targets changed) | median 4.0777, from nomad-44 1260/309; range 1260/1259 to 1260/6 | 5 / 0 |
-| restic | A | CLI tools | unconfigured | 1 / 1 | 0 | 30 | 12 | 0 | 12/30 = 40.00% | changed (1 of 1 targets changed) | median 1.0598, from restic-05 638/602; range 638/602 to 638/602 | 1 / 0 |
-| rook | A | controller / operator | configured | 1 / 1 | 0 | 43 | 20 | 0 | 20/43 = 46.51% | changed (1 of 1 targets changed) | median 1.0969, from rook-35 1087/991; range 1087/991 to 1087/991 | 1 / 0 |
-| testify | C | libraries | unconfigured | 1 / 1 | 0 | 2 | 0 | 0 | 0/2 = 0.00% | not_applicable: class C (0 of 0 targets changed) | not_applicable: class C | 0 / 0 |
-| viper | C | libraries | unconfigured | 1 / 1 | 0 | 9 | 1 | 0 | 1/9 = 11.11% | not_applicable: class C (0 of 0 targets changed) | not_applicable: class C | 0 / 0 |
+| argo-cd | D | multi-binary or monorepo | configured | 1 / 1 / 1 | 0 | 124 | 73 | 0 | 73/124 = 58.87% | changed (1 of 1 targets changed) | median 1.0172, from argo-cd-28 1894/1862; range 1894/1862 to 1894/1862 | 1 / 0 |
+| caddy | A | services / APIs | unconfigured | 1 / 1 / 1 | 0 | 52 | 30 | 0 | 30/52 = 57.69% | unchanged (0 of 1 targets changed) | median 1.0000, from caddy-23 745/745; range 745/745 to 745/745 | 1 / 0 |
+| cert-manager | D | controller / operator | configured | 3 / 3 / 3 | 0 | 72 | 42 | 0 | 42/72 = 58.33% | undefined: §14.5 exception (0 of 0 targets changed) | undefined: §14.5 exception; no aggregate ratio | 0 / 3 |
+| containerd | B | multi-binary or monorepo | unconfigured | 14 / 14 / 14 | 1 | 294 | 126 | 0 | 126/294 = 42.86% | changed (14 of 14 targets changed) | median 4.0915, from containerd-17 581/142; range 581/555 to 581/4 | 13 / 1 |
+| etcd | D | services / APIs | configured | 3 / 3 / 3 | 0 | 71 | 21 | 0 | 21/71 = 29.58% | changed (3 of 3 targets changed) | median 1.3394, from etcd-03 296/221; range 296/263 to 296/159 | 3 / 0 |
+| external-secrets | D | controller / operator | configured | 2 / 2 / 2 | 0 | 87 | 42 | 0 | 42/87 = 48.28% | changed (2 of 2 targets changed) | median 1.5988, from external-secrets-33 1334/1334; external-secrets-34 1334/607; range 1334/1334 to 1334/607 | 2 / 0 |
+| flannel | B | cloud / infrastructure agents | unconfigured | 2 / 2 / 2 | 1 | 23 | 9 | 0 | 9/23 = 39.13% | changed (2 of 2 targets changed) | median 1.0000, from flannel-26 510/510; range 510/510 to 510/510 | 1 / 1 |
+| fzf | A | CLI tools | unconfigured | 1 / 1 / 1 | 0 | 6 | 1 | 0 | 1/6 = 16.67% | unchanged (0 of 1 targets changed) | median 1.0000, from fzf-04 8/8; range 8/8 to 8/8 | 1 / 0 |
+| gatekeeper | D | controller / operator | configured | 2 / 2 / 2 | 0 | 61 | 43 | 0 | 43/61 = 70.49% | changed (2 of 2 targets changed) | median 1.1450, from gatekeeper-31 1357/1300; gatekeeper-32 1357/1089; range 1357/1300 to 1357/1089 | 2 / 0 |
+| gitea | A | services / APIs | unconfigured | 1 / 1 / 1 | 0 | 93 | 36 | 0 | 36/93 = 38.71% | changed (1 of 1 targets changed) | median 1.0252, from gitea-29 733/715; range 733/715 to 733/715 | 1 / 0 |
+| goreleaser | A | CLI tools | unconfigured | 1 / 1 / 1 | 0 | 51 | 26 | 0 | 26/51 = 50.98% | changed (1 of 1 targets changed) | median 1.0324, from goreleaser-24 1496/1449; range 1496/1449 to 1496/1449 | 1 / 0 |
+| helm | A | CLI tools | unconfigured | 1 / 1 / 1 | 0 | 39 | 20 | 0 | 20/39 = 51.28% | changed (1 of 1 targets changed) | median 1.3322, from helm-30 1195/897; range 1195/897 to 1195/897 | 1 / 0 |
+| jaeger | D | observability | configured | 2 / 2 / 2 | 0 | 145 | 82 | 0 | 82/145 = 56.55% | changed (2 of 2 targets changed) | median 1.2195, from jaeger-48 2255/2241; jaeger-49 2255/1574; range 2255/2241 to 2255/1574 | 2 / 0 |
+| loki | D | observability | configured | 4 / 4 / 4 | 0 | 358 | 205 | 0 | 205/358 = 57.26% | changed (4 of 4 targets changed) | median 1.0921, from loki-36 1574/1494; loki-39 1574/1392; range 1574/1496 to 1574/604 | 4 / 0 |
+| nats-server | A | services / APIs | unconfigured | 1 / 1 / 1 | 0 | 8 | 2 | 0 | 2/8 = 25.00% | unchanged (0 of 1 targets changed) | median 1.0000, from nats-server-25 24/24; range 24/24 to 24/24 | 1 / 0 |
+| nomad | B | cloud / infrastructure agents | configured | 5 / 5 / 5 | 0 | 296 | 146 | 0 | 146/296 = 49.32% | changed (5 of 5 targets changed) | median 4.0777, from nomad-44 1260/309; range 1260/1259 to 1260/6 | 5 / 0 |
+| restic | A | CLI tools | unconfigured | 1 / 1 / 1 | 0 | 30 | 12 | 0 | 12/30 = 40.00% | changed (1 of 1 targets changed) | median 1.0598, from restic-05 638/602; range 638/602 to 638/602 | 1 / 0 |
+| rook | A | controller / operator | configured | 1 / 1 / 1 | 0 | 43 | 20 | 0 | 20/43 = 46.51% | changed (1 of 1 targets changed) | median 1.0969, from rook-35 1087/991; range 1087/991 to 1087/991 | 1 / 0 |
+| testify | C | libraries | unconfigured | 1 / 1 / 1 | 0 | 2 | 0 | 0 | 0/2 = 0.00% | not_applicable: class C (0 of 0 targets changed) | not_applicable: class C | 0 / 0 |
+| viper | C | libraries | unconfigured | 1 / 1 / 1 | 0 | 9 | 1 | 0 | 1/9 = 11.11% | not_applicable: class C (0 of 0 targets changed) | not_applicable: class C | 0 / 0 |
 
 Repositories with the descriptive median-and-range presentation: 17: argo-cd, caddy, containerd, etcd, external-secrets, flannel, fzf, gatekeeper, gitea, goreleaser, helm, jaeger, loki, nats-server, nomad, restic, rook; without: 3: cert-manager, testify, viper.
 <!-- end: repositories -->
@@ -746,11 +834,16 @@ target count, and only where it retains an admitted target"
 (`spec/depmag_spec.md:3119–3121`). Class C is reported apart from the
 applications. Every rate's denominator is the admitted repositories of its
 stratum with the rate defined, and the repositories excluded as undefined
-are named. "Sensitivity is leave-one-repository-out within each figure's
-eligible stratum" (`spec/depmag_spec.md:2977–2978`), N/A with the stratum's
-size below four repositories with the rate defined. "Groups smaller than
-four repositories are descriptive" (`:3129`), and the origin pool "is not
-an outcome stratum" (`:3130`). Every median is the conventional one, the
+are named. Two rules of the specification apply to small groups, and each
+is applied on its own. §14.4: "Groups smaller than four repositories are
+descriptive" (`spec/depmag_spec.md:3129`); every such group's bands are
+labelled *descriptive* in the tables and blocks below, by the group's
+number of repositories. §14.2: "Sensitivity is leave-one-repository-out
+within each figure's eligible stratum. Where fewer than four repositories
+have the quantity defined, the check reports `N/A` with the stratum's size"
+(`:2977–2979`); it is applied by the number of repositories for which the
+rate is defined, and the cell gives that number and the stratum's size. The
+origin pool "is not an outcome stratum" (`:3130`). Every median is the conventional one, the
 middle value of an odd count and the arithmetic mean of the two middle
 values of an even count; each is computed and banded from unrounded values
 and rounded only where printed, and the observation or observations it is
@@ -758,10 +851,19 @@ read from are named with their exact values. The bands are §14.2's,
 "< 10%" rare, "10% – 25%" inconclusive, "> 25%" common
 (`spec/depmag_spec.md:2959–2961`), both boundaries belonging to the
 inconclusive band; and "Pooled and median disagreeing is itself a finding"
-(`:2954`), which the strata table reports per stratum. A stratum whose
+(`:2954`), which the strata table reports per stratum; it is a statistical
+finding about the figures and invalidates no input. A stratum whose
 repositories mix configured and unconfigured results is labelled mixed and
 also reported in its configured and unconfigured parts, each a stratum with
-its own floor. The leave-one-repository-out values, per repository left out
+its own floor. A repository whose admitted targets are some configured and
+some unconfigured is itself mixed: it is one repository observation, in the
+combined reading only, and under the separated reading it is in neither the
+configured nor the unconfigured group, because assigning it to either would
+pool configured and unconfigured results within that group, and splitting
+it would make two observations of one repository. It is named as excluded
+in both groups' criteria, and any figure combining its configured and
+unconfigured results is subject to the open question below. This archive
+has no such repository (the *two-readings* block). The leave-one-repository-out values, per repository left out
 and with their middle rates, are in `sensitivity.tsv`.
 
 <!-- generated: strata -->
@@ -769,29 +871,31 @@ and with their middle rates, are in `sensitivity.tsv`.
 |---|---|---|---|---|---|---|---|
 | application | mixed: configured application; unconfigured application | 18 | 18 / 0 | 48.80% (common), from external-secrets 42/87; nomad 146/296 | 936/1853 = 50.51% (common) | no | median 48.28% to 49.32% (common); pooled 48.90% to 51.96% (common) |
 | class A | mixed: class A, configured; class A, unconfigured | 8 | 8 / 0 | 43.26% (common), from restic 12/30; rook 20/43 | 147/322 = 45.65% (common) | no | median 40.00% to 46.51% (common); pooled 43.33% to 48.47% (common) |
-| class A, configured | configured part of class A | 1 | 1 / 0 | 46.51% (common), from rook 20/43 | 20/43 = 46.51% (common) | no | N/A: 1 repositories with a defined rate in a stratum of 1 |
+| class A, configured | configured part of class A | 1 | 1 / 0 | 46.51% (common, descriptive), from rook 20/43 | 20/43 = 46.51% (common, descriptive) | no | N/A: 1 repository with a defined rate in a stratum of 1 |
 | class A, unconfigured | unconfigured part of class A | 7 | 7 / 0 | 40.00% (common), from restic 12/30 | 127/279 = 45.52% (common) | no | median 39.35% to 45.49% (common); pooled 42.73% to 48.92% (common) |
-| class B | mixed: class B, configured; class B, unconfigured | 3 | 3 / 0 | 42.86% (common), from containerd 126/294 | 281/613 = 45.84% (common) | no | N/A: 3 repositories with a defined rate in a stratum of 3 |
-| class B, configured | configured part of class B | 1 | 1 / 0 | 49.32% (common), from nomad 146/296 | 146/296 = 49.32% (common) | no | N/A: 1 repositories with a defined rate in a stratum of 1 |
-| class B, unconfigured | unconfigured part of class B | 2 | 2 / 0 | 40.99% (common), from flannel 9/23; containerd 126/294 | 135/317 = 42.59% (common) | no | N/A: 2 repositories with a defined rate in a stratum of 2 |
+| class B | mixed: class B, configured; class B, unconfigured | 3 | 3 / 0 | 42.86% (common, descriptive), from containerd 126/294 | 281/613 = 45.84% (common, descriptive) | no | N/A: 3 repositories with a defined rate in a stratum of 3 |
+| class B, configured | configured part of class B | 1 | 1 / 0 | 49.32% (common, descriptive), from nomad 146/296 | 146/296 = 49.32% (common, descriptive) | no | N/A: 1 repository with a defined rate in a stratum of 1 |
+| class B, unconfigured | unconfigured part of class B | 2 | 2 / 0 | 40.99% (common, descriptive), from flannel 9/23; containerd 126/294 | 135/317 = 42.59% (common, descriptive) | no | N/A: 2 repositories with a defined rate in a stratum of 2 |
 | class D | homogeneous: configured | 7 | 7 / 0 | 57.26% (common), from loki 205/358 | 508/918 = 55.34% (common) | no | median 56.91% to 57.80% (common); pooled 54.11% to 57.50% (common) |
 | row: CLI tools | homogeneous: unconfigured | 4 | 4 / 0 | 45.49% (common), from restic 12/30; goreleaser 26/51 | 59/126 = 46.83% (common) | no | median 40.00% to 50.98% (common); pooled 44.00% to 48.96% (common) |
-| row: cloud / infrastructure agents | mixed: row: cloud / infrastructure agents, configured; row: cloud / infrastructure agents, unconfigured | 2 | 2 / 0 | 44.23% (common), from flannel 9/23; nomad 146/296 | 155/319 = 48.59% (common) | no | N/A: 2 repositories with a defined rate in a stratum of 2 |
-| row: cloud / infrastructure agents, configured | configured part of row: cloud / infrastructure agents | 1 | 1 / 0 | 49.32% (common), from nomad 146/296 | 146/296 = 49.32% (common) | no | N/A: 1 repositories with a defined rate in a stratum of 1 |
-| row: cloud / infrastructure agents, unconfigured | unconfigured part of row: cloud / infrastructure agents | 1 | 1 / 0 | 39.13% (common), from flannel 9/23 | 9/23 = 39.13% (common) | no | N/A: 1 repositories with a defined rate in a stratum of 1 |
+| row: cloud / infrastructure agents | mixed: row: cloud / infrastructure agents, configured; row: cloud / infrastructure agents, unconfigured | 2 | 2 / 0 | 44.23% (common, descriptive), from flannel 9/23; nomad 146/296 | 155/319 = 48.59% (common, descriptive) | no | N/A: 2 repositories with a defined rate in a stratum of 2 |
+| row: cloud / infrastructure agents, configured | configured part of row: cloud / infrastructure agents | 1 | 1 / 0 | 49.32% (common, descriptive), from nomad 146/296 | 146/296 = 49.32% (common, descriptive) | no | N/A: 1 repository with a defined rate in a stratum of 1 |
+| row: cloud / infrastructure agents, unconfigured | unconfigured part of row: cloud / infrastructure agents | 1 | 1 / 0 | 39.13% (common, descriptive), from flannel 9/23 | 9/23 = 39.13% (common, descriptive) | no | N/A: 1 repository with a defined rate in a stratum of 1 |
 | row: controller / operator | homogeneous: configured | 4 | 4 / 0 | 53.30% (common), from external-secrets 42/87; cert-manager 42/72 | 147/263 = 55.89% (common) | no | median 48.28% to 58.33% (common); pooled 51.49% to 59.66% (common) |
-| row: multi-binary or monorepo | mixed: row: multi-binary or monorepo, configured; row: multi-binary or monorepo, unconfigured | 2 | 2 / 0 | 50.86% (common), from containerd 126/294; argo-cd 73/124 | 199/418 = 47.61% (common) | no | N/A: 2 repositories with a defined rate in a stratum of 2 |
-| row: multi-binary or monorepo, configured | configured part of row: multi-binary or monorepo | 1 | 1 / 0 | 58.87% (common), from argo-cd 73/124 | 73/124 = 58.87% (common) | no | N/A: 1 repositories with a defined rate in a stratum of 1 |
-| row: multi-binary or monorepo, unconfigured | unconfigured part of row: multi-binary or monorepo | 1 | 1 / 0 | 42.86% (common), from containerd 126/294 | 126/294 = 42.86% (common) | no | N/A: 1 repositories with a defined rate in a stratum of 1 |
-| row: observability | homogeneous: configured | 2 | 2 / 0 | 56.91% (common), from jaeger 82/145; loki 205/358 | 287/503 = 57.06% (common) | no | N/A: 2 repositories with a defined rate in a stratum of 2 |
+| row: multi-binary or monorepo | mixed: row: multi-binary or monorepo, configured; row: multi-binary or monorepo, unconfigured | 2 | 2 / 0 | 50.86% (common, descriptive), from containerd 126/294; argo-cd 73/124 | 199/418 = 47.61% (common, descriptive) | no | N/A: 2 repositories with a defined rate in a stratum of 2 |
+| row: multi-binary or monorepo, configured | configured part of row: multi-binary or monorepo | 1 | 1 / 0 | 58.87% (common, descriptive), from argo-cd 73/124 | 73/124 = 58.87% (common, descriptive) | no | N/A: 1 repository with a defined rate in a stratum of 1 |
+| row: multi-binary or monorepo, unconfigured | unconfigured part of row: multi-binary or monorepo | 1 | 1 / 0 | 42.86% (common, descriptive), from containerd 126/294 | 126/294 = 42.86% (common, descriptive) | no | N/A: 1 repository with a defined rate in a stratum of 1 |
+| row: observability | homogeneous: configured | 2 | 2 / 0 | 56.91% (common, descriptive), from jaeger 82/145; loki 205/358 | 287/503 = 57.06% (common, descriptive) | no | N/A: 2 repositories with a defined rate in a stratum of 2 |
 | row: services / APIs | mixed: row: services / APIs, configured; row: services / APIs, unconfigured | 4 | 4 / 0 | 34.14% (common), from etcd 21/71; gitea 36/93 | 89/224 = 39.73% (common) | no | median 29.58% to 38.71% (common); pooled 34.30% to 44.44% (common) |
-| row: services / APIs, configured | configured part of row: services / APIs | 1 | 1 / 0 | 29.58% (common), from etcd 21/71 | 21/71 = 29.58% (common) | no | N/A: 1 repositories with a defined rate in a stratum of 1 |
-| row: services / APIs, unconfigured | unconfigured part of row: services / APIs | 3 | 3 / 0 | 38.71% (common), from gitea 36/93 | 68/153 = 44.44% (common) | no | N/A: 3 repositories with a defined rate in a stratum of 3 |
+| row: services / APIs, configured | configured part of row: services / APIs | 1 | 1 / 0 | 29.58% (common, descriptive), from etcd 21/71 | 21/71 = 29.58% (common, descriptive) | no | N/A: 1 repository with a defined rate in a stratum of 1 |
+| row: services / APIs, unconfigured | unconfigured part of row: services / APIs | 3 | 3 / 0 | 38.71% (common, descriptive), from gitea 36/93 | 68/153 = 44.44% (common, descriptive) | no | N/A: 3 repositories with a defined rate in a stratum of 3 |
 | configured application | homogeneous: configured | 9 | 9 / 0 | 56.55% (common), from jaeger 82/145 | 674/1257 = 53.62% (common) | no | median 52.94% to 56.91% (common); pooled 52.17% to 55.06% (common) |
 | unconfigured application | homogeneous: unconfigured | 9 | 9 / 0 | 40.00% (common), from restic 12/30 | 262/596 = 43.96% (common) | no | median 39.57% to 41.43% (common); pooled 42.65% to 45.03% (common) |
-| class C | homogeneous: unconfigured | 2 | 2 / 0 | 5.56% (rare), from testify 0/2; viper 1/9 | 1/11 = 9.09% (rare) | no | N/A: 2 repositories with a defined rate in a stratum of 2 |
+| class C | homogeneous: unconfigured | 2 | 2 / 0 | 5.56% (rare, descriptive), from testify 0/2; viper 1/9 | 1/11 = 9.09% (rare, descriptive) | no | N/A: 2 repositories with a defined rate in a stratum of 2 |
 
 Mixed strata, each also reported in its configured and unconfigured parts: 6: application, class A, class B, row: cloud / infrastructure agents, row: multi-binary or monorepo, row: services / APIs. Homogeneous strata: 7: class D, row: CLI tools, row: controller / operator, row: observability, configured application, unconfigured application, class C. Strata whose median and pooled bands disagree: none.
+
+Descriptive groups, smaller than four repositories, whose bands are descriptive under §14.4: 14: class A, configured, class B, class B, configured, class B, unconfigured, row: cloud / infrastructure agents, row: cloud / infrastructure agents, configured, row: cloud / infrastructure agents, unconfigured, row: multi-binary or monorepo, row: multi-binary or monorepo, configured, row: multi-binary or monorepo, unconfigured, row: observability, row: services / APIs, configured, row: services / APIs, unconfigured, class C. Leave-one-repository-out is N/A, under §14.2, in each group where fewer than four repositories have a defined rate; the column gives that number.
 <!-- end: strata -->
 
 **Open: may one figure combine configured and unconfigured repositories?**
@@ -821,7 +925,7 @@ were seen and is not chosen because the observed bands agree.
 | Pooled, leave-one-repository-out | 48.90% to 51.96%, bands common | configured: 52.17% to 55.06%, bands common; unconfigured: 42.65% to 45.03%, bands common |
 | Target scoping changes attribution | 14 of 17 changed; denominator 17 admitted repositories with a scored boolean; excluded 1: cert-manager (undefined: §14.5 exception) | configured: 8 of 8 changed; denominator 8 admitted repositories with a scored boolean; excluded 1: cert-manager (undefined: §14.5 exception); unconfigured: 6 of 9 changed; denominator 9 admitted repositories with a scored boolean; excluded 0 |
 
-Application repositories in neither the configured nor the unconfigured part: none.
+Application repositories in neither the configured nor the unconfigured part, each one repository observation in the combined reading only: none.
 <!-- end: two-readings -->
 
 **Interpretation, separately.** Under the separated reading the configured
@@ -838,12 +942,19 @@ quantifies the error introduced by flat repository-level attribution"
 (`spec/depmag_spec.md:3173`). It is reported beside every scored comparison,
 single-target application repositories included (the per-target table), and
 it is a surface statistic, "not the §14.6 test of changed attribution"
-(`:3174–3175`). Its N/A cases are §14.5's, in the order §14.5 states them:
-an aggregate with incomplete ownership, "the aggregate's ratios are `N/A`
-and excluded from their reported denominator, with the exclusion disclosed"
-(`spec/depmag_spec.md:3189–3190`); an aggregate with zero external package
-surface, "all its ratios are `N/A` and the repository has no §14.5 ratio
-summary" (`:3192–3193`); a target with zero external package surface.
+(`:3174–3175`). Its N/A cases are §14.5's: an aggregate with incomplete
+ownership, "the aggregate's ratios are `N/A` and excluded from their
+reported denominator, with the exclusion disclosed"
+(`spec/depmag_spec.md:3189–3190`); a target with zero external package
+surface, which "has ratio `N/A`" (`:3191–3192`); an aggregate with zero
+external package surface, "all its ratios are `N/A` and the repository has
+no §14.5 ratio summary" (`:3192–3193`). Where more than one holds, the
+plan's precedence names one reason: incomplete ownership, then a zero
+aggregate surface, then a zero target surface
+(`docs/implementation/CORPUS-REPORT-PLAN.md:#`, "the §14.5 ratio with its
+N/A cases taken in this precedence"). That is not the order in which §14.5
+states the last two; it decides only which reason is printed, never whether
+the ratio is defined.
 Cert-manager's target surfaces are reported in the per-target table; its
 aggregate ratio and §14.6 comparison are undefined under §14.5's exception,
 it is excluded from both denominators, and it is not counted as unchanged.
@@ -883,11 +994,11 @@ exception, and those with a scored boolean, which is the criterion's
 denominator.
 
 <!-- generated: scoping-denominators -->
-| Reading | Application repositories | Outside the §14.5 exception | With a scored boolean | Changed |
-|---|---|---|---|---|
-| all | 18: argo-cd, caddy, cert-manager, containerd, etcd, external-secrets, flannel, fzf, gatekeeper, gitea, goreleaser, helm, jaeger, loki, nats-server, nomad, restic, rook | 17: argo-cd, caddy, containerd, etcd, external-secrets, flannel, fzf, gatekeeper, gitea, goreleaser, helm, jaeger, loki, nats-server, nomad, restic, rook | 17: argo-cd, caddy, containerd, etcd, external-secrets, flannel, fzf, gatekeeper, gitea, goreleaser, helm, jaeger, loki, nats-server, nomad, restic, rook | 14: argo-cd, containerd, etcd, external-secrets, flannel, gatekeeper, gitea, goreleaser, helm, jaeger, loki, nomad, restic, rook |
-| configured | 9: argo-cd, cert-manager, etcd, external-secrets, gatekeeper, jaeger, loki, nomad, rook | 8: argo-cd, etcd, external-secrets, gatekeeper, jaeger, loki, nomad, rook | 8: argo-cd, etcd, external-secrets, gatekeeper, jaeger, loki, nomad, rook | 8: argo-cd, etcd, external-secrets, gatekeeper, jaeger, loki, nomad, rook |
-| unconfigured | 9: caddy, containerd, flannel, fzf, gitea, goreleaser, helm, nats-server, restic | 9: caddy, containerd, flannel, fzf, gitea, goreleaser, helm, nats-server, restic | 9: caddy, containerd, flannel, fzf, gitea, goreleaser, helm, nats-server, restic | 6: containerd, flannel, gitea, goreleaser, helm, restic |
+| Reading | Application repositories | Outside the §14.5 exception | With a scored boolean | Changed | In neither homogeneous part |
+|---|---|---|---|---|---|
+| all | 18: argo-cd, caddy, cert-manager, containerd, etcd, external-secrets, flannel, fzf, gatekeeper, gitea, goreleaser, helm, jaeger, loki, nats-server, nomad, restic, rook | 17: argo-cd, caddy, containerd, etcd, external-secrets, flannel, fzf, gatekeeper, gitea, goreleaser, helm, jaeger, loki, nats-server, nomad, restic, rook | 17: argo-cd, caddy, containerd, etcd, external-secrets, flannel, fzf, gatekeeper, gitea, goreleaser, helm, jaeger, loki, nats-server, nomad, restic, rook | 14: argo-cd, containerd, etcd, external-secrets, flannel, gatekeeper, gitea, goreleaser, helm, jaeger, loki, nomad, restic, rook | none: the combined reading has every application repository |
+| configured | 9: argo-cd, cert-manager, etcd, external-secrets, gatekeeper, jaeger, loki, nomad, rook | 8: argo-cd, etcd, external-secrets, gatekeeper, jaeger, loki, nomad, rook | 8: argo-cd, etcd, external-secrets, gatekeeper, jaeger, loki, nomad, rook | 8: argo-cd, etcd, external-secrets, gatekeeper, jaeger, loki, nomad, rook | 0: none |
+| unconfigured | 9: caddy, containerd, flannel, fzf, gitea, goreleaser, helm, nats-server, restic | 9: caddy, containerd, flannel, fzf, gitea, goreleaser, helm, nats-server, restic | 9: caddy, containerd, flannel, fzf, gitea, goreleaser, helm, nats-server, restic | 6: containerd, flannel, gitea, goreleaser, helm, restic | 0: none |
 <!-- end: scoping-denominators -->
 
 **What the measured rows are not.** The co-ownership row is §14.2's band
@@ -914,7 +1025,11 @@ open and resolved by none of it:
 1. **The combined application figures (AMBIGUITY).** §14.2 names one median
    over all admitted application repositories; the ruling of 2026-09-25 and
    §4.7 keep configured and unconfigured results apart. Every combined figure
-   is given under both readings and none has unconditional authority.
+   is given under both readings and none has unconditional authority. A
+   repository whose admitted targets were of both kinds would be one
+   observation in the combined reading and in neither group of the
+   separated one; any figure combining its results would meet the same
+   question.
 2. **The §14.5 "ratio summary" (AMBIGUITY).** ADR-0005 mentions a summary
    without defining one. The median and range shown are a descriptive
    presentation, labelled so in the column header and here; the per-target
@@ -937,6 +1052,7 @@ beyond what the command re-derives from the archived documents; anything
 about the registered repositories beyond their archived documents. It
 changes no frozen expectation, no archived file, no configuration and no
 method; it admits nothing the archived admission did not, and it declines
-to count only a target a check here finds against, which the *Findings*
-block lists; it reports no aggregate as an observation; and it draws no
-continuation conclusion.
+to count only a target whose surface depends on evidence a check here finds
+against, which the *Findings* block lists, keeping every runner-admitted
+target in the accounting; it reports no aggregate as an observation; and it
+draws no continuation conclusion.

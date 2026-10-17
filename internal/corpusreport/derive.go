@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math/big"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -23,8 +24,19 @@ import (
 //     reported beside it, and a disagreement across a band boundary is a
 //     finding;
 //   - sensitivity is leave-one-repository-out within each figure's own
-//     stratum, N/A with the stratum's size below four;
+//     stratum, N/A below four repositories for which the quantity is
+//     defined (§14.2), with that number;
+//   - a group smaller than four repositories is descriptive (§14.4), and
+//     its bands are labelled so;
 //   - class C is reported apart from the applications.
+//
+// The repository is accounted over every target the runner admitted, not
+// over the targets the command could validate: a rate is computed only
+// where every admitted target of the repository is validated, and is
+// otherwise unavailable with the targets that are not; the boolean is
+// changed where a validated comparison is changed, unchanged only where
+// every admitted target has a validated unchanged comparison, and
+// otherwise unscored, naming each target and what it lacks.
 //
 // Configured and unconfigured repositories are each reported as their own
 // stratum beside the application set. Whether one figure may combine them is
@@ -33,9 +45,6 @@ import (
 
 // Derived is everything computed from the base tables.
 type Derived struct {
-	// Findings are discrepancies between the base tables themselves: an
-	// admitted target with no comparison row.
-	Findings    []FindingRow
 	Repos       []RepoResult
 	Strata      []StratumResult
 	Sensitivity []LOORow
@@ -45,14 +54,17 @@ type Derived struct {
 type RepoResult struct {
 	Repository, Class, Stratum, Composition, Origin string
 	Configured, Configs                             string
-	Admitted, Preflight, ZeroRoot                   int
-	Roots, CoOwned, LocalOnly, NotRetained          int
-	Rate                                            *Frac // nil: N/A
-	Scoping                                         string
-	ScopingChanged, ScopingScored, ScopingTargets   int
-	RatioDefined, RatioUndefined                    int
-	RatioUndefinedWhy                               string
-	RatioMedian                                     *big.Rat
+	// Admitted counts the targets the runner admitted; Validated, those
+	// whose surface the command validated, which alone are summed.
+	Admitted, Validated, Preflight, ZeroRoot      int
+	Roots, CoOwned, LocalOnly, NotRetained        int
+	Rate                                          *Frac // nil: RateWhy says why
+	RateWhy                                       string
+	Scoping                                       string
+	ScopingChanged, ScopingScored, ScopingTargets int
+	RatioDefined, RatioUndefined                  int
+	RatioUndefinedWhy                             string
+	RatioMedian                                   *big.Rat
 	// RatioMedianMiddle is the target ratio or ratios the median is read
 	// from.
 	RatioMedianMiddle  string
@@ -76,6 +88,10 @@ type StratumResult struct {
 	LOOPooledLo, LOOPooledHi *big.Rat
 	LOOMedianBands           string
 	LOOPooledBands           string
+	// Descriptive is §14.4's "Groups smaller than four repositories are
+	// descriptive": the group's bands describe it and support no reading
+	// beyond it.
+	Descriptive bool
 }
 
 type LOORow struct {
@@ -89,9 +105,50 @@ type CriterionRow struct {
 	Stratum, Criterion, Denominator, Excluded, Measured string
 }
 
-// derive computes the repository results, the strata, sensitivity and the
-// measured criteria from the base tables.
+// AdmittedTarget is one target the runner admitted, validated or not.
+type AdmittedTarget struct {
+	Target, Repository string
+	// Configured is "true" or "false" as the runner's admission observed
+	// it, or "-" where no readable evidence says.
+	Configured string
+	// Why is why the target's surface is not an input, "" where it is.
+	Why string
+}
+
+// deriveBase derives from the base tables as written and read back: the
+// admitted population is membership.tsv's, the validated one targets.tsv's.
+func deriveBase(b *Base) (*Derived, error) {
+	counted := map[string]bool{}
+	for _, t := range b.Targets {
+		counted[t.Target] = true
+	}
+	var admitted []AdmittedTarget
+	for _, m := range b.Membership {
+		if m.Admission != "eligible" {
+			continue
+		}
+		a := AdmittedTarget{Target: m.Target, Repository: m.Repository, Configured: m.Configured}
+		if !counted[m.Target] {
+			a.Why = strings.TrimPrefix(m.Accounting, "not counted: ")
+		}
+		admitted = append(admitted, a)
+	}
+	return deriveWith(b.Registration, admitted, b.Targets, b.Comparisons)
+}
+
+// derive derives from targets every one of which is admitted and
+// validated.
 func derive(meta []RepoMeta, targets []TargetRow, comps []ComparisonRow) (*Derived, error) {
+	var admitted []AdmittedTarget
+	for _, t := range targets {
+		admitted = append(admitted, AdmittedTarget{Target: t.Target, Repository: t.Repository, Configured: strconv.FormatBool(t.Configured)})
+	}
+	return deriveWith(meta, admitted, targets, comps)
+}
+
+// deriveWith computes the repository results, the strata, sensitivity and
+// the measured criteria.
+func deriveWith(meta []RepoMeta, admitted []AdmittedTarget, targets []TargetRow, comps []ComparisonRow) (*Derived, error) {
 	byRepo := map[string][]TargetRow{}
 	for _, t := range targets {
 		if !t.OwnershipComplete {
@@ -100,6 +157,10 @@ func derive(meta []RepoMeta, targets []TargetRow, comps []ComparisonRow) (*Deriv
 			return nil, refuse("derive-ownership", "incomplete", "%s is admitted with incomplete ownership", t.Target)
 		}
 		byRepo[t.Repository] = append(byRepo[t.Repository], t)
+	}
+	admittedBy := map[string][]AdmittedTarget{}
+	for _, a := range admitted {
+		admittedBy[a.Repository] = append(admittedBy[a.Repository], a)
 	}
 	compBy := map[string][]ComparisonRow{}
 	for _, c := range comps {
@@ -113,9 +174,8 @@ func derive(meta []RepoMeta, targets []TargetRow, comps []ComparisonRow) (*Deriv
 			r.Stratum = "library_aggregate"
 		}
 		cfg := map[string]bool{}
-		configured := map[bool]bool{}
 		for _, t := range byRepo[m.Repository] {
-			r.Admitted++
+			r.Validated++
 			r.Roots += t.Roots
 			r.CoOwned += t.ThroughAnotherRoot
 			r.LocalOnly += t.LocalOnly
@@ -124,23 +184,44 @@ func derive(meta []RepoMeta, targets []TargetRow, comps []ComparisonRow) (*Deriv
 				r.ZeroRoot++
 			}
 			cfg[t.Config] = true
-			configured[t.Configured] = true
 		}
 		r.Configs = strings.Join(sortedSet(cfg), ",")
+		configured := map[string]bool{}
+		var unvalidated []string
+		for _, a := range admittedBy[m.Repository] {
+			r.Admitted++
+			configured[a.Configured] = true
+			if a.Why != "" {
+				unvalidated = append(unvalidated, a.Target)
+			}
+		}
+		// A repository is configured or unconfigured by every target the
+		// runner admitted in it; one with both is mixed, and one with an
+		// admitted target whose configuration no readable evidence gives is
+		// unknown. Each of the last two is in neither homogeneous part.
 		switch {
-		case len(configured) == 2:
+		case configured["true"] && configured["false"]:
 			r.Configured = "mixed"
-		case configured[true]:
+		case configured["-"]:
+			r.Configured = "unknown"
+		case configured["true"]:
 			r.Configured = "configured"
-		case configured[false]:
+		case configured["false"]:
 			r.Configured = "unconfigured"
 		default:
 			r.Configured = "-"
 		}
-		if r.Admitted > 0 && r.Roots > 0 {
+		switch {
+		case r.Admitted == 0:
+			r.RateWhy = "N/A: no admitted target"
+		case len(unvalidated) > 0:
+			r.RateWhy = "unavailable: admitted targets not validated: " + strings.Join(unvalidated, ",")
+		case r.Roots == 0:
+			r.RateWhy = "N/A: no admitted target has a root"
+		default:
 			r.Rate = &Frac{int64(r.CoOwned), int64(r.Roots)}
 		}
-		d.Findings = append(d.Findings, scoping(&r, m, byRepo[m.Repository], compBy[m.Repository])...)
+		scoping(&r, m, admittedBy[m.Repository], compBy[m.Repository])
 		ratioSummary(&r, m, compBy[m.Repository])
 		d.Repos = append(d.Repos, r)
 	}
@@ -154,39 +235,41 @@ func derive(meta []RepoMeta, targets []TargetRow, comps []ComparisonRow) (*Deriv
 	return d, nil
 }
 
-// scoping is ADR-0005's per-repository boolean, over every admitted target
-// of the repository: changed where at least one admitted target's comparison
-// is scored changed; unchanged only where every admitted target has a row and
-// is scored unchanged; otherwise excluded from the denominator, never counted
-// as unchanged. An admitted target with no comparison row is a finding.
-func scoping(r *RepoResult, m RepoMeta, targets []TargetRow, comps []ComparisonRow) []FindingRow {
+// scoping is ADR-0005's per-repository boolean, over every target the
+// runner admitted in the repository: changed where at least one validated
+// comparison is changed; unchanged only where every admitted target has a
+// validated comparison scored unchanged; otherwise unscored, naming each
+// admitted target that lacks one and what it lacks. An unscored repository
+// is out of the denominator and never counted as unchanged.
+func scoping(r *RepoResult, m RepoMeta, admitted []AdmittedTarget, comps []ComparisonRow) {
 	switch {
 	case m.Class == "C":
 		r.Scoping = "not_applicable: class C"
-		return nil
+		return
 	case m.Aggregate == "exception (§14.5)":
 		r.Scoping = "undefined: §14.5 exception"
-		return nil
+		return
 	}
 	outcome := map[string]string{}
 	for _, c := range comps {
 		outcome[c.Target] = c.Outcome
 	}
-	var findings []FindingRow
-	var missing []string
-	for _, t := range targets {
+	var lacking []string
+	for _, a := range admitted {
 		r.ScopingTargets++
-		o, ok := outcome[t.Target]
+		o, ok := outcome[a.Target]
 		switch {
+		case a.Why != "":
+			lacking = append(lacking, a.Target+" target not validated: "+a.Why)
 		case !ok:
-			missing = append(missing, t.Target)
-			findings = append(findings, FindingRow{"derive-missing-comparison", "missing", "comparison", t.Target,
-				"an admitted target has no comparison row; its repository's boolean is not scored"})
+			lacking = append(lacking, a.Target+" no comparison row")
 		case o == "changed":
 			r.ScopingChanged++
 			r.ScopingScored++
 		case o == "unchanged":
 			r.ScopingScored++
+		default:
+			lacking = append(lacking, a.Target+" "+unscoredCause(o))
 		}
 	}
 	switch {
@@ -194,14 +277,30 @@ func scoping(r *RepoResult, m RepoMeta, targets []TargetRow, comps []ComparisonR
 		r.Scoping = "unavailable: no admitted target"
 	case r.ScopingChanged > 0:
 		r.Scoping = "changed"
-	case len(missing) > 0:
-		r.Scoping = "unscored: no comparison row for " + strings.Join(missing, ",")
-	case r.ScopingScored == r.ScopingTargets:
+	case len(lacking) == 0:
 		r.Scoping = "unchanged"
 	default:
-		r.Scoping = "unscored"
+		r.Scoping = "unscored: " + strings.Join(lacking, "; ")
 	}
-	return findings
+}
+
+// unscoredCause says why a validated target's comparison scores nothing.
+func unscoredCause(outcome string) string {
+	switch outcome {
+	case "unscored":
+		return "unscored by the checker"
+	case "refused":
+		return "refused by the checker"
+	case "checker_failure":
+		return "checker failure"
+	case "unauthenticated":
+		return "comparison not authenticated"
+	case "unavailable":
+		return "no validated aggregate"
+	case "not_validated":
+		return "target not validated"
+	}
+	return "outcome " + outcome
 }
 
 // ratioSummary is a descriptive presentation of a repository's §14.5 ratios:
@@ -342,6 +441,8 @@ func strata(repos []RepoResult) []stratumDef {
 		switch c {
 		case "mixed":
 			label = "mixed targets: admitted targets of both kinds; in neither the configured nor the unconfigured part"
+		case "unknown":
+			label = "unknown: an admitted target's configuration is not established; in neither the configured nor the unconfigured part"
 		case "-":
 			continue
 		}
@@ -398,12 +499,15 @@ func stratum(name, kind string, members []string, repos []RepoResult) (StratumRe
 			s.Undefined = append(s.Undefined, m)
 		}
 	}
+	// The pooled rate sums only the repositories whose every admitted
+	// target is validated: a repository whose rate is unavailable adds
+	// nothing, as it adds nothing to the median, and is listed undefined.
 	pooled := func(skip string) *Frac {
 		var co, roots int64
 		for _, m := range members {
-			if m != skip {
-				co += int64(by[m].CoOwned)
-				roots += int64(by[m].Roots)
+			if r := by[m]; m != skip && !strings.HasPrefix(r.RateWhy, "unavailable: ") {
+				co += int64(r.CoOwned)
+				roots += int64(r.Roots)
 			}
 		}
 		if roots == 0 {
@@ -430,8 +534,11 @@ func stratum(name, kind string, members []string, repos []RepoResult) (StratumRe
 	default:
 		s.Disagreement = "no"
 	}
+	s.Descriptive = len(members) < minSensitivity
 	if len(s.Defined) < minSensitivity {
-		s.Sensitivity = fmt.Sprintf("N/A: %d repositories with a defined rate in a stratum of %d", len(s.Defined), len(members))
+		// §14.2: "Sensitivity analysis is N/A below four repositories", read
+		// over the repositories for which the rate is defined.
+		s.Sensitivity = fmt.Sprintf("N/A: %s with a defined rate in a stratum of %d", plural(len(s.Defined), "repository"), len(members))
 		return s, nil
 	}
 	s.Sensitivity = fmt.Sprintf("defined: %d left out in turn", len(s.Defined))
@@ -476,9 +583,13 @@ func criteria(d *Derived) []CriterionRow {
 			if st.configured != "" && r.Configured != st.configured {
 				// A repository in neither part is named in both of its
 				// criteria, so that no denominator of the separated reading
-				// drops it silently.
-				if r.Configured == "mixed" {
-					mixed = append(mixed, r.Repository+" (mixed: targets of both kinds)")
+				// drops it silently. It is not split into two observations:
+				// the repository is the unit (§14.2).
+				switch r.Configured {
+				case "mixed":
+					mixed = append(mixed, r.Repository+" (mixed: its admitted targets are configured and unconfigured, so it is in neither homogeneous part)")
+				case "unknown":
+					mixed = append(mixed, r.Repository+" (unknown: an admitted target's configuration is not established, so it is in neither homogeneous part)")
 				}
 				continue
 			}
@@ -497,14 +608,22 @@ func criteria(d *Derived) []CriterionRow {
 			co = fmt.Sprintf("median per-repository co-ownership rate %s = %s, band %s; pooled root-level %s = %s, band %s",
 				exact(s.Median), pct(s.Median), s.MedianBand, s.Pooled, pct(s.Pooled.Rat()), s.PooledBand)
 		}
-		coExcluded := append(append([]string(nil), s.Undefined...), mixed...)
+		var coExcluded []string
+		for _, u := range s.Undefined {
+			for _, r := range d.Repos {
+				if r.Repository == u {
+					coExcluded = append(coExcluded, u+" ("+r.RateWhy+")")
+				}
+			}
+		}
+		coExcluded = append(coExcluded, mixed...)
 		excluded = append(excluded, mixed...)
 		out = append(out,
 			CriterionRow{st.stratum, "a direct root is also reachable transitively",
-				fmt.Sprintf("%d admitted repositories with a defined rate", len(s.Defined)),
+				plural(len(s.Defined), "admitted repository") + " with a defined rate",
 				listOrNone(len(coExcluded), coExcluded), co},
 			CriterionRow{st.stratum, "target scoping changes attribution",
-				fmt.Sprintf("%d admitted repositories with a scored boolean", len(scored)),
+				plural(len(scored), "admitted repository") + " with a scored boolean",
 				listOrNone(len(excluded), excluded), fmt.Sprintf("%d of %d changed", len(changed), len(scored))})
 	}
 	return out

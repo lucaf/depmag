@@ -169,3 +169,17 @@ in 1.
 | application | 9 defined; excluded foxtrot; median 1/3 = 33.33% common, pooled 16/34 = 47.06% common | scored alpha, bravo, delta, foxtrot, hotel, india, juliet, kilo = 8; excluded cert-manager (undefined) and golf (unscored); changed alpha, bravo, delta = 3 of 8 |
 | configured application | 2 defined; none excluded; median 1/5 = 20.00% inconclusive, pooled 2/6 = 33.33% common | scored delta = 1; excluded cert-manager; 1 of 1 changed |
 | unconfigured application | 7 defined; excluded foxtrot; median 1/3 common, pooled 14/28 = 50.00% common | scored 7; excluded golf; changed alpha, bravo = 2 of 7 |
+
+## Labels added at the repair of 254b408
+
+The figures above are unchanged. Three labels are worked by hand here as
+well. Golf's boolean names its one admitted target and its cause, "unscored:
+golf-10 unscored by the checker". Foxtrot's exclusion from the co-ownership
+denominator carries its reason, "N/A: no admitted target has a root". Every
+group of fewer than four repositories has its bands marked descriptive
+(§14.4): the configured application group, two repositories, reads
+"inconclusive, descriptive" for its median and "common, descriptive" for its
+pooled rate; class B, class D, class C and every composition row here are
+descriptive too, since none has four repositories. A group with one
+repository with a defined rate reads "N/A: 1 repository with a defined rate
+in a stratum of 1" (§14.2).

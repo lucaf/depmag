@@ -278,7 +278,7 @@ func TestLocalOnlyRetentionEndToEnd(t *testing.T) {
 	if want := (Retention{Roots: 2, LocalOnly: 1, NotRetained: 1, WithLocal: 1}); row == nil || row.Retention != want {
 		t.Fatalf("alpha-01's retention is %+v, want %+v", row, want)
 	}
-	d, err := derive(b.Registration, b.Targets, b.Comparisons)
+	d, err := deriveBase(b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -294,15 +294,13 @@ func TestLocalOnlyRetentionEndToEnd(t *testing.T) {
 	if rp["direct_roots"] != "2" || rp["co_owned_roots"] != "0" || rp["retained_only_via_local"] != "1" || rp["rate"] != "0/2" || rp["rate_percent"] != "0.00%" {
 		t.Fatalf("repositories.tsv alpha: %v", rp)
 	}
-	roots, coOwned := 0, 0
-	for _, r := range b.Targets {
-		if r.Class != "C" {
-			roots += r.Retention.Roots
-			coOwned += r.Retention.ThroughAnotherRoot
-		}
-	}
-	if s := stratumNamed(t, d, "application"); s.Pooled == nil || *s.Pooled != (Frac{int64(coOwned), int64(roots)}) {
-		t.Fatalf("application pooled rate %v, want %d/%d", s.Pooled, coOwned, roots)
+	// The application stratum's pooled rate, worked by hand (semantic
+	// review NIT 9: an expectation summed from the result checks nothing):
+	// alpha-01's 2 roots, none co-owned; cert-manager-03, delta-05 and
+	// delta-06 one root each, alone in its target and so not retained
+	// through another; beta is class C and apart. 0 co-owned of 5.
+	if s := stratumNamed(t, d, "application"); s.Pooled == nil || *s.Pooled != (Frac{0, 5}) {
+		t.Fatalf("application pooled rate %v, want 0/5", s.Pooled)
 	}
 	// And through the generated block: the retention counts name the
 	// local-only sum.

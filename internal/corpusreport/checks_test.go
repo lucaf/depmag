@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -236,18 +234,25 @@ func TestEveryAttemptPurposeIsAccounted(t *testing.T) {
 	for _, a := range b.Attempts {
 		purposes[a.Attempt] = a.Purpose
 	}
-	if purposes["beta-02/001"] != "oops" {
-		t.Errorf("the unknown purpose is not listed verbatim: %q", purposes["beta-02/001"])
+	// The purpose column is closed; the verbatim purpose is the finding's.
+	if purposes["beta-02/001"] != "other" {
+		t.Errorf("the unknown purpose's cell is %q, want other", purposes["beta-02/001"])
+	}
+	for _, f := range b.Findings {
+		if f.Check == "attempt-purpose" && f.Subject == "attempts/beta-02/001" && f.Detail != `purpose "oops" is not one of the runner's three` {
+			t.Errorf("the finding does not carry the purpose verbatim: %q", f.Detail)
+		}
 	}
 }
 
 // TestContradictingAttemptIsRejectedNotRepaired (plan §5, F4/code-4): an
 // attempt whose attempt.json contradicts its directory, in its id, kind or
 // subject in turn, is a finding; its target's membership row is unreadable
-// in every cell derived from attempts, the target yields no target row, no
-// configuration row and no comparison row; a contradicting aggregate
-// attempt leaves its repository's aggregate unavailable with no fallback
-// pairing.
+// in every cell derived from attempts, and keeps what the admission record
+// says; the target yields no target row and no configuration row, and its
+// comparison row stays, not_validated, so that the runner-admitted target
+// remains in the accounting; a contradicting aggregate attempt leaves its
+// repository's aggregate unavailable with no fallback pairing.
 func TestContradictingAttemptIsRejectedNotRepaired(t *testing.T) {
 	for cond, edit := range map[string]func(m map[string]any){
 		"id":      func(m map[string]any) { m["id"] = "alpha-01/009" },
@@ -265,16 +270,19 @@ func TestContradictingAttemptIsRejectedNotRepaired(t *testing.T) {
 			t.Errorf("%s: alpha-01's membership row %+v", cond, m)
 		}
 		row := tsvRow(t, tableNamed(t, baseTables(b), "membership.tsv"), "1")
-		for _, col := range []string{"attempts", "initial_attempts", "rerun_attempts", "configured_attempts", "configured_first", "configured_reruns", "latest_attempt", "admission", "configured"} {
+		for _, col := range []string{"attempts", "initial_attempts", "rerun_attempts", "configured_attempts", "configured_first", "configured_reruns", "latest_attempt"} {
 			if row[col] != "-" {
 				t.Errorf("%s: membership.tsv alpha-01 %s is %q, want -", cond, col, row[col])
 			}
 		}
-		if row["unreadable_attempts"] != "1" || row["readable"] != "false" {
-			t.Errorf("%s: membership.tsv alpha-01 unreadable %q readable %q", cond, row["unreadable_attempts"], row["readable"])
+		if row["unreadable_attempts"] != "1" || row["readable"] != "false" || row["admission"] != "eligible" || row["comparison_outcome"] != "not_validated" {
+			t.Errorf("%s: membership.tsv alpha-01 unreadable %q readable %q admission %q outcome %q", cond, row["unreadable_attempts"], row["readable"], row["admission"], row["comparison_outcome"])
 		}
-		if targetRowOf(b, "alpha-01") != nil || comparisonRowOf(b, "alpha-01") != nil {
-			t.Errorf("%s: a target with a contradicting attempt has a target or comparison row", cond)
+		if targetRowOf(b, "alpha-01") != nil {
+			t.Errorf("%s: a target with a contradicting attempt has a target row", cond)
+		}
+		if c := comparisonRowOf(b, "alpha-01"); c == nil || c.Outcome != "not_validated" || c.RatioStatus != "N/A: target not validated" || c.TargetExternal != noValue {
+			t.Errorf("%s: alpha-01's comparison row %+v; want not_validated", cond, c)
 		}
 		for _, c := range b.Configurations {
 			if c.Target == "alpha-01" {
@@ -327,7 +335,7 @@ func TestContradictingAttemptIsRejectedNotRepaired(t *testing.T) {
 // document digest differing from the attempt's.
 func TestClassDConfigurationByMembership(t *testing.T) {
 	block := func(b *Base) string {
-		d, err := derive(b.Registration, b.Targets, b.Comparisons)
+		d, err := deriveBase(b)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -356,7 +364,7 @@ func TestClassDConfigurationByMembership(t *testing.T) {
 	if !hasFinding(b, "class-d", "unconfigured", "cert-manager-03") {
 		t.Errorf("an unconfigured class D target is not a finding:\n%s", findingsOf(b))
 	}
-	if targetRowOf(b, "cert-manager-03") != nil || memberRow(t, b, "cert-manager-03").Accounting != "not counted: see findings" {
+	if targetRowOf(b, "cert-manager-03") != nil || memberRow(t, b, "cert-manager-03").Accounting != "not counted: findings on the target" {
 		t.Errorf("an unconfigured class D target is counted: %+v", memberRow(t, b, "cert-manager-03"))
 	}
 	for _, c := range b.Configs {
@@ -365,7 +373,7 @@ func TestClassDConfigurationByMembership(t *testing.T) {
 		}
 	}
 	want = "Class D repositories, by membership from the manifest's class letters: 1: cert-manager.\n\n" + head +
-		"| cert-manager | cert-manager-03 | cert-manager-03/002 | no | none | - | no |\n" +
+		"| cert-manager | cert-manager-03 | cert-manager-03/002 | no | none | - | no: findings on the target |\n" +
 		"\nClass D repositories whose admitted targets used more than one configuration digest: none.\n"
 	if got := block(b); got != want {
 		t.Errorf("class-d block with an unconfigured class D target:\n%s\nwant:\n%s", got, want)
@@ -396,7 +404,7 @@ func TestClassDConfigurationByMembership(t *testing.T) {
 	want = "Class D repositories, by membership from the manifest's class letters: 2: cert-manager, delta.\n\n" + head +
 		"| cert-manager | cert-manager-03 | cert-manager-03/002 | yes | " + fxDigestC[:12] + " | yes | yes |\n" +
 		"| delta | delta-05 | delta-05/001 | yes | " + fxDigestE[:12] + " | yes | yes |\n" +
-		"| delta | delta-06 | delta-06/001 | no | none | - | no |\n" +
+		"| delta | delta-06 | delta-06/001 | no | none | - | no: findings on the target |\n" +
 		"\nClass D repositories whose admitted targets used more than one configuration digest: none.\n"
 	if got := block(b); got != want {
 		t.Errorf("class-d block with one configured and one unconfigured target:\n%s\nwant:\n%s", got, want)
@@ -482,7 +490,7 @@ func TestClassDConfigurationByMembership(t *testing.T) {
 // missing is seen though the count is unchanged.
 func TestAvailableAggregatesAreListedByMembership(t *testing.T) {
 	blockOf := func(b *Base) string {
-		d, err := derive(b.Registration, b.Targets, b.Comparisons)
+		d, err := deriveBase(b)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -561,7 +569,7 @@ func TestNotAdmittedTargetIsAccounted(t *testing.T) {
 	if comparisonRowOf(b, "delta-06") != nil || targetRowOf(b, "delta-06") != nil {
 		t.Fatal("a target not admitted has a comparison or target row")
 	}
-	d, err := derive(b.Registration, b.Targets, b.Comparisons)
+	d, err := deriveBase(b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -582,7 +590,7 @@ func TestIncompleteOwnershipIsNotCounted(t *testing.T) {
 	if !hasFinding(b, "ownership-complete", "false", "beta-02") || targetRowOf(b, "beta-02") != nil {
 		t.Errorf("an incomplete admitted document was counted:\n%s", findingsOf(b))
 	}
-	if m := memberRow(t, b, "beta-02"); m.Accounting != "not counted: see findings" {
+	if m := memberRow(t, b, "beta-02"); m.Accounting != "not counted: ownership incomplete" {
 		t.Errorf("beta-02 accounted %q", m.Accounting)
 	}
 }
@@ -653,12 +661,12 @@ func TestAdversarialStoreCases(t *testing.T) {
 	if c := comparisonRowOf(b, "alpha-01"); c.Authenticated == "yes" || c.Outcome != "unauthenticated" {
 		t.Errorf("a reordered checker output: authenticated %q, outcome %q; want not authenticated and no verdict", c.Authenticated, c.Outcome)
 	}
-	d, err := derive(b.Registration, b.Targets, b.Comparisons)
+	d, err := deriveBase(b)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r := repoNamed(t, d, "alpha"); r.Scoping != "unscored" {
-		t.Errorf("alpha is scored %q from an unauthenticated run, want unscored", r.Scoping)
+	if r := repoNamed(t, d, "alpha"); r.Scoping != "unscored: alpha-01 comparison not authenticated" {
+		t.Errorf("alpha is scored %q from an unauthenticated run, want unscored, naming alpha-01", r.Scoping)
 	}
 }
 
@@ -685,8 +693,8 @@ func TestColumnContract(t *testing.T) {
 	}
 	// Free text only in the verbatim runner strings and the findings'
 	// subject and detail; none of them is read by any derivation.
-	verbatim := map[string]bool{"sessions.tsv result": true, "sessions.tsv error": true, "attempts.tsv reason": true,
-		"findings.tsv subject": true, "findings.tsv detail": true}
+	verbatim := map[string]bool{"sessions.tsv flags": true, "sessions.tsv result": true, "sessions.tsv error": true, "attempts.tsv reason": true,
+		"configs.tsv authority_text": true, "findings.tsv subject": true, "findings.tsv detail": true}
 	for _, s := range schemas {
 		for _, c := range s.cols {
 			if (c.kind == kText) != verbatim[s.name+" "+c.name] {
@@ -759,56 +767,191 @@ func TestColumnContract(t *testing.T) {
 			}
 		}
 	}
-	// The cells the derivation branches on, and the cross-cell
-	// invariants, on the hand-worked tables: each edit is refused by
-	// readBase, naming the table, the row and the column or invariant.
-	for _, c := range []struct {
-		name, table, keyCol, key string
-		cells                    map[string]string
-		want                     string
-	}{
-		{"invented ratio status", "comparisons.tsv", "target", "hotel-11", map[string]string{"ratio_status": "N/A: invented", "ratio": "-", "ratio_decimal": "-"}, `comparisons.tsv:\d+ ratio_status`},
-		{"misspelt §14.5 exception", "registration.tsv", "repository", "cert-manager", map[string]string{"aggregate": "exception(§14.5)"}, `registration.tsv:\d+ aggregate`},
-		{"invented composition row", "registration.tsv", "repository", "kilo", map[string]string{"composition_row": "invented row"}, `registration.tsv:\d+ composition_row`},
-		{"retention classes not summing to the roots", "targets.tsv", "target", "india-12", map[string]string{"retained_through_another_root": "2"}, `targets.tsv:\d+: the three retention classes do not sum`},
-		{"a target subject without its row number", "attempts.tsv", "attempt", "alpha-01/001", map[string]string{"subject": "alpha", "attempt": "alpha/001"}, `attempts.tsv:\d+: subject is not of the row's kind`},
-		{"the absent value in outcome", "comparisons.tsv", "target", "alpha-01", map[string]string{"outcome": "-"}, `comparisons.tsv:\d+ outcome`},
-		{"a scored outcome from an unauthenticated run", "comparisons.tsv", "target", "alpha-01", map[string]string{"authenticated": "no: reordered"}, `comparisons.tsv:\d+: a scored outcome needs an authenticated record`},
-		{"a class C cell on an application repository", "registration.tsv", "repository", "alpha", map[string]string{"aggregate": "none: class C, the target is already ./..."}, `registration.tsv:\d+: class C and the class C aggregate cell disagree`},
-		{"attempts by purpose not summing", "membership.tsv", "target", "alpha-01", map[string]string{"initial_attempts": "2"}, `membership.tsv:\d+: the attempts by purpose do not sum`},
-		{"a defined ratio over a zero surface", "comparisons.tsv", "target", "alpha-01", map[string]string{"target_external": "0", "ratio": "8/0"}, `base-tables/ratio`},
-		{"a comparison of a target not counted", "comparisons.tsv", "target", "alpha-01", map[string]string{"target": "alpha-99", "target_attempt": "alpha-99/001"}, `base-tables/reference`},
-		{"a target of an unregistered class", "targets.tsv", "target", "alpha-01", map[string]string{"class": "B"}, `base-tables/reference`},
-	} {
+	// The cells the derivation branches on, the cross-cell invariants and
+	// the cross-table references, on the hand-worked tables: each edit is
+	// refused by readBase, naming the table, the row and the column, the
+	// invariant or the reference. Each case is one branch of the checks; a
+	// check with several branches has a case for each.
+	for _, c := range contractCases() {
 		d := t.TempDir()
-		if err := writeTables(d, tables); err != nil {
-			t.Fatal(err)
-		}
-		tb := tableNamed(t, tables, c.table)
-		row := tsvRowBy(t, tb, c.keyCol, c.key)
-		for k, v := range c.cells {
-			row[k] = v
-		}
-		var edited []string
-		for _, r := range tb.rows {
-			if r[colIndex(t, tb, c.keyCol)] == c.key {
-				var cells []string
-				for _, h := range tb.header {
-					cells = append(cells, row[h])
-				}
-				r = cells
-			}
-			edited = append(edited, strings.Join(r, "\t"))
-		}
-		body := strings.Join(tb.header, "\t") + "\n" + strings.Join(edited, "\n") + "\n"
-		if err := os.WriteFile(filepath.Join(d, c.table), []byte(body), 0o644); err != nil {
+		if err := writeTables(d, editTables(t, tables, c.edits)); err != nil {
 			t.Fatal(err)
 		}
 		_, err := readBase(d)
 		if err == nil || !regexp.MustCompile(c.want).MatchString(err.Error()) {
 			t.Errorf("%s: readBase gives %v, want a refusal matching %s", c.name, err, c.want)
 		}
+		// The generate path reads its own tables through the same
+		// contract: the same edit made before writing is refused there too.
+		if _, err := baseFromTables(editTables(t, tables, c.edits)); err == nil {
+			t.Errorf("%s: baseFromTables accepts the edit", c.name)
+		}
 	}
+}
+
+// tableEdit changes one row of one table, keyed by a column; nil cells
+// delete the row.
+type tableEdit struct {
+	table, keyCol, key string
+	cells              map[string]string
+}
+
+type contractCase struct {
+	name  string
+	edits []tableEdit
+	want  string
+}
+
+func one(table, keyCol, key string, cells map[string]string) []tableEdit {
+	return []tableEdit{{table, keyCol, key, cells}}
+}
+
+const (
+	cfgDelta1 = "9e996c9b78a3a9cd33e54afda889656e37656fbacb0c18884b8f772d7bc24007"
+	cfgDelta2 = "b6d5d36f5a80afbde236559f9719708b578e62cff52fe244b63d44cc0f20fadd"
+)
+
+func contractCases() []contractCase {
+	unscoredCells := map[string]string{"outcome": "unavailable", "ratio_status": "N/A: no aggregate available", "aggregate_external": "-",
+		"pairs_target": "-", "pairs_aggregate": "-", "only_in_target": "-", "only_in_aggregate": "-", "ratio": "-", "ratio_decimal": "-"}
+	return []contractCase{
+		// Cells.
+		{"invented ratio status", one("comparisons.tsv", "target", "hotel-11", map[string]string{"ratio_status": "N/A: invented", "ratio": "-", "ratio_decimal": "-"}), `comparisons.tsv:\d+ ratio_status`},
+		{"misspelt §14.5 exception", one("registration.tsv", "repository", "cert-manager", map[string]string{"aggregate": "exception(§14.5)"}), `registration.tsv:\d+ aggregate`},
+		{"invented composition row", one("registration.tsv", "repository", "kilo", map[string]string{"composition_row": "invented row"}), `registration.tsv:\d+ composition_row`},
+		{"the absent value in outcome", one("comparisons.tsv", "target", "alpha-01", map[string]string{"outcome": "-"}), `comparisons.tsv:\d+ outcome`},
+		{"a numerical placeholder for an absent count", one("comparisons.tsv", "target", "charlie-04", map[string]string{"pairs_target": "-1"}), `comparisons.tsv:\d+ pairs_target`},
+		{"a cell that is not encoded", one("attempts.tsv", "attempt", "alpha-01/001", map[string]string{"reason": `a \q escape`}), `attempts.tsv:\d+ reason: .* is not an encoded cell`},
+		{"an unknown admission status", one("membership.tsv", "target", "alpha-01", map[string]string{"admission": "admitted"}), `membership.tsv:\d+ admission`},
+		{"an unknown configuration origin", one("configs.tsv", "digest", cfgDelta1, map[string]string{"origin": "pasted"}), `configs.tsv:\d+ origin`},
+		{"a module decided by two rules split at the joint", one("configurations.tsv", "target", "delta-05", map[string]string{"modules_decided_by_assertion": "m <- a -> first_party +"}), `configurations.tsv:\d+ modules_decided_by_assertion`},
+		{"an accounting outside the closed set", one("membership.tsv", "target", "alpha-01", map[string]string{"accounting": "not counted: because"}), `membership.tsv:\d+ accounting`},
+		// Cross-cell invariants.
+		{"retention classes not summing to the roots", one("targets.tsv", "target", "india-12", map[string]string{"retained_through_another_root": "2"}), `targets.tsv:\d+: the three retention classes do not sum`},
+		{"a per-root count above the roots", one("targets.tsv", "target", "india-12", map[string]string{"roots_with_s_local": "9"}), `targets.tsv:\d+: a per-root count exceeds direct_roots`},
+		{"configured disagreeing with config", one("targets.tsv", "target", "alpha-01", map[string]string{"configured": "true"}), `targets.tsv:\d+: configured disagrees with config`},
+		{"a verdict from an unauthenticated run", one("comparisons.tsv", "target", "alpha-01", map[string]string{"authenticated": "no: reordered"}), `comparisons.tsv:\d+: a verdict, refusal or checker failure needs an authenticated record of a paired run`},
+		{"a verdict with no record", one("comparisons.tsv", "target", "alpha-01", map[string]string{"record": "-"}), `comparisons.tsv:\d+: a verdict, refusal or checker failure needs an authenticated record of a paired run`},
+		{"a verdict with no paired aggregate", one("comparisons.tsv", "target", "alpha-01", map[string]string{"aggregate_attempt": "-"}), `comparisons.tsv:\d+: a verdict, refusal or checker failure needs an authenticated record of a paired run`},
+		{"an authenticated record under another outcome", one("comparisons.tsv", "target", "charlie-04", map[string]string{"authenticated": "yes"}), `comparisons.tsv:\d+: an authenticated record with an outcome that is not its own`},
+		{"an unauthenticated outcome that does not say why", one("comparisons.tsv", "target", "alpha-01", map[string]string{"outcome": "unauthenticated", "authenticated": "-",
+			"pairs_target": "-", "pairs_aggregate": "-", "only_in_target": "-", "only_in_aggregate": "-"}), `comparisons.tsv:\d+: an unauthenticated outcome says why`},
+		{"class C outcome under another ratio status", one("comparisons.tsv", "target", "charlie-04", map[string]string{"ratio_status": "undefined: §14.5 exception"}), `comparisons.tsv:\d+: outcome and ratio_status disagree`},
+		{"not validated with a target surface", one("comparisons.tsv", "target", "charlie-04", map[string]string{"outcome": "not_validated", "ratio_status": "N/A: target not validated"}), `comparisons.tsv:\d+ target_external`},
+		{"a validated target with no admitted attempt", one("comparisons.tsv", "target", "charlie-04", map[string]string{"target_attempt": "-"}), `comparisons.tsv:\d+: a validated target with no admitted attempt`},
+		{"an aggregate attempt of another repository", one("comparisons.tsv", "target", "alpha-01", map[string]string{"aggregate_attempt": "bravo/001"}), `comparisons.tsv:\d+: aggregate_attempt is not the repository's`},
+		{"a defined ratio over a zero surface", one("comparisons.tsv", "target", "alpha-01", map[string]string{"target_external": "0", "ratio": "8/0"}), `base-tables/ratio`},
+		{"a class C cell on an application repository", one("registration.tsv", "repository", "alpha", map[string]string{"aggregate": "none: class C, the target is already ./..."}), `registration.tsv:\d+: class C and the class C aggregate cell disagree`},
+		{"attempts by purpose not summing", one("membership.tsv", "target", "alpha-01", map[string]string{"initial_attempts": "2"}), `membership.tsv:\d+: the attempts by purpose do not sum`},
+		{"an available aggregate with no ownership", one("aggregates.tsv", "attempt", "alpha/001", map[string]string{"ownership_complete": "-"}), `aggregates.tsv:\d+: status, ownership_complete and why disagree`},
+		{"verified bytes with no canonical policy", one("configs.tsv", "digest", cfgDelta1, map[string]string{"canonical_policy": "-"}), `configs.tsv:\d+: verified bytes with no canonical policy`},
+		// The fixture review's surviving row-check and cross-reference
+		// mutations at 254b408, by identifier.
+		{"N07a: configured first and reruns not summing", one("membership.tsv", "target", "delta-05", map[string]string{"configured_first": "0"}), `membership.tsv:\d+: configured first and configured reruns do not sum`},
+		{"N07b: a membership target of another repository", one("membership.tsv", "target", "alpha-01", map[string]string{"repository": "bravo"}), `membership.tsv:\d+: target is not the repository's`},
+		{"N07c: an attempt of another subject", one("attempts.tsv", "attempt", "alpha-01/001", map[string]string{"subject": "bravo-02"}), `attempts.tsv:\d+: attempt is not the subject's`},
+		{"N07d: a readable attempt whose identity contradicts it", one("attempts.tsv", "attempt", "alpha-01/001", map[string]string{"identity": "id: elsewhere"}), `attempts.tsv:\d+: readable disagrees with identity`},
+		{"N07e: a readable attempt with no session", one("attempts.tsv", "attempt", "alpha-01/001", map[string]string{"session": "-"}), `attempts.tsv:\d+: a readable attempt lacks a value`},
+		{"N07f: the §14.5 exception on another repository", one("registration.tsv", "repository", "alpha", map[string]string{"aggregate": "exception (§14.5)"}), `registration.tsv:\d+: the §14.5 exception names cert-manager alone`},
+		{"N07j: a target counting another target's attempt", one("targets.tsv", "target", "alpha-01", map[string]string{"attempt": "bravo-02/001"}), `targets.tsv:\d+: target, repository and attempt disagree`},
+		{"N07k: a configuration row configured with no bytes verdict", one("configurations.tsv", "target", "delta-05", map[string]string{"bytes_verified": "-"}), `configurations.tsv:\d+: configured, config and bytes_verified disagree`},
+		{"N07m: an aggregate attempt of another repository", one("aggregates.tsv", "attempt", "alpha/001", map[string]string{"attempt": "bravo/001"}), `aggregates.tsv:\d+: attempt is not the repository's`},
+		{"N07o: a defined ratio with no decimal", one("comparisons.tsv", "target", "alpha-01", map[string]string{"ratio_decimal": "-"}), `comparisons.tsv:\d+: ratio_status, ratio and ratio_decimal disagree`},
+		{"N07q: a comparison of another target's attempt", one("comparisons.tsv", "target", "alpha-01", map[string]string{"target_attempt": "bravo-02/001"}), `comparisons.tsv:\d+: target, repository and target_attempt disagree`},
+		{"N08a: a repository registered twice", one("registration.tsv", "repository", "bravo", map[string]string{"repository": "alpha"}), `registration.tsv lists alpha twice`},
+		{"N08c: a target counted twice", one("targets.tsv", "target", "bravo-03", map[string]string{"target": "alpha-01", "repository": "alpha", "class": "A", "attempt": "alpha-01/001"}), `targets.tsv lists alpha-01 twice`},
+		{"N08d: a comparison listed twice", one("comparisons.tsv", "target", "bravo-03", map[string]string{"target": "alpha-01", "repository": "alpha", "target_attempt": "alpha-01/001", "aggregate_attempt": "alpha/001"}),
+			`comparisons.tsv alpha-01 is not one row of a runner-admitted target of alpha`},
+		{"N08f: a membership row of an unregistered repository", one("membership.tsv", "target", "alpha-01", map[string]string{"target": "zulu-01", "repository": "zulu"}), `membership.tsv row 1 names repository zulu`},
+		// Cross-table references.
+		{"a target attempt of a subject membership does not list", one("attempts.tsv", "attempt", "alpha-01/001", map[string]string{"subject": "alpha", "attempt": "alpha/001"}), `base-tables/reference: attempts.tsv alpha/001 is a target attempt of alpha`},
+		{"an aggregate attempt of an unregistered repository", one("attempts.tsv", "attempt", "alpha/001", map[string]string{"subject": "zulu", "attempt": "zulu/001"}), `aggregate attempt of zulu, which registration.tsv does not list`},
+		{"a membership row listed twice", one("membership.tsv", "target", "bravo-02", map[string]string{"row": "1"}), `membership.tsv lists row 1 or target bravo-02 twice`},
+		{"a comparison of a target not admitted", one("comparisons.tsv", "target", "alpha-01", map[string]string{"target": "alpha-99", "target_attempt": "alpha-99/001"}), `comparisons.tsv alpha-99 is not one row of a runner-admitted target`},
+		{"a target of an unregistered class", one("targets.tsv", "target", "alpha-01", map[string]string{"class": "B"}), `targets.tsv alpha-01 names repository alpha of class B`},
+		{"a counted target the runner did not admit", one("membership.tsv", "target", "alpha-01", map[string]string{"admission": "evidence_failure"}), `targets.tsv alpha-01 is not a runner-admitted target`},
+		{"a counted target configured otherwise than its admission", one("membership.tsv", "target", "alpha-01", map[string]string{"configured": "true"}), `targets.tsv alpha-01 is configured false; membership.tsv says true`},
+		{"a counted attempt the store does not list", one("targets.tsv", "target", "alpha-01", map[string]string{"attempt": "alpha-01/009"}), `targets.tsv alpha-01 counts attempt alpha-01/009`},
+		{"a counted target with no configuration row", one("configurations.tsv", "target", "alpha-01", nil), `the counted target alpha-01 has no configurations.tsv row`},
+		{"a configuration row of a target not counted", one("configurations.tsv", "target", "alpha-01", map[string]string{"target": "alpha-99"}), `configurations.tsv alpha-99 is not one row of a counted target`},
+		{"a configuration row disagreeing with its target", one("configurations.tsv", "target", "delta-07", map[string]string{"config": cfgDelta1}), `configurations.tsv delta-07 disagrees with targets.tsv`},
+		{"a configuration naming a user it does not configure", one("configs.tsv", "digest", cfgDelta1, map[string]string{"used_by": "delta-05;delta-06;delta-07"}), `configs.tsv 9e996c9b78a3 lists delta-07 as a user, which is not a runner-admitted target under it`},
+		{"a configured target its configuration does not list", one("configs.tsv", "digest", cfgDelta2, map[string]string{"used_by": "-"}), `targets.tsv delta-07 is configured with b6d5d36f5a80`},
+		{"an aggregate row of a class A repository marked class C", one("aggregates.tsv", "attempt", "alpha/001", map[string]string{"status": "not_applicable", "attempt": "-", "ownership_complete": "-",
+			"roots_retaining_via_local": "-", "external_packages": "-", "direct_roots": "-", "why": "class C: invented"}), `aggregates.tsv alpha is not_applicable for a class A repository`},
+		{"an available aggregate attempt the store does not list", one("aggregates.tsv", "attempt", "alpha/001", map[string]string{"attempt": "alpha/009"}), `aggregates.tsv alpha pairs attempt alpha/009`},
+		{"an aggregate row listed twice", one("aggregates.tsv", "attempt", "bravo/001", map[string]string{"repository": "alpha", "attempt": "alpha/001"}), `aggregates.tsv alpha under none is not one row`},
+		{"a comparison outcome membership does not give", one("comparisons.tsv", "target", "kilo-14", map[string]string{"outcome": "unscored"}), `comparisons.tsv kilo-14 is unscored; membership.tsv says unchanged`},
+		{"a membership outcome the comparison does not give", one("membership.tsv", "target", "kilo-14", map[string]string{"comparison_outcome": "changed"}), `comparisons.tsv kilo-14 is unchanged; membership.tsv says changed`},
+		{"a counted target not validated", []tableEdit{
+			{"comparisons.tsv", "target", "charlie-04", map[string]string{"outcome": "not_validated", "ratio_status": "N/A: target not validated", "target_external": "-"}},
+			{"membership.tsv", "target", "charlie-04", map[string]string{"comparison_outcome": "not_validated"}}}, `comparisons.tsv charlie-04 is not_validated, and the target is counted: true`},
+		{"a comparison pairing another surface than the target's", one("comparisons.tsv", "target", "alpha-01", map[string]string{"target_external": "4", "ratio": "8/4", "ratio_decimal": "2.0000"}), `comparisons.tsv alpha-01 does not pair targets.tsv's attempt and surface`},
+		{"a comparison pairing another surface than the aggregate's", one("comparisons.tsv", "target", "alpha-01", map[string]string{"aggregate_external": "9", "ratio": "9/3", "ratio_decimal": "3.0000"}), `comparisons.tsv alpha-01 does not pair aggregates.tsv's attempt and surface`},
+		{"a comparison pairing the aggregate under another configuration", one("comparisons.tsv", "target", "delta-07", map[string]string{"aggregate_attempt": "delta/001"}), `comparisons.tsv delta-07 does not pair aggregates.tsv's attempt and surface`},
+		{"a ratio status the paired surfaces do not give", one("comparisons.tsv", "target", "golf-10", map[string]string{"ratio_status": "N/A: aggregate has zero external package surface"}), `comparisons.tsv golf-10 has ratio status`},
+		{"a comparison unavailable beside an available aggregate", []tableEdit{
+			{"comparisons.tsv", "target", "hotel-11", unscoredCells},
+			{"membership.tsv", "target", "hotel-11", map[string]string{"comparison_outcome": "unavailable", "accounting": "not compared: no validated aggregate"}}}, `comparisons.tsv hotel-11 is unavailable; aggregates.tsv has hotel/001 available`},
+		{"a paired comparison with no available aggregate", one("aggregates.tsv", "attempt", "hotel/001", map[string]string{"status": "unavailable", "ownership_complete": "-",
+			"roots_retaining_via_local": "-", "external_packages": "-", "direct_roots": "-", "why": "the paired attempt hotel/001 fails validation: invented"}), `comparisons.tsv hotel-11 is paired; aggregates.tsv has no available aggregate`},
+		{"a class C target under a repository registered class A", one("registration.tsv", "repository", "charlie", map[string]string{"class": "A", "aggregate": ". ./..."}), `targets.tsv charlie-04 names repository charlie of class C`},
+		{"a runner-admitted target with no comparison row", one("comparisons.tsv", "target", "kilo-14", nil), `the runner-admitted target kilo-14 has no comparisons.tsv row`},
+		{"an outcome on a target not admitted", []tableEdit{
+			{"membership.tsv", "target", "kilo-14", map[string]string{"admission": "evidence_failure", "accounting": "not admitted: evidence_failure"}},
+			{"targets.tsv", "target", "kilo-14", nil}, {"configurations.tsv", "target", "kilo-14", nil}, {"comparisons.tsv", "target", "kilo-14", nil}}, `membership.tsv kilo-14 is not runner-admitted and has comparison outcome unchanged`},
+		{"a counted target accounted otherwise", one("membership.tsv", "target", "kilo-14", map[string]string{"accounting": "not compared: no comparison row"}), `membership.tsv kilo-14 is counted and accounted`},
+		{"an admitted target neither counted nor accounted so", []tableEdit{
+			{"targets.tsv", "target", "kilo-14", nil}, {"configurations.tsv", "target", "kilo-14", nil},
+			{"comparisons.tsv", "target", "kilo-14", map[string]string{"outcome": "not_validated", "ratio_status": "N/A: target not validated", "target_external": "-", "aggregate_external": "-",
+				"pairs_target": "-", "pairs_aggregate": "-", "only_in_target": "-", "only_in_aggregate": "-", "ratio": "-", "ratio_decimal": "-"}},
+			{"membership.tsv", "target", "kilo-14", map[string]string{"comparison_outcome": "not_validated"}}}, `membership.tsv kilo-14 is runner-admitted, not counted, and accounted "compared: one checker run"`},
+	}
+}
+
+// editTables applies edits to a copy of the tables.
+func editTables(t *testing.T, tables []table, edits []tableEdit) []table {
+	t.Helper()
+	out := make([]table, len(tables))
+	for i, tb := range tables {
+		out[i] = table{name: tb.name, header: tb.header}
+		for _, r := range tb.rows {
+			out[i].rows = append(out[i].rows, append([]string(nil), r...))
+		}
+	}
+	for _, e := range edits {
+		var tb *table
+		for i := range out {
+			if out[i].name == e.table {
+				tb = &out[i]
+			}
+		}
+		if tb == nil {
+			t.Fatalf("no table %s", e.table)
+		}
+		k := colIndex(t, *tb, e.keyCol)
+		var rows [][]string
+		found := false
+		for _, r := range tb.rows {
+			if r[k] != e.key {
+				rows = append(rows, r)
+				continue
+			}
+			found = true
+			if e.cells == nil {
+				continue
+			}
+			for col, v := range e.cells {
+				r[colIndex(t, *tb, col)] = v
+			}
+			rows = append(rows, r)
+		}
+		if !found {
+			t.Fatalf("%s has no row %s %s", e.table, e.keyCol, e.key)
+		}
+		tb.rows = rows
+	}
+	return out
 }
 
 func colIndex(t *testing.T, tb table, col string) int {

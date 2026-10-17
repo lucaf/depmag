@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The committed tables and the record that reports them. The archive is the
@@ -60,7 +61,7 @@ func TestEveryGeneratedBlockIsInTheRecord(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d, err := derive(committed.Registration, committed.Targets, committed.Comparisons)
+	d, err := deriveBase(committed)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -260,7 +261,7 @@ func TestGenerationIsDeterministic(t *testing.T) {
 	var first, second []byte
 	for i, out := range []*[]byte{&first, &second} {
 		b := f.build(t)
-		d, err := derive(b.Registration, b.Targets, b.Comparisons)
+		d, err := deriveBase(b)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -341,11 +342,83 @@ const retainedDir = "testdata/retained-e6793a69"
 //     same table.
 //   - tools.tsv and attempts.tsv are new (plan §9, Q6) and have no retained
 //     counterpart.
+//
+// Explained differences added at the repair of 254b408, each presentation
+// only; no count, rate, ratio or band differs:
+//
+//   - sessions.tsv: started_utc and ended_utc carry the fractional seconds
+//     the session records hold, so that sessions starting in one second
+//     are ordered as they ran; truncated to the second, each time is the
+//     retained one, and every other cell is equal.
+//   - configs.tsv: the retained `authority` column, a classification the
+//     report made by matching words in the archived text, is replaced by
+//     `authority_text`, the archived text itself with each host path
+//     reduced to its base name; every other column is equal by name.
+//   - repositories.tsv: the new `validated_targets` column, the targets
+//     whose surface the command validated, equals `admitted_targets` in
+//     every row of this archive; every retained column is equal by name.
+//   - strata.tsv: the new `descriptive` column marks the groups of fewer
+//     than four repositories (§14.4); the sensitivity cell reads "1
+//     repository" where the retained one read "1 repositories"; every
+//     other cell is equal by name.
 func TestRegressionAgainstRetainedTables(t *testing.T) {
-	for _, name := range []string{"archive.tsv", "sessions.tsv", "registration.tsv", "targets.tsv", "configurations.tsv", "configs.tsv",
-		"comparisons.tsv", "findings.tsv", "repositories.tsv", "strata.tsv", "sensitivity.tsv", "criteria.tsv"} {
+	for _, name := range []string{"archive.tsv", "registration.tsv", "targets.tsv", "configurations.tsv",
+		"comparisons.tsv", "findings.tsv", "sensitivity.tsv", "criteria.tsv"} {
 		if !bytes.Equal(readFile(t, filepath.Join(dataDir, name)), readFile(t, filepath.Join(retainedDir, name))) {
 			t.Errorf("%s differs from the retained table and the difference is not an explained one", name)
+		}
+	}
+	// The four tables whose format changed: every retained column equal by
+	// name, but for the one explained change each.
+	byName := func(name string, explain func(col, o, n string, row []string, now tsvTable) bool, newCols ...string) tsvTable {
+		old := parseTSV(readFile(t, filepath.Join(retainedDir, name)))
+		now := parseTSV(readFile(t, filepath.Join(dataDir, name)))
+		if len(old.rows) != len(now.rows) || len(now.header) != len(old.header)+len(newCols)-countIn(old.header, "authority") {
+			t.Fatalf("%s: %d rows and %d columns, retained %d and %d", name, len(now.rows), len(now.header), len(old.rows), len(old.header))
+		}
+		for _, c := range newCols {
+			if now.col(c) < 0 {
+				t.Errorf("%s has no column %s", name, c)
+			}
+		}
+		for i := range old.rows {
+			if old.rows[i][0] != now.rows[i][0] {
+				t.Fatalf("%s row %d: retained %q, now %q", name, i+2, old.rows[i][0], now.rows[i][0])
+			}
+			for _, col := range old.header {
+				nc := col
+				if col == "authority" {
+					nc = "authority_text"
+				}
+				o, n := old.rows[i][old.col(col)], now.rows[i][now.col(nc)]
+				if o != n && !explain(col, o, n, now.rows[i], now) {
+					t.Errorf("%s row %s %s: retained %q, now %q, not an explained difference", name, now.rows[i][0], col, o, n)
+				}
+			}
+		}
+		return now
+	}
+	byName("sessions.tsv", func(col, o, n string, _ []string, _ tsvTable) bool {
+		ot, err1 := time.Parse(time.RFC3339, o)
+		nt, err2 := time.Parse(time.RFC3339Nano, n)
+		return (col == "started_utc" || col == "ended_utc") && err1 == nil && err2 == nil && nt.Truncate(time.Second).Equal(ot)
+	})
+	byName("configs.tsv", func(col, o, n string, _ []string, _ tsvTable) bool {
+		return col == "authority" && strings.HasPrefix(o, "relayed: ") == strings.Contains(n, "session conversation") && !strings.Contains(n, "/tmp/")
+	}, "authority_text")
+	rp := byName("repositories.tsv", func(string, string, string, []string, tsvTable) bool { return false }, "validated_targets")
+	for _, r := range rp.rows {
+		if r[rp.col("validated_targets")] != r[rp.col("admitted_targets")] {
+			t.Errorf("repositories.tsv %s: validated %s of %s admitted", r[0], r[rp.col("validated_targets")], r[rp.col("admitted_targets")])
+		}
+	}
+	st := byName("strata.tsv", func(col, o, n string, _ []string, _ tsvTable) bool {
+		return col == "sensitivity" && strings.Replace(o, "N/A: 1 repositories ", "N/A: 1 repository ", 1) == n
+	}, "descriptive")
+	for _, r := range st.rows {
+		members := len(strings.Split(r[st.col("repositories")], ","))
+		if want := map[bool]string{true: "yes", false: "no"}[members < 4]; r[st.col("descriptive")] != want {
+			t.Errorf("strata.tsv %s: descriptive %s with %d repositories", r[0], r[st.col("descriptive")], members)
 		}
 	}
 	// aggregates.tsv: equal except the one explained cell.
@@ -397,6 +470,16 @@ func TestRegressionAgainstRetainedTables(t *testing.T) {
 	}
 }
 
+func countIn(xs []string, x string) int {
+	n := 0
+	for _, y := range xs {
+		if y == x {
+			n++
+		}
+	}
+	return n
+}
+
 type tsvTable struct {
 	header []string
 	rows   [][]string
@@ -423,9 +506,12 @@ func parseTSV(b []byte) tsvTable {
 // TestConfigurationAuthorityEvidence (plan §4.5): with the archive present,
 // external-secrets' evidence file cites the registration's ruling of
 // 2026-10-13, which the registration carries under its own heading, and the
-// other eight evidence files state a conversation approval. Without the
-// archive the test is skipped; with DEPMAG_COLLECT_ROOT set to a root
-// without the archive it fails.
+// other eight evidence files state a conversation approval. This holds the
+// record's description of the archived text to that text; it authenticates
+// no approval, and the report derives nothing from the words: the eight
+// approvals are relayed statements, recorded as the archive gives them
+// (configs.tsv, authority_text). Without the archive the test is skipped;
+// with DEPMAG_COLLECT_ROOT set to a root without the archive it fails.
 func TestConfigurationAuthorityEvidence(t *testing.T) {
 	root, set := os.LookupEnv("DEPMAG_COLLECT_ROOT")
 	if !set {

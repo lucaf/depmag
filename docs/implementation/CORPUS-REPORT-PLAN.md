@@ -114,8 +114,9 @@ which is also `main`'s tip and the archive's tools commit:
 | Tools commit | `09bfd0ffa32431d9c381cb6374277794c3d75a56` | relayed by the retained record; the implementation verifies it against every archived tool identity (§4.2) |
 
 No collection and no corpus analysis is run. The archive and the evidence
-store stay read-only; the implementation reads the archive in one pass and
-extracts nothing. If at implementation time the digest differs from the
+store stay read-only; the implementation reads the whole archive file once
+to verify its digest and, only if it matches, reads its members in a second
+pass, and extracts nothing. If at implementation time the digest differs from the
 expected value, the work stops with a blocking ACQUISITION finding; the
 expected hash is not replaced and the archive is not repacked.
 
@@ -172,8 +173,13 @@ finding, reported with its subject and never repaired. The verified surface
 is exactly this list.
 
 1. **Evidence identity.** The archive's SHA-256 equals the expected value, or
-   nothing is written (exit 2). Every member is a regular file or directory
-   under one top directory, with no absolute or parent path and no duplicate.
+   nothing is written (exit 2); the digest is verified over the whole file
+   before any member is read. Every member is a regular file or directory
+   under one top directory, with no absolute or parent path, no empty or
+   self element, no control byte in its name and no duplicate, and no name
+   is both a file and a directory, in either order. Every decoded member is
+   UTF-8; each JSON record names every key exactly as its field is spelt and
+   no key twice.
    Every session's `manifest.json` hashes to its `session.json`'s
    `manifest_sha256`, is `embedded`, and equals the committed manifest's
    SHA-256. Every session's `runner.bin` hashes to its recorded digest and
@@ -192,13 +198,16 @@ is exactly this list.
    subject is a manifest target or repository and every entry under a subject
    is a numbered record directory as the runner names it (`%03d`, from 1); any
    other name — malformed, non-canonical, aliased — is a finding and is never
-   read as the number it might mean. Every `attempt.json` names its own
+   read as the number it might mean. Every other member and every
+   directory is where the runner writes one; anything else is a finding and
+   is never read. Every `attempt.json` names its own
    directory's id, kind and subject; one that contradicts its directory is a
    finding, and nothing is computed from it or around it (§5, F4).
 4. **Attempt accounting.** Every attempt in the store, target and aggregate,
-   admitted or not, is listed with its purpose read verbatim; the purposes are
-   the runner's three, `initial`, `rerun`, `configured`, and any other value is
-   a finding; per subject the purpose counts sum to the attempt count; each
+   admitted or not, is listed with its purpose; the purposes are the runner's
+   three, `initial`, `rerun`, `configured`, and any other value is a finding
+   carrying it verbatim, its table cell `other`; per subject the purpose
+   counts sum to the attempt count; each
    attempt's `previous_attempts` lists exactly the store's earlier numbered
    records of its subject; each attempt names an archived session and that
    session's archived `depmag`, whose bytes hash to the attempt's recorded
@@ -261,16 +270,42 @@ is exactly this list.
     agree; standard error is empty; standard output is, byte for byte, the
     record ADR-0005 fixes, recomputed from the two archived documents (header
     lines, the pairs present only on each side, the verdict); the recorded
-    ratio equals the one the two documents give. A class C target has
+    ratio equals the one the two documents give. A refusal (exit 2, no
+    output, a standard error of `scopecheck`'s own non-warning diagnostics,
+    recorded as `refused: …`) and a recorded checker failure are each an
+    authenticated record of no comparison. A class C target has
     `not_applicable` and no record; cert-manager's targets `undefined` and no
     record; anything else unexplained is a finding.
 12. **Column contract of the committed tables.** Every base table has a
     declared schema: each column typed (count; optional count whose presence
     the row's other cells decide; enumeration of listed values; identifier
-    pattern; boolean; digest; free text only in `why` and `detail`); the
-    absent value `-` is admitted only where the schema says; the derivation
-    reads only rows that passed the schema. A table that breaks the contract
-    is refused, exit 2, naming the column and row.
+    pattern; boolean; digest; free text only where a runner string is
+    carried verbatim and nothing is computed from it: a session's flags,
+    result and error, an attempt's reason, a configuration's authority text,
+    a finding's subject and detail); the absent value `-` is admitted only
+    where the schema says, and never a numerical placeholder; each table's
+    cross-cell invariants hold, and the tables' references to one another
+    hold (`crossReferences`); the derivation reads only rows that passed.
+    Every cell is encoded the same way, a backslash, tab, newline and
+    carriage return escaped, so that free text is kept whole. A table that
+    breaks the contract is refused, exit 2, naming the column and row. The
+    generate path reads its own tables back from their encoded bytes through
+    the same contract before writing anything.
+
+Every check runs before any calculation's inputs are selected. A finding
+makes the evidence its check is about not an input, and through it exactly
+the calculations that read that evidence: a target's surface depends on its
+admission, its admitted attempt, the session that ran it and the
+configuration it mounted; its comparison depends on that surface, the
+aggregate paired under its configuration, the comparison session and its own
+checker record; an aggregate depends on its own checks, its attempt, its
+session and its configuration. A comparison's finding takes out that
+comparison alone; an aggregate's, the comparisons paired with it under that
+configuration; a finding on a session or configuration nothing depends on
+takes out nothing. Findings about what is never read, and statistical
+findings, invalidate nothing. A target the runner admitted stays in the
+accounting, its comparison `not_validated`, with the cause named, when its
+surface is not an input.
 
 Not verified here, and stated so in the report: that the registration's
 module scope is what the aggregate wildcard listed (§14.5's coverage check is
@@ -293,15 +328,23 @@ where printed:
   branch's `retention.go` (reused with its proof, and held to the analyzer's
   own `RootStillReachable` and `RootOwnersAfter` on `internal/collect`'s
   fixture matrix by a reused test); the §14.6 verdict read from the checker's
-  exit status; the §14.5 ratio with its N/A cases in §14.5's order (incomplete
-  aggregate, zero aggregate surface, zero target surface).
-- **Per repository**: admitted and preflight-passing counts side by side;
-  zero-root targets; Σ roots, Σ co-owned, Σ retained only via local; the rate
-  as the pooled ratio over its admitted targets or `N/A`; the target-scoping
-  boolean (changed where at least one admitted target is scored changed;
-  unchanged only where every admitted target is scored unchanged; otherwise
-  unscored, never unchanged; undefined for the §14.5 exception; not applicable
-  for class C); the defined and undefined ratio counts with reasons; the
+  exit status; the §14.5 ratio with its N/A cases taken in this precedence:
+  incomplete aggregate, zero aggregate surface, zero target surface. §14.5
+  states the last two in the other order; the precedence decides only which
+  reason is printed.
+- **Per repository**, over every target the runner admitted: admitted,
+  validated and preflight-passing counts side by side; zero-root targets; Σ
+  roots, Σ co-owned, Σ retained only via local over the validated targets;
+  the rate as the pooled ratio over its admitted targets, `N/A` with no root,
+  and unavailable, naming the targets, where an admitted target is not
+  validated; the target-scoping boolean (changed where at least one validated
+  comparison is changed; unchanged only where every admitted target has a
+  validated comparison scored unchanged; otherwise unscored, naming each
+  admitted target without one and what it lacks, never unchanged; undefined
+  for the §14.5 exception; not applicable for class C); a repository with
+  configured and unconfigured admitted targets is mixed, one observation,
+  in neither homogeneous part; the defined and undefined ratio counts with
+  reasons; the
   **descriptive** median and range of its defined ratios, with the middle
   observation or observations named.
 - **Per stratum** — the application set; each class; each composition row;
@@ -310,7 +353,9 @@ where printed:
   undefined by name; the median per-repository rate with its middle
   observation(s) and exact values; the pooled root-level rate; both bands;
   band disagreement; leave-one-repository-out medians and pooled rates with
-  their extremes and bands, `N/A` with the stratum's size below four defined.
+  their extremes and bands, `N/A` with the stratum's size where fewer than
+  four repositories have the rate defined (§14.2); and, separately, every
+  group smaller than four repositories labelled descriptive (§14.4).
 - **§14.6 criteria**: for the application set and for the configured and
   unconfigured sets apart, the two measured criteria with their denominators
   and named exclusions; the five unmeasured criteria listed as not evaluated
@@ -327,8 +372,9 @@ or targets.
   sessions, membership, attempts, registration, targets, configurations,
   configs, aggregates, comparisons, findings) and the derived tables
   (repositories, strata, sensitivity, criteria). Tab-separated, one header
-  line, no quoting, `-` the only absent value, every list's separator named
-  by its column.
+  line, no quoting, every cell encoded the same way (a backslash, tab,
+  newline and carriage return escaped), `-` the only absent value, every
+  list's separator named by its column.
 - `docs/implementation/CORPUS-RESULTS.md`'s generated blocks, each delimited
   by `<!-- generated: NAME -->` … `<!-- end: NAME -->`: every table shown in
   the record; every count, rate, median, band, range and proportion in the
@@ -341,6 +387,16 @@ or targets.
   committed files, and, with the archive, regenerates the base tables as well
   and compares them the same way. `make check` runs the first always and the
   second when `DEPMAG_COLLECT_ROOT` is set (§8).
+- The exit status. Generating: 0, written with no finding; 1, written with
+  findings in `findings.tsv` and on standard error; 2, an input or
+  generation failure with nothing written (usage, an unreadable record or
+  archive, a digest that differs, a refused member or layout, generated
+  tables that break their contract, a record whose blocks cannot be
+  filled), or a write failure, which names the tables already written, each
+  table written through a temporary file renamed into place. An unscored,
+  unavailable, refused, not validated or undefined comparison is an outcome
+  in `comparisons.tsv`, not an exit status. Checking: 0 equal, 1 a
+  difference named, 2 a refusal.
 
 Archive identifiers, hashes, dates, citations, relayed owner judgements and
 explicitly labelled manual observations are authored, outside generated
@@ -356,7 +412,8 @@ English prose, and the record does not claim that it does.
 
 No machine-local path enters any output: archived evidence is named by the
 archive's name, its SHA-256 and the archive-relative member path; a host path
-on a session's command line is recorded as `…/<basename>`.
+on a session's command line, or inside archived free text such as an
+evidence file's authority, is recorded as `…/<basename>`.
 
 ### 4.5 What remains manual or relayed, each with its source and method
 
@@ -369,6 +426,7 @@ on a session's command line is recorded as `…/<basename>`.
 | The tools' build identity names the tools commit, and each tool's bytes hash to its recorded digest | computed, emitted in `tools.tsv` | §4.2 check 1, from the archived bytes and identity files; the retained record's `tar -xzOf … \| shasum -a 256` measurements are an explicitly identified cross-check, never the source of a generated value |
 | The `previous_attempts` chain of every attempt lists exactly the earlier records of its subject | computed, emitted in `attempts.tsv` | §4.2 check 4; the retained record's hand reading of the 96 files is a cross-check only |
 | Interpretation of the separated reading (the two groups differ in class as well as configuration) | interpretation | labelled interpretation in the record; nothing is computed from it |
+| The archive's member names, layout, encoding and JSON keys, and Rook's recorded copy hashes, measured at the repair of 254b408 | manual observation | a script outside the repository reading the archive in memory with Python's `tarfile` after `shasum -a 256` gave the expected digest, nothing extracted; labelled so in the record and not used in any figure; checks 1, 3 and 4 of the command measure the same on every run |
 
 ### 4.6 What it does not claim
 

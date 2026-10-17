@@ -783,6 +783,13 @@ of the tools commit, which is the committed
 `internal/corpusownership/manifest.json`. How many sessions of each stage
 there are, with their names, is in the *Evidence* section of
 `CORPUS-RESULTS.md`; `sessions.tsv` lists each with its flags and result.
+The order above is the order of the sessions' recorded start times
+(`sessions.tsv`, `started_utc`, read from each session's `session.json`):
+every configure session started before the first configured collect
+session. A session's name carries its start only to the second, so the
+names alone do not give that order: two configure sessions and the first
+configured collect session started within one second, and by name the
+collect session sorts before them.
 
 ### Configurations and their approval
 

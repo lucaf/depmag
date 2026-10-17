@@ -102,6 +102,35 @@ func TestMalformedInputIsRefusedCleanly(t *testing.T) {
 		{name: "a member name with a newline", raw: func(t *testing.T) []byte {
 			return tarballWith(t, newFixture(), tarEntry{"store/attempts/al\npha-01/001/exit", tar.TypeReg, []byte("0\n")})
 		}, names: "archive/name-bytes"},
+		// The archive's stricter refusals at the repair of 254b408 (fixture
+		// review F7): each branch of the name and layout reader.
+		{name: "a self element inside the store", raw: func(t *testing.T) []byte {
+			return tarballWith(t, newFixture(), tarEntry{"store/./extra.txt", tar.TypeReg, []byte("x")})
+		}, names: "archive/empty-element"},
+		{name: "a file listed after a member beneath it", raw: func(t *testing.T) []byte {
+			return tarballWith(t, newFixture(), tarEntry{"store/extra/a", tar.TypeReg, []byte("x")}, tarEntry{"store/extra", tar.TypeReg, []byte("x")})
+		}, names: "archive/file-and-directory"},
+		{name: "a directory listed beneath a file", raw: func(t *testing.T) []byte {
+			return tarballWith(t, newFixture(), tarEntry{"store/attempts/alpha-01/001/exit/x/", tar.TypeDir, nil})
+		}, names: "archive/file-and-directory"},
+		{name: "a file listed after its own directory", raw: func(t *testing.T) []byte {
+			return tarballWith(t, newFixture(), tarEntry{"store/extra/", tar.TypeDir, nil}, tarEntry{"store/extra", tar.TypeReg, []byte("x")})
+		}, names: "archive/file-and-directory"},
+		{name: "an empty element inside the store", raw: func(t *testing.T) []byte {
+			return tarballWith(t, newFixture(), tarEntry{"store/attempts//extra.txt", tar.TypeReg, []byte("x")})
+		}, names: "archive/empty-element"},
+		{name: "a file listed beneath a file", raw: func(t *testing.T) []byte {
+			return tarballWith(t, newFixture(), tarEntry{"store/attempts/alpha-01/001/exit/x", tar.TypeReg, []byte("x")})
+		}, names: "archive/file-and-directory"},
+		{name: "a member name with an escape byte", raw: func(t *testing.T) []byte {
+			return tarballWith(t, newFixture(), tarEntry{"store/attempts/al\x1bpha-01/001/exit", tar.TypeReg, []byte("0\n")})
+		}, names: "archive/name-bytes"},
+		{name: "a member name with a delete byte", raw: func(t *testing.T) []byte {
+			return tarballWith(t, newFixture(), tarEntry{"store/attempts/alpha-01\x7f/001/exit", tar.TypeReg, []byte("0\n")})
+		}, names: "archive/name-bytes"},
+		{name: "a regular file named as the store", raw: func(t *testing.T) []byte {
+			return tarballWith(t, newFixture(), tarEntry{"store", tar.TypeReg, []byte("x")})
+		}, names: "archive/top-file"},
 		{name: "a symbolic link", raw: func(t *testing.T) []byte {
 			return tarballWith(t, newFixture(), tarEntry{"store/attempts/alpha-01/link", tar.TypeSymlink, nil})
 		}, names: "archive/not-regular"},
@@ -146,6 +175,24 @@ func TestMalformedInputIsRefusedCleanly(t *testing.T) {
 			b := f.files["attempts/alpha-01/001/attempt.json"]
 			f.files["attempts/alpha-01/001/attempt.json"] = bytes.Replace(b, []byte(`"outcome": "document"`), []byte("\"outcome\": \"docu\xffment\""), 1)
 		}, names: "archive/utf8"},
+		{name: "bytes that are not UTF-8 in a surface document", edit: func(f *fixture) {
+			f.files["attempts/alpha-01/001/stdout"] = append(f.files["attempts/alpha-01/001/stdout"], 0xff)
+		}, names: "archive/utf8"},
+		{name: "bytes that are not UTF-8 in a checker's standard error", edit: func(f *fixture) {
+			f.files["comparisons/alpha-01/001/stderr"] = []byte("scopecheck: \xff\n")
+		}, names: "archive/utf8"},
+		{name: "a key named twice in a nested object", edit: func(f *fixture) {
+			b := f.files["attempts/alpha-01/001/attempt.json"]
+			f.files["attempts/alpha-01/001/attempt.json"] = bytes.Replace(b, []byte(`"head": "`), []byte(`"head": "x", "head": "`), 1)
+		}, names: "strict/duplicate-key"},
+		{name: "a key spelt in another case", edit: func(f *fixture) {
+			b := f.files["attempts/alpha-01/001/attempt.json"]
+			f.files["attempts/alpha-01/001/attempt.json"] = bytes.Replace(b, []byte(`"purpose": "configured"`), []byte(`"Purpose": "configured"`), 1)
+		}, names: "strict/key-spelling"},
+		{name: "a key beside its case variant", edit: func(f *fixture) {
+			b := f.files["attempts/alpha-01/001/attempt.json"]
+			f.files["attempts/alpha-01/001/attempt.json"] = bytes.Replace(b, []byte(`"purpose": "configured"`), []byte(`"purpose": "configured", "PURPOSE": "rerun"`), 1)
+		}, names: "strict/key-spelling"},
 		{name: "invalid JSON in comparisons.json", edit: func(f *fixture) {
 			f.files["sessions/"+sCompare+"/comparisons.json"] = []byte("{")
 		}, names: "comparison-json/parse"},
@@ -223,7 +270,7 @@ func TestGenerateRefusesTablesItsCheckWouldRefuse(t *testing.T) {
 	f := newFixture()
 	f.copyDir("sessions/"+sCollect, "sessions/oddname")
 	code, stderr, out := runCommand(t, f)
-	if code != 2 || !strings.Contains(stderr, "breaks the column contract") {
+	if code != 2 || !strings.Contains(stderr, "the generated tables break their contract; nothing was written") {
 		t.Fatalf("exit %d:\n%s", code, stderr)
 	}
 	if _, err := os.Stat(out); !os.IsNotExist(err) {
@@ -232,26 +279,77 @@ func TestGenerateRefusesTablesItsCheckWouldRefuse(t *testing.T) {
 }
 
 // TestRecordWriteFailureIsNamed (code review C7): where the tables are
-// written and the record cannot be, the exit is 2 and the diagnostic says
-// which was written.
+// written and the record cannot be, the exit is 2, the diagnostic says
+// which was written, and the record is left whole: it is replaced through
+// a temporary file in its own directory, here a directory that cannot be
+// written.
 func TestRecordWriteFailureIsNamed(t *testing.T) {
-	rec := filepath.Join(t.TempDir(), "R.md")
+	dir := filepath.Join(t.TempDir(), "records")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	rec := filepath.Join(dir, "R.md")
 	doc, err := os.ReadFile(resultsDoc)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(rec, doc, 0o444); err != nil {
+	if err := os.WriteFile(rec, doc, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	code, stderr, _ := runCommand(t, newFixture(), "-record", rec)
+	if err := os.Chmod(dir, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	defer os.Chmod(dir, 0o755)
+	code, stderr, out := runCommand(t, newFixture(), "-record", rec)
 	if code != 2 || !strings.Contains(stderr, "the tables were written; the record was not") {
 		t.Fatalf("exit %d:\n%s", code, stderr)
 	}
+	if _, err := readBase(out); err != nil {
+		t.Errorf("the tables said to be written do not read back: %v", err)
+	}
+	if got, _ := os.ReadFile(rec); !bytes.Equal(got, doc) {
+		t.Error("the record that could not be written was changed")
+	}
 }
 
-// TestCheckWritesNothing: -check refuses -out and -record.
+// TestTableWriteFailureNamesWhatWasWritten: a table that cannot be written
+// stops the run with exit 2, naming the tables already written, and leaves
+// no temporary file and no half-written table behind.
+func TestTableWriteFailureNamesWhatWasWritten(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "data")
+	if err := os.Mkdir(out, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// tools.tsv, the second table, is a directory: renaming onto it fails
+	// after archive.tsv is written.
+	if err := os.Mkdir(filepath.Join(out, "tools.tsv"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(out, "tools.tsv", "keep"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// The last -out given is the one the command writes to.
+	code, stderr, _ := runCommand(t, newFixture(), "-out", out)
+	if code != 2 || !strings.Contains(stderr, "writing the tables failed: archive.tsv written, then tools.tsv failed") {
+		t.Fatalf("exit %d:\n%s", code, stderr)
+	}
+	entries, _ := os.ReadDir(out)
+	var names []string
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	if strings.Join(names, ",") != "archive.tsv,tools.tsv" {
+		t.Errorf("the failed run left %v", names)
+	}
+}
+
+// TestCheckWritesNothing: -check refuses -out and -record, before reading
+// any archive it is given (code review, flag order).
 func TestCheckWritesNothing(t *testing.T) {
-	for _, extra := range [][]string{{"-out", t.TempDir()}, {"-record", filepath.Join(t.TempDir(), "R.md")}} {
+	missing := filepath.Join(t.TempDir(), "absent.tar.gz")
+	for _, extra := range [][]string{{"-out", t.TempDir()}, {"-record", filepath.Join(t.TempDir(), "R.md")},
+		{"-out", t.TempDir(), "-archive", missing, "-sha256", strings.Repeat("0", 64), "-tools-commit", fxCommit,
+			"-admission-session", sAdmit, "-comparison-session", sCompare}} {
 		var buf bytes.Buffer
 		if code := run(append([]string{"-check", "-root", moduleRoot}, extra...), &buf); code != 2 || !strings.Contains(buf.String(), "-check writes nothing") {
 			t.Errorf("-check %v exits %d: %s", extra, code, buf.String())
@@ -278,19 +376,17 @@ func TestFindingsExitOne(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the written tables are refused: %v", err)
 	}
-	if m := memberRow(t, back, "beta-02"); m.OtherPurpose != 1 || m.Accounting != "not counted: see findings" {
+	if m := memberRow(t, back, "beta-02"); m.OtherPurpose != 1 || m.Accounting != "not counted: findings on its admitted attempt beta-02/001" {
 		t.Errorf("beta-02's membership row %+v", m)
 	}
 	if targetRowOf(back, "beta-02") != nil {
 		t.Error("beta-02 is counted though its admitted attempt's purpose is unknown")
 	}
-	// A finding is rendered once in the findings block, though both the
-	// archive's checks and the derivation pass through it.
-	d, err := derive(back.Registration, back.Targets, back.Comparisons)
+	// A finding is rendered once in the findings block.
+	d, err := deriveBase(back)
 	if err != nil {
 		t.Fatal(err)
 	}
-	d.Findings = append(d.Findings, back.Findings...)
 	if n := strings.Count(renderBlocks(back, d)["findings"], "| attempt-purpose | unknown |"); n != 1 {
 		t.Errorf("the finding is rendered %d times", n)
 	}

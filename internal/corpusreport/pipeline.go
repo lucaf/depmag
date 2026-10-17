@@ -1,0 +1,1078 @@
+package main
+
+import (
+	"fmt"
+	"sort"
+	"strconv"
+	"strings"
+)
+
+// The pipeline. Every check runs first and records its findings; only then
+// are the inputs of each calculation selected, by following what that
+// calculation actually depends on (CORPUS-REPORT-PLAN.md §4.2 and §4.3,
+// "From validated inputs only"). A finding invalidates the evidence its
+// check is about, and through it exactly the calculations that read that
+// evidence:
+//
+//   - a session's own evidence (its manifest, runner and tools): the
+//     attempts run in it, the configurations archived by it, and, for the
+//     admission and comparison sessions, every admission or every
+//     comparison;
+//   - a configuration's archived identity: the attempts that mounted it;
+//   - an attempt's own record: what was read from that attempt;
+//   - a target's admission, identity, observation and configuration use:
+//     that target's surface;
+//   - an aggregate's checks: that aggregate, under that one configuration;
+//   - a comparison's checks: that comparison alone.
+//
+// A target's surface, and with it its co-ownership figures, depends on its
+// admission, its admitted attempt, the session that ran it and the
+// configuration it mounted. Its comparison depends on its surface, the
+// aggregate paired under its configuration, the comparison session and its
+// own checker record. Findings about what was never read (names the runner
+// does not write, members it does not write, rows outside the manifest)
+// and statistical findings invalidate nothing; they are reported.
+
+type scope int
+
+const (
+	scopeNone scope = iota
+	scopeGlobal
+	scopeAdmission
+	scopeCompare
+	scopeSession
+	scopeConfig
+	scopeAttempt
+	scopeTarget
+	scopeAggregate
+	scopeComparison
+)
+
+// scopeOf is the evidence a finding is about. An unknown check is treated
+// as archive-wide, so that a check added without a rule fails closed;
+// TestEveryCheckHasAScope holds every check the code emits to a rule.
+func (bd *builder) scopeOf(check, cond, subject string) scope {
+	s, _ := bd.scopeRule(check, cond, subject)
+	return s
+}
+
+// scopeRule is scopeOf, saying also whether a rule named the check.
+func (bd *builder) scopeRule(check, cond, subject string) (scope, bool) {
+	switch {
+	case strings.HasPrefix(check, "observation-"), strings.HasPrefix(check, "identity-"), strings.HasPrefix(check, "rule-"):
+		return scopeTarget, true
+	case strings.HasPrefix(check, "run-"):
+		return scopeComparison, true
+	}
+	switch check {
+	case "session-stage", "session-manifest", "session-runner", "session-tools":
+		return scopeSession, true
+	case "session-store-name":
+		return scopeGlobal, true
+	case "session-named":
+		if strings.HasPrefix(cond, "admit") {
+			return scopeAdmission, true
+		}
+		return scopeCompare, true
+	case "manifest-row-dup", "manifest-includes-dropped", "manifest-row-unknown", "manifest-repository":
+		return scopeTarget, true
+	case "attempt-identity", "attempt-previous", "attempt-manifest", "attempt-session", "attempt-tool-bytes",
+		"attempt-tool-identity", "attempt-checkout", "attempt-copy", "attempt-exit-file", "attempt-exit":
+		return scopeAttempt, true
+	case "attempt-purpose":
+		if cond == "sum" {
+			return scopeNone, true // the consequence of an attempt-scoped finding
+		}
+		return scopeAttempt, true
+	case "admission-dup", "admission-status", "admission-attempt", "admission-latest", "admission-observation",
+		"attempts-none", "attempt-doc", "ownership-complete", "retention", "config-presence", "config-repo",
+		"config-assertions", "config-digest-check", "config-unconfigured-assertions", "class-d", "config-bytes":
+		return scopeTarget, true
+	case "admission-tsv":
+		if subject == bd.opt.AdmitSession {
+			return scopeAdmission, true
+		}
+		return scopeTarget, true
+	case "config-parse", "config-record", "config-session", "config-trigger":
+		return scopeConfig, true
+	case "aggregate-root", "aggregate-target", "aggregate-context", "aggregate-first-party", "aggregate-config":
+		return scopeAggregate, true
+	case "comparison-dup", "comparison-missing", "comparison-admission", "comparison-aggregate-repository",
+		"comparison-classc", "comparison-exception", "comparison-ratio", "comparison-pairing", "comparison-records":
+		return scopeComparison, true
+	case "manifest-lacks-row", "registration-summary", "repo-no-preflight", "store-layout", "store-subject",
+		"store-numbering", "admission-missing", "admission-extra", "aggregate-classc", "aggregate-exception-repo",
+		"aggregate-exception-attempts", "comparison-extra", "comparison-no-aggregate", "accounting-dropped",
+		"accounting-not-admitted":
+		return scopeNone, true
+	}
+	return scopeGlobal, false
+}
+
+// invalid records, per scope and subject, the findings against it.
+type invalid struct {
+	by map[scope]map[string][]string
+}
+
+func (v *invalid) add(s scope, key, what string) {
+	if v.by == nil {
+		v.by = map[scope]map[string][]string{}
+	}
+	if v.by[s] == nil {
+		v.by[s] = map[string][]string{}
+	}
+	switch s {
+	case scopeGlobal, scopeAdmission, scopeCompare:
+		key = ""
+	}
+	v.by[s][key] = append(v.by[s][key], what)
+}
+
+func (v *invalid) has(s scope, key string) bool { return len(v.by[s][key]) > 0 }
+
+func (v *invalid) any(s scope) bool { return len(v.by[s][""]) > 0 }
+
+func (v *invalid) list(s scope, key string) []string { return v.by[s][key] }
+
+// targetCand is an admitted target's evidence as the checks read it,
+// before selection.
+type targetCand struct {
+	t     Target
+	r     *Repository
+	adm   Admission
+	at    *Attempt
+	doc   *Doc
+	row   TargetRow
+	cu    ConfigUseRow
+	built bool   // the checks ran to the end and a row was computed
+	why   string // why not, where not
+	valid bool   // selected: every check its surface depends on passed
+	cause string // why not selected
+}
+
+// aggCand is one repository's aggregate under one configuration.
+type aggCand struct {
+	row AggregateRow
+	at  *Attempt
+	doc *Doc
+}
+
+// compCand is one admitted target's comparison evidence.
+type compCand struct {
+	row        ComparisonRow
+	disp       Comparison
+	hasDisp    bool
+	runChecked bool     // a checker record was read and authenticated
+	problems   []string // what did not authenticate
+	verdict    string   // what an authenticated record gives
+}
+
+func aggKey(repo, config string) string { return repo + " " + config }
+
+// targetChecks is checks 5 (the observation against its document), 6
+// (registered identity), 7 (ownership completeness), 8 (configuration
+// identity and use) and 9 (class D by membership), for every target the
+// runner admitted. It decides nothing about counting.
+func (bd *builder) targetChecks() {
+	for _, t := range bd.m.Targets {
+		a, ok := bd.adm[t.ID()]
+		if !ok || a.Status != "eligible" {
+			continue
+		}
+		c := &targetCand{t: t, r: bd.repo(t.Repository), adm: a}
+		bd.cand[t.ID()] = c
+		bd.candOrder = append(bd.candOrder, t.ID())
+		if bad := bd.unreadable[t.ID()]; len(bad) > 0 {
+			c.why = "unreadable attempt " + strings.Join(bad, ",")
+			continue
+		}
+		if !strings.HasPrefix(a.Attempt, t.ID()+"/") {
+			c.why = "admission names another target's attempt"
+			continue
+		}
+		at, ok := bd.atts["attempts/"+a.Attempt]
+		if !ok {
+			bd.find("admission-attempt", "absent", "admission", t.ID(), "admission names attempt %s, which the store does not hold", a.Attempt)
+			c.why = "the admitted attempt is not archived"
+			continue
+		}
+		c.at = at
+		bd.checkAttemptProduced("attempts/"+at.ID, at)
+		d := bd.ev.Docs["attempts/"+a.Attempt+"/stdout"]
+		if d == nil {
+			bd.find("attempt-doc", "absent", "authentication", t.ID(), "the admitted attempt %s produced no document", a.Attempt)
+			c.why = "the admitted attempt produced no document"
+			continue
+		}
+		c.doc = d
+		r := c.r
+		bd.identity(t, r, d)
+		o := a.Observation
+		if o == nil {
+			bd.find("admission-observation", "absent", "admission", t.ID(), "an eligible entry carries no observation")
+			c.why = "no observation"
+			continue
+		}
+		// Check 7: §14.1 and §14.4 admit no incomplete ownership.
+		if !d.OwnershipComplete {
+			bd.find("ownership-complete", "false", "authentication", t.ID(), "an admitted document has ownership_complete false")
+			c.why = "ownership incomplete"
+			continue
+		}
+		ret, err := retention(d)
+		if err != nil {
+			bd.find("retention", condOf(err), "authentication", t.ID(), "%v", err)
+			c.why = "retention not classified"
+			continue
+		}
+		c.row = TargetRow{Target: t.ID(), Repository: t.Repository, Class: r.Class, Attempt: a.Attempt,
+			Configured: d.Config != nil, Config: at.Config, OwnershipComplete: d.OwnershipComplete,
+			ExternalPackages: d.ExternalPackages(), ExternalModules: d.ExternalModules, Retention: ret}
+
+		// Check 5: the observation the runner admitted is the one the
+		// document gives.
+		var declared []Rule
+		if d.Config != nil {
+			declared = d.Config.DeclaredRules
+		}
+		var asserted []string
+		var assertedMods []DocModule
+		for _, m := range d.Modules {
+			if m.DecidedBy == "assertion" {
+				asserted = append(asserted, moduleProvenance(m))
+				assertedMods = append(assertedMods, m)
+			}
+		}
+		differs := func(got, want any) bool { return jsonOf(got) != jsonOf(want) }
+		if differs(o.Target, d.Target) {
+			bd.find("observation-target", "mismatch", "authentication", t.ID(), "observation target %v; the document %v", o.Target, d.Target)
+		}
+		if o.OwnershipComplete != d.OwnershipComplete {
+			bd.find("observation-ownership", "mismatch", "authentication", t.ID(), "observation ownership_complete %t; the document %t", o.OwnershipComplete, d.OwnershipComplete)
+		}
+		if o.ExternalPackages != d.ExternalPackages() {
+			bd.find("observation-external-packages", "mismatch", "authentication", t.ID(), "observation external_packages %d; the document gives %d", o.ExternalPackages, d.ExternalPackages())
+		}
+		if o.ExternalModules != d.ExternalModules {
+			bd.find("observation-external-modules", "mismatch", "authentication", t.ID(), "observation external_modules %d; the document %d", o.ExternalModules, d.ExternalModules)
+		}
+		if o.DirectRoots != len(d.Roots) {
+			bd.find("observation-direct-roots", "mismatch", "authentication", t.ID(), "observation direct_roots %d; the document has %d", o.DirectRoots, len(d.Roots))
+		}
+		if o.Configured != (d.Config != nil) {
+			bd.find("observation-configured", "mismatch", "authentication", t.ID(), "observation configured %t; the document's config present %t", o.Configured, d.Config != nil)
+		}
+		if differs(nonNil(o.DeclaredRules), nonNil(declared)) {
+			bd.find("observation-declared", "mismatch", "authentication", t.ID(), "observation declared_rules %v; the document %v", o.DeclaredRules, declared)
+		}
+		if differs(nonNil(o.AppliedRules), nonNil(d.AppliedRules)) {
+			bd.find("observation-applied", "mismatch", "authentication", t.ID(), "observation applied_rules %v; the document %v", o.AppliedRules, d.AppliedRules)
+		}
+		if differs(o.AssertedBy, nonNilMods(assertedMods)) {
+			bd.find("observation-asserted", "mismatch", "authentication", t.ID(), "observation modules_decided_by_assertion differ from the document's")
+		}
+		if differs(o.RetainingViaLocal, d.RetainingViaLocal()) {
+			bd.find("observation-local", "mismatch", "authentication", t.ID(), "observation roots_retaining_via_local %v; the document %v", o.RetainingViaLocal, d.RetainingViaLocal())
+		}
+		if o.Repository != t.Repository {
+			bd.find("observation-repository", "mismatch", "authentication", t.ID(), "observation repository %s; the manifest's %s", o.Repository, t.Repository)
+		}
+		if o.RegistrationSection != r.RegistrationSection {
+			bd.find("observation-section", "mismatch", "authentication", t.ID(), "observation registration_section %s; the manifest's %s", o.RegistrationSection, r.RegistrationSection)
+		}
+		if (o.Configuration != nil) != (at.Config != "none") {
+			bd.find("observation-configuration", "presence", "authentication", t.ID(), "observation configuration present %t; the run mounted %s", o.Configuration != nil, at.Config)
+		}
+		if o.Configuration != nil && at.Config != "none" && o.Configuration.Digest != at.Config {
+			bd.find("observation-configuration", "digest", "authentication", t.ID(), "observation configuration %s; the run mounted %s", o.Configuration.Digest, at.Config)
+		}
+		if o.RepositoryKind != r.Class {
+			bd.find("observation-kind", "mismatch", "authentication", t.ID(), "observation repository_kind %s; the manifest's class %s", o.RepositoryKind, r.Class)
+		}
+		if differs(jsonRaw(compactJSON(o.EffectiveContext)), contextOf(d)) {
+			bd.find("observation-context", "mismatch", "authentication", t.ID(), "observation effective_context differs from the document's")
+		}
+		// Check 8: configuration identity and use.
+		cu := ConfigUseRow{Target: t.ID(), Repository: t.Repository, Configured: d.Config != nil, Config: at.Config,
+			DeclaredRules: declared, Assertions: o.OwnershipAssertions, AppliedRules: d.AppliedRules,
+			AssertedModules: asserted, UnmatchedRules: d.UnmatchedRules, BytesVerified: "-"}
+		if d.Config != nil && at.Config == "none" {
+			bd.find("config-presence", "document-only", "configuration", t.ID(), "the document reports a configuration the run did not mount")
+		}
+		if d.Config == nil && at.Config != "none" {
+			bd.find("config-presence", "attempt-only", "configuration", t.ID(), "the run mounted configuration %s and the document reports none", at.Config)
+		}
+		if len(at.Discovered) > 0 {
+			bd.find("config-presence", "discovered", "configuration", t.ID(), "the run discovered %d configuration file(s), which this report does not verify", len(at.Discovered))
+		}
+		if d.Config != nil && at.Config != "none" {
+			bd.configBytes(t.ID(), at, d, &cu)
+			// The configuration is the target's own repository's.
+			var rec ConfigRecord
+			if rb, ok := bd.ev.Files["configs/"+at.Config+"/record.json"]; ok && strict(rb, &rec) == nil && rec.Repository != t.Repository {
+				bd.find("config-repo", "mismatch", "configuration", t.ID(), "the run mounted a configuration of %s", rec.Repository)
+			}
+			wantA := []string{}
+			if rules, err := configRules(bd.ev.Files["configs/"+at.Config+"/config.json"]); err == nil {
+				for _, r := range rules {
+					wantA = append(wantA, assertionString(r))
+				}
+			}
+			if !equalStrings(o.OwnershipAssertions, wantA) {
+				bd.find("config-assertions", "mismatch", "configuration", t.ID(), "ownership_assertions %v; the bytes declare %v", o.OwnershipAssertions, wantA)
+			}
+			if at.ConfigDigestCheck != "ok" {
+				bd.find("config-digest-check", "not-ok", "configuration", t.ID(), "the attempt's config_digest_check is %q", at.ConfigDigestCheck)
+			}
+		}
+		if d.Config == nil && len(o.OwnershipAssertions) != 0 {
+			bd.find("config-unconfigured-assertions", "present", "configuration", t.ID(), "an unconfigured observation carries ownership_assertions %v", o.OwnershipAssertions)
+		}
+		// Every applied and every unmatched rule is a declared one, and no rule
+		// is both: §8, "the complement".
+		decl := map[Rule]bool{}
+		for _, r := range declared {
+			decl[r] = true
+		}
+		applied := map[Rule]bool{}
+		for _, r := range d.AppliedRules {
+			applied[r] = true
+			if !decl[r] {
+				bd.find("rule-applied-undeclared", "undeclared", "configuration", t.ID(), "applied rule %v is not declared", r)
+			}
+		}
+		for _, r := range d.UnmatchedRules {
+			if !decl[r] {
+				bd.find("rule-unmatched-undeclared", "undeclared", "configuration", t.ID(), "unmatched rule %v is not declared", r)
+			}
+			if applied[r] {
+				bd.find("rule-unmatched-applied", "both", "configuration", t.ID(), "rule %v is both applied and unmatched", r)
+			}
+		}
+		if len(d.AppliedRules)+len(d.UnmatchedRules) != len(declared) {
+			bd.find("rule-partition", "count", "configuration", t.ID(), "%d applied and %d unmatched rules do not partition %d declared", len(d.AppliedRules), len(d.UnmatchedRules), len(declared))
+		}
+		// Check 9: class D by membership. §14.3 analyses class D "with
+		// ownership configuration active"; each admitted target of a class D
+		// repository ran under a configuration whose bytes are archived and
+		// verified, or it is a finding. A configuration declaring no rule is
+		// a configuration (CORPUS-OWNERSHIP.md, "A configuration that
+		// declares no rules is still a configuration").
+		if r.Class == "D" && !(d.Config != nil && at.Config != "none" && cu.BytesVerified == "yes") {
+			bd.find("class-d", "unconfigured", "configuration", t.ID(), "a class D target's admitted attempt ran without a verified active configuration (configured %t, bytes verified %s)", d.Config != nil, cu.BytesVerified)
+		}
+		c.cu = cu
+		c.built = true
+	}
+}
+
+// moduleProvenance is one module decided by assertion, as configurations.tsv
+// carries it: the module, then every rule that decided it, joined by " + ".
+// §4.6: "`rules` is plural because two patterns of one class can both match
+// a module".
+func moduleProvenance(m DocModule) string {
+	parts := make([]string, 0, len(m.Rules))
+	for _, r := range m.Rules {
+		parts = append(parts, assertionString(r))
+	}
+	return m.Module + " <- " + strings.Join(parts, " + ")
+}
+
+// aggregateChecks is check 10: per repository and per configuration its
+// admitted targets' attempts mounted, the aggregate those targets pair
+// with. No check assumes one configuration per repository.
+func (bd *builder) aggregateChecks() {
+	for i := range bd.m.Repositories {
+		r := bd.m.Repositories[i]
+		configs := map[string]bool{}
+		for _, id := range bd.candOrder {
+			if c := bd.cand[id]; c.t.Repository == r.Name && c.at != nil {
+				configs[c.at.Config] = true
+			}
+		}
+		if len(configs) == 0 {
+			configs["-"] = true
+		}
+		for _, config := range sortedSet(configs) {
+			key := aggKey(r.Name, config)
+			bd.agg[key] = bd.aggregateUnder(r, config)
+			bd.aggOrder = append(bd.aggOrder, key)
+		}
+	}
+}
+
+// aggregateUnder reads the aggregate of one repository under one
+// configuration; its status is provisional until selection.
+func (bd *builder) aggregateUnder(r Repository, config string) *aggCand {
+	out := &aggCand{}
+	row := AggregateRow{Repository: r.Name, OwnershipComplete: "-", Attempt: "-", Config: config, Earlier: "-"}
+	defer func() { out.row = row }()
+	if r.Class == "C" {
+		row.Status, row.Why = "not_applicable", "class C: its target is already ./..., and §14.6's comparison applies to application repositories"
+		if len(bd.ev.numbered("aggregates", r.Name)) > 0 {
+			bd.find("aggregate-classc", "attempts", "aggregate", r.Name, "a class C repository has aggregate attempts")
+		}
+		return out
+	}
+	if r.Aggregate == nil {
+		row.Status, row.Why = "undefined", "§14.5's explicit exception: no conforming repository aggregate under its registered contexts"
+		if r.Name != "cert-manager" {
+			bd.find("aggregate-exception-repo", "not-cert-manager", "aggregate", r.Name, "the manifest gives an aggregate exception to a repository §14.5 does not name")
+		}
+		if len(bd.ev.numbered("aggregates", r.Name)) > 0 {
+			bd.find("aggregate-exception-attempts", "attempts", "aggregate", r.Name, "a repository under §14.5's exception has aggregate attempts")
+		}
+		return out
+	}
+	subject := aggKey(r.Name, config)
+	ctx, _ := registeredContext(r)
+	// The aggregate's root is the main module root of each of its targets
+	// where no workspace is in effect.
+	if !hasWorkspace(ctx) {
+		for _, t := range bd.m.Targets {
+			if t.Repository != r.Name {
+				continue
+			}
+			root, _, err := analysisRoot(t.GoMod, false)
+			if err != nil || root != r.Aggregate.Workdir {
+				bd.find("aggregate-root", "mismatch", "aggregate", subject, "the registered aggregate command's directory %q is not the main module root %q of %s", r.Aggregate.Workdir, root, t.ID())
+			}
+		}
+	}
+	if config == "-" {
+		row.Status, row.Why, row.Cond = "unavailable", "no admitted target names a configuration to pair under", "no-target"
+		return out
+	}
+	a, earlier, why := bd.latestAggregate(r.Name, config)
+	row.Earlier = strings.Join(earlier, ",")
+	if row.Earlier == "" {
+		row.Earlier = "-"
+	}
+	if why != "" {
+		row.Status, row.Why, row.Cond = "unavailable", why, "unreadable-attempt"
+		return out
+	}
+	if a == nil {
+		row.Status, row.Why, row.Cond = "unavailable", "no aggregate attempt under the targets' configuration", "no-attempt"
+		return out
+	}
+	out.at = a
+	row.Attempt = a.ID
+	bd.checkAttemptProduced("aggregates/"+a.ID, a)
+	d := bd.ev.Docs["aggregates/"+a.ID+"/stdout"]
+	if d == nil {
+		row.Status, row.Why, row.Cond = "unavailable", "the paired attempt produced no document", "document"
+		return out
+	}
+	out.doc = d
+	want, cond, err := renderTarget(r.Aggregate.Workdir, aggregateRoot(r.Aggregate.Workdir, hasWorkspace(ctx)), r.Aggregate.Patterns)
+	if err != nil {
+		bd.find("aggregate-target", cond, "aggregate", subject, "the registered aggregate command does not render: %v", err)
+	}
+	if err == nil && !equalStrings(d.Target, want) {
+		bd.find("aggregate-target", "mismatch", "aggregate", subject, "aggregate target %v, the registered command's %v", d.Target, want)
+	}
+	for _, issue := range contextMismatch(ctx, d.Context) {
+		bd.find("aggregate-context", issue.Cond, "aggregate", subject, "%s", issue.Detail)
+	}
+	if want := bd.aggregateModules(r.Name); !equalStrings(d.FirstPartyModules, want) {
+		bd.find("aggregate-first-party", "mismatch", "aggregate", subject, "first_party_modules %q; the union of its targets' expected modules is %q", d.FirstPartyModules, want)
+	}
+	if d.Config == nil && a.Config != "none" {
+		bd.find("aggregate-config", "document-missing", "aggregate", subject, "the run mounted %s and the document reports no configuration", a.Config)
+	}
+	if d.Config != nil && a.Config == "none" {
+		bd.find("aggregate-config", "document-unexpected", "aggregate", subject, "the document reports a configuration the run did not mount")
+	}
+	if d.Config != nil && a.Config != "none" && d.Config.Digest != a.Config {
+		bd.find("aggregate-config", "digest", "aggregate", subject, "the document reports %s; the run mounted %s", d.Config.Digest, a.Config)
+	}
+	if len(a.Discovered) > 0 {
+		bd.find("aggregate-config", "discovered", "aggregate", subject, "the run discovered %d configuration file(s), which this report does not verify", len(a.Discovered))
+	}
+	if a.Config != "none" {
+		b, ok := bd.ev.Files["configs/"+a.Config+"/config.json"]
+		if !ok || sha256Hex(b) != a.Config {
+			bd.find("aggregate-config", "bytes", "aggregate", subject, "the mounted configuration %s is not archived under its digest", a.Config)
+		}
+		// Check 8 for a configured aggregate attempt: the document declares
+		// the bytes' rules, the applied and unmatched rules partition them,
+		// and the runner's digest check passed.
+		if ok && d.Config != nil {
+			if rules, err := configRules(b); err == nil && jsonOf(rules) != jsonOf(d.Config.DeclaredRules) {
+				bd.find("aggregate-config", "rules", "aggregate", subject, "the bytes declare %v; the document %v", rules, d.Config.DeclaredRules)
+			}
+			if len(d.AppliedRules)+len(d.UnmatchedRules) != len(d.Config.DeclaredRules) {
+				bd.find("aggregate-config", "partition", "aggregate", subject, "%d applied and %d unmatched rules do not partition %d declared", len(d.AppliedRules), len(d.UnmatchedRules), len(d.Config.DeclaredRules))
+			}
+		}
+		if a.ConfigDigestCheck != "ok" {
+			bd.find("aggregate-config", "digest-check", "aggregate", subject, "the attempt's config_digest_check is %q", a.ConfigDigestCheck)
+		}
+	}
+	row.Status, row.OwnershipComplete = "available", strconv.FormatBool(d.OwnershipComplete)
+	row.RetainingViaLocal, row.ExternalPackages, row.DirectRoots = len(d.RetainingViaLocal()), d.ExternalPackages(), len(d.Roots)
+	return out
+}
+
+var verdictForExit = map[int]string{0: "unchanged", 1: "changed", 3: "unscored"}
+
+// comparisonChecks is check 11: comparisons.json and every checker record,
+// each run authenticated against its archived inputs.
+func (bd *builder) comparisonChecks() error {
+	dir := "sessions/" + bd.opt.CompareSession
+	b, err := bd.file(dir + "/comparisons.json")
+	if err != nil {
+		return err
+	}
+	var cs []Comparison
+	if err := strict(b, &cs); err != nil {
+		return refuse("comparison-json", "parse", "comparisons.json: %v", err)
+	}
+	byTarget := map[string]Comparison{}
+	for _, c := range cs {
+		if _, dup := byTarget[c.Target]; dup {
+			bd.find("comparison-dup", "duplicate", "comparison", c.Target, "comparisons.json has two dispositions")
+		}
+		byTarget[c.Target] = c
+	}
+	bd.disp = byTarget
+	for _, t := range bd.m.Targets {
+		if a, ok := bd.adm[t.ID()]; ok && a.Status == "eligible" {
+			if _, ok := byTarget[t.ID()]; !ok {
+				bd.find("comparison-missing", "absent", "comparison", t.ID(), "an admitted target has no comparison disposition")
+			}
+		}
+	}
+	for _, id := range sortedKeysComparison(byTarget) {
+		if _, ok := bd.adm[id]; !ok {
+			bd.find("comparison-extra", "unknown", "comparison", id, "a comparison disposition for a target admission does not list")
+		}
+	}
+	// The store's comparison records are exactly the runs comparisons.json
+	// names, one per target.
+	for _, s := range bd.ev.subjects("comparisons") {
+		ns := bd.ev.numbered("comparisons", s)
+		c, ok := byTarget[s]
+		rec, _ := bd.rel(c.Record)
+		if len(ns) != 1 {
+			bd.find("comparison-records", "count", "comparison", s, "the store holds %d checker records %v", len(ns), ns)
+		}
+		if !ok {
+			bd.find("comparison-records", "unnamed", "comparison", s, "comparisons.json names no disposition for a stored checker record")
+		}
+		if ok && len(ns) == 1 && rec != "comparisons/"+ns[0] {
+			bd.find("comparison-records", "path", "comparison", s, "comparisons.json names another record; the store's is %s", ns[0])
+		}
+	}
+	scopeID := ToolIdentity{}
+	ib, err := bd.file(dir + "/tools/scopecheck.identity.json")
+	if err != nil {
+		return err
+	}
+	if err := strict(ib, &scopeID); err != nil {
+		return refuse("comparison-tool-json", "parse", "tools/scopecheck.identity.json: %v", err)
+	}
+	for _, id := range bd.candOrder {
+		tc := bd.cand[id]
+		t, r := tc.t, tc.r
+		c, ok := byTarget[id]
+		cc := &compCand{disp: c, hasDisp: ok}
+		bd.comp[id] = cc
+		// The admitted attempt is the admission's, where it is one of this
+		// target's attempt names; anything else is absent here and a
+		// finding on the target (targetChecks).
+		admittedAt := "-"
+		if strings.HasPrefix(tc.adm.Attempt, id+"/") && reAttempt.MatchString(tc.adm.Attempt) {
+			admittedAt = tc.adm.Attempt
+		}
+		cc.row = ComparisonRow{Target: id, Repository: t.Repository, Record: "-", Exit: "-", TargetAttempt: admittedAt,
+			AggregateAttempt: "-", PairsTarget: noValue, PairsAggregate: noValue, OnlyTarget: noValue, OnlyAggregate: noValue,
+			TargetExternal: noValue, AggregateExternal: noValue, Authenticated: "-"}
+		if ok && c.Admission != tc.adm.Status {
+			bd.find("comparison-admission", "mismatch", "comparison", id, "the disposition was made under admission %q; admission.json gives %q", c.Admission, tc.adm.Status)
+		}
+		if ok && c.Aggregate.Repository != t.Repository {
+			bd.find("comparison-aggregate-repository", "mismatch", "comparison", id, "the disposition's aggregate is %s's", c.Aggregate.Repository)
+		}
+		switch {
+		case r.Class == "C":
+			if ok && c.Outcome != "not_applicable" {
+				bd.find("comparison-classc", "outcome", "comparison", id, "class C disposition is %q", c.Outcome)
+			}
+			if ok && c.Ratio != "not_applicable" {
+				bd.find("comparison-classc", "ratio", "comparison", id, "class C ratio is %q", c.Ratio)
+			}
+			if ok && c.Record != "" {
+				bd.find("comparison-classc", "record", "comparison", id, "a class C disposition names a checker record")
+			}
+			continue
+		case r.Aggregate == nil:
+			if ok && !strings.HasPrefix(c.Outcome, "undefined: ") {
+				bd.find("comparison-exception", "outcome", "comparison", id, "exception disposition is %q", c.Outcome)
+			}
+			if ok && !strings.HasPrefix(c.Ratio, "undefined: ") {
+				bd.find("comparison-exception", "ratio", "comparison", id, "exception ratio is %q", c.Ratio)
+			}
+			if ok && c.Record != "" {
+				bd.find("comparison-exception", "record", "comparison", id, "an exception disposition names a checker record")
+			}
+			continue
+		}
+		config := "-"
+		if tc.at != nil {
+			config = tc.at.Config
+		}
+		if ag := bd.agg[aggKey(t.Repository, config)]; ag != nil && ag.at != nil {
+			cc.row.AggregateAttempt = ag.at.ID
+		}
+		if ok && tc.at != nil && c.Aggregate.Config != config {
+			bd.find("comparison-pairing", "config", "comparison", id, "comparisons.json pairs under configuration %s; the target ran under %s", c.Aggregate.Config, config)
+		}
+		if ok && c.Record != "" {
+			if err := bd.authenticateRun(id, c, cc, scopeID); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func sortedKeysComparison(m map[string]Comparison) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// authenticateRun checks one checker record: the tool that ran, the two
+// inputs it was given, its exit, its outcome and its output. A verdict
+// (exit 0, 1 or 3) must be the record set ADR-0005 fixes, recomputed from
+// the two archived documents, with an empty standard error. A refusal
+// (exit 2) must be the runner's: no output, and every standard error line
+// a non-warning `scopecheck: ` diagnostic. A checker failure must be
+// recorded as one by both records. Anything else does not authenticate.
+func (bd *builder) authenticateRun(id string, c Comparison, cc *compCand, scopeID ToolIdentity) error {
+	row := &cc.row
+	fail := func(check, cond, format string, a ...any) {
+		cc.problems = append(cc.problems, check+"/"+cond)
+		bd.find(check, cond, "comparison", id, format, a...)
+	}
+	rec, ok := bd.rel(c.Record)
+	if !ok {
+		fail("run-record", "absent", "the named checker record is not under the store")
+		return nil
+	}
+	cc.runChecked = true
+	row.Record = bd.member(rec)
+	var run CheckerRun
+	if err := strict(bd.ev.Files[rec+"/comparison.json"], &run); err != nil {
+		fail("run-json", "parse", "comparison.json: %v", err)
+	}
+	exit, err := strconv.Atoi(strings.TrimSpace(string(bd.ev.Files[rec+"/exit"])))
+	if err != nil {
+		return refuse("run-exit-file", "parse", "%s/exit: %v", rec, err)
+	}
+	row.Exit = strconv.Itoa(exit)
+	if c.Exit == nil {
+		fail("run-exit-recorded", "absent", "comparisons.json records no exit, exit file %d", exit)
+	}
+	if c.Exit != nil && *c.Exit != exit {
+		fail("run-exit-recorded", "differs", "comparisons.json exit %d, exit file %d", *c.Exit, exit)
+	}
+	sc := "sessions/" + bd.opt.CompareSession + "/tools/scopecheck"
+	if len(run.Argv) != 3 {
+		fail("run-argv", "length", "argv has %d elements", len(run.Argv))
+		run.Argv = append(run.Argv, "", "", "")
+	}
+	if p, _ := bd.rel(run.Argv[0]); p != sc {
+		fail("run-tool-path", "mismatch", "the checker that ran is not the session's archived scopecheck")
+	}
+	if run.Scopecheck != scopeID {
+		fail("run-tool-record", "mismatch", "the run's recorded checker identity is not the session's archived scopecheck identity")
+	}
+	_, archived := bd.ev.Digest[sc]
+	if !archived {
+		fail("run-tool-bytes", "absent", "the session's scopecheck is not archived")
+	}
+	if archived && bd.ev.Digest[sc] != scopeID.SHA256 {
+		fail("run-tool-bytes", "mismatch", "the session's scopecheck bytes hash to %s, its identity says %s", bd.ev.Digest[sc], scopeID.SHA256)
+	}
+	if cond, err := checkTool(run.Scopecheck, "scopecheck", bd.opt.ToolsCommit); err != nil {
+		fail("run-tool-identity", cond, "scopecheck: %v", err)
+	}
+	tgt, _ := bd.rel(run.Argv[1])
+	agg, _ := bd.rel(run.Argv[2])
+	if tgt != "attempts/"+row.TargetAttempt+"/stdout" {
+		fail("run-target-input", "path", "the target input is not the admitted attempt %s", row.TargetAttempt)
+	}
+	if run.TargetAttempt != row.TargetAttempt {
+		fail("run-target-input", "recorded", "the run records target attempt %s, not the admitted %s", run.TargetAttempt, row.TargetAttempt)
+	}
+	if agg != "aggregates/"+row.AggregateAttempt+"/stdout" {
+		fail("run-aggregate-input", "path", "the aggregate input is not the paired aggregate %s", row.AggregateAttempt)
+	}
+	if run.AggregateAttempt != row.AggregateAttempt {
+		fail("run-aggregate-input", "recorded", "the run records aggregate attempt %s, not the paired %s", run.AggregateAttempt, row.AggregateAttempt)
+	}
+	out := string(bd.ev.Files[rec+"/stdout"])
+	stderr := string(bd.ev.Files[rec+"/stderr"])
+	if run.Outcome != c.Outcome {
+		fail("run-outcome-record", "mismatch", "comparison.json outcome %q; comparisons.json %q", run.Outcome, c.Outcome)
+	}
+	if len(c.Warnings) != 0 {
+		fail("run-warnings", "present", "comparisons.json records warnings %v", c.Warnings)
+	}
+	v, scored := verdictForExit[exit]
+	switch {
+	case scored:
+		lines := strings.Split(strings.TrimSuffix(out, "\n"), "\n")
+		if lines[len(lines)-1] != "verdict\t"+v {
+			fail("run-last-line", "mismatch", "exit %d, last line %q", exit, lines[len(lines)-1])
+		}
+		if c.Outcome != v {
+			fail("run-outcome", "mismatch", "comparisons.json outcome %q; the exit gives %q", c.Outcome, v)
+		}
+		td, ad := bd.ev.Docs[tgt], bd.ev.Docs[agg]
+		if td == nil {
+			fail("run-inputs-parse", "target", "the target input does not parse")
+		}
+		if ad == nil {
+			fail("run-inputs-parse", "aggregate", "the aggregate input does not parse")
+		}
+		if td != nil && ad != nil {
+			want, onlyT, onlyA, verdict := expectedOutput(td, ad)
+			row.PairsTarget, row.PairsAggregate, row.OnlyTarget, row.OnlyAggregate = len(td.Pairs()), len(ad.Pairs()), onlyT, onlyA
+			if out != want {
+				fail("run-output", "mismatch", "stdout is not the relation difference of its two inputs")
+			}
+			if verdict != v {
+				fail("run-verdict", "mismatch", "the inputs give verdict %s; the run %s", verdict, v)
+			}
+		}
+		if stderr != "" {
+			fail("run-stderr", "nonempty", "stderr is not empty")
+		}
+		cc.verdict = v
+	case exit == 2 && strings.HasPrefix(c.Outcome, "refused: "):
+		// The runner's refusal: no comparison was made.
+		if out != "" {
+			fail("run-refusal", "stdout", "a refusal has output")
+		}
+		if !onlyRefusal(stderr) {
+			fail("run-refusal", "stderr", "a refusal's stderr is not only scopecheck's own non-warning diagnostics")
+		}
+		if c.Outcome != "refused: "+strings.TrimSpace(stderr) {
+			fail("run-refusal", "outcome", "the refusal's recorded outcome is not its stderr")
+		}
+		cc.verdict = "refused"
+	case strings.HasPrefix(c.Outcome, "checker_failure: "):
+		if !strings.HasPrefix(c.Outcome, fmt.Sprintf("checker_failure: exit %d", exit)) {
+			fail("run-failure", "exit", "the recorded checker failure names another exit than %d", exit)
+		}
+		cc.verdict = "checker_failure"
+	default:
+		fail("run-exit-verdict", "unknown", "exit %d with outcome %q is neither a verdict, a refusal nor a recorded checker failure", exit, c.Outcome)
+	}
+	return nil
+}
+
+// onlyRefusal is the runner's test of a refusal's standard error: at least
+// one line, every line written by scopecheck, none a warning
+// (internal/corpusownership/compare.go, onlyRefusal).
+func onlyRefusal(stderr string) bool {
+	if stderr == "" {
+		return false
+	}
+	for _, l := range strings.Split(strings.TrimRight(stderr, "\n"), "\n") {
+		if !strings.HasPrefix(l, "scopecheck: ") || strings.HasPrefix(l, "scopecheck: warning:") {
+			return false
+		}
+	}
+	return true
+}
+
+// selectInputs runs once every check has: it selects each calculation's
+// inputs by what they depend on and writes the target, configuration,
+// aggregate and comparison rows.
+func (bd *builder) selectInputs() {
+	for _, id := range bd.candOrder {
+		c := bd.cand[id]
+		c.valid, c.cause = bd.surfaceValid(c)
+		if c.valid {
+			bd.b.Targets = append(bd.b.Targets, c.row)
+			bd.b.Configurations = append(bd.b.Configurations, c.cu)
+		}
+	}
+	for _, key := range bd.aggOrder {
+		a := bd.agg[key]
+		if a.row.Status == "available" {
+			if why := bd.aggregateInvalid(key, a); why != "" {
+				a.row.Status, a.row.Why, a.row.Cond, a.row.OwnershipComplete = "unavailable", "the paired attempt "+a.at.ID+" fails validation: "+why, "validation", "-"
+			}
+		}
+		bd.b.Aggregates = append(bd.b.Aggregates, a.row)
+	}
+	for _, id := range bd.candOrder {
+		bd.b.Comparisons = append(bd.b.Comparisons, bd.comparisonRow(id))
+	}
+}
+
+// surfaceValid says whether a target's surface is an input: every check of
+// its own evidence and of what it depends on passed.
+func (bd *builder) surfaceValid(c *targetCand) (bool, string) {
+	id := c.t.ID()
+	inv := bd.inv
+	switch {
+	case !c.built:
+		return false, c.why
+	case inv.any(scopeGlobal):
+		return false, "archive-wide findings"
+	case inv.any(scopeAdmission) || inv.has(scopeSession, bd.opt.AdmitSession):
+		return false, "findings on the admission"
+	case inv.has(scopeTarget, id):
+		return false, "findings on the target"
+	case inv.has(scopeAttempt, "attempts/"+c.at.ID):
+		return false, "findings on its admitted attempt " + c.at.ID
+	case inv.has(scopeSession, c.at.Session):
+		return false, "findings on session " + c.at.Session
+	case c.at.Config != "none" && (inv.has(scopeConfig, c.at.Config) || inv.has(scopeSession, bd.configSession[c.at.Config])):
+		return false, "findings on configuration " + c.at.Config
+	}
+	return true, ""
+}
+
+// aggregateInvalid says why an aggregate with a document is not an input,
+// or "".
+func (bd *builder) aggregateInvalid(key string, a *aggCand) string {
+	inv := bd.inv
+	switch {
+	case inv.any(scopeGlobal):
+		return "archive-wide findings"
+	case inv.has(scopeAggregate, key):
+		return "findings on the aggregate"
+	case inv.has(scopeAttempt, "aggregates/"+a.at.ID):
+		return "findings on the attempt"
+	case inv.has(scopeSession, a.at.Session):
+		return "findings on session " + a.at.Session
+	case a.at.Config != "none" && (inv.has(scopeConfig, a.at.Config) || inv.has(scopeSession, bd.configSession[a.at.Config])):
+		return "findings on configuration " + a.at.Config
+	}
+	return ""
+}
+
+// comparisonRow is one admitted target's comparison, once its inputs are
+// selected. Every outcome is explicit: changed, unchanged or unscored (an
+// authenticated verdict); refused or checker_failure (an authenticated
+// record of no comparison); unauthenticated; unavailable (no validated
+// aggregate); not_validated (the target's surface is not an input);
+// not_applicable (class C); undefined (§14.5's exception).
+func (bd *builder) comparisonRow(id string) ComparisonRow {
+	tc, cc := bd.cand[id], bd.comp[id]
+	row := cc.row
+	clearRun := func() {
+		row.PairsTarget, row.PairsAggregate, row.OnlyTarget, row.OnlyAggregate = noValue, noValue, noValue, noValue
+	}
+	if !tc.valid {
+		row.Outcome, row.RatioStatus = "not_validated", "N/A: target not validated"
+		row.TargetExternal, row.AggregateExternal = noValue, noValue
+		if row.Authenticated == "-" && cc.runChecked {
+			row.Authenticated = authLabel(cc, bd.inv.list(scopeComparison, id))
+		}
+		clearRun()
+		return row
+	}
+	row.TargetExternal = tc.row.ExternalPackages
+	switch {
+	case tc.r.Class == "C":
+		row.Outcome, row.RatioStatus = "not_applicable", "not_applicable: class C"
+		clearRun()
+		return row
+	case tc.r.Aggregate == nil:
+		row.Outcome, row.RatioStatus = "undefined", "undefined: §14.5 exception"
+		clearRun()
+		return row
+	}
+	ag := bd.agg[aggKey(tc.t.Repository, tc.at.Config)]
+	if ag == nil || ag.row.Status != "available" {
+		why, cond := "no aggregate row under the target's configuration", "no-row"
+		if ag != nil {
+			why, cond = ag.row.Why, ag.row.Cond
+		}
+		bd.find("comparison-no-aggregate", cond, "comparison", id, "no aggregate is available: %s", why)
+		row.Outcome, row.RatioStatus, row.AggregateExternal = "unavailable", "N/A: no aggregate available", noValue
+		if cc.runChecked {
+			row.Authenticated = authLabel(cc, bd.inv.list(scopeComparison, id))
+		}
+		clearRun()
+		return row
+	}
+	row.AggregateAttempt = ag.at.ID
+	row.AggregateExternal = ag.row.ExternalPackages
+	row.RatioStatus = ratioStatus(tc.row.ExternalPackages, ag.row)
+	if cc.hasDisp {
+		if want := ratioString(tc.row.ExternalPackages, ag.row); want != cc.disp.Ratio {
+			bd.find("comparison-ratio", "mismatch", "comparison", id, "comparisons.json ratio %q; the documents give %q", cc.disp.Ratio, want)
+		}
+		if cc.disp.Aggregate.Attempt != ag.at.ID {
+			bd.find("comparison-pairing", "attempt", "comparison", id, "comparisons.json pairs aggregate %q; the store's latest under %s is %s", cc.disp.Aggregate.Attempt, tc.at.Config, ag.at.ID)
+		}
+		if cc.disp.Aggregate.Status != "available" {
+			bd.find("comparison-pairing", "status", "comparison", id, "comparisons.json records aggregate status %q; the store's is available", cc.disp.Aggregate.Status)
+		}
+	}
+	inv := bd.inv
+	compBad := inv.any(scopeGlobal) || inv.any(scopeCompare) || inv.has(scopeSession, bd.opt.CompareSession) || inv.has(scopeComparison, id)
+	switch {
+	case !cc.runChecked:
+		row.Outcome, row.Authenticated = "unauthenticated", "no: no checker record was read"
+		clearRun()
+	case compBad || len(cc.problems) > 0 || cc.verdict == "":
+		row.Outcome, row.Authenticated = "unauthenticated", authLabel(cc, inv.list(scopeComparison, id))
+		clearRun()
+	default:
+		row.Outcome, row.Authenticated = cc.verdict, "yes"
+		if _, isVerdict := map[string]bool{"changed": true, "unchanged": true, "unscored": true}[cc.verdict]; !isVerdict {
+			clearRun()
+		}
+	}
+	return row
+}
+
+// authLabel names what did not authenticate, by check and condition.
+func authLabel(cc *compCand, comparisonFindings []string) string {
+	seen := map[string]bool{}
+	var parts []string
+	for _, p := range append(append([]string(nil), cc.problems...), comparisonFindings...) {
+		if !seen[p] {
+			seen[p] = true
+			parts = append(parts, p)
+		}
+	}
+	if len(parts) == 0 {
+		return "yes"
+	}
+	return "no: " + strings.Join(parts, ", ")
+}
+
+// accounting is the membership table: every registered row, what became of
+// it, and why each admitted target is or is not counted and compared.
+func (bd *builder) accounting() {
+	inManifest := map[int]bool{}
+	for _, t := range bd.m.Targets {
+		inManifest[t.Row] = true
+	}
+	comp := map[string]ComparisonRow{}
+	for _, c := range bd.b.Comparisons {
+		comp[c.Target] = c
+	}
+	for _, r := range bd.rows {
+		row := MemberRow{Row: r.Row, Target: r.ID(), Repository: r.Repo, Disposition: r.Disposition,
+			InManifest: inManifest[r.Row], Latest: "-", Admission: "-", Configured: "-", ComparisonOutcome: "-", Readable: true}
+		ns := bd.ev.numbered("attempts", r.ID())
+		row.Attempts = len(ns)
+		row.Unreadable = len(bd.unreadable[r.ID()])
+		row.ComparisonRecords = len(bd.ev.numbered("comparisons", r.ID()))
+		a, admitted := bd.adm[r.ID()]
+		known := admitted && admissionStatuses[a.Status]
+		if admitted {
+			// A status the runner does not write is "unknown" here; the
+			// admission-status finding gives it verbatim.
+			row.Admission = "unknown"
+			if known {
+				row.Admission = a.Status
+			}
+			if a.Observation != nil {
+				row.Configured = strconv.FormatBool(a.Observation.Configured)
+			}
+		}
+		if c, ok := comp[r.ID()]; ok {
+			row.ComparisonOutcome = c.Outcome
+		}
+		if row.Unreadable > 0 {
+			row.Readable = false
+			row.Accounting = "unreadable: attempt " + strings.Join(bd.unreadable[r.ID()], ",") + " (see findings)"
+			bd.b.Membership = append(bd.b.Membership, row)
+			continue
+		}
+		if len(ns) > 0 {
+			row.Latest = ns[len(ns)-1]
+		}
+		for i, id := range ns {
+			at := bd.atts["attempts/"+id]
+			switch at.Purpose {
+			case "initial":
+				row.Initial++
+			case "rerun":
+				row.Reruns++
+			case "configured":
+				row.ConfiguredAttempts++
+				if i == 0 {
+					row.ConfiguredFirst++
+				} else {
+					row.ConfiguredReruns++
+				}
+			default:
+				row.OtherPurpose++
+			}
+		}
+		if row.OtherPurpose > 0 {
+			bd.find("attempt-purpose", "sum", "membership", r.ID(), "%d initial, %d rerun and %d configured attempts do not sum to %d; %d have another purpose", row.Initial, row.Reruns, row.ConfiguredAttempts, row.Attempts, row.OtherPurpose)
+		}
+		switch {
+		case !r.Accepted:
+			row.Accounting = "not collected: " + r.Disposition + " in the collection record"
+			if row.Attempts > 0 {
+				bd.find("accounting-dropped", "attempts", "membership", r.ID(), "a row the record disposes %s has attempts", r.Disposition)
+			}
+			if row.ComparisonRecords > 0 {
+				bd.find("accounting-dropped", "records", "membership", r.ID(), "a row the record disposes %s has checker records", r.Disposition)
+			}
+		case !admitted:
+			row.Accounting = "not admitted: no admission entry"
+		case !known:
+			row.Accounting = "not admitted: an unknown status"
+		case a.Status != "eligible":
+			row.Accounting = "not admitted: " + a.Status
+			if row.ComparisonRecords > 0 {
+				bd.find("accounting-not-admitted", "records", "membership", r.ID(), "a target not admitted (%s) has checker records", a.Status)
+			}
+			if d := bd.disp[r.ID()]; d.Outcome != "not_compared: target not admitted ("+a.Status+")" {
+				bd.find("accounting-not-admitted", "outcome", "membership", r.ID(), "a target not admitted (%s) has disposition %q", a.Status, d.Outcome)
+			}
+			if d := bd.disp[r.ID()]; d.Ratio != "N/A: target not admitted" {
+				bd.find("accounting-not-admitted", "ratio", "membership", r.ID(), "a target not admitted (%s) has ratio %q", a.Status, d.Ratio)
+			}
+		case bd.cand[r.ID()] == nil:
+			row.Accounting = "not counted: the target is not in the archived manifest"
+		case !bd.cand[r.ID()].valid:
+			row.Accounting = "not counted: " + bd.cand[r.ID()].cause
+		default:
+			row.Accounting = accountingOf(row.ComparisonOutcome)
+		}
+		bd.b.Membership = append(bd.b.Membership, row)
+	}
+}
+
+// accountingOf is what became of a counted target's comparison.
+func accountingOf(outcome string) string {
+	switch outcome {
+	case "changed", "unchanged", "unscored":
+		return "compared: one checker run"
+	case "refused":
+		return "checker run: refused, no comparison made"
+	case "checker_failure":
+		return "checker run: failed, no comparison made"
+	case "not_applicable":
+		return "no checker run: class C, outside §14.6's application comparison"
+	case "undefined":
+		return "no checker run: cert-manager's §14.5 exception"
+	case "unavailable":
+		return "not compared: no validated aggregate"
+	case "unauthenticated":
+		return "not compared: the comparison did not authenticate"
+	}
+	return "not compared: no comparison row"
+}

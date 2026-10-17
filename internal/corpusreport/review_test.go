@@ -11,7 +11,7 @@ import (
 
 func blocksOf(t *testing.T, b *Base) map[string]string {
 	t.Helper()
-	d, err := derive(b.Registration, b.Targets, b.Comparisons)
+	d, err := deriveBase(b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -20,7 +20,7 @@ func blocksOf(t *testing.T, b *Base) map[string]string {
 
 func derivedOf(t *testing.T, b *Base) *Derived {
 	t.Helper()
-	d, err := derive(b.Registration, b.Targets, b.Comparisons)
+	d, err := deriveBase(b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,11 +73,11 @@ func TestVerdictIsTheExitStatus(t *testing.T) {
 			continue
 		}
 		d := derivedOf(t, b)
-		if r := repoNamed(t, d, "alpha"); r.Scoping != "unscored" || r.ScopingScored != 0 || r.ScopingChanged != 0 {
+		if r := repoNamed(t, d, "alpha"); r.Scoping != "unscored: alpha-01 comparison not authenticated" || r.ScopingScored != 0 || r.ScopingChanged != 0 {
 			t.Errorf("%s: alpha scored %q (%d scored, %d changed) from an unauthenticated run", c.name, r.Scoping, r.ScopingScored, r.ScopingChanged)
 		}
 		for _, cr := range d.Criteria {
-			if cr.Stratum == "application" && cr.Criterion == "target scoping changes attribution" && !strings.Contains(cr.Excluded, "alpha (unscored)") {
+			if cr.Stratum == "application" && cr.Criterion == "target scoping changes attribution" && !strings.Contains(cr.Excluded, "alpha (unscored: alpha-01 comparison not authenticated)") {
 				t.Errorf("%s: the criterion does not exclude alpha by name: %+v", c.name, cr)
 			}
 		}
@@ -86,23 +86,25 @@ func TestVerdictIsTheExitStatus(t *testing.T) {
 
 // TestFailedChecksAreNotCounted (code review C1, fixture review C5): a
 // target that any check finds against, or whose admitted attempt any check
-// finds against, is reported and not counted; an aggregate any check finds
-// against pairs with nothing, and nothing falls back to an earlier one.
+// finds against, is reported and not counted, with the cause named; it
+// stays in the accounting as runner-admitted, its comparison not_validated;
+// an aggregate any check finds against pairs with nothing, and nothing
+// falls back to an earlier one.
 func TestFailedChecksAreNotCounted(t *testing.T) {
 	for _, c := range []struct {
-		name, target, check string
-		edit                func(f *fixture)
+		name, target, check, cause string
+		edit                       func(f *fixture)
 	}{
-		{"an inadmissible first-party set", "alpha-01", "identity-first-party", func(f *fixture) {
+		{"an inadmissible first-party set", "alpha-01", "identity-first-party", "findings on the target", func(f *fixture) {
 			f.obj(t, "attempts/alpha-01/001/stdout", func(m map[string]any) { m["first_party_modules"] = []string{"example.com/other"} })
 		}},
-		{"admission reading another target's attempt", "beta-02", "admission-attempt", func(f *fixture) {
+		{"admission reading another target's attempt", "beta-02", "admission-attempt", "admission names another target's attempt", func(f *fixture) {
 			f.entry(t, "sessions/"+sAdmit+"/admission.json", "beta-02", func(m map[string]any) { m["attempt"] = "alpha-01/001" })
 		}},
-		{"an admitted attempt's checkout not at the pin", "delta-05", "attempt-checkout", func(f *fixture) {
+		{"an admitted attempt's checkout not at the pin", "delta-05", "attempt-checkout", "findings on its admitted attempt delta-05/001", func(f *fixture) {
 			f.obj(t, "attempts/delta-05/001/attempt.json", func(m map[string]any) { m["checkout_before"].(map[string]any)["head"] = fxPinA })
 		}},
-		{"an observation differing from its document", "delta-05", "observation-external-packages", func(f *fixture) {
+		{"an observation differing from its document", "delta-05", "observation-external-packages", "findings on the target", func(f *fixture) {
 			f.entry(t, "sessions/"+sAdmit+"/admission.json", "delta-05", func(m map[string]any) { m["observation"].(map[string]any)["external_packages"] = 99 })
 		}},
 	} {
@@ -112,36 +114,46 @@ func TestFailedChecksAreNotCounted(t *testing.T) {
 		if !hasFinding(b, c.check, "", "") {
 			t.Errorf("%s: no %s finding:\n%s", c.name, c.check, findingsOf(b))
 		}
-		if targetRowOf(b, c.target) != nil || comparisonRowOf(b, c.target) != nil {
+		if targetRowOf(b, c.target) != nil {
 			t.Errorf("%s: %s is counted", c.name, c.target)
+		}
+		if cr := comparisonRowOf(b, c.target); cr == nil || cr.Outcome != "not_validated" {
+			t.Errorf("%s: %s's comparison row %+v; want not_validated", c.name, c.target, cr)
 		}
 		for _, cu := range b.Configurations {
 			if cu.Target == c.target {
 				t.Errorf("%s: %s has a configuration row", c.name, c.target)
 			}
 		}
-		if m := memberRow(t, b, c.target); m.Accounting != "not counted: see findings" {
-			t.Errorf("%s: %s accounted %q", c.name, c.target, m.Accounting)
+		if m := memberRow(t, b, c.target); m.Accounting != "not counted: "+c.cause || m.Admission != "eligible" {
+			t.Errorf("%s: %s accounted %q, admission %q", c.name, c.target, m.Accounting, m.Admission)
 		}
 	}
-	// alpha's only target not counted: alpha is listed with no admitted
-	// target and no rate, never 0%.
+	// alpha's only target not counted: alpha keeps its runner-admitted
+	// target, its rate unavailable with the target named, never 0% and
+	// never computed from no target; its boolean unscored, naming it.
 	f := newFixture()
 	f.obj(t, "attempts/alpha-01/001/stdout", func(m map[string]any) { m["first_party_modules"] = []string{"example.com/other"} })
-	if r := repoNamed(t, derivedOf(t, f.build(t)), "alpha"); r.Admitted != 0 || r.Rate != nil || r.Scoping != "unavailable: no admitted target" {
+	if r := repoNamed(t, derivedOf(t, f.build(t)), "alpha"); r.Admitted != 1 || r.Validated != 0 || r.Rate != nil ||
+		r.RateWhy != "unavailable: admitted targets not validated: alpha-01" || r.Scoping != "unscored: alpha-01 target not validated: findings on the target" {
 		t.Errorf("alpha with its target not counted: %+v", r)
 	}
 	// alpha's paired aggregate fails its context check: it pairs with
 	// nothing, and alpha-01's comparison is unavailable, not paired with
-	// the earlier matching alpha/001.
+	// the earlier matching alpha/001. The checker record stays listed; its
+	// verdict is not an outcome.
 	f = newFixture()
 	f.obj(t, "aggregates/alpha/003/stdout", func(m map[string]any) { m["effective_context"].(map[string]any)["goos"] = "windows" })
 	b := f.build(t)
-	if a := aggregateRowOf(b, "alpha"); a.Status != "unavailable" || a.Attempt != "alpha/003" || a.Why != "the paired attempt alpha/003 fails validation: see findings" {
+	if a := aggregateRowOf(b, "alpha"); a.Status != "unavailable" || a.Attempt != "alpha/003" || a.Why != "the paired attempt alpha/003 fails validation: findings on the aggregate" {
 		t.Errorf("alpha's aggregate %+v", a)
 	}
-	if c := comparisonRowOf(b, "alpha-01"); c == nil || c.Outcome != "unavailable" || c.AggregateAttempt != "alpha/003" || c.Record != "-" {
+	if c := comparisonRowOf(b, "alpha-01"); c == nil || c.Outcome != "unavailable" || c.AggregateAttempt != "alpha/003" || c.RatioStatus != "N/A: no aggregate available" ||
+		c.AggregateExternal != noValue || c.PairsTarget != noValue {
 		t.Errorf("alpha-01's comparison %+v", c)
+	}
+	if targetRowOf(b, "alpha-01") == nil {
+		t.Error("an aggregate's failure took alpha-01's own surface out of the count")
 	}
 }
 
@@ -163,8 +175,8 @@ func TestAggregateLocalRetentionIsUnscored(t *testing.T) {
 	if c := comparisonRowOf(b, "alpha-01"); c.Outcome != "unscored" || c.Exit != "3" || c.Authenticated != "yes" {
 		t.Errorf("alpha-01's comparison %+v; want unscored, exit 3, authenticated", c)
 	}
-	if r := repoNamed(t, derivedOf(t, b), "alpha"); r.Scoping != "unscored" {
-		t.Errorf("alpha scored %q, want unscored", r.Scoping)
+	if r := repoNamed(t, derivedOf(t, b), "alpha"); r.Scoping != "unscored: alpha-01 unscored by the checker" {
+		t.Errorf("alpha scored %q, want unscored, naming alpha-01", r.Scoping)
 	}
 	if a := aggregateRowOf(b, "alpha"); a.RetainingViaLocal != 1 {
 		t.Errorf("alpha's aggregate retains via local at %d roots, want 1", a.RetainingViaLocal)
@@ -195,8 +207,11 @@ func TestUnreadableEarlierAttempts(t *testing.T) {
 	if m := memberRow(t, b, "cert-manager-03"); m.Readable || m.Accounting != "unreadable: attempt cert-manager-03/001 (see findings)" {
 		t.Errorf("cert-manager-03's membership %+v", m)
 	}
-	if targetRowOf(b, "cert-manager-03") != nil || comparisonRowOf(b, "cert-manager-03") != nil {
+	if targetRowOf(b, "cert-manager-03") != nil {
 		t.Error("a target with an unreadable earlier attempt is counted")
+	}
+	if c := comparisonRowOf(b, "cert-manager-03"); c == nil || c.Outcome != "not_validated" {
+		t.Errorf("cert-manager-03, runner-admitted, has comparison row %+v; want not_validated", c)
 	}
 	row := tsvRowBy(t, tableNamed(t, baseTables(b), "membership.tsv"), "target", "cert-manager-03")
 	for _, col := range []string{"attempts", "initial_attempts", "rerun_attempts", "configured_attempts", "configured_first", "configured_reruns", "other_purpose_attempts", "latest_attempt"} {
@@ -284,22 +299,26 @@ func TestCoincidingQuantitiesDiffer(t *testing.T) {
 	}
 	// delta now has targets of both kinds: it is in neither part of the
 	// separated reading, and named there.
-	if !strings.Contains(blocks["two-readings"], "in neither the configured nor the unconfigured part: delta (mixed).") {
+	if !strings.Contains(blocks["two-readings"], "in the combined reading only: delta (mixed).") {
 		t.Errorf("two-readings block:\n%s", blocks["two-readings"])
 	}
 
-	// Three application repositories of which one is scored, one undefined
-	// and one unscored: the three denominators, by membership.
-	m := []RepoMeta{meta("s", "A"), meta("u", "B"), meta("cert-manager", "D")}
-	ts := []TargetRow{tgt("s", "s-1", 1, 0, false), tgt("u", "u-1", 1, 0, false), tgt("cert-manager", "cm-1", 1, 0, true)}
+	// Four application repositories of which one is scored, one undefined,
+	// one unscored and one mixed: the three denominators, by membership,
+	// and the mixed one named in each separated reading as in neither part
+	// (semantic review N14b).
+	m := []RepoMeta{meta("s", "A"), meta("u", "B"), meta("cert-manager", "D"), meta("x", "B")}
+	ts := []TargetRow{tgt("s", "s-1", 1, 0, false), tgt("u", "u-1", 1, 0, false), tgt("cert-manager", "cm-1", 1, 0, true),
+		tgt("x", "x-1", 1, 0, true), tgt("x", "x-2", 1, 0, false)}
 	cs := []ComparisonRow{comp("s", "s-1", "unchanged", 5, 5, "defined"), comp("u", "u-1", "unscored", 5, 5, "defined"),
-		{Target: "cm-1", Repository: "cert-manager", Outcome: "undefined", RatioStatus: "undefined: §14.5 exception"}}
+		{Target: "cm-1", Repository: "cert-manager", Outcome: "undefined", RatioStatus: "undefined: §14.5 exception"},
+		comp("x", "x-1", "changed", 5, 5, "defined"), comp("x", "x-2", "unchanged", 5, 5, "defined")}
 	got := renderBlocks(&Base{}, mustDerive(t, m, ts, cs))["scoping-denominators"]
-	want := "| Reading | Application repositories | Outside the §14.5 exception | With a scored boolean | Changed |\n" +
-		"|---|---|---|---|---|\n" +
-		"| all | 3: s, u, cert-manager | 2: s, u | 1: s | 0: none |\n" +
-		"| configured | 1: cert-manager | 0: none | 0: none | 0: none |\n" +
-		"| unconfigured | 2: s, u | 2: s, u | 1: s | 0: none |\n"
+	want := "| Reading | Application repositories | Outside the §14.5 exception | With a scored boolean | Changed | In neither homogeneous part |\n" +
+		"|---|---|---|---|---|---|\n" +
+		"| all | 4: s, u, cert-manager, x | 3: s, u, x | 2: s, x | 1: x | none: the combined reading has every application repository |\n" +
+		"| configured | 1: cert-manager | 0: none | 0: none | 0: none | 1: x (mixed) |\n" +
+		"| unconfigured | 2: s, u | 2: s, u | 1: s | 0: none | 1: x (mixed) |\n"
 	if got != want {
 		t.Errorf("scoping-denominators block:\n%s\nwant:\n%s", got, want)
 	}
@@ -320,14 +339,14 @@ func TestMixedRepositoryIsNamed(t *testing.T) {
 		if cr.Stratum == "application" {
 			continue
 		}
-		if !strings.Contains(cr.Excluded, "mix (mixed: targets of both kinds)") {
+		if !strings.Contains(cr.Excluded, "mix (mixed: its admitted targets are configured and unconfigured, so it is in neither homogeneous part)") {
 			t.Errorf("%s / %s does not name mix: %+v", cr.Stratum, cr.Criterion, cr)
 		}
 	}
 	if s := stratumNamed(t, d, "mixed application"); !strings.HasPrefix(s.Configuration, "mixed targets") {
 		t.Errorf("the mixed application stratum is labelled %q", s.Configuration)
 	}
-	if got := renderBlocks(&Base{}, d)["two-readings"]; !strings.Contains(got, "in neither the configured nor the unconfigured part: mix (mixed).") {
+	if got := renderBlocks(&Base{}, d)["two-readings"]; !strings.Contains(got, "in the combined reading only: mix (mixed).") {
 		t.Errorf("two-readings block:\n%s", got)
 	}
 }
@@ -493,9 +512,6 @@ func TestEveryNamedCheckHasANegativeCase(t *testing.T) {
 		{"comparison-records", "count", "delta-05", func(f *fixture) {
 			f.copyDir("comparisons/delta-05/001", "comparisons/delta-05/002")
 		}},
-		{"accounting-unexplained", "unexplained", "delta-05", func(f *fixture) {
-			f.copyDir("comparisons/delta-05/001", "comparisons/delta-05/002")
-		}},
 		{"store-numbering", "aliased", "aggregates/alpha/0003", func(f *fixture) {
 			f.copyDir("aggregates/alpha/003", "aggregates/alpha/0003")
 		}},
@@ -511,6 +527,50 @@ func TestEveryNamedCheckHasANegativeCase(t *testing.T) {
 		{"store-layout", "unexpected", "attempts/nobody-99", func(f *fixture) {
 			f.files["attempts/nobody-99"] = []byte("x\n")
 		}},
+		// The surviving mutations of the fixture review at 254b408, each
+		// by the identifier of its log (M17, N24, N26, N27, N28, N03b,
+		// N03c; F5's aggregate checkout and exit).
+		{"admission-latest", "latest", "cert-manager-03", func(f *fixture) {
+			f.entry(t, adm, "cert-manager-03", func(m map[string]any) { m["attempt"] = "cert-manager-03/001" })
+		}},
+		{"admission-latest", "earlier", "cert-manager-03", func(f *fixture) {
+			f.entry(t, adm, "cert-manager-03", func(m map[string]any) { m["earlier_attempts"] = []string{} })
+		}},
+		{"aggregate-config", "partition", "alpha " + fxDigest, func(f *fixture) {
+			f.obj(t, "aggregates/alpha/003/stdout", func(m map[string]any) { m["classification"].(map[string]any)["applied_rules"] = []any{} })
+		}},
+		{"comparison-pairing", "attempt", "delta-05", func(f *fixture) {
+			f.entry(t, cmp, "delta-05", func(m map[string]any) { m["aggregate"].(map[string]any)["attempt"] = "delta/001" })
+		}},
+		{"comparison-pairing", "status", "delta-05", func(f *fixture) {
+			f.entry(t, cmp, "delta-05", func(m map[string]any) { m["aggregate"].(map[string]any)["status"] = "unavailable" })
+		}},
+		{"comparison-pairing", "config", "delta-05", func(f *fixture) {
+			f.entry(t, cmp, "delta-05", func(m map[string]any) { m["aggregate"].(map[string]any)["config"] = fxDigestE })
+		}},
+		{"attempt-checkout", "before-head", "aggregates/alpha/003", func(f *fixture) {
+			f.obj(t, "aggregates/alpha/003/attempt.json", func(m map[string]any) { m["checkout_before"].(map[string]any)["head"] = fxPinB })
+		}},
+		{"attempt-exit-file", "mismatch", "aggregates/alpha/003", func(f *fixture) {
+			f.files["aggregates/alpha/003/exit"] = []byte("1\n")
+		}},
+		// The store-layout branches at the repair of 254b408 (fixture
+		// review F8).
+		{"store-layout", "unexpected", "sessions/stray", func(f *fixture) {
+			f.files["sessions/stray"] = []byte("x\n")
+		}},
+		{"store-layout", "unexpected", "attempts/beta-02/001/container/depmag-exit", func(f *fixture) {
+			f.files["attempts/beta-02/001/container/depmag-exit"] = []byte("0\n")
+		}},
+		{"store-layout", "unexpected", "attempts/alpha-01/001/container/other", func(f *fixture) {
+			f.files["attempts/alpha-01/001/container/other"] = []byte("x\n")
+		}},
+		{"store-layout", "unexpected", "comparisons/alpha-01/001/extra", func(f *fixture) {
+			f.files["comparisons/alpha-01/001/extra"] = []byte("x\n")
+		}},
+		{"store-layout", "unexpected", "configs/" + fxDigest + "/extra.json", func(f *fixture) {
+			f.files["configs/"+fxDigest+"/extra.json"] = []byte("{}\n")
+		}},
 	} {
 		f := newFixture()
 		c.edit(f)
@@ -519,11 +579,34 @@ func TestEveryNamedCheckHasANegativeCase(t *testing.T) {
 			t.Errorf("%s/%s on %s: not found:\n%s", c.check, c.cond, c.subject, findingsOf(b))
 		}
 	}
-	// accounting-not-admitted/outcome: a target held at a gate whose
-	// disposition is not the runner's not_compared.
+	// accounting-not-admitted/outcome and /ratio (N25): a target held at a
+	// gate whose disposition is not the runner's not_compared.
 	f := vNotAdmitted().render()
 	f.entry(t, cmp, "delta-06", func(m map[string]any) { m["outcome"] = "changed" })
 	if b := f.build(t); !hasFinding(b, "accounting-not-admitted", "outcome", "delta-06") {
 		t.Errorf("accounting-not-admitted/outcome: not found:\n%s", findingsOf(b))
+	}
+	f = vNotAdmitted().render()
+	f.entry(t, cmp, "delta-06", func(m map[string]any) { m["ratio"] = "1/1" })
+	if b := f.build(t); !hasFinding(b, "accounting-not-admitted", "ratio", "delta-06") {
+		t.Errorf("accounting-not-admitted/ratio: not found:\n%s", findingsOf(b))
+	}
+	// An aggregate attempt's own finding (N03b, N03c, F5) leaves that
+	// aggregate unavailable, its targets' surfaces counted.
+	for _, edit := range []func(f *fixture){
+		func(f *fixture) {
+			f.obj(t, "aggregates/alpha/003/attempt.json", func(m map[string]any) { m["checkout_before"].(map[string]any)["head"] = fxPinB })
+		},
+		func(f *fixture) { f.files["aggregates/alpha/003/exit"] = []byte("1\n") },
+	} {
+		f := newFixture()
+		edit(f)
+		b := f.build(t)
+		if a := aggregateRowOf(b, "alpha"); a.Status != "unavailable" || !strings.HasPrefix(a.Why, "the paired attempt alpha/003 fails validation: findings on the attempt") {
+			t.Errorf("an aggregate attempt's finding: alpha's aggregate %+v", a)
+		}
+		if targetRowOf(b, "alpha-01") == nil {
+			t.Error("an aggregate attempt's finding took alpha-01's surface out")
+		}
 	}
 }

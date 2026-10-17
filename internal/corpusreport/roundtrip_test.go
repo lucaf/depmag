@@ -1,0 +1,126 @@
+package main
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// TestCommandRoundTrip: the command generates the tables and the record
+// from a store, -check reads them back through the complete contract and
+// regenerates the derived tables and every block from them alone, and
+// -check with the archive regenerates the base tables too; all three
+// agree byte for byte. A clean baseline, the hand-worked store, and stores
+// whose findings leave targets, aggregates and comparisons out each make
+// the trip. Schema validity alone does not establish the arithmetic or the
+// populations; the hand-worked and propagation tests do, independently.
+func TestCommandRoundTrip(t *testing.T) {
+	template, err := os.ReadFile(resultsDoc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stores := []struct {
+		name string
+		f    func() *fixture
+		exit int
+	}{
+		{"the clean baseline", newFixture, 0},
+		{"the hand-worked store", func() *fixture { return hwSpec().render() }, 0},
+		{"an unreadable admitted attempt", func() *fixture {
+			f := newFixture()
+			f.obj(t, "attempts/alpha-01/001/attempt.json", func(m map[string]any) { m["id"] = "alpha-01/009" })
+			return f
+		}, 1},
+		{"an aggregate failing under one configuration", func() *fixture {
+			f := newFixture()
+			f.obj(t, "aggregates/alpha/003/stdout", func(m map[string]any) { m["effective_context"].(map[string]any)["goos"] = "windows" })
+			return f
+		}, 1},
+		{"a configuration finding", func() *fixture {
+			f := newFixture()
+			f.obj(t, "configs/"+fxDigestC+"/evidence.json", func(m map[string]any) { m["repository"] = "alpha" })
+			return f
+		}, 1},
+		{"a second checker record", func() *fixture {
+			f := newFixture()
+			f.copyDir("comparisons/delta-05/001", "comparisons/delta-05/002")
+			return f
+		}, 1},
+		{"free text with tabs and newlines", func() *fixture {
+			f := newFixture()
+			f.obj(t, "attempts/cert-manager-03/002/attempt.json", func(m map[string]any) { m["reason"] = "line one\n\tline two \\ end" })
+			f.obj(t, "attempts/beta-02/001/attempt.json", func(m map[string]any) { m["purpose"] = "line\tone" })
+			return f
+		}, 1},
+	}
+	for _, s := range stores {
+		f := s.f()
+		root := t.TempDir()
+		write := func(rel string, b []byte) {
+			p := filepath.Join(root, rel)
+			if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(p, b, 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		write(collectionRecord, []byte(f.collection))
+		write(registrationRecord, []byte(f.registration))
+		write(committedManifest, f.options().CommittedManifest)
+		write(resultsRecord, template)
+		tarball := f.tarball(t)
+		archive := filepath.Join(t.TempDir(), "store.tar.gz")
+		if err := os.WriteFile(archive, tarball, 0o444); err != nil {
+			t.Fatal(err)
+		}
+		sum := sha256.Sum256(tarball)
+		withArchive := []string{"-archive", archive, "-sha256", hex.EncodeToString(sum[:]), "-tools-commit", fxCommit,
+			"-admission-session", f.admitSession, "-comparison-session", f.compareSession, "-root", root}
+		var buf bytes.Buffer
+		code := run(append(append([]string(nil), withArchive...), "-out", filepath.Join(root, dataDirRel), "-record", filepath.Join(root, resultsRecord)), &buf)
+		if code != s.exit {
+			t.Errorf("%s: generate exits %d, want %d:\n%s", s.name, code, s.exit, buf.String())
+			continue
+		}
+		buf.Reset()
+		if code := run([]string{"-check", "-root", root}, &buf); code != 0 {
+			t.Errorf("%s: -check from the written tables exits %d:\n%s", s.name, code, buf.String())
+		}
+		buf.Reset()
+		if code := run(append([]string{"-check"}, withArchive...), &buf); code != 0 {
+			t.Errorf("%s: -check with the archive exits %d:\n%s", s.name, code, buf.String())
+		}
+		// The written tables read back to what was generated: every
+		// population and every figure the record shows.
+		back, err := readBase(filepath.Join(root, dataDirRel))
+		if err != nil {
+			t.Fatalf("%s: %v", s.name, err)
+		}
+		gen := f.build(t)
+		for i, tb := range baseTables(back) {
+			if want := baseTables(gen)[i]; !bytes.Equal(tb.bytes(), want.bytes()) {
+				t.Errorf("%s: %s read back differs from the generated table", s.name, tb.name)
+			}
+		}
+		rec, _ := os.ReadFile(filepath.Join(root, resultsRecord))
+		if s.exit == 1 && !strings.Contains(string(rec), "| Check | Condition | Kind | Subject | Detail |") {
+			t.Errorf("%s: the record's findings block lists no finding", s.name)
+		}
+		// A table edited after writing fails -check: the regeneration is
+		// held to the written bytes, not only to the contract.
+		p := filepath.Join(root, dataDirRel, "repositories.tsv")
+		b, _ := os.ReadFile(p)
+		if err := os.WriteFile(p, bytes.Replace(b, []byte("\tapplication\t"), []byte("\tapplication \t"), 1), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		buf.Reset()
+		if code := run([]string{"-check", "-root", root}, &buf); code != 1 || !strings.Contains(buf.String(), "differs: repositories.tsv") {
+			t.Errorf("%s: an edited derived table: -check exits %d:\n%s", s.name, code, buf.String())
+		}
+	}
+}

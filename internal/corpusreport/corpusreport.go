@@ -20,15 +20,37 @@
 //	    -admission-session NAME -comparison-session NAME]
 //
 // The first form writes the base and derived tables to -out and fills the
-// record's generated blocks in place. Exit 0: written, no finding; 1:
-// written, with findings in findings.tsv and on standard error; 2: refused
-// before anything was written, except that a record that cannot be written
-// after the tables were is reported as such. The second form writes nothing: it reads the committed base
-// tables under the column contract, regenerates the derived tables and
-// every generated block, and compares them byte for byte with the committed
-// files; given the archive, it regenerates the base tables as well and
-// compares them the same way. Exit 0: everything equal; 1: a difference,
-// named on standard error; 2: a refusal.
+// record's generated blocks in place. The base tables are first read back
+// from their encoded bytes under the complete contract (every table's
+// columns, its cross-cell checks and the cross-table references), and the
+// derivation and the blocks are computed from what was read back, so that
+// a reader of the written tables recomputes exactly what was written.
+//
+// Exit status of the first form:
+//
+//	0  written; findings.tsv is empty.
+//	1  written; findings.tsv holds findings, also printed on standard
+//	   error. A finding makes the evidence it touches not an input: what
+//	   depends on that evidence is reported unavailable, unscored or not
+//	   validated in the tables, and everything independent of it is
+//	   reported. An unscored, unavailable, refused or undefined comparison
+//	   is an outcome in comparisons.tsv, not an exit status.
+//	2  an input or generation failure: a usage error; a record, the
+//	   committed manifest or the archive that cannot be read; an archive
+//	   whose digest is not -sha256, or whose layout or a decoded member the
+//	   reader refuses; generated tables that break their own contract; a
+//	   record whose blocks cannot be filled. Nothing is written. Or a write
+//	   failure: each table is written through a temporary file renamed into
+//	   place, and the message names the tables already written; a record
+//	   that cannot be written after the tables were is reported as "the
+//	   tables were written; the record was not".
+//
+// The second form writes nothing: it reads the committed base tables under
+// the same contract, regenerates the derived tables and every generated
+// block, and compares them byte for byte with the committed files; given
+// the archive, it regenerates the base tables as well, compares them the
+// same way and prints the archive's findings. Exit 0: everything equal; 1:
+// a difference, named on standard error; 2: a refusal, as above.
 package main
 
 import (
@@ -92,6 +114,12 @@ func runInner(args []string, stderr io.Writer) int {
 	if withArchive && (*archive == "" || *sum == "" || *tools == "" || *admit == "" || *compare == "") {
 		return fail("-archive, -sha256, -tools-commit, -admission-session and -comparison-session are all required together")
 	}
+	if *check && (*out != "" || *record != "") {
+		return fail("-check writes nothing: -out and -record do not apply")
+	}
+	if !*check && (!withArchive || *out == "") {
+		return fail("usage: -archive … -out DIR [-record FILE], or -check")
+	}
 	var base *Base
 	if withArchive {
 		read := func(rel string) ([]byte, error) { return os.ReadFile(filepath.Join(*root, rel)) }
@@ -118,51 +146,57 @@ func runInner(args []string, stderr io.Writer) int {
 		}
 	}
 	if *check {
-		if *out != "" || *record != "" {
-			return fail("-check writes nothing: -out and -record do not apply")
-		}
 		return runCheck(*root, base, stderr)
 	}
-	if !withArchive || *out == "" {
-		return fail("usage: -archive … -out DIR [-record FILE], or -check")
+	// What is written is what a reader reads: the tables are encoded and
+	// read back under the complete contract before anything is written,
+	// and the derivation and the record are computed from what was read
+	// back, so a generate run never leaves tables its own -check refuses
+	// or derives differently from.
+	tables := baseTables(base)
+	readBack, err := baseFromTables(tables)
+	if err != nil {
+		return fail("the generated tables break their contract; nothing was written: %v", err)
 	}
-	d, err := derive(base.Registration, base.Targets, base.Comparisons)
+	d, err := deriveBase(readBack)
 	if err != nil {
 		return fail("%v", err)
 	}
-	base.Findings = append(base.Findings, d.Findings...)
-	sortFindings(base.Findings)
-	// The derivation's findings are in findings.tsv; the derived tables are
-	// computed from the base tables as a reader would recompute them.
 	var spliced string
 	if *record != "" {
 		doc, err := os.ReadFile(*record)
 		if err != nil {
 			return fail("%v", err)
 		}
-		spliced, err = spliceBlocks(string(doc), renderBlocks(base, d))
+		spliced, err = spliceBlocks(string(doc), renderBlocks(readBack, d))
 		if err != nil {
 			return fail("record: %v", err)
 		}
 	}
-	// What is written must read back under the column contract: the
-	// tables are validated before anything is written, so a generate run
-	// never leaves tables its own -check refuses.
-	tables := baseTables(base)
-	for i, s := range baseSchemas() {
-		if err := s.validate(tables[i].rows); err != nil {
-			return fail("the generated %s breaks the column contract: %v", tables[i].name, err)
-		}
-	}
 	if err := writeTables(*out, append(tables, derivedTables(d)...)); err != nil {
-		return fail("%v", err)
+		return fail("writing the tables failed: %v", err)
 	}
 	if *record != "" {
-		if err := os.WriteFile(*record, []byte(spliced), 0o644); err != nil {
+		if err := writeFileAtomic(*record, []byte(spliced)); err != nil {
 			return fail("the tables were written; the record was not: %v", err)
 		}
 	}
-	return reportFindings(stderr, base.Findings)
+	return reportFindings(stderr, readBack.Findings)
+}
+
+// writeFileAtomic writes a file through a temporary file renamed into
+// place, so that a failed write leaves the old file whole.
+func writeFileAtomic(path string, b []byte) error {
+	tmp := filepath.Join(filepath.Dir(path), "."+filepath.Base(path)+".tmp")
+	if err := os.WriteFile(tmp, b, 0o644); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	return nil
 }
 
 // runCheck is the -check mode: the committed base tables are read under the
@@ -181,36 +215,21 @@ func runCheck(root string, fromArchive *Base, stderr io.Writer) int {
 	}
 	var differ []string
 	if fromArchive != nil {
-		d, err := derive(fromArchive.Registration, fromArchive.Targets, fromArchive.Comparisons)
-		if err != nil {
-			return fail("%v", err)
+		tables := baseTables(fromArchive)
+		if _, err := baseFromTables(tables); err != nil {
+			return fail("the tables regenerated from the archive break their contract: %v", err)
 		}
-		fromArchive.Findings = append(fromArchive.Findings, d.Findings...)
-		sortFindings(fromArchive.Findings)
-		for _, t := range baseTables(fromArchive) {
+		for _, t := range tables {
 			want, err := os.ReadFile(filepath.Join(dir, t.name))
 			if err != nil || !bytes.Equal(want, t.bytes()) {
 				differ = append(differ, t.name+" (from the archive)")
 			}
 		}
-		for _, f := range fromArchive.Findings {
-			fmt.Fprintf(stderr, "corpusreport: finding: %s %s %s: %s\n", f.Check, f.Kind, f.Subject, f.Detail)
-		}
+		printFindings(stderr, fromArchive.Findings)
 	}
-	// The committed findings.tsv holds the derivation's findings as well;
-	// derive again from the committed base tables and hold it to them.
-	d, err := derive(committed.Registration, committed.Targets, committed.Comparisons)
+	d, err := deriveBase(committed)
 	if err != nil {
 		return fail("%v", err)
-	}
-	for _, f := range d.Findings {
-		found := false
-		for _, c := range committed.Findings {
-			found = found || c == f
-		}
-		if !found {
-			differ = append(differ, "findings.tsv (the derivation finds "+f.Check+" "+f.Subject+", which the committed table lacks)")
-		}
 	}
 	for _, t := range derivedTables(d) {
 		want, err := os.ReadFile(filepath.Join(dir, t.name))
@@ -240,11 +259,18 @@ func runCheck(root string, fromArchive *Base, stderr io.Writer) int {
 
 // reportFindings prints the findings and gives the exit status they mean.
 func reportFindings(stderr io.Writer, findings []FindingRow) int {
-	for _, f := range findings {
-		fmt.Fprintf(stderr, "corpusreport: finding: %s %s %s: %s\n", f.Check, f.Kind, f.Subject, f.Detail)
-	}
+	printFindings(stderr, findings)
 	if len(findings) > 0 {
 		return 1
 	}
 	return 0
+}
+
+// printFindings prints one line per finding, its cells encoded as the
+// tables encode them, so that a detail holding a newline stays one line.
+func printFindings(stderr io.Writer, findings []FindingRow) {
+	for _, f := range findings {
+		fmt.Fprintf(stderr, "corpusreport: finding: %s %s %s %s: %s\n", encodeCell(f.Check), encodeCell(f.Condition), encodeCell(f.Kind),
+			encodeCell(f.Subject), encodeCell(f.Detail))
+	}
 }

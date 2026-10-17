@@ -10,10 +10,14 @@ import (
 	"strings"
 )
 
-// The tables are tab-separated, one header line, one row per line, no
-// quoting: a cell never holds a tab or a newline (cell refuses one). A list
-// is joined with ";" or ",", as its column's name says. "-" is the absent
-// value, admitted only where a table's schema says (check 12, readBase).
+// The tables are tab-separated, one header line, one row per line. Every
+// cell is encoded the same way: a backslash, a tab, a newline and a
+// carriage return are written \\, \t, \n and \r, and decoded on reading,
+// so that free text the archive carries (a reason, an error, an indented
+// JSON value in a finding's detail) is kept whole and never breaks a row. A
+// list is joined with ";" or ",", as its column's name says. "-" is the
+// absent value, admitted only where a table's schema says (check 12,
+// readBase).
 
 type table struct {
 	name   string
@@ -47,13 +51,66 @@ func cell(v any) string {
 	default:
 		panic(fmt.Sprintf("cell: %T", v))
 	}
-	if strings.ContainsAny(s, "\t\n") {
-		panic(fmt.Sprintf("cell holds a tab or newline: %q", s))
-	}
 	if s == "" {
 		return "-"
 	}
-	return s
+	return encodeCell(s)
+}
+
+// encodeCell writes a cell's value so that it holds no tab, newline or
+// carriage return.
+func encodeCell(s string) string {
+	if !strings.ContainsAny(s, "\\\t\n\r") {
+		return s
+	}
+	var b strings.Builder
+	for _, r := range s {
+		switch r {
+		case '\\':
+			b.WriteString(`\\`)
+		case '\t':
+			b.WriteString(`\t`)
+		case '\n':
+			b.WriteString(`\n`)
+		case '\r':
+			b.WriteString(`\r`)
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+// decodeCell is encodeCell's inverse; a backslash followed by anything else
+// is not something encodeCell writes.
+func decodeCell(s string) (string, bool) {
+	if !strings.Contains(s, `\`) {
+		return s, true
+	}
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		if s[i] != '\\' {
+			b.WriteByte(s[i])
+			continue
+		}
+		if i+1 == len(s) {
+			return "", false
+		}
+		i++
+		switch s[i] {
+		case '\\':
+			b.WriteByte('\\')
+		case 't':
+			b.WriteByte('\t')
+		case 'n':
+			b.WriteByte('\n')
+		case 'r':
+			b.WriteByte('\r')
+		default:
+			return "", false
+		}
+	}
+	return b.String(), true
 }
 
 func row(vs ...any) []string {
@@ -166,10 +223,10 @@ func baseTables(b *Base) []table {
 			c.Assertions, c.AppliedRules, c.AssertedModules, c.UnmatchedRules))
 	}
 	cf := table{name: "configs.tsv", header: []string{"digest", "repository", "origin", "configure_session", "bytes_hash_to_digest",
-		"bytes", "declared_rules", "canonical_policy", "authority", "triggered_by", "used_by", "review_draft_with_these_bytes"}}
+		"bytes", "declared_rules", "canonical_policy", "authority_text", "triggered_by", "used_by", "review_draft_with_these_bytes"}}
 	for _, c := range b.Configs {
 		cf.rows = append(cf.rows, row(c.Digest, c.Repository, c.Origin, c.Session, c.BytesOK, c.Bytes, c.DeclaredRules,
-			c.Canonical, c.AuthorityKind, c.TriggeredBy, c.UsedBy, c.Draft))
+			c.Canonical, c.AuthorityText, c.TriggeredBy, c.UsedBy, c.Draft))
 	}
 	ag := table{name: "aggregates.tsv", header: []string{"repository", "status", "attempt", "config", "earlier_attempts",
 		"ownership_complete", "roots_retaining_via_local", "external_packages", "direct_roots", "why"}}
@@ -187,10 +244,10 @@ func baseTables(b *Base) []table {
 			ratio = fmt.Sprintf("%d/%d", c.AggregateExternal, c.TargetExternal)
 			rdec = dec(big.NewRat(int64(c.AggregateExternal), int64(c.TargetExternal)))
 		}
-		run, paired := c.Record != "-", c.AggregateAttempt != "-"
+		run, paired, validated := isVerdict(c.Outcome), pairedStatus(c.RatioStatus), c.RatioStatus != "N/A: target not validated"
 		co.rows = append(co.rows, row(c.Target, c.Repository, c.Outcome, c.Record, c.Exit, c.TargetAttempt, c.AggregateAttempt,
 			optCount(c.PairsTarget, run), optCount(c.PairsAggregate, run), optCount(c.OnlyTarget, run), optCount(c.OnlyAggregate, run),
-			c.TargetExternal, optCount(c.AggregateExternal, paired), c.RatioStatus, ratio, rdec, c.Authenticated))
+			optCount(c.TargetExternal, validated), optCount(c.AggregateExternal, paired), c.RatioStatus, ratio, rdec, c.Authenticated))
 	}
 	fd := table{name: "findings.tsv", header: []string{"check", "condition", "kind", "subject", "detail"}}
 	for _, f := range b.Findings {
@@ -202,29 +259,30 @@ func baseTables(b *Base) []table {
 // derivedTables are the tables computed from the base tables.
 func derivedTables(d *Derived) []table {
 	rp := table{name: "repositories.tsv", header: []string{"repository", "class", "stratum", "composition_row", "configuration",
-		"configs", "admitted_targets", "preflight_passing_targets", "zero_root_targets", "direct_roots", "co_owned_roots",
+		"configs", "admitted_targets", "validated_targets", "preflight_passing_targets", "zero_root_targets", "direct_roots", "co_owned_roots",
 		"retained_only_via_local", "rate", "rate_percent", "target_scoping", "targets_changed", "targets_scored", "targets_compared",
 		"ratios_defined", "ratios_undefined", "ratios_undefined_why", "descriptive_ratio_summary", "descriptive_ratio_median",
 		"descriptive_ratio_median_decimal", "descriptive_ratio_median_middle", "descriptive_ratio_min", "descriptive_ratio_max"}}
 	for _, r := range d.Repos {
-		rate := "N/A: no admitted target has a root"
+		rate := r.RateWhy
 		if r.Rate != nil {
 			rate = r.Rate.String()
 		}
-		rp.rows = append(rp.rows, row(r.Repository, r.Class, r.Stratum, r.Composition, r.Configured, r.Configs, r.Admitted,
+		rp.rows = append(rp.rows, row(r.Repository, r.Class, r.Stratum, r.Composition, r.Configured, r.Configs, r.Admitted, r.Validated,
 			r.Preflight, r.ZeroRoot, r.Roots, r.CoOwned, r.LocalOnly, rate, fracPct(r.Rate), r.Scoping, r.ScopingChanged,
 			r.ScopingScored, r.ScopingTargets, r.RatioDefined, r.RatioUndefined, r.RatioUndefinedWhy, r.RatioSummary,
 			r.RatioMedian, ratDec(r.RatioMedian), r.RatioMedianMiddle, r.RatioMin, r.RatioMax))
 	}
 	st := table{name: "strata.tsv", header: []string{"stratum", "kind", "configuration", "repositories", "rate_defined", "rate_undefined",
 		"median", "median_percent", "median_band", "median_middle", "pooled", "pooled_percent", "pooled_band", "band_disagreement",
-		"sensitivity", "loo_median_min", "loo_median_max", "loo_median_bands", "loo_pooled_min", "loo_pooled_max", "loo_pooled_bands"}}
+		"sensitivity", "loo_median_min", "loo_median_max", "loo_median_bands", "loo_pooled_min", "loo_pooled_max", "loo_pooled_bands",
+		"descriptive"}}
 	for _, s := range d.Strata {
 		lpLo, lpHi := ratPct(s.LOOPooledLo), ratPct(s.LOOPooledHi)
 		st.rows = append(st.rows, row(s.Name, s.Kind, s.Configuration, strings.Join(s.Members, ","), listOrNone(len(s.Defined), s.Defined),
 			listOrNone(len(s.Undefined), s.Undefined), s.Median, ratPct(s.Median), s.MedianBand, s.MedianMiddle,
 			s.Pooled, fracPct(s.Pooled), s.PooledBand, s.Disagreement, s.Sensitivity, ratPct(s.LOOMedianLo), ratPct(s.LOOMedianHi),
-			s.LOOMedianBands, lpLo, lpHi, s.LOOPooledBands))
+			s.LOOMedianBands, lpLo, lpHi, s.LOOPooledBands, yesNo(s.Descriptive)))
 	}
 	lo := table{name: "sensitivity.tsv", header: []string{"stratum", "left_out", "median", "median_percent", "median_band", "median_middle", "pooled", "pooled_percent", "pooled_band"}}
 	for _, l := range d.Sensitivity {
@@ -237,14 +295,28 @@ func derivedTables(d *Derived) []table {
 	return []table{rp, st, lo, cr}
 }
 
+// writeTables writes each table through a temporary file renamed into
+// place, so that no table is ever left half written. A failure stops at
+// that table and names the tables already written, which a caller reports.
 func writeTables(dir string, ts []table) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
+		return fmt.Errorf("no table written: %w", err)
 	}
+	var written []string
 	for _, t := range ts {
-		if err := os.WriteFile(filepath.Join(dir, t.name), t.bytes(), 0o644); err != nil {
-			return err
+		tmp := filepath.Join(dir, "."+t.name+".tmp")
+		err := os.WriteFile(tmp, t.bytes(), 0o644)
+		if err == nil {
+			err = os.Rename(tmp, filepath.Join(dir, t.name))
 		}
+		if err != nil {
+			_ = os.Remove(tmp)
+			if len(written) == 0 {
+				return fmt.Errorf("no table written: %w", err)
+			}
+			return fmt.Errorf("%s written, then %s failed: %w", strings.Join(written, ", "), t.name, err)
+		}
+		written = append(written, t.name)
 	}
 	return nil
 }
@@ -264,7 +336,7 @@ const (
 	kEnum                    // one of the listed values
 	kRe                      // a value matching the pattern
 	kList                    // elements matching the pattern, joined by sep
-	kText                    // free text: no tab, no newline, not empty
+	kText                    // free text, carried verbatim and read by no calculation
 )
 
 type col struct {
@@ -293,25 +365,32 @@ var (
 	reSHA256   = regexp.MustCompile(`^[0-9a-f]{64}$`)
 	reConfig   = regexp.MustCompile(`^([0-9a-f]{64}|none)$`)
 	reCommit   = regexp.MustCompile(`^[0-9a-f]{40}$`)
-	reTime     = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$`)
+	reTime     = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,9})?Z$`)
 	rePlatform = regexp.MustCompile(`^[a-z0-9]+/[a-z0-9]+$`)
 	reSection  = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
 	reMember   = regexp.MustCompile(`^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)+$`)
 	reRule     = regexp.MustCompile(`^[^\t;]+ -> (first_party|external)$`)
-	reModRule  = regexp.MustCompile(`^[^\t;]+ <- .*$`)
+	reModRule  = regexp.MustCompile(`^[^\t;+ ]+ <- [^\t;+ ]+ -> (first_party|external)( \+ [^\t;+ ]+ -> (first_party|external))*$`)
 	reRatio    = regexp.MustCompile(`^[0-9]+/[0-9]+$`)
 	reDecimal  = regexp.MustCompile(`^[0-9]+\.[0-9]{4}$`)
 	reWord     = regexp.MustCompile(`^[a-z_]+$`)
-	reFirst    = regexp.MustCompile(`^[a-z_]+$`)
 	reMainPath = regexp.MustCompile(`^github\.com/lucaf/depmag(/[a-z]+)+$`)
-	reIdentity = regexp.MustCompile(`^(ok|(id|kind|subject|missing): .+)$`)
-	reOutcome  = regexp.MustCompile(`^(document|no_document|interrupted.*|malformed: .+)$`)
-	reDigestCk = regexp.MustCompile(`^(ok|ok: .+|fail: .+|not applicable: .+)$`)
-	reFlags    = regexp.MustCompile(`^(-[a-z-]+=[^\t]*)( -[a-z-]+=[^\t]*)*$`)
+	reIdentity = regexp.MustCompile(`^(ok|(?s:(id|kind|subject|missing): .+))$`)
+	reOutcome  = regexp.MustCompile(`^(document|no_document|(?s:interrupted.*)|(?s:malformed: .+))$`)
+	reDigestCk = regexp.MustCompile(`^(ok|(?s:(ok|fail|not applicable): .+))$`)
 	reAggCmd   = regexp.MustCompile(`^(none: class C, the target is already \./\.\.\.|exception \(§14\.5\)|[A-Za-z0-9_./-]+( \./[A-Za-z0-9_./-]*)+)$`)
-	reAuthN    = regexp.MustCompile(`^(yes|no: .+)$`)
-	reAccount  = regexp.MustCompile(`^(compared: one checker run|no checker run: (class C, outside §14\.6's application comparison|cert-manager's §14\.5 exception)|not collected: (MATCH|MATCH \(supplement\)|DROPPED \(unbuildable\)) in the collection record|not admitted: [a-z_]+|not counted: see findings|unreadable: attempt .+ \(see findings\)|unexplained)$`)
-	reCondName = regexp.MustCompile(`^[a-z0-9-]+$`)
+	reAuthN    = regexp.MustCompile(`^(yes|no: [a-z0-9_/, -]+|no: no checker record was read)$`)
+	reAccount  = regexp.MustCompile(`^(compared: one checker run|checker run: (refused|failed), no comparison made|` +
+		`no checker run: (class C, outside §14\.6's application comparison|cert-manager's §14\.5 exception)|` +
+		`not compared: (no validated aggregate|the comparison did not authenticate|no comparison row)|` +
+		`not collected: (MATCH|MATCH \(supplement\)|DROPPED \(unbuildable\)) in the collection record|` +
+		`not admitted: (no admission entry|an unknown status|execution_failure|evidence_failure|identity_mismatch|configuration_unverified|unresolved_ownership|final_exclusion)|` +
+		`not counted: (unreadable attempt [a-z0-9.,/-]+|the admitted attempt is not archived|admission names another target's attempt|the target is not in the archived manifest|` +
+		`the admitted attempt produced no document|no observation|ownership incomplete|retention not classified|archive-wide findings|` +
+		`findings on the admission|findings on the target|findings on its admitted attempt [a-z0-9./-]+|findings on session [A-Za-z0-9-]+|` +
+		`findings on configuration [0-9a-f]{64})|` +
+		`unreadable: attempt [a-z0-9.,/-]+ \(see findings\))$`)
+	reCondName = regexp.MustCompile(`^[a-z0-9_-]+$`)
 	reJSON     = regexp.MustCompile(`^\{.*\}$`)
 	reWhyAgg   = regexp.MustCompile(`^(class C: .+|§14\.5's explicit exception: .+|no aggregate attempt under the targets' configuration|no admitted target names a configuration to pair under|unreadable attempt .+ \(see findings\)|the paired attempt .+)$`)
 
@@ -319,10 +398,23 @@ var (
 	// summary table spells them.
 	compositionRows = []string{"CLI tools", "cloud / infrastructure agents", "controller / operator", "libraries", "multi-binary or monorepo", "observability", "services / APIs"}
 	ratioStatuses   = []string{"defined", "N/A: aggregate ownership incomplete; excluded from the ratio denominator", "N/A: aggregate has zero external package surface",
-		"N/A: target has zero external package surface", "N/A: no aggregate available", "not_applicable: class C", "undefined: §14.5 exception"}
-	authorities = []string{"relayed: owner approval in the session conversation of 2026-10-16, recorded in the archive's evidence.json",
-		"committed: an owner ruling in CORPUS-REGISTRATION.md", "unclassified"}
+		"N/A: target has zero external package surface", "N/A: no aggregate available", "N/A: target not validated",
+		"not_applicable: class C", "undefined: §14.5 exception"}
 )
+
+// pairedStatus says whether a ratio status is one an aggregate's surface
+// was read for.
+func pairedStatus(s string) bool {
+	switch s {
+	case "defined", "N/A: aggregate ownership incomplete; excluded from the ratio denominator",
+		"N/A: aggregate has zero external package surface", "N/A: target has zero external package surface":
+		return true
+	}
+	return false
+}
+
+// isVerdict says whether an outcome is one of the checker's three verdicts.
+func isVerdict(o string) bool { return o == "changed" || o == "unchanged" || o == "unscored" }
 
 func yesNoCol(name string, absent bool) col {
 	return col{name: name, kind: kEnum, enum: []string{"yes", "no"}, absent: absent}
@@ -332,8 +424,9 @@ func baseSchemas() []schema {
 	readable := func(c map[string]string) bool { return c["readable"] == "true" }
 	withDoc := func(c map[string]string) bool { return c["ownership_complete"] != "-" }
 	available := func(c map[string]string) bool { return c["status"] == "available" }
-	run := func(c map[string]string) bool { return c["record"] != "-" }
-	paired := func(c map[string]string) bool { return c["aggregate_attempt"] != "-" }
+	run := func(c map[string]string) bool { return isVerdict(c["outcome"]) }
+	paired := func(c map[string]string) bool { return pairedStatus(c["ratio_status"]) }
+	validated := func(c map[string]string) bool { return c["ratio_status"] != "N/A: target not validated" }
 	return []schema{
 		{"archive.tsv", []col{
 			{name: "field", kind: kEnum, enum: []string{"archive_sha256", "manifest_sha256", "findings"}},
@@ -351,7 +444,7 @@ func baseSchemas() []schema {
 			{name: "session", kind: kRe, re: reSession}, {name: "stage", kind: kRe, re: reWord},
 			{name: "started_utc", kind: kRe, re: reTime}, {name: "ended_utc", kind: kRe, re: reTime},
 			yesNoCol("manifest_ok", false), yesNoCol("runner_ok", false), yesNoCol("tools_ok", true),
-			{name: "flags", kind: kRe, re: reFlags, absent: true}, {name: "result", kind: kText, absent: true}, {name: "error", kind: kText, absent: true},
+			{name: "flags", kind: kText, absent: true}, {name: "result", kind: kText, absent: true}, {name: "error", kind: kText, absent: true},
 		}, nil},
 		{"membership.tsv", []col{
 			{name: "row", kind: kCount}, {name: "target", kind: kRe, re: reTarget}, {name: "repository", kind: kRe, re: reRepo},
@@ -361,7 +454,7 @@ func baseSchemas() []schema {
 			{name: "rerun_attempts", kind: kOptCount, when: readable}, {name: "configured_attempts", kind: kOptCount, when: readable},
 			{name: "configured_first", kind: kOptCount, when: readable}, {name: "configured_reruns", kind: kOptCount, when: readable},
 			{name: "other_purpose_attempts", kind: kOptCount, when: readable}, {name: "unreadable_attempts", kind: kCount},
-			{name: "latest_attempt", kind: kRe, re: reAttempt, absent: true}, {name: "admission", kind: kRe, re: reWord, absent: true},
+			{name: "latest_attempt", kind: kRe, re: reAttempt, absent: true}, {name: "admission", kind: kEnum, enum: append(sortedSet(admissionStatuses), "unknown"), absent: true},
 			{name: "configured", kind: kEnum, enum: []string{"true", "false"}, absent: true}, {name: "checker_records", kind: kCount},
 			{name: "comparison_outcome", kind: kEnum, enum: comparisonOutcomes, absent: true}, {name: "accounting", kind: kRe, re: reAccount},
 		}, func(c map[string]string) string {
@@ -381,7 +474,7 @@ func baseSchemas() []schema {
 		{"attempts.tsv", []col{
 			{name: "kind", kind: kEnum, enum: []string{"target", "aggregate"}}, {name: "subject", kind: kRe, re: reSubject},
 			{name: "attempt", kind: kRe, re: reAttempt}, {name: "readable", kind: kBool}, {name: "identity", kind: kRe, re: reIdentity},
-			{name: "session", kind: kRe, re: reSession, absent: true}, {name: "purpose", kind: kRe, re: reFirst, absent: true},
+			{name: "session", kind: kRe, re: reSession, absent: true}, {name: "purpose", kind: kEnum, enum: []string{"initial", "rerun", "configured", "other"}, absent: true},
 			{name: "config", kind: kRe, re: reConfig, absent: true},
 			{name: "previous_attempts", kind: kList, re: regexp.MustCompile(`^(none|[a-z0-9][a-z0-9.-]*(-[0-9]{2,})?/[0-9]{3,})$`), sep: ";", absent: true},
 			yesNoCol("previous_ok", true), yesNoCol("tool_ok", true), yesNoCol("checkout_ok", true), yesNoCol("copy_ok", true),
@@ -390,9 +483,6 @@ func baseSchemas() []schema {
 			{name: "unresolved_local_boundaries", kind: kOptCount, when: withDoc}, {name: "local_modules", kind: kOptCount, when: withDoc},
 			{name: "config_digest_check", kind: kRe, re: reDigestCk, absent: true}, {name: "reason", kind: kText, absent: true},
 		}, func(c map[string]string) string {
-			if (c["kind"] == "target") != reTarget.MatchString(c["subject"]) {
-				return "subject is not of the row's kind"
-			}
 			if !strings.HasPrefix(c["attempt"], c["subject"]+"/") {
 				return "attempt is not the subject's"
 			}
@@ -457,12 +547,18 @@ func baseSchemas() []schema {
 			return ""
 		}},
 		{"configs.tsv", []col{
-			{name: "digest", kind: kRe, re: reSHA256}, {name: "repository", kind: kRe, re: reRepo}, {name: "origin", kind: kRe, re: reWord},
-			{name: "configure_session", kind: kRe, re: reSession}, {name: "bytes_hash_to_digest", kind: kBool}, {name: "bytes", kind: kCount},
-			{name: "declared_rules", kind: kList, re: reRule, sep: "; ", absent: true}, {name: "canonical_policy", kind: kRe, re: reJSON},
-			{name: "authority", kind: kEnum, enum: authorities}, {name: "triggered_by", kind: kList, re: reAttempt, sep: ";", absent: true},
+			{name: "digest", kind: kRe, re: reSHA256}, {name: "repository", kind: kRe, re: reRepo, absent: true},
+			{name: "origin", kind: kEnum, enum: []string{"planned", "response", "unknown"}, absent: true},
+			{name: "configure_session", kind: kRe, re: reSession, absent: true}, {name: "bytes_hash_to_digest", kind: kBool}, {name: "bytes", kind: kCount},
+			{name: "declared_rules", kind: kList, re: reRule, sep: "; ", absent: true}, {name: "canonical_policy", kind: kRe, re: reJSON, absent: true},
+			{name: "authority_text", kind: kText, absent: true}, {name: "triggered_by", kind: kList, re: reAttempt, sep: ";", absent: true},
 			{name: "used_by", kind: kList, re: reTarget, sep: ";", absent: true}, {name: "review_draft_with_these_bytes", kind: kRe, re: reSession, absent: true},
-		}, nil},
+		}, func(c map[string]string) string {
+			if (c["bytes_hash_to_digest"] == "true") && c["canonical_policy"] == "-" {
+				return "verified bytes with no canonical policy"
+			}
+			return ""
+		}},
 		{"aggregates.tsv", []col{
 			{name: "repository", kind: kRe, re: reRepo}, {name: "status", kind: kEnum, enum: []string{"available", "unavailable", "not_applicable", "undefined"}},
 			{name: "attempt", kind: kRe, re: reAttempt, absent: true}, {name: "config", kind: kRe, re: reConfig, absent: true},
@@ -483,28 +579,41 @@ func baseSchemas() []schema {
 			{name: "target", kind: kRe, re: reTarget}, {name: "repository", kind: kRe, re: reRepo},
 			{name: "outcome", kind: kEnum, enum: comparisonOutcomes},
 			{name: "record", kind: kRe, re: reMember, absent: true}, {name: "exit", kind: kInt, absent: true},
-			{name: "target_attempt", kind: kRe, re: reAttempt}, {name: "aggregate_attempt", kind: kRe, re: reAttempt, absent: true},
+			{name: "target_attempt", kind: kRe, re: reAttempt, absent: true}, {name: "aggregate_attempt", kind: kRe, re: reAttempt, absent: true},
 			{name: "pairs_target", kind: kOptCount, when: run}, {name: "pairs_aggregate", kind: kOptCount, when: run},
 			{name: "only_in_target", kind: kOptCount, when: run}, {name: "only_in_aggregate", kind: kOptCount, when: run},
-			{name: "target_external", kind: kCount}, {name: "aggregate_external", kind: kOptCount, when: paired},
+			{name: "target_external", kind: kOptCount, when: validated}, {name: "aggregate_external", kind: kOptCount, when: paired},
 			{name: "ratio_status", kind: kEnum, enum: ratioStatuses}, {name: "ratio", kind: kRe, re: reRatio, absent: true},
 			{name: "ratio_decimal", kind: kRe, re: reDecimal, absent: true}, {name: "authenticated", kind: kRe, re: reAuthN, absent: true},
 		}, func(c map[string]string) string {
-			scored := c["outcome"] == "changed" || c["outcome"] == "unchanged" || c["outcome"] == "unscored"
-			if scored != (c["record"] != "-") || scored != (c["authenticated"] == "yes") {
-				return "a scored outcome needs an authenticated record, and only one"
+			o := c["outcome"]
+			recorded := isVerdict(o) || o == "refused" || o == "checker_failure"
+			if recorded && (c["record"] == "-" || c["authenticated"] != "yes" || c["aggregate_attempt"] == "-") {
+				return "a verdict, refusal or checker failure needs an authenticated record of a paired run"
 			}
-			if c["outcome"] == "unauthenticated" && !strings.HasPrefix(c["authenticated"], "no: ") {
+			if c["authenticated"] == "yes" && !recorded && o != "not_validated" && o != "unavailable" {
+				return "an authenticated record with an outcome that is not its own"
+			}
+			if o == "unauthenticated" && !strings.HasPrefix(c["authenticated"], "no: ") {
 				return "an unauthenticated outcome says why"
+			}
+			for outcome, status := range map[string]string{"not_validated": "N/A: target not validated", "unavailable": "N/A: no aggregate available",
+				"not_applicable": "not_applicable: class C", "undefined": "undefined: §14.5 exception"} {
+				if (o == outcome) != (c["ratio_status"] == status) {
+					return "outcome and ratio_status disagree"
+				}
 			}
 			if (c["ratio_status"] == "defined") != (c["ratio"] != "-") || (c["ratio_status"] == "defined") != (c["ratio_decimal"] != "-") {
 				return "ratio_status, ratio and ratio_decimal disagree"
 			}
-			if c["record"] != "-" && c["aggregate_attempt"] == "-" {
-				return "a checker record with no paired aggregate"
+			if c["target_attempt"] == "-" && o != "not_validated" {
+				return "a validated target with no admitted attempt"
 			}
-			if !strings.HasPrefix(c["target"], c["repository"]+"-") || !strings.HasPrefix(c["target_attempt"], c["target"]+"/") {
+			if !strings.HasPrefix(c["target"], c["repository"]+"-") || c["target_attempt"] != "-" && !strings.HasPrefix(c["target_attempt"], c["target"]+"/") {
 				return "target, repository and target_attempt disagree"
+			}
+			if c["aggregate_attempt"] != "-" && !strings.HasPrefix(c["aggregate_attempt"], c["repository"]+"/") {
+				return "aggregate_attempt is not the repository's"
 			}
 			return ""
 		}},
@@ -516,10 +625,13 @@ func baseSchemas() []schema {
 	}
 }
 
-// comparisonOutcomes are the dispositions a comparison row may carry: the
-// checker's three verdicts, the two no-run dispositions, no aggregate, and a
-// run that did not authenticate.
-var comparisonOutcomes = []string{"changed", "unchanged", "unscored", "not_applicable", "undefined", "unavailable", "unauthenticated"}
+// comparisonOutcomes are the outcomes a comparison row may carry: the
+// checker's three verdicts; a refusal or a checker failure, each an
+// authenticated record of no comparison; a record that did not
+// authenticate; no validated aggregate; a target whose surface is not an
+// input; class C; §14.5's exception.
+var comparisonOutcomes = []string{"changed", "unchanged", "unscored", "refused", "checker_failure", "unauthenticated",
+	"unavailable", "not_validated", "not_applicable", "undefined"}
 
 func (s schema) header() []string {
 	out := make([]string, len(s.cols))
@@ -530,10 +642,13 @@ func (s schema) header() []string {
 }
 
 // readTable reads one table and checks its header.
-func readTable(dir, name string, header []string) ([][]string, error) {
-	b, err := os.ReadFile(filepath.Join(dir, name))
+func readTable(get func(string) ([]byte, error), name string, header []string) ([][]string, error) {
+	b, err := get(name)
 	if err != nil {
 		return nil, refuse("base-tables", "missing", "%v", err)
+	}
+	if len(b) == 0 || b[len(b)-1] != '\n' {
+		return nil, refuse("base-tables", "cells", "%s: the table does not end with a newline", name)
 	}
 	lines := strings.Split(strings.TrimSuffix(string(b), "\n"), "\n")
 	if strings.Join(header, "\t") != lines[0] {
@@ -544,6 +659,13 @@ func readTable(dir, name string, header []string) ([][]string, error) {
 		c := strings.Split(l, "\t")
 		if len(c) != len(header) {
 			return nil, refuse("base-tables", "cells", "%s:%d: %d cells, header %d", name, i+2, len(c), len(header))
+		}
+		for j := range c {
+			v, ok := decodeCell(c[j])
+			if !ok {
+				return nil, refuse("base-tables", "encoding", "%s:%d %s: %q is not an encoded cell", name, i+2, header[j], c[j])
+			}
+			c[j] = v
 		}
 		out = append(out, c)
 	}
@@ -666,10 +788,31 @@ const noValue = -1
 // decodes it. A table that breaks the contract is refused, exit 2, naming
 // the column and row.
 func readBase(dir string) (*Base, error) {
+	return readBaseWith(func(name string) ([]byte, error) { return os.ReadFile(filepath.Join(dir, name)) })
+}
+
+// baseFromTables reads generated tables back through the same contract,
+// from their encoded bytes, so that what the command derives and renders
+// is what a reader of the written tables reads.
+func baseFromTables(ts []table) (*Base, error) {
+	by := map[string][]byte{}
+	for _, t := range ts {
+		by[t.name] = t.bytes()
+	}
+	return readBaseWith(func(name string) ([]byte, error) {
+		b, ok := by[name]
+		if !ok {
+			return nil, fmt.Errorf("%s was not generated", name)
+		}
+		return b, nil
+	})
+}
+
+func readBaseWith(get func(string) ([]byte, error)) (*Base, error) {
 	b := &Base{}
 	rows := map[string][]rowMap{}
 	for _, s := range baseSchemas() {
-		raw, err := readTable(dir, s.name, s.header())
+		raw, err := readTable(get, s.name, s.header())
 		if err != nil {
 			return nil, err
 		}
@@ -739,9 +882,9 @@ func readBase(dir string) (*Base, error) {
 			AppliedRules: r.rules("applied_rules"), AssertedModules: r.list("modules_decided_by_assertion", ";"), UnmatchedRules: r.rules("unmatched_rules")})
 	}
 	for _, r := range rows["configs.tsv"] {
-		b.Configs = append(b.Configs, ConfigRow{Digest: r["digest"], Repository: r["repository"], Origin: r["origin"], Session: r["configure_session"],
-			BytesOK: r.boolean("bytes_hash_to_digest"), Bytes: r.count("bytes"), DeclaredRules: r.rules("declared_rules"), Canonical: r["canonical_policy"],
-			AuthorityKind: r["authority"], TriggeredBy: r.list("triggered_by", ";"), UsedBy: r.list("used_by", ";"), Draft: r["review_draft_with_these_bytes"]})
+		b.Configs = append(b.Configs, ConfigRow{Digest: r["digest"], Repository: dash(r["repository"]), Origin: dash(r["origin"]), Session: dash(r["configure_session"]),
+			BytesOK: r.boolean("bytes_hash_to_digest"), Bytes: r.count("bytes"), DeclaredRules: r.rules("declared_rules"), Canonical: dash(r["canonical_policy"]),
+			AuthorityText: dash(r["authority_text"]), TriggeredBy: r.list("triggered_by", ";"), UsedBy: r.list("used_by", ";"), Draft: r["review_draft_with_these_bytes"]})
 	}
 	for _, r := range rows["aggregates.tsv"] {
 		b.Aggregates = append(b.Aggregates, AggregateRow{Repository: r["repository"], Status: r["status"], Attempt: r["attempt"], Config: r["config"],
@@ -778,49 +921,207 @@ func readBase(dir string) (*Base, error) {
 	return b, nil
 }
 
-// crossReferences holds the base tables to one another: every row the
-// derivation reads names a registered repository, with that repository's
-// class, and every comparison and configuration row names a counted
-// target of its own repository, once.
+// crossReferences holds the base tables to one another, so that a table a
+// reader edits cannot move a target between populations or pair a ratio
+// with surfaces it was not computed from:
+//
+//   - registration, membership, attempts and targets each list a
+//     repository, a row, an attempt and a target once;
+//   - every membership row in the manifest, and every counted target, names
+//     a registered repository with that repository's class;
+//   - the counted targets are exactly the runner-admitted targets whose
+//     accounting counts them, each with one configuration row and one
+//     comparison row, its configuration status the admission's, its
+//     attempt a readable one under its configuration;
+//   - the comparison rows are exactly the runner-admitted targets in the
+//     manifest, each outcome the membership row's, and validated exactly
+//     where the target is counted;
+//   - a comparison paired with an aggregate pairs the available aggregate
+//     row of its repository under the target's configuration, and its two
+//     surfaces are those rows' surfaces; an unavailable one has no such
+//     row; class C and the §14.5 exception each have the aggregate row
+//     that says so;
+//   - every configuration a counted target used is listed, with verified
+//     bytes for a configured one, and lists that target as a user; every
+//     user a configuration lists is runner-admitted, and counted under it
+//     where it is counted.
 func crossReferences(b *Base) error {
-	class := map[string]string{}
+	bad := func(format string, a ...any) error { return refuse("base-tables", "reference", format, a...) }
+	reg := map[string]RepoMeta{}
 	for _, r := range b.Registration {
-		if _, dup := class[r.Repository]; dup {
-			return refuse("base-tables", "reference", "registration.tsv lists %s twice", r.Repository)
+		if _, dup := reg[r.Repository]; dup {
+			return bad("registration.tsv lists %s twice", r.Repository)
 		}
-		class[r.Repository] = r.Class
+		reg[r.Repository] = r
 	}
-	repoOf := map[string]string{}
+	member := map[string]MemberRow{}
+	rowSeen := map[int]bool{}
+	for _, m := range b.Membership {
+		if _, dup := member[m.Target]; dup || rowSeen[m.Row] {
+			return bad("membership.tsv lists row %d or target %s twice", m.Row, m.Target)
+		}
+		member[m.Target], rowSeen[m.Row] = m, true
+		if _, ok := reg[m.Repository]; !ok && m.InManifest {
+			return bad("membership.tsv row %d names repository %s, which registration.tsv does not", m.Row, m.Repository)
+		}
+	}
+	attempt := map[string]AttemptRow{}
+	for _, a := range b.Attempts {
+		if _, dup := attempt[a.Attempt]; dup {
+			return bad("attempts.tsv lists %s twice", a.Attempt)
+		}
+		attempt[a.Attempt] = a
+		if _, ok := member[a.Subject]; a.Kind == "target" && !ok {
+			return bad("attempts.tsv %s is a target attempt of %s, which membership.tsv does not list", a.Attempt, a.Subject)
+		}
+		if _, ok := reg[a.Subject]; a.Kind == "aggregate" && !ok {
+			return bad("attempts.tsv %s is an aggregate attempt of %s, which registration.tsv does not list", a.Attempt, a.Subject)
+		}
+	}
+	target := map[string]TargetRow{}
 	for _, t := range b.Targets {
-		c, ok := class[t.Repository]
-		if !ok || c != t.Class {
-			return refuse("base-tables", "reference", "targets.tsv %s names repository %s of class %s, which registration.tsv does not", t.Target, t.Repository, t.Class)
+		r, ok := reg[t.Repository]
+		if !ok || r.Class != t.Class {
+			return bad("targets.tsv %s names repository %s of class %s, which registration.tsv does not", t.Target, t.Repository, t.Class)
 		}
-		if _, dup := repoOf[t.Target]; dup {
-			return refuse("base-tables", "reference", "targets.tsv lists %s twice", t.Target)
+		if _, dup := target[t.Target]; dup {
+			return bad("targets.tsv lists %s twice", t.Target)
 		}
-		repoOf[t.Target] = t.Repository
+		target[t.Target] = t
+		m, ok := member[t.Target]
+		if !ok || m.Admission != "eligible" || !m.InManifest || m.Repository != t.Repository {
+			return bad("targets.tsv %s is not a runner-admitted target of %s in membership.tsv", t.Target, t.Repository)
+		}
+		if m.Configured != strconv.FormatBool(t.Configured) {
+			return bad("targets.tsv %s is configured %t; membership.tsv says %s", t.Target, t.Configured, m.Configured)
+		}
+		a, ok := attempt[t.Attempt]
+		if !ok || a.Kind != "target" || !a.Readable || a.Config != t.Config {
+			return bad("targets.tsv %s counts attempt %s, which attempts.tsv does not list readable under configuration %s", t.Target, t.Attempt, t.Config)
+		}
 	}
 	seen := map[string]bool{}
-	for _, c := range b.Comparisons {
-		if repoOf[c.Target] != c.Repository || seen[c.Target] {
-			return refuse("base-tables", "reference", "comparisons.tsv %s is not one row of a counted target of %s", c.Target, c.Repository)
+	for _, c := range b.Configurations {
+		t, ok := target[c.Target]
+		if !ok || t.Repository != c.Repository || seen[c.Target] {
+			return bad("configurations.tsv %s is not one row of a counted target of %s", c.Target, c.Repository)
+		}
+		if c.Configured != t.Configured || c.Config != t.Config {
+			return bad("configurations.tsv %s disagrees with targets.tsv on its configuration", c.Target)
 		}
 		seen[c.Target] = true
+	}
+	for id := range target {
+		if !seen[id] {
+			return bad("the counted target %s has no configurations.tsv row", id)
+		}
+	}
+	config := map[string]ConfigRow{}
+	for _, c := range b.Configs {
+		if _, dup := config[c.Digest]; dup {
+			return bad("configs.tsv lists %s twice", c.Digest)
+		}
+		config[c.Digest] = c
+		// Its users are the runner-admitted targets whose admitted attempt
+		// mounted it, counted or not; a counted one is counted under it.
+		for _, u := range c.UsedBy {
+			m, admitted := member[u]
+			t, counted := target[u]
+			if !admitted || m.Admission != "eligible" || counted && t.Config != c.Digest {
+				return bad("configs.tsv %s lists %s as a user, which is not a runner-admitted target under it", short(c.Digest), u)
+			}
+		}
+	}
+	for _, t := range b.Targets {
+		if t.Config == "none" {
+			continue
+		}
+		c, ok := config[t.Config]
+		if !ok || !c.BytesOK || !containsString(c.UsedBy, t.Target) {
+			return bad("targets.tsv %s is configured with %s, which configs.tsv does not list verified with the target as a user", t.Target, short(t.Config))
+		}
+	}
+	type aggKey struct{ repo, config string }
+	aggRow := map[aggKey]AggregateRow{}
+	for _, a := range b.Aggregates {
+		r, ok := reg[a.Repository]
+		k := aggKey{a.Repository, a.Config}
+		if _, dup := aggRow[k]; !ok || dup {
+			return bad("aggregates.tsv %s under %s is not one row of a registered repository", a.Repository, a.Config)
+		}
+		aggRow[k] = a
+		switch {
+		case (r.Class == "C") != (a.Status == "not_applicable"):
+			return bad("aggregates.tsv %s is %s for a class %s repository", a.Repository, a.Status, r.Class)
+		case (r.Aggregate == "exception (§14.5)") != (a.Status == "undefined"):
+			return bad("aggregates.tsv %s is %s; registration.tsv gives its aggregate as %q", a.Repository, a.Status, r.Aggregate)
+		}
+		if a.Status == "available" {
+			if at, ok := attempt[a.Attempt]; !ok || at.Kind != "aggregate" || !at.Readable || at.Config != a.Config {
+				return bad("aggregates.tsv %s pairs attempt %s, which attempts.tsv does not list readable under configuration %s", a.Repository, a.Attempt, a.Config)
+			}
+		}
 	}
 	seen = map[string]bool{}
-	for _, c := range b.Configurations {
-		if repoOf[c.Target] != c.Repository || seen[c.Target] {
-			return refuse("base-tables", "reference", "configurations.tsv %s is not one row of a counted target of %s", c.Target, c.Repository)
+	for _, c := range b.Comparisons {
+		m, ok := member[c.Target]
+		if !ok || m.Admission != "eligible" || !m.InManifest || m.Repository != c.Repository || seen[c.Target] {
+			return bad("comparisons.tsv %s is not one row of a runner-admitted target of %s", c.Target, c.Repository)
 		}
 		seen[c.Target] = true
+		if m.ComparisonOutcome != c.Outcome {
+			return bad("comparisons.tsv %s is %s; membership.tsv says %s", c.Target, c.Outcome, m.ComparisonOutcome)
+		}
+		t, counted := target[c.Target]
+		if counted == (c.Outcome == "not_validated") {
+			return bad("comparisons.tsv %s is %s, and the target is counted: %t", c.Target, c.Outcome, counted)
+		}
+		if !counted {
+			continue
+		}
+		if c.TargetAttempt != t.Attempt || c.TargetExternal != t.ExternalPackages {
+			return bad("comparisons.tsv %s does not pair targets.tsv's attempt and surface", c.Target)
+		}
+		r := reg[c.Repository]
+		if (r.Class == "C") != (c.Outcome == "not_applicable") || (r.Aggregate == "exception (§14.5)") != (c.Outcome == "undefined") {
+			return bad("comparisons.tsv %s is %s for its repository's class and aggregate", c.Target, c.Outcome)
+		}
+		a, available := aggRow[aggKey{c.Repository, t.Config}]
+		available = available && a.Status == "available"
+		switch {
+		case c.Outcome == "unavailable" && available:
+			return bad("comparisons.tsv %s is unavailable; aggregates.tsv has %s available under %s", c.Target, a.Attempt, short(t.Config))
+		case pairedStatus(c.RatioStatus) && !available:
+			return bad("comparisons.tsv %s is paired; aggregates.tsv has no available aggregate under %s", c.Target, short(t.Config))
+		case pairedStatus(c.RatioStatus) && (c.AggregateAttempt != a.Attempt || c.AggregateExternal != a.ExternalPackages):
+			return bad("comparisons.tsv %s does not pair aggregates.tsv's attempt and surface", c.Target)
+		case pairedStatus(c.RatioStatus) && c.RatioStatus != ratioStatus(c.TargetExternal, a):
+			return bad("comparisons.tsv %s has ratio status %q; the paired surfaces give %q", c.Target, c.RatioStatus, ratioStatus(c.TargetExternal, a))
+		}
 	}
 	for _, m := range b.Membership {
-		if _, ok := class[m.Repository]; !ok && m.InManifest {
-			return refuse("base-tables", "reference", "membership.tsv row %d names repository %s, which registration.tsv does not", m.Row, m.Repository)
+		_, counted := target[m.Target]
+		switch {
+		case m.Admission == "eligible" && m.InManifest && !seen[m.Target]:
+			return bad("the runner-admitted target %s has no comparisons.tsv row", m.Target)
+		case m.Admission != "eligible" && m.ComparisonOutcome != "-":
+			return bad("membership.tsv %s is not runner-admitted and has comparison outcome %s", m.Target, m.ComparisonOutcome)
+		case counted && m.Accounting != accountingOf(m.ComparisonOutcome):
+			return bad("membership.tsv %s is counted and accounted %q", m.Target, m.Accounting)
+		case m.Admission == "eligible" && !counted && !strings.HasPrefix(m.Accounting, "not counted: ") && !strings.HasPrefix(m.Accounting, "unreadable: "):
+			return bad("membership.tsv %s is runner-admitted, not counted, and accounted %q", m.Target, m.Accounting)
 		}
 	}
 	return nil
+}
+
+func containsString(xs []string, x string) bool {
+	for _, y := range xs {
+		if y == x {
+			return true
+		}
+	}
+	return false
 }
 
 func dash(s string) string {

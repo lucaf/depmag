@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 )
 
 // The generated blocks of CORPUS-RESULTS.md. Each is delimited in the record
@@ -23,7 +24,7 @@ func mdTableOf(header []string, rows [][]string) string {
 	b.WriteString("|" + strings.Join(seps, "|") + "|\n")
 	for _, r := range rows {
 		for i := range r {
-			r[i] = strings.ReplaceAll(r[i], "|", "\\|")
+			r[i] = strings.ReplaceAll(encodeCell(r[i]), "|", "\\|")
 		}
 		b.WriteString("| " + strings.Join(r, " | ") + " |\n")
 	}
@@ -48,6 +49,32 @@ func countAnd(xs []string) string { return fmt.Sprintf("%d: %s", len(xs), names(
 
 // longCell is the longest canonical policy the record shows inline.
 const longCell = 200
+
+// bandOf is a group's band, labelled descriptive where §14.4 makes it so.
+func bandOf(s StratumResult, band string) string {
+	if s.Descriptive && band != "N/A" {
+		return band + ", descriptive"
+	}
+	return band
+}
+
+// byStart orders session names by their recorded start time, read as times:
+// the names carry the start to the second only, and the string of a time
+// with a fractional second does not sort as the time does.
+func byStart(names []string, started map[string]string) []string {
+	out := append([]string(nil), names...)
+	at := func(n string) time.Time {
+		t, _ := time.Parse(time.RFC3339Nano, started[n])
+		return t
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if !at(out[i]).Equal(at(out[j])) {
+			return at(out[i]).Before(at(out[j]))
+		}
+		return out[i] < out[j]
+	})
+	return out
+}
 
 func ratioCell(c ComparisonRow) string {
 	if c.RatioStatus != "defined" {
@@ -145,17 +172,25 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 	out["tools"] = mdTableOf([]string{"Tool", "SHA-256 of the archived bytes", "Main path", "Platform", "VCS revision", "Modified", "Sessions", "Bytes and identity verified"}, tr)
 
 	// sessions by stage
+	started := map[string]string{}
+	for _, s := range b.Sessions {
+		started[s.Name] = s.Started
+	}
 	var sr [][]string
 	for _, st := range []string{"collect", "aggregate", "review", "configure", "admit", "compare"} {
-		sr = append(sr, []string{st, fmt.Sprint(len(stages[st])), names(stages[st])})
+		sr = append(sr, []string{st, fmt.Sprint(len(stages[st])), names(byStart(stages[st], started))})
 	}
-	out["sessions"] = mdTableOf([]string{"Stage", "Sessions", "Names, in UTC order"}, sr)
+	out["sessions"] = mdTableOf([]string{"Stage", "Sessions", "Names, in order of their recorded start time"}, sr)
 
 	// membership counts
 	disp := map[string][]string{}
-	var accepted, inManifest, appTargets, libTargets []string
+	var accepted, inManifest, appTargets, libTargets, eligible, uncounted []string
 	admission := map[string][]string{}
 	appRepos, libRepos := map[string]bool{}, map[string]bool{}
+	countedT := map[string]bool{}
+	for _, t := range b.Targets {
+		countedT[t.Target] = true
+	}
 	for _, m := range b.Membership {
 		disp[m.Disposition] = append(disp[m.Disposition], m.Target)
 		if m.Disposition != "DROPPED (unbuildable)" {
@@ -166,6 +201,12 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 		}
 		if m.Admission != "-" {
 			admission[m.Admission] = append(admission[m.Admission], m.Target)
+		}
+		if m.Admission == "eligible" {
+			eligible = append(eligible, m.Target)
+			if !countedT[m.Target] {
+				uncounted = append(uncounted, m.Target+" ("+m.Accounting+")")
+			}
 		}
 	}
 	for _, t := range b.Targets {
@@ -178,30 +219,42 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 		}
 	}
 	var mc [][]string
-	mc = append(mc, []string{"Rows of the collection record's target table", fmt.Sprint(len(b.Membership)), "all rows"})
+	mc = append(mc, []string{"Registered: rows of the collection record's target table", fmt.Sprint(len(b.Membership)), "all rows"})
 	for _, k := range sortedKeysList(disp) {
 		mc = append(mc, []string{"Rows disposed `" + k + "`", fmt.Sprint(len(disp[k])), names(disp[k])})
 	}
-	mc = append(mc, []string{"Accepted rows (preflight-passing targets)", fmt.Sprint(len(accepted)), "the rows not dropped"})
+	mc = append(mc, []string{"Preflight-passing: the rows not dropped", fmt.Sprint(len(accepted)), "the record's accepted rows"})
 	mc = append(mc, []string{"Targets in the manifest", fmt.Sprint(len(inManifest)), "the rows `in_archived_manifest`"})
 	for _, k := range sortedKeysList(admission) {
 		mc = append(mc, []string{"Admission `" + k + "`", fmt.Sprint(len(admission[k])), names(admission[k])})
 	}
-	mc = append(mc, []string{"Admitted targets counted (target rows)", fmt.Sprint(len(b.Targets)), "`targets.tsv`"})
+	mc = append(mc, []string{"Runner-admitted: admission `eligible`", fmt.Sprint(len(eligible)), "every one accounted below, validated or not"})
+	mc = append(mc, []string{"Validated and counted (target rows)", fmt.Sprint(len(b.Targets)), "`targets.tsv`"})
+	mc = append(mc, []string{"Runner-admitted, not validated", fmt.Sprint(len(uncounted)), names(uncounted)})
 	mc = append(mc, []string{"Admitted application targets, repositories", fmt.Sprintf("%d, %d", len(appTargets), len(appRepos)), names(sortedSet(appRepos))})
 	mc = append(mc, []string{"Admitted class C targets, repositories", fmt.Sprintf("%d, %d", len(libTargets), len(libRepos)), names(sortedSet(libRepos))})
 	out["membership-counts"] = mdTableOf([]string{"Quantity", "Count", "Members"}, mc)
 
-	// preflight-passing beside admitted, per repository
+	// preflight-passing beside admitted and validated, per repository
 	var pr [][]string
-	admittedBy := map[string]int{}
+	admittedBy, validatedBy := map[string]int{}, map[string]int{}
 	for _, t := range b.Targets {
-		admittedBy[t.Repository]++
+		validatedBy[t.Repository]++
 	}
+	for _, m := range b.Membership {
+		if m.Admission == "eligible" {
+			admittedBy[m.Repository]++
+		}
+	}
+	var noAdmitted []string
 	for _, r := range b.Registration {
-		pr = append(pr, []string{r.Repository, r.Class, fmt.Sprint(r.Preflight), fmt.Sprint(admittedBy[r.Repository])})
+		pr = append(pr, []string{r.Repository, r.Class, fmt.Sprint(r.Preflight), fmt.Sprint(admittedBy[r.Repository]), fmt.Sprint(validatedBy[r.Repository])})
+		if admittedBy[r.Repository] == 0 {
+			noAdmitted = append(noAdmitted, r.Repository)
+		}
 	}
-	out["preflight-and-admitted"] = mdTableOf([]string{"Repository", "Class", "Preflight-passing targets", "Admitted targets"}, pr)
+	out["preflight-and-admitted"] = mdTableOf([]string{"Repository", "Class", "Preflight-passing targets", "Runner-admitted targets", "Validated targets"}, pr) +
+		"\nRegistered repositories with no admitted target: " + names(noAdmitted) + ".\n"
 
 	// membership table
 	var mr [][]string
@@ -308,11 +361,18 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 		if len(c.Canonical) > longCell {
 			canon = fmt.Sprintf("%d rules; in full in configs.tsv", len(c.DeclaredRules))
 		}
+		if c.Canonical == "" {
+			canon = "none: the bytes are not verified"
+		}
+		authority := "none archived"
+		if c.AuthorityText != "" {
+			authority = "in `configs.tsv`, `authority_text`"
+		}
 		cf = append(cf, []string{short(c.Digest), c.Repository, c.Origin, fmt.Sprint(len(c.DeclaredRules)), fmt.Sprint(c.Bytes),
-			canon, c.AuthorityKind, countAnd(c.UsedBy)})
+			canon, authority, countAnd(c.UsedBy)})
 	}
 	out["configs"] = mdTableOf([]string{"Digest", "Repository", "Origin", "Declared rules", "Bytes", "Canonical policy",
-		"Authority stated", "Admitted targets using it"}, cf)
+		"Authority text, relayed in the archive and not authenticated", "Admitted targets using it"}, cf)
 
 	// configured targets
 	var ur [][]string
@@ -368,19 +428,31 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 		if !isD[m.Repository] || m.Admission != "eligible" {
 			continue
 		}
-		cfg := attemptBy[m.Latest].Config
-		if cfg == "" {
-			cfg = "-"
+		// The admitted attempt is the comparison row's; an unreadable one
+		// is listed with what is unknown of it, never left out.
+		admittedAt := comp[m.Target].TargetAttempt
+		if admittedAt == "" {
+			admittedAt = "-"
 		}
-		bytesOK := "-"
-		if cfg != "none" && cfg != "-" {
+		at, readable := attemptBy[admittedAt]
+		readable = readable && at.Readable
+		cfg, configured, bytesOK := "-", "unknown: the admitted attempt is not readable", "-"
+		if readable {
+			cfg = at.Config
+			configured = yesNo(cfg != "none")
+		}
+		if readable && cfg != "none" {
 			bytesOK = yesNo(verified[cfg])
 			if digestsOf[m.Repository] == nil {
 				digestsOf[m.Repository] = map[string]bool{}
 			}
 			digestsOf[m.Repository][cfg] = true
 		}
-		dr = append(dr, []string{m.Repository, m.Target, m.Latest, yesNo(cfg != "none" && cfg != "-"), short(cfg), bytesOK, yesNo(counted[m.Target])})
+		isCounted := "yes"
+		if !counted[m.Target] {
+			isCounted = "no: " + strings.TrimPrefix(m.Accounting, "not counted: ")
+		}
+		dr = append(dr, []string{m.Repository, m.Target, admittedAt, configured, short(cfg), bytesOK, isCounted})
 	}
 	var multi []string
 	for _, r := range classD {
@@ -485,15 +557,19 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 		"- Available aggregates with incomplete ownership: " + names(incompleteAgg) + "; with a root retaining via a local boundary: " + names(localAgg) + ".\n"
 
 	// authentication counts
-	var runs, authOK, authNo []string
+	var runs, authOK, authNo, noRun []string
 	for _, c := range b.Comparisons {
-		if c.Record != "-" {
-			runs = append(runs, c.Target)
-			if c.Authenticated == "yes" {
-				authOK = append(authOK, c.Target)
-			} else {
-				authNo = append(authNo, c.Target)
+		switch {
+		case c.Record == "-":
+			if c.Outcome == "unauthenticated" {
+				noRun = append(noRun, c.Target)
 			}
+		case c.Authenticated == "yes":
+			runs = append(runs, c.Target)
+			authOK = append(authOK, c.Target+" ("+c.Outcome+")")
+		default:
+			runs = append(runs, c.Target)
+			authNo = append(authNo, c.Target+" ("+c.Outcome+")")
 		}
 	}
 	var attOK, attNo []string
@@ -507,8 +583,9 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 	}
 	out["authentication"] = mdTableOf([]string{"Quantity", "Count", "Members"}, [][]string{
 		{"Checker runs recorded", fmt.Sprint(len(runs)), "targets with a checker record"},
-		{"Checker runs authenticated", fmt.Sprint(len(authOK)), "`comparisons.tsv`, `authenticated` yes"},
+		{"Checker runs authenticated", fmt.Sprint(len(authOK)), "`comparisons.tsv`, `authenticated` yes: a verdict, a refusal or a checker failure"},
 		{"Checker runs not authenticated", fmt.Sprint(len(authNo)), names(authNo)},
+		{"Comparisons needing a checker run with none recorded", fmt.Sprint(len(noRun)), names(noRun)},
 		{"Attempts in the store", fmt.Sprint(len(b.Attempts)), "`attempts.tsv`"},
 		{"Attempts whose own evidence verifies", fmt.Sprint(len(attOK)), "readable; tool, checkout, copy, exit file and `previous_attempts` ok"},
 		{"Attempts whose own evidence does not verify", fmt.Sprint(len(attNo)), names(attNo)},
@@ -520,26 +597,19 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 		byOutcome[c.Outcome] = append(byOutcome[c.Outcome], c.Target)
 	}
 	var cd [][]string
-	for _, k := range []string{"changed", "unchanged", "unscored", "undefined", "not_applicable", "unavailable"} {
+	for _, k := range comparisonOutcomes {
 		cd = append(cd, []string{"`" + k + "`", fmt.Sprint(len(byOutcome[k])), names(byOutcome[k])})
 	}
-	for _, k := range sortedKeysList(byOutcome) {
-		switch k {
-		case "changed", "unchanged", "unscored", "undefined", "not_applicable", "unavailable":
-		default:
-			cd = append(cd, []string{"`" + k + "`", fmt.Sprint(len(byOutcome[k])), names(byOutcome[k])})
-		}
-	}
-	out["comparison-dispositions"] = mdTableOf([]string{"Disposition", "Targets", "Members"}, cd)
+	out["comparison-dispositions"] = mdTableOf([]string{"Outcome", "Targets", "Members"}, cd)
 
 	// ratio one and change direction
 	var r1 [][]string
 	var onlyTargetToo, aggregateOnly []string
 	for _, c := range b.Comparisons {
 		if c.RatioStatus == "defined" && c.AggregateExternal == c.TargetExternal {
-			r1 = append(r1, []string{c.Target, fmt.Sprintf("%d/%d", c.AggregateExternal, c.TargetExternal), c.Outcome, optCount(c.OnlyTarget, c.Record != "-"), optCount(c.OnlyAggregate, c.Record != "-")})
+			r1 = append(r1, []string{c.Target, fmt.Sprintf("%d/%d", c.AggregateExternal, c.TargetExternal), c.Outcome, optCount(c.OnlyTarget, isVerdict(c.Outcome)), optCount(c.OnlyAggregate, isVerdict(c.Outcome))})
 		}
-		if c.Outcome == "changed" && c.Record != "-" {
+		if c.Outcome == "changed" {
 			if c.OnlyTarget > 0 {
 				onlyTargetToo = append(onlyTargetToo, c.Target)
 			} else {
@@ -573,7 +643,7 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 	var rp [][]string
 	var withSummary, withoutSummary []string
 	for _, r := range d.Repos {
-		rate := "N/A"
+		rate := r.RateWhy
 		if r.Rate != nil {
 			rate = fmt.Sprintf("%s = %s", r.Rate, pct(r.Rate.Rat()))
 		}
@@ -585,26 +655,29 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 			withoutSummary = append(withoutSummary, r.Repository)
 		}
 		rp = append(rp, []string{r.Repository, r.Class, r.Composition, r.Configured,
-			fmt.Sprintf("%d / %d", r.Admitted, r.Preflight), fmt.Sprint(r.ZeroRoot), fmt.Sprint(r.Roots),
+			fmt.Sprintf("%d / %d / %d", r.Admitted, r.Validated, r.Preflight), fmt.Sprint(r.ZeroRoot), fmt.Sprint(r.Roots),
 			fmt.Sprint(r.CoOwned), fmt.Sprint(r.LocalOnly), rate,
 			fmt.Sprintf("%s (%d of %d targets changed)", r.Scoping, r.ScopingChanged, r.ScopingTargets),
 			summary, fmt.Sprintf("%d / %d", r.RatioDefined, r.RatioUndefined)})
 	}
 	out["repositories"] = mdTableOf([]string{"Repository", "Class", "Composition row", "Configuration",
-		"Admitted / preflight-passing targets", "Zero-root targets", "Direct roots (Σ)", "Co-owned (Σ)",
+		"Admitted / validated / preflight-passing targets", "Zero-root targets", "Direct roots (Σ), validated targets", "Co-owned (Σ)",
 		"Retained only via local (Σ)", "Repository rate", "Target scoping", "Descriptive presentation: median and range of §14.5 ratios", "Ratios defined / undefined"}, rp) +
 		"\nRepositories with the descriptive median-and-range presentation: " + countAnd(withSummary) + "; without: " + countAnd(withoutSummary) + ".\n"
 
 	// strata
 	var sr2 [][]string
-	var mixed, homogeneous, disagree []string
+	var mixed, homogeneous, disagree, descriptive []string
 	for _, s := range d.Strata {
 		med, pool := "N/A", "N/A"
 		if s.Median != nil {
-			med = fmt.Sprintf("%s (%s), from %s", pct(s.Median), s.MedianBand, s.MedianMiddle)
+			med = fmt.Sprintf("%s (%s), from %s", pct(s.Median), bandOf(s, s.MedianBand), s.MedianMiddle)
 		}
 		if s.Pooled != nil {
-			pool = fmt.Sprintf("%s = %s (%s)", s.Pooled, pct(s.Pooled.Rat()), s.PooledBand)
+			pool = fmt.Sprintf("%s = %s (%s)", s.Pooled, pct(s.Pooled.Rat()), bandOf(s, s.PooledBand))
+		}
+		if s.Descriptive {
+			descriptive = append(descriptive, s.Name)
 		}
 		sens := s.Sensitivity
 		if s.LOOMedianLo != nil {
@@ -626,7 +699,9 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 	out["strata"] = mdTableOf([]string{"Stratum", "Configuration", "Repositories", "Rate defined / undefined", "Median per-repository rate (band), from its middle rate(s)",
 		"Pooled root-level rate (band)", "Band disagreement", "Leave-one-repository-out"}, sr2) +
 		"\nMixed strata, each also reported in its configured and unconfigured parts: " + countAnd(mixed) + ". Homogeneous strata: " + countAnd(homogeneous) +
-		". Strata whose median and pooled bands disagree: " + names(disagree) + ".\n"
+		". Strata whose median and pooled bands disagree: " + names(disagree) + ".\n" +
+		"\nDescriptive groups, smaller than four repositories, whose bands are descriptive under §14.4: " + countAnd(descriptive) +
+		". Leave-one-repository-out is N/A, under §14.2, in each group where fewer than four repositories have a defined rate; the column gives that number.\n"
 
 	// two readings
 	st := map[string]StratumResult{}
@@ -639,24 +714,36 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 	}
 	app, cfg, unc := st["application"], st["configured application"], st["unconfigured application"]
 	medianCell := func(s StratumResult) string {
+		if s.Name == "" {
+			return "N/A: no repositories in this part"
+		}
 		if s.Median == nil {
 			return "N/A"
 		}
-		return fmt.Sprintf("%s over %d, *%s*, from %s", pct(s.Median), len(s.Defined), s.MedianBand, s.MedianMiddle)
+		return fmt.Sprintf("%s over %d, *%s*, from %s", pct(s.Median), len(s.Defined), bandOf(s, s.MedianBand), s.MedianMiddle)
 	}
 	pooledCell := func(s StratumResult) string {
+		if s.Name == "" {
+			return "N/A: no repositories in this part"
+		}
 		if s.Pooled == nil {
 			return "N/A"
 		}
-		return fmt.Sprintf("%s = %s, *%s*", s.Pooled, pct(s.Pooled.Rat()), s.PooledBand)
+		return fmt.Sprintf("%s = %s, *%s*", s.Pooled, pct(s.Pooled.Rat()), bandOf(s, s.PooledBand))
 	}
 	looM := func(s StratumResult) string {
+		if s.Name == "" {
+			return "N/A: no repositories in this part"
+		}
 		if s.LOOMedianLo == nil {
 			return s.Sensitivity
 		}
 		return fmt.Sprintf("%s to %s, bands %s", pct(s.LOOMedianLo), pct(s.LOOMedianHi), s.LOOMedianBands)
 	}
 	looP := func(s StratumResult) string {
+		if s.Name == "" {
+			return "N/A: no repositories in this part"
+		}
 		if s.LOOPooledLo == nil {
 			return s.Sensitivity
 		}
@@ -679,16 +766,22 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 			neither = append(neither, r.Repository+" ("+r.Configured+")")
 		}
 	}
-	out["two-readings"] += "\nApplication repositories in neither the configured nor the unconfigured part: " + names(neither) + ".\n"
+	out["two-readings"] += "\nApplication repositories in neither the configured nor the unconfigured part, each one repository observation in the combined reading only: " + names(neither) + ".\n"
 
 	// The three named denominators of the target-scoping criterion, by
 	// membership, under each reading: the application repositories, those
 	// outside the §14.5 exception, and those with a scored boolean.
 	var dr2 [][]string
 	for _, part := range []struct{ name, configured string }{{"all", ""}, {"configured", "configured"}, {"unconfigured", "unconfigured"}} {
-		var appRepos, outside, scored, changed []string
+		var appRepos, outside, scored, changed, neitherPart []string
 		for _, r := range d.Repos {
-			if r.Stratum != "application" || part.configured != "" && r.Configured != part.configured {
+			if r.Stratum != "application" {
+				continue
+			}
+			if part.configured != "" && r.Configured != part.configured {
+				if r.Configured != "configured" && r.Configured != "unconfigured" {
+					neitherPart = append(neitherPart, r.Repository+" ("+r.Configured+")")
+				}
 				continue
 			}
 			appRepos = append(appRepos, r.Repository)
@@ -702,9 +795,14 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 				changed = append(changed, r.Repository)
 			}
 		}
-		dr2 = append(dr2, []string{part.name, countAnd(appRepos), countAnd(outside), countAnd(scored), countAnd(changed)})
+		excludedHere := countAnd(neitherPart)
+		if part.configured == "" {
+			excludedHere = "none: the combined reading has every application repository"
+		}
+		dr2 = append(dr2, []string{part.name, countAnd(appRepos), countAnd(outside), countAnd(scored), countAnd(changed), excludedHere})
 	}
-	out["scoping-denominators"] = mdTableOf([]string{"Reading", "Application repositories", "Outside the §14.5 exception", "With a scored boolean", "Changed"}, dr2)
+	out["scoping-denominators"] = mdTableOf([]string{"Reading", "Application repositories", "Outside the §14.5 exception", "With a scored boolean", "Changed",
+		"In neither homogeneous part"}, dr2)
 
 	// §14.6 criteria
 	coRow := func(name string) string {
@@ -712,7 +810,7 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 		if s.Median == nil || s.Pooled == nil {
 			return "N/A"
 		}
-		return fmt.Sprintf("median %s, *%s*; pooled %s, *%s*", pct(s.Median), s.MedianBand, pct(s.Pooled.Rat()), s.PooledBand)
+		return fmt.Sprintf("median %s, *%s*; pooled %s, *%s*", pct(s.Median), bandOf(s, s.MedianBand), pct(s.Pooled.Rat()), bandOf(s, s.PooledBand))
 	}
 	coDen := func(name string) string {
 		c := crit[name+"|a direct root is also reachable transitively"]
@@ -754,6 +852,9 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 func plural(n int, noun string) string {
 	if n == 1 {
 		return "1 " + noun
+	}
+	if strings.HasSuffix(noun, "y") {
+		return fmt.Sprintf("%d %sies", n, strings.TrimSuffix(noun, "y"))
 	}
 	return fmt.Sprintf("%d %ss", n, noun)
 }
