@@ -1,0 +1,50 @@
+row	target	repository	record_disposition	in_archived_manifest	readable	attempts	initial_attempts	rerun_attempts	configured_attempts	configured_first	configured_reruns	unreadable_attempts	latest_attempt	admission	configured	checker_records	comparison_outcome	accounting
+1	etcd-01	etcd	MATCH	true	true	2	1	0	1	0	1	0	etcd-01/002	eligible	true	1	changed	compared: one checker run
+2	etcd-02	etcd	MATCH	true	true	2	1	0	1	0	1	0	etcd-02/002	eligible	true	1	changed	compared: one checker run
+3	etcd-03	etcd	MATCH	true	true	2	1	0	1	0	1	0	etcd-03/002	eligible	true	1	changed	compared: one checker run
+4	fzf-04	fzf	MATCH	true	true	1	1	0	0	0	0	0	fzf-04/001	eligible	false	1	unchanged	compared: one checker run
+5	restic-05	restic	MATCH	true	true	1	1	0	0	0	0	0	restic-05/001	eligible	false	1	changed	compared: one checker run
+6	viper-06	viper	MATCH	true	true	1	1	0	0	0	0	0	viper-06/001	eligible	false	0	not_applicable	no checker run: class C, outside §14.6's application comparison
+7	testify-07	testify	MATCH	true	true	1	1	0	0	0	0	0	testify-07/001	eligible	false	0	not_applicable	no checker run: class C, outside §14.6's application comparison
+8	containerd-08	containerd	MATCH	true	true	1	1	0	0	0	0	0	containerd-08/001	eligible	false	1	changed	compared: one checker run
+9	containerd-09	containerd	MATCH	true	true	1	1	0	0	0	0	0	containerd-09/001	eligible	false	1	changed	compared: one checker run
+10	containerd-10	containerd	MATCH	true	true	1	1	0	0	0	0	0	containerd-10/001	eligible	false	1	changed	compared: one checker run
+11	containerd-11	containerd	MATCH	true	true	1	1	0	0	0	0	0	containerd-11/001	eligible	false	1	changed	compared: one checker run
+12	containerd-12	containerd	MATCH	true	true	1	1	0	0	0	0	0	containerd-12/001	eligible	false	1	changed	compared: one checker run
+13	containerd-13	containerd	MATCH	true	true	1	1	0	0	0	0	0	containerd-13/001	eligible	false	1	changed	compared: one checker run
+14	containerd-14	containerd	MATCH	true	true	1	1	0	0	0	0	0	containerd-14/001	eligible	false	1	changed	compared: one checker run
+15	containerd-15	containerd	MATCH	true	true	1	1	0	0	0	0	0	containerd-15/001	eligible	false	1	changed	compared: one checker run
+16	containerd-16	containerd	MATCH	true	true	1	1	0	0	0	0	0	containerd-16/001	eligible	false	1	changed	compared: one checker run
+17	containerd-17	containerd	MATCH	true	true	1	1	0	0	0	0	0	containerd-17/001	eligible	false	1	changed	compared: one checker run
+18	containerd-18	containerd	MATCH	true	true	1	1	0	0	0	0	0	containerd-18/001	eligible	false	1	changed	compared: one checker run
+19	containerd-19	containerd	MATCH	true	true	1	1	0	0	0	0	0	containerd-19/001	eligible	false	1	changed	compared: one checker run
+20	containerd-20	containerd	MATCH	true	true	1	1	0	0	0	0	0	containerd-20/001	eligible	false	1	changed	compared: one checker run
+21	containerd-21	containerd	MATCH	true	true	1	1	0	0	0	0	0	containerd-21/001	eligible	false	1	changed	compared: one checker run
+22	containerd-22	containerd	DROPPED (unbuildable)	false	true	0	0	0	0	0	0	0	-	-	-	0	-	not collected: DROPPED (unbuildable) in the collection record
+23	caddy-23	caddy	MATCH	true	true	1	1	0	0	0	0	0	caddy-23/001	eligible	false	1	unchanged	compared: one checker run
+24	goreleaser-24	goreleaser	MATCH	true	true	1	1	0	0	0	0	0	goreleaser-24/001	eligible	false	1	changed	compared: one checker run
+25	nats-server-25	nats-server	MATCH	true	true	1	1	0	0	0	0	0	nats-server-25/001	eligible	false	1	unchanged	compared: one checker run
+26	flannel-26	flannel	MATCH	true	true	1	1	0	0	0	0	0	flannel-26/001	eligible	false	1	changed	compared: one checker run
+27	flannel-27	flannel	MATCH	true	true	1	1	0	0	0	0	0	flannel-27/001	eligible	false	1	changed	compared: one checker run
+28	argo-cd-28	argo-cd	MATCH	true	true	2	1	0	1	0	1	0	argo-cd-28/002	eligible	true	1	changed	compared: one checker run
+29	gitea-29	gitea	MATCH	true	true	1	1	0	0	0	0	0	gitea-29/001	eligible	false	1	changed	compared: one checker run
+30	helm-30	helm	MATCH	true	true	1	1	0	0	0	0	0	helm-30/001	eligible	false	1	changed	compared: one checker run
+31	gatekeeper-31	gatekeeper	MATCH	true	true	2	1	0	1	0	1	0	gatekeeper-31/002	eligible	true	1	changed	compared: one checker run
+32	gatekeeper-32	gatekeeper	MATCH	true	true	2	1	0	1	0	1	0	gatekeeper-32/002	eligible	true	1	changed	compared: one checker run
+33	external-secrets-33	external-secrets	MATCH	true	true	2	1	0	1	0	1	0	external-secrets-33/002	eligible	true	1	changed	compared: one checker run
+34	external-secrets-34	external-secrets	MATCH	true	true	2	1	0	1	0	1	0	external-secrets-34/002	eligible	true	1	changed	compared: one checker run
+35	rook-35	rook	MATCH (supplement)	true	true	2	1	0	1	0	1	0	rook-35/002	eligible	true	1	changed	compared: one checker run
+36	loki-36	loki	MATCH	true	true	2	1	0	1	0	1	0	loki-36/002	eligible	true	1	changed	compared: one checker run
+37	loki-37	loki	MATCH	true	true	2	1	0	1	0	1	0	loki-37/002	eligible	true	1	changed	compared: one checker run
+38	loki-38	loki	MATCH	true	true	2	1	0	1	0	1	0	loki-38/002	eligible	true	1	changed	compared: one checker run
+39	loki-39	loki	MATCH	true	true	2	1	0	1	0	1	0	loki-39/002	eligible	true	1	changed	compared: one checker run
+40	nomad-40	nomad	MATCH	true	true	2	1	0	1	0	1	0	nomad-40/002	eligible	true	1	changed	compared: one checker run
+41	nomad-41	nomad	MATCH	true	true	2	1	0	1	0	1	0	nomad-41/002	eligible	true	1	changed	compared: one checker run
+42	nomad-42	nomad	MATCH	true	true	2	1	0	1	0	1	0	nomad-42/002	eligible	true	1	changed	compared: one checker run
+43	nomad-43	nomad	MATCH	true	true	2	1	0	1	0	1	0	nomad-43/002	eligible	true	1	changed	compared: one checker run
+44	nomad-44	nomad	MATCH	true	true	2	1	0	1	0	1	0	nomad-44/002	eligible	true	1	changed	compared: one checker run
+45	cert-manager-45	cert-manager	MATCH	true	true	2	1	0	1	0	1	0	cert-manager-45/002	eligible	true	0	undefined	no checker run: cert-manager's §14.5 exception
+46	cert-manager-46	cert-manager	MATCH	true	true	2	1	0	1	0	1	0	cert-manager-46/002	eligible	true	0	undefined	no checker run: cert-manager's §14.5 exception
+47	cert-manager-47	cert-manager	MATCH	true	true	2	1	0	1	0	1	0	cert-manager-47/002	eligible	true	0	undefined	no checker run: cert-manager's §14.5 exception
+48	jaeger-48	jaeger	MATCH	true	true	2	1	0	1	0	1	0	jaeger-48/002	eligible	true	1	changed	compared: one checker run
+49	jaeger-49	jaeger	MATCH	true	true	2	1	0	1	0	1	0	jaeger-49/002	eligible	true	1	changed	compared: one checker run

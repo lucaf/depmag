@@ -1,0 +1,7 @@
+stratum	criterion	denominator	excluded	measured
+application	a direct root is also reachable transitively	18 admitted repositories with a defined rate	0	median per-repository co-ownership rate 4189/8584 = 48.80%, band common; pooled root-level 936/1853 = 50.51%, band common
+application	target scoping changes attribution	17 admitted repositories with a scored boolean	1: cert-manager (undefined: §14.5 exception)	14 of 17 changed
+configured application	a direct root is also reachable transitively	9 admitted repositories with a defined rate	0	median per-repository co-ownership rate 82/145 = 56.55%, band common; pooled root-level 674/1257 = 53.62%, band common
+configured application	target scoping changes attribution	8 admitted repositories with a scored boolean	1: cert-manager (undefined: §14.5 exception)	8 of 8 changed
+unconfigured application	a direct root is also reachable transitively	9 admitted repositories with a defined rate	0	median per-repository co-ownership rate 2/5 = 40.00%, band common; pooled root-level 262/596 = 43.96%, band common
+unconfigured application	target scoping changes attribution	9 admitted repositories with a scored boolean	0	6 of 9 changed

@@ -1,0 +1,71 @@
+stratum	left_out	median	median_percent	median_band	median_middle	pooled	pooled_percent	pooled_band
+application	argo-cd	14/29	48.28%	common	external-secrets 42/87	863/1729	49.91%	common
+application	caddy	14/29	48.28%	common	external-secrets 42/87	906/1801	50.31%	common
+application	cert-manager	14/29	48.28%	common	external-secrets 42/87	894/1781	50.20%	common
+application	containerd	73/148	49.32%	common	nomad 146/296	810/1559	51.96%	common
+application	etcd	73/148	49.32%	common	nomad 146/296	915/1782	51.35%	common
+application	external-secrets	73/148	49.32%	common	nomad 146/296	894/1766	50.62%	common
+application	flannel	73/148	49.32%	common	nomad 146/296	927/1830	50.66%	common
+application	fzf	73/148	49.32%	common	nomad 146/296	935/1847	50.62%	common
+application	gatekeeper	14/29	48.28%	common	external-secrets 42/87	893/1792	49.83%	common
+application	gitea	73/148	49.32%	common	nomad 146/296	900/1760	51.14%	common
+application	goreleaser	14/29	48.28%	common	external-secrets 42/87	910/1802	50.50%	common
+application	helm	14/29	48.28%	common	external-secrets 42/87	916/1814	50.50%	common
+application	jaeger	14/29	48.28%	common	external-secrets 42/87	854/1708	50.00%	common
+application	loki	14/29	48.28%	common	external-secrets 42/87	731/1495	48.90%	common
+application	nats-server	73/148	49.32%	common	nomad 146/296	934/1845	50.62%	common
+application	nomad	14/29	48.28%	common	external-secrets 42/87	790/1557	50.74%	common
+application	restic	73/148	49.32%	common	nomad 146/296	924/1823	50.69%	common
+application	rook	73/148	49.32%	common	nomad 146/296	916/1810	50.61%	common
+class A	caddy	2/5	40.00%	common	restic 12/30	117/270	43.33%	common
+class A	fzf	20/43	46.51%	common	rook 20/43	146/316	46.20%	common
+class A	gitea	20/43	46.51%	common	rook 20/43	111/229	48.47%	common
+class A	goreleaser	2/5	40.00%	common	restic 12/30	121/271	44.65%	common
+class A	helm	2/5	40.00%	common	restic 12/30	127/283	44.88%	common
+class A	nats-server	20/43	46.51%	common	rook 20/43	145/314	46.18%	common
+class A	restic	20/43	46.51%	common	rook 20/43	135/292	46.23%	common
+class A	rook	2/5	40.00%	common	restic 12/30	127/279	45.52%	common
+class A, unconfigured	caddy	61/155	39.35%	common	gitea 36/93; restic 12/30	97/227	42.73%	common
+class A, unconfigured	fzf	116/255	45.49%	common	restic 12/30; goreleaser 26/51	126/273	46.15%	common
+class A, unconfigured	gitea	116/255	45.49%	common	restic 12/30; goreleaser 26/51	91/186	48.92%	common
+class A, unconfigured	goreleaser	61/155	39.35%	common	gitea 36/93; restic 12/30	101/228	44.30%	common
+class A, unconfigured	helm	61/155	39.35%	common	gitea 36/93; restic 12/30	107/240	44.58%	common
+class A, unconfigured	nats-server	116/255	45.49%	common	restic 12/30; goreleaser 26/51	125/271	46.13%	common
+class A, unconfigured	restic	709/1581	44.85%	common	gitea 36/93; goreleaser 26/51	115/249	46.18%	common
+class D	argo-cd	59081/103820	56.91%	common	jaeger 82/145; loki 205/358	435/794	54.79%	common
+class D	cert-manager	59081/103820	56.91%	common	jaeger 82/145; loki 205/358	466/846	55.08%	common
+class D	etcd	2483/4296	57.80%	common	loki 205/358; cert-manager 42/72	487/847	57.50%	common
+class D	external-secrets	2483/4296	57.80%	common	loki 205/358; cert-manager 42/72	466/831	56.08%	common
+class D	gatekeeper	59081/103820	56.91%	common	jaeger 82/145; loki 205/358	465/857	54.26%	common
+class D	jaeger	2483/4296	57.80%	common	loki 205/358; cert-manager 42/72	426/773	55.11%	common
+class D	loki	1999/3480	57.44%	common	jaeger 82/145; cert-manager 42/72	303/560	54.11%	common
+row: CLI tools	fzf	26/51	50.98%	common	goreleaser 26/51	58/120	48.33%	common
+row: CLI tools	goreleaser	2/5	40.00%	common	restic 12/30	33/75	44.00%	common
+row: CLI tools	helm	2/5	40.00%	common	restic 12/30	39/87	44.83%	common
+row: CLI tools	restic	26/51	50.98%	common	goreleaser 26/51	47/96	48.96%	common
+row: controller / operator	cert-manager	14/29	48.28%	common	external-secrets 42/87	105/191	54.97%	common
+row: controller / operator	external-secrets	7/12	58.33%	common	cert-manager 42/72	105/176	59.66%	common
+row: controller / operator	gatekeeper	14/29	48.28%	common	external-secrets 42/87	104/202	51.49%	common
+row: controller / operator	rook	7/12	58.33%	common	cert-manager 42/72	127/220	57.73%	common
+row: services / APIs	caddy	21/71	29.58%	common	etcd 21/71	59/172	34.30%	common
+row: services / APIs	etcd	12/31	38.71%	common	gitea 36/93	68/153	44.44%	common
+row: services / APIs	gitea	21/71	29.58%	common	etcd 21/71	53/131	40.46%	common
+row: services / APIs	nats-server	12/31	38.71%	common	gitea 36/93	87/216	40.28%	common
+configured application	argo-cd	22721/42920	52.94%	common	nomad 146/296; jaeger 82/145	601/1133	53.05%	common
+configured application	cert-manager	22721/42920	52.94%	common	nomad 146/296; jaeger 82/145	632/1185	53.33%	common
+configured application	etcd	59081/103820	56.91%	common	jaeger 82/145; loki 205/358	653/1186	55.06%	common
+configured application	external-secrets	59081/103820	56.91%	common	jaeger 82/145; loki 205/358	632/1170	54.02%	common
+configured application	gatekeeper	22721/42920	52.94%	common	nomad 146/296; jaeger 82/145	631/1196	52.76%	common
+configured application	jaeger	28237/52984	53.29%	common	nomad 146/296; loki 205/358	592/1112	53.24%	common
+configured application	loki	22721/42920	52.94%	common	nomad 146/296; jaeger 82/145	469/899	52.17%	common
+configured application	nomad	59081/103820	56.91%	common	jaeger 82/145; loki 205/358	528/961	54.94%	common
+configured application	rook	59081/103820	56.91%	common	jaeger 82/145; loki 205/358	654/1214	53.87%	common
+unconfigured application	caddy	91/230	39.57%	common	flannel 9/23; restic 12/30	232/544	42.65%	common
+unconfigured application	containerd	91/230	39.57%	common	flannel 9/23; restic 12/30	136/302	45.03%	common
+unconfigured application	flannel	29/70	41.43%	common	restic 12/30; containerd 126/294	253/573	44.15%	common
+unconfigured application	fzf	29/70	41.43%	common	restic 12/30; containerd 126/294	261/590	44.24%	common
+unconfigured application	gitea	29/70	41.43%	common	restic 12/30; containerd 126/294	226/503	44.93%	common
+unconfigured application	goreleaser	91/230	39.57%	common	flannel 9/23; restic 12/30	236/545	43.30%	common
+unconfigured application	helm	91/230	39.57%	common	flannel 9/23; restic 12/30	242/557	43.45%	common
+unconfigured application	nats-server	29/70	41.43%	common	restic 12/30; containerd 126/294	260/588	44.22%	common
+unconfigured application	restic	66/161	40.99%	common	flannel 9/23; containerd 126/294	250/566	44.17%	common

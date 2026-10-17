@@ -1,0 +1,21 @@
+repository	status	attempt	config	earlier_attempts	ownership_complete	roots_retaining_via_local	external_packages	direct_roots	why
+etcd	available	etcd/002	c5983c85521ab2abcfdd5a9e2c3ccdc2b75d9b5d1ab803fcdef41eaaa3b75ce4	etcd/001	true	0	296	38	-
+fzf	available	fzf/001	none	-	true	0	8	6	-
+restic	available	restic/001	none	-	true	0	638	31	-
+viper	not_applicable	-	none	-	-	-	-	-	class C: its target is already ./..., and §14.6's comparison applies to application repositories
+testify	not_applicable	-	none	-	-	-	-	-	class C: its target is already ./..., and §14.6's comparison applies to application repositories
+containerd	available	containerd/001	none	-	true	0	581	81	-
+caddy	available	caddy/001	none	-	true	0	745	52	-
+goreleaser	available	goreleaser/001	none	-	true	0	1496	54	-
+nats-server	available	nats-server/001	none	-	true	0	24	8	-
+flannel	available	flannel/001	none	-	true	0	510	24	-
+argo-cd	available	argo-cd/002	15dbbfbc2ccc270ca324c1ca69af169a627803eae932b9d35022b8480675ef92	argo-cd/001	true	0	1894	127	-
+gitea	available	gitea/001	none	-	true	0	733	96	-
+helm	available	helm/001	none	-	true	0	1195	42	-
+gatekeeper	available	gatekeeper/002	56844d419e081afeebc565d7cdc089a56e474e334f8c8ea79ff3879fc3c35b4a	gatekeeper/001	true	0	1357	44	-
+external-secrets	available	external-secrets/002	e64e683376af1fa5761567530390f86aadfb4c2376c17254720a7a20cd475e7f	external-secrets/001	true	0	1334	69	-
+rook	available	rook/002	ada8f4a0e9c6f3e8bc26b3a8547a2143959bf74b332d110bc0970a34b1e9dfea	rook/001	true	0	1087	45	-
+loki	available	loki/002	6a3d88258019ccd3429289fd573d330e26fd701740491f72d4c678743ed9aa48	loki/001	true	0	1574	126	-
+nomad	available	nomad/002	b10430378d697077dc3215e0a3dda15a6dd2a48a0149375fb20eaa2048c5dad6	nomad/001	true	0	1260	128	-
+cert-manager	undefined	-	865bcf4bf6a11b0f5701fccb23307690e38e8e230cf4883d40319e581ea6131f	-	-	-	-	-	§14.5's explicit exception: no conforming repository aggregate under its registered contexts
+jaeger	available	jaeger/002	a17d396283ca1593252abbb18d1ff2d0059f0fa79cdabe55707e01ca62495d0b	jaeger/001	true	0	2255	113	-

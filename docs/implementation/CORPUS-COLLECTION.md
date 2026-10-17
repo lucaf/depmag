@@ -731,3 +731,88 @@ are not external surface counts or §14.5 ratios. Neither run computed a
 DepMag graph, established ownership completeness or admitted an
 observation. Per-target ownership checks and DepMag target and aggregate
 analysis remain.
+
+## Ownership collection — owner run, 2026-10-16
+
+This section is appended after the run and records its provenance only.
+The statements above describe the collection as it stood when each was
+written and remain as written: the status line's "No corpus observation
+has been admitted" and the coverage section's "Per-target ownership checks
+and DepMag target and aggregate analysis remain" were true then, and the
+run below is what followed them. Every calculated result of the run — its
+counts of sessions, attempts, admissions, aggregates and checker runs, and
+every figure derived from them — lives in the generated blocks of
+`CORPUS-RESULTS.md` and in `docs/implementation/corpus-data/`, produced by
+`internal/corpusreport` from the archive named here; none is repeated in
+this section by hand.
+
+### Archive and tools
+
+The owner ran the accepted runner, `internal/corpusownership`, built from
+the tools commit `09bfd0ffa32431d9c381cb6374277794c3d75a56`, against the
+checkouts under `COLLECT_ROOT/checkouts` at the registered pins, with the
+`depmag` of that commit built for `linux/amd64` inside the registered
+image and the `scopecheck` of that commit on the host. The runner packed
+its evidence store into `COLLECT_ROOT/runs/ownership-20261016T164700Z.tar.gz`,
+one top-level directory `ownership/` holding `sessions/`, `attempts/`,
+`aggregates/`, `configs/` and `comparisons/`, with a sidecar `.sha256`
+stating its digest. The archive name, its expected SHA-256
+`0b871d19e044d3a9da2ee907d34c2e1865f23f9237498c128e48214d512ce5b4`, the
+tools commit and the admission and comparison session names were relayed by
+the owner's brief of 2026-10-16; each was then verified against the
+archive's bytes by the command, which computes every tool digest from the
+archived executables (`CORPUS-RESULTS.md`, *Evidence*; `tools.tsv`). The
+archive and the evidence store were read only; nothing in them was
+changed, and the archive was never extracted.
+
+### Stages
+
+The run proceeded through the runner's stages in UTC order: one collect
+session over every manifest target without configuration and one aggregate
+session over every registered aggregate command without configuration; a
+review session that drafted external-secrets' configuration within the
+registration's ruling of 2026-10-13; one configure session per configured
+repository, each archiving one configuration under the SHA-256 of its
+bytes with its evidence file; one collect and one aggregate session per
+configured repository rerunning its targets and its aggregate under that
+configuration, each naming the same `-reason`; a second review session; the
+one admit session; and the one compare session. Every session's manifest is
+the embedded manifest of the tools commit, which is the committed
+`internal/corpusownership/manifest.json`. The sessions by stage, with their
+names, are in the *Evidence* section of `CORPUS-RESULTS.md`; `sessions.tsv`
+lists each with its flags and result.
+
+### Configurations and their approval
+
+Each configuration is archived as the member
+`ownership/configs/<digest>/config.json` of the archive, with its evidence
+file `ownership/configs/<digest>/evidence.json` beside it, whose
+`authority` field states what the configuration rests on. Two kinds of
+authority stand behind them, and they are not the same. External-secrets'
+evidence file cites the owner's ruling of 2026-10-13 under the
+registration's external-secrets section, "Ownership configuration —
+authorship **Ruled by the owner** (2026-10-13); need not established"
+(`docs/implementation/CORPUS-REGISTRATION.md:#`); its bytes are the draft
+the first review session wrote within that ruling's scope. The other
+configurations rest on an approval the owner gave in the session
+conversation of 2026-10-16, after reviewing a decisions file outside the
+repository; their evidence files record that approval and say of it that
+it "is not a citation to a committed owner brief". No committed
+owner-authored approval exists for them. This entry is a dated relay citing
+its archived evidence, the convention the registration follows for rulings
+that reached it through session briefs; it records the relay and is not
+itself the approval. Which repositories, under which digests, with which
+declared rules, is in the *Configuration* section of `CORPUS-RESULTS.md`
+and in `configs.tsv`; the scope of each configuration is what its archived
+bytes declare, read from those bytes.
+
+### Dispositions
+
+The admit session read each target's latest attempt and listed the earlier
+ones; the compare session ran the checker on every admitted application
+target with an available aggregate and recorded a disposition for every
+admitted target. The earlier attempts remain in the store and are listed,
+with their purposes, in `attempts.tsv`. What the archive's dispositions
+are, how each was authenticated, and what they report is in
+`CORPUS-RESULTS.md`, which reconciles them with the target table above and
+with the committed manifest.

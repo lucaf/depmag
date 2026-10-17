@@ -55,7 +55,7 @@ var enforced = []string{
 	"docs/implementation/DEFECTS.md",
 	"docs/decisions/PENDING-DECISIONS.md",
 	"docs/implementation/MATRIX-READINGS.md",
-	"docs/implementation/CORPUS-REGISTRATION.md",
+	"docs/implementation/CORPUS-REGISTRATION.md", "docs/implementation/CORPUS-RESULTS.md",
 }
 
 // A citation is a backticked `path:N`, `path:N–M`, or a bare `:N` continuing
@@ -1727,6 +1727,7 @@ func TestTheEnforcedSetIsWhatItClaims(t *testing.T) {
 		"docs/decisions/PENDING-DECISIONS.md":        true,
 		"docs/implementation/MATRIX-READINGS.md":     true,
 		"docs/implementation/CORPUS-REGISTRATION.md": true,
+		"docs/implementation/CORPUS-RESULTS.md":      true,
 	}
 	got := map[string]bool{}
 	for _, rel := range enforced {

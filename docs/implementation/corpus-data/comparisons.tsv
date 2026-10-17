@@ -1,0 +1,49 @@
+target	repository	outcome	record	exit	target_attempt	aggregate_attempt	pairs_target	pairs_aggregate	only_in_target	only_in_aggregate	target_external	aggregate_external	ratio_status	ratio	ratio_decimal	authenticated
+etcd-01	etcd	changed	ownership/comparisons/etcd-01/001	1	etcd-01/002	etcd/002	1101	1144	0	43	263	296	defined	296/263	1.1255	yes
+etcd-02	etcd	changed	ownership/comparisons/etcd-02/001	1	etcd-02/002	etcd/002	282	1144	0	862	159	296	defined	296/159	1.8616	yes
+etcd-03	etcd	changed	ownership/comparisons/etcd-03/001	1	etcd-03/002	etcd/002	520	1144	0	624	221	296	defined	296/221	1.3394	yes
+fzf-04	fzf	unchanged	ownership/comparisons/fzf-04/001	0	fzf-04/001	fzf/001	10	10	0	0	8	8	defined	8/8	1.0000	yes
+restic-05	restic	changed	ownership/comparisons/restic-05/001	1	restic-05/001	restic/001	906	948	0	42	602	638	defined	638/602	1.0598	yes
+viper-06	viper	not_applicable	-	-	viper-06/001	-	-	-	-	-	28	-	not_applicable: class C	-	-	-
+testify-07	testify	not_applicable	-	-	testify-07/001	-	-	-	-	-	2	-	not_applicable: class C	-	-	-
+containerd-08	containerd	changed	ownership/comparisons/containerd-08/001	1	containerd-08/001	containerd/001	2397	2605	1	209	555	581	defined	581/555	1.0468	yes
+containerd-09	containerd	changed	ownership/comparisons/containerd-09/001	1	containerd-09/001	containerd/001	717	2605	0	1888	287	581	defined	581/287	2.0244	yes
+containerd-10	containerd	changed	ownership/comparisons/containerd-10/001	1	containerd-10/001	containerd/001	851	2605	0	1754	242	581	defined	581/242	2.4008	yes
+containerd-11	containerd	changed	ownership/comparisons/containerd-11/001	1	containerd-11/001	containerd/001	375	2605	0	2230	170	581	defined	581/170	3.4176	yes
+containerd-12	containerd	changed	ownership/comparisons/containerd-12/001	1	containerd-12/001	containerd/001	913	2605	0	1692	312	581	defined	581/312	1.8622	yes
+containerd-13	containerd	changed	ownership/comparisons/containerd-13/001	1	containerd-13/001	containerd/001	0	2605	0	2605	0	581	N/A: target has zero external package surface	-	-	yes
+containerd-14	containerd	changed	ownership/comparisons/containerd-14/001	1	containerd-14/001	containerd/001	34	2605	0	2571	34	581	defined	581/34	17.0882	yes
+containerd-15	containerd	changed	ownership/comparisons/containerd-15/001	1	containerd-15/001	containerd/001	30	2605	0	2575	30	581	defined	581/30	19.3667	yes
+containerd-16	containerd	changed	ownership/comparisons/containerd-16/001	1	containerd-16/001	containerd/001	261	2605	0	2344	141	581	defined	581/141	4.1206	yes
+containerd-17	containerd	changed	ownership/comparisons/containerd-17/001	1	containerd-17/001	containerd/001	262	2605	0	2343	142	581	defined	581/142	4.0915	yes
+containerd-18	containerd	changed	ownership/comparisons/containerd-18/001	1	containerd-18/001	containerd/001	61	2605	0	2544	60	581	defined	581/60	9.6833	yes
+containerd-19	containerd	changed	ownership/comparisons/containerd-19/001	1	containerd-19/001	containerd/001	401	2605	0	2204	184	581	defined	581/184	3.1576	yes
+containerd-20	containerd	changed	ownership/comparisons/containerd-20/001	1	containerd-20/001	containerd/001	4	2605	0	2601	4	581	defined	581/4	145.2500	yes
+containerd-21	containerd	changed	ownership/comparisons/containerd-21/001	1	containerd-21/001	containerd/001	160	2605	0	2445	73	581	defined	581/73	7.9589	yes
+caddy-23	caddy	unchanged	ownership/comparisons/caddy-23/001	0	caddy-23/001	caddy/001	1540	1540	0	0	745	745	defined	745/745	1.0000	yes
+goreleaser-24	goreleaser	changed	ownership/comparisons/goreleaser-24/001	1	goreleaser-24/001	goreleaser/001	2612	2741	0	129	1449	1496	defined	1496/1449	1.0324	yes
+nats-server-25	nats-server	unchanged	ownership/comparisons/nats-server-25/001	0	nats-server-25/001	nats-server/001	37	37	0	0	24	24	defined	24/24	1.0000	yes
+flannel-26	flannel	changed	ownership/comparisons/flannel-26/001	1	flannel-26/001	flannel/001	786	788	0	2	510	510	defined	510/510	1.0000	yes
+flannel-27	flannel	changed	ownership/comparisons/flannel-27/001	1	flannel-27/001	flannel/001	0	788	0	788	0	510	N/A: target has zero external package surface	-	-	yes
+argo-cd-28	argo-cd	changed	ownership/comparisons/argo-cd-28/001	1	argo-cd-28/002	argo-cd/002	6397	6451	0	54	1862	1894	defined	1894/1862	1.0172	yes
+gitea-29	gitea	changed	ownership/comparisons/gitea-29/001	1	gitea-29/001	gitea/001	1239	1274	0	35	715	733	defined	733/715	1.0252	yes
+helm-30	helm	changed	ownership/comparisons/helm-30/001	1	helm-30/001	helm/001	2852	3219	0	367	897	1195	defined	1195/897	1.3322	yes
+gatekeeper-31	gatekeeper	changed	ownership/comparisons/gatekeeper-31/001	1	gatekeeper-31/002	gatekeeper/002	4889	4966	0	77	1300	1357	defined	1357/1300	1.0438	yes
+gatekeeper-32	gatekeeper	changed	ownership/comparisons/gatekeeper-32/001	1	gatekeeper-32/002	gatekeeper/002	2985	4966	0	1981	1089	1357	defined	1357/1089	1.2461	yes
+external-secrets-33	external-secrets	changed	ownership/comparisons/external-secrets-33/001	1	external-secrets-33/002	external-secrets/002	3815	3817	0	2	1334	1334	defined	1334/1334	1.0000	yes
+external-secrets-34	external-secrets	changed	ownership/comparisons/external-secrets-34/001	1	external-secrets-34/002	external-secrets/002	806	3817	0	3011	607	1334	defined	1334/607	2.1977	yes
+rook-35	rook	changed	ownership/comparisons/rook-35/001	1	rook-35/002	rook/002	3954	4374	0	420	991	1087	defined	1087/991	1.0969	yes
+loki-36	loki	changed	ownership/comparisons/loki-36/001	1	loki-36/002	loki/002	4574	4802	0	228	1494	1574	defined	1574/1494	1.0535	yes
+loki-37	loki	changed	ownership/comparisons/loki-37/001	1	loki-37/002	loki/002	4577	4802	0	225	1496	1574	defined	1574/1496	1.0521	yes
+loki-38	loki	changed	ownership/comparisons/loki-38/001	1	loki-38/002	loki/002	1319	4802	0	3483	604	1574	defined	1574/604	2.6060	yes
+loki-39	loki	changed	ownership/comparisons/loki-39/001	1	loki-39/002	loki/002	4221	4802	0	581	1392	1574	defined	1574/1392	1.1307	yes
+nomad-40	nomad	changed	ownership/comparisons/nomad-40/001	1	nomad-40/002	nomad/002	3426	3427	0	1	1259	1260	defined	1260/1259	1.0008	yes
+nomad-41	nomad	changed	ownership/comparisons/nomad-41/001	1	nomad-41/002	nomad/002	6	3427	0	3421	6	1260	defined	1260/6	210.0000	yes
+nomad-42	nomad	changed	ownership/comparisons/nomad-42/001	1	nomad-42/002	nomad/002	984	3427	0	2443	390	1260	defined	1260/390	3.2308	yes
+nomad-43	nomad	changed	ownership/comparisons/nomad-43/001	1	nomad-43/002	nomad/002	862	3427	0	2565	301	1260	defined	1260/301	4.1860	yes
+nomad-44	nomad	changed	ownership/comparisons/nomad-44/001	1	nomad-44/002	nomad/002	903	3427	0	2524	309	1260	defined	1260/309	4.0777	yes
+cert-manager-45	cert-manager	undefined	-	-	cert-manager-45/002	-	-	-	-	-	1252	-	undefined: §14.5 exception	-	-	-
+cert-manager-46	cert-manager	undefined	-	-	cert-manager-46/002	-	-	-	-	-	853	-	undefined: §14.5 exception	-	-	-
+cert-manager-47	cert-manager	undefined	-	-	cert-manager-47/002	-	-	-	-	-	644	-	undefined: §14.5 exception	-	-	-
+jaeger-48	jaeger	changed	ownership/comparisons/jaeger-48/001	1	jaeger-48/002	jaeger/002	9347	10131	0	784	2241	2255	defined	2255/2241	1.0062	yes
+jaeger-49	jaeger	changed	ownership/comparisons/jaeger-49/001	1	jaeger-49/002	jaeger/002	3273	10131	0	6858	1574	2255	defined	2255/1574	1.4327	yes
