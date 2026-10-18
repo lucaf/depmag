@@ -178,17 +178,17 @@ func TestHandWorkedFixture(t *testing.T) {
 
 	// Strata.
 	strata := map[string]map[string]string{
-		"application": {"configuration": "mixed: configured application; unconfigured application", "repositories": "alpha,bravo,cert-manager,delta,foxtrot,golf,hotel,india,juliet,kilo",
+		"application": {"descriptive": "no", "configuration": "mixed: configured application; unconfigured application", "repositories": "alpha,bravo,cert-manager,delta,foxtrot,golf,hotel,india,juliet,kilo",
 			"rate_defined": "9: alpha,bravo,cert-manager,delta,golf,hotel,india,juliet,kilo", "rate_undefined": "1: foxtrot",
 			"median": "1/3", "median_percent": "33.33%", "median_band": "common", "median_middle": "kilo 1/3",
 			"pooled": "16/34", "pooled_percent": "47.06%", "pooled_band": "common", "band_disagreement": "no",
 			"sensitivity": "defined: 9 left out in turn", "loo_median_min": "29.17%", "loo_median_max": "36.67%", "loo_median_bands": "common",
 			"loo_pooled_min": "29.17%", "loo_pooled_max": "51.72%", "loo_pooled_bands": "common"},
-		"class A": {"configuration": "homogeneous: unconfigured", "rate_defined": "4: alpha,hotel,india,kilo", "rate_undefined": "1: foxtrot",
+		"class A": {"descriptive": "no", "configuration": "homogeneous: unconfigured", "rate_defined": "4: alpha,hotel,india,kilo", "rate_undefined": "1: foxtrot",
 			"median": "5/12", "median_percent": "41.67%", "median_band": "common", "median_middle": "kilo 1/3; alpha 1/2",
 			"pooled": "4/11", "pooled_percent": "36.36%", "pooled_band": "common", "band_disagreement": "no",
 			"sensitivity": "defined: 4 left out in turn", "loo_median_min": "33.33%", "loo_median_max": "50.00%", "loo_pooled_min": "33.33%", "loo_pooled_max": "42.86%", "loo_pooled_bands": "common"},
-		"class B": {"configuration": "homogeneous: unconfigured", "rate_defined": "3: bravo,golf,juliet", "rate_undefined": "0",
+		"class B": {"descriptive": "yes", "configuration": "homogeneous: unconfigured", "rate_defined": "3: bravo,golf,juliet", "rate_undefined": "0",
 			"median": "1/5", "median_percent": "20.00%", "median_band": "inconclusive", "median_middle": "bravo 1/5",
 			"pooled": "10/17", "pooled_percent": "58.82%", "pooled_band": "common", "band_disagreement": "yes: median inconclusive, pooled common",
 			"sensitivity": "N/A: 3 repositories with a defined rate in a stratum of 3", "loo_median_min": "-"},
@@ -196,11 +196,11 @@ func TestHandWorkedFixture(t *testing.T) {
 			"median": "1/5", "median_percent": "20.00%", "median_band": "inconclusive", "median_middle": "cert-manager 0/1; delta 2/5",
 			"pooled": "2/6", "pooled_percent": "33.33%", "pooled_band": "common", "band_disagreement": "yes: median inconclusive, pooled common",
 			"sensitivity": "N/A: 2 repositories with a defined rate in a stratum of 2"},
-		"row: CLI tools":                {"median": "5/12", "pooled": "4/11", "sensitivity": "defined: 4 left out in turn", "configuration": "homogeneous: unconfigured"},
+		"row: CLI tools":                {"median": "5/12", "pooled": "4/11", "sensitivity": "defined: 4 left out in turn", "configuration": "homogeneous: unconfigured", "descriptive": "no"},
 		"row: controller / operator":    {"median": "0", "median_percent": "0.00%", "median_band": "rare", "median_middle": "cert-manager 0/1", "pooled": "0/1", "pooled_band": "rare", "sensitivity": "N/A: 1 repository with a defined rate in a stratum of 1"},
 		"row: multi-binary or monorepo": {"median": "2/5", "median_band": "common", "pooled": "2/5", "sensitivity": "N/A: 1 repository with a defined rate in a stratum of 1"},
 		"row: services / APIs":          {"median": "1/5", "median_band": "inconclusive", "pooled": "10/17", "band_disagreement": "yes: median inconclusive, pooled common"},
-		"configured application":        {"configuration": "homogeneous: configured", "repositories": "cert-manager,delta", "median": "1/5", "pooled": "2/6", "band_disagreement": "yes: median inconclusive, pooled common"},
+		"configured application":        {"configuration": "homogeneous: configured", "repositories": "cert-manager,delta", "median": "1/5", "pooled": "2/6", "band_disagreement": "yes: median inconclusive, pooled common", "descriptive": "yes"},
 		"unconfigured application": {"configuration": "homogeneous: unconfigured", "repositories": "alpha,bravo,foxtrot,golf,hotel,india,juliet,kilo", "rate_defined": "7: alpha,bravo,golf,hotel,india,juliet,kilo", "rate_undefined": "1: foxtrot",
 			"median": "1/3", "median_percent": "33.33%", "median_band": "common", "median_middle": "kilo 1/3", "pooled": "14/28", "pooled_percent": "50.00%", "pooled_band": "common",
 			"sensitivity": "defined: 7 left out in turn", "loo_median_min": "29.17%", "loo_median_max": "41.67%", "loo_pooled_min": "27.78%", "loo_pooled_max": "56.52%", "loo_pooled_bands": "common"},
@@ -260,7 +260,7 @@ func TestHandWorkedFixture(t *testing.T) {
 	if !strings.Contains(blocks["two-readings"], "| Median per-repository co-ownership rate, band | 33.33% over 9, *common*, from kilo 1/3 | configured: 20.00% over 2, *inconclusive, descriptive*, from cert-manager 0/1; delta 2/5; unconfigured: 33.33% over 7, *common*, from kilo 1/3 |") {
 		t.Errorf("two-readings block:\n%s", blocks["two-readings"])
 	}
-	if !strings.Contains(blocks["strata"], "Strata whose median and pooled bands disagree: class B, class D, row: services / APIs, configured application.") {
+	if !strings.Contains(blocks["strata"], "Strata whose median and pooled bands disagree: class B; class D; row: services / APIs; configured application.") {
 		t.Errorf("strata block's disagreement line:\n%s", blocks["strata"])
 	}
 }

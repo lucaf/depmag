@@ -41,9 +41,9 @@ path enters this record or the tables.
 |---|---|---|
 | Archive SHA-256 | `0b871d19e044d3a9da2ee907d34c2e1865f23f9237498c128e48214d512ce5b4` | the command's digest of the bytes it read; `archive.tsv` |
 | Manifest SHA-256 | `0330947b02c2c31887f10ef6af53933b309b1f63461e071159e53ff0622c1c78` | the committed `internal/corpusownership/manifest.json`; every archived session's copy hashes to it (`sessions.tsv`, `manifest_ok`) |
-| Runner digests | `1ca18c75cad95883195a4e5c6e6f22c5de3b053a2953e50ece180b29a6843b02` | computed from `runner.bin` in each of 32 sessions; `tools.tsv` |
-| depmag digests | `720a629707dbe6811bd5859c74fee8c080878e39a537796eadac37e90d9829b0` | computed from `tools/depmag` in each of 19 sessions archiving one; `tools.tsv` |
-| scopecheck digests | `451c09285f57b99389a8125d78f5bc7046e6ec1cacefca8f1937bbe71a5d2b13` | computed from `tools/scopecheck` in each of 1 session archiving one; `tools.tsv` |
+| Runner digests | `1ca18c75cad95883195a4e5c6e6f22c5de3b053a2953e50ece180b29a6843b02` | computed from `runner.bin` in every session, 32 sessions; `tools.tsv` |
+| depmag digests | `720a629707dbe6811bd5859c74fee8c080878e39a537796eadac37e90d9829b0` | computed from `tools/depmag` in every session that archives one, 19 sessions; `tools.tsv` |
+| scopecheck digests | `451c09285f57b99389a8125d78f5bc7046e6ec1cacefca8f1937bbe71a5d2b13` | computed from `tools/scopecheck` in every session that archives one, 1 session; `tools.tsv` |
 | Admission session | 20261016T164124Z-admit-86858 | the archive's `admit` sessions, `sessions.tsv` |
 | Comparison session | 20261016T164347Z-compare-87421 | the archive's `compare` sessions, `sessions.tsv` |
 | Sessions | 32: 10 collect, 9 aggregate, 2 review, 9 configure, 1 admit, 1 compare | `sessions.tsv` |
@@ -51,18 +51,28 @@ path enters this record or the tables.
 <!-- end: evidence -->
 
 **Manual observation, made at the repair of 254b408 and not used in any
-figure.** A script outside the repository read the archive in memory with
-Python's `tarfile`, after `shasum -a 256` gave the expected digest, and
-extracted nothing. No member name carries a control byte or an empty, self
-or parent element; no name is both a file and a directory; every member the
-command decodes is UTF-8, and no JSON member names a key twice or in two
-cases; every member and every directory is where the runner writes one. The
-attempts of Rook, the one repository with a disposable copy,
-`attempts/rook-35/001`, `attempts/rook-35/002`, `aggregates/rook/001` and
-`aggregates/rook/002`, each record in `attempt.json` a `copy_integrity`
-whose `before` and `after` equal the manifest's populated
-`integrity_files`, `go.work`, `go.mod` and `pkg/apis/go.mod`, with `ok`
-true. The command's own checks find the same on this archive (*Findings*).
+figure.** These are facts about this archive, measured by hand, and not
+guarantees about every input the command might accept. The method, which a
+reader can repeat: after `shasum -a 256` gave the expected digest, the
+archive was read in memory with Python's `tarfile`, nothing extracted, and
+every member was taken in archive order. Each name was tested for a byte
+below 0x20 or 0x7f, for an empty, `.` or `..` element, and against every
+earlier name for one path listed both as a file and as a directory. Each
+member the command decodes was decoded as UTF-8, and each JSON member was
+parsed with a hook refusing an object key named twice or twice up to case.
+Each member and each directory was held to check 3's layout of where the
+runner writes. For Rook, the one repository with a disposable copy, the
+`copy_integrity` of each `attempt.json` was compared with the committed
+manifest's `integrity_files`. Results: no name, structure, encoding, key or
+layout problem; `attempts/rook-35/001`, `attempts/rook-35/002`,
+`aggregates/rook/001` and `aggregates/rook/002` each record `before` and
+`after` equal to the populated `integrity_files`, `go.work`, `go.mod` and
+`pkg/apis/go.mod`, with `ok` true. The command's own checks report no
+finding on this archive (*Findings*). What they hold on every run is what
+their tests exercise; they do not decode an attempt's standard error, the
+files under Rook's `container/` or `command.json`, which are held to the
+layout only, and they accept any member under a session directory, which
+is read only by the names the command looks up.
 
 Every archived executable, by bytes and by its identity file (check 1 of
 the plan): the runner of every session, the `depmag` of every collect and
@@ -117,7 +127,10 @@ The first command reads the whole archive file once to verify its SHA-256
 and, only if it matches, reads the file a second time, member by member,
 without extracting it. It stops with exit 2 and writes nothing if the digest
 differs, if a member's name or the store's layout is one the reader refuses,
-or if any record cannot be read as what it must be. It runs every check
+if any record cannot be read as what it must be, or if the manifest's
+targets do not correspond one to one with the collection record's rows of
+the same repository, which leaves a target no row to be accounted in. It
+runs every check
 before it selects any calculation's inputs (*Membership and admission*).
 The base tables it is about to write are read back from their encoded bytes
 under the complete contract: every column typed, enumerations closed, the
@@ -188,8 +201,8 @@ admitted with `ownership_complete == false`" (`:3107–3108`). The counts:
 | Runner-admitted: admission `eligible` | 48 | every one accounted below, validated or not |
 | Validated and counted (target rows) | 48 | `targets.tsv` |
 | Runner-admitted, not validated | 0 | none |
-| Admitted application targets, repositories | 46, 18 | argo-cd, caddy, cert-manager, containerd, etcd, external-secrets, flannel, fzf, gatekeeper, gitea, goreleaser, helm, jaeger, loki, nats-server, nomad, restic, rook |
-| Admitted class C targets, repositories | 2, 2 | testify, viper |
+| Validated application targets, repositories | 46, 18 | argo-cd, caddy, cert-manager, containerd, etcd, external-secrets, flannel, fzf, gatekeeper, gitea, goreleaser, helm, jaeger, loki, nats-server, nomad, restic, rook |
+| Validated class C targets, repositories | 2, 2 | testify, viper |
 <!-- end: membership-counts -->
 
 <!-- generated: preflight-and-admitted -->
@@ -221,7 +234,7 @@ Registered repositories with no admitted target: none.
 
 The admissibility identity of §14.4, "An observation is admissible only
 where its `target`, its `effective_context` and its `first_party_modules`
-each equal what the registration fixed" (`spec/depmag_spec.md:3157–3160`),
+each equal what the registration fixed" (`spec/depmag_spec.md:3158–3160`),
 is re-checked by the command for every admitted document and not taken
 from the runner's admission: the document's `target` must equal the
 registered pattern rendered from its analysis root, which follows the
@@ -233,8 +246,10 @@ its `effective_context` must equal the registered context key by key with
 no key beyond schema version 1's; its `first_party_modules` must equal the
 registered expected set. Every admitted observation is also held, field for
 field, to the document it was admitted from; every attempt in the store is
-held to its own evidence; and every admitted document has complete
-ownership.
+held to its own record as check 4 lists it, its tool, checkout, copy
+integrity, exit and previous attempts, while the files under Rook's
+`container/` are held to the layout only, not compared with the record; and
+every admitted document has complete ownership.
 
 **Validation before selection.** Every check runs before any input is
 selected, so that a finding discovered late, in the session, configuration
@@ -345,7 +360,9 @@ command: the program that ran is the compare session's archived
 its recorded identity; its two inputs are the admitted target's document and
 the aggregate paired under that target's configuration; its exit status, the
 last line of its output and both records of its outcome agree; its standard
-error is empty; and its standard output is, byte for byte, the record set
+error is exactly the warnings its two input documents give, each line as
+`scopecheck` prints it, and the warnings the runner recorded are those lines;
+and its standard output is, byte for byte, the record set
 ADR-0005 fixes, recomputed from the two archived documents, with the
 verdict §14.6 gives them. Where the paired aggregate is validated, the
 recorded ratio is held to the one the two documents give; with no validated
@@ -367,6 +384,18 @@ nothing, and the comparisons paired with it under its configuration are
 configuration is unaffected. A target whose surface is not counted has the
 outcome `not_validated`; class C targets have `not_applicable`, and
 cert-manager's `undefined`.
+
+**Warnings.** §14.6 says of the checker that "a toolchain difference
+produces a warning" (`spec/depmag_spec.md:3248–3249`), and a warning alone
+does not fail a run: an authenticated run whose two documents differ in
+toolchain carries the warning, which `comparisons.tsv` discloses in
+`checker_warnings` and the *authentication* block below counts. Any other
+byte on standard error still fails the run. The registration fixes the
+toolchain in each repository's registered context, so under this protocol
+a pair whose documents differ in toolchain has a document outside its
+registered context, which check 6 or check 10 rejects on its own; a warned
+comparison can authenticate and still not count. This archive has no
+warned run.
 
 <!-- generated: comparison-dispositions -->
 | Outcome | Targets | Members |
@@ -390,6 +419,7 @@ cert-manager's `undefined`.
 | Checker runs authenticated | 43 | `comparisons.tsv`, `authenticated` yes: a verdict, a refusal or a checker failure |
 | Checker runs not authenticated | 0 | none |
 | Comparisons needing a checker run with none recorded | 0 | none |
+| Checker runs carrying a warning | 0 | none |
 | Attempts in the store | 96 | `attempts.tsv` |
 | Attempts whose own evidence verifies | 96 | readable; tool, checkout, copy, exit file and `previous_attempts` ok |
 | Attempts whose own evidence does not verify | 0 | none |
@@ -431,14 +461,24 @@ below verify their archived bytes, their digests and their actual use by
 each admitted attempt; their policies declare zero rules, and use does not
 require an applied assertion. The owner's approval of those two empty
 configurations is the one the archive relays (*Authority*, below); this
-record adds no ruling of its own. A configuration present under `configs/`
-is evidence of
-nothing until an attempt names it: the last column of the first table
+record adds no ruling of its own. A repository is configured, unconfigured
+or mixed by each runner-admitted target's validated configuration use: what
+its admitted attempt mounted, as its record, its document and the archived
+bytes establish it, with no finding against them, the sessions that ran and
+archived them, or the configuration. The runner's admission observation is
+not that evidence: a finding against the observation alone leaves the use
+established. Where the use is not established, the target is named and the
+repository is unknown, in neither homogeneous group (`membership.tsv`,
+`configured`; `repositories.tsv`, `configuration_unknown_targets`). A
+configuration present under `configs/` is evidence of nothing until an
+attempt names it: the last column of the first table
 below counts the admitted targets whose attempt mounted each one, and the
 command verifies, for every such attempt, that the archived bytes hash to
 the digest, that the document reports that digest and declares exactly the
 rules parsed from those bytes in §8's canonical order, and that the applied
-and unmatched rules partition the declared ones.
+and unmatched rules partition the declared ones, rule identity by rule
+identity: each declared rule once, in one part, and no other rule. A count
+of rules is never taken for that partition.
 
 <!-- generated: configs -->
 | Digest | Repository | Origin | Declared rules | Bytes | Canonical policy | Authority text, relayed in the archive and not authenticated | Admitted targets using it |
@@ -528,9 +568,10 @@ policy
 as the ground for the empty Gatekeeper and Jaeger configurations, and for
 the other configured reruns it does not say which of the two grounds
 applied, which is not decided here: a class D repository is configured
-under §14.3 whatever its initial attempt showed, and a rerun with no
-measurement signal and no class D requirement was the owner's choice of a
-shared repository configuration.
+under §14.3 whatever its initial attempt showed. For a rerun with neither a
+measurement signal nor a class D requirement, the archive records which
+targets each configured collect session ran, as its flags in `sessions.tsv`,
+and not who chose them or why.
 
 <!-- generated: configured-reruns -->
 | Kind | Subject | Class | Configured rerun | Configuration | Initial attempt | Initial `ownership_complete` | Initial `unresolved_local_boundaries` | Initial `local` modules | Measurement signal | Class D |
@@ -648,8 +689,8 @@ no `impact` payload was read. The weaker reading, a root's own
 <!-- generated: retention-counts -->
 | Quantity | Value | Members |
 |---|---|---|
-| Admitted targets | 48 | `targets.tsv` |
-| With `ownership_complete` true | 48 | every admitted target, by check 7 |
+| Validated targets | 48 | `targets.tsv` |
+| With `ownership_complete` true | 48 | every validated target, by check 7 |
 | With a root whose `S_X^local` is non-empty | 0 | none |
 | Roots retained only via a local boundary (Σ) | 0 | `retained_only_via_local` |
 | Zero-root targets | 2 | containerd-13, flannel-27 |
@@ -863,8 +904,17 @@ pool configured and unconfigured results within that group, and splitting
 it would make two observations of one repository. It is named as excluded
 in both groups' criteria, and any figure combining its configured and
 unconfigured results is subject to the open question below. This archive
-has no such repository (the *two-readings* block). The leave-one-repository-out values, per repository left out
-and with their middle rates, are in `sensitivity.tsv`.
+has no such repository (the *two-readings* block). A registered repository
+with no admitted target is listed in the registration, the accounting and
+`repositories.tsv`, and is a member of no stratum: §14.4 makes the
+repository a data point "only where it retains an admitted target"
+(`spec/depmag_spec.md:3120–3121`), so it adds to no group's size, no
+descriptive label and no configuration part. A repository with admitted
+targets whose rate is unavailable or N/A stays a member, listed undefined
+with its reason. This archive has no repository without an admitted target
+(the *preflight-and-admitted* block). The leave-one-repository-out values,
+per repository left out and with their middle rates, are in
+`sensitivity.tsv`.
 
 <!-- generated: strata -->
 | Stratum | Configuration | Repositories | Rate defined / undefined | Median per-repository rate (band), from its middle rate(s) | Pooled root-level rate (band) | Band disagreement | Leave-one-repository-out |
@@ -893,9 +943,9 @@ and with their middle rates, are in `sensitivity.tsv`.
 | unconfigured application | homogeneous: unconfigured | 9 | 9 / 0 | 40.00% (common), from restic 12/30 | 262/596 = 43.96% (common) | no | median 39.57% to 41.43% (common); pooled 42.65% to 45.03% (common) |
 | class C | homogeneous: unconfigured | 2 | 2 / 0 | 5.56% (rare, descriptive), from testify 0/2; viper 1/9 | 1/11 = 9.09% (rare, descriptive) | no | N/A: 2 repositories with a defined rate in a stratum of 2 |
 
-Mixed strata, each also reported in its configured and unconfigured parts: 6: application, class A, class B, row: cloud / infrastructure agents, row: multi-binary or monorepo, row: services / APIs. Homogeneous strata: 7: class D, row: CLI tools, row: controller / operator, row: observability, configured application, unconfigured application, class C. Strata whose median and pooled bands disagree: none.
+Mixed strata, each also reported in its configured and unconfigured parts: 6: application; class A; class B; row: cloud / infrastructure agents; row: multi-binary or monorepo; row: services / APIs. Homogeneous strata: 7: class D; row: CLI tools; row: controller / operator; row: observability; configured application; unconfigured application; class C. Strata whose median and pooled bands disagree: none.
 
-Descriptive groups, smaller than four repositories, whose bands are descriptive under §14.4: 14: class A, configured, class B, class B, configured, class B, unconfigured, row: cloud / infrastructure agents, row: cloud / infrastructure agents, configured, row: cloud / infrastructure agents, unconfigured, row: multi-binary or monorepo, row: multi-binary or monorepo, configured, row: multi-binary or monorepo, unconfigured, row: observability, row: services / APIs, configured, row: services / APIs, unconfigured, class C. Leave-one-repository-out is N/A, under §14.2, in each group where fewer than four repositories have a defined rate; the column gives that number.
+Descriptive groups, smaller than four repositories, whose bands are descriptive under §14.4: 14: class A, configured; class B; class B, configured; class B, unconfigured; row: cloud / infrastructure agents; row: cloud / infrastructure agents, configured; row: cloud / infrastructure agents, unconfigured; row: multi-binary or monorepo; row: multi-binary or monorepo, configured; row: multi-binary or monorepo, unconfigured; row: observability; row: services / APIs, configured; row: services / APIs, unconfigured; class C. Leave-one-repository-out is N/A, under §14.2, in each group where fewer than four repositories have a defined rate; the column gives that number.
 <!-- end: strata -->
 
 **Open: may one figure combine configured and unconfigured repositories?**
@@ -1016,7 +1066,7 @@ a definition of "conclusions". Nothing here makes the continuation decision.
 ## Findings
 
 <!-- generated: findings -->
-No finding: `findings.tsv` is empty, and the derivation reports none.
+No finding: `findings.tsv` is empty.
 <!-- end: findings -->
 
 The normative questions this record meets are the owner's, listed here as
@@ -1056,3 +1106,12 @@ to count only a target whose surface depends on evidence a check here finds
 against, which the *Findings* block lists, keeping every runner-admitted
 target in the accounting; it reports no aggregate as an observation; and it
 draws no continuation conclusion.
+
+One portability property is not measured. `-check` compares bytes, and the
+tables and this record are written with LF line endings. A checkout that
+rewrites line endings, for example Git configured to convert them, would
+make every committed table and block differ from its regeneration and
+`-check` fail, though nothing in the results changed. No such failure has
+been reproduced; §15.1 says "DepMag requires a POSIX host"
+(`spec/depmag_spec.md:3287`), and the repository sets no line-ending
+attribute for these files.

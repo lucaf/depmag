@@ -694,7 +694,7 @@ func TestColumnContract(t *testing.T) {
 	// Free text only in the verbatim runner strings and the findings'
 	// subject and detail; none of them is read by any derivation.
 	verbatim := map[string]bool{"sessions.tsv flags": true, "sessions.tsv result": true, "sessions.tsv error": true, "attempts.tsv reason": true,
-		"configs.tsv authority_text": true, "findings.tsv subject": true, "findings.tsv detail": true}
+		"configs.tsv authority_text": true, "comparisons.tsv checker_warnings": true, "findings.tsv subject": true, "findings.tsv detail": true}
 	for _, s := range schemas {
 		for _, c := range s.cols {
 			if (c.kind == kText) != verbatim[s.name+" "+c.name] {
@@ -862,6 +862,17 @@ func contractCases() []contractCase {
 		{"N08c: a target counted twice", one("targets.tsv", "target", "bravo-03", map[string]string{"target": "alpha-01", "repository": "alpha", "class": "A", "attempt": "alpha-01/001"}), `targets.tsv lists alpha-01 twice`},
 		{"N08d: a comparison listed twice", one("comparisons.tsv", "target", "bravo-03", map[string]string{"target": "alpha-01", "repository": "alpha", "target_attempt": "alpha-01/001", "aggregate_attempt": "alpha/001"}),
 			`comparisons.tsv alpha-01 is not one row of a runner-admitted target of alpha`},
+		// The fixture review's surviving disjuncts at 095b9f8 (NIT 7).
+		{"S-N08e2: a configuration row listed twice", one("configurations.tsv", "target", "bravo-02", map[string]string{"target": "alpha-01", "repository": "alpha"}),
+			`configurations.tsv alpha-01 is not one row of a counted target of alpha`},
+		{"D6: a configuration row of another repository", one("configurations.tsv", "target", "alpha-01", map[string]string{"repository": "bravo"}),
+			`configurations.tsv alpha-01 is not one row of a counted target of bravo`},
+		{"D3: a counted target outside the manifest", one("membership.tsv", "target", "alpha-01", map[string]string{"in_archived_manifest": "false"}),
+			`targets.tsv alpha-01 is not a runner-admitted target of alpha in membership.tsv`},
+		{"D4: a configuration row configured otherwise than its target", []tableEdit{
+			{"configurations.tsv", "target", "delta-05", map[string]string{"configured": "false", "config": "none", "bytes_verified": "-",
+				"declared_rules": "-", "ownership_assertions": "-", "applied_rules": "-", "modules_decided_by_assertion": "-", "unmatched_rules": "-"}}},
+			`configurations.tsv delta-05 disagrees with targets.tsv on its configuration`},
 		{"N08f: a membership row of an unregistered repository", one("membership.tsv", "target", "alpha-01", map[string]string{"target": "zulu-01", "repository": "zulu"}), `membership.tsv row 1 names repository zulu`},
 		// Cross-table references.
 		{"a target attempt of a subject membership does not list", one("attempts.tsv", "attempt", "alpha-01/001", map[string]string{"subject": "alpha", "attempt": "alpha/001"}), `base-tables/reference: attempts.tsv alpha/001 is a target attempt of alpha`},

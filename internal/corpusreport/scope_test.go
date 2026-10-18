@@ -70,7 +70,7 @@ func TestEveryCheckHasAScope(t *testing.T) {
 		want                 scope
 	}{
 		{"session-named", "admit-count", "A", scopeAdmission}, {"session-named", "compare-count", "C", scopeCompare},
-		{"admission-tsv", "rows", "A", scopeAdmission}, {"admission-tsv", "row", "alpha-01", scopeTarget},
+		{"admission-tsv", "coverage", "A", scopeAdmission}, {"admission-tsv", "configured", "alpha-01", scopeTarget},
 		{"attempt-purpose", "sum", "alpha-01", scopeNone}, {"attempt-purpose", "unknown", "attempts/alpha-01/001", scopeAttempt},
 		{"no-such-check", "", "", scopeGlobal},
 	} {

@@ -179,7 +179,10 @@ denominator carries its reason, "N/A: no admitted target has a root". Every
 group of fewer than four repositories has its bands marked descriptive
 (§14.4): the configured application group, two repositories, reads
 "inconclusive, descriptive" for its median and "common, descriptive" for its
-pooled rate; class B, class D, class C and every composition row here are
-descriptive too, since none has four repositories. A group with one
+pooled rate; class B, class D, class C and the composition rows other than
+"CLI tools" are descriptive too, each with fewer than four repositories.
+Class A and row "CLI tools", five repositories each, the unconfigured
+application group, eight, and the application set, ten, are not. A group
+with one
 repository with a defined rate reads "N/A: 1 repository with a defined rate
 in a stratum of 1" (§14.2).

@@ -74,7 +74,7 @@ func (bd *builder) scopeRule(check, cond, subject string) (scope, bool) {
 			return scopeAdmission, true
 		}
 		return scopeCompare, true
-	case "manifest-row-dup", "manifest-includes-dropped", "manifest-row-unknown", "manifest-repository":
+	case "manifest-includes-dropped":
 		return scopeTarget, true
 	case "attempt-identity", "attempt-previous", "attempt-manifest", "attempt-session", "attempt-tool-bytes",
 		"attempt-tool-identity", "attempt-checkout", "attempt-copy", "attempt-exit-file", "attempt-exit":
@@ -148,6 +148,9 @@ type targetCand struct {
 	why   string // why not, where not
 	valid bool   // selected: every check its surface depends on passed
 	cause string // why not selected
+	// configUse is the target's configuration use, "true" or "false",
+	// where validated evidence establishes it, and "" where not.
+	configUse string
 }
 
 // aggCand is one repository's aggregate under one configuration.
@@ -328,29 +331,20 @@ func (bd *builder) targetChecks() {
 		if d.Config == nil && len(o.OwnershipAssertions) != 0 {
 			bd.find("config-unconfigured-assertions", "present", "configuration", t.ID(), "an unconfigured observation carries ownership_assertions %v", o.OwnershipAssertions)
 		}
-		// Every applied and every unmatched rule is a declared one, and no rule
-		// is both: §8, "the complement".
-		decl := map[Rule]bool{}
-		for _, r := range declared {
-			decl[r] = true
-		}
-		applied := map[Rule]bool{}
-		for _, r := range d.AppliedRules {
-			applied[r] = true
-			if !decl[r] {
-				bd.find("rule-applied-undeclared", "undeclared", "configuration", t.ID(), "applied rule %v is not declared", r)
+		// The applied and the unmatched rules are exactly a partition of
+		// the declared ones, rule identity by rule identity: §8, "the
+		// complement". Checked by membership, never by count alone.
+		for _, p := range partitionProblems(declared, d.AppliedRules, d.UnmatchedRules) {
+			switch p.cond {
+			case "extra-applied":
+				bd.find("rule-applied-undeclared", "undeclared", "configuration", t.ID(), "applied rule %v is not declared", p.rule)
+			case "extra-unmatched":
+				bd.find("rule-unmatched-undeclared", "undeclared", "configuration", t.ID(), "unmatched rule %v is not declared", p.rule)
+			case "overlap":
+				bd.find("rule-unmatched-applied", "both", "configuration", t.ID(), "rule %v is both applied and unmatched", p.rule)
+			default:
+				bd.find("rule-partition", p.cond, "configuration", t.ID(), "rule %v: %s", p.rule, p.detail)
 			}
-		}
-		for _, r := range d.UnmatchedRules {
-			if !decl[r] {
-				bd.find("rule-unmatched-undeclared", "undeclared", "configuration", t.ID(), "unmatched rule %v is not declared", r)
-			}
-			if applied[r] {
-				bd.find("rule-unmatched-applied", "both", "configuration", t.ID(), "rule %v is both applied and unmatched", r)
-			}
-		}
-		if len(d.AppliedRules)+len(d.UnmatchedRules) != len(declared) {
-			bd.find("rule-partition", "count", "configuration", t.ID(), "%d applied and %d unmatched rules do not partition %d declared", len(d.AppliedRules), len(d.UnmatchedRules), len(declared))
 		}
 		// Check 9: class D by membership. §14.3 analyses class D "with
 		// ownership configuration active"; each admitted target of a class D
@@ -364,6 +358,99 @@ func (bd *builder) targetChecks() {
 		c.cu = cu
 		c.built = true
 	}
+}
+
+// multisetDiff is what want holds that got lacks, and what got holds that
+// want lacks, counting each rule identity with its multiplicity.
+func multisetDiff(want, got []Rule) (missing, extra []Rule) {
+	n := map[Rule]int{}
+	for _, r := range want {
+		n[r]++
+	}
+	for _, r := range got {
+		n[r]--
+	}
+	for _, r := range want {
+		if n[r] > 0 {
+			missing = append(missing, r)
+			n[r]--
+		}
+	}
+	for _, r := range got {
+		if n[r] < 0 {
+			extra = append(extra, r)
+			n[r]++
+		}
+	}
+	return missing, extra
+}
+
+// partitionProblem is one way the applied and unmatched rules fail to be
+// a partition of the declared rules.
+type partitionProblem struct {
+	cond, detail string
+	rule         Rule
+}
+
+// partitionProblems compares the declared rules with the applied and the
+// unmatched ones as multisets of complete rule identities, class and
+// pattern: each declared rule exactly once in exactly one part, and nothing
+// else. Its conditions: "duplicate-declared", a rule declared twice;
+// "duplicate", a rule twice in one part; "overlap", a rule in both parts;
+// "extra-applied" and "extra-unmatched", a rule not declared; "missing", a
+// declared rule in neither part. A count comparison would accept a missing
+// rule beside a duplicate, or an undeclared rule in place of a declared
+// one. A module decided by several rules is a different list (a module's
+// own rules) and is not read here.
+func partitionProblems(declared, applied, unmatched []Rule) []partitionProblem {
+	count := func(rs []Rule) map[Rule]int {
+		m := map[Rule]int{}
+		for _, r := range rs {
+			m[r]++
+		}
+		return m
+	}
+	nd, na, nu := count(declared), count(applied), count(unmatched)
+	all := map[Rule]bool{}
+	for _, m := range []map[Rule]int{nd, na, nu} {
+		for r := range m {
+			all[r] = true
+		}
+	}
+	rules := make([]Rule, 0, len(all))
+	for r := range all {
+		rules = append(rules, r)
+	}
+	sort.Slice(rules, func(i, j int) bool {
+		if rules[i].Pattern != rules[j].Pattern {
+			return rules[i].Pattern < rules[j].Pattern
+		}
+		return rules[i].Class < rules[j].Class
+	})
+	var out []partitionProblem
+	add := func(cond, detail string, r Rule) { out = append(out, partitionProblem{cond, detail, r}) }
+	for _, r := range rules {
+		d, a, u := nd[r], na[r], nu[r]
+		if d > 1 {
+			add("duplicate-declared", fmt.Sprintf("declared %d times", d), r)
+		}
+		if a > 1 || u > 1 {
+			add("duplicate", fmt.Sprintf("applied %d and unmatched %d times", a, u), r)
+		}
+		if a > 0 && u > 0 {
+			add("overlap", "both applied and unmatched", r)
+		}
+		if d == 0 && a > 0 {
+			add("extra-applied", "applied and not declared", r)
+		}
+		if d == 0 && u > 0 {
+			add("extra-unmatched", "unmatched and not declared", r)
+		}
+		if d > 0 && a == 0 && u == 0 {
+			add("missing", "declared and neither applied nor unmatched", r)
+		}
+	}
+	return out
 }
 
 // moduleProvenance is one module decided by assertion, as configurations.tsv
@@ -490,6 +577,16 @@ func (bd *builder) aggregateUnder(r Repository, config string) *aggCand {
 	if len(a.Discovered) > 0 {
 		bd.find("aggregate-config", "discovered", "aggregate", subject, "the run discovered %d configuration file(s), which this report does not verify", len(a.Discovered))
 	}
+	// The applied and unmatched rules partition the declared ones, by
+	// membership, configured or not: an unconfigured document declares
+	// nothing, so any rule it applies or leaves unmatched is extra.
+	var declaredAgg []Rule
+	if d.Config != nil {
+		declaredAgg = d.Config.DeclaredRules
+	}
+	for _, p := range partitionProblems(declaredAgg, d.AppliedRules, d.UnmatchedRules) {
+		bd.find("aggregate-config", "partition-"+p.cond, "aggregate", subject, "rule %v: %s", p.rule, p.detail)
+	}
 	if a.Config != "none" {
 		b, ok := bd.ev.Files["configs/"+a.Config+"/config.json"]
 		if !ok || sha256Hex(b) != a.Config {
@@ -501,9 +598,6 @@ func (bd *builder) aggregateUnder(r Repository, config string) *aggCand {
 		if ok && d.Config != nil {
 			if rules, err := configRules(b); err == nil && jsonOf(rules) != jsonOf(d.Config.DeclaredRules) {
 				bd.find("aggregate-config", "rules", "aggregate", subject, "the bytes declare %v; the document %v", rules, d.Config.DeclaredRules)
-			}
-			if len(d.AppliedRules)+len(d.UnmatchedRules) != len(d.Config.DeclaredRules) {
-				bd.find("aggregate-config", "partition", "aggregate", subject, "%d applied and %d unmatched rules do not partition %d declared", len(d.AppliedRules), len(d.UnmatchedRules), len(d.Config.DeclaredRules))
 			}
 		}
 		if a.ConfigDigestCheck != "ok" {
@@ -665,6 +759,13 @@ func (bd *builder) authenticateRun(id string, c Comparison, cc *compCand, scopeI
 		fail("run-record", "absent", "the named checker record is not under the store")
 		return nil
 	}
+	// A record the store does not hold is this comparison's finding, not a
+	// refusal of the run: nothing was read, and the comparison alone is
+	// out (comparison-records also reports the store's count).
+	if _, held := bd.ev.Files[rec+"/exit"]; !held {
+		fail("run-record", "missing", "comparisons.json names checker record %s, which the store does not hold", bd.member(rec))
+		return nil
+	}
 	cc.runChecked = true
 	row.Record = bd.member(rec)
 	var run CheckerRun
@@ -722,8 +823,17 @@ func (bd *builder) authenticateRun(id string, c Comparison, cc *compCand, scopeI
 	if run.Outcome != c.Outcome {
 		fail("run-outcome-record", "mismatch", "comparison.json outcome %q; comparisons.json %q", run.Outcome, c.Outcome)
 	}
-	if len(c.Warnings) != 0 {
-		fail("run-warnings", "present", "comparisons.json records warnings %v", c.Warnings)
+	// The runner records as warnings exactly the stderr lines scopecheck
+	// printed as warnings (internal/corpusownership/compare.go); the
+	// record is held to the stderr, line for line.
+	var printed []string
+	for _, l := range strings.Split(stderr, "\n") {
+		if strings.HasPrefix(l, warningPrefix) {
+			printed = append(printed, l)
+		}
+	}
+	if !equalStrings(nonNilStrings(c.Warnings), nonNilStrings(printed)) {
+		fail("run-warnings", "mismatch", "comparisons.json records warnings %q; the stderr's are %q", c.Warnings, printed)
 	}
 	v, scored := verdictForExit[exit]
 	switch {
@@ -742,6 +852,27 @@ func (bd *builder) authenticateRun(id string, c Comparison, cc *compCand, scopeI
 		if ad == nil {
 			fail("run-inputs-parse", "aggregate", "the aggregate input does not parse")
 		}
+		// §14.6: the checker "refuses differing graph-affecting context
+		// inputs (§2.2.2), while a toolchain difference produces a
+		// warning". A verdict's standard error is exactly the warnings its
+		// two input documents give, each line as scopecheck prints it, and
+		// nothing else; any other byte fails the run. A warning alone does
+		// not; it is disclosed with the comparison. Whether the documents
+		// may differ in toolchain at all is the registration's question,
+		// checked on each document against its registered context (checks 6
+		// and 10), not here.
+		wantStderr := ""
+		var warned []string
+		if td != nil && ad != nil {
+			for _, w := range expectedWarnings(td, ad) {
+				wantStderr += warningPrefix + w + "\n"
+				warned = append(warned, w)
+			}
+		}
+		if td != nil && ad != nil && stderr != wantStderr {
+			fail("run-stderr", "unexpected", "stderr is not exactly the warnings its two inputs give (%d expected)", len(warned))
+		}
+		row.Warnings = strings.Join(warned, "; ")
 		if td != nil && ad != nil {
 			want, onlyT, onlyA, verdict := expectedOutput(td, ad)
 			row.PairsTarget, row.PairsAggregate, row.OnlyTarget, row.OnlyAggregate = len(td.Pairs()), len(ad.Pairs()), onlyT, onlyA
@@ -752,8 +883,8 @@ func (bd *builder) authenticateRun(id string, c Comparison, cc *compCand, scopeI
 				fail("run-verdict", "mismatch", "the inputs give verdict %s; the run %s", verdict, v)
 			}
 		}
-		if stderr != "" {
-			fail("run-stderr", "nonempty", "stderr is not empty")
+		if (td == nil || ad == nil) && stderr != "" {
+			fail("run-stderr", "nonempty", "stderr is not empty and its inputs give no warnings to hold it to")
 		}
 		cc.verdict = v
 	case exit == 2 && strings.HasPrefix(c.Outcome, "refused: "):
@@ -779,6 +910,50 @@ func (bd *builder) authenticateRun(id string, c Comparison, cc *compCand, scopeI
 	return nil
 }
 
+// warningPrefix begins every warning line scopecheck prints
+// (internal/scopecheck/scopecheck.go, fmt.Fprintln(stderr, "scopecheck:
+// warning:", w)).
+const warningPrefix = "scopecheck: warning: "
+
+// expectedWarnings are the warnings scopecheck prints for two documents: one
+// where their effective_context toolchains differ, either absent, worded
+// as internal/scopecheck/compare.go words it, each value its canonical JSON
+// or "absent". TestWarningTextIsScopechecks holds this to the checker's own
+// output.
+func expectedWarnings(t, a *Doc) []string {
+	value := func(d *Doc) (string, bool) {
+		raw, ok := d.Context["toolchain"]
+		if !ok {
+			return "", false
+		}
+		c, err := canonicalJSON(raw)
+		if err != nil {
+			return string(raw), true
+		}
+		return c, true
+	}
+	tv, tok := value(t)
+	av, aok := value(a)
+	if tok && aok && tv == av {
+		return nil
+	}
+	orAbsent := func(v string, ok bool) string {
+		if !ok {
+			return "absent"
+		}
+		return v
+	}
+	return []string{fmt.Sprintf("the documents' toolchains differ, %s and %s; §2.2.2 reports this as a warning, not an incompatibility",
+		orAbsent(tv, tok), orAbsent(av, aok))}
+}
+
+func nonNilStrings(xs []string) []string {
+	if xs == nil {
+		return []string{}
+	}
+	return xs
+}
+
 // onlyRefusal is the runner's test of a refusal's standard error: at least
 // one line, every line written by scopecheck, none a warning
 // (internal/corpusownership/compare.go, onlyRefusal).
@@ -801,6 +976,7 @@ func (bd *builder) selectInputs() {
 	for _, id := range bd.candOrder {
 		c := bd.cand[id]
 		c.valid, c.cause = bd.surfaceValid(c)
+		c.configUse = bd.configUse(c)
 		if c.valid {
 			bd.b.Targets = append(bd.b.Targets, c.row)
 			bd.b.Configurations = append(bd.b.Configurations, c.cu)
@@ -842,6 +1018,43 @@ func (bd *builder) surfaceValid(c *targetCand) (bool, string) {
 		return false, "findings on configuration " + c.at.Config
 	}
 	return true, ""
+}
+
+// configUseChecks are the target checks of check 8 that bear on whether
+// the admitted attempt mounted the configuration it records: the attempt
+// and its document agree on a mount, the bytes are the digest's, the
+// configuration is the repository's, and the runner's digest check passed.
+// The observation checks and the assertion-list checks are about the
+// runner's admission, not about the mount.
+var configUseChecks = map[string]bool{"config-presence": true, "config-bytes": true, "config-repo": true, "config-digest-check": true}
+
+// configUse is a runner-admitted target's configuration use, "true" or
+// "false", where validated evidence establishes it: the admitted attempt's
+// record and its document, the mounted configuration's archived identity
+// and the sessions that ran and archived them, with no finding against any
+// of them; and "" where it is not established. The runner's admission
+// observation is not that evidence, so a finding against the observation
+// alone leaves the use established, and a target whose surface is not
+// counted for another reason keeps its established use. For a counted
+// target it is its targets.tsv configured.
+func (bd *builder) configUse(c *targetCand) string {
+	if c.at == nil || c.doc == nil {
+		return ""
+	}
+	inv := bd.inv
+	switch {
+	case inv.any(scopeGlobal), inv.any(scopeAdmission), inv.has(scopeSession, bd.opt.AdmitSession),
+		inv.has(scopeAttempt, "attempts/"+c.at.ID), inv.has(scopeSession, c.at.Session):
+		return ""
+	case c.at.Config != "none" && (inv.has(scopeConfig, c.at.Config) || inv.has(scopeSession, bd.configSession[c.at.Config])):
+		return ""
+	}
+	for _, f := range inv.list(scopeTarget, c.t.ID()) {
+		if check, _, _ := strings.Cut(f, "/"); configUseChecks[check] {
+			return ""
+		}
+	}
+	return strconv.FormatBool(c.at.Config != "none")
 }
 
 // aggregateInvalid says why an aggregate with a document is not an input,
@@ -923,14 +1136,25 @@ func (bd *builder) comparisonRow(id string) ComparisonRow {
 			bd.find("comparison-pairing", "status", "comparison", id, "comparisons.json records aggregate status %q; the store's is available", cc.disp.Aggregate.Status)
 		}
 	}
+	// An archive-wide finding never reaches here: it makes every target's
+	// surface not an input (surfaceValid), and the comparison is
+	// not_validated above. What remains is the comparison session and the
+	// comparison's own checks.
 	inv := bd.inv
-	compBad := inv.any(scopeGlobal) || inv.any(scopeCompare) || inv.has(scopeSession, bd.opt.CompareSession) || inv.has(scopeComparison, id)
+	compBad := inv.any(scopeCompare) || inv.has(scopeSession, bd.opt.CompareSession) || inv.has(scopeComparison, id)
 	switch {
 	case !cc.runChecked:
 		row.Outcome, row.Authenticated = "unauthenticated", "no: no checker record was read"
 		clearRun()
 	case compBad || len(cc.problems) > 0 || cc.verdict == "":
-		row.Outcome, row.Authenticated = "unauthenticated", authLabel(cc, inv.list(scopeComparison, id))
+		// The label names every finding that took the comparison out: its
+		// own, and the comparison session's.
+		why := append(append(append([]string(nil), inv.list(scopeComparison, id)...), inv.list(scopeCompare, "")...),
+			inv.list(scopeSession, bd.opt.CompareSession)...)
+		row.Outcome, row.Authenticated = "unauthenticated", authLabel(cc, why)
+		if row.Authenticated == "yes" {
+			row.Authenticated = "no: no verdict was read"
+		}
 		clearRun()
 	default:
 		row.Outcome, row.Authenticated = cc.verdict, "yes"
@@ -984,9 +1208,12 @@ func (bd *builder) accounting() {
 			if known {
 				row.Admission = a.Status
 			}
-			if a.Observation != nil {
-				row.Configured = strconv.FormatBool(a.Observation.Configured)
-			}
+		}
+		// The configured column is the validated configuration use of a
+		// runner-admitted target, "-" where it is not established; never
+		// the admission observation's own claim.
+		if c := bd.cand[r.ID()]; c != nil && c.configUse != "" {
+			row.Configured = c.configUse
 		}
 		if c, ok := comp[r.ID()]; ok {
 			row.ComparisonOutcome = c.Outcome
@@ -997,11 +1224,22 @@ func (bd *builder) accounting() {
 			bd.b.Membership = append(bd.b.Membership, row)
 			continue
 		}
-		if len(ns) > 0 {
+		// Attempts of a subject the manifest does not list are never read
+		// (store-subject reports them), so their purposes are not known
+		// and the row's per-purpose cells are absent.
+		read := true
+		for _, id := range ns {
+			read = read && bd.atts["attempts/"+id] != nil
+		}
+		row.Readable = read
+		if len(ns) > 0 && read {
 			row.Latest = ns[len(ns)-1]
 		}
 		for i, id := range ns {
 			at := bd.atts["attempts/"+id]
+			if at == nil {
+				break
+			}
 			switch at.Purpose {
 			case "initial":
 				row.Initial++
@@ -1021,15 +1259,17 @@ func (bd *builder) accounting() {
 		if row.OtherPurpose > 0 {
 			bd.find("attempt-purpose", "sum", "membership", r.ID(), "%d initial, %d rerun and %d configured attempts do not sum to %d; %d have another purpose", row.Initial, row.Reruns, row.ConfiguredAttempts, row.Attempts, row.OtherPurpose)
 		}
-		switch {
-		case !r.Accepted:
-			row.Accounting = "not collected: " + r.Disposition + " in the collection record"
+		if !r.Accepted {
 			if row.Attempts > 0 {
 				bd.find("accounting-dropped", "attempts", "membership", r.ID(), "a row the record disposes %s has attempts", r.Disposition)
 			}
 			if row.ComparisonRecords > 0 {
 				bd.find("accounting-dropped", "records", "membership", r.ID(), "a row the record disposes %s has checker records", r.Disposition)
 			}
+		}
+		switch {
+		case !r.Accepted && bd.cand[r.ID()] == nil:
+			row.Accounting = "not collected: " + r.Disposition + " in the collection record"
 		case !admitted:
 			row.Accounting = "not admitted: no admission entry"
 		case !known:

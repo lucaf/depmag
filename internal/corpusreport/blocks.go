@@ -47,6 +47,17 @@ func names(xs []string) string {
 
 func countAnd(xs []string) string { return fmt.Sprintf("%d: %s", len(xs), names(xs)) }
 
+// groupNames joins stratum names with "; ", since a name may itself hold
+// ", " (class A, configured), so that the list reads back into its members.
+func groupNames(xs []string) string {
+	if len(xs) == 0 {
+		return "none"
+	}
+	return strings.Join(xs, "; ")
+}
+
+func groupList(xs []string) string { return fmt.Sprintf("%d: %s", len(xs), groupNames(xs)) }
+
 // longCell is the longest canonical policy the record shows inline.
 const longCell = 200
 
@@ -127,9 +138,9 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 	out["evidence"] = mdTableOf([]string{"Item", "Value", "How it was measured"}, [][]string{
 		{"Archive SHA-256", "`" + b.ArchiveSHA256 + "`", "the command's digest of the bytes it read; `archive.tsv`"},
 		{"Manifest SHA-256", "`" + b.ManifestSHA256 + "`", "the committed `internal/corpusownership/manifest.json`; every archived session's copy hashes to it (`sessions.tsv`, `manifest_ok`)"},
-		{"Runner digests", digestsCell(toolDigests["runner"]), "computed from `runner.bin` in each of " + plural(toolSessions["runner"], "session") + "; `tools.tsv`"},
-		{"depmag digests", digestsCell(toolDigests["depmag"]), "computed from `tools/depmag` in each of " + plural(toolSessions["depmag"], "session") + " archiving one; `tools.tsv`"},
-		{"scopecheck digests", digestsCell(toolDigests["scopecheck"]), "computed from `tools/scopecheck` in each of " + plural(toolSessions["scopecheck"], "session") + " archiving one; `tools.tsv`"},
+		{"Runner digests", digestsCell(toolDigests["runner"]), "computed from `runner.bin` in every session, " + plural(toolSessions["runner"], "session") + "; `tools.tsv`"},
+		{"depmag digests", digestsCell(toolDigests["depmag"]), "computed from `tools/depmag` in every session that archives one, " + plural(toolSessions["depmag"], "session") + "; `tools.tsv`"},
+		{"scopecheck digests", digestsCell(toolDigests["scopecheck"]), "computed from `tools/scopecheck` in every session that archives one, " + plural(toolSessions["scopecheck"], "session") + "; `tools.tsv`"},
 		{"Admission session", names(admit), "the archive's `admit` sessions, `sessions.tsv`"},
 		{"Comparison session", names(compare), "the archive's `compare` sessions, `sessions.tsv`"},
 		{"Sessions", fmt.Sprintf("%d: %s", len(b.Sessions), strings.Join(stageCounts, ", ")), "`sessions.tsv`"},
@@ -231,8 +242,8 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 	mc = append(mc, []string{"Runner-admitted: admission `eligible`", fmt.Sprint(len(eligible)), "every one accounted below, validated or not"})
 	mc = append(mc, []string{"Validated and counted (target rows)", fmt.Sprint(len(b.Targets)), "`targets.tsv`"})
 	mc = append(mc, []string{"Runner-admitted, not validated", fmt.Sprint(len(uncounted)), names(uncounted)})
-	mc = append(mc, []string{"Admitted application targets, repositories", fmt.Sprintf("%d, %d", len(appTargets), len(appRepos)), names(sortedSet(appRepos))})
-	mc = append(mc, []string{"Admitted class C targets, repositories", fmt.Sprintf("%d, %d", len(libTargets), len(libRepos)), names(sortedSet(libRepos))})
+	mc = append(mc, []string{"Validated application targets, repositories", fmt.Sprintf("%d, %d", len(appTargets), len(appRepos)), names(sortedSet(appRepos))})
+	mc = append(mc, []string{"Validated class C targets, repositories", fmt.Sprintf("%d, %d", len(libTargets), len(libRepos)), names(sortedSet(libRepos))})
 	out["membership-counts"] = mdTableOf([]string{"Quantity", "Count", "Members"}, mc)
 
 	// preflight-passing beside admitted and validated, per repository
@@ -499,8 +510,8 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 		}
 	}
 	out["retention-counts"] = mdTableOf([]string{"Quantity", "Value", "Members"}, [][]string{
-		{"Admitted targets", fmt.Sprint(len(b.Targets)), "`targets.tsv`"},
-		{"With `ownership_complete` true", fmt.Sprint(complete), "every admitted target, by check 7"},
+		{"Validated targets", fmt.Sprint(len(b.Targets)), "`targets.tsv`"},
+		{"With `ownership_complete` true", fmt.Sprint(complete), "every validated target, by check 7"},
 		{"With a root whose `S_X^local` is non-empty", fmt.Sprint(len(withLocal)), names(withLocal)},
 		{"Roots retained only via a local boundary (Σ)", fmt.Sprint(localOnlySum), "`retained_only_via_local`"},
 		{"Zero-root targets", fmt.Sprint(len(zeroRoot)), names(zeroRoot)},
@@ -572,6 +583,12 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 			authNo = append(authNo, c.Target+" ("+c.Outcome+")")
 		}
 	}
+	var warned []string
+	for _, c := range b.Comparisons {
+		if c.Warnings != "" {
+			warned = append(warned, c.Target+" ("+c.Warnings+")")
+		}
+	}
 	var attOK, attNo []string
 	for _, a := range b.Attempts {
 		ok := a.Readable && a.ToolOK == "yes" && a.CheckoutOK == "yes" && a.CopyOK != "no" && a.ExitFileOK == "yes" && a.PreviousOK == "yes"
@@ -586,6 +603,7 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 		{"Checker runs authenticated", fmt.Sprint(len(authOK)), "`comparisons.tsv`, `authenticated` yes: a verdict, a refusal or a checker failure"},
 		{"Checker runs not authenticated", fmt.Sprint(len(authNo)), names(authNo)},
 		{"Comparisons needing a checker run with none recorded", fmt.Sprint(len(noRun)), names(noRun)},
+		{"Checker runs carrying a warning", fmt.Sprint(len(warned)), names(warned)},
 		{"Attempts in the store", fmt.Sprint(len(b.Attempts)), "`attempts.tsv`"},
 		{"Attempts whose own evidence verifies", fmt.Sprint(len(attOK)), "readable; tool, checkout, copy, exit file and `previous_attempts` ok"},
 		{"Attempts whose own evidence does not verify", fmt.Sprint(len(attNo)), names(attNo)},
@@ -654,7 +672,11 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 		} else {
 			withoutSummary = append(withoutSummary, r.Repository)
 		}
-		rp = append(rp, []string{r.Repository, r.Class, r.Composition, r.Configured,
+		configuration := r.Configured
+		if r.Configured == "unknown" {
+			configuration = "unknown: " + strings.Join(r.ConfigUnknown, ", ")
+		}
+		rp = append(rp, []string{r.Repository, r.Class, r.Composition, configuration,
 			fmt.Sprintf("%d / %d / %d", r.Admitted, r.Validated, r.Preflight), fmt.Sprint(r.ZeroRoot), fmt.Sprint(r.Roots),
 			fmt.Sprint(r.CoOwned), fmt.Sprint(r.LocalOnly), rate,
 			fmt.Sprintf("%s (%d of %d targets changed)", r.Scoping, r.ScopingChanged, r.ScopingTargets),
@@ -698,9 +720,9 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 	}
 	out["strata"] = mdTableOf([]string{"Stratum", "Configuration", "Repositories", "Rate defined / undefined", "Median per-repository rate (band), from its middle rate(s)",
 		"Pooled root-level rate (band)", "Band disagreement", "Leave-one-repository-out"}, sr2) +
-		"\nMixed strata, each also reported in its configured and unconfigured parts: " + countAnd(mixed) + ". Homogeneous strata: " + countAnd(homogeneous) +
-		". Strata whose median and pooled bands disagree: " + names(disagree) + ".\n" +
-		"\nDescriptive groups, smaller than four repositories, whose bands are descriptive under §14.4: " + countAnd(descriptive) +
+		"\nMixed strata, each also reported in its configured and unconfigured parts: " + groupList(mixed) + ". Homogeneous strata: " + groupList(homogeneous) +
+		". Strata whose median and pooled bands disagree: " + groupNames(disagree) + ".\n" +
+		"\nDescriptive groups, smaller than four repositories, whose bands are descriptive under §14.4: " + groupList(descriptive) +
 		". Leave-one-repository-out is N/A, under §14.2, in each group where fewer than four repositories have a defined rate; the column gives that number.\n"
 
 	// two readings
@@ -762,8 +784,8 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 	})
 	var neither []string
 	for _, r := range d.Repos {
-		if r.Stratum == "application" && r.Configured != "configured" && r.Configured != "unconfigured" {
-			neither = append(neither, r.Repository+" ("+r.Configured+")")
+		if r.Stratum == "application" && r.Admitted > 0 && r.Configured != "configured" && r.Configured != "unconfigured" {
+			neither = append(neither, neitherLabel(r))
 		}
 	}
 	out["two-readings"] += "\nApplication repositories in neither the configured nor the unconfigured part, each one repository observation in the combined reading only: " + names(neither) + ".\n"
@@ -775,12 +797,12 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 	for _, part := range []struct{ name, configured string }{{"all", ""}, {"configured", "configured"}, {"unconfigured", "unconfigured"}} {
 		var appRepos, outside, scored, changed, neitherPart []string
 		for _, r := range d.Repos {
-			if r.Stratum != "application" {
+			if r.Stratum != "application" || r.Admitted == 0 {
 				continue
 			}
 			if part.configured != "" && r.Configured != part.configured {
 				if r.Configured != "configured" && r.Configured != "unconfigured" {
-					neitherPart = append(neitherPart, r.Repository+" ("+r.Configured+")")
+					neitherPart = append(neitherPart, neitherLabel(r))
 				}
 				continue
 			}
@@ -832,12 +854,10 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 		{"reverse ownership accelerates dependency tracing", "not evaluated", "—", "—", "no timing or task measurement exists"},
 	})
 
-	// findings
-	// b.Findings already holds the derivation's findings: the command
-	// merges them before writing findings.tsv, and the committed table
-	// carries them.
+	// findings: every finding is a check's on the archive and the records;
+	// the derivation reports none of its own.
 	if len(b.Findings) == 0 {
-		out["findings"] = "No finding: `findings.tsv` is empty, and the derivation reports none.\n"
+		out["findings"] = "No finding: `findings.tsv` is empty.\n"
 	} else {
 		var fr [][]string
 		for _, f := range b.Findings {
@@ -846,6 +866,16 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 		out["findings"] = mdTableOf([]string{"Check", "Condition", "Kind", "Subject", "Detail"}, fr)
 	}
 	return out
+}
+
+// neitherLabel names a repository in neither homogeneous part, with why:
+// mixed, or unknown with the targets whose configuration use is not
+// established.
+func neitherLabel(r RepoResult) string {
+	if r.Configured == "unknown" {
+		return r.Repository + " (unknown: " + strings.Join(r.ConfigUnknown, ",") + ")"
+	}
+	return r.Repository + " (" + r.Configured + ")"
 }
 
 // plural prints a count with its noun.

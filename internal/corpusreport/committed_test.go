@@ -361,9 +361,20 @@ const retainedDir = "testdata/retained-e6793a69"
 //     than four repositories (§14.4); the sensitivity cell reads "1
 //     repository" where the retained one read "1 repositories"; every
 //     other cell is equal by name.
+//
+// Explained differences added at the repair of 095b9f8, each a new column
+// whose every cell on this archive is "-"; strata.tsv is byte for byte the
+// one 095b9f8 committed, so no stratum's membership, size or descriptive
+// label changed:
+//
+//   - repositories.tsv: `configuration_unknown_targets`, the admitted
+//     targets whose configuration use validated evidence does not
+//     establish; none here.
+//   - comparisons.tsv: `checker_warnings`, the warnings an authenticated
+//     run carried; none here.
 func TestRegressionAgainstRetainedTables(t *testing.T) {
 	for _, name := range []string{"archive.tsv", "registration.tsv", "targets.tsv", "configurations.tsv",
-		"comparisons.tsv", "findings.tsv", "sensitivity.tsv", "criteria.tsv"} {
+		"findings.tsv", "sensitivity.tsv", "criteria.tsv"} {
 		if !bytes.Equal(readFile(t, filepath.Join(dataDir, name)), readFile(t, filepath.Join(retainedDir, name))) {
 			t.Errorf("%s differs from the retained table and the difference is not an explained one", name)
 		}
@@ -406,7 +417,18 @@ func TestRegressionAgainstRetainedTables(t *testing.T) {
 	byName("configs.tsv", func(col, o, n string, _ []string, _ tsvTable) bool {
 		return col == "authority" && strings.HasPrefix(o, "relayed: ") == strings.Contains(n, "session conversation") && !strings.Contains(n, "/tmp/")
 	}, "authority_text")
-	rp := byName("repositories.tsv", func(string, string, string, []string, tsvTable) bool { return false }, "validated_targets")
+	rp := byName("repositories.tsv", func(string, string, string, []string, tsvTable) bool { return false }, "validated_targets", "configuration_unknown_targets")
+	for _, r := range rp.rows {
+		if v := r[rp.col("configuration_unknown_targets")]; v != "-" {
+			t.Errorf("repositories.tsv %s: configuration_unknown_targets %q on an archive where every use is established", r[0], v)
+		}
+	}
+	co := byName("comparisons.tsv", func(string, string, string, []string, tsvTable) bool { return false }, "checker_warnings")
+	for _, r := range co.rows {
+		if v := r[co.col("checker_warnings")]; v != "-" {
+			t.Errorf("comparisons.tsv %s: checker_warnings %q on an archive with no warned run", r[0], v)
+		}
+	}
 	for _, r := range rp.rows {
 		if r[rp.col("validated_targets")] != r[rp.col("admitted_targets")] {
 			t.Errorf("repositories.tsv %s: validated %s of %s admitted", r[0], r[rp.col("validated_targets")], r[rp.col("admitted_targets")])

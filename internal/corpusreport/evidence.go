@@ -325,12 +325,24 @@ func exactKeys(b []byte, t reflect.Type) error {
 	if err := json.Unmarshal(b, &raw); err != nil {
 		return nil // the decoder reports a syntax error
 	}
-	return exactKeysOf(raw, t, "$")
+	return exactKeysOf(raw, t, "$", false)
+}
+
+// docKeys is exactKeys for a surface document, which carries fields the
+// report does not read: an unknown key is left alone, but a key that is
+// another spelling of a field the report reads is refused, since
+// encoding/json would fill that field from it.
+func docKeys(b []byte, t reflect.Type) error {
+	var raw any
+	if err := json.Unmarshal(b, &raw); err != nil {
+		return nil
+	}
+	return exactKeysOf(raw, t, "$", true)
 }
 
 var rawMessageType = reflect.TypeOf(json.RawMessage{})
 
-func exactKeysOf(v any, t reflect.Type, at string) error {
+func exactKeysOf(v any, t reflect.Type, at string, unknownAllowed bool) error {
 	for t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
@@ -352,9 +364,17 @@ func exactKeysOf(v any, t reflect.Type, at string) error {
 		for _, k := range keys {
 			ft, ok := fields[k]
 			if !ok {
-				return fmt.Errorf("%s: key %q is not a field's exact name", at, k)
+				if !unknownAllowed {
+					return fmt.Errorf("%s: key %q is not a field's exact name", at, k)
+				}
+				for name := range fields {
+					if strings.EqualFold(name, k) {
+						return fmt.Errorf("%s: key %q is another spelling of %q", at, k, name)
+					}
+				}
+				continue
 			}
-			if err := exactKeysOf(obj[k], ft, at+"."+k); err != nil {
+			if err := exactKeysOf(obj[k], ft, at+"."+k, unknownAllowed); err != nil {
 				return err
 			}
 		}
@@ -364,7 +384,7 @@ func exactKeysOf(v any, t reflect.Type, at string) error {
 			return nil
 		}
 		for k, x := range obj {
-			if err := exactKeysOf(x, t.Elem(), at+"["+k+"]"); err != nil {
+			if err := exactKeysOf(x, t.Elem(), at+"["+k+"]", unknownAllowed); err != nil {
 				return err
 			}
 		}
@@ -374,7 +394,7 @@ func exactKeysOf(v any, t reflect.Type, at string) error {
 			return nil
 		}
 		for i, x := range arr {
-			if err := exactKeysOf(x, t.Elem(), fmt.Sprintf("%s[%d]", at, i)); err != nil {
+			if err := exactKeysOf(x, t.Elem(), fmt.Sprintf("%s[%d]", at, i), unknownAllowed); err != nil {
 				return err
 			}
 		}
@@ -541,6 +561,9 @@ type rawDoc struct {
 func parseDoc(b []byte) (*Doc, error) {
 	if err := duplicateKeys(b); err != nil {
 		return nil, refuse("document", "duplicate-key", "%v", err)
+	}
+	if err := docKeys(b, reflect.TypeOf(rawDoc{})); err != nil {
+		return nil, refuse("document", "key-spelling", "%v", err)
 	}
 	dec := json.NewDecoder(bytes.NewReader(b))
 	var raw rawDoc

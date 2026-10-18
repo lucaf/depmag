@@ -529,7 +529,7 @@ func TestBandsAreReadOffUnroundedValues(t *testing.T) {
 func TestStrataSplitByConfiguration(t *testing.T) {
 	repo := func(name, class, row, configured string, co, roots int64) RepoResult {
 		return RepoResult{Repository: name, Class: class, Composition: row, Configured: configured, Stratum: "application",
-			CoOwned: int(co), Roots: int(roots), Rate: &Frac{co, roots}}
+			Admitted: 1, Validated: 1, CoOwned: int(co), Roots: int(roots), Rate: &Frac{co, roots}}
 	}
 	repos := []RepoResult{
 		repo("a1", "A", "r", "configured", 1, 2), repo("a2", "A", "r", "configured", 1, 3), repo("a3", "A", "r", "configured", 1, 4),

@@ -32,7 +32,7 @@ implementation must preserve, each with its source:
   identity**: "An observation is admissible only where its `target`, its
   `effective_context` and its `first_party_modules` each equal what the
   registration fixed. `matched_packages` is not registered and is not
-  compared." (`spec/depmag_spec.md:3157–3160`).
+  compared." (`spec/depmag_spec.md:3158–3161`).
 - **Class D runs with configuration active**: "analyze documented application
   targets per component, with ownership configuration active"
   (`spec/depmag_spec.md:2990`).
@@ -193,7 +193,10 @@ is exactly this list.
    directory, pattern, expected module set and `go.mod` location equal to the
    committed manifest's; the collection record's dropped rows are absent from
    it; `admission.json` has one entry per manifest target and no other, and
-   `admission.tsv` agrees with it row for row.
+   `admission.tsv` agrees with it row for row. A manifest whose targets do
+   not correspond one to one with record rows of the same repository leaves
+   a target that no membership row can account, and is refused, exit 2,
+   naming the row.
 3. **Store layout.** Under `attempts/`, `aggregates/` and `comparisons/` every
    subject is a manifest target or repository and every entry under a subject
    is a numbered record directory as the runner names it (`%03d`, from 1); any
@@ -239,7 +242,8 @@ is exactly this list.
    the document's `declared_rules` are the rules parsed from those bytes in
    §8's canonical order; `ownership_assertions` is that list as strings; the
    attempt's recorded `config_digest_check` is the runner's pass value;
-   applied and unmatched rules partition the declared ones. For every
+   applied and unmatched rules partition the declared ones, by rule
+   identity and multiplicity, never by count. For every
    unconfigured attempt: no configuration in the document and an empty
    assertion list. A configuration present under `configs/` is evidence of
    nothing until an attempt names it.
@@ -267,7 +271,9 @@ is exactly this list.
     program is the comparison session's archived `scopecheck`; its two inputs
     are the admitted target document and the paired aggregate document; the
     exit status, the output's last line and both records of the outcome
-    agree; standard error is empty; standard output is, byte for byte, the
+    agree; standard error is exactly the warnings the two documents give, a
+    toolchain difference (§14.6), and the recorded warnings are those lines;
+    standard output is, byte for byte, the
     record ADR-0005 fixes, recomputed from the two archived documents (header
     lines, the pairs present only on each side, the verdict); the recorded
     ratio equals the one the two documents give. A refusal (exit 2, no
@@ -426,7 +432,7 @@ evidence file's authority, is recorded as `…/<basename>`.
 | The tools' build identity names the tools commit, and each tool's bytes hash to its recorded digest | computed, emitted in `tools.tsv` | §4.2 check 1, from the archived bytes and identity files; the retained record's `tar -xzOf … \| shasum -a 256` measurements are an explicitly identified cross-check, never the source of a generated value |
 | The `previous_attempts` chain of every attempt lists exactly the earlier records of its subject | computed, emitted in `attempts.tsv` | §4.2 check 4; the retained record's hand reading of the 96 files is a cross-check only |
 | Interpretation of the separated reading (the two groups differ in class as well as configuration) | interpretation | labelled interpretation in the record; nothing is computed from it |
-| The archive's member names, layout, encoding and JSON keys, and Rook's recorded copy hashes, measured at the repair of 254b408 | manual observation | a script outside the repository reading the archive in memory with Python's `tarfile` after `shasum -a 256` gave the expected digest, nothing extracted; labelled so in the record and not used in any figure; checks 1, 3 and 4 of the command measure the same on every run |
+| The archive's member names, layout, encoding and JSON keys, and Rook's recorded copy hashes, measured at the repair of 254b408 | manual observation | a script outside the repository reading the archive in memory with Python's `tarfile` after `shasum -a 256` gave the expected digest, nothing extracted; labelled so in the record and not used in any figure; the record states the method, member by member, and that these are facts about this archive, not guarantees for every input the reader accepts: the command's checks 1, 3 and 4 hold what their tests exercise, do not decode an attempt's standard error, Rook's `container/` files or `command.json`, and accept any member under a session directory |
 
 ### 4.6 What it does not claim
 
@@ -541,6 +547,26 @@ column disagrees with `admission.json`.
 Where a hand-worked expectation and the implementation disagree, the
 expectation is re-derived by hand, not edited to pass.
 
+*Correction of a mutation claim, recorded at the repair of 095b9f8.* The
+message of commit `095b9f8` says that each of the 46 mutations surviving
+the fixture review of `254b408` "now has a killing case by its
+identifier". When it was written that was not measured: each survivor had a
+case aimed at it, and the mutants, written against code that commit
+rewrote, were not run. The fresh fixture review of `095b9f8` re-expressed
+the 46 against that commit and ran them: 45 were killed and N03c, in both
+its aggregate and its target form, survived, because its case changed the
+exit file and so raised another check. At the repair of `095b9f8` the N03c
+cases set the attempt's recorded outcome and leave the exit file as it is,
+and the two re-expressed N03c mutants, run against the repaired code, are
+each killed by `TestReportedFailurePaths`. The seventeen other propagation
+and scope mutants that review reported surviving, A01 to A09 and A15 to
+A28, re-expressed against the repaired code, are each killed as well, and
+so is deleting the target-input path check. A11, the archive-wide clause of
+a comparison's selection, is no longer in the code: an archive-wide finding
+makes every target's surface not an input first, so the clause could not
+be reached. These are results for those mutants only; they are no measure
+of coverage beyond them.
+
 ## 7. Reporting instructions carried into the record
 
 These are reporting instructions, not normative rulings; the owner decides
@@ -589,8 +615,10 @@ the normative questions.
    unpiped three times: `DEPMAG_COLLECT_ROOT` unset; set to the collection
    directory; set to a directory holding no archive. Record all three
    statuses from the unpiped runs and name the tests that fail in the third
-   (expected: the archive-backed comparison test, failing closed, and no
-   other).
+   (expected: the two archive-backed tests,
+   `TestCommittedTablesFollowFromTheArchive` and
+   `TestConfigurationAuthorityEvidence`, failing closed, and no other; with
+   the variable unset both skip and say so).
 9. Obtain fresh independent semantic, fixture and code reviews at the exact
    final tip, none by the author, each given this boundary, the carry-forward
    table and the retained branch's findings as summarised in §5, each asked

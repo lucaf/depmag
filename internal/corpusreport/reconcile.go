@@ -177,6 +177,10 @@ type ComparisonRow struct {
 	TargetExternal, AggregateExternal         int
 	RatioStatus                               string
 	Authenticated                             string
+	// Warnings are the checker's warnings an authenticated run carried, as
+	// it printed them less its "scopecheck: warning: " prefix, joined by
+	// "; "; "" where none.
+	Warnings string
 }
 
 // builder carries the archive and the records through the checks.
@@ -571,36 +575,43 @@ func (bd *builder) membership() error {
 	if err != nil {
 		return fmt.Errorf("registration: %w", err)
 	}
+	// The membership table is the collection record's rows, and every
+	// manifest target is accounted by the row of its number. A manifest
+	// whose targets do not correspond one to one with record rows of the
+	// same repository leaves a target with no row, or two targets in one,
+	// and no table can account it: that is a refusal, exit 2, naming the
+	// row, not a finding.
 	byRow := map[int]Target{}
 	for _, t := range bd.m.Targets {
-		if _, dup := byRow[t.Row]; dup {
-			bd.find("manifest-row-dup", "duplicate", "membership", t.ID(), "the manifest lists row %d twice", t.Row)
+		if prev, dup := byRow[t.Row]; dup {
+			return refuse("manifest-row-dup", "duplicate", "the manifest lists row %d twice, as %s and %s", t.Row, prev.ID(), t.ID())
 		}
 		byRow[t.Row] = t
 	}
 	recRows := map[int]bool{}
-	preflight := map[string]int{}
 	for _, r := range rows {
 		recRows[r.Row] = true
+		if t, in := byRow[r.Row]; in && t.Repository != r.Repo {
+			return refuse("manifest-repository", "mismatch", "row %d: the manifest's target %s is of %s, the collection record's row of %s", r.Row, t.ID(), t.Repository, r.Repo)
+		}
+	}
+	for _, row := range sortedKeysTarget(byRow) {
+		if !recRows[row] {
+			return refuse("manifest-row-unknown", "unknown", "the manifest's target %s has row %d, which the collection record does not hold", byRow[row].ID(), row)
+		}
+	}
+	preflight := map[string]int{}
+	for _, r := range rows {
 		t, in := byRow[r.Row]
 		if !r.Accepted {
 			if in {
-				bd.find("manifest-includes-dropped", "included", "membership", r.ID(), "the manifest includes row %d, which the record disposes %s", r.Row, r.Disposition)
+				bd.find("manifest-includes-dropped", "included", "membership", t.ID(), "the manifest includes row %d, which the record disposes %s", r.Row, r.Disposition)
 			}
 			continue
 		}
 		preflight[r.Repo]++
 		if !in {
 			bd.find("manifest-lacks-row", "absent", "membership", r.ID(), "the manifest lacks accepted row %d", r.Row)
-			continue
-		}
-		if t.Repository != r.Repo {
-			bd.find("manifest-repository", "mismatch", "membership", r.ID(), "repository: manifest %q, collection record %q", t.Repository, r.Repo)
-		}
-	}
-	for row, t := range byRow {
-		if !recRows[row] {
-			bd.find("manifest-row-unknown", "unknown", "membership", t.ID(), "the manifest's row %d is not in the collection record", row)
 		}
 	}
 	for _, r := range bd.m.Repositories {
@@ -859,11 +870,19 @@ func (bd *builder) attempts() error {
 			}
 			if at.Outcome == "document" {
 				d := bd.ev.Docs[s.kind+"/"+id+"/stdout"]
-				if d == nil {
+				switch {
+				case d == nil && bd.ev.DocErr[s.kind+"/"+id+"/stdout"] != nil:
+					// A document the runner archived that does not read as
+					// one is a refusal: it cannot be read as what it must be.
 					return refuse("attempt-doc", "parse", "%s/%s/stdout: %v", s.kind, id, bd.ev.DocErr[s.kind+"/"+id+"/stdout"])
+				case d == nil:
+					// No stdout at all is this attempt's finding: it records a
+					// document it did not archive.
+					bd.find("attempt-exit", "no-document", "authentication", s.kind+"/"+id, "the outcome is document and no stdout is archived")
+				default:
+					row.OwnershipComplete = strconv.FormatBool(d.OwnershipComplete)
+					row.UnresolvedLocal, row.LocalModules = len(d.UnresolvedLocal), d.LocalModules()
 				}
-				row.OwnershipComplete = strconv.FormatBool(d.OwnershipComplete)
-				row.UnresolvedLocal, row.LocalModules = len(d.UnresolvedLocal), d.LocalModules()
 			}
 			bd.b.Attempts = append(bd.b.Attempts, row)
 		}
@@ -1042,8 +1061,17 @@ func (bd *builder) admission() error {
 			bd.find("admission-tsv", "gates", "admission", c[0], "admission.tsv gates %q, admission.json's findings %q", c[4], strings.Join(gates, ","))
 		}
 	}
-	if len(seen) != len(bd.adm) {
-		bd.find("admission-tsv", "coverage", "admission", bd.opt.AdmitSession, "admission.tsv covers %d targets, admission.json %d", len(seen), len(bd.adm))
+	// Every row names an admission.json entry (above), so coverage is the
+	// entries no row names, by name.
+	var uncovered []string
+	for id := range bd.adm {
+		if !seen[id] {
+			uncovered = append(uncovered, id)
+		}
+	}
+	if len(uncovered) > 0 {
+		sort.Strings(uncovered)
+		bd.find("admission-tsv", "coverage", "admission", bd.opt.AdmitSession, "admission.tsv has no row for %s, which admission.json lists", strings.Join(uncovered, ", "))
 	}
 	for _, t := range bd.m.Targets {
 		if len(bd.unreadable[t.ID()]) > 0 {
@@ -1405,8 +1433,16 @@ func (bd *builder) configs() error {
 		if evd.Origin != rec.Origin {
 			bd.find("config-record", "evidence-origin", "configuration", d, "evidence.json origin %s; record.json %s", evd.Origin, rec.Origin)
 		}
-		if err == nil && len(evd.Assertions) != len(rules) {
-			bd.find("config-record", "evidence-assertions", "configuration", d, "evidence.json supports %d assertions; the bytes declare %d", len(evd.Assertions), len(rules))
+		// The evidence supports exactly the declared rules, rule identity by
+		// rule identity, each once.
+		if err == nil {
+			var supported []Rule
+			for _, a := range evd.Assertions {
+				supported = append(supported, Rule{Class: a.Class, Pattern: a.Pattern})
+			}
+			if missing, extra := multisetDiff(rules, supported); len(missing)+len(extra) > 0 {
+				bd.find("config-record", "evidence-assertions", "configuration", d, "evidence.json does not support the declared rules %v and supports undeclared %v", missing, extra)
+			}
 		}
 		if bd.repo(rec.Repository) == nil {
 			bd.find("config-record", "repository", "configuration", d, "record.json names repository %q, not in the manifest", rec.Repository)
@@ -1491,9 +1527,11 @@ func aggregateRoot(workdir string, workspace bool) string {
 	return workdir
 }
 
-// ratioStatus is §14.5's ratio with its N/A cases, in the order §14.5 and
-// §14.6 state them: an incomplete aggregate first, then a zero aggregate,
-// whose ratios are all N/A, then a zero target.
+// ratioStatus is §14.5's ratio with its N/A cases taken in the plan's
+// precedence (CORPUS-REPORT-PLAN.md §4.3): an incomplete aggregate first,
+// then a zero aggregate, whose ratios are all N/A, then a zero target.
+// §14.5 states the last two in the other order; the precedence decides
+// only which reason is printed.
 func ratioStatus(target int, a AggregateRow) string {
 	if a.OwnershipComplete != "true" {
 		return "N/A: aggregate ownership incomplete; excluded from the ratio denominator"
@@ -1558,4 +1596,13 @@ func expectedOutput(t, a *Doc) (string, int, int, string) {
 	}
 	fmt.Fprintf(&b, "verdict\t%s\n", verdict)
 	return b.String(), len(ot), len(oa), verdict
+}
+
+func sortedKeysTarget(m map[int]Target) []int {
+	out := make([]int, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Ints(out)
+	return out
 }

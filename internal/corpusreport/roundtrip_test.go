@@ -50,6 +50,39 @@ func TestCommandRoundTrip(t *testing.T) {
 			f.copyDir("comparisons/delta-05/001", "comparisons/delta-05/002")
 			return f
 		}, 1},
+		// The repaired cases of 095b9f8's reviews.
+		{"a registered repository with no admitted target beside unavailable and N/A rates", func() *fixture {
+			f := msSpec().render()
+			f.entry(t, "sessions/"+sAdmit+"/admission.json", "foxy-08", func(m map[string]any) { m["observation"].(map[string]any)["external_packages"] = 99 })
+			return f
+		}, 1},
+		{"an invalid observation beside an established configuration use", func() *fixture {
+			ws := []string{"example.com/delta/a", "example.com/delta/b"}
+			s := fxBaselineSpec()
+			d5 := s.target("delta-05")
+			d5.config, d5.doc = fxDigestE, fxDoc([]string{"./a"}, []string{"example.com/delta/a"}, ws, fxDigestE, fxRoot("C", "c/1"))
+			f := s.render()
+			f.entry(t, "sessions/"+sAdmit+"/admission.json", "delta-05", func(m map[string]any) {
+				o := m["observation"].(map[string]any)
+				o["configured"], o["configuration"], o["ownership_assertions"] = false, nil, []string{}
+			})
+			return f
+		}, 1},
+		{"a rule partition broken at an unchanged count", func() *fixture {
+			f := newFixture()
+			f.obj(t, "aggregates/alpha/003/stdout", func(m map[string]any) {
+				x := Rule{"first_party", "example.com/alpha/x"}
+				m["classification"].(map[string]any)["applied_rules"] = []Rule{x, x}
+				m["findings"].(map[string]any)["unmatched_rules"] = []Rule{}
+			})
+			return f
+		}, 1},
+		{"an authenticated warning beside a registration violation", func() *fixture {
+			_, f, warning := warnedSpec()
+			f.files["comparisons/alpha-01/001/stderr"] = []byte(warningPrefix + warning + "\n")
+			f.entry(t, "sessions/"+sCompare+"/comparisons.json", "alpha-01", func(m map[string]any) { m["scopecheck_warnings"] = []string{warningPrefix + warning} })
+			return f
+		}, 1},
 		{"free text with tabs and newlines", func() *fixture {
 			f := newFixture()
 			f.obj(t, "attempts/cert-manager-03/002/attempt.json", func(m map[string]any) { m["reason"] = "line one\n\tline two \\ end" })

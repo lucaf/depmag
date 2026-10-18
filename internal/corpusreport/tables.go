@@ -237,7 +237,7 @@ func baseTables(b *Base) []table {
 	}
 	co := table{name: "comparisons.tsv", header: []string{"target", "repository", "outcome", "record", "exit", "target_attempt",
 		"aggregate_attempt", "pairs_target", "pairs_aggregate", "only_in_target", "only_in_aggregate", "target_external",
-		"aggregate_external", "ratio_status", "ratio", "ratio_decimal", "authenticated"}}
+		"aggregate_external", "ratio_status", "ratio", "ratio_decimal", "authenticated", "checker_warnings"}}
 	for _, c := range b.Comparisons {
 		ratio, rdec := "-", "-"
 		if c.RatioStatus == "defined" {
@@ -247,7 +247,7 @@ func baseTables(b *Base) []table {
 		run, paired, validated := isVerdict(c.Outcome), pairedStatus(c.RatioStatus), c.RatioStatus != "N/A: target not validated"
 		co.rows = append(co.rows, row(c.Target, c.Repository, c.Outcome, c.Record, c.Exit, c.TargetAttempt, c.AggregateAttempt,
 			optCount(c.PairsTarget, run), optCount(c.PairsAggregate, run), optCount(c.OnlyTarget, run), optCount(c.OnlyAggregate, run),
-			optCount(c.TargetExternal, validated), optCount(c.AggregateExternal, paired), c.RatioStatus, ratio, rdec, c.Authenticated))
+			optCount(c.TargetExternal, validated), optCount(c.AggregateExternal, paired), c.RatioStatus, ratio, rdec, c.Authenticated, c.Warnings))
 	}
 	fd := table{name: "findings.tsv", header: []string{"check", "condition", "kind", "subject", "detail"}}
 	for _, f := range b.Findings {
@@ -259,7 +259,7 @@ func baseTables(b *Base) []table {
 // derivedTables are the tables computed from the base tables.
 func derivedTables(d *Derived) []table {
 	rp := table{name: "repositories.tsv", header: []string{"repository", "class", "stratum", "composition_row", "configuration",
-		"configs", "admitted_targets", "validated_targets", "preflight_passing_targets", "zero_root_targets", "direct_roots", "co_owned_roots",
+		"configuration_unknown_targets", "configs", "admitted_targets", "validated_targets", "preflight_passing_targets", "zero_root_targets", "direct_roots", "co_owned_roots",
 		"retained_only_via_local", "rate", "rate_percent", "target_scoping", "targets_changed", "targets_scored", "targets_compared",
 		"ratios_defined", "ratios_undefined", "ratios_undefined_why", "descriptive_ratio_summary", "descriptive_ratio_median",
 		"descriptive_ratio_median_decimal", "descriptive_ratio_median_middle", "descriptive_ratio_min", "descriptive_ratio_max"}}
@@ -268,7 +268,7 @@ func derivedTables(d *Derived) []table {
 		if r.Rate != nil {
 			rate = r.Rate.String()
 		}
-		rp.rows = append(rp.rows, row(r.Repository, r.Class, r.Stratum, r.Composition, r.Configured, r.Configs, r.Admitted, r.Validated,
+		rp.rows = append(rp.rows, row(r.Repository, r.Class, r.Stratum, r.Composition, r.Configured, strings.Join(r.ConfigUnknown, ","), r.Configs, r.Admitted, r.Validated,
 			r.Preflight, r.ZeroRoot, r.Roots, r.CoOwned, r.LocalOnly, rate, fracPct(r.Rate), r.Scoping, r.ScopingChanged,
 			r.ScopingScored, r.ScopingTargets, r.RatioDefined, r.RatioUndefined, r.RatioUndefinedWhy, r.RatioSummary,
 			r.RatioMedian, ratDec(r.RatioMedian), r.RatioMedianMiddle, r.RatioMin, r.RatioMax))
@@ -585,6 +585,7 @@ func baseSchemas() []schema {
 			{name: "target_external", kind: kOptCount, when: validated}, {name: "aggregate_external", kind: kOptCount, when: paired},
 			{name: "ratio_status", kind: kEnum, enum: ratioStatuses}, {name: "ratio", kind: kRe, re: reRatio, absent: true},
 			{name: "ratio_decimal", kind: kRe, re: reDecimal, absent: true}, {name: "authenticated", kind: kRe, re: reAuthN, absent: true},
+			{name: "checker_warnings", kind: kText, absent: true},
 		}, func(c map[string]string) string {
 			o := c["outcome"]
 			recorded := isVerdict(o) || o == "refused" || o == "checker_failure"
@@ -614,6 +615,9 @@ func baseSchemas() []schema {
 			}
 			if c["aggregate_attempt"] != "-" && !strings.HasPrefix(c["aggregate_attempt"], c["repository"]+"/") {
 				return "aggregate_attempt is not the repository's"
+			}
+			if c["checker_warnings"] != "-" && c["record"] == "-" {
+				return "checker warnings with no checker record"
 			}
 			return ""
 		}},
@@ -895,7 +899,7 @@ func readBaseWith(get func(string) ([]byte, error)) (*Base, error) {
 		c := ComparisonRow{Target: r["target"], Repository: r["repository"], Outcome: r["outcome"], Record: r["record"], Exit: r["exit"],
 			TargetAttempt: r["target_attempt"], AggregateAttempt: r["aggregate_attempt"], PairsTarget: r.count("pairs_target"), PairsAggregate: r.count("pairs_aggregate"),
 			OnlyTarget: r.count("only_in_target"), OnlyAggregate: r.count("only_in_aggregate"), TargetExternal: r.count("target_external"),
-			AggregateExternal: r.count("aggregate_external"), RatioStatus: r["ratio_status"], Authenticated: r["authenticated"]}
+			AggregateExternal: r.count("aggregate_external"), RatioStatus: r["ratio_status"], Authenticated: r["authenticated"], Warnings: dash(r["checker_warnings"])}
 		if (c.RatioStatus == "defined") != (r["ratio"] != "-") {
 			return nil, refuse("base-tables", "ratio", "comparisons.tsv %s: ratio_status %q with ratio %q", c.Target, c.RatioStatus, r["ratio"])
 		}

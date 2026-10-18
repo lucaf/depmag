@@ -376,7 +376,8 @@ func checkerOutput(t, a map[string]any, verdict string) string {
 }
 
 // ratioFor is the runner's ratio spelling for a pair, written out here from
-// §14.5's N/A cases in their order.
+// §14.5's N/A cases in the plan's precedence: incomplete aggregate, zero
+// aggregate, zero target.
 func ratioFor(t, a map[string]any) string {
 	switch {
 	case a["ownership_complete"] != true:

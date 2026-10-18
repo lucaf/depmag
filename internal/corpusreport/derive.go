@@ -56,10 +56,14 @@ type RepoResult struct {
 	Configured, Configs                             string
 	// Admitted counts the targets the runner admitted; Validated, those
 	// whose surface the command validated, which alone are summed.
-	Admitted, Validated, Preflight, ZeroRoot      int
-	Roots, CoOwned, LocalOnly, NotRetained        int
-	Rate                                          *Frac // nil: RateWhy says why
-	RateWhy                                       string
+	Admitted, Validated, Preflight, ZeroRoot int
+	Roots, CoOwned, LocalOnly, NotRetained   int
+	Rate                                     *Frac // nil: RateWhy says why
+	RateWhy                                  string
+	// ConfigUnknown names the admitted targets whose configuration use is
+	// not established by validated evidence; any makes the repository
+	// unknown unless its established targets are already of both kinds.
+	ConfigUnknown                                 []string
 	Scoping                                       string
 	ScopingChanged, ScopingScored, ScopingTargets int
 	RatioDefined, RatioUndefined                  int
@@ -108,8 +112,9 @@ type CriterionRow struct {
 // AdmittedTarget is one target the runner admitted, validated or not.
 type AdmittedTarget struct {
 	Target, Repository string
-	// Configured is "true" or "false" as the runner's admission observed
-	// it, or "-" where no readable evidence says.
+	// Configured is "true" or "false" where validated evidence establishes
+	// the target's configuration use (membership.tsv, configured), and "-"
+	// where it does not; never the runner's admission observation alone.
 	Configured string
 	// Why is why the target's surface is not an input, "" where it is.
 	Why string
@@ -191,6 +196,9 @@ func deriveWith(meta []RepoMeta, admitted []AdmittedTarget, targets []TargetRow,
 		for _, a := range admittedBy[m.Repository] {
 			r.Admitted++
 			configured[a.Configured] = true
+			if a.Configured != "true" && a.Configured != "false" {
+				r.ConfigUnknown = append(r.ConfigUnknown, a.Target)
+			}
 			if a.Why != "" {
 				unvalidated = append(unvalidated, a.Target)
 			}
@@ -202,7 +210,7 @@ func deriveWith(meta []RepoMeta, admitted []AdmittedTarget, targets []TargetRow,
 		switch {
 		case configured["true"] && configured["false"]:
 			r.Configured = "mixed"
-		case configured["-"]:
+		case len(r.ConfigUnknown) > 0:
 			r.Configured = "unknown"
 		case configured["true"]:
 			r.Configured = "configured"
@@ -392,6 +400,15 @@ func strata(repos []RepoResult) []stratumDef {
 	row := map[string][]string{}
 	conf := map[string][]string{}
 	for _, r := range repos {
+		// §14.4: the repository is a data point "only where it retains an
+		// admitted target". A registered repository with none stays listed
+		// in the registration, the accounting and repositories.tsv, and is
+		// a member of no observed stratum: it neither adds to a group's
+		// size nor makes a configuration part. A repository with admitted
+		// targets whose quantity is unavailable or N/A stays a member.
+		if r.Admitted == 0 {
+			continue
+		}
 		if r.Stratum == "library_aggregate" {
 			lib = append(lib, r.Repository)
 			continue
@@ -577,7 +594,9 @@ func criteria(d *Derived) []CriterionRow {
 		}
 		var changed, scored, excluded, mixed []string
 		for _, r := range d.Repos {
-			if r.Stratum != "application" {
+			// A repository with no admitted target is no observation of
+			// either criterion and no exclusion from one (§14.4).
+			if r.Stratum != "application" || r.Admitted == 0 {
 				continue
 			}
 			if st.configured != "" && r.Configured != st.configured {
@@ -589,7 +608,7 @@ func criteria(d *Derived) []CriterionRow {
 				case "mixed":
 					mixed = append(mixed, r.Repository+" (mixed: its admitted targets are configured and unconfigured, so it is in neither homogeneous part)")
 				case "unknown":
-					mixed = append(mixed, r.Repository+" (unknown: an admitted target's configuration is not established, so it is in neither homogeneous part)")
+					mixed = append(mixed, r.Repository+" (unknown: the configuration use of "+strings.Join(r.ConfigUnknown, ",")+" is not established, so it is in neither homogeneous part)")
 				}
 				continue
 			}

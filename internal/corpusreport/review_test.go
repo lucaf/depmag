@@ -369,7 +369,9 @@ func TestClassDUnderAnEmptyPolicy(t *testing.T) {
 }
 
 // TestRatioNAOrder (fixture review mutation M15): §14.5's N/A cases in the
-// order §14.5 states them.
+// plan's precedence, end to end through a store; TestRatioStatusPrecedence
+// holds the same precedence on ratioStatus directly. §14.5 states the zero
+// target before the zero aggregate; the precedence is the plan's (§4.3).
 func TestRatioNAOrder(t *testing.T) {
 	for _, c := range []struct {
 		target int
@@ -412,9 +414,12 @@ func TestRatioOneBlockOnAnUnreadRecord(t *testing.T) {
 	}
 }
 
-// TestEveryNamedCheckHasANegativeCase (fixture review C6): one edit of the
-// baseline per named condition, each expected to produce that condition's
-// finding on its subject. The baseline produces none.
+// TestEveryNamedCheckHasANegativeCase (fixture review C6): a hand-picked
+// list of edits of the baseline, each expected to produce its condition's
+// finding on its subject; the baseline produces none. It is not one case per
+// check or per condition: TestReportedFailurePaths holds the checks the
+// fresh reviews of 095b9f8 found untested, each with its effect on the
+// generated tables, and neither proves every branch of a check.
 func TestEveryNamedCheckHasANegativeCase(t *testing.T) {
 	if b := newFixture().build(t); len(b.Findings) != 0 {
 		t.Fatalf("the baseline has findings:\n%s", findingsOf(b))
@@ -495,7 +500,7 @@ func TestEveryNamedCheckHasANegativeCase(t *testing.T) {
 		{"run-exit-recorded", "differs", "alpha-01", func(f *fixture) {
 			f.entry(t, cmp, "alpha-01", func(m map[string]any) { m["scopecheck_exit"] = 0 })
 		}},
-		{"run-stderr", "nonempty", "alpha-01", func(f *fixture) {
+		{"run-stderr", "unexpected", "alpha-01", func(f *fixture) {
 			f.files["comparisons/alpha-01/001/stderr"] = []byte("warn\n")
 		}},
 		{"comparison-records", "unnamed", "alpha-01", func(f *fixture) {
@@ -536,7 +541,7 @@ func TestEveryNamedCheckHasANegativeCase(t *testing.T) {
 		{"admission-latest", "earlier", "cert-manager-03", func(f *fixture) {
 			f.entry(t, adm, "cert-manager-03", func(m map[string]any) { m["earlier_attempts"] = []string{} })
 		}},
-		{"aggregate-config", "partition", "alpha " + fxDigest, func(f *fixture) {
+		{"aggregate-config", "partition-missing", "alpha " + fxDigest, func(f *fixture) {
 			f.obj(t, "aggregates/alpha/003/stdout", func(m map[string]any) { m["classification"].(map[string]any)["applied_rules"] = []any{} })
 		}},
 		{"comparison-pairing", "attempt", "delta-05", func(f *fixture) {
