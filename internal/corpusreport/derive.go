@@ -36,7 +36,10 @@ import (
 // otherwise unavailable with the targets that are not; the boolean is
 // changed where a validated comparison is changed, unchanged only where
 // every admitted target has a validated unchanged comparison, and
-// otherwise unscored, naming each target and what it lacks.
+// otherwise unscored, naming each target and what it lacks. A target whose
+// admission is undetermined is in neither population, and prevents what
+// would need it: the rate, a homogeneous configuration presence and an
+// unchanged boolean, never a changed one another target establishes.
 //
 // Configured and unconfigured repositories are each reported as their own
 // stratum beside the application set. Whether one figure may combine them is
@@ -62,13 +65,15 @@ type RepoResult struct {
 	RateWhy                                  string
 	// ConfigUnknown names the admitted targets whose configuration use is
 	// not established by validated evidence, and the targets whose
-	// admission is ambiguous; any makes the repository unknown, or, where
-	// its established targets are already of both kinds, mixed with these
-	// named beside it (neitherReason).
+	// admission is undetermined; any makes the repository unknown, or,
+	// where its established targets are already of both kinds, mixed with
+	// these named beside it (neitherReason).
 	ConfigUnknown []string
-	// Ambiguous names the targets whose admission is ambiguous
-	// (AdmittedTarget.Ambiguous), counted in no admitted figure.
-	Ambiguous                                     []string
+	// Undetermined names the targets whose admission is undetermined
+	// (AdmittedTarget.Undetermined), counted in no admitted figure. A
+	// repository with these and no admitted target is a member of no
+	// stratum and is named beside each one of its registered population.
+	Undetermined                                  []string
 	Scoping                                       string
 	ScopingChanged, ScopingScored, ScopingTargets int
 	RatioDefined, RatioUndefined                  int
@@ -95,9 +100,12 @@ type StratumResult struct {
 	AdmittedRepos, AdmittedTargets   int
 	Reference                        string
 	PreflightRepos, PreflightTargets int
-	Members                          []string
-	Defined, Undefined               []string
-	Median                           *big.Rat
+	// Undetermined names the repositories of Reference whose only targets'
+	// admission is undetermined: members of no stratum, named beside it.
+	Undetermined       []string
+	Members            []string
+	Defined, Undefined []string
+	Median             *big.Rat
 	// MedianMiddle is the repository rate or rates the median is read from.
 	MedianMiddle             string
 	Pooled                   *Frac
@@ -125,7 +133,8 @@ type CriterionRow struct {
 	Stratum, Criterion, Denominator, Excluded, Measured string
 }
 
-// AdmittedTarget is one target the runner admitted, validated or not.
+// AdmittedTarget is one target the runner admitted, validated or not, or
+// one whose admission is undetermined (Undetermined).
 type AdmittedTarget struct {
 	Target, Repository string
 	// Configured is "true" or "false" where validated evidence establishes
@@ -134,11 +143,11 @@ type AdmittedTarget struct {
 	Configured string
 	// Why is why the target's surface is not an input, "" where it is.
 	Why string
-	// Ambiguous marks a target whose admission.json entries differ in
-	// status, one of them eligible: whether the runner admitted it is not
-	// established, so it is not counted admitted, and nothing that would
-	// need it is computed for its repository.
-	Ambiguous bool
+	// Undetermined marks a target whose admission is undetermined
+	// (membership.tsv admission_state): whether the runner admitted it is
+	// not established, so it is not counted admitted, and nothing that
+	// would need it is computed for its repository.
+	Undetermined bool
 }
 
 // deriveBase derives from the base tables as written and read back: the
@@ -150,11 +159,16 @@ func deriveBase(b *Base) (*Derived, error) {
 	}
 	var admitted []AdmittedTarget
 	for _, m := range b.Membership {
-		if m.Admission == "ambiguous" {
-			admitted = append(admitted, AdmittedTarget{Target: m.Target, Repository: m.Repository, Configured: "-", Why: "admission ambiguous", Ambiguous: true})
+		// A row the collection record did not collect is in no sample,
+		// whatever its admission records say.
+		if strings.HasPrefix(m.Accounting, "not collected: ") {
 			continue
 		}
-		if m.Admission != "eligible" {
+		if m.AdmissionState == "undetermined" {
+			admitted = append(admitted, AdmittedTarget{Target: m.Target, Repository: m.Repository, Configured: "-", Why: "admission undetermined", Undetermined: true})
+			continue
+		}
+		if m.AdmissionState != "admitted" {
 			continue
 		}
 		a := AdmittedTarget{Target: m.Target, Repository: m.Repository, Configured: m.Configured}
@@ -219,8 +233,8 @@ func deriveWith(meta []RepoMeta, admitted []AdmittedTarget, targets []TargetRow,
 		configured := map[string]bool{}
 		var unvalidated []string
 		for _, a := range admittedBy[m.Repository] {
-			if a.Ambiguous {
-				r.Ambiguous = append(r.Ambiguous, a.Target)
+			if a.Undetermined {
+				r.Undetermined = append(r.Undetermined, a.Target)
 				r.ConfigUnknown = append(r.ConfigUnknown, a.Target)
 				continue
 			}
@@ -250,15 +264,15 @@ func deriveWith(meta []RepoMeta, admitted []AdmittedTarget, targets []TargetRow,
 			r.Configured = "-"
 		}
 		switch {
-		case r.Admitted == 0 && len(r.Ambiguous) == 0:
+		case r.Admitted == 0 && len(r.Undetermined) == 0:
 			r.RateWhy = "N/A: no admitted target"
-		case len(unvalidated) > 0 || len(r.Ambiguous) > 0:
+		case len(unvalidated) > 0 || len(r.Undetermined) > 0:
 			var why []string
 			if len(unvalidated) > 0 {
 				why = append(why, "admitted targets not validated: "+strings.Join(unvalidated, ","))
 			}
-			if len(r.Ambiguous) > 0 {
-				why = append(why, "admission ambiguous: "+strings.Join(r.Ambiguous, ","))
+			if len(r.Undetermined) > 0 {
+				why = append(why, "admission undetermined: "+strings.Join(r.Undetermined, ","))
 			}
 			r.RateWhy = "unavailable: " + strings.Join(why, "; ")
 		case r.Roots == 0:
@@ -284,9 +298,13 @@ func deriveWith(meta []RepoMeta, admitted []AdmittedTarget, targets []TargetRow,
 			}
 		}
 		for _, m := range s.registered {
-			if r := resultOf[m]; r.Preflight > 0 {
+			r := resultOf[m]
+			if r.Preflight > 0 {
 				st.PreflightRepos++
 				st.PreflightTargets += r.Preflight
+			}
+			if r.onlyUndetermined() {
+				st.Undetermined = append(st.Undetermined, m)
 			}
 		}
 		d.Strata = append(d.Strata, st)
@@ -320,8 +338,8 @@ func scoping(r *RepoResult, m RepoMeta, admitted []AdmittedTarget, comps []Compa
 		r.ScopingTargets++
 		o, ok := outcome[a.Target]
 		switch {
-		case a.Ambiguous:
-			lacking = append(lacking, a.Target+" admission ambiguous")
+		case a.Undetermined:
+			lacking = append(lacking, a.Target+" admission undetermined")
 		case a.Why != "":
 			lacking = append(lacking, a.Target+" target not validated: "+a.Why)
 		case !ok:
@@ -464,11 +482,16 @@ type stratumDef struct {
 // the operational definition of the separated reading.
 var presence = map[string]string{"configured": "configuration present", "unconfigured": "configuration absent"}
 
-// admittedOrAmbiguous says whether a repository has an admitted target or
-// one whose admission is ambiguous: it is then listed in its strata, where
-// an ambiguous admission leaves its quantities unavailable rather than
-// letting a figure drop it unseen.
-func (r RepoResult) admittedOrAmbiguous() bool { return r.Admitted > 0 || len(r.Ambiguous) > 0 }
+// onlyUndetermined says whether a repository has no admitted target and one
+// or more whose admission is undetermined: a member of no stratum, named
+// beside each stratum of its registered population and in each criterion's
+// exclusions, so that no figure drops it unseen.
+func (r RepoResult) onlyUndetermined() bool { return r.Admitted == 0 && len(r.Undetermined) > 0 }
+
+// undeterminedReason is such a repository's exclusion, in words.
+func undeterminedReason(r RepoResult) string {
+	return r.Repository + " (admission undetermined: " + strings.Join(r.Undetermined, ",") + "; no established admitted target, so it is in no group)"
+}
 
 // neitherReason is why a repository is in neither presence part. A mixed
 // repository with targets whose use is not established names them too: the
@@ -555,9 +578,11 @@ func strata(repos []RepoResult) []stratumDef {
 		// admitted target". A registered repository with none stays listed
 		// in the registration, the accounting and repositories.tsv, and is
 		// a member of no observed stratum: it neither adds to a group's
-		// size nor makes a configuration part. A repository with admitted
-		// targets whose quantity is unavailable or N/A stays a member.
-		if !r.admittedOrAmbiguous() {
+		// size nor makes a configuration part. So is one whose only targets'
+		// admission is undetermined, which is named beside the strata instead
+		// (StratumResult.Undetermined). A repository with admitted targets
+		// whose quantity is unavailable or N/A stays a member.
+		if r.Admitted == 0 {
 			continue
 		}
 		if r.Stratum == "library_aggregate" {
@@ -728,8 +753,18 @@ func criteria(d *Derived) []CriterionRow {
 		var changed, scored, excluded, mixed []string
 		for _, r := range d.Repos {
 			// A repository with no admitted target is no observation of
-			// either criterion and no exclusion from one (§14.4).
-			if r.Stratum != "application" || !r.admittedOrAmbiguous() {
+			// either criterion (§14.4); one whose only targets' admission is
+			// undetermined is named as excluded from every one, since whether
+			// it is an observation is not established.
+			if r.Stratum != "application" {
+				continue
+			}
+			if r.onlyUndetermined() {
+				// In no group under either reading, and named in each.
+				mixed = append(mixed, undeterminedReason(r))
+				continue
+			}
+			if r.Admitted == 0 {
 				continue
 			}
 			if st.configured != "" && r.Configured != st.configured {

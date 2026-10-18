@@ -168,14 +168,18 @@ func TestReportedFailurePaths(t *testing.T) {
 			if a := aggregateUnderOf(b, "alpha", "-"); a == nil || a.Status != "unavailable" || a.Why != "no admitted target names a configuration to pair under" {
 				t.Errorf("alpha's aggregate with no admitted target: %+v", a)
 			}
-			if m := memberRow(t, b, "alpha-01"); m.Accounting != "not admitted: no admission entry" || comparisonRowOf(b, "alpha-01") != nil {
-				t.Errorf("alpha-01 with no admission entry: %q, comparison %v", m.Accounting, comparisonRowOf(b, "alpha-01"))
+			// With no admission record, whether the runner admitted alpha-01
+			// is not established: undetermined, not a known rejection.
+			if m := memberRow(t, b, "alpha-01"); m.Accounting != "admission undetermined: admission.json has no entry for it" || m.AdmissionState != "undetermined" ||
+				comparisonRowOf(b, "alpha-01") != nil {
+				t.Errorf("alpha-01 with no admission entry: %q (%s), comparison %v", m.Accounting, m.AdmissionState, comparisonRowOf(b, "alpha-01"))
 			}
-			// alpha keeps its registration and has no admitted target: no
-			// stratum counts it (semantic S1).
+			// alpha keeps its registration and has no established admitted
+			// target: no stratum counts it (semantic S1), and its rate is
+			// unavailable with the undetermined target named.
 			d := derivedOf(t, b)
-			if r := repoNamed(t, d, "alpha"); r.Admitted != 0 {
-				t.Errorf("alpha admitted %d", r.Admitted)
+			if r := repoNamed(t, d, "alpha"); r.Admitted != 0 || strings.Join(r.Undetermined, ",") != "alpha-01" || r.RateWhy != "unavailable: admission undetermined: alpha-01" {
+				t.Errorf("alpha admitted %d, undetermined %v, rate %q", r.Admitted, r.Undetermined, r.RateWhy)
 			}
 			for _, s := range d.Strata {
 				if containsString(s.Members, "alpha") {

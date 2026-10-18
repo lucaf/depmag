@@ -198,7 +198,9 @@ admitted with `ownership_complete == false`" (`:3107–3108`). The counts:
 | Preflight-passing: the rows not dropped | 48 | the record's accepted rows |
 | Targets in the manifest | 48 | the rows `in_archived_manifest` |
 | Admission `eligible` | 48 | etcd-01, etcd-02, etcd-03, fzf-04, restic-05, viper-06, testify-07, containerd-08, containerd-09, containerd-10, containerd-11, containerd-12, containerd-13, containerd-14, containerd-15, containerd-16, containerd-17, containerd-18, containerd-19, containerd-20, containerd-21, caddy-23, goreleaser-24, nats-server-25, flannel-26, flannel-27, argo-cd-28, gitea-29, helm-30, gatekeeper-31, gatekeeper-32, external-secrets-33, external-secrets-34, rook-35, loki-36, loki-37, loki-38, loki-39, nomad-40, nomad-41, nomad-42, nomad-43, nomad-44, cert-manager-45, cert-manager-46, cert-manager-47, jaeger-48, jaeger-49 |
-| Runner-admitted: admission `eligible` | 48 | every one accounted below, validated or not |
+| Runner-admitted: admission `eligible` on every record | 48 | every one accounted below, validated or not |
+| Runner-admitted with no established admitted attempt | 0 | none |
+| Admission undetermined: counted neither admitted nor not admitted | 0 | none |
 | Validated and counted (target rows) | 48 | `targets.tsv` |
 | Runner-admitted, not validated | 0 | none |
 | Validated application targets, repositories | 46, 18 | argo-cd, caddy, cert-manager, containerd, etcd, external-secrets, flannel, fzf, gatekeeper, gitea, goreleaser, helm, jaeger, loki, nats-server, nomad, restic, rook |
@@ -206,30 +208,30 @@ admitted with `ownership_complete == false`" (`:3107–3108`). The counts:
 <!-- end: membership-counts -->
 
 <!-- generated: preflight-and-admitted -->
-| Repository | Class | Preflight-passing targets | Runner-admitted targets | Validated targets |
-|---|---|---|---|---|
-| argo-cd | D | 1 | 1 | 1 |
-| caddy | A | 1 | 1 | 1 |
-| cert-manager | D | 3 | 3 | 3 |
-| containerd | B | 14 | 14 | 14 |
-| etcd | D | 3 | 3 | 3 |
-| external-secrets | D | 2 | 2 | 2 |
-| flannel | B | 2 | 2 | 2 |
-| fzf | A | 1 | 1 | 1 |
-| gatekeeper | D | 2 | 2 | 2 |
-| gitea | A | 1 | 1 | 1 |
-| goreleaser | A | 1 | 1 | 1 |
-| helm | A | 1 | 1 | 1 |
-| jaeger | D | 2 | 2 | 2 |
-| loki | D | 4 | 4 | 4 |
-| nats-server | A | 1 | 1 | 1 |
-| nomad | B | 5 | 5 | 5 |
-| restic | A | 1 | 1 | 1 |
-| rook | A | 1 | 1 | 1 |
-| testify | C | 1 | 1 | 1 |
-| viper | C | 1 | 1 | 1 |
+| Repository | Class | Preflight-passing targets | Runner-admitted targets | Targets whose admission is undetermined | Validated targets |
+|---|---|---|---|---|---|
+| argo-cd | D | 1 | 1 | 0 | 1 |
+| caddy | A | 1 | 1 | 0 | 1 |
+| cert-manager | D | 3 | 3 | 0 | 3 |
+| containerd | B | 14 | 14 | 0 | 14 |
+| etcd | D | 3 | 3 | 0 | 3 |
+| external-secrets | D | 2 | 2 | 0 | 2 |
+| flannel | B | 2 | 2 | 0 | 2 |
+| fzf | A | 1 | 1 | 0 | 1 |
+| gatekeeper | D | 2 | 2 | 0 | 2 |
+| gitea | A | 1 | 1 | 0 | 1 |
+| goreleaser | A | 1 | 1 | 0 | 1 |
+| helm | A | 1 | 1 | 0 | 1 |
+| jaeger | D | 2 | 2 | 0 | 2 |
+| loki | D | 4 | 4 | 0 | 4 |
+| nats-server | A | 1 | 1 | 0 | 1 |
+| nomad | B | 5 | 5 | 0 | 5 |
+| restic | A | 1 | 1 | 0 | 1 |
+| rook | A | 1 | 1 | 0 | 1 |
+| testify | C | 1 | 1 | 0 | 1 |
+| viper | C | 1 | 1 | 0 | 1 |
 
-Registered repositories with no admitted target: none.
+Registered repositories with no established admitted target: none. Of them, with a target whose admission is undetermined, so that whether they are observations is not established: none.
 <!-- end: preflight-and-admitted -->
 
 The admissibility identity of §14.4, "An observation is admissible only
@@ -245,11 +247,10 @@ directory (`internal/corpusownership/manifest.go:245–253`, "analysisRoot");
 its `effective_context` must equal the registered context key by key with
 no key beyond schema version 1's; its `first_party_modules` must equal the
 registered expected set. The document is the admitted attempt's only where
-the admission selection is validated, once, for each runner-admitted
-target: one admission.json entry naming one of its own attempts, archived,
-that admission.tsv names alike and that is the store's latest; a target
-without one has no admitted attempt anything reads, and two entries select
-neither, whatever their order (*Configuration*). Every admitted observation
+the admission assessment establishes both that the runner admitted the
+target and which attempt it admitted (*Configuration*, and
+`membership.tsv`, `admission_state` and `admitted_attempt`); a target
+without a validated attempt has no admitted attempt anything reads. Every admitted observation
 is also held, field for field, to the document it was admitted from; every attempt in the store is
 held to its own record as check 4 lists it, its tool, checkout, copy
 integrity, exit and previous attempts, while the files under Rook's
@@ -279,57 +280,57 @@ and the validated targets counted. The findings are in the *Findings*
 block.
 
 <!-- generated: membership -->
-| Row | Target | Record disposition | In manifest | Attempts, by purpose | Latest attempt | Admission | Checker records | Accounting |
-|---|---|---|---|---|---|---|---|---|
-| 1 | etcd-01 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | etcd-01/002 | eligible | 1 | compared: one checker run |
-| 2 | etcd-02 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | etcd-02/002 | eligible | 1 | compared: one checker run |
-| 3 | etcd-03 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | etcd-03/002 | eligible | 1 | compared: one checker run |
-| 4 | fzf-04 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | fzf-04/001 | eligible | 1 | compared: one checker run |
-| 5 | restic-05 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | restic-05/001 | eligible | 1 | compared: one checker run |
-| 6 | viper-06 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | viper-06/001 | eligible | 0 | no checker run: class C, outside §14.6's application comparison |
-| 7 | testify-07 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | testify-07/001 | eligible | 0 | no checker run: class C, outside §14.6's application comparison |
-| 8 | containerd-08 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | containerd-08/001 | eligible | 1 | compared: one checker run |
-| 9 | containerd-09 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | containerd-09/001 | eligible | 1 | compared: one checker run |
-| 10 | containerd-10 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | containerd-10/001 | eligible | 1 | compared: one checker run |
-| 11 | containerd-11 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | containerd-11/001 | eligible | 1 | compared: one checker run |
-| 12 | containerd-12 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | containerd-12/001 | eligible | 1 | compared: one checker run |
-| 13 | containerd-13 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | containerd-13/001 | eligible | 1 | compared: one checker run |
-| 14 | containerd-14 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | containerd-14/001 | eligible | 1 | compared: one checker run |
-| 15 | containerd-15 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | containerd-15/001 | eligible | 1 | compared: one checker run |
-| 16 | containerd-16 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | containerd-16/001 | eligible | 1 | compared: one checker run |
-| 17 | containerd-17 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | containerd-17/001 | eligible | 1 | compared: one checker run |
-| 18 | containerd-18 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | containerd-18/001 | eligible | 1 | compared: one checker run |
-| 19 | containerd-19 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | containerd-19/001 | eligible | 1 | compared: one checker run |
-| 20 | containerd-20 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | containerd-20/001 | eligible | 1 | compared: one checker run |
-| 21 | containerd-21 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | containerd-21/001 | eligible | 1 | compared: one checker run |
-| 22 | containerd-22 | DROPPED (unbuildable) | no | 0: 0 initial, 0 rerun, 0 configured (0 first, 0 reruns) | - | - | 0 | not collected: DROPPED (unbuildable) in the collection record |
-| 23 | caddy-23 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | caddy-23/001 | eligible | 1 | compared: one checker run |
-| 24 | goreleaser-24 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | goreleaser-24/001 | eligible | 1 | compared: one checker run |
-| 25 | nats-server-25 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | nats-server-25/001 | eligible | 1 | compared: one checker run |
-| 26 | flannel-26 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | flannel-26/001 | eligible | 1 | compared: one checker run |
-| 27 | flannel-27 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | flannel-27/001 | eligible | 1 | compared: one checker run |
-| 28 | argo-cd-28 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | argo-cd-28/002 | eligible | 1 | compared: one checker run |
-| 29 | gitea-29 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | gitea-29/001 | eligible | 1 | compared: one checker run |
-| 30 | helm-30 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | helm-30/001 | eligible | 1 | compared: one checker run |
-| 31 | gatekeeper-31 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | gatekeeper-31/002 | eligible | 1 | compared: one checker run |
-| 32 | gatekeeper-32 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | gatekeeper-32/002 | eligible | 1 | compared: one checker run |
-| 33 | external-secrets-33 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | external-secrets-33/002 | eligible | 1 | compared: one checker run |
-| 34 | external-secrets-34 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | external-secrets-34/002 | eligible | 1 | compared: one checker run |
-| 35 | rook-35 | MATCH (supplement) | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | rook-35/002 | eligible | 1 | compared: one checker run |
-| 36 | loki-36 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | loki-36/002 | eligible | 1 | compared: one checker run |
-| 37 | loki-37 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | loki-37/002 | eligible | 1 | compared: one checker run |
-| 38 | loki-38 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | loki-38/002 | eligible | 1 | compared: one checker run |
-| 39 | loki-39 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | loki-39/002 | eligible | 1 | compared: one checker run |
-| 40 | nomad-40 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | nomad-40/002 | eligible | 1 | compared: one checker run |
-| 41 | nomad-41 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | nomad-41/002 | eligible | 1 | compared: one checker run |
-| 42 | nomad-42 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | nomad-42/002 | eligible | 1 | compared: one checker run |
-| 43 | nomad-43 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | nomad-43/002 | eligible | 1 | compared: one checker run |
-| 44 | nomad-44 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | nomad-44/002 | eligible | 1 | compared: one checker run |
-| 45 | cert-manager-45 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | cert-manager-45/002 | eligible | 0 | no checker run: cert-manager's §14.5 exception |
-| 46 | cert-manager-46 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | cert-manager-46/002 | eligible | 0 | no checker run: cert-manager's §14.5 exception |
-| 47 | cert-manager-47 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | cert-manager-47/002 | eligible | 0 | no checker run: cert-manager's §14.5 exception |
-| 48 | jaeger-48 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | jaeger-48/002 | eligible | 1 | compared: one checker run |
-| 49 | jaeger-49 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | jaeger-49/002 | eligible | 1 | compared: one checker run |
+| Row | Target | Record disposition | In manifest | Attempts, by purpose | Latest attempt | Admission | Admitted attempt | Checker records | Accounting |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | etcd-01 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | etcd-01/002 | eligible | etcd-01/002 | 1 | compared: one checker run |
+| 2 | etcd-02 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | etcd-02/002 | eligible | etcd-02/002 | 1 | compared: one checker run |
+| 3 | etcd-03 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | etcd-03/002 | eligible | etcd-03/002 | 1 | compared: one checker run |
+| 4 | fzf-04 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | fzf-04/001 | eligible | fzf-04/001 | 1 | compared: one checker run |
+| 5 | restic-05 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | restic-05/001 | eligible | restic-05/001 | 1 | compared: one checker run |
+| 6 | viper-06 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | viper-06/001 | eligible | viper-06/001 | 0 | no checker run: class C, outside §14.6's application comparison |
+| 7 | testify-07 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | testify-07/001 | eligible | testify-07/001 | 0 | no checker run: class C, outside §14.6's application comparison |
+| 8 | containerd-08 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | containerd-08/001 | eligible | containerd-08/001 | 1 | compared: one checker run |
+| 9 | containerd-09 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | containerd-09/001 | eligible | containerd-09/001 | 1 | compared: one checker run |
+| 10 | containerd-10 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | containerd-10/001 | eligible | containerd-10/001 | 1 | compared: one checker run |
+| 11 | containerd-11 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | containerd-11/001 | eligible | containerd-11/001 | 1 | compared: one checker run |
+| 12 | containerd-12 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | containerd-12/001 | eligible | containerd-12/001 | 1 | compared: one checker run |
+| 13 | containerd-13 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | containerd-13/001 | eligible | containerd-13/001 | 1 | compared: one checker run |
+| 14 | containerd-14 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | containerd-14/001 | eligible | containerd-14/001 | 1 | compared: one checker run |
+| 15 | containerd-15 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | containerd-15/001 | eligible | containerd-15/001 | 1 | compared: one checker run |
+| 16 | containerd-16 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | containerd-16/001 | eligible | containerd-16/001 | 1 | compared: one checker run |
+| 17 | containerd-17 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | containerd-17/001 | eligible | containerd-17/001 | 1 | compared: one checker run |
+| 18 | containerd-18 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | containerd-18/001 | eligible | containerd-18/001 | 1 | compared: one checker run |
+| 19 | containerd-19 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | containerd-19/001 | eligible | containerd-19/001 | 1 | compared: one checker run |
+| 20 | containerd-20 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | containerd-20/001 | eligible | containerd-20/001 | 1 | compared: one checker run |
+| 21 | containerd-21 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | containerd-21/001 | eligible | containerd-21/001 | 1 | compared: one checker run |
+| 22 | containerd-22 | DROPPED (unbuildable) | no | 0: 0 initial, 0 rerun, 0 configured (0 first, 0 reruns) | - | - | - | 0 | not collected: DROPPED (unbuildable) in the collection record |
+| 23 | caddy-23 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | caddy-23/001 | eligible | caddy-23/001 | 1 | compared: one checker run |
+| 24 | goreleaser-24 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | goreleaser-24/001 | eligible | goreleaser-24/001 | 1 | compared: one checker run |
+| 25 | nats-server-25 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | nats-server-25/001 | eligible | nats-server-25/001 | 1 | compared: one checker run |
+| 26 | flannel-26 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | flannel-26/001 | eligible | flannel-26/001 | 1 | compared: one checker run |
+| 27 | flannel-27 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | flannel-27/001 | eligible | flannel-27/001 | 1 | compared: one checker run |
+| 28 | argo-cd-28 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | argo-cd-28/002 | eligible | argo-cd-28/002 | 1 | compared: one checker run |
+| 29 | gitea-29 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | gitea-29/001 | eligible | gitea-29/001 | 1 | compared: one checker run |
+| 30 | helm-30 | MATCH | yes | 1: 1 initial, 0 rerun, 0 configured (0 first, 0 reruns) | helm-30/001 | eligible | helm-30/001 | 1 | compared: one checker run |
+| 31 | gatekeeper-31 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | gatekeeper-31/002 | eligible | gatekeeper-31/002 | 1 | compared: one checker run |
+| 32 | gatekeeper-32 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | gatekeeper-32/002 | eligible | gatekeeper-32/002 | 1 | compared: one checker run |
+| 33 | external-secrets-33 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | external-secrets-33/002 | eligible | external-secrets-33/002 | 1 | compared: one checker run |
+| 34 | external-secrets-34 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | external-secrets-34/002 | eligible | external-secrets-34/002 | 1 | compared: one checker run |
+| 35 | rook-35 | MATCH (supplement) | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | rook-35/002 | eligible | rook-35/002 | 1 | compared: one checker run |
+| 36 | loki-36 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | loki-36/002 | eligible | loki-36/002 | 1 | compared: one checker run |
+| 37 | loki-37 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | loki-37/002 | eligible | loki-37/002 | 1 | compared: one checker run |
+| 38 | loki-38 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | loki-38/002 | eligible | loki-38/002 | 1 | compared: one checker run |
+| 39 | loki-39 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | loki-39/002 | eligible | loki-39/002 | 1 | compared: one checker run |
+| 40 | nomad-40 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | nomad-40/002 | eligible | nomad-40/002 | 1 | compared: one checker run |
+| 41 | nomad-41 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | nomad-41/002 | eligible | nomad-41/002 | 1 | compared: one checker run |
+| 42 | nomad-42 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | nomad-42/002 | eligible | nomad-42/002 | 1 | compared: one checker run |
+| 43 | nomad-43 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | nomad-43/002 | eligible | nomad-43/002 | 1 | compared: one checker run |
+| 44 | nomad-44 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | nomad-44/002 | eligible | nomad-44/002 | 1 | compared: one checker run |
+| 45 | cert-manager-45 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | cert-manager-45/002 | eligible | cert-manager-45/002 | 0 | no checker run: cert-manager's §14.5 exception |
+| 46 | cert-manager-46 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | cert-manager-46/002 | eligible | cert-manager-46/002 | 0 | no checker run: cert-manager's §14.5 exception |
+| 47 | cert-manager-47 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | cert-manager-47/002 | eligible | cert-manager-47/002 | 0 | no checker run: cert-manager's §14.5 exception |
+| 48 | jaeger-48 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | jaeger-48/002 | eligible | jaeger-48/002 | 1 | compared: one checker run |
+| 49 | jaeger-49 | MATCH | yes | 2: 1 initial, 0 rerun, 1 configured (0 first, 1 reruns) | jaeger-49/002 | eligible | jaeger-49/002 | 1 | compared: one checker run |
 <!-- end: membership -->
 
 **Attempts, by purpose.** Every attempt in the store, target and aggregate,
@@ -488,22 +489,34 @@ configurations is the one the archive relays (*Authority*, below); this
 record adds no ruling of its own. A repository is configured, unconfigured
 or mixed by each runner-admitted target's validated configuration use: what
 its admitted attempt mounted, as its record, its document and the archived
-bytes establish it. The use is established only on positive evidence. The
-admission selection is validated first: the target has one admission.json
-entry, naming one of its own attempts, archived, that admission.tsv names
-alike with the same status, and that is the store's latest, the earlier ones
-listed; only then is there an admitted attempt for anything to read. Check
-8's mount checks then ran on that attempt and its document, which they do
-for every such target before and apart from the surface checks, and found
-nothing; and nothing is found against the attempt, the sessions that ran it
-and archived its configuration, the configuration, or the admission as a
-whole. Two admission.json entries for one target select neither, whichever
-comes first: its use is not established, and where their statuses differ
-and one is eligible, whether the runner admitted the target is not
-established either (`membership.tsv` admission `ambiguous`): it is counted
-in no admitted figure, and its repository's rate, boolean and configuration
-presence are unavailable, unscored or unknown with it named, rather than
-computed without it. Other targets' selections stand. A target whose surface
+bytes establish it. The use is established only on positive evidence.
+The admission is assessed first, from every admission.json entry and
+admission.tsv row of the target, two facts kept apart. Whether the runner
+admitted it: admitted where every record gives eligible, not admitted where
+each gives a status the runner writes and none is eligible, and
+undetermined where there is no admission.json entry, a record gives a
+status the runner does not write (each raw status is an `admission-status`
+finding, and the literal status `ambiguous` is one of them), or the records
+disagree on whether it is eligible, either way; no file and neither the
+first nor the last entry is preferred. Which attempt it admitted, only for
+an admitted target: one admission.json entry naming one of its own
+attempts, archived, and one admission.tsv row naming it alike, the store's
+latest with the earlier ones listed. Two entries, or a repeated row even
+when its cells agree, leave an admitted target with no established attempt,
+whichever comes first; it stays admitted and in the accounting, and supplies
+no measurement and no configuration use. Check 8's mount checks then ran on
+the established attempt and its document, which they do for every such
+target before and apart from the surface checks, and found nothing; and
+nothing is found against the attempt, the sessions that ran it and archived
+its configuration, the configuration, or the admission as a whole. A target
+whose admission is undetermined is counted in no admitted figure: its
+repository's rate is unavailable and its configuration presence unknown,
+with it named, rather than computed without it; its repository's boolean is
+unscored with it named, unless a validated comparison of another admitted
+target is changed, which establishes changed; and a repository whose only
+targets are undetermined is an observation of no stratum (*Corpus figures*).
+Each finding affects the target it concerns; other targets' selections
+stand. A target whose surface
 checks stopped early is no exception, so an unarchived or unreported
 configuration never establishes "configured", and a verified configuration
 is not lost to an unrelated surface finding. The runner's admission
@@ -572,8 +585,11 @@ the admitted attempt ran under a configuration whose bytes are archived and
 verified. The check runs beside the mount checks, before any surface check
 can leave the target early, and the block gives each admitted class D
 target its result: met, not met (a `class-d` finding), or not established
-where no validated admitted attempt and document exist to check, which is
-never read as configuration absent. No check assumes one configuration per
+wherever the target's admission is undetermined or its configuration use is
+not established, whether no validated admitted attempt and document exist or
+a finding on what the use depends on leaves it so; not established is never
+read as configuration absent, and a target whose admission is undetermined
+is listed, never left out. No check assumes one configuration per
 repository, and a repository whose targets used different digests is named
 as such.
 
@@ -931,8 +947,14 @@ stratum itself for the application set, a class, a composition row and
 class C, and the application set, class or row it is part of for a
 configuration group or part, since configuration presence is read from
 admitted attempts and is not defined for a pattern that was not admitted.
-The two counts agree throughout this archive; both are given, and neither
-replaces the denominator §14.2 requires. Two rules of the specification apply to small groups, and each
+Every collected pattern of this archive was admitted, so the two counts are
+equal wherever the population is the stratum itself, the application set,
+each class, each composition row and class C. For a configuration group or
+part they differ by construction: its admitted counts are its own members',
+and its preflight-passing counts are those of the population it is part of,
+since which configuration group a pattern belongs to was not known before
+admission. Both are given, and neither replaces the denominator §14.2
+requires. Two rules of the specification apply to small groups, and each
 is applied on its own. §14.4: "Groups smaller than four repositories are
 descriptive" (`spec/depmag_spec.md:3129`); every such group's bands are
 labelled *descriptive* in the tables and blocks below, by the group's
@@ -975,39 +997,44 @@ with no admitted target is listed in the registration, the accounting and
 `repositories.tsv`, and is a member of no stratum: §14.4 makes the
 repository a data point "only where it retains an admitted target"
 (`spec/depmag_spec.md:3120–3121`), so it adds to no group's size, no
-descriptive label and no configuration part. A repository with admitted
-targets whose rate is unavailable or N/A stays a member, listed undefined
+descriptive label and no configuration part. A repository whose only
+targets' admission is undetermined is a member of no stratum either, since
+whether it is an observation is not established: it is named beside each
+stratum of its registered population (the strata table's *Admission
+undetermined* column), in the *two-readings* and *scoping-denominators*
+blocks, and in every criterion's exclusions. A repository with an admitted
+target whose rate is unavailable or N/A stays a member, listed undefined
 with its reason. This archive has no repository without an admitted target
 (the *preflight-and-admitted* block). The leave-one-repository-out values,
 per repository left out and with their middle rates, are in
 `sensitivity.tsv`.
 
 <!-- generated: strata -->
-| Stratum | Configuration | Repositories | Admitted beside preflight-passing (ADR-0005, point 4) | Rate defined / undefined | Median per-repository rate (band), from its middle rate(s) | Pooled root-level rate (band) | Band disagreement | Leave-one-repository-out |
-|---|---|---|---|---|---|---|---|---|
-| application | split: configured application; unconfigured application | 18 | 18 repositories and 46 targets admitted, and 18 repositories and 46 targets preflight-passing | 18 / 0 | 48.80% (common), from external-secrets 42/87; nomad 146/296 | 936/1853 = 50.51% (common) | no | median 48.28% to 49.32% (common); pooled 48.90% to 51.96% (common) |
-| class A | split: class A, configured; class A, unconfigured | 8 | 8 repositories and 8 targets admitted, and 8 repositories and 8 targets preflight-passing | 8 / 0 | 43.26% (common), from restic 12/30; rook 20/43 | 147/322 = 45.65% (common) | no | median 40.00% to 46.51% (common); pooled 43.33% to 48.47% (common) |
-| class A, configured | configured part of class A | 1 | 1 repository and 1 target admitted, and 8 repositories and 8 targets preflight-passing of class A, the population it is drawn from | 1 / 0 | 46.51% (common, descriptive), from rook 20/43 | 20/43 = 46.51% (common, descriptive) | no | N/A: 1 repository with a defined rate in a stratum of 1 |
-| class A, unconfigured | unconfigured part of class A | 7 | 7 repositories and 7 targets admitted, and 8 repositories and 8 targets preflight-passing of class A, the population it is drawn from | 7 / 0 | 40.00% (common), from restic 12/30 | 127/279 = 45.52% (common) | no | median 39.35% to 45.49% (common); pooled 42.73% to 48.92% (common) |
-| class B | split: class B, configured; class B, unconfigured | 3 | 3 repositories and 21 targets admitted, and 3 repositories and 21 targets preflight-passing | 3 / 0 | 42.86% (common, descriptive), from containerd 126/294 | 281/613 = 45.84% (common, descriptive) | no | N/A: 3 repositories with a defined rate in a stratum of 3 |
-| class B, configured | configured part of class B | 1 | 1 repository and 5 targets admitted, and 3 repositories and 21 targets preflight-passing of class B, the population it is drawn from | 1 / 0 | 49.32% (common, descriptive), from nomad 146/296 | 146/296 = 49.32% (common, descriptive) | no | N/A: 1 repository with a defined rate in a stratum of 1 |
-| class B, unconfigured | unconfigured part of class B | 2 | 2 repositories and 16 targets admitted, and 3 repositories and 21 targets preflight-passing of class B, the population it is drawn from | 2 / 0 | 40.99% (common, descriptive), from flannel 9/23; containerd 126/294 | 135/317 = 42.59% (common, descriptive) | no | N/A: 2 repositories with a defined rate in a stratum of 2 |
-| class D | homogeneous: configuration present | 7 | 7 repositories and 17 targets admitted, and 7 repositories and 17 targets preflight-passing | 7 / 0 | 57.26% (common), from loki 205/358 | 508/918 = 55.34% (common) | no | median 56.91% to 57.80% (common); pooled 54.11% to 57.50% (common) |
-| row: CLI tools | homogeneous: configuration absent | 4 | 4 repositories and 4 targets admitted, and 4 repositories and 4 targets preflight-passing | 4 / 0 | 45.49% (common), from restic 12/30; goreleaser 26/51 | 59/126 = 46.83% (common) | no | median 40.00% to 50.98% (common); pooled 44.00% to 48.96% (common) |
-| row: cloud / infrastructure agents | split: row: cloud / infrastructure agents, configured; row: cloud / infrastructure agents, unconfigured | 2 | 2 repositories and 7 targets admitted, and 2 repositories and 7 targets preflight-passing | 2 / 0 | 44.23% (common, descriptive), from flannel 9/23; nomad 146/296 | 155/319 = 48.59% (common, descriptive) | no | N/A: 2 repositories with a defined rate in a stratum of 2 |
-| row: cloud / infrastructure agents, configured | configured part of row: cloud / infrastructure agents | 1 | 1 repository and 5 targets admitted, and 2 repositories and 7 targets preflight-passing of row: cloud / infrastructure agents, the population it is drawn from | 1 / 0 | 49.32% (common, descriptive), from nomad 146/296 | 146/296 = 49.32% (common, descriptive) | no | N/A: 1 repository with a defined rate in a stratum of 1 |
-| row: cloud / infrastructure agents, unconfigured | unconfigured part of row: cloud / infrastructure agents | 1 | 1 repository and 2 targets admitted, and 2 repositories and 7 targets preflight-passing of row: cloud / infrastructure agents, the population it is drawn from | 1 / 0 | 39.13% (common, descriptive), from flannel 9/23 | 9/23 = 39.13% (common, descriptive) | no | N/A: 1 repository with a defined rate in a stratum of 1 |
-| row: controller / operator | homogeneous: configuration present | 4 | 4 repositories and 8 targets admitted, and 4 repositories and 8 targets preflight-passing | 4 / 0 | 53.30% (common), from external-secrets 42/87; cert-manager 42/72 | 147/263 = 55.89% (common) | no | median 48.28% to 58.33% (common); pooled 51.49% to 59.66% (common) |
-| row: multi-binary or monorepo | split: row: multi-binary or monorepo, configured; row: multi-binary or monorepo, unconfigured | 2 | 2 repositories and 15 targets admitted, and 2 repositories and 15 targets preflight-passing | 2 / 0 | 50.86% (common, descriptive), from containerd 126/294; argo-cd 73/124 | 199/418 = 47.61% (common, descriptive) | no | N/A: 2 repositories with a defined rate in a stratum of 2 |
-| row: multi-binary or monorepo, configured | configured part of row: multi-binary or monorepo | 1 | 1 repository and 1 target admitted, and 2 repositories and 15 targets preflight-passing of row: multi-binary or monorepo, the population it is drawn from | 1 / 0 | 58.87% (common, descriptive), from argo-cd 73/124 | 73/124 = 58.87% (common, descriptive) | no | N/A: 1 repository with a defined rate in a stratum of 1 |
-| row: multi-binary or monorepo, unconfigured | unconfigured part of row: multi-binary or monorepo | 1 | 1 repository and 14 targets admitted, and 2 repositories and 15 targets preflight-passing of row: multi-binary or monorepo, the population it is drawn from | 1 / 0 | 42.86% (common, descriptive), from containerd 126/294 | 126/294 = 42.86% (common, descriptive) | no | N/A: 1 repository with a defined rate in a stratum of 1 |
-| row: observability | homogeneous: configuration present | 2 | 2 repositories and 6 targets admitted, and 2 repositories and 6 targets preflight-passing | 2 / 0 | 56.91% (common, descriptive), from jaeger 82/145; loki 205/358 | 287/503 = 57.06% (common, descriptive) | no | N/A: 2 repositories with a defined rate in a stratum of 2 |
-| row: services / APIs | split: row: services / APIs, configured; row: services / APIs, unconfigured | 4 | 4 repositories and 6 targets admitted, and 4 repositories and 6 targets preflight-passing | 4 / 0 | 34.14% (common), from etcd 21/71; gitea 36/93 | 89/224 = 39.73% (common) | no | median 29.58% to 38.71% (common); pooled 34.30% to 44.44% (common) |
-| row: services / APIs, configured | configured part of row: services / APIs | 1 | 1 repository and 3 targets admitted, and 4 repositories and 6 targets preflight-passing of row: services / APIs, the population it is drawn from | 1 / 0 | 29.58% (common, descriptive), from etcd 21/71 | 21/71 = 29.58% (common, descriptive) | no | N/A: 1 repository with a defined rate in a stratum of 1 |
-| row: services / APIs, unconfigured | unconfigured part of row: services / APIs | 3 | 3 repositories and 3 targets admitted, and 4 repositories and 6 targets preflight-passing of row: services / APIs, the population it is drawn from | 3 / 0 | 38.71% (common, descriptive), from gitea 36/93 | 68/153 = 44.44% (common, descriptive) | no | N/A: 3 repositories with a defined rate in a stratum of 3 |
-| configured application | homogeneous: configuration present | 9 | 9 repositories and 23 targets admitted, and 18 repositories and 46 targets preflight-passing of application, the population it is drawn from | 9 / 0 | 56.55% (common), from jaeger 82/145 | 674/1257 = 53.62% (common) | no | median 52.94% to 56.91% (common); pooled 52.17% to 55.06% (common) |
-| unconfigured application | homogeneous: configuration absent | 9 | 9 repositories and 23 targets admitted, and 18 repositories and 46 targets preflight-passing of application, the population it is drawn from | 9 / 0 | 40.00% (common), from restic 12/30 | 262/596 = 43.96% (common) | no | median 39.57% to 41.43% (common); pooled 42.65% to 45.03% (common) |
-| class C | homogeneous: configuration absent | 2 | 2 repositories and 2 targets admitted, and 2 repositories and 2 targets preflight-passing | 2 / 0 | 5.56% (rare, descriptive), from testify 0/2; viper 1/9 | 1/11 = 9.09% (rare, descriptive) | no | N/A: 2 repositories with a defined rate in a stratum of 2 |
+| Stratum | Configuration | Repositories | Admitted beside preflight-passing (ADR-0005, point 4) | Admission undetermined, in no group | Rate defined / undefined | Median per-repository rate (band), from its middle rate(s) | Pooled root-level rate (band) | Band disagreement | Leave-one-repository-out |
+|---|---|---|---|---|---|---|---|---|---|
+| application | split: configured application; unconfigured application | 18 | 18 repositories and 46 targets admitted, and 18 repositories and 46 targets preflight-passing | none | 18 / 0 | 48.80% (common), from external-secrets 42/87; nomad 146/296 | 936/1853 = 50.51% (common) | no | median 48.28% to 49.32% (common); pooled 48.90% to 51.96% (common) |
+| class A | split: class A, configured; class A, unconfigured | 8 | 8 repositories and 8 targets admitted, and 8 repositories and 8 targets preflight-passing | none | 8 / 0 | 43.26% (common), from restic 12/30; rook 20/43 | 147/322 = 45.65% (common) | no | median 40.00% to 46.51% (common); pooled 43.33% to 48.47% (common) |
+| class A, configured | configured part of class A | 1 | 1 repository and 1 target admitted, and 8 repositories and 8 targets preflight-passing of class A, the population it is drawn from | none | 1 / 0 | 46.51% (common, descriptive), from rook 20/43 | 20/43 = 46.51% (common, descriptive) | no | N/A: 1 repository with a defined rate in a stratum of 1 |
+| class A, unconfigured | unconfigured part of class A | 7 | 7 repositories and 7 targets admitted, and 8 repositories and 8 targets preflight-passing of class A, the population it is drawn from | none | 7 / 0 | 40.00% (common), from restic 12/30 | 127/279 = 45.52% (common) | no | median 39.35% to 45.49% (common); pooled 42.73% to 48.92% (common) |
+| class B | split: class B, configured; class B, unconfigured | 3 | 3 repositories and 21 targets admitted, and 3 repositories and 21 targets preflight-passing | none | 3 / 0 | 42.86% (common, descriptive), from containerd 126/294 | 281/613 = 45.84% (common, descriptive) | no | N/A: 3 repositories with a defined rate in a stratum of 3 |
+| class B, configured | configured part of class B | 1 | 1 repository and 5 targets admitted, and 3 repositories and 21 targets preflight-passing of class B, the population it is drawn from | none | 1 / 0 | 49.32% (common, descriptive), from nomad 146/296 | 146/296 = 49.32% (common, descriptive) | no | N/A: 1 repository with a defined rate in a stratum of 1 |
+| class B, unconfigured | unconfigured part of class B | 2 | 2 repositories and 16 targets admitted, and 3 repositories and 21 targets preflight-passing of class B, the population it is drawn from | none | 2 / 0 | 40.99% (common, descriptive), from flannel 9/23; containerd 126/294 | 135/317 = 42.59% (common, descriptive) | no | N/A: 2 repositories with a defined rate in a stratum of 2 |
+| class D | homogeneous: configuration present | 7 | 7 repositories and 17 targets admitted, and 7 repositories and 17 targets preflight-passing | none | 7 / 0 | 57.26% (common), from loki 205/358 | 508/918 = 55.34% (common) | no | median 56.91% to 57.80% (common); pooled 54.11% to 57.50% (common) |
+| row: CLI tools | homogeneous: configuration absent | 4 | 4 repositories and 4 targets admitted, and 4 repositories and 4 targets preflight-passing | none | 4 / 0 | 45.49% (common), from restic 12/30; goreleaser 26/51 | 59/126 = 46.83% (common) | no | median 40.00% to 50.98% (common); pooled 44.00% to 48.96% (common) |
+| row: cloud / infrastructure agents | split: row: cloud / infrastructure agents, configured; row: cloud / infrastructure agents, unconfigured | 2 | 2 repositories and 7 targets admitted, and 2 repositories and 7 targets preflight-passing | none | 2 / 0 | 44.23% (common, descriptive), from flannel 9/23; nomad 146/296 | 155/319 = 48.59% (common, descriptive) | no | N/A: 2 repositories with a defined rate in a stratum of 2 |
+| row: cloud / infrastructure agents, configured | configured part of row: cloud / infrastructure agents | 1 | 1 repository and 5 targets admitted, and 2 repositories and 7 targets preflight-passing of row: cloud / infrastructure agents, the population it is drawn from | none | 1 / 0 | 49.32% (common, descriptive), from nomad 146/296 | 146/296 = 49.32% (common, descriptive) | no | N/A: 1 repository with a defined rate in a stratum of 1 |
+| row: cloud / infrastructure agents, unconfigured | unconfigured part of row: cloud / infrastructure agents | 1 | 1 repository and 2 targets admitted, and 2 repositories and 7 targets preflight-passing of row: cloud / infrastructure agents, the population it is drawn from | none | 1 / 0 | 39.13% (common, descriptive), from flannel 9/23 | 9/23 = 39.13% (common, descriptive) | no | N/A: 1 repository with a defined rate in a stratum of 1 |
+| row: controller / operator | homogeneous: configuration present | 4 | 4 repositories and 8 targets admitted, and 4 repositories and 8 targets preflight-passing | none | 4 / 0 | 53.30% (common), from external-secrets 42/87; cert-manager 42/72 | 147/263 = 55.89% (common) | no | median 48.28% to 58.33% (common); pooled 51.49% to 59.66% (common) |
+| row: multi-binary or monorepo | split: row: multi-binary or monorepo, configured; row: multi-binary or monorepo, unconfigured | 2 | 2 repositories and 15 targets admitted, and 2 repositories and 15 targets preflight-passing | none | 2 / 0 | 50.86% (common, descriptive), from containerd 126/294; argo-cd 73/124 | 199/418 = 47.61% (common, descriptive) | no | N/A: 2 repositories with a defined rate in a stratum of 2 |
+| row: multi-binary or monorepo, configured | configured part of row: multi-binary or monorepo | 1 | 1 repository and 1 target admitted, and 2 repositories and 15 targets preflight-passing of row: multi-binary or monorepo, the population it is drawn from | none | 1 / 0 | 58.87% (common, descriptive), from argo-cd 73/124 | 73/124 = 58.87% (common, descriptive) | no | N/A: 1 repository with a defined rate in a stratum of 1 |
+| row: multi-binary or monorepo, unconfigured | unconfigured part of row: multi-binary or monorepo | 1 | 1 repository and 14 targets admitted, and 2 repositories and 15 targets preflight-passing of row: multi-binary or monorepo, the population it is drawn from | none | 1 / 0 | 42.86% (common, descriptive), from containerd 126/294 | 126/294 = 42.86% (common, descriptive) | no | N/A: 1 repository with a defined rate in a stratum of 1 |
+| row: observability | homogeneous: configuration present | 2 | 2 repositories and 6 targets admitted, and 2 repositories and 6 targets preflight-passing | none | 2 / 0 | 56.91% (common, descriptive), from jaeger 82/145; loki 205/358 | 287/503 = 57.06% (common, descriptive) | no | N/A: 2 repositories with a defined rate in a stratum of 2 |
+| row: services / APIs | split: row: services / APIs, configured; row: services / APIs, unconfigured | 4 | 4 repositories and 6 targets admitted, and 4 repositories and 6 targets preflight-passing | none | 4 / 0 | 34.14% (common), from etcd 21/71; gitea 36/93 | 89/224 = 39.73% (common) | no | median 29.58% to 38.71% (common); pooled 34.30% to 44.44% (common) |
+| row: services / APIs, configured | configured part of row: services / APIs | 1 | 1 repository and 3 targets admitted, and 4 repositories and 6 targets preflight-passing of row: services / APIs, the population it is drawn from | none | 1 / 0 | 29.58% (common, descriptive), from etcd 21/71 | 21/71 = 29.58% (common, descriptive) | no | N/A: 1 repository with a defined rate in a stratum of 1 |
+| row: services / APIs, unconfigured | unconfigured part of row: services / APIs | 3 | 3 repositories and 3 targets admitted, and 4 repositories and 6 targets preflight-passing of row: services / APIs, the population it is drawn from | none | 3 / 0 | 38.71% (common, descriptive), from gitea 36/93 | 68/153 = 44.44% (common, descriptive) | no | N/A: 3 repositories with a defined rate in a stratum of 3 |
+| configured application | homogeneous: configuration present | 9 | 9 repositories and 23 targets admitted, and 18 repositories and 46 targets preflight-passing of application, the population it is drawn from | none | 9 / 0 | 56.55% (common), from jaeger 82/145 | 674/1257 = 53.62% (common) | no | median 52.94% to 56.91% (common); pooled 52.17% to 55.06% (common) |
+| unconfigured application | homogeneous: configuration absent | 9 | 9 repositories and 23 targets admitted, and 18 repositories and 46 targets preflight-passing of application, the population it is drawn from | none | 9 / 0 | 40.00% (common), from restic 12/30 | 262/596 = 43.96% (common) | no | median 39.57% to 41.43% (common); pooled 42.65% to 45.03% (common) |
+| class C | homogeneous: configuration absent | 2 | 2 repositories and 2 targets admitted, and 2 repositories and 2 targets preflight-passing | none | 2 / 0 | 5.56% (rare, descriptive), from testify 0/2; viper 1/9 | 1/11 = 9.09% (rare, descriptive) | no | N/A: 2 repositories with a defined rate in a stratum of 2 |
 
 Configuration presence, the separated reading's operational split: a configured repository's admitted targets all have a verified configuration present, an unconfigured one's all have none. Split strata, each also reported in its configured and unconfigured parts: 6: application; class A; class B; row: cloud / infrastructure agents; row: multi-binary or monorepo; row: services / APIs. Homogeneous strata: 7: class D; row: CLI tools; row: controller / operator; row: observability; configured application; unconfigured application; class C. Strata not homogeneous, each with its repositories in neither part and why: 0: none. Combined-reading diagnostics, the application repositories in neither part grouped by why, conditional on the combined reading and not separated groups: 0: none. Strata whose median and pooled bands disagree: none.
 
@@ -1053,6 +1080,8 @@ agree.
 | Target scoping changes attribution | 14 of 17 changed; denominator 17 admitted repositories with a scored boolean, beside 18 repositories and 46 targets admitted, and 18 repositories and 46 targets preflight-passing; excluded 1: cert-manager (undefined: §14.5 exception) | configured: 8 of 8 changed; denominator 8 admitted repositories with a scored boolean, beside 9 repositories and 23 targets admitted, and 18 repositories and 46 targets preflight-passing of application, the population it is drawn from; excluded 1: cert-manager (undefined: §14.5 exception); unconfigured: 6 of 9 changed; denominator 9 admitted repositories with a scored boolean, beside 9 repositories and 23 targets admitted, and 18 repositories and 46 targets preflight-passing of application, the population it is drawn from; excluded 0 |
 
 Application repositories in neither the configured nor the unconfigured part: none. A repository in neither part is one repository observation of the combined reading and in neither group of the separated one; the *strata* block's mixed and unknown application rows, where there are any, are combined-reading diagnostics of such repositories, conditional on that reading, not separated groups.
+
+Application repositories whose admission is undetermined, observations of neither reading and named beside both: none.
 
 Repositories whose admitted targets ran under a verified configuration declaring no rule, disclosed and not grouped apart: gatekeeper (configured), jaeger (configured).
 <!-- end: two-readings -->
@@ -1123,11 +1152,11 @@ exception, and those with a scored boolean, which is the criterion's
 denominator.
 
 <!-- generated: scoping-denominators -->
-| Reading | Application repositories | Admitted beside preflight-passing (ADR-0005, point 4) | Outside the §14.5 exception | With a scored boolean | Changed | In neither homogeneous part |
-|---|---|---|---|---|---|---|
-| all | 18: argo-cd, caddy, cert-manager, containerd, etcd, external-secrets, flannel, fzf, gatekeeper, gitea, goreleaser, helm, jaeger, loki, nats-server, nomad, restic, rook | 18 repositories and 46 targets admitted, and 18 repositories and 46 targets preflight-passing | 17: argo-cd, caddy, containerd, etcd, external-secrets, flannel, fzf, gatekeeper, gitea, goreleaser, helm, jaeger, loki, nats-server, nomad, restic, rook | 17: argo-cd, caddy, containerd, etcd, external-secrets, flannel, fzf, gatekeeper, gitea, goreleaser, helm, jaeger, loki, nats-server, nomad, restic, rook | 14: argo-cd, containerd, etcd, external-secrets, flannel, gatekeeper, gitea, goreleaser, helm, jaeger, loki, nomad, restic, rook | none: the combined reading has every application repository |
-| configured | 9: argo-cd, cert-manager, etcd, external-secrets, gatekeeper, jaeger, loki, nomad, rook | 9 repositories and 23 targets admitted, and 18 repositories and 46 targets preflight-passing of application, the population it is drawn from | 8: argo-cd, etcd, external-secrets, gatekeeper, jaeger, loki, nomad, rook | 8: argo-cd, etcd, external-secrets, gatekeeper, jaeger, loki, nomad, rook | 8: argo-cd, etcd, external-secrets, gatekeeper, jaeger, loki, nomad, rook | 0: none |
-| unconfigured | 9: caddy, containerd, flannel, fzf, gitea, goreleaser, helm, nats-server, restic | 9 repositories and 23 targets admitted, and 18 repositories and 46 targets preflight-passing of application, the population it is drawn from | 9: caddy, containerd, flannel, fzf, gitea, goreleaser, helm, nats-server, restic | 9: caddy, containerd, flannel, fzf, gitea, goreleaser, helm, nats-server, restic | 6: containerd, flannel, gitea, goreleaser, helm, restic | 0: none |
+| Reading | Application repositories | Admitted beside preflight-passing (ADR-0005, point 4) | Outside the §14.5 exception | With a scored boolean | Changed | In neither homogeneous part | Admission undetermined, in no group |
+|---|---|---|---|---|---|---|---|
+| all | 18: argo-cd, caddy, cert-manager, containerd, etcd, external-secrets, flannel, fzf, gatekeeper, gitea, goreleaser, helm, jaeger, loki, nats-server, nomad, restic, rook | 18 repositories and 46 targets admitted, and 18 repositories and 46 targets preflight-passing | 17: argo-cd, caddy, containerd, etcd, external-secrets, flannel, fzf, gatekeeper, gitea, goreleaser, helm, jaeger, loki, nats-server, nomad, restic, rook | 17: argo-cd, caddy, containerd, etcd, external-secrets, flannel, fzf, gatekeeper, gitea, goreleaser, helm, jaeger, loki, nats-server, nomad, restic, rook | 14: argo-cd, containerd, etcd, external-secrets, flannel, gatekeeper, gitea, goreleaser, helm, jaeger, loki, nomad, restic, rook | none: the combined reading has every application repository | 0: none |
+| configured | 9: argo-cd, cert-manager, etcd, external-secrets, gatekeeper, jaeger, loki, nomad, rook | 9 repositories and 23 targets admitted, and 18 repositories and 46 targets preflight-passing of application, the population it is drawn from | 8: argo-cd, etcd, external-secrets, gatekeeper, jaeger, loki, nomad, rook | 8: argo-cd, etcd, external-secrets, gatekeeper, jaeger, loki, nomad, rook | 8: argo-cd, etcd, external-secrets, gatekeeper, jaeger, loki, nomad, rook | 0: none | 0: none |
+| unconfigured | 9: caddy, containerd, flannel, fzf, gitea, goreleaser, helm, nats-server, restic | 9 repositories and 23 targets admitted, and 18 repositories and 46 targets preflight-passing of application, the population it is drawn from | 9: caddy, containerd, flannel, fzf, gitea, goreleaser, helm, nats-server, restic | 9: caddy, containerd, flannel, fzf, gitea, goreleaser, helm, nats-server, restic | 6: containerd, flannel, gitea, goreleaser, helm, restic | 0: none | 0: none |
 <!-- end: scoping-denominators -->
 
 **What the measured rows are not.** The co-ownership row is §14.2's band

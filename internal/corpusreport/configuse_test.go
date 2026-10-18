@@ -202,6 +202,7 @@ func TestClassDBesideTheMountChecks(t *testing.T) {
 	}
 	const met, notMet, notEstablished = "met: a verified configuration was active", "not met: no verified active configuration (finding class-d)",
 		"not established: the target's configuration use is not established"
+	const undeterminedAdmission = "not established: the target's admission is undetermined"
 	for _, c := range []struct {
 		name             string
 		store            func() *fixture
@@ -235,6 +236,18 @@ func TestClassDBesideTheMountChecks(t *testing.T) {
 			withDuplicate(t, f, "cert-manager-03", false, func(m map[string]any) { m["attempt"], m["earlier_attempts"] = "cert-manager-03/001", []string{} })
 			return f
 		}, false, notEstablished, "-", "unknown"},
+		// Admission undetermined (code P1, fixture F4 at 81ccf7c): listed,
+		// with what cannot be established, never omitted or compliant.
+		{"admission undetermined: admission.json final_exclusion, admission.tsv eligible", func() *fixture {
+			f := newFixture()
+			statusEdit("cert-manager-03", "final_exclusion", "eligible")(t, f, false)
+			return f
+		}, false, undeterminedAdmission, "-", "unknown"},
+		{"admission undetermined: a second entry, final_exclusion", func() *fixture {
+			f := newFixture()
+			withDuplicate(t, f, "cert-manager-03", false, func(m map[string]any) { m["status"] = "final_exclusion" })
+			return f
+		}, false, undeterminedAdmission, "-", "unknown"},
 	} {
 		b := cuBuild(t, c.store())
 		if hasFinding(b, "class-d", "unconfigured", "cert-manager-03") != c.classD {

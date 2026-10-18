@@ -192,10 +192,13 @@ func aggKey(repo, config string) string { return repo + " " + config }
 // runner admitted. It decides nothing about counting.
 func (bd *builder) targetChecks() {
 	for _, t := range bd.m.Targets {
-		a, ok := bd.adm[t.ID()]
-		if !ok || a.Status != "eligible" {
+		// The targets the admission assessment establishes as admitted;
+		// one with several entries is among them, with no selection.
+		as := bd.assess[t.ID()]
+		if as.state != "admitted" {
 			continue
 		}
+		a := bd.adm[t.ID()]
 		c := &targetCand{t: t, r: bd.repo(t.Repository), adm: a}
 		bd.cand[t.ID()] = c
 		bd.candOrder = append(bd.candOrder, t.ID())
@@ -205,7 +208,7 @@ func (bd *builder) targetChecks() {
 		}
 		// The admitted attempt is the validated selection's (admission),
 		// never an admission.json entry read on its own.
-		c.sel = bd.sel[t.ID()]
+		c.sel = as.attempt
 		if c.sel == "" {
 			c.why = "the admitted attempt is not established"
 			continue
@@ -671,14 +674,14 @@ func (bd *builder) comparisonChecks() error {
 	}
 	bd.disp = byTarget
 	for _, t := range bd.m.Targets {
-		if a, ok := bd.adm[t.ID()]; ok && a.Status == "eligible" {
+		if bd.assess[t.ID()].state == "admitted" {
 			if _, ok := byTarget[t.ID()]; !ok {
 				bd.find("comparison-missing", "absent", "comparison", t.ID(), "an admitted target has no comparison disposition")
 			}
 		}
 	}
 	for _, id := range sortedKeysComparison(byTarget) {
-		if _, ok := bd.adm[id]; !ok {
+		if bd.assess[id].entries == 0 {
 			bd.find("comparison-extra", "unknown", "comparison", id, "a comparison disposition for a target admission does not list")
 		}
 	}
@@ -722,8 +725,8 @@ func (bd *builder) comparisonChecks() error {
 		cc.row = ComparisonRow{Target: id, Repository: t.Repository, Record: "-", Exit: "-", TargetAttempt: admittedAt,
 			AggregateAttempt: "-", PairsTarget: noValue, PairsAggregate: noValue, OnlyTarget: noValue, OnlyAggregate: noValue,
 			TargetExternal: noValue, AggregateExternal: noValue, Authenticated: "-"}
-		if ok && c.Admission != tc.adm.Status {
-			bd.find("comparison-admission", "mismatch", "comparison", id, "the disposition was made under admission %q; admission.json gives %q", c.Admission, tc.adm.Status)
+		if ok && c.Admission != "eligible" {
+			bd.find("comparison-admission", "mismatch", "comparison", id, "the disposition was made under admission %q; the target's records give eligible", c.Admission)
 		}
 		if ok && c.Aggregate.Repository != t.Repository {
 			bd.find("comparison-aggregate-repository", "mismatch", "comparison", id, "the disposition's aggregate is %s's", c.Aggregate.Repository)
@@ -958,13 +961,16 @@ func (bd *builder) authenticateRun(id string, c Comparison, cc *compCand, scopeI
 		cc.verdict = "refused"
 	default:
 		// A checker failure, as the runner records one, "checker_failure:
-		// exit N " and the start error: empty for a process that started
-		// (internal/corpusownership/store.go, execReal), so the outcome is
-		// exactly that; for one that did not, the exit is -1 and the start
-		// error, which the record does not keep, is not empty.
+		// exit N " and the start error (internal/corpusownership/store.go,
+		// execReal). A process that exited with a status N >= 0 has no start
+		// error, so the outcome is exactly that. Exit -1 is Go's ExitCode for
+		// a process terminated by a signal, with no start error, and also
+		// execReal's value for one that could not be started, with one; the
+		// record does not keep the start error, so after "exit -1 " it may be
+		// empty or not, and which of the two happened is not read from it.
 		failure := fmt.Sprintf("checker_failure: exit %d ", exit)
 		switch {
-		case exit >= 0 && c.Outcome == failure, exit == -1 && strings.HasPrefix(c.Outcome, failure) && len(c.Outcome) > len(failure):
+		case exit >= 0 && c.Outcome == failure, exit == -1 && strings.HasPrefix(c.Outcome, failure):
 			cc.verdict = "checker_failure"
 		case scored && c.Outcome == v:
 			fail("run-last-line", "mismatch", "exit %d with last line %q is no verdict: the runner records a checker failure, and the record says %s", exit, last, v)
@@ -1312,21 +1318,22 @@ func (bd *builder) accounting() {
 		row.Attempts = len(ns)
 		row.Unreadable = len(bd.unreadable[r.ID()])
 		row.ComparisonRecords = len(bd.ev.numbered("comparisons", r.ID()))
-		a, admitted := bd.adm[r.ID()]
-		known := admitted && admissionStatuses[a.Status]
-		if admitted {
-			// A status the runner does not write is "unknown" here; the
-			// admission-status finding gives it verbatim. A target whose
-			// several admission.json entries differ in status, one of them
-			// eligible, is "ambiguous": whether the runner admitted it is
-			// not established (dupAdmission).
-			row.Admission = "unknown"
-			switch {
-			case known:
-				row.Admission = a.Status
-			case a.Status == "ambiguous":
-				row.Admission = "ambiguous"
-			}
+		// The admission columns are the assessment's (admission); the raw
+		// statuses are the findings'. A collected row with no admission
+		// record at all is undetermined, not a known rejection.
+		as, assessed := bd.assess[r.ID()]
+		if !assessed && r.Accepted {
+			as, assessed = admissionAssessment{state: "undetermined", why: "admission.json has no entry for it"}, true
+		}
+		row.AdmissionState, row.AdmittedAttempt = "-", "-"
+		if assessed {
+			row.AdmissionState = as.state
+		}
+		if as.status != "" {
+			row.Admission = as.status
+		}
+		if as.attempt != "" {
+			row.AdmittedAttempt = as.attempt
 		}
 		// The configured column is the validated configuration use of a
 		// runner-admitted target, "-" where it is not established; never
@@ -1389,24 +1396,20 @@ func (bd *builder) accounting() {
 		switch {
 		case !r.Accepted && bd.cand[r.ID()] == nil:
 			row.Accounting = "not collected: " + r.Disposition + " in the collection record"
-		case !admitted:
-			row.Accounting = "not admitted: no admission entry"
-		case a.Status == "ambiguous":
-			row.Accounting = "admission ambiguous: admission.json entries of different statuses, one eligible"
-		case bd.admConflict[r.ID()]:
-			row.Accounting = "not admitted: admission.json entries of different statuses, none eligible"
-		case !known:
-			row.Accounting = "not admitted: an unknown status"
-		case a.Status != "eligible":
-			row.Accounting = "not admitted: " + a.Status
+		case as.state == "undetermined":
+			row.Accounting = "admission undetermined: " + as.why
+		case as.state == "not_admitted" && as.status == "":
+			row.Accounting = "not admitted: " + as.why
+		case as.state == "not_admitted":
+			row.Accounting = "not admitted: " + as.status
 			if row.ComparisonRecords > 0 {
-				bd.find("accounting-not-admitted", "records", "membership", r.ID(), "a target not admitted (%s) has checker records", a.Status)
+				bd.find("accounting-not-admitted", "records", "membership", r.ID(), "a target not admitted (%s) has checker records", as.status)
 			}
-			if d := bd.disp[r.ID()]; d.Outcome != "not_compared: target not admitted ("+a.Status+")" {
-				bd.find("accounting-not-admitted", "outcome", "membership", r.ID(), "a target not admitted (%s) has disposition %q", a.Status, d.Outcome)
+			if d := bd.disp[r.ID()]; d.Outcome != "not_compared: target not admitted ("+as.status+")" {
+				bd.find("accounting-not-admitted", "outcome", "membership", r.ID(), "a target not admitted (%s) has disposition %q", as.status, d.Outcome)
 			}
 			if d := bd.disp[r.ID()]; d.Ratio != "N/A: target not admitted" {
-				bd.find("accounting-not-admitted", "ratio", "membership", r.ID(), "a target not admitted (%s) has ratio %q", a.Status, d.Ratio)
+				bd.find("accounting-not-admitted", "ratio", "membership", r.ID(), "a target not admitted (%s) has ratio %q", as.status, d.Ratio)
 			}
 		case bd.cand[r.ID()] == nil:
 			row.Accounting = "not counted: the target is not in the archived manifest"

@@ -394,6 +394,16 @@ const retainedDir = "testdata/retained-e6793a69"
 //   - configs.tsv: `parses_as_configuration`, whether the bytes parse as a
 //     configuration, so that an empty rule list from bytes that do not is
 //     not read as an empty policy; true in every row here.
+//
+// Explained differences added at the repair of 81ccf7c, each a new column;
+// no retained cell, figure, membership, size or label differs:
+//
+//   - membership.tsv: `admission_state` and `admitted_attempt`, the
+//     admission assessment's two facts; on this archive every collected row
+//     is admitted with its latest attempt, and the dropped row has neither.
+//   - repositories.tsv: `undetermined_admission_targets`; none here.
+//   - strata.tsv: `admission_undetermined`, the repositories named beside a
+//     stratum and counted in none; none here.
 func TestRegressionAgainstRetainedTables(t *testing.T) {
 	for _, name := range []string{"archive.tsv", "registration.tsv", "targets.tsv", "configurations.tsv",
 		"findings.tsv", "sensitivity.tsv"} {
@@ -444,7 +454,13 @@ func TestRegressionAgainstRetainedTables(t *testing.T) {
 			t.Errorf("configs.tsv %s: parses_as_configuration %q", r[0], v)
 		}
 	}
-	rp := byName("repositories.tsv", func(string, string, string, []string, tsvTable) bool { return false }, "validated_targets", "configuration_unknown_targets")
+	rp := byName("repositories.tsv", func(string, string, string, []string, tsvTable) bool { return false }, "validated_targets", "configuration_unknown_targets",
+		"undetermined_admission_targets")
+	for _, r := range rp.rows {
+		if v := r[rp.col("undetermined_admission_targets")]; v != "-" {
+			t.Errorf("repositories.tsv %s: undetermined_admission_targets %q on an archive where every admission is established", r[0], v)
+		}
+	}
 	for _, r := range rp.rows {
 		if v := r[rp.col("configuration_unknown_targets")]; v != "-" {
 			t.Errorf("repositories.tsv %s: configuration_unknown_targets %q on an archive where every use is established", r[0], v)
@@ -471,7 +487,12 @@ func TestRegressionAgainstRetainedTables(t *testing.T) {
 			return relabel.Replace(o) == n
 		}
 		return col == "sensitivity" && strings.Replace(o, "N/A: 1 repositories ", "N/A: 1 repository ", 1) == n
-	}, "descriptive", "admitted_repositories", "admitted_targets", "preflight_population", "preflight_repositories", "preflight_targets")
+	}, "descriptive", "admitted_repositories", "admitted_targets", "preflight_population", "preflight_repositories", "preflight_targets", "admission_undetermined")
+	for _, r := range st.rows {
+		if v := r[st.col("admission_undetermined")]; v != "-" {
+			t.Errorf("strata.tsv %s: admission_undetermined %q", r[0], v)
+		}
+	}
 	beside := map[string]string{}
 	for _, r := range st.rows {
 		c := func(name string) string { return r[st.col(name)] }
@@ -523,6 +544,11 @@ func TestRegressionAgainstRetainedTables(t *testing.T) {
 			if o, n := old.rows[i][old.col(col)], now.rows[i][now.col(col)]; o != n {
 				t.Errorf("membership.tsv row %s %s: retained %q, now %q", now.rows[i][0], col, o, n)
 			}
+		}
+		state, attempt := now.rows[i][now.col("admission_state")], now.rows[i][now.col("admitted_attempt")]
+		if collected := now.rows[i][now.col("record_disposition")] != "DROPPED (unbuildable)"; collected && (state != "admitted" || attempt != now.rows[i][now.col("latest_attempt")]) ||
+			!collected && (state != "-" || attempt != "-") {
+			t.Errorf("membership.tsv row %s: admission_state %q, admitted_attempt %q", now.rows[i][0], state, attempt)
 		}
 		if now.rows[i][now.col("readable")] != "true" || now.rows[i][now.col("unreadable_attempts")] != "0" {
 			t.Errorf("membership.tsv row %s: readable %q, unreadable %q", now.rows[i][0], now.rows[i][now.col("readable")], now.rows[i][now.col("unreadable_attempts")])

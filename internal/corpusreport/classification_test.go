@@ -41,8 +41,14 @@ func TestCheckerFailureClassification(t *testing.T) {
 		{"output at exit 2, recorded as the runner's failure", set(2, "truncated\n", "checker_failure: exit 2 "), "checker_failure", "yes"},
 		{"output at exit 2, recorded as a failure of exit 23", set(2, "truncated\n", "checker_failure: exit 23 "), "unauthenticated", "run-failure/exit"},
 		{"output at exit 2, recorded with a start error a started process has none of", set(2, "truncated\n", "checker_failure: exit 2 scopecheck: internal error"), "unauthenticated", "run-failure/exit"},
+		// Exit -1 is the runner's for a process that could not be started,
+		// with its start error after "exit -1 ", and for one a signal
+		// terminated, with none (semantic S3, code and fixture F1 at
+		// 81ccf7c); the record keeps no start error to tell them apart.
 		{"a process not started, with its start error", set(-1, "", "checker_failure: exit -1 fork/exec scopecheck: no such file"), "checker_failure", "yes"},
-		{"a process not started, with no start error", set(-1, "", "checker_failure: exit -1 "), "unauthenticated", "run-failure/exit"},
+		{"a process a signal terminated, with no start error", set(-1, "partial\n", "checker_failure: exit -1 "), "checker_failure", "yes"},
+		{"exit -1 recorded under another exit", set(-1, "", "checker_failure: exit 1 "), "unauthenticated", "run-failure/exit"},
+		{"exit -1 recorded as a verdict", set(-1, "", "changed"), "unauthenticated", "run-exit-verdict/unknown"},
 	} {
 		f := newFixture()
 		c.edit(t, f)

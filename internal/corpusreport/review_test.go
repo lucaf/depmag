@@ -320,11 +320,11 @@ func TestCoincidingQuantitiesDiffer(t *testing.T) {
 		comp("x", "x-1", "changed", 5, 5, "defined"), comp("x", "x-2", "unchanged", 5, 5, "defined")}
 	got := renderBlocks(&Base{}, mustDerive(t, m, ts, cs))["scoping-denominators"]
 	of := "4 repositories and 4 targets preflight-passing of application, the population it is drawn from"
-	want := "| Reading | Application repositories | Admitted beside preflight-passing (ADR-0005, point 4) | Outside the §14.5 exception | With a scored boolean | Changed | In neither homogeneous part |\n" +
-		"|---|---|---|---|---|---|---|\n" +
-		"| all | 4: s, u, cert-manager, x | 4 repositories and 5 targets admitted, and 4 repositories and 4 targets preflight-passing | 3: s, u, x | 2: s, x | 1: x | none: the combined reading has every application repository |\n" +
-		"| configured | 1: cert-manager | 1 repository and 1 target admitted, and " + of + " | 0: none | 0: none | 0: none | 1: x (mixed: admitted targets with a configuration present and with none) |\n" +
-		"| unconfigured | 2: s, u | 2 repositories and 2 targets admitted, and " + of + " | 2: s, u | 1: s | 0: none | 1: x (mixed: admitted targets with a configuration present and with none) |\n"
+	want := "| Reading | Application repositories | Admitted beside preflight-passing (ADR-0005, point 4) | Outside the §14.5 exception | With a scored boolean | Changed | In neither homogeneous part | Admission undetermined, in no group |\n" +
+		"|---|---|---|---|---|---|---|---|\n" +
+		"| all | 4: s, u, cert-manager, x | 4 repositories and 5 targets admitted, and 4 repositories and 4 targets preflight-passing | 3: s, u, x | 2: s, x | 1: x | none: the combined reading has every application repository | 0: none |\n" +
+		"| configured | 1: cert-manager | 1 repository and 1 target admitted, and " + of + " | 0: none | 0: none | 0: none | 1: x (mixed: admitted targets with a configuration present and with none) | 0: none |\n" +
+		"| unconfigured | 2: s, u | 2 repositories and 2 targets admitted, and " + of + " | 2: s, u | 1: s | 0: none | 1: x (mixed: admitted targets with a configuration present and with none) | 0: none |\n"
 	if got != want {
 		t.Errorf("scoping-denominators block:\n%s\nwant:\n%s", got, want)
 	}

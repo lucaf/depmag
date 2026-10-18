@@ -181,13 +181,13 @@ func baseTables(b *Base) []table {
 	}
 	mem := table{name: "membership.tsv", header: []string{"row", "target", "repository", "record_disposition", "in_archived_manifest", "readable",
 		"attempts", "initial_attempts", "rerun_attempts", "configured_attempts", "configured_first", "configured_reruns", "other_purpose_attempts", "unreadable_attempts",
-		"latest_attempt", "admission", "configured", "checker_records", "comparison_outcome", "accounting"}}
+		"latest_attempt", "admission", "admission_state", "admitted_attempt", "configured", "checker_records", "comparison_outcome", "accounting"}}
 	for _, m := range b.Membership {
 		p := m.Readable
 		mem.rows = append(mem.rows, row(m.Row, m.Target, m.Repository, m.Disposition, m.InManifest, m.Readable,
 			optCount(m.Attempts, p), optCount(m.Initial, p), optCount(m.Reruns, p), optCount(m.ConfiguredAttempts, p),
 			optCount(m.ConfiguredFirst, p), optCount(m.ConfiguredReruns, p), optCount(m.OtherPurpose, p), m.Unreadable,
-			m.Latest, m.Admission, m.Configured, m.ComparisonRecords, m.ComparisonOutcome, m.Accounting))
+			m.Latest, m.Admission, m.AdmissionState, m.AdmittedAttempt, m.Configured, m.ComparisonRecords, m.ComparisonOutcome, m.Accounting))
 	}
 	at := table{name: "attempts.tsv", header: []string{"kind", "subject", "attempt", "readable", "identity", "session", "purpose", "config",
 		"previous_attempts", "previous_ok", "tool_ok", "checkout_ok", "copy_ok", "exit", "outcome", "exit_file_ok",
@@ -260,7 +260,7 @@ func baseTables(b *Base) []table {
 // derivedTables are the tables computed from the base tables.
 func derivedTables(d *Derived) []table {
 	rp := table{name: "repositories.tsv", header: []string{"repository", "class", "stratum", "composition_row", "configuration",
-		"configuration_unknown_targets", "configs", "admitted_targets", "validated_targets", "preflight_passing_targets", "zero_root_targets", "direct_roots", "co_owned_roots",
+		"configuration_unknown_targets", "undetermined_admission_targets", "configs", "admitted_targets", "validated_targets", "preflight_passing_targets", "zero_root_targets", "direct_roots", "co_owned_roots",
 		"retained_only_via_local", "rate", "rate_percent", "target_scoping", "targets_changed", "targets_scored", "targets_compared",
 		"ratios_defined", "ratios_undefined", "ratios_undefined_why", "descriptive_ratio_summary", "descriptive_ratio_median",
 		"descriptive_ratio_median_decimal", "descriptive_ratio_median_middle", "descriptive_ratio_min", "descriptive_ratio_max"}}
@@ -269,7 +269,7 @@ func derivedTables(d *Derived) []table {
 		if r.Rate != nil {
 			rate = r.Rate.String()
 		}
-		rp.rows = append(rp.rows, row(r.Repository, r.Class, r.Stratum, r.Composition, r.Configured, strings.Join(r.ConfigUnknown, ","), r.Configs, r.Admitted, r.Validated,
+		rp.rows = append(rp.rows, row(r.Repository, r.Class, r.Stratum, r.Composition, r.Configured, strings.Join(r.ConfigUnknown, ","), strings.Join(r.Undetermined, ","), r.Configs, r.Admitted, r.Validated,
 			r.Preflight, r.ZeroRoot, r.Roots, r.CoOwned, r.LocalOnly, rate, fracPct(r.Rate), r.Scoping, r.ScopingChanged,
 			r.ScopingScored, r.ScopingTargets, r.RatioDefined, r.RatioUndefined, r.RatioUndefinedWhy, r.RatioSummary,
 			r.RatioMedian, ratDec(r.RatioMedian), r.RatioMedianMiddle, r.RatioMin, r.RatioMax))
@@ -277,14 +277,15 @@ func derivedTables(d *Derived) []table {
 	st := table{name: "strata.tsv", header: []string{"stratum", "kind", "configuration", "repositories", "rate_defined", "rate_undefined",
 		"median", "median_percent", "median_band", "median_middle", "pooled", "pooled_percent", "pooled_band", "band_disagreement",
 		"sensitivity", "loo_median_min", "loo_median_max", "loo_median_bands", "loo_pooled_min", "loo_pooled_max", "loo_pooled_bands",
-		"descriptive", "admitted_repositories", "admitted_targets", "preflight_population", "preflight_repositories", "preflight_targets"}}
+		"descriptive", "admitted_repositories", "admitted_targets", "preflight_population", "preflight_repositories", "preflight_targets",
+		"admission_undetermined"}}
 	for _, s := range d.Strata {
 		lpLo, lpHi := ratPct(s.LOOPooledLo), ratPct(s.LOOPooledHi)
 		st.rows = append(st.rows, row(s.Name, s.Kind, s.Configuration, strings.Join(s.Members, ","), listOrNone(len(s.Defined), s.Defined),
 			listOrNone(len(s.Undefined), s.Undefined), s.Median, ratPct(s.Median), s.MedianBand, s.MedianMiddle,
 			s.Pooled, fracPct(s.Pooled), s.PooledBand, s.Disagreement, s.Sensitivity, ratPct(s.LOOMedianLo), ratPct(s.LOOMedianHi),
 			s.LOOMedianBands, lpLo, lpHi, s.LOOPooledBands, yesNo(s.Descriptive), s.AdmittedRepos, s.AdmittedTargets, s.Reference,
-			s.PreflightRepos, s.PreflightTargets))
+			s.PreflightRepos, s.PreflightTargets, strings.Join(s.Undetermined, ",")))
 	}
 	lo := table{name: "sensitivity.tsv", header: []string{"stratum", "left_out", "median", "median_percent", "median_band", "median_middle", "pooled", "pooled_percent", "pooled_band"}}
 	for _, l := range d.Sensitivity {
@@ -386,8 +387,8 @@ var (
 		`no checker run: (class C, outside §14\.6's application comparison|cert-manager's §14\.5 exception)|` +
 		`not compared: (no validated aggregate|the comparison did not authenticate|no comparison row)|` +
 		`not collected: (MATCH|MATCH \(supplement\)|DROPPED \(unbuildable\)) in the collection record|` +
-		`admission ambiguous: admission\.json entries of different statuses, one eligible|` +
-		`not admitted: (no admission entry|an unknown status|admission\.json entries of different statuses, none eligible|execution_failure|evidence_failure|identity_mismatch|configuration_unverified|unresolved_ownership|final_exclusion)|` +
+		`admission undetermined: (admission\.json has no entry for it|a status the runner does not write|its records disagree on whether it is eligible)|` +
+		`not admitted: (its records give different statuses, none eligible|execution_failure|evidence_failure|identity_mismatch|configuration_unverified|unresolved_ownership|final_exclusion)|` +
 		`not counted: (unreadable attempt [a-z0-9.,/-]+|the admitted attempt is not established|the target is not in the archived manifest|` +
 		`the admitted attempt produced no document|no observation|ownership incomplete|retention not classified|archive-wide findings|` +
 		`findings on the admission|findings on the target|findings on its admitted attempt [a-z0-9./-]+|findings on session [A-Za-z0-9-]+|` +
@@ -457,7 +458,9 @@ func baseSchemas() []schema {
 			{name: "rerun_attempts", kind: kOptCount, when: readable}, {name: "configured_attempts", kind: kOptCount, when: readable},
 			{name: "configured_first", kind: kOptCount, when: readable}, {name: "configured_reruns", kind: kOptCount, when: readable},
 			{name: "other_purpose_attempts", kind: kOptCount, when: readable}, {name: "unreadable_attempts", kind: kCount},
-			{name: "latest_attempt", kind: kRe, re: reAttempt, absent: true}, {name: "admission", kind: kEnum, enum: append(sortedSet(admissionStatuses), "ambiguous", "unknown"), absent: true},
+			{name: "latest_attempt", kind: kRe, re: reAttempt, absent: true}, {name: "admission", kind: kEnum, enum: sortedSet(admissionStatuses), absent: true},
+			{name: "admission_state", kind: kEnum, enum: []string{"admitted", "not_admitted", "undetermined"}, absent: true},
+			{name: "admitted_attempt", kind: kRe, re: reAttempt, absent: true},
 			{name: "configured", kind: kEnum, enum: []string{"true", "false"}, absent: true}, {name: "checker_records", kind: kCount},
 			{name: "comparison_outcome", kind: kEnum, enum: comparisonOutcomes, absent: true}, {name: "accounting", kind: kRe, re: reAccount},
 		}, func(c map[string]string) string {
@@ -471,6 +474,29 @@ func baseSchemas() []schema {
 			}
 			if !strings.HasPrefix(c["target"], c["repository"]+"-") {
 				return "target is not the repository's"
+			}
+			// The admission columns and the accounting tell one story: the
+			// state decides the status the row may carry and the accounting
+			// it may have; a row the record did not collect may carry any.
+			st, adm, acc := c["admission_state"], c["admission"], c["accounting"]
+			collected := !strings.HasPrefix(acc, "not collected: ")
+			switch {
+			case (st == "admitted") != (adm == "eligible"):
+				return "admission and admission_state disagree"
+			case st == "undetermined" && adm != "-":
+				return "an undetermined admission carries a status"
+			case !collected:
+			case st == "admitted" && (strings.HasPrefix(acc, "not admitted: ") || strings.HasPrefix(acc, "admission undetermined: ")):
+				return "an admitted target accounted as not admitted"
+			case st == "not_admitted" && (!strings.HasPrefix(acc, "not admitted: ") || adm != "-" && acc != "not admitted: "+adm):
+				return "a target not admitted with another accounting"
+			case st == "undetermined" && !strings.HasPrefix(acc, "admission undetermined: "):
+				return "an undetermined admission with another accounting"
+			case st == "-":
+				return "a collected row with no admission state"
+			}
+			if a := c["admitted_attempt"]; a != "-" && (st != "admitted" || !strings.HasPrefix(a, c["target"]+"/")) {
+				return "an admitted attempt for a target not admitted, or of another target"
 			}
 			return ""
 		}},
@@ -867,6 +893,7 @@ func readBaseWith(get func(string) ([]byte, error)) (*Base, error) {
 			InManifest: r.boolean("in_archived_manifest"), Readable: r.boolean("readable"), Attempts: r.count("attempts"), Initial: r.count("initial_attempts"),
 			Reruns: r.count("rerun_attempts"), ConfiguredAttempts: r.count("configured_attempts"), ConfiguredFirst: r.count("configured_first"),
 			ConfiguredReruns: r.count("configured_reruns"), OtherPurpose: r.count("other_purpose_attempts"), Unreadable: r.count("unreadable_attempts"), Latest: r["latest_attempt"], Admission: r["admission"],
+			AdmissionState: r["admission_state"], AdmittedAttempt: r["admitted_attempt"],
 			Configured: r["configured"], ComparisonRecords: r.count("checker_records"), ComparisonOutcome: r["comparison_outcome"], Accounting: r["accounting"]})
 	}
 	for _, r := range rows["attempts.tsv"] {
@@ -1005,7 +1032,7 @@ func crossReferences(b *Base) error {
 		}
 		target[t.Target] = t
 		m, ok := member[t.Target]
-		if !ok || m.Admission != "eligible" || !m.InManifest || m.Repository != t.Repository {
+		if !ok || m.AdmissionState != "admitted" || !m.InManifest || m.Repository != t.Repository {
 			return bad("targets.tsv %s is not a runner-admitted target of %s in membership.tsv", t.Target, t.Repository)
 		}
 		if m.Configured != strconv.FormatBool(t.Configured) {
@@ -1043,7 +1070,7 @@ func crossReferences(b *Base) error {
 		for _, u := range c.UsedBy {
 			m, admitted := member[u]
 			t, counted := target[u]
-			if !admitted || m.Admission != "eligible" || counted && t.Config != c.Digest {
+			if !admitted || m.AdmissionState != "admitted" || counted && t.Config != c.Digest {
 				return bad("configs.tsv %s lists %s as a user, which is not a runner-admitted target under it", short(c.Digest), u)
 			}
 		}
@@ -1081,7 +1108,7 @@ func crossReferences(b *Base) error {
 	seen = map[string]bool{}
 	for _, c := range b.Comparisons {
 		m, ok := member[c.Target]
-		if !ok || m.Admission != "eligible" || !m.InManifest || m.Repository != c.Repository || seen[c.Target] {
+		if !ok || m.AdmissionState != "admitted" || !m.InManifest || m.Repository != c.Repository || seen[c.Target] {
 			return bad("comparisons.tsv %s is not one row of a runner-admitted target of %s", c.Target, c.Repository)
 		}
 		seen[c.Target] = true
@@ -1118,13 +1145,13 @@ func crossReferences(b *Base) error {
 	for _, m := range b.Membership {
 		_, counted := target[m.Target]
 		switch {
-		case m.Admission == "eligible" && m.InManifest && !seen[m.Target]:
+		case m.AdmissionState == "admitted" && m.InManifest && !seen[m.Target]:
 			return bad("the runner-admitted target %s has no comparisons.tsv row", m.Target)
-		case m.Admission != "eligible" && m.ComparisonOutcome != "-":
+		case m.AdmissionState != "admitted" && m.ComparisonOutcome != "-":
 			return bad("membership.tsv %s is not runner-admitted and has comparison outcome %s", m.Target, m.ComparisonOutcome)
 		case counted && m.Accounting != accountingOf(m.ComparisonOutcome):
 			return bad("membership.tsv %s is counted and accounted %q", m.Target, m.Accounting)
-		case m.Admission == "eligible" && !counted && !strings.HasPrefix(m.Accounting, "not counted: ") && !strings.HasPrefix(m.Accounting, "unreadable: "):
+		case m.AdmissionState == "admitted" && !counted && !strings.HasPrefix(m.Accounting, "not counted: ") && !strings.HasPrefix(m.Accounting, "unreadable: "):
 			return bad("membership.tsv %s is runner-admitted, not counted, and accounted %q", m.Target, m.Accounting)
 		}
 	}

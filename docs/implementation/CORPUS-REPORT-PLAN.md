@@ -216,18 +216,31 @@ is exactly this list.
    session's archived `depmag`, whose bytes hash to the attempt's recorded
    identity; checkout at the pin and clean before and after; Rook's disposable
    copy verified; the `exit` file agrees with `attempt.json`.
-5. **Admission.** Each admitted entry read its target's latest attempt and
-   listed the earlier ones. Which attempt was admitted is validated once,
-   the admission selection: the target has one admission.json entry, naming
-   one of its own attempts, archived, that admission.tsv names alike with the
-   same status, and that is the store's latest with the earlier ones listed.
-   Only a validated selection gives an admitted attempt, and everything that
-   reads one reads it from there. Two entries for one target select neither,
-   whatever their order, and are a finding on that target alone; where their
-   statuses differ and one is eligible, whether the runner admitted the
-   target is not established (admission `ambiguous`), and its repository's
-   quantities that would need it are unavailable, unscored or unknown with it
-   named. Its observation equals what the document gives,
+5. **Admission.** Each target's admission is assessed from all its
+   admission.json entries and admission.tsv rows, two facts kept apart.
+   Whether the runner admitted it: admitted where every record gives
+   eligible; not admitted where each gives a status the runner writes and
+   none is eligible; undetermined where there is no admission.json entry, a
+   record gives a status the runner does not write (the raw status is an
+   `admission-status` finding; an internal state never reads it), or the
+   records disagree on eligibility, either way, with no file, first or last
+   entry preferred. Which attempt it admitted, the admission selection, for
+   an admitted target only: one admission.json entry naming one of its own
+   attempts, archived; one admission.tsv row naming it alike (a repeated row,
+   identical or not, withdraws the selection and no later row restores it);
+   the store's latest with the earlier ones listed. Only a validated
+   selection gives an admitted attempt, and everything that reads one reads
+   it from there. An admitted target without one stays admitted and in the
+   accounting and supplies no measurement or configuration use. An
+   undetermined target is counted in no admitted figure: its repository's
+   rate is unavailable and its configuration presence unknown with it named;
+   its boolean is unscored with it named unless another admitted target's
+   validated comparison is changed; a repository whose only targets are
+   undetermined is in no stratum and is named beside each of its registered
+   population's and in every criterion's exclusions. Order never matters,
+   and a finding affects only the target it concerns and what depends on it.
+   Each admitted entry read its target's latest attempt and listed the
+   earlier ones; its observation equals what the document gives,
    field for field (target, ownership, external packages and modules, direct
    roots, configuration presence and digest, declared and applied rules,
    per-module assertion provenance, roots retaining via local, repository,
@@ -261,8 +274,9 @@ is exactly this list.
    from the manifest's class letters, not counted. For each admitted target
    of a class D repository, checked beside check 8's mount checks and before
    any surface check can leave the target early, the admitted attempt is
-   configured under check 8, each target with its result (met, not met, or
-   not established where no validated attempt and document exist),
+   configured under check 8, each target, and each whose admission is
+   undetermined, with its result (met, not met, or not established wherever
+   its admission or its configuration use is not established),
    and the generated block names the target with the digest its run used. No
    check assumes one configuration per repository: configurations are
    recorded per target, and a repository whose targets used different digests
@@ -301,7 +315,10 @@ is exactly this list.
     recorded outcomes are held to that classification: a verdict exit with
     another last line is a checker failure, recorded by the runner as
     `checker_failure: exit N ` and the start error, which is empty for a
-    process that started. A target with no validated admission selection has
+    process that exited with a status. Exit -1 is Go's for a process a signal
+    terminated, with no start error, and the runner's for one that could not
+    be started, with one; after `exit -1 ` either is its record, and the
+    record does not say which happened. A target with no validated admission selection has
     no admitted attempt to hold its run to, and its run is not read. A class C target has
     `not_applicable` and no record; cert-manager's targets `undefined` and no
     record; anything else unexplained is a finding.
@@ -389,7 +406,9 @@ where printed:
   the configured and the unconfigured application sets; each mixed stratum's
   configured and unconfigured parts; the mixed and the unknown application
   repositories, each a combined-reading diagnostic and not a separated
-  group; class C apart: members; beside each denominator, the stratum's
+  group; class C apart: members; the repositories of the registered
+  population whose only targets' admission is undetermined, named beside it
+  and counted in none; beside each denominator, the stratum's
   admitted repositories and targets and the preflight-passing repositories
   and patterns of the registration-defined population it is drawn from
   (ADR-0005, point 4); rate defined and
@@ -621,6 +640,19 @@ zero-rule disclosure (`TestZeroRuleDisclosureNeedsAParse`). The proposed
 disposition, the owner's and not approved: retire the two entries as
 unrecoverable, accepting the gap in the review record rather than claiming
 a repair.
+
+At the repair of `81ccf7c` one bounded inspection was made of that
+review's own working directory, another session's, read only, as it stood
+on 2026-10-18: its 21 files outside the per-mutant source copies (scripts,
+probe tests and outputs, fixture notes) were searched for "F10", "F11",
+"AMBIGUITY" and "finding". No finding's text was recovered; the matches are
+probe test output. The review's nine probes of mixed-group disclosure and
+class D configuration checks, N13a, N13b, N13c, N13d, M29, N21, N15c, M38 and
+M28, were each translated onto the repaired source as the one fault its
+script names and run against it with `go test -overlay` beside the unmutated
+suite: each is killed by named tests of `internal/corpusreport`. That
+measures those behaviours now; it does not identify F10 or F11, whose
+relation to these probes is not established, and the gap above stands.
 
 ## 7. Reporting instructions carried into the record
 

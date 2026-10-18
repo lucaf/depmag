@@ -157,8 +157,8 @@ func TestStratumMembershipByAdmittedTargets(t *testing.T) {
 	// registered repository with no admitted target.
 	doc := string(readFile(t, record))
 	for _, want := range []string{
-		"Registered repositories with no admitted target: echo.",
-		"| class A | split: class A, configured; class A, unconfigured | 3 | 3 repositories and 3 targets admitted, and 4 repositories and 4 targets preflight-passing | 1 / 2 |",
+		"Registered repositories with no established admitted target: echo. Of them, with a target whose admission is undetermined, so that whether they are observations is not established: none.",
+		"| class A | split: class A, configured; class A, unconfigured | 3 | 3 repositories and 3 targets admitted, and 4 repositories and 4 targets preflight-passing | none | 1 / 2 |",
 		// Every group but the application set has fewer than four:
 		// class A and its two parts, class B, class D, row "CLI tools"
 		// and its two parts, the two other rows, the configured and the

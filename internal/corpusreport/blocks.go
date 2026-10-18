@@ -196,7 +196,7 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 
 	// membership counts
 	disp := map[string][]string{}
-	var accepted, inManifest, appTargets, libTargets, eligible, uncounted []string
+	var accepted, inManifest, appTargets, libTargets, eligible, uncounted, undetermined, unselected []string
 	admission := map[string][]string{}
 	appRepos, libRepos := map[string]bool{}, map[string]bool{}
 	countedT := map[string]bool{}
@@ -214,10 +214,18 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 		if m.Admission != "-" {
 			admission[m.Admission] = append(admission[m.Admission], m.Target)
 		}
-		if m.Admission == "eligible" {
+		switch m.AdmissionState {
+		case "admitted":
 			eligible = append(eligible, m.Target)
 			if !countedT[m.Target] {
 				uncounted = append(uncounted, m.Target+" ("+m.Accounting+")")
+			}
+			if m.AdmittedAttempt == "-" {
+				unselected = append(unselected, m.Target)
+			}
+		case "undetermined":
+			if !strings.HasPrefix(m.Accounting, "not collected: ") {
+				undetermined = append(undetermined, m.Target+" ("+m.Accounting+")")
 			}
 		}
 	}
@@ -240,7 +248,9 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 	for _, k := range sortedKeysList(admission) {
 		mc = append(mc, []string{"Admission `" + k + "`", fmt.Sprint(len(admission[k])), names(admission[k])})
 	}
-	mc = append(mc, []string{"Runner-admitted: admission `eligible`", fmt.Sprint(len(eligible)), "every one accounted below, validated or not"})
+	mc = append(mc, []string{"Runner-admitted: admission `eligible` on every record", fmt.Sprint(len(eligible)), "every one accounted below, validated or not"})
+	mc = append(mc, []string{"Runner-admitted with no established admitted attempt", fmt.Sprint(len(unselected)), names(unselected)})
+	mc = append(mc, []string{"Admission undetermined: counted neither admitted nor not admitted", fmt.Sprint(len(undetermined)), names(undetermined)})
 	mc = append(mc, []string{"Validated and counted (target rows)", fmt.Sprint(len(b.Targets)), "`targets.tsv`"})
 	mc = append(mc, []string{"Runner-admitted, not validated", fmt.Sprint(len(uncounted)), names(uncounted)})
 	mc = append(mc, []string{"Validated application targets, repositories", fmt.Sprintf("%d, %d", len(appTargets), len(appRepos)), names(sortedSet(appRepos))})
@@ -249,24 +259,33 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 
 	// preflight-passing beside admitted and validated, per repository
 	var pr [][]string
-	admittedBy, validatedBy := map[string]int{}, map[string]int{}
+	admittedBy, validatedBy, undeterminedBy := map[string]int{}, map[string]int{}, map[string]int{}
 	for _, t := range b.Targets {
 		validatedBy[t.Repository]++
 	}
 	for _, m := range b.Membership {
-		if m.Admission == "eligible" {
+		switch {
+		case m.AdmissionState == "admitted":
 			admittedBy[m.Repository]++
+		case m.AdmissionState == "undetermined" && !strings.HasPrefix(m.Accounting, "not collected: "):
+			undeterminedBy[m.Repository]++
 		}
 	}
-	var noAdmitted []string
+	var noAdmitted, onlyUndetermined []string
 	for _, r := range b.Registration {
-		pr = append(pr, []string{r.Repository, r.Class, fmt.Sprint(r.Preflight), fmt.Sprint(admittedBy[r.Repository]), fmt.Sprint(validatedBy[r.Repository])})
+		pr = append(pr, []string{r.Repository, r.Class, fmt.Sprint(r.Preflight), fmt.Sprint(admittedBy[r.Repository]), fmt.Sprint(undeterminedBy[r.Repository]),
+			fmt.Sprint(validatedBy[r.Repository])})
 		if admittedBy[r.Repository] == 0 {
 			noAdmitted = append(noAdmitted, r.Repository)
+			if undeterminedBy[r.Repository] > 0 {
+				onlyUndetermined = append(onlyUndetermined, r.Repository)
+			}
 		}
 	}
-	out["preflight-and-admitted"] = mdTableOf([]string{"Repository", "Class", "Preflight-passing targets", "Runner-admitted targets", "Validated targets"}, pr) +
-		"\nRegistered repositories with no admitted target: " + names(noAdmitted) + ".\n"
+	out["preflight-and-admitted"] = mdTableOf([]string{"Repository", "Class", "Preflight-passing targets", "Runner-admitted targets",
+		"Targets whose admission is undetermined", "Validated targets"}, pr) +
+		"\nRegistered repositories with no established admitted target: " + names(noAdmitted) +
+		". Of them, with a target whose admission is undetermined, so that whether they are observations is not established: " + names(onlyUndetermined) + ".\n"
 
 	// membership table
 	var mr [][]string
@@ -276,10 +295,10 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 			att = fmt.Sprintf("%d: %d initial, %d rerun, %d configured (%d first, %d reruns)", m.Attempts, m.Initial, m.Reruns, m.ConfiguredAttempts, m.ConfiguredFirst, m.ConfiguredReruns)
 		}
 		mr = append(mr, []string{fmt.Sprint(m.Row), m.Target, m.Disposition, yesNo(m.InManifest), att, m.Latest,
-			m.Admission, fmt.Sprint(m.ComparisonRecords), m.Accounting})
+			m.Admission, m.AdmittedAttempt, fmt.Sprint(m.ComparisonRecords), m.Accounting})
 	}
 	out["membership"] = mdTableOf([]string{"Row", "Target", "Record disposition", "In manifest", "Attempts, by purpose", "Latest attempt",
-		"Admission", "Checker records", "Accounting"}, mr)
+		"Admission", "Admitted attempt", "Checker records", "Accounting"}, mr)
 
 	// attempt purposes
 	type purposeCount struct{ attempts, initial, rerun, configured, first, reruns, unreadable, unknown int }
@@ -416,8 +435,9 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 			classD = append(classD, r.Repository)
 		}
 	}
-	// Every target the runner admitted in a class D repository is listed,
-	// counted or not: the configuration its admitted attempt mounted, read
+	// Every target the runner admitted in a class D repository, and every
+	// one whose admission is undetermined, is listed, counted or not: the
+	// configuration its admitted attempt mounted, where one is established, read
 	// from that attempt's record, whether those bytes are archived under
 	// their digest, and whether the target is counted.
 	isD := map[string]bool{}
@@ -447,19 +467,21 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 		}
 	}
 	for _, m := range b.Membership {
-		if !isD[m.Repository] || m.Admission != "eligible" {
+		// The class D targets admitted, and those whose admission is
+		// undetermined, which may be: each listed with what is established.
+		if !isD[m.Repository] || (m.AdmissionState != "admitted" && m.AdmissionState != "undetermined") || strings.HasPrefix(m.Accounting, "not collected: ") {
 			continue
 		}
-		// The admitted attempt is the comparison row's, the validated
-		// selection's; a target without one, an unreadable attempt among
-		// them, is listed with what is unknown of it, never left out.
-		admittedAt := comp[m.Target].TargetAttempt
-		if admittedAt == "" {
-			admittedAt = "-"
-		}
+		// The admitted attempt is the validated selection's; a target
+		// without one, an unreadable attempt among them, is listed with what
+		// is unknown of it, never left out.
+		admittedAt := m.AdmittedAttempt
 		at, readable := attemptBy[admittedAt]
 		readable = readable && at.Readable
 		cfg, configured, bytesOK := "-", "unknown: no admitted attempt is established", "-"
+		if m.AdmissionState == "undetermined" {
+			configured = "unknown: the admission is undetermined"
+		}
 		if readable {
 			cfg = at.Config
 			configured = yesNo(cfg != "none")
@@ -475,12 +497,16 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 		if !counted[m.Target] {
 			isCounted = "no: " + strings.TrimPrefix(m.Accounting, "not counted: ")
 		}
-		// Check 9's own result: not met where it is a finding or the
-		// validated use is unconfigured, met where the validated use is
-		// configured, and otherwise not established, never read as
-		// configuration absent.
+		// Check 9's own result: not established where the admission is
+		// undetermined; not met where it is a finding or the validated use
+		// is unconfigured; met where the validated use is configured; and
+		// otherwise not established, whatever left the use so (no validated
+		// attempt or document, or a finding on what the use depends on),
+		// never read as configuration absent.
 		requirement := "not established: the target's configuration use is not established"
 		switch {
+		case m.AdmissionState == "undetermined":
+			requirement = "not established: the target's admission is undetermined"
 		case classDFound[m.Target] || m.Configured == "false":
 			requirement = "not met: no verified active configuration (finding class-d)"
 		case m.Configured == "true":
@@ -738,8 +764,8 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 			sens = fmt.Sprintf("median %s to %s (%s); pooled %s to %s (%s)", pct(s.LOOMedianLo), pct(s.LOOMedianHi),
 				s.LOOMedianBands, pct(s.LOOPooledLo), pct(s.LOOPooledHi), s.LOOPooledBands)
 		}
-		sr2 = append(sr2, []string{s.Name, s.Configuration, fmt.Sprint(len(s.Members)), admittedCounts(s), fmt.Sprintf("%d / %d", len(s.Defined), len(s.Undefined)),
-			med, pool, s.Disagreement, sens})
+		sr2 = append(sr2, []string{s.Name, s.Configuration, fmt.Sprint(len(s.Members)), admittedCounts(s), names(s.Undetermined),
+			fmt.Sprintf("%d / %d", len(s.Defined), len(s.Undefined)), med, pool, s.Disagreement, sens})
 		switch s.Layout {
 		case "split":
 			split = append(split, s.Name)
@@ -754,7 +780,8 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 			disagree = append(disagree, s.Name)
 		}
 	}
-	out["strata"] = mdTableOf([]string{"Stratum", "Configuration", "Repositories", "Admitted beside preflight-passing (ADR-0005, point 4)", "Rate defined / undefined", "Median per-repository rate (band), from its middle rate(s)",
+	out["strata"] = mdTableOf([]string{"Stratum", "Configuration", "Repositories", "Admitted beside preflight-passing (ADR-0005, point 4)",
+		"Admission undetermined, in no group", "Rate defined / undefined", "Median per-repository rate (band), from its middle rate(s)",
 		"Pooled root-level rate (band)", "Band disagreement", "Leave-one-repository-out"}, sr2) +
 		"\nConfiguration presence, the separated reading's operational split: a configured repository's admitted targets all have a verified configuration present, an unconfigured one's all have none. " +
 		"Split strata, each also reported in its configured and unconfigured parts: " + groupList(split) + ". Homogeneous strata: " + groupList(homogeneous) +
@@ -822,14 +849,19 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 		{"Pooled, leave-one-repository-out", looP(app), "configured: " + looP(cfg) + "; unconfigured: " + looP(unc)},
 		{"Target scoping changes attribution", scopingCell("application"), "configured: " + scopingCell("configured application") + "; unconfigured: " + scopingCell("unconfigured application")},
 	})
-	var neither []string
+	var neither, notObserved []string
 	for _, r := range d.Repos {
-		if r.Stratum == "application" && r.admittedOrAmbiguous() && r.Configured != "configured" && r.Configured != "unconfigured" {
+		switch {
+		case r.Stratum != "application":
+		case r.onlyUndetermined():
+			notObserved = append(notObserved, undeterminedReason(r))
+		case r.Admitted > 0 && r.Configured != "configured" && r.Configured != "unconfigured":
 			neither = append(neither, neitherReason(r))
 		}
 	}
 	out["two-readings"] += "\nApplication repositories in neither the configured nor the unconfigured part: " + names(neither) +
-		". A repository in neither part is one repository observation of the combined reading and in neither group of the separated one; the *strata* block's mixed and unknown application rows, where there are any, are combined-reading diagnostics of such repositories, conditional on that reading, not separated groups.\n"
+		". A repository in neither part is one repository observation of the combined reading and in neither group of the separated one; the *strata* block's mixed and unknown application rows, where there are any, are combined-reading diagnostics of such repositories, conditional on that reading, not separated groups.\n" +
+		"\nApplication repositories whose admission is undetermined, observations of neither reading and named beside both: " + names(notObserved) + ".\n"
 	// Disclosure, not a third group: the repositories whose admitted
 	// targets ran under a verified configuration declaring no rule. They are
 	// in the configured group by configuration presence; how a zero-rule
@@ -856,9 +888,13 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 	// outside the §14.5 exception, and those with a scored boolean.
 	var dr2 [][]string
 	for _, part := range []struct{ name, configured string }{{"all", ""}, {"configured", "configured"}, {"unconfigured", "unconfigured"}} {
-		var appRepos, outside, scored, changed, neitherPart []string
+		var appRepos, outside, scored, changed, neitherPart, notObserved []string
 		for _, r := range d.Repos {
-			if r.Stratum != "application" || !r.admittedOrAmbiguous() {
+			if r.Stratum == "application" && r.onlyUndetermined() {
+				notObserved = append(notObserved, r.Repository)
+				continue
+			}
+			if r.Stratum != "application" || r.Admitted == 0 {
 				continue
 			}
 			if part.configured != "" && r.Configured != part.configured {
@@ -883,10 +919,11 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 			excludedHere = "none: the combined reading has every application repository"
 		}
 		group := map[string]string{"all": "application", "configured": "configured application", "unconfigured": "unconfigured application"}[part.name]
-		dr2 = append(dr2, []string{part.name, countAnd(appRepos), admittedCounts(st[group]), countAnd(outside), countAnd(scored), countAnd(changed), excludedHere})
+		dr2 = append(dr2, []string{part.name, countAnd(appRepos), admittedCounts(st[group]), countAnd(outside), countAnd(scored), countAnd(changed), excludedHere,
+			countAnd(notObserved)})
 	}
 	out["scoping-denominators"] = mdTableOf([]string{"Reading", "Application repositories", "Admitted beside preflight-passing (ADR-0005, point 4)",
-		"Outside the §14.5 exception", "With a scored boolean", "Changed", "In neither homogeneous part"}, dr2)
+		"Outside the §14.5 exception", "With a scored boolean", "Changed", "In neither homogeneous part", "Admission undetermined, in no group"}, dr2)
 
 	// §14.6 criteria
 	coRow := func(name string) string {
@@ -947,9 +984,6 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 	return out
 }
 
-// neitherLabel names a repository in neither homogeneous part, with why:
-// mixed, or unknown with the targets whose configuration use is not
-// established.
 // inNeitherPart is a stratum's members in neither presence part, each with
 // its reason.
 func inNeitherPart(s StratumResult, repos []RepoResult) []string {

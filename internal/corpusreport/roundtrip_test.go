@@ -148,6 +148,36 @@ func TestCommandRoundTrip(t *testing.T) {
 			f.obj(t, "attempts/delta-07/001/attempt.json", func(m map[string]any) { m["checkout_before"].(map[string]any)["head"] = fxPinA })
 			return f
 		}, 1},
+		// The repaired cases of 81ccf7c's reviews.
+		{"the literal status ambiguous on one entry", func() *fixture {
+			f := newFixture()
+			statusEdit("delta-05", "ambiguous", "ambiguous")(t, f, false)
+			return f
+		}, 1},
+		{"admission.json and admission.tsv disagreeing on eligibility", func() *fixture {
+			f := newFixture()
+			statusEdit("delta-05", "eligible", "final_exclusion")(t, f, false)
+			return f
+		}, 1},
+		{"an identical repeated admission.tsv row", func() *fixture {
+			f := newFixture()
+			tsvRows("alpha-01", func(r []string) [][]string { return [][]string{r, r} })(t, f, false)
+			return f
+		}, 1},
+		{"a repository whose only target's admission is undetermined", func() *fixture {
+			f := msSpec().render()
+			f.entry(t, "sessions/"+sAdmit+"/admission.json", "echo-07", func(m map[string]any) { m["status"] = "eligible" })
+			return f
+		}, 1},
+		{"a checker terminated by a signal", func() *fixture {
+			f := newFixture()
+			out := "checker_failure: exit -1 "
+			f.files["comparisons/alpha-01/001/exit"] = []byte("-1\n")
+			f.files["comparisons/alpha-01/001/stdout"] = []byte("partial\n")
+			f.obj(t, "comparisons/alpha-01/001/comparison.json", func(m map[string]any) { m["outcome"] = out })
+			f.entry(t, "sessions/"+sCompare+"/comparisons.json", "alpha-01", func(m map[string]any) { m["outcome"], m["scopecheck_exit"] = out, -1 })
+			return f
+		}, 0},
 		{"free text with tabs and newlines", func() *fixture {
 			f := newFixture()
 			f.obj(t, "attempts/cert-manager-03/002/attempt.json", func(m map[string]any) { m["reason"] = "line one\n\tline two \\ end" })
