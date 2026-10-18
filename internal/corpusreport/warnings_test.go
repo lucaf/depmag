@@ -97,7 +97,9 @@ func TestCheckerWarningAuthenticates(t *testing.T) {
 	if !hasFinding(b, "identity-context", "", "alpha-01") || targetRowOf(b, "alpha-01") != nil || c.Outcome != "not_validated" {
 		t.Errorf("the registration violation is not rejected: counted %t, outcome %s\n%s", targetRowOf(b, "alpha-01") != nil, c.Outcome, findingsOf(b))
 	}
-	if !strings.Contains(blocksOf(t, b)["authentication"], "| Checker runs carrying a verified warning | 1 | alpha-01: `"+warning+"` |") {
+	// Runs and warnings counted apart (code review N-3 at 2b52978).
+	if auth := blocksOf(t, b)["authentication"]; !strings.Contains(auth, "| Checker runs carrying a verified warning | 1 | alpha-01 |\n") ||
+		!strings.Contains(auth, "| Verified warnings those runs carry | 1 | alpha-01: `"+warning+"` |\n") {
 		t.Errorf("authentication block:\n%s", blocksOf(t, b)["authentication"])
 	}
 }
@@ -214,5 +216,92 @@ func TestWarningsCellIsUnambiguous(t *testing.T) {
 	enc, ok := decodeCell(encodeCell(cell))
 	if !ok || enc != cell {
 		t.Errorf("the cell does not survive the table encoding: %q", enc)
+	}
+}
+
+// TestVerifiedWarningOnAFailedRun (code review C-2, fixture review 5 at
+// 2b52978): the expected warning verifies, standard error and the runner's
+// record both, and the run fails authentication on another check: its own
+// recorded exit, or the comparison session. The warning is not disclosed as
+// verified checker output, the label names the failure, and the command
+// writes its tables (a disclosure there would be refused by the table
+// contract, exit 2).
+func TestVerifiedWarningOnAFailedRun(t *testing.T) {
+	for _, c := range []struct {
+		name, label string
+		edit        func(t *testing.T, f *fixture)
+	}{
+		{"its recorded exit differs", "no: run-exit-recorded/differs", func(t *testing.T, f *fixture) {
+			f.entry(t, "sessions/"+sCompare+"/comparisons.json", "alpha-01", func(m map[string]any) { m["scopecheck_exit"] = 0 })
+		}},
+		{"a second comparison session", "no: session-named/compare-count", func(t *testing.T, f *fixture) {
+			f.copyDir("sessions/"+sCompare, "sessions/20260101T000310Z-compare-12")
+		}},
+	} {
+		_, f, warning := warnedSpec()
+		f.files["comparisons/alpha-01/001/stderr"] = []byte(warningPrefix + warning + "\n")
+		f.entry(t, "sessions/"+sCompare+"/comparisons.json", "alpha-01", func(m map[string]any) { m["scopecheck_warnings"] = []string{warningPrefix + warning} })
+		c.edit(t, f)
+		code, stderr, out := runCommand(t, f)
+		if code != 1 {
+			t.Fatalf("%s: exit %d:\n%s", c.name, code, stderr)
+		}
+		b, err := readBase(out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, fd := range b.Findings {
+			if fd.Check == "run-stderr" || fd.Check == "run-warnings" {
+				t.Errorf("%s: the warning itself fails: %+v", c.name, fd)
+			}
+		}
+		cr := comparisonRowOf(b, "alpha-01")
+		if cr == nil || cr.Authenticated != c.label || cr.Warnings != "" {
+			t.Errorf("%s: alpha-01's comparison %+v; want %q and no warning", c.name, cr, c.label)
+		}
+		auth := blocksOf(t, b)["authentication"]
+		if !strings.Contains(auth, "| Checker runs carrying a verified warning | 0 | none |") || strings.Contains(auth, warning) {
+			t.Errorf("%s: authentication block:\n%s", c.name, auth)
+		}
+	}
+}
+
+// TestWarningProjection: comparisonRow discloses a run's verified warnings
+// where its record authenticated and nowhere else, on its own: a record
+// with no problem, then the same with one.
+func TestWarningProjection(t *testing.T) {
+	for _, c := range []struct {
+		problems []string
+		label    string
+		want     string
+	}{
+		{nil, "yes", `["w; with a separator"]`},
+		{[]string{"run-exit-recorded/differs"}, "no: run-exit-recorded/differs", ""},
+	} {
+		bd := &builder{cand: map[string]*targetCand{"a-1": {}}, comp: map[string]*compCand{"a-1": {
+			row: ComparisonRow{Target: "a-1", Authenticated: "-"}, runChecked: true, problems: c.problems, warnings: []string{"w; with a separator"}}}}
+		if row := bd.comparisonRow("a-1"); row.Authenticated != c.label || row.Warnings != c.want {
+			t.Errorf("problems %v: authenticated %q, warnings %q; want %q, %q", c.problems, row.Authenticated, row.Warnings, c.label, c.want)
+		}
+	}
+}
+
+// TestSessionFindingLabelsEveryOutcome (fixture review 4 at 2b52978, F6 at
+// 99feb48): a comparison-session finding is named in the authentication
+// label of every comparison whose run was read, whatever its outcome: the
+// fixture review's store, a second comparison session beside alpha-01's
+// aggregate failing (unavailable), delta-05's observation differing from its
+// document (not_validated) and delta-06 as it was (unauthenticated).
+func TestSessionFindingLabelsEveryOutcome(t *testing.T) {
+	f := newFixture()
+	f.copyDir("sessions/"+sCompare, "sessions/20260101T000310Z-compare-12")
+	f.obj(t, "aggregates/alpha/003/attempt.json", func(m map[string]any) { m["exit"] = 1 })
+	f.files["aggregates/alpha/003/exit"] = []byte("1\n")
+	f.entry(t, "sessions/"+sAdmit+"/admission.json", "delta-05", func(m map[string]any) { m["observation"].(map[string]any)["direct_roots"] = 9 })
+	b := cuBuild(t, f)
+	for id, outcome := range map[string]string{"alpha-01": "unavailable", "delta-05": "not_validated", "delta-06": "unauthenticated"} {
+		if c := comparisonRowOf(b, id); c == nil || c.Outcome != outcome || c.Authenticated != "no: session-named/compare-count" {
+			t.Errorf("%s: %+v; want %s labelled with the session's finding", id, c, outcome)
+		}
 	}
 }

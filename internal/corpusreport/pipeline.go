@@ -141,6 +141,7 @@ type targetCand struct {
 	t     Target
 	r     *Repository
 	adm   Admission
+	sel   string // the validated admission selection's attempt, "" for none (admission)
 	at    *Attempt
 	doc   *Doc
 	row   TargetRow
@@ -202,21 +203,19 @@ func (bd *builder) targetChecks() {
 			c.why = "unreadable attempt " + strings.Join(bad, ",")
 			continue
 		}
-		if !strings.HasPrefix(a.Attempt, t.ID()+"/") {
-			c.why = "admission names another target's attempt"
+		// The admitted attempt is the validated selection's (admission),
+		// never an admission.json entry read on its own.
+		c.sel = bd.sel[t.ID()]
+		if c.sel == "" {
+			c.why = "the admitted attempt is not established"
 			continue
 		}
-		at, ok := bd.atts["attempts/"+a.Attempt]
-		if !ok {
-			bd.find("admission-attempt", "absent", "admission", t.ID(), "admission names attempt %s, which the store does not hold", a.Attempt)
-			c.why = "the admitted attempt is not archived"
-			continue
-		}
+		at := bd.atts["attempts/"+c.sel]
 		c.at = at
 		bd.checkAttemptProduced("attempts/"+at.ID, at)
-		d := bd.ev.Docs["attempts/"+a.Attempt+"/stdout"]
+		d := bd.ev.Docs["attempts/"+at.ID+"/stdout"]
 		if d == nil {
-			bd.find("attempt-doc", "absent", "authentication", t.ID(), "the admitted attempt %s produced no document", a.Attempt)
+			bd.find("attempt-doc", "absent", "authentication", t.ID(), "the admitted attempt %s produced no document", at.ID)
 			c.why = "the admitted attempt produced no document"
 			continue
 		}
@@ -228,6 +227,19 @@ func (bd *builder) targetChecks() {
 		// configuration use is verified independently of the surface.
 		c.mount = ConfigUseRow{Target: t.ID(), Repository: t.Repository, Configured: d.Config != nil, Config: at.Config, BytesVerified: "-"}
 		c.mountChecked = bd.configMount(t, at, d, &c.mount)
+		// Check 9: class D by membership, beside the mount checks and
+		// before any surface check can leave the target early. §14.3
+		// analyses class D "with ownership configuration active"; each
+		// admitted target of a class D repository ran under a configuration
+		// whose bytes are archived and verified, or it is a finding. A
+		// configuration declaring no rule is a configuration
+		// (CORPUS-OWNERSHIP.md, "A configuration that declares no rules is
+		// still a configuration"). A target with no validated admitted
+		// attempt or no document has no result here: its use is not
+		// established (configUse), and the class-d block says so.
+		if r.Class == "D" && !(d.Config != nil && at.Config != "none" && c.mount.BytesVerified == "yes") {
+			bd.find("class-d", "unconfigured", "configuration", t.ID(), "a class D target's admitted attempt ran without a verified active configuration (configured %t, bytes verified %s)", d.Config != nil, c.mount.BytesVerified)
+		}
 		o := a.Observation
 		if o == nil {
 			bd.find("admission-observation", "absent", "admission", t.ID(), "an eligible entry carries no observation")
@@ -246,7 +258,7 @@ func (bd *builder) targetChecks() {
 			c.why = "retention not classified"
 			continue
 		}
-		c.row = TargetRow{Target: t.ID(), Repository: t.Repository, Class: r.Class, Attempt: a.Attempt,
+		c.row = TargetRow{Target: t.ID(), Repository: t.Repository, Class: r.Class, Attempt: at.ID,
 			Configured: d.Config != nil, Config: at.Config, OwnershipComplete: d.OwnershipComplete,
 			ExternalPackages: d.ExternalPackages(), ExternalModules: d.ExternalModules, Retention: ret}
 
@@ -347,15 +359,6 @@ func (bd *builder) targetChecks() {
 			default:
 				bd.find("rule-partition", p.cond, "configuration", t.ID(), "rule %v: %s", p.rule, p.detail)
 			}
-		}
-		// Check 9: class D by membership. §14.3 analyses class D "with
-		// ownership configuration active"; each admitted target of a class D
-		// repository ran under a configuration whose bytes are archived and
-		// verified, or it is a finding. A configuration declaring no rule is
-		// a configuration (CORPUS-OWNERSHIP.md, "A configuration that
-		// declares no rules is still a configuration").
-		if r.Class == "D" && !(d.Config != nil && at.Config != "none" && cu.BytesVerified == "yes") {
-			bd.find("class-d", "unconfigured", "configuration", t.ID(), "a class D target's admitted attempt ran without a verified active configuration (configured %t, bytes verified %s)", d.Config != nil, cu.BytesVerified)
 		}
 		c.cu = cu
 		c.built = true
@@ -709,12 +712,12 @@ func (bd *builder) comparisonChecks() error {
 		c, ok := byTarget[id]
 		cc := &compCand{disp: c, hasDisp: ok}
 		bd.comp[id] = cc
-		// The admitted attempt is the admission's, where it is one of this
-		// target's attempt names; anything else is absent here and a
-		// finding on the target (targetChecks).
+		// The admitted attempt is the validated admission selection's
+		// (admission); without one there is none to compare the run's
+		// target input with, and the selection's findings say why.
 		admittedAt := "-"
-		if strings.HasPrefix(tc.adm.Attempt, id+"/") && reAttempt.MatchString(tc.adm.Attempt) {
-			admittedAt = tc.adm.Attempt
+		if tc.sel != "" {
+			admittedAt = tc.sel
 		}
 		cc.row = ComparisonRow{Target: id, Repository: t.Repository, Record: "-", Exit: "-", TargetAttempt: admittedAt,
 			AggregateAttempt: "-", PairsTarget: noValue, PairsAggregate: noValue, OnlyTarget: noValue, OnlyAggregate: noValue,
@@ -759,7 +762,11 @@ func (bd *builder) comparisonChecks() error {
 		if ok && tc.at != nil && c.Aggregate.Config != config {
 			bd.find("comparison-pairing", "config", "comparison", id, "comparisons.json pairs under configuration %s; the target ran under %s", c.Aggregate.Config, config)
 		}
-		if ok && c.Record != "" {
+		// A run is authenticated against the validated admitted attempt;
+		// a target without one has none to hold the run's target input to,
+		// its surface is not an input, and its comparison is not_validated
+		// without its run being read.
+		if ok && c.Record != "" && tc.sel != "" {
 			if err := bd.authenticateRun(id, c, cc, scopeID); err != nil {
 				return err
 			}
@@ -784,8 +791,11 @@ func sortedKeysComparison(m map[string]Comparison) []string {
 // warnings those documents give and the recorded warnings those lines, so
 // usually empty. A refusal
 // (exit 2) must be the runner's: no output, and every standard error line
-// a non-warning `scopecheck: ` diagnostic. A checker failure must be
-// recorded as one by both records. Anything else does not authenticate.
+// a non-warning `scopecheck: ` diagnostic. Any other run is a checker
+// failure, and must be recorded by both records exactly as the runner
+// records one. Which of the three a run is follows from its exit status,
+// output and standard error, as the runner decides it; a recorded outcome
+// that disagrees does not authenticate.
 func (bd *builder) authenticateRun(id string, c Comparison, cc *compCand, scopeID ToolIdentity) error {
 	row := &cc.row
 	fail := func(check, cond, format string, a ...any) {
@@ -874,15 +884,21 @@ func (bd *builder) authenticateRun(id string, c Comparison, cc *compCand, scopeI
 	if !recordedOK {
 		fail("run-warnings", "mismatch", "comparisons.json records warnings %q; the stderr's are %q", c.Warnings, printed)
 	}
+	// The accepted runner's classification of the run, from its exit
+	// status, output and standard error (internal/corpusownership/compare.go,
+	// compareTarget): a verdict where the exit is a verdict's and the last
+	// line is that verdict's; a refusal at exit 2 with no output and only
+	// scopecheck's own non-warning diagnostics; anything else a checker
+	// failure. Each recorded outcome is held to it: a verdict exit alone
+	// establishes no verdict, and a recorded checker failure is never read
+	// as one.
 	v, scored := verdictForExit[exit]
+	lines := strings.Split(strings.TrimSuffix(out, "\n"), "\n")
+	last := lines[len(lines)-1]
 	switch {
-	case scored:
-		lines := strings.Split(strings.TrimSuffix(out, "\n"), "\n")
-		if lines[len(lines)-1] != "verdict\t"+v {
-			fail("run-last-line", "mismatch", "exit %d, last line %q", exit, lines[len(lines)-1])
-		}
+	case scored && last == "verdict\t"+v:
 		if c.Outcome != v {
-			fail("run-outcome", "mismatch", "comparisons.json outcome %q; the exit gives %q", c.Outcome, v)
+			fail("run-outcome", "mismatch", "comparisons.json outcome %q; the exit and the last line give %q", c.Outcome, v)
 		}
 		td, ad := bd.ev.Docs[tgt], bd.ev.Docs[agg]
 		if td == nil {
@@ -934,25 +950,33 @@ func (bd *builder) authenticateRun(id string, c Comparison, cc *compCand, scopeI
 			fail("run-stderr", "nonempty", "stderr is not empty and its inputs give no warnings to hold it to")
 		}
 		cc.verdict = v
-	case exit == 2 && strings.HasPrefix(c.Outcome, "refused: "):
+	case exit == 2 && out == "" && onlyRefusal(stderr):
 		// The runner's refusal: no comparison was made.
-		if out != "" {
-			fail("run-refusal", "stdout", "a refusal has output")
-		}
-		if !onlyRefusal(stderr) {
-			fail("run-refusal", "stderr", "a refusal's stderr is not only scopecheck's own non-warning diagnostics")
-		}
 		if c.Outcome != "refused: "+strings.TrimSpace(stderr) {
 			fail("run-refusal", "outcome", "the refusal's recorded outcome is not its stderr")
 		}
 		cc.verdict = "refused"
-	case strings.HasPrefix(c.Outcome, "checker_failure: "):
-		if !strings.HasPrefix(c.Outcome, fmt.Sprintf("checker_failure: exit %d", exit)) {
-			fail("run-failure", "exit", "the recorded checker failure names another exit than %d", exit)
-		}
-		cc.verdict = "checker_failure"
 	default:
-		fail("run-exit-verdict", "unknown", "exit %d with outcome %q is neither a verdict, a refusal nor a recorded checker failure", exit, c.Outcome)
+		// A checker failure, as the runner records one, "checker_failure:
+		// exit N " and the start error: empty for a process that started
+		// (internal/corpusownership/store.go, execReal), so the outcome is
+		// exactly that; for one that did not, the exit is -1 and the start
+		// error, which the record does not keep, is not empty.
+		failure := fmt.Sprintf("checker_failure: exit %d ", exit)
+		switch {
+		case exit >= 0 && c.Outcome == failure, exit == -1 && strings.HasPrefix(c.Outcome, failure) && len(c.Outcome) > len(failure):
+			cc.verdict = "checker_failure"
+		case scored && c.Outcome == v:
+			fail("run-last-line", "mismatch", "exit %d with last line %q is no verdict: the runner records a checker failure, and the record says %s", exit, last, v)
+		case exit == 2 && strings.HasPrefix(c.Outcome, "refused: ") && out != "":
+			fail("run-refusal", "stdout", "a refusal has output")
+		case exit == 2 && strings.HasPrefix(c.Outcome, "refused: "):
+			fail("run-refusal", "stderr", "a refusal's stderr is not only scopecheck's own non-warning diagnostics")
+		case strings.HasPrefix(c.Outcome, "checker_failure: "):
+			fail("run-failure", "exit", "the recorded checker failure %q is not the runner's record of exit %d", c.Outcome, exit)
+		default:
+			fail("run-exit-verdict", "unknown", "exit %d with outcome %q is neither a verdict, a refusal nor the runner's record of a checker failure", exit, c.Outcome)
+		}
 	}
 	return nil
 }
@@ -1097,7 +1121,8 @@ func (bd *builder) surfaceValid(c *targetCand) (bool, string) {
 var configUseChecks = map[string]bool{"config-presence": true, "config-bytes": true, "config-repo": true, "config-digest-check": true}
 
 // configUse is a runner-admitted target's configuration use, "true" or
-// "false", where validated evidence establishes it: the admitted attempt's
+// "false", where validated evidence establishes it: the validated admission
+// selection (admission), the admitted attempt it selects, that attempt's
 // record and its document, the mounted configuration's archived identity
 // and the sessions that ran and archived them, with no finding against any
 // of them; and "" where it is not established. The runner's admission
@@ -1106,9 +1131,11 @@ var configUseChecks = map[string]bool{"config-presence": true, "config-bytes": t
 // counted for another reason keeps its established use. For a counted
 // target it is its targets.tsv configured.
 func (bd *builder) configUse(c *targetCand) string {
-	// Positive evidence first: the mount checks ran on this target. A
-	// target that left the checks before its document was read has none.
-	if !c.mountChecked {
+	// Positive evidence first: the admission selection is validated, and
+	// the mount checks ran on the attempt it selects. A target whose
+	// admitted attempt is not established, or that left the checks before
+	// its document was read, has none.
+	if c.sel == "" || c.at == nil || c.at.ID != c.sel || !c.mountChecked {
 		return ""
 	}
 	inv := bd.inv
@@ -1289,10 +1316,16 @@ func (bd *builder) accounting() {
 		known := admitted && admissionStatuses[a.Status]
 		if admitted {
 			// A status the runner does not write is "unknown" here; the
-			// admission-status finding gives it verbatim.
+			// admission-status finding gives it verbatim. A target whose
+			// several admission.json entries differ in status, one of them
+			// eligible, is "ambiguous": whether the runner admitted it is
+			// not established (dupAdmission).
 			row.Admission = "unknown"
-			if known {
+			switch {
+			case known:
 				row.Admission = a.Status
+			case a.Status == "ambiguous":
+				row.Admission = "ambiguous"
 			}
 		}
 		// The configured column is the validated configuration use of a
@@ -1358,6 +1391,10 @@ func (bd *builder) accounting() {
 			row.Accounting = "not collected: " + r.Disposition + " in the collection record"
 		case !admitted:
 			row.Accounting = "not admitted: no admission entry"
+		case a.Status == "ambiguous":
+			row.Accounting = "admission ambiguous: admission.json entries of different statuses, one eligible"
+		case bd.admConflict[r.ID()]:
+			row.Accounting = "not admitted: admission.json entries of different statuses, none eligible"
 		case !known:
 			row.Accounting = "not admitted: an unknown status"
 		case a.Status != "eligible":

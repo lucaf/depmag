@@ -88,6 +88,7 @@ func TestConfigurationUseNeedsItsChecks(t *testing.T) {
 		spec               func(s *fxSpec)
 		edit               func(t *testing.T, f *fixture)
 		want               cuState
+		finding            string // the intended fault's check/cond on the target, where the case names one
 	}{
 		{"S-A: a mount the document does not report, ownership incomplete", "alpha-07", "alpha", func(s *fxSpec) {
 			doc := fxDoc([]string{"./cmd/g"}, []string{"example.com/alpha"}, nil, "none", fxRoot("A", "a/1"))
@@ -95,52 +96,74 @@ func TestConfigurationUseNeedsItsChecks(t *testing.T) {
 			s.targets = append(s.targets, &fxTarget{id: "alpha-07", repo: "alpha", workdir: ".", pattern: "./cmd/g", row: 7,
 				firstParty: []string{"example.com/alpha"}, gomod: []string{"go.mod"}, config: fxDigest, verdict: "changed", doc: doc})
 		}, nil, cuState{configured: "-", repo: "unknown",
-			excluded: "alpha (unknown: the configuration use of alpha-07 is not established, so it is in neither homogeneous part)"}},
+			excluded: "alpha (unknown: the configuration use of alpha-07 is not established, so it is in neither homogeneous part)"}, ""},
 		{"S-A control: the same with ownership complete", "alpha-07", "alpha", func(s *fxSpec) {
 			s.targets = append(s.targets, &fxTarget{id: "alpha-07", repo: "alpha", workdir: ".", pattern: "./cmd/g", row: 7,
 				firstParty: []string{"example.com/alpha"}, gomod: []string{"go.mod"}, config: fxDigest, verdict: "changed",
 				doc: fxDoc([]string{"./cmd/g"}, []string{"example.com/alpha"}, nil, "none", fxRoot("A", "a/1"))})
 		}, nil, cuState{configured: "-", repo: "unknown",
-			excluded: "alpha (unknown: the configuration use of alpha-07 is not established, so it is in neither homogeneous part)"}},
+			excluded: "alpha (unknown: the configuration use of alpha-07 is not established, so it is in neither homogeneous part)"}, ""},
 		{"code 1: an unarchived mount the document does not report, ownership incomplete", "delta-05", "delta", func(s *fxSpec) {
 			incomplete(s.target("delta-05").doc)
 		}, func(t *testing.T, f *fixture) {
 			f.obj(t, "attempts/delta-05/001/attempt.json", func(m map[string]any) { m["config"], m["purpose"], m["reason"] = fxDigestW, "configured", fxReason })
-		}, unknownOf("delta", "delta-05")},
+		}, unknownOf("delta", "delta-05"), ""},
 		{"code 1 variant: a document reporting a configuration the run did not mount, ownership incomplete", "delta-05", "delta", func(s *fxSpec) {
 			d := fxDoc([]string{"./a"}, []string{"example.com/delta/a"}, ws, fxDigestE, fxRoot("C", "c/1"))
 			incomplete(d)
 			s.target("delta-05").doc = d
-		}, nil, unknownOf("delta", "delta-05")},
+		}, nil, unknownOf("delta", "delta-05"), ""},
 		{"F1: an unarchived digest on attempt and document, ownership incomplete", "alpha-01", "alpha", func(s *fxSpec) {
 			incomplete(s.target("alpha-01").doc)
 		}, func(t *testing.T, f *fixture) {
 			f.obj(t, "attempts/alpha-01/001/attempt.json", func(m map[string]any) { m["config"] = e64 })
 			f.obj(t, "attempts/alpha-01/001/stdout", func(m map[string]any) { m["config"].(map[string]any)["digest"] = e64 })
-		}, unknownOf("alpha", "alpha-01")},
+		}, unknownOf("alpha", "alpha-01"), ""},
 		{"F1 second form: an unarchived mount, no observation", "delta-05", "delta", nil, func(t *testing.T, f *fixture) {
 			f.obj(t, "attempts/delta-05/001/attempt.json", func(m map[string]any) { m["config"], m["purpose"], m["reason"] = f64, "configured", fxReason })
 			f.entry(t, "sessions/"+sAdmit+"/admission.json", "delta-05", func(m map[string]any) { delete(m, "observation") })
-		}, unknownOf("delta", "delta-05")},
+		}, unknownOf("delta", "delta-05"), ""},
 		{"an unarchived mount, retention refused", "delta-05", "delta", nil, func(t *testing.T, f *fixture) {
 			f.obj(t, "attempts/delta-05/001/attempt.json", func(m map[string]any) { m["config"], m["purpose"], m["reason"] = f64, "configured", fxReason })
 			f.obj(t, "attempts/delta-05/001/stdout", func(m map[string]any) {
 				m["surface"].(map[string]any)["roots"].([]any)[0].(map[string]any)["reachable_packages"] = []string{"zz/9"}
 			})
-		}, unknownOf("delta", "delta-05")},
+		}, unknownOf("delta", "delta-05"), ""},
 		// Independence: a verified configuration is established whatever
 		// unrelated surface check fails.
 		{"a verified configuration, ownership incomplete", "alpha-01", "alpha", func(s *fxSpec) {
 			incomplete(s.target("alpha-01").doc)
-		}, nil, inGroupUnavailable},
+		}, nil, inGroupUnavailable, ""},
 		{"a verified configuration, no observation", "alpha-01", "alpha", nil, func(t *testing.T, f *fixture) {
 			f.entry(t, "sessions/"+sAdmit+"/admission.json", "alpha-01", func(m map[string]any) { delete(m, "observation") })
-		}, inGroupUnavailable},
+		}, inGroupUnavailable, ""},
 		{"a verified configuration, retention refused", "alpha-01", "alpha", nil, func(t *testing.T, f *fixture) {
 			f.obj(t, "attempts/alpha-01/001/stdout", func(m map[string]any) {
 				m["surface"].(map[string]any)["roots"].([]any)[0].(map[string]any)["reachable_packages"] = []string{"zz/9"}
 			})
-		}, inGroupUnavailable},
+		}, inGroupUnavailable, ""},
+		// Fixture review 3 at 2b52978: each of the three mount checks its
+		// mutants moved below the retention exit, pinned ahead of the early
+		// exits, ownership incomplete and one fault at a time; "a verified
+		// configuration, ownership incomplete" above is their valid control.
+		{"fixture 3, P1: a discovered configuration, ownership incomplete", "alpha-01", "alpha", func(s *fxSpec) {
+			incomplete(s.target("alpha-01").doc)
+		}, func(t *testing.T, f *fixture) {
+			f.obj(t, "attempts/alpha-01/001/attempt.json", func(m map[string]any) {
+				m["discovered_configuration"] = []any{map[string]any{"locator": "repo", "repo_path": "depmag.json", "sha256": strings.Repeat("a", 64), "mode": "auto"}}
+			})
+		}, unknownOf("alpha", "alpha-01"), "config-presence/discovered"},
+		{"fixture 3, P2: a failed digest check, ownership incomplete", "alpha-01", "alpha", func(s *fxSpec) {
+			incomplete(s.target("alpha-01").doc)
+		}, func(t *testing.T, f *fixture) {
+			f.obj(t, "attempts/alpha-01/001/attempt.json", func(m map[string]any) { m["config_digest_check"] = "fail: digest differs" })
+		}, unknownOf("alpha", "alpha-01"), "config-digest-check/not-ok"},
+		{"fixture 3, P3: a configuration of another repository, ownership incomplete", "alpha-01", "alpha", func(s *fxSpec) {
+			incomplete(s.target("alpha-01").doc)
+		}, func(t *testing.T, f *fixture) {
+			f.obj(t, "configs/"+fxDigest+"/record.json", func(m map[string]any) { m["repository"] = "delta" })
+			f.obj(t, "configs/"+fxDigest+"/evidence.json", func(m map[string]any) { m["repository"] = "delta" })
+		}, unknownOf("alpha", "alpha-01"), "config-repo/mismatch"},
 	} {
 		s := fxBaselineSpec()
 		if c.spec != nil {
@@ -156,6 +179,79 @@ func TestConfigurationUseNeedsItsChecks(t *testing.T) {
 		}
 		if got := cuOf(t, b, c.target, c.repo); !cuMatch(got, c.want, c.repo) {
 			t.Errorf("%s: %+v\nwant %+v\n%s", c.name, got, c.want, findingsOf(b))
+		}
+		if check, cond, _ := strings.Cut(c.finding, "/"); c.finding != "" && (!hasFinding(b, check, cond, c.target) || !hasFinding(b, "ownership-complete", "false", c.target)) {
+			t.Errorf("%s: no %s finding beside the early exit's:\n%s", c.name, c.finding, findingsOf(b))
+		}
+	}
+}
+
+// TestClassDBesideTheMountChecks (fixture review 2 at 2b52978): check 9 runs
+// beside the mount checks, before the missing-observation and
+// retention-refusal exits, and every admitted class D target has a result
+// for it: met, not met (a class-d finding), or not established, never
+// configuration absent from missing evidence. cert-manager-03 is the class
+// D target throughout.
+func TestClassDBesideTheMountChecks(t *testing.T) {
+	unconfigured := func() *fixture {
+		s := fxBaselineSpec()
+		cm := s.target("cert-manager-03")
+		cm.config = "none"
+		cm.doc = fxDoc([]string{"."}, []string{"example.com/cm/c"}, nil, "none", fxRoot("C", "c/1"))
+		return s.render()
+	}
+	const met, notMet, notEstablished = "met: a verified configuration was active", "not met: no verified active configuration (finding class-d)",
+		"not established: the target's configuration use is not established"
+	for _, c := range []struct {
+		name             string
+		store            func() *fixture
+		classD           bool
+		requirement      string
+		configured, repo string
+	}{
+		{"the configured control", newFixture, false, met, "true", "configured"},
+		{"unconfigured, no early exit", unconfigured, true, notMet, "false", "unconfigured"},
+		{"unconfigured, no observation", func() *fixture {
+			f := unconfigured()
+			f.entry(t, "sessions/"+sAdmit+"/admission.json", "cert-manager-03", func(m map[string]any) { delete(m, "observation") })
+			return f
+		}, true, notMet, "false", "unconfigured"},
+		{"unconfigured, retention refused", func() *fixture {
+			f := unconfigured()
+			f.obj(t, "attempts/cert-manager-03/002/stdout", func(m map[string]any) {
+				m["surface"].(map[string]any)["roots"].([]any)[0].(map[string]any)["reachable_packages"] = []string{"zz/9"}
+			})
+			return f
+		}, true, notMet, "false", "unconfigured"},
+		{"configured, retention refused", func() *fixture {
+			f := newFixture()
+			f.obj(t, "attempts/cert-manager-03/002/stdout", func(m map[string]any) {
+				m["surface"].(map[string]any)["roots"].([]any)[0].(map[string]any)["reachable_packages"] = []string{"zz/9"}
+			})
+			return f
+		}, false, met, "true", "configured"},
+		{"no admitted attempt established: two admission entries", func() *fixture {
+			f := newFixture()
+			withDuplicate(t, f, "cert-manager-03", false, func(m map[string]any) { m["attempt"], m["earlier_attempts"] = "cert-manager-03/001", []string{} })
+			return f
+		}, false, notEstablished, "-", "unknown"},
+	} {
+		b := cuBuild(t, c.store())
+		if hasFinding(b, "class-d", "unconfigured", "cert-manager-03") != c.classD {
+			t.Errorf("%s: class-d finding %t, want %t:\n%s", c.name, !c.classD, c.classD, findingsOf(b))
+		}
+		row := ""
+		for _, l := range strings.Split(blocksOf(t, b)["class-d"], "\n") {
+			if strings.HasPrefix(l, "| cert-manager | cert-manager-03 |") {
+				row = l
+			}
+		}
+		if !strings.Contains(row, "| "+c.requirement+" |") {
+			t.Errorf("%s: the class-d block's row %q; want %q", c.name, row, c.requirement)
+		}
+		if m := memberRow(t, b, "cert-manager-03"); m.Configured != c.configured || repoNamed(t, derivedOf(t, b), "cert-manager").Configured != c.repo {
+			t.Errorf("%s: cert-manager-03 configured %q, cert-manager %q; want %q, %q", c.name, m.Configured,
+				repoNamed(t, derivedOf(t, b), "cert-manager").Configured, c.configured, c.repo)
 		}
 	}
 }

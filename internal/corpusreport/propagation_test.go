@@ -222,8 +222,12 @@ func TestRefusalAndCheckerFailureAreOutcomes(t *testing.T) {
 			f.obj(t, "comparisons/alpha-01/001/comparison.json", func(m map[string]any) { m["outcome"] = out })
 			f.entry(t, "sessions/"+sCompare+"/comparisons.json", "alpha-01", func(m map[string]any) { m["outcome"], m["scopecheck_exit"] = out, 2 })
 		}},
+		// The runner records a started process's failure as
+		// "checker_failure: exit N " and an empty start error
+		// (internal/corpusownership/store.go, execReal), whatever the
+		// process printed.
 		{"a checker failure", "checker_failure", "checker run: failed, no comparison made", "checker failure", func(f *fixture) {
-			out := "checker_failure: exit 4 scopecheck: internal error"
+			out := "checker_failure: exit 4 "
 			f.files["comparisons/alpha-01/001/exit"] = []byte("4\n")
 			f.files["comparisons/alpha-01/001/stdout"] = nil
 			f.files["comparisons/alpha-01/001/stderr"] = []byte("scopecheck: internal error\n")
@@ -440,13 +444,13 @@ func TestClassDBlockBytesAndUnreadable(t *testing.T) {
 	f := newFixture()
 	f.files["configs/"+fxDigestC+"/config.json"] = append(f.files["configs/"+fxDigestC+"/config.json"], ' ')
 	got := blocksOf(t, f.build(t))["class-d"]
-	if !strings.Contains(got, "| cert-manager | cert-manager-03 | cert-manager-03/002 | yes | "+fxDigestC[:12]+" | no | no: ") {
+	if !strings.Contains(got, "| cert-manager | cert-manager-03 | cert-manager-03/002 | yes | "+fxDigestC[:12]+" | no | not met: no verified active configuration (finding class-d) | no: ") {
 		t.Errorf("class-d block with the bytes not archived under the digest:\n%s", got)
 	}
 	f = newFixture()
 	f.obj(t, "attempts/cert-manager-03/002/attempt.json", func(m map[string]any) { m["id"] = "cert-manager-03/009" })
 	got = blocksOf(t, f.build(t))["class-d"]
-	if !strings.Contains(got, "| cert-manager | cert-manager-03 | cert-manager-03/002 | unknown: the admitted attempt is not readable | - | - | no: unreadable: attempt cert-manager-03/002 (see findings) |") {
+	if !strings.Contains(got, "| cert-manager | cert-manager-03 | - | unknown: no admitted attempt is established | - | - | not established: the target's configuration use is not established | no: unreadable: attempt cert-manager-03/002 (see findings) |") {
 		t.Errorf("class-d block with the admitted attempt unreadable:\n%s", got)
 	}
 }

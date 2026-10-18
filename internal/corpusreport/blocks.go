@@ -380,7 +380,11 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 		if c.AuthorityText != "" {
 			authority = "in `configs.tsv`, `authority_text`"
 		}
-		cf = append(cf, []string{short(c.Digest), c.Repository, c.Origin, fmt.Sprint(len(c.DeclaredRules)), fmt.Sprint(c.Bytes),
+		declared := fmt.Sprint(len(c.DeclaredRules))
+		if !c.Parses {
+			declared = "none read: the bytes do not parse as a configuration"
+		}
+		cf = append(cf, []string{short(c.Digest), c.Repository, c.Origin, declared, fmt.Sprint(c.Bytes),
 			canon, authority, countAnd(c.UsedBy)})
 	}
 	out["configs"] = mdTableOf([]string{"Digest", "Repository", "Origin", "Declared rules", "Bytes", "Canonical policy",
@@ -436,19 +440,26 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 	}
 	var dr [][]string
 	digestsOf := map[string]map[string]bool{}
+	classDFound := map[string]bool{}
+	for _, f := range b.Findings {
+		if f.Check == "class-d" {
+			classDFound[f.Subject] = true
+		}
+	}
 	for _, m := range b.Membership {
 		if !isD[m.Repository] || m.Admission != "eligible" {
 			continue
 		}
-		// The admitted attempt is the comparison row's; an unreadable one
-		// is listed with what is unknown of it, never left out.
+		// The admitted attempt is the comparison row's, the validated
+		// selection's; a target without one, an unreadable attempt among
+		// them, is listed with what is unknown of it, never left out.
 		admittedAt := comp[m.Target].TargetAttempt
 		if admittedAt == "" {
 			admittedAt = "-"
 		}
 		at, readable := attemptBy[admittedAt]
 		readable = readable && at.Readable
-		cfg, configured, bytesOK := "-", "unknown: the admitted attempt is not readable", "-"
+		cfg, configured, bytesOK := "-", "unknown: no admitted attempt is established", "-"
 		if readable {
 			cfg = at.Config
 			configured = yesNo(cfg != "none")
@@ -464,7 +475,18 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 		if !counted[m.Target] {
 			isCounted = "no: " + strings.TrimPrefix(m.Accounting, "not counted: ")
 		}
-		dr = append(dr, []string{m.Repository, m.Target, admittedAt, configured, short(cfg), bytesOK, isCounted})
+		// Check 9's own result: not met where it is a finding or the
+		// validated use is unconfigured, met where the validated use is
+		// configured, and otherwise not established, never read as
+		// configuration absent.
+		requirement := "not established: the target's configuration use is not established"
+		switch {
+		case classDFound[m.Target] || m.Configured == "false":
+			requirement = "not met: no verified active configuration (finding class-d)"
+		case m.Configured == "true":
+			requirement = "met: a verified configuration was active"
+		}
+		dr = append(dr, []string{m.Repository, m.Target, admittedAt, configured, short(cfg), bytesOK, requirement, isCounted})
 	}
 	var multi []string
 	for _, r := range classD {
@@ -473,7 +495,8 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 		}
 	}
 	out["class-d"] = "Class D repositories, by membership from the manifest's class letters: " + countAnd(classD) + ".\n\n" +
-		mdTableOf([]string{"Repository", "Target", "Admitted attempt", "Configured", "Configuration digest", "Bytes archived under the digest", "Counted"}, dr) +
+		mdTableOf([]string{"Repository", "Target", "Admitted attempt", "Configured", "Configuration digest", "Bytes archived under the digest",
+			"Check 9, a verified configuration active", "Counted"}, dr) +
 		"\nClass D repositories whose admitted targets used more than one configuration digest: " + names(multi) + ".\n"
 
 	// targets
@@ -585,11 +608,13 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 		}
 	}
 	// The warnings an authenticated record carried, as the checker printed
-	// them and the runner recorded them; each quoted whole.
-	var warned []string
+	// them and the runner recorded them; each quoted whole. Runs and
+	// warnings are counted apart: a run may carry more than one.
+	var warnedRuns, warned []string
 	for _, c := range b.Comparisons {
 		var ws []string
 		if c.Warnings != "" && json.Unmarshal([]byte(c.Warnings), &ws) == nil {
+			warnedRuns = append(warnedRuns, c.Target)
 			for _, w := range ws {
 				warned = append(warned, c.Target+": `"+w+"`")
 			}
@@ -609,7 +634,8 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 		{"Checker runs authenticated", fmt.Sprint(len(authOK)), "`comparisons.tsv`, `authenticated` yes: a verdict, a refusal or a checker failure"},
 		{"Checker runs not authenticated", fmt.Sprint(len(authNo)), names(authNo)},
 		{"Comparisons needing a checker run with none recorded", fmt.Sprint(len(noRun)), names(noRun)},
-		{"Checker runs carrying a verified warning", fmt.Sprint(len(warned)), names(warned)},
+		{"Checker runs carrying a verified warning", fmt.Sprint(len(warnedRuns)), names(warnedRuns)},
+		{"Verified warnings those runs carry", fmt.Sprint(len(warned)), names(warned)},
 		{"Attempts in the store", fmt.Sprint(len(b.Attempts)), "`attempts.tsv`"},
 		{"Attempts whose own evidence verifies", fmt.Sprint(len(attOK)), "readable; tool, checkout, copy, exit file and `previous_attempts` ok"},
 		{"Attempts whose own evidence does not verify", fmt.Sprint(len(attNo)), names(attNo)},
@@ -695,7 +721,7 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 
 	// strata
 	var sr2 [][]string
-	var split, homogeneous, notHomogeneous, disagree, descriptive []string
+	var split, homogeneous, notHomogeneous, diagnostic, disagree, descriptive []string
 	for _, s := range d.Strata {
 		med, pool := "N/A", "N/A"
 		if s.Median != nil {
@@ -712,7 +738,7 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 			sens = fmt.Sprintf("median %s to %s (%s); pooled %s to %s (%s)", pct(s.LOOMedianLo), pct(s.LOOMedianHi),
 				s.LOOMedianBands, pct(s.LOOPooledLo), pct(s.LOOPooledHi), s.LOOPooledBands)
 		}
-		sr2 = append(sr2, []string{s.Name, s.Configuration, fmt.Sprint(len(s.Members)), fmt.Sprintf("%d / %d", len(s.Defined), len(s.Undefined)),
+		sr2 = append(sr2, []string{s.Name, s.Configuration, fmt.Sprint(len(s.Members)), admittedCounts(s), fmt.Sprintf("%d / %d", len(s.Defined), len(s.Undefined)),
 			med, pool, s.Disagreement, sens})
 		switch s.Layout {
 		case "split":
@@ -720,17 +746,20 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 		case "homogeneous":
 			homogeneous = append(homogeneous, s.Name)
 		case "not homogeneous":
-			notHomogeneous = append(notHomogeneous, s.Name)
+			notHomogeneous = append(notHomogeneous, s.Name+" ("+names(inNeitherPart(s, d.Repos))+")")
+		case "diagnostic":
+			diagnostic = append(diagnostic, s.Name+" ("+names(inNeitherPart(s, d.Repos))+")")
 		}
 		if strings.HasPrefix(s.Disagreement, "yes") {
 			disagree = append(disagree, s.Name)
 		}
 	}
-	out["strata"] = mdTableOf([]string{"Stratum", "Configuration", "Repositories", "Rate defined / undefined", "Median per-repository rate (band), from its middle rate(s)",
+	out["strata"] = mdTableOf([]string{"Stratum", "Configuration", "Repositories", "Admitted beside preflight-passing (ADR-0005, point 4)", "Rate defined / undefined", "Median per-repository rate (band), from its middle rate(s)",
 		"Pooled root-level rate (band)", "Band disagreement", "Leave-one-repository-out"}, sr2) +
 		"\nConfiguration presence, the separated reading's operational split: a configured repository's admitted targets all have a verified configuration present, an unconfigured one's all have none. " +
 		"Split strata, each also reported in its configured and unconfigured parts: " + groupList(split) + ". Homogeneous strata: " + groupList(homogeneous) +
-		". Strata not homogeneous, whose repositories in neither part are named in their configuration: " + groupList(notHomogeneous) +
+		". Strata not homogeneous, each with its repositories in neither part and why: " + groupList(notHomogeneous) +
+		". Combined-reading diagnostics, the application repositories in neither part grouped by why, conditional on the combined reading and not separated groups: " + groupList(diagnostic) +
 		". Strata whose median and pooled bands disagree: " + groupNames(disagree) + ".\n" +
 		"\nDescriptive groups, smaller than four repositories, whose bands are descriptive under §14.4: " + groupList(descriptive) +
 		". Leave-one-repository-out is N/A, under §14.2, in each group where fewer than four repositories have a defined rate; the column gives that number.\n"
@@ -752,7 +781,7 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 		if s.Median == nil {
 			return "N/A"
 		}
-		return fmt.Sprintf("%s over %d, *%s*, from %s", pct(s.Median), len(s.Defined), bandOf(s, s.MedianBand), s.MedianMiddle)
+		return fmt.Sprintf("%s over %d with a defined rate (%s), *%s*, from %s", pct(s.Median), len(s.Defined), admittedBeside(s), bandOf(s, s.MedianBand), s.MedianMiddle)
 	}
 	pooledCell := func(s StratumResult) string {
 		if s.Name == "" {
@@ -761,7 +790,7 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 		if s.Pooled == nil {
 			return "N/A"
 		}
-		return fmt.Sprintf("%s = %s, *%s*", s.Pooled, pct(s.Pooled.Rat()), bandOf(s, s.PooledBand))
+		return fmt.Sprintf("%s = %s (%s), *%s*", s.Pooled, pct(s.Pooled.Rat()), admittedBeside(s), bandOf(s, s.PooledBand))
 	}
 	looM := func(s StratumResult) string {
 		if s.Name == "" {
@@ -795,11 +824,12 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 	})
 	var neither []string
 	for _, r := range d.Repos {
-		if r.Stratum == "application" && r.Admitted > 0 && r.Configured != "configured" && r.Configured != "unconfigured" {
-			neither = append(neither, neitherLabel(r))
+		if r.Stratum == "application" && r.admittedOrAmbiguous() && r.Configured != "configured" && r.Configured != "unconfigured" {
+			neither = append(neither, neitherReason(r))
 		}
 	}
-	out["two-readings"] += "\nApplication repositories in neither the configured nor the unconfigured part, each one repository observation in the combined reading only: " + names(neither) + ".\n"
+	out["two-readings"] += "\nApplication repositories in neither the configured nor the unconfigured part: " + names(neither) +
+		". A repository in neither part is one repository observation of the combined reading and in neither group of the separated one; the *strata* block's mixed and unknown application rows, where there are any, are combined-reading diagnostics of such repositories, conditional on that reading, not separated groups.\n"
 	// Disclosure, not a third group: the repositories whose admitted
 	// targets ran under a verified configuration declaring no rule. They are
 	// in the configured group by configuration presence; how a zero-rule
@@ -807,7 +837,9 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 	// question (CORPUS-RESULTS.md, Findings).
 	zero := map[string]bool{}
 	for _, c := range b.Configs {
-		if c.BytesOK && len(c.DeclaredRules) == 0 && len(c.UsedBy) > 0 {
+		// A configuration that does not parse declares nothing that was
+		// read: it is not an empty policy, and is not disclosed as one.
+		if c.BytesOK && c.Parses && len(c.DeclaredRules) == 0 && len(c.UsedBy) > 0 {
 			zero[c.Repository] = true
 		}
 	}
@@ -826,12 +858,12 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 	for _, part := range []struct{ name, configured string }{{"all", ""}, {"configured", "configured"}, {"unconfigured", "unconfigured"}} {
 		var appRepos, outside, scored, changed, neitherPart []string
 		for _, r := range d.Repos {
-			if r.Stratum != "application" || r.Admitted == 0 {
+			if r.Stratum != "application" || !r.admittedOrAmbiguous() {
 				continue
 			}
 			if part.configured != "" && r.Configured != part.configured {
 				if r.Configured != "configured" && r.Configured != "unconfigured" {
-					neitherPart = append(neitherPart, neitherLabel(r))
+					neitherPart = append(neitherPart, neitherReason(r))
 				}
 				continue
 			}
@@ -850,10 +882,11 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 		if part.configured == "" {
 			excludedHere = "none: the combined reading has every application repository"
 		}
-		dr2 = append(dr2, []string{part.name, countAnd(appRepos), countAnd(outside), countAnd(scored), countAnd(changed), excludedHere})
+		group := map[string]string{"all": "application", "configured": "configured application", "unconfigured": "unconfigured application"}[part.name]
+		dr2 = append(dr2, []string{part.name, countAnd(appRepos), admittedCounts(st[group]), countAnd(outside), countAnd(scored), countAnd(changed), excludedHere})
 	}
-	out["scoping-denominators"] = mdTableOf([]string{"Reading", "Application repositories", "Outside the §14.5 exception", "With a scored boolean", "Changed",
-		"In neither homogeneous part"}, dr2)
+	out["scoping-denominators"] = mdTableOf([]string{"Reading", "Application repositories", "Admitted beside preflight-passing (ADR-0005, point 4)",
+		"Outside the §14.5 exception", "With a scored boolean", "Changed", "In neither homogeneous part"}, dr2)
 
 	// §14.6 criteria
 	coRow := func(name string) string {
@@ -917,11 +950,20 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 // neitherLabel names a repository in neither homogeneous part, with why:
 // mixed, or unknown with the targets whose configuration use is not
 // established.
-func neitherLabel(r RepoResult) string {
-	if r.Configured == "unknown" {
-		return r.Repository + " (unknown: " + strings.Join(r.ConfigUnknown, ",") + ")"
+// inNeitherPart is a stratum's members in neither presence part, each with
+// its reason.
+func inNeitherPart(s StratumResult, repos []RepoResult) []string {
+	in := map[string]bool{}
+	for _, m := range s.Members {
+		in[m] = true
 	}
-	return r.Repository + " (" + r.Configured + ")"
+	var out []string
+	for _, r := range repos {
+		if in[r.Repository] && r.Configured != "configured" && r.Configured != "unconfigured" {
+			out = append(out, neitherReason(r))
+		}
+	}
+	return out
 }
 
 // plural prints a count with its noun.

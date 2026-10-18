@@ -224,9 +224,9 @@ func baseTables(b *Base) []table {
 			c.Assertions, c.AppliedRules, c.AssertedModules, c.UnmatchedRules))
 	}
 	cf := table{name: "configs.tsv", header: []string{"digest", "repository", "origin", "configure_session", "bytes_hash_to_digest",
-		"bytes", "declared_rules", "canonical_policy", "authority_text", "triggered_by", "used_by", "review_draft_with_these_bytes"}}
+		"bytes", "parses_as_configuration", "declared_rules", "canonical_policy", "authority_text", "triggered_by", "used_by", "review_draft_with_these_bytes"}}
 	for _, c := range b.Configs {
-		cf.rows = append(cf.rows, row(c.Digest, c.Repository, c.Origin, c.Session, c.BytesOK, c.Bytes, c.DeclaredRules,
+		cf.rows = append(cf.rows, row(c.Digest, c.Repository, c.Origin, c.Session, c.BytesOK, c.Bytes, c.Parses, c.DeclaredRules,
 			c.Canonical, c.AuthorityText, c.TriggeredBy, c.UsedBy, c.Draft))
 	}
 	ag := table{name: "aggregates.tsv", header: []string{"repository", "status", "attempt", "config", "earlier_attempts",
@@ -277,13 +277,14 @@ func derivedTables(d *Derived) []table {
 	st := table{name: "strata.tsv", header: []string{"stratum", "kind", "configuration", "repositories", "rate_defined", "rate_undefined",
 		"median", "median_percent", "median_band", "median_middle", "pooled", "pooled_percent", "pooled_band", "band_disagreement",
 		"sensitivity", "loo_median_min", "loo_median_max", "loo_median_bands", "loo_pooled_min", "loo_pooled_max", "loo_pooled_bands",
-		"descriptive"}}
+		"descriptive", "admitted_repositories", "admitted_targets", "preflight_population", "preflight_repositories", "preflight_targets"}}
 	for _, s := range d.Strata {
 		lpLo, lpHi := ratPct(s.LOOPooledLo), ratPct(s.LOOPooledHi)
 		st.rows = append(st.rows, row(s.Name, s.Kind, s.Configuration, strings.Join(s.Members, ","), listOrNone(len(s.Defined), s.Defined),
 			listOrNone(len(s.Undefined), s.Undefined), s.Median, ratPct(s.Median), s.MedianBand, s.MedianMiddle,
 			s.Pooled, fracPct(s.Pooled), s.PooledBand, s.Disagreement, s.Sensitivity, ratPct(s.LOOMedianLo), ratPct(s.LOOMedianHi),
-			s.LOOMedianBands, lpLo, lpHi, s.LOOPooledBands, yesNo(s.Descriptive)))
+			s.LOOMedianBands, lpLo, lpHi, s.LOOPooledBands, yesNo(s.Descriptive), s.AdmittedRepos, s.AdmittedTargets, s.Reference,
+			s.PreflightRepos, s.PreflightTargets))
 	}
 	lo := table{name: "sensitivity.tsv", header: []string{"stratum", "left_out", "median", "median_percent", "median_band", "median_middle", "pooled", "pooled_percent", "pooled_band"}}
 	for _, l := range d.Sensitivity {
@@ -385,8 +386,9 @@ var (
 		`no checker run: (class C, outside §14\.6's application comparison|cert-manager's §14\.5 exception)|` +
 		`not compared: (no validated aggregate|the comparison did not authenticate|no comparison row)|` +
 		`not collected: (MATCH|MATCH \(supplement\)|DROPPED \(unbuildable\)) in the collection record|` +
-		`not admitted: (no admission entry|an unknown status|execution_failure|evidence_failure|identity_mismatch|configuration_unverified|unresolved_ownership|final_exclusion)|` +
-		`not counted: (unreadable attempt [a-z0-9.,/-]+|the admitted attempt is not archived|admission names another target's attempt|the target is not in the archived manifest|` +
+		`admission ambiguous: admission\.json entries of different statuses, one eligible|` +
+		`not admitted: (no admission entry|an unknown status|admission\.json entries of different statuses, none eligible|execution_failure|evidence_failure|identity_mismatch|configuration_unverified|unresolved_ownership|final_exclusion)|` +
+		`not counted: (unreadable attempt [a-z0-9.,/-]+|the admitted attempt is not established|the target is not in the archived manifest|` +
 		`the admitted attempt produced no document|no observation|ownership incomplete|retention not classified|archive-wide findings|` +
 		`findings on the admission|findings on the target|findings on its admitted attempt [a-z0-9./-]+|findings on session [A-Za-z0-9-]+|` +
 		`findings on configuration [0-9a-f]{64})|` +
@@ -455,7 +457,7 @@ func baseSchemas() []schema {
 			{name: "rerun_attempts", kind: kOptCount, when: readable}, {name: "configured_attempts", kind: kOptCount, when: readable},
 			{name: "configured_first", kind: kOptCount, when: readable}, {name: "configured_reruns", kind: kOptCount, when: readable},
 			{name: "other_purpose_attempts", kind: kOptCount, when: readable}, {name: "unreadable_attempts", kind: kCount},
-			{name: "latest_attempt", kind: kRe, re: reAttempt, absent: true}, {name: "admission", kind: kEnum, enum: append(sortedSet(admissionStatuses), "unknown"), absent: true},
+			{name: "latest_attempt", kind: kRe, re: reAttempt, absent: true}, {name: "admission", kind: kEnum, enum: append(sortedSet(admissionStatuses), "ambiguous", "unknown"), absent: true},
 			{name: "configured", kind: kEnum, enum: []string{"true", "false"}, absent: true}, {name: "checker_records", kind: kCount},
 			{name: "comparison_outcome", kind: kEnum, enum: comparisonOutcomes, absent: true}, {name: "accounting", kind: kRe, re: reAccount},
 		}, func(c map[string]string) string {
@@ -551,12 +553,15 @@ func baseSchemas() []schema {
 			{name: "digest", kind: kRe, re: reSHA256}, {name: "repository", kind: kRe, re: reRepo, absent: true},
 			{name: "origin", kind: kEnum, enum: []string{"planned", "response", "unknown"}, absent: true},
 			{name: "configure_session", kind: kRe, re: reSession, absent: true}, {name: "bytes_hash_to_digest", kind: kBool}, {name: "bytes", kind: kCount},
-			{name: "declared_rules", kind: kList, re: reRule, sep: "; ", absent: true}, {name: "canonical_policy", kind: kRe, re: reJSON, absent: true},
+			{name: "parses_as_configuration", kind: kBool}, {name: "declared_rules", kind: kList, re: reRule, sep: "; ", absent: true}, {name: "canonical_policy", kind: kRe, re: reJSON, absent: true},
 			{name: "authority_text", kind: kText, absent: true}, {name: "triggered_by", kind: kList, re: reAttempt, sep: ";", absent: true},
 			{name: "used_by", kind: kList, re: reTarget, sep: ";", absent: true}, {name: "review_draft_with_these_bytes", kind: kRe, re: reSession, absent: true},
 		}, func(c map[string]string) string {
 			if (c["bytes_hash_to_digest"] == "true") && c["canonical_policy"] == "-" {
 				return "verified bytes with no canonical policy"
+			}
+			if c["parses_as_configuration"] == "false" && c["declared_rules"] != "-" {
+				return "declared rules from bytes that do not parse as a configuration"
 			}
 			return ""
 		}},
@@ -894,7 +899,7 @@ func readBaseWith(get func(string) ([]byte, error)) (*Base, error) {
 	}
 	for _, r := range rows["configs.tsv"] {
 		b.Configs = append(b.Configs, ConfigRow{Digest: r["digest"], Repository: dash(r["repository"]), Origin: dash(r["origin"]), Session: dash(r["configure_session"]),
-			BytesOK: r.boolean("bytes_hash_to_digest"), Bytes: r.count("bytes"), DeclaredRules: r.rules("declared_rules"), Canonical: dash(r["canonical_policy"]),
+			BytesOK: r.boolean("bytes_hash_to_digest"), Bytes: r.count("bytes"), Parses: r.boolean("parses_as_configuration"), DeclaredRules: r.rules("declared_rules"), Canonical: dash(r["canonical_policy"]),
 			AuthorityText: dash(r["authority_text"]), TriggeredBy: r.list("triggered_by", ";"), UsedBy: r.list("used_by", ";"), Draft: r["review_draft_with_these_bytes"]})
 	}
 	for _, r := range rows["aggregates.tsv"] {

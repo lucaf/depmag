@@ -186,3 +186,19 @@ application group, eight, and the application set, ten, are not. A group
 with one
 repository with a defined rate reads "N/A: 1 repository with a defined rate
 in a stratum of 1" (§14.2).
+
+## Admitted beside preflight-passing, added at the repair of 2b52978
+
+ADR-0005, point 4: "Every denominator states the admitted count beside the
+preflight-passing count." Every row of the collection record is accepted
+and every target admitted, so each repository's preflight-passing and
+admitted target counts agree; counted by hand from the targets above:
+
+| Group | Admitted repositories, targets | Preflight-passing repositories, targets, of |
+|---|---|---|
+| application | 10 (alpha, bravo, cert-manager, delta, foxtrot, golf, hotel, india, juliet, kilo), 13 (alpha 1, bravo 2, cert-manager 1, delta 3, foxtrot 1, golf 1, hotel 1, india 1, juliet 1, kilo 1) | 10, 13, the application set itself |
+| configured application | 2 (cert-manager, delta), 4 (1 + 3) | 10, 13, of the application set, since configuration presence is read from admitted attempts |
+| unconfigured application | 8, 9 (13 − 4) | 10, 13, of the application set |
+
+The denominators themselves are unchanged: 9, 2 and 7 repositories with a
+defined rate; 8, 1 and 7 with a scored boolean.

@@ -332,7 +332,7 @@ func TestScopingBoolean(t *testing.T) {
 			c = x
 		}
 	}
-	if c.Measured != "2 of 3 changed" || c.Denominator != "3 admitted repositories with a scored boolean" ||
+	if c.Measured != "2 of 3 changed" || c.Denominator != "3 admitted repositories with a scored boolean, beside 5 repositories and 8 targets admitted, and 5 repositories and 5 targets preflight-passing" ||
 		c.Excluded != "2: three (unscored: three-2 unscored by the checker),cert-manager (undefined: §14.5 exception)" {
 		t.Errorf("criterion %+v", c)
 	}
@@ -455,7 +455,7 @@ func TestMixedRepositoryIsInNeitherPart(t *testing.T) {
 			}
 			continue
 		}
-		if !strings.Contains(c.Excluded, "r (mixed: its admitted targets are configured and unconfigured, so it is in neither homogeneous part)") {
+		if !strings.Contains(c.Excluded, "r (mixed: admitted targets with a configuration present and with none, so it is in neither homogeneous part)") {
 			t.Errorf("%s %s does not name r's exclusion: %q", c.Stratum, c.Criterion, c.Excluded)
 		}
 	}

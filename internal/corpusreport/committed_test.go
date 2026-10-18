@@ -379,9 +379,24 @@ const retainedDir = "testdata/retained-e6793a69"
 // "homogeneous: unconfigured" become "homogeneous: configuration present"
 // and "homogeneous: configuration absent"; the parts' labels and every other
 // cell, membership, size and descriptive label included, are unchanged.
+//
+// Explained differences added at the repair of 2b52978; no count, rate,
+// ratio, band, membership, size or descriptive label differs:
+//
+//   - strata.tsv: five new columns give, beside each denominator, the
+//     stratum's admitted repositories and targets and the preflight-passing
+//     repositories and patterns of the population it is drawn from
+//     (ADR-0005, point 4); on this archive the two agree wherever the
+//     population is the stratum itself.
+//   - criteria.tsv: each denominator is followed by the same two counts of
+//     its stratum, as strata.tsv gives them; the denominator itself is the
+//     retained one.
+//   - configs.tsv: `parses_as_configuration`, whether the bytes parse as a
+//     configuration, so that an empty rule list from bytes that do not is
+//     not read as an empty policy; true in every row here.
 func TestRegressionAgainstRetainedTables(t *testing.T) {
 	for _, name := range []string{"archive.tsv", "registration.tsv", "targets.tsv", "configurations.tsv",
-		"findings.tsv", "sensitivity.tsv", "criteria.tsv"} {
+		"findings.tsv", "sensitivity.tsv"} {
 		if !bytes.Equal(readFile(t, filepath.Join(dataDir, name)), readFile(t, filepath.Join(retainedDir, name))) {
 			t.Errorf("%s differs from the retained table and the difference is not an explained one", name)
 		}
@@ -421,9 +436,14 @@ func TestRegressionAgainstRetainedTables(t *testing.T) {
 		nt, err2 := time.Parse(time.RFC3339Nano, n)
 		return (col == "started_utc" || col == "ended_utc") && err1 == nil && err2 == nil && nt.Truncate(time.Second).Equal(ot)
 	})
-	byName("configs.tsv", func(col, o, n string, _ []string, _ tsvTable) bool {
+	cf := byName("configs.tsv", func(col, o, n string, _ []string, _ tsvTable) bool {
 		return col == "authority" && strings.HasPrefix(o, "relayed: ") == strings.Contains(n, "session conversation") && !strings.Contains(n, "/tmp/")
-	}, "authority_text")
+	}, "authority_text", "parses_as_configuration")
+	for _, r := range cf.rows {
+		if v := r[cf.col("parses_as_configuration")]; v != "true" {
+			t.Errorf("configs.tsv %s: parses_as_configuration %q", r[0], v)
+		}
+	}
 	rp := byName("repositories.tsv", func(string, string, string, []string, tsvTable) bool { return false }, "validated_targets", "configuration_unknown_targets")
 	for _, r := range rp.rows {
 		if v := r[rp.col("configuration_unknown_targets")]; v != "-" {
@@ -451,7 +471,23 @@ func TestRegressionAgainstRetainedTables(t *testing.T) {
 			return relabel.Replace(o) == n
 		}
 		return col == "sensitivity" && strings.Replace(o, "N/A: 1 repositories ", "N/A: 1 repository ", 1) == n
-	}, "descriptive")
+	}, "descriptive", "admitted_repositories", "admitted_targets", "preflight_population", "preflight_repositories", "preflight_targets")
+	beside := map[string]string{}
+	for _, r := range st.rows {
+		c := func(name string) string { return r[st.col(name)] }
+		of := ""
+		if c("preflight_population") != r[0] {
+			of = " of " + c("preflight_population") + ", the population it is drawn from"
+		} else if c("admitted_repositories") != c("preflight_repositories") || c("admitted_targets") != c("preflight_targets") {
+			t.Errorf("strata.tsv %s: admitted %s and %s, preflight-passing %s and %s, on an archive where they agree", r[0],
+				c("admitted_repositories"), c("admitted_targets"), c("preflight_repositories"), c("preflight_targets"))
+		}
+		beside[r[0]] = ", beside " + c("admitted_repositories") + " repositories and " + c("admitted_targets") + " targets admitted, and " +
+			c("preflight_repositories") + " repositories and " + c("preflight_targets") + " targets preflight-passing" + of
+	}
+	byName("criteria.tsv", func(col, o, n string, row []string, _ tsvTable) bool {
+		return col == "denominator" && n == o+beside[row[0]]
+	})
 	for _, r := range st.rows {
 		members := len(strings.Split(r[st.col("repositories")], ","))
 		if want := map[bool]string{true: "yes", false: "no"}[members < 4]; r[st.col("descriptive")] != want {

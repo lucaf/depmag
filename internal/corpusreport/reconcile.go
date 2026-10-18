@@ -148,8 +148,11 @@ type ConfigRow struct {
 	Digest, Repository, Origin, Session string
 	BytesOK                             bool
 	Bytes                               int
-	DeclaredRules                       []Rule
-	Canonical                           string
+	// Parses says whether the bytes parse as a configuration; where they
+	// do not, DeclaredRules is empty and is no evidence of an empty policy.
+	Parses        bool
+	DeclaredRules []Rule
+	Canonical     string
 	// AuthorityText is the evidence file's authority field, verbatim: the
 	// archive supplies no structured category, and nothing here classifies
 	// the text.
@@ -178,8 +181,10 @@ type ComparisonRow struct {
 	RatioStatus                               string
 	Authenticated                             string
 	// Warnings are the checker's warnings an authenticated run carried, as
-	// it printed them less its "scopecheck: warning: " prefix, joined by
-	// "; "; "" where none.
+	// it printed them less its "scopecheck: warning: " prefix, verified
+	// against the run's two documents and the runner's record, as a JSON
+	// array of strings (warningsCell); "" where none, and for every run that
+	// did not authenticate.
 	Warnings string
 }
 
@@ -192,8 +197,15 @@ type builder struct {
 	rows  []RecordRow
 	store string // the host store root the sessions name, used only to strip it
 	adm   map[string]Admission
-	docs  map[string]*Doc     // admitted target documents by target
-	atts  map[string]*Attempt // every readable attempt by kind/id
+	// admDup counts the admission.json entries of a target with more than
+	// one, and admConflict says whether their statuses differ; sel is each
+	// runner-admitted target's validated admission selection, its admitted
+	// attempt.
+	admDup      map[string]int
+	admConflict map[string]bool
+	sel         map[string]string
+	docs        map[string]*Doc     // admitted target documents by target
+	atts        map[string]*Attempt // every readable attempt by kind/id
 	// unreadable lists, per subject, the attempts that contradict their
 	// directory; a subject with any has nothing computed from it.
 	unreadable map[string][]string
@@ -220,7 +232,7 @@ func (bd *builder) find(check, cond, kind, subject, format string, a ...any) {
 // finding.
 func build(ev *Evidence, opt Options) (*Base, error) {
 	bd := &builder{ev: ev, opt: opt, b: &Base{ArchiveSHA256: ev.SHA256},
-		adm: map[string]Admission{}, docs: map[string]*Doc{}, atts: map[string]*Attempt{}, unreadable: map[string][]string{},
+		adm: map[string]Admission{}, admDup: map[string]int{}, admConflict: map[string]bool{}, sel: map[string]string{}, docs: map[string]*Doc{}, atts: map[string]*Attempt{}, unreadable: map[string][]string{},
 		cand: map[string]*targetCand{}, agg: map[string]*aggCand{}, comp: map[string]*compCand{}, configSession: map[string]string{}}
 	if err := bd.sessions(); err != nil {
 		return nil, err
@@ -981,7 +993,12 @@ func (bd *builder) checkAttemptProduced(subject string, at *Attempt) {
 }
 
 // admission is check 5's first half: admission.json and admission.tsv
-// against the manifest and the store.
+// against the manifest and the store, and from them each runner-admitted
+// target's admission selection, validated once (sel): which attempt the
+// runner admitted, read only where the target has one entry naming one of
+// its own attempts, archived, that admission.tsv names alike and that is the
+// store's latest, with the earlier ones listed. Everything that reads an
+// admitted attempt reads it from sel.
 func (bd *builder) admission() error {
 	dir := "sessions/" + bd.opt.AdmitSession
 	b, err := bd.file(dir + "/admission.json")
@@ -992,17 +1009,36 @@ func (bd *builder) admission() error {
 	if err := strict(b, &ads); err != nil {
 		return refuse("admission-json", "parse", "admission.json: %v", err)
 	}
+	// A target's entries. A target with more than one has no entry to read:
+	// neither the first nor the last is taken, and nothing about it depends
+	// on their order (dupAdmission).
+	entries := map[string][]Admission{}
 	for _, a := range ads {
-		if _, dup := bd.adm[a.Target]; dup {
-			bd.find("admission-dup", "duplicate", "admission", a.Target, "admission.json has two entries")
+		entries[a.Target] = append(entries[a.Target], a)
+	}
+	// Whether a condition of a target's selection failed, and the positive
+	// evidence that it holds: an admission.tsv row agreeing on it, and the
+	// latest-attempt relationship checked and holding.
+	bad := map[string]bool{}
+	tsvAgrees, latestHolds := map[string]bool{}, map[string]bool{}
+	for _, id := range sortedKeysAdmissions(entries) {
+		es := entries[id]
+		if len(es) > 1 {
+			a, detail, conflict := dupAdmission(es)
+			bd.find("admission-dup", "duplicate", "admission", id, "admission.json has %d entries for the target, %s; none is read as its admission", len(es), detail)
+			bd.adm[id], bd.admDup[id], bd.admConflict[id] = a, len(es), conflict
+			bad[id] = true
+			continue
 		}
+		a := es[0]
 		if !admissionStatuses[a.Status] {
 			bd.find("admission-status", "unknown", "admission", a.Target, "status %q is not one of the runner's", a.Status)
 		}
 		if a.Status == "eligible" && !strings.HasPrefix(a.Attempt, a.Target+"/") {
 			bd.find("admission-attempt", "other-subject", "admission", a.Target, "admission read attempt %s, which is not the target's", a.Attempt)
+			bad[id] = true
 		}
-		bd.adm[a.Target] = a
+		bd.adm[id] = a
 	}
 	want := map[string]bool{}
 	for _, t := range bd.m.Targets {
@@ -1038,14 +1074,28 @@ func (bd *builder) admission() error {
 		}
 		if seen[c[0]] {
 			bd.find("admission-tsv", "repeated", "admission", c[0], "admission.tsv lists the target twice")
+			bad[c[0]] = true
 		}
 		seen[c[0]] = true
+		if bd.admDup[c[0]] > 0 {
+			// No one entry to compare the row with; admission-dup reports
+			// the entries.
+			continue
+		}
+		agrees := true
 		if c[1] != a.Attempt {
 			bd.find("admission-tsv", "attempt", "admission", c[0], "admission.tsv attempt %s, admission.json %s", c[1], a.Attempt)
+			bad[c[0]] = true
+			agrees = false
 		}
 		if c[2] != a.Status {
 			bd.find("admission-tsv", "status", "admission", c[0], "admission.tsv status %s, admission.json %s", c[2], a.Status)
+			bad[c[0]] = true
+			agrees = false
 		}
+		tsvAgrees[c[0]] = agrees
+		// The row's configured and gates cells restate the observation and
+		// its findings, not which attempt was admitted.
 		cfg := "-"
 		if a.Observation != nil {
 			cfg = strconv.FormatBool(a.Observation.Configured)
@@ -1067,6 +1117,7 @@ func (bd *builder) admission() error {
 	for id := range bd.adm {
 		if !seen[id] {
 			uncovered = append(uncovered, id)
+			bad[id] = true
 		}
 	}
 	if len(uncovered) > 0 {
@@ -1083,14 +1134,75 @@ func (bd *builder) admission() error {
 			bd.find("attempts-none", "none", "membership", t.ID(), "no attempt is archived")
 			continue
 		}
-		if ok && a.Attempt != ns[len(ns)-1] {
+		if !ok || bd.admDup[t.ID()] > 0 {
+			continue
+		}
+		holds := true
+		if a.Attempt != ns[len(ns)-1] {
 			bd.find("admission-latest", "latest", "admission", t.ID(), "admission read attempt %s; the store's latest is %s", a.Attempt, ns[len(ns)-1])
+			bad[t.ID()] = true
+			holds = false
 		}
-		if ok && !equalStrings(a.Earlier, ns[:len(ns)-1]) {
+		if !equalStrings(a.Earlier, ns[:len(ns)-1]) {
 			bd.find("admission-latest", "earlier", "admission", t.ID(), "admission lists earlier attempts %v; the store holds %v", a.Earlier, ns[:len(ns)-1])
+			bad[t.ID()] = true
+			holds = false
 		}
+		latestHolds[t.ID()] = holds
+	}
+	// The selection, on positive evidence only: one entry, naming one of
+	// the target's own attempts, admission.tsv agreeing on it, the latest
+	// relationship checked and holding (which an unreadable attempt or an
+	// empty store leaves unchecked), and the attempt archived. Each failed
+	// condition is its own finding above; a target without a selection has
+	// no admitted attempt anything reads.
+	for _, t := range bd.m.Targets {
+		id := t.ID()
+		a, ok := bd.adm[id]
+		if !ok || a.Status != "eligible" || bad[id] || !tsvAgrees[id] || !latestHolds[id] {
+			continue
+		}
+		if _, held := bd.atts["attempts/"+a.Attempt]; !held {
+			bd.find("admission-attempt", "absent", "admission", id, "admission names attempt %s, which the store does not hold", a.Attempt)
+			continue
+		}
+		bd.sel[id] = a.Attempt
 	}
 	return nil
+}
+
+// dupAdmission is what a target with several admission.json entries is
+// recorded as: no attempt, and the entries' one status where they agree,
+// "ambiguous" where they differ and one of them admits the target, and
+// "unknown" where they differ and none does, which conflict reports. The
+// detail lists the entries sorted, so that their order in the file changes
+// nothing.
+func dupAdmission(es []Admission) (a Admission, detail string, conflict bool) {
+	statuses := map[string]bool{}
+	var listed []string
+	for _, e := range es {
+		statuses[e.Status] = true
+		listed = append(listed, fmt.Sprintf("%s (%s)", e.Attempt, e.Status))
+	}
+	sort.Strings(listed)
+	status := es[0].Status
+	switch {
+	case len(statuses) == 1:
+	case statuses["eligible"]:
+		status = "ambiguous"
+	default:
+		status = "unknown"
+	}
+	return Admission{Target: es[0].Target, Status: status}, strings.Join(listed, ", "), len(statuses) > 1
+}
+
+func sortedKeysAdmissions(m map[string][]Admission) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
 }
 
 // registeredContext is a manifest repository's context, every registered key.
@@ -1405,7 +1517,7 @@ func (bd *builder) configs() error {
 		if err != nil {
 			bd.find("config-parse", "parse", "configuration", d, "config.json: %v", err)
 		}
-		row.Repository, row.Origin, row.Session, row.DeclaredRules = rec.Repository, rec.Origin, rec.Session, rules
+		row.Repository, row.Origin, row.Session, row.DeclaredRules, row.Parses = rec.Repository, rec.Origin, rec.Session, rules, err == nil
 		row.Canonical, _ = canonicalJSON(b)
 		row.Draft = "-"
 		for _, s := range bd.b.Sessions {

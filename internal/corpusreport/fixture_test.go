@@ -32,17 +32,20 @@ import (
 // multi-pair difference.
 
 const (
-	fxStore   = "/host/collect/store"
-	fxCommit  = "0123456789abcdef0123456789abcdef01234567"
-	fxPinA    = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-	fxPinB    = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-	fxPinC    = "cccccccccccccccccccccccccccccccccccccccc"
-	fxPinD    = "dddddddddddddddddddddddddddddddddddddddd"
-	fxConfig  = `{"ownership":{"first_party":["example.com/alpha/x","example.com/alpha/y"]}}`
-	fxConfE   = `{"ownership":{"first_party":["example.com/delta/z"]}}`
-	fxConfC   = `{"ownership":{"first_party":["example.com/cm/x"]}}`
-	fxConfW   = `{"ownership":{"first_party":["example.com/delta/w"]}}`
-	fxConfZ   = "{\n  \"ownership\": {}\n}\n"
+	fxStore  = "/host/collect/store"
+	fxCommit = "0123456789abcdef0123456789abcdef01234567"
+	fxPinA   = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	fxPinB   = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	fxPinC   = "cccccccccccccccccccccccccccccccccccccccc"
+	fxPinD   = "dddddddddddddddddddddddddddddddddddddddd"
+	fxConfig = `{"ownership":{"first_party":["example.com/alpha/x","example.com/alpha/y"]}}`
+	fxConfE  = `{"ownership":{"first_party":["example.com/delta/z"]}}`
+	fxConfC  = `{"ownership":{"first_party":["example.com/cm/x"]}}`
+	fxConfW  = `{"ownership":{"first_party":["example.com/delta/w"]}}`
+	fxConfZ  = "{\n  \"ownership\": {}\n}\n"
+	// fxConfX does not parse as a configuration: a key §4.6's parse
+	// refuses.
+	fxConfX   = "{\"ownership\":{\"first_party\":[]},\"extra\":1}\n"
 	sCollect  = "20260101T000000Z-collect-1"
 	sConf     = "20260101T000050Z-configure-5"
 	sConfE    = "20260101T000060Z-configure-6"
@@ -62,6 +65,7 @@ var (
 	fxDigestC = sha256Hex([]byte(fxConfC))
 	fxDigestW = sha256Hex([]byte(fxConfW))
 	fxDigestZ = sha256Hex([]byte(fxConfZ))
+	fxDigestX = sha256Hex([]byte(fxConfX))
 	fxDepmag  = []byte("depmag bytes")
 	fxScope   = []byte("scopecheck bytes")
 	fxRunner  = []byte("runner bytes")
@@ -165,14 +169,14 @@ func fxRulesOf(config string) []Rule {
 		return []Rule{{"first_party", "example.com/cm/x"}}
 	case fxDigestW:
 		return []Rule{{"first_party", "example.com/delta/w"}}
-	case fxDigestZ:
+	case fxDigestZ, fxDigestX:
 		return []Rule{}
 	}
 	return nil
 }
 
 func fxBytesOf(config string) string {
-	return map[string]string{fxDigest: fxConfig, fxDigestE: fxConfE, fxDigestC: fxConfC, fxDigestW: fxConfW, fxDigestZ: fxConfZ}[config]
+	return map[string]string{fxDigest: fxConfig, fxDigestE: fxConfE, fxDigestC: fxConfC, fxDigestW: fxConfW, fxDigestZ: fxConfZ, fxDigestX: fxConfX}[config]
 }
 
 // fxDoc is a document of the given target, first-party set and roots, under

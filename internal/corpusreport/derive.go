@@ -61,9 +61,14 @@ type RepoResult struct {
 	Rate                                     *Frac // nil: RateWhy says why
 	RateWhy                                  string
 	// ConfigUnknown names the admitted targets whose configuration use is
-	// not established by validated evidence; any makes the repository
-	// unknown unless its established targets are already of both kinds.
-	ConfigUnknown                                 []string
+	// not established by validated evidence, and the targets whose
+	// admission is ambiguous; any makes the repository unknown, or, where
+	// its established targets are already of both kinds, mixed with these
+	// named beside it (neitherReason).
+	ConfigUnknown []string
+	// Ambiguous names the targets whose admission is ambiguous
+	// (AdmittedTarget.Ambiguous), counted in no admitted figure.
+	Ambiguous                                     []string
 	Scoping                                       string
 	ScopingChanged, ScopingScored, ScopingTargets int
 	RatioDefined, RatioUndefined                  int
@@ -80,10 +85,19 @@ type StratumResult struct {
 	Name, Kind    string
 	Configuration string
 	// Layout is the configuration label's kind (stratumDef.layout).
-	Layout             string
-	Members            []string
-	Defined, Undefined []string
-	Median             *big.Rat
+	Layout string
+	// AdmittedRepos and AdmittedTargets are the stratum's repositories with
+	// an admitted target and those targets; PreflightRepos and
+	// PreflightTargets are the preflight-passing repositories and patterns
+	// of Reference, the registration-defined population it is drawn from
+	// (stratumDef.reference). ADR-0005, point 4: "Every denominator states
+	// the admitted count beside the preflight-passing count."
+	AdmittedRepos, AdmittedTargets   int
+	Reference                        string
+	PreflightRepos, PreflightTargets int
+	Members                          []string
+	Defined, Undefined               []string
+	Median                           *big.Rat
 	// MedianMiddle is the repository rate or rates the median is read from.
 	MedianMiddle             string
 	Pooled                   *Frac
@@ -120,6 +134,11 @@ type AdmittedTarget struct {
 	Configured string
 	// Why is why the target's surface is not an input, "" where it is.
 	Why string
+	// Ambiguous marks a target whose admission.json entries differ in
+	// status, one of them eligible: whether the runner admitted it is not
+	// established, so it is not counted admitted, and nothing that would
+	// need it is computed for its repository.
+	Ambiguous bool
 }
 
 // deriveBase derives from the base tables as written and read back: the
@@ -131,6 +150,10 @@ func deriveBase(b *Base) (*Derived, error) {
 	}
 	var admitted []AdmittedTarget
 	for _, m := range b.Membership {
+		if m.Admission == "ambiguous" {
+			admitted = append(admitted, AdmittedTarget{Target: m.Target, Repository: m.Repository, Configured: "-", Why: "admission ambiguous", Ambiguous: true})
+			continue
+		}
 		if m.Admission != "eligible" {
 			continue
 		}
@@ -196,6 +219,11 @@ func deriveWith(meta []RepoMeta, admitted []AdmittedTarget, targets []TargetRow,
 		configured := map[string]bool{}
 		var unvalidated []string
 		for _, a := range admittedBy[m.Repository] {
+			if a.Ambiguous {
+				r.Ambiguous = append(r.Ambiguous, a.Target)
+				r.ConfigUnknown = append(r.ConfigUnknown, a.Target)
+				continue
+			}
 			r.Admitted++
 			configured[a.Configured] = true
 			if a.Configured != "true" && a.Configured != "false" {
@@ -222,10 +250,17 @@ func deriveWith(meta []RepoMeta, admitted []AdmittedTarget, targets []TargetRow,
 			r.Configured = "-"
 		}
 		switch {
-		case r.Admitted == 0:
+		case r.Admitted == 0 && len(r.Ambiguous) == 0:
 			r.RateWhy = "N/A: no admitted target"
-		case len(unvalidated) > 0:
-			r.RateWhy = "unavailable: admitted targets not validated: " + strings.Join(unvalidated, ",")
+		case len(unvalidated) > 0 || len(r.Ambiguous) > 0:
+			var why []string
+			if len(unvalidated) > 0 {
+				why = append(why, "admitted targets not validated: "+strings.Join(unvalidated, ","))
+			}
+			if len(r.Ambiguous) > 0 {
+				why = append(why, "admission ambiguous: "+strings.Join(r.Ambiguous, ","))
+			}
+			r.RateWhy = "unavailable: " + strings.Join(why, "; ")
 		case r.Roots == 0:
 			r.RateWhy = "N/A: no admitted target has a root"
 		default:
@@ -235,9 +270,25 @@ func deriveWith(meta []RepoMeta, admitted []AdmittedTarget, targets []TargetRow,
 		ratioSummary(&r, m, compBy[m.Repository])
 		d.Repos = append(d.Repos, r)
 	}
+	resultOf := map[string]RepoResult{}
+	for _, r := range d.Repos {
+		resultOf[r.Repository] = r
+	}
 	for _, s := range strata(d.Repos) {
 		st, loo := stratum(s.name, s.kind, s.members, d.Repos)
-		st.Configuration, st.Layout = s.configuration, s.layout
+		st.Configuration, st.Layout, st.Reference = s.configuration, s.layout, s.reference
+		for _, m := range s.members {
+			if r := resultOf[m]; r.Admitted > 0 {
+				st.AdmittedRepos++
+				st.AdmittedTargets += r.Admitted
+			}
+		}
+		for _, m := range s.registered {
+			if r := resultOf[m]; r.Preflight > 0 {
+				st.PreflightRepos++
+				st.PreflightTargets += r.Preflight
+			}
+		}
 		d.Strata = append(d.Strata, st)
 		d.Sensitivity = append(d.Sensitivity, loo...)
 	}
@@ -269,6 +320,8 @@ func scoping(r *RepoResult, m RepoMeta, admitted []AdmittedTarget, comps []Compa
 		r.ScopingTargets++
 		o, ok := outcome[a.Target]
 		switch {
+		case a.Ambiguous:
+			lacking = append(lacking, a.Target+" admission ambiguous")
 		case a.Why != "":
 			lacking = append(lacking, a.Target+" target not validated: "+a.Why)
 		case !ok:
@@ -393,23 +446,53 @@ type stratumDef struct {
 	// member's configuration present or every member's absent; "split",
 	// members of both and no other, reported in two parts; "not
 	// homogeneous", some member mixed or unknown, in neither part; "part",
-	// the configured or unconfigured part of a group; "none".
+	// the configured or unconfigured part of a group; "diagnostic", the
+	// mixed or unknown application repositories, a combined-reading
+	// diagnostic and not a separated group; "none".
 	layout string
+	// reference is the registration-defined population the stratum is
+	// drawn from, whose preflight-passing count stands beside its admitted
+	// one: the stratum itself where registration defines it, and its
+	// parent where configuration presence does, since presence is read from
+	// admitted attempts. registered is that population's repositories,
+	// admitted or not.
+	reference  string
+	registered []string
 }
 
 // presence names a configuration-presence status as the labels state it:
 // the operational definition of the separated reading.
 var presence = map[string]string{"configured": "configuration present", "unconfigured": "configuration absent"}
 
-// neitherReason is why a repository is in neither presence part.
+// admittedOrAmbiguous says whether a repository has an admitted target or
+// one whose admission is ambiguous: it is then listed in its strata, where
+// an ambiguous admission leaves its quantities unavailable rather than
+// letting a figure drop it unseen.
+func (r RepoResult) admittedOrAmbiguous() bool { return r.Admitted > 0 || len(r.Ambiguous) > 0 }
+
+// neitherReason is why a repository is in neither presence part. A mixed
+// repository with targets whose use is not established names them too: the
+// mixture is demonstrated, and what remains unknown is not dropped.
 func neitherReason(r RepoResult) string {
-	switch r.Configured {
-	case "mixed":
-		return r.Repository + " (mixed: admitted targets with a configuration present and with none)"
-	case "unknown":
-		return r.Repository + " (unknown: the configuration use of " + strings.Join(r.ConfigUnknown, ",") + " is not established)"
+	return r.Repository + " (" + configurationReason(r) + ")"
+}
+
+// configurationReason is a repository's configuration status in words, for
+// one in neither presence part.
+func configurationReason(r RepoResult) string {
+	unknown := ""
+	if len(r.ConfigUnknown) > 0 {
+		unknown = "the configuration use of " + strings.Join(r.ConfigUnknown, ",") + " is not established"
 	}
-	return r.Repository + " (" + r.Configured + ")"
+	switch {
+	case r.Configured == "mixed" && unknown != "":
+		return "mixed: admitted targets with a configuration present and with none, and " + unknown
+	case r.Configured == "mixed":
+		return "mixed: admitted targets with a configuration present and with none"
+	case r.Configured == "unknown":
+		return "unknown: " + unknown
+	}
+	return r.Configured
 }
 
 // layoutOf labels a group of repositories by configuration presence. The
@@ -453,10 +536,20 @@ func layoutOf(members []string, by map[string]RepoResult, partName func(string) 
 // them. The origin pool is bookkeeping, not an outcome stratum (§14.4), and
 // is not one.
 func strata(repos []RepoResult) []stratumDef {
-	var app, lib []string
+	var app, lib, regApp, regLib []string
 	class := map[string][]string{}
 	row := map[string][]string{}
 	conf := map[string][]string{}
+	regClass, regRow := map[string][]string{}, map[string][]string{}
+	for _, r := range repos {
+		if r.Stratum == "library_aggregate" {
+			regLib = append(regLib, r.Repository)
+		} else {
+			regApp = append(regApp, r.Repository)
+			regClass[r.Class] = append(regClass[r.Class], r.Repository)
+			regRow[r.Composition] = append(regRow[r.Composition], r.Repository)
+		}
+	}
 	for _, r := range repos {
 		// §14.4: the repository is a data point "only where it retains an
 		// admitted target". A registered repository with none stays listed
@@ -464,7 +557,7 @@ func strata(repos []RepoResult) []stratumDef {
 		// a member of no observed stratum: it neither adds to a group's
 		// size nor makes a configuration part. A repository with admitted
 		// targets whose quantity is unavailable or N/A stays a member.
-		if r.Admitted == 0 {
+		if !r.admittedOrAmbiguous() {
 			continue
 		}
 		if r.Stratum == "library_aggregate" {
@@ -484,37 +577,40 @@ func strata(repos []RepoResult) []stratumDef {
 	// with adds a group and, where its members are not all of one
 	// presence status, its configured and unconfigured parts; a member in
 	// neither part is named in the group's label and is in no part.
-	with := func(name, kind string, members []string) {
+	with := func(name, kind string, members, registered []string) {
 		label, layout, parts := layoutOf(members, by, func(k string) string { return name + ", " + k })
-		out = append(out, stratumDef{name, kind, members, label, layout})
+		out = append(out, stratumDef{name, kind, members, label, layout, name, registered})
 		if layout == "homogeneous" || layout == "none" {
 			return
 		}
 		for _, k := range sortedKeysList(parts) {
-			out = append(out, stratumDef{name + ", " + k, kind, parts[k], k + " part of " + name, "part"})
+			out = append(out, stratumDef{name + ", " + k, kind, parts[k], k + " part of " + name, "part", name, registered})
 		}
 	}
 	appLabel, appLayout, _ := layoutOf(app, by, func(k string) string { return k + " application" })
-	out = append(out, stratumDef{"application", "application", app, appLabel, appLayout})
+	out = append(out, stratumDef{"application", "application", app, appLabel, appLayout, "application", regApp})
 	for _, c := range sortedKeysList(class) {
-		with("class "+c, "application", class[c])
+		with("class "+c, "application", class[c], regClass[c])
 	}
 	for _, c := range sortedKeysList(row) {
-		with("row: "+c, "application", row[c])
+		with("row: "+c, "application", row[c], regRow[c])
 	}
 	for _, c := range sortedKeysList(conf) {
-		label, layout := "homogeneous: "+presence[c], "homogeneous"
 		switch c {
-		case "mixed":
-			label, layout = "not homogeneous: each repository has admitted targets with a configuration present and with none; in neither part", "not homogeneous"
-		case "unknown":
-			label, layout = "not homogeneous: each repository has an admitted target whose configuration use is not established; in neither part", "not homogeneous"
 		case "-":
 			continue
+		case "mixed", "unknown":
+			// Not a separated group: each of its repositories is in neither
+			// presence part, and is one observation of the combined reading
+			// only. Its figures are a diagnostic of that reading, conditional
+			// on it, and its label names each repository with its reason.
+			label, _, _ := layoutOf(conf[c], by, func(k string) string { return k + " application" })
+			out = append(out, stratumDef{c + " application", "application", conf[c], "combined-reading diagnostic, not a separated group; " + label, "diagnostic", "application", regApp})
+		default:
+			out = append(out, stratumDef{c + " application", "application", conf[c], "homogeneous: " + presence[c], "homogeneous", "application", regApp})
 		}
-		out = append(out, stratumDef{c + " application", "application", conf[c], label, layout})
 	}
-	with("class C", "library_aggregate", lib)
+	with("class C", "library_aggregate", lib, regLib)
 	return out
 }
 
@@ -614,17 +710,26 @@ func criteria(d *Derived) []CriterionRow {
 	for _, st := range []struct{ stratum, configured string }{
 		{"application", ""}, {"configured application", "configured"}, {"unconfigured application", "unconfigured"},
 	} {
-		var s StratumResult
+		var s, app StratumResult
 		for _, x := range d.Strata {
 			if x.Name == st.stratum {
 				s = x
 			}
+			if x.Name == "application" {
+				app = x
+			}
+		}
+		if s.Name == "" {
+			// A group with no repository: none admitted, beside the
+			// application set's preflight-passing counts it would be drawn
+			// from.
+			s = StratumResult{Name: st.stratum, Reference: "application", PreflightRepos: app.PreflightRepos, PreflightTargets: app.PreflightTargets}
 		}
 		var changed, scored, excluded, mixed []string
 		for _, r := range d.Repos {
 			// A repository with no admitted target is no observation of
 			// either criterion and no exclusion from one (§14.4).
-			if r.Stratum != "application" || r.Admitted == 0 {
+			if r.Stratum != "application" || !r.admittedOrAmbiguous() {
 				continue
 			}
 			if st.configured != "" && r.Configured != st.configured {
@@ -633,10 +738,8 @@ func criteria(d *Derived) []CriterionRow {
 				// drops it silently. It is not split into two observations:
 				// the repository is the unit (§14.2).
 				switch r.Configured {
-				case "mixed":
-					mixed = append(mixed, r.Repository+" (mixed: its admitted targets are configured and unconfigured, so it is in neither homogeneous part)")
-				case "unknown":
-					mixed = append(mixed, r.Repository+" (unknown: the configuration use of "+strings.Join(r.ConfigUnknown, ",")+" is not established, so it is in neither homogeneous part)")
+				case "mixed", "unknown":
+					mixed = append(mixed, r.Repository+" ("+configurationReason(r)+", so it is in neither homogeneous part)")
 				}
 				continue
 			}
@@ -667,13 +770,30 @@ func criteria(d *Derived) []CriterionRow {
 		excluded = append(excluded, mixed...)
 		out = append(out,
 			CriterionRow{st.stratum, "a direct root is also reachable transitively",
-				plural(len(s.Defined), "admitted repository") + " with a defined rate",
+				plural(len(s.Defined), "admitted repository") + " with a defined rate, " + admittedBeside(s),
 				listOrNone(len(coExcluded), coExcluded), co},
 			CriterionRow{st.stratum, "target scoping changes attribution",
-				plural(len(scored), "admitted repository") + " with a scored boolean",
+				plural(len(scored), "admitted repository") + " with a scored boolean, " + admittedBeside(s),
 				listOrNone(len(excluded), excluded), fmt.Sprintf("%d of %d changed", len(changed), len(scored))})
 	}
 	return out
+}
+
+// admittedBeside is a stratum's admitted count beside its preflight-passing
+// one, in repositories and targets, naming the population the
+// preflight-passing count is of where it is not the stratum itself
+// (ADR-0005, point 4). It accompanies a denominator; it is none.
+func admittedBeside(s StratumResult) string { return "beside " + admittedCounts(s) }
+
+// admittedCounts is the two counts admittedBeside states.
+func admittedCounts(s StratumResult) string {
+	of := ""
+	if s.Reference != s.Name {
+		of = " of " + s.Reference + ", the population it is drawn from"
+	}
+	return fmt.Sprintf("%s and %s admitted, and %s and %s preflight-passing%s",
+		plural(s.AdmittedRepos, "repository"), plural(s.AdmittedTargets, "target"),
+		plural(s.PreflightRepos, "repository"), plural(s.PreflightTargets, "target"), of)
 }
 
 // listOrNone is a count and its members, "0" alone for none.

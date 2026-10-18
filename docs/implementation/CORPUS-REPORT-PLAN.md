@@ -217,7 +217,17 @@ is exactly this list.
    identity; checkout at the pin and clean before and after; Rook's disposable
    copy verified; the `exit` file agrees with `attempt.json`.
 5. **Admission.** Each admitted entry read its target's latest attempt and
-   listed the earlier ones; its observation equals what the document gives,
+   listed the earlier ones. Which attempt was admitted is validated once,
+   the admission selection: the target has one admission.json entry, naming
+   one of its own attempts, archived, that admission.tsv names alike with the
+   same status, and that is the store's latest with the earlier ones listed.
+   Only a validated selection gives an admitted attempt, and everything that
+   reads one reads it from there. Two entries for one target select neither,
+   whatever their order, and are a finding on that target alone; where their
+   statuses differ and one is eligible, whether the runner admitted the
+   target is not established (admission `ambiguous`), and its repository's
+   quantities that would need it are unavailable, unscored or unknown with it
+   named. Its observation equals what the document gives,
    field for field (target, ownership, external packages and modules, direct
    roots, configuration presence and digest, declared and applied rules,
    per-module assertion provenance, roots retaining via local, repository,
@@ -249,7 +259,10 @@ is exactly this list.
    nothing until an attempt names it.
 9. **Class D, by membership.** The class D repositories are listed by name
    from the manifest's class letters, not counted. For each admitted target
-   of a class D repository, the admitted attempt is configured under check 8,
+   of a class D repository, checked beside check 8's mount checks and before
+   any surface check can leave the target early, the admitted attempt is
+   configured under check 8, each target with its result (met, not met, or
+   not established where no validated attempt and document exist),
    and the generated block names the target with the digest its run used. No
    check assumes one configuration per repository: configurations are
    recorded per target, and a repository whose targets used different digests
@@ -282,7 +295,14 @@ is exactly this list.
     ratio equals the one the two documents give. A refusal (exit 2, no
     output, a standard error of `scopecheck`'s own non-warning diagnostics,
     recorded as `refused: …`) and a recorded checker failure are each an
-    authenticated record of no comparison. A class C target has
+    authenticated record of no comparison. Which of the three a run is
+    follows from its exit status, output and standard error as the accepted
+    runner classifies it (`internal/corpusownership/compare.go`), and both
+    recorded outcomes are held to that classification: a verdict exit with
+    another last line is a checker failure, recorded by the runner as
+    `checker_failure: exit N ` and the start error, which is empty for a
+    process that started. A target with no validated admission selection has
+    no admitted attempt to hold its run to, and its run is not read. A class C target has
     `not_applicable` and no record; cert-manager's targets `undefined` and no
     record; anything else unexplained is a finding.
 12. **Column contract of the committed tables.** Every base table has a
@@ -318,7 +338,12 @@ surface is not an input. A target's configuration use is established only
 on positive evidence: check 8's mount checks run on its admitted attempt
 and document before and apart from the surface checks, and find nothing,
 and nothing is found against what the use depends on; otherwise the use is
-unknown and the repository is in neither presence group.
+unknown and the repository is in neither presence group. What the use
+depends on is listed, not discovered: the validated admission selection
+(check 5), the admission and admission session as a whole, the admitted
+attempt and its session, the mounted configuration and its configure
+session, and the four mount checks; the observation's own checks, and
+admission.tsv's cells restating it, are not among them.
 
 Not verified here, and stated so in the report: that the registration's
 module scope is what the aggregate wildcard listed (§14.5's coverage check is
@@ -362,7 +387,12 @@ where printed:
   observation or observations named.
 - **Per stratum** — the application set; each class; each composition row;
   the configured and the unconfigured application sets; each mixed stratum's
-  configured and unconfigured parts; class C apart: members; rate defined and
+  configured and unconfigured parts; the mixed and the unknown application
+  repositories, each a combined-reading diagnostic and not a separated
+  group; class C apart: members; beside each denominator, the stratum's
+  admitted repositories and targets and the preflight-passing repositories
+  and patterns of the registration-defined population it is drawn from
+  (ADR-0005, point 4); rate defined and
   undefined by name; the median per-repository rate with its middle
   observation(s) and exact values; the pooled root-level rate; both bands;
   band disagreement; leave-one-repository-out medians and pooled rates with
@@ -576,6 +606,21 @@ a comparison's selection, is no longer in the code: an archive-wide finding
 makes every target's surface not an input first, so the clause could not
 be reached. These are results for those mutants only; they are no measure
 of coverage beyond them.
+
+*Two historical findings, recorded at the repair of 2b52978.* F10 and F11
+of the fixture review of `254b408` are not identified. That review's text is
+not available to the author, whose earlier session record could not be
+read, and no further recovery is attempted; their subjects are unknown, and
+nothing here says what they concerned or that they are repaired. What this
+repair verifies is named behaviour only, each by its own test: admission
+selection (`TestAdmissionSelection`), class D beside the mount checks
+(`TestClassDBesideTheMountChecks`), mixed and unknown repositories
+(`TestStratumLabelsWithMixedAndUnknown`, `TestMixedRepositoryIsNamed`), an
+empty policy under class D (`TestClassDUnderAnEmptyPolicy`) and the
+zero-rule disclosure (`TestZeroRuleDisclosureNeedsAParse`). The proposed
+disposition, the owner's and not approved: retire the two entries as
+unrecoverable, accepting the gap in the review record rather than claiming
+a repair.
 
 ## 7. Reporting instructions carried into the record
 

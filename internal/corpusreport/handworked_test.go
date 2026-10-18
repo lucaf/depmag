@@ -244,12 +244,12 @@ func TestHandWorkedFixture(t *testing.T) {
 		crit[c.Stratum+"|"+c.Criterion] = c
 	}
 	for key, want := range map[string]CriterionRow{
-		"application|a direct root is also reachable transitively":              {Denominator: "9 admitted repositories with a defined rate", Excluded: "1: foxtrot (N/A: no admitted target has a root)", Measured: "median per-repository co-ownership rate 1/3 = 33.33%, band common; pooled root-level 16/34 = 47.06%, band common"},
-		"application|target scoping changes attribution":                        {Denominator: "8 admitted repositories with a scored boolean", Excluded: "2: cert-manager (undefined: §14.5 exception),golf (unscored: golf-10 unscored by the checker)", Measured: "3 of 8 changed"},
-		"configured application|a direct root is also reachable transitively":   {Denominator: "2 admitted repositories with a defined rate", Excluded: "0", Measured: "median per-repository co-ownership rate 1/5 = 20.00%, band inconclusive; pooled root-level 2/6 = 33.33%, band common"},
-		"configured application|target scoping changes attribution":             {Denominator: "1 admitted repository with a scored boolean", Excluded: "1: cert-manager (undefined: §14.5 exception)", Measured: "1 of 1 changed"},
-		"unconfigured application|a direct root is also reachable transitively": {Denominator: "7 admitted repositories with a defined rate", Excluded: "1: foxtrot (N/A: no admitted target has a root)", Measured: "median per-repository co-ownership rate 1/3 = 33.33%, band common; pooled root-level 14/28 = 50.00%, band common"},
-		"unconfigured application|target scoping changes attribution":           {Denominator: "7 admitted repositories with a scored boolean", Excluded: "1: golf (unscored: golf-10 unscored by the checker)", Measured: "2 of 7 changed"},
+		"application|a direct root is also reachable transitively":              {Denominator: "9 admitted repositories with a defined rate, beside 10 repositories and 13 targets admitted, and 10 repositories and 13 targets preflight-passing", Excluded: "1: foxtrot (N/A: no admitted target has a root)", Measured: "median per-repository co-ownership rate 1/3 = 33.33%, band common; pooled root-level 16/34 = 47.06%, band common"},
+		"application|target scoping changes attribution":                        {Denominator: "8 admitted repositories with a scored boolean, beside 10 repositories and 13 targets admitted, and 10 repositories and 13 targets preflight-passing", Excluded: "2: cert-manager (undefined: §14.5 exception),golf (unscored: golf-10 unscored by the checker)", Measured: "3 of 8 changed"},
+		"configured application|a direct root is also reachable transitively":   {Denominator: "2 admitted repositories with a defined rate, beside 2 repositories and 4 targets admitted, and 10 repositories and 13 targets preflight-passing of application, the population it is drawn from", Excluded: "0", Measured: "median per-repository co-ownership rate 1/5 = 20.00%, band inconclusive; pooled root-level 2/6 = 33.33%, band common"},
+		"configured application|target scoping changes attribution":             {Denominator: "1 admitted repository with a scored boolean, beside 2 repositories and 4 targets admitted, and 10 repositories and 13 targets preflight-passing of application, the population it is drawn from", Excluded: "1: cert-manager (undefined: §14.5 exception)", Measured: "1 of 1 changed"},
+		"unconfigured application|a direct root is also reachable transitively": {Denominator: "7 admitted repositories with a defined rate, beside 8 repositories and 9 targets admitted, and 10 repositories and 13 targets preflight-passing of application, the population it is drawn from", Excluded: "1: foxtrot (N/A: no admitted target has a root)", Measured: "median per-repository co-ownership rate 1/3 = 33.33%, band common; pooled root-level 14/28 = 50.00%, band common"},
+		"unconfigured application|target scoping changes attribution":           {Denominator: "7 admitted repositories with a scored boolean, beside 8 repositories and 9 targets admitted, and 10 repositories and 13 targets preflight-passing of application, the population it is drawn from", Excluded: "1: golf (unscored: golf-10 unscored by the checker)", Measured: "2 of 7 changed"},
 	} {
 		got := crit[key]
 		if got.Denominator != want.Denominator || got.Excluded != want.Excluded || got.Measured != want.Measured {
@@ -258,9 +258,12 @@ func TestHandWorkedFixture(t *testing.T) {
 	}
 	// The generated blocks carry the same: the two-readings table names the
 	// disagreement-free application figures and the configured stratum's
-	// inconclusive median.
+	// inconclusive median, each denominator beside the admitted and
+	// preflight-passing counts (ADR-0005, point 4; EXPECTED.md).
 	blocks := renderBlocks(b, d)
-	if !strings.Contains(blocks["two-readings"], "| Median per-repository co-ownership rate, band | 33.33% over 9, *common*, from kilo 1/3 | configured: 20.00% over 2, *inconclusive, descriptive*, from cert-manager 0/1; delta 2/5; unconfigured: 33.33% over 7, *common*, from kilo 1/3 |") {
+	if !strings.Contains(blocks["two-readings"], "| Median per-repository co-ownership rate, band | 33.33% over 9 with a defined rate (beside 10 repositories and 13 targets admitted, and 10 repositories and 13 targets preflight-passing), *common*, from kilo 1/3 | "+
+		"configured: 20.00% over 2 with a defined rate (beside 2 repositories and 4 targets admitted, and 10 repositories and 13 targets preflight-passing of application, the population it is drawn from), *inconclusive, descriptive*, from cert-manager 0/1; delta 2/5; "+
+		"unconfigured: 33.33% over 7 with a defined rate (beside 8 repositories and 9 targets admitted, and 10 repositories and 13 targets preflight-passing of application, the population it is drawn from), *common*, from kilo 1/3 |") {
 		t.Errorf("two-readings block:\n%s", blocks["two-readings"])
 	}
 	if !strings.Contains(blocks["strata"], "Strata whose median and pooled bands disagree: class B; class D; row: services / APIs; configured application.") {

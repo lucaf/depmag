@@ -128,7 +128,10 @@ func TestReportedFailurePaths(t *testing.T) {
 				}
 				return l
 			})
-		}, fpEffect{targetsOut: fpOut("findings on the target", "alpha-01")}},
+			// Two entries select no attempt (admission selection): alpha-01
+			// has none, and no admitted target pairs under its
+			// configuration.
+		}, fpEffect{targetsOut: fpOut("the admitted attempt is not established", "alpha-01"), aggregatesGone: []string{"alpha " + fxDigest}}},
 		{"F2", "admission-extra", "unknown", func(t *testing.T, f *fixture) {
 			f.edit(t, adm, func(v any) any {
 				l := v.([]any)
@@ -184,7 +187,7 @@ func TestReportedFailurePaths(t *testing.T) {
 			f.entry(t, adm, "alpha-01", func(m map[string]any) { delete(m, "observation") })
 		}, fpEffect{targetsOut: fpOut("no observation", "alpha-01")}},
 		{"F2", "attempts-none", "none", func(t *testing.T, f *fixture) { f.remove("attempts/delta-06/") },
-			fpEffect{targetsOut: fpOut("the admitted attempt is not archived", "delta-06")}},
+			fpEffect{targetsOut: fpOut("the admitted attempt is not established", "delta-06")}},
 		{"F2", "manifest-lacks-row", "absent", func(t *testing.T, f *fixture) {
 			f.manifests(t, func(m map[string]any) {
 				var out []any
@@ -528,7 +531,14 @@ func TestReportedFailurePaths(t *testing.T) {
 				}
 			}
 			f.files[tsv] = []byte(strings.Join(lines, "\n"))
-		}, fpEffect{targetsOut: allOut("findings on the admission")}},
+			// The finding is on the admission, and beta-02, with no row,
+			// has no selection: its class C aggregate row is then under no
+			// configuration.
+		}, fpEffect{targetsOut: func() map[string]string {
+			m := allOut("findings on the admission")
+			m["beta-02"] = "the admitted attempt is not established"
+			return m
+		}(), aggregatesGone: []string{"beta none"}}},
 		{"A08", "session-runner", "digest", func(t *testing.T, f *fixture) {
 			f.files["sessions/"+sAdmit+"/runner.bin"] = []byte("not the runner")
 		}, fpEffect{targetsOut: allOut("findings on the admission")}},
@@ -565,7 +575,7 @@ func TestReportedFailurePaths(t *testing.T) {
 		}, fpEffect{targetsOut: fpOut("findings on the target", "alpha-01"), isolated: []string{}}},
 		{"F3", "admission-latest", "earlier", func(t *testing.T, f *fixture) {
 			f.entry(t, adm, "cert-manager-03", func(m map[string]any) { m["earlier_attempts"] = []string{} })
-		}, fpEffect{targetsOut: fpOut("findings on the target", "cert-manager-03"), isolated: []string{}}},
+		}, fpEffect{targetsOut: fpOut("the admitted attempt is not established", "cert-manager-03"), aggregatesGone: []string{"cert-manager " + fxDigestC}, isolated: []string{}}},
 		{"F3", "session-manifest", "", func(t *testing.T, f *fixture) {
 			f.files["sessions/"+sCollect2+"/manifest.json"] = append(append([]byte(nil), f.files["sessions/"+sCollect2+"/manifest.json"]...), ' ')
 		}, fpEffect{targetsOut: fpOut("findings on session "+sCollect2, "cert-manager-03"), isolated: []string{}}},

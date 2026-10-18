@@ -98,7 +98,7 @@ func TestFailedChecksAreNotCounted(t *testing.T) {
 		{"an inadmissible first-party set", "alpha-01", "identity-first-party", "findings on the target", func(f *fixture) {
 			f.obj(t, "attempts/alpha-01/001/stdout", func(m map[string]any) { m["first_party_modules"] = []string{"example.com/other"} })
 		}},
-		{"admission reading another target's attempt", "beta-02", "admission-attempt", "admission names another target's attempt", func(f *fixture) {
+		{"admission reading another target's attempt", "beta-02", "admission-attempt", "the admitted attempt is not established", func(f *fixture) {
 			f.entry(t, "sessions/"+sAdmit+"/admission.json", "beta-02", func(m map[string]any) { m["attempt"] = "alpha-01/001" })
 		}},
 		{"an admitted attempt's checkout not at the pin", "delta-05", "attempt-checkout", "findings on its admitted attempt delta-05/001", func(f *fixture) {
@@ -299,14 +299,19 @@ func TestCoincidingQuantitiesDiffer(t *testing.T) {
 	}
 	// delta now has targets of both kinds: it is in neither part of the
 	// separated reading, and named there.
-	if !strings.Contains(blocks["two-readings"], "in the combined reading only: delta (mixed).") {
+	if !strings.Contains(blocks["two-readings"], "Application repositories in neither the configured nor the unconfigured part: delta (mixed: admitted targets with a configuration present and with none).") {
 		t.Errorf("two-readings block:\n%s", blocks["two-readings"])
 	}
 
 	// Four application repositories of which one is scored, one undefined,
 	// one unscored and one mixed: the three denominators, by membership,
 	// and the mixed one named in each separated reading as in neither part
-	// (semantic review N14b).
+	// (semantic review N14b). Beside them, the admitted and preflight-passing
+	// counts (ADR-0005, point 4), by hand: the application set s, u,
+	// cert-manager and x, 4 repositories with 1 + 1 + 1 + 2 = 5 admitted
+	// targets, beside 4 preflight-passing repositories of one pattern each;
+	// the configured group cert-manager, 1 and 1, and the unconfigured s and
+	// u, 2 and 2, each beside the application set's 4 and 4.
 	m := []RepoMeta{meta("s", "A"), meta("u", "B"), meta("cert-manager", "D"), meta("x", "B")}
 	ts := []TargetRow{tgt("s", "s-1", 1, 0, false), tgt("u", "u-1", 1, 0, false), tgt("cert-manager", "cm-1", 1, 0, true),
 		tgt("x", "x-1", 1, 0, true), tgt("x", "x-2", 1, 0, false)}
@@ -314,11 +319,12 @@ func TestCoincidingQuantitiesDiffer(t *testing.T) {
 		{Target: "cm-1", Repository: "cert-manager", Outcome: "undefined", RatioStatus: "undefined: §14.5 exception"},
 		comp("x", "x-1", "changed", 5, 5, "defined"), comp("x", "x-2", "unchanged", 5, 5, "defined")}
 	got := renderBlocks(&Base{}, mustDerive(t, m, ts, cs))["scoping-denominators"]
-	want := "| Reading | Application repositories | Outside the §14.5 exception | With a scored boolean | Changed | In neither homogeneous part |\n" +
-		"|---|---|---|---|---|---|\n" +
-		"| all | 4: s, u, cert-manager, x | 3: s, u, x | 2: s, x | 1: x | none: the combined reading has every application repository |\n" +
-		"| configured | 1: cert-manager | 0: none | 0: none | 0: none | 1: x (mixed) |\n" +
-		"| unconfigured | 2: s, u | 2: s, u | 1: s | 0: none | 1: x (mixed) |\n"
+	of := "4 repositories and 4 targets preflight-passing of application, the population it is drawn from"
+	want := "| Reading | Application repositories | Admitted beside preflight-passing (ADR-0005, point 4) | Outside the §14.5 exception | With a scored boolean | Changed | In neither homogeneous part |\n" +
+		"|---|---|---|---|---|---|---|\n" +
+		"| all | 4: s, u, cert-manager, x | 4 repositories and 5 targets admitted, and 4 repositories and 4 targets preflight-passing | 3: s, u, x | 2: s, x | 1: x | none: the combined reading has every application repository |\n" +
+		"| configured | 1: cert-manager | 1 repository and 1 target admitted, and " + of + " | 0: none | 0: none | 0: none | 1: x (mixed: admitted targets with a configuration present and with none) |\n" +
+		"| unconfigured | 2: s, u | 2 repositories and 2 targets admitted, and " + of + " | 2: s, u | 1: s | 0: none | 1: x (mixed: admitted targets with a configuration present and with none) |\n"
 	if got != want {
 		t.Errorf("scoping-denominators block:\n%s\nwant:\n%s", got, want)
 	}
@@ -339,14 +345,14 @@ func TestMixedRepositoryIsNamed(t *testing.T) {
 		if cr.Stratum == "application" {
 			continue
 		}
-		if !strings.Contains(cr.Excluded, "mix (mixed: its admitted targets are configured and unconfigured, so it is in neither homogeneous part)") {
+		if !strings.Contains(cr.Excluded, "mix (mixed: admitted targets with a configuration present and with none, so it is in neither homogeneous part)") {
 			t.Errorf("%s / %s does not name mix: %+v", cr.Stratum, cr.Criterion, cr)
 		}
 	}
-	if s := stratumNamed(t, d, "mixed application"); !strings.HasPrefix(s.Configuration, "not homogeneous: each repository has admitted targets with a configuration present and with none") {
+	if s := stratumNamed(t, d, "mixed application"); s.Configuration != "combined-reading diagnostic, not a separated group; not homogeneous: in neither part mix (mixed: admitted targets with a configuration present and with none)" || s.Layout != "diagnostic" {
 		t.Errorf("the mixed application stratum is labelled %q", s.Configuration)
 	}
-	if got := renderBlocks(&Base{}, d)["two-readings"]; !strings.Contains(got, "in the combined reading only: mix (mixed).") {
+	if got := renderBlocks(&Base{}, d)["two-readings"]; !strings.Contains(got, "Application repositories in neither the configured nor the unconfigured part: mix (mixed: admitted targets with a configuration present and with none).") {
 		t.Errorf("two-readings block:\n%s", got)
 	}
 }
@@ -363,8 +369,54 @@ func TestClassDUnderAnEmptyPolicy(t *testing.T) {
 	if len(b.Findings) != 0 {
 		t.Fatalf("findings:\n%s", findingsOf(b))
 	}
-	if got := blocksOf(t, b)["class-d"]; !strings.Contains(got, "| alpha | alpha-01 | alpha-01/001 | yes | "+fxDigestZ[:12]+" | yes | yes |") {
+	if got := blocksOf(t, b)["class-d"]; !strings.Contains(got, "| alpha | alpha-01 | alpha-01/001 | yes | "+fxDigestZ[:12]+" | yes | met: a verified configuration was active | yes |") {
 		t.Errorf("class-d block:\n%s", got)
+	}
+}
+
+// TestZeroRuleDisclosureNeedsAParse (code review P-1 at 2b52978): the
+// two-readings block discloses a verified configuration declaring no rule,
+// and never one whose bytes do not parse as a configuration, whose empty
+// rule list is no evidence of an empty policy. alpha-01 under the empty
+// policy Z is disclosed; under X, whose verified bytes carry a key §4.6's
+// parse refuses, it is not, and configs.tsv and the configs block say the
+// bytes do not parse.
+func TestZeroRuleDisclosureNeedsAParse(t *testing.T) {
+	const line = "Repositories whose admitted targets ran under a verified configuration declaring no rule, disclosed and not grouped apart: "
+	b := noRuleSpec().render().build(t)
+	if got := blocksOf(t, b)["two-readings"]; !strings.Contains(got, line+"alpha (configured).") {
+		t.Errorf("the empty policy is not disclosed:\n%s", got)
+	}
+	s := noRuleSpec()
+	a := s.target("alpha-01")
+	a.config = fxDigestX
+	a.doc = fxDoc([]string{"./cmd/a"}, []string{"example.com/alpha"}, nil, fxDigestX, fxRoot("A", "a/1"), fxRoot("B", "a/2", "b/1"))
+	s.configs = []fxArchivedConfig{
+		{fxDigest, "alpha", sConf, "alpha-01/001"}, {fxDigestE, "delta", sConfE, "delta/001"},
+		{fxDigestZ, "alpha", sConfZ, "alpha/002"}, {fxDigestC, "cert-manager", sConfC, "cert-manager-03/001"},
+		{fxDigestX, "alpha", sConfZ, "alpha-01/001"},
+	}
+	s.aggregates = append(s.aggregates, &fxAggregate{"alpha", 5, fxDigestX, fxDoc([]string{"./..."}, []string{"example.com/alpha"}, nil, fxDigestX,
+		fxRoot("A", "a/1", "a/5", "a/3"), fxRoot("B", "a/2", "b/4", "b/1", "b/3", "b/2"))})
+	b = cuBuild(t, s.render())
+	if !hasFinding(b, "config-parse", "parse", fxDigestX) {
+		t.Fatalf("no parse finding:\n%s", findingsOf(b))
+	}
+	var x *ConfigRow
+	for i := range b.Configs {
+		if b.Configs[i].Digest == fxDigestX {
+			x = &b.Configs[i]
+		}
+	}
+	if x == nil || !x.BytesOK || x.Parses || len(x.DeclaredRules) != 0 || !containsString(x.UsedBy, "alpha-01") {
+		t.Fatalf("configs.tsv %s: %+v", short(fxDigestX), x)
+	}
+	blocks := blocksOf(t, b)
+	if !strings.Contains(blocks["two-readings"], line+"none.") {
+		t.Errorf("bytes that do not parse are disclosed as an empty policy:\n%s", blocks["two-readings"])
+	}
+	if !strings.Contains(blocks["configs"], "| "+short(fxDigestX)+" | alpha | response | none read: the bytes do not parse as a configuration |") {
+		t.Errorf("configs block:\n%s", blocks["configs"])
 	}
 }
 
@@ -612,6 +664,30 @@ func TestEveryNamedCheckHasANegativeCase(t *testing.T) {
 		}
 		if targetRowOf(b, "alpha-01") == nil {
 			t.Error("an aggregate attempt's finding took alpha-01's surface out")
+		}
+	}
+}
+
+// TestNotHomogeneousGroupReportsItsParts (fixture review 7 at 2b52978,
+// L4): a group with a repository in neither part and others of one kind
+// names that part in its label, and the part is reported as its own
+// stratum. Class B here is r, mixed, and s, configured; the row of both is
+// the same.
+func TestNotHomogeneousGroupReportsItsParts(t *testing.T) {
+	m := []RepoMeta{meta("r", "B"), meta("s", "B")}
+	ts := []TargetRow{tgt("r", "r-1", 2, 1, true), tgt("r", "r-2", 2, 1, false), tgt("s", "s-1", 2, 1, true)}
+	cs := []ComparisonRow{comp("r", "r-1", "changed", 5, 5, "defined"), comp("r", "r-2", "unchanged", 5, 5, "defined"), comp("s", "s-1", "unchanged", 5, 5, "defined")}
+	d := mustDerive(t, m, ts, cs)
+	const neither = "r (mixed: admitted targets with a configuration present and with none)"
+	if s := stratumNamed(t, d, "class B"); s.Configuration != "not homogeneous: parts class B, configured; in neither part "+neither || s.Layout != "not homogeneous" {
+		t.Errorf("class B is labelled %q (%s)", s.Configuration, s.Layout)
+	}
+	if s := stratumNamed(t, d, "class B, configured"); strings.Join(s.Members, ",") != "s" || s.Configuration != "configured part of class B" {
+		t.Errorf("class B's configured part %+v", s)
+	}
+	for _, s := range d.Strata {
+		if s.Name == "class B, mixed" || s.Name == "class B, unconfigured" {
+			t.Errorf("a part with no repository of its own kind: %s", s.Name)
 		}
 	}
 }

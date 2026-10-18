@@ -341,12 +341,12 @@ func TestClassDConfigurationByMembership(t *testing.T) {
 		}
 		return renderBlocks(b, d)["class-d"]
 	}
-	head := "| Repository | Target | Admitted attempt | Configured | Configuration digest | Bytes archived under the digest | Counted |\n" +
-		"|---|---|---|---|---|---|---|\n"
+	head := "| Repository | Target | Admitted attempt | Configured | Configuration digest | Bytes archived under the digest | Check 9, a verified configuration active | Counted |\n" +
+		"|---|---|---|---|---|---|---|---|\n"
 	// The baseline's generated block, written by hand.
 	b := newFixture().build(t)
 	want := "Class D repositories, by membership from the manifest's class letters: 1: cert-manager.\n\n" + head +
-		"| cert-manager | cert-manager-03 | cert-manager-03/002 | yes | " + fxDigestC[:12] + " | yes | yes |\n" +
+		"| cert-manager | cert-manager-03 | cert-manager-03/002 | yes | " + fxDigestC[:12] + " | yes | met: a verified configuration was active | yes |\n" +
 		"\nClass D repositories whose admitted targets used more than one configuration digest: none.\n"
 	if got := block(b); got != want {
 		t.Errorf("class-d block:\n%s\nwant:\n%s", got, want)
@@ -373,7 +373,7 @@ func TestClassDConfigurationByMembership(t *testing.T) {
 		}
 	}
 	want = "Class D repositories, by membership from the manifest's class letters: 1: cert-manager.\n\n" + head +
-		"| cert-manager | cert-manager-03 | cert-manager-03/002 | no | none | - | no: findings on the target |\n" +
+		"| cert-manager | cert-manager-03 | cert-manager-03/002 | no | none | - | not met: no verified active configuration (finding class-d) | no: findings on the target |\n" +
 		"\nClass D repositories whose admitted targets used more than one configuration digest: none.\n"
 	if got := block(b); got != want {
 		t.Errorf("class-d block with an unconfigured class D target:\n%s\nwant:\n%s", got, want)
@@ -402,9 +402,9 @@ func TestClassDConfigurationByMembership(t *testing.T) {
 		t.Errorf("delta-05 counted %t, delta-06 counted %t; want true and false", targetRowOf(b, "delta-05") != nil, targetRowOf(b, "delta-06") != nil)
 	}
 	want = "Class D repositories, by membership from the manifest's class letters: 2: cert-manager, delta.\n\n" + head +
-		"| cert-manager | cert-manager-03 | cert-manager-03/002 | yes | " + fxDigestC[:12] + " | yes | yes |\n" +
-		"| delta | delta-05 | delta-05/001 | yes | " + fxDigestE[:12] + " | yes | yes |\n" +
-		"| delta | delta-06 | delta-06/001 | no | none | - | no: findings on the target |\n" +
+		"| cert-manager | cert-manager-03 | cert-manager-03/002 | yes | " + fxDigestC[:12] + " | yes | met: a verified configuration was active | yes |\n" +
+		"| delta | delta-05 | delta-05/001 | yes | " + fxDigestE[:12] + " | yes | met: a verified configuration was active | yes |\n" +
+		"| delta | delta-06 | delta-06/001 | no | none | - | not met: no verified active configuration (finding class-d) | no: findings on the target |\n" +
 		"\nClass D repositories whose admitted targets used more than one configuration digest: none.\n"
 	if got := block(b); got != want {
 		t.Errorf("class-d block with one configured and one unconfigured target:\n%s\nwant:\n%s", got, want)
@@ -840,6 +840,18 @@ func contractCases() []contractCase {
 		{"not validated with a target surface", one("comparisons.tsv", "target", "charlie-04", map[string]string{"outcome": "not_validated", "ratio_status": "N/A: target not validated"}), `comparisons.tsv:\d+ target_external`},
 		{"a validated target with no admitted attempt", one("comparisons.tsv", "target", "charlie-04", map[string]string{"target_attempt": "-"}), `comparisons.tsv:\d+: a validated target with no admitted attempt`},
 		{"an aggregate attempt of another repository", one("comparisons.tsv", "target", "alpha-01", map[string]string{"aggregate_attempt": "bravo/001"}), `comparisons.tsv:\d+: aggregate_attempt is not the repository's`},
+		// The two branches of the warnings cell's check (code review C-2 at
+		// 2b52978): a disclosure on a record that did not authenticate, and
+		// a cell that is not a JSON array of warnings.
+		{"checker warnings on an unauthenticated record", one("comparisons.tsv", "target", "alpha-01", map[string]string{"outcome": "unauthenticated",
+			"authenticated": "no: run-exit-recorded/differs", "pairs_target": "-", "pairs_aggregate": "-", "only_in_target": "-", "only_in_aggregate": "-",
+			"checker_warnings": `["w"]`}), `comparisons.tsv:\d+: checker warnings on a record that did not authenticate`},
+		{"checker warnings with no record", one("comparisons.tsv", "target", "charlie-04", map[string]string{"checker_warnings": `["w"]`}),
+			`comparisons.tsv:\d+: checker warnings on a record that did not authenticate`},
+		{"checker warnings that are no JSON array", one("comparisons.tsv", "target", "alpha-01", map[string]string{"checker_warnings": "w; v"}),
+			`comparisons.tsv:\d+: checker warnings that are not a JSON array of warnings`},
+		{"checker warnings that are an empty array", one("comparisons.tsv", "target", "alpha-01", map[string]string{"checker_warnings": "[]"}),
+			`comparisons.tsv:\d+: checker warnings that are not a JSON array of warnings`},
 		{"a defined ratio over a zero surface", one("comparisons.tsv", "target", "alpha-01", map[string]string{"target_external": "0", "ratio": "8/0"}), `base-tables/ratio`},
 		{"a class C cell on an application repository", one("registration.tsv", "repository", "alpha", map[string]string{"aggregate": "none: class C, the target is already ./..."}), `registration.tsv:\d+: class C and the class C aggregate cell disagree`},
 		{"attempts by purpose not summing", one("membership.tsv", "target", "alpha-01", map[string]string{"initial_attempts": "2"}), `membership.tsv:\d+: the attempts by purpose do not sum`},

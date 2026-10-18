@@ -100,6 +100,54 @@ func TestCommandRoundTrip(t *testing.T) {
 			return s.render()
 		}, 0},
 		{"the hand-worked store's band disagreements", func() *fixture { return hwSpec().render() }, 0},
+		// The repaired cases of 2b52978's reviews.
+		{"duplicate admission entries", func() *fixture {
+			f := semanticN1Spec().render()
+			withDuplicate(t, f, "delta-05", true, func(m map[string]any) { m["attempt"], m["earlier_attempts"] = "delta-05/001", []string{} })
+			return f
+		}, 1},
+		{"an ambiguous admission", func() *fixture {
+			f := semanticN1Spec().render()
+			withDuplicate(t, f, "delta-05", false, func(m map[string]any) { m["status"] = "final_exclusion" })
+			return f
+		}, 1},
+		{"an unconfigured class D target with no observation", func() *fixture {
+			s := fxBaselineSpec()
+			cm := s.target("cert-manager-03")
+			cm.config = "none"
+			cm.doc = fxDoc([]string{"."}, []string{"example.com/cm/c"}, nil, "none", fxRoot("C", "c/1"))
+			f := s.render()
+			f.entry(t, "sessions/"+sAdmit+"/admission.json", "cert-manager-03", func(m map[string]any) { delete(m, "observation") })
+			return f
+		}, 1},
+		{"an authenticated checker failure at a verdict exit", func() *fixture {
+			f := newFixture()
+			out := "checker_failure: exit 1 "
+			f.files["comparisons/alpha-01/001/stdout"] = []byte("truncated\n")
+			f.obj(t, "comparisons/alpha-01/001/comparison.json", func(m map[string]any) { m["outcome"] = out })
+			f.entry(t, "sessions/"+sCompare+"/comparisons.json", "alpha-01", func(m map[string]any) { m["outcome"] = out })
+			return f
+		}, 0},
+		{"a verified warning on a run failing another check", func() *fixture {
+			_, f, warning := warnedSpec()
+			f.files["comparisons/alpha-01/001/stderr"] = []byte(warningPrefix + warning + "\n")
+			f.entry(t, "sessions/"+sCompare+"/comparisons.json", "alpha-01", func(m map[string]any) {
+				m["scopecheck_warnings"], m["scopecheck_exit"] = []string{warningPrefix + warning}, 0
+			})
+			return f
+		}, 1},
+		{"a mixed repository with a target of unknown use", func() *fixture {
+			ws := []string{"example.com/delta/a", "example.com/delta/b"}
+			s := fxBaselineSpec()
+			d5 := s.target("delta-05")
+			d5.config, d5.doc = fxDigestE, fxDoc([]string{"./a"}, []string{"example.com/delta/a"}, ws, fxDigestE, fxRoot("C", "c/1"))
+			s.targets = append(s.targets, &fxTarget{id: "delta-07", repo: "delta", workdir: ".", pattern: "./a/x", row: 7,
+				firstParty: []string{"example.com/delta/a"}, gomod: []string{"a/go.mod"}, config: "none", verdict: "unchanged",
+				doc: fxDoc([]string{"./a/x"}, []string{"example.com/delta/a"}, ws, "none", fxRoot("C", "c/1"))})
+			f := s.render()
+			f.obj(t, "attempts/delta-07/001/attempt.json", func(m map[string]any) { m["checkout_before"].(map[string]any)["head"] = fxPinA })
+			return f
+		}, 1},
 		{"free text with tabs and newlines", func() *fixture {
 			f := newFixture()
 			f.obj(t, "attempts/cert-manager-03/002/attempt.json", func(m map[string]any) { m["reason"] = "line one\n\tline two \\ end" })

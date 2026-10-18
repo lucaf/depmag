@@ -244,8 +244,13 @@ target's one registered `go.mod`, which is not necessarily the working
 directory (`internal/corpusownership/manifest.go:245–253`, "analysisRoot");
 its `effective_context` must equal the registered context key by key with
 no key beyond schema version 1's; its `first_party_modules` must equal the
-registered expected set. Every admitted observation is also held, field for
-field, to the document it was admitted from; every attempt in the store is
+registered expected set. The document is the admitted attempt's only where
+the admission selection is validated, once, for each runner-admitted
+target: one admission.json entry naming one of its own attempts, archived,
+that admission.tsv names alike and that is the store's latest; a target
+without one has no admitted attempt anything reads, and two entries select
+neither, whatever their order (*Configuration*). Every admitted observation
+is also held, field for field, to the document it was admitted from; every attempt in the store is
 held to its own record as check 4 lists it, its tool, checkout, copy
 integrity, exit and previous attempts, while the files under Rook's
 `container/` are held to the layout only, not compared with the record; and
@@ -375,15 +380,26 @@ has an explicit outcome. A run that authenticates gives one of the three
 verdicts or, where the runner recorded one, `refused` (exit 2, no output,
 and a standard error of `scopecheck`'s own non-warning diagnostics) or
 `checker_failure`, each an authenticated record that no comparison was
-made. A run that does not authenticate, or a comparison any check finds
+made. Which of these a run is follows from its exit status, output and
+standard error as the accepted runner decides it: a verdict where the exit
+is a verdict's and the last line is that verdict's, a refusal at exit 2 with
+no output and only `scopecheck`'s own non-warning diagnostics, and otherwise
+a checker failure, which the runner records as `checker_failure: exit N `
+followed by the process's start error, empty for a process that started
+(`internal/corpusownership/compare.go`, `compareTarget`, and
+`internal/corpusownership/store.go`, `execReal`). Both recorded outcomes are
+held to that classification: a verdict exit alone establishes no verdict, a
+recorded checker failure is never read as one, and one whose output gives
+a verdict does not authenticate. A run that does not authenticate, or a comparison any check finds
 against, is `unauthenticated`: it yields no verdict, and its repository is
 never scored from it and never counted as unchanged, while the target's own
 surface is still counted. An aggregate any check finds against pairs with
 nothing, and the comparisons paired with it under its configuration are
 `unavailable`; an aggregate of the same repository under another
 configuration is unaffected. A target whose surface is not counted has the
-outcome `not_validated`; class C targets have `not_applicable`, and
-cert-manager's `undefined`.
+outcome `not_validated`; a target with no validated admitted attempt has no
+admitted attempt to hold its run's target input to, and its run is not read.
+Class C targets have `not_applicable`, and cert-manager's `undefined`.
 
 **Warnings.** §14.6 says of the checker that "a toolchain difference
 produces a warning" (`spec/depmag_spec.md:3248–3249`), and a warning alone
@@ -394,7 +410,10 @@ from the archived standard error and verified against that expectation and
 against the warnings the runner recorded, on an authenticated record only.
 It is a JSON array of the warnings, so that no separator can meet a
 warning's own text. Any other byte on standard error fails the run, and a
-failed run's diagnostic is its finding, never a disclosed warning. The registration fixes the
+failed run's diagnostic is its finding, never a disclosed warning; a
+warning that verifies on a run failing another check is not disclosed
+either. The block counts the runs that carry a verified warning and the
+warnings they carry apart, since a run may carry more than one. The registration fixes the
 toolchain in each repository's registered context, so under this protocol
 a pair whose documents differ in toolchain has a document outside its
 registered context, which check 6 or check 10 rejects on its own; a warned
@@ -424,6 +443,7 @@ warned run.
 | Checker runs not authenticated | 0 | none |
 | Comparisons needing a checker run with none recorded | 0 | none |
 | Checker runs carrying a verified warning | 0 | none |
+| Verified warnings those runs carry | 0 | none |
 | Attempts in the store | 96 | `attempts.tsv` |
 | Attempts whose own evidence verifies | 96 | readable; tool, checkout, copy, exit file and `previous_attempts` ok |
 | Attempts whose own evidence does not verify | 0 | none |
@@ -468,16 +488,28 @@ configurations is the one the archive relays (*Authority*, below); this
 record adds no ruling of its own. A repository is configured, unconfigured
 or mixed by each runner-admitted target's validated configuration use: what
 its admitted attempt mounted, as its record, its document and the archived
-bytes establish it. The use is established only on positive evidence: check
-8's mount checks ran on the admitted attempt and its document, which they
-do for every such target before and apart from the surface checks, and
-found nothing; and nothing is found against the attempt, the sessions that
-ran it and archived its configuration, the configuration, or the admission.
-A target whose surface checks stopped early is no exception, so an
-unarchived or unreported configuration never establishes "configured", and
-a verified configuration is not lost to an unrelated surface finding. The
-runner's admission observation is not that evidence: a finding against the
-observation alone leaves the use established. Where the use is not established, the target is named and the
+bytes establish it. The use is established only on positive evidence. The
+admission selection is validated first: the target has one admission.json
+entry, naming one of its own attempts, archived, that admission.tsv names
+alike with the same status, and that is the store's latest, the earlier ones
+listed; only then is there an admitted attempt for anything to read. Check
+8's mount checks then ran on that attempt and its document, which they do
+for every such target before and apart from the surface checks, and found
+nothing; and nothing is found against the attempt, the sessions that ran it
+and archived its configuration, the configuration, or the admission as a
+whole. Two admission.json entries for one target select neither, whichever
+comes first: its use is not established, and where their statuses differ
+and one is eligible, whether the runner admitted the target is not
+established either (`membership.tsv` admission `ambiguous`): it is counted
+in no admitted figure, and its repository's rate, boolean and configuration
+presence are unavailable, unscored or unknown with it named, rather than
+computed without it. Other targets' selections stand. A target whose surface
+checks stopped early is no exception, so an unarchived or unreported
+configuration never establishes "configured", and a verified configuration
+is not lost to an unrelated surface finding. The runner's admission
+observation is not that evidence: a finding against the observation alone,
+or against admission.tsv's `configured` and `gates` cells, which restate
+it, leaves the use established. Where the use is not established, the target is named and the
 repository is unknown, in neither homogeneous group (`membership.tsv`,
 `configured`; `repositories.tsv`, `configuration_unknown_targets`). A
 configuration present under `configs/` is evidence of nothing until an
@@ -537,31 +569,36 @@ configuration active" (`spec/depmag_spec.md:2990`). The class D
 repositories are listed by name from the manifest's class letters, not
 counted, and for each of their admitted targets the command requires that
 the admitted attempt ran under a configuration whose bytes are archived and
-verified; no check assumes one configuration per repository, and a
-repository whose targets used different digests is named as such.
+verified. The check runs beside the mount checks, before any surface check
+can leave the target early, and the block gives each admitted class D
+target its result: met, not met (a `class-d` finding), or not established
+where no validated admitted attempt and document exist to check, which is
+never read as configuration absent. No check assumes one configuration per
+repository, and a repository whose targets used different digests is named
+as such.
 
 <!-- generated: class-d -->
 Class D repositories, by membership from the manifest's class letters: 7: argo-cd, cert-manager, etcd, external-secrets, gatekeeper, jaeger, loki.
 
-| Repository | Target | Admitted attempt | Configured | Configuration digest | Bytes archived under the digest | Counted |
-|---|---|---|---|---|---|---|
-| etcd | etcd-01 | etcd-01/002 | yes | c5983c85521a | yes | yes |
-| etcd | etcd-02 | etcd-02/002 | yes | c5983c85521a | yes | yes |
-| etcd | etcd-03 | etcd-03/002 | yes | c5983c85521a | yes | yes |
-| argo-cd | argo-cd-28 | argo-cd-28/002 | yes | 15dbbfbc2ccc | yes | yes |
-| gatekeeper | gatekeeper-31 | gatekeeper-31/002 | yes | 56844d419e08 | yes | yes |
-| gatekeeper | gatekeeper-32 | gatekeeper-32/002 | yes | 56844d419e08 | yes | yes |
-| external-secrets | external-secrets-33 | external-secrets-33/002 | yes | e64e683376af | yes | yes |
-| external-secrets | external-secrets-34 | external-secrets-34/002 | yes | e64e683376af | yes | yes |
-| loki | loki-36 | loki-36/002 | yes | 6a3d88258019 | yes | yes |
-| loki | loki-37 | loki-37/002 | yes | 6a3d88258019 | yes | yes |
-| loki | loki-38 | loki-38/002 | yes | 6a3d88258019 | yes | yes |
-| loki | loki-39 | loki-39/002 | yes | 6a3d88258019 | yes | yes |
-| cert-manager | cert-manager-45 | cert-manager-45/002 | yes | 865bcf4bf6a1 | yes | yes |
-| cert-manager | cert-manager-46 | cert-manager-46/002 | yes | 865bcf4bf6a1 | yes | yes |
-| cert-manager | cert-manager-47 | cert-manager-47/002 | yes | 865bcf4bf6a1 | yes | yes |
-| jaeger | jaeger-48 | jaeger-48/002 | yes | a17d396283ca | yes | yes |
-| jaeger | jaeger-49 | jaeger-49/002 | yes | a17d396283ca | yes | yes |
+| Repository | Target | Admitted attempt | Configured | Configuration digest | Bytes archived under the digest | Check 9, a verified configuration active | Counted |
+|---|---|---|---|---|---|---|---|
+| etcd | etcd-01 | etcd-01/002 | yes | c5983c85521a | yes | met: a verified configuration was active | yes |
+| etcd | etcd-02 | etcd-02/002 | yes | c5983c85521a | yes | met: a verified configuration was active | yes |
+| etcd | etcd-03 | etcd-03/002 | yes | c5983c85521a | yes | met: a verified configuration was active | yes |
+| argo-cd | argo-cd-28 | argo-cd-28/002 | yes | 15dbbfbc2ccc | yes | met: a verified configuration was active | yes |
+| gatekeeper | gatekeeper-31 | gatekeeper-31/002 | yes | 56844d419e08 | yes | met: a verified configuration was active | yes |
+| gatekeeper | gatekeeper-32 | gatekeeper-32/002 | yes | 56844d419e08 | yes | met: a verified configuration was active | yes |
+| external-secrets | external-secrets-33 | external-secrets-33/002 | yes | e64e683376af | yes | met: a verified configuration was active | yes |
+| external-secrets | external-secrets-34 | external-secrets-34/002 | yes | e64e683376af | yes | met: a verified configuration was active | yes |
+| loki | loki-36 | loki-36/002 | yes | 6a3d88258019 | yes | met: a verified configuration was active | yes |
+| loki | loki-37 | loki-37/002 | yes | 6a3d88258019 | yes | met: a verified configuration was active | yes |
+| loki | loki-38 | loki-38/002 | yes | 6a3d88258019 | yes | met: a verified configuration was active | yes |
+| loki | loki-39 | loki-39/002 | yes | 6a3d88258019 | yes | met: a verified configuration was active | yes |
+| cert-manager | cert-manager-45 | cert-manager-45/002 | yes | 865bcf4bf6a1 | yes | met: a verified configuration was active | yes |
+| cert-manager | cert-manager-46 | cert-manager-46/002 | yes | 865bcf4bf6a1 | yes | met: a verified configuration was active | yes |
+| cert-manager | cert-manager-47 | cert-manager-47/002 | yes | 865bcf4bf6a1 | yes | met: a verified configuration was active | yes |
+| jaeger | jaeger-48 | jaeger-48/002 | yes | a17d396283ca | yes | met: a verified configuration was active | yes |
+| jaeger | jaeger-49 | jaeger-49/002 | yes | a17d396283ca | yes | met: a verified configuration was active | yes |
 
 Class D repositories whose admitted targets used more than one configuration digest: none.
 <!-- end: class-d -->
@@ -885,7 +922,17 @@ target count, and only where it retains an admitted target"
 (`spec/depmag_spec.md:3119–3121`). Class C is reported apart from the
 applications. Every rate's denominator is the admitted repositories of its
 stratum with the rate defined, and the repositories excluded as undefined
-are named. Two rules of the specification apply to small groups, and each
+are named. Beside each denominator stand the stratum's admitted
+repositories and targets and the preflight-passing repositories and
+patterns of the population it is drawn from, as ADR-0005 has it, "Every
+denominator states the admitted count beside the preflight-passing count"
+(`docs/decisions/ADR-0005-corpus-sample-unit.md:#`): that population is the
+stratum itself for the application set, a class, a composition row and
+class C, and the application set, class or row it is part of for a
+configuration group or part, since configuration presence is read from
+admitted attempts and is not defined for a pattern that was not admitted.
+The two counts agree throughout this archive; both are given, and neither
+replaces the denominator §14.2 requires. Two rules of the specification apply to small groups, and each
 is applied on its own. §14.4: "Groups smaller than four repositories are
 descriptive" (`spec/depmag_spec.md:3129`); every such group's bands are
 labelled *descriptive* in the tables and blocks below, by the group's
@@ -909,14 +956,20 @@ absent. A stratum whose repositories are some configured and some
 unconfigured is labelled split and also reported in its configured and
 unconfigured parts, each a stratum with its own floor; one with a mixed or
 unknown repository is labelled not homogeneous, naming that repository and
-its reason, and that repository is in neither part. A repository whose admitted targets are some configured and
-some unconfigured is itself mixed: it is one repository observation, in the
-combined reading only, and under the separated reading it is in neither the
+its reason, and that repository is in neither part; the summary under the
+table names each such stratum's repositories in neither part and why. A repository whose admitted targets are some configured and
+some unconfigured is itself mixed: it is one repository observation, of the
+combined reading, and under the separated reading it is in neither the
 configured nor the unconfigured group, because assigning it to either would
 pool configured and unconfigured results within that group, and splitting
-it would make two observations of one repository. It is named as excluded
-in both groups' criteria, and any figure combining its configured and
-unconfigured results is subject to the open question below. This archive
+it would make two observations of one repository. A mixed repository with
+an admitted target whose use is not established names that target too:
+its mixture is demonstrated and what remains unknown is kept. It is named as
+excluded in both groups' criteria, and any figure combining its configured
+and unconfigured results is subject to the open question below. The strata
+table still gives the mixed, and the unknown, application repositories a
+row each, with figures: those rows are diagnostics of the combined reading,
+conditional on it and labelled so, and not separated groups. This archive
 has no such repository (the *two-readings* block). A registered repository
 with no admitted target is listed in the registration, the accounting and
 `repositories.tsv`, and is a member of no stratum: §14.4 makes the
@@ -930,33 +983,33 @@ per repository left out and with their middle rates, are in
 `sensitivity.tsv`.
 
 <!-- generated: strata -->
-| Stratum | Configuration | Repositories | Rate defined / undefined | Median per-repository rate (band), from its middle rate(s) | Pooled root-level rate (band) | Band disagreement | Leave-one-repository-out |
-|---|---|---|---|---|---|---|---|
-| application | split: configured application; unconfigured application | 18 | 18 / 0 | 48.80% (common), from external-secrets 42/87; nomad 146/296 | 936/1853 = 50.51% (common) | no | median 48.28% to 49.32% (common); pooled 48.90% to 51.96% (common) |
-| class A | split: class A, configured; class A, unconfigured | 8 | 8 / 0 | 43.26% (common), from restic 12/30; rook 20/43 | 147/322 = 45.65% (common) | no | median 40.00% to 46.51% (common); pooled 43.33% to 48.47% (common) |
-| class A, configured | configured part of class A | 1 | 1 / 0 | 46.51% (common, descriptive), from rook 20/43 | 20/43 = 46.51% (common, descriptive) | no | N/A: 1 repository with a defined rate in a stratum of 1 |
-| class A, unconfigured | unconfigured part of class A | 7 | 7 / 0 | 40.00% (common), from restic 12/30 | 127/279 = 45.52% (common) | no | median 39.35% to 45.49% (common); pooled 42.73% to 48.92% (common) |
-| class B | split: class B, configured; class B, unconfigured | 3 | 3 / 0 | 42.86% (common, descriptive), from containerd 126/294 | 281/613 = 45.84% (common, descriptive) | no | N/A: 3 repositories with a defined rate in a stratum of 3 |
-| class B, configured | configured part of class B | 1 | 1 / 0 | 49.32% (common, descriptive), from nomad 146/296 | 146/296 = 49.32% (common, descriptive) | no | N/A: 1 repository with a defined rate in a stratum of 1 |
-| class B, unconfigured | unconfigured part of class B | 2 | 2 / 0 | 40.99% (common, descriptive), from flannel 9/23; containerd 126/294 | 135/317 = 42.59% (common, descriptive) | no | N/A: 2 repositories with a defined rate in a stratum of 2 |
-| class D | homogeneous: configuration present | 7 | 7 / 0 | 57.26% (common), from loki 205/358 | 508/918 = 55.34% (common) | no | median 56.91% to 57.80% (common); pooled 54.11% to 57.50% (common) |
-| row: CLI tools | homogeneous: configuration absent | 4 | 4 / 0 | 45.49% (common), from restic 12/30; goreleaser 26/51 | 59/126 = 46.83% (common) | no | median 40.00% to 50.98% (common); pooled 44.00% to 48.96% (common) |
-| row: cloud / infrastructure agents | split: row: cloud / infrastructure agents, configured; row: cloud / infrastructure agents, unconfigured | 2 | 2 / 0 | 44.23% (common, descriptive), from flannel 9/23; nomad 146/296 | 155/319 = 48.59% (common, descriptive) | no | N/A: 2 repositories with a defined rate in a stratum of 2 |
-| row: cloud / infrastructure agents, configured | configured part of row: cloud / infrastructure agents | 1 | 1 / 0 | 49.32% (common, descriptive), from nomad 146/296 | 146/296 = 49.32% (common, descriptive) | no | N/A: 1 repository with a defined rate in a stratum of 1 |
-| row: cloud / infrastructure agents, unconfigured | unconfigured part of row: cloud / infrastructure agents | 1 | 1 / 0 | 39.13% (common, descriptive), from flannel 9/23 | 9/23 = 39.13% (common, descriptive) | no | N/A: 1 repository with a defined rate in a stratum of 1 |
-| row: controller / operator | homogeneous: configuration present | 4 | 4 / 0 | 53.30% (common), from external-secrets 42/87; cert-manager 42/72 | 147/263 = 55.89% (common) | no | median 48.28% to 58.33% (common); pooled 51.49% to 59.66% (common) |
-| row: multi-binary or monorepo | split: row: multi-binary or monorepo, configured; row: multi-binary or monorepo, unconfigured | 2 | 2 / 0 | 50.86% (common, descriptive), from containerd 126/294; argo-cd 73/124 | 199/418 = 47.61% (common, descriptive) | no | N/A: 2 repositories with a defined rate in a stratum of 2 |
-| row: multi-binary or monorepo, configured | configured part of row: multi-binary or monorepo | 1 | 1 / 0 | 58.87% (common, descriptive), from argo-cd 73/124 | 73/124 = 58.87% (common, descriptive) | no | N/A: 1 repository with a defined rate in a stratum of 1 |
-| row: multi-binary or monorepo, unconfigured | unconfigured part of row: multi-binary or monorepo | 1 | 1 / 0 | 42.86% (common, descriptive), from containerd 126/294 | 126/294 = 42.86% (common, descriptive) | no | N/A: 1 repository with a defined rate in a stratum of 1 |
-| row: observability | homogeneous: configuration present | 2 | 2 / 0 | 56.91% (common, descriptive), from jaeger 82/145; loki 205/358 | 287/503 = 57.06% (common, descriptive) | no | N/A: 2 repositories with a defined rate in a stratum of 2 |
-| row: services / APIs | split: row: services / APIs, configured; row: services / APIs, unconfigured | 4 | 4 / 0 | 34.14% (common), from etcd 21/71; gitea 36/93 | 89/224 = 39.73% (common) | no | median 29.58% to 38.71% (common); pooled 34.30% to 44.44% (common) |
-| row: services / APIs, configured | configured part of row: services / APIs | 1 | 1 / 0 | 29.58% (common, descriptive), from etcd 21/71 | 21/71 = 29.58% (common, descriptive) | no | N/A: 1 repository with a defined rate in a stratum of 1 |
-| row: services / APIs, unconfigured | unconfigured part of row: services / APIs | 3 | 3 / 0 | 38.71% (common, descriptive), from gitea 36/93 | 68/153 = 44.44% (common, descriptive) | no | N/A: 3 repositories with a defined rate in a stratum of 3 |
-| configured application | homogeneous: configuration present | 9 | 9 / 0 | 56.55% (common), from jaeger 82/145 | 674/1257 = 53.62% (common) | no | median 52.94% to 56.91% (common); pooled 52.17% to 55.06% (common) |
-| unconfigured application | homogeneous: configuration absent | 9 | 9 / 0 | 40.00% (common), from restic 12/30 | 262/596 = 43.96% (common) | no | median 39.57% to 41.43% (common); pooled 42.65% to 45.03% (common) |
-| class C | homogeneous: configuration absent | 2 | 2 / 0 | 5.56% (rare, descriptive), from testify 0/2; viper 1/9 | 1/11 = 9.09% (rare, descriptive) | no | N/A: 2 repositories with a defined rate in a stratum of 2 |
+| Stratum | Configuration | Repositories | Admitted beside preflight-passing (ADR-0005, point 4) | Rate defined / undefined | Median per-repository rate (band), from its middle rate(s) | Pooled root-level rate (band) | Band disagreement | Leave-one-repository-out |
+|---|---|---|---|---|---|---|---|---|
+| application | split: configured application; unconfigured application | 18 | 18 repositories and 46 targets admitted, and 18 repositories and 46 targets preflight-passing | 18 / 0 | 48.80% (common), from external-secrets 42/87; nomad 146/296 | 936/1853 = 50.51% (common) | no | median 48.28% to 49.32% (common); pooled 48.90% to 51.96% (common) |
+| class A | split: class A, configured; class A, unconfigured | 8 | 8 repositories and 8 targets admitted, and 8 repositories and 8 targets preflight-passing | 8 / 0 | 43.26% (common), from restic 12/30; rook 20/43 | 147/322 = 45.65% (common) | no | median 40.00% to 46.51% (common); pooled 43.33% to 48.47% (common) |
+| class A, configured | configured part of class A | 1 | 1 repository and 1 target admitted, and 8 repositories and 8 targets preflight-passing of class A, the population it is drawn from | 1 / 0 | 46.51% (common, descriptive), from rook 20/43 | 20/43 = 46.51% (common, descriptive) | no | N/A: 1 repository with a defined rate in a stratum of 1 |
+| class A, unconfigured | unconfigured part of class A | 7 | 7 repositories and 7 targets admitted, and 8 repositories and 8 targets preflight-passing of class A, the population it is drawn from | 7 / 0 | 40.00% (common), from restic 12/30 | 127/279 = 45.52% (common) | no | median 39.35% to 45.49% (common); pooled 42.73% to 48.92% (common) |
+| class B | split: class B, configured; class B, unconfigured | 3 | 3 repositories and 21 targets admitted, and 3 repositories and 21 targets preflight-passing | 3 / 0 | 42.86% (common, descriptive), from containerd 126/294 | 281/613 = 45.84% (common, descriptive) | no | N/A: 3 repositories with a defined rate in a stratum of 3 |
+| class B, configured | configured part of class B | 1 | 1 repository and 5 targets admitted, and 3 repositories and 21 targets preflight-passing of class B, the population it is drawn from | 1 / 0 | 49.32% (common, descriptive), from nomad 146/296 | 146/296 = 49.32% (common, descriptive) | no | N/A: 1 repository with a defined rate in a stratum of 1 |
+| class B, unconfigured | unconfigured part of class B | 2 | 2 repositories and 16 targets admitted, and 3 repositories and 21 targets preflight-passing of class B, the population it is drawn from | 2 / 0 | 40.99% (common, descriptive), from flannel 9/23; containerd 126/294 | 135/317 = 42.59% (common, descriptive) | no | N/A: 2 repositories with a defined rate in a stratum of 2 |
+| class D | homogeneous: configuration present | 7 | 7 repositories and 17 targets admitted, and 7 repositories and 17 targets preflight-passing | 7 / 0 | 57.26% (common), from loki 205/358 | 508/918 = 55.34% (common) | no | median 56.91% to 57.80% (common); pooled 54.11% to 57.50% (common) |
+| row: CLI tools | homogeneous: configuration absent | 4 | 4 repositories and 4 targets admitted, and 4 repositories and 4 targets preflight-passing | 4 / 0 | 45.49% (common), from restic 12/30; goreleaser 26/51 | 59/126 = 46.83% (common) | no | median 40.00% to 50.98% (common); pooled 44.00% to 48.96% (common) |
+| row: cloud / infrastructure agents | split: row: cloud / infrastructure agents, configured; row: cloud / infrastructure agents, unconfigured | 2 | 2 repositories and 7 targets admitted, and 2 repositories and 7 targets preflight-passing | 2 / 0 | 44.23% (common, descriptive), from flannel 9/23; nomad 146/296 | 155/319 = 48.59% (common, descriptive) | no | N/A: 2 repositories with a defined rate in a stratum of 2 |
+| row: cloud / infrastructure agents, configured | configured part of row: cloud / infrastructure agents | 1 | 1 repository and 5 targets admitted, and 2 repositories and 7 targets preflight-passing of row: cloud / infrastructure agents, the population it is drawn from | 1 / 0 | 49.32% (common, descriptive), from nomad 146/296 | 146/296 = 49.32% (common, descriptive) | no | N/A: 1 repository with a defined rate in a stratum of 1 |
+| row: cloud / infrastructure agents, unconfigured | unconfigured part of row: cloud / infrastructure agents | 1 | 1 repository and 2 targets admitted, and 2 repositories and 7 targets preflight-passing of row: cloud / infrastructure agents, the population it is drawn from | 1 / 0 | 39.13% (common, descriptive), from flannel 9/23 | 9/23 = 39.13% (common, descriptive) | no | N/A: 1 repository with a defined rate in a stratum of 1 |
+| row: controller / operator | homogeneous: configuration present | 4 | 4 repositories and 8 targets admitted, and 4 repositories and 8 targets preflight-passing | 4 / 0 | 53.30% (common), from external-secrets 42/87; cert-manager 42/72 | 147/263 = 55.89% (common) | no | median 48.28% to 58.33% (common); pooled 51.49% to 59.66% (common) |
+| row: multi-binary or monorepo | split: row: multi-binary or monorepo, configured; row: multi-binary or monorepo, unconfigured | 2 | 2 repositories and 15 targets admitted, and 2 repositories and 15 targets preflight-passing | 2 / 0 | 50.86% (common, descriptive), from containerd 126/294; argo-cd 73/124 | 199/418 = 47.61% (common, descriptive) | no | N/A: 2 repositories with a defined rate in a stratum of 2 |
+| row: multi-binary or monorepo, configured | configured part of row: multi-binary or monorepo | 1 | 1 repository and 1 target admitted, and 2 repositories and 15 targets preflight-passing of row: multi-binary or monorepo, the population it is drawn from | 1 / 0 | 58.87% (common, descriptive), from argo-cd 73/124 | 73/124 = 58.87% (common, descriptive) | no | N/A: 1 repository with a defined rate in a stratum of 1 |
+| row: multi-binary or monorepo, unconfigured | unconfigured part of row: multi-binary or monorepo | 1 | 1 repository and 14 targets admitted, and 2 repositories and 15 targets preflight-passing of row: multi-binary or monorepo, the population it is drawn from | 1 / 0 | 42.86% (common, descriptive), from containerd 126/294 | 126/294 = 42.86% (common, descriptive) | no | N/A: 1 repository with a defined rate in a stratum of 1 |
+| row: observability | homogeneous: configuration present | 2 | 2 repositories and 6 targets admitted, and 2 repositories and 6 targets preflight-passing | 2 / 0 | 56.91% (common, descriptive), from jaeger 82/145; loki 205/358 | 287/503 = 57.06% (common, descriptive) | no | N/A: 2 repositories with a defined rate in a stratum of 2 |
+| row: services / APIs | split: row: services / APIs, configured; row: services / APIs, unconfigured | 4 | 4 repositories and 6 targets admitted, and 4 repositories and 6 targets preflight-passing | 4 / 0 | 34.14% (common), from etcd 21/71; gitea 36/93 | 89/224 = 39.73% (common) | no | median 29.58% to 38.71% (common); pooled 34.30% to 44.44% (common) |
+| row: services / APIs, configured | configured part of row: services / APIs | 1 | 1 repository and 3 targets admitted, and 4 repositories and 6 targets preflight-passing of row: services / APIs, the population it is drawn from | 1 / 0 | 29.58% (common, descriptive), from etcd 21/71 | 21/71 = 29.58% (common, descriptive) | no | N/A: 1 repository with a defined rate in a stratum of 1 |
+| row: services / APIs, unconfigured | unconfigured part of row: services / APIs | 3 | 3 repositories and 3 targets admitted, and 4 repositories and 6 targets preflight-passing of row: services / APIs, the population it is drawn from | 3 / 0 | 38.71% (common, descriptive), from gitea 36/93 | 68/153 = 44.44% (common, descriptive) | no | N/A: 3 repositories with a defined rate in a stratum of 3 |
+| configured application | homogeneous: configuration present | 9 | 9 repositories and 23 targets admitted, and 18 repositories and 46 targets preflight-passing of application, the population it is drawn from | 9 / 0 | 56.55% (common), from jaeger 82/145 | 674/1257 = 53.62% (common) | no | median 52.94% to 56.91% (common); pooled 52.17% to 55.06% (common) |
+| unconfigured application | homogeneous: configuration absent | 9 | 9 repositories and 23 targets admitted, and 18 repositories and 46 targets preflight-passing of application, the population it is drawn from | 9 / 0 | 40.00% (common), from restic 12/30 | 262/596 = 43.96% (common) | no | median 39.57% to 41.43% (common); pooled 42.65% to 45.03% (common) |
+| class C | homogeneous: configuration absent | 2 | 2 repositories and 2 targets admitted, and 2 repositories and 2 targets preflight-passing | 2 / 0 | 5.56% (rare, descriptive), from testify 0/2; viper 1/9 | 1/11 = 9.09% (rare, descriptive) | no | N/A: 2 repositories with a defined rate in a stratum of 2 |
 
-Configuration presence, the separated reading's operational split: a configured repository's admitted targets all have a verified configuration present, an unconfigured one's all have none. Split strata, each also reported in its configured and unconfigured parts: 6: application; class A; class B; row: cloud / infrastructure agents; row: multi-binary or monorepo; row: services / APIs. Homogeneous strata: 7: class D; row: CLI tools; row: controller / operator; row: observability; configured application; unconfigured application; class C. Strata not homogeneous, whose repositories in neither part are named in their configuration: 0: none. Strata whose median and pooled bands disagree: none.
+Configuration presence, the separated reading's operational split: a configured repository's admitted targets all have a verified configuration present, an unconfigured one's all have none. Split strata, each also reported in its configured and unconfigured parts: 6: application; class A; class B; row: cloud / infrastructure agents; row: multi-binary or monorepo; row: services / APIs. Homogeneous strata: 7: class D; row: CLI tools; row: controller / operator; row: observability; configured application; unconfigured application; class C. Strata not homogeneous, each with its repositories in neither part and why: 0: none. Combined-reading diagnostics, the application repositories in neither part grouped by why, conditional on the combined reading and not separated groups: 0: none. Strata whose median and pooled bands disagree: none.
 
 Descriptive groups, smaller than four repositories, whose bands are descriptive under §14.4: 14: class A, configured; class B; class B, configured; class B, unconfigured; row: cloud / infrastructure agents; row: cloud / infrastructure agents, configured; row: cloud / infrastructure agents, unconfigured; row: multi-binary or monorepo; row: multi-binary or monorepo, configured; row: multi-binary or monorepo, unconfigured; row: observability; row: services / APIs, configured; row: services / APIs, unconfigured; class C. Leave-one-repository-out is N/A, under §14.2, in each group where fewer than four repositories have a defined rate; the column gives that number.
 <!-- end: strata -->
@@ -983,20 +1036,23 @@ present, and one whose targets all ran with none. That definition does not
 settle §4.7's comparability, which speaks of results "produced under an
 ownership assertion"; a configuration declaring no rule asserts nothing,
 which is the open question 5 under *Findings*, and the reading block names
-those repositories as a disclosure, not as a group. The method was fixed
+those repositories as a disclosure, not as a group. It names a
+configuration only where its verified bytes parse as one and declare no
+rule: bytes that do not parse (`configs.tsv`, `parses_as_configuration`)
+declare nothing that was read, which is no evidence of an empty policy. The method was fixed
 before the figures were seen and is not chosen because the observed bands
 agree.
 
 <!-- generated: two-readings -->
 | Figure | If one figure may span both kinds (§14.2 as written) | If configuration present and configuration absent stay apart (conditional; the ruling of 2026-09-25 read as configuration presence) |
 |---|---|---|
-| Median per-repository co-ownership rate, band | 48.80% over 18, *common*, from external-secrets 42/87; nomad 146/296 | configured: 56.55% over 9, *common*, from jaeger 82/145; unconfigured: 40.00% over 9, *common*, from restic 12/30 |
-| Pooled root-level rate, band | 936/1853 = 50.51%, *common* | configured: 674/1257 = 53.62%, *common*; unconfigured: 262/596 = 43.96%, *common* |
+| Median per-repository co-ownership rate, band | 48.80% over 18 with a defined rate (beside 18 repositories and 46 targets admitted, and 18 repositories and 46 targets preflight-passing), *common*, from external-secrets 42/87; nomad 146/296 | configured: 56.55% over 9 with a defined rate (beside 9 repositories and 23 targets admitted, and 18 repositories and 46 targets preflight-passing of application, the population it is drawn from), *common*, from jaeger 82/145; unconfigured: 40.00% over 9 with a defined rate (beside 9 repositories and 23 targets admitted, and 18 repositories and 46 targets preflight-passing of application, the population it is drawn from), *common*, from restic 12/30 |
+| Pooled root-level rate, band | 936/1853 = 50.51% (beside 18 repositories and 46 targets admitted, and 18 repositories and 46 targets preflight-passing), *common* | configured: 674/1257 = 53.62% (beside 9 repositories and 23 targets admitted, and 18 repositories and 46 targets preflight-passing of application, the population it is drawn from), *common*; unconfigured: 262/596 = 43.96% (beside 9 repositories and 23 targets admitted, and 18 repositories and 46 targets preflight-passing of application, the population it is drawn from), *common* |
 | Median, leave-one-repository-out | 48.28% to 49.32%, bands common | configured: 52.94% to 56.91%, bands common; unconfigured: 39.57% to 41.43%, bands common |
 | Pooled, leave-one-repository-out | 48.90% to 51.96%, bands common | configured: 52.17% to 55.06%, bands common; unconfigured: 42.65% to 45.03%, bands common |
-| Target scoping changes attribution | 14 of 17 changed; denominator 17 admitted repositories with a scored boolean; excluded 1: cert-manager (undefined: §14.5 exception) | configured: 8 of 8 changed; denominator 8 admitted repositories with a scored boolean; excluded 1: cert-manager (undefined: §14.5 exception); unconfigured: 6 of 9 changed; denominator 9 admitted repositories with a scored boolean; excluded 0 |
+| Target scoping changes attribution | 14 of 17 changed; denominator 17 admitted repositories with a scored boolean, beside 18 repositories and 46 targets admitted, and 18 repositories and 46 targets preflight-passing; excluded 1: cert-manager (undefined: §14.5 exception) | configured: 8 of 8 changed; denominator 8 admitted repositories with a scored boolean, beside 9 repositories and 23 targets admitted, and 18 repositories and 46 targets preflight-passing of application, the population it is drawn from; excluded 1: cert-manager (undefined: §14.5 exception); unconfigured: 6 of 9 changed; denominator 9 admitted repositories with a scored boolean, beside 9 repositories and 23 targets admitted, and 18 repositories and 46 targets preflight-passing of application, the population it is drawn from; excluded 0 |
 
-Application repositories in neither the configured nor the unconfigured part, each one repository observation in the combined reading only: none.
+Application repositories in neither the configured nor the unconfigured part: none. A repository in neither part is one repository observation of the combined reading and in neither group of the separated one; the *strata* block's mixed and unknown application rows, where there are any, are combined-reading diagnostics of such repositories, conditional on that reading, not separated groups.
 
 Repositories whose admitted targets ran under a verified configuration declaring no rule, disclosed and not grouped apart: gatekeeper (configured), jaeger (configured).
 <!-- end: two-readings -->
@@ -1054,8 +1110,8 @@ The other criteria are not evaluated, and the table says what each lacks.
 |---|---|---|---|---|
 | package ranking differs materially from module ranking | not evaluated | — | — | no ranking comparison was computed, and "materially" has no operational definition |
 | edge-removal impact differs from subtree size | not evaluated | — | — | no subtree size was measured; the surface documents carry no subtree figure |
-| a direct root is also reachable transitively | measured | median 48.80%, *common*; pooled 50.51%, *common* | configured: median 56.55%, *common*; pooled 53.62%, *common*; unconfigured: median 40.00%, *common*; pooled 43.96%, *common* | all: 18 admitted repositories with a defined rate; excluded 0; configured: 9 admitted repositories with a defined rate; excluded 0; unconfigured: 9 admitted repositories with a defined rate; excluded 0 |
-| target scoping changes attribution | measured; "common" not evaluated | 14 of 17 changed | configured: 8 of 8 changed; unconfigured: 6 of 9 changed | all: 17 admitted repositories with a scored boolean; excluded 1: cert-manager (undefined: §14.5 exception); configured: 8 admitted repositories with a scored boolean; excluded 1: cert-manager (undefined: §14.5 exception); unconfigured: 9 admitted repositories with a scored boolean; excluded 0 |
+| a direct root is also reachable transitively | measured | median 48.80%, *common*; pooled 50.51%, *common* | configured: median 56.55%, *common*; pooled 53.62%, *common*; unconfigured: median 40.00%, *common*; pooled 43.96%, *common* | all: 18 admitted repositories with a defined rate, beside 18 repositories and 46 targets admitted, and 18 repositories and 46 targets preflight-passing; excluded 0; configured: 9 admitted repositories with a defined rate, beside 9 repositories and 23 targets admitted, and 18 repositories and 46 targets preflight-passing of application, the population it is drawn from; excluded 0; unconfigured: 9 admitted repositories with a defined rate, beside 9 repositories and 23 targets admitted, and 18 repositories and 46 targets preflight-passing of application, the population it is drawn from; excluded 0 |
+| target scoping changes attribution | measured; "common" not evaluated | 14 of 17 changed | configured: 8 of 8 changed; unconfigured: 6 of 9 changed | all: 17 admitted repositories with a scored boolean, beside 18 repositories and 46 targets admitted, and 18 repositories and 46 targets preflight-passing; excluded 1: cert-manager (undefined: §14.5 exception); configured: 8 admitted repositories with a scored boolean, beside 9 repositories and 23 targets admitted, and 18 repositories and 46 targets preflight-passing of application, the population it is drawn from; excluded 1: cert-manager (undefined: §14.5 exception); unconfigured: 9 admitted repositories with a scored boolean, beside 9 repositories and 23 targets admitted, and 18 repositories and 46 targets preflight-passing of application, the population it is drawn from; excluded 0 |
 | absolute package surface is surprising | not evaluated | — | — | no operational definition of "surprising", and no decision-value measurement |
 | shared ownership changes removal conclusions | not evaluated | — | — | no removal-conclusion comparison was computed |
 | reverse ownership accelerates dependency tracing | not evaluated | — | — | no timing or task measurement exists |
@@ -1067,11 +1123,11 @@ exception, and those with a scored boolean, which is the criterion's
 denominator.
 
 <!-- generated: scoping-denominators -->
-| Reading | Application repositories | Outside the §14.5 exception | With a scored boolean | Changed | In neither homogeneous part |
-|---|---|---|---|---|---|
-| all | 18: argo-cd, caddy, cert-manager, containerd, etcd, external-secrets, flannel, fzf, gatekeeper, gitea, goreleaser, helm, jaeger, loki, nats-server, nomad, restic, rook | 17: argo-cd, caddy, containerd, etcd, external-secrets, flannel, fzf, gatekeeper, gitea, goreleaser, helm, jaeger, loki, nats-server, nomad, restic, rook | 17: argo-cd, caddy, containerd, etcd, external-secrets, flannel, fzf, gatekeeper, gitea, goreleaser, helm, jaeger, loki, nats-server, nomad, restic, rook | 14: argo-cd, containerd, etcd, external-secrets, flannel, gatekeeper, gitea, goreleaser, helm, jaeger, loki, nomad, restic, rook | none: the combined reading has every application repository |
-| configured | 9: argo-cd, cert-manager, etcd, external-secrets, gatekeeper, jaeger, loki, nomad, rook | 8: argo-cd, etcd, external-secrets, gatekeeper, jaeger, loki, nomad, rook | 8: argo-cd, etcd, external-secrets, gatekeeper, jaeger, loki, nomad, rook | 8: argo-cd, etcd, external-secrets, gatekeeper, jaeger, loki, nomad, rook | 0: none |
-| unconfigured | 9: caddy, containerd, flannel, fzf, gitea, goreleaser, helm, nats-server, restic | 9: caddy, containerd, flannel, fzf, gitea, goreleaser, helm, nats-server, restic | 9: caddy, containerd, flannel, fzf, gitea, goreleaser, helm, nats-server, restic | 6: containerd, flannel, gitea, goreleaser, helm, restic | 0: none |
+| Reading | Application repositories | Admitted beside preflight-passing (ADR-0005, point 4) | Outside the §14.5 exception | With a scored boolean | Changed | In neither homogeneous part |
+|---|---|---|---|---|---|---|
+| all | 18: argo-cd, caddy, cert-manager, containerd, etcd, external-secrets, flannel, fzf, gatekeeper, gitea, goreleaser, helm, jaeger, loki, nats-server, nomad, restic, rook | 18 repositories and 46 targets admitted, and 18 repositories and 46 targets preflight-passing | 17: argo-cd, caddy, containerd, etcd, external-secrets, flannel, fzf, gatekeeper, gitea, goreleaser, helm, jaeger, loki, nats-server, nomad, restic, rook | 17: argo-cd, caddy, containerd, etcd, external-secrets, flannel, fzf, gatekeeper, gitea, goreleaser, helm, jaeger, loki, nats-server, nomad, restic, rook | 14: argo-cd, containerd, etcd, external-secrets, flannel, gatekeeper, gitea, goreleaser, helm, jaeger, loki, nomad, restic, rook | none: the combined reading has every application repository |
+| configured | 9: argo-cd, cert-manager, etcd, external-secrets, gatekeeper, jaeger, loki, nomad, rook | 9 repositories and 23 targets admitted, and 18 repositories and 46 targets preflight-passing of application, the population it is drawn from | 8: argo-cd, etcd, external-secrets, gatekeeper, jaeger, loki, nomad, rook | 8: argo-cd, etcd, external-secrets, gatekeeper, jaeger, loki, nomad, rook | 8: argo-cd, etcd, external-secrets, gatekeeper, jaeger, loki, nomad, rook | 0: none |
+| unconfigured | 9: caddy, containerd, flannel, fzf, gitea, goreleaser, helm, nats-server, restic | 9 repositories and 23 targets admitted, and 18 repositories and 46 targets preflight-passing of application, the population it is drawn from | 9: caddy, containerd, flannel, fzf, gitea, goreleaser, helm, nats-server, restic | 9: caddy, containerd, flannel, fzf, gitea, goreleaser, helm, nats-server, restic | 6: containerd, flannel, gitea, goreleaser, helm, restic | 0: none |
 <!-- end: scoping-denominators -->
 
 **What the measured rows are not.** The co-ownership row is §14.2's band
@@ -1110,7 +1166,8 @@ open and resolved by none of it:
    repository whose admitted targets were of both kinds would be one
    observation in the combined reading and in neither group of the
    separated one; any figure combining its results would meet the same
-   question.
+   question, the strata table's mixed and unknown application rows among
+   them, which are combined-reading diagnostics.
 2. **The §14.5 "ratio summary" (AMBIGUITY).** ADR-0005 mentions a summary
    without defining one. The median and range shown are a descriptive
    presentation, labelled so in the column header and here; the per-target
@@ -1129,15 +1186,17 @@ open and resolved by none of it:
    ownership assertion is not comparable to one produced without"
    (`spec/depmag_spec.md:1134`), turns on assertions, and a zero-rule
    configuration makes none. Two readings are possible, each conditional.
-   Under configuration presence, which this record applies, such a
-   repository is in the configured group. Under assertion, it would be in
-   the unconfigured group, and both groups' membership, medians, pooled
-   rates, leave-one-out ranges and target-scoping counts would change; the
-   combined reading would not. Which applies is the owner's; the
-   *two-readings* block names the repositories concerned, and the record
-   selects neither reading because of what the bands show. Grouping by rules
-   actually applied, a third possibility, is a different method again: a
-   configuration declaring rules may apply none.
+   Under configuration presence, such a repository is in the configured
+   group; the separated figures are computed under that reading, labelled
+   "configuration present or absent", as one conditional reading and not as
+   the owner's choice between the two. Under assertion, it would be in the
+   unconfigured group, and both groups' membership, medians, pooled rates,
+   leave-one-out ranges and target-scoping counts would change; the combined
+   reading would not. Which applies is the owner's, and it is not decided by
+   this record or by what the bands show; the *two-readings* block names the
+   repositories concerned. Grouping by rules actually applied, a third
+   possibility, is a different method again: a configuration declaring
+   rules may apply none.
 
 ## What this record does not do
 
