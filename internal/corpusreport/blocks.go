@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
@@ -583,10 +584,15 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 			authNo = append(authNo, c.Target+" ("+c.Outcome+")")
 		}
 	}
+	// The warnings an authenticated record carried, as the checker printed
+	// them and the runner recorded them; each quoted whole.
 	var warned []string
 	for _, c := range b.Comparisons {
-		if c.Warnings != "" {
-			warned = append(warned, c.Target+" ("+c.Warnings+")")
+		var ws []string
+		if c.Warnings != "" && json.Unmarshal([]byte(c.Warnings), &ws) == nil {
+			for _, w := range ws {
+				warned = append(warned, c.Target+": `"+w+"`")
+			}
 		}
 	}
 	var attOK, attNo []string
@@ -603,7 +609,7 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 		{"Checker runs authenticated", fmt.Sprint(len(authOK)), "`comparisons.tsv`, `authenticated` yes: a verdict, a refusal or a checker failure"},
 		{"Checker runs not authenticated", fmt.Sprint(len(authNo)), names(authNo)},
 		{"Comparisons needing a checker run with none recorded", fmt.Sprint(len(noRun)), names(noRun)},
-		{"Checker runs carrying a warning", fmt.Sprint(len(warned)), names(warned)},
+		{"Checker runs carrying a verified warning", fmt.Sprint(len(warned)), names(warned)},
 		{"Attempts in the store", fmt.Sprint(len(b.Attempts)), "`attempts.tsv`"},
 		{"Attempts whose own evidence verifies", fmt.Sprint(len(attOK)), "readable; tool, checkout, copy, exit file and `previous_attempts` ok"},
 		{"Attempts whose own evidence does not verify", fmt.Sprint(len(attNo)), names(attNo)},
@@ -689,7 +695,7 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 
 	// strata
 	var sr2 [][]string
-	var mixed, homogeneous, disagree, descriptive []string
+	var split, homogeneous, notHomogeneous, disagree, descriptive []string
 	for _, s := range d.Strata {
 		med, pool := "N/A", "N/A"
 		if s.Median != nil {
@@ -708,11 +714,13 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 		}
 		sr2 = append(sr2, []string{s.Name, s.Configuration, fmt.Sprint(len(s.Members)), fmt.Sprintf("%d / %d", len(s.Defined), len(s.Undefined)),
 			med, pool, s.Disagreement, sens})
-		if strings.HasPrefix(s.Configuration, "mixed") {
-			mixed = append(mixed, s.Name)
-		}
-		if strings.HasPrefix(s.Configuration, "homogeneous") {
+		switch s.Layout {
+		case "split":
+			split = append(split, s.Name)
+		case "homogeneous":
 			homogeneous = append(homogeneous, s.Name)
+		case "not homogeneous":
+			notHomogeneous = append(notHomogeneous, s.Name)
 		}
 		if strings.HasPrefix(s.Disagreement, "yes") {
 			disagree = append(disagree, s.Name)
@@ -720,7 +728,9 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 	}
 	out["strata"] = mdTableOf([]string{"Stratum", "Configuration", "Repositories", "Rate defined / undefined", "Median per-repository rate (band), from its middle rate(s)",
 		"Pooled root-level rate (band)", "Band disagreement", "Leave-one-repository-out"}, sr2) +
-		"\nMixed strata, each also reported in its configured and unconfigured parts: " + groupList(mixed) + ". Homogeneous strata: " + groupList(homogeneous) +
+		"\nConfiguration presence, the separated reading's operational split: a configured repository's admitted targets all have a verified configuration present, an unconfigured one's all have none. " +
+		"Split strata, each also reported in its configured and unconfigured parts: " + groupList(split) + ". Homogeneous strata: " + groupList(homogeneous) +
+		". Strata not homogeneous, whose repositories in neither part are named in their configuration: " + groupList(notHomogeneous) +
 		". Strata whose median and pooled bands disagree: " + groupNames(disagree) + ".\n" +
 		"\nDescriptive groups, smaller than four repositories, whose bands are descriptive under §14.4: " + groupList(descriptive) +
 		". Leave-one-repository-out is N/A, under §14.2, in each group where fewer than four repositories have a defined rate; the column gives that number.\n"
@@ -775,7 +785,8 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 		c := crit[name+"|target scoping changes attribution"]
 		return fmt.Sprintf("%s; denominator %s; excluded %s", c.Measured, c.Denominator, c.Excluded)
 	}
-	out["two-readings"] = mdTableOf([]string{"Figure", "If one figure may span both kinds (§14.2 as written)", "If configured and unconfigured stay apart (the ruling of 2026-09-25)"}, [][]string{
+	out["two-readings"] = mdTableOf([]string{"Figure", "If one figure may span both kinds (§14.2 as written)",
+		"If configuration present and configuration absent stay apart (conditional; the ruling of 2026-09-25 read as configuration presence)"}, [][]string{
 		{"Median per-repository co-ownership rate, band", medianCell(app), "configured: " + medianCell(cfg) + "; unconfigured: " + medianCell(unc)},
 		{"Pooled root-level rate, band", pooledCell(app), "configured: " + pooledCell(cfg) + "; unconfigured: " + pooledCell(unc)},
 		{"Median, leave-one-repository-out", looM(app), "configured: " + looM(cfg) + "; unconfigured: " + looM(unc)},
@@ -789,6 +800,24 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 		}
 	}
 	out["two-readings"] += "\nApplication repositories in neither the configured nor the unconfigured part, each one repository observation in the combined reading only: " + names(neither) + ".\n"
+	// Disclosure, not a third group: the repositories whose admitted
+	// targets ran under a verified configuration declaring no rule. They are
+	// in the configured group by configuration presence; how a zero-rule
+	// configuration belongs in the separated reading is the owner's open
+	// question (CORPUS-RESULTS.md, Findings).
+	zero := map[string]bool{}
+	for _, c := range b.Configs {
+		if c.BytesOK && len(c.DeclaredRules) == 0 && len(c.UsedBy) > 0 {
+			zero[c.Repository] = true
+		}
+	}
+	var zeroRule []string
+	for _, r := range d.Repos {
+		if zero[r.Repository] && r.Admitted > 0 {
+			zeroRule = append(zeroRule, r.Repository+" ("+r.Configured+")")
+		}
+	}
+	out["two-readings"] += "\nRepositories whose admitted targets ran under a verified configuration declaring no rule, disclosed and not grouped apart: " + names(zeroRule) + ".\n"
 
 	// The three named denominators of the target-scoping criterion, by
 	// membership, under each reading: the application repositories, those
@@ -856,14 +885,31 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 
 	// findings: every finding is a check's on the archive and the records;
 	// the derivation reports none of its own.
+	// Input-validation findings are the checks' (findings.tsv), and each
+	// takes out what depends on its evidence. Statistical findings are the
+	// figures' own, §14.2's "Pooled and median disagreeing is itself a
+	// finding", already computed per stratum; they invalidate nothing.
 	if len(b.Findings) == 0 {
-		out["findings"] = "No finding: `findings.tsv` is empty.\n"
+		out["findings"] = "Input validation: no finding; `findings.tsv` is empty.\n"
 	} else {
 		var fr [][]string
 		for _, f := range b.Findings {
 			fr = append(fr, []string{f.Check, f.Condition, f.Kind, f.Subject, f.Detail})
 		}
-		out["findings"] = mdTableOf([]string{"Check", "Condition", "Kind", "Subject", "Detail"}, fr)
+		out["findings"] = "Input validation: " + plural(len(b.Findings), "finding") + ", in `findings.tsv`:\n\n" +
+			mdTableOf([]string{"Check", "Condition", "Kind", "Subject", "Detail"}, fr)
+	}
+	var disagreements []string
+	for _, s := range d.Strata {
+		if strings.HasPrefix(s.Disagreement, "yes") {
+			disagreements = append(disagreements, s.Name+" ("+strings.TrimPrefix(s.Disagreement, "yes: ")+")")
+		}
+	}
+	if len(disagreements) == 0 {
+		out["findings"] += "\nStatistical findings, which invalidate no observation: no stratum's median and pooled bands disagree.\n"
+	} else {
+		out["findings"] += "\nStatistical findings, which invalidate no observation: median and pooled bands disagree in " + plural(len(disagreements), "stratum") +
+			": " + groupNames(disagreements) + ".\n"
 	}
 	return out
 }
@@ -882,6 +928,9 @@ func neitherLabel(r RepoResult) string {
 func plural(n int, noun string) string {
 	if n == 1 {
 		return "1 " + noun
+	}
+	if noun == "stratum" {
+		return fmt.Sprintf("%d strata", n)
 	}
 	if strings.HasSuffix(noun, "y") {
 		return fmt.Sprintf("%d %sies", n, strings.TrimSuffix(noun, "y"))

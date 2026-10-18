@@ -83,6 +83,23 @@ func TestCommandRoundTrip(t *testing.T) {
 			f.entry(t, "sessions/"+sCompare+"/comparisons.json", "alpha-01", func(m map[string]any) { m["scopecheck_warnings"] = []string{warningPrefix + warning} })
 			return f
 		}, 1},
+		// The repaired cases of 99feb48's reviews.
+		{"an early exit beside a mount the document does not report", func() *fixture {
+			s := fxBaselineSpec()
+			doc := fxDoc([]string{"./cmd/g"}, []string{"example.com/alpha"}, nil, "none", fxRoot("A", "a/1"))
+			incomplete(doc)
+			s.targets = append(s.targets, &fxTarget{id: "alpha-07", repo: "alpha", workdir: ".", pattern: "./cmd/g", row: 7,
+				firstParty: []string{"example.com/alpha"}, gomod: []string{"go.mod"}, config: fxDigest, verdict: "changed", doc: doc})
+			return s.render()
+		}, 1},
+		{"a mixed repository alone in its class", func() *fixture {
+			ws := []string{"example.com/delta/a", "example.com/delta/b"}
+			s := fxBaselineSpec()
+			d5 := s.target("delta-05")
+			d5.config, d5.doc = fxDigestE, fxDoc([]string{"./a"}, []string{"example.com/delta/a"}, ws, fxDigestE, fxRoot("C", "c/1"))
+			return s.render()
+		}, 0},
+		{"the hand-worked store's band disagreements", func() *fixture { return hwSpec().render() }, 0},
 		{"free text with tabs and newlines", func() *fixture {
 			f := newFixture()
 			f.obj(t, "attempts/cert-manager-03/002/attempt.json", func(m map[string]any) { m["reason"] = "line one\n\tline two \\ end" })

@@ -547,18 +547,18 @@ func TestStrataSplitByConfiguration(t *testing.T) {
 	if strings.Join(order, "|") != strings.Join(want, "|") {
 		t.Fatalf("strata %q, want %q", order, want)
 	}
-	if c := got["class A"].configuration; c != "mixed: class A, configured; class A, unconfigured" {
+	if c := got["class A"].configuration; c != "split: class A, configured; class A, unconfigured" {
 		t.Fatalf("class A is labelled %q", c)
 	}
-	if c := got["application"].configuration; c != "mixed: configured application; unconfigured application" {
+	if c := got["application"].configuration; c != "split: configured application; unconfigured application" {
 		t.Fatalf("the mixed application set is labelled %q", c)
 	}
 	for _, s := range strata(repos[:4]) {
-		if s.name == "application" && s.configuration != "homogeneous: configured" {
+		if s.name == "application" && s.configuration != "homogeneous: configuration present" {
 			t.Fatalf("an all-configured application set is labelled %q", s.configuration)
 		}
 	}
-	if c := got["class B"].configuration; c != "homogeneous: unconfigured" {
+	if c := got["class B"].configuration; c != "homogeneous: configuration absent" {
 		t.Fatalf("class B is labelled %q", c)
 	}
 	if c := got["class C"].configuration; c != "no repositories" {

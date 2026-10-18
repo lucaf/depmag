@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -88,7 +89,7 @@ func TestCheckerWarningAuthenticates(t *testing.T) {
 		}
 	}
 	c := comparisonRowOf(b, "alpha-01")
-	if c == nil || c.Authenticated != "yes" || c.Warnings != warning {
+	if c == nil || c.Authenticated != "yes" || c.Warnings != warningsCell([]string{warning}) {
 		t.Errorf("alpha-01's comparison %+v; want authenticated with the warning disclosed", c)
 	}
 	// The registration violation stays rejected: the document's toolchain is
@@ -96,7 +97,7 @@ func TestCheckerWarningAuthenticates(t *testing.T) {
 	if !hasFinding(b, "identity-context", "", "alpha-01") || targetRowOf(b, "alpha-01") != nil || c.Outcome != "not_validated" {
 		t.Errorf("the registration violation is not rejected: counted %t, outcome %s\n%s", targetRowOf(b, "alpha-01") != nil, c.Outcome, findingsOf(b))
 	}
-	if !strings.Contains(blocksOf(t, b)["authentication"], "| Checker runs carrying a warning | 1 | alpha-01 ("+warning+") |") {
+	if !strings.Contains(blocksOf(t, b)["authentication"], "| Checker runs carrying a verified warning | 1 | alpha-01: `"+warning+"` |") {
 		t.Errorf("authentication block:\n%s", blocksOf(t, b)["authentication"])
 	}
 }
@@ -139,6 +140,15 @@ func TestUnexpectedStderrFailsAuthentication(t *testing.T) {
 		cr := comparisonRowOf(b, "alpha-01")
 		if !hasFinding(b, c.check, "", "alpha-01") || cr == nil || !strings.Contains(cr.Authenticated, c.check+"/") {
 			t.Errorf("%s: comparison %+v; want a %s finding and no authentication\n%s", c.name, cr, c.check, findingsOf(b))
+		}
+		// A failed run discloses no warning (code review 3 at 99feb48):
+		// what the documents imply is not what the checker printed, and
+		// the run's diagnostic is its finding, not checker_warnings.
+		if cr != nil && cr.Warnings != "" {
+			t.Errorf("%s: a run that did not authenticate discloses warnings %q", c.name, cr.Warnings)
+		}
+		if strings.Contains(blocksOf(t, b)["authentication"], "| Checker runs carrying a verified warning | 1 |") {
+			t.Errorf("%s: the authentication block counts a warning from a run that did not authenticate", c.name)
 		}
 		if !c.warned && (cr.Outcome != "unauthenticated" || targetRowOf(b, "alpha-01") == nil) {
 			t.Errorf("%s: the comparison is %s; the target's own surface counted %t", c.name, cr.Outcome, targetRowOf(b, "alpha-01") != nil)
@@ -188,5 +198,21 @@ func TestWarningTextIsScopechecks(t *testing.T) {
 	}
 	if same := expectedWarnings(ad, ad); len(same) != 0 {
 		t.Errorf("one document compared with itself warns %q", same)
+	}
+}
+
+// TestWarningsCellIsUnambiguous (code review NIT 10 at 99feb48): the
+// warning's own text holds "; " and quotation marks; the cell is a JSON
+// array, which reads back to exactly the printed warnings.
+func TestWarningsCellIsUnambiguous(t *testing.T) {
+	ws := []string{`the documents' toolchains differ, "go1.26.3" and "go1.27.1"; §2.2.2 reports this as a warning, not an incompatibility`, "a second; with separators, and \"quotes\""}
+	cell := warningsCell(ws)
+	var back []string
+	if err := json.Unmarshal([]byte(cell), &back); err != nil || len(back) != 2 || back[0] != ws[0] || back[1] != ws[1] {
+		t.Errorf("%q reads back as %q (%v)", cell, back, err)
+	}
+	enc, ok := decodeCell(encodeCell(cell))
+	if !ok || enc != cell {
+		t.Errorf("the cell does not survive the table encoding: %q", enc)
 	}
 }

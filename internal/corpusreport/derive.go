@@ -77,8 +77,10 @@ type RepoResult struct {
 }
 
 type StratumResult struct {
-	Name, Kind         string
-	Configuration      string
+	Name, Kind    string
+	Configuration string
+	// Layout is the configuration label's kind (stratumDef.layout).
+	Layout             string
 	Members            []string
 	Defined, Undefined []string
 	Median             *big.Rat
@@ -235,7 +237,7 @@ func deriveWith(meta []RepoMeta, admitted []AdmittedTarget, targets []TargetRow,
 	}
 	for _, s := range strata(d.Repos) {
 		st, loo := stratum(s.name, s.kind, s.members, d.Repos)
-		st.Configuration = s.configuration
+		st.Configuration, st.Layout = s.configuration, s.layout
 		d.Strata = append(d.Strata, st)
 		d.Sensitivity = append(d.Sensitivity, loo...)
 	}
@@ -384,9 +386,65 @@ type stratumDef struct {
 	name, kind string
 	members    []string
 	// configuration says whether the stratum's repositories share one
-	// configuration status (§4.7: configured and unconfigured results are
-	// not comparable), and, for a mixed one, where its parts are reported.
+	// configuration-presence status, and, where they do not, where its
+	// parts are reported and which repositories are in neither part.
 	configuration string
+	// layout is the configuration label's kind: "homogeneous", every
+	// member's configuration present or every member's absent; "split",
+	// members of both and no other, reported in two parts; "not
+	// homogeneous", some member mixed or unknown, in neither part; "part",
+	// the configured or unconfigured part of a group; "none".
+	layout string
+}
+
+// presence names a configuration-presence status as the labels state it:
+// the operational definition of the separated reading.
+var presence = map[string]string{"configured": "configuration present", "unconfigured": "configuration absent"}
+
+// neitherReason is why a repository is in neither presence part.
+func neitherReason(r RepoResult) string {
+	switch r.Configured {
+	case "mixed":
+		return r.Repository + " (mixed: admitted targets with a configuration present and with none)"
+	case "unknown":
+		return r.Repository + " (unknown: the configuration use of " + strings.Join(r.ConfigUnknown, ",") + " is not established)"
+	}
+	return r.Repository + " (" + r.Configured + ")"
+}
+
+// layoutOf labels a group of repositories by configuration presence. The
+// configured and unconfigured members form the parts; a mixed or unknown
+// member is in neither part, named with its reason, and makes the group not
+// homogeneous whatever the others are. partName names a part.
+func layoutOf(members []string, by map[string]RepoResult, partName func(string) string) (label, layout string, parts map[string][]string) {
+	parts = map[string][]string{}
+	var neither []string
+	for _, m := range members {
+		switch r := by[m]; r.Configured {
+		case "configured", "unconfigured":
+			parts[r.Configured] = append(parts[r.Configured], m)
+		default:
+			neither = append(neither, neitherReason(r))
+		}
+	}
+	keys := sortedKeysList(parts)
+	var names []string
+	for _, k := range keys {
+		names = append(names, partName(k))
+	}
+	switch {
+	case len(members) == 0:
+		return "no repositories", "none", parts
+	case len(neither) > 0:
+		label = "not homogeneous: "
+		if len(names) > 0 {
+			label += "parts " + strings.Join(names, "; ") + "; "
+		}
+		return label + "in neither part " + strings.Join(neither, "; "), "not homogeneous", parts
+	case len(keys) == 1:
+		return "homogeneous: " + presence[keys[0]], "homogeneous", parts
+	}
+	return "split: " + strings.Join(names, "; "), "split", parts
 }
 
 // strata are the reporting groups, each a set of repositories: the
@@ -418,35 +476,26 @@ func strata(repos []RepoResult) []stratumDef {
 		row[r.Composition] = append(row[r.Composition], r.Repository)
 		conf[r.Configured] = append(conf[r.Configured], r.Repository)
 	}
-	status := map[string]string{}
+	by := map[string]RepoResult{}
 	for _, r := range repos {
-		status[r.Repository] = r.Configured
+		by[r.Repository] = r
 	}
 	var out []stratumDef
+	// with adds a group and, where its members are not all of one
+	// presence status, its configured and unconfigured parts; a member in
+	// neither part is named in the group's label and is in no part.
 	with := func(name, kind string, members []string) {
-		parts := map[string][]string{}
-		for _, m := range members {
-			parts[status[m]] = append(parts[status[m]], m)
-		}
-		keys := sortedKeysList(parts)
-		if len(keys) == 0 {
-			out = append(out, stratumDef{name, kind, members, "no repositories"})
+		label, layout, parts := layoutOf(members, by, func(k string) string { return name + ", " + k })
+		out = append(out, stratumDef{name, kind, members, label, layout})
+		if layout == "homogeneous" || layout == "none" {
 			return
 		}
-		if len(keys) == 1 {
-			out = append(out, stratumDef{name, kind, members, "homogeneous: " + keys[0]})
-			return
-		}
-		var names []string
-		for _, k := range keys {
-			names = append(names, name+", "+k)
-		}
-		out = append(out, stratumDef{name, kind, members, "mixed: " + strings.Join(names, "; ")})
-		for _, k := range keys {
-			out = append(out, stratumDef{name + ", " + k, kind, parts[k], k + " part of " + name})
+		for _, k := range sortedKeysList(parts) {
+			out = append(out, stratumDef{name + ", " + k, kind, parts[k], k + " part of " + name, "part"})
 		}
 	}
-	out = append(out, stratumDef{"application", "application", app, applicationLabel(app, status)})
+	appLabel, appLayout, _ := layoutOf(app, by, func(k string) string { return k + " application" })
+	out = append(out, stratumDef{"application", "application", app, appLabel, appLayout})
 	for _, c := range sortedKeysList(class) {
 		with("class "+c, "application", class[c])
 	}
@@ -454,40 +503,19 @@ func strata(repos []RepoResult) []stratumDef {
 		with("row: "+c, "application", row[c])
 	}
 	for _, c := range sortedKeysList(conf) {
-		label := "homogeneous: " + c
+		label, layout := "homogeneous: "+presence[c], "homogeneous"
 		switch c {
 		case "mixed":
-			label = "mixed targets: admitted targets of both kinds; in neither the configured nor the unconfigured part"
+			label, layout = "not homogeneous: each repository has admitted targets with a configuration present and with none; in neither part", "not homogeneous"
 		case "unknown":
-			label = "unknown: an admitted target's configuration is not established; in neither the configured nor the unconfigured part"
+			label, layout = "not homogeneous: each repository has an admitted target whose configuration use is not established; in neither part", "not homogeneous"
 		case "-":
 			continue
 		}
-		out = append(out, stratumDef{c + " application", "application", conf[c], label})
+		out = append(out, stratumDef{c + " application", "application", conf[c], label, layout})
 	}
 	with("class C", "library_aggregate", lib)
 	return out
-}
-
-// applicationLabel is the application stratum's configuration label, read
-// from its members as every other stratum's is.
-func applicationLabel(app []string, status map[string]string) string {
-	parts := map[string][]string{}
-	for _, m := range app {
-		parts[status[m]] = append(parts[status[m]], m)
-	}
-	keys := sortedKeysList(parts)
-	if len(keys) == 0 {
-		return "no repositories"
-	}
-	if len(keys) == 1 {
-		return "homogeneous: " + keys[0]
-	}
-	var names []string
-	for _, k := range keys {
-		names = append(names, k+" application")
-	}
-	return "mixed: " + strings.Join(names, "; ")
 }
 
 func sortedKeysList(m map[string][]string) []string {
@@ -553,8 +581,8 @@ func stratum(name, kind string, members []string, repos []RepoResult) (StratumRe
 	}
 	s.Descriptive = len(members) < minSensitivity
 	if len(s.Defined) < minSensitivity {
-		// §14.2: "Sensitivity analysis is N/A below four repositories", read
-		// over the repositories for which the rate is defined.
+		// §14.2: "Where fewer than four repositories have the quantity
+		// defined, the check reports `N/A` with the stratum's size".
 		s.Sensitivity = fmt.Sprintf("N/A: %s with a defined rate in a stratum of %d", plural(len(s.Defined), "repository"), len(members))
 		return s, nil
 	}

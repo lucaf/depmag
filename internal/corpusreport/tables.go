@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"math/big"
 	"os"
@@ -616,8 +617,14 @@ func baseSchemas() []schema {
 			if c["aggregate_attempt"] != "-" && !strings.HasPrefix(c["aggregate_attempt"], c["repository"]+"/") {
 				return "aggregate_attempt is not the repository's"
 			}
-			if c["checker_warnings"] != "-" && c["record"] == "-" {
-				return "checker warnings with no checker record"
+			if c["checker_warnings"] != "-" {
+				var ws []string
+				if c["record"] == "-" || c["authenticated"] != "yes" {
+					return "checker warnings on a record that did not authenticate"
+				}
+				if json.Unmarshal([]byte(c["checker_warnings"]), &ws) != nil || len(ws) == 0 {
+					return "checker warnings that are not a JSON array of warnings"
+				}
 			}
 			return ""
 		}},

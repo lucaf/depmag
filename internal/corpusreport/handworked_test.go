@@ -1,6 +1,9 @@
 package main
 
 import (
+	"bytes"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -178,30 +181,30 @@ func TestHandWorkedFixture(t *testing.T) {
 
 	// Strata.
 	strata := map[string]map[string]string{
-		"application": {"descriptive": "no", "configuration": "mixed: configured application; unconfigured application", "repositories": "alpha,bravo,cert-manager,delta,foxtrot,golf,hotel,india,juliet,kilo",
+		"application": {"descriptive": "no", "configuration": "split: configured application; unconfigured application", "repositories": "alpha,bravo,cert-manager,delta,foxtrot,golf,hotel,india,juliet,kilo",
 			"rate_defined": "9: alpha,bravo,cert-manager,delta,golf,hotel,india,juliet,kilo", "rate_undefined": "1: foxtrot",
 			"median": "1/3", "median_percent": "33.33%", "median_band": "common", "median_middle": "kilo 1/3",
 			"pooled": "16/34", "pooled_percent": "47.06%", "pooled_band": "common", "band_disagreement": "no",
 			"sensitivity": "defined: 9 left out in turn", "loo_median_min": "29.17%", "loo_median_max": "36.67%", "loo_median_bands": "common",
 			"loo_pooled_min": "29.17%", "loo_pooled_max": "51.72%", "loo_pooled_bands": "common"},
-		"class A": {"descriptive": "no", "configuration": "homogeneous: unconfigured", "rate_defined": "4: alpha,hotel,india,kilo", "rate_undefined": "1: foxtrot",
+		"class A": {"descriptive": "no", "configuration": "homogeneous: configuration absent", "rate_defined": "4: alpha,hotel,india,kilo", "rate_undefined": "1: foxtrot",
 			"median": "5/12", "median_percent": "41.67%", "median_band": "common", "median_middle": "kilo 1/3; alpha 1/2",
 			"pooled": "4/11", "pooled_percent": "36.36%", "pooled_band": "common", "band_disagreement": "no",
 			"sensitivity": "defined: 4 left out in turn", "loo_median_min": "33.33%", "loo_median_max": "50.00%", "loo_pooled_min": "33.33%", "loo_pooled_max": "42.86%", "loo_pooled_bands": "common"},
-		"class B": {"descriptive": "yes", "configuration": "homogeneous: unconfigured", "rate_defined": "3: bravo,golf,juliet", "rate_undefined": "0",
+		"class B": {"descriptive": "yes", "configuration": "homogeneous: configuration absent", "rate_defined": "3: bravo,golf,juliet", "rate_undefined": "0",
 			"median": "1/5", "median_percent": "20.00%", "median_band": "inconclusive", "median_middle": "bravo 1/5",
 			"pooled": "10/17", "pooled_percent": "58.82%", "pooled_band": "common", "band_disagreement": "yes: median inconclusive, pooled common",
 			"sensitivity": "N/A: 3 repositories with a defined rate in a stratum of 3", "loo_median_min": "-"},
-		"class D": {"configuration": "homogeneous: configured", "rate_defined": "2: cert-manager,delta",
+		"class D": {"configuration": "homogeneous: configuration present", "rate_defined": "2: cert-manager,delta",
 			"median": "1/5", "median_percent": "20.00%", "median_band": "inconclusive", "median_middle": "cert-manager 0/1; delta 2/5",
 			"pooled": "2/6", "pooled_percent": "33.33%", "pooled_band": "common", "band_disagreement": "yes: median inconclusive, pooled common",
 			"sensitivity": "N/A: 2 repositories with a defined rate in a stratum of 2"},
-		"row: CLI tools":                {"median": "5/12", "pooled": "4/11", "sensitivity": "defined: 4 left out in turn", "configuration": "homogeneous: unconfigured", "descriptive": "no"},
+		"row: CLI tools":                {"median": "5/12", "pooled": "4/11", "sensitivity": "defined: 4 left out in turn", "configuration": "homogeneous: configuration absent", "descriptive": "no"},
 		"row: controller / operator":    {"median": "0", "median_percent": "0.00%", "median_band": "rare", "median_middle": "cert-manager 0/1", "pooled": "0/1", "pooled_band": "rare", "sensitivity": "N/A: 1 repository with a defined rate in a stratum of 1"},
 		"row: multi-binary or monorepo": {"median": "2/5", "median_band": "common", "pooled": "2/5", "sensitivity": "N/A: 1 repository with a defined rate in a stratum of 1"},
 		"row: services / APIs":          {"median": "1/5", "median_band": "inconclusive", "pooled": "10/17", "band_disagreement": "yes: median inconclusive, pooled common"},
-		"configured application":        {"configuration": "homogeneous: configured", "repositories": "cert-manager,delta", "median": "1/5", "pooled": "2/6", "band_disagreement": "yes: median inconclusive, pooled common", "descriptive": "yes"},
-		"unconfigured application": {"configuration": "homogeneous: unconfigured", "repositories": "alpha,bravo,foxtrot,golf,hotel,india,juliet,kilo", "rate_defined": "7: alpha,bravo,golf,hotel,india,juliet,kilo", "rate_undefined": "1: foxtrot",
+		"configured application":        {"configuration": "homogeneous: configuration present", "repositories": "cert-manager,delta", "median": "1/5", "pooled": "2/6", "band_disagreement": "yes: median inconclusive, pooled common", "descriptive": "yes"},
+		"unconfigured application": {"descriptive": "no", "configuration": "homogeneous: configuration absent", "repositories": "alpha,bravo,foxtrot,golf,hotel,india,juliet,kilo", "rate_defined": "7: alpha,bravo,golf,hotel,india,juliet,kilo", "rate_undefined": "1: foxtrot",
 			"median": "1/3", "median_percent": "33.33%", "median_band": "common", "median_middle": "kilo 1/3", "pooled": "14/28", "pooled_percent": "50.00%", "pooled_band": "common",
 			"sensitivity": "defined: 7 left out in turn", "loo_median_min": "29.17%", "loo_median_max": "41.67%", "loo_pooled_min": "27.78%", "loo_pooled_max": "56.52%", "loo_pooled_bands": "common"},
 		"class C": {"kind": "library_aggregate", "repositories": "charlie", "median": "0", "median_band": "rare", "median_middle": "charlie 0/1", "pooled": "0/1", "pooled_band": "rare", "sensitivity": "N/A: 1 repository with a defined rate in a stratum of 1"},
@@ -272,4 +275,47 @@ func sortedDigests(a, b string) string {
 		return a + "," + b
 	}
 	return b + "," + a
+}
+
+// TestFindingsSummaryNamesStatisticalFindings (semantic review S-E at
+// 99feb48): the central Findings block separates input validation from the
+// figures' own findings, and names the band disagreements the strata block
+// computes; it never says "No finding" beside one. The hand-worked store has
+// no input finding and four disagreements, worked by hand in EXPECTED.md:
+// class B and row "services / APIs" (bravo, golf and juliet: median 1/5,
+// inconclusive; pooled 10/17, common), class D and the configured
+// application group (cert-manager and delta: median 1/5, inconclusive;
+// pooled 2/6, common). Generated, then held to its regeneration by -check.
+func TestFindingsSummaryNamesStatisticalFindings(t *testing.T) {
+	f := hwSpec().render()
+	root := t.TempDir()
+	write := func(rel string, b []byte) {
+		p := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, b, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(collectionRecord, []byte(f.collection))
+	write(registrationRecord, []byte(f.registration))
+	write(committedManifest, f.options().CommittedManifest)
+	write(resultsRecord, readFile(t, resultsDoc))
+	code, stderr, _ := runCommand(t, f, "-out", filepath.Join(root, dataDirRel), "-record", filepath.Join(root, resultsRecord))
+	if code != 0 {
+		t.Fatalf("generate exits %d:\n%s", code, stderr)
+	}
+	doc := string(readFile(t, filepath.Join(root, resultsRecord)))
+	want := "Input validation: no finding; `findings.tsv` is empty.\n\n" +
+		"Statistical findings, which invalidate no observation: median and pooled bands disagree in 4 strata: " +
+		"class B (median inconclusive, pooled common); class D (median inconclusive, pooled common); " +
+		"row: services / APIs (median inconclusive, pooled common); configured application (median inconclusive, pooled common).\n"
+	if !strings.Contains(doc, "<!-- generated: findings -->\n"+want+"<!-- end: findings -->") {
+		t.Errorf("the findings block is not\n%s", want)
+	}
+	var buf bytes.Buffer
+	if code := run([]string{"-check", "-root", root}, &buf); code != 0 {
+		t.Errorf("-check of the generated record exits %d:\n%s", code, buf.String())
+	}
 }

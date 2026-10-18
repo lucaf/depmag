@@ -372,6 +372,13 @@ const retainedDir = "testdata/retained-e6793a69"
 //     establish; none here.
 //   - comparisons.tsv: `checker_warnings`, the warnings an authenticated
 //     run carried; none here.
+//
+// Explained difference added at the repair of 99feb48: strata.tsv's
+// `configuration` labels name the separated reading by its operational
+// definition. "mixed: " becomes "split: " and "homogeneous: configured" and
+// "homogeneous: unconfigured" become "homogeneous: configuration present"
+// and "homogeneous: configuration absent"; the parts' labels and every other
+// cell, membership, size and descriptive label included, are unchanged.
 func TestRegressionAgainstRetainedTables(t *testing.T) {
 	for _, name := range []string{"archive.tsv", "registration.tsv", "targets.tsv", "configurations.tsv",
 		"findings.tsv", "sensitivity.tsv", "criteria.tsv"} {
@@ -435,6 +442,14 @@ func TestRegressionAgainstRetainedTables(t *testing.T) {
 		}
 	}
 	st := byName("strata.tsv", func(col, o, n string, _ []string, _ tsvTable) bool {
+		if col == "configuration" {
+			relabel := strings.NewReplacer("homogeneous: configured", "homogeneous: configuration present",
+				"homogeneous: unconfigured", "homogeneous: configuration absent")
+			if rest, ok := strings.CutPrefix(o, "mixed: "); ok {
+				return n == "split: "+rest
+			}
+			return relabel.Replace(o) == n
+		}
 		return col == "sensitivity" && strings.Replace(o, "N/A: 1 repositories ", "N/A: 1 repository ", 1) == n
 	}, "descriptive")
 	for _, r := range st.rows {

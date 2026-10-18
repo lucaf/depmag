@@ -263,7 +263,9 @@ is exactly this list.
     main module's root; its context is the registered one; its `first_party_modules` is the
     union of its targets' expected sets; its `ownership_complete` and roots
     retaining via local are recorded beside its figures. Class C repositories
-    and the §14.5 exception have no aggregate attempt. The set of
+    and the §14.5 exception have no aggregate attempt; an exception given to
+    any other repository is refused by the registration table's own row
+    check before anything is written, so it is not a finding here. The set of
     repositories with an available aggregate is listed by name.
 11. **Checker runs.** `comparisons.json` holds one disposition per admitted
     target; the store holds exactly one checker record for each target the
@@ -273,7 +275,8 @@ is exactly this list.
     exit status, the output's last line and both records of the outcome
     agree; standard error is exactly the warnings the two documents give, a
     toolchain difference (§14.6), and the recorded warnings are those lines;
-    standard output is, byte for byte, the
+    a warning is disclosed, as a JSON array, only as the checker printed
+    it on an authenticated record; standard output is, byte for byte, the
     record ADR-0005 fixes, recomputed from the two archived documents (header
     lines, the pairs present only on each side, the verdict); the recorded
     ratio equals the one the two documents give. A refusal (exit 2, no
@@ -311,7 +314,11 @@ configuration; a finding on a session or configuration nothing depends on
 takes out nothing. Findings about what is never read, and statistical
 findings, invalidate nothing. A target the runner admitted stays in the
 accounting, its comparison `not_validated`, with the cause named, when its
-surface is not an input.
+surface is not an input. A target's configuration use is established only
+on positive evidence: check 8's mount checks run on its admitted attempt
+and document before and apart from the surface checks, and find nothing,
+and nothing is found against what the use depends on; otherwise the use is
+unknown and the repository is in neither presence group.
 
 Not verified here, and stated so in the report: that the registration's
 module scope is what the aggregate wildcard listed (§14.5's coverage check is
@@ -559,9 +566,12 @@ exit file and so raised another check. At the repair of `095b9f8` the N03c
 cases set the attempt's recorded outcome and leave the exit file as it is,
 and the two re-expressed N03c mutants, run against the repaired code, are
 each killed by `TestReportedFailurePaths`. The seventeen other propagation
-and scope mutants that review reported surviving, A01 to A09 and A15 to
-A28, re-expressed against the repaired code, are each killed as well, and
-so is deleting the target-input path check. A11, the archive-wide clause of
+and scope mutants that review reported surviving, A01, A02, A03, A04, A05,
+A06, A07, A08, A09, A15, A16, A17, A18, A19, A20, A21 and A28, re-expressed
+against the repaired code, are each killed as well, and so is deleting the
+target-input path check. (The commit message of `99feb48` and an earlier
+version of this note wrote the set as "A01 to A09 and A15 to A28", which
+names twenty-three identifiers; the measured set is the seventeen listed.) A11, the archive-wide clause of
 a comparison's selection, is no longer in the code: an archive-wide finding
 makes every target's surface not an input first, so the clause could not
 be reached. These are results for those mutants only; they are no measure

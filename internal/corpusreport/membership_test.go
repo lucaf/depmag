@@ -140,7 +140,7 @@ func TestStratumMembershipByAdmittedTargets(t *testing.T) {
 	doc := string(readFile(t, record))
 	for _, want := range []string{
 		"Registered repositories with no admitted target: echo.",
-		"| class A | mixed: class A, configured; class A, unconfigured | 3 | 1 / 2 |",
+		"| class A | split: class A, configured; class A, unconfigured | 3 | 1 / 2 |",
 		// Every group but the application set has fewer than four:
 		// class A and its two parts, class B, class D, row "CLI tools"
 		// and its two parts, the two other rows, the configured and the
@@ -251,4 +251,124 @@ func TestConfigurationFromValidatedUse(t *testing.T) {
 	}
 	// An empty configuration in active use is a configuration: the class D
 	// case under an empty policy stays configured (TestClassDUnderAnEmptyPolicy).
+}
+
+// TestStratumLabelsWithMixedAndUnknown (semantic review S-B at 99feb48):
+// a group containing a repository in neither presence part is never
+// labelled homogeneous and never has a "mixed" or "unknown" part; the
+// summary sentence classes each group by its layout. Worked by hand for two
+// crafted stores: delta mixed (delta-05 under E, delta-06 under none), and
+// delta unknown (delta-05's admitted attempt found against).
+//
+// Strata of both stores: application {alpha, cert-manager, delta}; class A
+// {alpha}; class B {delta}; class D {cert-manager}; rows "CLI tools"
+// {alpha}, "controller / operator" {cert-manager}, "services / APIs"
+// {delta}; configured application {alpha, cert-manager}; the mixed or the
+// unknown application {delta}; class C {beta}. No unconfigured application
+// repository is left, so that group is absent.
+func TestStratumLabelsWithMixedAndUnknown(t *testing.T) {
+	ws := []string{"example.com/delta/a", "example.com/delta/b"}
+	twoKinds := func() *fixture {
+		s := fxBaselineSpec()
+		d5 := s.target("delta-05")
+		d5.config, d5.doc = fxDigestE, fxDoc([]string{"./a"}, []string{"example.com/delta/a"}, ws, fxDigestE, fxRoot("C", "c/1"))
+		return s.render()
+	}
+	for _, c := range []struct {
+		name, kind, neither, group, groupLabel string
+		edit                                   func(t *testing.T, f *fixture)
+	}{
+		{"mixed", "mixed", "delta (mixed: admitted targets with a configuration present and with none)", "mixed application",
+			"not homogeneous: each repository has admitted targets with a configuration present and with none; in neither part", nil},
+		{"unknown", "unknown", "delta (unknown: the configuration use of delta-05 is not established)", "unknown application",
+			"not homogeneous: each repository has an admitted target whose configuration use is not established; in neither part",
+			func(t *testing.T, f *fixture) {
+				f.obj(t, "attempts/delta-05/001/attempt.json", func(m map[string]any) { m["checkout_before"].(map[string]any)["head"] = fxPinA })
+			}},
+	} {
+		f := twoKinds()
+		if c.edit != nil {
+			c.edit(t, f)
+		}
+		record := filepath.Join(t.TempDir(), "R.md")
+		if err := os.WriteFile(record, readFile(t, resultsDoc), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		code, stderr, out := runCommand(t, f, "-record", record)
+		if code != 0 && code != 1 {
+			t.Fatalf("%s: exit %d:\n%s", c.name, code, stderr)
+		}
+		b, err := readBase(out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		d := derivedOf(t, b)
+		got := map[string]StratumResult{}
+		var names []string
+		for _, s := range d.Strata {
+			got[s.Name] = s
+			names = append(names, s.Name)
+		}
+		wantNames := "application|class A|class B|class D|row: CLI tools|row: controller / operator|row: services / APIs|configured application|" + c.group + "|class C"
+		if strings.Join(names, "|") != wantNames {
+			t.Errorf("%s: strata %v", c.name, names)
+		}
+		for name, want := range map[string]string{
+			"application":            "not homogeneous: parts configured application; in neither part " + c.neither,
+			"class A":                "homogeneous: configuration present",
+			"class B":                "not homogeneous: in neither part " + c.neither,
+			"class D":                "homogeneous: configuration present",
+			"row: services / APIs":   "not homogeneous: in neither part " + c.neither,
+			"configured application": "homogeneous: configuration present",
+			c.group:                  c.groupLabel,
+			"class C":                "homogeneous: configuration absent",
+		} {
+			if got[name].Configuration != want {
+				t.Errorf("%s: %s is labelled %q, want %q", c.name, name, got[name].Configuration, want)
+			}
+		}
+		doc := string(readFile(t, record))
+		summary := "Split strata, each also reported in its configured and unconfigured parts: 0: none. " +
+			"Homogeneous strata: 6: class A; class D; row: CLI tools; row: controller / operator; configured application; class C. " +
+			"Strata not homogeneous, whose repositories in neither part are named in their configuration: 4: application; class B; row: services / APIs; " + c.group + "."
+		if !strings.Contains(doc, summary) {
+			t.Errorf("%s: the strata summary is not\n%s", c.name, summary)
+		}
+		// The separated reading's groups: configured {alpha, cert-manager},
+		// alpha 1/2 and cert-manager 0/1 defined, two of two, descriptive,
+		// leave-one-out N/A; the unconfigured group absent; delta named as
+		// excluded from both.
+		cg := got["configured application"]
+		if strings.Join(cg.Members, ",") != "alpha,cert-manager" || len(cg.Defined) != 2 || !cg.Descriptive ||
+			cg.Sensitivity != "N/A: 2 repositories with a defined rate in a stratum of 2" {
+			t.Errorf("%s: configured application %+v", c.name, cg)
+		}
+		if _, ok := got["unconfigured application"]; ok {
+			t.Errorf("%s: an unconfigured application group with no unconfigured repository", c.name)
+		}
+		excl := "delta (" + c.kind
+		for _, cr := range d.Criteria {
+			if cr.Stratum == "application" {
+				continue
+			}
+			if !strings.Contains(cr.Excluded, excl) || !strings.Contains(cr.Excluded, "so it is in neither homogeneous part") {
+				t.Errorf("%s: %s / %s does not exclude delta with its reason: %q", c.name, cr.Stratum, cr.Criterion, cr.Excluded)
+			}
+		}
+		for _, cr := range d.Criteria {
+			if cr.Stratum == "configured application" && cr.Criterion == "a direct root is also reachable transitively" && cr.Denominator != "2 admitted repositories with a defined rate" {
+				t.Errorf("%s: configured co-ownership denominator %q", c.name, cr.Denominator)
+			}
+			if cr.Stratum == "unconfigured application" && cr.Criterion == "a direct root is also reachable transitively" && (cr.Denominator != "0 admitted repositories with a defined rate" || cr.Measured != "N/A") {
+				t.Errorf("%s: unconfigured co-ownership %+v", c.name, cr)
+			}
+		}
+		if !strings.Contains(doc, "configured: N/A: 2 repositories with a defined rate in a stratum of 2; unconfigured: N/A: no repositories in this part") {
+			t.Errorf("%s: the two-readings block does not give the separated groups' sensitivity as measured", c.name)
+		}
+		// delta stays in the admitted accounting.
+		if r := repoNamed(t, d, "delta"); r.Admitted != 2 {
+			t.Errorf("%s: delta admitted %d", c.name, r.Admitted)
+		}
+	}
 }

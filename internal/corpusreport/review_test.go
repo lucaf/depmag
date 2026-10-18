@@ -343,7 +343,7 @@ func TestMixedRepositoryIsNamed(t *testing.T) {
 			t.Errorf("%s / %s does not name mix: %+v", cr.Stratum, cr.Criterion, cr)
 		}
 	}
-	if s := stratumNamed(t, d, "mixed application"); !strings.HasPrefix(s.Configuration, "mixed targets") {
+	if s := stratumNamed(t, d, "mixed application"); !strings.HasPrefix(s.Configuration, "not homogeneous: each repository has admitted targets with a configuration present and with none") {
 		t.Errorf("the mixed application stratum is labelled %q", s.Configuration)
 	}
 	if got := renderBlocks(&Base{}, d)["two-readings"]; !strings.Contains(got, "in the combined reading only: mix (mixed).") {

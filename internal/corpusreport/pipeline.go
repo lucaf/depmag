@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"sort"
 	"strconv"
@@ -101,7 +102,7 @@ func (bd *builder) scopeRule(check, cond, subject string) (scope, bool) {
 		"comparison-classc", "comparison-exception", "comparison-ratio", "comparison-pairing", "comparison-records":
 		return scopeComparison, true
 	case "manifest-lacks-row", "registration-summary", "repo-no-preflight", "store-layout", "store-subject",
-		"store-numbering", "admission-missing", "admission-extra", "aggregate-classc", "aggregate-exception-repo",
+		"store-numbering", "admission-missing", "admission-extra", "aggregate-classc",
 		"aggregate-exception-attempts", "comparison-extra", "comparison-no-aggregate", "accounting-dropped",
 		"accounting-not-admitted":
 		return scopeNone, true
@@ -151,6 +152,12 @@ type targetCand struct {
 	// configUse is the target's configuration use, "true" or "false",
 	// where validated evidence establishes it, and "" where not.
 	configUse string
+	// mountChecked records that check 8's mount checks ran to the end on
+	// this target's admitted attempt and document: the positive evidence
+	// configUse requires, so that a target leaving the surface checks early
+	// never has its use established by the mere absence of findings.
+	mountChecked bool
+	mount        ConfigUseRow
 }
 
 // aggCand is one repository's aggregate under one configuration.
@@ -168,6 +175,12 @@ type compCand struct {
 	runChecked bool     // a checker record was read and authenticated
 	problems   []string // what did not authenticate
 	verdict    string   // what an authenticated record gives
+	// warnings are the warning lines the checker printed, its prefix
+	// removed, kept only where they were verified: the standard error is
+	// exactly the warnings the two input documents give, and the runner
+	// recorded exactly those lines. Disclosed only on an authenticated
+	// record (comparisonRow).
+	warnings []string
 }
 
 func aggKey(repo, config string) string { return repo + " " + config }
@@ -210,6 +223,11 @@ func (bd *builder) targetChecks() {
 		c.doc = d
 		r := c.r
 		bd.identity(t, r, d)
+		// Check 8's mount checks run here, on the attempt and its document
+		// alone, before any surface check can leave this target early: the
+		// configuration use is verified independently of the surface.
+		c.mount = ConfigUseRow{Target: t.ID(), Repository: t.Repository, Configured: d.Config != nil, Config: at.Config, BytesVerified: "-"}
+		c.mountChecked = bd.configMount(t, at, d, &c.mount)
 		o := a.Observation
 		if o == nil {
 			bd.find("admission-observation", "absent", "admission", t.ID(), "an eligible entry carries no observation")
@@ -295,26 +313,13 @@ func (bd *builder) targetChecks() {
 		if differs(jsonRaw(compactJSON(o.EffectiveContext)), contextOf(d)) {
 			bd.find("observation-context", "mismatch", "authentication", t.ID(), "observation effective_context differs from the document's")
 		}
-		// Check 8: configuration identity and use.
-		cu := ConfigUseRow{Target: t.ID(), Repository: t.Repository, Configured: d.Config != nil, Config: at.Config,
-			DeclaredRules: declared, Assertions: o.OwnershipAssertions, AppliedRules: d.AppliedRules,
-			AssertedModules: asserted, UnmatchedRules: d.UnmatchedRules, BytesVerified: "-"}
-		if d.Config != nil && at.Config == "none" {
-			bd.find("config-presence", "document-only", "configuration", t.ID(), "the document reports a configuration the run did not mount")
-		}
-		if d.Config == nil && at.Config != "none" {
-			bd.find("config-presence", "attempt-only", "configuration", t.ID(), "the run mounted configuration %s and the document reports none", at.Config)
-		}
-		if len(at.Discovered) > 0 {
-			bd.find("config-presence", "discovered", "configuration", t.ID(), "the run discovered %d configuration file(s), which this report does not verify", len(at.Discovered))
-		}
+		// Check 8: configuration identity and use. The mount checks ran
+		// above (configMount); what remains reads the observation and the
+		// document's classification.
+		cu := c.mount
+		cu.DeclaredRules, cu.Assertions, cu.AppliedRules = declared, o.OwnershipAssertions, d.AppliedRules
+		cu.AssertedModules, cu.UnmatchedRules = asserted, d.UnmatchedRules
 		if d.Config != nil && at.Config != "none" {
-			bd.configBytes(t.ID(), at, d, &cu)
-			// The configuration is the target's own repository's.
-			var rec ConfigRecord
-			if rb, ok := bd.ev.Files["configs/"+at.Config+"/record.json"]; ok && strict(rb, &rec) == nil && rec.Repository != t.Repository {
-				bd.find("config-repo", "mismatch", "configuration", t.ID(), "the run mounted a configuration of %s", rec.Repository)
-			}
 			wantA := []string{}
 			if rules, err := configRules(bd.ev.Files["configs/"+at.Config+"/config.json"]); err == nil {
 				for _, r := range rules {
@@ -323,9 +328,6 @@ func (bd *builder) targetChecks() {
 			}
 			if !equalStrings(o.OwnershipAssertions, wantA) {
 				bd.find("config-assertions", "mismatch", "configuration", t.ID(), "ownership_assertions %v; the bytes declare %v", o.OwnershipAssertions, wantA)
-			}
-			if at.ConfigDigestCheck != "ok" {
-				bd.find("config-digest-check", "not-ok", "configuration", t.ID(), "the attempt's config_digest_check is %q", at.ConfigDigestCheck)
 			}
 		}
 		if d.Config == nil && len(o.OwnershipAssertions) != 0 {
@@ -453,6 +455,38 @@ func partitionProblems(declared, applied, unmatched []Rule) []partitionProblem {
 	return out
 }
 
+// configMount is check 8's mount checks on one admitted attempt and its
+// document: the attempt and the document agree on whether a configuration
+// was mounted; nothing undeclared was discovered; a mounted configuration's
+// bytes are archived under the digest the attempt and the document name,
+// parse as a configuration declaring the document's rules, are the
+// repository's own, and passed the runner's digest check. It returns true
+// once every one of these has run; a finding from any of them leaves the use
+// not established (configUse).
+func (bd *builder) configMount(t Target, at *Attempt, d *Doc, cu *ConfigUseRow) bool {
+	if d.Config != nil && at.Config == "none" {
+		bd.find("config-presence", "document-only", "configuration", t.ID(), "the document reports a configuration the run did not mount")
+	}
+	if d.Config == nil && at.Config != "none" {
+		bd.find("config-presence", "attempt-only", "configuration", t.ID(), "the run mounted configuration %s and the document reports none", at.Config)
+	}
+	if len(at.Discovered) > 0 {
+		bd.find("config-presence", "discovered", "configuration", t.ID(), "the run discovered %d configuration file(s), which this report does not verify", len(at.Discovered))
+	}
+	if d.Config != nil && at.Config != "none" {
+		bd.configBytes(t.ID(), at, d, cu)
+		// The configuration is the target's own repository's.
+		var rec ConfigRecord
+		if rb, ok := bd.ev.Files["configs/"+at.Config+"/record.json"]; ok && strict(rb, &rec) == nil && rec.Repository != t.Repository {
+			bd.find("config-repo", "mismatch", "configuration", t.ID(), "the run mounted a configuration of %s", rec.Repository)
+		}
+		if at.ConfigDigestCheck != "ok" {
+			bd.find("config-digest-check", "not-ok", "configuration", t.ID(), "the attempt's config_digest_check is %q", at.ConfigDigestCheck)
+		}
+	}
+	return true
+}
+
 // moduleProvenance is one module decided by assertion, as configurations.tsv
 // carries it: the module, then every rule that decided it, joined by " + ".
 // §4.6: "`rules` is plural because two patterns of one class can both match
@@ -503,9 +537,11 @@ func (bd *builder) aggregateUnder(r Repository, config string) *aggCand {
 	}
 	if r.Aggregate == nil {
 		row.Status, row.Why = "undefined", "§14.5's explicit exception: no conforming repository aggregate under its registered contexts"
-		if r.Name != "cert-manager" {
-			bd.find("aggregate-exception-repo", "not-cert-manager", "aggregate", r.Name, "the manifest gives an aggregate exception to a repository §14.5 does not name")
-		}
+		// An exception for a repository other than cert-manager is not
+		// checked here: the registration table's row check refuses it
+		// before anything is written ("the §14.5 exception names
+		// cert-manager alone", baseSchemas), so a finding here could never
+		// reach the output (fixture review F7 at 99feb48).
 		if len(bd.ev.numbered("aggregates", r.Name)) > 0 {
 			bd.find("aggregate-exception-attempts", "attempts", "aggregate", r.Name, "a repository under §14.5's exception has aggregate attempts")
 		}
@@ -744,7 +780,9 @@ func sortedKeysComparison(m map[string]Comparison) []string {
 // authenticateRun checks one checker record: the tool that ran, the two
 // inputs it was given, its exit, its outcome and its output. A verdict
 // (exit 0, 1 or 3) must be the record set ADR-0005 fixes, recomputed from
-// the two archived documents, with an empty standard error. A refusal
+// the two archived documents, with a standard error that is exactly the
+// warnings those documents give and the recorded warnings those lines, so
+// usually empty. A refusal
 // (exit 2) must be the runner's: no output, and every standard error line
 // a non-warning `scopecheck: ` diagnostic. A checker failure must be
 // recorded as one by both records. Anything else does not authenticate.
@@ -832,7 +870,8 @@ func (bd *builder) authenticateRun(id string, c Comparison, cc *compCand, scopeI
 			printed = append(printed, l)
 		}
 	}
-	if !equalStrings(nonNilStrings(c.Warnings), nonNilStrings(printed)) {
+	recordedOK := equalStrings(nonNilStrings(c.Warnings), nonNilStrings(printed))
+	if !recordedOK {
 		fail("run-warnings", "mismatch", "comparisons.json records warnings %q; the stderr's are %q", c.Warnings, printed)
 	}
 	v, scored := verdictForExit[exit]
@@ -869,10 +908,18 @@ func (bd *builder) authenticateRun(id string, c Comparison, cc *compCand, scopeI
 				warned = append(warned, w)
 			}
 		}
-		if td != nil && ad != nil && stderr != wantStderr {
-			fail("run-stderr", "unexpected", "stderr is not exactly the warnings its two inputs give (%d expected)", len(warned))
+		stderrOK := td != nil && ad != nil && stderr == wantStderr
+		if td != nil && ad != nil && !stderrOK {
+			// A failed run's diagnostic, not a disclosure: what was expected
+			// against what the standard error holds.
+			fail("run-stderr", "unexpected", "stderr is not exactly the warnings its two inputs give: %d expected; %d warning lines and %d other non-empty lines printed",
+				len(warned), len(printed), nonEmptyLines(stderr)-len(printed))
 		}
-		row.Warnings = strings.Join(warned, "; ")
+		if stderrOK && recordedOK {
+			for _, l := range printed {
+				cc.warnings = append(cc.warnings, strings.TrimPrefix(l, warningPrefix))
+			}
+		}
 		if td != nil && ad != nil {
 			want, onlyT, onlyA, verdict := expectedOutput(td, ad)
 			row.PairsTarget, row.PairsAggregate, row.OnlyTarget, row.OnlyAggregate = len(td.Pairs()), len(ad.Pairs()), onlyT, onlyA
@@ -945,6 +992,27 @@ func expectedWarnings(t, a *Doc) []string {
 	}
 	return []string{fmt.Sprintf("the documents' toolchains differ, %s and %s; §2.2.2 reports this as a warning, not an incompatibility",
 		orAbsent(tv, tok), orAbsent(av, aok))}
+}
+
+func nonEmptyLines(s string) int {
+	n := 0
+	for _, l := range strings.Split(s, "\n") {
+		if l != "" {
+			n++
+		}
+	}
+	return n
+}
+
+// warningsCell is the verified warnings of an authenticated record as
+// comparisons.tsv carries them: a JSON array of strings, one per warning, so
+// that no separator can collide with a warning's own text.
+func warningsCell(ws []string) string {
+	if len(ws) == 0 {
+		return ""
+	}
+	b, _ := json.Marshal(ws)
+	return string(b)
 }
 
 func nonNilStrings(xs []string) []string {
@@ -1038,7 +1106,9 @@ var configUseChecks = map[string]bool{"config-presence": true, "config-bytes": t
 // counted for another reason keeps its established use. For a counted
 // target it is its targets.tsv configured.
 func (bd *builder) configUse(c *targetCand) string {
-	if c.at == nil || c.doc == nil {
+	// Positive evidence first: the mount checks ran on this target. A
+	// target that left the checks before its document was read has none.
+	if !c.mountChecked {
 		return ""
 	}
 	inv := bd.inv
@@ -1083,6 +1153,16 @@ func (bd *builder) aggregateInvalid(key string, a *aggCand) string {
 // aggregate); not_validated (the target's surface is not an input);
 // not_applicable (class C); undefined (§14.5's exception).
 func (bd *builder) comparisonRow(id string) ComparisonRow {
+	row := bd.comparisonOutcome(id)
+	// Warnings are disclosed only where the record authenticated: the
+	// checker's own output, verified, not what the documents imply.
+	if cc := bd.comp[id]; row.Authenticated == "yes" {
+		row.Warnings = warningsCell(cc.warnings)
+	}
+	return row
+}
+
+func (bd *builder) comparisonOutcome(id string) ComparisonRow {
 	tc, cc := bd.cand[id], bd.comp[id]
 	row := cc.row
 	clearRun := func() {
@@ -1092,7 +1172,7 @@ func (bd *builder) comparisonRow(id string) ComparisonRow {
 		row.Outcome, row.RatioStatus = "not_validated", "N/A: target not validated"
 		row.TargetExternal, row.AggregateExternal = noValue, noValue
 		if row.Authenticated == "-" && cc.runChecked {
-			row.Authenticated = authLabel(cc, bd.inv.list(scopeComparison, id))
+			row.Authenticated = authLabel(cc, bd.runFindings(id))
 		}
 		clearRun()
 		return row
@@ -1117,7 +1197,7 @@ func (bd *builder) comparisonRow(id string) ComparisonRow {
 		bd.find("comparison-no-aggregate", cond, "comparison", id, "no aggregate is available: %s", why)
 		row.Outcome, row.RatioStatus, row.AggregateExternal = "unavailable", "N/A: no aggregate available", noValue
 		if cc.runChecked {
-			row.Authenticated = authLabel(cc, bd.inv.list(scopeComparison, id))
+			row.Authenticated = authLabel(cc, bd.runFindings(id))
 		}
 		clearRun()
 		return row
@@ -1149,9 +1229,7 @@ func (bd *builder) comparisonRow(id string) ComparisonRow {
 	case compBad || len(cc.problems) > 0 || cc.verdict == "":
 		// The label names every finding that took the comparison out: its
 		// own, and the comparison session's.
-		why := append(append(append([]string(nil), inv.list(scopeComparison, id)...), inv.list(scopeCompare, "")...),
-			inv.list(scopeSession, bd.opt.CompareSession)...)
-		row.Outcome, row.Authenticated = "unauthenticated", authLabel(cc, why)
+		row.Outcome, row.Authenticated = "unauthenticated", authLabel(cc, bd.runFindings(id))
 		if row.Authenticated == "yes" {
 			row.Authenticated = "no: no verdict was read"
 		}
@@ -1163,6 +1241,14 @@ func (bd *builder) comparisonRow(id string) ComparisonRow {
 		}
 	}
 	return row
+}
+
+// runFindings are the findings against a comparison's checker run: its own,
+// and the comparison session's, which every run depends on.
+func (bd *builder) runFindings(id string) []string {
+	inv := bd.inv
+	return append(append(append([]string(nil), inv.list(scopeComparison, id)...), inv.list(scopeCompare, "")...),
+		inv.list(scopeSession, bd.opt.CompareSession)...)
 }
 
 // authLabel names what did not authenticate, by check and condition.

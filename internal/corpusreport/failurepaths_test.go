@@ -7,7 +7,8 @@ import (
 )
 
 // The failure paths the fresh reviews of 095b9f8 reported untested: the
-// fixture review's propagation mutants (A01 to A28, N03c) and the 63 check
+// fixture review's propagation mutants (A01, A02, A03, A04, A05, A06, A07,
+// A08, A09, A15, A16, A17, A18, A19, A20, A21, A28 and N03c) and the 63 check
 // names that could each be deleted with the suite passing. Each case is an
 // adversarial edit of the baseline store, run through the command; what it
 // asserts is the generated output read back through the contract: which
@@ -37,6 +38,10 @@ type fpEffect struct {
 	refusal string
 	// also is a further assertion on the tables read back.
 	also func(t *testing.T, b *Base)
+	// isolated, where set, holds the store to the case's own finding:
+	// every other finding is one of these named consequences, so that no
+	// other failing check provides the asserted effect.
+	isolated []string
 }
 
 type fpCase struct {
@@ -291,7 +296,10 @@ func TestReportedFailurePaths(t *testing.T) {
 		}, fpEffect{targetsOut: fpOut("retention not classified", "delta-06")}},
 		// Aggregates.
 		{"F2", "aggregate-classc", "attempts", func(t *testing.T, f *fixture) { f.copyDir("aggregates/alpha/001", "aggregates/beta/001") }, fpEffect{}},
-		{"F2", "aggregate-exception-repo", "not-cert-manager", func(t *testing.T, f *fixture) {
+		// The earlier protection that makes an exception for another
+		// repository unreachable as a finding (fixture review F7 at
+		// 99feb48): the registration table's row check refuses it.
+		{"F7-protection", "registration.tsv row check", "", func(t *testing.T, f *fixture) {
 			f.manifests(t, func(m map[string]any) {
 				for _, r := range m["repositories"].([]any) {
 					if rm := r.(map[string]any); rm["name"] == "delta" {
@@ -301,6 +309,15 @@ func TestReportedFailurePaths(t *testing.T) {
 				}
 			})
 		}, fpEffect{refusal: "the §14.5 exception names cert-manager alone"}},
+		{"F7-protection", "registration.tsv row check", "", func(t *testing.T, f *fixture) {
+			f.manifests(t, func(m map[string]any) {
+				for _, r := range m["repositories"].([]any) {
+					if rm := r.(map[string]any); rm["name"] == "delta" {
+						delete(rm, "aggregate")
+					}
+				}
+			})
+		}, fpEffect{refusal: "class C and the class C aggregate cell disagree"}},
 		{"A18", "aggregate-root", "mismatch", func(t *testing.T, f *fixture) {
 			f.manifests(t, func(m map[string]any) {
 				for _, x := range m["targets"].([]any) {
@@ -354,34 +371,40 @@ func TestReportedFailurePaths(t *testing.T) {
 		}, fpEffect{targetsOut: fpOut(cfgCause, "alpha-01"), aggregatesOut: map[string]string{"alpha " + fxDigest: "the paired attempt alpha/003 fails validation: " + cfgCause}}},
 		{"F2", "config-unconfigured-assertions", "present", obs("ownership_assertions", []string{"example.com/x -> first_party"}),
 			fpEffect{targetsOut: fpOut("findings on the target", "delta-05")}},
-		// Rule partitions, by membership: each case keeps the total count
-		// of applied and unmatched rules equal to the declared one, so that
-		// a count comparison would pass it (code review 1).
+		// Rule partitions, by membership (code review 1). alpha-01 declares
+		// x and y, applies x and leaves y unmatched. Each case raises its
+		// own condition alone, the observation mirroring the document where
+		// it carries the rules, so that no other finding provides the
+		// effect (fixture review F3's confounded cases at 99feb48). The
+		// duplicate case keeps the total count of applied and unmatched
+		// rules equal to the declared count, so a count check would pass
+		// it; the missing case does not, and a count check would catch it.
 		{"C1", "rule-applied-undeclared", "undeclared", func(t *testing.T, f *fixture) {
-			f.obj(t, "attempts/alpha-01/001/stdout", func(m map[string]any) {
-				m["classification"].(map[string]any)["applied_rules"] = []Rule{{"first_party", "example.com/alpha/z"}}
-			})
-		}, fpEffect{targetsOut: fpOut("findings on the target", "alpha-01")}},
+			z := []Rule{{"first_party", "example.com/alpha/x"}, {"first_party", "example.com/alpha/z"}}
+			f.obj(t, "attempts/alpha-01/001/stdout", func(m map[string]any) { m["classification"].(map[string]any)["applied_rules"] = z })
+			f.entry(t, adm, "alpha-01", func(m map[string]any) { m["observation"].(map[string]any)["applied_rules"] = z })
+		}, fpEffect{targetsOut: fpOut("findings on the target", "alpha-01"), isolated: []string{}}},
 		{"C1", "rule-unmatched-undeclared", "undeclared", func(t *testing.T, f *fixture) {
 			f.obj(t, "attempts/alpha-01/001/stdout", func(m map[string]any) {
-				m["findings"].(map[string]any)["unmatched_rules"] = []Rule{{"first_party", "example.com/alpha/z"}}
+				m["findings"].(map[string]any)["unmatched_rules"] = []Rule{{"first_party", "example.com/alpha/y"}, {"first_party", "example.com/alpha/z"}}
 			})
-		}, fpEffect{targetsOut: fpOut("findings on the target", "alpha-01")}},
+		}, fpEffect{targetsOut: fpOut("findings on the target", "alpha-01"), isolated: []string{}}},
 		{"C1", "rule-unmatched-applied", "both", func(t *testing.T, f *fixture) {
 			f.obj(t, "attempts/alpha-01/001/stdout", func(m map[string]any) {
-				m["findings"].(map[string]any)["unmatched_rules"] = []Rule{{"first_party", "example.com/alpha/x"}}
+				m["findings"].(map[string]any)["unmatched_rules"] = []Rule{{"first_party", "example.com/alpha/y"}, {"first_party", "example.com/alpha/x"}}
 			})
-		}, fpEffect{targetsOut: fpOut("findings on the target", "alpha-01")}},
+		}, fpEffect{targetsOut: fpOut("findings on the target", "alpha-01"), isolated: []string{}}},
 		{"C1", "rule-partition", "duplicate", func(t *testing.T, f *fixture) {
+			x := Rule{"first_party", "example.com/alpha/x"}
 			f.obj(t, "attempts/alpha-01/001/stdout", func(m map[string]any) {
-				x := Rule{"first_party", "example.com/alpha/x"}
 				m["classification"].(map[string]any)["applied_rules"] = []Rule{x, x}
 				m["findings"].(map[string]any)["unmatched_rules"] = []Rule{}
 			})
-		}, fpEffect{targetsOut: fpOut("findings on the target", "alpha-01")}},
+			f.entry(t, adm, "alpha-01", func(m map[string]any) { m["observation"].(map[string]any)["applied_rules"] = []Rule{x, x} })
+		}, fpEffect{targetsOut: fpOut("findings on the target", "alpha-01"), isolated: []string{"rule-partition"}}},
 		{"C1", "rule-partition", "missing", func(t *testing.T, f *fixture) {
 			f.obj(t, "attempts/alpha-01/001/stdout", func(m map[string]any) { m["findings"].(map[string]any)["unmatched_rules"] = []Rule{} })
-		}, fpEffect{targetsOut: fpOut("findings on the target", "alpha-01")}},
+		}, fpEffect{targetsOut: fpOut("findings on the target", "alpha-01"), isolated: []string{}}},
 		{"C1", "aggregate-config", "partition-extra-applied", func(t *testing.T, f *fixture) {
 			f.obj(t, "aggregates/alpha/003/stdout", func(m map[string]any) {
 				m["classification"].(map[string]any)["applied_rules"] = []Rule{{"external", "example.com/never/declared"}}
@@ -406,7 +429,12 @@ func TestReportedFailurePaths(t *testing.T) {
 		{"F2", "observation-ownership", "mismatch", obs("ownership_complete", false), fpEffect{targetsOut: fpOut("findings on the target", "delta-05")}},
 		{"F2", "observation-external-modules", "mismatch", obs("external_modules", 7), fpEffect{targetsOut: fpOut("findings on the target", "delta-05")}},
 		{"F2", "observation-direct-roots", "mismatch", obs("direct_roots", 9), fpEffect{targetsOut: fpOut("findings on the target", "delta-05")}},
-		{"F2", "observation-configured", "mismatch", obs("configured", true), fpEffect{targetsOut: fpOut("findings on the target", "delta-05"),
+		{"F2", "observation-configured", "mismatch", func(t *testing.T, f *fixture) {
+			// The observation and admission.tsv agree with each other, so
+			// only the observation against the document differs.
+			obs("configured", true)(t, f)
+			f.files[tsv] = []byte(strings.Replace(string(f.files[tsv]), "delta-05\tdelta-05/001\teligible\tfalse\t", "delta-05\tdelta-05/001\teligible\ttrue\t", 1))
+		}, fpEffect{targetsOut: fpOut("findings on the target", "delta-05"), isolated: []string{},
 			also: func(t *testing.T, b *Base) {
 				if m := memberRow(t, b, "delta-05"); m.Configured != "false" {
 					t.Errorf("delta-05's configured is %q; its validated use is unconfigured whatever the observation says", m.Configured)
@@ -506,7 +534,48 @@ func TestReportedFailurePaths(t *testing.T) {
 		}, fpEffect{targetsOut: allOut("findings on the admission")}},
 		{"A09", "session-named", "compare-count", func(t *testing.T, f *fixture) {
 			f.copyDir("sessions/"+sCompare, "sessions/20260101T000310Z-compare-12")
-		}, fpEffect{comparisonsOut: map[string]string{"alpha-01": "unauthenticated", "delta-05": "unauthenticated", "delta-06": "unauthenticated"}}},
+		}, fpEffect{comparisonsOut: map[string]string{"alpha-01": "unauthenticated", "delta-05": "unauthenticated", "delta-06": "unauthenticated"},
+			// The label names the session's finding (code review NIT 9).
+			also: func(t *testing.T, b *Base) {
+				if c := comparisonRowOf(b, "alpha-01"); c == nil || c.Authenticated != "no: session-named/compare-count" {
+					t.Errorf("A09: alpha-01's label %+v", c)
+				}
+			}}},
+		// The eleven scope rules fixture review F3 at 99feb48 found
+		// untested, each an isolated store with that check's finding alone,
+		// and the aggregate exit condition.
+		{"F3", "attempt-previous", "mismatch", func(t *testing.T, f *fixture) {
+			f.obj(t, "attempts/cert-manager-03/002/attempt.json", func(m map[string]any) { m["previous_attempts"] = []string{} })
+		}, fpEffect{targetsOut: fpOut(attemptCause("cert-manager-03/002"), "cert-manager-03"), isolated: []string{}}},
+		{"F3", "config-digest-check", "not-ok", func(t *testing.T, f *fixture) {
+			f.obj(t, "attempts/alpha-01/001/attempt.json", func(m map[string]any) { m["config_digest_check"] = "fail: digest differs" })
+		}, fpEffect{targetsOut: fpOut("findings on the target", "alpha-01"), isolated: []string{}}},
+		{"F3", "config-presence", "discovered", func(t *testing.T, f *fixture) {
+			f.obj(t, "attempts/alpha-01/001/attempt.json", func(m map[string]any) {
+				m["discovered_configuration"] = []any{map[string]any{"locator": "repo", "repo_path": "depmag.json", "sha256": strings.Repeat("a", 64), "mode": "auto"}}
+			})
+		}, fpEffect{targetsOut: fpOut("findings on the target", "alpha-01"), isolated: []string{}}},
+		{"F3", "config-bytes", "document-digest", func(t *testing.T, f *fixture) {
+			f.obj(t, "attempts/alpha-01/001/stdout", func(m map[string]any) { m["config"].(map[string]any)["digest"] = strings.Repeat("e", 64) })
+		}, fpEffect{targetsOut: fpOut("findings on the target", "alpha-01"), isolated: []string{}}},
+		{"F3", "config-assertions", "mismatch", func(t *testing.T, f *fixture) {
+			f.entry(t, adm, "alpha-01", func(m map[string]any) {
+				m["observation"].(map[string]any)["ownership_assertions"] = []string{"example.com/alpha/x -> first_party"}
+			})
+		}, fpEffect{targetsOut: fpOut("findings on the target", "alpha-01"), isolated: []string{}}},
+		{"F3", "admission-latest", "earlier", func(t *testing.T, f *fixture) {
+			f.entry(t, adm, "cert-manager-03", func(m map[string]any) { m["earlier_attempts"] = []string{} })
+		}, fpEffect{targetsOut: fpOut("findings on the target", "cert-manager-03"), isolated: []string{}}},
+		{"F3", "session-manifest", "", func(t *testing.T, f *fixture) {
+			f.files["sessions/"+sCollect2+"/manifest.json"] = append(append([]byte(nil), f.files["sessions/"+sCollect2+"/manifest.json"]...), ' ')
+		}, fpEffect{targetsOut: fpOut("findings on session "+sCollect2, "cert-manager-03"), isolated: []string{}}},
+		{"F3", "session-tools", "", func(t *testing.T, f *fixture) {
+			f.obj(t, "sessions/"+sCollect2+"/tools/depmag.identity.json", func(m map[string]any) { m["vcs_modified"] = "true" })
+		}, fpEffect{targetsOut: fpOut("findings on session "+sCollect2, "cert-manager-03"), isolated: []string{}}},
+		{"F3", "attempt-exit", "exit", func(t *testing.T, f *fixture) {
+			f.obj(t, "aggregates/alpha/003/attempt.json", func(m map[string]any) { m["exit"] = 1 })
+			f.files["aggregates/alpha/003/exit"] = []byte("1\n")
+		}, fpEffect{aggregatesOut: map[string]string{"alpha " + fxDigest: "the paired attempt alpha/003 fails validation: findings on the attempt"}, isolated: []string{}}},
 	}
 	for _, c := range cases {
 		name := c.id + " " + c.check + "/" + c.cond
@@ -580,6 +649,17 @@ func fpAssert(t *testing.T, name string, c fpCase, want fpBaselineState, code in
 		}
 		if _, out := c.eff.aggregatesOut[key]; !out && got.aggState[key] != status {
 			t.Errorf("%s: aggregate %s is %s, independent of the edit; the baseline's %s", name, key, got.aggState[key], status)
+		}
+	}
+	if c.eff.isolated != nil {
+		allowed := map[string]bool{c.check: true, "comparison-no-aggregate": true}
+		for _, x := range c.eff.isolated {
+			allowed[x] = true
+		}
+		for _, fd := range b.Findings {
+			if !allowed[fd.Check] {
+				t.Errorf("%s: a finding beyond the case's own, which could provide its effect: %+v", name, fd)
+			}
 		}
 	}
 	if c.eff.also != nil {
@@ -754,5 +834,57 @@ func TestConfigurationParseReachesItsAggregate(t *testing.T) {
 	}
 	if targetRowOf(b, "delta-05") != nil || targetRowOf(b, "delta-06") == nil {
 		t.Errorf("delta-05 counted %t, delta-06 counted %t", targetRowOf(b, "delta-05") != nil, targetRowOf(b, "delta-06") != nil)
+	}
+}
+
+// TestManifestIncludesDroppedRow (fixture review F3 at 99feb48): the
+// manifest includes row 4, which the collection record disposes DROPPED,
+// and the runner admitted its target. The target is runner-admitted and
+// accounted, and not counted, because manifest-includes-dropped is the
+// target's finding; everything else is as in the baseline. The control is
+// the same store with the record saying MATCH.
+func TestManifestIncludesDroppedRow(t *testing.T) {
+	store := func(dropped bool) *fixture {
+		s := fxBaselineSpec()
+		a4 := s.target("alpha-04")
+		a4.dropped, a4.firstParty, a4.gomod, a4.config, a4.verdict = false, []string{"example.com/alpha"}, []string{"go.mod"}, "none", "changed"
+		a4.doc = fxDoc([]string{"./cmd/win"}, []string{"example.com/alpha"}, nil, "none", fxRoot("A", "a/1"))
+		f := s.render()
+		if dropped {
+			f.collection = strings.Replace(f.collection, "| MATCH | `4` |", "| DROPPED (unbuildable) | `4` |", 1)
+		}
+		return f
+	}
+	code, stderr, out := runCommand(t, store(false))
+	b, err := readBase(out)
+	if code != 0 || err != nil || targetRowOf(b, "alpha-04") == nil {
+		t.Fatalf("the control exits %d (%v), alpha-04 counted %t:\n%s", code, err, b != nil && targetRowOf(b, "alpha-04") != nil, stderr)
+	}
+	code, stderr, out = runCommand(t, store(true))
+	if code != 1 {
+		t.Fatalf("exit %d:\n%s", code, stderr)
+	}
+	if b, err = readBase(out); err != nil {
+		t.Fatal(err)
+	}
+	if !hasFinding(b, "manifest-includes-dropped", "included", "alpha-04") {
+		t.Fatalf("no manifest-includes-dropped finding:\n%s", findingsOf(b))
+	}
+	for _, fd := range b.Findings {
+		// accounting-dropped reports the dropped row's attempts and records
+		// and takes nothing out.
+		if fd.Check != "manifest-includes-dropped" && fd.Check != "accounting-dropped" {
+			t.Errorf("a finding beyond the case's own: %+v", fd)
+		}
+	}
+	m := memberRow(t, b, "alpha-04")
+	if targetRowOf(b, "alpha-04") != nil || m.Disposition != "DROPPED (unbuildable)" || m.Admission != "eligible" || m.Accounting != "not counted: findings on the target" {
+		t.Errorf("alpha-04: counted %t, %+v", targetRowOf(b, "alpha-04") != nil, m)
+	}
+	if c := comparisonRowOf(b, "alpha-04"); c == nil || c.Outcome != "not_validated" {
+		t.Errorf("alpha-04's comparison %+v", c)
+	}
+	if targetRowOf(b, "alpha-01") == nil {
+		t.Error("alpha-01, independent of the row, is not counted")
 	}
 }
