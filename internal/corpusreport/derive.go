@@ -75,11 +75,14 @@ type RepoResult struct {
 	// stratum and is named beside each one of its registered population.
 	Undetermined []string
 	Scoping      string
-	// ScopingTargets is the repository's admitted targets the boolean is
-	// read over, each with a comparison row, validated or not
-	// (repositories.tsv targets_compared); ScopingScored those with a
-	// validated scored comparison, ScopingChanged those changed. A target
-	// whose admission is undetermined is in none of them.
+	// ScopingTargets is the repository's runner-admitted targets the
+	// boolean is read over, validated or not and with a comparison row or
+	// without one, each lacking a scored comparison named in the unscored
+	// reason (repositories.tsv targets_compared, a name that does not mean
+	// each was compared); ScopingScored those with a validated scored
+	// comparison, ScopingChanged those changed. A target whose admission is
+	// undetermined is in none of them. All three are 0 where the boolean is
+	// not read (a §14.5 exception, class C), which is no measured zero.
 	ScopingChanged, ScopingScored, ScopingTargets int
 	RatioDefined, RatioUndefined                  int
 	RatioUndefinedWhy                             string

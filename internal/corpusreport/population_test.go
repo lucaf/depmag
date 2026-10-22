@@ -211,13 +211,13 @@ func TestNotAdmittedChecks(t *testing.T) {
 	}{
 		{"the control", func(t *testing.T) *fixture { return notAdmittedSpec().render() }, nil, "not_admitted"},
 		{"a checker record", func(t *testing.T) *fixture { f := notAdmittedSpec().render(); withRecord(t, f, "delta-06"); return f },
-			[]string{"accounting-not-admitted/records"}, "not_admitted"},
+			[]string{"accounting-not-admitted/disposition-run", "accounting-not-admitted/records"}, "not_admitted"},
 		{"a checker record, the attempt unreadable", func(t *testing.T) *fixture {
 			f := notAdmittedSpec().render()
 			withRecord(t, f, "delta-06")
 			contradict(t, f, "delta-06")
 			return f
-		}, []string{"accounting-not-admitted/records"}, "not_admitted"},
+		}, []string{"accounting-not-admitted/disposition-run", "accounting-not-admitted/records"}, "not_admitted"},
 		{"different recognised reasons", func(t *testing.T) *fixture {
 			f := notAdmittedSpec().render()
 			tsvRows("delta-06", func(r []string) [][]string { r[2] = "final_exclusion"; return [][]string{r} })(t, f, false)
@@ -228,14 +228,14 @@ func TestNotAdmittedChecks(t *testing.T) {
 			tsvRows("delta-06", func(r []string) [][]string { r[2] = "final_exclusion"; return [][]string{r} })(t, f, false)
 			withRecord(t, f, "delta-06")
 			return f
-		}, []string{"accounting-not-admitted/records", "admission-tsv/status"}, "not_admitted"},
+		}, []string{"accounting-not-admitted/disposition-run", "accounting-not-admitted/records", "admission-tsv/status"}, "not_admitted"},
 		{"different recognised reasons, the attempt unreadable and a checker record", func(t *testing.T) *fixture {
 			f := notAdmittedSpec().render()
 			tsvRows("delta-06", func(r []string) [][]string { r[2] = "final_exclusion"; return [][]string{r} })(t, f, false)
 			withRecord(t, f, "delta-06")
 			contradict(t, f, "delta-06")
 			return f
-		}, []string{"accounting-not-admitted/records", "admission-tsv/status"}, "not_admitted"},
+		}, []string{"accounting-not-admitted/disposition-run", "accounting-not-admitted/records", "admission-tsv/status"}, "not_admitted"},
 		{"the disposition gives eligible", func(t *testing.T) *fixture {
 			f := notAdmittedSpec().render()
 			f.entry(t, "sessions/"+sCompare+"/comparisons.json", "delta-06", func(m map[string]any) { m["admission"] = "eligible" })
@@ -262,6 +262,52 @@ func TestNotAdmittedChecks(t *testing.T) {
 			})
 			return f
 		}, nil, "not_admitted"},
+		// The comparison session's fresh admitTarget never gives
+		// final_exclusion, which only the owner's exclusions set, and never
+		// runs the checker for a target it does not admit (semantic S2,
+		// fixture N3): a disposition saying so is no record of it.
+		{"the disposition gives final_exclusion", func(t *testing.T) *fixture {
+			f := notAdmittedSpec().render()
+			f.entry(t, "sessions/"+sCompare+"/comparisons.json", "delta-06", func(m map[string]any) {
+				m["admission"], m["outcome"] = "final_exclusion", "not_compared: target not admitted (final_exclusion)"
+			})
+			return f
+		}, []string{"comparison-admission/not-admitted"}, "not_admitted"},
+		{"the disposition names a checker record the store lacks (fixture P18)", func(t *testing.T) *fixture {
+			f := notAdmittedSpec().render()
+			f.entry(t, "sessions/"+sCompare+"/comparisons.json", "delta-06", func(m map[string]any) { m["record"] = fxStore + "/comparisons/delta-06/001" })
+			return f
+		}, []string{"accounting-not-admitted/disposition-run"}, "not_admitted"},
+		{"the disposition records scopecheck exit 0", func(t *testing.T) *fixture {
+			f := notAdmittedSpec().render()
+			f.entry(t, "sessions/"+sCompare+"/comparisons.json", "delta-06", func(m map[string]any) { m["scopecheck_exit"] = 0 })
+			return f
+		}, []string{"accounting-not-admitted/disposition-run"}, "not_admitted"},
+		{"the disposition records scopecheck exit 1", func(t *testing.T) *fixture {
+			f := notAdmittedSpec().render()
+			f.entry(t, "sessions/"+sCompare+"/comparisons.json", "delta-06", func(m map[string]any) { m["scopecheck_exit"] = 1 })
+			return f
+		}, []string{"accounting-not-admitted/disposition-run"}, "not_admitted"},
+		// A missing disposition is one finding; a present empty one is
+		// held field by field (code CR8, fixture M10).
+		{"no disposition", func(t *testing.T) *fixture {
+			f := notAdmittedSpec().render()
+			f.edit(t, "sessions/"+sCompare+"/comparisons.json", func(v any) any {
+				var out []any
+				for _, e := range v.([]any) {
+					if e.(map[string]any)["target"] != "delta-06" {
+						out = append(out, e)
+					}
+				}
+				return out
+			})
+			return f
+		}, []string{"accounting-not-admitted/no-disposition"}, "not_admitted"},
+		{"an empty disposition", func(t *testing.T) *fixture {
+			f := notAdmittedSpec().render()
+			f.entry(t, "sessions/"+sCompare+"/comparisons.json", "delta-06", func(m map[string]any) { m["admission"], m["outcome"], m["ratio"] = "", "", "" })
+			return f
+		}, []string{"accounting-not-admitted/outcome", "accounting-not-admitted/ratio", "comparison-admission/not-admitted"}, "not_admitted"},
 		{"the disposition's ratio is not the runner's", func(t *testing.T) *fixture {
 			f := notAdmittedSpec().render()
 			f.entry(t, "sessions/"+sCompare+"/comparisons.json", "delta-06", func(m map[string]any) { m["ratio"] = "3/3" })
@@ -437,7 +483,7 @@ func TestFixtureReviewProbes(t *testing.T) {
 	} else {
 		m := memberRow(t, b, "delta-06")
 		r := repoNamed(t, derivedOf(t, b), "delta")
-		if m.InManifest || m.AdmissionState != "undetermined" || m.Accounting != "admission undetermined: admission.json has no entry for it" ||
+		if m.InManifest || m.AdmissionState != "undetermined" || m.Accounting != "admission undetermined: the manifest lacks it" ||
 			!hasFinding(b, "manifest-lacks-row", "absent", "delta-06") || r.RateWhy != "unavailable: admission undetermined: delta-06" {
 			t.Errorf("P8: delta-06 %+v; delta rate %q\n%s", m, r.RateWhy, findingsOf(b))
 		}

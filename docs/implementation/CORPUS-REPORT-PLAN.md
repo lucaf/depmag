@@ -201,8 +201,14 @@ is exactly this list.
    row outside the manifest is outside it, its stray admission records
    findings; a dropped row the manifest includes, and an accepted row it
    lacks, are integrity findings in the sample, the latter's admission
-   undetermined. An unreadable attempt is check 4's, for any admission
-   state.
+   undetermined whatever admission records name it: they are stray,
+   findings kept and reported, and establish neither admission nor
+   rejection, and a comparison disposition for a target the manifest lacks
+   is a finding. *Provenance: a reporting direction relayed through the
+   owner's session brief dated 2026-10-22 and received 2026-10-22; not a
+   committed record of the owner's own words, and not a specification
+   amendment or an ADR.* An unreadable attempt is check 4's, for any
+   admission state.
 3. **Store layout.** Under `attempts/`, `aggregates/` and `comparisons/` every
    subject is a manifest target or repository and every entry under a subject
    is a numbered record directory as the runner names it (`%03d`, from 1); any
@@ -226,15 +232,17 @@ is exactly this list.
    admission.json entries and admission.tsv rows, two facts kept apart.
    Whether the runner admitted it: admitted where every record gives
    eligible; not admitted where each gives a status the runner writes and
-   none is eligible; undetermined where there is no admission.json entry, a
-   record gives a status the runner does not write (the raw status is an
+   none is eligible; undetermined where the target is an accepted row the
+   manifest lacks, whatever records name it (check 2), where there is no
+   admission.json entry, a record gives a status the runner does not write (the raw status is an
    `admission-status` finding; an internal state never reads it), or the
    records disagree on eligibility, either way, with no file, first or last
    entry preferred. Which attempt it admitted, the admission selection, for
    an admitted target only: one admission.json entry naming one of its own
    attempts, archived; one admission.tsv row naming it alike (a repeated row,
    identical or not, withdraws the selection and no later row restores it);
-   the store's latest with the earlier ones listed. Only a validated
+   the store's latest, its numerically greatest (1000 after 999), with the
+   earlier ones listed. Only a validated
    selection gives an admitted attempt, and everything that reads one reads
    it from there. An admitted target without one stays admitted and in the
    accounting and supplies no measurement or configuration use. An
@@ -248,12 +256,18 @@ is exactly this list.
    entries or rows; the order of one target's findings in `findings.tsv` can
    follow the input's. A finding affects only the target it concerns and what
    depends on it. For an established non-admission, whether its records agree
-   on the reason or give different ones, the store holds no checker record
-   and the disposition is the comparison session's record of no comparison,
-   under a status the runner writes other than eligible, with that status's
-   outcome and the runner's ratio, whatever the target's readability; the
-   comparison session reassesses admission, so its status is no vote on
-   this assessment and a contradiction is reported against the comparison.
+   on the reason or give different ones, whatever the target's
+   readability: the store holds no checker record; a disposition exists,
+   one finding where none does; and it is the comparison session's record
+   of no comparison, naming no checker record and no scopecheck exit, under
+   a status that session's fresh assessment can give (one the runner writes
+   other than eligible and `final_exclusion`, which only the owner's
+   exclusions set), with that status's outcome and the runner's ratio. The
+   comparison session reassesses admission, so another recognised reason
+   than the agreed one of the admission records is disclosed
+   (`comparison_admission`, the counts), no finding and no vote on this
+   assessment, and a contradiction is reported against the comparison.
+   *Provenance: as in check 2.*
    Each admitted entry read its target's latest attempt and listed the
    earlier ones; its observation equals what the document gives,
    field for field (target, ownership, external packages and modules, direct
@@ -346,7 +360,11 @@ is exactly this list.
     a finding's subject and detail); the absent value `-` is admitted only
     where the schema says, and never a numerical placeholder; each table's
     cross-cell invariants hold, and the tables' references to one another
-    hold (`crossReferences`); the derivation reads only rows that passed.
+    hold (`crossReferences`), among them that membership's latest attempt
+    is `attempts.tsv`'s numerically greatest target attempt of its subject
+    and readable; the derivation reads only rows that passed. Read without
+    the archive this establishes consistency with the committed inventory;
+    the archive check authenticates the inventory and regenerates it.
     Every cell is encoded the same way, a backslash, tab, newline and
     carriage return escaped, so that free text is kept whole. A table that
     breaks the contract is refused, exit 2, naming the column and row. The

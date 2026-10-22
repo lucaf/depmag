@@ -925,6 +925,11 @@ func contractCases() []contractCase {
 			"in_archived_manifest": "false"}), `membership.tsv:\d+: a row is accounted not collected exactly where it is outside the sample`},
 		{"a row outside the sample with an admission state", one("membership.tsv", "target", "alpha-01", map[string]string{"record_disposition": "DROPPED (unbuildable)",
 			"in_archived_manifest": "false", "accounting": "not collected: DROPPED (unbuildable) in the collection record"}), `membership.tsv:\d+: a row outside the sample with an admission state`},
+		// Differing recognised reasons are accounted as such and no other way
+		// (fixture M9).
+		{"a non-admission without an agreed status accounted under one", one("membership.tsv", "target", "alpha-01", map[string]string{"admission": "-",
+			"admission_state": "not_admitted", "admitted_attempt": "-", "configured": "-", "accounting": "not admitted: final_exclusion"}),
+			`membership.tsv:\d+: a target not admitted with another accounting`},
 		{"an admitted attempt that is not the latest", one("membership.tsv", "target", "alpha-01", map[string]string{"admitted_attempt": "alpha-01/009"}),
 			`membership.tsv:\d+: an admitted attempt that is not the target's latest`},
 		{"a configuration use with no admitted attempt", one("membership.tsv", "target", "alpha-01", map[string]string{"admitted_attempt": "-"}),

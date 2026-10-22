@@ -181,13 +181,13 @@ func baseTables(b *Base) []table {
 	}
 	mem := table{name: "membership.tsv", header: []string{"row", "target", "repository", "record_disposition", "in_archived_manifest", "readable",
 		"attempts", "initial_attempts", "rerun_attempts", "configured_attempts", "configured_first", "configured_reruns", "other_purpose_attempts", "unreadable_attempts",
-		"latest_attempt", "admission", "admission_state", "admitted_attempt", "configured", "checker_records", "comparison_outcome", "accounting"}}
+		"latest_attempt", "admission", "admission_state", "admitted_attempt", "configured", "comparison_admission", "checker_records", "comparison_outcome", "accounting"}}
 	for _, m := range b.Membership {
 		p := m.Readable
 		mem.rows = append(mem.rows, row(m.Row, m.Target, m.Repository, m.Disposition, m.InManifest, m.Readable,
 			optCount(m.Attempts, p), optCount(m.Initial, p), optCount(m.Reruns, p), optCount(m.ConfiguredAttempts, p),
 			optCount(m.ConfiguredFirst, p), optCount(m.ConfiguredReruns, p), optCount(m.OtherPurpose, p), m.Unreadable,
-			m.Latest, m.Admission, m.AdmissionState, m.AdmittedAttempt, m.Configured, m.ComparisonRecords, m.ComparisonOutcome, m.Accounting))
+			m.Latest, m.Admission, m.AdmissionState, m.AdmittedAttempt, m.Configured, m.ComparisonAdmission, m.ComparisonRecords, m.ComparisonOutcome, m.Accounting))
 	}
 	at := table{name: "attempts.tsv", header: []string{"kind", "subject", "attempt", "readable", "identity", "session", "purpose", "config",
 		"previous_attempts", "previous_ok", "tool_ok", "checkout_ok", "copy_ok", "exit", "outcome", "exit_file_ok",
@@ -387,7 +387,7 @@ var (
 		`no checker run: (class C, outside §14\.6's application comparison|cert-manager's §14\.5 exception)|` +
 		`not compared: (no validated aggregate|the comparison did not authenticate|no comparison row)|` +
 		`not collected: (MATCH|MATCH \(supplement\)|DROPPED \(unbuildable\)) in the collection record|` +
-		`admission undetermined: (admission\.json has no entry for it|a status the runner does not write|its records disagree on whether it is eligible)|` +
+		`admission undetermined: (admission\.json has no entry for it|a status the runner does not write|its records disagree on whether it is eligible|the manifest lacks it)|` +
 		`not admitted: (its records give different statuses, none eligible|execution_failure|evidence_failure|identity_mismatch|configuration_unverified|unresolved_ownership|final_exclusion)|` +
 		`not counted: (unreadable attempt [a-z0-9.,/-]+|the admitted attempt is not established|the target is not in the archived manifest|` +
 		`the admitted attempt produced no document|no observation|ownership incomplete|retention not classified|archive-wide findings|` +
@@ -461,7 +461,8 @@ func baseSchemas() []schema {
 			{name: "latest_attempt", kind: kRe, re: reAttempt, absent: true}, {name: "admission", kind: kEnum, enum: sortedSet(admissionStatuses), absent: true},
 			{name: "admission_state", kind: kEnum, enum: []string{"admitted", "not_admitted", "undetermined"}, absent: true},
 			{name: "admitted_attempt", kind: kRe, re: reAttempt, absent: true},
-			{name: "configured", kind: kEnum, enum: []string{"true", "false"}, absent: true}, {name: "checker_records", kind: kCount},
+			{name: "configured", kind: kEnum, enum: []string{"true", "false"}, absent: true},
+			{name: "comparison_admission", kind: kEnum, enum: append(sortedSet(admissionStatuses), "unknown"), absent: true}, {name: "checker_records", kind: kCount},
 			{name: "comparison_outcome", kind: kEnum, enum: comparisonOutcomes, absent: true}, {name: "accounting", kind: kRe, re: reAccount},
 		}, func(c map[string]string) string {
 			if c["readable"] == "true" && c["attempts"] != "-" {
@@ -490,6 +491,10 @@ func baseSchemas() []schema {
 				return "a row is accounted not collected exactly where it is outside the sample"
 			case outside && (st != "-" || c["admitted_attempt"] != "-"):
 				return "a row outside the sample with an admission state"
+			case outside && acc != "not collected: "+c["record_disposition"]+" in the collection record":
+				return "a row outside the sample is accounted not collected under its own disposition"
+			case outside && (c["configured"] != "-" || c["latest_attempt"] != "-"):
+				return "a row outside the sample with a configuration use or a latest attempt"
 			case outside:
 				return ""
 			case st == "-":
@@ -915,7 +920,8 @@ func readBaseWith(get func(string) ([]byte, error)) (*Base, error) {
 			Reruns: r.count("rerun_attempts"), ConfiguredAttempts: r.count("configured_attempts"), ConfiguredFirst: r.count("configured_first"),
 			ConfiguredReruns: r.count("configured_reruns"), OtherPurpose: r.count("other_purpose_attempts"), Unreadable: r.count("unreadable_attempts"), Latest: r["latest_attempt"], Admission: r["admission"],
 			AdmissionState: r["admission_state"], AdmittedAttempt: r["admitted_attempt"],
-			Configured: r["configured"], ComparisonRecords: r.count("checker_records"), ComparisonOutcome: r["comparison_outcome"], Accounting: r["accounting"]})
+			Configured: r["configured"], ComparisonAdmission: r["comparison_admission"], ComparisonRecords: r.count("checker_records"),
+			ComparisonOutcome: r["comparison_outcome"], Accounting: r["accounting"]})
 	}
 	for _, r := range rows["attempts.tsv"] {
 		prev := r.list("previous_attempts", ";")
@@ -1029,12 +1035,17 @@ func crossReferences(b *Base) error {
 			return bad("membership.tsv row %d names repository %s, which registration.tsv does not", m.Row, m.Repository)
 		}
 	}
-	attempt := map[string]AttemptRow{}
+	// A subject's latest target attempt is its numerically greatest, 1000
+	// after 999, as the store numbers them (attemptNumber).
+	attempt, latest := map[string]AttemptRow{}, map[string]AttemptRow{}
 	for _, a := range b.Attempts {
 		if _, dup := attempt[a.Attempt]; dup {
 			return bad("attempts.tsv lists %s twice", a.Attempt)
 		}
 		attempt[a.Attempt] = a
+		if l, ok := latest[a.Subject]; a.Kind == "target" && (!ok || attemptNumber(a.Attempt) > attemptNumber(l.Attempt)) {
+			latest[a.Subject] = a
+		}
 		if _, ok := member[a.Subject]; a.Kind == "target" && !ok {
 			return bad("attempts.tsv %s is a target attempt of %s, which membership.tsv does not list", a.Attempt, a.Subject)
 		}
@@ -1188,8 +1199,30 @@ func crossReferences(b *Base) error {
 				return bad("membership.tsv %s admits attempt %s, which attempts.tsv does not list readable", m.Target, m.AdmittedAttempt)
 			}
 		}
+		// The latest attempt is the inventory's, never an earlier readable
+		// one beside a later unreadable one. Read back without the archive
+		// this establishes consistency with the committed inventory; the
+		// archive check authenticates the inventory and regenerates it.
+		if m.Latest != "-" {
+			l, ok := latest[m.Target]
+			switch {
+			case !ok:
+				return bad("membership.tsv %s names latest attempt %s; attempts.tsv lists no target attempt of %s", m.Target, m.Latest, m.Target)
+			case l.Attempt != m.Latest:
+				return bad("membership.tsv %s names latest attempt %s; attempts.tsv's latest target attempt of %s is %s", m.Target, m.Latest, m.Target, l.Attempt)
+			case !l.Readable:
+				return bad("membership.tsv %s names latest attempt %s, which attempts.tsv lists unreadable", m.Target, m.Latest)
+			}
+		}
 	}
 	return nil
+}
+
+// attemptNumber is an attempt's number, the digits after its subject; the
+// column contract (reAttempt) admits no other form.
+func attemptNumber(attempt string) int {
+	n, _ := strconv.Atoi(attempt[strings.LastIndex(attempt, "/")+1:])
+	return n
 }
 
 func containsString(xs []string, x string) bool {

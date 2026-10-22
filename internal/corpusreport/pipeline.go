@@ -680,8 +680,18 @@ func (bd *builder) comparisonChecks() error {
 			}
 		}
 	}
+	// A disposition is for a target of the manifest that admission lists;
+	// stray admission records for a target the manifest lacks do not make
+	// one expected.
+	inManifest := map[string]bool{}
+	for _, t := range bd.m.Targets {
+		inManifest[t.ID()] = true
+	}
 	for _, id := range sortedKeysComparison(byTarget) {
-		if bd.assess[id].entries == 0 {
+		switch {
+		case !inManifest[id]:
+			bd.find("comparison-extra", "unknown", "comparison", id, "a comparison disposition for a target the manifest does not list")
+		case bd.assess[id].entries == 0:
 			bd.find("comparison-extra", "unknown", "comparison", id, "a comparison disposition for a target admission does not list")
 		}
 	}
@@ -1313,7 +1323,7 @@ func (bd *builder) accounting() {
 	}
 	for _, r := range bd.rows {
 		row := MemberRow{Row: r.Row, Target: r.ID(), Repository: r.Repo, Disposition: r.Disposition,
-			InManifest: inManifest[r.Row], Latest: "-", Admission: "-", Configured: "-", ComparisonOutcome: "-", Readable: true}
+			InManifest: inManifest[r.Row], Latest: "-", Admission: "-", Configured: "-", ComparisonAdmission: "-", ComparisonOutcome: "-", Readable: true}
 		ns := bd.ev.numbered("attempts", r.ID())
 		row.Attempts = len(ns)
 		row.Unreadable = len(bd.unreadable[r.ID()])
@@ -1321,19 +1331,14 @@ func (bd *builder) accounting() {
 		// Three facts, each from its own evidence, which the accounting
 		// below renders and decides none of: whether the row is in the
 		// reporting sample (outsideSample: its collection disposition and
-		// the manifest); its admission assessment (admission); and whether
-		// its attempts are readable. A dropped row outside the manifest is
-		// outside the sample whatever admission records name it: they are
-		// findings (admission-extra), its status is kept in the admission
-		// column as they give it, and it has no admission state. Every other
-		// row is in the sample: an expected target with no admission record
-		// at all, in the manifest or not, is undetermined, never a known
-		// rejection.
+		// the manifest); its admission assessment (admission), which every
+		// row in the sample has; and whether its attempts are readable. A
+		// dropped row outside the manifest is outside the sample whatever
+		// admission records name it: they are findings (admission-extra),
+		// its status is kept in the admission column as they give it, and
+		// it has no admission state.
 		outside := outsideSample(r.Disposition, inManifest[r.Row])
 		as, assessed := bd.assess[r.ID()]
-		if !assessed && !outside {
-			as, assessed = admissionAssessment{state: "undetermined", why: "admission.json has no entry for it"}, true
-		}
 		row.AdmissionState, row.AdmittedAttempt = "-", "-"
 		if as.status != "" {
 			row.Admission = as.status
@@ -1352,6 +1357,12 @@ func (bd *builder) accounting() {
 		}
 		if c, ok := comp[r.ID()]; ok {
 			row.ComparisonOutcome = c.Outcome
+		}
+		if d, ok := bd.disp[r.ID()]; ok {
+			row.ComparisonAdmission = "unknown"
+			if admissionStatuses[d.Admission] {
+				row.ComparisonAdmission = d.Admission
+			}
 		}
 		// The checks whose evidence does not depend on readability or on
 		// how the row is accounted run first, for every row they concern.
@@ -1440,13 +1451,18 @@ func outsideSample(disposition string, inManifest bool) bool {
 // notAdmittedChecks are an established non-admission's own checks, run
 // whatever its readability and however it is accounted: no checker record,
 // and a disposition that is the comparison session's record of no
-// comparison, under a status the runner writes other than eligible, its
-// outcome the one that status gives, its ratio the runner's. The comparison
-// session reassesses each target (internal/corpusownership/compare.go,
-// compare, which calls admitTarget without the owner's exclusions), so its
-// status may be another recognised reason than the admission session's: it
-// is no vote on the admission assessment, and what contradicts is reported
-// against the comparison.
+// comparison (internal/corpusownership/compare.go, compareTarget, which for
+// a status other than eligible writes its outcome and ratio and neither a
+// record nor a scopecheck exit), under a status its fresh assessment can
+// give. The comparison session reassesses each target (compare, which calls
+// admitTarget without the owner's exclusions, so never final_exclusion,
+// which only applyExclusions sets), so its status may be another
+// recognised reason than the admission session's: that is disclosed
+// (membership.tsv's comparison_admission), no vote on the admission
+// assessment and no finding, a reporting direction relayed through the
+// owner's session brief of 2026-10-22. What contradicts is reported against
+// the comparison. A missing disposition is one finding, and the fields of
+// a present one are held each.
 func (bd *builder) notAdmittedChecks(id string, as admissionAssessment, records int) {
 	reason := as.status
 	if reason == "" {
@@ -1456,13 +1472,24 @@ func (bd *builder) notAdmittedChecks(id string, as admissionAssessment, records 
 		bd.find("accounting-not-admitted", "records", "membership", id, "a target not admitted (%s) has checker records", reason)
 	}
 	d, ok := bd.disp[id]
-	if ok && (d.Admission == "eligible" || !admissionStatuses[d.Admission]) {
-		bd.find("comparison-admission", "not-admitted", "comparison", id, "the comparison session gives admission %q for a target the admission session did not admit (%s)", d.Admission, reason)
+	if !ok {
+		bd.find("accounting-not-admitted", "no-disposition", "membership", id, "a target not admitted (%s) has no comparison disposition", reason)
+		return
 	}
-	if want := "not_compared: target not admitted (" + d.Admission + ")"; !ok || d.Outcome != want {
+	if d.Admission == "eligible" || d.Admission == "final_exclusion" || !admissionStatuses[d.Admission] {
+		bd.find("comparison-admission", "not-admitted", "comparison", id, "the comparison session gives admission %q, which its fresh assessment of a target the admission session did not admit (%s) cannot give", d.Admission, reason)
+	}
+	if d.Record != "" || d.Exit != nil {
+		exit := "none"
+		if d.Exit != nil {
+			exit = strconv.Itoa(*d.Exit)
+		}
+		bd.find("accounting-not-admitted", "disposition-run", "membership", id, "a target not admitted (%s) has a disposition recording a checker run: record %q, scopecheck exit %s", reason, d.Record, exit)
+	}
+	if want := "not_compared: target not admitted (" + d.Admission + ")"; d.Outcome != want {
 		bd.find("accounting-not-admitted", "outcome", "membership", id, "a target not admitted (%s) has disposition %q under admission %q", reason, d.Outcome, d.Admission)
 	}
-	if !ok || d.Ratio != "N/A: target not admitted" {
+	if d.Ratio != "N/A: target not admitted" {
 		bd.find("accounting-not-admitted", "ratio", "membership", id, "a target not admitted (%s) has ratio %q", reason, d.Ratio)
 	}
 }

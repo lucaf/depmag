@@ -148,9 +148,13 @@ refused, not validated or undefined comparison is an outcome in
 and writes nothing: it reads the committed base tables under the same
 contract, regenerates the derived tables and every generated block from them
 alone, and compares them with the committed files: exit 0 if equal, 1
-naming each difference, 2 on a refusal. The third does the same and
-regenerates the base tables from the archive as well. Measured on
-2026-10-18 with the program as committed beside this record, after
+naming each difference, 2 on a refusal. Without the archive this
+establishes the record's consistency with the committed inventory, the base
+tables and the references between them, such as each latest attempt's to
+`attempts.tsv`'s numerically greatest target attempt of its subject; it does
+not authenticate that inventory. The third does the same and regenerates
+the base tables from the archive as well, which authenticates them. Measured on
+2026-10-22 with the program as committed beside this record, after
 `shasum -a 256` gave the expected digest for the archive: the first command
 exited 0 with no finding; the second and third exited 0.
 
@@ -199,6 +203,7 @@ admitted with `ownership_complete == false`" (`:3107–3108`). The counts:
 | Targets in the manifest | 48 | the rows `in_archived_manifest` |
 | Admission `eligible` | 48 | etcd-01, etcd-02, etcd-03, fzf-04, restic-05, viper-06, testify-07, containerd-08, containerd-09, containerd-10, containerd-11, containerd-12, containerd-13, containerd-14, containerd-15, containerd-16, containerd-17, containerd-18, containerd-19, containerd-20, containerd-21, caddy-23, goreleaser-24, nats-server-25, flannel-26, flannel-27, argo-cd-28, gitea-29, helm-30, gatekeeper-31, gatekeeper-32, external-secrets-33, external-secrets-34, rook-35, loki-36, loki-37, loki-38, loki-39, nomad-40, nomad-41, nomad-42, nomad-43, nomad-44, cert-manager-45, cert-manager-46, cert-manager-47, jaeger-48, jaeger-49 |
 | Not admitted, the records giving different statuses, none eligible | 0 | none |
+| Not admitted, the comparison session giving another recognised reason (informational, no finding) | 0 | none |
 | Runner-admitted: admission `eligible` on every record | 48 | every one accounted below, validated or not |
 | Runner-admitted with no established admitted attempt | 0 | none |
 | Admission undetermined: counted neither admitted nor not admitted | 0 | none |
@@ -210,7 +215,7 @@ admitted with `ownership_complete == false`" (`:3107–3108`). The counts:
 <!-- end: membership-counts -->
 
 <!-- generated: preflight-and-admitted -->
-| Repository | Class | Preflight-passing targets | Runner-admitted targets | Targets whose admission is undetermined | Validated targets |
+| Repository | Class | Preflight-passing targets: the collection record's accepted rows (`registration.tsv`) | Runner-admitted targets: in the sample, admission `eligible` on every record (`membership.tsv`) | Targets in the sample whose admission is undetermined (`membership.tsv`) | Validated targets: counted (`targets.tsv`) |
 |---|---|---|---|---|---|
 | argo-cd | D | 1 | 1 | 0 | 1 |
 | caddy | A | 1 | 1 | 0 | 1 |
@@ -234,6 +239,8 @@ admitted with `ownership_complete == false`" (`:3107–3108`). The counts:
 | viper | C | 1 | 1 | 0 | 1 |
 
 Registered repositories with no established admitted target: none. Of them, with a target whose admission is undetermined, so that whether they are observations is not established: none.
+
+Repositories with more runner-admitted targets than preflight-passing rows, an integrity contradiction the findings report: none.
 <!-- end: preflight-and-admitted -->
 
 The admissibility identity of §14.4, "An observation is admissible only
@@ -264,19 +271,47 @@ reported (`manifest-includes-dropped`) and accounted in the sample; a row
 the record accepted that the manifest lacks is an expected target missing
 from it (`manifest-lacks-row`), in the intended population with its
 admission undetermined, so that no repository figure is computed as though
-its exclusion were established. Whether the runner admitted a target, and
+its exclusion were established. That holds whatever admission records name
+it: the admission session runs over the manifest's targets, so such records
+are stray, reported (`admission-extra`, `admission-tsv`) and kept, and
+establish neither admission nor rejection; the row is accounted `admission
+undetermined: the manifest lacks it`, and a comparison disposition for it
+is reported (`comparison-extra`).
+*Provenance: a reporting direction relayed through the owner's session
+brief dated 2026-10-22 and received 2026-10-22; not a committed record of
+the owner's own words, and not a specification amendment or an ADR.*
+Whether the runner admitted a target, and
 which attempt, is the admission assessment (*Configuration*). Whether its
 attempts are readable is check 4's; an unreadable attempt is accounted as
 such whatever the admission state, which keeps its status. For an
 established non-admission the command checks, whatever its readability or
-accounting, that the store holds no checker record for it and that its
-disposition is the comparison session's record of no comparison: a status
-the runner writes other than eligible, the outcome that status gives and
-the runner's ratio. The comparison session reassesses each target, without
-the owner's exclusions (`internal/corpusownership/compare.go`, `compare`),
-so its status may be another recognised reason than the admission
-session's; it is no vote on the admission assessment, and a contradiction
-is reported against the comparison. Every admitted observation
+accounting, that the store holds no checker record for it
+(`accounting-not-admitted`, `records`) and that it has a disposition, one
+finding where it has none (`no-disposition`), which is the comparison
+session's record of no comparison. For a status other than eligible the
+runner writes the outcome and the ratio and neither a checker record nor a
+scopecheck exit (`internal/corpusownership/compare.go:147–150`, "if
+ad.Status != statusEligible {"), so a disposition naming either is a
+finding (`disposition-run`), as are an outcome other than the one its
+status gives and a ratio other than the runner's. The comparison session
+reassesses each target with a fresh admission and without the owner's
+exclusions (`compare.go:244`, "c, err := s.compareTarget(s.admitTarget(t))"),
+so it never gives `final_exclusion`, which only the exclusions set
+(`internal/corpusownership/admit.go:317`, "ads[i].Status = statusExcluded"):
+a disposition giving `final_exclusion`, `eligible` or a status the runner
+does not write is a contradiction reported against the comparison
+(`comparison-admission`). A disposition giving another recognised reason
+than the admission session's is that session's genuine reassessment: it is
+disclosed, in `membership.tsv`'s `comparison_admission` and in the
+*membership-counts* block beside the admission records' agreed reason, and
+is no finding and no vote on the admission assessment; where the admission
+records differ in reason there is no agreed one to set beside it, and the
+counts disclose nothing; the column still gives the comparison session's
+status.
+*Provenance: a reporting direction relayed through the owner's session
+brief dated 2026-10-22 and received 2026-10-22; not a committed record of
+the owner's own words, and not a specification amendment or an ADR.*
+Every admitted observation
 is also held, field for field, to the document it was admitted from; every attempt in the store is
 held to its own record as check 4 lists it, its tool, checkout, copy
 integrity, exit and previous attempts, while the files under Rook's
@@ -922,11 +957,15 @@ admitted target that lacks one and what it lacks, excluded from the
 criterion's denominator and never counted as unchanged. A target whose
 admission is undetermined is not an admitted target: it prevents unchanged,
 named as lacking, and never erases a changed comparison of another.
-`repositories.tsv`'s `targets_compared` is the repository's admitted
-targets the boolean is read over, each with a comparison row, validated or
-not; `targets_scored` those with a validated scored comparison, and
+`repositories.tsv`'s `targets_compared` is the repository's runner-admitted
+targets the boolean is read over, validated or not and with a comparison
+row or without one, each that lacks a scored comparison named in the
+unscored reason; the column's name does not mean that each was compared.
+`targets_scored` is those with a validated scored comparison, and
 `targets_changed` those changed. A target whose admission is undetermined
-is in none of the three. It is not the ratio,
+is in none of the three. Where the boolean is not read, a §14.5 exception or
+class C, all three are 0, which is no measured zero, and the *repositories*
+block gives no count beside the boolean. It is not the ratio,
 since "The boolean is a separate quantity, and an N/A ratio does not make it
 N/A" (`docs/decisions/ADR-0005-corpus-sample-unit.md:#`).
 
@@ -943,7 +982,7 @@ presupposes one; any normative definition is the owner's (*Findings*).
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | argo-cd | D | multi-binary or monorepo | configured | 1 / 1 / 1 | 0 | 124 | 73 | 0 | 73/124 = 58.87% | changed (1 of 1 admitted targets changed) | median 1.0172, from argo-cd-28 1894/1862; range 1894/1862 to 1894/1862 | 1 / 0 |
 | caddy | A | services / APIs | unconfigured | 1 / 1 / 1 | 0 | 52 | 30 | 0 | 30/52 = 57.69% | unchanged (0 of 1 admitted targets changed) | median 1.0000, from caddy-23 745/745; range 745/745 to 745/745 | 1 / 0 |
-| cert-manager | D | controller / operator | configured | 3 / 3 / 3 | 0 | 72 | 42 | 0 | 42/72 = 58.33% | undefined: §14.5 exception (0 of 0 admitted targets changed) | undefined: §14.5 exception; no aggregate ratio | 0 / 3 |
+| cert-manager | D | controller / operator | configured | 3 / 3 / 3 | 0 | 72 | 42 | 0 | 42/72 = 58.33% | undefined: §14.5 exception | undefined: §14.5 exception; no aggregate ratio | 0 / 3 |
 | containerd | B | multi-binary or monorepo | unconfigured | 14 / 14 / 14 | 1 | 294 | 126 | 0 | 126/294 = 42.86% | changed (14 of 14 admitted targets changed) | median 4.0915, from containerd-17 581/142; range 581/555 to 581/4 | 13 / 1 |
 | etcd | D | services / APIs | configured | 3 / 3 / 3 | 0 | 71 | 21 | 0 | 21/71 = 29.58% | changed (3 of 3 admitted targets changed) | median 1.3394, from etcd-03 296/221; range 296/263 to 296/159 | 3 / 0 |
 | external-secrets | D | controller / operator | configured | 2 / 2 / 2 | 0 | 87 | 42 | 0 | 42/87 = 48.28% | changed (2 of 2 admitted targets changed) | median 1.5988, from external-secrets-33 1334/1334; external-secrets-34 1334/607; range 1334/1334 to 1334/607 | 2 / 0 |
@@ -959,8 +998,8 @@ presupposes one; any normative definition is the owner's (*Findings*).
 | nomad | B | cloud / infrastructure agents | configured | 5 / 5 / 5 | 0 | 296 | 146 | 0 | 146/296 = 49.32% | changed (5 of 5 admitted targets changed) | median 4.0777, from nomad-44 1260/309; range 1260/1259 to 1260/6 | 5 / 0 |
 | restic | A | CLI tools | unconfigured | 1 / 1 / 1 | 0 | 30 | 12 | 0 | 12/30 = 40.00% | changed (1 of 1 admitted targets changed) | median 1.0598, from restic-05 638/602; range 638/602 to 638/602 | 1 / 0 |
 | rook | A | controller / operator | configured | 1 / 1 / 1 | 0 | 43 | 20 | 0 | 20/43 = 46.51% | changed (1 of 1 admitted targets changed) | median 1.0969, from rook-35 1087/991; range 1087/991 to 1087/991 | 1 / 0 |
-| testify | C | libraries | unconfigured | 1 / 1 / 1 | 0 | 2 | 0 | 0 | 0/2 = 0.00% | not_applicable: class C (0 of 0 admitted targets changed) | not_applicable: class C | 0 / 0 |
-| viper | C | libraries | unconfigured | 1 / 1 / 1 | 0 | 9 | 1 | 0 | 1/9 = 11.11% | not_applicable: class C (0 of 0 admitted targets changed) | not_applicable: class C | 0 / 0 |
+| testify | C | libraries | unconfigured | 1 / 1 / 1 | 0 | 2 | 0 | 0 | 0/2 = 0.00% | not_applicable: class C | not_applicable: class C | 0 / 0 |
+| viper | C | libraries | unconfigured | 1 / 1 / 1 | 0 | 9 | 1 | 0 | 1/9 = 11.11% | not_applicable: class C | not_applicable: class C | 0 / 0 |
 
 Repositories with the descriptive median-and-range presentation: 17: argo-cd, caddy, containerd, etcd, external-secrets, flannel, fzf, gatekeeper, gitea, goreleaser, helm, jaeger, loki, nats-server, nomad, restic, rook; without: 3: cert-manager, testify, viper.
 <!-- end: repositories -->

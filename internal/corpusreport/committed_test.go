@@ -404,6 +404,14 @@ const retainedDir = "testdata/retained-e6793a69"
 //   - repositories.tsv: `undetermined_admission_targets`; none here.
 //   - strata.tsv: `admission_undetermined`, the repositories named beside a
 //     stratum and counted in none; none here.
+//
+// Explained difference added at the repair of 7fa3205, a new column; no
+// retained cell, figure, membership, size or label differs:
+//
+//   - membership.tsv: `comparison_admission`, the status the comparison
+//     session's own reassessment recorded in a target's disposition; on
+//     this archive every collected row's gives eligible, and the dropped
+//     row has no disposition.
 func TestRegressionAgainstRetainedTables(t *testing.T) {
 	for _, name := range []string{"archive.tsv", "registration.tsv", "targets.tsv", "configurations.tsv",
 		"findings.tsv", "sensitivity.tsv"} {
@@ -549,6 +557,9 @@ func TestRegressionAgainstRetainedTables(t *testing.T) {
 		if collected := now.rows[i][now.col("record_disposition")] != "DROPPED (unbuildable)"; collected && (state != "admitted" || attempt != now.rows[i][now.col("latest_attempt")]) ||
 			!collected && (state != "-" || attempt != "-") {
 			t.Errorf("membership.tsv row %s: admission_state %q, admitted_attempt %q", now.rows[i][0], state, attempt)
+		}
+		if c, collected := now.rows[i][now.col("comparison_admission")], now.rows[i][now.col("record_disposition")] != "DROPPED (unbuildable)"; collected && c != "eligible" || !collected && c != "-" {
+			t.Errorf("membership.tsv row %s: comparison_admission %q", now.rows[i][0], c)
 		}
 		if now.rows[i][now.col("readable")] != "true" || now.rows[i][now.col("unreadable_attempts")] != "0" {
 			t.Errorf("membership.tsv row %s: readable %q, unreadable %q", now.rows[i][0], now.rows[i][now.col("readable")], now.rows[i][now.col("unreadable_attempts")])

@@ -213,6 +213,60 @@ func TestCommandRoundTrip(t *testing.T) {
 			withRecord(t, f, "delta-06")
 			return f
 		}, 1},
+		// The repaired cases of 7fa3205's reviews: an accepted row the
+		// manifest lacks, its stray records eligible; the comparison
+		// session's informational reassessment; non-admissions whose
+		// disposition records a run or is missing; more runner-admitted
+		// targets than preflight-passing rows.
+		{"an accepted row the manifest lacks, stray records giving eligible", func() *fixture {
+			s := fxBaselineSpec()
+			for _, a := range s.aggregates {
+				if a.repo == "delta" {
+					a.doc["first_party_modules"] = []string{"example.com/delta/a"}
+				}
+			}
+			f := s.render()
+			withoutRow(t, f, 6)
+			f.remove("attempts/delta-06/")
+			f.remove("comparisons/delta-06/")
+			return f
+		}, 1},
+		{"the comparison session giving another recognised reason", func() *fixture {
+			s := fxBaselineSpec()
+			s.target("delta-06").status = "final_exclusion"
+			f := s.render()
+			f.entry(t, "sessions/"+sCompare+"/comparisons.json", "delta-06", func(m map[string]any) {
+				m["admission"], m["outcome"] = "unresolved_ownership", "not_compared: target not admitted (unresolved_ownership)"
+			})
+			return f
+		}, 0},
+		{"a non-admission whose disposition records a scopecheck exit", func() *fixture {
+			f := notAdmittedSpec().render()
+			f.entry(t, "sessions/"+sCompare+"/comparisons.json", "delta-06", func(m map[string]any) { m["scopecheck_exit"] = 0 })
+			return f
+		}, 1},
+		{"a non-admission with no disposition", func() *fixture {
+			f := notAdmittedSpec().render()
+			f.edit(t, "sessions/"+sCompare+"/comparisons.json", func(v any) any {
+				var out []any
+				for _, e := range v.([]any) {
+					if e.(map[string]any)["target"] != "delta-06" {
+						out = append(out, e)
+					}
+				}
+				return out
+			})
+			return f
+		}, 1},
+		{"more runner-admitted targets than preflight-passing rows", func() *fixture {
+			s := fxBaselineSpec()
+			a4 := s.target("alpha-04")
+			a4.dropped, a4.firstParty, a4.gomod, a4.config, a4.verdict = false, []string{"example.com/alpha"}, []string{"go.mod"}, "none", "changed"
+			a4.doc = fxDoc([]string{"./cmd/win"}, []string{"example.com/alpha"}, nil, "none", fxRoot("A", "a/1"))
+			f := s.render()
+			f.collection = strings.Replace(f.collection, "| MATCH | `4` |", "| DROPPED (unbuildable) | `4` |", 1)
+			return f
+		}, 1},
 		{"free text with tabs and newlines", func() *fixture {
 			f := newFixture()
 			f.obj(t, "attempts/cert-manager-03/002/attempt.json", func(m map[string]any) { m["reason"] = "line one\n\tline two \\ end" })

@@ -93,8 +93,13 @@ type MemberRow struct {
 	// and the validated admitted attempt; Admission is the one status every
 	// record gives, where they agree on one the runner writes.
 	AdmissionState, AdmittedAttempt string
-	ComparisonRecords               int
-	ComparisonOutcome, Accounting   string
+	// ComparisonAdmission is the admission status the comparison session's
+	// own reassessment recorded in the target's disposition: one the runner
+	// writes, "unknown" for one it does not, "-" where there is no
+	// disposition. It is that session's record, no vote on the assessment.
+	ComparisonAdmission           string
+	ComparisonRecords             int
+	ComparisonOutcome, Accounting string
 }
 
 // AttemptRow is every attempt in the store, target or aggregate, admitted
@@ -1083,6 +1088,9 @@ func (bd *builder) admission() error {
 			withdrawn[id] = true
 		}
 		jsonStatuses := distinctStatuses(es)
+		// Each distinct finding once: repeated rows giving one status give
+		// one status finding, as one status the runner does not write gives
+		// one admission-status finding.
 		reported := map[string]bool{}
 		for _, c := range rs {
 			// A status the runner does not write is one finding per value,
@@ -1095,7 +1103,8 @@ func (bd *builder) admission() error {
 			if len(es) > 1 {
 				// No one entry to compare the row's attempt and cells with;
 				// its status is held to every entry's.
-				if len(jsonStatuses) != 1 || c[2] != jsonStatuses[0] {
+				if (len(jsonStatuses) != 1 || c[2] != jsonStatuses[0]) && !reported["tsv-status "+c[2]] {
+					reported["tsv-status "+c[2]] = true
 					bd.find("admission-tsv", "status", "admission", id, "admission.tsv status %s, admission.json's entries %s", c[2], strings.Join(jsonStatuses, ", "))
 				}
 				continue
@@ -1105,7 +1114,8 @@ func (bd *builder) admission() error {
 				bd.find("admission-tsv", "attempt", "admission", id, "admission.tsv attempt %s, admission.json %s", c[1], a.Attempt)
 				withdrawn[id] = true
 			}
-			if c[2] != a.Status {
+			if c[2] != a.Status && !reported["tsv-status "+c[2]] {
+				reported["tsv-status "+c[2]] = true
 				bd.find("admission-tsv", "status", "admission", id, "admission.tsv status %s, admission.json %s", c[2], a.Status)
 			}
 			// The row's configured and gates cells restate the observation
@@ -1162,7 +1172,15 @@ func (bd *builder) admission() error {
 		}
 		latestHolds[t.ID()] = holds
 	}
-	// The assessment of every target the records or the manifest name.
+	// The assessment of every target the records or the manifest name, and
+	// of every accepted collection row. An accepted row the manifest lacks
+	// has an undetermined admission whatever admission records name it: the
+	// admission session runs over the manifest's targets, so such records
+	// are stray, reported (admission-extra, admission-tsv) and kept, and
+	// establish neither admission nor rejection. This is a reporting
+	// direction relayed through the owner's session brief of 2026-10-22,
+	// not a specification amendment (CORPUS-RESULTS.md, Membership and
+	// admission).
 	ids := map[string]bool{}
 	for id := range entries {
 		ids[id] = true
@@ -1170,8 +1188,17 @@ func (bd *builder) admission() error {
 	for id := range want {
 		ids[id] = true
 	}
+	lacked := map[string]bool{}
+	for _, r := range bd.rows {
+		if r.Accepted && !want[r.ID()] {
+			lacked[r.ID()], ids[r.ID()] = true, true
+		}
+	}
 	for id := range ids {
 		as := assessAdmission(entries[id], rows[id])
+		if lacked[id] {
+			as = admissionAssessment{state: "undetermined", why: "the manifest lacks it"}
+		}
 		as.entries = len(entries[id])
 		// The selection, on positive evidence only: an admitted target, one
 		// entry and one row, no condition above withdrawing it, the latest

@@ -207,11 +207,18 @@ func TestReportedFailurePaths(t *testing.T) {
 			// registered sets; with delta-06 out of the manifest it no
 			// longer matches the document's.
 			aggregatesOut: map[string]string{"delta none": "the paired attempt delta/002 fails validation: findings on the aggregate"},
+			// The baseline's admission records still name delta-06 eligible,
+			// but the admission session runs over the manifest's targets, so
+			// they are stray: they establish neither admission nor
+			// rejection, and delta-06's admission is undetermined (the
+			// reporting direction relayed through the owner's session brief
+			// of 2026-10-22). Before that direction these expectations read
+			// it as admitted by those records and then not validated.
 			also: func(t *testing.T, b *Base) {
-				if m := memberRow(t, b, "delta-06"); m.Accounting != "not counted: the target is not in the archived manifest" || comparisonRowOf(b, "delta-06") != nil {
+				if m := memberRow(t, b, "delta-06"); m.Accounting != "admission undetermined: the manifest lacks it" || comparisonRowOf(b, "delta-06") != nil {
 					t.Errorf("delta-06 outside the manifest: %q, comparison %v", m.Accounting, comparisonRowOf(b, "delta-06"))
 				}
-				if r := repoNamed(t, derivedOf(t, b), "delta"); r.Rate != nil || r.RateWhy != "unavailable: admitted targets not validated: delta-06" {
+				if r := repoNamed(t, derivedOf(t, b), "delta"); r.Rate != nil || r.RateWhy != "unavailable: admission undetermined: delta-06" {
 					t.Errorf("delta: rate %v %q", r.Rate, r.RateWhy)
 				}
 			}}},

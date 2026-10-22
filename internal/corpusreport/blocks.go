@@ -196,7 +196,7 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 
 	// membership counts
 	disp := map[string][]string{}
-	var accepted, inManifest, appTargets, libTargets, eligible, uncounted, undetermined, unselected, differing, strays []string
+	var accepted, inManifest, appTargets, libTargets, eligible, uncounted, undetermined, unselected, differing, reassessed, strays []string
 	admission := map[string][]string{}
 	appRepos, libRepos := map[string]bool{}, map[string]bool{}
 	countedT := map[string]bool{}
@@ -241,6 +241,13 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 			if m.Admission == "-" {
 				differing = append(differing, m.Target)
 			}
+			// The comparison session's own reassessment giving another
+			// reason it can give: disclosed, no finding (notAdmittedChecks).
+			// Where the admission records differ in reason there is no
+			// agreed one to set beside it.
+			if c := m.ComparisonAdmission; m.Admission != "-" && admissionStatuses[c] && c != m.Admission && c != "eligible" && c != "final_exclusion" {
+				reassessed = append(reassessed, m.Target+" (admission "+m.Admission+", comparison "+c+")")
+			}
 		case "undetermined":
 			undetermined = append(undetermined, m.Target+" ("+m.Accounting+")")
 		}
@@ -265,6 +272,7 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 		mc = append(mc, []string{"Admission `" + k + "`", fmt.Sprint(len(admission[k])), names(admission[k])})
 	}
 	mc = append(mc, []string{"Not admitted, the records giving different statuses, none eligible", fmt.Sprint(len(differing)), names(differing)})
+	mc = append(mc, []string{"Not admitted, the comparison session giving another recognised reason (informational, no finding)", fmt.Sprint(len(reassessed)), names(reassessed)})
 	mc = append(mc, []string{"Runner-admitted: admission `eligible` on every record", fmt.Sprint(len(eligible)), "every one accounted below, validated or not"})
 	mc = append(mc, []string{"Runner-admitted with no established admitted attempt", fmt.Sprint(len(unselected)), names(unselected)})
 	mc = append(mc, []string{"Admission undetermined: counted neither admitted nor not admitted", fmt.Sprint(len(undetermined)), names(undetermined)})
@@ -289,10 +297,17 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 			undeterminedBy[m.Repository]++
 		}
 	}
-	var noAdmitted, onlyUndetermined []string
+	// Each count is of its own population, from its own source; a
+	// repository with more runner-admitted targets than preflight-passing
+	// rows is a contradiction (a dropped row the manifest includes), which
+	// the findings report and the counts disclose, not repair.
+	var noAdmitted, onlyUndetermined, exceeding []string
 	for _, r := range b.Registration {
 		pr = append(pr, []string{r.Repository, r.Class, fmt.Sprint(r.Preflight), fmt.Sprint(admittedBy[r.Repository]), fmt.Sprint(undeterminedBy[r.Repository]),
 			fmt.Sprint(validatedBy[r.Repository])})
+		if admittedBy[r.Repository] > r.Preflight {
+			exceeding = append(exceeding, fmt.Sprintf("%s (%d runner-admitted, %d preflight-passing)", r.Repository, admittedBy[r.Repository], r.Preflight))
+		}
 		if admittedBy[r.Repository] == 0 {
 			noAdmitted = append(noAdmitted, r.Repository)
 			if undeterminedBy[r.Repository] > 0 {
@@ -300,10 +315,13 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 			}
 		}
 	}
-	out["preflight-and-admitted"] = mdTableOf([]string{"Repository", "Class", "Preflight-passing targets", "Runner-admitted targets",
-		"Targets whose admission is undetermined", "Validated targets"}, pr) +
+	out["preflight-and-admitted"] = mdTableOf([]string{"Repository", "Class",
+		"Preflight-passing targets: the collection record's accepted rows (`registration.tsv`)",
+		"Runner-admitted targets: in the sample, admission `eligible` on every record (`membership.tsv`)",
+		"Targets in the sample whose admission is undetermined (`membership.tsv`)", "Validated targets: counted (`targets.tsv`)"}, pr) +
 		"\nRegistered repositories with no established admitted target: " + names(noAdmitted) +
-		". Of them, with a target whose admission is undetermined, so that whether they are observations is not established: " + names(onlyUndetermined) + ".\n"
+		". Of them, with a target whose admission is undetermined, so that whether they are observations is not established: " + names(onlyUndetermined) + ".\n" +
+		"\nRepositories with more runner-admitted targets than preflight-passing rows, an integrity contradiction the findings report: " + names(exceeding) + ".\n"
 
 	// membership table
 	var mr [][]string
@@ -752,10 +770,16 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 		if r.Configured == "unknown" {
 			configuration = "unknown: " + strings.Join(r.ConfigUnknown, ", ")
 		}
+		// The count beside the boolean is of the targets it is read over;
+		// where it is read over none (not read, or no admitted target), a
+		// "0 of 0" would read as a measured zero, and none is given.
+		scoping := r.Scoping
+		if r.ScopingTargets > 0 {
+			scoping = fmt.Sprintf("%s (%d of %d admitted targets changed)", r.Scoping, r.ScopingChanged, r.ScopingTargets)
+		}
 		rp = append(rp, []string{r.Repository, r.Class, r.Composition, configuration,
 			fmt.Sprintf("%d / %d / %d", r.Admitted, r.Validated, r.Preflight), fmt.Sprint(r.ZeroRoot), fmt.Sprint(r.Roots),
-			fmt.Sprint(r.CoOwned), fmt.Sprint(r.LocalOnly), rate,
-			fmt.Sprintf("%s (%d of %d admitted targets changed)", r.Scoping, r.ScopingChanged, r.ScopingTargets),
+			fmt.Sprint(r.CoOwned), fmt.Sprint(r.LocalOnly), rate, scoping,
 			summary, fmt.Sprintf("%d / %d", r.RatioDefined, r.RatioUndefined)})
 	}
 	out["repositories"] = mdTableOf([]string{"Repository", "Class", "Composition row", "Configuration",
