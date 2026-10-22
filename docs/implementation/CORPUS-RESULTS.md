@@ -146,13 +146,21 @@ command exits 0 with no finding and 1 with findings, listed in
 refused, not validated or undefined comparison is an outcome in
 `comparisons.tsv`, not an exit status. The second command needs no archive
 and writes nothing: it reads the committed base tables under the same
-contract, regenerates the derived tables and every generated block from them
-alone, and compares them with the committed files: exit 0 if equal, 1
-naming each difference, 2 on a refusal. Without the archive this
-establishes the record's consistency with the committed inventory, the base
-tables and the references between them, such as each latest attempt's to
-`attempts.tsv`'s numerically greatest target attempt of its subject; it does
-not authenticate that inventory. The third does the same and regenerates
+contract, holds `membership.tsv`'s sample cells to the committed records
+they are read from (each row's number, target, repository and collection
+disposition to `CORPUS-COLLECTION.md`, whether the manifest lists it to the
+committed manifest, read by the same strict reader as the archive's, and
+`archive.tsv`'s manifest digest to that manifest's), regenerates the derived
+tables and every generated block from them alone, and compares them with
+the committed files: exit 0 if equal, 1 naming each difference, 2 on a
+refusal. Without the archive this establishes the record's consistency with
+the committed collection record, manifest and inventory, the base tables and
+the references between them, such as each latest attempt's to
+`attempts.tsv`'s numerically greatest target attempt of its subject, named
+wherever its target's attempts are all readable; it does not authenticate
+the inventory, and tables edited consistently with one another and with the
+records would pass it. The generate command holds the tables it is about to
+write to the same records. The third does the same and regenerates
 the base tables from the archive as well, which authenticates them. Measured on
 2026-10-22 with the program as committed beside this record, after
 `shasum -a 256` gave the expected digest for the archive: the first command
@@ -274,9 +282,14 @@ admission undetermined, so that no repository figure is computed as though
 its exclusion were established. That holds whatever admission records name
 it: the admission session runs over the manifest's targets, so such records
 are stray, reported (`admission-extra`, `admission-tsv`) and kept, and
-establish neither admission nor rejection; the row is accounted `admission
-undetermined: the manifest lacks it`, and a comparison disposition for it
-is reported (`comparison-extra`).
+establish neither admission nor rejection; what each claims is disclosed in
+its finding, by file and attempt (`admission-extra` names both files'
+records; `admission-tsv`, `unknown`, a row of a target `admission.json`
+does not list), and none is read as the target's admission. The row is
+accounted `admission undetermined: the manifest lacks it` unless its
+attempts are unreadable, which keeps that accounting, and a comparison
+disposition for it is reported with what it claims (`comparison-extra`)
+and gives the row no `comparison_admission`.
 *Provenance: a reporting direction relayed through the owner's session
 brief dated 2026-10-22 and received 2026-10-22; not a committed record of
 the owner's own words, and not a specification amendment or an ADR.*
@@ -291,9 +304,16 @@ finding where it has none (`no-disposition`), which is the comparison
 session's record of no comparison. For a status other than eligible the
 runner writes the outcome and the ratio and neither a checker record nor a
 scopecheck exit (`internal/corpusownership/compare.go:147–150`, "if
-ad.Status != statusEligible {"), so a disposition naming either is a
-finding (`disposition-run`), as are an outcome other than the one its
-status gives and a ratio other than the runner's. The comparison session
+ad.Status != statusEligible {"), so a disposition naming either, or
+scopecheck warnings, is a finding (`disposition-run`), as are an outcome
+other than the one its status gives and a ratio other than the runner's.
+Its aggregate field, which nothing reads for a target not admitted, is not
+checked. A target `comparisons.json` gives more than one disposition has
+none: whichever comes first and however many there are, none is read, the
+duplicate is that comparison's finding (`comparison-dup`), and nothing is
+held to or disclosed from any of them; an admitted target's comparison is
+then unauthenticated, and its admission, surface and configuration use
+stand, as do other targets' comparisons. The comparison session
 reassesses each target with a fresh admission and without the owner's
 exclusions (`compare.go:244`, "c, err := s.compareTarget(s.admitTarget(t))"),
 so it never gives `final_exclusion`, which only the exclusions set
@@ -957,12 +977,15 @@ admitted target that lacks one and what it lacks, excluded from the
 criterion's denominator and never counted as unchanged. A target whose
 admission is undetermined is not an admitted target: it prevents unchanged,
 named as lacking, and never erases a changed comparison of another.
-`repositories.tsv`'s `targets_compared` is the repository's runner-admitted
-targets the boolean is read over, validated or not and with a comparison
-row or without one, each that lacks a scored comparison named in the
-unscored reason; the column's name does not mean that each was compared.
-`targets_scored` is those with a validated scored comparison, and
-`targets_changed` those changed. A target whose admission is undetermined
+`repositories.tsv`'s `targets_compared` counts the repository's
+runner-admitted targets the boolean is read over, validated or not and with
+a comparison row or without one; the column's name does not mean that each
+was compared. Where the boolean is unscored, its reason names each of them
+that lacks a scored comparison; where it is changed, one validated
+comparison scored changed established it, and the others are not named
+whatever they lack. `targets_scored` is those with a validated scored
+comparison, and `targets_changed` those changed: the boolean is changed
+exactly where `targets_changed` is at least one. A target whose admission is undetermined
 is in none of the three. Where the boolean is not read, a §14.5 exception or
 class C, all three are 0, which is no measured zero, and the *repositories*
 block gives no count beside the boolean. It is not the ratio,
@@ -1016,7 +1039,7 @@ are named. Beside each denominator stand the stratum's admitted
 repositories and targets and the preflight-passing repositories and
 patterns of the population it is drawn from, as ADR-0005 has it, "Every
 denominator states the admitted count beside the preflight-passing count"
-(`docs/decisions/ADR-0005-corpus-sample-unit.md:#`): that population is the
+(`docs/decisions/ADR-0005-corpus-sample-unit.md:187–188`): that population is the
 stratum itself for the application set, a class, a composition row and
 class C, and the application set, class or row it is part of for a
 configuration group or part, since configuration presence is read from
@@ -1029,7 +1052,15 @@ counts are those of the population it is part of, labelled so, since which
 configuration group a pattern belongs to was not known before admission;
 the two differ here for every such group, none of which holds its whole
 population, and would agree for one that did. Both are given, and neither replaces the denominator §14.2
-requires. Two rules of the specification apply to small groups, and each
+requires. Each figure gives its own denominator beside them, named and
+generated apart: for a median, the repositories with a defined rate, the
+subgroup's admitted repositories and the identified parent population's
+preflight-passing repositories; none stands for another, and a subgroup's
+admitted count over its parent's preflight count is no admission rate.
+*Provenance: an owner direction relayed through this session on
+2026-10-22, retaining these explicitly labelled parent-population counts;
+not a committed record of the owner's own words, and not a specification
+amendment or an ADR.* Two rules of the specification apply to small groups, and each
 is applied on its own. §14.4: "Groups smaller than four repositories are
 descriptive" (`spec/depmag_spec.md:3129`); every such group's bands are
 labelled *descriptive* in the tables and blocks below, by the group's
@@ -1143,7 +1174,14 @@ configuration only where its verified bytes parse as one and declare no
 rule: bytes that do not parse (`configs.tsv`, `parses_as_configuration`)
 declare nothing that was read, which is no evidence of an empty policy. The method was fixed
 before the figures were seen and is not chosen because the observed bands
-agree.
+agree. §14.2's "ownership configuration is settled per repository before
+measuring" (`spec/depmag_spec.md:2942`) fixes when each repository's
+configuration is decided, not that every repository's must be the same, and
+nothing here infers the second from it.
+*Provenance: an owner direction relayed through this session on
+2026-10-22: the question stays conditional, both readings are kept, and
+there is no unconditional headline; not a committed record of the owner's
+own words, and not a specification amendment or an ADR.*
 
 <!-- generated: two-readings -->
 | Figure | If one figure may span both kinds (§14.2 as written) | If configuration present and configuration absent stay apart (conditional; the ruling of 2026-09-25 read as configuration presence) |
@@ -1285,7 +1323,11 @@ open and resolved by none of it:
 5. **Zero-rule configurations under the separated reading (AMBIGUITY).**
    The unresolved question is how a verified configuration declaring no rule
    should be treated under the separated interpretation. That it is a
-   configuration for the class D requirement stands; that is not reopened.
+   configuration for the class D requirement stands; that is not reopened:
+   a verified empty policy satisfies §14.3's "with ownership configuration
+   active" (`spec/depmag_spec.md:2990`), an owner direction relayed through
+   this session on 2026-10-22, which leaves its statistical grouping
+   unresolved.
    The separation's stated ground, §4.7's "Any result produced under an
    ownership assertion is not comparable to one produced without"
    (`spec/depmag_spec.md:1134`), turns on assertions, and a zero-rule

@@ -216,7 +216,11 @@ type builder struct {
 	// unreadable lists, per subject, the attempts that contradict their
 	// directory; a subject with any has nothing computed from it.
 	unreadable map[string][]string
-	disp       map[string]Comparison
+	// disp is a target's comparison disposition where comparisons.json
+	// gives it exactly one; dispositions holds every one it gives, so that a
+	// target with several has none selected (comparisonChecks).
+	disp         map[string]Comparison
+	dispositions map[string][]Comparison
 	// The pipeline's state (pipeline.go): what each finding invalidates,
 	// and the candidates selection reads.
 	inv           invalid
@@ -1052,11 +1056,6 @@ func (bd *builder) admission() error {
 			bd.find("admission-missing", "absent", "admission", t.ID(), "admission.json has no entry for a manifest target")
 		}
 	}
-	for _, id := range sortedKeysAdmissions(entries) {
-		if !want[id] {
-			bd.find("admission-extra", "unknown", "admission", id, "admission.json has an entry for a target not in the manifest")
-		}
-	}
 	// admission.tsv is the same verdicts in another form, one row per
 	// target. Its rows are read whole first, so that a repeated row is a
 	// finding however its cells read and no later row restores what an
@@ -1076,10 +1075,19 @@ func (bd *builder) admission() error {
 			return refuse("admission-tsv", "cells", "admission.tsv row %d has %d cells", i+2, len(c))
 		}
 		if len(entries[c[0]]) == 0 {
-			bd.find("admission-tsv", "unknown", "admission", c[0], "admission.tsv names a target admission.json does not")
+			bd.find("admission-tsv", "unknown", "admission", c[0], "admission.tsv names a target admission.json does not, giving %s (%s)", c[1], c[2])
 			continue
 		}
 		rows[c[0]] = append(rows[c[0]], c)
+	}
+	// Records for a target the manifest does not list are stray: what each
+	// claims is disclosed, from both files, and none is read as the
+	// target's admission (the assessment below).
+	for _, id := range sortedKeysAdmissions(entries) {
+		if !want[id] {
+			bd.find("admission-extra", "unknown", "admission", id, "admission records for a target not in the manifest, none read as its admission: admission.json gives %s; admission.tsv gives %s",
+				entryList(entries[id]), rowList(rows[id]))
+		}
 	}
 	for _, id := range sortedKeysRows(rows) {
 		rs, es := rows[id], entries[id]
@@ -1090,21 +1098,23 @@ func (bd *builder) admission() error {
 		jsonStatuses := distinctStatuses(es)
 		// Each distinct finding once: repeated rows giving one status give
 		// one status finding, as one status the runner does not write gives
-		// one admission-status finding.
-		reported := map[string]bool{}
+		// one admission-status finding. Each check keeps its own record of
+		// what it reported, for this target alone, so that neither a value
+		// nor another target's finding suppresses another's.
+		unknownReported, statusReported := map[string]bool{}, map[string]bool{}
 		for _, c := range rs {
 			// A status the runner does not write is one finding per value,
 			// however many rows repeat it, and none where admission.json's
 			// finding already names it.
-			if !admissionStatuses[c[2]] && !containsString(jsonStatuses, c[2]) && !reported[c[2]] {
-				reported[c[2]] = true
+			if !admissionStatuses[c[2]] && !containsString(jsonStatuses, c[2]) && !unknownReported[c[2]] {
+				unknownReported[c[2]] = true
 				bd.find("admission-status", "unknown", "admission", id, "admission.tsv status %q is not one of the runner's", c[2])
 			}
 			if len(es) > 1 {
 				// No one entry to compare the row's attempt and cells with;
 				// its status is held to every entry's.
-				if (len(jsonStatuses) != 1 || c[2] != jsonStatuses[0]) && !reported["tsv-status "+c[2]] {
-					reported["tsv-status "+c[2]] = true
+				if (len(jsonStatuses) != 1 || c[2] != jsonStatuses[0]) && !statusReported[c[2]] {
+					statusReported[c[2]] = true
 					bd.find("admission-tsv", "status", "admission", id, "admission.tsv status %s, admission.json's entries %s", c[2], strings.Join(jsonStatuses, ", "))
 				}
 				continue
@@ -1114,8 +1124,8 @@ func (bd *builder) admission() error {
 				bd.find("admission-tsv", "attempt", "admission", id, "admission.tsv attempt %s, admission.json %s", c[1], a.Attempt)
 				withdrawn[id] = true
 			}
-			if c[2] != a.Status && !reported["tsv-status "+c[2]] {
-				reported["tsv-status "+c[2]] = true
+			if c[2] != a.Status && !statusReported[c[2]] {
+				statusReported[c[2]] = true
 				bd.find("admission-tsv", "status", "admission", id, "admission.tsv status %s, admission.json %s", c[2], a.Status)
 			}
 			// The row's configured and gates cells restate the observation
@@ -1283,6 +1293,20 @@ func distinctStatuses(es []Admission) []string {
 
 // entryList lists a target's admission.json entries sorted, so that their
 // order in the file changes nothing.
+// rowList is a target's admission.tsv rows, each its attempt and status,
+// sorted, or "no row".
+func rowList(rs [][]string) string {
+	var listed []string
+	for _, c := range rs {
+		listed = append(listed, fmt.Sprintf("%s (%s)", c[1], c[2]))
+	}
+	if len(listed) == 0 {
+		return "no row"
+	}
+	sort.Strings(listed)
+	return strings.Join(listed, ", ")
+}
+
 func entryList(es []Admission) string {
 	var listed []string
 	for _, e := range es {

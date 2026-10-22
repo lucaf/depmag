@@ -202,9 +202,12 @@ is exactly this list.
    findings; a dropped row the manifest includes, and an accepted row it
    lacks, are integrity findings in the sample, the latter's admission
    undetermined whatever admission records name it: they are stray,
-   findings kept and reported, and establish neither admission nor
+   findings kept and reported, each finding disclosing what its records
+   claim, by file and attempt, and establish neither admission nor
    rejection, and a comparison disposition for a target the manifest lacks
-   is a finding. *Provenance: a reporting direction relayed through the
+   is a finding disclosing what it claims, and no comparison status of the
+   row's. Read back without the archive, membership's sample cells are held
+   to the committed collection record and manifest (check 12). *Provenance: a reporting direction relayed through the
    owner's session brief dated 2026-10-22 and received 2026-10-22; not a
    committed record of the owner's own words, and not a specification
    amendment or an ADR.* An unreadable attempt is check 4's, for any
@@ -258,8 +261,9 @@ is exactly this list.
    depends on it. For an established non-admission, whether its records agree
    on the reason or give different ones, whatever the target's
    readability: the store holds no checker record; a disposition exists,
-   one finding where none does; and it is the comparison session's record
-   of no comparison, naming no checker record and no scopecheck exit, under
+   one finding where none does, and none is read where there are several
+   (check 11); and it is the comparison session's record of no comparison,
+   naming no checker record, no scopecheck exit and no warning, under
    a status that session's fresh assessment can give (one the runner writes
    other than eligible and `final_exclusion`, which only the owner's
    exclusions set), with that status's outcome and the runner's ratio. The
@@ -324,7 +328,9 @@ is exactly this list.
     check before anything is written, so it is not a finding here. The set of
     repositories with an available aggregate is listed by name.
 11. **Checker runs.** `comparisons.json` holds one disposition per admitted
-    target; the store holds exactly one checker record for each target the
+    target; a target given several has none selected, whatever their order
+    or number, a finding on that comparison alone (`comparison-dup`), and
+    nothing is read from any of them; the store holds exactly one checker record for each target the
     dispositions name a record for and none for any other. For each run: the
     program is the comparison session's archived `scopecheck`; its two inputs
     are the admitted target document and the paired aggregate document; the
@@ -362,9 +368,19 @@ is exactly this list.
     cross-cell invariants hold, and the tables' references to one another
     hold (`crossReferences`), among them that membership's latest attempt
     is `attempts.tsv`'s numerically greatest target attempt of its subject
-    and readable; the derivation reads only rows that passed. Read without
-    the archive this establishes consistency with the committed inventory;
-    the archive check authenticates the inventory and regenerates it.
+    and readable, and is named wherever it is defined, a target of the
+    manifest whose attempts are all readable, and nowhere else; an accepted
+    row the manifest lacks is undetermined, accounted so unless unreadable,
+    and no row the manifest does not hold carries a comparison status; an
+    authenticated comparison was made under eligible; the derivation reads
+    only rows that passed. `-check` and the generate path also hold
+    membership's sample cells to the committed collection record and the
+    committed manifest, read by the strict reader, and `archive.tsv`'s
+    manifest digest to that manifest's (`sampleAgainstRecords`). Read
+    without the archive this establishes consistency with the committed
+    records and inventory, and tables edited consistently with one another
+    and with the records pass it; the archive check authenticates the
+    inventory and regenerates it.
     Every cell is encoded the same way, a backslash, tab, newline and
     carriage return escaped, so that free text is kept whole. A table that
     breaks the contract is refused, exit 2, naming the column and row. The
@@ -669,10 +685,14 @@ selection (`TestAdmissionSelection`), class D beside the mount checks
 (`TestClassDBesideTheMountChecks`), mixed and unknown repositories
 (`TestStratumLabelsWithMixedAndUnknown`, `TestMixedRepositoryIsNamed`), an
 empty policy under class D (`TestClassDUnderAnEmptyPolicy`) and the
-zero-rule disclosure (`TestZeroRuleDisclosureNeedsAParse`). The proposed
-disposition, the owner's and not approved: retire the two entries as
-unrecoverable, accepting the gap in the review record rather than claiming
-a repair.
+zero-rule disclosure (`TestZeroRuleDisclosureNeedsAParse`). The
+disposition, an owner direction relayed through the session of 2026-10-22:
+F10 and F11 are retired as unrecovered historical findings, accepting the
+documented gap in the review record; no claim is made that their underlying
+concerns were repaired. It rests on the recovery attempts recorded here and
+on the nine historical probes below, last measured at `0fd6e59`, which
+establish their named behaviours only; their relation to F10 and F11 stays
+unknown, and no further recovery search or probe rerun was made.
 
 At the repair of `81ccf7c` one bounded inspection was made of that
 review's own working directory, another session's, read only, as it stood
@@ -819,6 +839,36 @@ implementation.
   bytes. Any hand measurement retained from the earlier record is an
   explicitly identified cross-check, never the source of a generated value
   (§4.2 checks 1 and 4, §4.5).
+
+**Owner directions relayed through the session of 2026-10-22.** Each is
+relayed, not a committed record of the owner's own words, and none
+amends the specification or an ADR; none closes an implementation finding
+or accepts the candidate.
+
+- **Parent-population preflight counts, approved.** Each figure states its
+  own denominator beside the subgroup's admitted count and the identified
+  parent population's preflight-passing count, each named and generated
+  apart; for a median, the repositories with a defined rate, the admitted
+  repositories of the subgroup and the preflight-passing repositories of
+  the parent population. None stands for another, and no subgroup's
+  admitted count over its parent's preflight count is presented as an
+  admission rate (ADR-0005, "Every denominator states the admitted count
+  beside the preflight-passing count",
+  `docs/decisions/ADR-0005-corpus-sample-unit.md:187–188`).
+- **F10 and F11 retired** as unrecovered historical findings (§6).
+- **Combined versus separated, conditional.** Both readings are kept with
+  no unconditional headline (§7). The tension is §14.2's median over
+  admitted application repositories with a defined rate
+  (`spec/depmag_spec.md:2965–2967`), §4.7's restriction of comparability
+  under ownership assertions (`spec/depmag_spec.md:1134`), and the recorded
+  owner ruling that configured and unconfigured observations are never
+  pooled; §14.2's "settled per repository" (`spec/depmag_spec.md:2942`)
+  does not make configuration states identical across repositories.
+- **Empty policies, conditional grouping.** A verified empty policy
+  satisfies §14.3's active-configuration requirement
+  (`spec/depmag_spec.md:2990`); its statistical grouping is unresolved, and
+  the configuration-presence reading is labelled conditional, not the
+  owner's normative choice.
 
 The remaining boundary and carry-forward obligations stand as written: the
 class D configuration checks, correct population membership, admission and

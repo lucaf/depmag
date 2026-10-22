@@ -75,12 +75,14 @@ type RepoResult struct {
 	// stratum and is named beside each one of its registered population.
 	Undetermined []string
 	Scoping      string
-	// ScopingTargets is the repository's runner-admitted targets the
+	// ScopingTargets counts the repository's runner-admitted targets the
 	// boolean is read over, validated or not and with a comparison row or
-	// without one, each lacking a scored comparison named in the unscored
-	// reason (repositories.tsv targets_compared, a name that does not mean
-	// each was compared); ScopingScored those with a validated scored
-	// comparison, ScopingChanged those changed. A target whose admission is
+	// without one (repositories.tsv targets_compared, a name that does not
+	// mean each was compared); an unscored boolean's reason names each that
+	// lacks a scored comparison, and a changed one, which one validated
+	// changed comparison establishes, names none. ScopingScored counts those
+	// with a validated scored comparison, ScopingChanged those changed: the
+	// boolean is changed exactly where ScopingChanged is at least one. A target whose admission is
 	// undetermined is in none of them. All three are 0 where the boolean is
 	// not read (a §14.5 exception, class C), which is no measured zero.
 	ScopingChanged, ScopingScored, ScopingTargets int
@@ -485,7 +487,8 @@ type stratumDef struct {
 	// drawn from, whose preflight-passing count stands beside its admitted
 	// one: the stratum itself where registration defines it, and its
 	// parent where configuration presence does, since presence is read from
-	// admitted attempts. registered is that population's repositories,
+	// admitted attempts; labelled parent-population counts retained by an
+	// owner direction relayed through the session of 2026-10-22. registered is that population's repositories,
 	// admitted or not.
 	reference  string
 	registered []string

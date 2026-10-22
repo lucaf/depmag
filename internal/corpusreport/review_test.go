@@ -361,7 +361,9 @@ func TestMixedRepositoryIsNamed(t *testing.T) {
 // a configuration that declares no rule is configured, its bytes verified,
 // and counted. This pins the reading the archive's relayed reason states,
 // "Empty Gatekeeper/Jaeger configurations satisfy class D
-// active-configuration policy"; whether that reading holds is the owner's.
+// active-configuration policy", which an owner direction relayed through
+// the session of 2026-10-22 approves; the grouping of such a repository in
+// the separated reading stays unresolved.
 func TestClassDUnderAnEmptyPolicy(t *testing.T) {
 	s := noRuleSpec()
 	s.repo("alpha").class = "D"
@@ -377,7 +379,10 @@ func TestClassDUnderAnEmptyPolicy(t *testing.T) {
 // TestZeroRuleDisclosureNeedsAParse (code review P-1 at 2b52978): the
 // two-readings block discloses a verified configuration declaring no rule,
 // and never one whose bytes do not parse as a configuration, whose empty
-// rule list is no evidence of an empty policy. alpha-01 under the empty
+// rule list is no evidence of an empty policy. "(configured)" is the
+// repository's configuration presence, the separated reading's conditional
+// operational split, not the owner's choice of a grouping, which stays
+// unresolved. alpha-01 under the empty
 // policy Z is disclosed; under X, whose verified bytes carry a key §4.6's
 // parse refuses, it is not, and configs.tsv and the configs block say the
 // bytes do not parse.

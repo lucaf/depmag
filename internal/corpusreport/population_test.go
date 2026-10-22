@@ -255,12 +255,8 @@ func TestNotAdmittedChecks(t *testing.T) {
 		}, []string{"accounting-not-admitted/outcome"}, "not_admitted"},
 		{"the comparison session reassessing to another recognised reason", func(t *testing.T) *fixture {
 			s := fxBaselineSpec()
-			s.target("delta-06").status = "final_exclusion"
-			f := s.render()
-			f.entry(t, "sessions/"+sCompare+"/comparisons.json", "delta-06", func(m map[string]any) {
-				m["admission"], m["outcome"] = "unresolved_ownership", "not_compared: target not admitted (unresolved_ownership)"
-			})
-			return f
+			s.target("delta-06").status, s.target("delta-06").reassessed = "final_exclusion", "unresolved_ownership"
+			return s.render()
 		}, nil, "not_admitted"},
 		// The comparison session's fresh admitTarget never gives
 		// final_exclusion, which only the owner's exclusions set, and never
@@ -313,8 +309,60 @@ func TestNotAdmittedChecks(t *testing.T) {
 			f.entry(t, "sessions/"+sCompare+"/comparisons.json", "delta-06", func(m map[string]any) { m["ratio"] = "3/3" })
 			return f
 		}, []string{"accounting-not-admitted/ratio"}, "not_admitted"},
+		// Warnings are scopecheck's output, which a record of no comparison
+		// has none of (code review at 4bb404e, nit 3).
+		{"the disposition records scopecheck warnings", func(t *testing.T) *fixture {
+			f := notAdmittedSpec().render()
+			f.entry(t, "sessions/"+sCompare+"/comparisons.json", "delta-06", func(m map[string]any) { m["scopecheck_warnings"] = []string{"scopecheck: warning: x"} })
+			return f
+		}, []string{"accounting-not-admitted/disposition-run"}, "not_admitted"},
+		// Two dispositions select neither (semantic F2 at 4bb404e): the
+		// duplicate is the one finding, none is held to the runner's record
+		// and no reassessment is read from either, whichever comes first.
+		{"two dispositions, the second another recognised reason", func(t *testing.T) *fixture {
+			f := notAdmittedSpec().render()
+			withDisposition(t, f, "delta-06", false, func(m map[string]any) {
+				m["admission"], m["outcome"] = "evidence_failure", "not_compared: target not admitted (evidence_failure)"
+			})
+			return f
+		}, []string{"comparison-dup/duplicate"}, "not_admitted"},
+		{"two dispositions, the first another recognised reason", func(t *testing.T) *fixture {
+			f := notAdmittedSpec().render()
+			withDisposition(t, f, "delta-06", true, func(m map[string]any) {
+				m["admission"], m["outcome"] = "evidence_failure", "not_compared: target not admitted (evidence_failure)"
+			})
+			return f
+		}, []string{"comparison-dup/duplicate"}, "not_admitted"},
+		{"two dispositions, one recording a checker run", func(t *testing.T) *fixture {
+			f := notAdmittedSpec().render()
+			withDisposition(t, f, "delta-06", false, func(m map[string]any) { m["scopecheck_exit"] = 0 })
+			return f
+		}, []string{"comparison-dup/duplicate"}, "not_admitted"},
 	} {
 		b := cuBuild(t, c.store(t))
+		// The comparison session's status as membership.tsv gives it, and the
+		// counts' disclosure of a reassessment: only a recognised reason the
+		// fresh assessment can give, other than the agreed one, is disclosed;
+		// eligible, final_exclusion and a status the runner does not write
+		// are findings and are not (fixture FR1 at 4bb404e, its MU1 and MU2).
+		wantStatus, disclosed := map[string]string{
+			"the disposition gives eligible": "eligible", "the disposition gives a status the runner does not write": "unknown",
+			"the disposition gives final_exclusion": "final_exclusion", "the comparison session reassessing to another recognised reason": "unresolved_ownership",
+			"an empty disposition": "unknown", "no disposition": "-", "two dispositions, the second another recognised reason": "-",
+			"two dispositions, the first another recognised reason": "-", "two dispositions, one recording a checker run": "-",
+		}[c.name], "0 | none"
+		if wantStatus == "" {
+			wantStatus = "unresolved_ownership"
+		}
+		if c.name == "the comparison session reassessing to another recognised reason" {
+			disclosed = "1 | delta-06 (admission final_exclusion, comparison unresolved_ownership)"
+		}
+		if m := memberRow(t, b, "delta-06"); m.ComparisonAdmission != wantStatus {
+			t.Errorf("%s: delta-06's comparison_admission %q, want %q", c.name, m.ComparisonAdmission, wantStatus)
+		}
+		if counts := blocksOf(t, b)["membership-counts"]; !strings.Contains(counts, reassessedRow+" "+disclosed+" |") {
+			t.Errorf("%s: the counts disclose\n%s\nwant %s", c.name, counts, disclosed)
+		}
 		var on []string
 		for _, fd := range b.Findings {
 			if fd.Subject == "delta-06" && fd.Check != "attempt-identity" && !strings.HasPrefix(fd.Check, "config-") {

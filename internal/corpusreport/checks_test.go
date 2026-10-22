@@ -879,8 +879,12 @@ func contractCases() []contractCase {
 			`configurations.tsv alpha-01 is not one row of a counted target of alpha`},
 		{"D6: a configuration row of another repository", one("configurations.tsv", "target", "alpha-01", map[string]string{"repository": "bravo"}),
 			`configurations.tsv alpha-01 is not one row of a counted target of bravo`},
+		// An accepted row the manifest lacks is undetermined (check 2), so
+		// the row check now refuses D3's edit before any reference is read;
+		// the references' own in-manifest conjunct is implied by it, and a
+		// mutation dropping that conjunct is equivalent (repair of 4bb404e).
 		{"D3: a counted target outside the manifest", one("membership.tsv", "target", "alpha-01", map[string]string{"in_archived_manifest": "false"}),
-			`targets.tsv alpha-01 is not a runner-admitted target of alpha in membership.tsv`},
+			`membership.tsv:\d+: an accepted row the manifest lacks with an admission other than undetermined`},
 		{"D4: a configuration row configured otherwise than its target", []tableEdit{
 			{"configurations.tsv", "target", "delta-05", map[string]string{"configured": "false", "config": "none", "bytes_verified": "-",
 				"declared_rules": "-", "ownership_assertions": "-", "applied_rules": "-", "modules_decided_by_assertion": "-", "unmatched_rules": "-"}}},

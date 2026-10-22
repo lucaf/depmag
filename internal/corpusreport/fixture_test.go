@@ -113,8 +113,18 @@ type fxTarget struct {
 	earlier                    []fxAttempt
 	verdict                    string // the checker's, by hand; "" for no run
 	status                     string // the admission's, "" for eligible
-	dropped                    bool   // a record row the manifest lacks
-	supplement                 bool   // disposed MATCH (supplement)
+	// reassessed is the comparison session's status for a target not
+	// admitted, its own fresh assessment (internal/corpusownership/compare.go,
+	// compare, which calls admitTarget without the owner's exclusions); ""
+	// for status, which that assessment gives on the same evidence. It never
+	// gives final_exclusion, which only the owner's exclusions set
+	// (admit.go, applyExclusions, which refuses to exclude an eligible
+	// target), so a target given that status names the reason explicitly:
+	// render refuses one that does not, and an invalid disposition is a
+	// deliberate edit, never the default.
+	reassessed string
+	dropped    bool // a record row the manifest lacks
+	supplement bool // disposed MATCH (supplement)
 }
 
 // fxAggregate is one aggregate attempt.
@@ -646,8 +656,15 @@ func (s *fxSpec) render() *fixture {
 		r := s.repo(t.repo)
 		switch {
 		case t.status != "":
-			cs = append(cs, map[string]any{"target": t.id, "admission": t.status, "aggregate": map[string]any{"repository": t.repo, "config": "", "status": ""},
-				"outcome": "not_compared: target not admitted (" + t.status + ")", "ratio": "N/A: target not admitted"})
+			reassessed := t.status
+			if t.reassessed != "" {
+				reassessed = t.reassessed
+			}
+			if reassessed == "final_exclusion" {
+				panic("fixture: " + t.id + " is excluded by the owner; name the comparison session's own status (fxTarget.reassessed)")
+			}
+			cs = append(cs, map[string]any{"target": t.id, "admission": reassessed, "aggregate": map[string]any{"repository": t.repo, "config": "", "status": ""},
+				"outcome": "not_compared: target not admitted (" + reassessed + ")", "ratio": "N/A: target not admitted"})
 			continue
 		case r.class == "C":
 			cs = append(cs, map[string]any{"target": t.id, "admission": "eligible", "aggregate": map[string]any{"repository": t.repo,

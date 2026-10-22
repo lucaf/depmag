@@ -665,17 +665,27 @@ func (bd *builder) comparisonChecks() error {
 	if err := strict(b, &cs); err != nil {
 		return refuse("comparison-json", "parse", "comparisons.json: %v", err)
 	}
-	byTarget := map[string]Comparison{}
+	// A target's dispositions, all of them. A target with more than one has
+	// no disposition to read: neither the first nor the last is taken, a
+	// third does not restore one, and nothing about it depends on their
+	// order. The finding is the comparison's alone; the target's admission,
+	// surface and configuration use do not depend on its disposition.
+	all := map[string][]Comparison{}
 	for _, c := range cs {
-		if _, dup := byTarget[c.Target]; dup {
-			bd.find("comparison-dup", "duplicate", "comparison", c.Target, "comparisons.json has two dispositions")
-		}
-		byTarget[c.Target] = c
+		all[c.Target] = append(all[c.Target], c)
 	}
-	bd.disp = byTarget
+	byTarget := map[string]Comparison{}
+	for _, id := range sortedKeysDispositions(all) {
+		if ds := all[id]; len(ds) > 1 {
+			bd.find("comparison-dup", "duplicate", "comparison", id, "comparisons.json has %d dispositions for the target, %s; none is read as its disposition", len(ds), dispositionList(ds))
+			continue
+		}
+		byTarget[id] = all[id][0]
+	}
+	bd.disp, bd.dispositions = byTarget, all
 	for _, t := range bd.m.Targets {
 		if bd.assess[t.ID()].state == "admitted" {
-			if _, ok := byTarget[t.ID()]; !ok {
+			if len(all[t.ID()]) == 0 {
 				bd.find("comparison-missing", "absent", "comparison", t.ID(), "an admitted target has no comparison disposition")
 			}
 		}
@@ -687,12 +697,13 @@ func (bd *builder) comparisonChecks() error {
 	for _, t := range bd.m.Targets {
 		inManifest[t.ID()] = true
 	}
-	for _, id := range sortedKeysComparison(byTarget) {
+	// A stray disposition's claims are disclosed, never read.
+	for _, id := range sortedKeysDispositions(all) {
 		switch {
 		case !inManifest[id]:
-			bd.find("comparison-extra", "unknown", "comparison", id, "a comparison disposition for a target the manifest does not list")
+			bd.find("comparison-extra", "unknown", "comparison", id, "a comparison disposition for a target the manifest does not list, giving %s; it is not read", dispositionList(all[id]))
 		case bd.assess[id].entries == 0:
-			bd.find("comparison-extra", "unknown", "comparison", id, "a comparison disposition for a target admission does not list")
+			bd.find("comparison-extra", "unknown", "comparison", id, "a comparison disposition for a target admission does not list, giving %s; it is not read", dispositionList(all[id]))
 		}
 	}
 	// The store's comparison records are exactly the runs comparisons.json
@@ -704,7 +715,7 @@ func (bd *builder) comparisonChecks() error {
 		if len(ns) != 1 {
 			bd.find("comparison-records", "count", "comparison", s, "the store holds %d checker records %v", len(ns), ns)
 		}
-		if !ok {
+		if len(all[s]) == 0 {
 			bd.find("comparison-records", "unnamed", "comparison", s, "comparisons.json names no disposition for a stored checker record")
 		}
 		if ok && len(ns) == 1 && rec != "comparisons/"+ns[0] {
@@ -788,13 +799,25 @@ func (bd *builder) comparisonChecks() error {
 	return nil
 }
 
-func sortedKeysComparison(m map[string]Comparison) []string {
+func sortedKeysDispositions(m map[string][]Comparison) []string {
 	out := make([]string, 0, len(m))
 	for k := range m {
 		out = append(out, k)
 	}
 	sort.Strings(out)
 	return out
+}
+
+// dispositionList is a target's dispositions as comparisons.json gives
+// them, sorted, so that a finding naming them does not depend on their
+// order.
+func dispositionList(ds []Comparison) string {
+	var listed []string
+	for _, d := range ds {
+		listed = append(listed, fmt.Sprintf("admission %s, outcome %q", d.Admission, d.Outcome))
+	}
+	sort.Strings(listed)
+	return strings.Join(listed, "; ")
 }
 
 // authenticateRun checks one checker record: the tool that ran, the two
@@ -1267,7 +1290,13 @@ func (bd *builder) comparisonOutcome(id string) ComparisonRow {
 	compBad := inv.any(scopeCompare) || inv.has(scopeSession, bd.opt.CompareSession) || inv.has(scopeComparison, id)
 	switch {
 	case !cc.runChecked:
-		row.Outcome, row.Authenticated = "unauthenticated", "no: no checker record was read"
+		// No checker record was read: no disposition was selected, or the
+		// one selected names none the store holds. The label names the
+		// findings that say why, where there are any.
+		row.Outcome, row.Authenticated = "unauthenticated", authLabel(cc, bd.runFindings(id))
+		if row.Authenticated == "yes" {
+			row.Authenticated = "no: no checker record was read"
+		}
 		clearRun()
 	case compBad || len(cc.problems) > 0 || cc.verdict == "":
 		// The label names every finding that took the comparison out: its
@@ -1358,7 +1387,10 @@ func (bd *builder) accounting() {
 		if c, ok := comp[r.ID()]; ok {
 			row.ComparisonOutcome = c.Outcome
 		}
-		if d, ok := bd.disp[r.ID()]; ok {
+		// The comparison session's status for a target of the manifest, its
+		// one disposition's; "-" where it has none, several, or is no target
+		// of the manifest, whose disposition is stray (comparison-extra).
+		if d, ok := bd.disp[r.ID()]; ok && inManifest[r.Row] {
 			row.ComparisonAdmission = "unknown"
 			if admissionStatuses[d.Admission] {
 				row.ComparisonAdmission = d.Admission
@@ -1427,8 +1459,9 @@ func (bd *builder) accounting() {
 			row.Accounting = "not admitted: " + as.why
 		case as.state == "not_admitted":
 			row.Accounting = "not admitted: " + as.status
-		case bd.cand[r.ID()] == nil:
-			row.Accounting = "not counted: the target is not in the archived manifest"
+		// What remains is admitted, and an admitted target is one of the
+		// manifest's (an accepted row the manifest lacks is undetermined
+		// above), which targetChecks gives a candidate.
 		case !bd.cand[r.ID()].valid:
 			row.Accounting = "not counted: " + bd.cand[r.ID()].cause
 		default:
@@ -1461,8 +1494,12 @@ func outsideSample(disposition string, inManifest bool) bool {
 // (membership.tsv's comparison_admission), no vote on the admission
 // assessment and no finding, a reporting direction relayed through the
 // owner's session brief of 2026-10-22. What contradicts is reported against
-// the comparison. A missing disposition is one finding, and the fields of
-// a present one are held each.
+// the comparison. A missing disposition is one finding; several are the
+// comparison-dup finding and none is read. Of the one disposition, the
+// admission status, the checker record, the scopecheck exit and warnings,
+// the outcome and the ratio are held to the runner's record of no
+// comparison; its target is the one it was read for, and its aggregate,
+// which nothing reads for a target not admitted, is not checked.
 func (bd *builder) notAdmittedChecks(id string, as admissionAssessment, records int) {
 	reason := as.status
 	if reason == "" {
@@ -1470,6 +1507,9 @@ func (bd *builder) notAdmittedChecks(id string, as admissionAssessment, records 
 	}
 	if records > 0 {
 		bd.find("accounting-not-admitted", "records", "membership", id, "a target not admitted (%s) has checker records", reason)
+	}
+	if len(bd.dispositions[id]) > 1 {
+		return
 	}
 	d, ok := bd.disp[id]
 	if !ok {
@@ -1479,12 +1519,12 @@ func (bd *builder) notAdmittedChecks(id string, as admissionAssessment, records 
 	if d.Admission == "eligible" || d.Admission == "final_exclusion" || !admissionStatuses[d.Admission] {
 		bd.find("comparison-admission", "not-admitted", "comparison", id, "the comparison session gives admission %q, which its fresh assessment of a target the admission session did not admit (%s) cannot give", d.Admission, reason)
 	}
-	if d.Record != "" || d.Exit != nil {
+	if d.Record != "" || d.Exit != nil || len(d.Warnings) > 0 {
 		exit := "none"
 		if d.Exit != nil {
 			exit = strconv.Itoa(*d.Exit)
 		}
-		bd.find("accounting-not-admitted", "disposition-run", "membership", id, "a target not admitted (%s) has a disposition recording a checker run: record %q, scopecheck exit %s", reason, d.Record, exit)
+		bd.find("accounting-not-admitted", "disposition-run", "membership", id, "a target not admitted (%s) has a disposition recording a checker run: record %q, scopecheck exit %s, %d scopecheck warnings", reason, d.Record, exit, len(d.Warnings))
 	}
 	if want := "not_compared: target not admitted (" + d.Admission + ")"; d.Outcome != want {
 		bd.find("accounting-not-admitted", "outcome", "membership", id, "a target not admitted (%s) has disposition %q under admission %q", reason, d.Outcome, d.Admission)

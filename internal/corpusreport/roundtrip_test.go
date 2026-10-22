@@ -233,12 +233,8 @@ func TestCommandRoundTrip(t *testing.T) {
 		}, 1},
 		{"the comparison session giving another recognised reason", func() *fixture {
 			s := fxBaselineSpec()
-			s.target("delta-06").status = "final_exclusion"
-			f := s.render()
-			f.entry(t, "sessions/"+sCompare+"/comparisons.json", "delta-06", func(m map[string]any) {
-				m["admission"], m["outcome"] = "unresolved_ownership", "not_compared: target not admitted (unresolved_ownership)"
-			})
-			return f
+			s.target("delta-06").status, s.target("delta-06").reassessed = "final_exclusion", "unresolved_ownership"
+			return s.render()
 		}, 0},
 		{"a non-admission whose disposition records a scopecheck exit", func() *fixture {
 			f := notAdmittedSpec().render()

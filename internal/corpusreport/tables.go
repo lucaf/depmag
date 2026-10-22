@@ -389,7 +389,7 @@ var (
 		`not collected: (MATCH|MATCH \(supplement\)|DROPPED \(unbuildable\)) in the collection record|` +
 		`admission undetermined: (admission\.json has no entry for it|a status the runner does not write|its records disagree on whether it is eligible|the manifest lacks it)|` +
 		`not admitted: (its records give different statuses, none eligible|execution_failure|evidence_failure|identity_mismatch|configuration_unverified|unresolved_ownership|final_exclusion)|` +
-		`not counted: (unreadable attempt [a-z0-9.,/-]+|the admitted attempt is not established|the target is not in the archived manifest|` +
+		`not counted: (unreadable attempt [a-z0-9.,/-]+|the admitted attempt is not established|` +
 		`the admitted attempt produced no document|no observation|ownership incomplete|retention not classified|archive-wide findings|` +
 		`findings on the admission|findings on the target|findings on its admitted attempt [a-z0-9./-]+|findings on session [A-Za-z0-9-]+|` +
 		`findings on configuration [0-9a-f]{64})|` +
@@ -419,6 +419,12 @@ func pairedStatus(s string) bool {
 
 // isVerdict says whether an outcome is one of the checker's three verdicts.
 func isVerdict(o string) bool { return o == "changed" || o == "unchanged" || o == "unscored" }
+
+// authenticatedOutcome says whether an outcome is an authenticated checker
+// record: a verdict, or an authenticated record of no comparison.
+func authenticatedOutcome(o string) bool {
+	return isVerdict(o) || o == "refused" || o == "checker_failure"
+}
 
 func yesNoCol(name string, absent bool) col {
 	return col{name: name, kind: kEnum, enum: []string{"yes", "no"}, absent: absent}
@@ -483,8 +489,12 @@ func baseSchemas() []schema {
 			// unreadable attempts. A row outside the sample is accounted not
 			// collected and has no admission state; an unreadable row is
 			// accounted unreadable whatever its state, which keeps its status.
+			// An accepted row the manifest lacks is in the sample with its
+			// admission undetermined, whatever records name it, and is
+			// accounted so unless it is unreadable (check 2).
 			st, adm, acc := c["admission_state"], c["admission"], c["accounting"]
 			outside := outsideSample(c["record_disposition"], c["in_archived_manifest"] == "true")
+			lacked := c["record_disposition"] != "DROPPED (unbuildable)" && c["in_archived_manifest"] != "true"
 			unreadable := c["unreadable_attempts"] != "0"
 			switch {
 			case outside != strings.HasPrefix(acc, "not collected: "):
@@ -495,6 +505,8 @@ func baseSchemas() []schema {
 				return "a row outside the sample is accounted not collected under its own disposition"
 			case outside && (c["configured"] != "-" || c["latest_attempt"] != "-"):
 				return "a row outside the sample with a configuration use or a latest attempt"
+			case outside && c["comparison_admission"] != "-":
+				return "a comparison status for a row the manifest does not hold"
 			case outside:
 				return ""
 			case st == "-":
@@ -503,9 +515,13 @@ func baseSchemas() []schema {
 				return "admission and admission_state disagree"
 			case st == "undetermined" && adm != "-":
 				return "an undetermined admission carries a status"
+			case lacked && st != "undetermined":
+				return "an accepted row the manifest lacks with an admission other than undetermined"
 			case unreadable != strings.HasPrefix(acc, "unreadable: "):
 				return "a row is accounted unreadable exactly where it has unreadable attempts"
 			case unreadable:
+			case lacked != (acc == "admission undetermined: the manifest lacks it"):
+				return "a row is accounted as one the manifest lacks exactly where it is an accepted row the manifest lacks"
 			case st == "admitted" && (strings.HasPrefix(acc, "not admitted: ") || strings.HasPrefix(acc, "admission undetermined: ")):
 				return "an admitted target accounted as not admitted"
 			case st == "not_admitted" && (adm != "-" && acc != "not admitted: "+adm || adm == "-" && acc != "not admitted: its records give different statuses, none eligible"):
@@ -515,14 +531,28 @@ func baseSchemas() []schema {
 			}
 			// The admitted attempt is the validated selection's: the
 			// target's own, its latest, and the one any configuration use was
-			// read from.
+			// read from. A latest attempt is named only where the row's
+			// attempts are all readable; which one it is, is the inventory's
+			// (crossReferences).
 			switch a := c["admitted_attempt"]; {
+			case c["readable"] != "true" && c["latest_attempt"] != "-":
+				return "a latest attempt for a row whose attempts are not all readable"
 			case a != "-" && (st != "admitted" || !strings.HasPrefix(a, c["target"]+"/")):
 				return "an admitted attempt for a target not admitted, or of another target"
 			case a != "-" && a != c["latest_attempt"]:
 				return "an admitted attempt that is not the target's latest"
 			case a == "-" && c["configured"] != "-":
 				return "a configuration use with no admitted attempt"
+			}
+			// A disposition for a target the manifest does not list is stray
+			// (comparison-extra), no status of the comparison session's; a
+			// comparison the command authenticated was made under the
+			// eligible disposition its check requires (comparison-admission).
+			if c["in_archived_manifest"] != "true" && c["comparison_admission"] != "-" {
+				return "a comparison status for a row the manifest does not hold"
+			}
+			if authenticatedOutcome(c["comparison_outcome"]) && c["comparison_admission"] != "eligible" {
+				return "an authenticated comparison under a disposition not made as eligible"
 			}
 			return ""
 		}},
@@ -1203,6 +1233,11 @@ func crossReferences(b *Base) error {
 		// one beside a later unreadable one. Read back without the archive
 		// this establishes consistency with the committed inventory; the
 		// archive check authenticates the inventory and regenerates it.
+		// Where it is defined, a target of the manifest whose attempts are
+		// all readable, a target with an attempt in the inventory names it.
+		if l, ok := latest[m.Target]; ok && m.Latest == "-" && m.InManifest && m.Readable && m.Unreadable == 0 {
+			return bad("membership.tsv %s names no latest attempt; attempts.tsv's latest target attempt of %s is %s", m.Target, m.Target, l.Attempt)
+		}
 		if m.Latest != "-" {
 			l, ok := latest[m.Target]
 			switch {
@@ -1244,4 +1279,66 @@ func dash(s string) string {
 func atoiOrZero(s string) int {
 	n, _ := strconv.Atoi(s)
 	return n
+}
+
+// sampleAgainstRecords holds membership.tsv's sample cells to the committed
+// records they are read from (check 2): each row's number, target,
+// repository and disposition to the collection record's row, and its
+// in_archived_manifest to the committed manifest, decoded by the same
+// strict reader as the archive's; every manifest target is a membership
+// row of the same target, and archive.tsv's manifest_sha256 is the
+// committed manifest's. With the row check (an accepted row the manifest
+// lacks is undetermined, a dropped one it lacks is outside the sample),
+// this holds the sample and the missing-manifest rule to the records. It
+// establishes consistency with the committed records and tables only:
+// tables edited consistently with one another and with the records do not
+// authenticate themselves; the archive check does that by regenerating
+// them.
+func sampleAgainstRecords(b *Base, manifest []byte, collection string) error {
+	bad := func(format string, a ...any) error { return refuse("base-tables", "sample", format, a...) }
+	m := &Manifest{}
+	if err := strict(manifest, m); err != nil {
+		return fmt.Errorf("the committed manifest: %w", err)
+	}
+	if got := sha256Hex(manifest); got != b.ManifestSHA256 {
+		return bad("archive.tsv gives manifest_sha256 %s; the committed manifest's is %s", b.ManifestSHA256, got)
+	}
+	rows, err := recordRows(collection)
+	if err != nil {
+		return fmt.Errorf("collection record: %w", err)
+	}
+	inManifest := map[int]Target{}
+	for _, t := range m.Targets {
+		if _, dup := inManifest[t.Row]; dup {
+			return bad("the committed manifest lists row %d twice", t.Row)
+		}
+		inManifest[t.Row] = t
+	}
+	member := map[int]MemberRow{}
+	for _, r := range b.Membership {
+		member[r.Row] = r
+	}
+	if len(member) != len(rows) {
+		return bad("membership.tsv has %d rows; the collection record %d", len(member), len(rows))
+	}
+	for _, r := range rows {
+		mr, ok := member[r.Row]
+		if !ok || mr.Target != r.ID() || mr.Repository != r.Repo || mr.Disposition != r.Disposition {
+			return bad("membership.tsv row %d is not the collection record's %s of %s, %s", r.Row, r.ID(), r.Repo, r.Disposition)
+		}
+		t, in := inManifest[r.Row]
+		if in && t.ID() != r.ID() {
+			return bad("the committed manifest's row %d is %s; the collection record's is %s", r.Row, t.ID(), r.ID())
+		}
+		if mr.InManifest != in {
+			return bad("membership.tsv row %d (%s) gives in_archived_manifest %t; the committed manifest %s it", r.Row, r.ID(), mr.InManifest,
+				map[bool]string{true: "lists", false: "does not list"}[in])
+		}
+	}
+	for row, t := range inManifest {
+		if _, ok := member[row]; !ok {
+			return bad("the committed manifest's target %s has row %d, which membership.tsv does not list", t.ID(), row)
+		}
+	}
+	return nil
 }

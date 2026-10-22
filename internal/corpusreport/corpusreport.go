@@ -46,11 +46,15 @@
 //	   tables were written; the record was not".
 //
 // The second form writes nothing: it reads the committed base tables under
-// the same contract, regenerates the derived tables and every generated
-// block, and compares them byte for byte with the committed files; given
-// the archive, it regenerates the base tables as well, compares them the
-// same way and prints the archive's findings. Exit 0: everything equal; 1:
-// a difference, named on standard error; 2: a refusal, as above.
+// the same contract, holds the membership table's sample to the committed
+// collection record and manifest (sampleAgainstRecords), regenerates the
+// derived tables and every generated block, and compares them byte for
+// byte with the committed files; given the archive, it regenerates the base
+// tables as well, compares them the same way and prints the archive's
+// findings. Without the archive this establishes consistency with the
+// committed records and tables; only the archive authenticates them. Exit
+// 0: everything equal; 1: a difference, named on standard error; 2: a
+// refusal, as above.
 package main
 
 import (
@@ -121,17 +125,17 @@ func runInner(args []string, stderr io.Writer) int {
 		return fail("usage: -archive … -out DIR [-record FILE], or -check")
 	}
 	var base *Base
+	read := func(rel string) ([]byte, error) { return os.ReadFile(filepath.Join(*root, rel)) }
+	col, err := read(collectionRecord)
+	if err != nil {
+		return fail("%v", err)
+	}
+	man, err := read(committedManifest)
+	if err != nil {
+		return fail("%v", err)
+	}
 	if withArchive {
-		read := func(rel string) ([]byte, error) { return os.ReadFile(filepath.Join(*root, rel)) }
-		col, err := read(collectionRecord)
-		if err != nil {
-			return fail("%v", err)
-		}
 		reg, err := read(registrationRecord)
-		if err != nil {
-			return fail("%v", err)
-		}
-		man, err := read(committedManifest)
 		if err != nil {
 			return fail("%v", err)
 		}
@@ -146,7 +150,7 @@ func runInner(args []string, stderr io.Writer) int {
 		}
 	}
 	if *check {
-		return runCheck(*root, base, stderr)
+		return runCheck(*root, base, man, string(col), stderr)
 	}
 	// What is written is what a reader reads: the tables are encoded and
 	// read back under the complete contract before anything is written,
@@ -155,6 +159,9 @@ func runInner(args []string, stderr io.Writer) int {
 	// or derives differently from.
 	tables := baseTables(base)
 	readBack, err := baseFromTables(tables)
+	if err == nil {
+		err = sampleAgainstRecords(readBack, man, string(col))
+	}
 	if err != nil {
 		return fail("the generated tables break their contract; nothing was written: %v", err)
 	}
@@ -200,10 +207,11 @@ func writeFileAtomic(path string, b []byte) error {
 }
 
 // runCheck is the -check mode: the committed base tables are read under the
-// column contract; the derived tables and every generated block are
-// regenerated from them and compared with the committed ones; with the
-// archive, the base tables are regenerated and compared too.
-func runCheck(root string, fromArchive *Base, stderr io.Writer) int {
+// column contract and their sample held to the committed records; the
+// derived tables and every generated block are regenerated from them and
+// compared with the committed ones; with the archive, the base tables are
+// regenerated and compared too.
+func runCheck(root string, fromArchive *Base, manifest []byte, collection string, stderr io.Writer) int {
 	fail := func(format string, a ...any) int {
 		fmt.Fprintf(stderr, "corpusreport: "+format+"\n", a...)
 		return 2
@@ -212,6 +220,9 @@ func runCheck(root string, fromArchive *Base, stderr io.Writer) int {
 	committed, err := readBase(dir)
 	if err != nil {
 		return fail("%v", err)
+	}
+	if err := sampleAgainstRecords(committed, manifest, collection); err != nil {
+		return fail("the committed tables disagree with the committed records: %v", err)
 	}
 	var differ []string
 	if fromArchive != nil {

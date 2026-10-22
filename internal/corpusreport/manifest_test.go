@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -72,6 +73,13 @@ func TestAcceptedRowTheManifestLacks(t *testing.T) {
 		}
 		return s
 	}
+	claims := map[string]string{
+		"P9a2: records giving unresolved_ownership":         "admission.json gives delta-06/001 (unresolved_ownership); admission.tsv gives delta-06/001 (unresolved_ownership)",
+		"P9b: records giving eligible":                      "admission.json gives delta-06/001 (eligible); admission.tsv gives delta-06/001 (eligible)",
+		"records giving a status the runner does not write": "admission.json gives delta-06/001 (bogus); admission.tsv gives delta-06/001 (bogus)",
+		"records eligible then final_exclusion":             "admission.json gives delta-06/001 (eligible), delta-06/001 (final_exclusion); admission.tsv gives delta-06/001 (eligible)",
+		"records final_exclusion then eligible":             "admission.json gives delta-06/001 (eligible), delta-06/001 (final_exclusion); admission.tsv gives delta-06/001 (eligible)",
+	}
 	for _, c := range []struct {
 		name    string
 		store   func() *fixture
@@ -112,8 +120,13 @@ func TestAcceptedRowTheManifestLacks(t *testing.T) {
 			!hasFinding(b, "comparison-extra", "unknown", "delta-06") {
 			t.Errorf("%s: the evidence is not reported:\n%s", c.name, findingsOf(b))
 		}
+		// What the stray records claim is disclosed with its source, apart
+		// from the assessment (semantic F3 at 4bb404e).
+		if want := claims[c.name]; want != "" && !strings.Contains(findingsOf(b), "admission records for a target not in the manifest, none read as its admission: "+want) {
+			t.Errorf("%s: the stray records' claims are not disclosed as %q:\n%s", c.name, want, findingsOf(b))
+		}
 		m := memberRow(t, b, "delta-06")
-		if m.InManifest || m.AdmissionState != "undetermined" || m.Admission != "-" || m.AdmittedAttempt != "-" || m.Configured != "-" ||
+		if m.InManifest || m.AdmissionState != "undetermined" || m.Admission != "-" || m.AdmittedAttempt != "-" || m.Configured != "-" || m.ComparisonAdmission != "-" ||
 			m.Accounting != "admission undetermined: the manifest lacks it" || comparisonRowOf(b, "delta-06") != nil {
 			t.Errorf("%s: delta-06 %+v", c.name, m)
 		}
@@ -167,6 +180,10 @@ func TestAcceptedRowTheManifestLacks(t *testing.T) {
 	}
 }
 
+// reassessedRow is the membership-counts row that discloses the comparison
+// session's reassessment.
+const reassessedRow = "| Not admitted, the comparison session giving another recognised reason (informational, no finding) |"
+
 // TestComparisonReassessmentIsInformational: the comparison session
 // reassesses admission, so a different recognised reason for a target the
 // admission session established as not admitted is disclosed, not a
@@ -182,14 +199,10 @@ func TestComparisonReassessmentIsInformational(t *testing.T) {
 			return notAdmittedSpec().render()
 		}
 		s := fxBaselineSpec()
-		s.target("delta-06").status = "final_exclusion"
-		f := s.render()
-		f.entry(t, "sessions/"+sCompare+"/comparisons.json", "delta-06", func(m map[string]any) {
-			m["admission"], m["outcome"] = "unresolved_ownership", "not_compared: target not admitted (unresolved_ownership)"
-		})
-		return f
+		s.target("delta-06").status, s.target("delta-06").reassessed = "final_exclusion", "unresolved_ownership"
+		return s.render()
 	}
-	const row = "| Not admitted, the comparison session giving another recognised reason (informational, no finding) |"
+	const row = reassessedRow
 	var control *Derived
 	for _, reassess := range []bool{false, true} {
 		code, stderr, out := runCommand(t, excluded(reassess))
@@ -279,11 +292,33 @@ func TestLatestAttemptIsTheInventorys(t *testing.T) {
 	if m := memberRow(t, b, "cert-manager-03"); m.Latest != "-" || m.AdmittedAttempt != "-" {
 		t.Fatalf("the unreadable control: %+v", m)
 	}
+	// A row whose attempts are not all readable names no latest attempt
+	// (the row check); one also claiming to be readable is held to the
+	// inventory (the references), which names neither.
+	readableToo := func(latest string) map[string]string {
+		return map[string]string{"latest_attempt": latest, "readable": "true", "attempts": "2", "initial_attempts": "1", "rerun_attempts": "0",
+			"configured_attempts": "1", "configured_first": "0", "configured_reruns": "1", "other_purpose_attempts": "0"}
+	}
 	refused("an earlier readable attempt named beside a later unreadable one", editTables(t, baseTables(b), one("membership.tsv", "target", "cert-manager-03",
-		map[string]string{"latest_attempt": "cert-manager-03/001"})), `membership.tsv cert-manager-03 names latest attempt cert-manager-03/001; attempts.tsv's latest target attempt of cert-manager-03 is cert-manager-03/002`)
+		map[string]string{"latest_attempt": "cert-manager-03/001"})), `membership.tsv:\d+: a latest attempt for a row whose attempts are not all readable`)
+	refused("an earlier readable attempt named beside a later unreadable one, the row claimed readable", editTables(t, baseTables(b), one("membership.tsv", "target", "cert-manager-03",
+		readableToo("cert-manager-03/001"))), `membership.tsv cert-manager-03 names latest attempt cert-manager-03/001; attempts.tsv's latest target attempt of cert-manager-03 is cert-manager-03/002`)
 	// Nor is the later one named while it is unreadable.
 	refused("the later unreadable attempt named", editTables(t, baseTables(b), one("membership.tsv", "target", "cert-manager-03",
-		map[string]string{"latest_attempt": "cert-manager-03/002"})), `membership.tsv cert-manager-03 names latest attempt cert-manager-03/002, which attempts.tsv lists unreadable`)
+		map[string]string{"latest_attempt": "cert-manager-03/002"})), `membership.tsv:\d+: a latest attempt for a row whose attempts are not all readable`)
+	refused("the later unreadable attempt named, the row claimed readable", editTables(t, baseTables(b), one("membership.tsv", "target", "cert-manager-03",
+		readableToo("cert-manager-03/002"))), `membership.tsv cert-manager-03 names latest attempt cert-manager-03/002, which attempts.tsv lists unreadable`)
+	// An earlier unreadable attempt beside a readable latest one: the row is
+	// unreadable and names none; naming the inventory's readable latest is
+	// refused by the row check alone, the reference holding.
+	f = newFixture()
+	f.obj(t, "attempts/cert-manager-03/001/attempt.json", func(m map[string]any) { m["id"] = "cert-manager-03/009" })
+	b = cuBuild(t, f)
+	if m := memberRow(t, b, "cert-manager-03"); m.Latest != "-" || m.Unreadable != 1 {
+		t.Fatalf("the earlier-unreadable control: %+v", m)
+	}
+	refused("the readable latest named beside an earlier unreadable one", editTables(t, baseTables(b), one("membership.tsv", "target", "cert-manager-03",
+		map[string]string{"latest_attempt": "cert-manager-03/002"})), `membership.tsv:\d+: a latest attempt for a row whose attempts are not all readable`)
 	// Numeric order: 1000 follows 999. delta-05's attempts 999 and 1000
 	// added to the inventory; naming 1000 reads back, naming 999 does not,
 	// though 999 sorts after 1000 lexically.
@@ -434,5 +469,429 @@ func TestNoBooleanIsNoZeroCount(t *testing.T) {
 		if !strings.Contains(block, want) {
 			t.Errorf("repositories block lacks %q:\n%s", want, block)
 		}
+	}
+}
+
+// readBackRefuses writes tables and reads them back under the contract:
+// want "" requires the read to succeed, otherwise a refusal matching want.
+func readBackRefuses(t *testing.T, name string, tables []table, want string) {
+	t.Helper()
+	d := filepath.Join(t.TempDir(), "tables")
+	if err := os.MkdirAll(d, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeTables(d, tables); err != nil {
+		t.Fatal(err)
+	}
+	_, err := readBase(d)
+	switch {
+	case want == "" && err != nil:
+		t.Errorf("%s: readBase refuses a valid edit: %v", name, err)
+	case want != "" && (err == nil || !regexp.MustCompile(want).MatchString(err.Error())):
+		t.Errorf("%s: readBase gives %v, want a refusal matching %s", name, err, want)
+	}
+}
+
+// checkRoot writes a module root holding the collection record, the
+// committed manifest given, and the tables and generated blocks of b, the
+// derived ones regenerated from b, so that they agree with one another as an
+// editor regenerating them from edited base tables would leave them; and
+// runs -check on it without the archive.
+func checkRoot(t *testing.T, collection string, manifest []byte, b *Base) (int, string) {
+	t.Helper()
+	root := t.TempDir()
+	write := func(rel string, data []byte) {
+		p := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(collectionRecord, []byte(collection))
+	write(committedManifest, manifest)
+	d, err := deriveBase(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := spliceBlocks(string(readFile(t, resultsDoc)), renderBlocks(b, d))
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(resultsRecord, []byte(doc))
+	if err := writeTables(filepath.Join(root, dataDirRel), append(baseTables(b), derivedTables(d)...)); err != nil {
+		t.Fatal(err)
+	}
+	var buf strings.Builder
+	code := run([]string{"-check", "-root", root}, &buf)
+	return code, buf.String()
+}
+
+// withMember is b with one membership row edited, the rest shared.
+func withMember(b *Base, target string, edit func(m *MemberRow)) *Base {
+	c := *b
+	c.Membership = append([]MemberRow(nil), b.Membership...)
+	for i := range c.Membership {
+		if c.Membership[i].Target == target {
+			edit(&c.Membership[i])
+		}
+	}
+	return &c
+}
+
+// TestMissingManifestReadBack (semantic F1, fixture FR2 at 4bb404e): the
+// missing-manifest rule holds where the committed tables are read back
+// without the archive. delta-06, an accepted row, is absent from the
+// manifest and its stray admission records give eligible (the P9b store of
+// TestAcceptedRowTheManifestLacks). Each edit below is made to the base
+// tables with the derived tables and blocks regenerated from them, so that
+// only the contract and the committed records stand between it and a
+// passing -check: the admission-state edits the reviews reported, the
+// obsolete accounting value, a reason other than the manifest's, the row
+// moved outside the sample, and the manifest flag disagreeing with the
+// committed manifest in either direction.
+func TestMissingManifestReadBack(t *testing.T) {
+	s := fxBaselineSpec()
+	for _, a := range s.aggregates {
+		if a.repo == "delta" {
+			a.doc["first_party_modules"] = []string{"example.com/delta/a"}
+		}
+	}
+	f := s.render()
+	withoutRow(t, f, 6)
+	f.remove("attempts/delta-06/")
+	f.remove("comparisons/delta-06/")
+	b := cuBuild(t, f)
+	man := f.options().CommittedManifest
+	if m := memberRow(t, b, "delta-06"); m.InManifest || m.AdmissionState != "undetermined" || m.Accounting != "admission undetermined: the manifest lacks it" {
+		t.Fatalf("the control's delta-06 %+v", m)
+	}
+	if m := memberRow(t, b, "delta-06"); m.ComparisonAdmission != "-" {
+		t.Errorf("the control's delta-06 gives its stray disposition's status %q", m.ComparisonAdmission)
+	}
+	if code, out := checkRoot(t, f.collection, man, b); code != 0 {
+		t.Fatalf("the unchanged control: -check exits %d:\n%s", code, out)
+	}
+	const lacks = `an accepted row the manifest lacks with an admission other than undetermined`
+	for _, c := range []struct {
+		name     string
+		edit     func(m *MemberRow)
+		contract bool // refused by the table contract alone
+		want     string
+	}{
+		{"R1: not admitted under the stray records' status", func(m *MemberRow) {
+			m.AdmissionState, m.Admission, m.Accounting = "not_admitted", "unresolved_ownership", "not admitted: unresolved_ownership"
+		}, true, lacks},
+		{"R1b: not admitted under differing statuses", func(m *MemberRow) {
+			m.AdmissionState, m.Accounting = "not_admitted", "not admitted: its records give different statuses, none eligible"
+		}, true, lacks},
+		{"R2: admitted, as the stray records claim", func(m *MemberRow) {
+			m.AdmissionState, m.Admission, m.Accounting = "admitted", "eligible", "not counted: the admitted attempt is not established"
+		}, true, lacks},
+		{"R3: the obsolete accounting value", func(m *MemberRow) {
+			m.AdmissionState, m.Admission, m.Accounting = "admitted", "eligible", "not counted: the target is not in the archived manifest"
+		}, true, `membership.tsv:\d+ accounting`},
+		{"undetermined under another reason", func(m *MemberRow) { m.Accounting = "admission undetermined: admission.json has no entry for it" }, true,
+			`a row is accounted as one the manifest lacks exactly where it is an accepted row the manifest lacks`},
+		{"a comparison status for it", func(m *MemberRow) { m.ComparisonAdmission = "eligible" }, true, `a comparison status for a row the manifest does not hold`},
+		{"moved outside the sample", func(m *MemberRow) {
+			m.Disposition, m.AdmissionState, m.Accounting = "DROPPED (unbuildable)", "-", "not collected: DROPPED (unbuildable) in the collection record"
+		}, false, `membership.tsv row 6 is not the collection record's delta-06 of delta, MATCH`},
+		{"the flag claiming the manifest lists it", func(m *MemberRow) {
+			m.InManifest, m.Accounting = true, "admission undetermined: admission.json has no entry for it"
+		}, false, `membership.tsv row 6 \(delta-06\) gives in_archived_manifest true; the committed manifest does not list it`},
+	} {
+		e := withMember(b, "delta-06", c.edit)
+		want := ""
+		if c.contract {
+			want = c.want
+		}
+		readBackRefuses(t, c.name, baseTables(e), want)
+		code, out := checkRoot(t, f.collection, man, e)
+		if code != 2 || !regexp.MustCompile(c.want).MatchString(out) {
+			t.Errorf("%s: -check exits %d, want 2 naming %s:\n%s", c.name, code, c.want, out)
+		}
+	}
+	// An unreadable row keeps its unreadable accounting whatever its state
+	// (check 4); the manifest lacking it still leaves it undetermined, which
+	// the state guard alone holds where the accounting says unreadable.
+	unreadable := func(st, adm string) func(m *MemberRow) {
+		return func(m *MemberRow) {
+			m.Readable, m.Unreadable, m.Accounting = false, 1, "unreadable: attempt delta-06/001 (see findings)"
+			m.AdmissionState, m.Admission = st, adm
+		}
+	}
+	readBackRefuses(t, "an unreadable row the manifest lacks, undetermined", baseTables(withMember(b, "delta-06", unreadable("undetermined", "-"))), "")
+	readBackRefuses(t, "an unreadable row the manifest lacks, not admitted", baseTables(withMember(b, "delta-06", unreadable("not_admitted", "unresolved_ownership"))), lacks)
+	// The obsolete wording on a runner-admitted target of the manifest that
+	// is not counted: refused by the accounting vocabulary alone (R3b).
+	p17 := newFixture()
+	p17.entry(t, "sessions/"+sAdmit+"/admission.json", "cert-manager-03", func(m map[string]any) { m["observation"].(map[string]any)["external_packages"] = 99 })
+	pb := cuBuild(t, p17)
+	if m := memberRow(t, pb, "cert-manager-03"); m.AdmissionState != "admitted" || targetRowOf(pb, "cert-manager-03") != nil {
+		t.Fatalf("R3b's control: %+v", m)
+	}
+	readBackRefuses(t, "R3b: the obsolete accounting value on a target of the manifest", baseTables(withMember(pb, "cert-manager-03", func(m *MemberRow) {
+		m.Accounting = "not counted: the target is not in the archived manifest"
+	})), `membership.tsv:\d+ accounting`)
+	// The committed manifest's side: the manifest edited, archive.tsv's
+	// digest of it edited alike or not.
+	manifestEdit := func(edit func(m map[string]any)) []byte {
+		var m map[string]any
+		if err := json.Unmarshal(man, &m); err != nil {
+			t.Fatal(err)
+		}
+		edit(m)
+		out, err := json.Marshal(m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	drop1 := manifestEdit(func(m map[string]any) {
+		var out []any
+		for _, x := range m["targets"].([]any) {
+			if x.(map[string]any)["row"].(float64) != 1 {
+				out = append(out, x)
+			}
+		}
+		m["targets"] = out
+	})
+	extra := manifestEdit(func(m map[string]any) {
+		ts := m["targets"].([]any)
+		x := map[string]any{}
+		for k, v := range ts[0].(map[string]any) {
+			x[k] = v
+		}
+		x["row"] = 99
+		m["targets"] = append(ts, x)
+	})
+	other := manifestEdit(func(m map[string]any) {
+		for _, x := range m["targets"].([]any) {
+			if x.(map[string]any)["row"].(float64) == 5 {
+				x.(map[string]any)["repository"] = "alpha"
+			}
+		}
+	})
+	pattern := manifestEdit(func(m map[string]any) {
+		for _, x := range m["targets"].([]any) {
+			if x.(map[string]any)["row"].(float64) == 5 {
+				x.(map[string]any)["pattern"] = "./elsewhere"
+			}
+		}
+	})
+	rehash := func(m []byte) *Base { c := *b; c.ManifestSHA256 = sha256Hex(m); return &c }
+	for _, c := range []struct {
+		name     string
+		manifest []byte
+		b        *Base
+		want     string
+	}{
+		{"a manifest archive.tsv does not name", pattern, b, `archive.tsv gives manifest_sha256 [0-9a-f]{64}; the committed manifest's is [0-9a-f]{64}`},
+		{"the flag claiming a row the manifest lacks", drop1, rehash(drop1), `membership.tsv row 1 \(alpha-01\) gives in_archived_manifest true; the committed manifest does not list it`},
+		{"a manifest target membership does not list", extra, rehash(extra), `the committed manifest's target alpha-99 has row 99, which membership.tsv does not list`},
+		{"a manifest row of another repository", other, rehash(other), `the committed manifest's row 5 is alpha-05; the collection record's is delta-05`},
+		{"a manifest the strict reader refuses", append([]byte(`{"unknown": 1, `), man[1:]...), b, `the committed manifest: strict/`},
+		{"a membership row missing", man, func() *Base {
+			c := *b
+			c.Membership = nil
+			for _, m := range b.Membership {
+				if m.Target != "alpha-04" {
+					c.Membership = append(c.Membership, m)
+				}
+			}
+			return &c
+		}(), `membership.tsv has 5 rows; the collection record 6`},
+		{"a membership row too many", man, func() *Base {
+			c := *b
+			c.Membership = append([]MemberRow(nil), b.Membership...)
+			for _, m := range b.Membership {
+				if m.Target == "alpha-04" {
+					m.Row, m.Target = 7, "alpha-07"
+					c.Membership = append(c.Membership, m)
+				}
+			}
+			return &c
+		}(), `membership.tsv has 7 rows; the collection record 6`},
+	} {
+		code, out := checkRoot(t, f.collection, c.manifest, c.b)
+		if code != 2 || !regexp.MustCompile(c.want).MatchString(out) {
+			t.Errorf("%s: -check exits %d, want 2 naming %s:\n%s", c.name, code, c.want, out)
+		}
+	}
+}
+
+// TestOwnerExclusionAndTheComparisonsStatus (fixture FR1 at 4bb404e, its
+// MU9): one owner-excluded admission, both admission records final_exclusion,
+// generated by the command. The comparison session's fresh assessment never
+// gives final_exclusion, which only the owner's exclusions set, and those
+// exclude only a target that was not eligible (admit.go, applyExclusions),
+// so its status is that other reason. Given as unresolved_ownership: exit 0,
+// no finding, disclosed in the counts. Given as final_exclusion: exit 1, the
+// comparison-admission finding on delta-06, nothing disclosed.
+func TestOwnerExclusionAndTheComparisonsStatus(t *testing.T) {
+	excluded := func() *fixture {
+		s := fxBaselineSpec()
+		s.target("delta-06").status, s.target("delta-06").reassessed = "final_exclusion", "unresolved_ownership"
+		return s.render()
+	}
+	impossible := excluded()
+	impossible.entry(t, "sessions/"+sCompare+"/comparisons.json", "delta-06", func(m map[string]any) {
+		m["admission"], m["outcome"] = "final_exclusion", "not_compared: target not admitted (final_exclusion)"
+	})
+	for _, c := range []struct {
+		name      string
+		f         *fixture
+		exit      int
+		findings  string
+		status    string
+		disclosed string
+	}{
+		{"the comparison session's own reason", excluded(), 0, "", "unresolved_ownership", "1 | delta-06 (admission final_exclusion, comparison unresolved_ownership)"},
+		{"final_exclusion, which it cannot give", impossible, 1, "comparison-admission/not-admitted", "final_exclusion", "0 | none"},
+	} {
+		code, stderr, out := runCommand(t, c.f)
+		if code != c.exit {
+			t.Errorf("%s: exit %d, want %d:\n%s", c.name, code, c.exit, stderr)
+			continue
+		}
+		b, err := readBase(out)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		var all []string
+		for _, fd := range b.Findings {
+			all = append(all, fd.Check+"/"+fd.Condition+" "+fd.Subject)
+		}
+		want := ""
+		if c.findings != "" {
+			want = c.findings + " delta-06"
+		}
+		if strings.Join(all, ",") != want {
+			t.Errorf("%s: findings %v, want %q", c.name, all, want)
+		}
+		m := memberRow(t, b, "delta-06")
+		if m.AdmissionState != "not_admitted" || m.Admission != "final_exclusion" || m.ComparisonAdmission != c.status {
+			t.Errorf("%s: delta-06 %+v", c.name, m)
+		}
+		if counts := blocksOf(t, b)["membership-counts"]; !strings.Contains(counts, reassessedRow+" "+c.disclosed+" |") {
+			t.Errorf("%s: the counts:\n%s", c.name, counts)
+		}
+	}
+}
+
+// TestLatestAttemptBothWays (fixture N3, semantic F5 at 4bb404e): where a
+// latest attempt is defined, a target of the manifest whose attempts are
+// all readable, membership.tsv names one; "-" beside a readable inventory
+// attempt is refused, for a target not admitted (R7) and for one whose
+// admission is undetermined in the manifest (R8). Where it is not defined it
+// stays "-": a row outside the sample, a row the manifest lacks, and an
+// unreadable one (TestLatestAttemptIsTheInventorys).
+func TestLatestAttemptBothWays(t *testing.T) {
+	notAdmitted := cuBuild(t, notAdmittedSpec().render())
+	undeterminedStore := newFixture()
+	withoutAdmission(t, undeterminedStore, "delta-06")
+	undetermined := cuBuild(t, undeterminedStore)
+	for _, c := range []struct {
+		name  string
+		b     *Base
+		state string
+	}{
+		{"R7: a target not admitted", notAdmitted, "not_admitted"},
+		{"R8: an admission undetermined", undetermined, "undetermined"},
+	} {
+		if m := memberRow(t, c.b, "delta-06"); m.AdmissionState != c.state || m.Latest != "delta-06/001" {
+			t.Fatalf("%s: the control's delta-06 %+v", c.name, m)
+		}
+		readBackRefuses(t, c.name+", the control", baseTables(c.b), "")
+		readBackRefuses(t, c.name, editTables(t, baseTables(c.b), one("membership.tsv", "target", "delta-06", map[string]string{"latest_attempt": "-"})),
+			`membership.tsv delta-06 names no latest attempt; attempts.tsv's latest target attempt of delta-06 is delta-06/001`)
+	}
+	if m := memberRow(t, notAdmitted, "alpha-04"); m.Latest != "-" || m.InManifest {
+		t.Errorf("the row outside the sample: %+v", m)
+	}
+}
+
+// TestComparisonStatusAgainstItsOutcome (fixture N2 at 4bb404e): the
+// comparison session's status, where the contract relates it to the
+// outcome. A comparison the command authenticated was made under eligible
+// (comparison-admission otherwise takes it out); a row the manifest does not
+// hold has no status of that session's, its disposition being stray. An
+// unauthenticated comparison may carry any status, and a target not
+// admitted any its reassessment can give.
+func TestComparisonStatusAgainstItsOutcome(t *testing.T) {
+	b := cuBuild(t, newFixture())
+	tables := baseTables(b)
+	for _, c := range []struct {
+		name, target string
+		cells        map[string]string
+		want         string
+	}{
+		{"an authenticated comparison under final_exclusion", "alpha-01", map[string]string{"comparison_admission": "final_exclusion"},
+			`membership.tsv:\d+: an authenticated comparison under a disposition not made as eligible`},
+		{"an authenticated comparison with no disposition", "alpha-01", map[string]string{"comparison_admission": "-"},
+			`membership.tsv:\d+: an authenticated comparison under a disposition not made as eligible`},
+		{"a status for the row outside the sample", "alpha-04", map[string]string{"comparison_admission": "eligible"},
+			`membership.tsv:\d+: a comparison status for a row the manifest does not hold`},
+		{"the class C target under another status, its outcome not the checker's", "beta-02", map[string]string{"comparison_admission": "final_exclusion"}, ""},
+	} {
+		readBackRefuses(t, c.name, editTables(t, tables, one("membership.tsv", "target", c.target, c.cells)), c.want)
+	}
+}
+
+// TestDiagnosticDeduplicationIsPerCheckAndTarget (code review nit 4 and
+// fixture N1 at 4bb404e): what one check reported for one target suppresses
+// nothing of another check's, nor another target's. delta-05's admission.tsv
+// rows give final_exclusion, an admission-tsv status finding, and
+// "tsv-status final_exclusion", a status the runner does not write; delta-05
+// and delta-06 each give "bogus".
+func TestDiagnosticDeduplicationIsPerCheckAndTarget(t *testing.T) {
+	f := newFixture()
+	tsvRows("delta-05", func(r []string) [][]string {
+		a, c := append([]string(nil), r...), append([]string(nil), r...)
+		a[2], c[2] = "final_exclusion", "tsv-status final_exclusion"
+		return [][]string{a, c}
+	})(t, f, false)
+	b := cuBuild(t, f)
+	if !strings.Contains(findingsOf(b), `admission-status/unknown admission delta-05: admission.tsv status "tsv-status final_exclusion" is not one of the runner's`) ||
+		!strings.Contains(findingsOf(b), "admission-tsv/status admission delta-05: admission.tsv status final_exclusion, admission.json eligible") {
+		t.Errorf("one check's report suppressed another's:\n%s", findingsOf(b))
+	}
+	f = newFixture()
+	for _, id := range []string{"delta-05", "delta-06"} {
+		tsvRows(id, func(r []string) [][]string { r[2] = "bogus"; return [][]string{r} })(t, f, false)
+	}
+	b = cuBuild(t, f)
+	for _, id := range []string{"delta-05", "delta-06"} {
+		if !hasFinding(b, "admission-status", "unknown", id) || !hasFinding(b, "admission-tsv", "status", id) {
+			t.Errorf("%s's findings suppressed by another target's:\n%s", id, findingsOf(b))
+		}
+	}
+}
+
+// TestStrayTSVRowClaims: an admission.tsv row for a target admission.json
+// does not list is disclosed with what it claims, and read as nothing:
+// delta-06 lacked by the manifest and listed by admission.tsv alone.
+func TestStrayTSVRowClaims(t *testing.T) {
+	f := fxBaselineSpec().render()
+	f.edit(t, "sessions/"+sAdmit+"/admission.json", func(v any) any {
+		var out []any
+		for _, e := range v.([]any) {
+			if e.(map[string]any)["target"] != "delta-06" {
+				out = append(out, e)
+			}
+		}
+		return out
+	})
+	withoutRow(t, f, 6)
+	f.remove("attempts/delta-06/")
+	f.remove("comparisons/delta-06/")
+	b := cuBuild(t, f)
+	if !strings.Contains(findingsOf(b), "admission-tsv/unknown admission delta-06: admission.tsv names a target admission.json does not, giving delta-06/001 (eligible)") {
+		t.Errorf("the row's claim is not disclosed:\n%s", findingsOf(b))
+	}
+	if m := memberRow(t, b, "delta-06"); m.AdmissionState != "undetermined" || m.Admission != "-" || m.Accounting != "admission undetermined: the manifest lacks it" {
+		t.Errorf("delta-06 %+v", m)
 	}
 }
