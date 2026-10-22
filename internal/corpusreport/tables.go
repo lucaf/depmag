@@ -475,28 +475,49 @@ func baseSchemas() []schema {
 			if !strings.HasPrefix(c["target"], c["repository"]+"-") {
 				return "target is not the repository's"
 			}
-			// The admission columns and the accounting tell one story: the
-			// state decides the status the row may carry and the accounting
-			// it may have; a row the record did not collect may carry any.
+			// Three facts, each read from its own cells, and the accounting
+			// that renders them: the sample, from the record's disposition and
+			// the manifest (outsideSample); the admission state, which decides
+			// the status the row may carry; readability, from the count of
+			// unreadable attempts. A row outside the sample is accounted not
+			// collected and has no admission state; an unreadable row is
+			// accounted unreadable whatever its state, which keeps its status.
 			st, adm, acc := c["admission_state"], c["admission"], c["accounting"]
-			collected := !strings.HasPrefix(acc, "not collected: ")
+			outside := outsideSample(c["record_disposition"], c["in_archived_manifest"] == "true")
+			unreadable := c["unreadable_attempts"] != "0"
 			switch {
+			case outside != strings.HasPrefix(acc, "not collected: "):
+				return "a row is accounted not collected exactly where it is outside the sample"
+			case outside && (st != "-" || c["admitted_attempt"] != "-"):
+				return "a row outside the sample with an admission state"
+			case outside:
+				return ""
+			case st == "-":
+				return "a row in the sample with no admission state"
 			case (st == "admitted") != (adm == "eligible"):
 				return "admission and admission_state disagree"
 			case st == "undetermined" && adm != "-":
 				return "an undetermined admission carries a status"
-			case !collected:
+			case unreadable != strings.HasPrefix(acc, "unreadable: "):
+				return "a row is accounted unreadable exactly where it has unreadable attempts"
+			case unreadable:
 			case st == "admitted" && (strings.HasPrefix(acc, "not admitted: ") || strings.HasPrefix(acc, "admission undetermined: ")):
 				return "an admitted target accounted as not admitted"
-			case st == "not_admitted" && (!strings.HasPrefix(acc, "not admitted: ") || adm != "-" && acc != "not admitted: "+adm):
+			case st == "not_admitted" && (adm != "-" && acc != "not admitted: "+adm || adm == "-" && acc != "not admitted: its records give different statuses, none eligible"):
 				return "a target not admitted with another accounting"
 			case st == "undetermined" && !strings.HasPrefix(acc, "admission undetermined: "):
 				return "an undetermined admission with another accounting"
-			case st == "-":
-				return "a collected row with no admission state"
 			}
-			if a := c["admitted_attempt"]; a != "-" && (st != "admitted" || !strings.HasPrefix(a, c["target"]+"/")) {
+			// The admitted attempt is the validated selection's: the
+			// target's own, its latest, and the one any configuration use was
+			// read from.
+			switch a := c["admitted_attempt"]; {
+			case a != "-" && (st != "admitted" || !strings.HasPrefix(a, c["target"]+"/")):
 				return "an admitted attempt for a target not admitted, or of another target"
+			case a != "-" && a != c["latest_attempt"]:
+				return "an admitted attempt that is not the target's latest"
+			case a == "-" && c["configured"] != "-":
+				return "a configuration use with no admitted attempt"
 			}
 			return ""
 		}},
@@ -1038,6 +1059,9 @@ func crossReferences(b *Base) error {
 		if m.Configured != strconv.FormatBool(t.Configured) {
 			return bad("targets.tsv %s is configured %t; membership.tsv says %s", t.Target, t.Configured, m.Configured)
 		}
+		if m.AdmittedAttempt != t.Attempt {
+			return bad("targets.tsv %s counts attempt %s; membership.tsv admits %s", t.Target, t.Attempt, m.AdmittedAttempt)
+		}
 		a, ok := attempt[t.Attempt]
 		if !ok || a.Kind != "target" || !a.Readable || a.Config != t.Config {
 			return bad("targets.tsv %s counts attempt %s, which attempts.tsv does not list readable under configuration %s", t.Target, t.Attempt, t.Config)
@@ -1115,6 +1139,11 @@ func crossReferences(b *Base) error {
 		if m.ComparisonOutcome != c.Outcome {
 			return bad("comparisons.tsv %s is %s; membership.tsv says %s", c.Target, c.Outcome, m.ComparisonOutcome)
 		}
+		// Counted or not: the comparison pairs the admitted attempt, or none
+		// where no selection is validated.
+		if c.TargetAttempt != m.AdmittedAttempt {
+			return bad("comparisons.tsv %s pairs target attempt %s; membership.tsv admits %s", c.Target, c.TargetAttempt, m.AdmittedAttempt)
+		}
 		t, counted := target[c.Target]
 		if counted == (c.Outcome == "not_validated") {
 			return bad("comparisons.tsv %s is %s, and the target is counted: %t", c.Target, c.Outcome, counted)
@@ -1153,6 +1182,11 @@ func crossReferences(b *Base) error {
 			return bad("membership.tsv %s is counted and accounted %q", m.Target, m.Accounting)
 		case m.AdmissionState == "admitted" && !counted && !strings.HasPrefix(m.Accounting, "not counted: ") && !strings.HasPrefix(m.Accounting, "unreadable: "):
 			return bad("membership.tsv %s is runner-admitted, not counted, and accounted %q", m.Target, m.Accounting)
+		}
+		if m.AdmittedAttempt != "-" {
+			if a, ok := attempt[m.AdmittedAttempt]; !ok || a.Kind != "target" || !a.Readable {
+				return bad("membership.tsv %s admits attempt %s, which attempts.tsv does not list readable", m.Target, m.AdmittedAttempt)
+			}
 		}
 	}
 	return nil

@@ -329,7 +329,8 @@ func TestAdmissionSelectionCarriesTheRepository(t *testing.T) {
 // though code review F2's store records delta-05's run as changed. In
 // semantic review N1's store delta-06 is changed, a valid witness: delta is
 // changed. Either way delta's rate is unavailable and its configuration
-// unknown, naming delta-05.
+// unknown, naming delta-05, and delta-05 is not among the targets the
+// boolean is read over (targets_compared 1, delta-06 alone).
 func TestUndeterminedAdmissionCarriesTheRepository(t *testing.T) {
 	for _, store := range []struct {
 		name, scoping string
@@ -362,7 +363,7 @@ func TestUndeterminedAdmissionCarriesTheRepository(t *testing.T) {
 			d := derivedOf(t, b)
 			r := repoNamed(t, d, "delta")
 			if r.Admitted != 1 || strings.Join(r.Undetermined, ",") != "delta-05" || r.RateWhy != "unavailable: admission undetermined: delta-05" ||
-				r.Scoping != store.scoping || r.Configured != "unknown" || strings.Join(r.ConfigUnknown, ",") != "delta-05" {
+				r.Scoping != store.scoping || r.Configured != "unknown" || strings.Join(r.ConfigUnknown, ",") != "delta-05" || r.ScopingTargets != 1 {
 				t.Errorf("%s: delta admitted %d, undetermined %v, rate %q, boolean %q, configuration %q %v", name, r.Admitted, r.Undetermined, r.RateWhy, r.Scoping, r.Configured, r.ConfigUnknown)
 			}
 			// delta stays an observed member of its groups, its rate named as
@@ -412,7 +413,10 @@ func TestUndeterminedRepositoryIsNoMember(t *testing.T) {
 		t.Fatalf("echo-07 %+v", m)
 	}
 	d := derivedOf(t, b)
-	if r := repoNamed(t, d, "echo"); r.Admitted != 0 || strings.Join(r.Undetermined, ",") != "echo-07" || r.RateWhy != "unavailable: admission undetermined: echo-07" {
+	// echo has no admitted target over which a boolean is read
+	// (targets_compared 0), and is unscored naming its undetermined one.
+	if r := repoNamed(t, d, "echo"); r.Admitted != 0 || strings.Join(r.Undetermined, ",") != "echo-07" || r.RateWhy != "unavailable: admission undetermined: echo-07" ||
+		r.ScopingTargets != 0 || r.Scoping != "unscored: echo-07 admission undetermined" {
 		t.Errorf("echo %+v", r)
 	}
 	for name, want := range map[string]string{"class A": "alpha,foxy,hotel", "row: CLI tools": "alpha,foxy,hotel", "application": "alpha,cert-manager,delta,foxy,hotel"} {
@@ -437,7 +441,7 @@ func TestUndeterminedRepositoryIsNoMember(t *testing.T) {
 	for _, want := range []string{
 		"| class A | split: class A, configured; class A, unconfigured | 3 | 3 repositories and 3 targets admitted, and 4 repositories and 4 targets preflight-passing | echo | 2 / 1 |",
 		"Of them, with a target whose admission is undetermined, so that whether they are observations is not established: echo.",
-		"Application repositories whose admission is undetermined, observations of neither reading and named beside both: " + excl + ".",
+		"Application repositories with no established admitted target and a target whose admission is undetermined, observations of neither reading and named beside both: " + excl + ".",
 	} {
 		if !strings.Contains(doc, want) {
 			t.Errorf("the generated record lacks %q", want)

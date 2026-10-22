@@ -106,7 +106,7 @@ func TestCommandRoundTrip(t *testing.T) {
 			withDuplicate(t, f, "delta-05", true, func(m map[string]any) { m["attempt"], m["earlier_attempts"] = "delta-05/001", []string{} })
 			return f
 		}, 1},
-		{"an ambiguous admission", func() *fixture {
+		{"duplicate admission entries of different statuses, one eligible", func() *fixture {
 			f := semanticN1Spec().render()
 			withDuplicate(t, f, "delta-05", false, func(m map[string]any) { m["status"] = "final_exclusion" })
 			return f
@@ -178,6 +178,41 @@ func TestCommandRoundTrip(t *testing.T) {
 			f.entry(t, "sessions/"+sCompare+"/comparisons.json", "alpha-01", func(m map[string]any) { m["outcome"], m["scopecheck_exit"] = out, -1 })
 			return f
 		}, 0},
+		// The repaired cases of 0fd6e59's reviews: every admission state with
+		// unreadable evidence, the two dropped-row cases, and a non-admission
+		// whose records give different reasons, with a checker record.
+		{"a target not admitted with an unreadable attempt", func() *fixture {
+			f := notAdmittedSpec().render()
+			contradict(t, f, "delta-06")
+			return f
+		}, 1},
+		{"an undetermined admission with an unreadable attempt", func() *fixture {
+			f := newFixture()
+			statusEdit("delta-06", "bogus", "bogus")(t, f, false)
+			contradict(t, f, "delta-06")
+			return f
+		}, 1},
+		{"a stray eligible admission for a dropped row outside the manifest", func() *fixture {
+			f := newFixture()
+			strayDropped(t, f, "eligible")
+			return f
+		}, 1},
+		{"an undetermined admission for a dropped row in the manifest", func() *fixture {
+			s := fxBaselineSpec()
+			a4 := s.target("alpha-04")
+			a4.dropped, a4.firstParty, a4.gomod, a4.config, a4.verdict = false, []string{"example.com/alpha"}, []string{"go.mod"}, "none", "changed"
+			a4.doc = fxDoc([]string{"./cmd/win"}, []string{"example.com/alpha"}, nil, "none", fxRoot("A", "a/1"))
+			f := s.render()
+			f.collection = strings.Replace(f.collection, "| MATCH | `4` |", "| DROPPED (unbuildable) | `4` |", 1)
+			statusEdit("alpha-04", "bogus", "bogus")(t, f, false)
+			return f
+		}, 1},
+		{"a non-admission of different reasons with a checker record", func() *fixture {
+			f := notAdmittedSpec().render()
+			tsvRows("delta-06", func(r []string) [][]string { r[2] = "final_exclusion"; return [][]string{r} })(t, f, false)
+			withRecord(t, f, "delta-06")
+			return f
+		}, 1},
 		{"free text with tabs and newlines", func() *fixture {
 			f := newFixture()
 			f.obj(t, "attempts/cert-manager-03/002/attempt.json", func(m map[string]any) { m["reason"] = "line one\n\tline two \\ end" })

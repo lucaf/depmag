@@ -196,7 +196,13 @@ is exactly this list.
    `admission.tsv` agrees with it row for row. A manifest whose targets do
    not correspond one to one with record rows of the same repository leaves
    a target that no membership row can account, and is refused, exit 2,
-   naming the row.
+   naming the row. The reporting sample is read from the record's
+   disposition and the manifest alone, never from the accounting: a dropped
+   row outside the manifest is outside it, its stray admission records
+   findings; a dropped row the manifest includes, and an accepted row it
+   lacks, are integrity findings in the sample, the latter's admission
+   undetermined. An unreadable attempt is check 4's, for any admission
+   state.
 3. **Store layout.** Under `attempts/`, `aggregates/` and `comparisons/` every
    subject is a manifest target or repository and every entry under a subject
    is a numbered record directory as the runner names it (`%03d`, from 1); any
@@ -237,8 +243,17 @@ is exactly this list.
    its boolean is unscored with it named unless another admitted target's
    validated comparison is changed; a repository whose only targets are
    undetermined is in no stratum and is named beside each of its registered
-   population's and in every criterion's exclusions. Order never matters,
-   and a finding affects only the target it concerns and what depends on it.
+   population's and in every criterion's exclusions. The assessment,
+   selections, populations and figures do not depend on the order of
+   entries or rows; the order of one target's findings in `findings.tsv` can
+   follow the input's. A finding affects only the target it concerns and what
+   depends on it. For an established non-admission, whether its records agree
+   on the reason or give different ones, the store holds no checker record
+   and the disposition is the comparison session's record of no comparison,
+   under a status the runner writes other than eligible, with that status's
+   outcome and the runner's ratio, whatever the target's readability; the
+   comparison session reassesses admission, so its status is no vote on
+   this assessment and a contradiction is reported against the comparison.
    Each admitted entry read its target's latest attempt and listed the
    earlier ones; its observation equals what the document gives,
    field for field (target, ownership, external packages and modules, direct

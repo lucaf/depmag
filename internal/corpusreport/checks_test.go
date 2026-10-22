@@ -885,7 +885,7 @@ func contractCases() []contractCase {
 			{"configurations.tsv", "target", "delta-05", map[string]string{"configured": "false", "config": "none", "bytes_verified": "-",
 				"declared_rules": "-", "ownership_assertions": "-", "applied_rules": "-", "modules_decided_by_assertion": "-", "unmatched_rules": "-"}}},
 			`configurations.tsv delta-05 disagrees with targets.tsv on its configuration`},
-		{"N08f: a membership row of an unregistered repository", one("membership.tsv", "target", "alpha-01", map[string]string{"target": "zulu-01", "repository": "zulu", "admitted_attempt": "zulu-01/001"}), `membership.tsv row 1 names repository zulu`},
+		{"N08f: a membership row of an unregistered repository", one("membership.tsv", "target", "alpha-01", map[string]string{"target": "zulu-01", "repository": "zulu", "admitted_attempt": "zulu-01/001", "latest_attempt": "zulu-01/001"}), `membership.tsv row 1 names repository zulu`},
 		// Cross-table references.
 		{"a target attempt of a subject membership does not list", one("attempts.tsv", "attempt", "alpha-01/001", map[string]string{"subject": "alpha", "attempt": "alpha/001"}), `base-tables/reference: attempts.tsv alpha/001 is a target attempt of alpha`},
 		{"an aggregate attempt of an unregistered repository", one("attempts.tsv", "attempt", "alpha/001", map[string]string{"subject": "zulu", "attempt": "zulu/001"}), `aggregate attempt of zulu, which registration.tsv does not list`},
@@ -893,7 +893,7 @@ func contractCases() []contractCase {
 		{"a comparison of a target not admitted", one("comparisons.tsv", "target", "alpha-01", map[string]string{"target": "alpha-99", "target_attempt": "alpha-99/001"}), `comparisons.tsv alpha-99 is not one row of a runner-admitted target`},
 		{"a target of an unregistered class", one("targets.tsv", "target", "alpha-01", map[string]string{"class": "B"}), `targets.tsv alpha-01 names repository alpha of class B`},
 		{"a counted target the runner did not admit", one("membership.tsv", "target", "alpha-01", map[string]string{"admission": "evidence_failure", "admission_state": "not_admitted",
-			"admitted_attempt": "-", "accounting": "not admitted: evidence_failure"}), `targets.tsv alpha-01 is not a runner-admitted target`},
+			"admitted_attempt": "-", "configured": "-", "accounting": "not admitted: evidence_failure"}), `targets.tsv alpha-01 is not a runner-admitted target`},
 		// The admission columns and the accounting agree, row by row: the
 		// state against the status, the accounting and the admitted attempt.
 		{"an admitted state with another status", one("membership.tsv", "target", "alpha-01", map[string]string{"admission_state": "undetermined"}),
@@ -911,9 +911,24 @@ func contractCases() []contractCase {
 		{"an undetermined admission accounted as counted", one("membership.tsv", "target", "alpha-01", map[string]string{"admission": "-", "admission_state": "undetermined",
 			"admitted_attempt": "-"}), `membership.tsv:\d+: an undetermined admission with another accounting`},
 		{"a collected row with no admission state", one("membership.tsv", "target", "alpha-01", map[string]string{"admission": "-", "admission_state": "-",
-			"admitted_attempt": "-"}), `membership.tsv:\d+: a collected row with no admission state`},
+			"admitted_attempt": "-", "configured": "-"}), `membership.tsv:\d+: a row in the sample with no admission state`},
 		{"an admitted attempt for a target not admitted", one("membership.tsv", "target", "alpha-01", map[string]string{"admission": "final_exclusion", "admission_state": "not_admitted",
 			"accounting": "not admitted: final_exclusion"}), `membership.tsv:\d+: an admitted attempt for a target not admitted, or of another target`},
+		// The sample and readability are the row's structured cells, which
+		// the accounting renders (the reviews of 0fd6e59): an accounting is
+		// no bypass for a row the cells contradict.
+		{"an accounting of unreadable attempts with none", one("membership.tsv", "target", "alpha-01", map[string]string{"accounting": "unreadable: attempt alpha-01/001 (see findings)"}),
+			`membership.tsv:\d+: a row is accounted unreadable exactly where it has unreadable attempts`},
+		{"a row in the sample accounted not collected", one("membership.tsv", "target", "alpha-01", map[string]string{"accounting": "not collected: MATCH in the collection record"}),
+			`membership.tsv:\d+: a row is accounted not collected exactly where it is outside the sample`},
+		{"a row outside the sample accounted otherwise", one("membership.tsv", "target", "alpha-01", map[string]string{"record_disposition": "DROPPED (unbuildable)",
+			"in_archived_manifest": "false"}), `membership.tsv:\d+: a row is accounted not collected exactly where it is outside the sample`},
+		{"a row outside the sample with an admission state", one("membership.tsv", "target", "alpha-01", map[string]string{"record_disposition": "DROPPED (unbuildable)",
+			"in_archived_manifest": "false", "accounting": "not collected: DROPPED (unbuildable) in the collection record"}), `membership.tsv:\d+: a row outside the sample with an admission state`},
+		{"an admitted attempt that is not the latest", one("membership.tsv", "target", "alpha-01", map[string]string{"admitted_attempt": "alpha-01/009"}),
+			`membership.tsv:\d+: an admitted attempt that is not the target's latest`},
+		{"a configuration use with no admitted attempt", one("membership.tsv", "target", "alpha-01", map[string]string{"admitted_attempt": "-"}),
+			`membership.tsv:\d+: a configuration use with no admitted attempt`},
 		{"an admitted attempt of another target", one("membership.tsv", "target", "alpha-01", map[string]string{"admitted_attempt": "bravo-02/001"}),
 			`membership.tsv:\d+: an admitted attempt for a target not admitted, or of another target`},
 		{"a counted target configured otherwise than its admission", one("membership.tsv", "target", "alpha-01", map[string]string{"configured": "true"}), `targets.tsv alpha-01 is configured false; membership.tsv says true`},
@@ -944,7 +959,7 @@ func contractCases() []contractCase {
 		{"a class C target under a repository registered class A", one("registration.tsv", "repository", "charlie", map[string]string{"class": "A", "aggregate": ". ./..."}), `targets.tsv charlie-04 names repository charlie of class C`},
 		{"a runner-admitted target with no comparison row", one("comparisons.tsv", "target", "kilo-14", nil), `the runner-admitted target kilo-14 has no comparisons.tsv row`},
 		{"an outcome on a target not admitted", []tableEdit{
-			{"membership.tsv", "target", "kilo-14", map[string]string{"admission": "evidence_failure", "admission_state": "not_admitted", "admitted_attempt": "-", "accounting": "not admitted: evidence_failure"}},
+			{"membership.tsv", "target", "kilo-14", map[string]string{"admission": "evidence_failure", "admission_state": "not_admitted", "admitted_attempt": "-", "configured": "-", "accounting": "not admitted: evidence_failure"}},
 			{"targets.tsv", "target", "kilo-14", nil}, {"configurations.tsv", "target", "kilo-14", nil}, {"comparisons.tsv", "target", "kilo-14", nil}}, `membership.tsv kilo-14 is not runner-admitted and has comparison outcome unchanged`},
 		{"a counted target accounted otherwise", one("membership.tsv", "target", "kilo-14", map[string]string{"accounting": "not compared: no comparison row"}), `membership.tsv kilo-14 is counted and accounted`},
 		{"an admitted target neither counted nor accounted so", []tableEdit{

@@ -73,8 +73,13 @@ type RepoResult struct {
 	// (AdmittedTarget.Undetermined), counted in no admitted figure. A
 	// repository with these and no admitted target is a member of no
 	// stratum and is named beside each one of its registered population.
-	Undetermined                                  []string
-	Scoping                                       string
+	Undetermined []string
+	Scoping      string
+	// ScopingTargets is the repository's admitted targets the boolean is
+	// read over, each with a comparison row, validated or not
+	// (repositories.tsv targets_compared); ScopingScored those with a
+	// validated scored comparison, ScopingChanged those changed. A target
+	// whose admission is undetermined is in none of them.
 	ScopingChanged, ScopingScored, ScopingTargets int
 	RatioDefined, RatioUndefined                  int
 	RatioUndefinedWhy                             string
@@ -159,9 +164,10 @@ func deriveBase(b *Base) (*Derived, error) {
 	}
 	var admitted []AdmittedTarget
 	for _, m := range b.Membership {
-		// A row the collection record did not collect is in no sample,
-		// whatever its admission records say.
-		if strings.HasPrefix(m.Accounting, "not collected: ") {
+		// A row outside the reporting sample, by its collection disposition
+		// and the manifest (outsideSample), is in no population, whatever
+		// admission records name it.
+		if outsideSample(m.Disposition, m.InManifest) {
 			continue
 		}
 		if m.AdmissionState == "undetermined" {
@@ -335,11 +341,15 @@ func scoping(r *RepoResult, m RepoMeta, admitted []AdmittedTarget, comps []Compa
 	}
 	var lacking []string
 	for _, a := range admitted {
-		r.ScopingTargets++
 		o, ok := outcome[a.Target]
-		switch {
-		case a.Undetermined:
+		if a.Undetermined {
+			// Not an admitted target: it is in no count, and prevents an
+			// unchanged boolean, never a changed one.
 			lacking = append(lacking, a.Target+" admission undetermined")
+			continue
+		}
+		r.ScopingTargets++
+		switch {
 		case a.Why != "":
 			lacking = append(lacking, a.Target+" target not validated: "+a.Why)
 		case !ok:
@@ -354,7 +364,7 @@ func scoping(r *RepoResult, m RepoMeta, admitted []AdmittedTarget, comps []Compa
 		}
 	}
 	switch {
-	case r.ScopingTargets == 0:
+	case r.ScopingTargets == 0 && len(lacking) == 0:
 		r.Scoping = "unavailable: no admitted target"
 	case r.ScopingChanged > 0:
 		r.Scoping = "changed"

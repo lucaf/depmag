@@ -1083,8 +1083,13 @@ func (bd *builder) admission() error {
 			withdrawn[id] = true
 		}
 		jsonStatuses := distinctStatuses(es)
+		reported := map[string]bool{}
 		for _, c := range rs {
-			if !admissionStatuses[c[2]] && !containsString(jsonStatuses, c[2]) {
+			// A status the runner does not write is one finding per value,
+			// however many rows repeat it, and none where admission.json's
+			// finding already names it.
+			if !admissionStatuses[c[2]] && !containsString(jsonStatuses, c[2]) && !reported[c[2]] {
+				reported[c[2]] = true
 				bd.find("admission-status", "unknown", "admission", id, "admission.tsv status %q is not one of the runner's", c[2])
 			}
 			if len(es) > 1 {

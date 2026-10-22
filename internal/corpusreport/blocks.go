@@ -196,12 +196,20 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 
 	// membership counts
 	disp := map[string][]string{}
-	var accepted, inManifest, appTargets, libTargets, eligible, uncounted, undetermined, unselected []string
+	var accepted, inManifest, appTargets, libTargets, eligible, uncounted, undetermined, unselected, differing, strays []string
 	admission := map[string][]string{}
 	appRepos, libRepos := map[string]bool{}, map[string]bool{}
 	countedT := map[string]bool{}
 	for _, t := range b.Targets {
 		countedT[t.Target] = true
+	}
+	// A row outside the sample that admission records name: the findings
+	// say so, and it is kept apart from the admitted observations.
+	recorded := map[string]bool{}
+	for _, f := range b.Findings {
+		if f.Check == "admission-extra" || f.Check == "admission-tsv" && f.Condition == "unknown" {
+			recorded[f.Subject] = true
+		}
 	}
 	for _, m := range b.Membership {
 		disp[m.Disposition] = append(disp[m.Disposition], m.Target)
@@ -210,6 +218,12 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 		}
 		if m.InManifest {
 			inManifest = append(inManifest, m.Target)
+		}
+		if outsideSample(m.Disposition, m.InManifest) {
+			if recorded[m.Target] {
+				strays = append(strays, m.Target)
+			}
+			continue
 		}
 		if m.Admission != "-" {
 			admission[m.Admission] = append(admission[m.Admission], m.Target)
@@ -223,10 +237,12 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 			if m.AdmittedAttempt == "-" {
 				unselected = append(unselected, m.Target)
 			}
-		case "undetermined":
-			if !strings.HasPrefix(m.Accounting, "not collected: ") {
-				undetermined = append(undetermined, m.Target+" ("+m.Accounting+")")
+		case "not_admitted":
+			if m.Admission == "-" {
+				differing = append(differing, m.Target)
 			}
+		case "undetermined":
+			undetermined = append(undetermined, m.Target+" ("+m.Accounting+")")
 		}
 	}
 	for _, t := range b.Targets {
@@ -248,9 +264,11 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 	for _, k := range sortedKeysList(admission) {
 		mc = append(mc, []string{"Admission `" + k + "`", fmt.Sprint(len(admission[k])), names(admission[k])})
 	}
+	mc = append(mc, []string{"Not admitted, the records giving different statuses, none eligible", fmt.Sprint(len(differing)), names(differing)})
 	mc = append(mc, []string{"Runner-admitted: admission `eligible` on every record", fmt.Sprint(len(eligible)), "every one accounted below, validated or not"})
 	mc = append(mc, []string{"Runner-admitted with no established admitted attempt", fmt.Sprint(len(unselected)), names(unselected)})
 	mc = append(mc, []string{"Admission undetermined: counted neither admitted nor not admitted", fmt.Sprint(len(undetermined)), names(undetermined)})
+	mc = append(mc, []string{"Outside the sample, with admission records", fmt.Sprint(len(strays)), names(strays)})
 	mc = append(mc, []string{"Validated and counted (target rows)", fmt.Sprint(len(b.Targets)), "`targets.tsv`"})
 	mc = append(mc, []string{"Runner-admitted, not validated", fmt.Sprint(len(uncounted)), names(uncounted)})
 	mc = append(mc, []string{"Validated application targets, repositories", fmt.Sprintf("%d, %d", len(appTargets), len(appRepos)), names(sortedSet(appRepos))})
@@ -267,7 +285,7 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 		switch {
 		case m.AdmissionState == "admitted":
 			admittedBy[m.Repository]++
-		case m.AdmissionState == "undetermined" && !strings.HasPrefix(m.Accounting, "not collected: "):
+		case m.AdmissionState == "undetermined":
 			undeterminedBy[m.Repository]++
 		}
 	}
@@ -469,7 +487,7 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 	for _, m := range b.Membership {
 		// The class D targets admitted, and those whose admission is
 		// undetermined, which may be: each listed with what is established.
-		if !isD[m.Repository] || (m.AdmissionState != "admitted" && m.AdmissionState != "undetermined") || strings.HasPrefix(m.Accounting, "not collected: ") {
+		if !isD[m.Repository] || (m.AdmissionState != "admitted" && m.AdmissionState != "undetermined") {
 			continue
 		}
 		// The admitted attempt is the validated selection's; a target
@@ -737,7 +755,7 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 		rp = append(rp, []string{r.Repository, r.Class, r.Composition, configuration,
 			fmt.Sprintf("%d / %d / %d", r.Admitted, r.Validated, r.Preflight), fmt.Sprint(r.ZeroRoot), fmt.Sprint(r.Roots),
 			fmt.Sprint(r.CoOwned), fmt.Sprint(r.LocalOnly), rate,
-			fmt.Sprintf("%s (%d of %d targets changed)", r.Scoping, r.ScopingChanged, r.ScopingTargets),
+			fmt.Sprintf("%s (%d of %d admitted targets changed)", r.Scoping, r.ScopingChanged, r.ScopingTargets),
 			summary, fmt.Sprintf("%d / %d", r.RatioDefined, r.RatioUndefined)})
 	}
 	out["repositories"] = mdTableOf([]string{"Repository", "Class", "Composition row", "Configuration",
@@ -861,7 +879,7 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 	}
 	out["two-readings"] += "\nApplication repositories in neither the configured nor the unconfigured part: " + names(neither) +
 		". A repository in neither part is one repository observation of the combined reading and in neither group of the separated one; the *strata* block's mixed and unknown application rows, where there are any, are combined-reading diagnostics of such repositories, conditional on that reading, not separated groups.\n" +
-		"\nApplication repositories whose admission is undetermined, observations of neither reading and named beside both: " + names(notObserved) + ".\n"
+		"\nApplication repositories with no established admitted target and a target whose admission is undetermined, observations of neither reading and named beside both: " + names(notObserved) + ".\n"
 	// Disclosure, not a third group: the repositories whose admitted
 	// targets ran under a verified configuration declaring no rule. They are
 	// in the configured group by configuration presence; how a zero-rule
