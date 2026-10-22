@@ -293,8 +293,16 @@ func TestLatestAttemptIsTheInventorys(t *testing.T) {
 		t.Fatalf("the unreadable control: %+v", m)
 	}
 	// A row whose attempts are not all readable names no latest attempt
-	// (the row check); one also claiming to be readable is held to the
-	// inventory (the references), which names neither.
+	// (the row check). One also claiming to be readable contradicts the
+	// inventory, which lists cert-manager-03/002 unreadable: since the
+	// review of e33b4b5 (code C1) a target of the manifest's readability is
+	// the inventory's, and that reference refuses the claim before any
+	// latest attempt is compared. With readability so bound, a target of
+	// the manifest names a latest attempt only where the inventory lists
+	// every attempt of it readable, so the latest reference's own refusal of
+	// an unreadable latest attempt is implied by the two, and these edits no
+	// longer reach it; the reference's other refusals stay reached (P17
+	// above, 999 before 1000 below).
 	readableToo := func(latest string) map[string]string {
 		return map[string]string{"latest_attempt": latest, "readable": "true", "attempts": "2", "initial_attempts": "1", "rerun_attempts": "0",
 			"configured_attempts": "1", "configured_first": "0", "configured_reruns": "1", "other_purpose_attempts": "0"}
@@ -302,12 +310,12 @@ func TestLatestAttemptIsTheInventorys(t *testing.T) {
 	refused("an earlier readable attempt named beside a later unreadable one", editTables(t, baseTables(b), one("membership.tsv", "target", "cert-manager-03",
 		map[string]string{"latest_attempt": "cert-manager-03/001"})), `membership.tsv:\d+: a latest attempt for a row whose attempts are not all readable`)
 	refused("an earlier readable attempt named beside a later unreadable one, the row claimed readable", editTables(t, baseTables(b), one("membership.tsv", "target", "cert-manager-03",
-		readableToo("cert-manager-03/001"))), `membership.tsv cert-manager-03 names latest attempt cert-manager-03/001; attempts.tsv's latest target attempt of cert-manager-03 is cert-manager-03/002`)
+		readableToo("cert-manager-03/001"))), `membership.tsv cert-manager-03 gives readable true; attempts.tsv lists 1 of its attempts unreadable`)
 	// Nor is the later one named while it is unreadable.
 	refused("the later unreadable attempt named", editTables(t, baseTables(b), one("membership.tsv", "target", "cert-manager-03",
 		map[string]string{"latest_attempt": "cert-manager-03/002"})), `membership.tsv:\d+: a latest attempt for a row whose attempts are not all readable`)
 	refused("the later unreadable attempt named, the row claimed readable", editTables(t, baseTables(b), one("membership.tsv", "target", "cert-manager-03",
-		readableToo("cert-manager-03/002"))), `membership.tsv cert-manager-03 names latest attempt cert-manager-03/002, which attempts.tsv lists unreadable`)
+		readableToo("cert-manager-03/002"))), `membership.tsv cert-manager-03 gives readable true; attempts.tsv lists 1 of its attempts unreadable`)
 	// An earlier unreadable attempt beside a readable latest one: the row is
 	// unreadable and names none; naming the inventory's readable latest is
 	// refused by the row check alone, the reference holding.
@@ -353,7 +361,11 @@ func TestLatestAttemptIsTheInventorys(t *testing.T) {
 
 // TestOutsideRowsAreStructural (fixture N4, code CR7, semantic S8): a row
 // outside the sample is accounted not collected under its own disposition,
-// with no configuration use and no latest attempt read.
+// with no configuration use and no latest attempt read. A row outside the
+// sample is a dropped row, so its one accounting is the dropped one's; since
+// the review of e33b4b5 the vocabulary admits no other "not collected"
+// value, and refuses another disposition's text before the row check, whose
+// rule for it was removed as unreachable.
 func TestOutsideRowsAreStructural(t *testing.T) {
 	b := cuBuild(t, newFixture())
 	for _, c := range []struct {
@@ -361,7 +373,7 @@ func TestOutsideRowsAreStructural(t *testing.T) {
 		cells map[string]string
 		want  string
 	}{
-		{"another disposition's text", map[string]string{"accounting": "not collected: MATCH in the collection record"}, `membership.tsv:\d+: a row outside the sample is accounted not collected under its own disposition`},
+		{"another disposition's text", map[string]string{"accounting": "not collected: MATCH in the collection record"}, `membership.tsv:\d+ accounting: "not collected: MATCH in the collection record" does not match`},
 		{"a configuration use", map[string]string{"configured": "true"}, `membership.tsv:\d+: a row outside the sample with a configuration use or a latest attempt`},
 		{"a latest attempt", map[string]string{"latest_attempt": "alpha-04/001"}, `membership.tsv:\d+: a row outside the sample with a configuration use or a latest attempt`},
 	} {
@@ -549,8 +561,10 @@ func withMember(b *Base, target string, edit func(m *MemberRow)) *Base {
 // only the contract and the committed records stand between it and a
 // passing -check: the admission-state edits the reviews reported, the
 // obsolete accounting value, a reason other than the manifest's, the row
-// moved outside the sample, and the manifest flag disagreeing with the
-// committed manifest in either direction.
+// moved outside the sample, an unreadable attempt counted for it, a
+// dropped row renamed, and the manifest's side. The mirror cases (fixture F1
+// at e33b4b5) follow on a target the manifest lists: its flag false (PA)
+// and its accounting the lacking one's (PB).
 func TestMissingManifestReadBack(t *testing.T) {
 	s := fxBaselineSpec()
 	for _, a := range s.aggregates {
@@ -601,6 +615,20 @@ func TestMissingManifestReadBack(t *testing.T) {
 		{"the flag claiming the manifest lists it", func(m *MemberRow) {
 			m.InManifest, m.Accounting = true, "admission undetermined: admission.json has no entry for it"
 		}, false, `membership.tsv row 6 \(delta-06\) gives in_archived_manifest true; the committed manifest does not list it`},
+		// A row the manifest lacks has no attempt in the inventory, so no
+		// unreadable attempt is counted for it whatever its state (code C1's
+		// P1 at e33b4b5). This replaces an expectation that read such a row
+		// back accounted "unreadable: attempt delta-06/001": the generator
+		// counts unreadable attempts for the manifest's subjects alone
+		// (builder.attempts), so no archive gives that state, and admitting
+		// it let a one-table edit change the published accounting.
+		{"an unreadable attempt invented for it", func(m *MemberRow) {
+			m.Readable, m.Unreadable, m.Accounting = false, 1, "unreadable: attempt delta-06/001 (see findings)"
+		}, true, `unreadable attempts counted for a row the manifest does not hold, whose attempts are not inventoried`},
+		{"an unreadable attempt invented for it, not admitted", func(m *MemberRow) {
+			m.Readable, m.Unreadable, m.Accounting = false, 1, "unreadable: attempt delta-06/001 (see findings)"
+			m.AdmissionState, m.Admission = "not_admitted", "unresolved_ownership"
+		}, true, `unreadable attempts counted for a row the manifest does not hold, whose attempts are not inventoried`},
 	} {
 		e := withMember(b, "delta-06", c.edit)
 		want := ""
@@ -613,17 +641,36 @@ func TestMissingManifestReadBack(t *testing.T) {
 			t.Errorf("%s: -check exits %d, want 2 naming %s:\n%s", c.name, code, c.want, out)
 		}
 	}
-	// An unreadable row keeps its unreadable accounting whatever its state
-	// (check 4); the manifest lacking it still leaves it undetermined, which
-	// the state guard alone holds where the accounting says unreadable.
-	unreadable := func(st, adm string) func(m *MemberRow) {
-		return func(m *MemberRow) {
-			m.Readable, m.Unreadable, m.Accounting = false, 1, "unreadable: attempt delta-06/001 (see findings)"
-			m.AdmissionState, m.Admission = st, adm
-		}
+	// The membership target is the collection record's, a dropped row's
+	// too (fixture F4's PD at e33b4b5): alpha-04 renamed alpha-09 is of its
+	// repository, outside the sample and has no attempt, so only the record
+	// refuses it.
+	renamed := withMember(b, "alpha-04", func(m *MemberRow) { m.Target = "alpha-09" })
+	readBackRefuses(t, "a dropped row renamed", baseTables(renamed), "")
+	if code, out := checkRoot(t, f.collection, man, renamed); code != 2 ||
+		!strings.Contains(out, "membership.tsv row 4 is not the collection record's alpha-04 of alpha, DROPPED (unbuildable)") {
+		t.Errorf("a dropped row renamed: -check exits %d:\n%s", code, out)
 	}
-	readBackRefuses(t, "an unreadable row the manifest lacks, undetermined", baseTables(withMember(b, "delta-06", unreadable("undetermined", "-"))), "")
-	readBackRefuses(t, "an unreadable row the manifest lacks, not admitted", baseTables(withMember(b, "delta-06", unreadable("not_admitted", "unresolved_ownership"))), lacks)
+	// The membership repository is the collection record's too, where the
+	// row check's prefix rule does not hold it (fixture F4's G2 at e33b4b5,
+	// called implied there; a mutant dropping it survived the suite):
+	// cert-manager-03, an accepted row the manifest lacks, given repository
+	// "cert", which its target also begins with and which registration.tsv
+	// need not list for a row the manifest does not hold.
+	h := newFixture()
+	withoutRow(t, h, 3)
+	h.remove("attempts/cert-manager-03/")
+	hb := cuBuild(t, h)
+	hman := h.options().CommittedManifest
+	if code, out := checkRoot(t, h.collection, hman, hb); code != 0 {
+		t.Fatalf("the cert-manager-03 control: -check exits %d:\n%s", code, out)
+	}
+	cert := withMember(hb, "cert-manager-03", func(m *MemberRow) { m.Repository = "cert" })
+	readBackRefuses(t, "a row the manifest lacks given another repository", baseTables(cert), "")
+	if code, out := checkRoot(t, h.collection, hman, cert); code != 2 ||
+		!strings.Contains(out, "membership.tsv row 3 is not the collection record's cert-manager-03 of cert-manager, MATCH") {
+		t.Errorf("a row the manifest lacks given another repository: -check exits %d:\n%s", code, out)
+	}
 	// The obsolete wording on a runner-admitted target of the manifest that
 	// is not counted: refused by the accounting vocabulary alone (R3b).
 	p17 := newFixture()
@@ -674,6 +721,17 @@ func TestMissingManifestReadBack(t *testing.T) {
 			}
 		}
 	})
+	// A repeated manifest row, which keeps every target listed once by
+	// target and one row of the record each (fixture F4's G4 at e33b4b5).
+	repeated := manifestEdit(func(m map[string]any) {
+		ts := m["targets"].([]any)
+		for _, x := range ts {
+			if x.(map[string]any)["row"].(float64) == 5 {
+				m["targets"] = append(ts, x)
+				break
+			}
+		}
+	})
 	pattern := manifestEdit(func(m map[string]any) {
 		for _, x := range m["targets"].([]any) {
 			if x.(map[string]any)["row"].(float64) == 5 {
@@ -692,6 +750,7 @@ func TestMissingManifestReadBack(t *testing.T) {
 		{"the flag claiming a row the manifest lacks", drop1, rehash(drop1), `membership.tsv row 1 \(alpha-01\) gives in_archived_manifest true; the committed manifest does not list it`},
 		{"a manifest target membership does not list", extra, rehash(extra), `the committed manifest's target alpha-99 has row 99, which membership.tsv does not list`},
 		{"a manifest row of another repository", other, rehash(other), `the committed manifest's row 5 is alpha-05; the collection record's is delta-05`},
+		{"a manifest row repeated, archive.tsv naming that manifest", repeated, rehash(repeated), `the committed manifest lists row 5 twice`},
 		{"a manifest the strict reader refuses", append([]byte(`{"unknown": 1, `), man[1:]...), b, `the committed manifest: strict/`},
 		{"a membership row missing", man, func() *Base {
 			c := *b
@@ -719,6 +778,54 @@ func TestMissingManifestReadBack(t *testing.T) {
 		if code != 2 || !regexp.MustCompile(c.want).MatchString(out) {
 			t.Errorf("%s: -check exits %d, want 2 naming %s:\n%s", c.name, code, c.want, out)
 		}
+	}
+	// The mirror cases (fixture F1 at e33b4b5), on a target the manifest
+	// lists: delta-06 without admission records, undetermined because
+	// admission.json has no entry for it. PA: its flag false, its accounting
+	// the lacking one's and its comparison status cleared, as the reviewer's
+	// probe has them, the edit carried through the inventory, which lists
+	// the manifest's targets' attempts alone, so that only the committed
+	// manifest refuses it. Holding the flag to the manifest in one direction
+	// only would publish a manifest of four targets here. PB: the flag kept
+	// and the accounting alone the lacking one's, which the row check
+	// refuses in this direction. Both hold at e33b4b5's code; they pin the
+	// two directions its tests left open.
+	g := newFixture()
+	withoutAdmission(t, g, "delta-06")
+	gb := cuBuild(t, g)
+	gman := g.options().CommittedManifest
+	if m := memberRow(t, gb, "delta-06"); !m.InManifest || m.AdmissionState != "undetermined" ||
+		m.Accounting != "admission undetermined: admission.json has no entry for it" || m.Latest != "delta-06/001" {
+		t.Fatalf("the mirror cases' control: delta-06 %+v", m)
+	}
+	if code, out := checkRoot(t, g.collection, gman, gb); code != 0 {
+		t.Fatalf("the mirror cases' unchanged control: -check exits %d:\n%s", code, out)
+	}
+	const lacking = "admission undetermined: the manifest lacks it"
+	paBase := withMember(gb, "delta-06", func(m *MemberRow) {
+		m.InManifest, m.Accounting, m.ComparisonAdmission, m.Latest = false, lacking, "-", "-"
+	})
+	paBase.Attempts = nil
+	for _, a := range gb.Attempts {
+		if a.Kind != "target" || a.Subject != "delta-06" {
+			paBase.Attempts = append(paBase.Attempts, a)
+		}
+	}
+	readBackRefuses(t, "PA", baseTables(paBase), "")
+	if code, out := checkRoot(t, g.collection, gman, paBase); code != 2 ||
+		!strings.Contains(out, "membership.tsv row 6 (delta-06) gives in_archived_manifest false; the committed manifest lists it") {
+		t.Errorf("PA: -check exits %d, want 2 naming the committed manifest:\n%s", code, out)
+	}
+	// The probe as given, the inventory still listing delta-06's attempt,
+	// is refused by the table contract first.
+	readBackRefuses(t, "PA, the inventory unchanged", baseTables(withMember(gb, "delta-06", func(m *MemberRow) {
+		m.InManifest, m.Accounting, m.ComparisonAdmission = false, lacking, "-"
+	})), `attempts.tsv delta-06/001 is a target attempt of delta-06, which membership.tsv does not list as a target of the manifest`)
+	const pbWant = `a row is accounted as one the manifest lacks exactly where it is an accepted row the manifest lacks`
+	pbBase := withMember(gb, "delta-06", func(m *MemberRow) { m.Accounting = lacking })
+	readBackRefuses(t, "PB", baseTables(pbBase), pbWant)
+	if code, out := checkRoot(t, g.collection, gman, pbBase); code != 2 || !strings.Contains(out, pbWant) {
+		t.Errorf("PB: -check exits %d, want 2 naming %s:\n%s", code, pbWant, out)
 	}
 }
 
@@ -838,6 +945,24 @@ func TestComparisonStatusAgainstItsOutcome(t *testing.T) {
 	} {
 		readBackRefuses(t, c.name, editTables(t, tables, one("membership.tsv", "target", c.target, c.cells)), c.want)
 	}
+	// A recorded checker failure is an authenticated record of no
+	// comparison, made under eligible as a verdict is (fixture F4's PE at
+	// e33b4b5): the runner's "checker_failure: exit N " with an empty start
+	// error.
+	f := newFixture()
+	out := "checker_failure: exit 4 "
+	f.files["comparisons/alpha-01/001/exit"] = []byte("4\n")
+	f.files["comparisons/alpha-01/001/stdout"] = nil
+	f.files["comparisons/alpha-01/001/stderr"] = []byte("scopecheck: internal error\n")
+	f.obj(t, "comparisons/alpha-01/001/comparison.json", func(m map[string]any) { m["outcome"] = out })
+	f.entry(t, "sessions/"+sCompare+"/comparisons.json", "alpha-01", func(m map[string]any) { m["outcome"], m["scopecheck_exit"] = out, 4 })
+	fb := cuBuild(t, f)
+	if c := comparisonRowOf(fb, "alpha-01"); c == nil || c.Outcome != "checker_failure" || c.Authenticated != "yes" || memberRow(t, fb, "alpha-01").ComparisonAdmission != "eligible" {
+		t.Fatalf("the checker failure's control: %+v", c)
+	}
+	readBackRefuses(t, "the checker failure's control", baseTables(fb), "")
+	readBackRefuses(t, "a checker failure under final_exclusion", editTables(t, baseTables(fb), one("membership.tsv", "target", "alpha-01",
+		map[string]string{"comparison_admission": "final_exclusion"})), `membership.tsv:\d+: an authenticated comparison under a disposition not made as eligible`)
 }
 
 // TestDiagnosticDeduplicationIsPerCheckAndTarget (code review nit 4 and
@@ -894,4 +1019,154 @@ func TestStrayTSVRowClaims(t *testing.T) {
 	if m := memberRow(t, b, "delta-06"); m.AdmissionState != "undetermined" || m.Admission != "-" || m.Accounting != "admission undetermined: the manifest lacks it" {
 		t.Errorf("delta-06 %+v", m)
 	}
+}
+
+// TestReadabilityIsTheInventorys (code C1 at e33b4b5): a target of the
+// manifest's unreadable attempts and readability are its attempts' in
+// attempts.tsv, and a target with no attempt is readable, as the generator
+// gives them; a row the manifest does not hold has no attempt in the
+// inventory and no unreadable attempt counted, its readable cell false
+// where the store holds a stray attempt, which is never read. The zero then
+// says that the inventory records no unreadable attempt of it, not that no
+// stray attempt exists or that one was readable. Each generated control
+// reads back and passes -check without the archive; each edit is made to
+// the base tables with the derived tables and blocks regenerated, so that
+// -check refuses it for the inconsistency it names. Read back without the
+// archive this is consistency with the committed inventory; only the
+// archive check authenticates the inventory.
+func TestReadabilityIsTheInventorys(t *testing.T) {
+	type store struct {
+		name string
+		f    func(t *testing.T) *fixture
+	}
+	inventoried := func(b *Base, subject string) (n, unreadable int) {
+		for _, a := range b.Attempts {
+			if a.Kind == "target" && a.Subject == subject {
+				n++
+				if !a.Readable {
+					unreadable++
+				}
+			}
+		}
+		return n, unreadable
+	}
+	sameOthers := func(name string, b, control *Base, target string) {
+		t.Helper()
+		for _, m := range control.Membership {
+			if m.Target != target && memberRow(t, b, m.Target) != m {
+				t.Errorf("%s: %s %+v; the control's %+v", name, m.Target, memberRow(t, b, m.Target), m)
+			}
+		}
+	}
+	// A row claimed readable carries its per-purpose counts, as the
+	// column contract requires: n initial attempts.
+	readableWith := func(m *MemberRow, n int) {
+		m.Readable, m.Attempts, m.Initial = true, n, n
+		m.Reruns, m.ConfiguredAttempts, m.ConfiguredFirst, m.ConfiguredReruns, m.OtherPurpose = 0, 0, 0, 0, 0
+	}
+	check := func(name string, f *fixture, b *Base, want string) {
+		t.Helper()
+		code, out := checkRoot(t, f.collection, f.options().CommittedManifest, b)
+		switch {
+		case want == "" && code != 0:
+			t.Errorf("%s: -check exits %d, want 0:\n%s", name, code, out)
+		case want != "" && (code != 2 || !strings.Contains(out, want)):
+			t.Errorf("%s: -check exits %d, want 2 naming %s:\n%s", name, code, want, out)
+		}
+	}
+	base := cuBuild(t, newFixture())
+	// A target of the manifest with an unreadable attempt, and one with no
+	// attempt at all, each generated.
+	unreadableF := newFixture()
+	contradict(t, unreadableF, "delta-06")
+	ub := cuBuild(t, unreadableF)
+	um := memberRow(t, ub, "delta-06")
+	if n, u := inventoried(ub, "delta-06"); !um.InManifest || um.Readable || um.Unreadable != 1 || n != 1 || u != 1 || um.Latest != "-" ||
+		um.Accounting != "unreadable: attempt delta-06/001 (see findings)" {
+		t.Fatalf("the unreadable control: delta-06 %+v, %d inventoried, %d unreadable", um, n, u)
+	}
+	sameOthers("the unreadable control", ub, base, "delta-06")
+	check("the unreadable control", unreadableF, ub, "")
+	check("an unreadable attempt more than the inventory's", unreadableF, withMember(ub, "delta-06", func(m *MemberRow) { m.Unreadable = 2 }),
+		"membership.tsv delta-06 gives 2 unreadable attempts; attempts.tsv lists 1 of its attempts unreadable")
+	check("the unreadable target claimed readable", unreadableF, withMember(ub, "delta-06", func(m *MemberRow) { readableWith(m, 1) }),
+		"membership.tsv delta-06 gives readable true; attempts.tsv lists 1 of its attempts unreadable")
+	noneF := newFixture()
+	noneF.remove("attempts/delta-06/")
+	nb := cuBuild(t, noneF)
+	if m, n := memberRow(t, nb, "delta-06"), len(nb.Attempts); !m.InManifest || !m.Readable || m.Unreadable != 0 || m.Attempts != 0 || m.Latest != "-" ||
+		!hasFinding(nb, "attempts-none", "none", "delta-06") || n != len(base.Attempts)-1 {
+		t.Fatalf("the no-attempt control: delta-06 %+v, %d attempts inventoried", m, n)
+	}
+	sameOthers("the no-attempt control", nb, base, "delta-06")
+	check("the no-attempt control", noneF, nb, "")
+	check("the target with no attempt claimed unreadable", noneF, withMember(nb, "delta-06", func(m *MemberRow) {
+		m.Readable, m.Unreadable, m.Accounting = false, 1, "unreadable: attempt delta-06/001 (see findings)"
+	}), "membership.tsv delta-06 gives 1 unreadable attempts; attempts.tsv lists 0 of its attempts unreadable")
+	check("the target with no attempt claimed not readable", noneF, withMember(nb, "delta-06", func(m *MemberRow) { m.Readable = false }),
+		"membership.tsv delta-06 gives readable false; attempts.tsv lists 0 of its attempts unreadable")
+	// P2: a target not admitted whose one attempt the inventory lists
+	// readable, its membership cells claiming it unreadable and naming no
+	// latest attempt, which would evade the latest attempt's reference.
+	naF := notAdmittedSpec().render()
+	nab := cuBuild(t, naF)
+	nam := memberRow(t, nab, "delta-06")
+	if _, u := inventoried(nab, "delta-06"); nam.AdmissionState != "not_admitted" || !nam.Readable || nam.Latest != "delta-06/001" || u != 0 {
+		t.Fatalf("P2's control: delta-06 %+v", nam)
+	}
+	check("P2's control", naF, nab, "")
+	check("P2: a readable inventory claimed unreadable, no latest attempt named", naF, withMember(nab, "delta-06", func(m *MemberRow) {
+		m.Readable, m.Unreadable, m.Latest, m.Accounting = false, 1, "-", "unreadable: attempt delta-06/001 (see findings)"
+	}), "membership.tsv delta-06 gives 1 unreadable attempts; attempts.tsv lists 0 of its attempts unreadable")
+	// An accepted row the manifest lacks whose store holds a stray attempt,
+	// generated beside the same store without it: the stray attempt is a
+	// store-subject finding, never read or inventoried, and changes the
+	// row's readable cell and nothing else of the table.
+	lacking := func(stray bool) *fixture {
+		s := fxBaselineSpec()
+		for _, a := range s.aggregates {
+			if a.repo == "delta" {
+				a.doc["first_party_modules"] = []string{"example.com/delta/a"}
+			}
+		}
+		f := s.render()
+		withoutRow(t, f, 6)
+		f.remove("comparisons/delta-06/")
+		if !stray {
+			f.remove("attempts/delta-06/")
+		}
+		return f
+	}
+	plain, strayF := cuBuild(t, lacking(false)), lacking(true)
+	sb := cuBuild(t, strayF)
+	m := memberRow(t, sb, "delta-06")
+	if n, _ := inventoried(sb, "delta-06"); m.InManifest || m.Readable || m.Unreadable != 0 || m.Latest != "-" || n != 0 ||
+		m.Accounting != "admission undetermined: the manifest lacks it" || !hasFinding(sb, "store-subject", "unknown", "attempts/delta-06") {
+		t.Fatalf("the stray-attempt control: delta-06 %+v, %d inventoried\n%s", m, n, findingsOf(sb))
+	}
+	p, other := memberRow(t, plain, "delta-06"), m
+	readableWith(&other, 0)
+	if !p.Readable || p.Attempts != 0 || other != p {
+		t.Errorf("the stray attempt changes more of delta-06 than its readable cell: %+v; without it %+v", m, p)
+	}
+	sameOthers("the stray-attempt control", sb, plain, "delta-06")
+	if len(sb.Attempts) != len(plain.Attempts) {
+		t.Errorf("the stray attempt is inventoried: %d attempts, %d without it", len(sb.Attempts), len(plain.Attempts))
+	}
+	check("the stray-attempt control", strayF, sb, "")
+	// P1: an unreadable attempt invented for it; and code N-1's P3, its
+	// stray attempt inventoried and named its latest.
+	check("P1: an unreadable attempt counted for the row the manifest lacks", strayF, withMember(sb, "delta-06", func(m *MemberRow) {
+		m.Unreadable, m.Accounting = 1, "unreadable: attempt delta-06/001 (see findings)"
+	}), "unreadable attempts counted for a row the manifest does not hold, whose attempts are not inventoried")
+	p3 := withMember(sb, "delta-06", func(m *MemberRow) { readableWith(m, 1); m.Latest = "delta-06/001" })
+	for _, a := range sb.Attempts {
+		if a.Kind == "target" && a.Subject == "delta-05" {
+			a.Subject, a.Attempt = "delta-06", "delta-06/001"
+			p3.Attempts = append(append([]AttemptRow(nil), sb.Attempts...), a)
+			break
+		}
+	}
+	check("P3: the stray attempt inventoried and named its latest", strayF, p3,
+		"attempts.tsv delta-06/001 is a target attempt of delta-06, which membership.tsv does not list as a target of the manifest")
 }

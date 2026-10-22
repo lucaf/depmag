@@ -155,11 +155,17 @@ tables and every generated block from them alone, and compares them with
 the committed files: exit 0 if equal, 1 naming each difference, 2 on a
 refusal. Without the archive this establishes the record's consistency with
 the committed collection record, manifest and inventory, the base tables and
-the references between them, such as each latest attempt's to
-`attempts.tsv`'s numerically greatest target attempt of its subject, named
-wherever its target's attempts are all readable; it does not authenticate
-the inventory, and tables edited consistently with one another and with the
-records would pass it. The generate command holds the tables it is about to
+the references between them. Among those references: every target attempt
+`attempts.tsv` lists is of a target of the manifest; a target of the
+manifest's `unreadable_attempts` in `membership.tsv` is the number of its
+attempts `attempts.tsv` lists unreadable, and its `readable` is true
+exactly where there is none, a target with no attempt included; its latest
+attempt is `attempts.tsv`'s numerically greatest target attempt of it, and
+is named where the target has an attempt and every one is listed
+readable; a row the manifest does not hold counts no unreadable attempt and
+names no latest attempt. The inventory is itself a committed table, and
+none of this authenticates it: tables edited consistently with one another
+and with the records would pass. The generate command holds the tables it is about to
 write to the same records. The third does the same and regenerates
 the base tables from the archive as well, which authenticates them. Measured on
 2026-10-22 with the program as committed beside this record, after
@@ -275,62 +281,95 @@ dropped and the manifest leaves out is outside it, whatever admission
 records name it (they are findings, `admission-extra`, and the
 *membership-counts* block lists such rows apart from the admitted ones). A
 row the record dropped that the manifest includes is a contradiction,
-reported (`manifest-includes-dropped`) and accounted in the sample; a row
-the record accepted that the manifest lacks is an expected target missing
-from it (`manifest-lacks-row`), in the intended population with its
-admission undetermined, so that no repository figure is computed as though
-its exclusion were established. That holds whatever admission records name
-it: the admission session runs over the manifest's targets, so such records
-are stray, reported (`admission-extra`, `admission-tsv`) and kept, and
-establish neither admission nor rejection; what each claims is disclosed in
-its finding, by file and attempt (`admission-extra` names both files'
-records; `admission-tsv`, `unknown`, a row of a target `admission.json`
-does not list), and none is read as the target's admission. The row is
-accounted `admission undetermined: the manifest lacks it` unless its
-attempts are unreadable, which keeps that accounting, and a comparison
-disposition for it is reported with what it claims (`comparison-extra`)
-and gives the row no `comparison_admission`.
-*Provenance: a reporting direction relayed through the owner's session
-brief dated 2026-10-22 and received 2026-10-22; not a committed record of
-the owner's own words, and not a specification amendment or an ADR.*
-Whether the runner admitted a target, and
-which attempt, is the admission assessment (*Configuration*). Whether its
-attempts are readable is check 4's; an unreadable attempt is accounted as
-such whatever the admission state, which keeps its status. For an
-established non-admission the command checks, whatever its readability or
-accounting, that the store holds no checker record for it
-(`accounting-not-admitted`, `records`) and that it has a disposition, one
-finding where it has none (`no-disposition`), which is the comparison
-session's record of no comparison. For a status other than eligible the
+reported (`manifest-includes-dropped`) and accounted in the sample. A row
+the record accepted that the manifest lacks has its admission
+undetermined, whatever stray `admission.json` or `admission.tsv` records
+claim, and the conflicting evidence is retained and reported.
+*Provenance of the preceding sentence alone: a reporting direction relayed
+through the owner's session brief dated 2026-10-22 and received
+2026-10-22; not a committed record of the owner's own words, and not a
+specification amendment or an ADR.* The rest of this paragraph is how the
+command implements it, with the repairs its reviews asked for, and is the
+record's, not the direction. Such a row is an expected target missing from
+the manifest (`manifest-lacks-row`), in the intended population, so that no
+repository figure is computed as though its exclusion were established.
+The admission session runs over the manifest's targets, so admission
+records naming the row are stray, reported (`admission-extra`,
+`admission-tsv`) and kept, and establish neither admission nor rejection;
+what each claims is disclosed in its finding, by file and attempt
+(`admission-extra` names both files' records; `admission-tsv`, `unknown`, a
+row of a target `admission.json` does not list), and none is read as the
+target's admission. The row is accounted `admission undetermined: the
+manifest lacks it`. Only the manifest's targets have attempts in the
+inventory, `attempts.tsv`: an attempt the store holds for a row the
+manifest does not hold, this one or a dropped row, is a finding
+(`store-subject`) and is never read. Such a row therefore counts no
+unreadable attempt (`unreadable_attempts` 0) and names no latest attempt,
+and its `readable` is false where the store holds such an attempt: the
+false says that an attempt of the row was not read, the zero that the
+inventory records none of its attempts as unreadable. The zero does not
+establish that no stray attempt exists, or that one was readable. A
+comparison disposition for such a row is reported with what it claims
+(`comparison-extra`), is disclosed in that finding only, and gives the row
+no `comparison_admission`.
+
+Whether the runner admitted a target, and which attempt, is the admission
+assessment (*Configuration*). Whether the attempts of a target of the
+manifest are readable is check 4's, and on read-back `membership.tsv`'s
+`unreadable_attempts` and `readable` are held to `attempts.tsv`; an
+unreadable attempt is accounted as such whatever the admission state, which
+keeps its status. For an established non-admission the command checks,
+whatever its readability, its accounting or its number of dispositions,
+that the store holds no checker record for it (`accounting-not-admitted`,
+`records`), and that it has a disposition, one finding where it has none
+(`no-disposition`), which is the comparison session's record of no
+comparison. For a status other than eligible the
 runner writes the outcome and the ratio and neither a checker record nor a
 scopecheck exit (`internal/corpusownership/compare.go:147–150`, "if
 ad.Status != statusEligible {"), so a disposition naming either, or
 scopecheck warnings, is a finding (`disposition-run`), as are an outcome
 other than the one its status gives and a ratio other than the runner's.
 Its aggregate field, which nothing reads for a target not admitted, is not
-checked. A target `comparisons.json` gives more than one disposition has
-none: whichever comes first and however many there are, none is read, the
-duplicate is that comparison's finding (`comparison-dup`), and nothing is
-held to or disclosed from any of them; an admitted target's comparison is
-then unauthenticated, and its admission, surface and configuration use
-stand, as do other targets' comparisons. The comparison session
+checked.
+
+A target `comparisons.json` gives more than one disposition has none read
+as its disposition: whichever comes first and however many there are, none
+is selected, and the duplicate is that comparison's finding
+(`comparison-dup`), which discloses each disposition's admission and
+outcome. Nothing else is read from them: no checker record any of them
+names, no reassessment and no `comparison_admission`, and for a target not
+admitted none of the disposition's own checks above. An admitted target's
+comparison outcome is the one it has with no disposition: `not_validated`
+without a validated surface; `not_applicable` for a class C target and
+`undefined` under cert-manager's §14.5 exception, outcomes the class
+decides without reading a disposition, neither of them an authentication
+failure; `unavailable` with no available aggregate; and otherwise
+`unauthenticated`, since no checker record was read. Its admission,
+surface and configuration use stand, as do other targets' comparisons.
+
+The comparison session genuinely reassesses admission, and another
+recognised reason than the admission records give, one other than
+eligible, is disclosed as information and is no finding.
+*Provenance of the preceding sentence alone: a reporting direction relayed
+through the owner's session brief dated 2026-10-22 and received
+2026-10-22; not a committed record of the owner's own words, and not a
+specification amendment or an ADR.* How the command implements it is the
+record's. The comparison session
 reassesses each target with a fresh admission and without the owner's
-exclusions (`compare.go:244`, "c, err := s.compareTarget(s.admitTarget(t))"),
+exclusions (`internal/corpusownership/compare.go:244`, "c, err :=
+s.compareTarget(s.admitTarget(t))"),
 so it never gives `final_exclusion`, which only the exclusions set
 (`internal/corpusownership/admit.go:317`, "ads[i].Status = statusExcluded"):
 a disposition giving `final_exclusion`, `eligible` or a status the runner
 does not write is a contradiction reported against the comparison
 (`comparison-admission`). A disposition giving another recognised reason
-than the admission session's is that session's genuine reassessment: it is
-disclosed, in `membership.tsv`'s `comparison_admission` and in the
-*membership-counts* block beside the admission records' agreed reason, and
-is no finding and no vote on the admission assessment; where the admission
-records differ in reason there is no agreed one to set beside it, and the
-counts disclose nothing; the column still gives the comparison session's
-status.
-*Provenance: a reporting direction relayed through the owner's session
-brief dated 2026-10-22 and received 2026-10-22; not a committed record of
-the owner's own words, and not a specification amendment or an ADR.*
+than the admission session's is disclosed, in `membership.tsv`'s
+`comparison_admission` and in the *membership-counts* block beside the
+admission records' agreed reason, and is no vote on the admission
+assessment; where the admission records differ in reason there is no
+agreed one to set beside it, and the counts disclose nothing; the column
+still gives the comparison session's status.
+
 Every admitted observation
 is also held, field for field, to the document it was admitted from; every attempt in the store is
 held to its own record as check 4 lists it, its tool, checkout, copy
@@ -1033,9 +1072,10 @@ The repository is the unit: each figure below counts each repository once,
 whatever its target count, "one data point per repository, whatever its
 target count, and only where it retains an admitted target"
 (`spec/depmag_spec.md:3119–3121`). Class C is reported apart from the
-applications. Every rate's denominator is the admitted repositories of its
-stratum with the rate defined, and the repositories excluded as undefined
-are named. Beside each denominator stand the stratum's admitted
+applications. Every rate's denominator is drawn from the admitted
+repositories of its stratum with the rate defined, their number for a
+median and their direct roots for the pooled root-level rate, and the
+repositories excluded as undefined are named. Beside each denominator stand the stratum's admitted
 repositories and targets and the preflight-passing repositories and
 patterns of the population it is drawn from, as ADR-0005 has it, "Every
 denominator states the admitted count beside the preflight-passing count"
@@ -1057,10 +1097,19 @@ generated apart: for a median, the repositories with a defined rate, the
 subgroup's admitted repositories and the identified parent population's
 preflight-passing repositories; none stands for another, and a subgroup's
 admitted count over its parent's preflight count is no admission rate.
-*Provenance: an owner direction relayed through this session on
-2026-10-22, retaining these explicitly labelled parent-population counts;
-not a committed record of the owner's own words, and not a specification
-amendment or an ADR.* Two rules of the specification apply to small groups, and each
+*Provenance of the preceding sentence, and of keeping the parent
+population's counts labelled as above: an owner direction relayed through
+this session on 2026-10-22; not a committed record of the owner's own
+words, and not a specification amendment or an ADR.* How each figure names
+its denominator is the record's: a median gives the repositories with a
+defined rate ("over N with a defined rate"); the pooled root-level rate,
+a ratio of roots, gives its own denominator, the direct roots of those
+repositories, beside its fraction ("of R direct roots over N with a
+defined rate" in *two-readings*, the roots in *criteria*, and the
+definition in the *strata* heading, whose rate-defined column gives the
+repositories); the target-scoping criterion gives the repositories with a
+scored boolean. A repository whose rate is unavailable adds no root to the
+pooled rate, and one with no root has none to add. Two rules of the specification apply to small groups, and each
 is applied on its own. §14.4: "Groups smaller than four repositories are
 descriptive" (`spec/depmag_spec.md:3129`); every such group's bands are
 labelled *descriptive* in the tables and blocks below, by the group's
@@ -1116,7 +1165,7 @@ per repository left out and with their middle rates, are in
 `sensitivity.tsv`.
 
 <!-- generated: strata -->
-| Stratum | Configuration | Repositories | Admitted beside preflight-passing (ADR-0005, point 4) | Admission undetermined, in no group | Rate defined / undefined | Median per-repository rate (band), from its middle rate(s) | Pooled root-level rate (band) | Band disagreement | Leave-one-repository-out |
+| Stratum | Configuration | Repositories | Admitted beside preflight-passing (ADR-0005, point 4) | Admission undetermined, in no group | Rate defined / undefined | Median per-repository rate (band), from its middle rate(s) | Pooled root-level rate: co-owned over the direct roots of the repositories with a defined rate (band) | Band disagreement | Leave-one-repository-out |
 |---|---|---|---|---|---|---|---|---|---|
 | application | split: configured application; unconfigured application | 18 | 18 repositories and 46 targets admitted, and 18 repositories and 46 targets preflight-passing | none | 18 / 0 | 48.80% (common), from external-secrets 42/87; nomad 146/296 | 936/1853 = 50.51% (common) | no | median 48.28% to 49.32% (common); pooled 48.90% to 51.96% (common) |
 | class A | split: class A, configured; class A, unconfigured | 8 | 8 repositories and 8 targets admitted, and 8 repositories and 8 targets preflight-passing | none | 8 / 0 | 43.26% (common), from restic 12/30; rook 20/43 | 147/322 = 45.65% (common) | no | median 40.00% to 46.51% (common); pooled 43.33% to 48.47% (common) |
@@ -1178,16 +1227,18 @@ agree. §14.2's "ownership configuration is settled per repository before
 measuring" (`spec/depmag_spec.md:2942`) fixes when each repository's
 configuration is decided, not that every repository's must be the same, and
 nothing here infers the second from it.
-*Provenance: an owner direction relayed through this session on
-2026-10-22: the question stays conditional, both readings are kept, and
-there is no unconditional headline; not a committed record of the owner's
-own words, and not a specification amendment or an ADR.*
+*Provenance of three things only, that the question stays conditional,
+that both readings are kept with no unconditional headline, and that
+"settled per repository" is not read as identical configuration states:
+an owner direction relayed through this session on 2026-10-22; not a
+committed record of the owner's own words, and not a specification
+amendment or an ADR. The rest of this paragraph is the record's.*
 
 <!-- generated: two-readings -->
 | Figure | If one figure may span both kinds (§14.2 as written) | If configuration present and configuration absent stay apart (conditional; the ruling of 2026-09-25 read as configuration presence) |
 |---|---|---|
 | Median per-repository co-ownership rate, band | 48.80% over 18 with a defined rate (beside 18 repositories and 46 targets admitted, and 18 repositories and 46 targets preflight-passing), *common*, from external-secrets 42/87; nomad 146/296 | configured: 56.55% over 9 with a defined rate (beside 9 repositories and 23 targets admitted, and 18 repositories and 46 targets preflight-passing of application, the population it is drawn from), *common*, from jaeger 82/145; unconfigured: 40.00% over 9 with a defined rate (beside 9 repositories and 23 targets admitted, and 18 repositories and 46 targets preflight-passing of application, the population it is drawn from), *common*, from restic 12/30 |
-| Pooled root-level rate, band | 936/1853 = 50.51% (beside 18 repositories and 46 targets admitted, and 18 repositories and 46 targets preflight-passing), *common* | configured: 674/1257 = 53.62% (beside 9 repositories and 23 targets admitted, and 18 repositories and 46 targets preflight-passing of application, the population it is drawn from), *common*; unconfigured: 262/596 = 43.96% (beside 9 repositories and 23 targets admitted, and 18 repositories and 46 targets preflight-passing of application, the population it is drawn from), *common* |
+| Pooled root-level rate, band | 936/1853 = 50.51% of 1853 direct roots over 18 with a defined rate (beside 18 repositories and 46 targets admitted, and 18 repositories and 46 targets preflight-passing), *common* | configured: 674/1257 = 53.62% of 1257 direct roots over 9 with a defined rate (beside 9 repositories and 23 targets admitted, and 18 repositories and 46 targets preflight-passing of application, the population it is drawn from), *common*; unconfigured: 262/596 = 43.96% of 596 direct roots over 9 with a defined rate (beside 9 repositories and 23 targets admitted, and 18 repositories and 46 targets preflight-passing of application, the population it is drawn from), *common* |
 | Median, leave-one-repository-out | 48.28% to 49.32%, bands common | configured: 52.94% to 56.91%, bands common; unconfigured: 39.57% to 41.43%, bands common |
 | Pooled, leave-one-repository-out | 48.90% to 51.96%, bands common | configured: 52.17% to 55.06%, bands common; unconfigured: 42.65% to 45.03%, bands common |
 | Target scoping changes attribution | 14 of 17 changed; denominator 17 admitted repositories with a scored boolean, beside 18 repositories and 46 targets admitted, and 18 repositories and 46 targets preflight-passing; excluded 1: cert-manager (undefined: §14.5 exception) | configured: 8 of 8 changed; denominator 8 admitted repositories with a scored boolean, beside 9 repositories and 23 targets admitted, and 18 repositories and 46 targets preflight-passing of application, the population it is drawn from; excluded 1: cert-manager (undefined: §14.5 exception); unconfigured: 6 of 9 changed; denominator 9 admitted repositories with a scored boolean, beside 9 repositories and 23 targets admitted, and 18 repositories and 46 targets preflight-passing of application, the population it is drawn from; excluded 0 |
@@ -1252,7 +1303,7 @@ The other criteria are not evaluated, and the table says what each lacks.
 |---|---|---|---|---|
 | package ranking differs materially from module ranking | not evaluated | — | — | no ranking comparison was computed, and "materially" has no operational definition |
 | edge-removal impact differs from subtree size | not evaluated | — | — | no subtree size was measured; the surface documents carry no subtree figure |
-| a direct root is also reachable transitively | measured | median 48.80%, *common*; pooled 50.51%, *common* | configured: median 56.55%, *common*; pooled 53.62%, *common*; unconfigured: median 40.00%, *common*; pooled 43.96%, *common* | all: 18 admitted repositories with a defined rate, beside 18 repositories and 46 targets admitted, and 18 repositories and 46 targets preflight-passing; excluded 0; configured: 9 admitted repositories with a defined rate, beside 9 repositories and 23 targets admitted, and 18 repositories and 46 targets preflight-passing of application, the population it is drawn from; excluded 0; unconfigured: 9 admitted repositories with a defined rate, beside 9 repositories and 23 targets admitted, and 18 repositories and 46 targets preflight-passing of application, the population it is drawn from; excluded 0 |
+| a direct root is also reachable transitively | measured | median 48.80%, *common*; pooled 936/1853 = 50.51% of 1853 direct roots, *common* | configured: median 56.55%, *common*; pooled 674/1257 = 53.62% of 1257 direct roots, *common*; unconfigured: median 40.00%, *common*; pooled 262/596 = 43.96% of 596 direct roots, *common* | all: 18 admitted repositories with a defined rate, beside 18 repositories and 46 targets admitted, and 18 repositories and 46 targets preflight-passing; excluded 0; configured: 9 admitted repositories with a defined rate, beside 9 repositories and 23 targets admitted, and 18 repositories and 46 targets preflight-passing of application, the population it is drawn from; excluded 0; unconfigured: 9 admitted repositories with a defined rate, beside 9 repositories and 23 targets admitted, and 18 repositories and 46 targets preflight-passing of application, the population it is drawn from; excluded 0 |
 | target scoping changes attribution | measured; "common" not evaluated | 14 of 17 changed | configured: 8 of 8 changed; unconfigured: 6 of 9 changed | all: 17 admitted repositories with a scored boolean, beside 18 repositories and 46 targets admitted, and 18 repositories and 46 targets preflight-passing; excluded 1: cert-manager (undefined: §14.5 exception); configured: 8 admitted repositories with a scored boolean, beside 9 repositories and 23 targets admitted, and 18 repositories and 46 targets preflight-passing of application, the population it is drawn from; excluded 1: cert-manager (undefined: §14.5 exception); unconfigured: 9 admitted repositories with a scored boolean, beside 9 repositories and 23 targets admitted, and 18 repositories and 46 targets preflight-passing of application, the population it is drawn from; excluded 0 |
 | absolute package surface is surprising | not evaluated | — | — | no operational definition of "surprising", and no decision-value measurement |
 | shared ownership changes removal conclusions | not evaluated | — | — | no removal-conclusion comparison was computed |

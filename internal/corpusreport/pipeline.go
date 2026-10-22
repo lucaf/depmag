@@ -697,13 +697,18 @@ func (bd *builder) comparisonChecks() error {
 	for _, t := range bd.m.Targets {
 		inManifest[t.ID()] = true
 	}
-	// A stray disposition's claims are disclosed, never read.
+	// A stray disposition's claims are disclosed, and establish no
+	// admission and no comparison. For a target the manifest does not list
+	// the finding is all that discloses them; for one of its targets
+	// admission does not list, whose admission is undetermined, the one
+	// disposition's status is also disclosed in membership.tsv's
+	// comparison_admission (accounting).
 	for _, id := range sortedKeysDispositions(all) {
 		switch {
 		case !inManifest[id]:
-			bd.find("comparison-extra", "unknown", "comparison", id, "a comparison disposition for a target the manifest does not list, giving %s; it is not read", dispositionList(all[id]))
+			bd.find("comparison-extra", "unknown", "comparison", id, "a comparison disposition for a target the manifest does not list, giving %s; disclosed here only, it establishes no admission and no comparison", dispositionList(all[id]))
 		case bd.assess[id].entries == 0:
-			bd.find("comparison-extra", "unknown", "comparison", id, "a comparison disposition for a target admission does not list, giving %s; it is not read", dispositionList(all[id]))
+			bd.find("comparison-extra", "unknown", "comparison", id, "a comparison disposition for a target admission does not list, giving %s; disclosed, it establishes no admission and no comparison", dispositionList(all[id]))
 		}
 	}
 	// The store's comparison records are exactly the runs comparisons.json
@@ -1388,8 +1393,10 @@ func (bd *builder) accounting() {
 			row.ComparisonOutcome = c.Outcome
 		}
 		// The comparison session's status for a target of the manifest, its
-		// one disposition's; "-" where it has none, several, or is no target
-		// of the manifest, whose disposition is stray (comparison-extra).
+		// one disposition's, disclosed whatever the target's admission
+		// state; "-" where it has none, several, or is no target of the
+		// manifest, whose disposition is stray and disclosed only in its
+		// finding (comparison-extra).
 		if d, ok := bd.disp[r.ID()]; ok && inManifest[r.Row] {
 			row.ComparisonAdmission = "unknown"
 			if admissionStatuses[d.Admission] {

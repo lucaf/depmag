@@ -66,7 +66,8 @@ func withDisposition(t *testing.T, f *fixture, target string, before bool, edit 
 // comparisons; the comparison session's status is "-". delta's boolean
 // follows ADR-0005: unscored naming delta-05 beside an unchanged delta-06,
 // changed beside a changed one (semantic review N1's store). Every table
-// but findings.tsv is the same for every variant.
+// but findings.tsv and archive.tsv, which counts the findings, is the same
+// for every variant.
 func TestDuplicateDispositionsSelectNone(t *testing.T) {
 	same := func(map[string]any) {}
 	changed := func(m map[string]any) { m["outcome"], m["scopecheck_exit"] = "changed", 1 }
@@ -176,7 +177,7 @@ func TestStrayDuplicateDispositions(t *testing.T) {
 	f.remove("attempts/delta-06/")
 	b := cuBuild(t, f)
 	const want = `a comparison disposition for a target the manifest does not list, giving admission evidence_failure, outcome "not_compared: target not admitted (evidence_failure)"; ` +
-		`admission unresolved_ownership, outcome "not_compared: target not admitted (unresolved_ownership)"; it is not read`
+		`admission unresolved_ownership, outcome "not_compared: target not admitted (unresolved_ownership)"; disclosed here only, it establishes no admission and no comparison`
 	if !strings.Contains(findingsOf(b), want) || !hasFinding(b, "comparison-dup", "duplicate", "delta-06") {
 		t.Errorf("the stray dispositions are not disclosed as such:\n%s", findingsOf(b))
 	}

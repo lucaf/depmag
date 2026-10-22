@@ -923,7 +923,11 @@ func contractCases() []contractCase {
 		// no bypass for a row the cells contradict.
 		{"an accounting of unreadable attempts with none", one("membership.tsv", "target", "alpha-01", map[string]string{"accounting": "unreadable: attempt alpha-01/001 (see findings)"}),
 			`membership.tsv:\d+: a row is accounted unreadable exactly where it has unreadable attempts`},
-		{"a row in the sample accounted not collected", one("membership.tsv", "target", "alpha-01", map[string]string{"accounting": "not collected: MATCH in the collection record"}),
+		// The one outside accounting the vocabulary admits, on a row in the
+		// sample: the row check refuses it (the review of e33b4b5 removed
+		// the unreachable MATCH alternatives, which the vocabulary now
+		// refuses first).
+		{"a row in the sample accounted not collected", one("membership.tsv", "target", "alpha-01", map[string]string{"accounting": "not collected: DROPPED (unbuildable) in the collection record"}),
 			`membership.tsv:\d+: a row is accounted not collected exactly where it is outside the sample`},
 		{"a row outside the sample accounted otherwise", one("membership.tsv", "target", "alpha-01", map[string]string{"record_disposition": "DROPPED (unbuildable)",
 			"in_archived_manifest": "false"}), `membership.tsv:\d+: a row is accounted not collected exactly where it is outside the sample`},

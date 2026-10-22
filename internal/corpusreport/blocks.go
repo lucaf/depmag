@@ -824,7 +824,7 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 	}
 	out["strata"] = mdTableOf([]string{"Stratum", "Configuration", "Repositories", "Admitted beside preflight-passing (ADR-0005, point 4)",
 		"Admission undetermined, in no group", "Rate defined / undefined", "Median per-repository rate (band), from its middle rate(s)",
-		"Pooled root-level rate (band)", "Band disagreement", "Leave-one-repository-out"}, sr2) +
+		"Pooled root-level rate: co-owned over the direct roots of the repositories with a defined rate (band)", "Band disagreement", "Leave-one-repository-out"}, sr2) +
 		"\nConfiguration presence, the separated reading's operational split: a configured repository's admitted targets all have a verified configuration present, an unconfigured one's all have none. " +
 		"Split strata, each also reported in its configured and unconfigured parts: " + groupList(split) + ". Homogeneous strata: " + groupList(homogeneous) +
 		". Strata not homogeneous, each with its repositories in neither part and why: " + groupList(notHomogeneous) +
@@ -852,6 +852,9 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 		}
 		return fmt.Sprintf("%s over %d with a defined rate (%s), *%s*, from %s", pct(s.Median), len(s.Defined), admittedBeside(s), bandOf(s, s.MedianBand), s.MedianMiddle)
 	}
+	// The pooled rate's denominator is the direct roots of the
+	// repositories with a defined rate: one whose rate is unavailable adds
+	// none, and one with no root has none to add (stratum).
 	pooledCell := func(s StratumResult) string {
 		if s.Name == "" {
 			return "N/A: no repositories in this part"
@@ -859,7 +862,8 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 		if s.Pooled == nil {
 			return "N/A"
 		}
-		return fmt.Sprintf("%s = %s (%s), *%s*", s.Pooled, pct(s.Pooled.Rat()), admittedBeside(s), bandOf(s, s.PooledBand))
+		return fmt.Sprintf("%s = %s of %d direct roots over %d with a defined rate (%s), *%s*", s.Pooled, pct(s.Pooled.Rat()), s.Pooled.Den, len(s.Defined),
+			admittedBeside(s), bandOf(s, s.PooledBand))
 	}
 	looM := func(s StratumResult) string {
 		if s.Name == "" {
@@ -973,7 +977,8 @@ func renderBlocks(b *Base, d *Derived) map[string]string {
 		if s.Median == nil || s.Pooled == nil {
 			return "N/A"
 		}
-		return fmt.Sprintf("median %s, *%s*; pooled %s, *%s*", pct(s.Median), bandOf(s, s.MedianBand), pct(s.Pooled.Rat()), bandOf(s, s.PooledBand))
+		return fmt.Sprintf("median %s, *%s*; pooled %s = %s of %d direct roots, *%s*", pct(s.Median), bandOf(s, s.MedianBand), s.Pooled, pct(s.Pooled.Rat()), s.Pooled.Den,
+			bandOf(s, s.PooledBand))
 	}
 	coDen := func(name string) string {
 		c := crit[name+"|a direct root is also reachable transitively"]

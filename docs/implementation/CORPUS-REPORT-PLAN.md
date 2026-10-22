@@ -199,19 +199,28 @@ is exactly this list.
    naming the row. The reporting sample is read from the record's
    disposition and the manifest alone, never from the accounting: a dropped
    row outside the manifest is outside it, its stray admission records
-   findings; a dropped row the manifest includes, and an accepted row it
-   lacks, are integrity findings in the sample, the latter's admission
-   undetermined whatever admission records name it: they are stray,
-   findings kept and reported, each finding disclosing what its records
-   claim, by file and attempt, and establish neither admission nor
-   rejection, and a comparison disposition for a target the manifest lacks
-   is a finding disclosing what it claims, and no comparison status of the
-   row's. Read back without the archive, membership's sample cells are held
-   to the committed collection record and manifest (check 12). *Provenance: a reporting direction relayed through the
-   owner's session brief dated 2026-10-22 and received 2026-10-22; not a
-   committed record of the owner's own words, and not a specification
-   amendment or an ADR.* An unreadable attempt is check 4's, for any
-   admission state.
+   findings; a dropped row the manifest includes is an integrity finding in
+   the sample. An accepted row the manifest lacks has its admission
+   undetermined, whatever stray `admission.json` or `admission.tsv` records
+   claim, and the conflicting evidence is retained and reported.
+   *Provenance of the preceding sentence alone: a reporting direction
+   relayed through the owner's session brief dated 2026-10-22 and received
+   2026-10-22; not a committed record of the owner's own words, and not a
+   specification amendment or an ADR.* What follows is the implementation,
+   with the repairs its reviews asked for. Such a row is an integrity
+   finding in the sample, accounted `admission undetermined: the manifest
+   lacks it`; its admission records are stray, findings kept and reported,
+   each finding disclosing what its records claim, by file and attempt, and
+   establish neither admission nor rejection; a comparison disposition for a
+   target the manifest lacks is a finding disclosing what it claims, and no
+   comparison status of the row's. Only the manifest's targets' attempts
+   are read and inventoried (check 3), so a row the manifest does not hold
+   counts no unreadable attempt and names no latest attempt, its `readable`
+   false where the store holds a stray attempt; the zero does not say that
+   no stray attempt exists. Read back without the archive, membership's
+   sample cells are held to the committed collection record and manifest
+   (check 12). An unreadable attempt is check 4's, for any admission
+   state.
 3. **Store layout.** Under `attempts/`, `aggregates/` and `comparisons/` every
    subject is a manifest target or repository and every entry under a subject
    is a numbered record directory as the runner names it (`%03d`, from 1); any
@@ -260,18 +269,22 @@ is exactly this list.
    follow the input's. A finding affects only the target it concerns and what
    depends on it. For an established non-admission, whether its records agree
    on the reason or give different ones, whatever the target's
-   readability: the store holds no checker record; a disposition exists,
-   one finding where none does, and none is read where there are several
-   (check 11); and it is the comparison session's record of no comparison,
+   readability: the store holds no checker record, however many
+   dispositions it has; a disposition exists, one finding where none does,
+   and none is read where there are several (check 11); and the one
+   disposition is the comparison session's record of no comparison,
    naming no checker record, no scopecheck exit and no warning, under
    a status that session's fresh assessment can give (one the runner writes
    other than eligible and `final_exclusion`, which only the owner's
    exclusions set), with that status's outcome and the runner's ratio. The
-   comparison session reassesses admission, so another recognised reason
-   than the agreed one of the admission records is disclosed
-   (`comparison_admission`, the counts), no finding and no vote on this
-   assessment, and a contradiction is reported against the comparison.
-   *Provenance: as in check 2.*
+   comparison session genuinely reassesses admission, and another
+   recognised reason than the admission records give, one other than
+   eligible, is disclosed as information and is no finding. *Provenance of
+   the preceding sentence alone: a reporting direction relayed through the
+   owner's session brief dated 2026-10-22, on the terms of check 2's.* The
+   implementation discloses it in `comparison_admission` and the counts, as
+   no vote on this assessment, and reports a contradiction against the
+   comparison.
    Each admitted entry read its target's latest attempt and listed the
    earlier ones; its observation equals what the document gives,
    field for field (target, ownership, external packages and modules, direct
@@ -329,8 +342,11 @@ is exactly this list.
     repositories with an available aggregate is listed by name.
 11. **Checker runs.** `comparisons.json` holds one disposition per admitted
     target; a target given several has none selected, whatever their order
-    or number, a finding on that comparison alone (`comparison-dup`), and
-    nothing is read from any of them; the store holds exactly one checker record for each target the
+    or number, a finding on that comparison alone (`comparison-dup`) that
+    discloses each one's admission and outcome, and nothing else is read
+    from any of them: an admitted target's outcome is the one it has with no
+    disposition, `unauthenticated` only where its class, surface and
+    aggregate would have had a checker run read; the store holds exactly one checker record for each target the
     dispositions name a record for and none for any other. For each run: the
     program is the comparison session's archived `scopecheck`; its two inputs
     are the admitted target document and the paired aggregate document; the
@@ -366,21 +382,25 @@ is exactly this list.
     a finding's subject and detail); the absent value `-` is admitted only
     where the schema says, and never a numerical placeholder; each table's
     cross-cell invariants hold, and the tables' references to one another
-    hold (`crossReferences`), among them that membership's latest attempt
-    is `attempts.tsv`'s numerically greatest target attempt of its subject
-    and readable, and is named wherever it is defined, a target of the
-    manifest whose attempts are all readable, and nowhere else; an accepted
-    row the manifest lacks is undetermined, accounted so unless unreadable,
-    and no row the manifest does not hold carries a comparison status; an
-    authenticated comparison was made under eligible; the derivation reads
-    only rows that passed. `-check` and the generate path also hold
+    hold (`crossReferences`), among them: every target attempt
+    `attempts.tsv` lists is of a target of the manifest; a target of the
+    manifest's unreadable attempts and readability are its attempts' in
+    `attempts.tsv`, a target with no attempt readable; membership's latest
+    attempt is `attempts.tsv`'s numerically greatest target attempt of its
+    subject, named where the target has an attempt and the inventory lists
+    every one readable; a row the manifest does not hold counts no
+    unreadable attempt and names no latest attempt; an accepted row the
+    manifest lacks is undetermined and accounted so, and no row the
+    manifest does not hold carries a comparison status; an authenticated
+    comparison, a verdict or an authenticated record of no comparison, was
+    made under eligible; the derivation reads only rows that passed. `-check` and the generate path also hold
     membership's sample cells to the committed collection record and the
     committed manifest, read by the strict reader, and `archive.tsv`'s
     manifest digest to that manifest's (`sampleAgainstRecords`). Read
     without the archive this establishes consistency with the committed
-    records and inventory, and tables edited consistently with one another
-    and with the records pass it; the archive check authenticates the
-    inventory and regenerates it.
+    records and inventory; the inventory is itself a committed table, and
+    tables edited consistently with one another and with the records pass
+    it; the archive check authenticates the inventory and regenerates it.
     Every cell is encoded the same way, a backslash, tab, newline and
     carriage return escaped, so that free text is kept whole. A table that
     breaks the contract is refused, exit 2, naming the column and row. The
@@ -869,6 +889,19 @@ or accepts the candidate.
   (`spec/depmag_spec.md:2990`); its statistical grouping is unresolved, and
   the configuration-presence reading is labelled conditional, not the
   owner's normative choice.
+
+How the first direction is implemented is the implementation's, not the
+direction. Each figure's own denominator is generated and named beside
+the admitted and preflight-passing counts (`admittedCounts`): a median's,
+the repositories with a defined rate ("over N with a defined rate"); the
+pooled root-level rate's, the direct roots of those repositories, beside
+its fraction ("of R direct roots over N with a defined rate" in the
+*two-readings* block, the roots in the *criteria* block and the definition
+in the *strata* heading, whose rate-defined column gives N), a label added
+at the review of `e33b4b5`; the target-scoping criterion's, the
+repositories with a scored boolean.
+`TestHandWorkedFixture` holds them where a repository with no root makes
+the defined count differ from the admitted one.
 
 The remaining boundary and carry-forward obligations stand as written: the
 class D configuration checks, correct population membership, admission and

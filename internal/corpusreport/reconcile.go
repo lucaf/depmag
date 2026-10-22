@@ -1184,13 +1184,13 @@ func (bd *builder) admission() error {
 	}
 	// The assessment of every target the records or the manifest name, and
 	// of every accepted collection row. An accepted row the manifest lacks
-	// has an undetermined admission whatever admission records name it: the
-	// admission session runs over the manifest's targets, so such records
-	// are stray, reported (admission-extra, admission-tsv) and kept, and
-	// establish neither admission nor rejection. This is a reporting
-	// direction relayed through the owner's session brief of 2026-10-22,
-	// not a specification amendment (CORPUS-RESULTS.md, Membership and
-	// admission).
+	// has an undetermined admission whatever admission records name it, a
+	// reporting direction relayed through the owner's session brief of
+	// 2026-10-22, not a specification amendment (CORPUS-RESULTS.md,
+	// Membership and admission). The implementation's reason: the admission
+	// session runs over the manifest's targets, so such records are stray,
+	// reported (admission-extra, admission-tsv) and kept, and establish
+	// neither admission nor rejection.
 	ids := map[string]bool{}
 	for id := range entries {
 		ids[id] = true
@@ -1291,8 +1291,6 @@ func distinctStatuses(es []Admission) []string {
 	return sortedSet(seen)
 }
 
-// entryList lists a target's admission.json entries sorted, so that their
-// order in the file changes nothing.
 // rowList is a target's admission.tsv rows, each its attempt and status,
 // sorted, or "no row".
 func rowList(rs [][]string) string {
@@ -1307,6 +1305,8 @@ func rowList(rs [][]string) string {
 	return strings.Join(listed, ", ")
 }
 
+// entryList lists a target's admission.json entries sorted, so that their
+// order in the file changes nothing.
 func entryList(es []Admission) string {
 	var listed []string
 	for _, e := range es {

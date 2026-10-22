@@ -269,6 +269,22 @@ func TestHandWorkedFixture(t *testing.T) {
 	if !strings.Contains(blocks["strata"], "Strata whose median and pooled bands disagree: class B; class D; row: services / APIs; configured application.") {
 		t.Errorf("strata block's disagreement line:\n%s", blocks["strata"])
 	}
+	// The pooled rate's own denominator, the direct roots of the
+	// repositories with a defined rate, beside the admitted and
+	// preflight-passing counts (the owner direction of 2026-10-22, Decision
+	// 1): foxtrot, admitted with no root, makes the application set's 9
+	// defined repositories differ from its 10 admitted ones, and the
+	// unconfigured part's 7 from its 8.
+	if !strings.Contains(blocks["two-readings"], "| Pooled root-level rate, band | 16/34 = 47.06% of 34 direct roots over 9 with a defined rate (beside 10 repositories and 13 targets admitted, and 10 repositories and 13 targets preflight-passing), *common* | "+
+		"configured: 2/6 = 33.33% of 6 direct roots over 2 with a defined rate (beside 2 repositories and 4 targets admitted, and 10 repositories and 13 targets preflight-passing of application, the population it is drawn from), *common, descriptive*; "+
+		"unconfigured: 14/28 = 50.00% of 28 direct roots over 7 with a defined rate (beside 8 repositories and 9 targets admitted, and 10 repositories and 13 targets preflight-passing of application, the population it is drawn from), *common* |") {
+		t.Errorf("two-readings block's pooled row:\n%s", blocks["two-readings"])
+	}
+	if !strings.Contains(blocks["criteria"], "| a direct root is also reachable transitively | measured | median 33.33%, *common*; pooled 16/34 = 47.06% of 34 direct roots, *common* | "+
+		"configured: median 20.00%, *inconclusive, descriptive*; pooled 2/6 = 33.33% of 6 direct roots, *common, descriptive*; unconfigured: median 33.33%, *common*; pooled 14/28 = 50.00% of 28 direct roots, *common* | "+
+		"all: 9 admitted repositories with a defined rate, beside 10 repositories and 13 targets admitted, and 10 repositories and 13 targets preflight-passing; excluded 1: foxtrot (N/A: no admitted target has a root); ") {
+		t.Errorf("criteria block's co-ownership row:\n%s", blocks["criteria"])
+	}
 }
 
 // sortedDigests joins two digests in the order the configs column sorts

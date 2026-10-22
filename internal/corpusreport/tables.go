@@ -386,7 +386,7 @@ var (
 	reAccount  = regexp.MustCompile(`^(compared: one checker run|checker run: (refused|failed), no comparison made|` +
 		`no checker run: (class C, outside §14\.6's application comparison|cert-manager's §14\.5 exception)|` +
 		`not compared: (no validated aggregate|the comparison did not authenticate|no comparison row)|` +
-		`not collected: (MATCH|MATCH \(supplement\)|DROPPED \(unbuildable\)) in the collection record|` +
+		`not collected: DROPPED \(unbuildable\) in the collection record|` +
 		`admission undetermined: (admission\.json has no entry for it|a status the runner does not write|its records disagree on whether it is eligible|the manifest lacks it)|` +
 		`not admitted: (its records give different statuses, none eligible|execution_failure|evidence_failure|identity_mismatch|configuration_unverified|unresolved_ownership|final_exclusion)|` +
 		`not counted: (unreadable attempt [a-z0-9.,/-]+|the admitted attempt is not established|` +
@@ -489,20 +489,25 @@ func baseSchemas() []schema {
 			// unreadable attempts. A row outside the sample is accounted not
 			// collected and has no admission state; an unreadable row is
 			// accounted unreadable whatever its state, which keeps its status.
-			// An accepted row the manifest lacks is in the sample with its
+			// Only a target of the manifest has attempts in the inventory
+			// (check 3), so a row the manifest does not hold has no
+			// unreadable attempt counted; its readable cell is false where
+			// the store holds a stray attempt, which is never read. An
+			// accepted row the manifest lacks is in the sample with its
 			// admission undetermined, whatever records name it, and is
-			// accounted so unless it is unreadable (check 2).
+			// accounted so (check 2). The one outside accounting is the
+			// vocabulary's, a dropped row's (outsideSample).
 			st, adm, acc := c["admission_state"], c["admission"], c["accounting"]
 			outside := outsideSample(c["record_disposition"], c["in_archived_manifest"] == "true")
 			lacked := c["record_disposition"] != "DROPPED (unbuildable)" && c["in_archived_manifest"] != "true"
 			unreadable := c["unreadable_attempts"] != "0"
 			switch {
+			case c["in_archived_manifest"] != "true" && unreadable:
+				return "unreadable attempts counted for a row the manifest does not hold, whose attempts are not inventoried"
 			case outside != strings.HasPrefix(acc, "not collected: "):
 				return "a row is accounted not collected exactly where it is outside the sample"
 			case outside && (st != "-" || c["admitted_attempt"] != "-"):
 				return "a row outside the sample with an admission state"
-			case outside && acc != "not collected: "+c["record_disposition"]+" in the collection record":
-				return "a row outside the sample is accounted not collected under its own disposition"
 			case outside && (c["configured"] != "-" || c["latest_attempt"] != "-"):
 				return "a row outside the sample with a configuration use or a latest attempt"
 			case outside && c["comparison_admission"] != "-":
@@ -1029,6 +1034,9 @@ func readBaseWith(get func(string) ([]byte, error)) (*Base, error) {
 //     repository, a row, an attempt and a target once;
 //   - every membership row in the manifest, and every counted target, names
 //     a registered repository with that repository's class;
+//   - every target attempt is of a target of the manifest, and a target of
+//     the manifest's unreadable attempts and readability are its
+//     attempts' in attempts.tsv; its latest attempt is the inventory's;
 //   - the counted targets are exactly the runner-admitted targets whose
 //     accounting counts them, each with one configuration row and one
 //     comparison row, its configuration status the admission's, its
@@ -1067,7 +1075,7 @@ func crossReferences(b *Base) error {
 	}
 	// A subject's latest target attempt is its numerically greatest, 1000
 	// after 999, as the store numbers them (attemptNumber).
-	attempt, latest := map[string]AttemptRow{}, map[string]AttemptRow{}
+	attempt, latest, unreadable := map[string]AttemptRow{}, map[string]AttemptRow{}, map[string]int{}
 	for _, a := range b.Attempts {
 		if _, dup := attempt[a.Attempt]; dup {
 			return bad("attempts.tsv lists %s twice", a.Attempt)
@@ -1076,8 +1084,14 @@ func crossReferences(b *Base) error {
 		if l, ok := latest[a.Subject]; a.Kind == "target" && (!ok || attemptNumber(a.Attempt) > attemptNumber(l.Attempt)) {
 			latest[a.Subject] = a
 		}
-		if _, ok := member[a.Subject]; a.Kind == "target" && !ok {
-			return bad("attempts.tsv %s is a target attempt of %s, which membership.tsv does not list", a.Attempt, a.Subject)
+		// The inventory is of the manifest's targets' attempts: a stray
+		// attempt of another subject is a store-subject finding and never
+		// read (check 3).
+		if m, ok := member[a.Subject]; a.Kind == "target" && (!ok || !m.InManifest) {
+			return bad("attempts.tsv %s is a target attempt of %s, which membership.tsv does not list as a target of the manifest", a.Attempt, a.Subject)
+		}
+		if a.Kind == "target" && !a.Readable {
+			unreadable[a.Subject]++
 		}
 		if _, ok := reg[a.Subject]; a.Kind == "aggregate" && !ok {
 			return bad("attempts.tsv %s is an aggregate attempt of %s, which registration.tsv does not list", a.Attempt, a.Subject)
@@ -1213,6 +1227,19 @@ func crossReferences(b *Base) error {
 		}
 	}
 	for _, m := range b.Membership {
+		// A target of the manifest's readability is the inventory's: its
+		// unreadable attempts are those attempts.tsv lists unreadable of
+		// it, and it is readable exactly where there is none, a target with
+		// no attempt included. A row the manifest does not hold has none in
+		// the inventory, and the row check holds its count to 0; its
+		// readable cell, false where the store holds a stray attempt, is not
+		// read from the inventory, which lists no stray attempt.
+		if n := unreadable[m.Target]; m.InManifest && m.Unreadable != n {
+			return bad("membership.tsv %s gives %d unreadable attempts; attempts.tsv lists %d of its attempts unreadable", m.Target, m.Unreadable, n)
+		}
+		if n := unreadable[m.Target]; m.InManifest && m.Readable != (n == 0) {
+			return bad("membership.tsv %s gives readable %t; attempts.tsv lists %d of its attempts unreadable", m.Target, m.Readable, n)
+		}
 		_, counted := target[m.Target]
 		switch {
 		case m.AdmissionState == "admitted" && m.InManifest && !seen[m.Target]:
@@ -1233,8 +1260,10 @@ func crossReferences(b *Base) error {
 		// one beside a later unreadable one. Read back without the archive
 		// this establishes consistency with the committed inventory; the
 		// archive check authenticates the inventory and regenerates it.
-		// Where it is defined, a target of the manifest whose attempts are
-		// all readable, a target with an attempt in the inventory names it.
+		// Where it is defined, a target of the manifest whose attempts the
+		// inventory lists all readable, a target with an attempt in the
+		// inventory names it; a row the manifest does not hold has none
+		// there to name.
 		if l, ok := latest[m.Target]; ok && m.Latest == "-" && m.InManifest && m.Readable && m.Unreadable == 0 {
 			return bad("membership.tsv %s names no latest attempt; attempts.tsv's latest target attempt of %s is %s", m.Target, m.Target, l.Attempt)
 		}

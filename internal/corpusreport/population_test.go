@@ -338,6 +338,15 @@ func TestNotAdmittedChecks(t *testing.T) {
 			withDisposition(t, f, "delta-06", false, func(m map[string]any) { m["scopecheck_exit"] = 0 })
 			return f
 		}, []string{"comparison-dup/duplicate"}, "not_admitted"},
+		// The store's checker record is the non-admission's own finding,
+		// which no number of dispositions suppresses (fixture F4's PF at
+		// e33b4b5).
+		{"two dispositions and a checker record", func(t *testing.T) *fixture {
+			f := notAdmittedSpec().render()
+			withRecord(t, f, "delta-06")
+			withDisposition(t, f, "delta-06", false, func(map[string]any) {})
+			return f
+		}, []string{"accounting-not-admitted/records", "comparison-dup/duplicate"}, "not_admitted"},
 	} {
 		b := cuBuild(t, c.store(t))
 		// The comparison session's status as membership.tsv gives it, and the
@@ -350,6 +359,7 @@ func TestNotAdmittedChecks(t *testing.T) {
 			"the disposition gives final_exclusion": "final_exclusion", "the comparison session reassessing to another recognised reason": "unresolved_ownership",
 			"an empty disposition": "unknown", "no disposition": "-", "two dispositions, the second another recognised reason": "-",
 			"two dispositions, the first another recognised reason": "-", "two dispositions, one recording a checker run": "-",
+			"two dispositions and a checker record": "-",
 		}[c.name], "0 | none"
 		if wantStatus == "" {
 			wantStatus = "unresolved_ownership"
