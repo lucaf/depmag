@@ -1027,7 +1027,12 @@ are five paths (`TestReportedPackageCountsAggregateVariantsByPath`). The
 label defect stands: on `testdata/matchednotreachable ./cmd/app`, which loads
 no test variant, nothing in this entry's argument changes.
 
-### D16 — `vendorPresent` selects vendor mode under `GOWORK=off` for a vendor tree the Go command does not use
+### D16 — `vendorPresent` chooses the module mode otherwise than the Go command's default: vendor under `GOWORK=off` for a tree the Go command does not use, and in other layouts
+
+This heading was broadened when the further divergences below were added.
+As filed it read: `vendorPresent` selects vendor mode under `GOWORK=off`
+for a vendor tree the Go command does not use. The account under it, up to
+those divergences, records the defect as filed.
 
 `vendorPresent` (`internal/collect/collect.go:824`) decides whether the analysis
 runs in vendor mode. With a workspace active it requires the `## workspace`
@@ -1121,8 +1126,8 @@ offline (`GOWORK=`, `GOTOOLCHAIN=local`, `GOPROXY=off`, `GOSUMDB=off`,
   `"module_mode": "vendor"`; `go list -deps ./cmd/app` exits 0. With nothing
   required, that exit does not show which mode the Go command chose.
 
-Measured by the author of the follow-up to D48, with a binary built from an
-export of `b3125bf`, under the same toolchain and isolation and an empty
+Measured by the author of `ab8a83f`, with a binary built from an export
+of `b3125bf`, under the same toolchain and isolation and an empty
 GOENV of its own, on committed git modules each requiring `example.com/x
 v1.0.0`, go.sum complete and the module in a cache of the run's own; the Go
 command's mode read from the directory `go list -deps -f '{{.Dir}}'` gives
@@ -1137,8 +1142,23 @@ command's mode read from the directory `go list -deps -f '{{.Dir}}'` gives
   `-mod` and with `-mod=readonly` the Go command loads `example.com/x/p`
   from the module cache, and with `-mod=vendor` it exits 1 with the
   inconsistent-vendoring error, so its default there is not vendor mode.
-  DepMag with no GOFLAGS selects vendor and exits 2 on that error, relayed
-  from the Go command, where the Go command's default loads the package.
+  DepMag with no GOFLAGS selects vendor and exits 2 on that error, passed
+  through from the Go command, where the Go command's default loads the
+  package.
+
+A vendor directory without `modules.txt` and with nothing required, found
+by the semantic review of `ab8a83f` on 2026-10-24, and relayed from it:
+go1.27.1 darwin/arm64, a committed git module whose go.mod is `module
+example.com/m` and `go 1.24` with no requirement, `vendor/` holding only
+`.keep`, offline (`GOPROXY=off`, `GOSUMDB=off`, `GOPRIVATE=`,
+`GONOPROXY=none`, `GOTOOLCHAIN=local`, `GOWORK=`, an empty GOENV and a
+module cache of the review's own). `go list -deps ./cmd/app` exits 0 with
+no `-mod`, with `-mod=readonly` and with `-mod=vendor`, so it does not show
+the default mode. `go list -m all` with no `-mod` exits 1 with `go: can't
+compute 'all' using the vendor directory`, a vendor-mode diagnostic, so the
+Go command's default there is vendor mode. DepMag's detection selects
+readonly: with no GOFLAGS, binaries built from `1f23738`, `b3125bf` and
+`ab8a83f` exit 0 recording `readonly`. The tree was unchanged in every run.
 
 The consequence of D48's repair. An inherited `-mod=vendor` that disagrees
 with detection is now refused. On the first layout the semantic review of
@@ -1146,13 +1166,42 @@ with detection is now refused. On the first layout the semantic review of
 exiting 2 with `conflicting module mode: vendor detection says "readonly",
 GOFLAGS says "vendor"` from `b3125bf`, where from `1f23738` it passed vendor
 mode to the Go command and exited 2 on its inconsistent-vendoring error, the
-tree clean from both; the follow-up's author measured the same from
+tree clean from both; the author of `ab8a83f` measured the same from
 `b3125bf`. That run failed before and fails now, with another diagnostic.
-Whether a layout the detector does not recognise, which loaded under an
-explicit `-mod=vendor` at `1f23738`, is now refused, was not measured. With
-no inherited `-mod`, detection chose the same mode from both binaries on
-both layouts the review measured. Both divergences are recorded here, not
-fixed.
+
+On the layout without a requirement, the semantic review of `ab8a83f`
+measured, relayed: under `GOFLAGS=-mod=vendor`, `1f23738` exits 0 recording
+`"module_mode": "vendor"`, the Go command run under `-mod=vendor`, and
+`b3125bf` and `ab8a83f` exit 2 with the module-mode conflict, detection's
+`readonly` against the inherited `vendor`, `go env` the only Go command run
+before it, the tree unchanged. There an explicit inherited `-mod=vendor`,
+which agrees with the Go command's own default for that fixture, went from
+success to refusal because DepMag's detection disagrees. A default
+invocation still follows the detector and records `readonly` there, as
+before.
+
+A workspace whose vendor tree detection does not recognise also went from
+success to refusal. Measured by the semantic and the code review of
+`ab8a83f` on 2026-10-24, go1.27.1 darwin/arm64, offline, on committed git
+modules, and relayed: a go.work whose root `vendor/modules.txt` holds `#
+example.com/x v1.0.0` without the `## workspace` marker, run from its
+member `app/` as `GOFLAGS=-mod=vendor depmag surface --json ./cmd/app`,
+exits 0 recording `"module_mode": "vendor"` from `1f23738` and exits 2 with
+the same conflict from `b3125bf`, and, by the semantic review, from
+`ab8a83f`, the tree clean. D48 pins that route as "a workspace whose
+vendor/modules.txt lacks the marker" (`docs/implementation/DEFECTS.md:#`).
+The semantic review measured the same before and after on a variant whose
+vendor tree is complete apart from the marker, with `app` requiring
+`example.com/x` and its source vendored. There the Go command's default
+loads `example.com/x/p` from the module cache, `go list -m all` exiting 0,
+and an explicit `-mod=vendor` loads it from `vendor/`: detection agrees with
+the Go command's default, and the explicit flag the Go command honours is
+the one DepMag now refuses.
+
+With no inherited `-mod`, detection chose the same mode from both binaries
+on both layouts the semantic review of `b3125bf` measured, and from the
+three binaries on the layout without a requirement. These divergences are
+recorded here, not repaired; D16 stays open.
 
 ### D17 — The CLI accepts one target pattern; §2.1, §4.3.1 and ADR-0003 define multi-pattern targets
 
@@ -3174,13 +3223,13 @@ and the run proceeds in the detected mode. Found by the semantic review of
 `b3125bf`, offline, `GOFLAGS=-mod depmag surface --json ./cmd/app` exits 0,
 `readonly` on a plain module and `vendor` on a vendored one, where
 `GOFLAGS=-mod go list ./cmd/app` exits 2, `go: flag needs an argument: -mod
-(from $GOFLAGS)`. Measured again by the author of the follow-up to D48,
-with a binary built from an export of `b3125bf`, go1.27.1 darwin/arm64,
+(from $GOFLAGS)`. Measured again by the author of `ab8a83f`, with a
+binary built from an export of `b3125bf`, go1.27.1 darwin/arm64,
 offline, on a committed module whose go.mod is `module example.com/m` and
 `go 1.24`: the same two results, DepMag recording `readonly`, the tree
 clean. This differs from `-mod=`, whose empty value both treat as unset:
 there `go list` and DepMag both exit 0, DepMag recording `readonly`
-(measured by the follow-up's author), and the review measured DepMag
+(measured by the author of `ab8a83f`), and the review measured DepMag
 recording `vendor` on the vendored module and the Go command giving its
 default-mode inconsistent-vendoring error on D16's vendor directory without
 `modules.txt`. Recorded, not fixed.
@@ -3810,8 +3859,9 @@ anything is verified; under a module cache of the test's own that starts
 empty, checked still to lack the module before the subject runs. Measured
 on `1f23738`: the control's fetch reached the canary with 2 requests and the
 subject made none; with `GOPROXY=off` removed from `gotool.Offline` the
-subject made 2 and the test failed. The two requests, measured on the follow-up with the
-canary logging each request in a scratch copy, are `GET
+subject made 2 and the test failed. The two requests, measured on the
+change committed as `b3125bf` with the canary logging each request in a
+scratch copy, are `GET
 /example.com/absent/pkg/@v/v1.4.2.zip` and `GET .../@v/v1.4.2.mod`, each
 answered 404, as the canary answers every request. The successful fetch is
 `TestAnAllowedDownloadFetchesSourceAndWritesNoModuleFile`: with
@@ -3819,13 +3869,14 @@ answered 404, as the canary answers every request. The successful fetch is
 mode fetches `example.com/x` from a `file://` proxy the test writes and
 analyses it, go.mod and go.sum unchanged.
 
-**The follow-up: forced vendor mode, and an unknown mode.** `1f23738`
-left one disagreement unrefused: an inherited `-mod=vendor` where detection
-selects `readonly`. The brief for `1f23738` both required that "an
-inherited module-mode setting conflicting with the detected mode must be
-rejected" and limited the repair to "the unsafe -mod=mod route"; the
-owner's session brief of 2026-10-23, relayed to the follow-up, put the
-forced-vendor case in scope, as §9.3's existing rule and no new semantics.
+**The follow-up at `b3125bf`: forced vendor mode, and an unknown mode.**
+`1f23738` left one disagreement unrefused: an inherited `-mod=vendor` where
+detection selects `readonly`. The brief for `1f23738` both required that
+"an inherited module-mode setting conflicting with the detected mode must
+be rejected" and limited the repair to "the unsafe -mod=mod route"; the
+owner's session brief of 2026-10-23, relayed to the author of `b3125bf`,
+put the forced-vendor case in scope, as §9.3's existing rule and no new
+semantics.
 Measured with a binary built from `1f23738`, offline, on committed git
 modules: on the module whose go.mod is `module example.com/m` and `go
 1.24`, `GOFLAGS=-mod=vendor depmag surface --json ./cmd/app` exits 0 and
@@ -3851,7 +3902,7 @@ The same binary refused an unknown inherited value, `-mod=bogus`, as
 disagreement, `conflicting module mode: vendor/ present says "vendor",
 GOFLAGS says "bogus"`.
 
-The follow-up completes the rule in `resolveMode`. It establishes that an
+`b3125bf` completes the rule in `resolveMode`. It establishes that an
 inherited value is one the Go command knows (`readonly`, `vendor`, `mod`)
 before comparing it, and refuses any other as unknown, naming it, in
 either detected context; then refuses any known value that differs from
@@ -3861,13 +3912,14 @@ detection says "readonly", GOFLAGS says "vendor"`. "Vendor detection" is
 present`, which named a directory where detection decides a context. The
 `-mod=mod` refusal moved from `Resolve` into the same comparison, with its
 `beside -modfile` and `beside -overlay` naming kept. Measured with binaries
-built from `1f23738` and from the follow-up, offline: with no detected
-vendor context, `-mod=vendor` exits 0 as above from `1f23738` and exits 2
-with that conflict from the follow-up, under `surface`, `--tests=only`,
-`--allow-download` and from the workspace member, the tree clean in each;
+built from `1f23738` and from the change committed as `b3125bf`, offline:
+with no detected vendor context, `-mod=vendor` exits 0 as above from
+`1f23738` and exits 2 with that conflict from the latter, under `surface`,
+`--tests=only`, `--allow-download` and from the workspace member, the tree
+clean in each;
 `-mod=bogus` with a detected vendor context (a committed copy of
 `vendored`) exits 2 with the disagreement from `1f23738` and with
-`unknown module mode "bogus" in GOFLAGS` from the follow-up. Unchanged
+`unknown module mode "bogus" in GOFLAGS` from the latter. Unchanged
 between them: no GOFLAGS or an agreeing mode runs, `readonly` or `vendor`;
 `-mod=mod` against either, and `-mod=readonly` against vendor, exit 2.
 
@@ -3884,20 +3936,40 @@ code and the new tests, every forced-vendor case fails at its assertion
 (`result true, error = <nil>`) with its control passing, and the table test
 fails on the forced-vendor rows and on `-mod=bogus` against vendor; the
 download-permitted subject passes there, with the refusal's earlier
-wording; and on the follow-up with `Collect` changed to drop `-mod=mod`
-from GOFLAGS when downloads are allowed, that subject fails at its
-assertion, the run reaching the Go command's "missing go.sum entry".
+wording; and on the change committed as `b3125bf` with `Collect` changed
+to drop `-mod=mod` from GOFLAGS when downloads are allowed, that subject
+fails at its assertion, the run reaching the Go command's "missing go.sum
+entry".
 
-That the forced-vendor refusal precedes the load is pinned since by
-`TestForcedVendorModeIsRefusedBeforeTheLoad` (`internal/collect`), on a
-module requiring `example.com/x`, go.sum complete, the module in a cache of
-the test's own and no vendor directory, which the Go command loads in
-readonly mode and refuses under `-mod=vendor` as inconsistent vendoring.
-With `Collect` changed to load under vendor mode and return the conflict
-only after `go list`, the delayed-refusal mutant of the fixture review of
-`b3125bf`, it fails at its assertion, the error being the Go command's; its
-control and the earlier forced-vendor test pass. A refusal that loads and
-then discards the load's error is not detected by it.
+`TestForcedVendorModeIsRefusedBeforeTheLoad` (`internal/collect`), added
+at `ab8a83f`, distinguishes one delayed refusal, and its name says more
+than it detects. Its module requires `example.com/x`, go.sum complete, the
+module in a cache of the test's own and no vendor directory. Its control,
+with no GOFLAGS, analyses it in readonly mode with `example.com/x/p`
+loaded, so the fixture loads; the Go command itself refuses it under
+`-mod=vendor` as inconsistent vendoring, which the test checks first. Under
+`-mod=vendor` the subject must receive the conflict, with no result and the
+module files unchanged. It therefore fails on a refusal deferred past a
+vendor-mode `go list` that returns the Go command's load error in place of
+the saved conflict: the delayed-refusal mutant m10 of the fixture review of
+`b3125bf`, on which it fails at its assertion with that error, its control
+passing. Measured by the author of `ab8a83f`; both reviews of `ab8a83f`
+measured the same, relayed.
+
+Two delayed refusals survive it, each measured by the code review of
+`ab8a83f` on 2026-10-24, go1.27.1 darwin/arm64, and relayed: m12, which
+loads in readonly mode, where the load succeeds as the control shows, and
+then returns the saved conflict; and m13, which loads in vendor mode and
+returns the saved conflict before checking the load's error, discarding it.
+The semantic review of `ab8a83f` measured a variant of the second kind
+surviving alike. The test therefore does not establish that no Go command
+loads the graph before the refusal.
+
+That the implementation refuses before any load is a separate observation,
+of what the code did and not of what the test covers: with a wrapper
+logging each Go command in instrumented copies of the test, the code review
+of `ab8a83f` saw the subject run only `go env -json` at that commit,
+relayed.
 
 D53 stays open: in workspace mode the Go command writes go.work.sum under
 DepMag's own `-mod=readonly`, so analysis is not read-only in every case.
