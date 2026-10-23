@@ -3300,7 +3300,73 @@ built from `d18ff23`, `f92d022` and `74c240e` alike (both reviews of
 clean. The first load's write changes what the second reads.
 
 The inherited writes and this failure are filed, not ruled; the candidate's
-own routes are refused, on the owner's ruling. This defect stays open.
+own routes are refused, on the owner's ruling. This defect stayed open
+until the repair below.
+
+**Repaired** on `candidate/d48-readonly`, from the commit after `98937e6`,
+as an implementation repair against §2.2.1 and §9.3; the entry stays here,
+as the brief for the repair directed. Detection never selects `mod`:
+`resolveMode` with no inherited `-mod` returns `vendor` where
+`vendorPresent` finds `vendor/modules.txt` and `readonly` otherwise, and
+only an inherited `-mod=mod` yields `mod`. So that setting disagrees with
+the detected mode in every run, and refusing the disagreement §9.3 states
+closes the whole `-mod=mod` route. Against a detected `vendor`,
+`resolveMode` already refused it; against a detected `readonly`, `Resolve`
+now refuses it too, before `go list` or any other Go command runs on the
+graph: exit 2, `conflicting module mode: no vendor/ (detected) says
+"readonly", GOFLAGS says "mod"`. That subsumes the pair refusals above;
+beside a `-modfile` or an `-overlay` the GOFLAGS source still names it
+(`GOFLAGS, beside -modfile`). An inherited `-mod=readonly` agrees and runs
+as before.
+
+Measured with binaries built from `98937e6` and from the repair, go1.27.1
+darwin/arm64, on committed git modules written for the purpose under
+`GOWORK=`, each run followed by `git status --porcelain`. A module whose
+go.mod is `module example.com/m` alone: `depmag surface ./cmd/app` exits 0
+with the tree clean from both; under `GOFLAGS=-mod=mod`, `98937e6` exits 0
+with ` M go.mod` (`go 1.27.1` added) and the repair exits 2 with the
+refusal, the tree clean. The same module with a test in `cmd/app`, under
+`--tests=only`: with no GOFLAGS both exit 0, clean; under `-mod=mod`,
+`98937e6` writes ` M go.mod` and exits 2 with the internal invariant
+failure above, and the repair exits 2 with the refusal, clean. A module
+requiring `example.com/x v1.0.0`, that module in a private module cache
+and go.sum holding only its `/go.mod` line: with no GOFLAGS both exit 2
+with "missing go.sum entry", clean; under `-mod=mod`, `98937e6` exits 0
+with ` M go.sum` (the module's `h1:` line added) and the repair exits 2
+with the refusal, clean, with `--allow-download` as without it.
+
+Pinned in `internal/collect` by `TestModModIsRefusedBeforeGoModIsWritten`,
+`TestModModIsRefusedBeforeATestsOnlyLoadWritesGoMod` and
+`TestModModIsRefusedBeforeGoSumIsWritten`, each with a control of the same
+module and no GOFLAGS, the files' bytes read from disk before and after
+each run; and in `internal/buildctx` by `TestModModIsRejectedAlone`, while
+`TestModModWithAModfileIsRejected` now refuses `-mod=mod` alone where it
+let it through. Run with `98937e6`'s `internal/buildctx/buildctx.go`
+restored and the new tests in place, each `internal/collect` regression
+fails at its assertions with its control passing: go.mod or go.sum
+rewritten, and a result returned or, under `--tests=only`, the internal
+invariant failure.
+
+`TestOfflineContractPreventsRequests` no longer sets `-mod=mod`. Both its
+runs are in readonly mode, on a copy of `missingdep` given a go.sum whose
+lines for `example.com/absent/pkg v1.4.2` are well-formed placeholders,
+since the module does not exist and the fetch fails at the canary before
+anything is verified; under a module cache of the test's own that starts
+empty, checked still to lack the module before the subject runs. Measured
+on the repair: the control's fetch reached the canary with 2 requests (the
+`.zip` answered 404) and the subject made none; with `GOPROXY=off` removed
+from `gotool.Offline` the subject made 2 and the test failed. The
+successful fetch is `TestAnAllowedDownloadFetchesSourceAndWritesNoModuleFile`:
+with `--allow-download`, go.sum complete and an empty module cache, readonly
+mode fetches `example.com/x` from a `file://` proxy the test writes and
+analyses it, go.mod and go.sum unchanged.
+
+Not changed: D53, whose write happens under DepMag's own `-mod=readonly`;
+and an inherited `-mod=vendor` where no vendor directory is detected, which
+also disagrees with the detected mode and is not refused. That one wrote
+nothing where measured, on the module without a `go` directive (exit 0,
+`module_mode` `vendor`) and on the `example.com/x` module (exit 2,
+"inconsistent vendoring"), both from `98937e6` and the repair.
 
 ### D50 — Whether §9.3's "never modifies the repository" reaches `.git` (ruled: it does not)
 

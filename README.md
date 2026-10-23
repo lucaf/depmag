@@ -25,10 +25,11 @@ A target-scoped Go dependency surface, ownership, and reverse-attribution analyz
 > ([CORPUS-CONCLUSION.md](docs/implementation/CORPUS-CONCLUSION.md)), with
 > the report's reporting interpretations still conditional.
 >
-> **Known limitation.** Two repository-write defects are recorded as open in
-> [DEFECTS.md](docs/implementation/DEFECTS.md): sections "D48 — An inherited
-> `-mod=mod` makes the collection write go.mod or go.sum" and "D53 — In
-> workspace mode the collection writes go.work.sum".
+> **Known limitation.** One repository-write defect is recorded as open in
+> [DEFECTS.md](docs/implementation/DEFECTS.md): section "D53 — In workspace
+> mode the collection writes go.work.sum". The other recorded there, "D48 —
+> An inherited `-mod=mod` makes the collection write go.mod or go.sum", is
+> repaired: an inherited `-mod=mod` is refused, exit 2, before any load.
 
 ## The problem
 

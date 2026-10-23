@@ -43,9 +43,24 @@ func canary(t *testing.T) (url string, hits func() int64) {
 // variable. Without the control the subject would prove only that the fixture
 // cannot resolve.
 func TestOfflineContractPreventsRequests(t *testing.T) {
-	dir := fixture(t, "missingdep")
+	// Both runs are in the default readonly mode, on a copy of missingdep with
+	// a go.sum: under readonly the Go command refuses a module missing from
+	// go.sum without fetching it, so without one the control could not reach
+	// the canary. An inherited -mod=mod, which got past that before, is
+	// refused (DEFECTS.md D48). The module does not exist, so its checksums
+	// are well-formed placeholders: the fetch fails at the canary before
+	// anything could be verified against them.
+	dir := copyFixture(t, "missingdep")
+	writeFiles(t, dir, map[string]string{"go.sum": "" +
+		"example.com/absent/pkg v1.4.2 h1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n" +
+		"example.com/absent/pkg v1.4.2/go.mod h1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n"})
 	proxy, hits := canary(t)
 
+	// A module cache of the test's own, which starts empty, so neither run
+	// can be served from a cache: not the subject from anything the control
+	// or another run left, and not either from the user's.
+	cache := t.TempDir()
+	t.Setenv("GOMODCACHE", cache)
 	t.Setenv("GOPROXY", proxy)
 	t.Setenv("GOSUMDB", "off")
 	t.Setenv("GONOSUMDB", "*")
@@ -54,24 +69,37 @@ func TestOfflineContractPreventsRequests(t *testing.T) {
 	// controlling anything.
 	t.Setenv("GOPRIVATE", "")
 	t.Setenv("GONOPROXY", "none")
-	t.Setenv("GOFLAGS", "-mod=mod")
+	t.Setenv("GOFLAGS", "")
+	t.Setenv("GOWORK", "")
+	files := moduleFiles(t, dir, "go.mod", "go.sum")
 
 	// Control: with downloads permitted, the fetch must reach the canary.
 	before := hits()
-	if _, err := Collect(Options{
-		Dir: dir, Patterns: []string{"."}, AllowDownload: true,
-	}); err == nil {
+	res, err := Collect(Options{Dir: dir, Patterns: []string{"."}, AllowDownload: true})
+	if err == nil {
 		t.Fatal("the module does not exist; resolution must fail")
+	}
+	if res != nil || !strings.Contains(err.Error(), "example.com/absent/pkg") {
+		t.Fatalf("control: want resolution of example.com/absent/pkg to fail at the proxy, got %v", err)
 	}
 	reached := hits() - before
 	if reached == 0 {
-		t.Fatal("the canary was never asked with downloads permitted: " +
-			"this control proves nothing about the subject")
+		t.Fatalf("the canary was never asked with downloads permitted: "+
+			"this control proves nothing about the subject (%v)", err)
+	}
+	t.Logf("control: %d request(s) reached the canary; %v", reached, err)
+	unchanged(t, "control", files, moduleFiles(t, dir, "go.mod", "go.sum"))
+
+	// Nothing the control did may serve the subject.
+	const cached = "cache/download/example.com/absent/pkg/@v/v1.4.2."
+	if left := moduleFiles(t, cache, cached+"mod", cached+"zip"); left[cached+"mod"] != absentFile ||
+		left[cached+"zip"] != absentFile {
+		t.Fatal("the control left example.com/absent/pkg in the module cache; the subject could be served from it")
 	}
 
 	// Subject: the same run under the offline contract must ask nothing.
 	before = hits()
-	_, err := Collect(Options{Dir: dir, Patterns: []string{"."}})
+	_, err = Collect(Options{Dir: dir, Patterns: []string{"."}})
 	if err == nil {
 		t.Fatal("expected the analysis to fail")
 	}
@@ -82,6 +110,7 @@ func TestOfflineContractPreventsRequests(t *testing.T) {
 	if !strings.Contains(err.Error(), "no network access") {
 		t.Errorf("the diagnostic must say why it stopped: %v", err)
 	}
+	unchanged(t, "subject", files, moduleFiles(t, dir, "go.mod", "go.sum"))
 }
 
 // §11 "`go.mod` requiring a newer toolchain": no toolchain download under

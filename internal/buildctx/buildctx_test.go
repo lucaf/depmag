@@ -69,8 +69,8 @@ func TestVendorIsFollowedAndDisagreementRejected(t *testing.T) {
 }
 
 // DEFECTS.md D48: an inherited -mod=mod with a -modfile can make the Go command
-// write the -modfile, so the pair is refused, naming both sources; -mod=mod
-// alone, which the offline contract's test needs, is let through as on main.
+// write the -modfile, so the pair is refused, naming both sources and the
+// -modfile; -mod=mod alone is refused too (TestModModIsRejectedAlone).
 func TestModModWithAModfileIsRejected(t *testing.T) {
 	_, err := Resolve(Flags{}, Observed{GOFLAGS: "-mod=mod -modfile=alt.mod"})
 	var conflict *ConflictError
@@ -78,8 +78,8 @@ func TestModModWithAModfileIsRejected(t *testing.T) {
 		!strings.Contains(err.Error(), `"mod"`) || !strings.Contains(err.Error(), `"readonly"`) {
 		t.Fatalf("error = %v, want a conflict naming the detected readonly and GOFLAGS' mod beside -modfile", err)
 	}
-	if _, err := Resolve(Flags{}, Observed{GOFLAGS: "-mod=mod"}); err != nil {
-		t.Errorf("-mod=mod alone: %v, want it let through", err)
+	if _, err := Resolve(Flags{}, Observed{GOFLAGS: "-mod=mod"}); !errors.As(err, &conflict) {
+		t.Errorf("-mod=mod alone: %v, want it refused as a conflict", err)
 	}
 }
 
@@ -287,6 +287,32 @@ func TestQuotedGoflagsAreRefused(t *testing.T) {
 		_, err := Resolve(Flags{}, Observed{GOFLAGS: tc.goflags})
 		if err == nil || !strings.Contains(err.Error(), tc.named) || !strings.Contains(err.Error(), "remove the quote") {
 			t.Errorf("GOFLAGS=%s: error %v, want a refusal naming %s", tc.goflags, err, tc.named)
+		}
+	}
+}
+
+// DEFECTS.md D48: an inherited -mod=mod alone made the Go command write go.mod
+// or go.sum. Detection selects vendor or readonly, never mod, so it always
+// disagrees with the detected mode and is refused, naming the inherited
+// GOFLAGS setting and the detected readonly (§2.2.1, §9.3). An inherited mode
+// that agrees with detection is let through at that mode.
+func TestModModIsRejectedAlone(t *testing.T) {
+	_, err := Resolve(Flags{}, Observed{GOFLAGS: "-trimpath -mod=mod"})
+	var conflict *ConflictError
+	if !errors.As(err, &conflict) {
+		t.Fatalf("error = %v, want a *ConflictError", err)
+	}
+	want := `conflicting module mode: no vendor/ (detected) says "readonly", GOFLAGS says "mod"`
+	if !strings.HasPrefix(err.Error(), want) {
+		t.Errorf("error = %q, want it to begin %q", err, want)
+	}
+	for _, o := range []Observed{
+		{GOFLAGS: "-mod=readonly"},
+		{GOFLAGS: "-mod=vendor", VendorPresent: true},
+	} {
+		got, err := Resolve(Flags{}, o)
+		if err != nil || string(got.Mode) != strings.TrimPrefix(o.GOFLAGS, "-mod=") {
+			t.Errorf("%+v: mode %q, %v; want the agreeing mode let through", o, got.Mode, err)
 		}
 	}
 }

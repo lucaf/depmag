@@ -164,18 +164,18 @@ func Resolve(f Flags, o Observed) (Context, error) {
 	if c.Mode, err = resolveMode(gf["mod"], o.VendorPresent); err != nil {
 		return Context{}, err
 	}
-	// §9.3: "The collector writes neither `go.mod` nor `go.sum`." An inherited
-	// -mod=mod disagrees with the detected mode, and with the -modfile or
-	// -overlay main never applied it can make the Go command write a tracked
-	// file main did not: each pair is refused, naming both sources (§2.2.1).
-	// Alone it is let through, as it is on main, whose inherited conflict
-	// DEFECTS.md D48 records with why enforcing it wholesale would break the
-	// offline contract's control.
-	for _, beside := range []string{"modfile", "overlay"} {
-		if c.Mode == ModeMod && gf[beside] != "" {
-			return Context{}, &ConflictError{"module mode",
-				Source{"no vendor/ (detected)", string(ModeReadonly)}, Source{"GOFLAGS, beside -" + beside, string(ModeMod)}}
+	// §9.3: detection selects vendor or readonly, never mod, so an inherited
+	// -mod=mod always disagrees, and under it the Go command writes go.mod or
+	// go.sum (DEFECTS.md D48): refused, naming both sources (§2.2.1).
+	if c.Mode == ModeMod {
+		origin := "GOFLAGS"
+		for _, beside := range []string{"modfile", "overlay"} {
+			if gf[beside] != "" {
+				origin += ", beside -" + beside
+			}
 		}
+		return Context{}, &ConflictError{"module mode",
+			Source{"no vendor/ (detected)", string(ModeReadonly)}, Source{origin, string(ModeMod)}}
 	}
 	// In workspace mode the Go command writes a missing checksum into
 	// go.work.sum under -mod=readonly, so an -overlay main never applied can
