@@ -392,8 +392,10 @@ is exactly this list.
     configured first meaning that its numerically first attempt is
     configured, so that a readable row the manifest does not hold counts
     none, and an unreadable row's are absent; a target of the manifest
-    accounted unreadable names exactly the attempts `attempts.tsv` lists
-    unreadable of it, in numeric order; membership's latest
+    accounted `unreadable: attempt … (see findings)`, the one accounting in
+    the column's closed vocabulary that names unreadable attempts, names
+    exactly the attempts `attempts.tsv` lists unreadable of it, in numeric
+    order; membership's latest
     attempt is `attempts.tsv`'s numerically greatest target attempt of its
     subject, named where the target has an attempt and the inventory lists
     every one readable; a row the manifest does not hold counts no
@@ -410,7 +412,9 @@ is exactly this list.
     the committed ones, so that they follow from those tables under these
     contracts and references. That is all it checks: a cell that no
     cross-cell invariant, reference or record binds is held to its column
-    type alone, as `checker_records` is; a count the generate path
+    type alone, as `checker_records` is; the cause a `not counted: …`
+    accounting gives is held only to the causes the vocabulary admits, not
+    reconstructed from the evidence; a count the generate path
     computed from the archived records is, read back without the archive,
     held only to the committed tables a reference names, not recomputed
     from those records; the inventory is itself a committed table, and
@@ -425,7 +429,13 @@ is exactly this list.
     relayed through the owner's session brief dated 2026-10-23; not a
     committed record of the owner's own words, and not a specification
     amendment or an ADR. The references' definitions are the
-    implementation's.*
+    implementation's.* The vocabulary has no
+    `not counted: unreadable attempt …`, a form the generator never wrote:
+    it accounts a target with an unreadable attempt `unreadable: …` before
+    it renders any cause. *Provenance: that form's removal follows a
+    direction relayed through the owner's session brief dated 2026-10-23
+    and received 2026-10-23; not a committed record of the owner's own
+    words, and not a specification amendment or an ADR.*
     Every cell is encoded the same way, a backslash, tab, newline and
     carriage return escaped, so that free text is kept whole. A table that
     breaks the contract is refused, exit 2, naming the column and row. The

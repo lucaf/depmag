@@ -172,14 +172,25 @@ configured first meaning that its numerically first attempt is configured)
 are those of its target attempts listed, so that a readable row the
 manifest does not hold, none of whose attempts the inventory lists, counts
 none; an unreadable row's counts are absent, as the contract requires; a
-target of the manifest accounted unreadable names exactly the attempts
-listed unreadable of it, in numeric order; its latest attempt is the
-numerically greatest listed, and is named where the target has an attempt
-and every one is listed readable; a row the manifest does not hold counts
-no unreadable attempt and names no latest attempt. A cell that no
-cross-cell invariant, reference or record binds is held to its column type
-alone: `checker_records` is one, reconciled with nothing without the
-archive. The generate command computes its counts from the archived
+target of the manifest accounted `unreadable: attempt … (see findings)`,
+the one accounting in the column's closed vocabulary that names
+unreadable attempts, names exactly the attempts listed unreadable of it,
+in numeric order; its latest attempt is the numerically greatest listed,
+and is named where the target has an attempt and every one is listed
+readable; a row the manifest does not hold counts no unreadable attempt
+and names no latest attempt. A cell that no cross-cell invariant,
+reference or record binds is held to its column type alone:
+`checker_records` is one, reconciled with nothing without the archive.
+Likewise the cause a `not counted: …` accounting gives is held only to
+the causes the vocabulary admits, and is not reconstructed from the
+evidence without the archive. The vocabulary has no
+`not counted: unreadable attempt …`, a form the generator never wrote: it
+accounts a target with an unreadable attempt `unreadable: …` before it
+renders any cause. *Provenance: that form's removal follows a direction
+relayed through the owner's session brief dated 2026-10-23 and received
+2026-10-23; not a committed record of the owner's own words, and not a
+specification amendment or an ADR.* The generate command computes its
+counts from the archived
 records; reading the tables back without the archive recomputes nothing
 from those records, and holds a count only to the committed tables, where
 a reference names one. The inventory is itself a committed table, and none
@@ -348,8 +359,8 @@ assessment (*Configuration*). Whether the attempts of a target of the
 manifest are readable is check 4's, and on read-back `membership.tsv`'s
 `unreadable_attempts` and `readable` are held to `attempts.tsv`, as are,
 where it is readable, its attempt counts by purpose and, where it is
-accounted unreadable, the attempts that accounting names; an unreadable
-attempt is accounted as such whatever the admission state, which
+accounted `unreadable: …`, the attempts that accounting names; an
+unreadable attempt is accounted as such whatever the admission state, which
 keeps its status. For an established non-admission the command checks,
 whatever its readability, its accounting or its number of dispositions,
 that the store holds no checker record for it (`accounting-not-admitted`,

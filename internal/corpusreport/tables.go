@@ -390,7 +390,7 @@ var (
 		`not collected: DROPPED \(unbuildable\) in the collection record|` +
 		`admission undetermined: (admission\.json has no entry for it|a status the runner does not write|its records disagree on whether it is eligible|the manifest lacks it)|` +
 		`not admitted: (its records give different statuses, none eligible|execution_failure|evidence_failure|identity_mismatch|configuration_unverified|unresolved_ownership|final_exclusion)|` +
-		`not counted: (unreadable attempt [a-z0-9.,/-]+|the admitted attempt is not established|` +
+		`not counted: (the admitted attempt is not established|` +
 		`the admitted attempt produced no document|no observation|ownership incomplete|retention not classified|archive-wide findings|` +
 		`findings on the admission|findings on the target|findings on its admitted attempt [a-z0-9./-]+|findings on session [A-Za-z0-9-]+|` +
 		`findings on configuration [0-9a-f]{64})|` +

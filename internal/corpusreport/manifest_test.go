@@ -1213,12 +1213,14 @@ func TestReadabilityIsTheInventorys(t *testing.T) {
 
 // TestAttemptCellsAreTheInventorys (fixture F2 at 71523a6, its Q3, Q4 and
 // Q7, under a scope direction relayed through the owner's session brief of
-// 2026-10-23): a readable row's attempt cells are its target attempts' in
-// attempts.tsv, by purpose, configured first where its numerically first
-// attempt is configured and a configured rerun otherwise, and none for a
-// row the manifest does not hold; a target accounted unreadable names the
-// attempts attempts.tsv lists unreadable of it, in numeric order. By hand,
-// in the fixture: alpha-01 has one attempt, configured; cert-manager-03 an
+// 2026-10-23; fixture F1 and F2 at 7265a43, their S1 and Z1): a readable
+// row's attempt cells are its target attempts' in attempts.tsv, by
+// purpose, configured first where its numerically first attempt is
+// configured and a configured rerun otherwise, and none for a row the
+// manifest does not hold; a target accounted "unreadable: …" names exactly
+// the attempts attempts.tsv lists unreadable of it, in numeric order, and
+// that is the one accounting naming unreadable attempts. By hand, in the
+// fixture: alpha-01 has one attempt, configured; cert-manager-03 an
 // initial one and a configured rerun; alpha-04, dropped, none. The real
 // archive has no rerun, no attempt of another purpose, no configured first
 // attempt and no unreadable attempt, so stores generated here give them.
@@ -1252,6 +1254,9 @@ func TestAttemptCellsAreTheInventorys(t *testing.T) {
 		}
 	}
 	check("the baseline", bF, bb, "")
+	if m := memberRow(t, bb, "alpha-01"); m.Latest != "alpha-01/001" || m.AdmittedAttempt != "alpha-01/001" {
+		t.Fatalf("the baseline's alpha-01 %+v", m)
+	}
 	const (
 		alpha1   = "1 attempts (0 initial, 0 rerun, 1 configured: 1 first, 0 reruns; 0 of another purpose)"
 		cm3      = "2 attempts (1 initial, 0 rerun, 1 configured: 0 first, 1 reruns; 0 of another purpose)"
@@ -1278,6 +1283,11 @@ func TestAttemptCellsAreTheInventorys(t *testing.T) {
 			"2 attempts (1 initial, 0 rerun, 1 configured: 1 first, 0 reruns; 0 of another purpose)", cm3},
 		{"Q4: the dropped row counting attempts", "alpha-04", func(m *MemberRow) { m.Attempts, m.Initial = 3, 3 },
 			"3 attempts (3 initial, 0 rerun, 0 configured: 0 first, 0 reruns; 0 of another purpose)", noneOfIt},
+		// Z1, Q4's mirror: a readable target counting no attempt where the
+		// inventory lists one, its latest and admitted attempt kept. A count
+		// of none is compared like any other.
+		{"Z1: a readable target counting no attempt", "alpha-01", func(m *MemberRow) { m.Attempts, m.ConfiguredAttempts, m.ConfiguredFirst = 0, 0, 0 },
+			noneOfIt, alpha1},
 	} {
 		check(c.name, bF, withMember(bb, c.target, c.edit), counts(c.target, c.got, c.want))
 	}
@@ -1339,6 +1349,11 @@ func TestAttemptCellsAreTheInventorys(t *testing.T) {
 	const q7 = "unreadable: attempt delta-06/007 (see findings)"
 	check("Q7: an attempt the inventory does not list named", uF, withMember(ub, "delta-06", func(m *MemberRow) { m.Accounting = q7 }),
 		accounted("delta-06", q7, u6))
+	// S1: the attempt the inventory lists unreadable named with one more,
+	// which a prefix or a containment comparison would accept.
+	const s1 = "unreadable: attempt delta-06/001,delta-06/007 (see findings)"
+	check("S1: an attempt the inventory does not list named beside its own", uF, withMember(ub, "delta-06", func(m *MemberRow) { m.Accounting = s1 }),
+		accounted("delta-06", s1, u6))
 	tF := newFixture()
 	for _, n := range []string{"001", "002"} {
 		tF.obj(t, "attempts/cert-manager-03/"+n+"/attempt.json", func(m map[string]any) { m["id"] = "cert-manager-03/009" })
@@ -1371,4 +1386,28 @@ func TestAttemptCellsAreTheInventorys(t *testing.T) {
 	check("the two renumbered, named in numeric order", tF, withMember(&renumbered, "cert-manager-03", func(m *MemberRow) { m.Accounting = numeric }), "")
 	check("the two renumbered, named in lexical order", tF, withMember(&renumbered, "cert-manager-03", func(m *MemberRow) { m.Accounting = lexical }),
 		accounted("cert-manager-03", lexical, numeric))
+	// "unreadable: …" is the vocabulary's one accounting naming unreadable
+	// attempts. Since the review of 7265a43, under a direction relayed
+	// through the owner's session brief of 2026-10-23, it admits no "not
+	// counted: unreadable attempt …", which the generator never wrote: it
+	// accounts a target with an unreadable attempt "unreadable: …" before
+	// it renders any cause (targetChecks, accounting). The fixture review's
+	// P17 store: cert-manager-03 admitted and readable, not counted because
+	// its admission observation disagrees with its document. Its generated
+	// accounting passes; the removed form in its place is refused by the
+	// accounting column's contract, which names the column and the value.
+	// The unreadable accounting's reference is keyed on "unreadable: " and
+	// does not reach it.
+	pF := newFixture()
+	pF.entry(t, "sessions/"+sAdmit+"/admission.json", "cert-manager-03", func(m map[string]any) { m["observation"].(map[string]any)["external_packages"] = 99 })
+	pb := cuBuild(t, pF)
+	if m := memberRow(t, pb, "cert-manager-03"); m.AdmissionState != "admitted" || !m.Readable || m.Unreadable != 0 || m.Accounting != "not counted: findings on the target" {
+		t.Fatalf("P17's control: cert-manager-03 %+v", m)
+	}
+	check("P17's control", pF, pb, "")
+	const removed = "not counted: unreadable attempt cert-manager-03/007"
+	code, out := checkRoot(t, pF.collection, pF.options().CommittedManifest, withMember(pb, "cert-manager-03", func(m *MemberRow) { m.Accounting = removed }))
+	if want := regexp.MustCompile(`membership\.tsv:\d+ accounting: "` + regexp.QuoteMeta(removed) + `" does not match `); code != 2 || !want.MatchString(out) {
+		t.Errorf("the removed form in P17's accounting: -check exits %d, want 2 naming %s:\n%s", code, want, out)
+	}
 }
