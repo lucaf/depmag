@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -84,7 +85,9 @@ func TestModModWithAModfileIsRejected(t *testing.T) {
 }
 
 // DEFECTS.md D48 and D53: -mod=mod beside an -overlay, and a go.work in use
-// beside an -overlay, are refused, naming both sources; each alone is not.
+// beside an -overlay, are refused, naming both sources and the -overlay. An
+// -overlay alone, or a go.work alone, is not; -mod=mod alone is refused too
+// (TestModModIsRejectedAlone).
 func TestAnOverlayBesideModModOrAWorkspaceIsRejected(t *testing.T) {
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "o.json"), []byte(`{"Replace":{}}`), 0o644); err != nil {
@@ -302,7 +305,7 @@ func TestModModIsRejectedAlone(t *testing.T) {
 	if !errors.As(err, &conflict) {
 		t.Fatalf("error = %v, want a *ConflictError", err)
 	}
-	want := `conflicting module mode: no vendor/ (detected) says "readonly", GOFLAGS says "mod"`
+	want := `conflicting module mode: vendor detection says "readonly", GOFLAGS says "mod"`
 	if !strings.HasPrefix(err.Error(), want) {
 		t.Errorf("error = %q, want it to begin %q", err, want)
 	}
@@ -313,6 +316,58 @@ func TestModModIsRejectedAlone(t *testing.T) {
 		got, err := Resolve(Flags{}, o)
 		if err != nil || string(got.Mode) != strings.TrimPrefix(o.GOFLAGS, "-mod=") {
 			t.Errorf("%+v: mode %q, %v; want the agreeing mode let through", o, got.Mode, err)
+		}
+	}
+}
+
+// §9.3: "Where an inherited GOFLAGS setting disagrees with the detected mode,
+// the invocation is rejected per §2.2.1 rather than resolved by precedence."
+// Each inherited -mod against each mode detection selects: unset follows
+// detection, an agreeing mode is let through, a disagreeing one is refused
+// naming the detected mode and the inherited value, and a value the Go
+// command does not know is refused as invalid, naming it, before any
+// comparison (DEFECTS.md D48).
+func TestInheritedModuleModeAgainstDetection(t *testing.T) {
+	for _, tc := range []struct {
+		vendor bool
+		mod    string
+		want   ModuleMode // "" where refused
+	}{
+		{false, "", ModeReadonly},
+		{false, "readonly", ModeReadonly},
+		{false, "vendor", ""},
+		{false, "mod", ""},
+		{true, "", ModeVendor},
+		{true, "vendor", ModeVendor},
+		{true, "readonly", ""},
+		{true, "mod", ""},
+	} {
+		o := Observed{VendorPresent: tc.vendor}
+		if tc.mod != "" {
+			o.GOFLAGS = "-mod=" + tc.mod
+		}
+		got, err := Resolve(Flags{}, o)
+		if tc.want != "" {
+			if err != nil || got.Mode != tc.want {
+				t.Errorf("%+v: mode %q, %v; want %q", o, got.Mode, err, tc.want)
+			}
+			continue
+		}
+		detected := ModeReadonly
+		if tc.vendor {
+			detected = ModeVendor
+		}
+		want := fmt.Sprintf("conflicting module mode: vendor detection says %q, GOFLAGS says %q", detected, tc.mod)
+		var conflict *ConflictError
+		if !errors.As(err, &conflict) || !strings.HasPrefix(err.Error(), want) {
+			t.Errorf("%+v: error = %v, want a conflict beginning %q", o, err, want)
+		}
+	}
+	for _, vendor := range []bool{false, true} {
+		_, err := Resolve(Flags{}, Observed{VendorPresent: vendor, GOFLAGS: "-mod=bogus"})
+		var conflict *ConflictError
+		if err == nil || errors.As(err, &conflict) || err.Error() != `unknown module mode "bogus" in GOFLAGS` {
+			t.Errorf("vendor context %v, -mod=bogus: error = %v, want the invalid value named, not a conflict", vendor, err)
 		}
 	}
 }

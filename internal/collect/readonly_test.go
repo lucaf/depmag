@@ -24,7 +24,7 @@ import (
 
 // modModRefusal is the start of the diagnostic: the detected mode and the
 // inherited GOFLAGS setting, each named with its value.
-const modModRefusal = `conflicting module mode: no vendor/ (detected) says "readonly", GOFLAGS says "mod"`
+const modModRefusal = `conflicting module mode: vendor detection says "readonly", GOFLAGS says "mod"`
 
 // moduleFiles reads the named files under dir from disk, each into its own
 // buffer, an absent one as absentFile, so that two calls compare what was on
@@ -134,11 +134,83 @@ func TestModModIsRefusedBeforeATestsOnlyLoadWritesGoMod(t *testing.T) {
 	wantModModRefusal(t, res, err)
 }
 
+// Forced vendor mode. Vendor detection selects readonly where it recognises
+// no vendor context, and an inherited -mod=vendor disagrees with it: refused,
+// naming both, where 1f23738 ran in vendor mode and recorded it (DEFECTS.md
+// D48). Each route is refused alike before any Go command runs on the graph:
+// a module, --tests=only, --allow-download (with no proxy to reach), a
+// workspace, and a workspace whose vendor/modules.txt lacks the marker that
+// makes the Go command use it, which detection therefore does not recognise.
+// Each control, with no GOFLAGS, is analysed in readonly mode.
+func TestForcedVendorModeIsRefusedWithoutAVendorContext(t *testing.T) {
+	const refusal = `conflicting module mode: vendor detection says "readonly", GOFLAGS says "vendor"`
+	module := map[string]string{
+		"go.mod":               "module example.com/m\n\ngo 1.24\n",
+		"cmd/app/main.go":      "package main\n\nfunc main() {}\n",
+		"cmd/app/main_test.go": "package main\n\nimport \"testing\"\n\nfunc TestApp(t *testing.T) {}\n",
+	}
+	workspace := map[string]string{
+		"go.work":                  "go 1.24\n\nuse ./app\n",
+		"app/go.mod":               "module example.com/m\n\ngo 1.24\n",
+		"app/cmd/app/main.go":      "package main\n\nfunc main() {}\n",
+		"app/cmd/app/main_test.go": "package main\n\nimport \"testing\"\n\nfunc TestApp(t *testing.T) {}\n",
+	}
+	unmarked := with(workspace, "vendor/modules.txt", "# example.com/x v1.0.0\n")
+	files := []string{"go.mod", "go.sum", "go.work", "go.work.sum", "vendor/modules.txt",
+		"app/go.mod", "app/go.sum", "app/vendor/modules.txt"}
+	for _, tc := range []struct {
+		name  string
+		tree  map[string]string
+		dir   string
+		tests string
+		dl    bool
+	}{
+		{"module", module, ".", "", false},
+		{"tests=only", module, ".", "only", false},
+		{"allow-download", module, ".", "", true},
+		{"workspace", workspace, "app", "", false},
+		{"workspace, unmarked vendor", unmarked, "app", "", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := canonical(t, t.TempDir())
+			writeFiles(t, root, tc.tree)
+			t.Setenv("GOWORK", "")
+			if tc.dl {
+				isolatedDownloads(t, "off")
+			}
+			opt := Options{Dir: filepath.Join(root, tc.dir), Patterns: []string{"./cmd/app"},
+				Flags: buildctx.Flags{Tests: tc.tests}, AllowDownload: tc.dl}
+
+			t.Setenv("GOFLAGS", "")
+			before := moduleFiles(t, root, files...)
+			res, err := Collect(opt)
+			if err != nil || res.Context.Mode != buildctx.ModeReadonly {
+				t.Fatalf("control: with no GOFLAGS want a readonly analysis, got %v", err)
+			}
+			unchanged(t, "control", before, moduleFiles(t, root, files...))
+
+			t.Setenv("GOFLAGS", "-mod=vendor")
+			before = moduleFiles(t, root, files...)
+			res, err = Collect(opt)
+			unchanged(t, "-mod=vendor", before, moduleFiles(t, root, files...))
+			var conflict *buildctx.ConflictError
+			if res != nil || !errors.As(err, &conflict) {
+				t.Fatalf("result %v, error = %v; want the forced vendor conflict", res != nil, err)
+			}
+			if !strings.HasPrefix(err.Error(), refusal) {
+				t.Errorf("error = %q, want it to begin %q", err, refusal)
+			}
+		})
+	}
+}
+
 // The go.sum write. example.com/x is in a module cache of the test's own,
 // and go.sum holds only its go.mod checksum. The control, with no GOFLAGS,
 // is refused by the Go command for the missing checksum, offline, and writes
 // nothing; the subject, under -mod=mod, where the Go command added the
-// checksum, is refused by DepMag.
+// checksum, is refused by DepMag. So is the same subject with downloads
+// permitted, from the file-system proxy alone: --allow-download permits a
+// fetch, not the write, so -mod=mod is not dropped for it either.
 func TestModModIsRefusedBeforeGoSumIsWritten(t *testing.T) {
 	proxy := fileProxy(t)
 	sums := downloadSums(t, proxy)
@@ -164,6 +236,24 @@ func TestModModIsRefusedBeforeGoSumIsWritten(t *testing.T) {
 	res, err := Collect(Options{Dir: root, Patterns: []string{"./cmd/app"}})
 	unchanged(t, "-mod=mod", before, moduleFiles(t, root, "go.mod", "go.sum"))
 	wantModModRefusal(t, res, err)
+
+	isolatedDownloads(t, proxy)
+	before = moduleFiles(t, root, "go.mod", "go.sum")
+	res, err = Collect(Options{Dir: root, Patterns: []string{"./cmd/app"}, AllowDownload: true})
+	unchanged(t, "-mod=mod --allow-download", before, moduleFiles(t, root, "go.mod", "go.sum"))
+	wantModModRefusal(t, res, err)
+}
+
+// isolatedDownloads confines a download-permitted run to proxy, a proxy the
+// test owns: no public or direct fallback, no checksum database, nothing
+// routed around the proxy, and no toolchain download.
+func isolatedDownloads(t *testing.T, proxy string) {
+	t.Helper()
+	t.Setenv("GOPROXY", proxy)
+	t.Setenv("GOSUMDB", "off")
+	t.Setenv("GOPRIVATE", "")
+	t.Setenv("GONOPROXY", "none")
+	t.Setenv("GOTOOLCHAIN", "local")
 }
 
 // --allow-download permits fetching missing source and nothing more (§9.2,
@@ -186,10 +276,7 @@ func TestAnAllowedDownloadFetchesSourceAndWritesNoModuleFile(t *testing.T) {
 	})
 	t.Setenv("GOWORK", "")
 	t.Setenv("GOMODCACHE", cache)
-	t.Setenv("GOPROXY", proxy)
-	t.Setenv("GOSUMDB", "off")
-	t.Setenv("GOPRIVATE", "")
-	t.Setenv("GONOPROXY", "none")
+	isolatedDownloads(t, proxy)
 	// -modcacherw, a preserved entry, so the test can remove what it fetched.
 	t.Setenv("GOFLAGS", "-modcacherw")
 

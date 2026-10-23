@@ -69,6 +69,7 @@ func TestOfflineContractPreventsRequests(t *testing.T) {
 	// controlling anything.
 	t.Setenv("GOPRIVATE", "")
 	t.Setenv("GONOPROXY", "none")
+	t.Setenv("GOTOOLCHAIN", "local")
 	t.Setenv("GOFLAGS", "")
 	t.Setenv("GOWORK", "")
 	files := moduleFiles(t, dir, "go.mod", "go.sum")

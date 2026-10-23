@@ -1034,8 +1034,8 @@ runs in vendor mode. With a workspace active it requires the `## workspace`
 marker that `go work vendor` writes as the first line of `vendor/modules.txt`
 (`hasWorkspaceMarker`, `:826–827`). Otherwise — `GOWORK=off`, or no workspace
 found — it reports vendor mode whenever that file exists (`os.Stat(modules)`,
-`:829–830`). `resolveMode` (`internal/buildctx/buildctx.go:426`) then selects
-`-mod=vendor` when `GOFLAGS` carries no `-mod` (`envMod == ""`, `:427–429`).
+`:829–830`). `resolveMode` (`internal/buildctx/buildctx.go:433`) then selects
+`-mod=vendor` when `GOFLAGS` carries no `-mod` (`case "":`, `:439–440`).
 
 The comment above the function says the condition "mirrors the Go command
 rather than guessing at it" (`collect.go:820`). For a tree written by
@@ -1069,7 +1069,7 @@ is not re-measured here.
 Established by reading, not by running: that `depmag` itself passes
 `-mod=vendor` in this case. `depmag` was not run against the scratch tree. The
 path is `collect.go:228` (`VendorPresent: vendorPresent(root, env.GOWORK)`),
-then `buildctx.go:164` (`resolveMode`), then `:427–429` (`envMod == ""`).
+then `buildctx.go:175` (`resolveMode`), then `:439–440` (`case "":`).
 
 **Severity, for the measured shape only.** In the one shape measured — a
 root `go.mod` that replaces a module `go.work` also `use`s — no wrong figure
@@ -1598,7 +1598,7 @@ directory the two differ, so DepMag fails on an overlay the toolchain accepts.
 
 **The leak.** The resulting diagnostic carries the absolute path unreplaced.
 `sanitize` (`internal/gotool/gotool.go:85-93`) substitutes only the runner's
-directory and `$HOME`, and `buildctx.go:452` (`named in GOFLAGS`) does not
+directory and `$HOME`, and `buildctx.go:460` (`named in GOFLAGS`) does not
 route through it at all.
 
 Measured at `221c48d` on go1.27.1 darwin/arm64 with a binary built from that
@@ -1733,7 +1733,7 @@ the premise that withholding the path is right, and no specification sentence
 states that premise: §2.2.1's "recorded by identity (canonical relative path
 and content digest), never by absolute path" (`spec/depmag_spec.md:185-186`) is
 silent on a file outside the analysis root. What pins the withholding is
-`cfe0bf4`'s test, `{"../o.json", ""}` (`internal/buildctx/buildctx_test.go:165`).
+`cfe0bf4`'s test, `{"../o.json", ""}` (`internal/buildctx/buildctx_test.go:168`).
 What `effective_context` carries for such a file in a document is also
 undecided: MILESTONE-0011's field sweep leaves `buildctx.FileRef` out.
 Since the owner's ruling of 2026-10-04 the document emits `modfile` and
@@ -3113,261 +3113,6 @@ of 2026-10-04. A repair is a refusal of anything outside a strict
 `-flag[=value]` shape on the Go command's separators, or letting the Go
 command validate `GOFLAGS` before anything else; which is the owner's.
 
-### D48 — An inherited `-mod=mod` makes the collection write go.mod or go.sum
-
-§9.3: "Analysis never modifies the repository. The collector writes neither
-`go.mod` nor `go.sum`." First relayed from both reviews of `9c40921`;
-measured since, with a binary built from `d18ff23`, in a scratch module
-whose go.mod is `module example.com/m` with no `go` directive: `GOWORK=
-GOFLAGS=-mod=mod depmag surface ./cmd/app` exits 0 and adds a blank line
-and `go 1.27.1` to go.mod. The reviews of `219a913` measured the same with
-binaries built from `d18ff23` and from that commit, and the semantic review
-of `d6599b5` with one built from that commit. Older than the
-candidate that fixed D31; shipping on `main`.
-
-Before `68bbf11`, the candidate moved which file is written; this paragraph
-records that state. With the `-modfile` applied, an inherited `-mod=mod` writes the `-modfile`, the file the Go command
-itself writes under the same GOFLAGS, where `main` writes go.mod, which the
-Go command would not touch. Which is written depends on which lacks a `go`
-directive. Measured on D32's scratch module under `GOWORK= GOFLAGS="-mod=mod
--modfile=alt/alt.mod" depmag surface ./cmd/app`, with binaries built from
-`d18ff23` and from `84cfa5d` (this author, and the code review of `ac18e20`)
-and from `f7e112f` (both reviews of `f7e112f`): with only `alt/alt.mod`
-lacking one, `d18ff23` writes nothing and the candidate adds `go 1.27.1` to
-`alt/alt.mod`; with only go.mod lacking one, `d18ff23` writes go.mod and the
-candidate writes nothing; with both lacking one, `d18ff23` writes go.mod and
-the candidate `alt/alt.mod`, as the Go command does. The record of such a
-first run is inconsistent: the `modfile` digest is of the content before the
-write, and `declared_go` is null where a second identical run records
-`"1.27.1"`. The owner first ruled on 2026-10-07 that this did not block
-the candidate that fixed D31, D48's breach relocated onto the file the Go
-command uses, not a new class. That ruling is overtaken by the owner's
-later ruling of the same day, on which the candidate refuses the pair
-(below).
-
-The fix the owner names is enforcing what §9.3 already requires; as a
-lead, not a diagnosis, §9.3 also says "Where an inherited `GOFLAGS`
-setting disagrees with the detected mode, the invocation is rejected per
-§2.2.1 rather than resolved by precedence." An inherited `-mod=mod` against
-a detected `readonly` may be an unenforced conflict (`resolveMode` rejects
-only a disagreement with vendor mode), and the write downstream of it.
-
-The owner directed on 2026-10-07 that the fix be made in the candidate that
-fixed D31, on the condition that enforcing it break no existing test or
-legitimate invocation. Verified first, in a scratch copy, rejecting any
-inherited `-mod` other than the detected mode: `TestOfflineContractPreventsRequests`
-(`internal/collect/offline_test.go`) sets `GOFLAGS=-mod=mod` so that its
-control, with downloads allowed, reaches a canary proxy, and under
-`-mod=readonly` the Go command refuses with `missing go.sum entry` and
-fetches nothing (measured on `missingdep`); with the rejection, that
-control fails where it runs, by reading (Resolve refuses, the canary is
-never reached, and the test fails; the semantic review of `4d5f43b`). It skips in a sandbox without a loopback
-listener, so the rest of the suite passed there. Stopped and reported, as
-directed; not enforced.
-
-**For whoever takes this defect: why enforcing §9.3's rule wholesale breaks
-the offline contract's control.** Only `-mod=mod` gets past a missing go.sum
-entry outside workspace mode (D53): under `-mod=readonly` the Go command
-refuses (`missing go.sum entry for module providing package`) without
-fetching, with `--allow-download` or
-without, measured on `missingdep` with a `file://` proxy. Rejecting every
-inherited `-mod` that disagrees with the detected mode therefore stops
-`TestOfflineContractPreventsRequests`'s control from reaching its canary;
-rewriting that control is its own work, and the owner ruled it left alone.
-
-**What the candidate that fixed D31 does, on the owner's ruling of
-2026-10-07.** It refuses an inherited `-mod=mod` together with a `-modfile`,
-exit 2, naming both sources (§2.2.1: "vendor detection versus `-mod` — the
-invocation is rejected with exit code 2, naming both sources"): the
-`-modfile` write it had introduced needs both flags (measured with a
-binary built from `bffe32d` on D32's module in a git repository, with
-`alt/alt.mod` lacking a `go` directive: `-mod=mod` alone and `-modfile`
-alone leave `git status` clean, the pair leaves ` M alt/alt.mod`). Pinned by
-`TestModModWithAModfileIsRejected` (`internal/buildctx`), which also lets
-`-mod=mod` alone through, and `TestModModWithAModfileWritesNothing`
-(`internal/collect`), which fails without the refusal on both its counts.
-What it does not do: the general non-enforcement of "Where an inherited
-`GOFLAGS` setting disagrees with the detected mode, the invocation is
-rejected per §2.2.1" remains, inherited from `main`, and with it `main`'s
-write of go.mod under `-mod=mod` alone, and of go.sum, which §9.3 names
-too, where `-mod=mod` alone lets the Go command add a missing entry (found
-by the code review of `4d5f43b`; measured by both reviews of `3d4edd7`,
-with binaries built from `d18ff23` and `3d4edd7`: a module whose go.sum
-lacks a required module's `h1:` lines, that module in the module cache,
-exits 2 with "missing go.sum entry" with no GOFLAGS and exits 0 with
-` M go.sum` under `GOFLAGS=-mod=mod`, offline).
-
-**The owner's ruling of 2026-10-07 on §9.3.** "Modifies the repository"
-means content the project tracks; its second sentence gives the instances,
-"The collector writes neither `go.mod` nor `go.sum`." Toolchain cache and
-index state is not content. A write into a tracked file (go.mod, go.sum,
-go.work.sum) must close, by refusing the pair that makes it. On that ruling,
-from the commit after `0ce41e8`, the candidate also refuses an inherited
-`-mod=mod` together with an `-overlay`, exit 2, naming both sources
-(§2.2.1, as above), before any Go command runs on the graph. Pinned by
-`TestAnOverlayBesideModModOrAWorkspaceIsRejected` (`internal/buildctx`) and
-`TestModModWithAnOverlayWritesNothing` (`internal/collect`), which fails
-without the refusal on both its counts. Verified first:
-`TestOfflineContractPreventsRequests` sets `GOFLAGS` to `-mod=mod` alone
-(`internal/collect/offline_test.go`: `t.Setenv("GOFLAGS", "-mod=mod")`),
-and no test then set `-mod=mod` together with `-overlay` (the two that do
-now, `TestModModWithAnOverlayWritesNothing` and
-`TestAnOverlayBesideModModOrAWorkspaceIsRejected`, came with the refusal).
-The rest of this
-entry records the writes that refusal closes, as measured before it.
-
-Until then, an inherited `-mod=mod` beside an `-overlay`
-wrote go.mod or go.sum where `main` does not, the same shape as the pair refused,
-since `main` never applied the overlay (D31). Measured by the semantic
-review of `4d5f43b` in a committed git module whose go.mod is `module
-example.com/m`, `go 1.24` and `replace example.com/dep => ./depA` with no
-`require`, `depA` a module providing `example.com/dep`, `cmd/app/main.go`
-importing nothing, and `ov.json` replacing it with a file that imports
-`example.com/dep`: under `GOWORK= GOFLAGS="-mod=mod -overlay=ov.json"
-depmag surface --json ./cmd/app`, a binary built from `d18ff23` exits 0
-with the tree clean, and ones built from `ceea87f` and `4d5f43b` exit 0
-with ` M go.mod`, a `require example.com/dep
-v0.0.0-00010101000000-000000000000` added, offline, since the replacement
-is local. With binaries built from those two, `-overlay` alone exits 2
-("replaced but not required") and `-mod=mod` alone exits 0, both leaving
-the tree clean; `d18ff23` exits 0 under each. `GOPROXY=off` `go list -deps`
-under the same GOFLAGS writes the same line. Both reviews of `3d4edd7`
-reproduced it, and with a binary built from `3d4edd7`.
-
-The go.sum write, measured by the semantic review of `3d4edd7`: in a
-committed git module whose go.mod requires `example.com/x v1.0.0`, whose
-go.sum holds only that module's `/go.mod h1:` line, with the module in the
-module cache, `cmd/app/main.go` importing nothing and `ov.json` replacing it
-with a file that imports `example.com/x/p`, `GOWORK= GOFLAGS="-mod=mod
--overlay=ov.json" depmag surface --json ./cmd/app` exits 0 with the tree
-clean from `d18ff23` and with ` M go.sum`, the module's `h1:` line added,
-from `3d4edd7`, offline, since the offline contract sets `GOSUMDB=off`.
-With `3d4edd7`, `-overlay` alone exits 2 ("missing go.sum entry") and
-`-mod=mod` alone exits 0, both leaving the tree clean.
-
-The reason `-mod=mod` alone is let through, the offline contract's
-control, uses no overlay, so it does not cover these cases. By reading, the
-overlay is the only graph-affecting input besides `-modfile` that `main`
-did not apply; the non-graph entries the candidate also passes on, which
-`main` did not, set in the module loader only printing (`-v`, `-x`) and the
-module cache's permissions (`-modcacherw`), and the two Go commands it now
-runs under the resolved GOFLAGS, which `main` ran under a single space,
-`go mod edit -json` and `go work edit -print`, only print (the semantic review
-of `3d4edd7` and both reviews of `aa90e49`, reading go1.27.1). Both reviews
-of `f92d022` found no difference in go.mod or go.sum between binaries built
-from `d18ff23` and `f92d022`, on committed modules lacking a `go`
-directive (with a main package and a test, and with a test-only main
-package) or lacking a required module's `h1:` line (imported directly, and
-only from a test), with each of the thirteen preserved entries alone and
-beside `-mod=mod` (`-buildvcs` as true, false and auto; `-pkgdir` inside the
-repository), under `--tests=exclude`, `include` and `only`, reproduced by
-both reviews of `74c240e`; the semantic review of `aa90e49` found no
-difference with `aa90e49` for each entry beside `-mod=mod` and under
-`--tests=include` and `only`. `.git/index` does differ (D50). In workspace mode
-`-mod=mod` is refused by the Go command (`-mod may only be set to readonly
-or vendor when in workspace mode`), the tree clean.
-
-The overlay need not change anything for the write to happen: a relative
-`-overlay` named from a directory other than the root, which `main` refused
-for the root-relative read D26 records, now reaches the Go command, and
-with it every write `-mod=mod` alone makes. Measured by the semantic review
-of `aa90e49`: in a committed module whose go.mod is only `module
-example.com/m`, with `cmd/ov.json` holding `{"Replace": {}}`, run from
-`cmd/`, `GOFLAGS="-mod=mod -overlay=ov.json" depmag surface --json ./app`
-exits 2 with a binary built from `d18ff23` (`reading ov.json named in
-GOFLAGS: open <root>/ov.json: no such file or directory`), the tree clean,
-and exits 0 with ` M go.mod`, `go 1.27.1` added, with one built from
-`aa90e49`. So these are the whole of the `-mod=mod` writes to go.mod and
-go.sum the candidate introduces: those the overlay's content causes, and
-those of `-mod=mod` alone on runs `main` refused first, which name an
-`-overlay` or a `-modfile` and so are refused as pairs. A go.work.sum write
-without an inherited `-mod` is D53; a `.git/index` refresh is D50.
-
-What remains open is inherited from `main` and not introduced by the
-candidate: `main`'s write of go.mod and go.sum under `-mod=mod` alone, let
-through for the offline contract's control, and the `--tests=only` failure
-below.
-
-Inherited from `main`, found by the code review of `f92d022`: in a
-committed git module whose go.mod has no `go` directive (with a main
-package, or a test-only main package), `GOWORK= GOFLAGS=-mod=mod depmag
-surface --tests=only ./cmd/app` writes ` M go.mod` and then exits 2 with "depmag:
-internal invariant violated (not a user error): the runtime load resolved
-a different build context from the test-aware load", the two loads'
-declared go versions differing (`"1.27.1"` against `""`); with binaries
-built from `d18ff23`, `f92d022` and `74c240e` alike (both reviews of
-`74c240e` reproduced it), and without GOFLAGS all exit 0 with the tree
-clean. The first load's write changes what the second reads.
-
-The inherited writes and this failure are filed, not ruled; the candidate's
-own routes are refused, on the owner's ruling. This defect stayed open
-until the repair below.
-
-**Repaired** on `candidate/d48-readonly`, from the commit after `98937e6`,
-as an implementation repair against §2.2.1 and §9.3; the entry stays here,
-as the brief for the repair directed. Detection never selects `mod`:
-`resolveMode` with no inherited `-mod` returns `vendor` where
-`vendorPresent` finds `vendor/modules.txt` and `readonly` otherwise, and
-only an inherited `-mod=mod` yields `mod`. So that setting disagrees with
-the detected mode in every run, and refusing the disagreement §9.3 states
-closes the whole `-mod=mod` route. Against a detected `vendor`,
-`resolveMode` already refused it; against a detected `readonly`, `Resolve`
-now refuses it too, before `go list` or any other Go command runs on the
-graph: exit 2, `conflicting module mode: no vendor/ (detected) says
-"readonly", GOFLAGS says "mod"`. That subsumes the pair refusals above;
-beside a `-modfile` or an `-overlay` the GOFLAGS source still names it
-(`GOFLAGS, beside -modfile`). An inherited `-mod=readonly` agrees and runs
-as before.
-
-Measured with binaries built from `98937e6` and from the repair, go1.27.1
-darwin/arm64, on committed git modules written for the purpose under
-`GOWORK=`, each run followed by `git status --porcelain`. A module whose
-go.mod is `module example.com/m` alone: `depmag surface ./cmd/app` exits 0
-with the tree clean from both; under `GOFLAGS=-mod=mod`, `98937e6` exits 0
-with ` M go.mod` (`go 1.27.1` added) and the repair exits 2 with the
-refusal, the tree clean. The same module with a test in `cmd/app`, under
-`--tests=only`: with no GOFLAGS both exit 0, clean; under `-mod=mod`,
-`98937e6` writes ` M go.mod` and exits 2 with the internal invariant
-failure above, and the repair exits 2 with the refusal, clean. A module
-requiring `example.com/x v1.0.0`, that module in a private module cache
-and go.sum holding only its `/go.mod` line: with no GOFLAGS both exit 2
-with "missing go.sum entry", clean; under `-mod=mod`, `98937e6` exits 0
-with ` M go.sum` (the module's `h1:` line added) and the repair exits 2
-with the refusal, clean, with `--allow-download` as without it.
-
-Pinned in `internal/collect` by `TestModModIsRefusedBeforeGoModIsWritten`,
-`TestModModIsRefusedBeforeATestsOnlyLoadWritesGoMod` and
-`TestModModIsRefusedBeforeGoSumIsWritten`, each with a control of the same
-module and no GOFLAGS, the files' bytes read from disk before and after
-each run; and in `internal/buildctx` by `TestModModIsRejectedAlone`, while
-`TestModModWithAModfileIsRejected` now refuses `-mod=mod` alone where it
-let it through. Run with `98937e6`'s `internal/buildctx/buildctx.go`
-restored and the new tests in place, each `internal/collect` regression
-fails at its assertions with its control passing: go.mod or go.sum
-rewritten, and a result returned or, under `--tests=only`, the internal
-invariant failure.
-
-`TestOfflineContractPreventsRequests` no longer sets `-mod=mod`. Both its
-runs are in readonly mode, on a copy of `missingdep` given a go.sum whose
-lines for `example.com/absent/pkg v1.4.2` are well-formed placeholders,
-since the module does not exist and the fetch fails at the canary before
-anything is verified; under a module cache of the test's own that starts
-empty, checked still to lack the module before the subject runs. Measured
-on the repair: the control's fetch reached the canary with 2 requests (the
-`.zip` answered 404) and the subject made none; with `GOPROXY=off` removed
-from `gotool.Offline` the subject made 2 and the test failed. The
-successful fetch is `TestAnAllowedDownloadFetchesSourceAndWritesNoModuleFile`:
-with `--allow-download`, go.sum complete and an empty module cache, readonly
-mode fetches `example.com/x` from a `file://` proxy the test writes and
-analyses it, go.mod and go.sum unchanged.
-
-Not changed: D53, whose write happens under DepMag's own `-mod=readonly`;
-and an inherited `-mod=vendor` where no vendor directory is detected, which
-also disagrees with the detected mode and is not refused. That one wrote
-nothing where measured, on the module without a `go` directive (exit 0,
-`module_mode` `vendor`) and on the `example.com/x` module (exit 2,
-"inconsistent vendoring"), both from `98937e6` and the repair.
-
 ### D50 — Whether §9.3's "never modifies the repository" reaches `.git` (ruled: it does not)
 
 §9.3 opens "Analysis never modifies the repository", and its sentence on
@@ -3743,6 +3488,329 @@ records, `effective_toolchain` in the context and `toolchain` in the §8.4
 document, is what the warning would read. Recorded and left.
 
 ## Fixed
+
+### D48 — An inherited `-mod=mod` makes the collection write go.mod or go.sum
+
+§9.3: "Analysis never modifies the repository. The collector writes neither
+`go.mod` nor `go.sum`." First relayed from both reviews of `9c40921`;
+measured since, with a binary built from `d18ff23`, in a scratch module
+whose go.mod is `module example.com/m` with no `go` directive: `GOWORK=
+GOFLAGS=-mod=mod depmag surface ./cmd/app` exits 0 and adds a blank line
+and `go 1.27.1` to go.mod. The reviews of `219a913` measured the same with
+binaries built from `d18ff23` and from that commit, and the semantic review
+of `d6599b5` with one built from that commit. Older than the
+candidate that fixed D31; shipping on `main`.
+
+Before `68bbf11`, the candidate moved which file is written; this paragraph
+records that state. With the `-modfile` applied, an inherited `-mod=mod` writes the `-modfile`, the file the Go command
+itself writes under the same GOFLAGS, where `main` writes go.mod, which the
+Go command would not touch. Which is written depends on which lacks a `go`
+directive. Measured on D32's scratch module under `GOWORK= GOFLAGS="-mod=mod
+-modfile=alt/alt.mod" depmag surface ./cmd/app`, with binaries built from
+`d18ff23` and from `84cfa5d` (this author, and the code review of `ac18e20`)
+and from `f7e112f` (both reviews of `f7e112f`): with only `alt/alt.mod`
+lacking one, `d18ff23` writes nothing and the candidate adds `go 1.27.1` to
+`alt/alt.mod`; with only go.mod lacking one, `d18ff23` writes go.mod and the
+candidate writes nothing; with both lacking one, `d18ff23` writes go.mod and
+the candidate `alt/alt.mod`, as the Go command does. The record of such a
+first run is inconsistent: the `modfile` digest is of the content before the
+write, and `declared_go` is null where a second identical run records
+`"1.27.1"`. The owner first ruled on 2026-10-07 that this did not block
+the candidate that fixed D31, D48's breach relocated onto the file the Go
+command uses, not a new class. That ruling is overtaken by the owner's
+later ruling of the same day, on which the candidate refuses the pair
+(below).
+
+The fix the owner names is enforcing what §9.3 already requires; as a
+lead, not a diagnosis, §9.3 also says "Where an inherited `GOFLAGS`
+setting disagrees with the detected mode, the invocation is rejected per
+§2.2.1 rather than resolved by precedence." An inherited `-mod=mod` against
+a detected `readonly` may be an unenforced conflict (`resolveMode` rejects
+only a disagreement with vendor mode), and the write downstream of it.
+
+The owner directed on 2026-10-07 that the fix be made in the candidate that
+fixed D31, on the condition that enforcing it break no existing test or
+legitimate invocation. Verified first, in a scratch copy, rejecting any
+inherited `-mod` other than the detected mode: `TestOfflineContractPreventsRequests`
+(`internal/collect/offline_test.go`) sets `GOFLAGS=-mod=mod` so that its
+control, with downloads allowed, reaches a canary proxy, and under
+`-mod=readonly` the Go command refuses with `missing go.sum entry` and
+fetches nothing (measured on `missingdep`); with the rejection, that
+control fails where it runs, by reading (Resolve refuses, the canary is
+never reached, and the test fails; the semantic review of `4d5f43b`). It skips in a sandbox without a loopback
+listener, so the rest of the suite passed there. Stopped and reported, as
+directed; not enforced.
+
+**For whoever takes this defect: why enforcing §9.3's rule wholesale breaks
+the offline contract's control.** Only `-mod=mod` gets past a missing go.sum
+entry outside workspace mode (D53): under `-mod=readonly` the Go command
+refuses (`missing go.sum entry for module providing package`) without
+fetching, with `--allow-download` or
+without, measured on `missingdep` with a `file://` proxy. Rejecting every
+inherited `-mod` that disagrees with the detected mode therefore stops
+`TestOfflineContractPreventsRequests`'s control from reaching its canary;
+rewriting that control is its own work, and the owner ruled it left alone.
+
+**What the candidate that fixed D31 does, on the owner's ruling of
+2026-10-07.** It refuses an inherited `-mod=mod` together with a `-modfile`,
+exit 2, naming both sources (§2.2.1: "vendor detection versus `-mod` — the
+invocation is rejected with exit code 2, naming both sources"): the
+`-modfile` write it had introduced needs both flags (measured with a
+binary built from `bffe32d` on D32's module in a git repository, with
+`alt/alt.mod` lacking a `go` directive: `-mod=mod` alone and `-modfile`
+alone leave `git status` clean, the pair leaves ` M alt/alt.mod`). Pinned by
+`TestModModWithAModfileIsRejected` (`internal/buildctx`), which also lets
+`-mod=mod` alone through, and `TestModModWithAModfileWritesNothing`
+(`internal/collect`), which fails without the refusal on both its counts.
+What it does not do: the general non-enforcement of "Where an inherited
+`GOFLAGS` setting disagrees with the detected mode, the invocation is
+rejected per §2.2.1" remains, inherited from `main`, and with it `main`'s
+write of go.mod under `-mod=mod` alone, and of go.sum, which §9.3 names
+too, where `-mod=mod` alone lets the Go command add a missing entry (found
+by the code review of `4d5f43b`; measured by both reviews of `3d4edd7`,
+with binaries built from `d18ff23` and `3d4edd7`: a module whose go.sum
+lacks a required module's `h1:` lines, that module in the module cache,
+exits 2 with "missing go.sum entry" with no GOFLAGS and exits 0 with
+` M go.sum` under `GOFLAGS=-mod=mod`, offline).
+
+**The owner's ruling of 2026-10-07 on §9.3.** "Modifies the repository"
+means content the project tracks; its second sentence gives the instances,
+"The collector writes neither `go.mod` nor `go.sum`." Toolchain cache and
+index state is not content. A write into a tracked file (go.mod, go.sum,
+go.work.sum) must close, by refusing the pair that makes it. On that ruling,
+from the commit after `0ce41e8`, the candidate also refuses an inherited
+`-mod=mod` together with an `-overlay`, exit 2, naming both sources
+(§2.2.1, as above), before any Go command runs on the graph. Pinned by
+`TestAnOverlayBesideModModOrAWorkspaceIsRejected` (`internal/buildctx`) and
+`TestModModWithAnOverlayWritesNothing` (`internal/collect`), which fails
+without the refusal on both its counts. Verified first:
+`TestOfflineContractPreventsRequests` sets `GOFLAGS` to `-mod=mod` alone
+(`internal/collect/offline_test.go`: `t.Setenv("GOFLAGS", "-mod=mod")`),
+and no test then set `-mod=mod` together with `-overlay` (the two that do
+now, `TestModModWithAnOverlayWritesNothing` and
+`TestAnOverlayBesideModModOrAWorkspaceIsRejected`, came with the refusal).
+The rest of this
+entry records the writes that refusal closes, as measured before it.
+
+Until then, an inherited `-mod=mod` beside an `-overlay`
+wrote go.mod or go.sum where `main` does not, the same shape as the pair refused,
+since `main` never applied the overlay (D31). Measured by the semantic
+review of `4d5f43b` in a committed git module whose go.mod is `module
+example.com/m`, `go 1.24` and `replace example.com/dep => ./depA` with no
+`require`, `depA` a module providing `example.com/dep`, `cmd/app/main.go`
+importing nothing, and `ov.json` replacing it with a file that imports
+`example.com/dep`: under `GOWORK= GOFLAGS="-mod=mod -overlay=ov.json"
+depmag surface --json ./cmd/app`, a binary built from `d18ff23` exits 0
+with the tree clean, and ones built from `ceea87f` and `4d5f43b` exit 0
+with ` M go.mod`, a `require example.com/dep
+v0.0.0-00010101000000-000000000000` added, offline, since the replacement
+is local. With binaries built from those two, `-overlay` alone exits 2
+("replaced but not required") and `-mod=mod` alone exits 0, both leaving
+the tree clean; `d18ff23` exits 0 under each. `GOPROXY=off` `go list -deps`
+under the same GOFLAGS writes the same line. Both reviews of `3d4edd7`
+reproduced it, and with a binary built from `3d4edd7`.
+
+The go.sum write, measured by the semantic review of `3d4edd7`: in a
+committed git module whose go.mod requires `example.com/x v1.0.0`, whose
+go.sum holds only that module's `/go.mod h1:` line, with the module in the
+module cache, `cmd/app/main.go` importing nothing and `ov.json` replacing it
+with a file that imports `example.com/x/p`, `GOWORK= GOFLAGS="-mod=mod
+-overlay=ov.json" depmag surface --json ./cmd/app` exits 0 with the tree
+clean from `d18ff23` and with ` M go.sum`, the module's `h1:` line added,
+from `3d4edd7`, offline, since the offline contract sets `GOSUMDB=off`.
+With `3d4edd7`, `-overlay` alone exits 2 ("missing go.sum entry") and
+`-mod=mod` alone exits 0, both leaving the tree clean.
+
+The reason `-mod=mod` alone is let through, the offline contract's
+control, uses no overlay, so it does not cover these cases. By reading, the
+overlay is the only graph-affecting input besides `-modfile` that `main`
+did not apply; the non-graph entries the candidate also passes on, which
+`main` did not, set in the module loader only printing (`-v`, `-x`) and the
+module cache's permissions (`-modcacherw`), and the two Go commands it now
+runs under the resolved GOFLAGS, which `main` ran under a single space,
+`go mod edit -json` and `go work edit -print`, only print (the semantic review
+of `3d4edd7` and both reviews of `aa90e49`, reading go1.27.1). Both reviews
+of `f92d022` found no difference in go.mod or go.sum between binaries built
+from `d18ff23` and `f92d022`, on committed modules lacking a `go`
+directive (with a main package and a test, and with a test-only main
+package) or lacking a required module's `h1:` line (imported directly, and
+only from a test), with each of the thirteen preserved entries alone and
+beside `-mod=mod` (`-buildvcs` as true, false and auto; `-pkgdir` inside the
+repository), under `--tests=exclude`, `include` and `only`, reproduced by
+both reviews of `74c240e`; the semantic review of `aa90e49` found no
+difference with `aa90e49` for each entry beside `-mod=mod` and under
+`--tests=include` and `only`. `.git/index` does differ (D50). In workspace mode
+`-mod=mod` is refused by the Go command (`-mod may only be set to readonly
+or vendor when in workspace mode`), the tree clean.
+
+The overlay need not change anything for the write to happen: a relative
+`-overlay` named from a directory other than the root, which `main` refused
+for the root-relative read D26 records, now reaches the Go command, and
+with it every write `-mod=mod` alone makes. Measured by the semantic review
+of `aa90e49`: in a committed module whose go.mod is only `module
+example.com/m`, with `cmd/ov.json` holding `{"Replace": {}}`, run from
+`cmd/`, `GOFLAGS="-mod=mod -overlay=ov.json" depmag surface --json ./app`
+exits 2 with a binary built from `d18ff23` (`reading ov.json named in
+GOFLAGS: open <root>/ov.json: no such file or directory`), the tree clean,
+and exits 0 with ` M go.mod`, `go 1.27.1` added, with one built from
+`aa90e49`. So these are the whole of the `-mod=mod` writes to go.mod and
+go.sum the candidate introduces: those the overlay's content causes, and
+those of `-mod=mod` alone on runs `main` refused first, which name an
+`-overlay` or a `-modfile` and so are refused as pairs. A go.work.sum write
+without an inherited `-mod` is D53; a `.git/index` refresh is D50.
+
+What remains open is inherited from `main` and not introduced by the
+candidate: `main`'s write of go.mod and go.sum under `-mod=mod` alone, let
+through for the offline contract's control, and the `--tests=only` failure
+below.
+
+Inherited from `main`, found by the code review of `f92d022`: in a
+committed git module whose go.mod has no `go` directive (with a main
+package, or a test-only main package), `GOWORK= GOFLAGS=-mod=mod depmag
+surface --tests=only ./cmd/app` writes ` M go.mod` and then exits 2 with "depmag:
+internal invariant violated (not a user error): the runtime load resolved
+a different build context from the test-aware load", the two loads'
+declared go versions differing (`"1.27.1"` against `""`); with binaries
+built from `d18ff23`, `f92d022` and `74c240e` alike (both reviews of
+`74c240e` reproduced it), and without GOFLAGS all exit 0 with the tree
+clean. The first load's write changes what the second reads.
+
+The inherited writes and this failure are filed, not ruled; the candidate's
+own routes are refused, on the owner's ruling. This defect stayed open
+until the repair below.
+
+**Fixed at `1f23738`**, as an implementation repair against §2.2.1 and
+§9.3, and completed by the commit after it, which moved the entry here
+from *Open*. At `1f23738` the entry stayed under *Open*, as the brief for
+that repair directed.
+
+Detection and an inherited `-mod` are two inputs. With no inherited `-mod`,
+`resolveMode` returns `vendor` where `vendorPresent` recognises a vendor
+context and `readonly` otherwise, never `mod`. `vendorPresent` recognises
+`vendor/modules.txt` at the analysis root; with a go.work in use it requires
+that file to begin with the `## workspace` marker `go work vendor` writes,
+since the Go command ignores the directory without it. A false result
+therefore does not mean there is no vendor directory. Only an inherited
+`-mod=mod` yields `mod`, so that setting disagrees with the detected mode
+in every run, and under it the Go command can write go.mod or go.sum.
+
+`1f23738` refused it against a detected `readonly` in `Resolve`, before
+`go list` or any other Go command runs on the graph: exit 2, then worded
+`conflicting module mode: no vendor/ (detected) says "readonly", GOFLAGS
+says "mod"`. That subsumed the pair refusals above; beside a `-modfile` or
+an `-overlay` the GOFLAGS source still names it (`GOFLAGS, beside
+-modfile`). Against a detected `vendor`, `resolveMode` already refused it.
+An inherited `-mod=readonly` agrees and runs as before.
+
+Measured with binaries built from `98937e6` and from `1f23738`, go1.27.1
+darwin/arm64, on committed git modules written for the purpose under
+`GOWORK=`, each run followed by `git status --porcelain`. A module whose
+go.mod is `module example.com/m` alone: `depmag surface ./cmd/app` exits 0
+with the tree clean from both; under `GOFLAGS=-mod=mod`, `98937e6` exits 0
+with ` M go.mod` (`go 1.27.1` added) and `1f23738` exits 2 with the
+refusal, the tree clean. The same module with a test in `cmd/app`, under
+`--tests=only`: with no GOFLAGS both exit 0, clean; under `-mod=mod`,
+`98937e6` writes ` M go.mod` and exits 2 with the internal invariant
+failure above, and `1f23738` exits 2 with the refusal, clean. A module
+requiring `example.com/x v1.0.0`, that module in a private module cache
+and go.sum holding only its `/go.mod` line: with no GOFLAGS both exit 2
+with "missing go.sum entry", clean; under `-mod=mod`, `98937e6` exits 0
+with ` M go.sum` (the module's `h1:` line added) and `1f23738` exits 2
+with the refusal, clean, with `--allow-download` as without it.
+
+Pinned in `internal/collect` by `TestModModIsRefusedBeforeGoModIsWritten`,
+`TestModModIsRefusedBeforeATestsOnlyLoadWritesGoMod` and
+`TestModModIsRefusedBeforeGoSumIsWritten`, each with a control of the same
+module and no GOFLAGS, the files' bytes read from disk before and after
+each run; and in `internal/buildctx` by `TestModModIsRejectedAlone`, while
+`TestModModWithAModfileIsRejected` refuses `-mod=mod` alone where it let it
+through before. Run with `98937e6`'s `internal/buildctx/buildctx.go`
+restored and the new tests in place, each `internal/collect` regression
+fails at its assertions with its control passing: go.mod or go.sum
+rewritten, and a result returned or, under `--tests=only`, the internal
+invariant failure.
+
+`TestOfflineContractPreventsRequests` no longer sets `-mod=mod`. Both its
+runs are in readonly mode, on a copy of `missingdep` given a go.sum whose
+lines for `example.com/absent/pkg v1.4.2` are well-formed placeholders,
+since the module does not exist and the fetch fails at the canary before
+anything is verified; under a module cache of the test's own that starts
+empty, checked still to lack the module before the subject runs. The
+control's fetch reached the canary with 2 requests and the subject made
+none; with `GOPROXY=off` removed from `gotool.Offline` the subject made 2
+and the test failed. The two requests, measured on the follow-up with the
+canary logging each request in a scratch copy, are `GET
+/example.com/absent/pkg/@v/v1.4.2.zip` and `GET .../@v/v1.4.2.mod`, each
+answered 404, as the canary answers every request. The successful fetch is
+`TestAnAllowedDownloadFetchesSourceAndWritesNoModuleFile`: with
+`--allow-download`, go.sum complete and an empty module cache, readonly
+mode fetches `example.com/x` from a `file://` proxy the test writes and
+analyses it, go.mod and go.sum unchanged.
+
+**The follow-up: forced vendor mode, and an unknown mode.** `1f23738`
+left one disagreement unrefused: an inherited `-mod=vendor` where detection
+selects `readonly`. The brief for `1f23738` both required that "an
+inherited module-mode setting conflicting with the detected mode must be
+rejected" and limited the repair to "the unsafe -mod=mod route"; the
+owner's session brief of 2026-10-23, relayed to the follow-up, put the
+forced-vendor case in scope, as §9.3's existing rule and no new semantics.
+Measured with a binary built from `1f23738`, offline, on committed git
+modules: on the module whose go.mod is `module example.com/m` and `go
+1.24`, `GOFLAGS=-mod=vendor depmag surface --json ./cmd/app` exits 0 and
+records `"module_mode": "vendor"`, the tree clean; the same under
+`--tests=only`, and under `--allow-download` with `GOPROXY` an empty
+`file://` proxy; and from a member of a go.work with no vendor directory.
+Detection had selected `readonly`; the Go command ran under `-mod=vendor`,
+since `GoFlags` passes on the resolved mode; and the context recorded
+`vendor`, which is what ran. The defect was the missing refusal, not a
+missing or wrong context value. Whether forced vendor mode can write
+go.work.sum in a workspace was not measured.
+
+The same binary refused an unknown inherited value, `-mod=bogus`, as
+`unknown module mode "bogus" in GOFLAGS` where detection selects
+`readonly`, but where it selects `vendor` reported it as an ordinary
+disagreement, `conflicting module mode: vendor/ present says "vendor",
+GOFLAGS says "bogus"`.
+
+The follow-up completes the rule in `resolveMode`. It establishes that an
+inherited value is one the Go command knows (`readonly`, `vendor`, `mod`)
+before comparing it, and refuses any other as unknown, naming it, in
+either detected context; then refuses any known value that differs from
+the detected mode, exit 2, naming both: `conflicting module mode: vendor
+detection says "readonly", GOFLAGS says "vendor"`. "Vendor detection" is
+§2.2.1's own term, and replaces `no vendor/ (detected)` and `vendor/
+present`, which named a directory where detection decides a context. The
+`-mod=mod` refusal moved from `Resolve` into the same comparison, with its
+`beside -modfile` and `beside -overlay` naming kept. Measured with binaries
+built from `1f23738` and from the follow-up, offline: with no detected
+vendor context, `-mod=vendor` exits 0 as above from `1f23738` and exits 2
+with that conflict from the follow-up, under `surface`, `--tests=only`,
+`--allow-download` and from the workspace member, the tree clean in each;
+`-mod=bogus` with a detected vendor context (a committed copy of
+`vendored`) exits 2 with the disagreement from `1f23738` and with
+`unknown module mode "bogus" in GOFLAGS` from the follow-up. Unchanged
+between them: no GOFLAGS or an agreeing mode runs, `readonly` or `vendor`;
+`-mod=mod` against either, and `-mod=readonly` against vendor, exit 2.
+
+Pinned by `TestInheritedModuleModeAgainstDetection` (`internal/buildctx`),
+which runs each unset, agreeing, disagreeing and unknown inherited mode
+against each detected mode; by `TestForcedVendorModeIsRefusedWithoutAVendorContext`
+(`internal/collect`), over a module, `--tests=only`, `--allow-download`, a
+workspace, and a workspace whose `vendor/modules.txt` lacks the marker, each
+with a readonly control and the module and workspace files read before and
+after; and by a download-permitted subject added to
+`TestModModIsRefusedBeforeGoSumIsWritten`, confined to the test's own
+`file://` proxy. Measured in scratch copies: with `1f23738`'s production
+code and the new tests, every forced-vendor case fails at its assertion
+(`result true, error = <nil>`) with its control passing, and the table test
+fails on the forced-vendor rows and on `-mod=bogus` against vendor; the
+download-permitted subject passes there, with the refusal's earlier
+wording; and on the follow-up with `Collect` changed to drop `-mod=mod`
+from GOFLAGS when downloads are allowed, that subject fails at its
+assertion, the run reaching the Go command's "missing go.sum entry".
+
+D53 stays open: in workspace mode the Go command writes go.work.sum under
+DepMag's own `-mod=readonly`, so analysis is not read-only in every case.
 
 ### D45 — A quoted `GOFLAGS` entry is applied by the Go command and neither recorded nor applied by DepMag
 
@@ -6490,7 +6558,7 @@ hazard §9 now names.
 sites* records now test the first path component, as `within`'s
 `rel != ".."` (`internal/ownership/config.go:278`) does. The one that fires
 when the path is outside takes that test negated: `rel == ".."`
-(`internal/buildctx/buildctx.go:460`). Pinned by
+(`internal/buildctx/buildctx.go:468`). Pinned by
 `TestAModuleReplacementKeepsItsVersionAndDropsTheCacheDirectory`
 (`internal/collect/replace_test.go`) and by
 `TestADotDotPrefixedDirectoryIsInsideTheRoot` in `internal/buildctx` and

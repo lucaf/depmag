@@ -29,7 +29,8 @@ A target-scoped Go dependency surface, ownership, and reverse-attribution analyz
 > [DEFECTS.md](docs/implementation/DEFECTS.md): section "D53 — In workspace
 > mode the collection writes go.work.sum". The other recorded there, "D48 —
 > An inherited `-mod=mod` makes the collection write go.mod or go.sum", is
-> repaired: an inherited `-mod=mod` is refused, exit 2, before any load.
+> fixed: an inherited `-mod` that disagrees with the detected module mode is
+> refused, exit 2, before any load.
 
 ## The problem
 

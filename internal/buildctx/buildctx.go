@@ -161,21 +161,19 @@ func Resolve(f Flags, o Observed) (Context, error) {
 	if c.Tags, err = resolveTags(f.Tags, gf["tags"]); err != nil {
 		return Context{}, err
 	}
-	if c.Mode, err = resolveMode(gf["mod"], o.VendorPresent); err != nil {
-		return Context{}, err
-	}
-	// §9.3: detection selects vendor or readonly, never mod, so an inherited
-	// -mod=mod always disagrees, and under it the Go command writes go.mod or
-	// go.sum (DEFECTS.md D48): refused, naming both sources (§2.2.1).
-	if c.Mode == ModeMod {
-		origin := "GOFLAGS"
+	origin := "GOFLAGS"
+	if gf["mod"] == string(ModeMod) {
+		// -mod=mod beside a -modfile or an -overlay could make the Go command
+		// write that -modfile, go.mod or go.sum (DEFECTS.md D48): the refusal
+		// names them, so the reader sees the write it prevents.
 		for _, beside := range []string{"modfile", "overlay"} {
 			if gf[beside] != "" {
 				origin += ", beside -" + beside
 			}
 		}
-		return Context{}, &ConflictError{"module mode",
-			Source{"no vendor/ (detected)", string(ModeReadonly)}, Source{origin, string(ModeMod)}}
+	}
+	if c.Mode, err = resolveMode(gf["mod"], origin, o.VendorPresent); err != nil {
+		return Context{}, err
 	}
 	// In workspace mode the Go command writes a missing checksum into
 	// go.work.sum under -mod=readonly, so an -overlay main never applied can
@@ -423,22 +421,32 @@ func resolveScalar(name, flagName, flagValue, explicit, effective string) (strin
 // resolveMode follows the build context rather than forcing a mode. Analysing
 // a vendored repository as readonly would report a graph the project does not
 // build (§9.3).
-func resolveMode(envMod string, vendorPresent bool) (ModuleMode, error) {
-	if envMod == "" {
-		if vendorPresent {
-			return ModeVendor, nil
-		}
-		return ModeReadonly, nil
-	}
-	if vendorPresent && envMod != string(ModeVendor) {
-		return "", &ConflictError{"module mode",
-			Source{"vendor/ present", string(ModeVendor)}, Source{"GOFLAGS", envMod}}
+//
+// Detection and an inherited -mod are two inputs. Detection selects vendor
+// where vendorPresent recognises a vendor context and readonly otherwise,
+// never mod; a vendor directory it does not recognise, such as one without
+// the workspace marker in a workspace, leaves it at readonly. An inherited
+// mode that disagrees is rejected, naming both, rather than either chosen by
+// precedence (§2.2.1, §9.3); under -mod=mod the Go command can write go.mod
+// or go.sum (DEFECTS.md D48). origin names the GOFLAGS side. A value the Go
+// command does not know is refused as invalid before it is compared.
+func resolveMode(envMod, origin string, vendorPresent bool) (ModuleMode, error) {
+	detected := ModeReadonly
+	if vendorPresent {
+		detected = ModeVendor
 	}
 	switch ModuleMode(envMod) {
+	case "":
+		return detected, nil
 	case ModeReadonly, ModeVendor, ModeMod:
-		return ModuleMode(envMod), nil
+	default:
+		return "", fmt.Errorf("unknown module mode %q in GOFLAGS", envMod)
 	}
-	return "", fmt.Errorf("unknown module mode %q in GOFLAGS", envMod)
+	if ModuleMode(envMod) != detected {
+		return "", &ConflictError{"module mode",
+			Source{"vendor detection", string(detected)}, Source{origin, envMod}}
+	}
+	return detected, nil
 }
 
 // fileRef turns a graph-affecting file into a portable identity: a path
