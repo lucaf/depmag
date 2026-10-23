@@ -153,24 +153,52 @@ committed manifest, read by the same strict reader as the archive's, and
 `archive.tsv`'s manifest digest to that manifest's), regenerates the derived
 tables and every generated block from them alone, and compares them with
 the committed files: exit 0 if equal, 1 naming each difference, 2 on a
-refusal. Without the archive this establishes the record's consistency with
-the committed collection record, manifest and inventory, the base tables and
-the references between them. Among those references: every target attempt
-`attempts.tsv` lists is of a target of the manifest; a target of the
-manifest's `unreadable_attempts` in `membership.tsv` is the number of its
-attempts `attempts.tsv` lists unreadable, and its `readable` is true
-exactly where there is none, a target with no attempt included; its latest
-attempt is `attempts.tsv`'s numerically greatest target attempt of it, and
-is named where the target has an attempt and every one is listed
-readable; a row the manifest does not hold counts no unreadable attempt and
-names no latest attempt. The inventory is itself a committed table, and
-none of this authenticates it: tables edited consistently with one another
-and with the records would pass. The generate command holds the tables it is about to
-write to the same records. The third does the same and regenerates
-the base tables from the archive as well, which authenticates them. Measured on
-2026-10-22 with the program as committed beside this record, after
-`shasum -a 256` gave the expected digest for the archive: the first command
-exited 0 with no finding; the second and third exited 0.
+refusal. Without the archive that is what it checks, and no more: the
+contract types every cell and holds each table's cross-cell invariants;
+the sample cells are held to the two committed records as above; the base
+tables' references to one another hold (`crossReferences`); and the
+derived tables and every generated block are regenerated from the
+committed base tables and compared with the committed ones, so that they
+follow from those tables under the documented contracts and references.
+The references that bind `membership.tsv` to the inventory,
+`attempts.tsv`, are these: every target attempt the inventory lists is of a
+target of the manifest; a target of the manifest's `unreadable_attempts`
+is the number of its attempts listed unreadable, and its `readable` is
+true exactly where there is none, a target with no attempt included; where
+a row is readable, its `attempts` and its counts by purpose
+(`initial_attempts`, `rerun_attempts`, `configured_attempts`,
+`other_purpose_attempts`, and `configured_first` and `configured_reruns`,
+configured first meaning that its numerically first attempt is configured)
+are those of its target attempts listed, so that a readable row the
+manifest does not hold, none of whose attempts the inventory lists, counts
+none; an unreadable row's counts are absent, as the contract requires; a
+target of the manifest accounted unreadable names exactly the attempts
+listed unreadable of it, in numeric order; its latest attempt is the
+numerically greatest listed, and is named where the target has an attempt
+and every one is listed readable; a row the manifest does not hold counts
+no unreadable attempt and names no latest attempt. A cell that no
+cross-cell invariant, reference or record binds is held to its column type
+alone: `checker_records` is one, reconciled with nothing without the
+archive. The generate command computes its counts from the archived
+records; reading the tables back without the archive recomputes nothing
+from those records, and holds a count only to the committed tables, where
+a reference names one. The inventory is itself a committed table, and none
+of this authenticates it: tables edited consistently with one another and
+with the records would pass. *Provenance: which of `membership.tsv`'s
+attempt cells are held to the inventory (the attempts, the counts by
+purpose, the unreadable accounting's attempts, and a readable row the
+manifest does not hold having none), and that the checks and their limits
+are stated here in place of a general statement of consistency, follow a
+scope direction relayed through the owner's session brief dated
+2026-10-23 and received 2026-10-23; not a committed record of the owner's
+own words, and not a specification amendment or an ADR. The references'
+definitions and this wording are the implementation's.* The generate
+command holds the tables it is about to write to the same records and
+references. The third does the same and regenerates the base tables from
+the archive as well; only it checks the tables against the authenticated
+archive. Measured on 2026-10-23 with the program as committed beside this
+record, after `shasum -a 256` gave the expected digest for the archive: the
+first command exited 0 with no finding; the second and third exited 0.
 
 What `make check` enforces depends on whether `DEPMAG_COLLECT_ROOT` is set.
 Unset, `TestCommittedRecordFollowsFromCommittedTables` runs the second
@@ -308,7 +336,9 @@ unreadable attempt (`unreadable_attempts` 0) and names no latest attempt,
 and its `readable` is false where the store holds such an attempt: the
 false says that an attempt of the row was not read, the zero that the
 inventory records none of its attempts as unreadable. The zero does not
-establish that no stray attempt exists, or that one was readable. A
+establish that no stray attempt exists, or that one was readable. Where
+its `readable` is true, the generator found no attempt of it in the store,
+and it counts none (`attempts` 0). A
 comparison disposition for such a row is reported with what it claims
 (`comparison-extra`), is disclosed in that finding only, and gives the row
 no `comparison_admission`.
@@ -316,8 +346,10 @@ no `comparison_admission`.
 Whether the runner admitted a target, and which attempt, is the admission
 assessment (*Configuration*). Whether the attempts of a target of the
 manifest are readable is check 4's, and on read-back `membership.tsv`'s
-`unreadable_attempts` and `readable` are held to `attempts.tsv`; an
-unreadable attempt is accounted as such whatever the admission state, which
+`unreadable_attempts` and `readable` are held to `attempts.tsv`, as are,
+where it is readable, its attempt counts by purpose and, where it is
+accounted unreadable, the attempts that accounting names; an unreadable
+attempt is accounted as such whatever the admission state, which
 keeps its status. For an established non-admission the command checks,
 whatever its readability, its accounting or its number of dispositions,
 that the store holds no checker record for it (`accounting-not-admitted`,

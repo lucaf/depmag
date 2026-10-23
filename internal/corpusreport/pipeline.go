@@ -1418,7 +1418,7 @@ func (bd *builder) accounting() {
 		}
 		if row.Unreadable > 0 && !outside {
 			row.Readable = false
-			row.Accounting = "unreadable: attempt " + strings.Join(bd.unreadable[r.ID()], ",") + " (see findings)"
+			row.Accounting = unreadableAccounting(bd.unreadable[r.ID()])
 			bd.b.Membership = append(bd.b.Membership, row)
 			continue
 		}
@@ -1560,4 +1560,10 @@ func accountingOf(outcome string) string {
 		return "not compared: the comparison did not authenticate"
 	}
 	return "not compared: no comparison row"
+}
+
+// unreadableAccounting is the accounting of a target with unreadable
+// attempts, which names them in the store's numeric order.
+func unreadableAccounting(attempts []string) string {
+	return "unreadable: attempt " + strings.Join(attempts, ",") + " (see findings)"
 }

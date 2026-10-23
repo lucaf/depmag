@@ -51,8 +51,12 @@
 // derived tables and every generated block, and compares them byte for
 // byte with the committed files; given the archive, it regenerates the base
 // tables as well, compares them the same way and prints the archive's
-// findings. Without the archive this establishes consistency with the
-// committed records and tables; only the archive authenticates them. Exit
+// findings. Without the archive that is all it checks: the base tables
+// held to the contract, to one another and to the records as far as those
+// references go, and the derived tables and blocks to what the base tables
+// give; a cell nothing binds, such as checker_records, is held to its type
+// alone, and nothing is recomputed from the archived records. Only the
+// archive check checks the tables against the authenticated archive. Exit
 // 0: everything equal; 1: a difference, named on standard error; 2: a
 // refusal, as above.
 package main

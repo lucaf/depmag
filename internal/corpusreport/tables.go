@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -1037,6 +1038,9 @@ func readBaseWith(get func(string) ([]byte, error)) (*Base, error) {
 //   - every target attempt is of a target of the manifest, and a target of
 //     the manifest's unreadable attempts and readability are its
 //     attempts' in attempts.tsv; its latest attempt is the inventory's;
+//     a readable row's attempts by purpose are its attempts' there, none
+//     for a row the manifest does not hold, and a target accounted
+//     unreadable names the attempts attempts.tsv lists unreadable of it;
 //   - the counted targets are exactly the runner-admitted targets whose
 //     accounting counts them, each with one configuration row and one
 //     comparison row, its configuration status the admission's, its
@@ -1074,8 +1078,10 @@ func crossReferences(b *Base) error {
 		}
 	}
 	// A subject's latest target attempt is its numerically greatest, 1000
-	// after 999, as the store numbers them (attemptNumber).
-	attempt, latest, unreadable := map[string]AttemptRow{}, map[string]AttemptRow{}, map[string]int{}
+	// after 999, as the store numbers them (attemptNumber). Its target
+	// attempts, put in that order below, are what membership.tsv's attempt
+	// cells of it are held to.
+	attempt, latest, inventory := map[string]AttemptRow{}, map[string]AttemptRow{}, map[string][]AttemptRow{}
 	for _, a := range b.Attempts {
 		if _, dup := attempt[a.Attempt]; dup {
 			return bad("attempts.tsv lists %s twice", a.Attempt)
@@ -1090,12 +1096,15 @@ func crossReferences(b *Base) error {
 		if m, ok := member[a.Subject]; a.Kind == "target" && (!ok || !m.InManifest) {
 			return bad("attempts.tsv %s is a target attempt of %s, which membership.tsv does not list as a target of the manifest", a.Attempt, a.Subject)
 		}
-		if a.Kind == "target" && !a.Readable {
-			unreadable[a.Subject]++
+		if a.Kind == "target" {
+			inventory[a.Subject] = append(inventory[a.Subject], a)
 		}
 		if _, ok := reg[a.Subject]; a.Kind == "aggregate" && !ok {
 			return bad("attempts.tsv %s is an aggregate attempt of %s, which registration.tsv does not list", a.Attempt, a.Subject)
 		}
+	}
+	for _, as := range inventory {
+		sort.Slice(as, func(i, j int) bool { return attemptNumber(as[i].Attempt) < attemptNumber(as[j].Attempt) })
 	}
 	target := map[string]TargetRow{}
 	for _, t := range b.Targets {
@@ -1234,11 +1243,26 @@ func crossReferences(b *Base) error {
 		// the inventory, and the row check holds its count to 0; its
 		// readable cell, false where the store holds a stray attempt, is not
 		// read from the inventory, which lists no stray attempt.
-		if n := unreadable[m.Target]; m.InManifest && m.Unreadable != n {
+		tally, unreadable := inventoryTally(inventory[m.Target])
+		if n := len(unreadable); m.InManifest && m.Unreadable != n {
 			return bad("membership.tsv %s gives %d unreadable attempts; attempts.tsv lists %d of its attempts unreadable", m.Target, m.Unreadable, n)
 		}
-		if n := unreadable[m.Target]; m.InManifest && m.Readable != (n == 0) {
+		if n := len(unreadable); m.InManifest && m.Readable != (n == 0) {
 			return bad("membership.tsv %s gives readable %t; attempts.tsv lists %d of its attempts unreadable", m.Target, m.Readable, n)
+		}
+		// Its attempt cells, present where it is readable, are its target
+		// attempts' in attempts.tsv, by purpose, configured first where its
+		// numerically first attempt is configured. A readable row the
+		// manifest does not hold has none there and counts none: the
+		// generator gives it readable only where the store holds no attempt
+		// of it, which would be stray and unread. A target of the manifest
+		// accounted unreadable names the attempts attempts.tsv lists
+		// unreadable of it, in numeric order, as the generator renders them.
+		if got := tallyOf(m); m.Readable && got != tally {
+			return bad("membership.tsv %s counts %s; its target attempts in attempts.tsv give %s", m.Target, got, tally)
+		}
+		if want := unreadableAccounting(unreadable); m.InManifest && strings.HasPrefix(m.Accounting, "unreadable: ") && m.Accounting != want {
+			return bad("membership.tsv %s is accounted %q; attempts.tsv's unreadable attempts of it give %q", m.Target, m.Accounting, want)
 		}
 		_, counted := target[m.Target]
 		switch {
@@ -1289,6 +1313,55 @@ func attemptNumber(attempt string) int {
 	return n
 }
 
+// attemptTally is a row's attempts by purpose, as membership.tsv counts
+// them.
+type attemptTally struct {
+	attempts, initial, reruns, configured, configuredFirst, configuredReruns, other int
+}
+
+func (t attemptTally) String() string {
+	return fmt.Sprintf("%d attempts (%d initial, %d rerun, %d configured: %d first, %d reruns; %d of another purpose)",
+		t.attempts, t.initial, t.reruns, t.configured, t.configuredFirst, t.configuredReruns, t.other)
+}
+
+// tallyOf is a membership row's attempt cells.
+func tallyOf(m MemberRow) attemptTally {
+	return attemptTally{m.Attempts, m.Initial, m.Reruns, m.ConfiguredAttempts, m.ConfiguredFirst, m.ConfiguredReruns, m.OtherPurpose}
+}
+
+// inventoryTally counts a subject's target attempts, given in numeric
+// order, by purpose, as the generator counts them (builder.accounting): a
+// configured attempt is configured first where it is the subject's
+// numerically first attempt, and a configured rerun otherwise. It gives the
+// unreadable attempts too, in that order; an unreadable attempt has no
+// purpose to count.
+func inventoryTally(as []AttemptRow) (attemptTally, []string) {
+	t := attemptTally{attempts: len(as)}
+	var unreadable []string
+	for i, a := range as {
+		if !a.Readable {
+			unreadable = append(unreadable, a.Attempt)
+			continue
+		}
+		switch a.Purpose {
+		case "initial":
+			t.initial++
+		case "rerun":
+			t.reruns++
+		case "configured":
+			t.configured++
+			if i == 0 {
+				t.configuredFirst++
+			} else {
+				t.configuredReruns++
+			}
+		default:
+			t.other++
+		}
+	}
+	return t, unreadable
+}
+
 func containsString(xs []string, x string) bool {
 	for _, y := range xs {
 		if y == x {
@@ -1318,11 +1391,10 @@ func atoiOrZero(s string) int {
 // row of the same target, and archive.tsv's manifest_sha256 is the
 // committed manifest's. With the row check (an accepted row the manifest
 // lacks is undetermined, a dropped one it lacks is outside the sample),
-// this holds the sample and the missing-manifest rule to the records. It
-// establishes consistency with the committed records and tables only:
-// tables edited consistently with one another and with the records do not
-// authenticate themselves; the archive check does that by regenerating
-// them.
+// this holds the sample and the missing-manifest rule to the records, and
+// nothing else: tables edited consistently with one another and with the
+// records do not authenticate themselves; the archive check does that by
+// regenerating them.
 func sampleAgainstRecords(b *Base, manifest []byte, collection string) error {
 	bad := func(format string, a ...any) error { return refuse("base-tables", "sample", format, a...) }
 	m := &Manifest{}

@@ -79,10 +79,13 @@ type MemberRow struct {
 	InManifest                      bool
 	Readable                        bool
 	Attempts                        int
-	// The purposes, each counted from the attempt records themselves:
-	// Initial, Reruns and ConfiguredAttempts are the runner's three;
-	// ConfiguredFirst is the configured attempts that are their target's
-	// first, ConfiguredReruns those that are not.
+	// The purposes, each counted from the attempt records themselves when
+	// the tables are generated, and held to attempts.tsv, itself a
+	// committed table, when they are read back without the archive
+	// (crossReferences): Initial, Reruns and ConfiguredAttempts are the
+	// runner's three; ConfiguredFirst is the configured attempts that are
+	// their target's numerically first, ConfiguredReruns those that are
+	// not.
 	Initial, Reruns, ConfiguredAttempts int
 	ConfiguredFirst, ConfiguredReruns   int
 	OtherPurpose                        int

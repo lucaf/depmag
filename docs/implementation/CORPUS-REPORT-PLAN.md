@@ -217,7 +217,8 @@ is exactly this list.
    are read and inventoried (check 3), so a row the manifest does not hold
    counts no unreadable attempt and names no latest attempt, its `readable`
    false where the store holds a stray attempt; the zero does not say that
-   no stray attempt exists. Read back without the archive, membership's
+   no stray attempt exists. Readable, such a row counts no attempt. Read
+   back without the archive, membership's
    sample cells are held to the committed collection record and manifest
    (check 12). An unreadable attempt is check 4's, for any admission
    state.
@@ -385,7 +386,14 @@ is exactly this list.
     hold (`crossReferences`), among them: every target attempt
     `attempts.tsv` lists is of a target of the manifest; a target of the
     manifest's unreadable attempts and readability are its attempts' in
-    `attempts.tsv`, a target with no attempt readable; membership's latest
+    `attempts.tsv`, a target with no attempt readable; a readable row's
+    attempts and its counts by purpose, `configured_first` and
+    `configured_reruns` among them, are its target attempts' there,
+    configured first meaning that its numerically first attempt is
+    configured, so that a readable row the manifest does not hold counts
+    none, and an unreadable row's are absent; a target of the manifest
+    accounted unreadable names exactly the attempts `attempts.tsv` lists
+    unreadable of it, in numeric order; membership's latest
     attempt is `attempts.tsv`'s numerically greatest target attempt of its
     subject, named where the target has an attempt and the inventory lists
     every one readable; a row the manifest does not hold counts no
@@ -396,11 +404,28 @@ is exactly this list.
     made under eligible; the derivation reads only rows that passed. `-check` and the generate path also hold
     membership's sample cells to the committed collection record and the
     committed manifest, read by the strict reader, and `archive.tsv`'s
-    manifest digest to that manifest's (`sampleAgainstRecords`). Read
-    without the archive this establishes consistency with the committed
-    records and inventory; the inventory is itself a committed table, and
-    tables edited consistently with one another and with the records pass
-    it; the archive check authenticates the inventory and regenerates it.
+    manifest digest to that manifest's (`sampleAgainstRecords`). Without
+    the archive, `-check` then regenerates the derived tables and every
+    generated block from the committed base tables and compares them with
+    the committed ones, so that they follow from those tables under these
+    contracts and references. That is all it checks: a cell that no
+    cross-cell invariant, reference or record binds is held to its column
+    type alone, as `checker_records` is; a count the generate path
+    computed from the archived records is, read back without the archive,
+    held only to the committed tables a reference names, not recomputed
+    from those records; the inventory is itself a committed table, and
+    tables edited consistently with one another and with the records pass.
+    Only the archive check, which regenerates the base tables from the
+    authenticated archive and compares them, checks the tables against it.
+    *Provenance: which of membership's attempt cells are held to the
+    inventory (the attempts, the counts by purpose, the unreadable
+    accounting's attempts, and a readable row the manifest does not hold
+    having none), and that the checks and their limits are stated here in
+    place of a general statement of consistency, follow a scope direction
+    relayed through the owner's session brief dated 2026-10-23; not a
+    committed record of the owner's own words, and not a specification
+    amendment or an ADR. The references' definitions are the
+    implementation's.*
     Every cell is encoded the same way, a backslash, tab, newline and
     carriage return escaped, so that free text is kept whole. A table that
     breaks the contract is refused, exit 2, naming the column and row. The
