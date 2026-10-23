@@ -26,6 +26,9 @@ import (
 // inherited GOFLAGS setting, each named with its value.
 const modModRefusal = `conflicting module mode: vendor detection says "readonly", GOFLAGS says "mod"`
 
+// forcedVendorRefusal is the same diagnostic for an inherited -mod=vendor.
+const forcedVendorRefusal = `conflicting module mode: vendor detection says "readonly", GOFLAGS says "vendor"`
+
 // moduleFiles reads the named files under dir from disk, each into its own
 // buffer, an absent one as absentFile, so that two calls compare what was on
 // disk at each moment.
@@ -143,7 +146,6 @@ func TestModModIsRefusedBeforeATestsOnlyLoadWritesGoMod(t *testing.T) {
 // makes the Go command use it, which detection therefore does not recognise.
 // Each control, with no GOFLAGS, is analysed in readonly mode.
 func TestForcedVendorModeIsRefusedWithoutAVendorContext(t *testing.T) {
-	const refusal = `conflicting module mode: vendor detection says "readonly", GOFLAGS says "vendor"`
 	module := map[string]string{
 		"go.mod":               "module example.com/m\n\ngo 1.24\n",
 		"cmd/app/main.go":      "package main\n\nfunc main() {}\n",
@@ -197,10 +199,66 @@ func TestForcedVendorModeIsRefusedWithoutAVendorContext(t *testing.T) {
 			if res != nil || !errors.As(err, &conflict) {
 				t.Fatalf("result %v, error = %v; want the forced vendor conflict", res != nil, err)
 			}
-			if !strings.HasPrefix(err.Error(), refusal) {
-				t.Errorf("error = %q, want it to begin %q", err, refusal)
+			if !strings.HasPrefix(err.Error(), forcedVendorRefusal) {
+				t.Errorf("error = %q, want it to begin %q", err, forcedVendorRefusal)
 			}
 		})
+	}
+}
+
+// The forced-vendor refusal comes before the load (the fixture review of
+// b3125bf). On the modules above a vendor-mode load succeeds and writes
+// nothing, so a conflict returned after `go list` reads the same as one
+// returned before it. This module requires example.com/x, with go.sum
+// complete, the module in a cache of the test's own, and no vendor
+// directory: in readonly mode it loads, and the Go command itself refuses
+// it under -mod=vendor as inconsistent vendoring. A refusal deferred past a
+// vendor-mode `go list` that returns the load's error therefore fails here.
+// One that loads and then discards that error is not told apart.
+func TestForcedVendorModeIsRefusedBeforeTheLoad(t *testing.T) {
+	proxy := fileProxy(t)
+	sums := downloadSums(t, proxy)
+	t.Setenv("GOMODCACHE", populatedCache(t, proxy))
+	root := canonical(t, t.TempDir())
+	writeFiles(t, root, map[string]string{
+		"go.mod": "module example.com/m\n\ngo 1.24\n\nrequire example.com/x v1.0.0\n",
+		"go.sum": "example.com/x v1.0.0 " + sums.Sum + "\n" +
+			"example.com/x v1.0.0/go.mod " + sums.GoModSum + "\n",
+		"cmd/app/main.go": "package main\n\nimport \"example.com/x/p\"\n\nfunc main() { p.F() }\n",
+	})
+	t.Setenv("GOWORK", "")
+	isolatedDownloads(t, "off")
+	files := []string{"go.mod", "go.sum", "vendor/modules.txt"}
+	opt := Options{Dir: root, Patterns: []string{"./cmd/app"}}
+
+	// The premise, from the Go command alone.
+	before := moduleFiles(t, root, files...)
+	cmd := exec.Command("go", "list", "-deps", "./cmd/app")
+	cmd.Dir = root
+	cmd.Env = append(os.Environ(), "GOFLAGS=-mod=vendor")
+	if out, err := cmd.CombinedOutput(); err == nil || !strings.Contains(string(out), "inconsistent vendoring") {
+		t.Fatalf("fixture broken: go list under -mod=vendor: %v, want inconsistent vendoring\n%s", err, out)
+	}
+	unchanged(t, "go list -mod=vendor", before, moduleFiles(t, root, files...))
+
+	t.Setenv("GOFLAGS", "")
+	before = moduleFiles(t, root, files...)
+	res, err := Collect(opt)
+	if err != nil || res.Context.Mode != buildctx.ModeReadonly || !loaded(res)["example.com/x/p"] {
+		t.Fatalf("control: with no GOFLAGS want a readonly analysis loading example.com/x/p, got %v", err)
+	}
+	unchanged(t, "control", before, moduleFiles(t, root, files...))
+
+	t.Setenv("GOFLAGS", "-mod=vendor")
+	before = moduleFiles(t, root, files...)
+	res, err = Collect(opt)
+	unchanged(t, "-mod=vendor", before, moduleFiles(t, root, files...))
+	var conflict *buildctx.ConflictError
+	if res != nil || !errors.As(err, &conflict) {
+		t.Fatalf("result %v, error = %v; want the forced vendor conflict before any load", res != nil, err)
+	}
+	if !strings.HasPrefix(err.Error(), forcedVendorRefusal) {
+		t.Errorf("error = %q, want it to begin %q", err, forcedVendorRefusal)
 	}
 }
 

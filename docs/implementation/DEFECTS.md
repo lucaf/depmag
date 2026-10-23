@@ -1100,6 +1100,60 @@ established by measurement rather than taken from this entry. That
 measurement, a regression test that fails on it, and the fix belong to a
 separate change.
 
+**Two more divergences, one in each direction.** Found by the semantic
+review of `b3125bf` on 2026-10-23, and relayed from it: binaries built from
+`1f23738` and from `b3125bf`, go1.27.1 darwin/arm64, committed git modules,
+offline (`GOWORK=`, `GOTOOLCHAIN=local`, `GOPROXY=off`, `GOSUMDB=off`,
+`GOPRIVATE=`, `GONOPROXY=none`), a module cache of the review's own holding
+`example.com/x v1.0.0`; each result the same from both binaries.
+
+- A `vendor/` directory without `modules.txt` (it holds one empty file), in
+  a module whose go.mod is `module example.com/m`, `go 1.24` and `require
+  example.com/x v1.0.0`, go.sum complete, `cmd/app` importing
+  `example.com/x/p`. `go list -deps ./cmd/app` with no `-mod` exits 1 with
+  "inconsistent vendoring … not marked as explicit in vendor/modules.txt";
+  `GOFLAGS=-mod=readonly` `go list` exits 0. `depmag surface --json
+  ./cmd/app` with no GOFLAGS exits 0, `"module_mode": "readonly"`, the tree
+  clean.
+- A `vendor/modules.txt` holding only the `## workspace` marker, no go.work,
+  in a module whose go.mod is `module example.com/m` and `go 1.24`, with no
+  requirement. `depmag surface --json ./cmd/app` with no GOFLAGS exits 0,
+  `"module_mode": "vendor"`; `go list -deps ./cmd/app` exits 0. With nothing
+  required, that exit does not show which mode the Go command chose.
+
+Measured by the author of the follow-up to D48, with a binary built from an
+export of `b3125bf`, under the same toolchain and isolation and an empty
+GOENV of its own, on committed git modules each requiring `example.com/x
+v1.0.0`, go.sum complete and the module in a cache of the run's own; the Go
+command's mode read from the directory `go list -deps -f '{{.Dir}}'` gives
+`example.com/x/p`, the tree clean after each DepMag run:
+
+- The vendor directory without `modules.txt`, as above: with no `-mod` and
+  with `-mod=vendor` the Go command exits 1 with the inconsistent-vendoring
+  error, and with `-mod=readonly` it loads `example.com/x/p` from the module
+  cache. DepMag with no GOFLAGS exits 0, `readonly`. Its detection selects
+  readonly where the Go command's default does not.
+- `vendor/modules.txt` holding only `## workspace`, no go.work: with no
+  `-mod` and with `-mod=readonly` the Go command loads `example.com/x/p`
+  from the module cache, and with `-mod=vendor` it exits 1 with the
+  inconsistent-vendoring error, so its default there is not vendor mode.
+  DepMag with no GOFLAGS selects vendor and exits 2 on that error, relayed
+  from the Go command, where the Go command's default loads the package.
+
+The consequence of D48's repair. An inherited `-mod=vendor` that disagrees
+with detection is now refused. On the first layout the semantic review of
+`b3125bf` measured `GOFLAGS=-mod=vendor depmag surface --json ./cmd/app`
+exiting 2 with `conflicting module mode: vendor detection says "readonly",
+GOFLAGS says "vendor"` from `b3125bf`, where from `1f23738` it passed vendor
+mode to the Go command and exited 2 on its inconsistent-vendoring error, the
+tree clean from both; the follow-up's author measured the same from
+`b3125bf`. That run failed before and fails now, with another diagnostic.
+Whether a layout the detector does not recognise, which loaded under an
+explicit `-mod=vendor` at `1f23738`, is now refused, was not measured. With
+no inherited `-mod`, detection chose the same mode from both binaries on
+both layouts the review measured. Both divergences are recorded here, not
+fixed.
+
 ### D17 — The CLI accepts one target pattern; §2.1, §4.3.1 and ADR-0003 define multi-pattern targets
 
 This heading states the defect as filed. Since `0d7d724` it holds for
@@ -3113,6 +3167,24 @@ of 2026-10-04. A repair is a refusal of anything outside a strict
 `-flag[=value]` shape on the Go command's separators, or letting the Go
 command validate `GOFLAGS` before anything else; which is the owner's.
 
+A bare `-mod`, with no value, is dropped the same way: `parseGoflags`
+skips an entry without `=`, so it never reaches the module-mode comparison,
+and the run proceeds in the detected mode. Found by the semantic review of
+`b3125bf` on 2026-10-23, relayed: with binaries built from `1f23738` and
+`b3125bf`, offline, `GOFLAGS=-mod depmag surface --json ./cmd/app` exits 0,
+`readonly` on a plain module and `vendor` on a vendored one, where
+`GOFLAGS=-mod go list ./cmd/app` exits 2, `go: flag needs an argument: -mod
+(from $GOFLAGS)`. Measured again by the author of the follow-up to D48,
+with a binary built from an export of `b3125bf`, go1.27.1 darwin/arm64,
+offline, on a committed module whose go.mod is `module example.com/m` and
+`go 1.24`: the same two results, DepMag recording `readonly`, the tree
+clean. This differs from `-mod=`, whose empty value both treat as unset:
+there `go list` and DepMag both exit 0, DepMag recording `readonly`
+(measured by the follow-up's author), and the review measured DepMag
+recording `vendor` on the vendored module and the Go command giving its
+default-mode inconsistent-vendoring error on D16's vendor directory without
+`modules.txt`. Recorded, not fixed.
+
 ### D50 — Whether §9.3's "never modifies the repository" reaches `.git` (ruled: it does not)
 
 §9.3 opens "Analysis never modifies the repository", and its sentence on
@@ -3735,10 +3807,10 @@ runs are in readonly mode, on a copy of `missingdep` given a go.sum whose
 lines for `example.com/absent/pkg v1.4.2` are well-formed placeholders,
 since the module does not exist and the fetch fails at the canary before
 anything is verified; under a module cache of the test's own that starts
-empty, checked still to lack the module before the subject runs. The
-control's fetch reached the canary with 2 requests and the subject made
-none; with `GOPROXY=off` removed from `gotool.Offline` the subject made 2
-and the test failed. The two requests, measured on the follow-up with the
+empty, checked still to lack the module before the subject runs. Measured
+on `1f23738`: the control's fetch reached the canary with 2 requests and the
+subject made none; with `GOPROXY=off` removed from `gotool.Offline` the
+subject made 2 and the test failed. The two requests, measured on the follow-up with the
 canary logging each request in a scratch copy, are `GET
 /example.com/absent/pkg/@v/v1.4.2.zip` and `GET .../@v/v1.4.2.mod`, each
 answered 404, as the canary answers every request. The successful fetch is
@@ -3764,7 +3836,14 @@ Detection had selected `readonly`; the Go command ran under `-mod=vendor`,
 since `GoFlags` passes on the resolved mode; and the context recorded
 `vendor`, which is what ran. The defect was the missing refusal, not a
 missing or wrong context value. Whether forced vendor mode can write
-go.work.sum in a workspace was not measured.
+go.work.sum in a workspace was not measured. Earlier, as the entry at
+`1f23738` recorded, forced vendor mode wrote nothing where measured, with
+binaries built from both `98937e6` and `1f23738`: on the module without a
+`go` directive it exited 0 with `module_mode` `vendor`, and on the module
+requiring `example.com/x` whose go.sum holds only its `/go.mod` line it
+exited 2 with the Go command's "inconsistent vendoring", the tree unchanged
+on each. The code review of `b3125bf` measured the first again with a
+binary built from `98937e6`.
 
 The same binary refused an unknown inherited value, `-mod=bogus`, as
 `unknown module mode "bogus" in GOFLAGS` where detection selects
@@ -3808,6 +3887,17 @@ download-permitted subject passes there, with the refusal's earlier
 wording; and on the follow-up with `Collect` changed to drop `-mod=mod`
 from GOFLAGS when downloads are allowed, that subject fails at its
 assertion, the run reaching the Go command's "missing go.sum entry".
+
+That the forced-vendor refusal precedes the load is pinned since by
+`TestForcedVendorModeIsRefusedBeforeTheLoad` (`internal/collect`), on a
+module requiring `example.com/x`, go.sum complete, the module in a cache of
+the test's own and no vendor directory, which the Go command loads in
+readonly mode and refuses under `-mod=vendor` as inconsistent vendoring.
+With `Collect` changed to load under vendor mode and return the conflict
+only after `go list`, the delayed-refusal mutant of the fixture review of
+`b3125bf`, it fails at its assertion, the error being the Go command's; its
+control and the earlier forced-vendor test pass. A refusal that loads and
+then discards the load's error is not detected by it.
 
 D53 stays open: in workspace mode the Go command writes go.work.sum under
 DepMag's own `-mod=readonly`, so analysis is not read-only in every case.
