@@ -6,13 +6,28 @@ A target-scoped Go dependency surface, ownership, and reverse-attribution analyz
 > configuration discovery, module classification, and the `surface`, `impact`
 > and `who` analyses are implemented and answer today (§13.1 steps 10–13).
 > `who` accepts `--module` and `--package`; its `--packages` and `--all-paths`
-> flags are refused by name as not implemented. `--tests=only` does not yet
-> project reports to test-only surface (§13.1 step 14). Output is
+> flags are refused by name as not available in this build. `--tests` takes
+> `exclude`, `include` or `only`. `--tests=only` analyzes the test-aware
+> graph and projects reported sets to the test-only surface, as §10.2
+> defines per command; some figures are not projected, and the output says
+> which. Output is
 > human-readable by default; `--json` writes §8.4's machine-readable document
 > for each command. `surface` takes one or more target
 > patterns; `impact` and `who` take exactly one, and refuse a multi-pattern
 > target, which §2.1 and §4.3.1 define (`docs/implementation/DEFECTS.md`,
 > D17). `spec/depmag_spec.md` is normative.
+>
+> The confirmatory corpus has been registered
+> ([CORPUS-REGISTRATION.md](docs/implementation/CORPUS-REGISTRATION.md)) and
+> measured ([CORPUS-RESULTS.md](docs/implementation/CORPUS-RESULTS.md)). On
+> that evidence the owner has decided to continue developing the core
+> analyzer ([CORPUS-CONCLUSION.md](docs/implementation/CORPUS-CONCLUSION.md)),
+> with the report's reporting interpretations still conditional.
+>
+> **Known limitation.** Two repository-write defects are recorded as open in
+> [DEFECTS.md](docs/implementation/DEFECTS.md): sections "D48 — An inherited
+> `-mod=mod` makes the collection write go.mod or go.sum" and "D53 — In
+> workspace mode the collection writes go.work.sum".
 
 ## The problem
 
@@ -219,15 +234,16 @@ no other commit.
 
 **What this does not establish.**
 
-- It is not evidence for the product's claim. The confirmatory corpus is
-  twenty repositories, not yet chosen (O2). The five pilot repositories were
+- It is not evidence for the product's claim. §14's confirmatory
+  measurements come from a separate corpus of twenty repositories,
+  registered and measured since (above). The five pilot repositories were
   declared development-set carry-overs on 2026-09-10; the owner reversed that
   on 2026-09-25, and they are excluded from the twenty (§14.2 clause 4;
   `docs/decisions/PENDING-DECISIONS.md`, O2, which keeps both decisions).
-- §14.5's `aggregate / target` statistic is not computed. Its repository
-  aggregate is the packages of the repository's registered in-scope modules
-  under its fixed effective context, with the command's package coverage
-  verified before the result is used (§14.5). `surface` has taken a
+- The pilot did not compute §14.5's `aggregate / target` statistic. Its
+  repository aggregate is the packages of the repository's registered
+  in-scope modules under its fixed effective context, with the command's
+  package coverage verified before the result is used (§14.5). `surface` has taken a
   multi-pattern target since D17's `surface` half was repaired; no aggregate
   run is recorded here.
 - Owner sets, which §14.4 requires for each direct root, are not recorded.
@@ -264,7 +280,7 @@ cmd/depmag/                  the CLI
 internal/                    collection, classification, reachability, reports
 spec/depmag_spec.md          normative specification
 docs/decisions/              decision records; open questions
-docs/implementation/         milestone, defect and pilot records
+docs/implementation/         milestone, defect, pilot and corpus records
 scripts/clone-pilot.sh       clone the pilot repositories at their pinned commits
 ```
 
@@ -278,20 +294,12 @@ See `LICENSE`.
 
 ## Status of open decisions
 
-Two decisions remain open and are recorded in
-`docs/decisions/PENDING-DECISIONS.md`:
-
-- **O5**: whether DepMag should answer which of your packages import your own
-  code. It is recorded as a question, not a plan.
-
-- **O2**: which repositories form the validation corpus. It is partially
-  resolved. The five pilot repositories are pre-registered, the pilot has
-  run, and the five are excluded from the confirmatory corpus. The form of
-  the basis for choosing the twenty is ruled — a named external ranking,
-  applied in list order. The ranking is not yet named, the ledger lists what
-  else the basis has to fix first, and the twenty are not chosen.
-
-ADR-0003 — which packages matched by a target seed the first-party closure —
-was listed here as open after it was accepted. It is **Accepted**
-(`docs/decisions/ADR-0003-matched-packages.md`, `**Status:** Accepted`) and is
-recorded as resolved in `PENDING-DECISIONS.md`.
+Accepted ADRs are the records under `docs/decisions/` whose status reads
+`**Status:** Accepted`. Open product and acquisition questions are listed,
+each with its own status, under "Open" in
+[PENDING-DECISIONS.md](docs/decisions/PENDING-DECISIONS.md). The corpus
+report's open reporting questions, including whether configured and
+unconfigured repositories may be combined in one figure, are listed under
+"Findings" in [CORPUS-RESULTS.md](docs/implementation/CORPUS-RESULTS.md).
+The continuation decision resolves none of them
+([CORPUS-CONCLUSION.md](docs/implementation/CORPUS-CONCLUSION.md)).

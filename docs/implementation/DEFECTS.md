@@ -5656,8 +5656,9 @@ these blocks D6's closure, O4's, or §13.1 steps 15–17.
 
 - *README.* Two passages (`reachable, and what would`, `README.md:#`, and
   `says what would`, `:#`) say unconditionally that `who` says what would
-  have to stop for a subject to disappear, and `:#` (`does not yet`) says
-  `--tests=only` does not yet project, which is stale since step 14. The
+  have to stop for a subject to disappear. A third passage said
+  `--tests=only` did not yet project, which was stale since step 14; the
+  README corrected it on 2026-10-23, with the corpus continuation record. The
   README is not in conflict with the specification: it is documentation,
   outside `GOVERNANCE.md`'s authority order (lines 9–16), and `README.md:#`
   (`is normative`) says the specification is normative, so it can be out of
