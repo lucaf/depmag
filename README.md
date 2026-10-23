@@ -4,13 +4,13 @@ A target-scoped Go dependency surface, ownership, and reverse-attribution analyz
 
 > **Status: early implementation.** Target-scoped graph collection, ownership
 > configuration discovery, module classification, and the `surface`, `impact`
-> and `who` analyses are implemented and answer today (§13.1 steps 10–13).
+> and `who` analyses are implemented and answer today.
 > `who` accepts `--module` and `--package`; its `--packages` and `--all-paths`
 > flags are refused by name as not available in this build. `--tests` takes
 > `exclude`, `include` or `only`. `--tests=only` analyzes the test-aware
 > graph and projects reported sets to the test-only surface, as §10.2
-> defines per command; some figures are not projected, and the output says
-> which. Output is
+> defines per command; some figures are not projected, and the
+> human-readable output says which. Output is
 > human-readable by default; `--json` writes §8.4's machine-readable document
 > for each command. `surface` takes one or more target
 > patterns; `impact` and `who` take exactly one, and refuse a multi-pattern
@@ -20,9 +20,10 @@ A target-scoped Go dependency surface, ownership, and reverse-attribution analyz
 > The confirmatory corpus has been registered
 > ([CORPUS-REGISTRATION.md](docs/implementation/CORPUS-REGISTRATION.md)) and
 > measured ([CORPUS-RESULTS.md](docs/implementation/CORPUS-RESULTS.md)). On
-> that evidence the owner has decided to continue developing the core
-> analyzer ([CORPUS-CONCLUSION.md](docs/implementation/CORPUS-CONCLUSION.md)),
-> with the report's reporting interpretations still conditional.
+> its co-ownership band finding, read from §14.2's median-based statistic,
+> the owner has decided to continue developing the core analyzer
+> ([CORPUS-CONCLUSION.md](docs/implementation/CORPUS-CONCLUSION.md)), with
+> the report's reporting interpretations still conditional.
 >
 > **Known limitation.** Two repository-write defects are recorded as open in
 > [DEFECTS.md](docs/implementation/DEFECTS.md): sections "D48 — An inherited
