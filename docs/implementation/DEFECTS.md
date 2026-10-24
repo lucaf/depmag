@@ -1036,16 +1036,16 @@ for a vendor tree the Go command does not use. The account under it, up to
 those divergences, describes the defect as filed, with qualifications and
 citation updates made since.
 
-`vendorPresent` (`internal/collect/collect.go:824`) decides whether the analysis
+`vendorPresent` (`internal/collect/collect.go:843`) decides whether the analysis
 runs in vendor mode. With a workspace active it requires the `## workspace`
 marker that `go work vendor` writes as the first line of `vendor/modules.txt`
-(`hasWorkspaceMarker`, `:826–827`). Otherwise — `GOWORK=off`, or no workspace
+(`hasWorkspaceMarker`, `:845–846`). Otherwise — `GOWORK=off`, or no workspace
 found — it reports vendor mode whenever that file exists (`os.Stat(modules)`,
-`:829–830`). `resolveMode` (`internal/buildctx/buildctx.go:433`) then selects
+`:848–849`). `resolveMode` (`internal/buildctx/buildctx.go:433`) then selects
 `-mod=vendor` when `GOFLAGS` carries no `-mod` (`case "":`, `:439–440`).
 
 The comment above the function says the condition "mirrors the Go command
-rather than guessing at it" (`collect.go:820`). For a tree written by
+rather than guessing at it" (`collect.go:839`). For a tree written by
 `go work vendor` and analysed with `GOWORK=off`, it does not.
 
 **What was measured, and by whom.** A scratch workspace of Kubernetes' shape
@@ -1075,7 +1075,7 @@ is not re-measured here.
 
 Established by reading, not by running: that `depmag` itself passes
 `-mod=vendor` in this case. `depmag` was not run against the scratch tree. The
-path is `collect.go:228` (`VendorPresent: vendorPresent(root, env.GOWORK)`),
+path is `collect.go:229` (`VendorPresent: vendorPresent(root, env.GOWORK)`),
 then `buildctx.go:175` (`resolveMode`), then `:439–440` (`case "":`).
 
 **Severity, for the measured shape only.** In the one shape measured — a
@@ -1729,8 +1729,9 @@ at `d18ff23` (`filepath.Join(root, p)`) joins it to the analysis root. In a work
 directory the two differ, so DepMag fails on an overlay the toolchain accepts.
 
 **The leak.** The resulting diagnostic carries the absolute path unreplaced.
-`sanitize` (`internal/gotool/gotool.go:85-93`) substitutes only the runner's
-directory and `$HOME`, and `buildctx.go:460` (`named in GOFLAGS`) does not
+`sanitize` (`internal/gotool/gotool.go:101-112`) substitutes only the runner's
+directory and `$HOME` (and, from the commit after `e20cf81`, DepMag's own
+checksum overlay, D53, never the user's), and `buildctx.go:460` (`named in GOFLAGS`) does not
 route through it at all.
 
 Measured at `221c48d` on go1.27.1 darwin/arm64 with a binary built from that
@@ -3385,71 +3386,6 @@ exempt from §10.3's merge.
 `-pgo=off` cannot help, being dropped (D43). §10.3 speaks only of test
 variants; how a profile variant merges may be the owner's question.
 
-### D53 — In workspace mode the collection writes go.work.sum
-
-§9.3: "Analysis never modifies the repository." In workspace mode the Go
-command, under DepMag's own `-mod=readonly`, neither requires a module's
-checksum nor refuses to write it. By reading go1.27.1 (the semantic review
-of `aa90e49`, checked by both reviews of `f92d022`): `commitRequirements`
-in `modload/init.go` writes the workspace's sums (`return
-ld.Fetcher().WriteGoSum(ctx, keepSums(…), mustHaveCompleteRequirements(ld))`),
-and `mustHaveCompleteRequirements` is false in workspace mode (`return
-cfg.BuildMod != "mod" && !ld.inWorkspaceMode()`), so `WriteGoSum` is not
-read-only there and does not return `ErrGoSumDirty`; readonly's refusal of
-a missing go.sum entry applies only outside workspace mode (`modload/import.go`: `cfg.BuildMod == "readonly" &&
-!ld.inWorkspaceMode()`). So enforcing readonly, D48's lead, would not stop
-it. The project treats go.work.sum as module state (`Makefile`'s
-`MODULE_FILES`, `internal/collect/collect_test.go`'s module-file case).
-
-Measured by the semantic review of `aa90e49`, offline, with a private
-module cache holding `example.com/x v1.0.0`, in a committed git repository
-whose go.work is `go 1.24` and `use ./app`, `app/go.mod` requiring
-`example.com/x v1.0.0`, `app/go.sum` holding only that module's `/go.mod
-h1:` line:
-
-- Inherited from `main`: with `app/cmd/app/main.go` importing
-  `example.com/x/p` and no GOFLAGS, `GOWORK= depmag surface --json
-  ./cmd/app` run from `app/` exits 0 with `?? go.work.sum`, holding the
-  module's `h1:` line, with binaries built from `d18ff23` and `aa90e49`.
-- Introduced by the candidate that fixed D31: with `main.go` importing
-  nothing and `app/ov.json` replacing it with a file that imports
-  `example.com/x/p`, `GOFLAGS=-overlay=<abs app/ov.json>` exits 0 with the
-  tree clean from `d18ff23`, which never applied the overlay (D31), and
-  with `?? go.work.sum` from `aa90e49`; the same with `--tests=include`,
-  and with the overlay named relatively, where `d18ff23` exits 2 (D26).
-
-No inherited `-mod` is involved: the write happens under DepMag's own
-`-mod=readonly`, and in workspace mode the Go command refuses `-mod=mod`
-(D48), so D48's pair does not reach it. The candidate's route is the pair
-of a go.work in use and an applied `-overlay`. On the owner's ruling of
-2026-10-07 (D48) that a write into a tracked file must close by refusing
-the pair that makes it, the candidate refuses a go.work in use together
-with an `-overlay`, exit 2, naming both sources (`conflicting workspace
-mode: go.work (detected) says "on", GOFLAGS says "-overlay"`), before any
-Go command runs on the graph. Chosen over a narrower condition because the
-write's other condition, a checksum missing for a module the overlaid load
-needs, cannot be known before the load. What it costs: no overlay is
-applied in workspace mode, so the go.work-in-use branches of D46's guard
-are no longer reached through `Collect` (D46). Pinned by
-`TestAnOverlayBesideModModOrAWorkspaceIsRejected` and
-`TestAWorkspaceWithAnOverlayIsRefused`, whose fixture lacks no checksum, so
-it pins the refusal and not the write. The inherited route, `main`'s, with
-no GOFLAGS, has no pair and is not introduced by the candidate; it stays
-open.
-
-Known, from both reviews of `8230c5a`, not repaired: the refusal says
-`go.work (detected)` even when GOWORK names the file, and ends with the
-generic conflict wording ("both change the analysed graph, so neither is
-chosen") rather than the go.work.sum write it exists for or the way out
-(`GOWORK=off`, or no `-overlay`); `TestAnOverlayBesideModModOrAWorkspaceIsRejected`
-checks only that the message names `-overlay`; and comments describing an
-`-overlay` read through `go work edit` (`internal/collect/collect.go`,
-`internal/gotool/gotool.go`) are true of their functions but no longer
-reached through `Collect` with a go.work in use. Both reviews found no
-write into a tracked file the candidate makes and `main` does not, and no
-wrong answer: a refused run prints nothing, and output for runs not refused
-is byte-identical to `0ce41e8`'s (the semantic review of `8230c5a`).
-
 ### D54 — A Go cache inside the repository receives the collection's writes
 
 §9.3: "Analysis never modifies the repository." No record names GOCACHE or
@@ -3638,6 +3574,194 @@ records, `effective_toolchain` in the context and `toolchain` in the §8.4
 document, is what the warning would read. Recorded and left.
 
 ## Fixed
+
+### D53 — In workspace mode the collection writes go.work.sum
+
+§9.3: "Analysis never modifies the repository." In workspace mode the Go
+command, under DepMag's own `-mod=readonly`, neither requires a module's
+checksum nor refuses to write it. By reading go1.27.1 (the semantic review
+of `aa90e49`, checked by both reviews of `f92d022`): `commitRequirements`
+in `modload/init.go` writes the workspace's sums (`return
+ld.Fetcher().WriteGoSum(ctx, keepSums(…), mustHaveCompleteRequirements(ld))`),
+and `mustHaveCompleteRequirements` is false in workspace mode (`return
+cfg.BuildMod != "mod" && !ld.inWorkspaceMode()`), so `WriteGoSum` is not
+read-only there and does not return `ErrGoSumDirty`; readonly's refusal of
+a missing go.sum entry applies only outside workspace mode (`modload/import.go`: `cfg.BuildMod == "readonly" &&
+!ld.inWorkspaceMode()`). So enforcing readonly, D48's lead, would not stop
+it. The project treats go.work.sum as module state (`Makefile`'s
+`MODULE_FILES`, `internal/collect/collect_test.go`'s module-file case).
+
+Measured by the semantic review of `aa90e49`, offline, with a private
+module cache holding `example.com/x v1.0.0`, in a committed git repository
+whose go.work is `go 1.24` and `use ./app`, `app/go.mod` requiring
+`example.com/x v1.0.0`, `app/go.sum` holding only that module's `/go.mod
+h1:` line:
+
+- Inherited from `main`: with `app/cmd/app/main.go` importing
+  `example.com/x/p` and no GOFLAGS, `GOWORK= depmag surface --json
+  ./cmd/app` run from `app/` exits 0 with `?? go.work.sum`, holding the
+  module's `h1:` line, with binaries built from `d18ff23` and `aa90e49`.
+- Introduced by the candidate that fixed D31: with `main.go` importing
+  nothing and `app/ov.json` replacing it with a file that imports
+  `example.com/x/p`, `GOFLAGS=-overlay=<abs app/ov.json>` exits 0 with the
+  tree clean from `d18ff23`, which never applied the overlay (D31), and
+  with `?? go.work.sum` from `aa90e49`; the same with `--tests=include`,
+  and with the overlay named relatively, where `d18ff23` exits 2 (D26).
+
+No inherited `-mod` is involved: the write happens under DepMag's own
+`-mod=readonly`, and in workspace mode the Go command refuses `-mod=mod`
+(D48), so D48's pair does not reach it. The candidate's route is the pair
+of a go.work in use and an applied `-overlay`. On the owner's ruling of
+2026-10-07 (D48) that a write into a tracked file must close by refusing
+the pair that makes it, the candidate refuses a go.work in use together
+with an `-overlay`, exit 2, naming both sources (`conflicting workspace
+mode: go.work (detected) says "on", GOFLAGS says "-overlay"`), before any
+Go command runs on the graph. Chosen over a narrower condition because the
+write's other condition, a checksum missing for a module the overlaid load
+needs, cannot be known before the load. What it costs: no overlay is
+applied in workspace mode, so the go.work-in-use branches of D46's guard
+are no longer reached through `Collect` (D46). Pinned by
+`TestAnOverlayBesideModModOrAWorkspaceIsRejected` and
+`TestAWorkspaceWithAnOverlayIsRefused`, whose fixture lacks no checksum, so
+it pins the refusal and not the write. The inherited route, `main`'s, with
+no GOFLAGS, has no pair and is not introduced by the candidate; it stayed
+open until the repair below.
+
+Known, from both reviews of `8230c5a`, not repaired: the refusal says
+`go.work (detected)` even when GOWORK names the file, and ends with the
+generic conflict wording ("both change the analysed graph, so neither is
+chosen") rather than the go.work.sum write it exists for or the way out
+(`GOWORK=off`, or no `-overlay`); `TestAnOverlayBesideModModOrAWorkspaceIsRejected`
+checks only that the message names `-overlay`; and comments describing an
+`-overlay` read through `go work edit` (`internal/collect/collect.go`,
+`internal/gotool/gotool.go`) are true of their functions but no longer
+reached through `Collect` with a go.work in use. Both reviews found no
+write into a tracked file the candidate makes and `main` does not, and no
+wrong answer: a refused run prints nothing, and output for runs not refused
+is byte-identical to `0ce41e8`'s (the semantic review of `8230c5a`).
+
+**Fixed in the commit after `e20cf81`**, as an implementation repair against
+§9.3, and moved here from *Open* by that commit. The refusal of a go.work in
+use together with an `-overlay` above is unchanged.
+
+**What protects the file.** The file the Go command writes is the checksum
+file of the go.work in effect: that file's path with `.sum` appended
+(`SetGoSumFile(ld.workFilePath + ".sum")` in `modload/init.go`), so
+`w.work.sum` for a `GOWORK` naming `w.work`. Before its first `go list` in
+workspace mode, `Collect` writes an overlay of its own with one entry, that
+file replaced by itself (`protectWorkspaceSum`), and `gotool` passes it as a
+command-line `-overlay` to every `go list` and to no other Go command: member
+discovery, the load, both loads of `--tests=only`, and the per-pattern probe.
+By reading go1.26.3, go1.26.8 and go1.27.1, whose lines are the same: an
+overlaid checksum file is read from its replacement
+(`os.ReadFile(fsys.Actual(file))` in `readGoSumFile`), here the file on disk,
+or nothing where none is; and `WriteGoSum` refuses an update to an overlaid
+one before writing (`fsys.Replaced(f.goSumFile)`, then
+`base.Fatalf("go: updates to go.sum needed, but go.sum is part of the overlay
+specified with -overlay")`, before `lockedfile.Transform`). The refusal comes
+after the load, where the Go command would have written, not before it.
+DepMag reads no record of the failed `go list`, exits 2 with no result, and
+says `workspace checksum update refused`, naming the file by its base name and
+that `--allow-download` does not permit the write; the overlay's path appears
+in no diagnostic (`gotool.Error` drops it from the arguments and the
+message). A user's `-overlay` is still refused in workspace mode before any
+of this (`buildctx.Resolve`): it is graph input whose checksums cannot be
+known before the load, and a command-line `-overlay` would replace it
+unrecorded, which `Collect` refuses as an internal invariant should it ever
+arrive. D46's guard protects something else, discovery: this entry names no
+go.mod or go.work, lies below neither, and replaces no directory. Nothing of
+the protection is recorded; `effective_context.overlay` stays null.
+
+**Measured** with binaries built from `e20cf81` and from this repair by each
+toolchain, run under the same toolchain with `GOTOOLCHAIN=local`, offline, on
+the recorded shape (go.work `go 1.24` / `use ./app`, `app/go.mod` requiring
+`example.com/x v1.0.0`, `app/go.sum` holding only its `/go.mod h1:` line,
+`app/cmd/app/main.go` importing `example.com/x/p`, the module in a private
+cache filled from a `file://` proxy, no GOFLAGS), `GOWORK= depmag surface
+--json ./cmd/app` from `app/`, each pair from identical fresh files:
+
+    toolchain  go.work.sum before        e20cf81                         repair
+    go1.26.3   absent                    exit 0, created, x's h1: line   exit 2, absent
+    go1.26.3   one unrelated line        exit 0, x's h1: line added      exit 2, unchanged
+    go1.26.8   absent                    exit 0, created                 exit 2, absent
+    go1.26.8   one unrelated line        exit 0, line added              exit 2, unchanged
+    go1.27.1   absent                    exit 0, created                 exit 2, absent
+    go1.27.1   one unrelated line        exit 0, line added              exit 2, unchanged
+
+`app/go.mod` and `app/go.sum` were unchanged in every run. Run directly,
+`go list -deps -json` and `go list -deps -test -json` write the file on each
+toolchain, and `go env -json`, `go work edit -print` and `go list -m -json` do
+not, even with `app/go.sum` absent; member discovery is protected all the
+same, and no write from it has been seen. With the overlay passed by hand, on
+each toolchain, `go list -deps` with and without `-test` and `go list -m
+-json` print byte-identical output with and without it for a workspace whose
+go.sum is complete, one whose content checksum is only in go.work.sum, and
+one with no external module and no go.work.sum, the file left as it was; a
+go.work.sum holding a wrong checksum still fails as `checksum mismatch`. On
+each toolchain, `surface --json --tests=` each of `exclude`, `include` and
+`only`, run from the first member of each of the 23 committed fixtures with
+a go.work, prints the same output and diagnostic, with the same exit status
+and the same files afterwards, from `e20cf81` and from the repair (207 runs,
+two of the fixtures failing alike on both); so does a two-member workspace
+with a go.work `replace`, recording both members and the replaced
+directory.
+
+**Workspaces still analysed**: go.sum complete and no go.work.sum, which stays
+absent; a content checksum only in go.work.sum, which is read; no external
+module; two members and a replacement; a vendored workspace; and
+`--allow-download` fetching source into an empty cache when the checksums
+are present, writing nothing. With a checksum missing, `--allow-download` is
+refused as the default path is.
+
+**Temporary storage.** The overlay is a file in the directory the Go command
+creates its own work directory in, `GOTMPDIR` as `go env` reports it, else
+the system's temporary directory (`os.MkdirTemp(cfg.Getenv("GOTMPDIR"),
+"go-build")` in `work/action.go`, read in go1.26.3 and go1.27.1), and is
+removed when `Collect` returns. Measured on go1.26.3 and go1.27.1 with
+`TMPDIR` naming a missing directory and `GOTMPDIR` usable, `e20cf81` and the
+repair both analyse a checksum-complete workspace; on go1.27.1 with neither
+usable, `e20cf81` exits 2 at `go env -json` (`go: creating work dir`), the
+Go command's own failure. Where the file cannot be made, there is no result
+and no retry without it: the run stops with `workspace checksum protection
+could not be prepared`, the system's reason, and no path, and the
+workspace's files are unchanged, measured by forcing the creation into a
+missing directory. A workspace analysis therefore needs a writable temporary
+directory that the Go command needs already; no environment has been found
+where the Go command runs and the file cannot be made, so no new limitation
+is measured, and none is excluded. A module analysis makes no such file.
+
+**Pinned by** `TestAWorkspaceChecksumUpdateIsRefusedBeforeItIsWritten` (go.work.sum absent and
+incomplete; each test policy; the workspace root; a work file named by
+`GOWORK`; a path with a space), `TestAWorkspaceDownloadFetchesSourceAndWritesNoChecksumFile`,
+`TestAWorkspaceIsNotAnalysedWithoutItsChecksumProtection`,
+`TestTheChecksumProtectionIsMadeWhereTheGoCommandWorksAndRemoved`
+(`internal/collect`), `TestAWorkspaceChecksumUpdateExitsTwoWithNoAnalysis`
+(`cmd/depmag`) and `TestASumOverlayReachesGoListAndNoDiagnostic`
+(`internal/gotool`); the controls
+`TestAWorkspaceNeedingNoChecksumUpdateIsAnalysed`,
+`TestAWorkspaceLoadFailureIsNotAChecksumRefusal` and
+`TestAWorkspaceNeedsNoTemporaryDirectoryTheGoCommandLacks` pass on
+`e20cf81` too, a missing package there leaving the files unchanged on both.
+On each of go1.26.3, go1.26.8 and go1.27.1, against `e20cf81`'s production
+code, every write subtest fails on its own before-and-after comparison,
+`go.work.sum` (or `w.work.sum`) changed, with a result returned, and all pass
+on the repair. Measured on go1.27.1 on copies of the repair: with no
+protection, or with it only on `go list -m`, every write subtest fails on
+that comparison; with `go.work.sum` protected beside a `GOWORK` naming
+`w.work`, the two `GOWORK` cases do; with the run falling back to no
+protection, the fallback test does.
+
+**Limits.** Toolchains other than these three are not measured. Two routes
+are protected without a test that would see them unprotected: member
+discovery, which wrote nothing in any shape tried, and `--tests=only`'s
+runtime load, which by reading cannot need a checksum the test-aware load
+before it did not; removing either is caught only by the overlay's plumbing
+test and by the count of one file per `Collect`. The diagnostic depends on
+the Go command's message: were it reworded, a refused update would surface
+as a plain `go list` failure, still exit 2 with nothing written. With
+`GOTMPDIR` or the temporary directory inside the repository the file is
+made there for the run's duration, where the Go command's work directory
+also goes (D54's class). Windows is not measured.
 
 ### D48 — An inherited `-mod=mod` makes the collection write go.mod or go.sum
 
@@ -4005,8 +4129,9 @@ logging each Go command in instrumented copies of the test, the code review
 of `ab8a83f` saw the subject run only `go env -json` at that commit,
 relayed.
 
-D53 stays open: in workspace mode the Go command writes go.work.sum under
-DepMag's own `-mod=readonly`, so analysis is not read-only in every case.
+D53 stayed open until the commit after `e20cf81`: in workspace mode the Go
+command writes go.work.sum under DepMag's own `-mod=readonly`, and that
+commit refuses the write (D53).
 
 ### D45 — A quoted `GOFLAGS` entry is applied by the Go command and neither recorded nor applied by DepMag
 
@@ -6625,8 +6750,8 @@ observable follows on this fixture.
 
 No `Error`, `DepsErrors` or `Incomplete` appears in `spec/depmag_spec.md`, and
 `-e` is not among the arguments `listDeps` builds
-(`"list", "-deps"`, `internal/gotool/gotool.go:291–296`; the reason is
-stated at `:275–277`, "-e is deliberately not used"). A dependency that fails
+(`"list", "-deps"`, `internal/gotool/gotool.go:329–334`; the reason is
+stated at `:313–315`, "-e is deliberately not used"). A dependency that fails
 to load yields a record with truncated `Imports`, and a graph built from such
 records reports a smaller third-party surface than the program has — the
 under-reporting §4.1 exists to prevent: "Over-reporting third-party surface is
@@ -6649,9 +6774,9 @@ The truncation is real: `example.com/absent/pkg` is a node with no imports and
 its subtree is not in the output. `Incomplete` is emitted without `-e`. What
 keeps that graph out of an analysis is the exit code: `Runner.run` returns
 stdout *together with* the error
-(`return stdout.Bytes(), &Error`, `internal/gotool/gotool.go:151–152`), and
+(`return stdout.Bytes(), e`, `internal/gotool/gotool.go:184–189`), and
 `listDeps` is what discards it
-(`return nil, err`, `internal/gotool/gotool.go:297–300`), so
+(`return nil, err`, `internal/gotool/gotool.go:335–338`), so
 DepMag fails rather than under-reports. The discard is one level above the
 truncation, which is part of the point: a future caller of `run` that read
 stdout on error would get the truncated graph.
@@ -6685,7 +6810,7 @@ the whole of the evidence for the universal below.
 **What is defective is that nothing states this.** The specification names
 neither the fields nor the exit code as the guard, so the protection is a
 property of one invocation rather than a rule. `collectErrors`
-(`internal/collect/collect.go:781`) already files `Error` and `DepsErrors`
+(`internal/collect/collect.go:800`) already files `Error` and `DepsErrors`
 into `Package.Errors` and `Result.Diagnostics`, and on the reading above no
 record carrying either reaches it today — so the one code path that would
 report such an error is the one path nothing can exercise.
@@ -6858,7 +6983,7 @@ The other reading is not written for `replace` targets at all. §2.2 defines
 the analysis root as "a local base for rendering paths", whose "absolute value
 is never recorded" (`spec/depmag_spec.md:158-162`), and `internal/collect`
 renders replacement paths against it
-(`m.Replace.Dir`, `internal/collect/collect.go:764-772`).
+(`m.Replace.Dir`, `internal/collect/collect.go:783-791`).
 §4.6 states that pattern for the configuration's own path, which is
 "relative to the analysis root, only when the file is inside it"
 (`spec/depmag_spec.md:1081`).

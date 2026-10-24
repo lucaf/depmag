@@ -26,6 +26,15 @@ type Runner struct {
 	Dir     string   // working directory; every invocation runs here
 	Bin     string   // the go binary; "go" unless overridden
 	Environ []string // the complete environment, offline unless AllowDownload
+
+	// SumOverlay is an -overlay file the collection writes for itself, never
+	// the user's: it replaces SumFile, a workspace's checksum file, by the same
+	// file, so the Go command reads it as it is and refuses to update it
+	// (DEFECTS.md D53). Passed on the command line of every `go list` and
+	// nowhere else, in its own argument so that no path needs quoting, and
+	// kept out of every diagnostic; empty outside a workspace.
+	SumOverlay string
+	SumFile    string
 }
 
 // Offline is the default execution contract (§9.2). `-mod=readonly` prevents
@@ -64,11 +73,18 @@ func (r *Runner) With(extra ...string) *Runner {
 // Root is the analysed directory. It is removed from the message: the Go
 // command reports absolute paths, and §9.4 forbids a machine-local path in
 // output - a rule the failure path has to obey too, not only the success path.
+//
+// Args are the arguments as the caller gave them, without the Runner's
+// SumOverlay, and the overlay's path is removed from the message too: it is a
+// file of DepMag's own in the temporary directory, which says nothing to the
+// reader and identifies this machine.
 type Error struct {
-	Args   []string
-	Stderr string
-	Root   string
-	Err    error
+	Args    []string
+	Stderr  string
+	Root    string
+	Err     error
+	Overlay string // the SumOverlay passed, if any
+	SumFile string // the file it protected, if any
 }
 
 func (e *Error) Error() string {
@@ -83,6 +99,9 @@ func (e *Error) Error() string {
 // markers, so a diagnostic can be pasted into an issue without carrying the
 // reporter's home directory.
 func (e *Error) sanitize(msg string) string {
+	if e.Overlay != "" {
+		msg = strings.ReplaceAll(msg, e.Overlay, "<checksum overlay>")
+	}
 	if e.Root != "" {
 		msg = strings.ReplaceAll(msg, e.Root, ".")
 	}
@@ -121,6 +140,16 @@ func (e *Error) NoMatch() bool {
 
 func (e *Error) Unwrap() error { return e.Err }
 
+// SumUpdateRefused reports whether the Go command stopped because it needed
+// to update the checksum file the Runner's SumOverlay protects. It refuses
+// before writing, with this message, whenever the checksum file it would
+// update is part of an overlay (modfetch's WriteGoSum, read in go1.26.3,
+// go1.26.8 and go1.27.1); the message says go.sum whatever the file is named.
+func (e *Error) SumUpdateRefused() bool {
+	return e.Overlay != "" &&
+		strings.Contains(e.Stderr, "updates to go.sum needed, but go.sum is part of the overlay")
+}
+
 // OfflineHint reports whether a failure looks like missing local data rather
 // than a broken invocation, so the diagnostic can say what is actually wrong.
 func (e *Error) OfflineHint() bool {
@@ -142,14 +171,22 @@ func (e *Error) OfflineHint() bool {
 }
 
 func (r *Runner) run(args ...string) ([]byte, error) {
-	cmd := exec.Command(r.Bin, args...)
+	argv := args
+	if r.SumOverlay != "" && len(args) > 0 && args[0] == "list" {
+		argv = append([]string{"list", "-overlay=" + r.SumOverlay}, args[1:]...)
+	}
+	cmd := exec.Command(r.Bin, argv...)
 	cmd.Dir = r.Dir
 	cmd.Env = withPWD(r.Environ, r.Dir)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
-		return stdout.Bytes(), &Error{Args: args, Stderr: stderr.String(), Root: r.Dir, Err: err}
+		e := &Error{Args: args, Stderr: stderr.String(), Root: r.Dir, Err: err}
+		if len(argv) != len(args) {
+			e.Overlay, e.SumFile = r.SumOverlay, r.SumFile
+		}
+		return stdout.Bytes(), e
 	}
 	return stdout.Bytes(), nil
 }
@@ -168,6 +205,7 @@ type GoEnv struct {
 	GOROOT      string `json:"GOROOT"`
 	GOMODCACHE  string `json:"GOMODCACHE"`
 	GOPROXY     string `json:"GOPROXY"`
+	GOTMPDIR    string `json:"GOTMPDIR"`
 }
 
 // Env reports the effective Go environment for this analysis.

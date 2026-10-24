@@ -1,0 +1,139 @@
+package main
+
+import (
+	"archive/zip"
+	"bytes"
+	"encoding/json"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// DEFECTS.md D53 through the command: a workspace analysis that the Go
+// command could complete only by adding a checksum to go.work.sum exits 2,
+// prints no analysis, says which file it did not write, and leaves the
+// workspace's files as they were. The workspace uses ./app, whose go.sum holds
+// only the go.mod checksum of example.com/x, a module in a cache of the
+// test's own; without the protection `surface` exits 0 and writes the content
+// checksum into go.work.sum.
+func TestAWorkspaceChecksumUpdateExitsTwoWithNoAnalysis(t *testing.T) {
+	gomodSum := cachedModule(t)
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]string{
+		"go.work":             "go 1.24\n\nuse ./app\n",
+		"app/go.mod":          "module example.com/app\n\ngo 1.24\n\nrequire example.com/x v1.0.0\n",
+		"app/go.sum":          "example.com/x v1.0.0/go.mod " + gomodSum + "\n",
+		"app/cmd/app/main.go": "package main\n\nimport \"example.com/x/p\"\n\nfunc main() { p.F() }\n",
+	}
+	writeTree(t, root, files)
+	t.Setenv("GOFLAGS", "")
+	t.Setenv("GOWORK", "")
+	t.Chdir(filepath.Join(root, "app"))
+
+	for _, args := range [][]string{{"surface", "./cmd/app"}, {"surface", "--json", "./cmd/app"}} {
+		before := readTree(t, root, "go.work", "go.work.sum", "app/go.mod", "app/go.sum")
+		var out, errb bytes.Buffer
+		code := run(args, &out, &errb)
+		after := readTree(t, root, "go.work", "go.work.sum", "app/go.mod", "app/go.sum")
+		for name, was := range before {
+			if after[name] != was {
+				t.Errorf("%v: %s changed: %q, then %q", args, name, was, after[name])
+			}
+		}
+		if code != exitError || out.Len() != 0 {
+			t.Errorf("%v: exit %d with %d bytes of output, want exit %d and none", args, code, out.Len(), exitError)
+		}
+		msg := errb.String()
+		if !strings.Contains(msg, "workspace checksum update refused: the Go command needs to add checksums to go.work.sum,") {
+			t.Errorf("%v: stderr %q, want the refused update to go.work.sum named", args, msg)
+		}
+		for _, leak := range []string{"depmag-sum-", "overlay", root, "§"} {
+			if strings.Contains(msg, leak) {
+				t.Errorf("%v: stderr %q, want it free of %q", args, msg, leak)
+			}
+		}
+	}
+}
+
+// cachedModule fills a module cache of the test's own with example.com/x
+// v1.0.0, one package p, from a file-system proxy the test writes, points
+// GOMODCACHE at it, and returns the module's go.mod checksum.
+func cachedModule(t *testing.T) string {
+	t.Helper()
+	proxy := t.TempDir()
+	v := filepath.Join(proxy, "example.com", "x", "@v")
+	if err := os.MkdirAll(v, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gomod := "module example.com/x\n\ngo 1.24\n"
+	var zbuf bytes.Buffer
+	z := zip.NewWriter(&zbuf)
+	for name, body := range map[string]string{"go.mod": gomod, "p/p.go": "package p\n\nfunc F() {}\n"} {
+		w, err := z.Create("example.com/x@v1.0.0/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write([]byte(body)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := z.Close(); err != nil {
+		t.Fatal(err)
+	}
+	writeTree(t, v, map[string]string{
+		"v1.0.0.zip":  zbuf.String(),
+		"list":        "v1.0.0\n",
+		"v1.0.0.mod":  gomod,
+		"v1.0.0.info": `{"Version":"v1.0.0","Time":"2026-01-01T00:00:00Z"}`,
+	})
+	cache := t.TempDir()
+	cmd := exec.Command("go", "mod", "download", "-json", "example.com/x@v1.0.0")
+	cmd.Dir = t.TempDir()
+	cmd.Env = append(os.Environ(),
+		"GOPROXY=file://"+filepath.ToSlash(proxy), "GOMODCACHE="+cache, "GOFLAGS=-modcacherw",
+		"GOSUMDB=off", "GONOPROXY=none", "GOPRIVATE=", "GOWORK=off", "GOTOOLCHAIN=local")
+	out, err := cmd.Output()
+	var sums struct{ GoModSum string }
+	if err != nil || json.Unmarshal(out, &sums) != nil || sums.GoModSum == "" {
+		t.Fatalf("go mod download from the file proxy: %v\n%s", err, out)
+	}
+	t.Setenv("GOMODCACHE", cache)
+	return sums.GoModSum
+}
+
+func writeTree(t *testing.T, root string, files map[string]string) {
+	t.Helper()
+	for name, body := range files {
+		p := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// readTree reads each named file from disk, an absent one as "<absent>".
+func readTree(t *testing.T, root string, names ...string) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	for _, name := range names {
+		b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name)))
+		switch {
+		case errors.Is(err, os.ErrNotExist):
+			out[name] = "<absent>"
+		case err != nil:
+			t.Fatal(err)
+		default:
+			out[name] = string(b)
+		}
+	}
+	return out
+}

@@ -1,6 +1,8 @@
 package gotool
 
 import (
+	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -115,5 +117,38 @@ func TestParseWorkDirectives(t *testing.T) {
 			t.Errorf("%s: go %q toolchain %q, want go %q toolchain %q",
 				c.name, got.Go, got.Toolchain, c.goV, c.toolchainV)
 		}
+	}
+}
+
+// A SumOverlay reaches `go list` and nothing else, and no diagnostic names it
+// (DEFECTS.md D53). Named here as a file that does not exist, in a directory
+// with a space, so the Go command reading it fails and prints its path: the
+// failure carries the overlay in neither its arguments nor its message, and is
+// not taken for a refused checksum update. `go env`, which takes no -overlay,
+// runs as before.
+func TestASumOverlayReachesGoListAndNoDiagnostic(t *testing.T) {
+	dir := t.TempDir()
+	r := NewRunner(dir, false)
+	r.SumOverlay = filepath.Join(dir, "with space", "missing.json")
+	r.SumFile = filepath.Join(dir, "go.work.sum")
+	if _, err := r.Env(); err != nil {
+		t.Fatalf("go env with a SumOverlay: %v", err)
+	}
+	_, err := r.MainModules()
+	var ge *Error
+	if !errors.As(err, &ge) {
+		t.Fatalf("go list -m with a missing overlay: error = %v, want the Go command's failure", err)
+	}
+	if !strings.Contains(ge.Stderr, "missing.json") {
+		t.Fatalf("stderr %q does not name the overlay; the go list did not receive it", ge.Stderr)
+	}
+	if strings.Contains(strings.Join(ge.Args, " "), "overlay") {
+		t.Errorf("Args = %q, want the caller's arguments only", ge.Args)
+	}
+	if msg := ge.Error(); strings.Contains(msg, "missing.json") || strings.Contains(msg, "with space") {
+		t.Errorf("error = %q, want the overlay's path removed", msg)
+	}
+	if ge.SumUpdateRefused() {
+		t.Errorf("an unreadable overlay is taken for a refused checksum update")
 	}
 }

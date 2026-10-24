@@ -25,12 +25,17 @@ A target-scoped Go dependency surface, ownership, and reverse-attribution analyz
 > ([CORPUS-CONCLUSION.md](docs/implementation/CORPUS-CONCLUSION.md)), with
 > the report's reporting interpretations still conditional.
 >
-> **Known limitation.** One repository-write defect is recorded as open in
-> [DEFECTS.md](docs/implementation/DEFECTS.md): section "D53 — In workspace
-> mode the collection writes go.work.sum". The other recorded there, "D48 —
-> An inherited `-mod=mod` makes the collection write go.mod or go.sum", is
-> fixed: an inherited `-mod` that disagrees with the detected module mode is
-> refused, exit 2, before any load.
+> **Known limitation.** Two repository-write defects recorded in
+> [DEFECTS.md](docs/implementation/DEFECTS.md) are fixed. "D48 — An inherited
+> `-mod=mod` makes the collection write go.mod or go.sum": an inherited `-mod`
+> that disagrees with the detected module mode is refused, exit 2, before any
+> load. "D53 — In workspace mode the collection writes go.work.sum": a
+> workspace analysis that the Go command could complete only by adding
+> checksums to the workspace's checksum file is refused, exit 2 with no
+> result, before the file is written; measured on the three toolchains the CI
+> matrix runs. Such an analysis needs the temporary directory the Go command
+> itself uses. Other writes are recorded there too, among them D54's, a Go
+> cache placed inside the repository, so no run is claimed to write nothing.
 
 ## The problem
 

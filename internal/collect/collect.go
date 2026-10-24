@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -250,6 +251,24 @@ func Collect(opt Options) (*Result, error) {
 	}
 	listRunner := runner.With(ctx.Environ()...)
 	listRunner = listRunner.With("GOFLAGS=" + strings.Join(goflags, " "))
+	// In workspace mode the Go command adds a missing checksum to the
+	// workspace's checksum file under -mod=readonly (DEFECTS.md D53). Every
+	// `go list` below, the members' and both loads of --tests=only included,
+	// runs with that file overlaid by itself, so the Go command reads it as it
+	// is and refuses before writing it.
+	if env.GOWORK != "" && env.GOWORK != "off" {
+		if ctx.Overlay != nil {
+			// The command-line -overlay would replace this one unrecorded.
+			return nil, fmt.Errorf("internal invariant violated (not a user error): " +
+				"an -overlay in GOFLAGS reached a workspace analysis, which Resolve refuses")
+		}
+		sumOverlay, remove, err := protectWorkspaceSum(env)
+		if err != nil {
+			return nil, err
+		}
+		defer remove()
+		listRunner.SumOverlay, listRunner.SumFile = sumOverlay, env.GOWORK+".sum"
+	}
 	directives, err := declaredDirectives(listRunner, env, observed, opt.Dir)
 	if err != nil {
 		return nil, describe(err, opt.AllowDownload)
@@ -851,6 +870,13 @@ func hasWorkspaceMarker(modulesTxt string) bool {
 // guess whether the network was the problem.
 func describe(err error, allowDownload bool) error {
 	var ge *gotool.Error
+	if errors.As(err, &ge) && ge.SumUpdateRefused() {
+		return fmt.Errorf("%w: the Go command needs to add checksums to %s, the workspace's "+
+			"checksum file, and analysis never modifies the repository, so it was stopped "+
+			"before writing and there is no result; add the missing checksums outside DepMag "+
+			"and run again (--allow-download fetches modules, and does not permit this write)",
+			ErrWorkspaceSumUpdate, filepath.Base(ge.SumFile))
+	}
 	if errors.As(err, &ge) && ge.OfflineHint() && !allowDownload {
 		return fmt.Errorf("%w\n\nthe default path performs no network access: "+
 			"the module cache or toolchain this project needs is not present locally.\n"+
@@ -878,6 +904,60 @@ func workspaceMembers(runner *gotool.Runner, gowork string, allowDownload bool) 
 	}
 	sort.Strings(members)
 	return members, nil
+}
+
+// ErrWorkspaceSumUpdate reports a workspace analysis the Go command could
+// complete only by writing the workspace's checksum file (DEFECTS.md D53).
+var ErrWorkspaceSumUpdate = errors.New("workspace checksum update refused")
+
+// createTemp is os.CreateTemp; a test replaces it to make it fail.
+var createTemp = os.CreateTemp
+
+// protectWorkspaceSum writes the overlay that keeps the Go command from
+// updating the checksum file of the go.work in effect, which is that file's
+// path with ".sum" appended, whatever the go.work is named (modload's
+// SetGoSumFile). Its one entry replaces the file by itself: the Go command
+// reads an overlaid checksum file from its replacement, so it reads and checks
+// the bytes on disk, or finds none where there are none, and it refuses
+// before writing an overlaid one. It changes no source file, go.mod or go.work,
+// so neither the graph nor discovery moves (DEFECTS.md D46), and nothing about
+// it is recorded.
+//
+// The file goes where the Go command puts its own work directory, GOTMPDIR or
+// else the system's temporary directory, which the Go command cannot run
+// without. remove deletes it.
+func protectWorkspaceSum(env gotool.GoEnv) (overlay string, remove func(), err error) {
+	sum := env.GOWORK + ".sum"
+	data, err := json.Marshal(map[string]map[string]string{"Replace": {sum: sum}})
+	if err != nil {
+		return "", nil, err
+	}
+	f, err := createTemp(env.GOTMPDIR, "depmag-sum-*.json")
+	if err != nil {
+		return "", nil, protectionUnavailable(sum, err)
+	}
+	remove = func() { _ = os.Remove(f.Name()) }
+	_, err = f.Write(data)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		remove()
+		return "", nil, protectionUnavailable(sum, err)
+	}
+	return f.Name(), remove, nil
+}
+
+// protectionUnavailable names the failure without the temporary path, which
+// identifies this machine and nothing else.
+func protectionUnavailable(sum string, err error) error {
+	var pe *fs.PathError
+	if errors.As(err, &pe) {
+		err = pe.Err
+	}
+	return fmt.Errorf("workspace checksum protection could not be prepared: %v; DepMag writes "+
+		"a file to the Go command's temporary directory so that the Go command cannot write %s, "+
+		"and does not analyse a workspace without it", err, filepath.Base(sum))
 }
 
 // invocation is what the user typed and the working directory it was typed
