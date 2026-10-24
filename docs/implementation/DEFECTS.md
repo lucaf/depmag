@@ -1029,10 +1029,12 @@ no test variant, nothing in this entry's argument changes.
 
 ### D16 — `vendorPresent` chooses the module mode otherwise than the Go command's default: vendor under `GOWORK=off` for a tree the Go command does not use, and in other layouts
 
-This heading was broadened when the further divergences below were added.
+This heading was broadened at `ea2a73b`; the first of the further
+divergences below were recorded at `ab8a83f`, under the heading as filed.
 As filed it read: `vendorPresent` selects vendor mode under `GOWORK=off`
 for a vendor tree the Go command does not use. The account under it, up to
-those divergences, records the defect as filed.
+those divergences, describes the defect as filed, with qualifications and
+citation updates made since.
 
 `vendorPresent` (`internal/collect/collect.go:824`) decides whether the analysis
 runs in vendor mode. With a workspace active it requires the `## workspace`
@@ -1159,6 +1161,11 @@ compute 'all' using the vendor directory`, a vendor-mode diagnostic, so the
 Go command's default there is vendor mode. DepMag's detection selects
 readonly: with no GOFLAGS, binaries built from `1f23738`, `b3125bf` and
 `ab8a83f` exit 0 recording `readonly`. The tree was unchanged in every run.
+The code review of `ab8a83f` measured the same layout on the same date,
+offline, and is relayed for what it ran: `go list -deps ./cmd/app` exits 0
+with no `-mod` and with `-mod=vendor`, and a binary built from `b3125bf`
+with no GOFLAGS records `readonly`, the tree unchanged. It ran neither
+`go list -m all` nor an `ab8a83f` binary there.
 
 The consequence of D48's repair. An inherited `-mod=vendor` that disagrees
 with detection is now refused. On the first layout the semantic review of
@@ -1174,11 +1181,16 @@ measured, relayed: under `GOFLAGS=-mod=vendor`, `1f23738` exits 0 recording
 `"module_mode": "vendor"`, the Go command run under `-mod=vendor`, and
 `b3125bf` and `ab8a83f` exit 2 with the module-mode conflict, detection's
 `readonly` against the inherited `vendor`, `go env` the only Go command run
-before it, the tree unchanged. There an explicit inherited `-mod=vendor`,
-which agrees with the Go command's own default for that fixture, went from
-success to refusal because DepMag's detection disagrees. A default
-invocation still follows the detector and records `readonly` there, as
-before.
+before it, the tree unchanged. The code review of `ab8a83f` measured,
+relayed, the same exit 0 recording `vendor` from `1f23738` and exit 2 with
+the conflict from `b3125bf`, the tree unchanged. There an explicit inherited
+`-mod=vendor`, which agrees with the Go command's own default for that
+fixture, went from success to refusal because DepMag's detection disagrees.
+A default invocation still follows the detector and records `readonly`
+there, as before. The conflict rule compares the inherited setting with
+DepMag's detected mode; that it refuses here a request consistent with the
+Go command is a consequence of the detector's divergence, not a refusal a
+repair of detection would have to keep.
 
 A workspace whose vendor tree detection does not recognise also went from
 success to refusal. Measured by the semantic and the code review of
@@ -1190,18 +1202,35 @@ exits 0 recording `"module_mode": "vendor"` from `1f23738` and exits 2 with
 the same conflict from `b3125bf`, and, by the semantic review, from
 `ab8a83f`, the tree clean. D48 pins that route as "a workspace whose
 vendor/modules.txt lacks the marker" (`docs/implementation/DEFECTS.md:#`).
+On that layout, a workspace in use, `app` requiring nothing, detection
+selects readonly, since with a workspace in use `vendorPresent` requires
+the marker: with no GOFLAGS, all three binaries record `readonly` in the
+semantic review, and the `b3125bf` binary in the code review. The Go
+command's default there is not vendor mode either. In the semantic review's
+probe log, `go list -m all` with no `-mod` exits 0 there, where on the
+layout without a requirement it fails with the vendor-mode diagnostic;
+`go list -deps` exits 0 under every mode and shows nothing. Its report
+prose gives the Go command's rule for this layout only as read from the Go
+source; the exit is in its log.
 The semantic review measured the same before and after on a variant whose
 vendor tree is complete apart from the marker, with `app` requiring
 `example.com/x` and its source vendored. There the Go command's default
 loads `example.com/x/p` from the module cache, `go list -m all` exiting 0,
-and an explicit `-mod=vendor` loads it from `vendor/`: detection agrees with
-the Go command's default, and the explicit flag the Go command honours is
-the one DepMag now refuses.
+and an explicit `-mod=vendor` loads it from `vendor/`. On both workspace
+layouts detection agrees with the Go command's default, and DepMag refuses
+an explicit `-mod=vendor` that the Go command accepts. That refusal is
+§2.2.1's and §9.3's rule, an inherited setting disagreeing with the
+detected mode rejected rather than resolved by precedence, and not a
+divergence of the detector awaiting repair.
 
 With no inherited `-mod`, detection chose the same mode from both binaries
 on both layouts the semantic review of `b3125bf` measured, and from the
-three binaries on the layout without a requirement. These divergences are
-recorded here, not repaired; D16 stays open.
+three binaries on the layout without a requirement. The detector's
+divergences recorded here, the `GOWORK=off` tree, the vendor directory
+without `modules.txt` with and without a requirement, and the marked tree
+without a workspace, are not repaired; D16 stays open. The refusals on the
+two workspace layouts are not among them. A repair of detection can change
+which inherited setting agrees with it without removing the conflict rule.
 
 ### D17 — The CLI accepts one target pattern; §2.1, §4.3.1 and ADR-0003 define multi-pattern targets
 
@@ -3953,8 +3982,13 @@ module files unchanged. It therefore fails on a refusal deferred past a
 vendor-mode `go list` that returns the Go command's load error in place of
 the saved conflict: the delayed-refusal mutant m10 of the fixture review of
 `b3125bf`, on which it fails at its assertion with that error, its control
-passing. Measured by the author of `ab8a83f`; both reviews of `ab8a83f`
-measured the same, relayed.
+passing, while `TestForcedVendorModeIsRefusedWithoutAVendorContext` passes
+on m10. Measured by the author of `ab8a83f`; both reviews of `ab8a83f`
+measured the same, relayed, with all five routes of
+`TestForcedVendorModeIsRefusedWithoutAVendorContext` passing on m10. So
+that test cannot tell m10 from the accepted code, and
+`TestForcedVendorModeIsRefusedBeforeTheLoad` can; neither establishes that
+no graph load precedes the refusal (below).
 
 Two delayed refusals survive it, each measured by the code review of
 `ab8a83f` on 2026-10-24, go1.27.1 darwin/arm64, and relayed: m12, which
