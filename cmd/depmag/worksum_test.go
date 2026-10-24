@@ -21,22 +21,29 @@ import (
 // checksum into go.work.sum.
 func TestAWorkspaceChecksumUpdateExitsTwoWithNoAnalysis(t *testing.T) {
 	gomodSum := cachedModule(t)
-	root, err := filepath.EvalSymlinks(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
 	files := map[string]string{
 		"go.work":             "go 1.24\n\nuse ./app\n",
 		"app/go.mod":          "module example.com/app\n\ngo 1.24\n\nrequire example.com/x v1.0.0\n",
 		"app/go.sum":          "example.com/x v1.0.0/go.mod " + gomodSum + "\n",
 		"app/cmd/app/main.go": "package main\n\nimport \"example.com/x/p\"\n\nfunc main() { p.F() }\n",
+		// A pattern matching nothing beside the refused one (the code review
+		// of 57e8a9c): reported as the refusal, not as a zero-match.
+		"app/empty/sub/note.txt": "not Go\n",
 	}
-	writeTree(t, root, files)
 	t.Setenv("GOFLAGS", "")
 	t.Setenv("GOWORK", "")
-	t.Chdir(filepath.Join(root, "app"))
 
-	for _, args := range [][]string{{"surface", "./cmd/app"}, {"surface", "--json", "./cmd/app"}} {
+	// Each invocation on files of its own, so none runs on what another left.
+	for _, args := range [][]string{
+		{"surface", "./cmd/app"}, {"surface", "--json", "./cmd/app"},
+		{"surface", "./empty/...", "./cmd/app"}, {"surface", "./cmd/app", "./empty/..."},
+	} {
+		root, err := filepath.EvalSymlinks(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		writeTree(t, root, files)
+		t.Chdir(filepath.Join(root, "app"))
 		before := readTree(t, root, "go.work", "go.work.sum", "app/go.mod", "app/go.sum")
 		var out, errb bytes.Buffer
 		code := run(args, &out, &errb)
@@ -53,11 +60,38 @@ func TestAWorkspaceChecksumUpdateExitsTwoWithNoAnalysis(t *testing.T) {
 		if !strings.Contains(msg, "workspace checksum update refused: the Go command needs to add checksums to go.work.sum,") {
 			t.Errorf("%v: stderr %q, want the refused update to go.work.sum named", args, msg)
 		}
-		for _, leak := range []string{"depmag-sum-", "overlay", root, "§"} {
+		for _, leak := range []string{"depmag-sum-", "overlay", root, "§", "matches no package"} {
 			if strings.Contains(msg, leak) {
 				t.Errorf("%v: stderr %q, want it free of %q", args, msg, leak)
 			}
 		}
+	}
+}
+
+// A package beside go.work embedding every file there, with no go.work.sum
+// (the semantic review of 57e8a9c): the protection deleting the absent file
+// rather than replacing it by itself, the analysis runs as it does without the
+// protection, and go.work.sum stays absent.
+func TestAWorkspaceEmbeddingBesideItsWorkFileIsAnalysed(t *testing.T) {
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeTree(t, root, map[string]string{
+		"go.work":         "go 1.24\n\nuse .\n",
+		"go.mod":          "module example.com/root\n\ngo 1.24\n",
+		"root.go":         "package root\n\nimport \"embed\"\n\n//go:embed *\nvar FS embed.FS\n",
+		"cmd/app/main.go": "package main\n\nimport \"example.com/root\"\n\nfunc main() { _ = root.FS }\n",
+	})
+	t.Setenv("GOFLAGS", "")
+	t.Setenv("GOWORK", "")
+	t.Chdir(root)
+	var out, errb bytes.Buffer
+	if code := run([]string{"surface", "--json", "./cmd/app"}, &out, &errb); code != exitOK || out.Len() == 0 {
+		t.Errorf("exit %d with %d bytes of output, want exit %d and the analysis:\n%s", code, out.Len(), exitOK, errb.String())
+	}
+	if after := readTree(t, root, "go.work.sum"); after["go.work.sum"] != "<absent>" {
+		t.Errorf("go.work.sum %q afterwards, want it absent", after["go.work.sum"])
 	}
 }
 

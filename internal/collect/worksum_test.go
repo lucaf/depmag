@@ -2,6 +2,7 @@ package collect
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/lucaf/depmag/internal/buildctx"
+	"github.com/lucaf/depmag/internal/gotool"
 	"github.com/lucaf/depmag/internal/model"
 )
 
@@ -457,5 +459,207 @@ func TestTheChecksumProtectionIsMadeWhereTheGoCommandWorksAndRemoved(t *testing.
 		if filepath.Dir(f) != filepath.Clean(dir) {
 			t.Errorf("protection file made outside the Go command's temporary directory")
 		}
+	}
+}
+
+// embedWorkspace writes under root a workspace using ".", whose root package
+// embeds pattern and is imported by cmd/app, with no module to download. A
+// workSum other than absentFile is written as go.work.sum.
+func embedWorkspace(t *testing.T, root, pattern, workSum string) {
+	t.Helper()
+	files := map[string]string{
+		"go.work":         "go 1.24\n\nuse .\n",
+		"go.mod":          "module example.com/root\n\ngo 1.24\n",
+		"root.go":         "package root\n\nimport \"embed\"\n\n//go:embed " + pattern + "\nvar FS embed.FS\n",
+		"cmd/app/main.go": "package main\n\nimport \"example.com/root\"\n\nfunc main() { _ = root.FS }\n",
+	}
+	if workSum != absentFile {
+		files["go.work.sum"] = workSum
+	}
+	writeFiles(t, root, files)
+}
+
+// A package beside the work file whose //go:embed pattern matches the name
+// of the checksum file (the semantic review of 57e8a9c). There, replacing an
+// absent go.work.sum by itself made the Go command list it and the pattern
+// fail on it, and the analysis was refused as matching no package; e20cf81
+// analyses each of these, and so must the protection. The present file is the
+// control on the other side: hiding the file always would pass the absent
+// cases.
+func TestAWorkspaceWithAnEmbedBesideItsWorkFileIsAnalysed(t *testing.T) {
+	t.Setenv("GOFLAGS", "")
+	t.Setenv("GOWORK", "")
+	for _, tc := range []struct{ name, pattern, workSum string }{
+		{"embed *, no go.work.sum", "*", absentFile},
+		{"embed go.*, no go.work.sum", "go.*", absentFile},
+		{"embed *, go.work.sum present", "*", unrelatedSum},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := canonical(t, t.TempDir())
+			embedWorkspace(t, root, tc.pattern, tc.workSum)
+			files := workspaceFiles("go.work")
+			before := moduleFiles(t, root, files...)
+			res, err := Collect(Options{Dir: root, Patterns: []string{"./cmd/app"}})
+			unchanged(t, "subject", before, moduleFiles(t, root, files...))
+			if err != nil {
+				t.Fatalf("want a result: %v", err)
+			}
+			var got []string
+			for _, p := range res.Packages {
+				if p.Module != "" {
+					got = append(got, p.Path)
+				}
+			}
+			slices.Sort(got)
+			if want := []string{"example.com/root", "example.com/root/cmd/app"}; !slices.Equal(got, want) {
+				t.Errorf("module packages %v, want %v", got, want)
+			}
+		})
+	}
+}
+
+// What the Go command sees through the protection, read directly: the files
+// the root package embeds, `go list` with and without the overlay
+// protectWorkspaceSum writes. With go.work.sum absent the protection deletes
+// it, and the list is the same; with it present the protection replaces it by
+// itself, and the list, which then holds go.work.sum, is the same too.
+func TestTheChecksumProtectionLeavesTheGoCommandsViewAsItIs(t *testing.T) {
+	t.Setenv("GOFLAGS", "")
+	t.Setenv("GOWORK", "")
+	for _, tc := range []struct {
+		name, workSum string
+		listed        bool // whether go.work.sum is among the embedded files
+	}{
+		{"absent", absentFile, false},
+		{"present", unrelatedSum, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := canonical(t, t.TempDir())
+			embedWorkspace(t, root, "*", tc.workSum)
+			embedded := func(extra ...string) string {
+				cmd := exec.Command("go", append(append([]string{"list"}, extra...), "-f", "{{join .EmbedFiles \" \"}}", ".")...)
+				cmd.Dir = root
+				cmd.Env = append(os.Environ(), "GOPROXY=off", "GOSUMDB=off")
+				out, err := cmd.CombinedOutput()
+				if err != nil {
+					t.Fatalf("go list %v: %v\n%s", extra, err, out)
+				}
+				return strings.TrimSpace(string(out))
+			}
+			without := embedded()
+			if got := slices.Contains(strings.Fields(without), "go.work.sum"); got != tc.listed {
+				t.Fatalf("fixture broken: go.work.sum embedded %v without the overlay, want %v (%s)", got, tc.listed, without)
+			}
+			overlay, remove, err := protectWorkspaceSum(gotool.GoEnv{GOWORK: filepath.Join(root, "go.work")})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer remove()
+			if with := embedded("-overlay=" + overlay); with != without {
+				t.Errorf("embedded files %q with the protection, want %q as without it", with, without)
+			}
+		})
+	}
+}
+
+// mixedWorkspace is sumWorkspace with a second main package, cmd/other, and
+// a directory, empty, holding no Go file, so that ./empty/... matches nothing.
+func mixedWorkspace(t *testing.T, root, appSum string) {
+	t.Helper()
+	sumWorkspace(t, root, "go.work", appSum, absentFile)
+	writeFiles(t, root, map[string]string{
+		"app/cmd/other/main.go":  "package main\n\nfunc main() {}\n",
+		"app/empty/sub/note.txt": "not Go\n",
+	})
+}
+
+// A refused checksum update beside a pattern matching nothing (the code
+// review of 57e8a9c). The Go command then prints that pattern's "matched no
+// packages" warning before its refusal, and the refusal was taken for a
+// zero-match: the per-pattern probe then named ./cmd/app, which resolves,
+// among the patterns matching nothing. The refusal is what is reported, in
+// either order of the patterns; with the checksums complete, the same
+// patterns are the zero-match they are, naming ./empty/... alone.
+func TestAChecksumRefusalBesideAPatternMatchingNothingIsReportedAsTheRefusal(t *testing.T) {
+	proxy := fileProxy(t)
+	content, gomod := sumLines(downloadSums(t, proxy))
+	t.Setenv("GOMODCACHE", populatedCache(t, proxy))
+	t.Setenv("GOFLAGS", "")
+	t.Setenv("GOWORK", "")
+	for _, patterns := range [][]string{
+		{"./empty/...", "./cmd/app", "./cmd/other"},
+		{"./cmd/other", "./cmd/app", "./empty/..."},
+	} {
+		for _, complete := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%v complete=%v", patterns, complete), func(t *testing.T) {
+				root := canonical(t, t.TempDir())
+				appSum := gomod
+				if complete {
+					appSum = content + gomod
+				}
+				mixedWorkspace(t, root, appSum)
+				files := workspaceFiles("go.work")
+				before := moduleFiles(t, root, files...)
+				res, err := Collect(Options{Dir: filepath.Join(root, "app"), Patterns: patterns})
+				unchanged(t, "subject", before, moduleFiles(t, root, files...))
+				if !complete {
+					if errors.Is(err, ErrNoMatch) {
+						t.Errorf("error = %v; a refused update reported as a zero-match", err)
+					}
+					wantSumRefusal(t, res, err, "go.work.sum")
+					return
+				}
+				if res != nil || !errors.Is(err, ErrNoMatch) || !strings.HasSuffix(err.Error(), ": ./empty/...") {
+					t.Errorf("result %v, error = %v; want the zero-match of ./empty/... alone", res != nil, err)
+				}
+			})
+		}
+	}
+}
+
+// A load that fails and still needs a checksum (the fixture review of
+// 57e8a9c): cmd/app imports a package nothing provides beside example.com/x,
+// whose content checksum is missing. e20cf81 exits 2 and writes go.work.sum
+// all the same. Refused here, and nothing written; the Go command reports the
+// refusal alone, so the missing package shows once the checksum is added.
+func TestAFailedLoadNeedingAChecksumWritesNothing(t *testing.T) {
+	proxy := fileProxy(t)
+	_, gomod := sumLines(downloadSums(t, proxy))
+	t.Setenv("GOMODCACHE", populatedCache(t, proxy))
+	t.Setenv("GOFLAGS", "")
+	t.Setenv("GOWORK", "")
+	root := canonical(t, t.TempDir())
+	sumWorkspace(t, root, "go.work", gomod, absentFile)
+	writeFiles(t, root, map[string]string{"app/cmd/app/main.go": "package main\n\nimport (\n\t\"example.com/x/p\"\n\t\"nosuchstd\"\n)\n\nfunc main() { p.F() }\n"})
+	files := workspaceFiles("go.work")
+	before := moduleFiles(t, root, files...)
+	res, err := Collect(Options{Dir: filepath.Join(root, "app"), Patterns: []string{"./cmd/app"}})
+	unchanged(t, "subject", before, moduleFiles(t, root, files...))
+	wantSumRefusal(t, res, err, "go.work.sum")
+}
+
+// Only a checksum file reported missing is deleted in the protection; one
+// that cannot be inspected for another reason is not taken for absent. A
+// go.work.sum that is a symbolic link to itself cannot be stat'ed; the
+// analysis is refused, naming the inspection, and the link is left as it was.
+func TestAChecksumFileThatCannotBeInspectedRefusesTheAnalysis(t *testing.T) {
+	root := canonical(t, t.TempDir())
+	embedWorkspace(t, root, "root.go", absentFile)
+	sum := filepath.Join(root, "go.work.sum")
+	if err := os.Symlink("go.work.sum", sum); err != nil {
+		t.Skipf("no symbolic link here: %v", err)
+	}
+	t.Setenv("GOFLAGS", "")
+	t.Setenv("GOWORK", "")
+	res, err := Collect(Options{Dir: root, Patterns: []string{"./cmd/app"}})
+	if res != nil || err == nil ||
+		!strings.HasPrefix(err.Error(), "workspace checksum protection could not be prepared: inspecting go.work.sum: ") {
+		t.Errorf("result %v, error = %v; want the protection refused on the inspection", res != nil, err)
+	}
+	if target, lerr := os.Readlink(sum); lerr != nil || target != "go.work.sum" {
+		t.Errorf("go.work.sum is %q (%v) afterwards, want the link as it was", target, lerr)
+	}
+	if err != nil && strings.Contains(err.Error(), root) {
+		t.Errorf("error = %q, want it free of the workspace path", err)
 	}
 }

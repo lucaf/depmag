@@ -916,25 +916,35 @@ var createTemp = os.CreateTemp
 // protectWorkspaceSum writes the overlay that keeps the Go command from
 // updating the checksum file of the go.work in effect, which is that file's
 // path with ".sum" appended, whatever the go.work is named (modload's
-// SetGoSumFile). Its one entry replaces the file by itself: the Go command
-// reads an overlaid checksum file from its replacement, so it reads and checks
-// the bytes on disk, or finds none where there are none, and it refuses
-// before writing an overlaid one. It changes no source file, go.mod or go.work,
-// so neither the graph nor discovery moves (DEFECTS.md D46), and nothing about
-// it is recorded.
+// SetGoSumFile). The Go command refuses before writing a checksum file that is
+// part of an overlay, and reads an overlaid one from its replacement. So an
+// existing file is replaced by itself, and the Go command reads and checks the
+// bytes on disk; a file that does not exist is deleted, and the Go command
+// finds none. Replacing an absent file by itself would not do: the Go command
+// lists such an entry in its directory, and a //go:embed pattern there then
+// fails on it (DEFECTS.md D53). Only a stat that reports the file missing
+// selects the deletion; any other failure to inspect it refuses the analysis.
+// Neither entry changes a source file, go.mod or go.work, so neither the graph
+// nor discovery moves (DEFECTS.md D46), and nothing about it is recorded.
 //
 // The file goes where the Go command puts its own work directory, GOTMPDIR or
 // else the system's temporary directory, which the Go command cannot run
 // without. remove deletes it.
 func protectWorkspaceSum(env gotool.GoEnv) (overlay string, remove func(), err error) {
 	sum := env.GOWORK + ".sum"
-	data, err := json.Marshal(map[string]map[string]string{"Replace": {sum: sum}})
+	replacement := sum
+	if _, err := os.Stat(sum); errors.Is(err, fs.ErrNotExist) {
+		replacement = ""
+	} else if err != nil {
+		return "", nil, protectionUnavailable(sum, "inspecting "+filepath.Base(sum)+": ", err)
+	}
+	data, err := json.Marshal(map[string]map[string]string{"Replace": {sum: replacement}})
 	if err != nil {
 		return "", nil, err
 	}
 	f, err := createTemp(env.GOTMPDIR, "depmag-sum-*.json")
 	if err != nil {
-		return "", nil, protectionUnavailable(sum, err)
+		return "", nil, protectionUnavailable(sum, "", err)
 	}
 	remove = func() { _ = os.Remove(f.Name()) }
 	_, err = f.Write(data)
@@ -943,21 +953,21 @@ func protectWorkspaceSum(env gotool.GoEnv) (overlay string, remove func(), err e
 	}
 	if err != nil {
 		remove()
-		return "", nil, protectionUnavailable(sum, err)
+		return "", nil, protectionUnavailable(sum, "", err)
 	}
 	return f.Name(), remove, nil
 }
 
 // protectionUnavailable names the failure without the temporary path, which
 // identifies this machine and nothing else.
-func protectionUnavailable(sum string, err error) error {
+func protectionUnavailable(sum, step string, err error) error {
 	var pe *fs.PathError
 	if errors.As(err, &pe) {
 		err = pe.Err
 	}
-	return fmt.Errorf("workspace checksum protection could not be prepared: %v; DepMag writes "+
+	return fmt.Errorf("workspace checksum protection could not be prepared: %s%v; DepMag writes "+
 		"a file to the Go command's temporary directory so that the Go command cannot write %s, "+
-		"and does not analyse a workspace without it", err, filepath.Base(sum))
+		"and does not analyse a workspace without it", step, err, filepath.Base(sum))
 }
 
 // invocation is what the user typed and the working directory it was typed

@@ -3642,17 +3642,25 @@ is byte-identical to `0ce41e8`'s (the semantic review of `8230c5a`).
 
 **Fixed in the commit after `e20cf81`**, as an implementation repair against
 §9.3, and moved here from *Open* by that commit. The refusal of a go.work in
-use together with an `-overlay` above is unchanged.
+use together with an `-overlay` above is unchanged. The reviews of `57e8a9c`
+found two errors in that commit's protection; the commit after `57e8a9c`
+repairs them (*Repaired after `57e8a9c`*, below), and the paragraphs before it
+say where they describe `57e8a9c`.
 
 **What protects the file.** The file the Go command writes is the checksum
 file of the go.work in effect: that file's path with `.sum` appended
 (`SetGoSumFile(ld.workFilePath + ".sum")` in `modload/init.go`), so
 `w.work.sum` for a `GOWORK` naming `w.work`. Before its first `go list` in
 workspace mode, `Collect` writes an overlay of its own with one entry, that
-file replaced by itself (`protectWorkspaceSum`), and `gotool` passes it as a
+file replaced by itself where it exists and deleted where it does not
+(`protectWorkspaceSum`; at `57e8a9c`, replaced by itself either way), and
+`gotool` passes it as a
 command-line `-overlay` to every `go list` and to no other Go command: member
 discovery, the load, both loads of `--tests=only`, and the per-pattern probe.
-By reading go1.26.3, go1.26.8 and go1.27.1, whose lines are the same: an
+By reading go1.26.3, go1.26.8 and go1.27.1, whose `modfetch` lines quoted
+here are the same (the `SetGoSumFile` line above is go1.27.1's; go1.26.3 and
+go1.26.8 spell it `loaderstate.Fetcher().SetGoSumFile(loaderstate.workFilePath
++ ".sum")`, the code review of `57e8a9c`): an
 overlaid checksum file is read from its replacement
 (`os.ReadFile(fsys.Actual(file))` in `readGoSumFile`), here the file on disk,
 or nothing where none is; and `WriteGoSum` refuses an update to an overlaid
@@ -3661,7 +3669,8 @@ one before writing (`fsys.Replaced(f.goSumFile)`, then
 specified with -overlay")`, before `lockedfile.Transform`). The refusal comes
 after the load, where the Go command would have written, not before it.
 DepMag reads no record of the failed `go list`, exits 2 with no result, and
-says `workspace checksum update refused`, naming the file by its base name and
+says `workspace checksum update refused` (at `57e8a9c`, not beside a pattern
+matching nothing, below), naming the file by its base name and
 that `--allow-download` does not permit the write; the overlay's path appears
 in no diagnostic (`gotool.Error` drops it from the arguments and the
 message). A user's `-overlay` is still refused in workspace mode before any
@@ -3702,12 +3711,14 @@ each toolchain, `surface --json --tests=` each of `exclude`, `include` and
 `only`, run from the first member of each of the 23 committed fixtures with
 a go.work, prints the same output and diagnostic, with the same exit status
 and the same files afterwards, from `e20cf81` and from the repair (207 runs,
-two of the fixtures failing alike on both); so does a two-member workspace
+two of the fixtures failing alike on both; no fixture embeds a file, so this
+comparison could not see the first error below); so does a two-member workspace
 with a go.work `replace`, recording both members and the replaced
 directory.
 
 **Workspaces still analysed**: go.sum complete and no go.work.sum, which stays
-absent; a content checksum only in go.work.sum, which is read; no external
+absent (at `57e8a9c`, except where a package beside the go.work embeds a
+pattern matching that file's name, below); a content checksum only in go.work.sum, which is read; no external
 module; two members and a replacement; a vendored workspace; and
 `--allow-download` fetching source into an empty cache when the checksums
 are present, writing nothing. With a checksum missing, `--allow-download` is
@@ -3757,11 +3768,129 @@ discovery, which wrote nothing in any shape tried, and `--tests=only`'s
 runtime load, which by reading cannot need a checksum the test-aware load
 before it did not; removing either is caught only by the overlay's plumbing
 test and by the count of one file per `Collect`. The diagnostic depends on
-the Go command's message: were it reworded, a refused update would surface
-as a plain `go list` failure, still exit 2 with nothing written. With
+the Go command's message (*Recognising the refusal*, below). With
 `GOTMPDIR` or the temporary directory inside the repository the file is
 made there for the run's duration, where the Go command's work directory
 also goes (D54's class). Windows is not measured.
+
+**Repaired after `57e8a9c`.** Three corrections, each measured with binaries
+built by go1.26.3, go1.26.8 and go1.27.1 from `e20cf81`, from `57e8a9c` and
+from this repair and run under the same toolchain, `GOTOOLCHAIN=local`,
+offline, each from identical fresh files, with the same result on all three:
+
+- *An absent checksum file is deleted, not replaced by itself* (the semantic
+  review of `57e8a9c`). The Go command lists an overlay entry whose
+  replacement does not exist in its directory, so at `57e8a9c`, with no
+  go.work.sum, a package beside the go.work with `//go:embed *` or
+  `//go:embed go.*` failed (`pattern *: stat <W>/go.work.sum: no such file or
+  directory`), which `NoMatch` read as a zero-match: on a workspace `use .`
+  whose root package embeds and `cmd/app` imports it, `surface --json
+  ./cmd/app` exits 0 from `e20cf81`, exits 2 from `57e8a9c` with `target
+  matches no package: ./cmd/app`, and exits 0 from the repair with the same
+  output as `e20cf81`, go.work.sum absent throughout; with go.work.sum present
+  all three agree. Read directly with `go list -f '{{.EmbedFiles}}'`, the
+  deletion entry leaves the embedded files as they are without any overlay,
+  and the self-replacement of a present file does too, go.work.sum among
+  them. Under either entry the Go command refuses the update, the recorded
+  shapes (go.work.sum absent, and holding one unrelated line) refused with
+  the file unchanged. Only a stat reporting the file missing selects the
+  deletion; any other failure to inspect it refuses the analysis with
+  `workspace checksum protection could not be prepared: inspecting
+  go.work.sum: …`, which is a new refusal: a go.work.sum that is a link to
+  itself, in a workspace needing no checksum, is analysed by `e20cf81` and
+  refused here, the link left as it was.
+- *A refused update is not a zero-match* (the code review of `57e8a9c`).
+  Beside a pattern matching nothing the Go command prints that pattern's
+  `matched no packages` warning before its refusal, and `NoMatch` took the
+  failure for a zero-match: with `./empty/...` matching nothing and
+  `./cmd/app` needing a checksum, `surface ./empty/... ./cmd/app ./cmd/other`
+  exits 2 from `e20cf81` with `target matches no package: ./empty/...` after
+  writing go.work.sum, from `57e8a9c` with `target matches no package:
+  ./empty/... ./cmd/app`, naming a pattern that resolves, and from the repair
+  with the refused update, nothing written; in the reverse order alike. With
+  the checksums complete, all three name `./empty/...` alone. `NoMatch` is
+  now false wherever `SumUpdateRefused` is true.
+- *A failed load that needs a checksum* (the fixture review of `57e8a9c`):
+  `cmd/app` importing `nosuchstd` beside `example.com/x/p`, x's content
+  checksum missing. `e20cf81` exits 2 (`target matches no package:
+  ./cmd/app`, its own reading of `is not in std`) and creates go.work.sum;
+  `57e8a9c` and the repair exit 2 with the refused update and write nothing.
+  Under the protection the Go command reports the refusal alone, so the
+  missing package shows only once the checksum is added.
+
+On each toolchain the comparison with `e20cf81` was run again on the repair:
+the 23 committed fixtures with a go.work and the three embed shapes above
+(`*` and `go.*` with no go.work.sum, `*` with one), under `--tests=exclude`,
+`include` and `only`, 234 runs, every one with the same output, diagnostic,
+exit status and files afterwards.
+
+**Recognising the refusal.** `SumUpdateRefused` keys on two things: the
+`Overlay` field of the failed command's `gotool.Error`, set only when that
+invocation was given the protection, which establishes that the protection
+was in force; and the text `updates to go.sum needed, but go.sum is part of
+the overlay` in its stderr, which establishes why it stopped. The exit status
+is the Go command's ordinary 1 and nothing structured marks the refusal, so
+the recognition rests on that text, checked against the Go command's own
+refusal on go1.26.3, go1.26.8 and go1.27.1 by the tests that require
+`ErrWorkspaceSumUpdate` and the file's name of each real refusal
+(`wantSumRefusal` in `internal/collect/worksum_test.go`, and the stderr the
+command test requires in `cmd/depmag/worksum_test.go`). Two limits, separate:
+the Go command's prevention of the write does not depend on DepMag's
+recognition, and DepMag's recognition and presentation of the reason do
+depend on that text. Were it reworded, a refused update would be reported as
+the Go command's own failure, or, beside a pattern matching nothing, as that
+zero-match, naming a pattern that resolves; nothing would be written either
+way. Simulated on go1.27.1 by changing the recogniser's expected text on a copy
+of the repair (a simulation, not a measurement of any Go release): every real
+refusal test then fails on that classification, the mixed-pattern one on the
+zero-match, and the unmodified repair passes.
+
+**A file that changes during the run.** The entry is chosen when `Collect`
+inspects the file, before the Go command reads it, and nothing holds the file
+in between. Measured on each toolchain with `go list` given the entry chosen
+for one state after the file was changed: deleted as absent, then created
+holding the needed checksum, the update is refused where an unprotected load
+succeeds; created without it, refused where an unprotected load rewrites it;
+created, the checksums complete elsewhere, both succeed with the same
+`-deps` output, but a `//go:embed *` beside the go.work then embeds the
+file without the protection and not with it. Replaced by itself as present,
+then removed, the update is refused where an unprotected load creates the
+file, and a `//go:embed *` there fails as at `57e8a9c`. No protected run wrote
+the file.
+
+**What the evidence is.** The before-and-after captures read each file's
+contents, or its absence, before the first analysis and after it; they show
+the final state and do not by themselves tell a prevented write from a
+write undone. That the write is prevented rests on reading the Go command's
+guard before its write (`fsys.Replaced(f.goSumFile)` ahead of
+`lockedfile.Transform` in `modfetch/fetch.go`, the lines quoted above), in
+go1.26.3, go1.26.8 and go1.27.1 only. That DepMag recognises the refusal
+rests on the tests above, on those three toolchains only.
+
+**Pinned**, besides the tests above, by
+`TestAWorkspaceWithAnEmbedBesideItsWorkFileIsAnalysed`,
+`TestTheChecksumProtectionLeavesTheGoCommandsViewAsItIs`,
+`TestAChecksumRefusalBesideAPatternMatchingNothingIsReportedAsTheRefusal`,
+`TestAFailedLoadNeedingAChecksumWritesNothing` and
+`TestAChecksumFileThatCannotBeInspectedRefusesTheAnalysis`
+(`internal/collect`), `TestAWorkspaceEmbeddingBesideItsWorkFileIsAnalysed`
+and the mixed-pattern runs of `TestAWorkspaceChecksumUpdateExitsTwoWithNoAnalysis`
+(`cmd/depmag`), and `TestARefusedChecksumUpdateIsNotAZeroMatch`
+(`internal/gotool`). Against `57e8a9c`'s production code each of the
+embed, view, mixed-pattern, classifier and inspection tests fails on its own
+assertion, and against `e20cf81`'s the failed-load and mixed-pattern ones fail
+on the file written; on go1.27.1, on copies of the repair, replacing an
+absent file by itself fails the embed and view tests, letting `NoMatch` take
+a refusal fails the mixed-pattern and classifier tests, and taking any stat
+failure for absence fails the inspection test.
+
+**Open for the owner.** §7.6 has every output carry "the identity of any
+`-modfile` or `-overlay` in effect", and the protection is an `-overlay` in
+effect on every workspace `go list` while `effective_context.overlay` stays
+null. Read with §2.2, which lists the overlay among the graph-affecting
+inputs, and §2.2.1, whose `-overlay` is a `GOFLAGS` setting that may change
+the graph, the protection is not such an input; whether §7.6's "any" reaches
+it is the owner's to rule, and no wording is proposed here.
 
 ### D48 — An inherited `-mod=mod` makes the collection write go.mod or go.sum
 
@@ -6750,8 +6879,8 @@ observable follows on this fixture.
 
 No `Error`, `DepsErrors` or `Incomplete` appears in `spec/depmag_spec.md`, and
 `-e` is not among the arguments `listDeps` builds
-(`"list", "-deps"`, `internal/gotool/gotool.go:329–334`; the reason is
-stated at `:313–315`, "-e is deliberately not used"). A dependency that fails
+(`"list", "-deps"`, `internal/gotool/gotool.go:343–348`; the reason is
+stated at `:327–329`, "-e is deliberately not used"). A dependency that fails
 to load yields a record with truncated `Imports`, and a graph built from such
 records reports a smaller third-party surface than the program has — the
 under-reporting §4.1 exists to prevent: "Over-reporting third-party surface is
@@ -6774,9 +6903,9 @@ The truncation is real: `example.com/absent/pkg` is a node with no imports and
 its subtree is not in the output. `Incomplete` is emitted without `-e`. What
 keeps that graph out of an analysis is the exit code: `Runner.run` returns
 stdout *together with* the error
-(`return stdout.Bytes(), e`, `internal/gotool/gotool.go:184–189`), and
+(`return stdout.Bytes(), e`, `internal/gotool/gotool.go:198–203`), and
 `listDeps` is what discards it
-(`return nil, err`, `internal/gotool/gotool.go:335–338`), so
+(`return nil, err`, `internal/gotool/gotool.go:349–352`), so
 DepMag fails rather than under-reports. The discard is one level above the
 truncation, which is part of the point: a future caller of `run` that read
 stdout on error would get the truncated graph.

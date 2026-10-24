@@ -34,7 +34,10 @@ A target-scoped Go dependency surface, ownership, and reverse-attribution analyz
 > checksums to the workspace's checksum file is refused, exit 2 with no
 > result, before the file is written; measured on the three toolchains the CI
 > matrix runs. Such an analysis needs the temporary directory the Go command
-> itself uses. Other writes are recorded there too, among them D54's, a Go
+> itself uses, and can be refused where that checksum file cannot be
+> inspected or changes while it runs, even where the Go command alone would
+> analyse it.
+> Other writes are recorded there too, among them D54's, a Go
 > cache placed inside the repository, so no run is claimed to write nothing.
 
 ## The problem

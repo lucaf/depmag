@@ -152,3 +152,34 @@ func TestASumOverlayReachesGoListAndNoDiagnostic(t *testing.T) {
 		t.Errorf("an unreadable overlay is taken for a refused checksum update")
 	}
 }
+
+// The classification of a failed `go list`, on the Go command's own stderr
+// (DEFECTS.md D53). The refusal beside a pattern matching nothing, as go1.27.1
+// prints it under the protection, is a refused update and not a zero-match.
+// The same text without the protection metadata, the zero-match a missing
+// directory gives under it, and an unreadable overlay are not refusals.
+func TestARefusedChecksumUpdateIsNotAZeroMatch(t *testing.T) {
+	const warning = "go: warning: \"./empty/...\" matched no packages\n"
+	const refusal = "go: updates to go.sum needed, but go.sum is part of the overlay specified with -overlay\n"
+	for _, tc := range []struct {
+		name             string
+		overlay, stderr  string
+		refused, noMatch bool
+	}{
+		{"refusal beside a zero-match", "/t/ov.json", warning + refusal, true, false},
+		{"refusal alone", "/t/ov.json", refusal, true, false},
+		{"the same text without the protection", "", warning + refusal, false, true},
+		{"a missing directory under the protection", "/t/ov.json",
+			"go: pattern ./nosuch/...: lstat ./nosuch/: no such file or directory\n", false, true},
+		{"an unreadable overlay", "/t/ov.json",
+			"go: reading overlay: open /t/ov.json: no such file or directory\n", false, false},
+	} {
+		e := &Error{Args: []string{"list"}, Stderr: tc.stderr, Overlay: tc.overlay}
+		if got := e.SumUpdateRefused(); got != tc.refused {
+			t.Errorf("%s: SumUpdateRefused = %v, want %v", tc.name, got, tc.refused)
+		}
+		if got := e.NoMatch(); got != tc.noMatch {
+			t.Errorf("%s: NoMatch = %v, want %v", tc.name, got, tc.noMatch)
+		}
+	}
+}

@@ -29,10 +29,11 @@ type Runner struct {
 
 	// SumOverlay is an -overlay file the collection writes for itself, never
 	// the user's: it replaces SumFile, a workspace's checksum file, by the same
-	// file, so the Go command reads it as it is and refuses to update it
-	// (DEFECTS.md D53). Passed on the command line of every `go list` and
-	// nowhere else, in its own argument so that no path needs quoting, and
-	// kept out of every diagnostic; empty outside a workspace.
+	// file where it exists and deletes it where it does not, so the Go command
+	// reads it as it is and refuses to update it (DEFECTS.md D53). Passed on
+	// the command line of every `go list` and nowhere else, in its own
+	// argument so that no path needs quoting, and kept out of every
+	// diagnostic; empty outside a workspace.
 	SumOverlay string
 	SumFile    string
 }
@@ -114,6 +115,13 @@ func (e *Error) sanitize(msg string) string {
 // NoMatch reports whether the Go command failed because the pattern named
 // nothing, rather than because the analysis is broken.
 func (e *Error) NoMatch() bool {
+	// A refused checksum update is not a zero-match, whatever else stderr
+	// holds: beside a pattern matching nothing the Go command prints that
+	// pattern's warning, "matched no packages", before the refusal, and the
+	// failure is the refusal (DEFECTS.md D53).
+	if e.SumUpdateRefused() {
+		return false
+	}
 	for _, needle := range []string{
 		"directory not found",
 		"matched no packages",
@@ -141,10 +149,16 @@ func (e *Error) NoMatch() bool {
 func (e *Error) Unwrap() error { return e.Err }
 
 // SumUpdateRefused reports whether the Go command stopped because it needed
-// to update the checksum file the Runner's SumOverlay protects. It refuses
-// before writing, with this message, whenever the checksum file it would
-// update is part of an overlay (modfetch's WriteGoSum, read in go1.26.3,
-// go1.26.8 and go1.27.1); the message says go.sum whatever the file is named.
+// to update the checksum file the Runner's SumOverlay protects. Two inputs:
+// Overlay, set only when this invocation was given the SumOverlay, says the
+// protection was in force; the message, which the Go command prints when the
+// checksum file it would update is part of an overlay (modfetch's WriteGoSum,
+// read in go1.26.3, go1.26.8 and go1.27.1), says that is why it stopped. The
+// message says go.sum whatever the file is named. Nothing structured tells
+// this failure apart, its exit status is the Go command's ordinary 1, so a
+// reworded message is not recognised: the failure is then reported as the Go
+// command's own, or, beside a pattern matching nothing, as that zero-match
+// (NoMatch). Nothing is written either way.
 func (e *Error) SumUpdateRefused() bool {
 	return e.Overlay != "" &&
 		strings.Contains(e.Stderr, "updates to go.sum needed, but go.sum is part of the overlay")
