@@ -3959,9 +3959,15 @@ workspace in `ws/`, go.work.sum a link to `shared/go.work.sum`, a sibling of
 real path of `ws/`. `e20cf81` exits 0 with a result and adds x's `h1:` line to
 `shared/go.work.sum`, the link left a link to it; through a dangling link to
 `shared/missing.sum` it creates that file holding the line. `963e5dc` already
-prevented both: replaced by itself, the link's path was in the overlay, and
-the Go command refused the update, exit 2, link and destination unchanged, the
-dangling one's still absent. The repair keeps that, refusing earlier, and
+prevented both. Its inspection was `os.Stat`, which follows the link
+(`if _, err := os.Stat(sum); errors.Is(err, fs.ErrNotExist) {` at `963e5dc`,
+read in its source), so the live link, whose destination existed, was
+replaced by itself, and the dangling link, reported missing, was deleted
+from the Go command's view; either way the link's path was in the overlay.
+Measured, the Go command refused the update, exit 2, link and destination
+unchanged, the dangling one's still absent. (Corrected: this sentence said
+both links were replaced by themselves, true of the live one only, the
+semantic and code reviews of `af3c04b`.) The repair keeps that, refusing earlier, and
 adds what `963e5dc` lacked: the Go command is no longer handed a view of the
 entry different from its own. At `963e5dc` a link beside a `//go:embed *` was
 analysed where the Go command alone rejects it, and a directory failed the
@@ -3970,10 +3976,28 @@ only where the load needs a checksum added.
 
 The cost is compatibility. Layouts that `e20cf81` analyses are refused: a
 go.work.sum that links to a shared checksum file, with checksums complete or
-not; a dangling link; a directory; and, refused since `963e5dc`, a checksum
-file whose name cannot be inspected. A workspace keeping its checksums in a
-shared file through a link is not analysed. The benefit is that no entry the
-protection does not understand reaches the Go command through it.
+not; a dangling link; a directory; and a checksum file whose name cannot be
+inspected. Not every one of these refusals begins here; by the table above,
+each against `e20cf81`, `963e5dc` and the repair:
+
+- refused first by the repair, which `963e5dc` analyses: a link with
+  checksums complete, a dangling link where no checksum is needed, and a
+  directory where a checksum is needed;
+- already refused at `963e5dc`, the repair now refusing it earlier and
+  explicitly as an unsupported entry: a directory in the `use .` shape, which
+  failed there with the overlay error `read .: overlay maps child go.work.sum
+  to directory`, and a link or dangling link where a checksum is needed,
+  refused there as the update (`e20cf81` analysing these by writing outside
+  the workspace, above);
+- already refused at `963e5dc`, with the same outcome and a reworded
+  diagnostic: the checksum file whose name cannot be inspected.
+
+(Corrected: this paragraph credited `963e5dc` with the last refusal only, the
+code review of `af3c04b`.) The links beside `//go:embed *` are not on this
+list: the Go command and `e20cf81` reject them, and it was `963e5dc` that
+analysed them. A workspace keeping its checksums in a shared file through a
+link is not analysed. The benefit is that no entry the protection does not
+understand reaches the Go command through it.
 
 Pinned by `TestOnlyARegularChecksumFileOrNoneIsSupported` (a regular file,
 absence, a live and a dangling link each with and without `//go:embed *`, a
@@ -4000,13 +4024,65 @@ written, from `e20cf81`, `963e5dc` and the repair alike on each toolchain.
 With the mixed-pattern refusal test it tells a refused update from an ordinary
 failed pattern under the protection.
 
-**Open for the owner.** §7.6 has every output carry "the identity of any
-`-modfile` or `-overlay` in effect", and the protection is an `-overlay` in
-effect on every workspace `go list` while `effective_context.overlay` stays
-null. Read with §2.2, which lists the overlay among the graph-affecting
-inputs, and §2.2.1, whose `-overlay` is a `GOFLAGS` setting that may change
-the graph, the protection is not such an input; whether §7.6's "any" reaches
-it is the owner's to rule, and no wording is proposed here.
+**§7.6, the owner's clarification (relayed, 2026-10-24).** §7.6 has every
+output carry "the identity of any `-modfile` or `-overlay` in effect", and the
+protection is an `-overlay` in effect on every workspace `go list` while
+`effective_context.overlay` stays null. Read with §2.2, which lists the
+overlay among the graph-affecting inputs, and §2.2.1, whose `-overlay` is a
+`GOFLAGS` setting that may change the graph, the protection is not such an
+input; until 2026-10-24 this record left to the owner whether §7.6's "any"
+reaches it, and proposed no wording. The owner's direction, relayed to the
+candidate through the session brief dated 2026-10-24, is an interpretation:
+neither the specification nor an Accepted ADR is edited, and no separate
+owner-authored decision record exists. Quoted from the brief:
+
+> §7.6's reference to modfile and overlay identities is read through §§2.2
+> and 2.2.1: it concerns files carried as graph-affecting inputs in the
+> effective context. DepMag's derived checksum-write guard, for a regular
+> checksum file or genuine absence that remains stable during acquisition,
+> is an acquisition mechanism rather than such an input. It is therefore not
+> recorded as a user-overlay identity.
+
+Its limits, as the brief states them. It does not authorize omitting a
+user-supplied or any other graph-affecting overlay. It does not establish
+atomic acquisition, or that file visibility is preserved when the checksum
+entry changes during a run, and the counterexamples measured for that remain
+valid ("Changes during the run are not always detected" (`docs/implementation/DEFECTS.md:#`)).
+It is about go1.26.3, go1.26.8 and go1.27.1, the toolchains measured; others
+are unverified, not shown to fail. It does not make every overlay DepMag
+generates an acquisition mechanism. How §7.6 applies where the entry changes
+during the run is not settled by it. A later clarification of §7.6's own
+wording, the owner's alone, may make the effective-context qualification
+explicit; none has been made. The clarification is not acceptance of this
+candidate.
+
+**What the output carries**, separately from that reading, established by
+reading the serialization and the control flow, not by a new run. The
+protection's file reaches the Go command only through the runner
+(`listRunner.SumOverlay, listRunner.SumFile = sumOverlay, env.GOWORK+".sum"`
+in `Collect`), and the result's context is not given it: its `Overlay` is
+set only from an inherited `-overlay` (`if c.Overlay, err = fileRef(o,
+gf["overlay"]); err != nil {` in `buildctx.Resolve`), which a workspace
+analysis refuses. The public document's field is
+``Overlay *fileDoc `json:"overlay"` `` in `contextDoc`
+(`internal/report/document.go`), filled
+by `newContextDoc` as `Overlay: newFileDoc(c.Overlay)`, with no `omitempty`,
+which is on the internal `buildctx.Context` tag and not this one. So a
+successful workspace result under the protection emits
+`effective_context.overlay: null`, and the human scope block, which prints
+an overlay only `if ctx.Overlay != nil {` (`internal/report/scope.go`),
+prints none for it. That value is emitted whether or not the entry stayed
+stable during acquisition: nothing certifies stability, and no other value is
+chosen when a change happens. A refused run prints no result, so there is no
+other value of the field for it. The clarification above is a reading of this
+unchanged field, not a condition on emitting it. `overlay: null` is
+therefore not evidence that no protection overlay was used, that the entry
+stayed stable, or that file visibility was preserved during a concurrent
+change; and where a change during the run alters the Go command's view, what
+the field means there, and whether it is enough, is not established by the
+clarification of stable inputs. The changes during the run above were
+measured with `go list` given the protection's entry, not as full DepMag
+runs with their JSON.
 
 ### D48 — An inherited `-mod=mod` makes the collection write go.mod or go.sum
 

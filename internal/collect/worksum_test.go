@@ -674,10 +674,11 @@ func entryState(t *testing.T, path string) string {
 // other kind of entry at the work file's path with ".sum" appended is refused
 // before anything is loaded, naming the kind, with no result, and is left as
 // it was, as is what a link points to. These workspaces need no checksum
-// update, and e20cf81 analyses the links and the directory, so the refusal is
-// a restriction of what is supported and not the Go command's own; with
-// //go:embed * the protection made a link the Go command rejects as an
-// irregular file an analysis that succeeded (the semantic review of 963e5dc).
+// update. Without //go:embed *, e20cf81 analyses the links and the directory,
+// so refusing them is a restriction of what is supported and not the Go
+// command's own refusal. With //go:embed *, the Go command and e20cf81 reject
+// a link there as an irregular file, and it was 963e5dc's protection that
+// made those analyses succeed (the semantic review of 963e5dc).
 // A named pipe is made where mkfifo exists; nothing opens it.
 func TestOnlyARegularChecksumFileOrNoneIsSupported(t *testing.T) {
 	t.Setenv("GOFLAGS", "")
