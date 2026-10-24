@@ -125,7 +125,7 @@ type Observed struct {
 	// (DEFECTS.md D26); empty means Root.
 	Dir string
 
-	VendorPresent bool // vendor/modules.txt exists beside go.mod
+	VendorPresent bool // the Go command's default for this context is vendor mode
 }
 
 // Resolve merges flags with the observed environment.
@@ -423,9 +423,10 @@ func resolveScalar(name, flagName, flagValue, explicit, effective string) (strin
 // build (§9.3).
 //
 // Detection and an inherited -mod are two inputs. Detection selects vendor
-// where vendorPresent recognises a vendor context and readonly otherwise,
-// never mod; a vendor directory it does not recognise, such as one without
-// the workspace marker in a workspace, leaves it at readonly. An inherited
+// where the Go command's own default is vendor mode and readonly otherwise,
+// never mod (vendorMode in internal/collect); a vendor directory the Go
+// command does not use by default, such as one without the workspace marker
+// in a workspace, leaves it at readonly. An inherited
 // mode that disagrees is rejected, naming both, rather than either chosen by
 // precedence (§2.2.1, §9.3); under -mod=mod the Go command can write go.mod
 // or go.sum (DEFECTS.md D48). origin names the GOFLAGS side. A value the Go
@@ -477,7 +478,7 @@ func fileRef(o Observed, p string) (*FileRef, error) {
 // digests and GoFlags passes on; empty where GOFLAGS names none. Absolute and
 // machine-local: for reading, never for output.
 func Files(o Observed) (modfile, overlay string) {
-	gf, _ := parseGoflags(o.GOFLAGS) // Resolve has already refused a malformed GOFLAGS
+	gf, _ := parseGoflags(o.GOFLAGS) // a malformed GOFLAGS names none, and Resolve refuses it
 	if gf["modfile"] != "" {
 		modfile = resolveFile(o, gf["modfile"])
 	}

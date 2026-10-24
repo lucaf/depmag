@@ -1027,211 +1027,6 @@ are five paths (`TestReportedPackageCountsAggregateVariantsByPath`). The
 label defect stands: on `testdata/matchednotreachable ./cmd/app`, which loads
 no test variant, nothing in this entry's argument changes.
 
-### D16 — `vendorPresent` chooses the module mode otherwise than the Go command's default: vendor under `GOWORK=off` for a tree the Go command does not use, and in other layouts
-
-This heading was broadened at `ea2a73b`; the first of the further
-divergences below were recorded at `ab8a83f`, under the heading as filed.
-As filed it read: `vendorPresent` selects vendor mode under `GOWORK=off`
-for a vendor tree the Go command does not use. The account under it, up to
-those divergences, describes the defect as filed, with qualifications and
-citation updates made since.
-
-`vendorPresent` (`internal/collect/collect.go:843`) decides whether the analysis
-runs in vendor mode. With a workspace active it requires the `## workspace`
-marker that `go work vendor` writes as the first line of `vendor/modules.txt`
-(`hasWorkspaceMarker`, `:845–846`). Otherwise — `GOWORK=off`, or no workspace
-found — it reports vendor mode whenever that file exists (`os.Stat(modules)`,
-`:848–849`). `resolveMode` (`internal/buildctx/buildctx.go:433`) then selects
-`-mod=vendor` when `GOFLAGS` carries no `-mod` (`case "":`, `:439–440`).
-
-The comment above the function says the condition "mirrors the Go command
-rather than guessing at it" (`collect.go:839`). For a tree written by
-`go work vendor` and analysed with `GOWORK=off`, it does not.
-
-**What was measured, and by whom.** A scratch workspace of Kubernetes' shape
-was built: a root `go.mod` replacing a module that `go.work` also `use`s,
-vendored by `go work vendor`. On go1.26.3, a toolchain the machine that
-recorded this entry no longer has: `go version` reports go1.27.1 on
-2026-09-10, and the run is not repeated on it.
-
-```text
-GOWORK=off go list -mod=vendor ./cmd   fails: inconsistent vendoring …
-                                       is replaced in go.mod, but not marked
-                                       as replaced in vendor/modules.txt
-GOWORK=off go list ./cmd               succeeds, resolving the replaced module
-                                       from its directory, not from vendor/
-go list -mod=vendor ./cmd              succeeds, with the workspace active
-```
-
-That run is recorded in `PILOT-REGISTRATION.md` pre-run fact 1. It was added
-at `510be6c` and extended at `010b0f4` on `candidate/pilot-registration`, and
-it is that candidate author's scratch run. The owner reports that two
-reviewers of that candidate reproduced it independently. No record of their
-reproduction is in the repository. `git log --all -i --grep=reproduc` and
-`git grep 'inconsistent vendoring'` over every local branch find only the
-registration's own text, and `GOVERNANCE.md` keeps review transcripts out of
-the repository. The reproduction is therefore reported by the owner, and it
-is not re-measured here.
-
-Established by reading, not by running: that `depmag` itself passes
-`-mod=vendor` in this case. `depmag` was not run against the scratch tree. The
-path is `collect.go:229` (`VendorPresent: vendorPresent(root, env.GOWORK)`),
-then `buildctx.go:175` (`resolveMode`), then `:439–440` (`case "":`).
-
-**Severity, for the measured shape only.** In the one shape measured — a
-root `go.mod` that replaces a module `go.work` also `use`s — no wrong figure
-is reported, because the run stops. It stops with exit 2 on the Go command's
-inconsistent-vendoring error. But it stops on a tree the Go command lists
-with `GOWORK=off` when no `-mod` is imposed, and the error names vendoring
-rather than the tool's mode choice. Kubernetes at the pilot's pinned commit
-has this shape. Its `vendor/modules.txt` begins with `## workspace` and it
-carries a `go.work` (read from the clone with `head -n 1` and `test -f`).
-Its root `go.mod` replaces the same 33 staging modules its `go.work` `use`s
-(`PILOT-REGISTRATION.md`, row 1). That it fails the same way is an
-inference; it was not run.
-
-**The general case is not established.** Nothing was measured for a
-`go work vendor` tree whose root `go.mod` does not replace the workspace
-members. It is unknown whether the Go command then refuses `-mod=vendor`
-under `GOWORK=off`, or accepts it and analyses a graph other than the one
-it builds. So whether this defect can produce a wrong figure there is
-unknown too.
-
-**The pilot does not hit it.** Its registered context leaves `GOWORK` unset
-(`PILOT-REGISTRATION.md`, pre-run fact 5), so Kubernetes has its workspace
-active and takes the marker branch.
-
-**Filed, not fixed.** A product defect, not a process one. The repair needs
-the Go command's actual rule for a vendor directory outside workspace mode,
-established by measurement rather than taken from this entry. That
-measurement, a regression test that fails on it, and the fix belong to a
-separate change.
-
-**Two more divergences, one in each direction.** Found by the semantic
-review of `b3125bf` on 2026-10-23, and relayed from it: binaries built from
-`1f23738` and from `b3125bf`, go1.27.1 darwin/arm64, committed git modules,
-offline (`GOWORK=`, `GOTOOLCHAIN=local`, `GOPROXY=off`, `GOSUMDB=off`,
-`GOPRIVATE=`, `GONOPROXY=none`), a module cache of the review's own holding
-`example.com/x v1.0.0`; each result the same from both binaries.
-
-- A `vendor/` directory without `modules.txt` (it holds one empty file), in
-  a module whose go.mod is `module example.com/m`, `go 1.24` and `require
-  example.com/x v1.0.0`, go.sum complete, `cmd/app` importing
-  `example.com/x/p`. `go list -deps ./cmd/app` with no `-mod` exits 1 with
-  "inconsistent vendoring … not marked as explicit in vendor/modules.txt";
-  `GOFLAGS=-mod=readonly` `go list` exits 0. `depmag surface --json
-  ./cmd/app` with no GOFLAGS exits 0, `"module_mode": "readonly"`, the tree
-  clean.
-- A `vendor/modules.txt` holding only the `## workspace` marker, no go.work,
-  in a module whose go.mod is `module example.com/m` and `go 1.24`, with no
-  requirement. `depmag surface --json ./cmd/app` with no GOFLAGS exits 0,
-  `"module_mode": "vendor"`; `go list -deps ./cmd/app` exits 0. With nothing
-  required, that exit does not show which mode the Go command chose.
-
-Measured by the author of `ab8a83f`, with a binary built from an export
-of `b3125bf`, under the same toolchain and isolation and an empty
-GOENV of its own, on committed git modules each requiring `example.com/x
-v1.0.0`, go.sum complete and the module in a cache of the run's own; the Go
-command's mode read from the directory `go list -deps -f '{{.Dir}}'` gives
-`example.com/x/p`, the tree clean after each DepMag run:
-
-- The vendor directory without `modules.txt`, as above: with no `-mod` and
-  with `-mod=vendor` the Go command exits 1 with the inconsistent-vendoring
-  error, and with `-mod=readonly` it loads `example.com/x/p` from the module
-  cache. DepMag with no GOFLAGS exits 0, `readonly`. Its detection selects
-  readonly where the Go command's default does not.
-- `vendor/modules.txt` holding only `## workspace`, no go.work: with no
-  `-mod` and with `-mod=readonly` the Go command loads `example.com/x/p`
-  from the module cache, and with `-mod=vendor` it exits 1 with the
-  inconsistent-vendoring error, so its default there is not vendor mode.
-  DepMag with no GOFLAGS selects vendor and exits 2 on that error, passed
-  through from the Go command, where the Go command's default loads the
-  package.
-
-A vendor directory without `modules.txt` and with nothing required, found
-by the semantic review of `ab8a83f` on 2026-10-24, and relayed from it:
-go1.27.1 darwin/arm64, a committed git module whose go.mod is `module
-example.com/m` and `go 1.24` with no requirement, `vendor/` holding only
-`.keep`, offline (`GOPROXY=off`, `GOSUMDB=off`, `GOPRIVATE=`,
-`GONOPROXY=none`, `GOTOOLCHAIN=local`, `GOWORK=`, an empty GOENV and a
-module cache of the review's own). `go list -deps ./cmd/app` exits 0 with
-no `-mod`, with `-mod=readonly` and with `-mod=vendor`, so it does not show
-the default mode. `go list -m all` with no `-mod` exits 1 with `go: can't
-compute 'all' using the vendor directory`, a vendor-mode diagnostic, so the
-Go command's default there is vendor mode. DepMag's detection selects
-readonly: with no GOFLAGS, binaries built from `1f23738`, `b3125bf` and
-`ab8a83f` exit 0 recording `readonly`. The tree was unchanged in every run.
-The code review of `ab8a83f` measured the same layout on the same date,
-offline, and is relayed for what it ran: `go list -deps ./cmd/app` exits 0
-with no `-mod` and with `-mod=vendor`, and a binary built from `b3125bf`
-with no GOFLAGS records `readonly`, the tree unchanged. It ran neither
-`go list -m all` nor an `ab8a83f` binary there.
-
-The consequence of D48's repair. An inherited `-mod=vendor` that disagrees
-with detection is now refused. On the first layout the semantic review of
-`b3125bf` measured `GOFLAGS=-mod=vendor depmag surface --json ./cmd/app`
-exiting 2 with `conflicting module mode: vendor detection says "readonly",
-GOFLAGS says "vendor"` from `b3125bf`, where from `1f23738` it passed vendor
-mode to the Go command and exited 2 on its inconsistent-vendoring error, the
-tree clean from both; the author of `ab8a83f` measured the same from
-`b3125bf`. That run failed before and fails now, with another diagnostic.
-
-On the layout without a requirement, the semantic review of `ab8a83f`
-measured, relayed: under `GOFLAGS=-mod=vendor`, `1f23738` exits 0 recording
-`"module_mode": "vendor"`, the Go command run under `-mod=vendor`, and
-`b3125bf` and `ab8a83f` exit 2 with the module-mode conflict, detection's
-`readonly` against the inherited `vendor`, `go env` the only Go command run
-before it, the tree unchanged. The code review of `ab8a83f` measured,
-relayed, the same exit 0 recording `vendor` from `1f23738` and exit 2 with
-the conflict from `b3125bf`, the tree unchanged. There an explicit inherited
-`-mod=vendor`, which agrees with the Go command's own default for that
-fixture, went from success to refusal because DepMag's detection disagrees.
-A default invocation still follows the detector and records `readonly`
-there, as before. The conflict rule compares the inherited setting with
-DepMag's detected mode; that it refuses here a request consistent with the
-Go command is a consequence of the detector's divergence, not a refusal a
-repair of detection would have to keep.
-
-A workspace whose vendor tree detection does not recognise also went from
-success to refusal. Measured by the semantic and the code review of
-`ab8a83f` on 2026-10-24, go1.27.1 darwin/arm64, offline, on committed git
-modules, and relayed: a go.work whose root `vendor/modules.txt` holds `#
-example.com/x v1.0.0` without the `## workspace` marker, run from its
-member `app/` as `GOFLAGS=-mod=vendor depmag surface --json ./cmd/app`,
-exits 0 recording `"module_mode": "vendor"` from `1f23738` and exits 2 with
-the same conflict from `b3125bf`, and, by the semantic review, from
-`ab8a83f`, the tree clean. D48 pins that route as "a workspace whose
-vendor/modules.txt lacks the marker" (`docs/implementation/DEFECTS.md:#`).
-On that layout, a workspace in use, `app` requiring nothing, detection
-selects readonly, since with a workspace in use `vendorPresent` requires
-the marker: with no GOFLAGS, all three binaries record `readonly` in the
-semantic review, and the `b3125bf` binary in the code review. The Go
-command's default there is not vendor mode either. In the semantic review's
-probe log, `go list -m all` with no `-mod` exits 0 there, where on the
-layout without a requirement it fails with the vendor-mode diagnostic;
-`go list -deps` exits 0 under every mode and shows nothing. Its report
-prose gives the Go command's rule for this layout only as read from the Go
-source; the exit is in its log.
-The semantic review measured the same before and after on a variant whose
-vendor tree is complete apart from the marker, with `app` requiring
-`example.com/x` and its source vendored. There the Go command's default
-loads `example.com/x/p` from the module cache, `go list -m all` exiting 0,
-and an explicit `-mod=vendor` loads it from `vendor/`. On both workspace
-layouts detection agrees with the Go command's default, and DepMag refuses
-an explicit `-mod=vendor` that the Go command accepts. That refusal is
-§2.2.1's and §9.3's rule, an inherited setting disagreeing with the
-detected mode rejected rather than resolved by precedence, and not a
-divergence of the detector awaiting repair.
-
-With no inherited `-mod`, detection chose the same mode from both binaries
-on both layouts the semantic review of `b3125bf` measured, and from the
-three binaries on the layout without a requirement. The detector's
-divergences recorded here, the `GOWORK=off` tree, the vendor directory
-without `modules.txt` with and without a requirement, and the marked tree
-without a workspace, are not repaired; D16 stays open. The refusals on the
-two workspace layouts are not among them. A repair of detection can change
-which inherited setting agrees with it without removing the conflict rule.
-
 ### D17 — The CLI accepts one target pattern; §2.1, §4.3.1 and ADR-0003 define multi-pattern targets
 
 This heading states the defect as filed. Since `0d7d724` it holds for
@@ -1731,7 +1526,7 @@ directory the two differ, so DepMag fails on an overlay the toolchain accepts.
 **The leak.** The resulting diagnostic carries the absolute path unreplaced.
 `sanitize` (`internal/gotool/gotool.go:101-112`) substitutes only the runner's
 directory and `$HOME` (and, from the commit after `e20cf81`, DepMag's own
-checksum overlay, D53, never the user's), and `buildctx.go:460` (`named in GOFLAGS`) does not
+checksum overlay, D53, never the user's), and `buildctx.go:461` (`named in GOFLAGS`) does not
 route through it at all.
 
 Measured at `221c48d` on go1.27.1 darwin/arm64 with a binary built from that
@@ -3574,6 +3369,331 @@ records, `effective_toolchain` in the context and `toolchain` in the §8.4
 document, is what the warning would read. Recorded and left.
 
 ## Fixed
+
+### D16 — `vendorPresent` chooses the module mode otherwise than the Go command's default: vendor under `GOWORK=off` for a tree the Go command does not use, and in other layouts
+
+This heading was broadened at `ea2a73b`; the first of the further
+divergences below were recorded at `ab8a83f`, under the heading as filed.
+As filed it read: `vendorPresent` selects vendor mode under `GOWORK=off`
+for a vendor tree the Go command does not use. The account under it, up to
+those divergences, describes the defect as filed, with qualifications and
+citation updates made since. Its citations of the code are pinned to
+`ca80644`, the last commit with that detector; the repair is at the end.
+
+`vendorPresent` (`internal/collect/collect.go:843` at `ca80644`) decides whether the analysis
+runs in vendor mode. With a workspace active it requires the `## workspace`
+marker that `go work vendor` writes as the first line of `vendor/modules.txt`
+(`hasWorkspaceMarker`, `:845–846`). Otherwise — `GOWORK=off`, or no workspace
+found — it reports vendor mode whenever that file exists (`os.Stat(modules)`,
+`:848–849`). `resolveMode` (`internal/buildctx/buildctx.go:433` at `ca80644`) then selects
+`-mod=vendor` when `GOFLAGS` carries no `-mod` (`case "":`, `:439–440`).
+
+The comment above the function says the condition "mirrors the Go command
+rather than guessing at it" (`collect.go:839` at `ca80644`). For a tree written by
+`go work vendor` and analysed with `GOWORK=off`, it does not.
+
+**What was measured, and by whom.** A scratch workspace of Kubernetes' shape
+was built: a root `go.mod` replacing a module that `go.work` also `use`s,
+vendored by `go work vendor`. On go1.26.3, a toolchain the machine that
+recorded this entry no longer has: `go version` reports go1.27.1 on
+2026-09-10, and the run is not repeated on it.
+
+```text
+GOWORK=off go list -mod=vendor ./cmd   fails: inconsistent vendoring …
+                                       is replaced in go.mod, but not marked
+                                       as replaced in vendor/modules.txt
+GOWORK=off go list ./cmd               succeeds, resolving the replaced module
+                                       from its directory, not from vendor/
+go list -mod=vendor ./cmd              succeeds, with the workspace active
+```
+
+That run is recorded in `PILOT-REGISTRATION.md` pre-run fact 1. It was added
+at `510be6c` and extended at `010b0f4` on `candidate/pilot-registration`, and
+it is that candidate author's scratch run. The owner reports that two
+reviewers of that candidate reproduced it independently. No record of their
+reproduction is in the repository. `git log --all -i --grep=reproduc` and
+`git grep 'inconsistent vendoring'` over every local branch find only the
+registration's own text, and `GOVERNANCE.md` keeps review transcripts out of
+the repository. The reproduction is therefore reported by the owner, and it
+is not re-measured here.
+
+Established by reading, not by running: that `depmag` itself passes
+`-mod=vendor` in this case. `depmag` was not run against the scratch tree. The
+path is `collect.go:229` (`VendorPresent: vendorPresent(root, env.GOWORK)`) at `ca80644`,
+then `buildctx.go:175` (`resolveMode`) at `ca80644`, then `:439–440` (`case "":`).
+
+**Severity, for the measured shape only.** In the one shape measured — a
+root `go.mod` that replaces a module `go.work` also `use`s — no wrong figure
+is reported, because the run stops. It stops with exit 2 on the Go command's
+inconsistent-vendoring error. But it stops on a tree the Go command lists
+with `GOWORK=off` when no `-mod` is imposed, and the error names vendoring
+rather than the tool's mode choice. Kubernetes at the pilot's pinned commit
+has this shape. Its `vendor/modules.txt` begins with `## workspace` and it
+carries a `go.work` (read from the clone with `head -n 1` and `test -f`).
+Its root `go.mod` replaces the same 33 staging modules its `go.work` `use`s
+(`PILOT-REGISTRATION.md`, row 1). That it fails the same way is an
+inference; it was not run.
+
+**The general case is not established.** Nothing was measured for a
+`go work vendor` tree whose root `go.mod` does not replace the workspace
+members. It is unknown whether the Go command then refuses `-mod=vendor`
+under `GOWORK=off`, or accepts it and analyses a graph other than the one
+it builds. So whether this defect can produce a wrong figure there is
+unknown too.
+
+**The pilot does not hit it.** Its registered context leaves `GOWORK` unset
+(`PILOT-REGISTRATION.md`, pre-run fact 5), so Kubernetes has its workspace
+active and takes the marker branch.
+
+**Filed, not fixed.** A product defect, not a process one. The repair needs
+the Go command's actual rule for a vendor directory outside workspace mode,
+established by measurement rather than taken from this entry. That
+measurement, a regression test that fails on it, and the fix belong to a
+separate change.
+
+**Two more divergences, one in each direction.** Found by the semantic
+review of `b3125bf` on 2026-10-23, and relayed from it: binaries built from
+`1f23738` and from `b3125bf`, go1.27.1 darwin/arm64, committed git modules,
+offline (`GOWORK=`, `GOTOOLCHAIN=local`, `GOPROXY=off`, `GOSUMDB=off`,
+`GOPRIVATE=`, `GONOPROXY=none`), a module cache of the review's own holding
+`example.com/x v1.0.0`; each result the same from both binaries.
+
+- A `vendor/` directory without `modules.txt` (it holds one empty file), in
+  a module whose go.mod is `module example.com/m`, `go 1.24` and `require
+  example.com/x v1.0.0`, go.sum complete, `cmd/app` importing
+  `example.com/x/p`. `go list -deps ./cmd/app` with no `-mod` exits 1 with
+  "inconsistent vendoring … not marked as explicit in vendor/modules.txt";
+  `GOFLAGS=-mod=readonly` `go list` exits 0. `depmag surface --json
+  ./cmd/app` with no GOFLAGS exits 0, `"module_mode": "readonly"`, the tree
+  clean.
+- A `vendor/modules.txt` holding only the `## workspace` marker, no go.work,
+  in a module whose go.mod is `module example.com/m` and `go 1.24`, with no
+  requirement. `depmag surface --json ./cmd/app` with no GOFLAGS exits 0,
+  `"module_mode": "vendor"`; `go list -deps ./cmd/app` exits 0. With nothing
+  required, that exit does not show which mode the Go command chose.
+
+Measured by the author of `ab8a83f`, with a binary built from an export
+of `b3125bf`, under the same toolchain and isolation and an empty
+GOENV of its own, on committed git modules each requiring `example.com/x
+v1.0.0`, go.sum complete and the module in a cache of the run's own; the Go
+command's mode read from the directory `go list -deps -f '{{.Dir}}'` gives
+`example.com/x/p`, the tree clean after each DepMag run:
+
+- The vendor directory without `modules.txt`, as above: with no `-mod` and
+  with `-mod=vendor` the Go command exits 1 with the inconsistent-vendoring
+  error, and with `-mod=readonly` it loads `example.com/x/p` from the module
+  cache. DepMag with no GOFLAGS exits 0, `readonly`. Its detection selects
+  readonly where the Go command's default does not.
+- `vendor/modules.txt` holding only `## workspace`, no go.work: with no
+  `-mod` and with `-mod=readonly` the Go command loads `example.com/x/p`
+  from the module cache, and with `-mod=vendor` it exits 1 with the
+  inconsistent-vendoring error, so its default there is not vendor mode.
+  DepMag with no GOFLAGS selects vendor and exits 2 on that error, passed
+  through from the Go command, where the Go command's default loads the
+  package.
+
+A vendor directory without `modules.txt` and with nothing required, found
+by the semantic review of `ab8a83f` on 2026-10-24, and relayed from it:
+go1.27.1 darwin/arm64, a committed git module whose go.mod is `module
+example.com/m` and `go 1.24` with no requirement, `vendor/` holding only
+`.keep`, offline (`GOPROXY=off`, `GOSUMDB=off`, `GOPRIVATE=`,
+`GONOPROXY=none`, `GOTOOLCHAIN=local`, `GOWORK=`, an empty GOENV and a
+module cache of the review's own). `go list -deps ./cmd/app` exits 0 with
+no `-mod`, with `-mod=readonly` and with `-mod=vendor`, so it does not show
+the default mode. `go list -m all` with no `-mod` exits 1 with `go: can't
+compute 'all' using the vendor directory`, a vendor-mode diagnostic, so the
+Go command's default there is vendor mode. DepMag's detection selects
+readonly: with no GOFLAGS, binaries built from `1f23738`, `b3125bf` and
+`ab8a83f` exit 0 recording `readonly`. The tree was unchanged in every run.
+The code review of `ab8a83f` measured the same layout on the same date,
+offline, and is relayed for what it ran: `go list -deps ./cmd/app` exits 0
+with no `-mod` and with `-mod=vendor`, and a binary built from `b3125bf`
+with no GOFLAGS records `readonly`, the tree unchanged. It ran neither
+`go list -m all` nor an `ab8a83f` binary there.
+
+The consequence of D48's repair. An inherited `-mod=vendor` that disagrees
+with detection is now refused. On the first layout the semantic review of
+`b3125bf` measured `GOFLAGS=-mod=vendor depmag surface --json ./cmd/app`
+exiting 2 with `conflicting module mode: vendor detection says "readonly",
+GOFLAGS says "vendor"` from `b3125bf`, where from `1f23738` it passed vendor
+mode to the Go command and exited 2 on its inconsistent-vendoring error, the
+tree clean from both; the author of `ab8a83f` measured the same from
+`b3125bf`. That run failed before and fails now, with another diagnostic.
+
+On the layout without a requirement, the semantic review of `ab8a83f`
+measured, relayed: under `GOFLAGS=-mod=vendor`, `1f23738` exits 0 recording
+`"module_mode": "vendor"`, the Go command run under `-mod=vendor`, and
+`b3125bf` and `ab8a83f` exit 2 with the module-mode conflict, detection's
+`readonly` against the inherited `vendor`, `go env` the only Go command run
+before it, the tree unchanged. The code review of `ab8a83f` measured,
+relayed, the same exit 0 recording `vendor` from `1f23738` and exit 2 with
+the conflict from `b3125bf`, the tree unchanged. There an explicit inherited
+`-mod=vendor`, which agrees with the Go command's own default for that
+fixture, went from success to refusal because DepMag's detection disagrees.
+A default invocation still follows the detector and records `readonly`
+there, as before. The conflict rule compares the inherited setting with
+DepMag's detected mode; that it refuses here a request consistent with the
+Go command is a consequence of the detector's divergence, not a refusal a
+repair of detection would have to keep.
+
+**Superseded by the repair below.** The two paragraphs above record what
+was measured from `1f23738`, `b3125bf` and `ab8a83f`; "is now refused",
+"fails now" and "still … records `readonly`" describe those binaries and
+`ca80644`, not the repaired detector. Since the repair, detection selects
+vendor on both layouts, as the Go command's default does. On the layout
+without a requirement a default invocation records `vendor`, and the same
+inherited `-mod=vendor` now agrees with detection and is accepted,
+recording `vendor`; the conflict rule is unchanged, and an inherited
+`-mod=readonly` there is refused instead. On the first layout the inherited
+`-mod=vendor` is accepted and the run ends, as with no GOFLAGS, on the Go
+command's inconsistent-vendoring error. Measured below.
+
+A workspace whose vendor tree detection does not recognise also went from
+success to refusal. Measured by the semantic and the code review of
+`ab8a83f` on 2026-10-24, go1.27.1 darwin/arm64, offline, on committed git
+modules, and relayed: a go.work whose root `vendor/modules.txt` holds `#
+example.com/x v1.0.0` without the `## workspace` marker, run from its
+member `app/` as `GOFLAGS=-mod=vendor depmag surface --json ./cmd/app`,
+exits 0 recording `"module_mode": "vendor"` from `1f23738` and exits 2 with
+the same conflict from `b3125bf`, and, by the semantic review, from
+`ab8a83f`, the tree clean. D48 pins that route as "a workspace whose
+vendor/modules.txt lacks the marker" (`docs/implementation/DEFECTS.md:#`).
+On that layout, a workspace in use, `app` requiring nothing, detection
+selects readonly, since with a workspace in use `vendorPresent` requires
+the marker: with no GOFLAGS, all three binaries record `readonly` in the
+semantic review, and the `b3125bf` binary in the code review. The Go
+command's default there is not vendor mode either. In the semantic review's
+probe log, `go list -m all` with no `-mod` exits 0 there, where on the
+layout without a requirement it fails with the vendor-mode diagnostic;
+`go list -deps` exits 0 under every mode and shows nothing. Its report
+prose gives the Go command's rule for this layout only as read from the Go
+source; the exit is in its log.
+The semantic review measured the same before and after on a variant whose
+vendor tree is complete apart from the marker, with `app` requiring
+`example.com/x` and its source vendored. There the Go command's default
+loads `example.com/x/p` from the module cache, `go list -m all` exiting 0,
+and an explicit `-mod=vendor` loads it from `vendor/`. On both workspace
+layouts detection agrees with the Go command's default, and DepMag refuses
+an explicit `-mod=vendor` that the Go command accepts. That refusal is
+§2.2.1's and §9.3's rule, an inherited setting disagreeing with the
+detected mode rejected rather than resolved by precedence, and not a
+divergence of the detector awaiting repair.
+
+With no inherited `-mod`, detection chose the same mode from both binaries
+on both layouts the semantic review of `b3125bf` measured, and from the
+three binaries on the layout without a requirement. The detector's
+divergences recorded here, the `GOWORK=off` tree, the vendor directory
+without `modules.txt` with and without a requirement, and the marked tree
+without a workspace, were not repaired at `ca80644`, and D16 stood open.
+The refusals on the two workspace layouts are not among them. A repair of
+detection can change which inherited setting agrees with it without
+removing the conflict rule.
+
+**Fixed in the commit after `ca80644`**, as an implementation repair
+against §9.3 and §2.2.1. `vendorMode` (`internal/collect/collect.go:860`)
+replaces `vendorPresent`, and its result reaches `resolveMode`
+(`internal/buildctx/buildctx.go:434`) as before, so the conflict rule is
+unchanged. Pinned by `TestAVendorDirectoryWithoutModulesTxtIsVendorMode`,
+`TestAWorkspaceVendorTreeIsVendorModeOnlyInItsWorkspace` and
+`TestTheDeclaredGoVersionDecidesVendorMode` in
+`internal/collect/vendormode_test.go`, each establishing the Go command's
+default on its layout before checking DepMag, and by
+`TestWorkspaceVendorIsRecognisedByItsMarker`.
+
+No Go command reports the default selection. Read from the source of
+go1.26.3, go1.26.8 and go1.27.1, where `setDefaultBuildMod` and
+`modulesTextIsForWorkspace` in `cmd/go/internal/modload/init.go` differ
+only in a receiver's name (by `diff`): the selection is held in
+`cfg.BuildMod`, which `go env` and `go list -m -json` do not print. It
+reaches output only in diagnostics: the reason appended to a refused lookup
+("Go version in go.mod is 1.13, so vendor directory was not used."), and
+`go list -m`'s refusals "using the vendor directory" of `-u`, `-versions`,
+`all` and a `...` pattern, made once `LoadModFile` has set the mode
+(`cmd/go/internal/list/list.go`). A query built on them would read display
+text, which `internal/gotool` does not, and outside vendor mode
+`-versions` asks the proxy for the main module and `all` loads the module
+graph. So `vendorMode` mirrors those two functions, and a change to the
+rule in a later Go release would make it diverge again: a recurrence risk
+this repair does not remove.
+
+The rule, as read: with no `-mod`, vendor mode when the analysis root holds
+a directory `vendor`, the go version declared by go.work in a workspace
+and by the main module's go.mod (or `-modfile`) otherwise is present and at
+least 1.14, and the first line of `vendor/modules.txt` carries the
+`workspace` annotation exactly when a workspace is in use, a missing
+`modules.txt` counting as unmarked; readonly otherwise. A `modules.txt`
+that exists and cannot be read stops the Go command, and `vendorMode`
+returns an error. The version is the one `declaredDirectives` records,
+read before `Resolve` only where the vendor directory exists, by `go mod
+edit -json` or `go work edit -print`, which print and load nothing.
+
+Measured for the repair by its author on 2026-10-24, on go1.26.3, go1.26.8
+and go1.27.1 darwin/arm64, each `GOTOOLCHAIN=local` from its own GOROOT,
+`GOENV=off`, with a module cache and the file-system proxy it was filled
+from of the run's own, `GOPROXY` naming only that proxy or `off`,
+`GOSUMDB=off`, `GOPRIVATE=`, `GONOPROXY=none`, on uncommitted throwaway
+modules. The vendored copy of `example.com/x/p` imports `container/list`
+and the module's does not; the Go command's mode was read from the
+directory `go list -deps` gives `example.com/x/p`, or, with nothing
+required, from `go list -m all`, which fails "using the vendor directory"
+only in vendor mode. DepMag ran as `depmag surface --json ./cmd/app` from
+binaries built from `ca80644` and from the repair's tree, with no GOFLAGS,
+`-mod=vendor` and `-mod=readonly`. Every tree was unchanged after every
+run, and the three toolchains agreed on every layout:
+
+- A vendor directory without `modules.txt`, `example.com/x` required: the
+  default is vendor mode, exiting 1 with inconsistent vendoring; `ca80644`
+  recorded `readonly` and loaded `example.com/x/p` from the module cache,
+  exit 0. With nothing required the default is vendor, and `ca80644`
+  recorded `readonly`.
+- `modules.txt` holding only `## workspace`, no go.work, `example.com/x`
+  required, with GOWORK unset and `off`: the default is readonly, loading
+  from the module cache; `ca80644` selected vendor and exited 2 on
+  inconsistent vendoring.
+- A tree `go work vendor` wrote, its go.work `use .` and no replacement,
+  under `GOWORK=off`: the default is readonly, from the module cache, and an
+  explicit `-mod=vendor` is accepted, from `vendor/`; `ca80644` recorded
+  `vendor` and loaded the vendored copy, exit 0. For this shape that settles
+  what "The general case is not established" left open: DepMag analysed the
+  vendored source where the Go command's default builds from the module
+  cache, a different graph wherever the two copies differ.
+- Vendoring that declares go 1.13, or no go directive, `example.com/x`
+  required: the default is readonly, exiting 1, on go1.27.1 with "updates
+  to go.mod needed, disabled by -mod=readonly" and the reason "Go version in
+  go.mod is 1.13 [unspecified], so vendor directory was not used."; `ca80644`
+  recorded `vendor` and loaded the vendored copy, exit 0. With nothing
+  required and an empty `modules.txt` the default is readonly, and with go
+  1.14 vendor.
+- A marked workspace vendor tree whose go.work declares no go version, its
+  member `go 1.18`: the default is readonly, from the module cache;
+  `ca80644` recorded `vendor`, from `vendor/`.
+- Controls, where `ca80644` already agreed: module vendoring, go 1.24 and
+  go 1.14, and a `go work vendor` tree in its workspace (vendor, from
+  `vendor/`); a workspace in use whose complete vendor tree lacks the marker
+  (readonly, from the module cache, an explicit `-mod=vendor` loading from
+  `vendor/`).
+
+From the repair's binary, on the same layouts and toolchains, with no
+GOFLAGS DepMag records the Go command's default and loads from where it
+does, or ends on the Go command's own error: inconsistent vendoring on the
+first layout, and "updates to go.mod needed" for go 1.13 and no go
+directive, where `ca80644` succeeded in vendor mode. An inherited `-mod`
+agreeing with that default is accepted with the same result; one
+disagreeing is refused with the module-mode conflict before any graph is
+loaded, `go env` and, where a vendor directory exists, the directive read
+the only Go commands run before it (read from `Collect`). The refusals on the
+workspace control and on the marked tree outside a workspace remain.
+
+The three new tests, run with go1.27.1 on an export of `ca80644` with only
+`vendormode_test.go` added, fail there on recorded mode, on the copy of
+`example.com/x/p` loaded, on a result where the Go command fails, and on an
+exit 2 where it loads; their two controls and the go 1.14 case pass there.
+After the repair all four tests pass, uncached, on the three toolchains.
+
+Not repaired, read and not measured: the Go command finds `vendor` and
+reads `modules.txt` through an `-overlay` (`fsys.Stat`, `fsys.Open`), and
+`vendorMode` reads the disk, so an overlay replacing either could still
+make the two disagree. No layout above has an overlay.
 
 ### D53 — In workspace mode the collection writes go.work.sum
 
@@ -7131,7 +7251,7 @@ the whole of the evidence for the universal below.
 **What is defective is that nothing states this.** The specification names
 neither the fields nor the exit code as the guard, so the protection is a
 property of one invocation rather than a rule. `collectErrors`
-(`internal/collect/collect.go:800`) already files `Error` and `DepsErrors`
+(`internal/collect/collect.go:808`) already files `Error` and `DepsErrors`
 into `Package.Errors` and `Result.Diagnostics`, and on the reading above no
 record carrying either reaches it today — so the one code path that would
 report such an error is the one path nothing can exercise.
@@ -7200,7 +7320,7 @@ hazard §9 now names.
 sites* records now test the first path component, as `within`'s
 `rel != ".."` (`internal/ownership/config.go:278`) does. The one that fires
 when the path is outside takes that test negated: `rel == ".."`
-(`internal/buildctx/buildctx.go:468`). Pinned by
+(`internal/buildctx/buildctx.go:469`). Pinned by
 `TestAModuleReplacementKeepsItsVersionAndDropsTheCacheDirectory`
 (`internal/collect/replace_test.go`) and by
 `TestADotDotPrefixedDirectoryIsInsideTheRoot` in `internal/buildctx` and
@@ -7304,7 +7424,7 @@ The other reading is not written for `replace` targets at all. §2.2 defines
 the analysis root as "a local base for rendering paths", whose "absolute value
 is never recorded" (`spec/depmag_spec.md:158-162`), and `internal/collect`
 renders replacement paths against it
-(`m.Replace.Dir`, `internal/collect/collect.go:783-791`).
+(`m.Replace.Dir`, `internal/collect/collect.go:791-799`).
 §4.6 states that pattern for the configuration's own path, which is
 "relative to the analysis root, only when the file is inside it"
 (`spec/depmag_spec.md:1081`).

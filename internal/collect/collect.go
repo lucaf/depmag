@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"go/version"
 	"io"
 	"io/fs"
 	"os"
@@ -226,7 +227,14 @@ func Collect(opt Options) (*Result, error) {
 		EffectiveToolchain: env.GOVERSION,
 		Root:               root,
 		Dir:                opt.Dir,
-		VendorPresent:      vendorPresent(root, env.GOWORK),
+	}
+	workspace := env.GOWORK != "" && env.GOWORK != "off"
+	observed.VendorPresent, err = vendorMode(root, workspace, func() (string, error) {
+		d, err := declaredDirectives(runner, env, observed, opt.Dir)
+		return d.Go, err
+	})
+	if err != nil {
+		return nil, describe(err, opt.AllowDownload)
 	}
 
 	ctx, err := buildctx.Resolve(opt.Flags, observed)
@@ -827,7 +835,8 @@ func analysisRoot(env gotool.GoEnv) (string, error) {
 	return filepath.Dir(env.GOMOD), nil
 }
 
-// vendorPresent reports whether the analysis should run in vendor mode.
+// vendorMode reports whether the Go command, given no -mod, selects vendor
+// mode for this build context, the detection §9.3 follows (DEFECTS.md D16).
 //
 // A workspace can be vendored too, since `go work vendor`. Reporting false for
 // every workspace analysed a vendored workspace with -mod=readonly, and the Go
@@ -836,33 +845,72 @@ func analysisRoot(env gotool.GoEnv) (string, error) {
 // into advice to re-run with --allow-download - for a repository that vendored
 // its dependencies precisely so it would not need the network.
 //
-// The condition mirrors the Go command rather than guessing at it. Workspace
-// vendoring is opted into by the marker `go work vendor` writes as the first
-// line of modules.txt; without it the Go command ignores the directory, so
-// claiming vendor mode here would impose a mode the build is not in.
-func vendorPresent(root, gowork string) bool {
-	modules := filepath.Join(root, "vendor", "modules.txt")
-	if gowork != "" && gowork != "off" {
-		return hasWorkspaceMarker(modules)
+// No Go command reports that selection except through the failure of a
+// command vendor mode refuses, so this mirrors the rule rather than asking:
+// setDefaultBuildMod and modulesTextIsForWorkspace in cmd/go/internal/modload,
+// the same in Go 1.26.3, 1.26.8 and 1.27.1. A change to that rule in a later
+// Go makes this disagree with it again. Vendor mode is selected when the
+// analysis root holds a vendor directory, the go version declared by go.work
+// in a workspace and by the main module's go.mod otherwise is at least 1.14,
+// and modules.txt is marked as a workspace's exactly when a workspace is in
+// use. A missing modules.txt is not a workspace's, so a vendor directory
+// without one selects vendor mode outside a workspace. goVersion reads the
+// declared version, the same file and reading declaredDirectives records,
+// and runs only when a vendor directory is there.
+func vendorMode(root string, workspace bool, goVersion func() (string, error)) (bool, error) {
+	dir := filepath.Join(root, "vendor")
+	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
+		return false, nil
 	}
-	_, err := os.Stat(modules)
-	return err == nil
+	v, err := goVersion()
+	if err != nil {
+		return false, err
+	}
+	if v == "" || version.Compare("go"+v, "go1.14") < 0 {
+		return false, nil
+	}
+	marked, err := vendorIsForWorkspace(dir)
+	if err != nil {
+		return false, err
+	}
+	return marked == workspace, nil
 }
 
-// workspaceMarker is the first line `go work vendor` writes.
-const workspaceMarker = "## workspace"
-
-func hasWorkspaceMarker(modulesTxt string) bool {
-	f, err := os.Open(modulesTxt)
-	if err != nil {
-		return false
+// vendorIsForWorkspace reports whether modules.txt in dir carries the
+// `workspace` annotation `go work vendor` writes on its first line, read as
+// the Go command reads it: a first line beginning "## " whose
+// semicolon-separated entries include "workspace". A modules.txt that cannot
+// be read for another reason than its absence is an error, as it is to the
+// Go command.
+func vendorIsForWorkspace(dir string) (bool, error) {
+	f, err := os.Open(filepath.Join(dir, "modules.txt"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
 	}
-	defer f.Close()
-	// The marker is the first line, so only the first line is read: a vendor
-	// directory can be large, and nothing further is needed to decide.
-	buf := make([]byte, len(workspaceMarker))
-	n, _ := io.ReadFull(f, buf)
-	return string(buf[:n]) == workspaceMarker
+	var buf [512]byte
+	n := 0
+	if err == nil {
+		defer f.Close()
+		if n, err = f.Read(buf[:]); err == io.EOF {
+			err = nil
+		}
+	}
+	if err != nil {
+		var pe *fs.PathError
+		if errors.As(err, &pe) {
+			err = pe.Err
+		}
+		return false, fmt.Errorf("vendor/modules.txt could not be read to detect vendor mode: %v", err)
+	}
+	line, _, _ := strings.Cut(string(buf[:n]), "\n")
+	if annotations, ok := strings.CutPrefix(line, "## "); ok {
+		for entry := range strings.SplitSeq(annotations, ";") {
+			if strings.TrimSpace(entry) == "workspace" {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
 }
 
 // describe turns a Go command failure into a diagnostic that says what is
