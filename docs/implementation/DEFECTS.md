@@ -3645,7 +3645,10 @@ is byte-identical to `0ce41e8`'s (the semantic review of `8230c5a`).
 use together with an `-overlay` above is unchanged. The reviews of `57e8a9c`
 found two errors in that commit's protection; the commit after `57e8a9c`
 repairs them (*Repaired after `57e8a9c`*, below), and the paragraphs before it
-say where they describe `57e8a9c`.
+say where they describe `57e8a9c`. The reviews of `963e5dc` found the
+protection changing how the Go command sees a checksum entry that is neither
+a regular file nor absent; the commit after `963e5dc` refuses such an entry
+(*Repaired after `963e5dc`*, below).
 
 **What protects the file.** The file the Go command writes is the checksum
 file of the go.work in effect: that file's path with `.sum` appended
@@ -3653,7 +3656,8 @@ file of the go.work in effect: that file's path with `.sum` appended
 `w.work.sum` for a `GOWORK` naming `w.work`. Before its first `go list` in
 workspace mode, `Collect` writes an overlay of its own with one entry, that
 file replaced by itself where it exists and deleted where it does not
-(`protectWorkspaceSum`; at `57e8a9c`, replaced by itself either way), and
+(`protectWorkspaceSum`; at `57e8a9c`, replaced by itself either way; after
+`963e5dc`, only where it is a regular file, any other entry refused), and
 `gotool` passes it as a
 command-line `-overlay` to every `go list` and to no other Go command: member
 discovery, the load, both loads of `--tests=only`, and the per-pattern probe.
@@ -3791,14 +3795,17 @@ offline, each from identical fresh files, with the same result on all three:
   all three agree. Read directly with `go list -f '{{.EmbedFiles}}'`, the
   deletion entry leaves the embedded files as they are without any overlay,
   and the self-replacement of a present file does too, go.work.sum among
-  them. Under either entry the Go command refuses the update, the recorded
+  them (a regular file; not so for a link or a directory, *Repaired after
+  `963e5dc`*). Under either entry the Go command refuses the update, the recorded
   shapes (go.work.sum absent, and holding one unrelated line) refused with
   the file unchanged. Only a stat reporting the file missing selects the
   deletion; any other failure to inspect it refuses the analysis with
   `workspace checksum protection could not be prepared: inspecting
   go.work.sum: …`, which is a new refusal: a go.work.sum that is a link to
   itself, in a workspace needing no checksum, is analysed by `e20cf81` and
-  refused here, the link left as it was.
+  refused here, the link left as it was. (So at `963e5dc`; after it, such a
+  link is refused as a link, and an inspection failure has a diagnostic of its
+  own, below.)
 - *A refused update is not a zero-match* (the code review of `57e8a9c`).
   Beside a pattern matching nothing the Go command prints that pattern's
   `matched no packages` warning before its refusal, and `NoMatch` took the
@@ -3856,7 +3863,11 @@ created, the checksums complete elsewhere, both succeed with the same
 file without the protection and not with it. Replaced by itself as present,
 then removed, the update is refused where an unprotected load creates the
 file, and a `//go:embed *` there fails as at `57e8a9c`. No protected run wrote
-the file.
+the file. The kind of entry (*Repaired after `963e5dc`*) is inspected at the
+same moment, once, so it removes none of these: by reading
+`protectWorkspaceSum`, not measured, a link or directory put there after the
+inspection is not seen. Changes during the run are not always detected, not
+always refused, and not shown harmless.
 
 **What the evidence is.** The before-and-after captures read each file's
 contents, or its absence, before the first analysis and after it; they show
@@ -3882,7 +3893,112 @@ assertion, and against `e20cf81`'s the failed-load and mixed-pattern ones fail
 on the file written; on go1.27.1, on copies of the repair, replacing an
 absent file by itself fails the embed and view tests, letting `NoMatch` take
 a refusal fails the mixed-pattern and classifier tests, and taking any stat
-failure for absence fails the inspection test.
+failure for absence fails the inspection test (at `963e5dc`, whose inspection
+test used the link to itself).
+
+**Repaired after `963e5dc`.** The reviews of `963e5dc` found that the
+protection changed how the Go command sees a checksum entry that is neither a
+regular file nor absent: `os.Stat` followed a link, so a live link or a
+directory was replaced by itself and a dangling link deleted (the semantic and
+code reviews of `963e5dc`). The rule since, which is a restriction of what
+DepMag supports, authorized as such, and not a reproduction of the Go
+command's behaviour: workspace checksum protection supports a regular file or
+confirmed absence, and every other entry at the work file's path with `.sum`
+appended is refused, exit 2 with no result, before any `go list` runs and
+without opening it, as `workspace checksum file unsupported: go.work.sum is a
+symbolic link; …` (or `a directory`, `a named pipe`, `a socket`, `a device`).
+The entry is read with `os.Lstat`, so a dangling link is a link and not
+absence; only `fs.ErrNotExist` selects the deletion, and any other failure to
+inspect it is refused as `workspace checksum file could not be inspected:
+<name>: <reason>; …`, which names the inspection rather than the temporary
+directory. A failure to make the protection's file still reads `workspace
+checksum protection could not be prepared`. Only that one entry is inspected:
+a workspace root reached through a link, or a link elsewhere, is not refused
+for it.
+
+Measured with binaries built by go1.26.3, go1.26.8 and go1.27.1 from
+`e20cf81`, from `963e5dc` and from this repair, run under the same toolchain
+with `GOTOOLCHAIN=local`, `GOPROXY=off`, `GOSUMDB=off`, `GONOPROXY=none`,
+`GOPRIVATE=` empty and no GOFLAGS, `example.com/x` in a private cache filled
+from a `file://` proxy, each from identical fresh files, `depmag surface
+./cmd/app`; every row the same on the three toolchains. The `use .` shape is
+the embed shape above with `root.go` embedding itself or `*`; the `use ./app`
+shape is the recorded one, `app/go.sum` holding only x's go.mod line where a
+checksum is needed. A link points by absolute path into a sibling of the
+workspace directory, which resolves outside the analysis root and its member:
+
+    go.work.sum                          e20cf81                          963e5dc                           repair
+    regular, use . (control)             exit 0                           exit 0, same output               exit 0, same output
+    absent, use ., embed *               exit 0                           exit 0, same output               exit 0, same output
+    regular, checksum needed             exit 0, line added               exit 2, update refused            exit 2, update refused
+    link, checksum needed                exit 0, line added to its file   exit 2, update refused            exit 2, unsupported
+    dangling link, checksum needed       exit 0, its file created         exit 2, update refused            exit 2, unsupported
+    link, checksums complete             exit 0                           exit 0                            exit 2, unsupported
+    link, use ., embed *                 exit 2, cannot embed irregular   exit 0                            exit 2, unsupported
+    dangling link, use .                 exit 0                           exit 0                            exit 2, unsupported
+    dangling link, use ., embed *        exit 2, cannot embed irregular   exit 0                            exit 2, unsupported
+    directory, use .                     exit 0                           exit 2, overlay maps … directory  exit 2, unsupported
+    directory, checksum needed           exit 0, nothing written          exit 0                            exit 2, unsupported
+    named pipe, use .                    not run                          not run                           exit 2, unsupported
+    .sum name too long to inspect        exit 0                           exit 2, inspecting …              exit 2, could not be inspected
+
+"Cannot embed irregular" is the Go command's `pattern *: cannot embed
+irregular file go.work.sum`; `963e5dc`'s directory failure is `read .: overlay
+maps child go.work.sum to directory`. The named pipe was run on the repair
+only: the other two hand it to the Go command, which may block reading it.
+The name too long is a work file named by `GOWORK` with a 255-byte name, so
+that its name with `.sum` appended is refused by the file system
+(`ENAMETOOLONG` on macOS). In every row the repair changed no file, link or
+link destination; `go.work`, `app/go.mod` and `app/go.sum` were unchanged in
+every run of all three.
+
+The write outside the workspace, confirmed on each of go1.26.3, go1.26.8 and
+go1.27.1 in those rows: in a case directory of the author's scratch, the
+workspace in `ws/`, go.work.sum a link to `shared/go.work.sum`, a sibling of
+`ws/`, holding one unrelated line, the link's real path checked outside the
+real path of `ws/`. `e20cf81` exits 0 with a result and adds x's `h1:` line to
+`shared/go.work.sum`, the link left a link to it; through a dangling link to
+`shared/missing.sum` it creates that file holding the line. `963e5dc` already
+prevented both: replaced by itself, the link's path was in the overlay, and
+the Go command refused the update, exit 2, link and destination unchanged, the
+dangling one's still absent. The repair keeps that, refusing earlier, and
+adds what `963e5dc` lacked: the Go command is no longer handed a view of the
+entry different from its own. At `963e5dc` a link beside a `//go:embed *` was
+analysed where the Go command alone rejects it, and a directory failed the
+analysis with an overlay error the user never supplied. Not every link writes:
+only where the load needs a checksum added.
+
+The cost is compatibility. Layouts that `e20cf81` analyses are refused: a
+go.work.sum that links to a shared checksum file, with checksums complete or
+not; a dangling link; a directory; and, refused since `963e5dc`, a checksum
+file whose name cannot be inspected. A workspace keeping its checksums in a
+shared file through a link is not analysed. The benefit is that no entry the
+protection does not understand reaches the Go command through it.
+
+Pinned by `TestOnlyARegularChecksumFileOrNoneIsSupported` (a regular file,
+absence, a live and a dangling link each with and without `//go:embed *`, a
+directory, and a named pipe where `mkfifo` exists, opened by nothing; no
+socket or device is made), `TestAChecksumLinkOutsideTheWorkspaceIsRefusedAndLeftAsItWas`,
+`TestAChecksumFileThatCannotBeInspectedRefusesTheAnalysis`, now on the name
+too long, and `TestAMissingDirectoryUnderTheProtectionIsAZeroMatch`
+(`internal/collect`), and `TestAChecksumLinkExitsTwoAndChangesNeitherLinkNorDestination`
+(`cmd/depmag`). On go1.27.1, on copies of the repair, each caught on a test
+assertion and the unmodified copy passing: following a live link to its file
+fails the live-link subtests and both outside-link tests, which get the
+update refusal instead; taking a dangling link for absence fails the
+dangling-link subtests; letting any entry that is not a regular file through
+fails every such subtest and both outside-link tests; and turning `NoMatch`
+off wherever the protection is in force fails the missing-directory test and
+`TestARefusedChecksumUpdateIsNotAZeroMatch`.
+
+The protected missing directory (the fixture review of `963e5dc`): with the
+checksums complete, `./nosuch ./cmd/app` and `./cmd/app ./nosuch` make the Go
+command fail the whole invocation under the protection (`stat ./nosuch:
+directory not found`), and that is classified as the zero-match it is:
+`target matches no package: ./nosuch`, nothing else named and nothing
+written, from `e20cf81`, `963e5dc` and the repair alike on each toolchain.
+With the mixed-pattern refusal test it tells a refused update from an ordinary
+failed pattern under the protection.
 
 **Open for the owner.** §7.6 has every output carry "the identity of any
 `-modfile` or `-overlay` in effect", and the protection is an `-overlay` in

@@ -483,9 +483,11 @@ func embedWorkspace(t *testing.T, root, pattern, workSum string) {
 // of the checksum file (the semantic review of 57e8a9c). There, replacing an
 // absent go.work.sum by itself made the Go command list it and the pattern
 // fail on it, and the analysis was refused as matching no package; e20cf81
-// analyses each of these, and so must the protection. The present file is the
-// control on the other side: hiding the file always would pass the absent
-// cases.
+// analyses each of these, and so must the protection. The present file is
+// analysed too, but it is no control for hiding the file always: hidden, the
+// pattern still matches the other files and the analysis still succeeds.
+// TestTheChecksumProtectionLeavesTheGoCommandsViewAsItIs's present case is
+// the test that detects that.
 func TestAWorkspaceWithAnEmbedBesideItsWorkFileIsAnalysed(t *testing.T) {
 	t.Setenv("GOFLAGS", "")
 	t.Setenv("GOWORK", "")
@@ -638,28 +640,214 @@ func TestAFailedLoadNeedingAChecksumWritesNothing(t *testing.T) {
 	wantSumRefusal(t, res, err, "go.work.sum")
 }
 
-// Only a checksum file reported missing is deleted in the protection; one
-// that cannot be inspected for another reason is not taken for absent. A
-// go.work.sum that is a symbolic link to itself cannot be stat'ed; the
-// analysis is refused, naming the inspection, and the link is left as it was.
-func TestAChecksumFileThatCannotBeInspectedRefusesTheAnalysis(t *testing.T) {
-	root := canonical(t, t.TempDir())
-	embedWorkspace(t, root, "root.go", absentFile)
-	sum := filepath.Join(root, "go.work.sum")
-	if err := os.Symlink("go.work.sum", sum); err != nil {
-		t.Skipf("no symbolic link here: %v", err)
+// entryState describes the entry at path without following it: absent, a
+// regular file and its bytes, a symbolic link, its destination and what is
+// there, or the kind of anything else.
+func entryState(t *testing.T, path string) string {
+	t.Helper()
+	info, err := os.Lstat(path)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		return absentFile
+	case err != nil:
+		t.Fatal(err)
+	case info.Mode().IsRegular():
+		b, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return "file " + string(b)
+	case info.Mode()&os.ModeSymlink != 0:
+		dest, err := os.Readlink(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !filepath.IsAbs(dest) {
+			dest = filepath.Join(filepath.Dir(path), dest)
+		}
+		return "link to " + dest + ", which is " + entryState(t, dest)
 	}
+	return "kind " + info.Mode().Type().String()
+}
+
+// The checksum entry protection supports: a regular file or nothing. Every
+// other kind of entry at the work file's path with ".sum" appended is refused
+// before anything is loaded, naming the kind, with no result, and is left as
+// it was, as is what a link points to. These workspaces need no checksum
+// update, and e20cf81 analyses the links and the directory, so the refusal is
+// a restriction of what is supported and not the Go command's own; with
+// //go:embed * the protection made a link the Go command rejects as an
+// irregular file an analysis that succeeded (the semantic review of 963e5dc).
+// A named pipe is made where mkfifo exists; nothing opens it.
+func TestOnlyARegularChecksumFileOrNoneIsSupported(t *testing.T) {
 	t.Setenv("GOFLAGS", "")
 	t.Setenv("GOWORK", "")
+	for _, tc := range []struct {
+		name, pattern, kind string
+		make                func(t *testing.T, sum, outside string)
+	}{
+		{name: "regular file", pattern: "root.go", make: func(t *testing.T, sum, _ string) {
+			writeFiles(t, filepath.Dir(sum), map[string]string{"go.work.sum": unrelatedSum})
+		}},
+		{name: "absent", pattern: "root.go", make: func(*testing.T, string, string) {}},
+		{name: "live link", pattern: "root.go", kind: "a symbolic link", make: func(t *testing.T, sum, outside string) {
+			linkTo(t, sum, filepath.Join(outside, "shared.sum"), unrelatedSum)
+		}},
+		{name: "live link, embed *", pattern: "*", kind: "a symbolic link", make: func(t *testing.T, sum, outside string) {
+			linkTo(t, sum, filepath.Join(outside, "shared.sum"), unrelatedSum)
+		}},
+		{name: "dangling link", pattern: "root.go", kind: "a symbolic link", make: func(t *testing.T, sum, outside string) {
+			linkTo(t, sum, filepath.Join(outside, "missing.sum"), absentFile)
+		}},
+		{name: "dangling link, embed *", pattern: "*", kind: "a symbolic link", make: func(t *testing.T, sum, outside string) {
+			linkTo(t, sum, filepath.Join(outside, "missing.sum"), absentFile)
+		}},
+		{name: "directory", pattern: "root.go", kind: "a directory", make: func(t *testing.T, sum, _ string) {
+			if err := os.Mkdir(sum, 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{name: "named pipe", pattern: "root.go", kind: "a named pipe", make: func(t *testing.T, sum, _ string) {
+			if _, err := exec.LookPath("mkfifo"); err != nil {
+				t.Skip("no mkfifo here")
+			}
+			if out, err := exec.Command("mkfifo", sum).CombinedOutput(); err != nil {
+				t.Skipf("mkfifo: %v %s", err, out)
+			}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			scratch := canonical(t, t.TempDir())
+			root, outside := filepath.Join(scratch, "ws"), filepath.Join(scratch, "outside")
+			embedWorkspace(t, root, tc.pattern, absentFile)
+			if err := os.Mkdir(outside, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			sum := filepath.Join(root, "go.work.sum")
+			tc.make(t, sum, outside)
+			before := entryState(t, sum)
+			made := protectionFiles(t)
+			res, err := Collect(Options{Dir: root, Patterns: []string{"./cmd/app"}})
+			if after := entryState(t, sum); after != before {
+				t.Errorf("go.work.sum was %s, then %s", before, after)
+			}
+			if tc.kind == "" {
+				if err != nil {
+					t.Fatalf("want a result: %v", err)
+				}
+				removed(t, *made, 1)
+				return
+			}
+			if res != nil || !errors.Is(err, ErrWorkspaceSumUnsupported) {
+				t.Fatalf("result %v, error = %v; want the checksum file refused as unsupported", res != nil, err)
+			}
+			if want := "go.work.sum is " + tc.kind + ";"; !strings.Contains(err.Error(), want) {
+				t.Errorf("error = %q, want it to say %q", err, want)
+			}
+			if strings.Contains(err.Error(), scratch) {
+				t.Errorf("error = %q, want it free of the workspace path", err)
+			}
+			removed(t, *made, 0)
+		})
+	}
+}
+
+// linkTo makes link a symbolic link to dest, holding body unless body is
+// absentFile.
+func linkTo(t *testing.T, link, dest, body string) {
+	t.Helper()
+	if body != absentFile {
+		writeFiles(t, filepath.Dir(dest), map[string]string{filepath.Base(dest): body})
+	}
+	if err := os.Symlink(dest, link); err != nil {
+		t.Skipf("no symbolic link here: %v", err)
+	}
+}
+
+// A checksum link to a file outside the workspace, in a workspace whose load
+// needs a checksum added (the code review of 963e5dc): e20cf81 exits with a
+// result and writes the checksum into the file the link points to. Refused
+// here as an unsupported entry before anything is loaded; neither the link
+// nor its destination changes, nor the workspace's own files.
+func TestAChecksumLinkOutsideTheWorkspaceIsRefusedAndLeftAsItWas(t *testing.T) {
+	proxy := fileProxy(t)
+	_, gomod := sumLines(downloadSums(t, proxy))
+	t.Setenv("GOMODCACHE", populatedCache(t, proxy))
+	t.Setenv("GOFLAGS", "")
+	t.Setenv("GOWORK", "")
+	scratch := canonical(t, t.TempDir())
+	root, shared := filepath.Join(scratch, "ws"), filepath.Join(scratch, "shared", "go.work.sum")
+	sumWorkspace(t, root, "go.work", gomod, absentFile)
+	linkTo(t, filepath.Join(root, "go.work.sum"), shared, unrelatedSum)
+	files := []string{"go.work", "app/go.mod", "app/go.sum"}
+	before, link := moduleFiles(t, root, files...), entryState(t, filepath.Join(root, "go.work.sum"))
+	res, err := Collect(Options{Dir: filepath.Join(root, "app"), Patterns: []string{"./cmd/app"}})
+	unchanged(t, "subject", before, moduleFiles(t, root, files...))
+	if after := entryState(t, filepath.Join(root, "go.work.sum")); after != link {
+		t.Errorf("go.work.sum was %s, then %s", link, after)
+	}
+	if res != nil || !errors.Is(err, ErrWorkspaceSumUnsupported) || errors.Is(err, ErrWorkspaceSumUpdate) {
+		t.Errorf("result %v, error = %v; want the link refused as unsupported", res != nil, err)
+	}
+}
+
+// Only a checksum file reported missing is deleted in the protection; one
+// that cannot be inspected for another reason is not taken for absent. A work
+// file whose name is so long that its name with ".sum" appended is too long
+// for the file system: the Go command reads the work file, the inspection of
+// the checksum file fails, and the analysis is refused, naming the inspection.
+func TestAChecksumFileThatCannotBeInspectedRefusesTheAnalysis(t *testing.T) {
+	root := canonical(t, t.TempDir())
+	work := strings.Repeat("w", 250) + ".work"
+	embedWorkspace(t, root, "root.go", absentFile)
+	if err := os.Rename(filepath.Join(root, "go.work"), filepath.Join(root, work)); err != nil {
+		t.Skipf("no such file name here: %v", err)
+	}
+	if _, err := os.Lstat(filepath.Join(root, work+".sum")); errors.Is(err, os.ErrNotExist) || err == nil {
+		t.Skipf("the file system takes a longer name: %v", err)
+	}
+	t.Setenv("GOFLAGS", "")
+	t.Setenv("GOWORK", filepath.Join(root, work))
 	res, err := Collect(Options{Dir: root, Patterns: []string{"./cmd/app"}})
 	if res != nil || err == nil ||
-		!strings.HasPrefix(err.Error(), "workspace checksum protection could not be prepared: inspecting go.work.sum: ") {
-		t.Errorf("result %v, error = %v; want the protection refused on the inspection", res != nil, err)
+		!strings.HasPrefix(err.Error(), "workspace checksum file could not be inspected: "+work+".sum: ") {
+		t.Errorf("result %v, error = %v; want the analysis refused on the inspection", res != nil, err)
 	}
-	if target, lerr := os.Readlink(sum); lerr != nil || target != "go.work.sum" {
-		t.Errorf("go.work.sum is %q (%v) afterwards, want the link as it was", target, lerr)
+	if errors.Is(err, ErrWorkspaceSumUnsupported) || errors.Is(err, ErrWorkspaceSumUpdate) {
+		t.Errorf("error = %v; an inspection failure reported as another refusal", err)
 	}
 	if err != nil && strings.Contains(err.Error(), root) {
 		t.Errorf("error = %q, want it free of the workspace path", err)
+	}
+}
+
+// A literal pattern naming a directory that does not exist, beside one that
+// resolves, in a workspace needing no checksum update (the fixture review of
+// 963e5dc). The Go command then fails the whole invocation under the
+// protection, and that failure is the zero-match it is: ./nosuch alone is
+// named, in either order, and the files are as they were. With
+// TestAChecksumRefusalBesideAPatternMatchingNothingIsReportedAsTheRefusal it
+// tells a refused update from an ordinary failed pattern under the protection.
+func TestAMissingDirectoryUnderTheProtectionIsAZeroMatch(t *testing.T) {
+	proxy := fileProxy(t)
+	content, gomod := sumLines(downloadSums(t, proxy))
+	t.Setenv("GOMODCACHE", populatedCache(t, proxy))
+	t.Setenv("GOFLAGS", "")
+	t.Setenv("GOWORK", "")
+	for _, patterns := range [][]string{{"./nosuch", "./cmd/app"}, {"./cmd/app", "./nosuch"}} {
+		t.Run(strings.Join(patterns, " "), func(t *testing.T) {
+			root := canonical(t, t.TempDir())
+			mixedWorkspace(t, root, content+gomod)
+			files := workspaceFiles("go.work")
+			before := moduleFiles(t, root, files...)
+			made := protectionFiles(t)
+			res, err := Collect(Options{Dir: filepath.Join(root, "app"), Patterns: patterns})
+			unchanged(t, "subject", before, moduleFiles(t, root, files...))
+			if res != nil || !errors.Is(err, ErrNoMatch) || !strings.HasSuffix(err.Error(), ": ./nosuch") ||
+				errors.Is(err, ErrWorkspaceSumUpdate) {
+				t.Errorf("result %v, error = %v; want the zero-match of ./nosuch alone", res != nil, err)
+			}
+			removed(t, *made, 1)
+		})
 	}
 }

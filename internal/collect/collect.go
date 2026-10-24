@@ -254,8 +254,8 @@ func Collect(opt Options) (*Result, error) {
 	// In workspace mode the Go command adds a missing checksum to the
 	// workspace's checksum file under -mod=readonly (DEFECTS.md D53). Every
 	// `go list` below, the members' and both loads of --tests=only included,
-	// runs with that file overlaid by itself, so the Go command reads it as it
-	// is and refuses before writing it.
+	// runs with a regular file replaced by itself or an absent one deleted, and
+	// the Go command refuses before writing it; other entries are refused.
 	if env.GOWORK != "" && env.GOWORK != "off" {
 		if ctx.Overlay != nil {
 			// The command-line -overlay would replace this one unrecorded.
@@ -918,14 +918,19 @@ var createTemp = os.CreateTemp
 // path with ".sum" appended, whatever the go.work is named (modload's
 // SetGoSumFile). The Go command refuses before writing a checksum file that is
 // part of an overlay, and reads an overlaid one from its replacement. So an
-// existing file is replaced by itself, and the Go command reads and checks the
-// bytes on disk; a file that does not exist is deleted, and the Go command
-// finds none. Replacing an absent file by itself would not do: the Go command
-// lists such an entry in its directory, and a //go:embed pattern there then
-// fails on it (DEFECTS.md D53). Only a stat that reports the file missing
-// selects the deletion; any other failure to inspect it refuses the analysis.
-// Neither entry changes a source file, go.mod or go.work, so neither the graph
-// nor discovery moves (DEFECTS.md D46), and nothing about it is recorded.
+// existing regular file is replaced by itself, and the Go command reads and
+// checks the bytes on disk; a file that does not exist is deleted, and the Go
+// command finds none. Replacing an absent file by itself would not do: the Go
+// command lists such an entry in its directory, and a //go:embed pattern there
+// then fails on it (DEFECTS.md D53). Only those two are supported. Any other
+// entry - a symbolic link, live or dangling, a directory, a named pipe - is
+// refused before anything is loaded: an overlay entry would change how the Go
+// command sees it. Only an inspection reporting the file missing selects the
+// deletion; any other failure to inspect it refuses the analysis. Neither
+// entry changes a source file, go.mod or go.work, so neither the graph nor
+// discovery moves (DEFECTS.md D46), and nothing about it is recorded. The
+// entry is inspected once, before the Go command runs; one that changes after
+// that is not seen here (DEFECTS.md D53).
 //
 // The file goes where the Go command puts its own work directory, GOTMPDIR or
 // else the system's temporary directory, which the Go command cannot run
@@ -933,10 +938,23 @@ var createTemp = os.CreateTemp
 func protectWorkspaceSum(env gotool.GoEnv) (overlay string, remove func(), err error) {
 	sum := env.GOWORK + ".sum"
 	replacement := sum
-	if _, err := os.Stat(sum); errors.Is(err, fs.ErrNotExist) {
+	// Lstat, so that a symbolic link is seen as one and nothing is opened.
+	info, err := os.Lstat(sum)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
 		replacement = ""
-	} else if err != nil {
-		return "", nil, protectionUnavailable(sum, "inspecting "+filepath.Base(sum)+": ", err)
+	case err != nil:
+		var pe *fs.PathError
+		if errors.As(err, &pe) {
+			err = pe.Err
+		}
+		return "", nil, fmt.Errorf("workspace checksum file could not be inspected: %s: %v; DepMag "+
+			"protects it from the Go command's writes only when it is a regular file or does not "+
+			"exist, and does not analyse a workspace without knowing which", filepath.Base(sum), err)
+	case !info.Mode().IsRegular():
+		return "", nil, fmt.Errorf("%w: %s is %s; DepMag protects the workspace's checksum file from "+
+			"the Go command's writes only when it is a regular file or does not exist, so there is "+
+			"no result", ErrWorkspaceSumUnsupported, filepath.Base(sum), entryKind(info.Mode()))
 	}
 	data, err := json.Marshal(map[string]map[string]string{"Replace": {sum: replacement}})
 	if err != nil {
@@ -944,7 +962,7 @@ func protectWorkspaceSum(env gotool.GoEnv) (overlay string, remove func(), err e
 	}
 	f, err := createTemp(env.GOTMPDIR, "depmag-sum-*.json")
 	if err != nil {
-		return "", nil, protectionUnavailable(sum, "", err)
+		return "", nil, protectionUnavailable(sum, err)
 	}
 	remove = func() { _ = os.Remove(f.Name()) }
 	_, err = f.Write(data)
@@ -953,21 +971,42 @@ func protectWorkspaceSum(env gotool.GoEnv) (overlay string, remove func(), err e
 	}
 	if err != nil {
 		remove()
-		return "", nil, protectionUnavailable(sum, "", err)
+		return "", nil, protectionUnavailable(sum, err)
 	}
 	return f.Name(), remove, nil
 }
 
+// ErrWorkspaceSumUnsupported reports a workspace whose checksum file is
+// neither a regular file nor absent (DEFECTS.md D53).
+var ErrWorkspaceSumUnsupported = errors.New("workspace checksum file unsupported")
+
+// entryKind names a file type that is not a regular file, for a diagnostic.
+func entryKind(mode fs.FileMode) string {
+	switch {
+	case mode&fs.ModeSymlink != 0:
+		return "a symbolic link"
+	case mode.IsDir():
+		return "a directory"
+	case mode&fs.ModeNamedPipe != 0:
+		return "a named pipe"
+	case mode&fs.ModeSocket != 0:
+		return "a socket"
+	case mode&fs.ModeDevice != 0:
+		return "a device"
+	}
+	return "not a regular file"
+}
+
 // protectionUnavailable names the failure without the temporary path, which
 // identifies this machine and nothing else.
-func protectionUnavailable(sum, step string, err error) error {
+func protectionUnavailable(sum string, err error) error {
 	var pe *fs.PathError
 	if errors.As(err, &pe) {
 		err = pe.Err
 	}
-	return fmt.Errorf("workspace checksum protection could not be prepared: %s%v; DepMag writes "+
+	return fmt.Errorf("workspace checksum protection could not be prepared: %v; DepMag writes "+
 		"a file to the Go command's temporary directory so that the Go command cannot write %s, "+
-		"and does not analyse a workspace without it", step, err, filepath.Base(sum))
+		"and does not analyse a workspace without it", err, filepath.Base(sum))
 }
 
 // invocation is what the user typed and the working directory it was typed

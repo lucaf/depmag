@@ -171,3 +171,59 @@ func readTree(t *testing.T, root string, names ...string) map[string]string {
 	}
 	return out
 }
+
+// A go.work.sum that is a symbolic link to a file outside the workspace, in
+// the workspace of TestAWorkspaceChecksumUpdateExitsTwoWithNoAnalysis, whose
+// load needs a checksum added (the code review of 963e5dc): e20cf81 exits 0
+// and writes the checksum into the file the link points to. Exit 2, no
+// analysis, the entry named as unsupported, and the link, its destination and
+// the workspace's files as they were.
+func TestAChecksumLinkExitsTwoAndChangesNeitherLinkNorDestination(t *testing.T) {
+	gomodSum := cachedModule(t)
+	t.Setenv("GOFLAGS", "")
+	t.Setenv("GOWORK", "")
+	scratch, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, shared := filepath.Join(scratch, "ws"), filepath.Join(scratch, "shared", "go.work.sum")
+	writeTree(t, root, map[string]string{
+		"go.work":             "go 1.24\n\nuse ./app\n",
+		"app/go.mod":          "module example.com/app\n\ngo 1.24\n\nrequire example.com/x v1.0.0\n",
+		"app/go.sum":          "example.com/x v1.0.0/go.mod " + gomodSum + "\n",
+		"app/cmd/app/main.go": "package main\n\nimport \"example.com/x/p\"\n\nfunc main() { p.F() }\n",
+	})
+	sharedSum := "example.com/other v1.2.3/go.mod h1:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=\n"
+	writeTree(t, filepath.Dir(shared), map[string]string{"go.work.sum": sharedSum})
+	link := filepath.Join(root, "go.work.sum")
+	if err := os.Symlink(shared, link); err != nil {
+		t.Skipf("no symbolic link here: %v", err)
+	}
+	t.Chdir(filepath.Join(root, "app"))
+	before := readTree(t, root, "go.work", "app/go.mod", "app/go.sum")
+	var out, errb bytes.Buffer
+	code := run([]string{"surface", "./cmd/app"}, &out, &errb)
+	for name, was := range before {
+		if after := readTree(t, root, name)[name]; after != was {
+			t.Errorf("%s changed: %q, then %q", name, was, after)
+		}
+	}
+	if dest, err := os.Readlink(link); err != nil || dest != shared {
+		t.Errorf("go.work.sum links to %q (%v) afterwards, want %q", dest, err, shared)
+	}
+	if got := readTree(t, filepath.Dir(shared), "go.work.sum")["go.work.sum"]; got != sharedSum {
+		t.Errorf("the link's destination holds %q afterwards, want %q", got, sharedSum)
+	}
+	if code != exitError || out.Len() != 0 {
+		t.Errorf("exit %d with %d bytes of output, want exit %d and none", code, out.Len(), exitError)
+	}
+	msg := errb.String()
+	if !strings.Contains(msg, "workspace checksum file unsupported: go.work.sum is a symbolic link;") {
+		t.Errorf("stderr %q, want go.work.sum named as an unsupported symbolic link", msg)
+	}
+	for _, leak := range []string{"depmag-sum-", "overlay", scratch, "checksum update refused"} {
+		if strings.Contains(msg, leak) {
+			t.Errorf("stderr %q, want it free of %q", msg, leak)
+		}
+	}
+}

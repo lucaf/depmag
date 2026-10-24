@@ -36,7 +36,10 @@ A target-scoped Go dependency surface, ownership, and reverse-attribution analyz
 > matrix runs. Such an analysis needs the temporary directory the Go command
 > itself uses, and can be refused where that checksum file cannot be
 > inspected or changes while it runs, even where the Go command alone would
-> analyse it.
+> analyse it. The checksum file must be a regular file or absent: a symbolic
+> link (to a shared checksum file, say), a directory or any other kind of
+> entry there is refused, exit 2 with no result, including layouts the Go
+> command alone analyses.
 > Other writes are recorded there too, among them D54's, a Go
 > cache placed inside the repository, so no run is claimed to write nothing.
 
