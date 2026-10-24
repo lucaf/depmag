@@ -227,10 +227,15 @@ func TestAModfileInWorkspaceModeIsRefused(t *testing.T) {
 
 // §2.2.1, §9.3: "Non-graph-affecting `GOFLAGS` entries are preserved". Seen
 // from the Go command's side, by a `go` on PATH that logs the GOFLAGS each
-// invocation receives and runs the real one: every invocation after `go env`
-// carries the preserved entries, and none carries -race, which changes the
-// graph without being in the recorded context (DEFECTS.md D43). The `go env`
-// that discovers the context runs under the inherited GOFLAGS, unchanged.
+// invocation receives and runs the real one: every `go list` carries the
+// preserved entries, and none carries -race, which changes the graph without
+// being in the recorded context (DEFECTS.md D43). The `go env` that discovers
+// the context runs under the inherited GOFLAGS, unchanged. The directive
+// queries, `go mod edit` and `go work edit`, read a file and load nothing:
+// they carry no entry at all, since GOFLAGS would apply their edit flags and
+// no preserved entry acts on a read (DEFECTS.md D16). On the vendored module
+// one of them runs before Resolve, for detection; at 41aefb2 it carried the
+// inherited GOFLAGS, -race included.
 func TestNonGraphGoflagsReachTheGoCommand(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the logging go is a shell script")
@@ -249,30 +254,48 @@ func TestNonGraphGoflagsReachTheGoCommand(t *testing.T) {
 	t.Setenv("PATH", shim+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("GOFLAGS", "-modcacherw -race -trimpath")
 
-	if _, err := Collect(Options{Dir: fixture(t, "twotargets"), Patterns: []string{"./cmd/alpha"}}); err != nil {
-		t.Fatal(err)
-	}
-	out, err := os.ReadFile(log)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var sawList bool
-	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
-		cmd, goflags, _ := strings.Cut(line, "\t")
-		if cmd == "env" {
-			continue
+	for _, tc := range []struct{ fixture, pattern string }{
+		{"twotargets", "./cmd/alpha"},
+		{"vendored", "./cmd/v"},
+	} {
+		if err := os.Remove(log); err != nil && !errors.Is(err, os.ErrNotExist) {
+			t.Fatal(err)
 		}
-		sawList = sawList || cmd == "list"
-		got := map[string]bool{}
-		for _, f := range strings.Fields(goflags) {
-			got[f] = true
+		if _, err := Collect(Options{Dir: fixture(t, tc.fixture), Patterns: []string{tc.pattern}}); err != nil {
+			t.Fatal(err)
 		}
-		if !got["-modcacherw"] || !got["-trimpath"] || got["-race"] {
-			t.Errorf("go %s ran with GOFLAGS %q: want -modcacherw and -trimpath, and no -race", cmd, goflags)
+		out, err := os.ReadFile(log)
+		if err != nil {
+			t.Fatal(err)
 		}
-	}
-	if !sawList {
-		t.Fatalf("the logging go saw no go list:\n%s", out)
+		var sawList, sawDirectives bool
+		for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+			cmd, goflags, _ := strings.Cut(line, "\t")
+			switch cmd {
+			case "env":
+				continue
+			case "mod", "work":
+				sawDirectives = true
+				if strings.TrimSpace(goflags) != "" || goflags == "" {
+					t.Errorf("%s: go %s ran with GOFLAGS %q: want it blank, so that neither an inherited "+
+						"nor a persisted entry applies", tc.fixture, cmd, goflags)
+				}
+				continue
+			}
+			sawList = sawList || cmd == "list"
+			got := map[string]bool{}
+			for _, f := range strings.Fields(goflags) {
+				got[f] = true
+			}
+			if !got["-modcacherw"] || !got["-trimpath"] || got["-race"] {
+				t.Errorf("%s: go %s ran with GOFLAGS %q: want -modcacherw and -trimpath, and no -race",
+					tc.fixture, cmd, goflags)
+			}
+		}
+		if !sawList || !sawDirectives {
+			t.Fatalf("%s: the logging go saw go list %v, a directive query %v:\n%s",
+				tc.fixture, sawList, sawDirectives, out)
+		}
 	}
 }
 

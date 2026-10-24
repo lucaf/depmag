@@ -1119,11 +1119,15 @@ func renderAgainst(dir string, patterns []string) ([]string, bool) {
 // directory instead, a workspace analysis recorded a member's directive, or a
 // module the analysis never loaded, depending on where the caller stood.
 //
-// Read under the GOFLAGS the graph is built with, so a -modfile in effect
-// supplies its own directives: it is the file the graph used (DEFECTS.md D32).
-// `go mod edit` and `go work edit` find the file through an -overlay but
-// read its bytes from disk, so a file the overlay replaces is read from its
-// replacement.
+// The file is named on the command line: a -modfile in effect supplies its
+// own directives, since it is the file the graph used (DEFECTS.md D32), and
+// `go mod edit` and `go work edit` read a file's bytes from disk, so a file
+// an -overlay replaces is read from its replacement. The query runs with no
+// GOFLAGS of the user's: the two commands define edit flags (-go, -json,
+// -print, ...) that GOFLAGS would apply, changing what they print or making
+// them fail, and no entry the collection preserves acts on a read
+// (DEFECTS.md D16). GOFLAGS is set blank rather than empty, which the Go
+// command reads as unset, falling back to a value persisted by `go env -w`.
 func declaredDirectives(runner *gotool.Runner, env gotool.GoEnv, o buildctx.Observed, dir string) (gotool.ModDirectives, error) {
 	modfile, overlay := buildctx.Files(o)
 	workspace := env.GOWORK != "" && env.GOWORK != "off"
@@ -1134,14 +1138,15 @@ func declaredDirectives(runner *gotool.Runner, env gotool.GoEnv, o buildctx.Obse
 	case modfile != "":
 		file = modfile
 	}
-	var read []string
+	read := buildctx.CommandPath(file, dir)
 	if r := overlaid(overlay, dir, file); r != "" {
-		read = []string{r}
+		read = r
 	}
+	runner = runner.With("GOFLAGS= ")
 	if workspace {
-		return runner.WorkDirectives(read...)
+		return runner.WorkDirectives(read)
 	}
-	return runner.Directives(read...)
+	return runner.Directives(read)
 }
 
 // overlayMovesDiscovery refuses an -overlay that adds or deletes a go.mod or

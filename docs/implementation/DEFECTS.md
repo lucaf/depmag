@@ -3589,8 +3589,9 @@ The refusals on the two workspace layouts are not among them. A repair of
 detection can change which inherited setting agrees with it without
 removing the conflict rule.
 
-**Fixed in the commit after `ca80644`**, as an implementation repair
-against §9.3 and §2.2.1. `vendorMode` (`internal/collect/collect.go:860`)
+**Fixed at `41aefb2`, the commit after `ca80644`, and repaired in the
+commit after `41aefb2`** (below), as an implementation repair against §9.3
+and §2.2.1. `vendorMode` (`internal/collect/collect.go:860`)
 replaces `vendorPresent`, and its result reaches `resolveMode`
 (`internal/buildctx/buildctx.go:434`) as before, so the conflict rule is
 unchanged. Pinned by `TestAVendorDirectoryWithoutModulesTxtIsVendorMode`,
@@ -3598,7 +3599,8 @@ unchanged. Pinned by `TestAVendorDirectoryWithoutModulesTxtIsVendorMode`,
 `TestTheDeclaredGoVersionDecidesVendorMode` in
 `internal/collect/vendormode_test.go`, each establishing the Go command's
 default on its layout before checking DepMag, and by
-`TestWorkspaceVendorIsRecognisedByItsMarker`.
+`TestWorkspaceVendorIsRecognisedByItsMarker`; the repair after `41aefb2` by
+the tests it names.
 
 No Go command reports the default selection. Read from the source of
 go1.26.3, go1.26.8 and go1.27.1, where `setDefaultBuildMod` and
@@ -3625,7 +3627,9 @@ least 1.14, and the first line of `vendor/modules.txt` carries the
 that exists and cannot be read stops the Go command, and `vendorMode`
 returns an error. The version is the one `declaredDirectives` records,
 read before `Resolve` only where the vendor directory exists, by `go mod
-edit -json` or `go work edit -print`, which print and load nothing.
+edit -json` or `go work edit -print`, which print and load nothing: at
+`41aefb2` under the inherited GOFLAGS, and since the repair after it with
+the file named and no GOFLAGS of the user's (below).
 
 Measured for the repair by its author on 2026-10-24, on go1.26.3, go1.26.8
 and go1.27.1 darwin/arm64, each `GOTOOLCHAIN=local` from its own GOROOT,
@@ -3665,8 +3669,9 @@ run, and the three toolchains agreed on every layout:
   required and an empty `modules.txt` the default is readonly, and with go
   1.14 vendor.
 - A marked workspace vendor tree whose go.work declares no go version, its
-  member `go 1.18`: the default is readonly, from the module cache;
-  `ca80644` recorded `vendor`, from `vendor/`.
+  member `go 1.18`: the default is readonly, from the module cache, by `go
+  list -deps -f '{{.ImportPath}} {{.Dir}}' ./cmd/app` run from the member on
+  each toolchain; `ca80644` recorded `vendor`, from `vendor/`.
 - Controls, where `ca80644` already agreed: module vendoring, go 1.24 and
   go 1.14, and a `go work vendor` tree in its workspace (vendor, from
   `vendor/`); a workspace in use whose complete vendor tree lacks the marker
@@ -3684,6 +3689,23 @@ loaded, `go env` and, where a vendor directory exists, the directive read
 the only Go commands run before it (read from `Collect`). The refusals on the
 workspace control and on the marked tree outside a workspace remain.
 
+On the vendored layouts declaring go 1.13 or no go directive, with
+`example.com/x` required, the repair turns a success into a failure, on
+go1.26.3, go1.26.8 and go1.27.1 alike. `depmag surface --json ./cmd/app`
+with no GOFLAGS exits 0 from `ca80644`, recording `vendor` and loading the
+vendored copy, and exits 2 from the repair: DepMag selects readonly,
+passes `-mod=readonly` to `go list -deps -json`, and the Go command refuses
+with "updates to go.mod needed, disabled by -mod=readonly". That is the
+selection the Go command's default makes there, not its default
+invocation: `go list -deps ./cmd/app` with no `-mod` also exits 1, and on
+go1.27.1 its message adds the reason "Go version in go.mod is 1.13, so
+vendor directory was not used.", which an explicit `-mod=readonly` does not
+print. Under an inherited `-mod=vendor` the same layouts went from exit 0
+recording `vendor` at `ca80644` to exit 2 with the module-mode conflict,
+detection's `readonly` against the inherited `vendor`, where the Go command
+given `-mod=vendor` loads `example.com/x/p` from `vendor/`; §2.2.1 and §9.3
+refuse it as they refuse the conflicts above.
+
 The three new tests, run with go1.27.1 on an export of `ca80644` with only
 `vendormode_test.go` added, fail there on recorded mode, on the copy of
 `example.com/x/p` loaded, on a result where the Go command fails, and on an
@@ -3694,6 +3716,115 @@ Not repaired, read and not measured: the Go command finds `vendor` and
 reads `modules.txt` through an `-overlay` (`fsys.Stat`, `fsys.Open`), and
 `vendorMode` reads the disk, so an overlay replacing either could still
 make the two disagree. No layout above has an overlay.
+
+**The early directive read leaked GOFLAGS at `41aefb2`, repaired in the
+commit after it.** Found by the code review of `41aefb2` and relayed from
+it; reproduced by the author on 2026-10-25 with a binary built from an
+export of `41aefb2`, go1.27.1 darwin/arm64, offline as above with
+`GOENV=off`, on fresh owned modules declaring go 1.24 with an empty
+`vendor/modules.txt` (a module; a workspace `use .` with a `## workspace`
+tree; the module beside an `alt.mod` named by `-modfile`; the module with an
+`-overlay` replacing go.mod by an identical file), where the Go command's
+default is vendor mode by `go list -m all`. `go mod edit` and `go work edit`
+define edit flags that `go list` does not, and the Go command applies a
+GOFLAGS entry to every command that defines it, so the read before
+`Resolve` took them: with `GOFLAGS=-go=1.13` DepMag recorded `readonly`
+on all four layouts, `"declared_go": "1.24"` beside it from the later read;
+`-print` made the module's read exit 2 with "cannot use both -json and
+-print", and `-json` the workspace's. The same read carried `-race`, which
+the collection otherwise drops (D43). No other detection-independent flag
+was examined beyond the cases listed under the write observations below.
+
+`declaredDirectives` (`internal/collect/collect.go:1131`) now names the
+effective file on the command line, the go.work in a workspace, else a
+`-modfile` in GOFLAGS, else go.mod, or an `-overlay`'s replacement of it,
+and runs both directive reads with GOFLAGS blank (`runner = runner.With("GOFLAGS= ")`,
+`:1145`). Blank, not empty: with a go env file of the author's holding
+`GOFLAGS=-go=1.13`, `go mod edit -json go.mod` reports `"Go": "1.13"` with
+the process's GOFLAGS empty and `"1.24"` with it a single space, on
+go1.26.3, go1.26.8 and go1.27.1, and `"1.13"` with it unset on go1.27.1, so
+an empty value falls back to a `go env -w` setting. Graph collection is unchanged: every `go list` still
+runs under the resolved GOFLAGS with the preserved entries. The semantic
+reviewer's interpretation of 2026-10-25, below, finds that this complies
+with §2.2.1's "non-graph-affecting `GOFLAGS` entries are preserved and
+passed through": of the preserved entries only `-modcacherw` is defined for
+`go mod edit`, and none for `go work edit`, and neither acts on a read.
+
+Pinned by `TestDetectionReadsTheEffectiveDirectiveFile`,
+`TestInheritedEditFlagsLeaveDetectionAlone` and
+`TestRefusalsOnAVendorTreeAreDepMags` in
+`internal/collect/vendormode_test.go`, and by
+`TestNonGraphGoflagsReachTheGoCommand`, which now runs on the vendored
+fixture as well and holds the directive reads, which load nothing, to a
+blank GOFLAGS while it holds every `go list` to the preserved entries
+without `-race`. Run with go1.27.1 on an export of `41aefb2` with only the
+two test files replaced: the effective-file test passes there, a control
+added first; the edit-flag test fails on recorded mode on the four `-go`
+cases and on the Go command's error on `-print` and `-json`; the refusal
+test fails on the Go command's error in each case; the command-log test
+fails on the vendored fixture's early read carrying `-race`, and on both
+fixtures' later read carrying the resolved GOFLAGS, which the repair also
+blanks. With the early read under a blank GOFLAGS and no file named, the
+mutant the code review describes, the effective-file test fails on recorded
+mode in its three `-modfile` cases, and its overlay case, whose replacement
+was already named, passes. With GOFLAGS emptied instead of blanked, the two
+cases persisting `-go=1.13` through a go env file fail on recorded mode and
+declared go version, and the command-log test fails.
+
+The refusals that need no detected mode precede the directive read again,
+as on a tree without a vendor directory. On a vendored module at `41aefb2`
+an `-overlay` deleting go.mod gave the Go command's "go.mod file not found"
+in place of D46's refusal, a quoted `-modfile` its "file does not have .mod
+extension" in place of D45's, and two `-modfile` entries its "open
+missing.mod" in place of the conflict naming both; each now gives DepMag's
+own (`TestRefusalsOnAVendorTreeAreDepMags`), since the read no longer takes
+the GOFLAGS that `Resolve` refuses. Not repaired: a single `-modfile`
+naming a missing file still gives, on a vendored module, the Go command's
+"open missing.mod: no such file or directory" from the read in place of
+`Resolve`'s "reading missing.mod named in GOFLAGS", as `41aefb2` did;
+measured with binaries from `ca80644`, `41aefb2` and the repair, all
+exiting with no result, the order unchanged on a module without `vendor/`.
+
+Write observations. Read from `cmd/go/internal/modcmd/edit.go` and
+`cmd/go/internal/workcmd/edit.go` (go1.27.1): edits are applied to the
+parsed file in memory, and with `-json` or `-print` the command prints and
+returns before its only write (`lockedfile.Transform`, `WriteWorkFile`);
+both flags together is refused; and the Go command applies GOFLAGS before
+the command line (`cmd/go/main.go`), so the `-json` or `-print` DepMag passes
+stands. Measured with go1.27.1 on the four layouts above, each run on a
+fresh fixture with every file's existence and bytes captured before and
+after, apart from DepMag: no GOFLAGS, and `-go=1.13`,
+`-toolchain=go1.99.0`, `-module=example.com/other`,
+`-require=example.com/y@v1.0.0`, `-droprequire=example.com/m`,
+`-replace=example.com/y=./y`, `-exclude=example.com/y@v1.0.0`, `-fmt`,
+`-godebug=panicnil=1`, `-print`, `-json`, `-json=false`, `-print=false`,
+`-use=./z`, `-dropuse=.` and `-race`, each beside the layout's `-modfile`
+or `-overlay`: 68 runs from the `41aefb2` binary and 68 from the repair's,
+and no go.mod, go.sum, go.work, go.work.sum, `alt.mod`, `alt.sum`,
+`ov.mod`, `ov.json` or vendor file was written, added or removed. From the
+repair's binary all 68 recorded `vendor` and `"declared_go": "1.24"`. A
+finite set of single flags on one toolchain; it does not show every
+combination harmless, and the repair removes the route rather than relying
+on it.
+
+**§9's opening sentence, as the semantic reviewer read it.** Asked by the
+owner before this repair, and relayed from that reviewer's interpretation
+of 2026-10-25, not an owner ruling: "DepMag does not reimplement module
+resolution, build-tag evaluation, vendor selection, or workspace semantics"
+(`spec/depmag_spec.md:2228`) names the engines that resolve the graph, which
+stay with the Go command, while §9.3's "vendor context detected ->
+-mod=vendor" and §2.2.1's "vendor detection versus `-mod`" assign the mode
+DepMag passes, and records, to DepMag; the three came in one commit,
+`7b40d43`. A native query was found absent, and passing no `-mod` was
+found to fail the recorded `module_mode` (§2.2, §7.6, §8.4) and the
+conflict rule, so the mirror is what present Go leaves. Any conflict read
+into the sentence would fall on accepted behaviour, `resolveMode`, the
+`-mod` DepMag passes and D48's refusals, as much as on this repair. The
+reviewer found no material conflict, and named one point for the owner:
+"vendor context" (§9.3) and "vendored repository" (§11) are not defined,
+and the reading that a vendor directory the Go command does not use is no
+vendor context rests on §9.3's "the one that project actually builds"
+rather than on a definition.
 
 ### D53 — In workspace mode the collection writes go.work.sum
 
