@@ -10,10 +10,12 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/lucaf/depmag/internal/buildctx"
+	"github.com/lucaf/depmag/internal/gotool"
 	"github.com/lucaf/depmag/internal/model"
 )
 
@@ -1031,5 +1033,181 @@ func TestAWorkspaceWithAnOverlayIsRefused(t *testing.T) {
 	t.Setenv("GOWORK", "off")
 	if _, err := Collect(Options{Dir: filepath.Join(root, "a"), Patterns: []string{"."}}); err != nil {
 		t.Errorf("under GOWORK=off: %v, want the overlay applied", err)
+	}
+}
+
+// loggingGo puts a `go` on the path that appends each invocation's first
+// argument and the GOFLAGS it received to the returned log, then runs the
+// real one. The log tells environment discovery, the directive reads and
+// the loads apart by that first argument.
+func loggingGo(t *testing.T) string {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("the logging go is a shell script")
+	}
+	real, err := exec.LookPath("go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	shim := t.TempDir()
+	log := filepath.Join(shim, "log")
+	writeFiles(t, shim, map[string]string{"go": "#!/bin/sh\nprintf '%s\\t%s\\n' \"$1\" \"$GOFLAGS\" >> '" +
+		log + "'\nexec '" + real + "' \"$@\"\n"})
+	if err := os.Chmod(filepath.Join(shim, "go"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", shim+string(os.PathListSeparator)+os.Getenv("PATH"))
+	return log
+}
+
+// goflagsLog reads a loggingGo log: for each invocation, the first argument
+// and the GOFLAGS entries it received, split as the Go command splits them.
+func goflagsLog(t *testing.T, log string) []struct {
+	cmd     string
+	entries []string
+} {
+	t.Helper()
+	out, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []struct {
+		cmd     string
+		entries []string
+	}
+	for _, line := range strings.Split(strings.TrimSuffix(string(out), "\n"), "\n") {
+		cmd, goflags, _ := strings.Cut(line, "\t")
+		got = append(got, struct {
+			cmd     string
+			entries []string
+		}{cmd, strings.FieldsFunc(goflags, func(r rune) bool { return r == ' ' || r == '\t' || r == '\n' || r == '\r' })})
+	}
+	return got
+}
+
+// DEFECTS.md D47's first row: `-tags=enterprise<U+00A0>b` is one entry
+// carrying one tag, to the Go command and to DepMag alike. On the tags
+// fixture `//go:build enterprise` gates a file importing net/http/httptest,
+// so the tag's activation is a package in the graph, asserted by
+// membership. The Go command's own reading is established first, through
+// `go list` with the raw GOFLAGS: `-tags=enterprise` reaches httptest and
+// the no-break-space entry does not, since its one tag is not `enterprise`.
+// Then DepMag: the one tag recorded, passed intact to every `go list` after
+// reconstruction, and httptest excluded; split on any white space, the
+// entry became `-tags=enterprise` and a bare `b`, httptest was reached, and
+// the record named a context the Go command never had. `go env` receives
+// the raw string, which it does not validate; the directive read none.
+func TestANoBreakSpaceStaysInsideATagsEntry(t *testing.T) {
+	log := loggingGo(t)
+	dir := fixture(t, "tags")
+	const tagged = "net/http/httptest"
+	cases := []struct {
+		goflags string
+		tags    []string
+		reaches bool
+	}{
+		{"-tags=enterprise", []string{"enterprise"}, true},
+		{"-tags=enterprise b", []string{"enterprise b"}, false},
+	}
+	for _, c := range cases {
+		cmd := exec.Command("go", "list", "-deps", "-f", "{{.ImportPath}}", "./cmd/t")
+		cmd.Dir = dir
+		cmd.Env = append(append(cmd.Environ(), gotool.Offline...), "GOFLAGS="+c.goflags)
+		out, err := cmd.Output()
+		if err != nil {
+			t.Fatalf("fixture broken: GOFLAGS=%q go list: %v", c.goflags, err)
+		}
+		if has := slices.Contains(strings.Split(strings.TrimSpace(string(out)), "\n"), tagged); has != c.reaches {
+			t.Fatalf("fixture broken: under GOFLAGS=%q the Go command reaches %s: %v, want %v", c.goflags, tagged, has, c.reaches)
+		}
+	}
+	for _, c := range cases {
+		if err := os.Remove(log); err != nil && !errors.Is(err, os.ErrNotExist) {
+			t.Fatal(err)
+		}
+		t.Setenv("GOFLAGS", c.goflags)
+		res, err := Collect(Options{Dir: dir, Patterns: []string{"./cmd/t"}})
+		if err != nil {
+			t.Fatalf("GOFLAGS=%q: %v", c.goflags, err)
+		}
+		if !slices.Equal(res.Context.Tags, c.tags) {
+			t.Errorf("GOFLAGS=%q: recorded tags %q, want %q", c.goflags, res.Context.Tags, c.tags)
+		}
+		if has := loaded(res)[tagged]; has != c.reaches {
+			t.Errorf("GOFLAGS=%q: %s loaded: %v, want %v", c.goflags, tagged, has, c.reaches)
+		}
+		want := "-tags=" + strings.Join(c.tags, ",")
+		var lists int
+		for _, run := range goflagsLog(t, log) {
+			switch run.cmd {
+			case "env":
+				if !slices.Equal(run.entries, []string{c.goflags}) {
+					t.Errorf("GOFLAGS=%q: go env received %q, want the inherited value", c.goflags, run.entries)
+				}
+			case "mod", "work":
+				if len(run.entries) != 0 {
+					t.Errorf("GOFLAGS=%q: go %s received %q, want no entry", c.goflags, run.cmd, run.entries)
+				}
+			case "list":
+				lists++
+				var tags []string
+				for _, e := range run.entries {
+					if strings.HasPrefix(e, "-tags=") {
+						tags = append(tags, e)
+					}
+				}
+				if !slices.Equal(tags, []string{want}) {
+					t.Errorf("GOFLAGS=%q: go list received %q, want the one entry %q", c.goflags, run.entries, want)
+				}
+			}
+		}
+		if lists == 0 {
+			t.Fatalf("GOFLAGS=%q: the logging go saw no go list", c.goflags)
+		}
+	}
+}
+
+// DEFECTS.md D47's other rows, and a bare -mod: a malformed entry is refused
+// by DepMag before any load, naming the entry in its escaped form, whether
+// the entry is one DepMag interprets (-overlay, -modfile, -mod), passes on
+// (-trimpath) or neither (stray). Environment discovery runs first, under
+// the raw GOFLAGS, which `go env` does not validate; no `go list` follows,
+// so nothing is analysed where the Go command builds nothing, and no overlay
+// is applied. `-mod=`, an empty value, is admitted as unset.
+func TestMalformedGoflagsEntriesAreRefusedBeforeAnyLoad(t *testing.T) {
+	log := loggingGo(t)
+	dir := fixture(t, "tags")
+	for _, tc := range []struct{ goflags, entry, reason string }{
+		{"-trimpath\v-overlay=ov.json", "-trimpath\v-overlay=ov.json", "invisible character"},
+		{"---overlay=ov.json", "---overlay=ov.json", "is not a flag"},
+		{"---trimpath", "---trimpath", "is not a flag"},
+		{"-overlay=ov.json stray", "stray", "is not a flag"},
+		{"-trimpath -modfile", "-modfile", "needs a value"},
+		{"-mod", "-mod", "needs a value"},
+	} {
+		if err := os.Remove(log); err != nil && !errors.Is(err, os.ErrNotExist) {
+			t.Fatal(err)
+		}
+		t.Setenv("GOFLAGS", tc.goflags)
+		res, err := Collect(Options{Dir: dir, Patterns: []string{"./cmd/t"}})
+		if res != nil || err == nil {
+			t.Errorf("GOFLAGS=%q: result %v, error %v; want a refusal and no result", tc.goflags, res != nil, err)
+			continue
+		}
+		if msg := err.Error(); !strings.HasPrefix(msg, "GOFLAGS entry "+strconv.Quote(tc.entry)) || !strings.Contains(msg, tc.reason) {
+			t.Errorf("GOFLAGS=%q: error %q, want it to name %s and say %q", tc.goflags, msg, strconv.Quote(tc.entry), tc.reason)
+		}
+		var saw []string
+		for _, run := range goflagsLog(t, log) {
+			saw = append(saw, run.cmd)
+		}
+		if !slices.Equal(saw, []string{"env"}) {
+			t.Errorf("GOFLAGS=%q: the Go command ran %q, want environment discovery alone", tc.goflags, saw)
+		}
+	}
+	t.Setenv("GOFLAGS", "-mod=")
+	res, err := Collect(Options{Dir: dir, Patterns: []string{"./cmd/t"}})
+	if err != nil || res.Context.Mode != buildctx.ModeReadonly {
+		t.Errorf("GOFLAGS=-mod=: error %v, mode %q; want the empty value read as unset", err, res.Context.Mode)
 	}
 }

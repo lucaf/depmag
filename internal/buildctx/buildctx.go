@@ -209,8 +209,12 @@ func Resolve(f Flags, o Observed) (Context, error) {
 // Either path goes to the subprocess only; the context records the file by
 // identity (§9.4).
 func (c Context) GoFlags(o Observed) ([]string, error) {
+	entries, err := goflagsEntries(o.GOFLAGS)
+	if err != nil {
+		return nil, err
+	}
 	var out []string
-	for _, tok := range strings.Fields(o.GOFLAGS) {
+	for _, tok := range entries {
 		if preserved[goflagName(tok)] {
 			out = append(out, tok)
 		}
@@ -231,9 +235,9 @@ func (c Context) GoFlags(o Observed) ([]string, error) {
 		if filepath.IsAbs(p) {
 			p = CommandPath(p, o.dir())
 		}
-		if strings.ContainsFunc(p, unicode.IsSpace) {
+		if strings.ContainsFunc(p, isGoflagsSeparator) {
 			return nil, fmt.Errorf("the -%s named in GOFLAGS cannot be passed to the Go command "+
-				"from this directory: its path from here contains a space, which GOFLAGS cannot carry", name)
+				"from this directory: its path from here contains a space, tab or line break, which GOFLAGS cannot carry", name)
 		}
 		out = append(out, "-"+name+"="+p)
 	}
@@ -285,13 +289,12 @@ var preserved = map[string]bool{
 	"v": true, "x": true,
 }
 
-// goflagName is the flag a GOFLAGS entry sets, as the Go command reads it:
-// one or two leading dashes, and the name up to any `=`.
+// goflagName is the flag a GOFLAGS entry sets, as the Go command reads it
+// (InitGOFLAGS in cmd/go/internal/base/goflags.go): one leading dash, a
+// second if present, and the name up to any `=`. On an entry goflagsEntries
+// admits, that is one or two dashes; a third would have been refused.
 func goflagName(tok string) string {
-	if !strings.HasPrefix(tok, "-") {
-		return ""
-	}
-	name, _, _ := strings.Cut(strings.TrimLeft(tok, "-"), "=")
+	name, _, _ := strings.Cut(strings.TrimPrefix(strings.TrimPrefix(tok, "-"), "-"), "=")
 	return name
 }
 
@@ -506,39 +509,102 @@ func resolveFile(o Observed, p string) string {
 
 func (o Observed) dir() string { return pick(o.Dir, o.Root) }
 
-// parseGoflags extracts only the graph-affecting settings. Anything else the
-// user set is theirs, and GoFlags passes on the entries in preserved.
+// isGoflagsSeparator reports whether r separates GOFLAGS entries. The Go
+// command splits GOFLAGS on these four bytes and nothing else (isSpaceByte in
+// cmd/internal/quoted/quoted.go, identical on go1.26.3, go1.26.8 and
+// go1.27.1): a no-break space, a vertical tab or a form feed is part of an
+// entry, not a gap between two.
+func isGoflagsSeparator(r rune) bool { return r == ' ' || r == '\t' || r == '\n' || r == '\r' }
+
+// splitGoflags is the lexical half of reading GOFLAGS: the entries, in
+// order, split on isGoflagsSeparator. It is the Go command's quoted.Split for
+// every input DepMag accepts: the Go command also reads an entry that begins
+// with a quote up to its closing quote, separators included, and DepMag
+// refuses any entry holding a quote (goflagsEntries, DEFECTS.md D45), so the
+// two lists differ only on inputs refused before either is used. Splitting
+// on runes and on bytes agree, the four separators being ASCII, and each
+// entry is a substring of s, bytes untouched. Validation is goflagsEntries';
+// a malformed entry has a well-defined place in this list (DEFECTS.md D47).
+func splitGoflags(s string) []string { return strings.FieldsFunc(s, isGoflagsSeparator) }
+
+// goflagsEntries is every entry of GOFLAGS, as the Go command would read
+// each: splitGoflags, then the Go command's own shape check on every entry,
+// whether DepMag interprets it, passes it on or drops it.
 //
-// A quoted entry is refused. The Go command splits GOFLAGS with quoting, so
-// `'-overlay=ov.json'` is an overlay it applies, while a split on white space
-// would see no flag at all: the hidden -overlay §2.2.1 exists to prevent
-// (DEFECTS.md D45). Mirroring the Go command's split could not be checked
-// against it, so the entry is named and refused instead, for the user to
-// remove the quote.
-func parseGoflags(s string) (map[string]string, error) {
-	out := map[string]string{}
-	for _, tok := range strings.Fields(s) {
+// A quoted entry is refused first, as it was before the split mirrored the
+// Go command's: `'-overlay=ov.json'` is an overlay the Go command applies
+// and a split on separators does not see, the hidden -overlay §2.2.1 exists
+// to prevent (DEFECTS.md D45), so the entry is named for the user to remove
+// the quote. The shape check is InitGOFLAGS's (cmd/go/internal/base/
+// goflags.go, identical on go1.26.3, go1.26.8 and go1.27.1): an entry is
+// -name, --name, -name=value or --name=value, so a bare word, `-`, `--`, a
+// third dash or an empty name is a non-flag the Go command refuses for every
+// command but `go env` and `go bug`, which suppress the error, and the
+// collection's `go list` never sees the user's GOFLAGS as written
+// (DEFECTS.md D47). One rule is DepMag's own: a name holding white space or
+// a character that does not print is refused too. The Go command refuses it
+// as a flag it does not know, and DepMag knows no flag by it either; dropped
+// as an unknown entry, `-trimpath<VT>-overlay=ov.json` would analyse where
+// the Go command builds nothing, and it reads as two entries to anyone who
+// cannot see the control character. A name of visible characters the Go
+// command does not know is not refused here: DepMag keeps no copy of the Go
+// command's flag registry, and drops it as before.
+func goflagsEntries(s string) ([]string, error) {
+	entries := splitGoflags(s)
+	for _, tok := range entries {
 		if strings.ContainsAny(tok, `'"`) {
 			return nil, fmt.Errorf("GOFLAGS entry %s contains a quote: the Go command splits GOFLAGS "+
 				"with quoting and DepMag does not, so the effective context cannot be established; "+
 				"remove the quote", tok)
 		}
 	}
-	for _, tok := range strings.Fields(s) {
-		if !strings.HasPrefix(tok, "-") {
-			continue
+	for _, tok := range entries {
+		if !strings.HasPrefix(tok, "-") || tok == "-" || tok == "--" || strings.HasPrefix(tok, "---") ||
+			strings.HasPrefix(tok, "-=") || strings.HasPrefix(tok, "--=") {
+			return nil, fmt.Errorf("GOFLAGS entry %q is not a flag: the Go command reads each entry "+
+				"as -name, --name, -name=value or --name=value, and refuses this one", tok)
 		}
-		name, value, ok := strings.Cut(strings.TrimLeft(tok, "-"), "=")
-		if !ok {
-			continue
+		if strings.ContainsFunc(goflagName(tok), func(r rune) bool { return unicode.IsSpace(r) || !unicode.IsPrint(r) }) {
+			return nil, fmt.Errorf("GOFLAGS entry %q is not a flag: its name holds an invisible "+
+				"character, so the Go command knows no such flag; entries are separated by a space, "+
+				"tab or newline only", tok)
 		}
+	}
+	return entries, nil
+}
+
+// parseGoflags extracts only the graph-affecting settings from the entries
+// goflagsEntries admits. Anything else the user set is theirs, and GoFlags
+// passes on the entries in preserved.
+//
+// Each of the four takes a value, so a bare -tags, -mod, -modfile or
+// -overlay is refused as the Go command refuses it for `go list` ("flag needs
+// an argument"), rather than skipped (DEFECTS.md D47); `-mod=` carries an
+// empty value, which is read as unset, as the Go command reads it. Whether a
+// passed-on entry needs a value is the Go command's to say, and a dropped
+// one never reaches it.
+func parseGoflags(s string) (map[string]string, error) {
+	entries, err := goflagsEntries(s)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]string{}
+	for _, tok := range entries {
+		name := goflagName(tok)
 		switch name {
 		case "tags", "mod", "modfile", "overlay":
-			if prev, dup := out[name]; dup && prev != value {
-				return nil, &ConflictError{"-" + name, Source{"GOFLAGS", prev}, Source{"GOFLAGS", value}}
-			}
-			out[name] = value
+		default:
+			continue
 		}
+		_, value, ok := strings.Cut(tok, "=")
+		if !ok {
+			return nil, fmt.Errorf("GOFLAGS entry %q needs a value: the Go command reads -%s=value "+
+				"and refuses a bare -%s", tok, name, name)
+		}
+		if prev, dup := out[name]; dup && prev != value {
+			return nil, &ConflictError{"-" + name, Source{"GOFLAGS", prev}, Source{"GOFLAGS", value}}
+		}
+		out[name] = value
 	}
 	return out, nil
 }
