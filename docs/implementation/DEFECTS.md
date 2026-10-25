@@ -3602,6 +3602,15 @@ default on its layout before checking DepMag, and by
 `TestWorkspaceVendorIsRecognisedByItsMarker`; the repair after `41aefb2` by
 the tests it names.
 
+The criterion the repair applies is relayed from the owner's D16 brief:
+"DepMag selects vendor mode where the applicable Go build context defaults
+to vendor mode, and readonly otherwise. An inherited mode disagreeing with
+that detection remains refused." It records the criterion approved for this
+repair. It is not a definition added to the specification, an
+owner-authored decision record, or an amendment to §9.3. The semantic
+reviewer's reading of §9, at the end of this entry, is that reviewer's and
+is attributed separately.
+
 No Go command reports the default selection. Read from the source of
 go1.26.3, go1.26.8 and go1.27.1, where `setDefaultBuildMod` and
 `modulesTextIsForWorkspace` in `cmd/go/internal/modload/init.go` differ
@@ -3717,6 +3726,10 @@ reads `modules.txt` through an `-overlay` (`fsys.Stat`, `fsys.Open`), and
 `vendorMode` reads the disk, so an overlay replacing either could still
 make the two disagree. No layout above has an overlay.
 
+Retained fixtures attributed to the semantic review of `614914c` contain
+four overlay setups. Their execution results could not be verified from the
+evidence available for this record update.
+
 **The early directive read leaked GOFLAGS at `41aefb2`, repaired in the
 commit after it.** Found by the code review of `41aefb2` and relayed from
 it; reproduced by the author on 2026-10-25 with a binary built from an
@@ -3747,8 +3760,40 @@ an empty value falls back to a `go env -w` setting. Graph collection is unchange
 runs under the resolved GOFLAGS with the preserved entries. The semantic
 reviewer's interpretation of 2026-10-25, below, finds that this complies
 with §2.2.1's "non-graph-affecting `GOFLAGS` entries are preserved and
-passed through": of the preserved entries only `-modcacherw` is defined for
-`go mod edit`, and none for `go work edit`, and neither acts on a read.
+passed through". As that interpretation was recorded here, of the preserved
+entries only `-modcacherw` is defined for `go mod edit`, none for `go work
+edit`, and neither acts on a read. That list is incomplete, as review of
+`614914c` identified: `go mod edit` also defines `-n` and `-x`, which
+`preserved` (`internal/buildctx/buildctx.go:281`) carries. Read for this
+correction from `cmd/go/internal/modcmd/edit.go` and
+`cmd/go/internal/workcmd/edit.go` of go1.26.3, go1.26.8 and go1.27.1:
+besides its edit flags `go mod edit` registers `AddBuildFlagsNX` (`-n`,
+`-x`), `AddChdirFlag` (`-C`) and `AddModCommonFlags` (`-modcacherw`,
+`-modfile`, `-overlay`), and `go work edit` only `AddChdirFlag`. Of the
+preserved entries that is `-modcacherw`, `-n` and `-x` for `go mod edit`
+and none for `go work edit`, as those files register them on those
+releases. Neither file reads `cfg.BuildN`, `cfg.BuildX` or
+`cfg.ModCacheRW` (by `grep`); whether the rest of the Go command acts on
+them during such a read was not examined. Measured by the code review of
+`614914c` on 2026-10-25 and relayed from its log: with GOFLAGS `-n` or
+`-x`, inherited or persisted through a go env file, alone and beside
+`-modfile=alt.mod`, on a module declaring go 1.24 with an empty
+`vendor/modules.txt`, a `614914c` binary exits 0 recording `vendor` and
+`"declared_go": "1.24"`, the tree unchanged. The reads run with GOFLAGS
+blank there, so this shows the directive output DepMag records, not a read
+made under those flags. The log records no toolchain version; its script
+ran the `go` on the path with `GOTOOLCHAIN=local`.
+
+Directive-query isolation depends on that distinction in the Go command's
+behaviour, an empty GOFLAGS falling back to a persisted setting where one
+space supplies an empty flag list, measured on the three toolchains above
+and on no other. A release that read the two alike would let a persisted
+entry reach the directive read again, and nothing makes that surface as a
+refusal at run time. The cases of `TestInheritedEditFlagsLeaveDetectionAlone`
+persisting `-go=1.13` through a go env file run the Go command and fail on
+recorded mode when run on such a toolchain; `TestNonGraphGoflagsReachTheGoCommand`
+holds DepMag to passing the single space, and fails if the code passes an
+empty value instead.
 
 Pinned by `TestDetectionReadsTheEffectiveDirectiveFile`,
 `TestInheritedEditFlagsLeaveDetectionAlone` and
@@ -3771,14 +3816,33 @@ was already named, passes. With GOFLAGS emptied instead of blanked, the two
 cases persisting `-go=1.13` through a go env file fail on recorded mode and
 declared go version, and the command-log test fails.
 
-The refusals that need no detected mode precede the directive read again,
-as on a tree without a vendor directory. On a vendored module at `41aefb2`
-an `-overlay` deleting go.mod gave the Go command's "go.mod file not found"
-in place of D46's refusal, a quoted `-modfile` its "file does not have .mod
-extension" in place of D45's, and two `-modfile` entries its "open
-missing.mod" in place of the conflict naming both; each now gives DepMag's
-own (`TestRefusalsOnAVendorTreeAreDepMags`), since the read no longer takes
-the GOFLAGS that `Resolve` refuses. Not repaired: a single `-modfile`
+The order is unchanged: on a vendored module the directive read still
+precedes `Resolve` and D46's overlay check (read from `Collect`), and no
+validation was moved. What changed is the read, which now names its file
+and takes no GOFLAGS of the user's, and so succeeds on layouts where at
+`41aefb2` it failed first; DepMag's validation after it then runs. On a
+vendored module at `41aefb2` an `-overlay` deleting go.mod, by an empty
+replacement, gave the Go command's "go.mod file not found" in place of
+D46's refusal, a quoted `-modfile` its "file does not have .mod extension"
+in place of D45's, and two `-modfile` entries its "open missing.mod" in
+place of the conflict naming both; each now gives DepMag's own
+(`TestRefusalsOnAVendorTreeAreDepMags`), since the read no longer takes
+the GOFLAGS that `Resolve` refuses. For the deletion, `overlaid` takes an
+empty replacement as no replacement, so the read takes go.mod from disk.
+Not every refusal is restored. Two other forms of D46's case still give
+the Go command's error first, measured by the code review of `614914c` on
+2026-10-25 and relayed from its log, offline with `GOENV=off` and
+`GOWORK=off`, the `go` on the path under `GOTOOLCHAIN=local`, its version
+not recorded: on a vendored module declaring go 1.24, an `-overlay`
+replacing go.mod by a file that does not exist gives "go mod edit -json
+missing.mod: go: open missing.mod: no such file or directory", and one
+replacing it by a directory "go mod edit -json somedir: go: read somedir:
+is a directory", from `41aefb2` and `614914c` alike, where `ca80644` gave
+D46's refusal. Each exits 2 with the tree unchanged, and on the same
+module without `vendor/` all three binaries give D46's refusal. The log
+holds the exit status, the first line of standard error and the tree's
+state, and not standard output; that no result is produced is read from
+`Collect`, which returns none with the read's error. Not repaired: a single `-modfile`
 naming a missing file still gives, on a vendored module, the Go command's
 "open missing.mod: no such file or directory" from the read in place of
 `Resolve`'s "reading missing.mod named in GOFLAGS", as `41aefb2` did;
