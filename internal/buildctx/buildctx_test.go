@@ -8,8 +8,10 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
+	"unicode"
 )
 
 func TestFlagOverridesAmbientDefault(t *testing.T) {
@@ -187,8 +189,8 @@ func TestContextRendersItselfBackOntoTheGoCommand(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if flags[0] != "-mod=vendor" || flags[1] != "-tags=a,b" {
-		t.Errorf("resolved context not imposed on go list: %v", flags)
+	if !reflect.DeepEqual(flags, []string{"-mod=vendor"}) || !reflect.DeepEqual(c.ListArgs(), []string{"-tags=a,b"}) {
+		t.Errorf("resolved context not imposed on go list: GOFLAGS %v, arguments %v", flags, c.ListArgs())
 	}
 	env := c.Environ()
 	want := []string{"GOOS=linux", "GOARCH=amd64", "CGO_ENABLED=1"}
@@ -198,8 +200,9 @@ func TestContextRendersItselfBackOntoTheGoCommand(t *testing.T) {
 }
 
 // §2.2.1 and §9.3: the entries in preserved are passed on as written and in
-// order, the graph-affecting ones are replaced by the resolved context, and
-// the rest are dropped. -race and -e are among those dropped: either would
+// order, the graph-affecting ones are replaced by the resolved context, -mod
+// in GOFLAGS and -tags on the command line (DEFECTS.md D57), and the rest
+// are dropped. -race and -e are among those dropped: either would
 // change what `go list -deps` reports or how it fails, and neither is in the
 // recorded context (DEFECTS.md D43). So is -ldflags, whose
 // -linkmode=external adds runtime/cgo; -work, which leaves its build
@@ -218,9 +221,12 @@ func TestGoFlagsKeepsOnlyThePreservedInheritedEntries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"-modcacherw", "--trimpath=true", "-x", "-v", "-buildvcs=true", "-p=2", "-mod=readonly", "-tags=x"}
+	want := []string{"-modcacherw", "--trimpath=true", "-x", "-v", "-buildvcs=true", "-p=2", "-mod=readonly"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("GoFlags = %q, want %q", got, want)
+	}
+	if args := c.ListArgs(); !reflect.DeepEqual(args, []string{"-tags=x"}) {
+		t.Errorf("ListArgs = %q, want the resolved tags", args)
 	}
 }
 
@@ -279,17 +285,32 @@ func TestGoFlagsPassesOnTheDigestedFiles(t *testing.T) {
 }
 
 // DEFECTS.md D45: the Go command reads a quoted GOFLAGS entry, which a split
-// on white space does not, so a quoted -overlay would be applied and not
+// on its separators does not, so a quoted -overlay would be applied and not
 // recorded. Refused, naming the entry, whichever quote and whatever flag.
+// Named quoted and escaped: an entry ends only at a separator, so one holding
+// a quote can hold a vertical tab, a no-break space or an escape character
+// too, which the diagnostic must show rather than print raw (DEFECTS.md D47).
 func TestQuotedGoflagsAreRefused(t *testing.T) {
 	for _, tc := range []struct{ goflags, named string }{
 		{`'-overlay=ov.json'`, `'-overlay=ov.json'`},
 		{`-trimpath "-tags=a b"`, `"-tags=a`},
 		{`-ldflags='-s'`, `-ldflags='-s'`},
+		{"'-x'\v", "'-x'\v"},
+		{"-tags=a'b\u00a0c", "-tags=a'b\u00a0c"},
+		{"-tags=a\"\x1b[2J", "-tags=a\"\x1b[2J"},
+		{"'-overlay=ov.json'\v-trimpath", "'-overlay=ov.json'\v-trimpath"},
 	} {
 		_, err := Resolve(Flags{}, Observed{GOFLAGS: tc.goflags})
-		if err == nil || !strings.Contains(err.Error(), tc.named) || !strings.Contains(err.Error(), "remove the quote") {
-			t.Errorf("GOFLAGS=%s: error %v, want a refusal naming %s", tc.goflags, err, tc.named)
+		if err == nil {
+			t.Errorf("GOFLAGS=%q: accepted, want a refusal naming %q", tc.goflags, tc.named)
+			continue
+		}
+		msg := err.Error()
+		if !strings.HasPrefix(msg, "GOFLAGS entry "+strconv.Quote(tc.named)) || !strings.Contains(msg, "remove the quote") {
+			t.Errorf("GOFLAGS=%q: error %q, want a refusal naming %s", tc.goflags, msg, strconv.Quote(tc.named))
+		}
+		if i := strings.IndexFunc(msg, func(r rune) bool { return r != ' ' && (unicode.IsSpace(r) || !unicode.IsPrint(r)) }); i >= 0 {
+			t.Errorf("GOFLAGS=%q: the diagnostic prints an invisible character raw at byte %d: %q", tc.goflags, i, msg)
 		}
 	}
 }

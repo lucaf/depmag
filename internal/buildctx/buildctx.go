@@ -198,9 +198,15 @@ func Resolve(f Flags, o Observed) (Context, error) {
 
 // GoFlags renders the context as the GOFLAGS of a later Go command run in
 // o.Dir, so the collection runs under exactly the context that was recorded:
-// the entries of o.GOFLAGS that §2.2.1 and §9.3 preserve, then -mod and -tags
-// at their resolved values, then the -modfile and -overlay that Resolve
-// digested (DEFECTS.md D31, D32).
+// the entries of o.GOFLAGS that §2.2.1 and §9.3 preserve, then -mod at its
+// resolved value, then the -modfile and -overlay that Resolve digested
+// (DEFECTS.md D31, D32). The resolved tags are not here but in ListArgs: a
+// GOFLAGS entry ends at a space, tab, newline or carriage return, and a tag
+// typed on the command line can hold one, so rendered into this string it
+// would end the entry and begin another, an -overlay or a -mod=mod the
+// record never saw (DEFECTS.md D57). Every value here is either fixed
+// (-mod), or one admitted entry of o.GOFLAGS or a path derived from one,
+// which holds no separator by construction.
 //
 // A relative path is passed on as written, and the Go command resolves it in
 // o.Dir exactly as Resolve did. An absolute one is passed as CommandPath
@@ -220,9 +226,6 @@ func (c Context) GoFlags(o Observed) ([]string, error) {
 		}
 	}
 	out = append(out, "-mod="+string(c.Mode))
-	if len(c.Tags) > 0 {
-		out = append(out, "-tags="+strings.Join(c.Tags, ","))
-	}
 	gf, err := parseGoflags(o.GOFLAGS)
 	if err != nil {
 		return nil, err
@@ -236,12 +239,28 @@ func (c Context) GoFlags(o Observed) ([]string, error) {
 			p = CommandPath(p, o.dir())
 		}
 		if strings.ContainsFunc(p, isGoflagsSeparator) {
+			// Defensive: p is an admitted entry's value, or filepath.Rel of
+			// one, and neither can hold a separator; nothing reaches this.
 			return nil, fmt.Errorf("the -%s named in GOFLAGS cannot be passed to the Go command "+
 				"from this directory: its path from here contains a space, tab or line break, which GOFLAGS cannot carry", name)
 		}
 		out = append(out, "-"+name+"="+p)
 	}
 	return out, nil
+}
+
+// ListArgs renders the resolved tags as arguments for the command line of
+// every `go list` of the collection, one argument-vector element, so that
+// the tag set is passed whole whatever it holds, and after GOFLAGS, which the
+// Go command applies first. The Go command reads a -tags value holding no
+// space and no single quote as a comma-separated list, as it reads the same
+// value typed on its own command line (tagsFlag in cmd/go/internal/work);
+// resolveTags admits no tag holding either. Empty where no tag is set.
+func (c Context) ListArgs() []string {
+	if len(c.Tags) == 0 {
+		return nil
+	}
+	return []string{"-tags=" + strings.Join(c.Tags, ",")}
 }
 
 // preserved are the GOFLAGS entries passed through to the collection's Go
@@ -401,11 +420,25 @@ func validateTests(v string) error {
 	return fmt.Errorf("unknown test policy %q: expected exclude, include or only", v)
 }
 
+// resolveTags merges the two sources of tags, and refuses a tag the Go
+// command would not read as one tag: given a -tags value holding a single
+// quote, it reads the value with quoting (tagsFlag in cmd/go/internal/work),
+// so `a'b` typed as --tags could reach the graph as some other tag set than
+// the one recorded (DEFECTS.md D57). A space never reaches a tag, since
+// splitTags splits on it; a GOFLAGS entry holding a quote was refused
+// before this (D45), so the refusal here falls on the command line.
 func resolveTags(flagTags, envTags string) ([]string, error) {
 	if flagTags != "" && envTags != "" && normalizeTags(flagTags) != normalizeTags(envTags) {
 		return nil, &ConflictError{"build tags", Source{"--tags", flagTags}, Source{"GOFLAGS", envTags}}
 	}
-	return splitTags(pick(flagTags, envTags)), nil
+	tags := splitTags(pick(flagTags, envTags))
+	for _, tag := range tags {
+		if strings.Contains(tag, "'") {
+			return nil, fmt.Errorf("build tag %q holds a quote: the Go command reads a -tags value "+
+				"holding one with quoting, so the tag cannot be passed as it is; remove the quote", tag)
+		}
+	}
+	return tags, nil
 }
 
 // resolveScalar picks a value and rejects a genuine disagreement.
@@ -535,7 +568,9 @@ func splitGoflags(s string) []string { return strings.FieldsFunc(s, isGoflagsSep
 // Go command's: `'-overlay=ov.json'` is an overlay the Go command applies
 // and a split on separators does not see, the hidden -overlay §2.2.1 exists
 // to prevent (DEFECTS.md D45), so the entry is named for the user to remove
-// the quote. The shape check is InitGOFLAGS's (cmd/go/internal/base/
+// the quote. Named quoted and escaped, as every refusal here names its
+// entry: the entry now ends only at a separator, so it can hold a control
+// character or a no-break space that a reader cannot see (DEFECTS.md D47). The shape check is InitGOFLAGS's (cmd/go/internal/base/
 // goflags.go, identical on go1.26.3, go1.26.8 and go1.27.1): an entry is
 // -name, --name, -name=value or --name=value, so a bare word, `-`, `--`, a
 // third dash or an empty name is a non-flag the Go command refuses for every
@@ -553,7 +588,7 @@ func goflagsEntries(s string) ([]string, error) {
 	entries := splitGoflags(s)
 	for _, tok := range entries {
 		if strings.ContainsAny(tok, `'"`) {
-			return nil, fmt.Errorf("GOFLAGS entry %s contains a quote: the Go command splits GOFLAGS "+
+			return nil, fmt.Errorf("GOFLAGS entry %q contains a quote: the Go command splits GOFLAGS "+
 				"with quoting and DepMag does not, so the effective context cannot be established; "+
 				"remove the quote", tok)
 		}
@@ -567,7 +602,7 @@ func goflagsEntries(s string) ([]string, error) {
 		if strings.ContainsFunc(goflagName(tok), func(r rune) bool { return unicode.IsSpace(r) || !unicode.IsPrint(r) }) {
 			return nil, fmt.Errorf("GOFLAGS entry %q is not a flag: its name holds an invisible "+
 				"character, so the Go command knows no such flag; entries are separated by a space, "+
-				"tab or newline only", tok)
+				"tab, newline or carriage return only", tok)
 		}
 	}
 	return entries, nil

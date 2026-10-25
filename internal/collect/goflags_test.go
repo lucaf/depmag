@@ -1036,10 +1036,12 @@ func TestAWorkspaceWithAnOverlayIsRefused(t *testing.T) {
 	}
 }
 
-// loggingGo puts a `go` on the path that appends each invocation's first
-// argument and the GOFLAGS it received to the returned log, then runs the
-// real one. The log tells environment discovery, the directive reads and
-// the loads apart by that first argument.
+// loggingGo puts a `go` on the path that appends each invocation's argument
+// vector, one element per unit-separator byte, then a group-separator byte
+// and the GOFLAGS it received, ending at a record-separator byte, to the
+// returned log, and then runs the real one. The log tells
+// environment discovery, the directive reads and the loads apart by the
+// first argument, and shows where each argument ends (DEFECTS.md D57).
 func loggingGo(t *testing.T) string {
 	t.Helper()
 	if runtime.GOOS == "windows" {
@@ -1051,7 +1053,7 @@ func loggingGo(t *testing.T) string {
 	}
 	shim := t.TempDir()
 	log := filepath.Join(shim, "log")
-	writeFiles(t, shim, map[string]string{"go": "#!/bin/sh\nprintf '%s\\t%s\\n' \"$1\" \"$GOFLAGS\" >> '" +
+	writeFiles(t, shim, map[string]string{"go": "#!/bin/sh\n{ printf '%s\\037' \"$@\"; printf '\\035%s\\036' \"$GOFLAGS\"; } >> '" +
 		log + "'\nexec '" + real + "' \"$@\"\n"})
 	if err := os.Chmod(filepath.Join(shim, "go"), 0o755); err != nil {
 		t.Fatal(err)
@@ -1060,29 +1062,48 @@ func loggingGo(t *testing.T) string {
 	return log
 }
 
-// goflagsLog reads a loggingGo log: for each invocation, the first argument
+// goRun is one invocation a loggingGo log recorded: its argument vector,
 // and the GOFLAGS entries it received, split as the Go command splits them.
-func goflagsLog(t *testing.T, log string) []struct {
+type goRun struct {
 	cmd     string
+	argv    []string
 	entries []string
-} {
+}
+
+// goflagsLog reads a loggingGo log. Records end at a record-separator byte,
+// arguments at a unit-separator byte and the vector at a group-separator
+// byte, so an argument holding a tab, newline or carriage return is read
+// back whole.
+func goflagsLog(t *testing.T, log string) []goRun {
 	t.Helper()
 	out, err := os.ReadFile(log)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var got []struct {
-		cmd     string
-		entries []string
-	}
-	for _, line := range strings.Split(strings.TrimSuffix(string(out), "\n"), "\n") {
-		cmd, goflags, _ := strings.Cut(line, "\t")
-		got = append(got, struct {
-			cmd     string
-			entries []string
-		}{cmd, strings.FieldsFunc(goflags, func(r rune) bool { return r == ' ' || r == '\t' || r == '\n' || r == '\r' })})
+	var got []goRun
+	for _, rec := range strings.Split(strings.TrimSuffix(string(out), "\x1e"), "\x1e") {
+		args, goflags, _ := strings.Cut(rec, "\x1d")
+		argv := strings.Split(strings.TrimSuffix(args, "\x1f"), "\x1f")
+		got = append(got, goRun{argv[0], argv,
+			strings.FieldsFunc(goflags, func(r rune) bool { return r == ' ' || r == '\t' || r == '\n' || r == '\r' })})
 	}
 	return got
+}
+
+// tagsArgs are the -tags arguments of a logged `go list`, and tagsEntries
+// the -tags entries of the GOFLAGS it received.
+func tagsArgs(run goRun) (args, entries []string) {
+	for _, a := range run.argv[1:] {
+		if strings.HasPrefix(a, "-tags=") {
+			args = append(args, a)
+		}
+	}
+	for _, e := range run.entries {
+		if strings.HasPrefix(e, "-tags=") {
+			entries = append(entries, e)
+		}
+	}
+	return args, entries
 }
 
 // DEFECTS.md D47's first row: `-tags=enterprise<U+00A0>b` is one entry
@@ -1093,10 +1114,12 @@ func goflagsLog(t *testing.T, log string) []struct {
 // `go list` with the raw GOFLAGS: `-tags=enterprise` reaches httptest and
 // the no-break-space entry does not, since its one tag is not `enterprise`.
 // Then DepMag: the one tag recorded, passed intact to every `go list` after
-// reconstruction, and httptest excluded; split on any white space, the
-// entry became `-tags=enterprise` and a bare `b`, httptest was reached, and
-// the record named a context the Go command never had. `go env` receives
-// the raw string, which it does not validate; the directive read none.
+// reconstruction, as one argument of its command line and as no GOFLAGS
+// entry (DEFECTS.md D57), and httptest excluded; split on any white space,
+// the entry became `-tags=enterprise` and a bare `b`, httptest was reached,
+// and the record named a context the Go command never had. `go env`
+// receives the raw string, which it does not validate; the directive read
+// none, and no tags on its command line.
 func TestANoBreakSpaceStaysInsideATagsEntry(t *testing.T) {
 	log := loggingGo(t)
 	dir := fixture(t, "tags")
@@ -1107,7 +1130,7 @@ func TestANoBreakSpaceStaysInsideATagsEntry(t *testing.T) {
 		reaches bool
 	}{
 		{"-tags=enterprise", []string{"enterprise"}, true},
-		{"-tags=enterprise b", []string{"enterprise b"}, false},
+		{"-tags=enterprise\u00a0b", []string{"enterprise\u00a0b"}, false},
 	}
 	for _, c := range cases {
 		cmd := exec.Command("go", "list", "-deps", "-f", "{{.ImportPath}}", "./cmd/t")
@@ -1145,19 +1168,14 @@ func TestANoBreakSpaceStaysInsideATagsEntry(t *testing.T) {
 					t.Errorf("GOFLAGS=%q: go env received %q, want the inherited value", c.goflags, run.entries)
 				}
 			case "mod", "work":
-				if len(run.entries) != 0 {
-					t.Errorf("GOFLAGS=%q: go %s received %q, want no entry", c.goflags, run.cmd, run.entries)
+				if args, _ := tagsArgs(run); len(run.entries) != 0 || len(args) != 0 {
+					t.Errorf("GOFLAGS=%q: go %s received %q and %q, want no entry and no tags", c.goflags, run.cmd, run.entries, run.argv)
 				}
 			case "list":
 				lists++
-				var tags []string
-				for _, e := range run.entries {
-					if strings.HasPrefix(e, "-tags=") {
-						tags = append(tags, e)
-					}
-				}
-				if !slices.Equal(tags, []string{want}) {
-					t.Errorf("GOFLAGS=%q: go list received %q, want the one entry %q", c.goflags, run.entries, want)
+				if args, entries := tagsArgs(run); !slices.Equal(args, []string{want}) || len(entries) != 0 {
+					t.Errorf("GOFLAGS=%q: go list received arguments %q and GOFLAGS %q, want the one argument %q and no -tags entry",
+						c.goflags, run.argv, run.entries, want)
 				}
 			}
 		}
@@ -1207,7 +1225,116 @@ func TestMalformedGoflagsEntriesAreRefusedBeforeAnyLoad(t *testing.T) {
 	}
 	t.Setenv("GOFLAGS", "-mod=")
 	res, err := Collect(Options{Dir: dir, Patterns: []string{"./cmd/t"}})
-	if err != nil || res.Context.Mode != buildctx.ModeReadonly {
-		t.Errorf("GOFLAGS=-mod=: error %v, mode %q; want the empty value read as unset", err, res.Context.Mode)
+	if err != nil {
+		t.Fatalf("GOFLAGS=-mod=: %v, want the empty value read as unset", err)
+	}
+	if res.Context.Mode != buildctx.ModeReadonly {
+		t.Errorf("GOFLAGS=-mod=: mode %q, want readonly", res.Context.Mode)
+	}
+}
+
+// DEFECTS.md D57: a tag typed on the command line that holds a tab, newline
+// or carriage return. Rendered into the collection's GOFLAGS, it ended the
+// -tags entry and began another: `enterprise<TAB>-overlay=ov.json` applied
+// an overlay the record left null, so the replacement's import, container/ring,
+// was loaded with the overlay recorded as none; `x<TAB>-mod=mod` put the Go
+// command in mod mode after DepMag's -mod=readonly, and it wrote a `go`
+// directive into a go.mod lacking one, with the record saying readonly
+// (§9.3, §2.2.1). The tags now reach every `go list` as one argument, which
+// the Go command reads as the one tag typed: measured first with the Go
+// command itself, where that argument reaches neither httptest nor ring. So
+// each payload records its one tag, applies no overlay, loads neither
+// package, leaves go.mod and go.sum byte for byte as they were, and reaches
+// `go list` as one argument with no -tags, -overlay or -mod=mod entry in
+// GOFLAGS; the plain tag is the control.
+func TestACommandLineTagHoldingASeparatorAddsNoEntry(t *testing.T) {
+	log := loggingGo(t)
+	t.Setenv("GOWORK", "off")
+	t.Setenv("GOFLAGS", "")
+
+	// The tags fixture, copied beside an overlay replacing its main.go by a
+	// file importing container/ring, and a module without a go directive.
+	tagged := canonical(t, t.TempDir())
+	src := fixture(t, "tags")
+	for _, f := range []string{"go.mod", "cmd/t/main.go", "cmd/t/enterprise.go"} {
+		b, err := os.ReadFile(filepath.Join(src, filepath.FromSlash(f)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		writeFiles(t, tagged, map[string]string{f: string(b)})
+	}
+	writeFiles(t, tagged, map[string]string{
+		"alt_main.go": "package main\n\nimport _ \"container/ring\"\n\nfunc main() {}\n",
+		"ov.json": `{"Replace":{` + jsonString(filepath.Join(tagged, "cmd", "t", "main.go")) + `:` +
+			jsonString(filepath.Join(tagged, "alt_main.go")) + `}}`,
+	})
+	bare := canonical(t, t.TempDir())
+	writeFiles(t, bare, map[string]string{"go.mod": "module example.com/m\n", "cmd/app/main.go": "package main\n\nfunc main() {}\n"})
+
+	const httptest, ring = "net/http/httptest", "container/ring"
+	for _, c := range []struct {
+		dir, pattern, tags string
+		reaches            []string // of httptest and ring
+	}{
+		{tagged, "./cmd/t", "enterprise", []string{httptest}},
+		{tagged, "./cmd/t", "enterprise\t-overlay=ov.json", nil},
+		{tagged, "./cmd/t", "enterprise\n-overlay=ov.json", nil},
+		{tagged, "./cmd/t", "enterprise\r-overlay=ov.json", nil},
+		{bare, "./cmd/app", "x\t-mod=mod", nil},
+	} {
+		// The Go command's own reading of the argument, on a load that
+		// writes nothing: a control, so that the tag's meaning is measured.
+		cmd := exec.Command("go", "list", "-deps", "-f", "{{.ImportPath}}", "-tags="+c.tags, c.pattern)
+		cmd.Dir = c.dir
+		cmd.Env = append(append(cmd.Environ(), gotool.Offline...), "GOFLAGS=-mod=readonly")
+		out, err := cmd.Output()
+		if err != nil {
+			t.Fatalf("fixture broken: go list -tags=%q: %v", c.tags, err)
+		}
+		listed := strings.Split(strings.TrimSpace(string(out)), "\n")
+		for _, p := range []string{httptest, ring} {
+			if has := slices.Contains(listed, p); has != slices.Contains(c.reaches, p) {
+				t.Fatalf("fixture broken: go list -tags=%q reaches %s: %v", c.tags, p, has)
+			}
+		}
+
+		if err := os.Remove(log); err != nil && !errors.Is(err, os.ErrNotExist) {
+			t.Fatal(err)
+		}
+		before := moduleFiles(t, c.dir, "go.mod", "go.sum")
+		res, err := Collect(Options{Dir: c.dir, Patterns: []string{c.pattern}, Flags: buildctx.Flags{Tags: c.tags}})
+		unchanged(t, "--tags="+strconv.Quote(c.tags), before, moduleFiles(t, c.dir, "go.mod", "go.sum"))
+		if err != nil {
+			t.Fatalf("--tags=%q: %v", c.tags, err)
+		}
+		if !slices.Equal(res.Context.Tags, []string{c.tags}) || res.Context.Overlay != nil || res.Context.Mode != buildctx.ModeReadonly {
+			t.Errorf("--tags=%q: recorded tags %q, overlay %v, mode %q; want the one tag, no overlay, readonly",
+				c.tags, res.Context.Tags, res.Context.Overlay, res.Context.Mode)
+		}
+		for _, p := range []string{httptest, ring} {
+			if has := loaded(res)[p]; has != slices.Contains(c.reaches, p) {
+				t.Errorf("--tags=%q: %s loaded: %v, want %v", c.tags, p, has, !has)
+			}
+		}
+		var lists int
+		for _, run := range goflagsLog(t, log) {
+			if run.cmd != "list" {
+				continue
+			}
+			lists++
+			args, entries := tagsArgs(run)
+			if !slices.Equal(args, []string{"-tags=" + c.tags}) || len(entries) != 0 {
+				t.Errorf("--tags=%q: go list received arguments %q and GOFLAGS %q, want the tag as one argument and no -tags entry",
+					c.tags, run.argv, run.entries)
+			}
+			for _, e := range run.entries {
+				if name, _, _ := strings.Cut(strings.TrimLeft(e, "-"), "="); name == "overlay" || e == "-mod=mod" {
+					t.Errorf("--tags=%q: the tag added the GOFLAGS entry %q to go list", c.tags, e)
+				}
+			}
+		}
+		if lists == 0 {
+			t.Fatalf("--tags=%q: the logging go saw no go list", c.tags)
+		}
 	}
 }

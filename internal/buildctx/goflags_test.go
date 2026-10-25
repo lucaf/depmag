@@ -31,10 +31,10 @@ func TestGoflagsAreSplitAsTheGoCommandSplitsThem(t *testing.T) {
 		{" \t\r\n-tags=x\n\r\t -v\r\n", []string{"-tags=x", "-v"}},
 		{"-trimpath -tags=x,y -mod=vendor -v=false --modcacherw -race -p=4",
 			[]string{"-trimpath", "-tags=x,y", "-mod=vendor", "-v=false", "--modcacherw", "-race", "-p=4"}},
-		{"-tags=a b", []string{"-tags=a b"}},
+		{"-tags=a\u00a0b", []string{"-tags=a\u00a0b"}},
 		{"-trimpath\v-overlay=ov.json", []string{"-trimpath\v-overlay=ov.json"}},
 		{"-v\f-x", []string{"-v\f-x"}},
-		{"-v -x -tags=a　", []string{"-v -x", "-tags=a　"}},
+		{"-v\u2003-x -tags=a\u3000", []string{"-v\u2003-x", "-tags=a\u3000"}},
 		{"\u0085-v", []string{"\u0085-v"}},
 		{"-overlay=ov.json stray", []string{"-overlay=ov.json", "stray"}},
 		{"---trimpath", []string{"---trimpath"}},
@@ -72,10 +72,10 @@ func TestTheSplitIsTheGoCommandsOnTheToolchainOnThePath(t *testing.T) {
 		split []string
 		named string // what the Go command's diagnostic names; "" where it exits 0
 	}{
-		{"-tags=a b stray", []string{"-tags=a b", "stray"}, `non-flag "stray"`},
+		{"-tags=a\u00a0b stray", []string{"-tags=a\u00a0b", "stray"}, `non-flag "stray"`},
 		{"-trimpath\v-overlay=ov.json stray", []string{"-trimpath\v-overlay=ov.json", "stray"}, "unknown flag -trimpath\v-overlay"},
 		{"-v\f-x stray", []string{"-v\f-x", "stray"}, "unknown flag -v\f-x"},
-		{"-v -x stray", []string{"-v -x", "stray"}, "unknown flag -v -x"},
+		{"-v\u2003-x stray", []string{"-v\u2003-x", "stray"}, "unknown flag -v\u2003-x"},
 		{"\u0085-v", []string{"\u0085-v"}, `non-flag "\u0085-v"`},
 		{" \t\r\n-tags=x\n\r\t -v\r\n stray", []string{"-tags=x", "-v", "stray"}, `non-flag "stray"`},
 		{"---trimpath", []string{"---trimpath"}, `non-flag "---trimpath"`},
@@ -103,14 +103,18 @@ func TestTheSplitIsTheGoCommandsOnTheToolchainOnThePath(t *testing.T) {
 // DepMag interprets, passes on or drops it, and the four it interprets must
 // carry a value. The refused entry is named in its quoted, escaped form, so
 // that a control character or a no-break space is visible in the diagnostic
-// rather than printed raw.
+// rather than printed raw. The name rule has two halves, white space and a
+// character that does not print: U+200B (a format character, not a space)
+// and the escape character pin the second, and fail if it is dropped.
 func TestMalformedGoflagsEntriesAreRefused(t *testing.T) {
 	for _, tc := range []struct {
 		goflags, entry, reason string
 	}{
 		{"-trimpath\v-overlay=ov.json", "-trimpath\v-overlay=ov.json", "invisible character"},
 		{"-v\f-x", "-v\f-x", "invisible character"},
-		{"-trimpath -overlay=ov.json", "-trimpath -overlay=ov.json", "invisible character"},
+		{"-trimpath\u00a0-overlay=ov.json", "-trimpath\u00a0-overlay=ov.json", "invisible character"},
+		{"-trimpath\u200b-overlay=ov.json", "-trimpath\u200b-overlay=ov.json", "invisible character"},
+		{"-x\x1b[2J", "-x\x1b[2J", "invisible character"},
 		{"---overlay=ov.json", "---overlay=ov.json", "is not a flag"},
 		{"---trimpath", "---trimpath", "is not a flag"},
 		{"-overlay=ov.json stray", "stray", "is not a flag"},
@@ -165,7 +169,7 @@ func TestWellFormedGoflagsEntriesAreAdmitted(t *testing.T) {
 		{"-mod=vendor", true, ModeVendor, nil},
 		{"--mod=readonly", false, ModeReadonly, nil},
 		{"-tags=", false, ModeReadonly, nil},
-		{"-tags=a b", false, ModeReadonly, []string{"a b"}},
+		{"-tags=a\u00a0b", false, ModeReadonly, []string{"a\u00a0b"}},
 		{"-tags=a,b\v", false, ModeReadonly, []string{"a", "b\v"}},
 		{"-trimpath --trimpath -v=false --v=true -modcacherw", false, ModeReadonly, nil},
 		{"-race -e -bogus -ldflags -p -p=maybe -x=notabool", false, ModeReadonly, nil},
@@ -184,32 +188,94 @@ func TestWellFormedGoflagsEntriesAreAdmitted(t *testing.T) {
 }
 
 // DEFECTS.md D47: what reaches the Go command is the preserved entries as
-// split, bytes and order intact, then the resolved context. A no-break
+// split, bytes and order intact, then the resolved context, -mod in GOFLAGS
+// and the tags as one command-line argument (DEFECTS.md D57). A no-break
 // space inside a preserved entry's value stays there, and one inside a tag
 // stays in the one tag it is part of; the Go command, not DepMag, judges a
 // preserved entry's value. Not the raw string, and not the complete list:
 // the dropped and the interpreted entries are transformed by design
 // (TestGoFlagsKeepsOnlyThePreservedInheritedEntries).
 func TestGoFlagsForwardsThePreservedEntriesAsSplit(t *testing.T) {
-	o := Observed{GOFLAGS: " \t-v=false\n--modcacherw\r\n-race -tags=a b -pkgdir=out dir -mod=readonly\t-trimpath -x=notabool\n"}
+	o := Observed{GOFLAGS: " \t-v=false\n--modcacherw\r\n-race -tags=a\u00a0b -pkgdir=out\u00a0dir -mod=readonly\t-trimpath -x=notabool\n"}
 	c, err := Resolve(Flags{}, o)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(c.Tags, []string{"a b"}) {
+	if !reflect.DeepEqual(c.Tags, []string{"a\u00a0b"}) {
 		t.Errorf("tags %q, want the one tag a\\u00a0b", c.Tags)
 	}
 	got, err := c.GoFlags(o)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"-v=false", "--modcacherw", "-pkgdir=out dir", "-trimpath", "-x=notabool", "-mod=readonly", "-tags=a b"}
+	want := []string{"-v=false", "--modcacherw", "-pkgdir=out\u00a0dir", "-trimpath", "-x=notabool", "-mod=readonly"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("GoFlags = %q, want %q", got, want)
+	}
+	if args := c.ListArgs(); !reflect.DeepEqual(args, []string{"-tags=a\u00a0b"}) {
+		t.Errorf("ListArgs = %q, want the one tag as one argument", args)
 	}
 	for _, f := range got {
 		if strings.ContainsFunc(f, isGoflagsSeparator) {
 			t.Errorf("%q would split when the Go command reads it back", f)
 		}
+	}
+}
+
+// DEFECTS.md D57: a tag typed on the command line can hold a GOFLAGS
+// separator, and rendered into GOFLAGS it ended the -tags entry and began
+// another, an -overlay never recorded or a -mod=mod that wrote go.mod. The
+// tags now travel as one argument of each `go list`, so the rendered GOFLAGS
+// holds no entry a tag can supply and the argument is one element whatever
+// the tag holds; the Go command reads it as the one tag typed. A tag holding
+// a single quote is refused, since the Go command would read the value with
+// quoting (resolveTags). The comma and space list, and the conflict with an
+// inherited -tags, are as before. Of the reconstructed fields only the tags
+// come from the command line: -mod is a fixed word, and -modfile and
+// -overlay are one admitted GOFLAGS entry's value or a path derived from
+// it, none of which can hold a separator.
+func TestACommandLineTagAddsNoGoflagsEntry(t *testing.T) {
+	for _, payload := range []string{"enterprise\t-overlay=ov.json", "enterprise\n-overlay=ov.json", "enterprise\r-overlay=ov.json", "x\t-mod=mod"} {
+		c, err := Resolve(Flags{Tags: payload}, Observed{})
+		if err != nil {
+			t.Fatalf("--tags=%q: %v", payload, err)
+		}
+		if !reflect.DeepEqual(c.Tags, []string{payload}) || c.Overlay != nil || c.Mode != ModeReadonly {
+			t.Errorf("--tags=%q: recorded tags %q, overlay %v, mode %q; want the one tag, no overlay, readonly", payload, c.Tags, c.Overlay, c.Mode)
+		}
+		goflags, err := c.GoFlags(Observed{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(goflags, []string{"-mod=readonly"}) {
+			t.Errorf("--tags=%q: GOFLAGS %q, want only -mod=readonly", payload, goflags)
+		}
+		for _, entry := range splitGoflags(strings.Join(goflags, " ")) {
+			if name := goflagName(entry); name == "overlay" || name == "tags" || entry == "-mod=mod" {
+				t.Errorf("--tags=%q: the tag added the GOFLAGS entry %q", payload, entry)
+			}
+		}
+		if args := c.ListArgs(); !reflect.DeepEqual(args, []string{"-tags=" + payload}) {
+			t.Errorf("--tags=%q: ListArgs %q, want the tag as one argument", payload, args)
+		}
+	}
+	for _, tc := range []struct {
+		tags string
+		want []string
+	}{
+		{"enterprise", []string{"enterprise"}},
+		{"b,a c", []string{"a", "b", "c"}},
+		{"a\"b", []string{"a\"b"}},
+	} {
+		c, err := Resolve(Flags{Tags: tc.tags}, Observed{})
+		if err != nil || !reflect.DeepEqual(c.Tags, tc.want) {
+			t.Errorf("--tags=%q: tags %q, %v; want %q", tc.tags, c.Tags, err, tc.want)
+		}
+	}
+	if _, err := Resolve(Flags{Tags: "a'b,c"}, Observed{}); err == nil || !strings.HasPrefix(err.Error(), `build tag "a'b" holds a quote`) {
+		t.Errorf("--tags=a'b,c: error %v, want the quoted tag refused", err)
+	}
+	if _, err := Resolve(Flags{Tags: "enterprise\t-overlay=ov.json"}, Observed{GOFLAGS: "-tags=enterprise"}); err == nil {
+		t.Error("a command-line tag disagreeing with an inherited one must still conflict")
 	}
 }

@@ -1526,7 +1526,7 @@ directory the two differ, so DepMag fails on an overlay the toolchain accepts.
 **The leak.** The resulting diagnostic carries the absolute path unreplaced.
 `sanitize` (`internal/gotool/gotool.go:101-112`) substitutes only the runner's
 directory and `$HOME` (and, from the commit after `e20cf81`, DepMag's own
-checksum overlay, D53, never the user's), and `buildctx.go:464` (`named in GOFLAGS`) does not
+checksum overlay, D53, never the user's), and `buildctx.go:497` (`named in GOFLAGS`) does not
 route through it at all.
 
 Measured at `221c48d` on go1.27.1 darwin/arm64 with a binary built from that
@@ -1661,7 +1661,7 @@ the premise that withholding the path is right, and no specification sentence
 states that premise: §2.2.1's "recorded by identity (canonical relative path
 and content digest), never by absolute path" (`spec/depmag_spec.md:185-186`) is
 silent on a file outside the analysis root. What pins the withholding is
-`cfe0bf4`'s test, `{"../o.json", ""}` (`internal/buildctx/buildctx_test.go:168`).
+`cfe0bf4`'s test, `{"../o.json", ""}` (`internal/buildctx/buildctx_test.go:170`).
 What `effective_context` carries for such a file in a document is also
 undecided: MILESTONE-0011's field sweep leaves `buildctx.FileRef` out.
 Since the owner's ruling of 2026-10-04 the document emits `modfile` and
@@ -3016,152 +3016,6 @@ of the file on disk. Measured with a binary built from `6fa7258`, on D32's scrat
 `repl.mod` reaches. Same class: the record identifies a file the overlay
 substituted.
 
-### D47 — `GOFLAGS` is split and validated otherwise than the Go command does
-
-Older than this candidate. The Go command splits `GOFLAGS` with
-`quoted.Split`, on ASCII space, tab, newline and carriage return only, and
-rejects a malformed entry; `parseGoflags` and `GoFlags` split with
-`strings.Fields`, on any Unicode white space, and skip what they do not
-recognise. Measured by the semantic review of `39ce258`, on a scratch
-module with a `//go:build a` file importing `compress/gzip`, and not
-re-measured here:
-
-```text
-GOFLAGS                          go list                          depmag at 39ce258
--tags=a<U+00A0>b                 exit 0, no gzip (one tag)        exit 0, tags ["a"], gzip
--trimpath<VT>-overlay=ov.json    exit 1, unknown flag             exit 0, overlay applied
----overlay=ov.json               exit 1, non-flag                 exit 0, overlay applied
--overlay=ov.json stray           exit 1, non-flag "stray"         exit 0, overlay applied
--trimpath -modfile               exit 2, flag needs an argument   exit 0
-```
-
-The first records a context the Go command never had; the others analyse
-where the Go command builds nothing. Filed, not fixed, by the owner's ruling
-of 2026-10-04. A repair is a refusal of anything outside a strict
-`-flag[=value]` shape on the Go command's separators, or letting the Go
-command validate `GOFLAGS` before anything else; which is the owner's.
-
-A bare `-mod`, with no value, is dropped the same way: `parseGoflags`
-skips an entry without `=`, so it never reaches the module-mode comparison,
-and the run proceeds in the detected mode. Found by the semantic review of
-`b3125bf` on 2026-10-23, relayed: with binaries built from `1f23738` and
-`b3125bf`, offline, `GOFLAGS=-mod depmag surface --json ./cmd/app` exits 0,
-`readonly` on a plain module and `vendor` on a vendored one, where
-`GOFLAGS=-mod go list ./cmd/app` exits 2, `go: flag needs an argument: -mod
-(from $GOFLAGS)`. Measured again by the author of `ab8a83f`, with a
-binary built from an export of `b3125bf`, go1.27.1 darwin/arm64,
-offline, on a committed module whose go.mod is `module example.com/m` and
-`go 1.24`: the same two results, DepMag recording `readonly`, the tree
-clean. This differs from `-mod=`, whose empty value both treat as unset:
-there `go list` and DepMag both exit 0, DepMag recording `readonly`
-(measured by the author of `ab8a83f`), and the review measured DepMag
-recording `vendor` on the vendored module and the Go command giving its
-default-mode inconsistent-vendoring error on D16's vendor directory without
-`modules.txt`. Recorded, not fixed.
-
-**Fixed in the commit after `a8265a7`, by the first repair the ruling of
-2026-10-04 named: a refusal of anything outside the Go command's
-`-flag[=value]` shape, on its separators.** `splitGoflags`
-(`internal/buildctx/buildctx.go`) splits on ASCII space, tab, newline and
-carriage return and on nothing else, the four bytes of `isSpaceByte` in
-`cmd/internal/quoted/quoted.go`; `goflagsEntries` applies to every entry,
-interpreted, passed on or dropped, the shape check of `InitGOFLAGS` in
-`cmd/go/internal/base/goflags.go`: an entry is `-name`, `--name`,
-`-name=value` or `--name=value`, and a bare word, `-`, `--`, a third dash
-or an empty name is refused as a non-flag. Both Go files are byte-identical
-on go1.26.3, go1.26.8 and go1.27.1 (`shasum -a 256` over the three
-installed toolchains' sources, 2026-10-25). `parseGoflags` refuses a bare
-`-tags`, `-mod`, `-modfile` or `-overlay`, which the Go command refuses for
-`go list` as "flag needs an argument"; `-mod=` keeps its empty value, read
-as unset, as before. `Context.GoFlags` uses the same split, so what is
-passed on is the preserved entries as the Go command would read them, byte
-for byte and in order, and a `-modfile` or `-overlay` path DepMag passes on
-is refused only where it holds one of the four separators, where before
-any Unicode space refused it. The quoted-entry refusal (D45) is unchanged
-and comes first: on every input DepMag accepts the list is the Go
-command's, the two splits differing only on an entry that begins with a
-quote. Each refusal names the entry in Go's quoted, escaped form, so a
-vertical tab reads `\v` and a no-break space `\u00a0` rather than printing
-raw.
-
-One rule is DepMag's own and not the Go command's: an entry whose name
-holds white space or a character that does not print, such as
-`-trimpath<VT>-overlay=ov.json`, is refused. The Go command refuses it as
-an unknown flag (measured on the three toolchains: `go version` under that
-GOFLAGS exits 1 with `unknown flag -trimpath<VT>-overlay`, the control
-character printed raw); DepMag keeps no copy of the Go command's flag
-registry, so it cannot refuse it on that ground, and dropped as an unknown
-entry it would analyse where the Go command builds nothing. A name of
-visible characters the Go command does not know, `-bogus`, is dropped as
-before: refusing it needs the registry, which this repair does not
-introduce, and whether that drop should become a refusal is for the owner,
-as it was.
-
-Like D16's vendor-default detection, D47's tokenizer follows behaviour
-defined by the Go toolchain. Changes to that behaviour may require
-corresponding implementation and compatibility-test updates. The supported
-subset is the unquoted one: entries separated by the four bytes above, none
-holding a quote. A GOFLAGS holding a quote is refused, not read, and no
-claim is made for it.
-
-**Native facility, investigated before the tokenizer and not
-exhaustively.** `go env GOFLAGS` prints `cfg.Getenv("GOFLAGS")`, the raw
-string (`cmd/go/internal/envcmd/env.go`), and `go env` and `go bug`
-suppress every GOFLAGS parsing error (`hideErrors` in `InitGOFLAGS`), so a
-successful `go env` validates nothing: measured, `GOFLAGS=stray go env
-GOFLAGS` prints `stray` and exits 0 on the three toolchains. Every other
-command parses GOFLAGS before its own flags (`cmd/go/main.go`), and `go
-version` does so loading no package and writing nothing: measured on the
-three toolchains, it exits 1 naming the first non-flag (`stray`,
-`---trimpath`, `-=`, `--=`) or unknown flag, exits 0 on `-mod`, `-mod=`
-and `'-x'`, and prints no entry list. It checks the shape and the
-registry, not a missing value, which only a command defining the flag
-reports, `go list` among them; it exposes no entries, which extraction and
-forwarding need; and adopting it would refuse every unknown name, the
-registry policy left to the owner above. No facility exposing the entries
-was found, and the smallest shared path was implemented instead.
-
-**Measured for this repair, apart from the table above.** On an export of
-`a8265a7` with the new test files added and stand-ins for the repair's
-three helpers so that they compile, go1.27.1 darwin/arm64, GOFLAGS
-otherwise empty, on the `tags` fixture, whose `//go:build enterprise` file
-imports `net/http/httptest` (the table's tag `a` is `enterprise` there):
-`-tags=enterprise<U+00A0>b` recorded `["enterprise"]`, loaded
-`net/http/httptest`, and a logging `go` saw `go list` receive `-mod=readonly
--tags=enterprise`; `---trimpath` reached `go list`, which refused it as a
-non-flag after `go env` and the directive read had run; `-trimpath
--modfile` and `-mod` exited 0 with a document; `-trimpath<VT>-overlay=ov.json`,
-`---overlay=ov.json` and `-overlay=ov.json stray` each failed on reading
-`ov.json`, which the fixture lacks, the overlay having been reached. After
-the repair, uncached on go1.26.3, go1.26.8 and go1.27.1: through the real
-Go command, `go list -deps` under the raw `-tags=enterprise` reaches
-`net/http/httptest` and under `-tags=enterprise<U+00A0>b` does not; DepMag
-records the one tag `enterprise<U+00A0>b`, `go env` receives the raw string,
-the directive read no entry, every `go list` the one entry
-`-tags=enterprise<U+00A0>b`, and `net/http/httptest` is excluded, by
-membership; each other row exits 2 from `depmag surface --json ./cmd/t`
-with nothing on standard output and `depmag: GOFLAGS entry "<entry>" …` on
-standard error, the entry escaped, after environment discovery alone; and
-`-mod=` records `readonly`. D16's persisted-GOFLAGS cases, in
-`TestInheritedEditFlagsLeaveDetectionAlone` and
-`TestDeclaredDirectivesAreTheAppliedModfiles`, pass unchanged on the three.
-Pinned by `TestGoflagsAreSplitAsTheGoCommandSplitsThem`,
-`TestTheSplitIsTheGoCommandsOnTheToolchainOnThePath`, which holds DepMag's
-list to the entry the Go command on the path names first,
-`TestMalformedGoflagsEntriesAreRefused`,
-`TestWellFormedGoflagsEntriesAreAdmitted` and
-`TestGoFlagsForwardsThePreservedEntriesAsSplit` (`internal/buildctx`),
-`TestANoBreakSpaceStaysInsideATagsEntry` and
-`TestMalformedGoflagsEntriesAreRefusedBeforeAnyLoad` (`internal/collect`)
-and `TestAMalformedGoflagsEntryIsRefusedOnTheCommandLine` (`cmd/depmag`),
-each of which fails on the export above on the assertions it makes.
-
-The layers stay distinct. The empty-string and single-space cases concern
-DepMag's tokenizer, which yields no entry from either. The Go command's
-fallback from an empty GOFLAGS to one persisted by `go env -w` happens in
-its own environment lookup, and D16's directive reads, under a blank
-GOFLAGS, are parsed by the Go command, not by this tokenizer.
-
 ### D50 — Whether §9.3's "never modifies the repository" reaches `.git` (ruled: it does not)
 
 §9.3 opens "Analysis never modifies the repository", and its sentence on
@@ -3694,9 +3548,9 @@ removing the conflict rule.
 
 **Fixed at `41aefb2`, the commit after `ca80644`, and repaired in the
 commit after `41aefb2`** (below), as an implementation repair against §9.3
-and §2.2.1. `vendorMode` (`internal/collect/collect.go:860`)
+and §2.2.1. `vendorMode` (`internal/collect/collect.go:866`)
 replaces `vendorPresent`, and its result reaches `resolveMode`
-(`internal/buildctx/buildctx.go:437`) as before, so the conflict rule is
+(`internal/buildctx/buildctx.go:470`) as before, so the conflict rule is
 unchanged. Pinned by `TestAVendorDirectoryWithoutModulesTxtIsVendorMode`,
 `TestAWorkspaceVendorTreeIsVendorModeOnlyInItsWorkspace` and
 `TestTheDeclaredGoVersionDecidesVendorMode` in
@@ -3856,11 +3710,11 @@ on all four layouts, `"declared_go": "1.24"` beside it from the later read;
 the collection otherwise drops (D43). No other detection-independent flag
 was examined beyond the cases listed under the write observations below.
 
-`declaredDirectives` (`internal/collect/collect.go:1131`) now names the
+`declaredDirectives` (`internal/collect/collect.go:1137`) now names the
 effective file on the command line, the go.work in a workspace, else a
 `-modfile` in GOFLAGS, else go.mod, or an `-overlay`'s replacement of it,
 and runs both directive reads with GOFLAGS blank (`runner = runner.With("GOFLAGS= ")`,
-`:1145`). Blank, not empty: with a go env file of the author's holding
+`:1151`). Blank, not empty: with a go env file of the author's holding
 `GOFLAGS=-go=1.13`, `go mod edit -json go.mod` reports `"Go": "1.13"` with
 the process's GOFLAGS empty and `"1.24"` with it a single space, on
 go1.26.3, go1.26.8 and go1.27.1, and `"1.13"` with it unset on go1.27.1, so
@@ -3875,7 +3729,7 @@ from review of `614914c` in the owner's session brief of 2026-10-25; the
 code review of `614914c` is named here as the review that examined it,
 since its log probes `-n` and `-x` (below). `go mod edit` also defines
 `-n` and `-x`, which
-`preserved` (`internal/buildctx/buildctx.go:285`) carries. Read for this
+`preserved` (`internal/buildctx/buildctx.go:304`) carries. Read for this
 correction from `cmd/go/internal/modcmd/edit.go` and
 `cmd/go/internal/workcmd/edit.go` of go1.26.3, go1.26.8 and go1.27.1:
 besides its edit flags `go mod edit` registers `AddBuildFlagsNX` (`-n`,
@@ -4955,6 +4809,304 @@ unfollowable for a quote inside an entry (`-overlay=it's.json`, which the
 Go command reads unquoted): it now says the entry contains a quote and asks
 for it to be removed. Pinned by
 `TestQuotedGoflagsAreRefused` and `TestAQuotedGoflagsEntryIsRefused`.
+
+### D47 — `GOFLAGS` is split and validated otherwise than the Go command does
+
+Older than this candidate. The Go command splits `GOFLAGS` with
+`quoted.Split`, on ASCII space, tab, newline and carriage return only, and
+rejects a malformed entry; `parseGoflags` and `GoFlags` split with
+`strings.Fields`, on any Unicode white space, and skip what they do not
+recognise. Measured by the semantic review of `39ce258`, on a scratch
+module with a `//go:build a` file importing `compress/gzip`, and not
+re-measured here:
+
+```text
+GOFLAGS                          go list                          depmag at 39ce258
+-tags=a<U+00A0>b                 exit 0, no gzip (one tag)        exit 0, tags ["a"], gzip
+-trimpath<VT>-overlay=ov.json    exit 1, unknown flag             exit 0, overlay applied
+---overlay=ov.json               exit 1, non-flag                 exit 0, overlay applied
+-overlay=ov.json stray           exit 1, non-flag "stray"         exit 0, overlay applied
+-trimpath -modfile               exit 2, flag needs an argument   exit 0
+```
+
+The first records a context the Go command never had; the others analyse
+where the Go command builds nothing. Filed, not fixed, by the owner's ruling
+of 2026-10-04. A repair is a refusal of anything outside a strict
+`-flag[=value]` shape on the Go command's separators, or letting the Go
+command validate `GOFLAGS` before anything else; which is the owner's.
+
+A bare `-mod`, with no value, is dropped the same way: `parseGoflags`
+skips an entry without `=`, so it never reaches the module-mode comparison,
+and the run proceeds in the detected mode. Found by the semantic review of
+`b3125bf` on 2026-10-23, relayed: with binaries built from `1f23738` and
+`b3125bf`, offline, `GOFLAGS=-mod depmag surface --json ./cmd/app` exits 0,
+`readonly` on a plain module and `vendor` on a vendored one, where
+`GOFLAGS=-mod go list ./cmd/app` exits 2, `go: flag needs an argument: -mod
+(from $GOFLAGS)`. Measured again by the author of `ab8a83f`, with a
+binary built from an export of `b3125bf`, go1.27.1 darwin/arm64,
+offline, on a committed module whose go.mod is `module example.com/m` and
+`go 1.24`: the same two results, DepMag recording `readonly`, the tree
+clean. This differs from `-mod=`, whose empty value both treat as unset:
+there `go list` and DepMag both exit 0, DepMag recording `readonly`
+(measured by the author of `ab8a83f`), and the review measured DepMag
+recording `vendor` on the vendored module and the Go command giving its
+default-mode inconsistent-vendoring error on D16's vendor directory without
+`modules.txt`. Recorded, not fixed.
+
+**Fixed in the commit after `a8265a7`, by the first repair the ruling of
+2026-10-04 named: a refusal of anything outside the Go command's
+`-flag[=value]` shape, on its separators.** `splitGoflags`
+(`internal/buildctx/buildctx.go`) splits on ASCII space, tab, newline and
+carriage return and on nothing else, the four bytes of `isSpaceByte` in
+`cmd/internal/quoted/quoted.go`; `goflagsEntries` applies to every entry,
+interpreted, passed on or dropped, the shape check of `InitGOFLAGS` in
+`cmd/go/internal/base/goflags.go`: an entry is `-name`, `--name`,
+`-name=value` or `--name=value`, and a bare word, `-`, `--`, a third dash
+or an empty name is refused as a non-flag. Both Go files are byte-identical
+on go1.26.3, go1.26.8 and go1.27.1 (`shasum -a 256` over the three
+installed toolchains' sources, 2026-10-25). `parseGoflags` refuses a bare
+`-tags`, `-mod`, `-modfile` or `-overlay`, which the Go command refuses for
+`go list` as "flag needs an argument"; `-mod=` keeps its empty value, read
+as unset, as before. `Context.GoFlags` uses the same split, so what is
+passed on is the preserved entries as the Go command would read them, byte
+for byte and in order. The guard on a `-modfile` or `-overlay` path DepMag
+passes on now tests the four separators where it tested any Unicode space;
+it is defensive in both forms and neither was shown reachable, the path
+being one admitted entry's value or `filepath.Rel` of it (the reviews of
+`f71d40b`, by reading and by a property test over 100,025 directory pairs,
+relayed). The quoted-entry refusal (D45) is unchanged
+and comes first: on every input DepMag accepts the list is the Go
+command's, the two splits differing only on an entry that begins with a
+quote. Each of the three refusals this repair added names the entry in
+Go's quoted, escaped form, so a vertical tab reads `\v` and a no-break
+space `\u00a0` rather than printing raw; the quote refusal kept its raw
+`%s` until the follow-up below, which both reviews of `f71d40b` found.
+
+One rule is DepMag's own and not the Go command's: an entry whose name
+holds white space or a character that does not print, such as
+`-trimpath<VT>-overlay=ov.json`, is refused. The Go command refuses it as
+an unknown flag (measured on the three toolchains: `go version` under that
+GOFLAGS exits 1 with `unknown flag -trimpath<VT>-overlay`, the control
+character printed raw); DepMag keeps no copy of the Go command's flag
+registry, so it cannot refuse it on that ground, and dropped as an unknown
+entry it would analyse where the Go command builds nothing. A name of
+visible characters the Go command does not know, `-bogus`, is dropped as
+before: refusing it needs the registry, which this repair does not
+introduce, and whether that drop should become a refusal is for the owner,
+as it was.
+
+Like D16's vendor-default detection, D47's tokenizer follows behaviour
+defined by the Go toolchain. Changes to that behaviour may require
+corresponding implementation and compatibility-test updates. The supported
+subset is the unquoted one: entries separated by the four bytes above, none
+holding a quote. A GOFLAGS holding a quote is refused, not read, and no
+claim is made for it.
+
+**Native facility, investigated before the tokenizer and not
+exhaustively.** `go env GOFLAGS` prints `cfg.Getenv("GOFLAGS")`, the raw
+string (`cmd/go/internal/envcmd/env.go`), and `go env` and `go bug`
+suppress every GOFLAGS parsing error (`hideErrors` in `InitGOFLAGS`), so a
+successful `go env` validates nothing: measured, `GOFLAGS=stray go env
+GOFLAGS` prints `stray` and exits 0 on the three toolchains. Every other
+command parses GOFLAGS before its own flags (`cmd/go/main.go`), and `go
+version` does so loading no package and writing nothing: measured on the
+three toolchains, it exits 1 naming the first non-flag (`stray`,
+`---trimpath`, `-=`, `--=`) or unknown flag, exits 0 on `-mod`, `-mod=`
+and `'-x'`, and prints no entry list. It checks the shape and the
+registry, not a missing value, which only a command defining the flag
+reports, `go list` among them; it exposes no entries, which extraction and
+forwarding need; and adopting it would refuse every unknown name, the
+registry policy left to the owner above. No facility exposing the entries
+was found, and the smallest shared path was implemented instead.
+
+**Measured for this repair, apart from the table above.** On an export of
+`a8265a7` with the new test files added and stand-ins for the repair's
+three helpers so that they compile, go1.27.1 darwin/arm64, GOFLAGS
+otherwise empty, on the `tags` fixture, whose `//go:build enterprise` file
+imports `net/http/httptest` (the table's tag `a` is `enterprise` there):
+`-tags=enterprise<U+00A0>b` recorded `["enterprise"]`, loaded
+`net/http/httptest`, and a logging `go` saw `go list` receive `-mod=readonly
+-tags=enterprise`; `---trimpath` reached `go list`, which refused it as a
+non-flag after `go env` and the directive read had run; `-trimpath
+-modfile` and `-mod` exited 0 with a document; `-trimpath<VT>-overlay=ov.json`,
+`---overlay=ov.json` and `-overlay=ov.json stray` each failed on reading
+`ov.json`, which the fixture lacks, the overlay having been reached. After
+the repair, uncached on go1.26.3, go1.26.8 and go1.27.1: through the real
+Go command, `go list -deps` under the raw `-tags=enterprise` reaches
+`net/http/httptest` and under `-tags=enterprise<U+00A0>b` does not; DepMag
+records the one tag `enterprise<U+00A0>b`, `go env` receives the raw string,
+the directive read no entry, every `go list` the one entry
+`-tags=enterprise<U+00A0>b`, and `net/http/httptest` is excluded, by
+membership; each other row exits 2 from `depmag surface --json ./cmd/t`
+with nothing on standard output and `depmag: GOFLAGS entry "<entry>" …` on
+standard error, the entry escaped, after environment discovery alone on
+that fixture (on a vendored module D16's directive read, a file read under
+a blank GOFLAGS, precedes the refusal; the semantic review of `f71d40b`,
+relayed); and `-mod=` records `readonly`. D16's persisted-GOFLAGS cases, in
+`TestInheritedEditFlagsLeaveDetectionAlone` and
+`TestDeclaredDirectivesAreTheAppliedModfiles`, pass unchanged on the three.
+Pinned by `TestGoflagsAreSplitAsTheGoCommandSplitsThem`,
+`TestTheSplitIsTheGoCommandsOnTheToolchainOnThePath`, which holds DepMag's
+list to the entry the Go command on the path names first,
+`TestMalformedGoflagsEntriesAreRefused`,
+`TestWellFormedGoflagsEntriesAreAdmitted` and
+`TestGoFlagsForwardsThePreservedEntriesAsSplit` (`internal/buildctx`),
+`TestANoBreakSpaceStaysInsideATagsEntry` and
+`TestMalformedGoflagsEntriesAreRefusedBeforeAnyLoad` (`internal/collect`)
+and `TestAMalformedGoflagsEntryIsRefusedOnTheCommandLine` (`cmd/depmag`),
+each of which fails on the export above on the assertions it makes.
+
+The layers stay distinct. The empty-string and single-space cases concern
+DepMag's tokenizer, which yields no entry from either. The Go command's
+fallback from an empty GOFLAGS to one persisted by `go env -w` happens in
+its own environment lookup, and D16's directive reads, under a blank
+GOFLAGS, are parsed by the Go command, not by this tokenizer.
+
+**Follow-up in the commit after `f71d40b`, on the reviews of that commit.**
+The quote refusal (D45's) now names its entry with `%q` like the three
+above: measured on an export of `f71d40b` through the command's own entry
+point (`run`, go1.27.1, the `tags` fixture), `surface --json ./cmd/t` under
+`'-x'<VT>`, `-tags=a'b<U+00A0>c` and `-tags=a"<ESC>[2J` exited 2 with the
+control character or no-break space printed raw on standard error, which
+the entry's new boundaries let through where `strings.Fields` had cut them
+off (the semantic review of `f71d40b` measured the first two with a binary
+built from it); from the repair each prints `GOFLAGS entry "'-x'\v"`,
+`"-tags=a'b\u00a0c"` and `"-tags=a\"\x1b[2J"`, exit 2, no document, the
+quote-refusal reason. Pinned by `TestQuotedGoflagsAreRefused`
+(`internal/buildctx`) and `TestAMalformedGoflagsEntryIsRefusedOnTheCommandLine`
+(`cmd/depmag`), whose assertions on the quoted form and on the absence of
+raw invisible bytes fail on an export of `f71d40b`. The claim is scoped:
+those four refusals escape their entry; `fileRef`'s "reading … named in
+GOFLAGS" prints its value raw beside an absolute path (D26, D49), as
+before.
+
+Two more gaps closed. The name rule's second half, a character that does
+not print, is pinned by `-trimpath<U+200B>-overlay=ov.json` and
+`-x<ESC>[2J` in `TestMalformedGoflagsEntriesAreRefused`: with `||
+!unicode.IsPrint(r)` removed on a copy of the tree, go1.27.1, those two
+cases fail and the rest pass. The invisible-name diagnostic now names
+carriage return among the separators. A nil dereference on the collection
+test's failure path is repaired, and the invisible characters in the three
+test files are written as escapes.
+
+What the repair leaves, measured by the code review of `f71d40b` on
+go1.26.3, go1.26.8 and go1.27.1 and relayed: a flag DepMag drops, given a
+missing or invalid value, is still analysed where `go list` refuses it,
+`-ldflags` and `-toolexec` ("flag needs an argument") and `-race=maybe`
+("invalid boolean value") each exiting 0 with a document from DepMag and 2
+from `go list`; `-bogus`, `-TAGS=x` and a name of printable confusables
+such as a Cyrillic `а` are dropped alike. Refusing any of them needs the Go
+command's flag registry, and no registry policy is authorised; the owner's
+question, as above. The name rule admits a blank-looking printable
+character (U+2800, U+3164) and invalid UTF-8, which the rule's rationale
+would cover and which it does not; not extended here.
+
+The text report prints `tags: [a<U+00A0>b]` for the one tag and `tags: [a
+b]` for two, which read alike on screen (`internal/report/scope.go`'s
+`tags: %v`; both reviews of `f71d40b`, relayed); the JSON document carries
+the bytes and tells them apart. The renderer predates this candidate and is
+unchanged; whether a tag should be rendered quoted there is open.
+
+The three refusals name the entry, and an entry can hold an absolute path:
+`GOFLAGS=/<home>/ov.json` gives `GOFLAGS entry "/<home>/ov.json" is not a
+flag` (the code review of `f71d40b`, relayed). That joins the refusals of a
+quoted entry (D45) and of an overlay that moves discovery (D46), which name
+their entry the same way and which `PENDING-DECISIONS.md` O8 lists under
+the owner's reading of the no-machine-local-path criterion as excepting a
+filed or ruled path; O8 is not settled here, and no wider exemption is
+claimed.
+
+The tags themselves no longer travel in the GOFLAGS string at all: D57,
+found by the code review of `f71d40b` and repaired in the same follow-up
+commit.
+
+### D57 — A `--tags` value holding a GOFLAGS separator added entries to the collection's GOFLAGS: an overlay never recorded, or `-mod=mod` writing go.mod
+
+Older than D47's candidate: found by the code review of `f71d40b` on
+2026-10-25 and reproduced by it at `a8265a7`, `main`'s tip; measured again
+by the author with binaries built from `a8265a7` (go1.27.1) and from
+`f71d40b` (go1.26.3, go1.26.8, go1.27.1). `Context.GoFlags` rendered the
+resolved tags as `-tags=` plus the comma-joined list into the GOFLAGS of
+every collection `go list`, where the entries are joined by a space, and
+the Go command splits that string on space, tab, newline and carriage
+return (D47). `splitTags` splits a `--tags` value on `,` and ASCII space
+only, so a tab, newline or carriage return typed inside one tag ended the
+`-tags` entry there and began another, which the record never saw. Both
+consequences, §2.2.1's and §9.3's, measured on fresh owned fixtures,
+offline (`GOPROXY=off GOSUMDB=off GOPRIVATE= GONOPROXY=none
+GOTOOLCHAIN=local GOWORK=off GOFLAGS= GOENV=off`), the Go command's own
+`go list -deps -tags=<payload>` reaching neither package first:
+
+- A copy of the `tags` fixture beside `alt_main.go`, importing
+  `container/ring` (outside `net/http`'s closure, where `compress/gzip` is
+  not), and `ov.json` replacing `cmd/t/main.go` by it. `depmag surface
+  --json --tags=enterprise<TAB>-overlay=ov.json ./cmd/t` exited 0, recorded
+  `tags ["enterprise\t-overlay=ov.json"]` and `overlay null`, and listed
+  both `container/ring`, which only the overlay reaches, and
+  `net/http/httptest`, which only the tag `enterprise` reaches: the entry
+  had become `-tags=enterprise` and `-overlay=ov.json`. The same with a
+  newline and a carriage return in place of the tab, from both binaries, on
+  the three toolchains for `f71d40b`.
+- A module whose go.mod is `module example.com/m` alone, with
+  `cmd/app/main.go`. `depmag surface --json --tags=x<TAB>-mod=mod ./cmd/app`
+  exited 0 recording `module_mode "readonly"` and `tags ["x\t-mod=mod"]`,
+  and go.mod's bytes changed, gaining a blank line and `go 1.27.1` (`go
+  1.26.3`, `go 1.26.8` under those toolchains); go.sum stayed absent. The
+  injected `-mod=mod` followed DepMag's `-mod=readonly` in the string and
+  the Go command took the last.
+
+Inferred from the code and not measured: such an overlay would also pass
+`overlayMovesDiscovery` (D46), which reads only the inherited GOFLAGS, and
+would be applied with no digest recorded. No workspace layout was
+measured, and nothing here shows D53's refusal bypassed.
+
+**Fixed in the commit after `f71d40b`.** The tags reach the Go command as
+one element of each `go list`'s argument vector, `-tags=<list>` after the
+subcommand and the checksum overlay, through `Runner.ListFlags`
+(`internal/gotool`) and `Context.ListArgs` (`internal/buildctx`), on every
+route that runs `go list`: the workspace-member read, the runtime load, the
+test-aware load that `--tests=include` and `only` share. `GoFlags` renders
+no `-tags`; D16's directive reads take neither. Argument-vector transport
+was evaluated first, on D53's precedent of passing its checksum overlay as
+an argument: no quoting is involved, the Go command applies GOFLAGS before
+its command line so the argument is the effective value, and `tagsFlag`
+(`cmd/go/internal/work/build.go`, identical on the three toolchains but for
+its line number) reads a value holding no space and no single quote as a
+comma-separated list, as it reads the same value typed on its own command
+line. So `x<TAB>-mod=mod` is one tag to the Go command, which is what the
+record says, and the payload above now records its one tag, applies no
+overlay, loads neither package and leaves go.mod byte for byte as it was,
+on the three toolchains with the repaired binary and in
+`TestACommandLineTagHoldingASeparatorAddsNoEntry` (`internal/collect`),
+`TestACommandLineTagHoldingASeparatorIsOneTag` (`cmd/depmag`) and
+`TestACommandLineTagAddsNoGoflagsEntry` (`internal/buildctx`), each of
+which fails on an export of `f71d40b` with the test files added: on the
+packages loaded, on go.mod's bytes, and on the logging `go`'s record of
+`go list` receiving `-tags=enterprise` and `-overlay=ov.json`, or
+`-mod=mod`, as GOFLAGS entries. The logging `go` now records argument
+boundaries as well as GOFLAGS, so what reaches each command is asserted at
+both.
+
+One restriction is new: a tag holding a single quote is refused, exit 2,
+`build tag "a'b" holds a quote`, since `tagsFlag` reads a value holding one
+with quoting (`quoted.Split`), and `a'b,c` could reach the graph as a tag
+set other than the recorded one. A space never reaches a tag, `splitTags`
+splitting on it; a double quote alone does not change the Go command's
+reading. A GOFLAGS entry holding either quote was already refused (D45),
+so the refusal falls on `--tags`. The comma and space list, and the
+conflict between `--tags` and an inherited `-tags`, are as before.
+
+The reconstructed fields' origins, read from `Resolve` and `GoFlags`: the
+tags come from `--tags` or an inherited `-tags` entry, pass `resolveTags`,
+and are the only field the command line supplies; `-mod` is one of three
+fixed words from `resolveMode`; `-modfile` and `-overlay` are the value of
+one admitted GOFLAGS entry, or `CommandPath` of it, which cannot hold a
+separator by `splitGoflags`'s construction; the preserved entries are
+admitted entries verbatim. Nothing but the tags could add an entry, and
+the tags no longer enter the string.
+
+Evidence limits: the baseline tests ran on go1.27.1 only, the binaries on
+the three toolchains; `make check` is reported with the commit.
 
 ### D31 — A `GOFLAGS` overlay is recorded in the build context and never takes effect
 
@@ -7541,8 +7693,8 @@ observable follows on this fixture.
 
 No `Error`, `DepsErrors` or `Incomplete` appears in `spec/depmag_spec.md`, and
 `-e` is not among the arguments `listDeps` builds
-(`"list", "-deps"`, `internal/gotool/gotool.go:343–348`; the reason is
-stated at `:327–329`, "-e is deliberately not used"). A dependency that fails
+(`"list", "-deps"`, `internal/gotool/gotool.go:356–361`; the reason is
+stated at `:340–342`, "-e is deliberately not used"). A dependency that fails
 to load yields a record with truncated `Imports`, and a graph built from such
 records reports a smaller third-party surface than the program has — the
 under-reporting §4.1 exists to prevent: "Over-reporting third-party surface is
@@ -7565,9 +7717,9 @@ The truncation is real: `example.com/absent/pkg` is a node with no imports and
 its subtree is not in the output. `Incomplete` is emitted without `-e`. What
 keeps that graph out of an analysis is the exit code: `Runner.run` returns
 stdout *together with* the error
-(`return stdout.Bytes(), e`, `internal/gotool/gotool.go:198–203`), and
+(`return stdout.Bytes(), e`, `internal/gotool/gotool.go:211–216`), and
 `listDeps` is what discards it
-(`return nil, err`, `internal/gotool/gotool.go:349–352`), so
+(`return nil, err`, `internal/gotool/gotool.go:362–365`), so
 DepMag fails rather than under-reports. The discard is one level above the
 truncation, which is part of the point: a future caller of `run` that read
 stdout on error would get the truncated graph.
@@ -7601,7 +7753,7 @@ the whole of the evidence for the universal below.
 **What is defective is that nothing states this.** The specification names
 neither the fields nor the exit code as the guard, so the protection is a
 property of one invocation rather than a rule. `collectErrors`
-(`internal/collect/collect.go:808`) already files `Error` and `DepsErrors`
+(`internal/collect/collect.go:814`) already files `Error` and `DepsErrors`
 into `Package.Errors` and `Result.Diagnostics`, and on the reading above no
 record carrying either reaches it today — so the one code path that would
 report such an error is the one path nothing can exercise.
@@ -7670,7 +7822,7 @@ hazard §9 now names.
 sites* records now test the first path component, as `within`'s
 `rel != ".."` (`internal/ownership/config.go:278`) does. The one that fires
 when the path is outside takes that test negated: `rel == ".."`
-(`internal/buildctx/buildctx.go:472`). Pinned by
+(`internal/buildctx/buildctx.go:505`). Pinned by
 `TestAModuleReplacementKeepsItsVersionAndDropsTheCacheDirectory`
 (`internal/collect/replace_test.go`) and by
 `TestADotDotPrefixedDirectoryIsInsideTheRoot` in `internal/buildctx` and
@@ -7774,7 +7926,7 @@ The other reading is not written for `replace` targets at all. §2.2 defines
 the analysis root as "a local base for rendering paths", whose "absolute value
 is never recorded" (`spec/depmag_spec.md:158-162`), and `internal/collect`
 renders replacement paths against it
-(`m.Replace.Dir`, `internal/collect/collect.go:791-799`).
+(`m.Replace.Dir`, `internal/collect/collect.go:797-805`).
 §4.6 states that pattern for the configuration's own path, which is
 "relative to the analysis root, only when the file is inside it"
 (`spec/depmag_spec.md:1081`).

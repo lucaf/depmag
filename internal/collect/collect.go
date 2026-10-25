@@ -259,6 +259,12 @@ func Collect(opt Options) (*Result, error) {
 	}
 	listRunner := runner.With(ctx.Environ()...)
 	listRunner = listRunner.With("GOFLAGS=" + strings.Join(goflags, " "))
+	// The tags go on each `go list`'s command line, one argument, not into
+	// GOFLAGS: a tag typed on DepMag's command line can hold a GOFLAGS
+	// separator, and rendered into the string it ended the entry and began
+	// another, an -overlay never recorded or a -mod=mod that wrote go.mod
+	// (DEFECTS.md D57). The directive reads take neither (DEFECTS.md D16).
+	listRunner.ListFlags = ctx.ListArgs()
 	// In workspace mode the Go command adds a missing checksum to the
 	// workspace's checksum file under -mod=readonly (DEFECTS.md D53). Every
 	// `go list` below, the members' and both loads of --tests=only included,

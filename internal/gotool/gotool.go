@@ -36,6 +36,15 @@ type Runner struct {
 	// diagnostic; empty outside a workspace.
 	SumOverlay string
 	SumFile    string
+
+	// ListFlags are passed on the command line of every `go list`, after the
+	// subcommand and the checksum overlay, each as its own argument: the
+	// resolved -tags, which a GOFLAGS entry cannot carry whole, since a tag
+	// typed on the command line can hold a GOFLAGS separator (DEFECTS.md
+	// D57). The Go command applies GOFLAGS before its command line, so a
+	// flag here is the effective one. Kept out of every diagnostic, as the
+	// checksum overlay is; the diagnostic names the arguments the caller gave.
+	ListFlags []string
 }
 
 // Offline is the default execution contract (§9.2). `-mod=readonly` prevents
@@ -186,8 +195,12 @@ func (e *Error) OfflineHint() bool {
 
 func (r *Runner) run(args ...string) ([]byte, error) {
 	argv := args
-	if r.SumOverlay != "" && len(args) > 0 && args[0] == "list" {
-		argv = append([]string{"list", "-overlay=" + r.SumOverlay}, args[1:]...)
+	if len(args) > 0 && args[0] == "list" && (r.SumOverlay != "" || len(r.ListFlags) > 0) {
+		argv = []string{"list"}
+		if r.SumOverlay != "" {
+			argv = append(argv, "-overlay="+r.SumOverlay)
+		}
+		argv = append(append(argv, r.ListFlags...), args[1:]...)
 	}
 	cmd := exec.Command(r.Bin, argv...)
 	cmd.Dir = r.Dir
@@ -197,7 +210,7 @@ func (r *Runner) run(args ...string) ([]byte, error) {
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
 		e := &Error{Args: args, Stderr: stderr.String(), Root: r.Dir, Err: err}
-		if len(argv) != len(args) {
+		if r.SumOverlay != "" && len(argv) != len(args) {
 			e.Overlay, e.SumFile = r.SumOverlay, r.SumFile
 		}
 		return stdout.Bytes(), e
