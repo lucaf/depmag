@@ -3602,11 +3602,14 @@ default on its layout before checking DepMag, and by
 `TestWorkspaceVendorIsRecognisedByItsMarker`; the repair after `41aefb2` by
 the tests it names.
 
-The criterion the repair applies is relayed from the owner's D16 brief:
-"DepMag selects vendor mode where the applicable Go build context defaults
-to vendor mode, and readonly otherwise. An inherited mode disagreeing with
-that detection remains refused." It records the criterion approved for this
-repair. It is not a definition added to the specification, an
+The criterion the repair applies was approved by the owner in the owner's
+D16 brief for the repair, whose date this record does not have. It is
+quoted as relayed in the owner's session brief of 2026-10-25, not from the
+original brief: "DepMag selects vendor mode where the applicable Go build
+context defaults to vendor mode, and readonly otherwise. An inherited mode
+disagreeing with that detection remains refused." It records the
+criterion the owner approved for this repair. It is not a definition added
+to the specification, an
 owner-authored decision record, or an amendment to §9.3. The semantic
 reviewer's reading of §9, at the end of this entry, is that reviewer's and
 is attributed separately.
@@ -3726,9 +3729,11 @@ reads `modules.txt` through an `-overlay` (`fsys.Stat`, `fsys.Open`), and
 `vendorMode` reads the disk, so an overlay replacing either could still
 make the two disagree. No layout above has an overlay.
 
-Retained fixtures attributed to the semantic review of `614914c` contain
-four overlay setups. Their execution results could not be verified from the
-evidence available for this record update.
+The owner-relayed completion report for
+`614914c39766f0213dea7794513910c5cc526c3f` states that its semantic review
+measured overlay cases of this residual. That report was relayed through
+the owner's session brief of 2026-10-25; the reported outcomes were not
+independently verified for this record update.
 
 **The early directive read leaked GOFLAGS at `41aefb2`, repaired in the
 commit after it.** Found by the code review of `41aefb2` and relayed from
@@ -3762,8 +3767,11 @@ reviewer's interpretation of 2026-10-25, below, finds that this complies
 with §2.2.1's "non-graph-affecting `GOFLAGS` entries are preserved and
 passed through". As that interpretation was recorded here, of the preserved
 entries only `-modcacherw` is defined for `go mod edit`, none for `go work
-edit`, and neither acts on a read. That list is incomplete, as review of
-`614914c` identified: `go mod edit` also defines `-n` and `-x`, which
+edit`, and neither acts on a read. That list is incomplete, as relayed
+from review of `614914c` in the owner's session brief of 2026-10-25; the
+code review of `614914c` is named here as the review that examined it,
+since its log probes `-n` and `-x` (below). `go mod edit` also defines
+`-n` and `-x`, which
 `preserved` (`internal/buildctx/buildctx.go:281`) carries. Read for this
 correction from `cmd/go/internal/modcmd/edit.go` and
 `cmd/go/internal/workcmd/edit.go` of go1.26.3, go1.26.8 and go1.27.1:
@@ -3787,13 +3795,24 @@ ran the `go` on the path with `GOTOOLCHAIN=local`.
 Directive-query isolation depends on that distinction in the Go command's
 behaviour, an empty GOFLAGS falling back to a persisted setting where one
 space supplies an empty flag list, measured on the three toolchains above
-and on no other. A release that read the two alike would let a persisted
-entry reach the directive read again, and nothing makes that surface as a
-refusal at run time. The cases of `TestInheritedEditFlagsLeaveDetectionAlone`
-persisting `-go=1.13` through a go env file run the Go command and fail on
-recorded mode when run on such a toolchain; `TestNonGraphGoflagsReachTheGoCommand`
-holds DepMag to passing the single space, and fails if the code passes an
-empty value instead.
+and on no other. The supporting mutation replaces the query's
+single-space value by an empty one, `runner.With("GOFLAGS= ")` becoming
+`runner.With("GOFLAGS=")`: measured by the author of `614914c` (below,
+"With GOFLAGS emptied instead of blanked", go1.27.1) and by the code
+review of `614914c`, relayed from its mutation log, which names the failing
+cases and records no toolchain version, its script running the `go` on the
+path with `GOTOOLCHAIN=local`. The two tests
+establish different things. The command-log assertion of
+`TestNonGraphGoflagsReachTheGoCommand` records the value DepMag passes, by
+a shim, and fails when it is empty rather than blank; it does not exercise
+the Go command's reading of the value. The cases of
+`TestInheritedEditFlagsLeaveDetectionAlone` persisting `-go=1.13` through a
+go env file run the Go command, and with the value emptied fail on
+recorded module mode and declared go version. Inferred from that evidence,
+not measured: a release that read a single space as it reads an empty
+value would let a persisted entry reach the directive read again, those
+persisted cases would fail on such a toolchain, and DepMag itself checks
+nothing that would make it surface as a refusal at run time.
 
 Pinned by `TestDetectionReadsTheEffectiveDirectiveFile`,
 `TestInheritedEditFlagsLeaveDetectionAlone` and
@@ -3848,6 +3867,39 @@ naming a missing file still gives, on a vendored module, the Go command's
 `Resolve`'s "reading missing.mod named in GOFLAGS", as `41aefb2` did;
 measured with binaries from `ca80644`, `41aefb2` and the repair, all
 exiting with no result, the order unchanged on a module without `vendor/`.
+Nor is a single `-modfile` naming a directory, measured by the code review
+of `614914c` and relayed from the same log under the same conditions: on
+the vendored module `ca80644` gives `Resolve`'s "reading adir.mod named in
+GOFLAGS: read …/adir.mod: is a directory", and `41aefb2` and `614914c` the
+Go command's "go: read adir.mod: is a directory" from the read, each
+exiting 2 with the tree unchanged; on the module without `vendor/` all
+three binaries give `Resolve`'s. Exit status, standard error and tree
+state are from the log; that no analysis result is produced is read from
+`Collect`, as above, standard output not having been captured.
+
+Comment follow-ups, outside this record's repair, which changes no code.
+The code review of `4682031` (2026-10-25) noted three comments; the
+semantic review of the same commit noted the first:
+
+- `internal/collect/vendormode_test.go`, above
+  `TestRefusalsOnAVendorTreeAreDepMags`: "The refusals that need no
+  detected mode come before the directive query". By reading `Collect`,
+  the directive read precedes `Resolve` and D46's check on a vendored
+  module, as corrected above.
+- `internal/collect/collect.go`, above `declaredDirectives`, and
+  `internal/collect/goflags_test.go`, above
+  `TestNonGraphGoflagsReachTheGoCommand`: "no entry the collection preserves
+  acts on a read" and "no preserved entry acts on a read". The code
+  review's point is that both cite this entry, which now records `-n` and
+  `-x` as defined for `go mod edit` and leaves unexamined whether the rest
+  of the Go command acts on them; that a flag is recognised does not by
+  itself show it changes the directives these queries return, and nothing
+  here establishes the comments false.
+- `internal/collect/collect.go`, in `overlaid`: "a deletion: the Go command
+  finds no file and refuses". The code review's point is that the directive
+  read is then told of go.mod on disk with GOFLAGS blank, as the command
+  log of the code review of `614914c` shows; by reading `declaredDirectives`, that read carries no
+  overlay, and the refusal on a deletion is D46's (`overlayMovesDiscovery`).
 
 Write observations. Read from `cmd/go/internal/modcmd/edit.go` and
 `cmd/go/internal/workcmd/edit.go` (go1.27.1): edits are applied to the
