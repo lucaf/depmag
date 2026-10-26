@@ -454,10 +454,10 @@ func validateCGO(v string) error {
 //
 // The selection `go env` reported is the Go command's for the target it
 // observed, under the inherited environment, so it is reused when the flags
-// leave that target as it was, and asked for again otherwise: what the Go
-// command selects depends on the target as well as on that environment and
-// on the toolchain, and DepMag takes its answer rather than predicting it
-// (DEFECTS.md D59).
+// leave that target as it was, and asked for again otherwise. What the Go
+// command selects can depend on more than the target and the environment's
+// values, local files among them, so DepMag takes its answer rather than
+// predicting it (DEFECTS.md D59).
 func resolveCGO(flag, goos, goarch string, o Observed) (bool, error) {
 	assertion := o.ExplicitCGOEnabled
 	if assertion != "0" && assertion != "1" {

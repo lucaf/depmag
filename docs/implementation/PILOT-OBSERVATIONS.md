@@ -457,7 +457,7 @@ the owner, 2026-09-10:* the gap is recorded and nothing is substituted.
 The consequence: §14.4's per-observation record cannot be fully satisfied
 until §13.1 steps 11–13 build `who`. Those steps are reverse ownership
 with subject auto-detection, removal-condition reporting, and shared-owner
-ownership sets (`spec/depmag_spec.md:2545–2547`). That is a gate on the
+ownership sets (`spec/depmag_spec.md:2572–2574`). That is a gate on the
 confirmatory corpus; see
 [Coverage gaps and gates](#coverage-gaps-and-gates-on-the-confirmatory-corpus).
 
@@ -543,7 +543,7 @@ passed with `--config`. Every row-1 and row-2 run printed
   analysis root (`PILOT-REGISTRATION.md:729–732`). It is now outside, so the
   clause applies: §14.4 admits such an observation once its bytes are
   *"archived with the observation and verified against the recorded
-  digest"* (`spec/depmag_spec.md:2729–2732`).
+  digest"* (`spec/depmag_spec.md:2756–2759`).
   `docs/implementation/pilot-config/` is that archive, and the digests are
   verified.
 - **What is not exercised.** Configuration discovery, including the

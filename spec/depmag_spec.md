@@ -184,7 +184,28 @@ Rules:
   no silent precedence rule;
 - `-modfile` and `-overlay` are recorded by identity (canonical relative path
   and content digest), never by absolute path (§9.4);
-- non-graph-affecting `GOFLAGS` entries are preserved and passed through.
+- non-graph-affecting `GOFLAGS` entries are preserved and passed through;
+- CGO_ENABLED is `--cgo` when it is exactly `0` or `1`, else a
+  process-environment `CGO_ENABLED` of exactly `0` or `1`, else the Go
+  command's own selection for the resolved GOOS and GOARCH, obtained from the
+  Go command in the inherited environment with that target set. DepMag does
+  not reproduce how the Go command makes that selection, which can depend on
+  more than the target and the environment's values, local files among them;
+- an omitted `--cgo` and an empty `--cgo=` are not given. Any other `--cgo`
+  value is refused with exit code 2 before analysis, naming the value, and
+  before it is compared with any process `CGO_ENABLED`: the refusal is the
+  same whether the process value is `0`, `1`, another value or unset;
+- only a process `CGO_ENABLED` of exactly `0` or `1` asserts the setting, so
+  a `--cgo` of `0` or `1` that disagrees with one is rejected with exit code
+  2, naming both sources, as §16 principle 26 requires. Any other process
+  value is no setting to the Go command and so disagrees with nothing: a
+  `--cgo` of `0` or `1` beside it decides, and without one it stays,
+  unchanged, in the environment the selection is obtained in;
+- a CGO_ENABLED, GOOS or GOARCH persisted in a GOENV file, or set in the
+  toolchain's `$GOROOT/go.env`, is a default that `--cgo`, `--goos` or
+  `--goarch` overrides. This is an explicit exception to §16 principle 26 for
+  those three settings only; a persisted `GOFLAGS` entry still conflicts
+  with a disagreeing flag as above.
 
 ### 2.2.2 Comparability
 
@@ -198,6 +219,12 @@ boundaries and module resolution can change between releases.
 
 Presence of `-overlay` or a non-default `-modfile` makes results comparable
 only against another result with the identical overlay or modfile digest.
+
+CGO_ENABLED's value, where no flag or process assertion sets it, is the Go
+command's selection (§2.2.1), and can differ between machines analysing the
+same repository. The recorded value is what comparability tests: machines
+that select differently produce results that are not comparable, never
+results that differ silently.
 
 ### 2.3 Ownership classes
 
@@ -1362,7 +1389,7 @@ Flags common to every command:
 --goos          GOOS for the analysis context
 --goarch        GOARCH for the analysis context
 --tags          build tags
---cgo           CGO_ENABLED
+--cgo           CGO_ENABLED: 0 or 1; empty is not given (§2.2.1)
 --tests         exclude | include | only          (§10.2)
 --config        ownership configuration file      (§4.6)
 --allow-download  permit module and toolchain downloads (§9.2)

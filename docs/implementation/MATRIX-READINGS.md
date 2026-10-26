@@ -372,7 +372,7 @@ Given in the brief that opened gap batch 6, and stated as relayed from it.
   `ownership_complete` is false. The record's note, not the ruling's words:
   the owner stated that the ruling could be wrong and directed that both
   passages be read before it was built on. They were, and they read as relayed
-  (`spec/depmag_spec.md:1480–1483`, and the example at `:1490–1502`). The gap
+  (`spec/depmag_spec.md:1507–1510`, and the example at `:1517–1529`). The gap
   reason had offered a second route, a ruling that the row withdraws the
   permission under incomplete attribution; this ruling declines that route.
   Gap batch 6 built the fixture, `impactlocal`, and registered the row on it.
@@ -386,7 +386,7 @@ Given in the brief that opened gap batch 6, and stated as relayed from it.
   diagnostic names `command-line-arguments` and the missing module, as the
   stdlib-only row's test does for `fmt`. The record's note, not the ruling's
   words: the passage was read before being built on, and it is in §4.3.1 as
-  relayed (`spec/depmag_spec.md:763–764`). The ruling answers the QUESTION
+  relayed (`spec/depmag_spec.md:790–791`). The ruling answers the QUESTION
   the row's gap reason carried and moves the row from doubt to partial, in a
   commit of its own, before any test is added for the naming clause. That
   commit is `7f73f76`; gap batch 6 then closed the clause on `versioned` and
