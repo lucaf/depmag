@@ -11,16 +11,17 @@ resolved and written into the spec", which did not separate candidate
 implementation from accepted product behaviour.
 
 **Status:** P1–P8, O1, O3, O4 and ADR-0003 are resolved and normative. O4's
-specification text — E6–E10 with the three §11 rows — is applied. Six items
+specification text — E6–E10 with the three §11 rows — is applied. Seven items
 remain open. O2, corpus repository selection, is **partially resolved**: the
 five pilot repositories are pre-registered and, by a reversal of 2026-09-25,
 excluded from the confirmatory corpus; on 2026-09-26 the owner withdrew the
 mechanical walk and kept two pinned files as the admissible pool, committed
 with their derived pool lists, and the twenty are the owner's to select from
-that pool. Five are product questions: O5, reverse imports within first-party
+that pool. Six are product questions: O5, reverse imports within first-party
 code, O6, graph-format output, O7, the domain of `owners(p)`, O8, the reach of
-ADR-0001's absolute-path rule against §9.4's diagnostics clause, and O9,
-whether a repository under WSL's Windows-drive mount is in scope. O10 is
+ADR-0001's absolute-path rule against §9.4's diagnostics clause, O9,
+whether a repository under WSL's Windows-drive mount is in scope, and O14,
+how an inherited CGO_ENABLED outside 0 and 1 is read. O10 is
 **Resolved** in §14.4 by the owner's ruling of 2026-10-16: the existing
 ownership admission condition is retained. O11 and O12 were resolved with
 the owner's acceptance of ADR-0005 and the corresponding updates to §§11
@@ -28,7 +29,7 @@ and 14.2–14.6. O11's package coverage checks are complete for all seventeen
 application repositories with conforming aggregates, as the collection
 record states; ownership checks and DepMag target and aggregate analysis
 remain collection tasks. O13, `target`'s identity order, is **Resolved** in §§9.4
-and 11 by the owner's ruling of 2026-10-15. It is not among the six open
+and 11 by the owner's ruling of 2026-10-15. It is not among the seven open
 items.
 
 **Not tracked here.** Defects found in the specification after a resolution
@@ -2177,6 +2178,29 @@ different `target` entries.
 `target` normalization paragraph and extended §11's two-module workspace
 row with the reversed-and-repeated-pattern case. §8.4's identity rule
 needed no duplicate wording.
+
+### O14 — How an inherited CGO_ENABLED outside 0 and 1 is read — *open*
+
+`DEFECTS.md` D58 refuses a `--cgo` value other than 0 or 1 and leaves the
+environment as it was. By reading `Resolve`, not by measurement: an
+explicit `CGO_ENABLED` is taken as the setting whatever it holds, and
+anything but `1` is recorded as cgo off and imposed on `go list` as
+`CGO_ENABLED=0`. Measured with D58 for `yes` only, once, on go1.27.1
+darwin/arm64 with a C compiler on PATH: under `CGO_ENABLED=yes` the Go
+command itself selects cgo on, by package membership, so DepMag analysed a
+graph other than the one the Go command selects in that environment.
+§2.2.1 says the effective context merges the flags with the inherited
+environment; it does not say what that merge makes of a value the Go
+command does not define, and the Go command's own reading falls back to a
+default that depends on the host.
+
+Two dispositions, at least:
+
+- **Refuse**, exit 2, naming the value, as `--cgo` now is.
+- **Follow the Go command**, recording and imposing the setting it selects
+  in the environment as it stands.
+
+Nothing else was measured: no other value, toolchain or host.
 
 ---
 

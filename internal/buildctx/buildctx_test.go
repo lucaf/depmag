@@ -128,6 +128,51 @@ func TestUnknownTestPolicyIsRejected(t *testing.T) {
 	}
 }
 
+// DEFECTS.md D58: --cgo is CGO_ENABLED, 0 or 1, and any other value given to
+// it is refused, naming the flag, the value quoted and escaped, and the two
+// it accepts; it was read as 0. It is refused whatever the environment
+// says, so an explicit CGO_ENABLED does not turn it into a conflict. The
+// rest are controls: an empty flag falls back as before, a valid one
+// overrides the ambient default and conflicts with a disagreeing explicit
+// value, in either direction. An inherited CGO_ENABLED is not validated
+// here (PENDING-DECISIONS.md O14).
+func TestACgoFlagOutsideZeroAndOneIsRefused(t *testing.T) {
+	for _, v := range []string{"yes", "true", "2", "01", " 1", "1 ", "0\n", "1\t-mod=mod", "1\n-mod=mod"} {
+		for _, explicit := range []string{"", "0", "1"} {
+			_, err := Resolve(Flags{CGO: v}, Observed{CGOEnabled: "1", ExplicitCGOEnabled: explicit})
+			if want := "invalid --cgo value " + strconv.Quote(v) + ": expected 0 or 1"; err == nil || err.Error() != want {
+				t.Errorf("--cgo=%q, CGO_ENABLED=%q: %v, want %q", v, explicit, err, want)
+			}
+		}
+	}
+
+	for _, c := range []struct {
+		flag, explicit, ambient string
+		want, conflict          bool
+	}{
+		{"", "", "1", true, false},
+		{"", "", "0", false, false},
+		{"", "0", "0", false, false},
+		{"0", "", "1", false, false},
+		{"1", "", "0", true, false},
+		{"0", "0", "0", false, false},
+		{"1", "1", "1", true, false},
+		{"0", "1", "1", false, true},
+		{"1", "0", "0", false, true},
+	} {
+		got, err := Resolve(Flags{CGO: c.flag}, Observed{CGOEnabled: c.ambient, ExplicitCGOEnabled: c.explicit})
+		var conflict *ConflictError
+		switch {
+		case c.conflict:
+			if !errors.As(err, &conflict) || conflict.A != (Source{"--cgo", c.flag}) || conflict.B != (Source{"environment", c.explicit}) {
+				t.Errorf("--cgo=%q, CGO_ENABLED=%q: %v, want a conflict naming both", c.flag, c.explicit, err)
+			}
+		case err != nil || got.CGOEnabled != c.want:
+			t.Errorf("--cgo=%q, CGO_ENABLED=%q, ambient %q: cgo %v, %v; want %v", c.flag, c.explicit, c.ambient, got.CGOEnabled, err, c.want)
+		}
+	}
+}
+
 // A graph-affecting file is identified by content, never by a local path.
 func TestOverlayAndModfileBecomePortableIdentities(t *testing.T) {
 	root := t.TempDir()

@@ -1526,7 +1526,7 @@ directory the two differ, so DepMag fails on an overlay the toolchain accepts.
 **The leak.** The resulting diagnostic carries the absolute path unreplaced.
 `sanitize` (`internal/gotool/gotool.go:101-112`) substitutes only the runner's
 directory and `$HOME` (and, from the commit after `e20cf81`, DepMag's own
-checksum overlay, D53, never the user's), and `buildctx.go:497` (`named in GOFLAGS`) does not
+checksum overlay, D53, never the user's), and `buildctx.go:512` (`named in GOFLAGS`) does not
 route through it at all.
 
 Measured at `221c48d` on go1.27.1 darwin/arm64 with a binary built from that
@@ -1661,7 +1661,7 @@ the premise that withholding the path is right, and no specification sentence
 states that premise: §2.2.1's "recorded by identity (canonical relative path
 and content digest), never by absolute path" (`spec/depmag_spec.md:185-186`) is
 silent on a file outside the analysis root. What pins the withholding is
-`cfe0bf4`'s test, `{"../o.json", ""}` (`internal/buildctx/buildctx_test.go:170`).
+`cfe0bf4`'s test, `{"../o.json", ""}` (`internal/buildctx/buildctx_test.go:215`).
 What `effective_context` carries for such a file in a document is also
 undecided: MILESTONE-0011's field sweep leaves `buildctx.FileRef` out.
 Since the owner's ruling of 2026-10-04 the document emits `modfile` and
@@ -3550,7 +3550,7 @@ removing the conflict rule.
 commit after `41aefb2`** (below), as an implementation repair against §9.3
 and §2.2.1. `vendorMode` (`internal/collect/collect.go:866`)
 replaces `vendorPresent`, and its result reaches `resolveMode`
-(`internal/buildctx/buildctx.go:470`) as before, so the conflict rule is
+(`internal/buildctx/buildctx.go:485`) as before, so the conflict rule is
 unchanged. Pinned by `TestAVendorDirectoryWithoutModulesTxtIsVendorMode`,
 `TestAWorkspaceVendorTreeIsVendorModeOnlyInItsWorkspace` and
 `TestTheDeclaredGoVersionDecidesVendorMode` in
@@ -3729,7 +3729,7 @@ from review of `614914c` in the owner's session brief of 2026-10-25; the
 code review of `614914c` is named here as the review that examined it,
 since its log probes `-n` and `-x` (below). `go mod edit` also defines
 `-n` and `-x`, which
-`preserved` (`internal/buildctx/buildctx.go:304`) carries. Read for this
+`preserved` (`internal/buildctx/buildctx.go:307`) carries. Read for this
 correction from `cmd/go/internal/modcmd/edit.go` and
 `cmd/go/internal/workcmd/edit.go` of go1.26.3, go1.26.8 and go1.27.1:
 besides its edit flags `go mod edit` registers `AddBuildFlagsNX` (`-n`,
@@ -5107,6 +5107,74 @@ the tags no longer enter the string.
 
 Evidence limits: the baseline tests ran on go1.27.1 only, the binaries on
 the three toolchains; `make check` is reported with the commit.
+
+### D58 — An invalid `--cgo` value was analysed as CGO_ENABLED=0, with exit 0 and no diagnostic
+
+`--cgo` is registered as "CGO_ENABLED (0 or 1)" (`cmd/depmag/main.go:100`),
+and `Resolve` set `c.CGOEnabled = cgo == "1"` on whatever value
+`resolveScalar` picked, so every value but `1` read as 0. Found by the
+semantic review of `4babf4c` (2026-10-26, its F1), on go1.27.1 and a bare
+module: `--cgo=yes` exited 0 with `cgo` false and nothing on stderr, from
+binaries built at `4babf4c` and at `a8265a7`; `--cgo=1<LF>-mod=mod` exited 0
+with `cgo` false; `--cgo=1` and `--cgo=0` recorded true and false; and with
+`CGO_ENABLED=1` in the environment, `--cgo=yes` was refused as a conflict
+(`--cgo says "yes", environment says "1"`). The code review of `4babf4c`
+(its challenge area 2), on go1.27.1: `--cgo=1<TAB>-mod=mod` exited 0, `cgo`
+false, `CGO_ENABLED=0` imposed, nothing written.
+
+Reproduced by the author with a binary built at `4babf4c`, go1.27.1
+darwin/arm64, under `env -i` with `GOPROXY=off GOSUMDB=off GOPRIVATE=
+GONOPROXY=none GOTOOLCHAIN=local GOWORK=off GOFLAGS= GOENV=off`, `CGO_ENABLED`
+unset, and a logging `go` recording the `CGO_ENABLED` each Go command
+received. The fixture is an owned copy of `contextroots`' go.mod and vendor
+tree, with `./cmd/app` importing `corp.example/g/sub` from a `//go:build cgo`
+file and `corp.example/n/sub` from a `//go:build !cgo` one, in pure Go.
+`depmag surface --json --cgo=<v> ./cmd/app` for `yes`, `true`, `2`, `01`,
+` 1`, `1 `, `1<TAB>-mod=mod` and `1<LF>-mod=mod`: each exited 0 with an empty
+stderr, recorded `cgo` false, listed `n/sub` and not `g/sub`, and its `go
+list` received `CGO_ENABLED=0` and GOFLAGS `-mod=vendor`, as for `--cgo=0`;
+`--cgo=1`, `--cgo=` and no flag recorded true, listed `g/sub` and passed
+`CGO_ENABLED=1`. The record and the load agreed: an invalid value coerced to
+0, not a GOFLAGS injection.
+
+**Fixed in the commit after `4babf4c`.** `validateCGO` (`internal/buildctx/buildctx.go:430`)
+runs in `Resolve` before `resolveScalar` and refuses a non-empty `--cgo`
+other than exactly `0` or `1`, with no trimming and no aliases, as `invalid
+--cgo value "yes": expected 0 or 1`, the value quoted and escaped by `%q`
+(`"1\n-mod=mod\x1b[2J"` read back with `od -c`). It is refused whatever
+`CGO_ENABLED` says, so `--cgo=yes` beside `CGO_ENABLED=1` now gets this
+diagnostic rather than the conflict. Empty is still the flag not given:
+`--cgo=` and an omitted flag alike take the explicit or ambient setting, and
+no flag-presence tracking is added. Valid values override the ambient
+default and conflict with a disagreeing explicit `CGO_ENABLED`, as before.
+The repaired binary on the same fixture and inputs exits 2 with no output on
+stdout; `go env -json` and, this fixture being vendored, one `go mod edit`
+ran before the refusal, and no `go list`. Pinned by
+`TestACgoFlagOutsideZeroAndOneIsRefused` (`internal/buildctx`),
+`TestACgoFlagOutsideZeroAndOneIsRefusedBeforeTheLoad` (`internal/collect`)
+and `TestACgoFlagOutsideZeroAndOneIsRefusedOnTheCommandLine`
+(`cmd/depmag`), which fail on an export of `4babf4c` with the test files
+added, on go1.26.3, go1.26.8 and go1.27.1, only on the invalid-value
+assertions: no diagnostic, the conflict in its place, or a `go list` run.
+The controls, in the same tests and in
+`TestACgoFlagSelectsTheGraphItRecords` (`internal/collect`), pass there:
+0 and 1, empty and omitted, a flag overriding an ambient default persisted
+in an owned GOENV file, an agreeing explicit value, and a disagreeing one
+in both directions; each successful one asserts the recorded setting, the
+`CGO_ENABLED` every `go list` received, and `container/ring` (cgo only)
+against `container/list` (no cgo) by membership.
+
+The repair validates the command-line value only. With no `--cgo` and
+`CGO_ENABLED=yes` in the environment, on the fixture above and go1.27.1
+alone: the binaries at `4babf4c` and after the repair both exit 0, record
+`cgo` false, pass `CGO_ENABLED=0` to `go list` and list `n/sub`. The Go
+command under the same environment, `go list -mod=vendor -deps ./cmd/app`
+and `-f '{{context.CgoEnabled}}'`, selects cgo on: `g/sub` and not `n/sub`,
+`CgoEnabled` true, as under `CGO_ENABLED=1` and unset, with a C compiler on
+PATH. So on this route DepMag analyses a graph other than the one the Go
+command selects, for this value, toolchain and host; it is not repaired
+here, and how such a value should be read is open as O14 (`How an inherited
+CGO_ENABLED outside 0 and 1 is read`, `docs/decisions/PENDING-DECISIONS.md:#`).
 
 ### D31 — A `GOFLAGS` overlay is recorded in the build context and never takes effect
 
@@ -7822,7 +7890,7 @@ hazard §9 now names.
 sites* records now test the first path component, as `within`'s
 `rel != ".."` (`internal/ownership/config.go:278`) does. The one that fires
 when the path is outside takes that test negated: `rel == ".."`
-(`internal/buildctx/buildctx.go:505`). Pinned by
+(`internal/buildctx/buildctx.go:520`). Pinned by
 `TestAModuleReplacementKeepsItsVersionAndDropsTheCacheDirectory`
 (`internal/collect/replace_test.go`) and by
 `TestADotDotPrefixedDirectoryIsInsideTheRoot` in `internal/buildctx` and

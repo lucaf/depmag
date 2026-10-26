@@ -182,6 +182,9 @@ func Resolve(f Flags, o Observed) (Context, error) {
 		return Context{}, &ConflictError{"workspace mode",
 			Source{"go.work (detected)", "on"}, Source{"GOFLAGS", "-overlay"}}
 	}
+	if err := validateCGO(f.CGO); err != nil {
+		return Context{}, err
+	}
 	cgo, err := resolveScalar("CGO_ENABLED", "--cgo", f.CGO, o.ExplicitCGOEnabled, o.CGOEnabled)
 	if err != nil {
 		return Context{}, err
@@ -418,6 +421,18 @@ func validateTests(v string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown test policy %q: expected exclude, include or only", v)
+}
+
+// validateCGO refuses a --cgo value other than 0 or 1, which Resolve read as
+// 0 (DEFECTS.md D58); empty is the flag not given. It checks the flag only:
+// an inherited CGO_ENABLED outside 0 and 1 is read as before, and how it
+// should be is PENDING-DECISIONS.md O14.
+func validateCGO(v string) error {
+	switch v {
+	case "", "0", "1":
+		return nil
+	}
+	return fmt.Errorf("invalid --cgo value %q: expected 0 or 1", v)
 }
 
 // resolveTags merges the two sources of tags, and refuses a tag the Go
