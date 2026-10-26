@@ -452,10 +452,12 @@ func validateCGO(v string) error {
 // honour is left in the environment of the query, never stripped or forced,
 // since it decides which default the Go command takes.
 //
-// The selection `go env` reported answers for the target it observed, so it
-// is reused when the flags leave that target as it was, and asked for again
-// otherwise: a cross target defaults to cgo off, and a native one to what
-// the compiler on PATH allows (DEFECTS.md D59).
+// The selection `go env` reported is the Go command's for the target it
+// observed, under the inherited environment, so it is reused when the flags
+// leave that target as it was, and asked for again otherwise: what the Go
+// command selects depends on the target as well as on that environment and
+// on the toolchain, and DepMag takes its answer rather than predicting it
+// (DEFECTS.md D59).
 func resolveCGO(flag, goos, goarch string, o Observed) (bool, error) {
 	assertion := o.ExplicitCGOEnabled
 	if assertion != "0" && assertion != "1" {

@@ -131,7 +131,7 @@ func TestTheCgoSettingIsTheGoCommandsSelectionForTheResolvedTarget(t *testing.T)
 				flags.GOOS, flags.GOARCH = X(flags.GOOS), X(flags.GOARCH)
 				setOrUnset(t, "CGO_ENABLED", r.cgo, unset)
 				setOrUnset(t, "GOOS", X(r.goos), unset)
-				os.Unsetenv("GOARCH")
+				setOrUnset(t, "GOARCH", unset, unset)
 				if mode == "on" {
 					t.Setenv("CC", "/nonexistent/cc")
 					t.Setenv("PATH", shim+string(os.PathListSeparator)+path)

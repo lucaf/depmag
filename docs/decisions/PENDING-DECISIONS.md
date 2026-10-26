@@ -2226,13 +2226,18 @@ and offline settings:
   command. A persisted 0 or 1 is honoured by the Go command exactly as a
   process one is; a valid `--cgo` overrides it, with no conflict.
 - *Target default.* DepMag took the cgo setting `go env` reported for the
-  target in effect before the flags were merged. The Go command's default is
-  off for a cross target, so `--goos=linux` or `--goarch=amd64` from
-  darwin/arm64 recorded cgo on where `GOOS=linux go env CGO_ENABLED` is 0, and
-  a persisted `GOOS=linux` overridden back by `--goos=darwin` recorded cgo
-  off where the Go command selects on. A native default further depends on
-  whether a process `CC` is set or the toolchain's default C compiler is on
-  PATH.
+  target in effect before the flags were merged, which is the Go command's
+  selection for that target and not necessarily for the resolved one. On
+  darwin/arm64 with the measured toolchains, and where the native selection
+  was on, `--goos=linux` recorded cgo on where `GOOS=linux go env
+  CGO_ENABLED` is 0, and `--goarch=amd64` where `GOARCH=amd64 go env
+  CGO_ENABLED` is 0; a persisted `GOOS=linux` overridden back by
+  `--goos=darwin` recorded cgo off where the Go command selects on. Where the
+  native selection was off, the first two agreed with the Go command. The
+  selections measured depended on the target and on the inherited
+  environment, a process `CC` and the C compiler found on PATH among it, and
+  are a toolchain's to make (`cmd/go/internal/cfg`, read on the three
+  toolchains); DepMag does not predict them.
 
 **Owner ruling of 2026-10-26.** The disposition is *follow the Go command*,
 for the resolved target:
@@ -2242,24 +2247,29 @@ for the resolved target:
   Go command in the inherited environment with that target set; DepMag does
   not reproduce the Go command's default rule;
 - only a process 0 or 1 is an assertion, so a valid `--cgo` conflicts with a
-  disagreeing one and overrides any other process value;
+  disagreeing one and overrides any other process value. This is how
+  principle 26 (`spec/depmag_spec.md:3348–3349`, "Graph-affecting inputs
+  that disagree are rejected, never resolved by a silent precedence rule.")
+  reads for CGO_ENABLED, not an exception to it: a process value the Go
+  command does not honour is no setting, so no input disagrees;
 - a `CGO_ENABLED`, `GOOS` or `GOARCH` persisted in a GOENV file or set in
-  `$GOROOT/go.env` stays a default that the flag overrides. With the
-  previous item this is recorded as an explicit exception to principle 26
-  (`spec/depmag_spec.md:3348–3349`, "Graph-affecting inputs that disagree
-  are rejected, never resolved by a silent precedence rule."), keeping the
-  distinction between process assertions and persisted defaults;
+  `$GOROOT/go.env` stays a default that the corresponding flag overrides.
+  This rule alone is recorded as the explicit exception to principle 26,
+  keeping the distinction between process assertions and persisted
+  defaults. It covers those three settings only; a persisted `GOFLAGS`
+  entry still conflicts with a disagreeing flag as before;
 - D58's `--cgo` domain is unchanged, and only the resulting setting is
   recorded: no field, warning or comparison feature is added.
 
 Following the Go command inherits its machine-dependent defaults. That
 complies with §2.2.2, whose test is on the recorded value: "Two results are
 comparable only when every graph-affecting input above matches."
-(`spec/depmag_spec.md:191–192`). The owner accepted two detection limits:
+(`spec/depmag_spec.md:191–192`). The owner accepted one detection limit:
 whether the Go command still honours only 0 and 1 is checked only in a
 direction whose baseline holds on the toolchain at hand, and an unavailable
-direction is reported as unchecked, never as verified; and nothing detects
-a Go release that would read an empty `CGO_ENABLED` as a setting.
+direction is reported as unchecked, never as verified. The ruling also
+requires a coverage gap to be recorded, without claiming coverage: nothing
+detects a Go release that would read an empty `CGO_ENABLED` as a setting.
 
 **Implementation.** `DEFECTS.md` D59: `resolveCGO`
 (`internal/buildctx/buildctx.go`) and `Observed.CGOFor`, which `Collect`

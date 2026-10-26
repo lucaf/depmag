@@ -132,10 +132,11 @@ func TestUnknownTestPolicyIsRejected(t *testing.T) {
 // it is refused, naming the flag, the value quoted and escaped, and the two
 // it accepts; it was read as 0. It is refused whatever the environment
 // says, so an explicit CGO_ENABLED does not turn it into a conflict. The
-// rest are controls: an empty flag falls back as before, a valid one
-// overrides the ambient default and conflicts with a disagreeing explicit
-// value, in either direction. An inherited CGO_ENABLED is not validated
-// here (PENDING-DECISIONS.md O14).
+// rest are controls: an empty flag is the flag not given, a valid one
+// overrides the ambient default and conflicts with a disagreeing process
+// 0 or 1, in either direction. How an inherited CGO_ENABLED outside 0 and 1
+// is read is TestTheCgoSettingFollowsTheGoCommandForTheResolvedTarget's
+// (PENDING-DECISIONS.md O14, DEFECTS.md D59).
 func TestACgoFlagOutsideZeroAndOneIsRefused(t *testing.T) {
 	for _, v := range []string{"yes", "true", "2", "01", " 1", "1 ", "0\n", "1\t-mod=mod", "1\n-mod=mod"} {
 		for _, explicit := range []string{"", "0", "1"} {

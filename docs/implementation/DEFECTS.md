@@ -1526,7 +1526,7 @@ directory the two differ, so DepMag fails on an overlay the toolchain accepts.
 **The leak.** The resulting diagnostic carries the absolute path unreplaced.
 `sanitize` (`internal/gotool/gotool.go:108-122`) substitutes only the runner's
 directory and `$HOME` (and, from the commit after `e20cf81`, DepMag's own
-checksum overlay, D53, never the user's), and `buildctx.go:558` (`named in GOFLAGS`) does not
+checksum overlay, D53, never the user's), and `buildctx.go:560` (`named in GOFLAGS`) does not
 route through it at all.
 
 Measured at `221c48d` on go1.27.1 darwin/arm64 with a binary built from that
@@ -1661,7 +1661,7 @@ the premise that withholding the path is right, and no specification sentence
 states that premise: §2.2.1's "recorded by identity (canonical relative path
 and content digest), never by absolute path" (`spec/depmag_spec.md:185-186`) is
 silent on a file outside the analysis root. What pins the withholding is
-`cfe0bf4`'s test, `{"../o.json", ""}` (`internal/buildctx/buildctx_test.go:215`).
+`cfe0bf4`'s test, `{"../o.json", ""}` (`internal/buildctx/buildctx_test.go:216`).
 What `effective_context` carries for such a file in a document is also
 undecided: MILESTONE-0011's field sweep leaves `buildctx.FileRef` out.
 Since the owner's ruling of 2026-10-04 the document emits `modfile` and
@@ -3550,7 +3550,7 @@ removing the conflict rule.
 commit after `41aefb2`** (below), as an implementation repair against §9.3
 and §2.2.1. `vendorMode` (`internal/collect/collect.go:877`)
 replaces `vendorPresent`, and its result reaches `resolveMode`
-(`internal/buildctx/buildctx.go:531`) as before, so the conflict rule is
+(`internal/buildctx/buildctx.go:533`) as before, so the conflict rule is
 unchanged. Pinned by `TestAVendorDirectoryWithoutModulesTxtIsVendorMode`,
 `TestAWorkspaceVendorTreeIsVendorModeOnlyInItsWorkspace` and
 `TestTheDeclaredGoVersionDecidesVendorMode` in
@@ -5137,16 +5137,18 @@ list` received `CGO_ENABLED=0` and GOFLAGS `-mod=vendor`, as for `--cgo=0`;
 `CGO_ENABLED=1`. The record and the load agreed: an invalid value coerced to
 0, not a GOFLAGS injection.
 
-**Fixed in the commit after `4babf4c`.** `validateCGO` (`internal/buildctx/buildctx.go:438`)
-runs in `Resolve` before `resolveScalar` and refuses a non-empty `--cgo`
+**Fixed in the commit after `4babf4c`,** `89b02e0`, described here as it
+stood there; the current code is in the last paragraph of this entry.
+`validateCGO` (`internal/buildctx/buildctx.go:430` at `89b02e0`)
+ran in `Resolve` before `resolveScalar` and refused a non-empty `--cgo`
 other than exactly `0` or `1`, with no trimming and no aliases, as `invalid
 --cgo value "yes": expected 0 or 1`, the value quoted and escaped by `%q`
-(`"1\n-mod=mod\x1b[2J"` read back with `od -c`). It is refused whatever
-`CGO_ENABLED` says, so `--cgo=yes` beside `CGO_ENABLED=1` now gets this
-diagnostic rather than the conflict. Empty is still the flag not given:
-`--cgo=` and an omitted flag alike take the explicit or ambient setting, and
-no flag-presence tracking is added. Valid values override the ambient
-default and conflict with a disagreeing explicit `CGO_ENABLED`, as before.
+(`"1\n-mod=mod\x1b[2J"` read back with `od -c`). It was refused whatever
+`CGO_ENABLED` said, so `--cgo=yes` beside `CGO_ENABLED=1` got this
+diagnostic rather than the conflict. Empty was still the flag not given:
+`--cgo=` and an omitted flag alike took the explicit or ambient setting, and
+no flag-presence tracking was added. Valid values overrode the ambient
+default and conflicted with a disagreeing explicit `CGO_ENABLED`, as before.
 The repaired binary on the same fixture and inputs exits 2 with no output on
 stdout; `go env -json` and, this fixture being vendored, one `go mod edit`
 ran before the refusal, and no `go list`. Pinned by
@@ -5181,10 +5183,14 @@ command selects, for this value, toolchain and host; it is not repaired
 here, and how such a value should be read is open as O14 (`How an inherited
 CGO_ENABLED outside 0 and 1 is read`, `docs/decisions/PENDING-DECISIONS.md:#`).
 
-That route is repaired by D59, under the owner's O14 ruling of 2026-10-26.
-Since then the disagreeing explicit `CGO_ENABLED` a valid `--cgo` conflicts
-with is a process value of exactly 0 or 1; D58's validation of `--cgo`
-itself is unchanged.
+That route is repaired by D59, under the owner's O14 ruling of 2026-10-26,
+in the commit after `89b02e0`. Since then `validateCGO`
+(`internal/buildctx/buildctx.go:438`) still runs first in `Resolve`, its
+refusal and diagnostic unchanged, and the setting itself is decided by
+`resolveCGO` (`:461`): `--cgo=` and an omitted flag alike are the flag not given, so a
+process `CGO_ENABLED` of exactly 0 or 1 decides, else the Go command's
+selection for the resolved target; a valid `--cgo` overrides any other
+value and conflicts only with a disagreeing process 0 or 1.
 
 ### D59 — The cgo setting was not the Go command's for the resolved target: an unhonoured CGO_ENABLED read as 0, and the pre-flag default kept across a target change
 
@@ -5238,8 +5244,11 @@ and `GOARCH` added, so the inherited `CGO_ENABLED`, GOENV, CC, PATH, offline
 settings and toolchain are what it sees. It runs only when no flag or
 assertion decides, once per collection: `--tests=only`'s second collection
 asks again, and nothing is carried between runs. D58's `--cgo` validation
-still runs first and is unchanged, and a GOENV or `$GOROOT/go.env` value
-stays a default the flag overrides, both as the ruling states. Two
+still runs first and is unchanged, and a `CGO_ENABLED`, `GOOS` or `GOARCH`
+in a GOENV file or `$GOROOT/go.env` stays a default the corresponding flag
+overrides, both as the ruling states; that persisted-default rule is the
+ruling's one exception to principle 26, while the assertion rule is its
+reading of it. Two
 consequences follow the Go command: a target that needs cgo, such as
 `--goos=ios` from darwin/arm64, now fails at `go list` as `GOOS=ios go list`
 does, and an unsupported pair can now fail at the second `go env` rather than
@@ -5286,9 +5295,20 @@ so it was not run there.
 
 Evidence limits: darwin/arm64 only; no Linux or Windows host, and the
 logging `go` skips on Windows. The canaries check a direction only where its
-baseline holds and report it unchecked otherwise, and no test detects a Go
-release that would read an empty `CGO_ENABLED` as a setting, both limits the
-owner accepted (O14).
+baseline holds and report it unchecked otherwise, a limit the owner
+accepted; and no test detects a Go release that would read an empty
+`CGO_ENABLED` as a setting, a gap the ruling requires recorded without
+claiming coverage (O14).
+
+The tests depart from the fixture design the ruling accepted in five
+places: D58's own tests stay loops rather than one subtest per row, and the
+equal-invalid case is a row of the new collect test instead; the
+`CGO_ENABLED=yes` printed-command context runs in the host's compiler mode
+only, not in both; the collect test skips whole on a host with no cross
+GOOS or GOARCH beside it; a row whose target the Go command cannot load logs
+that and asserts nothing, the refusal row included; and the `internal/buildctx`
+test does not check which target `CGOFor` is asked for, which the collect
+test does.
 
 ### D31 — A `GOFLAGS` overlay is recorded in the build context and never takes effect
 
@@ -6867,7 +6887,7 @@ bare name as ambiguous. With one external reading resolving as that reading
 instead, three fail: `TestWhoReadingsOfDifferentClasses`
 (`internal/collect/who_test.go:226`, `mixedclass`) and
 `TestWhoMixedClassNamesThroughRun`'s subtests `mixedclass`
-(`cmd/depmag/printed_test.go:339`) and `mixedexternal` (`:295`).
+(`cmd/depmag/printed_test.go:339`) and `mixedexternal` (`:299`).
 
 Until `acf85e8` no fixture had an external package reading beside a
 non-external module reading, the case the new bound exists for, and the branch
@@ -7279,7 +7299,7 @@ these blocks D6's closure, O4's, or §13.1 steps 15–17.
   screen through those assertions: `whoNonExternalHeadings` runs only on
   `localdownstream`'s two single-reading screens, `checkNotThirdParty` is
   never called with a both-readings subject, and
-  `cmd/depmag/printed_test.go:364–387` (`mixedlocal`), which does render it,
+  `cmd/depmag/printed_test.go:368–391` (`mixedlocal`), which does render it,
   checks the
   class sentence, the `local` note, that no command is printed, and digits.
   Measured at `1188f29`: an unindented "Kept reachable by / corp.example/x"
@@ -7356,7 +7376,7 @@ these blocks D6's closure, O4's, or §13.1 steps 15–17.
      `mixedexternal`'s answer prints. Elsewhere `errb` is read only to print it
      on failure: `TestWhoAnswersANonExternalSubjectUnderTestsOnlyAndAssertions`
      (`main_test.go:685–724`), under `--tests=only` and with a configuration,
-     and `printed_test.go:364–387` (`mixedlocal`) and `:404–434` (`versioned`,
+     and `printed_test.go:368–391` (`mixedlocal`) and `:408–438` (`versioned`,
      `localboundary`), both in the default context. So stderr is unchecked for
      those names in the default context too, and for every subject under
      `--tests=only` or with a configuration. Broken by writing "depmag: 0
@@ -8004,7 +8024,7 @@ hazard §9 now names.
 sites* records now test the first path component, as `within`'s
 `rel != ".."` (`internal/ownership/config.go:278`) does. The one that fires
 when the path is outside takes that test negated: `rel == ".."`
-(`internal/buildctx/buildctx.go:566`). Pinned by
+(`internal/buildctx/buildctx.go:568`). Pinned by
 `TestAModuleReplacementKeepsItsVersionAndDropsTheCacheDirectory`
 (`internal/collect/replace_test.go`) and by
 `TestADotDotPrefixedDirectoryIsInsideTheRoot` in `internal/buildctx` and
