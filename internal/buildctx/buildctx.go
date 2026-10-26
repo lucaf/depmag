@@ -99,18 +99,28 @@ type Flags struct {
 // Two kinds of value live here and must not be confused. The effective values
 // are what `go env` reports, which is the ambient default when nobody set
 // anything: they are the fallback a flag overrides. The Explicit values are
-// what the user actually set in the process environment: only those are
-// competing assertions, and only those can conflict with a flag.
+// what the user actually set in the process environment, raw: those are the
+// competing assertions, and only those can conflict with a flag. For
+// CGO_ENABLED only `0` or `1` is an assertion, since the Go command honours
+// no other value; a value persisted in a GOENV file or $GOROOT/go.env is a
+// default, an exception to §16 principle 26 the owner ruled for O14.
 //
 // Treating the ambient default as an assertion would make every use of --cgo
 // or --goos a conflict, which is the opposite of what the flags are for.
 type Observed struct {
 	GOOS, GOARCH string
-	CGOEnabled   string
+	CGOEnabled   string // the Go command's selection for GOOS/GOARCH above
 
 	ExplicitGOOS       string
 	ExplicitGOARCH     string
 	ExplicitCGOEnabled string
+
+	// CGOFor asks the Go command for its cgo selection when the flags
+	// resolve a target other than GOOS/GOARCH above, in the same environment
+	// with that target set; CGOEnabled answers only for the target `go env`
+	// observed (PENDING-DECISIONS.md O14). Resolve calls it only when that
+	// selection decides the setting. Nil where no other target is expected.
+	CGOFor func(goos, goarch string) (string, error)
 
 	GOWORK             string
 	GOFLAGS            string
@@ -185,11 +195,9 @@ func Resolve(f Flags, o Observed) (Context, error) {
 	if err := validateCGO(f.CGO); err != nil {
 		return Context{}, err
 	}
-	cgo, err := resolveScalar("CGO_ENABLED", "--cgo", f.CGO, o.ExplicitCGOEnabled, o.CGOEnabled)
-	if err != nil {
+	if c.CGOEnabled, err = resolveCGO(f.CGO, goos, goarch, o); err != nil {
 		return Context{}, err
 	}
-	c.CGOEnabled = cgo == "1"
 	if c.ModFile, err = fileRef(o, gf["modfile"]); err != nil {
 		return Context{}, err
 	}
@@ -425,14 +433,52 @@ func validateTests(v string) error {
 
 // validateCGO refuses a --cgo value other than 0 or 1, which Resolve read as
 // 0 (DEFECTS.md D58); empty is the flag not given. It checks the flag only:
-// an inherited CGO_ENABLED outside 0 and 1 is read as before, and how it
-// should be is PENDING-DECISIONS.md O14.
+// an inherited CGO_ENABLED outside 0 and 1 is read as the Go command reads
+// it (resolveCGO).
 func validateCGO(v string) error {
 	switch v {
 	case "", "0", "1":
 		return nil
 	}
 	return fmt.Errorf("invalid --cgo value %q: expected 0 or 1", v)
+}
+
+// resolveCGO is the cgo setting: the flag, else a process CGO_ENABLED of
+// exactly 0 or 1, else the Go command's selection for the resolved target
+// (PENDING-DECISIONS.md O14, DEFECTS.md D59). Only 0 and 1 are assertions,
+// because the Go command honours nothing else (cmd/go/internal/cfg): under
+// `yes` it falls back to its own default, ignoring a persisted value too, and
+// a flag beside `yes` overrides no setting. A process value it does not
+// honour is left in the environment of the query, never stripped or forced,
+// since it decides which default the Go command takes.
+//
+// The selection `go env` reported answers for the target it observed, so it
+// is reused when the flags leave that target as it was, and asked for again
+// otherwise: a cross target defaults to cgo off, and a native one to what
+// the compiler on PATH allows (DEFECTS.md D59).
+func resolveCGO(flag, goos, goarch string, o Observed) (bool, error) {
+	assertion := o.ExplicitCGOEnabled
+	if assertion != "0" && assertion != "1" {
+		assertion = ""
+	}
+	if flag != "" && assertion != "" && flag != assertion {
+		return false, &ConflictError{"CGO_ENABLED", Source{"--cgo", flag}, Source{"environment", assertion}}
+	}
+	if v := pick(flag, assertion); v != "" {
+		return v == "1", nil
+	}
+	selected := o.CGOEnabled
+	if goos != o.GOOS || goarch != o.GOARCH {
+		if o.CGOFor == nil {
+			return false, fmt.Errorf("internal invariant violated (not a user error): "+
+				"no cgo selection for %s/%s, which the flags resolved from %s/%s", goos, goarch, o.GOOS, o.GOARCH)
+		}
+		var err error
+		if selected, err = o.CGOFor(goos, goarch); err != nil {
+			return false, err
+		}
+	}
+	return selected == "1", nil
 }
 
 // resolveTags merges the two sources of tags, and refuses a tag the Go

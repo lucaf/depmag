@@ -146,9 +146,9 @@ directory; a pattern that is not a filesystem path passes through unchanged.
 **Known collisions, if relative patterns are re-based.** `Result.Target` is not
 only echoed: `internal/report/command.go:59` at `221c48d` (`r.Target...`) splices it into
 runnable command lines the tool prints, and
-`TestEveryPrintedCommandRunsAsPromised` (`cmd/depmag/printed_test.go:169`) runs
+`TestEveryPrintedCommandRunsAsPromised` (`cmd/depmag/printed_test.go:173`) runs
 each printed command after `t.Chdir` and requires exit 0, with
-`TestPrintedCommandsCoverEveryFixture` (`:513`) keeping that fixture list from
+`TestPrintedCommandsCoverEveryFixture` (`:517`) keeping that fixture list from
 being pruned. Measured at `221c48d`: of the `printedTargets` fixtures, 15 sit
 below a `go.work` and 12 of those print a command. `README.md:#` (`depmag
 surface ./cmd/app`) names one such command in prose no test covers.
@@ -1300,7 +1300,7 @@ about it" (`not third-party code, so the question`,
 `./cmd/app` matches no package and the exit-2 message is a different one —
 `who ./cmd/app corp.example/e/tools` prints "The module reading is `local`,
 not third-party code, …" and exits 2. It is pinned
-verbatim at `cmd/depmag/printed_test.go:311` (`The module reading is`), and
+verbatim at `cmd/depmag/printed_test.go:315` (`The module reading is`), and
 rewording it fails
 `TestWhoMixedClassNamesThroughRun` and nothing else, measured the same way.
 Both sites are in scope here: one defect, two places that say it.
@@ -1312,7 +1312,7 @@ separately, and this candidate added the heading's pins:
 - The **sentence** (`This subject is not third-party code`,
   `internal/report/who.go:262–263`) is asserted at four sites —
   `This subject is not third-party code` (`cmd/depmag/main_test.go:567` and
-  `:637`, `cmd/depmag/printed_test.go:418` and
+  `:637`, `cmd/depmag/printed_test.go:422` and
   `internal/report/who_test.go:163`) —
   and rewording it fails five test functions, since the last site is in the
   shared helper `checkNotThirdParty`, which two functions call.
@@ -1325,7 +1325,7 @@ separately, and this candidate added the heading's pins:
   third-party code" b997118 -- '*_test.go'` has no matches, so before this
   batch the heading half of this defect was unpinned; this round raised the
   repair's cost.
-- The second site adds one more, `cmd/depmag/printed_test.go:311`
+- The second site adds one more, `cmd/depmag/printed_test.go:315`
   (`The module reading is`), and one
   more function, `TestWhoMixedClassNamesThroughRun`, which is not among the
   five. **Seven sites in six test functions** for the defect as a whole.
@@ -1524,9 +1524,9 @@ at `d18ff23` (`filepath.Join(root, p)`) joins it to the analysis root. In a work
 directory the two differ, so DepMag fails on an overlay the toolchain accepts.
 
 **The leak.** The resulting diagnostic carries the absolute path unreplaced.
-`sanitize` (`internal/gotool/gotool.go:101-112`) substitutes only the runner's
+`sanitize` (`internal/gotool/gotool.go:108-122`) substitutes only the runner's
 directory and `$HOME` (and, from the commit after `e20cf81`, DepMag's own
-checksum overlay, D53, never the user's), and `buildctx.go:512` (`named in GOFLAGS`) does not
+checksum overlay, D53, never the user's), and `buildctx.go:558` (`named in GOFLAGS`) does not
 route through it at all.
 
 Measured at `221c48d` on go1.27.1 darwin/arm64 with a binary built from that
@@ -3548,9 +3548,9 @@ removing the conflict rule.
 
 **Fixed at `41aefb2`, the commit after `ca80644`, and repaired in the
 commit after `41aefb2`** (below), as an implementation repair against §9.3
-and §2.2.1. `vendorMode` (`internal/collect/collect.go:866`)
+and §2.2.1. `vendorMode` (`internal/collect/collect.go:877`)
 replaces `vendorPresent`, and its result reaches `resolveMode`
-(`internal/buildctx/buildctx.go:485`) as before, so the conflict rule is
+(`internal/buildctx/buildctx.go:531`) as before, so the conflict rule is
 unchanged. Pinned by `TestAVendorDirectoryWithoutModulesTxtIsVendorMode`,
 `TestAWorkspaceVendorTreeIsVendorModeOnlyInItsWorkspace` and
 `TestTheDeclaredGoVersionDecidesVendorMode` in
@@ -3710,11 +3710,11 @@ on all four layouts, `"declared_go": "1.24"` beside it from the later read;
 the collection otherwise drops (D43). No other detection-independent flag
 was examined beyond the cases listed under the write observations below.
 
-`declaredDirectives` (`internal/collect/collect.go:1137`) now names the
+`declaredDirectives` (`internal/collect/collect.go:1148`) now names the
 effective file on the command line, the go.work in a workspace, else a
 `-modfile` in GOFLAGS, else go.mod, or an `-overlay`'s replacement of it,
 and runs both directive reads with GOFLAGS blank (`runner = runner.With("GOFLAGS= ")`,
-`:1151`). Blank, not empty: with a go env file of the author's holding
+`:1162`). Blank, not empty: with a go env file of the author's holding
 `GOFLAGS=-go=1.13`, `go mod edit -json go.mod` reports `"Go": "1.13"` with
 the process's GOFLAGS empty and `"1.24"` with it a single space, on
 go1.26.3, go1.26.8 and go1.27.1, and `"1.13"` with it unset on go1.27.1, so
@@ -3729,7 +3729,7 @@ from review of `614914c` in the owner's session brief of 2026-10-25; the
 code review of `614914c` is named here as the review that examined it,
 since its log probes `-n` and `-x` (below). `go mod edit` also defines
 `-n` and `-x`, which
-`preserved` (`internal/buildctx/buildctx.go:307`) carries. Read for this
+`preserved` (`internal/buildctx/buildctx.go:315`) carries. Read for this
 correction from `cmd/go/internal/modcmd/edit.go` and
 `cmd/go/internal/workcmd/edit.go` of go1.26.3, go1.26.8 and go1.27.1:
 besides its edit flags `go mod edit` registers `AddBuildFlagsNX` (`-n`,
@@ -5137,7 +5137,7 @@ list` received `CGO_ENABLED=0` and GOFLAGS `-mod=vendor`, as for `--cgo=0`;
 `CGO_ENABLED=1`. The record and the load agreed: an invalid value coerced to
 0, not a GOFLAGS injection.
 
-**Fixed in the commit after `4babf4c`.** `validateCGO` (`internal/buildctx/buildctx.go:430`)
+**Fixed in the commit after `4babf4c`.** `validateCGO` (`internal/buildctx/buildctx.go:438`)
 runs in `Resolve` before `resolveScalar` and refuses a non-empty `--cgo`
 other than exactly `0` or `1`, with no trimming and no aliases, as `invalid
 --cgo value "yes": expected 0 or 1`, the value quoted and escaped by `%q`
@@ -5160,9 +5160,14 @@ The controls, in the same tests and in
 `TestACgoFlagSelectsTheGraphItRecords` (`internal/collect`), pass there:
 0 and 1, empty and omitted, a flag overriding an ambient default persisted
 in an owned GOENV file, an agreeing explicit value, and a disagreeing one
-in both directions; each successful one asserts the recorded setting, the
-`CGO_ENABLED` every `go list` received, and `container/ring` (cgo only)
-against `container/list` (no cgo) by membership.
+in both directions. Of these, only `TestACgoFlagSelectsTheGraphItRecords`
+asserts the `CGO_ENABLED` every `go list` received, beside the recorded
+setting and `container/ring` (cgo only) against `container/list` (no cgo)
+by membership; the `cmd/depmag` controls assert the recorded setting and
+membership, and the `internal/buildctx` controls the resolved setting or
+the conflict alone. This sentence first said each successful control
+asserted all three; the D58 code review found it overstated, and it was
+corrected with D59.
 
 The repair validates the command-line value only. With no `--cgo` and
 `CGO_ENABLED=yes` in the environment, on the fixture above and go1.27.1
@@ -5175,6 +5180,115 @@ PATH. So on this route DepMag analyses a graph other than the one the Go
 command selects, for this value, toolchain and host; it is not repaired
 here, and how such a value should be read is open as O14 (`How an inherited
 CGO_ENABLED outside 0 and 1 is read`, `docs/decisions/PENDING-DECISIONS.md:#`).
+
+That route is repaired by D59, under the owner's O14 ruling of 2026-10-26.
+Since then the disagreeing explicit `CGO_ENABLED` a valid `--cgo` conflicts
+with is a process value of exactly 0 or 1; D58's validation of `--cgo`
+itself is unchanged.
+
+### D59 — The cgo setting was not the Go command's for the resolved target: an unhonoured CGO_ENABLED read as 0, and the pre-flag default kept across a target change
+
+`Resolve` took a process `CGO_ENABLED` as the setting whatever it held and
+read anything but `1` as 0, and with none set it kept the selection `go env`
+made for the target the environment named before the flags were merged.
+Found as two routes: the invalid process value by D58's author (recorded
+there and in PENDING-DECISIONS.md O14) and by the D58 semantic review's F3
+and code review's N2; the target default by the D58 semantic review's F1,
+`--goos=linux` on darwin/arm64 recording cgo on where `GOOS=linux go env
+CGO_ENABLED` is 0 (relayed). The O14 authority, semantic and fixture reviews
+measured both on go1.26.3, go1.26.8 and go1.27.1 (relayed); how such inputs
+are read was not decided by the specification, and the owner ruled it on
+2026-10-26 (O14).
+
+Reproduced by the author on go1.27.1 darwin/arm64 with a binary built at
+`89b02e0`, `env -i` with `GOPROXY=off GOSUMDB=off GOPRIVATE= GONOPROXY=none
+GOTOOLCHAIN=local GOWORK=off GOFLAGS=`, clang on PATH, an owned GOENV file,
+a logging `go` recording the subcommand, `CGO_ENABLED`, `GOOS` and `GOARCH`
+each Go command received, and an owned copy of the pure-Go fixture of D58's
+collect tests, `./cmd/c` importing `container/ring` under `cgo` and
+`container/list` under `!cgo`. `depmag surface --json`, against `go env
+CGO_ENABLED` and `go list -deps` membership in the same environment with the
+target set:
+
+- `--goos=linux`: cgo true, `container/ring`, `go list` under `CGO_ENABLED=1
+  GOOS=linux`; the Go command selects 0, `container/list`. `--goarch=amd64`
+  likewise.
+- GOENV `GOOS=linux` with `--goos=darwin`: cgo false, `container/list`; the
+  Go command selects 1, `container/ring`.
+- Process `CGO_ENABLED=yes`, and the same beside GOENV `CGO_ENABLED=0`:
+  cgo false, `go list` under `CGO_ENABLED=0`; the Go command selects 1.
+- Process `yes` beside GOENV `GOOS=linux` and `CGO_ENABLED=0`, with
+  `--goos=darwin`: cgo false; the Go command selects 1.
+- Process `yes` with `--cgo=1`: exit 2, `conflicting CGO_ENABLED: --cgo says
+  "1", environment says "yes"`.
+
+In every exit-0 run the record and the load agreed; what differed was the
+setting chosen. The O14 authority review also reported, on go1.27.1 only,
+that under process `yes` a printed command carrying `--cgo=0` exits 2 with
+that conflict when run where it was printed (relayed).
+
+**Fixed in the commit after `89b02e0`.** `resolveCGO`
+(`internal/buildctx/buildctx.go`) makes the setting `--cgo`, else a process
+`CGO_ENABLED` of exactly 0 or 1, else the Go command's selection for the
+resolved target; a valid `--cgo` conflicts only with a disagreeing process
+0 or 1. The selection `go env` made is reused when the flags leave the
+observed target as it was; otherwise `Observed.CGOFor`, which `Collect`
+supplies, runs one more `go env -json` on the same Runner with only `GOOS`
+and `GOARCH` added, so the inherited `CGO_ENABLED`, GOENV, CC, PATH, offline
+settings and toolchain are what it sees. It runs only when no flag or
+assertion decides, once per collection: `--tests=only`'s second collection
+asks again, and nothing is carried between runs. D58's `--cgo` validation
+still runs first and is unchanged, and a GOENV or `$GOROOT/go.env` value
+stays a default the flag overrides, both as the ruling states. Two
+consequences follow the Go command: a target that needs cgo, such as
+`--goos=ios` from darwin/arm64, now fails at `go list` as `GOOS=ios go list`
+does, and an unsupported pair can now fail at the second `go env` rather than
+at `go list`, exit 2 either way.
+
+Pinned by `TestTheCgoSettingIsTheGoCommandsSelectionForTheResolvedTarget`
+(`internal/collect`): 38 rows, each in two compiler modes, "on" (`CC` an
+absolute path that does not exist) and "off" (`CC` unset, PATH holding only
+the logging `go`). Its expectation is the Go command's under the row's own
+environment, never DepMag's; it asserts the recorded setting and target,
+membership, the `CGO_ENABLED` every `go mod` and `go list` received, and, in
+a sibling subtest, the number of `go env` per collection with the inherited
+`CGO_ENABLED` on each and the resolved target on the second. Beside it,
+`TestTheGoCommandStillHonoursOnlyZeroAndOne` (`internal/collect`),
+`TestAnEmptyCgoFlagBesideAnUnhonouredCgoEnabledTakesTheGoCommandsSelection`
+(`cmd/depmag`), a `CGO_ENABLED=yes` context in
+`TestEveryPrintedCommandRunsAsPromised` (`cmd/depmag`), and
+`TestTheCgoSettingFollowsTheGoCommandForTheResolvedTarget`
+(`internal/buildctx`).
+
+On an export of `89b02e0` with the new `internal/collect` and `cmd/depmag`
+test files added, on go1.26.3, go1.26.8 and go1.27.1:
+the 76 runs of the collect test fail on their own assertions in exactly the
+23 that compare against a changed outcome: in "on", the cross GOOS, cross
+GOARCH and `--tests=only` rows, the persisted cross GOOS or pair overridden
+back to the host, `yes` over persisted 1 and over persisted 0 and beside a
+persisted cross GOOS, `0 `, `0\n`, `false` and `00`, empty beside a cross
+GOOS, and `yes`, ` 1`, `true` and `01` beside a valid `--cgo`; in "off", the
+last five, on exit status. The other 53 pass there and log themselves
+non-discriminating. The `go env` count fails in 20 runs: 7 of those 23, and
+13 controls whose count rose from 1 to 2, reported in their own subtests as
+the mechanism and not counted as evidence. The command-line test fails in
+"on" and passes in "off", where the Go command's selection is also 0; the
+`CGO_ENABLED=yes` printed-command context fails on `contextroots` and
+`edgeremoval`, the printed `--cgo=0` exiting 2 as a conflict, and passes on
+`cgo`, which prints no command. The canaries, the D58 tests and
+`TestReachabilityFollowsGOOSAndCgo` pass there. With the repair every one of
+them passes on the three toolchains. Status read from unpiped runs, per
+subtest, since a `-run` filter on `TestEveryPrintedCommandRunsAsPromised`
+fails its parent for the contexts it leaves out.
+
+The `internal/buildctx` test uses `CGOFor` and does not compile at `89b02e0`,
+so it was not run there.
+
+Evidence limits: darwin/arm64 only; no Linux or Windows host, and the
+logging `go` skips on Windows. The canaries check a direction only where its
+baseline holds and report it unchecked otherwise, and no test detects a Go
+release that would read an empty `CGO_ENABLED` as a setting, both limits the
+owner accepted (O14).
 
 ### D31 — A `GOFLAGS` overlay is recorded in the build context and never takes effect
 
@@ -6753,7 +6867,7 @@ bare name as ambiguous. With one external reading resolving as that reading
 instead, three fail: `TestWhoReadingsOfDifferentClasses`
 (`internal/collect/who_test.go:226`, `mixedclass`) and
 `TestWhoMixedClassNamesThroughRun`'s subtests `mixedclass`
-(`cmd/depmag/printed_test.go:335`) and `mixedexternal` (`:295`).
+(`cmd/depmag/printed_test.go:339`) and `mixedexternal` (`:295`).
 
 Until `acf85e8` no fixture had an external package reading beside a
 non-external module reading, the case the new bound exists for, and the branch
@@ -7238,7 +7352,7 @@ these blocks D6's closure, O4's, or §13.1 steps 15–17.
      (`errb.Len() != 0`, non-external subjects, in the default context and, for
      `testing` on `dupimport`, under `--tests=include`) and `:622–624`
      (`errb.Len() != 0`, `example.com/ld/tools`, default context), and in
-     `cmd/depmag/printed_test.go:328–330` (`errb.Len() != 0`), after the command
+     `cmd/depmag/printed_test.go:332–334` (`errb.Len() != 0`), after the command
      `mixedexternal`'s answer prints. Elsewhere `errb` is read only to print it
      on failure: `TestWhoAnswersANonExternalSubjectUnderTestsOnlyAndAssertions`
      (`main_test.go:685–724`), under `--tests=only` and with a configuration,
@@ -7821,7 +7935,7 @@ the whole of the evidence for the universal below.
 **What is defective is that nothing states this.** The specification names
 neither the fields nor the exit code as the guard, so the protection is a
 property of one invocation rather than a rule. `collectErrors`
-(`internal/collect/collect.go:814`) already files `Error` and `DepsErrors`
+(`internal/collect/collect.go:825`) already files `Error` and `DepsErrors`
 into `Package.Errors` and `Result.Diagnostics`, and on the reading above no
 record carrying either reaches it today — so the one code path that would
 report such an error is the one path nothing can exercise.
@@ -7890,7 +8004,7 @@ hazard §9 now names.
 sites* records now test the first path component, as `within`'s
 `rel != ".."` (`internal/ownership/config.go:278`) does. The one that fires
 when the path is outside takes that test negated: `rel == ".."`
-(`internal/buildctx/buildctx.go:520`). Pinned by
+(`internal/buildctx/buildctx.go:566`). Pinned by
 `TestAModuleReplacementKeepsItsVersionAndDropsTheCacheDirectory`
 (`internal/collect/replace_test.go`) and by
 `TestADotDotPrefixedDirectoryIsInsideTheRoot` in `internal/buildctx` and
@@ -7994,7 +8108,7 @@ The other reading is not written for `replace` targets at all. §2.2 defines
 the analysis root as "a local base for rendering paths", whose "absolute value
 is never recorded" (`spec/depmag_spec.md:158-162`), and `internal/collect`
 renders replacement paths against it
-(`m.Replace.Dir`, `internal/collect/collect.go:797-805`).
+(`m.Replace.Dir`, `internal/collect/collect.go:808-816`).
 §4.6 states that pattern for the configuration's own path, which is
 "relative to the analysis root, only when the file is inside it"
 (`spec/depmag_spec.md:1081`).

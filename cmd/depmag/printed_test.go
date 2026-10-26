@@ -134,6 +134,10 @@ var printContexts = []printContext{
 		only: []string{"contextroots", "cgo", "edgeremoval"}},
 	{name: "goos=linux", args: []string{"--goos=linux", "--goarch=amd64"},
 		flags: buildctx.Flags{GOOS: "linux", GOARCH: "amd64"}, only: []string{"contextroots", "edgeremoval"}},
+	// A CGO_ENABLED the Go command does not honour is no assertion, so the
+	// --cgo a command prints beside it is not a conflict where it runs
+	// (PENDING-DECISIONS.md O14, DEFECTS.md D59).
+	{name: "CGO_ENABLED=yes", env: map[string]string{"CGO_ENABLED": "yes"}, only: []string{"contextroots", "cgo", "edgeremoval"}},
 }
 
 // TestEveryPrintedCommandRunsAsPromised checks the depmag commands the tool

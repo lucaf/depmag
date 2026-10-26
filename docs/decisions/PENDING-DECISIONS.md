@@ -21,7 +21,9 @@ that pool. Six are product questions: O5, reverse imports within first-party
 code, O6, graph-format output, O7, the domain of `owners(p)`, O8, the reach of
 ADR-0001's absolute-path rule against §9.4's diagnostics clause, O9,
 whether a repository under WSL's Windows-drive mount is in scope, and O14,
-how an inherited CGO_ENABLED outside 0 and 1 is read. O10 is
+how an inherited CGO_ENABLED outside 0 and 1 is read, which the owner ruled
+on 2026-10-26, widening it to the default for the resolved target, and which
+stays open until the ruling is written into the specification. O10 is
 **Resolved** in §14.4 by the owner's ruling of 2026-10-16: the existing
 ownership admission condition is retained. O11 and O12 were resolved with
 the owner's acceptance of ADR-0005 and the corresponding updates to §§11
@@ -2181,7 +2183,11 @@ needed no duplicate wording.
 
 ### O14 — How an inherited CGO_ENABLED outside 0 and 1 is read — *open*
 
-`DEFECTS.md` D58 refuses a `--cgo` value other than 0 or 1 and leaves the
+*Ruled by the owner on 2026-10-26, and widened to the default for the
+resolved target; open until the ruling is written into the specification
+(Maintenance, step 1). The original record follows first, as written.*
+
+**Original record (with D58).** `DEFECTS.md` D58 refuses a `--cgo` value other than 0 or 1 and leaves the
 environment as it was. By reading `Resolve`, not by measurement: an
 explicit `CGO_ENABLED` is taken as the setting whatever it holds, and
 anything but `1` is recorded as cgo off and imposed on `go list` as
@@ -2201,6 +2207,68 @@ Two dispositions, at least:
   in the environment as it stands.
 
 Nothing else was measured: no other value, toolchain or host.
+
+**Later evidence: three routes.** The original record measured one value on
+one toolchain. Measured since, on go1.26.3, go1.26.8 and go1.27.1 on
+darwin/arm64, by the D58 semantic and code reviews and by the O14 authority,
+semantic and fixture reviews (relayed), and in part reproduced by the
+implementer on go1.27.1 at `89b02e0`, with owned fixtures, owned GOENV files
+and offline settings:
+
+- *Process value.* `CGO_ENABLED` set in the process to anything but `0` or
+  `1` (`yes`, `2`, ` 1`, `0 `, `0\n`, `true`, `01`, `false`, `00`) is no
+  setting to the Go command, which takes its own default; DepMag read every
+  such value as 0. The Go command lets such a value hide a persisted 0 or 1:
+  under GOENV `CGO_ENABLED=0` and process `yes` it selects its default, on
+  where a compiler is found.
+- *Persisted value.* `CGO_ENABLED` in a GOENV file reached DepMag through
+  `go env`, already interpreted, so a persisted `yes` already followed the Go
+  command. A persisted 0 or 1 is honoured by the Go command exactly as a
+  process one is; a valid `--cgo` overrides it, with no conflict.
+- *Target default.* DepMag took the cgo setting `go env` reported for the
+  target in effect before the flags were merged. The Go command's default is
+  off for a cross target, so `--goos=linux` or `--goarch=amd64` from
+  darwin/arm64 recorded cgo on where `GOOS=linux go env CGO_ENABLED` is 0, and
+  a persisted `GOOS=linux` overridden back by `--goos=darwin` recorded cgo
+  off where the Go command selects on. A native default further depends on
+  whether a process `CC` is set or the toolchain's default C compiler is on
+  PATH.
+
+**Owner ruling of 2026-10-26.** The disposition is *follow the Go command*,
+for the resolved target:
+
+- the setting is `--cgo`, else a process `CGO_ENABLED` of exactly 0 or 1,
+  else the Go command's selection for the resolved GOOS/GOARCH, asked of the
+  Go command in the inherited environment with that target set; DepMag does
+  not reproduce the Go command's default rule;
+- only a process 0 or 1 is an assertion, so a valid `--cgo` conflicts with a
+  disagreeing one and overrides any other process value;
+- a `CGO_ENABLED`, `GOOS` or `GOARCH` persisted in a GOENV file or set in
+  `$GOROOT/go.env` stays a default that the flag overrides. With the
+  previous item this is recorded as an explicit exception to principle 26
+  (`spec/depmag_spec.md:3348–3349`, "Graph-affecting inputs that disagree
+  are rejected, never resolved by a silent precedence rule."), keeping the
+  distinction between process assertions and persisted defaults;
+- D58's `--cgo` domain is unchanged, and only the resulting setting is
+  recorded: no field, warning or comparison feature is added.
+
+Following the Go command inherits its machine-dependent defaults. That
+complies with §2.2.2, whose test is on the recorded value: "Two results are
+comparable only when every graph-affecting input above matches."
+(`spec/depmag_spec.md:191–192`). The owner accepted two detection limits:
+whether the Go command still honours only 0 and 1 is checked only in a
+direction whose baseline holds on the toolchain at hand, and an unavailable
+direction is reported as unchecked, never as verified; and nothing detects
+a Go release that would read an empty `CGO_ENABLED` as a setting.
+
+**Implementation.** `DEFECTS.md` D59: `resolveCGO`
+(`internal/buildctx/buildctx.go`) and `Observed.CGOFor`, which `Collect`
+supplies (`internal/collect/collect.go`). The Go command is asked again only
+when no flag or assertion decides and the flags change the target the first
+`go env` observed.
+
+**What remains.** The owner writes the resolution into the specification;
+the item then moves to **Resolved** with its sections.
 
 ---
 

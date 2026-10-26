@@ -227,6 +227,17 @@ func Collect(opt Options) (*Result, error) {
 		EffectiveToolchain: env.GOVERSION,
 		Root:               root,
 		Dir:                opt.Dir,
+		// The Go command's cgo selection for a target the flags change to,
+		// asked of the same Runner with only GOOS and GOARCH added, so the
+		// CGO_ENABLED, GOENV, CC and PATH it sees are the ones inherited
+		// (PENDING-DECISIONS.md O14, DEFECTS.md D59).
+		CGOFor: func(goos, goarch string) (string, error) {
+			e, err := runner.With("GOOS="+goos, "GOARCH="+goarch).Env()
+			if err != nil {
+				return "", describe(err, opt.AllowDownload)
+			}
+			return e.CGOEnabled, nil
+		},
 	}
 	workspace := env.GOWORK != "" && env.GOWORK != "off"
 	observed.VendorPresent, err = vendorMode(root, workspace, func() (string, error) {
