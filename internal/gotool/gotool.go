@@ -16,8 +16,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 )
 
@@ -369,8 +371,27 @@ func (r *Runner) listDeps(withTests bool, patterns []string) ([]RawPackage, erro
 	if err != nil {
 		return nil, err
 	}
+	return decodePackages(out)
+}
+
+// decodePackages decodes a `go list -json` stream and refuses it when two of
+// its records share an ID but differ (DEFECTS.md D60). Everything downstream
+// keys a package by its ID, so of two such records one would replace the
+// other, and the surface only the lost one leads to would be missing from a
+// result that still reads as complete. Measured on go1.26.3, go1.26.8 and
+// go1.27.1: `go list -deps -test` gives a package in a directory named
+// cmd/m.test the ID of the test main it generates for cmd/m, and a package in
+// p_test the ID of p's external test package, both exiting 0.
+//
+// A repetition is kept once when it is equivalent, every decoded field equal
+// (sameRecord). Records are compared as decoded, so the JSON's spacing and
+// key order cannot make two of them differ. Every load passes through here,
+// both loads of --tests=only and the per-pattern probe included, before any
+// record is read by its ID.
+func decodePackages(out []byte) ([]RawPackage, error) {
 	dec := json.NewDecoder(bytes.NewReader(out))
 	var pkgs []RawPackage
+	at := map[string]int{}
 	for {
 		var p RawPackage
 		if err := dec.Decode(&p); err == io.EOF {
@@ -378,9 +399,99 @@ func (r *Runner) listDeps(withTests bool, patterns []string) ([]RawPackage, erro
 		} else if err != nil {
 			return nil, fmt.Errorf("decoding go list: %w", err)
 		}
+		if i, seen := at[p.ImportPath]; seen {
+			if diff := sameRecord(&pkgs[i], &p); diff != "" {
+				return nil, &ConflictError{ID: p.ImportPath, Difference: diff}
+			}
+			continue
+		}
+		at[p.ImportPath] = len(pkgs)
 		pkgs = append(pkgs, p)
 	}
 	return pkgs, nil
+}
+
+// ConflictError reports two different records the Go command listed under one
+// package ID (DEFECTS.md D60).
+type ConflictError struct {
+	ID         string
+	Difference string // what tells the two apart, as sameRecord states it
+}
+
+func (e *ConflictError) Error() string {
+	return fmt.Sprintf("the Go command listed two different packages with the ID %q: %s. "+
+		"DepMag identifies a package by its ID and cannot analyse both, and keeping either "+
+		"would silently drop the other, so there is no result. The Go command names the "+
+		"packages it generates for tests after the package tested, %q and %q for a "+
+		"package p, and a package in a directory named like one can take that ID; "+
+		"renaming the directory avoids the collision",
+		e.ID, e.Difference, "p.test", "p_test [p.test]")
+}
+
+// sameRecord returns "" when two records are equivalent, and otherwise the
+// first decoded field in which they differ, the first record being the one
+// listed earlier, phrased for a diagnostic without a directory or other
+// machine-local value. Every field RawPackage decodes is
+// compared: each is either read by the analysis or tells apart two packages
+// in different directories. An absent list or map equals an empty one.
+func sameRecord(a, b *RawPackage) string {
+	switch {
+	case a.Name != b.Name:
+		return fmt.Sprintf("the first is package %q and the second package %q", a.Name, b.Name)
+	case a.ForTest != b.ForTest && b.ForTest == "":
+		return fmt.Sprintf("the first is built for the test of %q and the second is not", a.ForTest)
+	case a.ForTest != b.ForTest && a.ForTest == "":
+		return fmt.Sprintf("the second is built for the test of %q and the first is not", b.ForTest)
+	case a.ForTest != b.ForTest:
+		return fmt.Sprintf("the first is built for the test of %q and the second for %q", a.ForTest, b.ForTest)
+	case a.Standard != b.Standard:
+		return "only one of them is in the standard library"
+	case !sameModule(a.Module, b.Module):
+		return "they belong to different modules"
+	case !slices.Equal(a.Imports, b.Imports):
+		return importDifference(a.Imports, b.Imports)
+	case !maps.Equal(a.ImportMap, b.ImportMap):
+		return "they resolve their imports differently"
+	case a.Dir != b.Dir || a.Root != b.Root:
+		return "their source directories differ"
+	case a.DepOnly != b.DepOnly || !slices.Equal(a.Match, b.Match):
+		return "the target matches them differently"
+	case !sameError(a.Error, b.Error) || !slices.EqualFunc(a.DepsErrors, b.DepsErrors, sameError):
+		return "they report different load errors"
+	}
+	return ""
+}
+
+// importDifference names an import one record has and the other lacks, or
+// says that the two list the same imports otherwise.
+func importDifference(a, b []string) string {
+	for _, imp := range a {
+		if !slices.Contains(b, imp) {
+			return fmt.Sprintf("the first imports %q and the second does not", imp)
+		}
+	}
+	for _, imp := range b {
+		if !slices.Contains(a, imp) {
+			return fmt.Sprintf("the second imports %q and the first does not", imp)
+		}
+	}
+	return "they list their imports differently"
+}
+
+func sameModule(a, b *RawModule) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return a.Path == b.Path && a.Version == b.Version && a.Main == b.Main &&
+		a.GoVersion == b.GoVersion && a.Dir == b.Dir && a.GoMod == b.GoMod &&
+		sameModule(a.Replace, b.Replace)
+}
+
+func sameError(a, b *RawError) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return a.Pos == b.Pos && a.Err == b.Err && slices.Equal(a.Ime, b.Ime)
 }
 
 // MainModules reports the module paths of the main modules, in the order the

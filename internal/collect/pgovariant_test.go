@@ -564,8 +564,9 @@ func idCount(recs map[string]int, id string) int {
 // pgodup's test load holds D60's profile instance: with the profile the Go
 // command lists example.com/a/cmd/m_test [example.com/a/cmd/m.test] twice,
 // once for cmd/m's external test package and once for its copy of the
-// package in cmd/m_test, and under -pgo=off once. DEFECTS.md D60 itself, the
-// same collision without a profile, stays open; nothing here detects it.
+// package in cmd/m_test, and under -pgo=off once. DEFECTS.md D60, the same
+// collision without a profile, is refused when the records are decoded
+// (duplicateid_test.go).
 func TestTheProfileChangesTheGoCommandsRecords(t *testing.T) {
 	gobin := realGo(t)
 	for _, c := range pgoCases {

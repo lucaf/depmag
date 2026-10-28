@@ -452,11 +452,17 @@ func ownsNoModule(matched []model.PackageID, raw []gotool.RawPackage) (names []s
 //
 // So the toolchain answers, once per pattern, on a path that is already
 // fatal. A pattern whose individual load also fails is one that contributed
-// nothing.
-func probeUnresolved(list func(...string) ([]gotool.RawPackage, error), patterns []string) []string {
+// nothing, except where that load listed two different records under one ID
+// (DEFECTS.md D60): the pattern matched packages, and the conflict is
+// returned as the load's failure rather than as a pattern matching nothing.
+func probeUnresolved(list func(...string) ([]gotool.RawPackage, error), patterns []string) ([]string, error) {
 	var bad []string
 	for _, p := range patterns {
 		raw, err := list(p)
+		var ce *gotool.ConflictError
+		if errors.As(err, &ce) {
+			return nil, err
+		}
 		if err != nil || len(raw) == 0 {
 			bad = append(bad, p)
 		}
@@ -464,9 +470,9 @@ func probeUnresolved(list func(...string) ([]gotool.RawPackage, error), patterns
 	// Every pattern failing individually says nothing the caller does not
 	// already know, and naming them all is what this exists to avoid.
 	if len(bad) == len(patterns) {
-		return nil
+		return nil, nil
 	}
-	return bad
+	return bad, nil
 }
 
 // matchedProvenance is the per-pattern provenance of §8: which canonical
