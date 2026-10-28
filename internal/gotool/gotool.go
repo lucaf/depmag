@@ -344,7 +344,7 @@ func (r *Runner) ListDeps(patterns ...string) ([]RawPackage, error) {
 	return r.listDeps(false, patterns)
 }
 
-// ListDepsTest is the test-aware load: `go list -deps -test -json`. It is the
+// ListDepsTest is the test-aware load: `go list -pgo=off -deps -test -json`. It is the
 // graph G_test of spec §10.1, and it is what the `include` and `only` modes
 // analyse. The synthetic variants it adds are distinct nodes during analysis
 // and merge only at the reporting boundary (§10.3).
@@ -353,7 +353,13 @@ func (r *Runner) ListDepsTest(patterns ...string) ([]RawPackage, error) {
 }
 
 func (r *Runner) listDeps(withTests bool, patterns []string) ([]RawPackage, error) {
-	args := []string{"list", "-deps"}
+	// -pgo=off, its own argument on the command line, which the Go command
+	// applies after GOFLAGS: under its default -pgo=auto a main package's
+	// default.pgo makes the load list a copy of every package that main
+	// reaches, and an inherited -pgo does the same, so the graph analysed is
+	// the one with profile-guided optimization off (DEFECTS.md D52). An
+	// inherited -pgo is not passed on (buildctx's preserved).
+	args := []string{"list", "-pgo=off", "-deps"}
 	if withTests {
 		args = append(args, "-test")
 	}

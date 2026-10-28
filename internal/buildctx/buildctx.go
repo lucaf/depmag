@@ -295,6 +295,11 @@ func (c Context) ListArgs() []string {
 // cover it (DEFECTS.md D43). It is not left out for what its wrapper might
 // write; that question does not arise once it is outside the rule.
 //
+// -pgo is left out on a decision of its own, not as an undecided entry: it
+// changes the graph, and every package load sets -pgo=off on its command
+// line instead (DEFECTS.md D52). An entry containing a quote is refused
+// before that, as any is.
+//
 // -ldflags is left out: it is a list of linker flags, and one of them changes
 // the graph, -linkmode=external making `go list -deps` add runtime/cgo.
 //

@@ -50,8 +50,8 @@ func TestABrokenDependencyFailsTheRunAndPrintsNoAnalysis(t *testing.T) {
 		args []string
 		cmd  string // the go list the diagnostic must name
 	}{
-		{"runtime", []string{"surface", "."}, "go list -deps -json"},
-		{"tests-include", []string{"surface", "--tests=include", "."}, "go list -deps -test -json"},
+		{"runtime", []string{"surface", "."}, "go list -pgo=off -deps -json"},
+		{"tests-include", []string{"surface", "--tests=include", "."}, "go list -pgo=off -deps -test -json"},
 	}
 	for _, tc := range []struct {
 		fixture string

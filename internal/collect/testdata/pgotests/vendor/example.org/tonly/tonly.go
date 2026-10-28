@@ -1,0 +1,3 @@
+package tonly
+
+func F() {}

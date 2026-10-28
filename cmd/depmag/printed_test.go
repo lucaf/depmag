@@ -79,6 +79,8 @@ var printedTargets = []struct{ dir, pattern string }{
 	{"ownedvariant/app", "./..."},
 	{"partialdepfixed", "."},
 	{"partialmodule", "./cmd/app"}, {"rankflip", "./cmd/app"},
+	{"pgodup", "./cmd/..."}, {"pgoreentry", "./..."}, {"pgoshared", "./..."}, {"pgostd", "./..."},
+	{"pgotestre", "./cmd/..."}, {"pgotests", "./..."}, {"pgovariant", "./..."}, {"pgowork/app", "./cmd/..."},
 	{"reentry", "./cmd/direct"},
 	{"reentry", "./cmd/reentry"}, {"replacemodule", "./cmd/app"}, {"replacewithheld/app", "./cmd/app"},
 	{"sharedmodule", "./cmd/app"},
@@ -125,7 +127,7 @@ var printContexts = []printContext{
 	// the two fixtures whose test-aware graph differs from their runtime one,
 	// not on the whole matrix.
 	{name: "tests=only", args: []string{"--tests=only"}, flags: buildctx.Flags{Tests: "only"},
-		only: []string{"testmodes", "testseeds/app", "onlysurvive", "onlyownerless/app", "mixshared", "localvariant/app", "ownedvariant/app", "onlylocal/app", "xgroup"}},
+		only: []string{"testmodes", "testseeds/app", "onlysurvive", "onlyownerless/app", "mixshared", "localvariant/app", "ownedvariant/app", "onlylocal/app", "xgroup", "pgotests", "pgotestre", "pgodup"}},
 	{name: "tags=gated", args: []string{"--tags=gated"}, flags: buildctx.Flags{Tags: "gated"},
 		only: []string{"contextroots", "tags"}},
 	{name: "GOFLAGS=-tags=gated", env: map[string]string{"GOFLAGS": "-tags=gated"},
