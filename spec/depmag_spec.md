@@ -2256,8 +2256,8 @@ The Go command is the compatibility boundary. DepMag does not reimplement module
 
 ```bash
 go env  -json
-go list -deps -json <target>
-go list -deps -test -json <target>     # test surface, §10
+go list -pgo=off -deps -json <target>        # -pgo=off: §16 principle 26
+go list -pgo=off -deps -test -json <target>  # test surface, §10
 ```
 
 `go list -deps -json` provides, per package: `ImportPath`, `Imports`, `Deps`,
@@ -3374,6 +3374,16 @@ deferred for demand.
     module mode, modfile, and overlay identity.
 26. Graph-affecting inputs that disagree are rejected, never resolved by a
     silent precedence rule.
+    Explicit exception, `-pgo` only: DepMag's package loads pass
+    `-pgo=off` as a command-line argument (§9), as fixed acquisition
+    policy. An inherited `-pgo` is graph-affecting to the Go command and
+    is overridden. `GOFLAGS` validation runs first and may refuse the
+    entry: an entry containing a quote is refused with exit 2, a `-pgo`
+    entry as any other. An admitted `-pgo` entry is dropped from the
+    `GOFLAGS` DepMag passes on. No profile selection is recorded: under
+    this policy it cannot vary between invocations, so it tells no two
+    effective contexts apart. No other inherited `GOFLAGS` entry is
+    decided here.
 27. Canonical output contains no machine-local paths.
 28. Fixture semantics are part of the specification.
 29. All published numbers are measured or explicitly labelled illustrative.
