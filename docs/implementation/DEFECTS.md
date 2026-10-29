@@ -2790,9 +2790,12 @@ external (cgo) linking`) where `-buildmode=exe` loads (both reviews of
 linux/arm64, linux/ppc64le, linux/s390x, android/arm64 and windows/amd64
 unchanged (the code review of `720f593`).
 
-`-pgo` has since left this class, by D52's repair in the commit after
-`a8d84c2`, proposed to the owner as an exception to §16 principle 26 and
-not yet accepted. An inherited `-pgo` is still not passed on, now on a
+`-pgo` has since left this class, by D52's repair at `de93f3d`, the commit
+after `a8d84c2`. That repair is an exception to §16 principle 26. The owner
+ruled on the policy on 2026-10-28 (D52), and the repository adopted it at
+`4c63cc0`, where the owner accepted ADR-0006 and its specification
+amendment. This paragraph said "not yet accepted" until that adoption. The
+adoption decides `-pgo` alone. An inherited `-pgo` is still not passed on, now on a
 decision of its own and not as an undecided entry: every package load
 passes `-pgo=off` on its command line, so the graph does not vary with it,
 and no profile selection is recorded. An entry containing a quote is still
@@ -3120,103 +3123,6 @@ failure whose message contains `"is not in std"` as the target matching
 nothing (`internal/gotool/gotool.go`), and that message names an import, not
 the target. Older than the candidate that fixed D31.
 
-### D52 — Variants a main package's profile makes are counted as separate packages
-
-Older than the candidate that fixed D31, and unchanged by it; measured by
-the code review of `7faea66` with binaries built from `d18ff23` and from
-`7faea66`. Where a target matches two or more packages and a main package
-among them has a `default.pgo`, the Go command lists a variant of each
-package that main package reaches, its ID suffixed `[<main package>]`.
-`underlyingPaths` (`internal/collect/collect.go`) maps only test variants,
-whose `ForTest` is set; a profile variant's is empty, so its bracketed ID
-becomes its path and §10.3's merge keeps it apart. In a module requiring
-`example.org/ext`, with `cmd/a` and `cmd/b` importing it and only `cmd/a`
-holding `default.pgo`, `depmag surface ./...` reports `external packages: 2`
-and `example.org/ext  REACH 2  LOST 2`, the `--json` document carrying
-`"path": "example.org/ext [example.com/q/cmd/a]"`; `./cmd/a` alone reports
-1. The membership is wrong, not only the count: on a copy of `sharedowner`
-with a second main package importing `corp.example/a` and an empty
-`cmd/app/default.pgo`, root
-`corp.example/a`'s `lost_packages` holds `corp.example/s` and the variant
-`corp.example/a [example.com/so/cmd/app]`, though `cmd/app` still reaches
-`s` through `b`, so `LOST` should be `{corp.example/a}` (the semantic review
-of `7faea66`, binaries from `d18ff23` and `7faea66`). On D43's module (its library importing `strings`), with both `default.pgo` files and only the standard library,
-DepMag reports 120 standard-library packages where `go list -pgo=off` has 40.
-Its answer must also decide `matched_packages`, which profile variants
-enter (`[…, example.com/p/lib [example.com/p/cmd/a], …]` on D43's module,
-the semantic review of `720f593`) and which §8 emits at variant identity,
-exempt from §10.3's merge.
-`-pgo=off` cannot help, being dropped (D43). §10.3 speaks only of test
-variants; how a profile variant merges may be the owner's question.
-
-The test load copies too, and on a single main package. With a profiled
-main that has tests as the whole target, the runtime load is unchanged and
-the test load lists the main's test-binary dependencies as copies suffixed
-`[<main>.test]`, `ForTest` naming the main, in place of the plain records
-(the semantic and fixture reviews of the D52 proposals, 2026-10-28). On
-`dupb`, a profiled `cmd/m` alone, DepMag at `a8d84c2` reported no root under
-`include` and `only` where `corp.example/y` is one, and `who` exited 2
-(relayed from the same reviews).
-
-**Repaired in the commit after `a8d84c2`; not closed.** On 2026-10-28 the
-owner chose to load the graph with profile-guided optimization off, over
-merging the copies (proposals for that, a `node` field and schema version 2,
-were drafted and reviewed that day, never accepted, and are superseded).
-`listDeps` passes `-pgo=off` as its own argument on every package load
-(`"list", "-pgo=off", "-deps"`, `internal/gotool/gotool.go:364`): the
-runtime load, the test load, both
-loads of `--tests=only` and the per-pattern probe of an unresolved target.
-`go env`, `go mod edit`, `go work edit` and `go list -m` take none. An
-inherited `-pgo` is not passed on (D43); an entry containing a quote is
-refused before that, as any is (D45). For `-pgo` alone this is an exception
-to §16 principle 26, which the owner ruled on and which is proposed as
-ADR-0006 with a spec amendment in an owner-only patch. D52 stays open until
-that is accepted.
-
-What pins it, each fixture committed without a profile and given an empty
-`default.pgo` in a copy by the test: `pgovariant`, `pgoshared`, `pgostd`,
-`pgotests`, `pgoreentry`, `pgotestre` (the single-main shape, and the one
-where an inherited `-pgo=<file>` takes effect in the test load), `pgodup`
-(`dupb`) and `pgowork` (a workspace).
-
-- The Go command's own records, compared as records and not as bracketed
-  IDs: with the profile, `-pgo=auto` changes both loads of every
-  two-main target and the test load alone of a single main; under `-pgo=off`
-  the profile changes nothing (`TestTheProfileChangesTheGoCommandsRecords`).
-- DepMag's answers: the package records with the profile equal those
-  without it, and the hand-worked rows, matched packages, envelope and
-  genuine test variants hold in both, with §3.4's partition on every row
-  (`TestAProfileChangesNoAnswer`); the whole `--json` document and the
-  screen are equal with and without the profile, in every mode
-  (`TestAProfileChangesNoDocument`, `cmd/depmag`).
-- Transport, from the Go command's side, by a logging `go` that records each
-  invocation's argument vector and environment losslessly: every package
-  load of every route carries exactly one pgo argument, `-pgo=off`, before
-  its patterns, and a GOFLAGS of DepMag's with no pgo entry, under seven
-  inherited settings (`TestEveryPackageLoadRunsWithPgoOff`).
-- Precedence: an inherited `-pgo=auto`, `-pgo=<file>`, or `-pgo=<file>` in a
-  go env file changes no document (`TestAnInheritedPgoChangesNoDocument`).
-- Order: an inherited `-pgo` entry containing a quote, single or double,
-  exits 2 with no document and the quote refusal
-  (`TestAnInheritedPgoContainingAQuoteIsRefused`).
-
-Measured on go1.27.1 by applying each mutation to a copy of the candidate
-and running these tests: each of no `-pgo=off`, `-pgo=off -pgo=auto`, an
-inherited `-pgo` forwarded after `-pgo=off`, `-pgo` passed on in GOFLAGS,
-`-pgo=off` in GOFLAGS instead of on the command line, `-pgo=off` on the
-runtime load alone, on the test load alone, only with two or more patterns,
-or on `go list -m` too, and `-pgo` entries stripped before the validation,
-with or without a leading quote, fails at least one of them; the
-unmutated copy passes.
-
-Limits. Measured on darwin/arm64 only. A toolchain without `-pgo`, before
-go1.20 by the Go release history (not measured), fails every package load,
-so DepMag exits 2; there is no fallback. A result produced before this
-repair with a profile present has the same §8.4 identity fields as one
-produced after it and different `lost_packages` (measured on `pgoreentry`
-with a build of the repair's prototype), and nothing in either document
-tells them apart.
-
 ### D54 — A Go cache inside the repository receives the collection's writes
 
 §9.3: "Analysis never modifies the repository." No record names GOCACHE or
@@ -3404,6 +3310,268 @@ same reason; neither row cites this sentence now, and what each result
 records, `effective_toolchain` in the context and `toolchain` in the §8.4
 document, is what the warning would read. Recorded and left.
 
+### D61 — A layout a user can write is refused as "internal invariant violated (not a user error)"
+
+Found by the semantic review of `e499870` (2026-10-29, semantic-reviewer
+adapter, model Opus 5.5), as a residual risk outside D60. The session that
+filed this entry did not reproduce it, contrary to this file's preamble.
+Three reviews of `d2c7584` did. Every measurement below is a reviewer's,
+relayed.
+
+The reviewer's tree, `xtpath`, was read from the reviewer's scratch copy on
+2026-10-29. Module `example.com/col` (go 1.24, vendor mode) requires
+`corp.example/y` and `example.com/col/p_test` v1.0.0, both vendored and
+both explicit in `vendor/modules.txt`:
+
+```text
+p/p.go                                    package p      func F()
+p/x_test.go                               package p_test imports testing, example.com/col/p_test (as pt)
+vendor/example.com/col/p_test/pt.go       package pt     imports corp.example/y
+vendor/corp.example/y/y.go                package y
+```
+
+p's external test imports a vendored module whose path, `example.com/col/p_test`,
+is also the underlying path of p's external test package. The vendored
+package does not import `p`. The review's account, verbatim but for its
+citation, respelled so that it is not read as one of this file's: "Both IDs then
+have the underlying path `example.com/col/p_test`. The existing guard
+(internal/collect/reported.go, line 199) refuses it with exit 2, at 4c63cc0 as
+well, but labels it "internal invariant violated (not a user error)"
+although a user can reach it; `go test` fails on that layout." Its commands
+table gives go1.27.1 for that run, on darwin/arm64. That review recorded
+neither the command, the target, the `--tests` mode nor the diagnostic's
+full text.
+
+The reviews of `d2c7584` (2026-10-29) supply them. All three used darwin/arm64
+and binaries built from `4c63cc0`, `e499870` and `d2c7584`:
+
+- the code review (code-reviewer adapter, Opus), on a copy of that
+  reviewer's tree;
+- the semantic review (semantic-reviewer adapter, Opus 5.5), on a copy of
+  the same tree;
+- the fixture review (fixture-reviewer adapter, Opus), on a tree written
+  from this entry's text.
+
+The fixture review names go1.27.1 as its toolchain; the other two name none
+for these runs. All three report the same, for every binary alike:
+
+- `surface --json --tests=exclude` exits 0, on `./p` and on `./...`.
+- Under `include` and `only`, on both targets, it exits 2 with nothing on
+  standard output and `depmag: internal invariant violated (not a user
+  error): package path example.com/col/p_test belongs to both
+  example.com/col/p_test and example.com/col`.
+- `go list -pgo=off -deps -test ./p` exits 0. It lists `example.com/col/p_test`
+  (package `pt`, module `example.com/col/p_test`) and `example.com/col/p_test
+  [example.com/col/p.test]` (package `p_test`, module `example.com/col`), with
+  no ID listed twice: 133 records, by the fixture and semantic reviews.
+- `go test -count=1 ./p` exits 1 on an import cycle, by the code and fixture
+  reviews.
+
+Source inspection at `d2c7584`, by the session filing this (no run): the
+guard is in `reportingView`, `if m, ok := moduleOf[path]; ok && m != p.Module {`,
+then a refusal printing `"internal invariant violated (not a user error): package path %s belongs to both %s and %s"`
+(`internal/collect/reported.go:197-199`). The format string is split across
+lines 198 and 199. An external test package is listed only by a test-aware
+load. This entry first gave both of these as inferences: which two modules
+the packages belong to, and that `include` and `only` are affected. The
+reviews above have since measured both.
+
+The defect: the message says the condition is a programming error and not
+the user's, and a layout a user writes reaches it. The refusal itself, exit
+2 with no result, is not in question here, and what the diagnostic should
+say instead is not decided.
+
+The semantic review of `e499870` also wrote that "The same-module case,
+with first-party nodes only, is aggregated". It named no check for that, and
+marked as an inference only "that it affects no external set". In the
+review of `d2c7584`, the same reviewer said that sentence was a reading of
+the source and measured a same-module tree, `xtsame`, relayed:
+
+- p's external test imports a first-party `example.com/col/p_test` that does
+  not import `p`.
+- The test load lists both IDs in module `example.com/col`, and the guard does
+  not fire.
+- `d2c7584` answers `include` and `only` with root `y`, REACH = LOST = {y},
+  and `exclude` with no root.
+- `go test` exits 1 (an import cycle) and `go vet` exits 0.
+- That reviewer did not inspect how the reported counts aggregate the two IDs.
+
+Open, and not repaired: no production path, diagnostic or test was changed
+for it. It is separate from D60's disposition.
+
+**Deferred, 2026-10-29.** The owner, through the brief of 2026-10-29 that
+directed this record's correction (relayed), defers repair beyond the
+current project-completion scope. The defect remains Open and unrepaired.
+The deferral does not say the behaviour is correct, amends no
+specification, and fixes nothing.
+
+### D62 — Beside a pattern matching nothing, a pattern whose load failed otherwise is reported as matching nothing
+
+Found by the semantic review of `d2c7584` (2026-10-29, semantic-reviewer
+adapter, model Opus 5.5) as X1, outside D60 and present at `4c63cc0`. The
+session that filed this entry did not reproduce it. The measurements below
+are that review's, relayed, and were taken on go1.27.1, darwin/arm64, under
+`--tests=include`, with binaries built from `4c63cc0` and `d2c7584`.
+
+The tree, `dotbroken`, is D60's `dotempty` with one more package:
+
+- D60's `dottest` (module `example.com/dt`, vendoring `corp.example/y`), the
+  package in `cmd/m.test` colliding with `cmd/m`'s test main;
+- `empty/README`, a directory holding no Go file;
+- `broken/b.go`, whose package imports `corp.example/missing`, a package no
+  module provides.
+
+| Target | `4c63cc0` | `d2c7584` |
+|---|---|---|
+| `./broken`, and `./broken ./cmd/...` | exit 2, the Go command's load failure ("cannot find module providing package corp.example/missing…") | the same |
+| `./empty/... ./broken` | exit 2, `target matches no package: ./empty/... ./broken` | the same |
+| `./empty/... ./broken ./cmd/...` | exit 2, `target matches no package: ./empty/... ./broken` | that line, then D60's conflict |
+
+`./broken` matched a package. Its load failed, and the diagnostic that
+should say so is lost. The review gives the mechanism, by reading the code.
+`./empty/...`'s warning makes the whole load read as a zero-match. Then the
+per-pattern probe counts every pattern whose own load fails, for any
+reason, as one that matched nothing.
+
+Source inspection at `d2c7584` by the session filing this (no run) agrees
+with it:
+
+- `NoMatch` counts any stderr holding that warning as a zero-match
+  (`"matched no packages",`, `internal/gotool/gotool.go:138`).
+- `probeUnresolved`'s `case err != nil || len(raw) == 0:`
+  (`internal/collect/target.go:477`) puts every failed probe in `bad`.
+
+D53 repaired one cause of this class, a refused checksum update ("A refused
+update is not a zero-match"). The general case is filed nowhere else; the
+review searched this file and the pending-decisions register, and so did
+this filing.
+
+What the diagnostic should be instead is not decided here. The record
+cannot settle it on this evidence: a pattern can be unmatched and failing,
+or matched and failing.
+
+Not measured:
+
+- `exclude` and `only`;
+- go1.26.x;
+- other failure kinds;
+- what the Go command's own stderr held for each probe.
+
+Open, and not repaired. D60's repair kept the existing naming, as its
+owner's ruling required.
+
+**Deferred, 2026-10-29.** The owner, through the brief of 2026-10-29 that
+directed this record's correction (relayed), defers repair beyond the
+current project-completion scope. The defect remains Open and unrepaired.
+The deferral does not say the behaviour is correct, amends no
+specification, and fixes nothing.
+
+## Fixed
+
+### D52 — Variants a main package's profile makes are counted as separate packages
+
+Older than the candidate that fixed D31, and unchanged by it; measured by
+the code review of `7faea66` with binaries built from `d18ff23` and from
+`7faea66`. Where a target matches two or more packages and a main package
+among them has a `default.pgo`, the Go command lists a variant of each
+package that main package reaches, its ID suffixed `[<main package>]`.
+`underlyingPaths` (`internal/collect/collect.go`) maps only test variants,
+whose `ForTest` is set; a profile variant's is empty, so its bracketed ID
+becomes its path and §10.3's merge keeps it apart. In a module requiring
+`example.org/ext`, with `cmd/a` and `cmd/b` importing it and only `cmd/a`
+holding `default.pgo`, `depmag surface ./...` reports `external packages: 2`
+and `example.org/ext  REACH 2  LOST 2`, the `--json` document carrying
+`"path": "example.org/ext [example.com/q/cmd/a]"`; `./cmd/a` alone reports
+1. The membership is wrong, not only the count: on a copy of `sharedowner`
+with a second main package importing `corp.example/a` and an empty
+`cmd/app/default.pgo`, root
+`corp.example/a`'s `lost_packages` holds `corp.example/s` and the variant
+`corp.example/a [example.com/so/cmd/app]`, though `cmd/app` still reaches
+`s` through `b`, so `LOST` should be `{corp.example/a}` (the semantic review
+of `7faea66`, binaries from `d18ff23` and `7faea66`). On D43's module (its library importing `strings`), with both `default.pgo` files and only the standard library,
+DepMag reports 120 standard-library packages where `go list -pgo=off` has 40.
+Its answer must also decide `matched_packages`, which profile variants
+enter (`[…, example.com/p/lib [example.com/p/cmd/a], …]` on D43's module,
+the semantic review of `720f593`) and which §8 emits at variant identity,
+exempt from §10.3's merge.
+`-pgo=off` cannot help, being dropped (D43). §10.3 speaks only of test
+variants; how a profile variant merges may be the owner's question.
+
+The test load copies too, and on a single main package. With a profiled
+main that has tests as the whole target, the runtime load is unchanged and
+the test load lists the main's test-binary dependencies as copies suffixed
+`[<main>.test]`, `ForTest` naming the main, in place of the plain records
+(the semantic and fixture reviews of the D52 proposals, 2026-10-28). On
+`dupb`, a profiled `cmd/m` alone, DepMag at `a8d84c2` reported no root under
+`include` and `only` where `corp.example/y` is one, and `who` exited 2
+(relayed from the same reviews).
+
+**Fixed at `4c63cc0`.** Repaired at `de93f3d`
+(`de93f3d1dadca1b60c43efe3ef273258fe5b310a`), the commit after `a8d84c2`;
+closed when the owner adopted ADR-0006 at `4c63cc0`
+(`4c63cc0d9682d04fbb03ae3f850052f584a111cc`). Until that adoption this
+entry read "repaired … not closed", and it stayed under *Open* until the
+records were corrected after `9148ad7`. On 2026-10-28 the
+owner chose to load the graph with profile-guided optimization off, over
+merging the copies (proposals for that, a `node` field and schema version 2,
+were drafted and reviewed that day, never accepted, and are superseded).
+`listDeps` passes `-pgo=off` as its own argument on every package load
+(`"list", "-pgo=off", "-deps"`, `internal/gotool/gotool.go:364`): the
+runtime load, the test load, both
+loads of `--tests=only` and the per-pattern probe of an unresolved target.
+`go env`, `go mod edit`, `go work edit` and `go list -m` take none. An
+inherited `-pgo` is not passed on (D43); an entry containing a quote is
+refused before that, as any is (D45). For `-pgo` alone this is an exception
+to §16 principle 26, which the owner ruled on and which was proposed as
+ADR-0006 with a spec amendment in an owner-only patch. The owner adopted
+both at `4c63cc0`: ADR-0006 is Accepted, and principle 26 carries the
+`-pgo` exception. Until then this paragraph said D52 stayed open until that
+was accepted.
+
+What pins it, each fixture committed without a profile and given an empty
+`default.pgo` in a copy by the test: `pgovariant`, `pgoshared`, `pgostd`,
+`pgotests`, `pgoreentry`, `pgotestre` (the single-main shape, and the one
+where an inherited `-pgo=<file>` takes effect in the test load), `pgodup`
+(`dupb`) and `pgowork` (a workspace).
+
+- The Go command's own records, compared as records and not as bracketed
+  IDs: with the profile, `-pgo=auto` changes both loads of every
+  two-main target and the test load alone of a single main; under `-pgo=off`
+  the profile changes nothing (`TestTheProfileChangesTheGoCommandsRecords`).
+- DepMag's answers: the package records with the profile equal those
+  without it, and the hand-worked rows, matched packages, envelope and
+  genuine test variants hold in both, with §3.4's partition on every row
+  (`TestAProfileChangesNoAnswer`); the whole `--json` document and the
+  screen are equal with and without the profile, in every mode
+  (`TestAProfileChangesNoDocument`, `cmd/depmag`).
+- Transport, from the Go command's side, by a logging `go` that records each
+  invocation's argument vector and environment losslessly: every package
+  load of every route carries exactly one pgo argument, `-pgo=off`, before
+  its patterns, and a GOFLAGS of DepMag's with no pgo entry, under seven
+  inherited settings (`TestEveryPackageLoadRunsWithPgoOff`).
+- Precedence: an inherited `-pgo=auto`, `-pgo=<file>`, or `-pgo=<file>` in a
+  go env file changes no document (`TestAnInheritedPgoChangesNoDocument`).
+- Order: an inherited `-pgo` entry containing a quote, single or double,
+  exits 2 with no document and the quote refusal
+  (`TestAnInheritedPgoContainingAQuoteIsRefused`).
+
+Measured on go1.27.1 by applying each mutation to a copy of the candidate
+and running these tests: each of no `-pgo=off`, `-pgo=off -pgo=auto`, an
+inherited `-pgo` forwarded after `-pgo=off`, `-pgo` passed on in GOFLAGS,
+`-pgo=off` in GOFLAGS instead of on the command line, `-pgo=off` on the
+runtime load alone, on the test load alone, only with two or more patterns,
+or on `go list -m` too, and `-pgo` entries stripped before the validation,
+with or without a leading quote, fails at least one of them; the
+unmutated copy passes.
+
+Limits. Measured on darwin/arm64 only. A toolchain without `-pgo`, before
+go1.20 by the Go release history (not measured), fails every package load,
+so DepMag exits 2; there is no fallback. A result produced before this
+repair with a profile present has the same §8.4 identity fields as one
+produced after it and different `lost_packages` (measured on `pgoreentry`
+with a build of the repair's prototype), and nothing in either document
+tells them apart.
+
 ### D60 — Two package records with one ID are collapsed silently, and a root is lost
 
 `go list -deps -test` can return two distinct package records with the same
@@ -3508,7 +3676,11 @@ package-load change is the committed one, gave the same `--json` documents
 as `a8d84c2` on both, in every mode, on go1.26.3, go1.26.8 and go1.27.1, no
 root reported under `include` or `only`. Nothing detects them.
 
-**Repaired in `e499870`, `d2c7584` and the commit after `d2c7584`; not closed.** On
+**Fixed at `9148ad7`.** Repaired in `e499870`, `d2c7584` and `9148ad7`
+(`9148ad77dedd832b74c471774bc520f9b0e9af12`), the commit after `d2c7584`;
+the owner accepted `9148ad7` onto `main`, with the repairs before it. Until
+then this entry read "repaired … not closed", and it stayed under *Open*
+until the records were corrected after `9148ad7`. On
 2026-10-28 the owner chose to refuse a load listing two different records
 under one ID, exit 2 with no document, and to keep an equivalent repetition
 once, accepting that some buildable layouts which received an answer now
@@ -3612,8 +3784,10 @@ whatever field differs first (`withModulePaths`, `:519`), as the owner
 ruled on 2026-10-29: in `dotmod`, below, the difference reads `the first is
 package "mtest" and the second package "main", and the first belongs to
 module "example.com/a/cmd/m.test" and the second to module "example.com/a"`.
-Two modules of one path are not named as a difference, however else they
-are recorded. At `d2c7584` the paths were named only when the module was
+Where the two module paths are equal, no module context is added beside a
+difference found first in another field, however else the modules are
+recorded. Where the module block is itself the first difference, the
+difference reads `both belong to module "<path>", recorded differently`. At `d2c7584` the paths were named only when the module was
 the first difference, so `dotmod`'s read as the package names alone. The diagnostic
 ends by saying how such IDs arise: "For the tests of a package p the Go
 command generates packages with the IDs "p.test" and "p_test [p.test]",
@@ -3874,152 +4048,6 @@ or ignored files were the same at collection time, that the pinned image's
 toolchain lists what the host's does, or anything about a target not
 registered. No repository or target was left unchecked, and nothing in the
 archive or the reports was changed.
-
-### D61 — A layout a user can write is refused as "internal invariant violated (not a user error)"
-
-Found by the semantic review of `e499870` (2026-10-29, semantic-reviewer
-adapter, model Opus 5.5), as a residual risk outside D60. The session that
-filed this entry did not reproduce it, contrary to this file's preamble.
-Three reviews of `d2c7584` did. Every measurement below is a reviewer's,
-relayed.
-
-The reviewer's tree, `xtpath`, was read from the reviewer's scratch copy on
-2026-10-29. Module `example.com/col` (go 1.24, vendor mode) requires
-`corp.example/y` and `example.com/col/p_test` v1.0.0, both vendored and
-both explicit in `vendor/modules.txt`:
-
-```text
-p/p.go                                    package p      func F()
-p/x_test.go                               package p_test imports testing, example.com/col/p_test (as pt)
-vendor/example.com/col/p_test/pt.go       package pt     imports corp.example/y
-vendor/corp.example/y/y.go                package y
-```
-
-p's external test imports a vendored module whose path, `example.com/col/p_test`,
-is also the underlying path of p's external test package. The vendored
-package does not import `p`. The review's account, verbatim but for its
-citation, respelled so that it is not read as one of this file's: "Both IDs then
-have the underlying path `example.com/col/p_test`. The existing guard
-(internal/collect/reported.go, line 199) refuses it with exit 2, at 4c63cc0 as
-well, but labels it "internal invariant violated (not a user error)"
-although a user can reach it; `go test` fails on that layout." Its commands
-table gives go1.27.1 for that run, on darwin/arm64. That review recorded
-neither the command, the target, the `--tests` mode nor the diagnostic's
-full text.
-
-The reviews of `d2c7584` (2026-10-29) supply them. All three used darwin/arm64
-and binaries built from `4c63cc0`, `e499870` and `d2c7584`:
-
-- the code review (code-reviewer adapter, Opus), on a copy of that
-  reviewer's tree;
-- the semantic review (semantic-reviewer adapter, Opus 5.5), on a copy of
-  the same tree;
-- the fixture review (fixture-reviewer adapter, Opus), on a tree written
-  from this entry's text.
-
-The fixture review names go1.27.1 as its toolchain; the other two name none
-for these runs. All three report the same, for every binary alike:
-
-- `surface --json --tests=exclude` exits 0, on `./p` and on `./...`.
-- Under `include` and `only`, on both targets, it exits 2 with nothing on
-  standard output and `depmag: internal invariant violated (not a user
-  error): package path example.com/col/p_test belongs to both
-  example.com/col/p_test and example.com/col`.
-- `go list -pgo=off -deps -test ./p` exits 0. It lists `example.com/col/p_test`
-  (package `pt`, module `example.com/col/p_test`) and `example.com/col/p_test
-  [example.com/col/p.test]` (package `p_test`, module `example.com/col`), with
-  no ID listed twice: 133 records, by the fixture and semantic reviews.
-- `go test -count=1 ./p` exits 1 on an import cycle, by the code and fixture
-  reviews.
-
-Source inspection at `d2c7584`, by the session filing this (no run): the
-guard is in `reportingView`, `if m, ok := moduleOf[path]; ok && m != p.Module {`,
-then a refusal printing `"internal invariant violated (not a user error): package path %s belongs to both %s and %s"`
-(`internal/collect/reported.go:197-199`). The format string is split across
-lines 198 and 199. An external test package is listed only by a test-aware
-load. This entry first gave both of these as inferences: which two modules
-the packages belong to, and that `include` and `only` are affected. The
-reviews above have since measured both.
-
-The defect: the message says the condition is a programming error and not
-the user's, and a layout a user writes reaches it. The refusal itself, exit
-2 with no result, is not in question here, and what the diagnostic should
-say instead is not decided.
-
-The semantic review of `e499870` also wrote that "The same-module case,
-with first-party nodes only, is aggregated". It named no check for that, and
-marked as an inference only "that it affects no external set". In the
-review of `d2c7584`, the same reviewer said that sentence was a reading of
-the source and measured a same-module tree, `xtsame`, relayed:
-
-- p's external test imports a first-party `example.com/col/p_test` that does
-  not import `p`.
-- The test load lists both IDs in module `example.com/col`, and the guard does
-  not fire.
-- `d2c7584` answers `include` and `only` with root `y`, REACH = LOST = {y},
-  and `exclude` with no root.
-- `go test` exits 1 (an import cycle) and `go vet` exits 0.
-- That reviewer did not inspect how the reported counts aggregate the two IDs.
-
-Open, and not repaired: no production path, diagnostic or test was changed
-for it. It is separate from D60's disposition.
-
-### D62 — Beside a pattern matching nothing, a pattern whose load failed otherwise is reported as matching nothing
-
-Found by the semantic review of `d2c7584` (2026-10-29, semantic-reviewer
-adapter, model Opus 5.5) as X1, outside D60 and present at `4c63cc0`. The
-session that filed this entry did not reproduce it. The measurements below
-are that review's, relayed, and were taken on go1.27.1, darwin/arm64, under
-`--tests=include`, with binaries built from `4c63cc0` and `d2c7584`.
-
-The tree, `dotbroken`, is D60's `dotempty` with one more package:
-
-- D60's `dottest` (module `example.com/dt`, vendoring `corp.example/y`), the
-  package in `cmd/m.test` colliding with `cmd/m`'s test main;
-- `empty/README`, a directory holding no Go file;
-- `broken/b.go`, whose package imports `corp.example/missing`, a package no
-  module provides.
-
-| Target | `4c63cc0` | `d2c7584` |
-|---|---|---|
-| `./broken`, and `./broken ./cmd/...` | exit 2, the Go command's load failure ("cannot find module providing package corp.example/missing…") | the same |
-| `./empty/... ./broken` | exit 2, `target matches no package: ./empty/... ./broken` | the same |
-| `./empty/... ./broken ./cmd/...` | exit 2, `target matches no package: ./empty/... ./broken` | that line, then D60's conflict |
-
-`./broken` matched a package. Its load failed, and the diagnostic that
-should say so is lost. The review gives the mechanism, by reading the code.
-`./empty/...`'s warning makes the whole load read as a zero-match. Then the
-per-pattern probe counts every pattern whose own load fails, for any
-reason, as one that matched nothing.
-
-Source inspection at `d2c7584` by the session filing this (no run) agrees
-with it:
-
-- `NoMatch` counts any stderr holding that warning as a zero-match
-  (`"matched no packages",`, `internal/gotool/gotool.go:138`).
-- `probeUnresolved`'s `case err != nil || len(raw) == 0:`
-  (`internal/collect/target.go:477`) puts every failed probe in `bad`.
-
-D53 repaired one cause of this class, a refused checksum update ("A refused
-update is not a zero-match"). The general case is filed nowhere else; the
-review searched this file and the pending-decisions register, and so did
-this filing.
-
-What the diagnostic should be instead is not decided here. The record
-cannot settle it on this evidence: a pattern can be unmatched and failing,
-or matched and failing.
-
-Not measured:
-
-- `exclude` and `only`;
-- go1.26.x;
-- other failure kinds;
-- what the Go command's own stderr held for each probe.
-
-Open, and not repaired. D60's repair kept the existing naming, as its
-owner's ruling required.
-
-## Fixed
 
 ### D16 — `vendorPresent` chooses the module mode otherwise than the Go command's default: vendor under `GOWORK=off` for a tree the Go command does not use, and in other layouts
 

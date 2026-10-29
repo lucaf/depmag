@@ -56,7 +56,8 @@ direction of 2026-10-08 is stated as the registry's reading, added at
 `d233a77`, records neither, and the brief that gave it was not committed
 and is not reconstructed. The ruling of 2026-10-09 is stated as
 relayed from the brief that gave it, and every note beside it is marked as
-the record's.
+the record's. The note of 2026-10-29 is no ruling; it is the record's,
+relayed from the brief that asked for it.
 
 ## Rulings of 2026-09-26, first set
 
@@ -429,3 +430,44 @@ the registration's reading of it.
   outside it; the digests it asserts are literals, each checked against the
   sha256 of the committed file in the source tree. `vendorplain` itself was
   left unchanged, since other tests collect it on `./...`.
+
+## Record note of 2026-10-29
+
+### "`go.work` workspace, target spanning two modules": byte order implemented, not discriminated
+
+The record's note, not a ruling: it changes no reading, registration, test
+or fixture. Relayed from the owner's brief of 2026-10-29, which carried the
+completion inventory's result, and checked against the current test and
+source by the session that filed it, by reading alone.
+
+The row asks that reversed and repeated target patterns "give one entry per
+distinct rendered string in byte order" (`spec/depmag_spec.md:2671`).
+
+- `TestTargetIsSortedAndDeduplicatedAndTheTypedPatternsAreKept`
+  (`internal/collect`) expects the target `./app/...`, `./sib/...`. Byte
+  order and path-component order put that pair in the same order, so the
+  test establishes an ordering and does not tell the two apart.
+  `TestSurfaceTakesAMultiPatternTarget` (`cmd/depmag`) expects the same pair
+  on the same fixture.
+- `./a-b/...` and `./a/b/...` are a distinguishing pair: by byte, `-` sorts
+  before `/`, so `./a-b/...` comes first; by path component, `a` sorts
+  before `a-b`, so `./a/b/...` comes first.
+- By source inspection, not by a run, the implementation sorts the rendered
+  strings in byte order, `slices.Sort(out)` (`internal/collect/target.go:185`),
+  and then removes repeats.
+
+So the required property is implemented, by reading, and this test does not
+discriminate it. No fixture holding the distinguishing pair has been
+written or executed, and nothing here is a runtime measurement.
+
+The row's own reading is the `reading` of its entry in the registry,
+`internal/docs/matrix_test.go`, under the key "`go.work` workspace, target
+spanning two modules". That reading does not state this limitation. The
+records-only change that added this note does not edit that test file. The
+follow-up, to add the discriminating assertion and update the row's own
+reading beside it at the next edit of that file, is recorded in
+`CARRIED-FINDINGS.md` under *Coverage follow-ups outside the D52 ledger*.
+The row's
+other obligations, which the registry's reading records as asserted, are
+not in question here. Nor does this note reinterpret an accepted corpus
+result or show that §11's corpus gate failed when it was passed.
