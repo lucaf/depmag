@@ -388,9 +388,14 @@ func (r *Runner) listDeps(withTests bool, patterns []string) ([]RawPackage, erro
 // key order cannot make two of them differ. Every load passes through here,
 // both loads of --tests=only and the per-pattern probe included, before any
 // record is read by its ID.
+//
+// A conflict does not stop the decoding: the error carries every record
+// listed, so that the target's own findings, which the records establish
+// whatever their IDs, are still reported beside it (collect.Collect).
 func decodePackages(out []byte) ([]RawPackage, error) {
 	dec := json.NewDecoder(bytes.NewReader(out))
 	var pkgs []RawPackage
+	var conflict *ConflictError
 	at := map[string]int{}
 	for {
 		var p RawPackage
@@ -400,31 +405,44 @@ func decodePackages(out []byte) ([]RawPackage, error) {
 			return nil, fmt.Errorf("decoding go list: %w", err)
 		}
 		if i, seen := at[p.ImportPath]; seen {
-			if diff := sameRecord(&pkgs[i], &p); diff != "" {
-				return nil, &ConflictError{ID: p.ImportPath, Difference: diff}
+			diff := sameRecord(&pkgs[i], &p)
+			if diff == "" {
+				continue
 			}
-			continue
+			if conflict == nil {
+				conflict = &ConflictError{ID: p.ImportPath, Difference: diff}
+			}
+		} else {
+			at[p.ImportPath] = len(pkgs)
 		}
-		at[p.ImportPath] = len(pkgs)
 		pkgs = append(pkgs, p)
+	}
+	if conflict != nil {
+		conflict.Packages = pkgs
+		return nil, conflict
 	}
 	return pkgs, nil
 }
 
 // ConflictError reports two different records the Go command listed under one
-// package ID (DEFECTS.md D60).
+// package ID (DEFECTS.md D60), the first such ID in the stream.
 type ConflictError struct {
 	ID         string
 	Difference string // what tells the two apart, as sameRecord states it
+	// Packages is every record listed, both of each conflicting pair, an
+	// equivalent repetition once. It is for the checks the target's
+	// patterns need, which read Match and Module record by record; nothing
+	// is analysed from it.
+	Packages []RawPackage
 }
 
 func (e *ConflictError) Error() string {
 	return fmt.Sprintf("the Go command listed two different packages with the ID %q: %s. "+
 		"DepMag identifies a package by its ID and cannot analyse both, and keeping either "+
-		"would silently drop the other, so there is no result. The Go command names the "+
-		"packages it generates for tests after the package tested, %q and %q for a "+
-		"package p, and a package in a directory named like one can take that ID; "+
-		"renaming the directory avoids the collision",
+		"would silently drop the other, so there is no result. For the tests of a package p "+
+		"the Go command generates packages with the IDs %q and %q, and another package whose "+
+		"import path is p.test or p_test, from a directory or a module of that name, can have "+
+		"the same ID; the two IDs differ once either package's import path does",
 		e.ID, e.Difference, "p.test", "p_test [p.test]")
 }
 
@@ -447,7 +465,7 @@ func sameRecord(a, b *RawPackage) string {
 	case a.Standard != b.Standard:
 		return "only one of them is in the standard library"
 	case !sameModule(a.Module, b.Module):
-		return "they belong to different modules"
+		return moduleDifference(a.Module, b.Module)
 	case !slices.Equal(a.Imports, b.Imports):
 		return importDifference(a.Imports, b.Imports)
 	case !maps.Equal(a.ImportMap, b.ImportMap):
@@ -476,6 +494,21 @@ func importDifference(a, b []string) string {
 		}
 	}
 	return "they list their imports differently"
+}
+
+// moduleDifference names the modules of two records whose modules differ, by
+// path only: a module's directory, go.mod and replacement directory are
+// machine-local.
+func moduleDifference(a, b *RawModule) string {
+	switch {
+	case a == nil:
+		return fmt.Sprintf("the first belongs to no module and the second to module %q", b.Path)
+	case b == nil:
+		return fmt.Sprintf("the first belongs to module %q and the second to no module", a.Path)
+	case a.Path != b.Path:
+		return fmt.Sprintf("the first belongs to module %q and the second to module %q", a.Path, b.Path)
+	}
+	return fmt.Sprintf("both belong to module %q, recorded differently", a.Path)
 }
 
 func sameModule(a, b *RawModule) bool {

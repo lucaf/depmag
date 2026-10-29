@@ -314,6 +314,15 @@ func Collect(opt Options) (*Result, error) {
 		list = listRunner.ListDepsTest
 	}
 	raw, err := list(opt.Patterns...)
+	// A load listing two different records under one ID has no result
+	// (DEFECTS.md D60). Its records still establish the target's own
+	// findings, every one of which is reported first, in the order below,
+	// and the conflict after it; with none, the conflict alone. Nothing is
+	// built from them.
+	var conflict *gotool.ConflictError
+	if errors.As(err, &conflict) {
+		raw, err = conflict.Packages, nil
+	}
 	if err != nil {
 		var ge *gotool.Error
 		if errors.As(err, &ge) && ge.NoMatch() {
@@ -325,12 +334,12 @@ func Collect(opt Options) (*Result, error) {
 			// instead of guessing: this runs only on an already-fatal path,
 			// and go's own stderr cannot be quoted because it carries
 			// machine-local absolute paths (§9.4).
-			bad, err := probeUnresolved(list, opt.Patterns)
-			if err != nil {
-				return nil, err
-			}
+			bad, conflict := probeUnresolved(list, opt.Patterns)
 			if len(bad) > 0 {
-				return nil, fmt.Errorf("%w: %s", ErrNoMatch, strings.Join(bad, " "))
+				return nil, withConflict(fmt.Errorf("%w: %s", ErrNoMatch, strings.Join(bad, " ")), conflict)
+			}
+			if conflict != nil {
+				return nil, conflict
 			}
 			return nil, fmt.Errorf("%w: %s", ErrNoMatch, strings.Join(opt.Patterns, " "))
 		}
@@ -348,7 +357,7 @@ func Collect(opt Options) (*Result, error) {
 	// which is false - the pattern matched packages. On rejection the records
 	// are discarded here and nothing is handed to the matched set.
 	if err := rejectMatchValues(raw); err != nil {
-		return nil, err
+		return nil, withConflict(err, conflict)
 	}
 
 	if len(raw) == 0 {
@@ -359,19 +368,22 @@ func Collect(opt Options) (*Result, error) {
 	// printed as part of the target is an error.
 	provenance := matchedProvenance(raw)
 	if missing := unresolvedPatterns(opt.Patterns, provenance); len(missing) > 0 {
-		return nil, fmt.Errorf("%w: %s", ErrNoMatch, strings.Join(missing, " "))
+		return nil, withConflict(fmt.Errorf("%w: %s", ErrNoMatch, strings.Join(missing, " ")), conflict)
 	}
 
 	matchedPkgs := matchedPackages(raw)
 	if len(matchedPkgs) == 0 {
-		return nil, fmt.Errorf("%w: %s", ErrNoMatch, strings.Join(opt.Patterns, " "))
+		return nil, withConflict(fmt.Errorf("%w: %s", ErrNoMatch, strings.Join(opt.Patterns, " ")), conflict)
 	}
 	// A target whose matched packages ALL own no module (§4.3.1). The
 	// diagnostic states that anchor and names the packages, rather than
 	// reporting that the pattern matched nothing - which would be factually
 	// false for a pattern that matched one.
 	if names, all := ownsNoModule(matchedPkgs, raw); all {
-		return nil, fmt.Errorf("%w: %s", ErrNoModule, strings.Join(names, " "))
+		return nil, withConflict(fmt.Errorf("%w: %s", ErrNoModule, strings.Join(names, " ")), conflict)
+	}
+	if conflict != nil {
+		return nil, conflict
 	}
 
 	matched := matchedModules(matchedPkgs, raw)
@@ -937,6 +949,15 @@ func vendorIsForWorkspace(dir string) (bool, error) {
 // describe turns a Go command failure into a diagnostic that says what is
 // actually wrong, rather than echoing the toolchain and leaving the user to
 // guess whether the network was the problem.
+// withConflict reports a target's finding and, after it, the conflict its load
+// also held (DEFECTS.md D60), each on its own line.
+func withConflict(err error, conflict *gotool.ConflictError) error {
+	if conflict == nil {
+		return err
+	}
+	return errors.Join(err, conflict)
+}
+
 func describe(err error, allowDownload bool) error {
 	var ge *gotool.Error
 	if errors.As(err, &ge) && ge.SumUpdateRefused() {

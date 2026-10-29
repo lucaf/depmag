@@ -2,11 +2,14 @@ package collect
 
 import (
 	"errors"
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/lucaf/depmag/internal/buildctx"
 	"github.com/lucaf/depmag/internal/gotool"
+	"github.com/lucaf/depmag/internal/model"
 )
 
 // DEFECTS.md D60: `go list -deps -test` can list two different packages under
@@ -16,10 +19,11 @@ import (
 //
 // dottest builds and tests cleanly. cmd/m.test is a real package whose ID is
 // the one the Go command gives the test main it generates for cmd/m. With the
-// two kept apart the answer is root corp.example/y, REACH = LOST = {y},
-// reached by the real package's import, under every mode; at 4c63cc0 the
-// test-aware modes kept the generated main and reported no root, attribution
-// complete.
+// two kept apart (dotrename, below) the answer is root corp.example/y,
+// REACH = LOST = {y}, reached by the real package's import; under only the
+// root is listed with zeroes, since it is reached without a test. At 4c63cc0
+// the test-aware modes kept the generated main, and surface reported no root
+// with ownership_complete true.
 //
 // cyd2 does not build its test: p_test is a real package, and its test
 // variant takes the ID of p's external test package. The variant imports y;
@@ -50,9 +54,67 @@ var duplicateIDTrees = map[string]map[string]string{
 	},
 }
 
+// The nearest negatives, each its twin above with the collision taken away
+// and the directory names kept as close as the layout allows. Measured on
+// go1.27.1, the test-aware load lists every ID once (31, 133 and 134
+// records), and go test and go vet pass on all three:
+//
+//   - dotnotest is dottest without cmd/m/m_test.go: no test main is
+//     generated, and the package in cmd/m.test is listed once, under its own
+//     ID, in every mode. A refusal keyed on a directory named like a test
+//     main refuses it.
+//   - dotrename is dottest with cmd/m.test renamed cmd/mtest: the test main
+//     example.com/dt/cmd/m.test is generated and listed once.
+//   - cydrename is cyd2 without q and corp.example/x, which ./p never reaches,
+//     and with p_test renamed ptest: p's external test package and ptest's
+//     test variant have two IDs.
+//
+// Each answers root corp.example/y, REACH = LOST = {y}, under include and
+// only alike: only's zeroes for dotnotest and dotrename are the reporting
+// projection (the root is reached without a test), not the load.
+var nearestNegativeTrees = map[string]map[string]string{
+	"dotnotest": derivedTree("dottest", nil, "cmd/m/m_test.go"),
+	"dotrename": derivedTree("dottest", map[string]string{
+		"cmd/mtest/main.go": duplicateIDTrees["dottest"]["cmd/m.test/main.go"],
+	}, "cmd/m.test/main.go"),
+	"cydrename": {
+		"go.mod":      "module example.com/col\n\ngo 1.24\n\nrequire corp.example/y v1.0.0\n",
+		"p/p.go":      "package p\n\nfunc F() {}\n",
+		"p/p_test.go": "package p\n\nimport \"testing\"\n\nfunc TestP(t *testing.T) { F() }\n",
+		"p/x_test.go": "package p_test\n\nimport (\n\t\"testing\"\n\n\tpt \"example.com/col/ptest\"\n)\n\n" +
+			"func TestX(t *testing.T) { pt.G() }\n",
+		"ptest/p.go": "package ptest\n\nimport (\n\t\"corp.example/y\"\n\t\"example.com/col/p\"\n)\n\n" +
+			"func G() { p.F(); y.F() }\n",
+		"vendor/corp.example/y/y.go": "package y\n\nfunc F() {}\n",
+		"vendor/modules.txt":         "# corp.example/y v1.0.0\n## explicit; go 1.24\ncorp.example/y\n",
+	},
+}
+
+// dotempty is dottest with a directory holding no Go file, the semantic
+// review's reproduction: ./empty/... matches nothing, and `go list` warns and
+// exits 0, so the conflict is met while the records are decoded.
+func init() {
+	duplicateIDTrees["dotempty"] = derivedTree("dottest", map[string]string{"empty/README": "not Go\n"})
+}
+
+// derivedTree is a tree of duplicateIDTrees with files added and removed.
+func derivedTree(base string, add map[string]string, remove ...string) map[string]string {
+	out := map[string]string{}
+	for p, body := range duplicateIDTrees[base] {
+		out[p] = body
+	}
+	for _, p := range remove {
+		delete(out, p)
+	}
+	for p, body := range add {
+		out[p] = body
+	}
+	return out
+}
+
 var duplicateIDCases = []struct {
 	tree, pattern, id string
-	excludeRoots      []string // the roots --tests=exclude reports, R = L = {root}
+	excludeRoots      []string // the roots --tests=exclude reports, each with R = L = {root}
 }{
 	{"dottest", "./...", "example.com/dt/cmd/m.test", []string{"corp.example/y"}},
 	{"cyd2", "./p", "example.com/col/p_test [example.com/col/p.test]", nil},
@@ -60,9 +122,39 @@ var duplicateIDCases = []struct {
 
 func duplicateIDTree(t *testing.T, name string) string {
 	t.Helper()
+	files, ok := duplicateIDTrees[name]
+	if !ok {
+		files = nearestNegativeTrees[name]
+	}
 	dir := canonical(t, t.TempDir())
-	writeFiles(t, dir, duplicateIDTrees[name])
+	writeFiles(t, dir, files)
 	return dir
+}
+
+// rootsReachingThemselves checks that a result's roots are exactly want, each
+// with REACH = LOST = {itself}.
+func rootsReachingThemselves(t *testing.T, label string, res *Result, want []string) {
+	t.Helper()
+	var roots []string
+	for _, ra := range res.Attribution().Roots {
+		roots = append(roots, string(ra.Module))
+		if got := ids(ra.ReachablePackages); len(got) != 1 || got[0] != string(ra.Module) {
+			t.Errorf("%s: root %s reaches %v, want itself alone", label, ra.Module, got)
+		}
+	}
+	if strings.Join(roots, " ") != strings.Join(want, " ") {
+		t.Errorf("%s: roots %v, want %v", label, roots, want)
+	}
+	var lost []string
+	for _, im := range res.Impact() {
+		if got := ids(im.LostPackages); len(got) != 1 || got[0] != string(im.Root) {
+			t.Errorf("%s: dropping %s loses %v, want itself alone", label, im.Root, got)
+		}
+		lost = append(lost, string(im.Root))
+	}
+	if strings.Join(lost, " ") != strings.Join(want, " ") {
+		t.Errorf("%s: impact of roots %v, want %v", label, lost, want)
+	}
 }
 
 // The precondition, measured: the Go command's own test-aware load lists the
@@ -94,17 +186,7 @@ func TestTheGoCommandListsTwoPackagesUnderOneID(t *testing.T) {
 func TestALoadListingTwoPackagesUnderOneIDIsRefused(t *testing.T) {
 	for _, c := range duplicateIDCases {
 		dir := duplicateIDTree(t, c.tree)
-		res := collectIn(t, dir, []string{c.pattern}, "exclude")
-		var roots []string
-		for _, ra := range res.Attribution().Roots {
-			roots = append(roots, string(ra.Module))
-			if got := ids(ra.ReachablePackages); len(got) != 1 || got[0] != string(ra.Module) {
-				t.Errorf("%s exclude: root %s reaches %v, want itself alone", c.tree, ra.Module, got)
-			}
-		}
-		if strings.Join(roots, " ") != strings.Join(c.excludeRoots, " ") {
-			t.Errorf("%s exclude: roots %v, want %v", c.tree, roots, c.excludeRoots)
-		}
+		rootsReachingThemselves(t, c.tree+" exclude", collectIn(t, dir, []string{c.pattern}, "exclude"), c.excludeRoots)
 		for _, mode := range []string{"include", "only"} {
 			res, err := Collect(Options{Dir: dir, Patterns: []string{c.pattern}, Flags: buildctx.Flags{Tests: mode}})
 			var ce *gotool.ConflictError
@@ -115,27 +197,122 @@ func TestALoadListingTwoPackagesUnderOneIDIsRefused(t *testing.T) {
 			if res != nil || errors.Is(err, ErrNoMatch) {
 				t.Errorf("%s %s: a result, or a zero-match, beside the conflict: %v", c.tree, mode, err)
 			}
-			if !strings.Contains(err.Error(), `the first imports "corp.example/y" and the second does not`) {
+			if !strings.Contains(err.Error(), `imports "corp.example/y" and the`) {
 				t.Errorf("%s %s: the diagnostic does not name the lost import: %v", c.tree, mode, err)
 			}
 		}
 	}
 }
 
-// The per-pattern probe of a target that matched nothing runs the same load:
-// the conflict it meets is the load's failure, not one more pattern matching
-// nothing. Under exclude the probe meets no conflict and names ./nosuch.
-func TestAConflictMetByTheProbeIsNotAZeroMatch(t *testing.T) {
-	dir := duplicateIDTree(t, "dottest")
-	patterns := []string{"./nosuch", "./..."}
-	_, err := Collect(Options{Dir: dir, Patterns: patterns, Flags: buildctx.Flags{Tests: "include"}})
-	var ce *gotool.ConflictError
-	if !errors.As(err, &ce) || errors.Is(err, ErrNoMatch) {
-		t.Errorf("include: err = %v, want the conflict and no zero-match", err)
+// The refusal is of conflicting records, not of names: a layout keeping the
+// directory names with no collision in its records, or renamed apart, is
+// answered under every mode. The raw loads show why each is a negative.
+func TestTheNearestLayoutsWithoutACollisionAreAnswered(t *testing.T) {
+	gobin := realGo(t)
+	for _, c := range []struct {
+		tree, pattern string
+		once          []string // IDs the test-aware load lists, each once
+	}{
+		{"dotnotest", "./...", []string{"example.com/dt/cmd/m.test"}},
+		{"dotrename", "./...", []string{"example.com/dt/cmd/m.test", "example.com/dt/cmd/mtest"}},
+		{"cydrename", "./p", []string{"example.com/col/p_test [example.com/col/p.test]",
+			"example.com/col/ptest [example.com/col/p.test]"}},
+	} {
+		dir := duplicateIDTree(t, c.tree)
+		listed := map[string]int{}
+		for r, n := range rawRecords(t, gobin, dir, "off", "-pgo=off", true, []string{c.pattern}) {
+			p, _, _ := strings.Cut(r, "|")
+			listed[p] += n
+		}
+		for p, n := range listed {
+			if n != 1 {
+				t.Errorf("%s: the test-aware load lists %s %d times", c.tree, p, n)
+			}
+		}
+		for _, id := range c.once {
+			if listed[id] != 1 {
+				t.Errorf("%s: the test-aware load lists %s %d times, want once", c.tree, id, listed[id])
+			}
+		}
+		for _, mode := range []string{"include", "only"} {
+			rootsReachingThemselves(t, c.tree+" "+mode, collectIn(t, dir, []string{c.pattern}, mode),
+				[]string{"corp.example/y"})
+		}
 	}
-	_, err = Collect(Options{Dir: dir, Patterns: patterns, Flags: buildctx.Flags{Tests: "exclude"}})
-	if !errors.Is(err, ErrNoMatch) || !strings.HasSuffix(err.Error(), ": ./nosuch") {
-		t.Errorf("exclude: err = %v, want a zero-match naming ./nosuch", err)
+}
+
+// A conflict and a pattern matching nothing are both reported, the pattern
+// first, named alone as §4.3.1 requires, and the conflict after it. dotempty's
+// ./empty/... is met in the records of a load that exits 0, ./nosuch by the
+// per-pattern probe of one that fails; for ./nosuch ./cmd/m ./cmd/m.test no
+// single pattern's load holds both records, and the patterns that matched
+// are loaded together. Under exclude there is no conflict and the pattern is
+// reported alone; where every pattern matches, the conflict is.
+func TestAConflictIsReportedAfterAPatternMatchingNothing(t *testing.T) {
+	for _, c := range []struct {
+		tree     string
+		patterns []string
+		bad, id  string // the unmatched pattern and the conflicting ID, "" for none
+	}{
+		{"dotempty", []string{"./nosuch", "./..."}, "./nosuch", "example.com/dt/cmd/m.test"},
+		{"dotempty", []string{"./...", "./nosuch"}, "./nosuch", "example.com/dt/cmd/m.test"},
+		{"dotempty", []string{"./empty/...", "./..."}, "./empty/...", "example.com/dt/cmd/m.test"},
+		{"dotempty", []string{"./...", "./empty/..."}, "./empty/...", "example.com/dt/cmd/m.test"},
+		{"dotempty", []string{"./...", "./cmd/m"}, "", "example.com/dt/cmd/m.test"},
+		{"dotempty", []string{"./nosuch", "./cmd/m", "./cmd/m.test"}, "./nosuch", "example.com/dt/cmd/m.test"},
+		{"cyd2", []string{"./nosuch", "./p"}, "./nosuch", "example.com/col/p_test [example.com/col/p.test]"},
+	} {
+		dir := duplicateIDTree(t, c.tree)
+		for _, mode := range []string{"include", "only", "exclude"} {
+			label := fmt.Sprintf("%s %v %s", c.tree, c.patterns, mode)
+			id := c.id
+			if mode == "exclude" {
+				id = ""
+			}
+			if c.bad == "" && id == "" {
+				collectIn(t, dir, c.patterns, mode)
+				continue
+			}
+			res, err := Collect(Options{Dir: dir, Patterns: c.patterns, Flags: buildctx.Flags{Tests: mode}})
+			if res != nil || err == nil {
+				t.Errorf("%s: a result, err %v", label, err)
+				continue
+			}
+			var lines []string
+			if c.bad != "" {
+				lines = append(lines, ErrNoMatch.Error()+": "+c.bad)
+			}
+			var ce *gotool.ConflictError
+			if got := errors.As(err, &ce); got != (id != "") || got && ce.ID != id {
+				t.Errorf("%s: err %v, want a conflict on %q", label, err, id)
+			} else if got {
+				lines = append(lines, ce.Error())
+			}
+			if errors.Is(err, ErrNoMatch) != (c.bad != "") {
+				t.Errorf("%s: err %v, want a zero-match only for %q", label, err, c.bad)
+			}
+			if got := strings.Split(err.Error(), "\n"); !slices.Equal(got, lines) {
+				t.Errorf("%s: the diagnostic reads\n%q\nwant\n%q", label, got, lines)
+			}
+		}
+	}
+}
+
+// Constructed records: the target's own findings are read from both records
+// of a conflicting pair, and its matched packages are said to own no module
+// (§4.3.1) only when no record listed under the ID belongs to one.
+func TestOwningNoModuleIsDecidedOverEveryRecordOfAnID(t *testing.T) {
+	const id = "example.com/a/cmd/m.test"
+	mod := &gotool.RawModule{Path: "example.com/a"}
+	for _, c := range []struct {
+		name          string
+		first, second *gotool.RawModule
+		all           bool
+	}{{"neither has a module", nil, nil, true}, {"the first has", mod, nil, false}, {"the second has", nil, mod, false}} {
+		raw := []gotool.RawPackage{{ImportPath: id, Module: c.first}, {ImportPath: id, Module: c.second}}
+		if _, all := ownsNoModule([]model.PackageID{id}, raw); all != c.all {
+			t.Errorf("%s: owns no module = %v, want %v", c.name, all, c.all)
+		}
 	}
 }
 

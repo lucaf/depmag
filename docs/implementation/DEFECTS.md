@@ -3408,8 +3408,8 @@ document, is what the warning would read. Recorded and left.
 
 `go list -deps -test` can return two distinct package records with the same
 `ImportPath`. DepMag keys records by that ID — `build` stores each one with
-`pkgs[id] = pkg` (`internal/collect/collect.go:701`), into the map `pkgs`
-made by `make(map[model.PackageID]*model.Package, len(raw))` (`:668`) — so
+`pkgs[id] = pkg` (`internal/collect/collect.go:713`), into the map `pkgs`
+made by `make(map[model.PackageID]*model.Package, len(raw))` (`:680`) — so
 the later record replaces the earlier one, and nothing reports
 it. Found by the fixture review of the D52 equivalence experiment (revision
 3, 2026-10-27, fixture-reviewer adapter); the reproduction below is the
@@ -3508,15 +3508,34 @@ package-load change is the committed one, gave the same `--json` documents
 as `a8d84c2` on both, in every mode, on go1.26.3, go1.26.8 and go1.27.1, no
 root reported under `include` or `only`. Nothing detects them.
 
-**Repaired in the commit after `4c63cc0`; not closed.** On 2026-10-28 the
-owner chose to refuse a load listing two different records under one ID,
-exit 2 with no document, and to keep an equivalent repetition once,
-accepting that some buildable layouts which received an answer now
+**Repaired in `e499870` and in the commit after it; not closed.** On
+2026-10-28 the owner chose to refuse a load listing two different records
+under one ID, exit 2 with no document, and to keep an equivalent repetition
+once, accepting that some buildable layouts which received an answer now
 receive a refusal. Neither record is kept, and `PackageID`, the graph, the
-JSON and the schema are unchanged. No authority text conflicts: §9 already
-refuses a load it cannot analyse whole ("A failed load is not analysed"),
-and §16 principle 26 refuses a silent precedence rule, which is what
-keeping the later record was.
+JSON and the schema are unchanged. The refusal is implementation-only work.
+Its direct authority is §16 principle 26, "Graph-affecting inputs that
+disagree are rejected, never resolved by a silent precedence rule"
+(`spec/depmag_spec.md:3375-3376`), which is what keeping the later record
+was; principle 7, "When ownership is uncertain, never resolve it in the
+direction that hides code" (`:3331`), and principle 33, "Unknown is
+preferable to a misleading value" (`:3396`), point the same way. §9's "A
+failed load is not analysed" (`:2269`) does not prescribe it: that rule is
+about a `go list` that exits non-zero, and a collision exits 0, so §9
+supports the refusal only through its reason, that under-reported
+third-party surface is a defect.
+
+This record said at `e499870` that no authority text conflicts. That was
+wrong in one respect. §4.3.1: "If any pattern of a multi-pattern target
+matches no package, analysis fails with exit 2 and that pattern named in the
+diagnostic" (`spec/depmag_spec.md:764-765`). At `e499870` a test-aware load holding a conflict
+reported the conflict alone, and a pattern of the same target that matched
+nothing went unnamed (the code, fixture and semantic reviews of `e499870`,
+2026-10-29; measured again below). On 2026-10-29 the owner ruled that both
+are reported, the pattern first, named as §4.3.1 names it, then the
+conflict, exit 2 and no document, and that a conflict does not displace any
+other target finding its records establish, each kept in its existing
+order. The commit after `e499870` implements that ruling.
 
 Baseline, measured again for this repair with a binary built from
 `4c63cc0`, on go1.26.3, go1.26.8 and go1.27.1, darwin/arm64, no profile,
@@ -3529,7 +3548,7 @@ fixtures: `dotnoimp` is `dottest` with the import of `y` moved from
 `lib.test` importing nothing. The raw records are
 `go list -pgo=off -deps [-test] -json <target>`, decoded:
 
-| Tree | Repeated ID, test load | Fields differing | `go test` / `go vet` | `4c63cc0`, `include` and `only` |
+| Tree | Repeated ID, test load | Fields differing | `go test` / `go vet` | `4c63cc0`, `surface` under `include` and `only` |
 |---|---|---|---|---|
 | `dottest` | `example.com/dt/cmd/m.test` | `Imports` (`[corp.example/y]` against the test main's five), `ImportMap`, `Match`, `Dir` | 0 / 0 | no root, `ownership_complete` true |
 | `cyd2` | `example.com/col/p_test [example.com/col/p.test]` | `Imports`, `ImportMap`, `DepOnly`, `Dir` | 1 (import cycle) / 0 | no root, `ownership_complete` true |
@@ -3541,19 +3560,29 @@ In each, `Name`, `ForTest`, `Standard` and `Module` are equal apart from
 apart. Each test load lists 126 records (127 for `cyd2`) on go1.26.x and
 133 (134) on go1.27.1, one ID twice; each runtime load lists every ID
 once. The later record survives in all four: the generated test main, or
-`cyd2`'s external test package. `dottest` and `cyd2` get a wrong answer.
+`cyd2`'s external test package. Three outcomes are distinct here. In all
+four a record is missing from the analysed graph. In `dottest` and `cyd2`
+that loses a root, so the roots and memberships are wrong, while
+`ownership_complete` stays true. `dotnoimp` and `dotlib` get the right rows
+from an incomplete record list: the real package's record is gone, and
+`packages` carries its ID with the test main's imports.
 Hand-computed from the distinct records, `dottest`'s real `cmd/m.test` is
 matched, in F0, and its edge to `y` is an entry edge, so `include` is root
 `y` with REACH = LOST = {y}, retained ∅, and `only` lists `y` with zeroes,
 the runtime load reaching it; `cyd2`'s external test package is a clause-2
 seed importing the variant of `p_test`, which imports `y`, so `include`
 and `only` are both `y` {y}/{y}/∅ (`./p`'s runtime load is `p` alone).
-`who --tests=include ./... corp.example/y` on `dottest` exited 2 with "no
-package or module named corp.example/y is reachable". `dotnoimp` and
-`dotlib` get the right rows from an incomplete record list: the real
-package's record is gone, and `packages` carries its ID with the test
-main's imports. Under `exclude` all four answer correctly
-(`dottest`, `dotnoimp`, `dotlib`: `y` {y}/{y}/∅; `cyd2`: no root).
+On `dottest` the other two commands already exited 2 with nothing on
+standard output, the root having been lost. `who --tests=include ./...
+corp.example/y` printed "no package or module named corp.example/y is
+reachable from ./...". `impact --tests=include ./... corp.example/y`
+printed "corp.example/y is not a direct root of ./...". Both did the same
+under `only`, and with and without `--json` (measured again on 2026-10-29
+with a binary built from `4c63cc0`, go1.27.1). `corp.example/y` is both a
+module path and the import path of that module's one package, and `who`'s
+diagnostic does not say which it looked for. Under `exclude` all four
+answer correctly (`dottest`, `dotnoimp`, `dotlib`: `y` {y}/{y}/∅; `cyd2`: no
+root).
 
 The check. `listDeps` returns `decodePackages`
 (`internal/gotool/gotool.go:374`), which every package load goes through:
@@ -3561,25 +3590,73 @@ the runtime and test-aware loads, both loads of `--tests=only` (the second
 is a `--tests=exclude` collection) and the per-pattern probe. It runs as
 the records are decoded, before the matched set, provenance, module
 discovery or `build` read any record by its ID. `decodePackages`
-(`:391`) keeps the first record for each ID and compares every later one
-with it; `sameRecord` (`:437`) calls two records equivalent when every field
+(`:395`) keeps the first record for each ID and compares every later one
+with it; `sameRecord` (`:455`) calls two records equivalent when every field
 `RawPackage` decodes is equal: `Name`, `ForTest`, `Standard`, the `Module`
 block (path, version, `Main`, Go version, directory, `GoMod` and
 replacement, recursively), `Imports` in order, `ImportMap`, `Dir`, `Root`,
-`DepOnly`, `Match`, `Error` and `DepsErrors`. An absent list or map equals
-an empty one; records are compared decoded, so spacing and key order do
-not count. A field `RawPackage` does not decode, `GoFiles` say, is not
-compared: DepMag reads nothing from it. A conflict is `ConflictError`
-(`:416`), through the ordinary error path to exit 2 with nothing on
-standard output. Its diagnostic names the ID with `%q`, the first differing
-field in that order without any directory, and the rename that avoids it,
-for example: `the Go command listed two different packages with the ID
-"example.com/dt/cmd/m.test": the first imports "corp.example/y" and the
-second does not.` A conflict met by the probe of a target that failed with
-no match is returned as the load's failure (`probeUnresolved`,
-`internal/collect/target.go:458`), not counted as a pattern matching
-nothing: counted so, on a copy of the repair, `dottest`'s `--tests=include
-./nosuch ./...` reported "target matches no package: ./nosuch ./...".
+`DepOnly`, `Match`, `Error` (position, text and import stack) and
+`DepsErrors`. An absent list or map equals an empty one; records are
+compared decoded, so spacing and key order do not count. A field
+`RawPackage` does not decode, `GoFiles` say, is not compared: DepMag reads
+nothing from it. A conflict is `ConflictError` (`:429`), through the
+ordinary error path to exit 2 with nothing on standard output. Its
+diagnostic names the ID with `%q` and the first differing field in that
+order, without any directory, for example: `the Go command listed two
+different packages with the ID "example.com/dt/cmd/m.test": the first
+imports "corp.example/y" and the second does not.` A difference of module
+names the module paths, also with `%q`, and never a module's directory,
+`go.mod` or replacement (`moduleDifference`, `:502`). The diagnostic
+ends by saying how such IDs arise: "For the tests of a package p the Go
+command generates packages with the IDs "p.test" and "p_test [p.test]",
+and another package whose import path is p.test or p_test, from a directory
+or a module of that name, can have the same ID; the two IDs differ once
+either package's import path does". At `e499870` it ended "renaming the
+directory avoids the collision", which is wrong where the colliding name is
+a module path (`dotws`, below), and its module difference read "they belong
+to different modules", naming neither.
+
+The target's findings beside a conflict. Decoding goes on past a conflict,
+and `ConflictError` carries every record listed, both of each pair.
+`Collect` takes them, at `if errors.As(err, &conflict) {`
+(`internal/collect/collect.go:323`), only for the checks the target's
+patterns need. Those are stage 2 (§2.1), the per-pattern zero-match
+check and the matched packages owning no module (§4.3.1), run in their
+existing order. The finding is reported first and the conflict after it, a
+line each (`withConflict`, `:954`). With no finding the conflict is reported
+alone, and nothing reaches `build`. These checks read `Match` and `Module`
+record by record, so the collision does not change what they establish,
+with one exception. A package is said to own no module only when no record
+under its ID belongs to one (`ownsNoModule`,
+`internal/collect/target.go:429`). The other case is a load that exits
+non-zero with no match. There the per-pattern probe (`probeUnresolved`,
+`:465`) counts a pattern whose own load holds a conflict as matched, keeps
+the conflict, and returns it beside the patterns that matched nothing.
+Where no single pattern's load holds both records, it loads the matched
+patterns together once more, which is the load the target asked for less
+what matched nothing, and takes only a conflict from it. `dotempty` is
+`dottest` plus a directory `empty` holding a README and no Go file. Measured
+on it with `surface --json`, binaries built from `e499870` and from the
+repair, go1.27.1:
+
+| Target | `e499870`, `include` and `only` | Repair, `include` and `only` | `exclude`, both |
+|---|---|---|---|
+| `./nosuch ./...`, `./... ./nosuch` | the conflict alone | "target matches no package: ./nosuch", then the conflict | the pattern alone |
+| `./empty/... ./...`, `./... ./empty/...` (`go list` exits 0) | the conflict alone | "target matches no package: ./empty/...", then the conflict | the pattern alone |
+| `./...` | the conflict | the conflict | exit 0, documents identical |
+| `./nosuch ./cmd/m ./cmd/m.test` on `dottest` | the pattern alone | the pattern, then the conflict | the pattern alone |
+| `./nosuch ./p` on `cyd2` | the conflict alone | the pattern, then the conflict | the pattern alone |
+
+Every run there exits 2 with nothing on standard output except `exclude`'s
+`./...`. Stage 1's reserved and unanchored names are refused before any
+`go list` runs and cannot meet a conflict. Stage 2 and the no-module check
+now come before it, as ruled, and neither was reached beside a collision on
+any layout measured. Stage 1 refuses every known spelling first, and the
+standard library lists no collision: `go list -pgo=off -deps -test std`
+gave 2559 records and 2559 IDs, and `cmd/...` 904 and 904 (the semantic
+review of `e499870`, relayed). Stage 2 beside a conflict is therefore
+untested. The no-module decision over both records is tested on
+constructed records.
 
 After the repair, on the three toolchains, all four trees exit 2 under
 `include` and `only` with no document and that diagnostic (for `dotnoimp`,
@@ -3590,33 +3667,118 @@ for `dotlib`, "the first is package `libtest` and the second package
 `4c63cc0`'s on go1.26.3 and go1.27.1. The compatibility cost: `dottest`,
 `dotnoimp` and `dotlib` build, test and vet cleanly, received an answer
 under the test-aware modes, two of them a correct one, and are now
-refused. Any layout with a directory named like a generated test package
-is refused the same way.
+refused. What is refused is a collision in the records, not a name. The
+nearest layouts without one are answered. `dotnotest` is `dottest` without
+`cmd/m/m_test.go`, so it keeps the directory `cmd/m.test`, but no test main
+is generated for `cmd/m`. `dotrename` renames `cmd/m.test` to `cmd/mtest`.
+`cydrename` is `cyd2` without `q` and `corp.example/x`, with `p_test`
+renamed `ptest`. Their test-aware loads list every ID once, 31, 133 and 134
+records on go1.27.1, and `go test` and `go vet` pass on all three. Each
+answers root `y` with REACH = LOST = {y} under `include`. Under `only`
+`cydrename` gives the same; `dotnotest` and `dotrename` list `y` with
+zeroes, the runtime load reaching it, which is the report's projection of a
+valid test-aware load. Each document is byte-identical between `e499870`
+and the repair. A collision arises where a package's import path equals an
+ID the Go command generates for a test. It can come from a directory
+(`dottest`, `cyd2`) or from a module path. Two module-path layouts were
+found and measured by the semantic review of `e499870` (relayed, go1.27.1,
+the candidate's refusal also on go1.26.8):
+
+- `dotws` is a workspace of `a`, module `example.com/a`, with `cmd/m`
+  and its in-package test, and `b`, module `example.com/a/cmd/m.test`,
+  whose root package imports `fmt`. Its target is `./a/... ./b/...`. It
+  builds, tests and vets cleanly. At `4c63cc0` under `include` it exited 0
+  with no root, which is right, since nothing external is reached. But
+  `first_party_modules` was `[example.com/a]` while `modules` listed
+  `example.com/a/cmd/m.test` as first-party, decided by target.
+- `dotmod` is module `example.com/a`, vendored, whose `cmd/m` and its
+  in-package test import a dependency module `example.com/a/cmd/m.test`,
+  which imports `corp.example/y`. At `4c63cc0` `exclude` gave root
+  `example.com/a/cmd/m.test`, with REACH = LOST = {that package,
+  `corp.example/y`}. `include` and `only` reported no root with
+  `ownership_complete` true: an external root lost silently. `go test`
+  fails there, on a linker fingerprint mismatch.
+
+Both now exit 2.
 
 Tests. Native, on trees each test writes into its temporary directory:
 the Go command's test load lists the ID twice as two different records,
 its runtime load at most once (`TestTheGoCommandListsTwoPackagesUnderOneID`);
 `include` and `only` refuse with the ID and the lost import, no result and
-no zero-match, and `exclude` keeps its roots
-(`TestALoadListingTwoPackagesUnderOneIDIsRefused`); the probe's conflict is
-the failure (`TestAConflictMetByTheProbeIsNotAZeroMatch`); every command
-exits 2 with empty standard output and no directory in the diagnostic
-(`TestTwoPackagesUnderOneIDAreRefusedByEveryCommand`, `cmd/depmag`).
-Controls: repeated and overlapping patterns on `testseeds` are accepted
-in every mode with its test variants. The Go command lists every ID once
-there, so this exercises the patterns and not a repeated record
-(`TestRepeatedPatternsAreAcceptedAndListedOnce`). Constructed, streams
-written by hand: an equivalent repetition with keys reordered and lists
-absent or empty is kept once; distinct IDs alike in all else pass as
-listed; a change to any one decoded field is a conflict naming it; the ID
-is escaped; `ListDeps` and `ListDepsTest` both refuse a conflict from a
-stand-in `go` (`internal/gotool/conflict_test.go`). The native and
-command tests fail at `4c63cc0` with only the repair's names added, every
-test-aware run exiting 0; the two controls pass there. Each of keeping
-the first conflicting record, keeping the last, refusing every repeated
-ID, comparing `Name` and `ForTest` alone, and counting the probe's
-conflict as unresolved fails at least one test, measured on go1.27.1 on
-copies of the repair.
+no zero-match, and `exclude` keeps its roots, each with REACH = LOST =
+{itself} (`TestALoadListingTwoPackagesUnderOneIDIsRefused`). The nearest
+negatives' raw loads list each ID once, and each is answered with root `y`,
+REACH = LOST = {y}, under `include` and `only`
+(`TestTheNearestLayoutsWithoutACollisionAreAnswered`). The diagnostic lines
+of every row of the `dotempty` table above, and of `cyd2`'s `./nosuch ./p`,
+in all three modes (`TestAConflictIsReportedAfterAPatternMatchingNothing`).
+Every command exits 2 with empty standard output and no directory in the
+diagnostic (`TestTwoPackagesUnderOneIDAreRefusedByEveryCommand`,
+`cmd/depmag`). `surface`, text and `--json`, gives the `dotempty` lines,
+the pattern's line exact and first (`TestAConflictAndAPatternMatchingNothingAreBothReported`).
+`dotnotest`'s documents are answered as above
+(`TestALayoutNamedLikeATestMainWithoutOneIsAnswered`). Controls: repeated
+and overlapping patterns on `testseeds` are accepted in every mode with
+its test variants. The Go command lists every ID once there, so this
+exercises the patterns and not a repeated record
+(`TestRepeatedPatternsAreAcceptedAndListedOnce`). Constructed, streams and
+records written by hand:
+- an equivalent repetition with keys reordered and lists absent or empty
+  is kept once;
+- each list, map and replacement spelled absent in one and empty in the
+  other is one record;
+- distinct IDs alike in all else pass as listed;
+- a change to any one decoded field is a conflict naming it, the nested
+  ones included: each `Module` field, a replacement's path and version,
+  `Error`'s position, text and import stack, a `DepsErrors` element,
+  `ForTest` set to two different packages, and `Imports` reordered;
+- a conflict carries every record listed;
+- the ID is escaped, and the remedy is an import path;
+- `ListDeps` and `ListDepsTest` both refuse a conflict from a stand-in
+  `go` (`internal/gotool/conflict_test.go`), which serves a stream only
+  when invoked as `go list`;
+- a package owns no module only when no record under its ID does
+  (`TestOwningNoModuleIsDecidedOverEveryRecordOfAnID`).
+
+At `4c63cc0`, with only `e499870`'s names added, its native and command
+tests failed (measured for `e499870` with a compile shim on go1.27.1, and
+by its code and fixture reviews). `surface` exited 0 there. `impact` and `who` exited 2 and
+failed on the diagnostic text alone, so for them only the text tells the
+repair from `4c63cc0`. The precondition test and the two controls passed
+there.
+
+At `e499870` the second commit's tests were run with only the
+`Packages` field added. These fail, each for the reason intended: every
+mixed-diagnostic case, in `collect` and through the command, where only the
+conflict was reported or, for `./nosuch ./cmd/m ./cmd/m.test`, only the
+pattern; the module rows, on the generic module difference; the remedy; and
+the records a conflict carries. The comparator rows for fields that
+`e499870` already compared pass there, as do the nearest negatives and the
+controls, which `e499870` already answered.
+
+Each of these weakenings fails at least one test, measured on go1.27.1 on
+copies of the repair:
+- keeping the first conflicting record, keeping the last, or refusing
+  every repeated ID;
+- dropping any one of `Module`'s version, `Main`, directory or `GoMod`
+  from the comparison;
+- comparing a replacement only by its presence;
+- comparing `Error` not at all, or without its position, text or import
+  stack;
+- comparing `DepsErrors` by length;
+- dropping the case of `ForTest` set to two packages, or comparing
+  `Imports` as a set;
+- stopping the decoding at the first conflict;
+- the generic module difference, or the directory remedy;
+- returning the probe's conflict at once, or counting it as an unmatched
+  pattern;
+- dropping the joint load;
+- returning a conflict before the target's findings, after them in the
+  wrong order, or not at all;
+- deciding a package's module by the last record alone;
+- refusing a test-aware record named `main` whose directory ends in
+  `.test`, the name-based refusal, which only the nearest negatives tell
+  apart.
 
 Limits. Measured on darwin/arm64 only. The Go command emitted no
 equivalent repetition in any load measured, so tolerating one is tested on
@@ -3625,7 +3787,11 @@ natively only by the diagnostic's wording. The two collision species
 measured are a real package taking the ID of a generated test main and a
 real package's test variant taking that of an external test package; a
 collision of any other kind is refused only if its records differ in a
-field `RawPackage` decodes.
+field `RawPackage` decodes. The diagnostic names the first conflicting ID
+only. On the probe path a conflict is found only in a load the probe runs:
+each pattern's own, and that of the matched patterns together. A
+conflict that a pattern matching nothing would itself contribute is not
+looked for, since that pattern's load fails.
 
 Corpus exposure, measured 2026-10-28. The accepted archive is
 `ownership-20261016T164700Z.tar.gz`, SHA-256
@@ -3668,6 +3834,56 @@ or ignored files were the same at collection time, that the pinned image's
 toolchain lists what the host's does, or anything about a target not
 registered. No repository or target was left unchecked, and nothing in the
 archive or the reports was changed.
+
+### D61 — A layout a user can write is refused as "internal invariant violated (not a user error)"
+
+Found by the semantic review of `e499870` (2026-10-29, semantic-reviewer
+adapter, model Opus 5.5), as a residual risk outside D60. Everything
+measured below is that review's, relayed. This filing reproduced nothing.
+
+The reviewer's tree, `xtpath`, was read from the reviewer's scratch copy on
+2026-10-29. Module `example.com/col` (go 1.24, vendor mode) requires
+`corp.example/y` and `example.com/col/p_test` v1.0.0, both vendored and
+both explicit in `vendor/modules.txt`:
+
+```text
+p/p.go                                    package p      func F()
+p/x_test.go                               package p_test imports testing, example.com/col/p_test (as pt)
+vendor/example.com/col/p_test/pt.go       package pt     imports corp.example/y
+vendor/corp.example/y/y.go                package y
+```
+
+p's external test imports a vendored module whose path, `example.com/col/p_test`,
+is also the underlying path of p's external test package. The vendored
+package does not import `p`. The review's account, verbatim but for its
+citation, respelled so that it is not read as one of this file's: "Both IDs then
+have the underlying path `example.com/col/p_test`. The existing guard
+(internal/collect/reported.go, line 199) refuses it with exit 2, at 4c63cc0 as
+well, but labels it "internal invariant violated (not a user error)"
+although a user can reach it; `go test` fails on that layout." Its commands
+table gives go1.27.1 for that run, on darwin/arm64. The review records
+neither the command, the target, the `--tests` mode nor the diagnostic's
+full text.
+
+By source inspection at the commit after `e499870` (no run), the guard is
+in `reportingView`: `if m, ok := moduleOf[path]; ok && m != p.Module {`,
+then a refusal printing `"internal invariant violated (not a user error): package path %s belongs to both %s and %s"`
+(`internal/collect/reported.go:197-199`). The review's line 199 is the line
+of the format string. Reading the tree against it, the two
+packages with path `example.com/col/p_test` belong to `example.com/col` and
+to `example.com/col/p_test`. An external test package is listed only by a
+test-aware load, so `include` and `only` would be the modes affected. Both
+of these are inferences, not measurements.
+
+The defect: the message says the condition is a programming error and not
+the user's, and the review shows that a layout a user writes reaches it.
+The refusal itself, exit 2 with no result, is not in question here, and
+what the diagnostic should say instead is not decided. The review also
+inferred, without measuring, that when both packages are in one module and
+first-party the paths are aggregated and no external set changes.
+
+Open, and not repaired: no production path, diagnostic or test was changed
+for it. It is separate from D60's disposition.
 
 ## Fixed
 
@@ -3892,7 +4108,7 @@ removing the conflict rule.
 
 **Fixed at `41aefb2`, the commit after `ca80644`, and repaired in the
 commit after `41aefb2`** (below), as an implementation repair against §9.3
-and §2.2.1. `vendorMode` (`internal/collect/collect.go:881`)
+and §2.2.1. `vendorMode` (`internal/collect/collect.go:893`)
 replaces `vendorPresent`, and its result reaches `resolveMode`
 (`internal/buildctx/buildctx.go:538`) as before, so the conflict rule is
 unchanged. Pinned by `TestAVendorDirectoryWithoutModulesTxtIsVendorMode`,
@@ -4054,11 +4270,11 @@ on all four layouts, `"declared_go": "1.24"` beside it from the later read;
 the collection otherwise drops (D43). No other detection-independent flag
 was examined beyond the cases listed under the write observations below.
 
-`declaredDirectives` (`internal/collect/collect.go:1152`) now names the
+`declaredDirectives` (`internal/collect/collect.go:1173`) now names the
 effective file on the command line, the go.work in a workspace, else a
 `-modfile` in GOFLAGS, else go.mod, or an `-overlay`'s replacement of it,
 and runs both directive reads with GOFLAGS blank (`runner = runner.With("GOFLAGS= ")`,
-`:1166`). Blank, not empty: with a go env file of the author's holding
+`:1187`). Blank, not empty: with a go env file of the author's holding
 `GOFLAGS=-go=1.13`, `go mod edit -json go.mod` reports `"Go": "1.13"` with
 the process's GOFLAGS empty and `"1.24"` with it a single space, on
 go1.26.3, go1.26.8 and go1.27.1, and `"1.13"` with it unset on go1.27.1, so
@@ -8299,7 +8515,7 @@ the whole of the evidence for the universal below.
 **What is defective is that nothing states this.** The specification names
 neither the fields nor the exit code as the guard, so the protection is a
 property of one invocation rather than a rule. `collectErrors`
-(`internal/collect/collect.go:829`) already files `Error` and `DepsErrors`
+(`internal/collect/collect.go:841`) already files `Error` and `DepsErrors`
 into `Package.Errors` and `Result.Diagnostics`, and on the reading above no
 record carrying either reaches it today — so the one code path that would
 report such an error is the one path nothing can exercise.
@@ -8472,7 +8688,7 @@ The other reading is not written for `replace` targets at all. §2.2 defines
 the analysis root as "a local base for rendering paths", whose "absolute value
 is never recorded" (`spec/depmag_spec.md:158-162`), and `internal/collect`
 renders replacement paths against it
-(`m.Replace.Dir`, `internal/collect/collect.go:808-816`).
+(`m.Replace.Dir`, `internal/collect/collect.go:820-828`).
 §4.6 states that pattern for the configuration's own path, which is
 "relative to the analysis root, only when the file is inside it"
 (`spec/depmag_spec.md:1108`).

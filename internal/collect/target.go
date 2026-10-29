@@ -427,9 +427,13 @@ func matchedPackages(raw []gotool.RawPackage) []model.PackageID {
 // external surface. The block can be large - `cmd/...` resolves to hundreds of
 // standard packages - and that is the user's own naming.
 func ownsNoModule(matched []model.PackageID, raw []gotool.RawPackage) (names []string, all bool) {
+	// A package owns a module when any record listed under its ID does: of a
+	// conflicting pair (DEFECTS.md D60) neither is the package, and the
+	// finding is reported only when no record contradicts it.
 	mod := make(map[model.PackageID]bool, len(raw))
 	for i := range raw {
-		mod[model.PackageID(raw[i].ImportPath)] = raw[i].Module != nil
+		id := model.PackageID(raw[i].ImportPath)
+		mod[id] = mod[id] || raw[i].Module != nil
 	}
 	for _, id := range matched {
 		if !mod[id] {
@@ -452,19 +456,33 @@ func ownsNoModule(matched []model.PackageID, raw []gotool.RawPackage) (names []s
 //
 // So the toolchain answers, once per pattern, on a path that is already
 // fatal. A pattern whose individual load also fails is one that contributed
-// nothing, except where that load listed two different records under one ID
-// (DEFECTS.md D60): the pattern matched packages, and the conflict is
-// returned as the load's failure rather than as a pattern matching nothing.
-func probeUnresolved(list func(...string) ([]gotool.RawPackage, error), patterns []string) ([]string, error) {
-	var bad []string
+// nothing. A load listing two different records under one ID (DEFECTS.md
+// D60) is not a failure to match: the pattern matched packages, and the
+// conflict is returned beside the patterns that did not. Where no single
+// pattern's load holds both records, the patterns that matched are loaded
+// together once more, which is the load the target asked for less what
+// matched nothing; only a conflict is taken from it.
+func probeUnresolved(list func(...string) ([]gotool.RawPackage, error), patterns []string) ([]string, *gotool.ConflictError) {
+	var bad, good []string
+	var conflict *gotool.ConflictError
 	for _, p := range patterns {
 		raw, err := list(p)
 		var ce *gotool.ConflictError
-		if errors.As(err, &ce) {
-			return nil, err
-		}
-		if err != nil || len(raw) == 0 {
+		switch {
+		case errors.As(err, &ce):
+			if conflict == nil {
+				conflict = ce
+			}
+			good = append(good, p)
+		case err != nil || len(raw) == 0:
 			bad = append(bad, p)
+		default:
+			good = append(good, p)
+		}
+	}
+	if conflict == nil && len(bad) > 0 && len(good) > 1 {
+		if _, err := list(good...); !errors.As(err, &conflict) {
+			conflict = nil
 		}
 	}
 	// Every pattern failing individually says nothing the caller does not
@@ -472,7 +490,7 @@ func probeUnresolved(list func(...string) ([]gotool.RawPackage, error), patterns
 	if len(bad) == len(patterns) {
 		return nil, nil
 	}
-	return bad, nil
+	return bad, conflict
 }
 
 // matchedProvenance is the per-pattern provenance of §8: which canonical
