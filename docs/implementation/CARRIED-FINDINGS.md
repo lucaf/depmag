@@ -58,8 +58,10 @@ Kinds: *record*, a statement in an implementation record; *citation*;
 *test comment*; *test hardening*; *commit message*; *authority
 presentation*, wording in an ADR or the specification; *process*;
 *governance*. Dispositions: **resolved**, with what resolved it;
-**follow-up**, recorded and not repaired; **observation**, recorded with no
-defect found.
+**follow-up**, recorded and not repaired; **observation**, which records a
+fact, limitation, historical correction or process incident. The label does
+not assert that no error or violation occurred. Whether an observation is
+resolved, deferred or awaiting action is stated in the item itself.
 
 ### D52's record, as reviewed at `de93f3d`
 
@@ -146,8 +148,9 @@ defect found.
 ### Commit message
 
 15. *Commit message.* Source: CR. `de93f3d`'s message said D60 was
-    "corrected", but D60 was new in that commit. **Observation**: the
-    accepted commit is not amended.
+    "corrected", but D60 was new in that commit. **Observation** of an
+    inaccurate message in an accepted commit. The commit is not amended,
+    and no other action is recorded.
 
 ### Authority presentation
 
@@ -159,10 +162,10 @@ defect found.
     exists anywhere now. **Follow-up**, owner-only.
 17. *Authority presentation.* Source: SR, on patch r3. Principle 26 pointed to the
     `-pgo` exception but not to the earlier §2.2.1 exception. SR found no
-    contradiction. **Observation.**
+    contradiction. **Observation**; no action is recorded.
 18. *Authority presentation.* Source: SR, on patch r3. Shorthand commands in §9's prose
     and in §10.3 omitted `-pgo=off`. SR found no contradiction.
-    **Observation.**
+    **Observation**; no action is recorded.
 19. *Authority presentation.* Source: r4-SR, on patch r4. The Consequences bullet's
     "cannot be told apart" was a blocking ambiguity in r4. **Resolved** in
     patch r5, confirmed by r5-CR and r5-SR, and adopted at `4c63cc0`.
@@ -190,7 +193,10 @@ defect found.
     unknown, so whether unrelated data was affected was not established.
     The implementing session reported no subsequent cleanup. The full
     pathname is omitted because the boundary violation can be understood
-    without it, not to hide the incident. **Observation.**
+    without it, not to hide the incident. **Observation** of a boundary
+    violation, with the file's prior state and any effect on unrelated data
+    unknown. No action on the incident itself is recorded; enforcement of
+    reviewers' filesystem boundaries is item 25's separate follow-up.
 25. *Governance.* Sources: the owner's relay, and r5-CR for `GOTMPDIR`.
     Reviewer filesystem-boundary enforcement is a separate governance
     follow-up. r5-CR also reported that bare Go commands create temporary
@@ -238,3 +244,36 @@ item number in that list.
   `TestTargetIsSortedAndDeduplicatedAndTheTypedPatternsAreKept`
   (`internal/collect`), and update the row's reading in that file
   alongside it. Not authorized by this record.
+
+## Authority-wording observations outside the D52 ledger
+
+This entry is not part of the 28 items above and carries no item number. It
+comes from a later review, not from the reviews of `de93f3d` or of the r3,
+r4 and r5 patches.
+
+- **ADR-0006 calls the bracketed entries in a root's reachable and lost
+  sets package IDs.** Kind: *authority-wording observation*. Source: the
+  code review of `462356ddf14344db9a98a1f95347ce78d33e88eb`, relayed from
+  its report, which states it as a reading of the ADR's text; no runtime
+  measurement is claimed for it here. ADR-0006 reads, at that commit:
+
+  > Other document contents can: some older results carry bracketed
+  > package IDs, as pgoreentry's does in `packages` and in a root's
+  > reachable and lost sets.
+
+  That is "carry bracketed package IDs, as pgoreentry's does in"
+  (`docs/decisions/ADR-0006-package-loads-without-pgo.md:105–107` at
+  `462356ddf14344db9a98a1f95347ce78d33e88eb`). The reviewer noted that
+  this wording bears on item 21, which records, relayed from r4-SR and
+  later r5 measurements, that a root's reachable and lost sets contain
+  package paths, so the old bracketed entries there were paths, not IDs.
+  The distinction is between how an entry is printed and what the field
+  holds. An old entry is printed with a bracket, like an ID. But the field
+  is a set of package paths, and D52's record explains how a bracketed
+  spelling got into it: a profile variant's `ForTest` is empty, so its
+  bracketed ID became its path. Calling those entries "package IDs" names
+  the spelling rather than the field. This observation concerns the
+  reachable and lost sets only, and says nothing about `packages`.
+  Disposition: **not repaired**. It awaits a future owner-only edit of
+  ADR-0006, and is not a requirement for completing the project. It does
+  not reopen D52.

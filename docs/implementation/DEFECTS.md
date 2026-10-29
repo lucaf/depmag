@@ -2794,8 +2794,11 @@ unchanged (the code review of `720f593`).
 after `a8d84c2`. That repair is an exception to §16 principle 26. The owner
 ruled on the policy on 2026-10-28 (D52), and the repository adopted it at
 `4c63cc0`, where the owner accepted ADR-0006 and its specification
-amendment. This paragraph said "not yet accepted" until that adoption. The
-adoption decides `-pgo` alone. An inherited `-pgo` is still not passed on, now on a
+amendment. This paragraph at `9148ad7` still said the repair was
+"proposed to the owner as an exception to §16 principle 26 and not yet
+accepted". That wording had become stale at the adoption at `4c63cc0`, and
+this records correction replaces it. The adoption decides `-pgo` alone; the
+other entries of this class remain undecided. An inherited `-pgo` is still not passed on, now on a
 decision of its own and not as an undecided entry: every package load
 passes `-pgo=off` on its command line, so the graph does not vary with it,
 and no profile selection is recorded. An entry containing a quote is still
@@ -3509,9 +3512,11 @@ the test load lists the main's test-binary dependencies as copies suffixed
 **Fixed at `4c63cc0`.** Repaired at `de93f3d`
 (`de93f3d1dadca1b60c43efe3ef273258fe5b310a`), the commit after `a8d84c2`;
 closed when the owner adopted ADR-0006 at `4c63cc0`
-(`4c63cc0d9682d04fbb03ae3f850052f584a111cc`). Until that adoption this
-entry read "repaired … not closed", and it stayed under *Open* until the
-records were corrected after `9148ad7`. On 2026-10-28 the
+(`4c63cc0d9682d04fbb03ae3f850052f584a111cc`). The entry at `9148ad7`
+still read "Repaired in the commit after `a8d84c2`; not closed." and stood
+under *Open*. That wording had become stale at the adoption at `4c63cc0`,
+and this records correction replaces it and moves the entry to *Fixed*. On
+2026-10-28 the
 owner chose to load the graph with profile-guided optimization off, over
 merging the copies (proposals for that, a `node` field and schema version 2,
 were drafted and reviewed that day, never accepted, and are superseded).
@@ -3525,8 +3530,9 @@ refused before that, as any is (D45). For `-pgo` alone this is an exception
 to §16 principle 26, which the owner ruled on and which was proposed as
 ADR-0006 with a spec amendment in an owner-only patch. The owner adopted
 both at `4c63cc0`: ADR-0006 is Accepted, and principle 26 carries the
-`-pgo` exception. Until then this paragraph said D52 stayed open until that
-was accepted.
+`-pgo` exception. This paragraph at `9148ad7` still said "D52 stays open
+until that is accepted". That wording had become stale at the adoption, and
+this records correction replaces it.
 
 What pins it, each fixture committed without a profile and given an empty
 `default.pgo` in a copy by the test: `pgovariant`, `pgoshared`, `pgostd`,
@@ -3678,9 +3684,11 @@ root reported under `include` or `only`. Nothing detects them.
 
 **Fixed at `9148ad7`.** Repaired in `e499870`, `d2c7584` and `9148ad7`
 (`9148ad77dedd832b74c471774bc520f9b0e9af12`), the commit after `d2c7584`;
-the owner accepted `9148ad7` onto `main`, with the repairs before it. Until
-then this entry read "repaired … not closed", and it stayed under *Open*
-until the records were corrected after `9148ad7`. On
+the owner accepted `9148ad7` onto `main`, with the repairs before it. The
+entry at `9148ad7` still read "Repaired in `e499870`, `d2c7584` and the
+commit after `d2c7584`; not closed." and stood under *Open*. That wording
+had become stale with that acceptance, and this records correction replaces
+it and moves the entry to *Fixed*. On
 2026-10-28 the owner chose to refuse a load listing two different records
 under one ID, exit 2 with no document, and to keep an equivalent repetition
 once, accepting that some buildable layouts which received an answer now
