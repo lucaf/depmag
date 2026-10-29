@@ -410,7 +410,7 @@ func decodePackages(out []byte) ([]RawPackage, error) {
 				continue
 			}
 			if conflict == nil {
-				conflict = &ConflictError{ID: p.ImportPath, Difference: diff}
+				conflict = &ConflictError{ID: p.ImportPath, Difference: withModulePaths(diff, pkgs[i].Module, p.Module)}
 			}
 		} else {
 			at[p.ImportPath] = len(pkgs)
@@ -429,10 +429,11 @@ func decodePackages(out []byte) ([]RawPackage, error) {
 type ConflictError struct {
 	ID         string
 	Difference string // what tells the two apart, as sameRecord states it
-	// Packages is every record listed, both of each conflicting pair, an
-	// equivalent repetition once. It is for the checks the target's
-	// patterns need, which read Match and Module record by record; nothing
-	// is analysed from it.
+	// Packages is every record listed, both of each conflicting pair. A
+	// repetition equivalent to the first record under its ID is dropped; one
+	// equivalent only to a later record of a pair is kept. It is for the
+	// checks the target's patterns need, which read Match and Module record
+	// by record; nothing is analysed from it.
 	Packages []RawPackage
 }
 
@@ -509,6 +510,20 @@ func moduleDifference(a, b *RawModule) string {
 		return fmt.Sprintf("the first belongs to module %q and the second to module %q", a.Path, b.Path)
 	}
 	return fmt.Sprintf("both belong to module %q, recorded differently", a.Path)
+}
+
+// withModulePaths adds the two records' module paths to a difference found
+// in another field first, when those paths differ: which modules the two
+// belong to tells them apart whatever was compared before. Two modules of
+// one path add nothing, however else they are recorded.
+func withModulePaths(diff string, a, b *RawModule) string {
+	if (a == nil) == (b == nil) && (a == nil || a.Path == b.Path) {
+		return diff
+	}
+	if m := moduleDifference(a, b); m != diff {
+		return diff + ", and " + m
+	}
+	return diff
 }
 
 func sameModule(a, b *RawModule) bool {

@@ -160,6 +160,39 @@ func TestARepetitionDifferingInAnyDecodedFieldIsAConflict(t *testing.T) {
 	}
 }
 
+// The modules' paths are named beside a difference found first in another
+// field when the paths differ, a missing module said to be none; modules of
+// one path are not, however else they are recorded.
+func TestAConflictNamesDifferentModulePathsWhateverDiffersFirst(t *testing.T) {
+	const mod = `"Path":"example.com/dt","Main":true,"Dir":"/r","GoMod":"/r/go.mod","GoVersion":"1.24"`
+	const name = `the first is package "main" and the second package "mtest"`
+	for _, c := range []struct{ field, with, says string }{
+		{"Name and module path", `"Name":"mtest","Module":{"Path":"example.com/dt/cmd/m.test","Version":"v1.0.0","Dir":"/qdir"}`,
+			name + `, and the first belongs to module "example.com/dt" and the second to module "example.com/dt/cmd/m.test"`},
+		{"Name and no module", `"Name":"mtest","Module":null`,
+			name + `, and the first belongs to module "example.com/dt" and the second to no module`},
+		{"Name and module version", `"Name":"mtest","Module":{` + mod + `,"Version":"v1.0.0"}`, name},
+		// Module is compared before Imports, so the paths are the difference
+		// itself, said once.
+		{"Module path and imports", `"Imports":["os"],"Module":{"Path":"example.com/other"}`,
+			`the first belongs to module "example.com/dt" and the second to module "example.com/other"`},
+	} {
+		t.Run(c.field, func(t *testing.T) {
+			_, err := decodePackages([]byte(recordY + recordOther + withFields(recordY, c.with)))
+			var ce *ConflictError
+			if !errors.As(err, &ce) {
+				t.Fatalf("err = %v, want a conflict", err)
+			}
+			if ce.Difference != c.says {
+				t.Errorf("the difference reads %q, want %q", ce.Difference, c.says)
+			}
+			if strings.Contains(err.Error(), "/qdir") || strings.Contains(err.Error(), "/r") {
+				t.Errorf("the diagnostic carries a directory: %q", err)
+			}
+		})
+	}
+}
+
 // Decoding goes on past a conflict, and the error carries every record
 // listed: both of the pair, an equivalent repetition once, and a record
 // after them, so the target's own findings can be read from them.

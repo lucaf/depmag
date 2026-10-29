@@ -1,8 +1,13 @@
 package collect
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"os"
+	"os/exec"
 	"slices"
 	"strings"
 	"testing"
@@ -37,6 +42,20 @@ var duplicateIDTrees = map[string]map[string]string{
 		"cmd/m.test/main.go":         "package main\n\nimport \"corp.example/y\"\n\nfunc main() { y.F() }\n",
 		"vendor/corp.example/y/y.go": "package y\n\nfunc F() {}\n",
 		"vendor/modules.txt":         "# corp.example/y v1.0.0\n## explicit; go 1.24\ncorp.example/y\n",
+	},
+	// dotmod, the semantic review of e499870's module-path layout: cmd/m imports
+	// a vendored module whose path is the ID of the test main generated for
+	// cmd/m. The two records differ in Name first, and in their modules.
+	"dotmod": {
+		"go.mod": "module example.com/a\n\ngo 1.24\n\nrequire (\n\tcorp.example/y v1.0.0\n" +
+			"\texample.com/a/cmd/m.test v1.0.0\n)\n",
+		"cmd/m/main.go":   "package main\n\nimport mt \"example.com/a/cmd/m.test\"\n\nfunc main() { mt.G() }\n",
+		"cmd/m/m_test.go": "package main\n\nimport \"testing\"\n\nfunc TestM(t *testing.T) {}\n",
+		"vendor/example.com/a/cmd/m.test/mt.go": "package mtest\n\nimport \"corp.example/y\"\n\n" +
+			"func G() { y.F() }\n",
+		"vendor/corp.example/y/y.go": "package y\n\nfunc F() {}\n",
+		"vendor/modules.txt": "# corp.example/y v1.0.0\n## explicit; go 1.24\ncorp.example/y\n" +
+			"# example.com/a/cmd/m.test v1.0.0\n## explicit; go 1.24\nexample.com/a/cmd/m.test\n",
 	},
 	"cyd2": {
 		"go.mod":      "module example.com/col\n\ngo 1.24\n\nrequire (\n\tcorp.example/x v1.0.0\n\tcorp.example/y v1.0.0\n)\n",
@@ -293,6 +312,97 @@ func TestAConflictIsReportedAfterAPatternMatchingNothing(t *testing.T) {
 			}
 			if got := strings.Split(err.Error(), "\n"); !slices.Equal(got, lines) {
 				t.Errorf("%s: the diagnostic reads\n%q\nwant\n%q", label, got, lines)
+			}
+		}
+	}
+}
+
+// Where the two records belong to modules of different paths, both paths are
+// named whatever field differs first. In dotmod the package name does: the
+// vendored dependency is package mtest of module example.com/a/cmd/m.test,
+// the generated test main package main of example.com/a. Under exclude no
+// test main is generated, and the dependency is the root.
+func TestAConflictNamesBothModulesWhateverDiffersFirst(t *testing.T) {
+	dir := duplicateIDTree(t, "dotmod")
+	const id = "example.com/a/cmd/m.test"
+	if n := idCount(rawRecords(t, realGo(t), dir, "off", "-pgo=off", true, []string{"./..."}), id); n != 2 {
+		t.Fatalf("the test-aware load lists %s %d times, want 2", id, n)
+	}
+	for _, mode := range []string{"include", "only"} {
+		_, err := Collect(Options{Dir: dir, Patterns: []string{"./..."}, Flags: buildctx.Flags{Tests: mode}})
+		var ce *gotool.ConflictError
+		if !errors.As(err, &ce) || ce.ID != id {
+			t.Fatalf("%s: err %v, want a conflict on %s", mode, err, id)
+		}
+		want := `the first is package "mtest" and the second package "main", and the first belongs to ` +
+			`module "example.com/a/cmd/m.test" and the second to module "example.com/a"`
+		if ce.Difference != want {
+			t.Errorf("%s: the difference reads %q, want %q", mode, ce.Difference, want)
+		}
+	}
+	res := collectIn(t, dir, []string{"./..."}, "exclude")
+	if roots := res.Attribution().Roots; len(roots) != 1 || roots[0].Module != id {
+		t.Fatalf("exclude: roots %+v, want %s alone", roots, id)
+	}
+}
+
+// A pattern matched by one record of a conflicting pair alone still matched.
+// In dotempty's test-aware load of ./cmd/m.test with ./cmd/m, the real package
+// in cmd/m.test carries Match ./cmd/m.test and the test main generated for
+// cmd/m, under the same ID, carries none; ./cmd/m is matched by cmd/m and its
+// test variant. So no pattern is unmatched, and the conflict is reported
+// alone, or after ./empty/..., which does match nothing. Checks reading the
+// later record of the pair alone would call ./cmd/m.test unmatched.
+func TestAPatternMatchedByOneRecordOfAPairIsMatched(t *testing.T) {
+	dir := duplicateIDTree(t, "dotempty")
+	const id = "example.com/dt/cmd/m.test"
+	cmd := exec.Command(realGo(t), "list", "-pgo=off", "-deps", "-test", "-json", "./cmd/m.test", "./cmd/m")
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "GOFLAGS=", "GOENV=off", "GOWORK=off", "GOTOOLCHAIN=local", "GOPROXY=off")
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("go list: %v", err)
+	}
+	var matches []string
+	for dec := json.NewDecoder(bytes.NewReader(out)); ; {
+		var r struct {
+			ImportPath string
+			Match      []string
+		}
+		if err := dec.Decode(&r); err == io.EOF {
+			break
+		} else if err != nil {
+			t.Fatal(err)
+		}
+		if r.ImportPath == id {
+			matches = append(matches, strings.Join(r.Match, " "))
+		}
+	}
+	if want := []string{"./cmd/m.test", ""}; !slices.Equal(matches, want) {
+		t.Fatalf("the records of %s carry Match %q, want %q", id, matches, want)
+	}
+	for _, c := range []struct {
+		patterns []string
+		bad      string
+	}{
+		{[]string{"./cmd/m.test", "./cmd/m"}, ""},
+		{[]string{"./cmd/m", "./cmd/m.test"}, ""},
+		{[]string{"./cmd/m.test", "./cmd/m", "./empty/..."}, "./empty/..."},
+	} {
+		for _, mode := range []string{"include", "only"} {
+			res, err := Collect(Options{Dir: dir, Patterns: c.patterns, Flags: buildctx.Flags{Tests: mode}})
+			var ce *gotool.ConflictError
+			if res != nil || !errors.As(err, &ce) || ce.ID != id {
+				t.Errorf("%v %s: result %v, err %v, want a conflict on %s", c.patterns, mode, res != nil, err, id)
+				continue
+			}
+			var want []string
+			if c.bad != "" {
+				want = append(want, ErrNoMatch.Error()+": "+c.bad)
+			}
+			want = append(want, ce.Error())
+			if got := strings.Split(err.Error(), "\n"); !slices.Equal(got, want) {
+				t.Errorf("%v %s: the diagnostic reads\n%q\nwant\n%q", c.patterns, mode, got, want)
 			}
 		}
 	}

@@ -106,6 +106,10 @@ func TestAConflictAndAPatternMatchingNothingAreBothReported(t *testing.T) {
 		{[]string{"./empty/...", "./..."}, "./empty/..."},
 		{[]string{"./...", "./empty/..."}, "./empty/..."},
 		{[]string{"./...", "./cmd/m"}, ""},
+		// ./cmd/m.test is matched by one record of the pair alone.
+		{[]string{"./cmd/m.test", "./cmd/m"}, ""},
+		{[]string{"./cmd/m", "./cmd/m.test"}, ""},
+		{[]string{"./cmd/m.test", "./cmd/m", "./empty/..."}, "./empty/..."},
 	} {
 		for _, tests := range []string{"include", "only", "exclude"} {
 			for _, asJSON := range []bool{true, false} {

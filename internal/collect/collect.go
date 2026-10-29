@@ -946,9 +946,6 @@ func vendorIsForWorkspace(dir string) (bool, error) {
 	return false, nil
 }
 
-// describe turns a Go command failure into a diagnostic that says what is
-// actually wrong, rather than echoing the toolchain and leaving the user to
-// guess whether the network was the problem.
 // withConflict reports a target's finding and, after it, the conflict its load
 // also held (DEFECTS.md D60), each on its own line.
 func withConflict(err error, conflict *gotool.ConflictError) error {
@@ -958,6 +955,9 @@ func withConflict(err error, conflict *gotool.ConflictError) error {
 	return errors.Join(err, conflict)
 }
 
+// describe turns a Go command failure into a diagnostic that says what is
+// actually wrong, rather than echoing the toolchain and leaving the user to
+// guess whether the network was the problem.
 func describe(err error, allowDownload bool) error {
 	var ge *gotool.Error
 	if errors.As(err, &ge) && ge.SumUpdateRefused() {
