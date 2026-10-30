@@ -1,7 +1,90 @@
 # ADR-0007 — `who --packages`: package-keyed owner detail for an external subject
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-10-30
+
+## Owner acceptance
+
+The owner accepted the selected contract (C1-C6, with J1) on 2026-10-30.
+Its normative text is the block under *Authority amendment assessment*,
+applied to §6.1 and §6.4 of `spec/depmag_spec.md` in the same change as this
+status. The specification carries the §6.4 paragraph on one line, as the
+paragraphs around it are; its words are the block's, unchanged.
+
+The rest of this record was written and reviewed while it was `Proposed`,
+and reads accordingly. The derivations (E, D) and measurements (M) are the
+reviewed reasoning for the contract. The planned assertions (A), the
+*Implementation scope* and the *Acceptance plan* are non-normative planning
+guidance: nothing in them is implemented or verified, and the plan is not
+complete.
+
+### Disposition of the open acceptance-plan findings
+
+The fixture review of the proposal at
+`515156eb4314e0138cdfb8b6527b326e2fb1e85a` left four blocking findings, all
+in the acceptance plan:
+
+- N1, CORRECTNESS: the overlapping-counts case is missing from the plan;
+- N2, CORRECTNESS: assertion failure paths are not demonstrated;
+- N3, CORRECTNESS: the package-subject cases do not discriminate enough;
+- N4, AMBIGUITY: the preservation comparison method is unspecified.
+
+The owner accepted their factual substance and contested them as reasons to
+keep revising the contract. Each is **owner-resolved for contract adoption;
+carried as a required implementation acceptance condition.** None is
+repaired here. The semantic and code reviews of the same commit reported no
+blocking finding.
+
+### Implementation acceptance conditions
+
+The feature candidate is not accepted until each is verified:
+
+- **A. Overlapping counts (N1).** Under `--tests=only`, `testmodes`
+  `./... --module corp.example/both`, or an independently verified
+  equivalent: exact memberships, and a distinct total (1) smaller than the
+  sum of the per-owner counts (1 + 1). `onlyrows` alone does not show this.
+- **B. Package subjects (N3).** `onlyrows --package corp.example/m/p3` and
+  `--package corp.example/m/p2` under `--tests=include`; `ownerless
+  --package corp.example/e`; the empty projected package subject
+  (`onlysurvive --tests=only --package corp.example/m`). Together they
+  distinguish a package query from showing every package of its module, and
+  catch an omitted ownerless package row.
+- **C. Consistency checks (N2).** A1-A3 remain acceptance properties. The
+  implementation establishes whether A1 and A2 are structural or executable.
+  Each executable check it introduces is tested against a deliberately
+  inconsistent input. A3's implication is exercised on a complete subject,
+  and the "Too narrow" counterexample to its converse is kept. Exact
+  hand-computed memberships stay mandatory; cardinality identities do not
+  prove owner assignment.
+- **D. Preservation (N4).** The implementation chooses and documents an
+  executable comparison that detects an unintended change to default
+  output, from independently obtained baseline output or another concrete
+  mechanism. Expected output generated only by the new implementation is not
+  baseline evidence. The JSON with-and-without-flag and non-external cases
+  stay explicit.
+
+### §11 obligations extended at adoption
+
+The adoption extends the *Expected invariant* cells of four existing §11
+rows. It adds no row and no registry key: each row's first cell, its key in
+`internal/docs/matrix_test.go`, is unchanged.
+
+- `local module on the only path to external code`: ownerless packages keep
+  their rows. Its fixture, `ownerless`, has ownerless packages.
+- `test-only route passing through a runtime package`: under `--tests=only`
+  the rows are the projected packages, with `G_test`'s owner sets and no
+  false owner.
+- `reverse shared module`: one row per reported package path and no other,
+  in package-path order, each with exactly its owners in root-path order,
+  an ownerless package kept in its place.
+- `reverse package query`: zero or one row, for the package itself.
+
+*Authority amendment assessment* says no fixture-matrix row is required.
+That remains true of rows; it does not mean that no §11 obligation is
+extended. The existing registrations of these four rows predate
+`--packages` and do not establish the added obligations. Their coverage
+awaits the implementation, its independent review and the acceptance of
+`candidate/who-packages-implementation`.
 
 ## Decision question
 
@@ -10,6 +93,12 @@ and §6.4 ends: "Module-level `who` summarizes at module granularity.
 Per-package detail is available behind `--packages`." This build refuses the
 flag by name, with exit 2. What does `who --packages` report, for which
 subjects, and what does `--json --packages` write?
+
+*Historical quotation.* The two quotations above are the specification text
+as it stood at `515156eb4314e0138cdfb8b6527b326e2fb1e85a`. This decision's
+adoption replaces that wording in §6.1 and §6.4 with the block under
+*Authority amendment assessment*. They are kept as the question was asked,
+not as the current specification.
 
 The specification fixes some of the answer and leaves the rest open. The
 owner has selected the open parts (C1-C6 below). This record keeps five
@@ -872,8 +961,10 @@ package's owners are read through §8.4's `distinct_packages` join.
 - With `--packages`, `--json` documents equal those without it (C1).
 - When the feature is implemented, `cmd/depmag/main_test.go:220-221` (the
   refusal case) and `README.md:8` change. `main_test.go:400` and
-  `printed_test.go:201` still run, against a command that now exits 0. This
-  record changes none of them.
+  `printed_test.go:201` still run, and now reach subject resolution. Their
+  subjects are unreachable (or, for `contextroots` under `--tests=include`,
+  ambiguous), so the commands exit 2; measured in review without the flag.
+  Neither test reads the exit status. This record changes none of them.
 
 ## Implementation scope (after acceptance; not authorized now)
 
@@ -897,9 +988,12 @@ package's owners are read through §8.4's `distinct_packages` join.
 
 ## Acceptance plan (tests to be written at implementation)
 
-Planned, not existing. Each membership case asserts the exact rows, their
-order, each row's exact owner set and order, and the ownerless wording.
-Counts and A1/A2 are checked in addition, never instead.
+Planned, not existing, and not complete: non-normative guidance, extended
+by the implementation acceptance conditions under *Owner acceptance*. Where
+they differ, the conditions govern; in particular, condition D replaces the
+comparisons with "`3c0f22a`'s output" below. Each membership case asserts
+the exact rows, their order, each row's exact owner set and order, and the
+ownerless wording. Counts and A1/A2 are checked in addition, never instead.
 
 **Membership under `--tests=only`:**
 - `onlyrows`, `--module corp.example/m`: rows `m/p1 → {c}`, `m/p2 → ∅`,

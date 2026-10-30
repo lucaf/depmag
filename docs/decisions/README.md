@@ -21,6 +21,6 @@ pending.
 | [ADR-0004](ADR-0004-frontier-stopping-traversal.md) | Frontier-stopping traversal for `R_X`, and the §3.4 identity's guard | Accepted |
 | [ADR-0005](ADR-0005-corpus-sample-unit.md) | The corpus sampling unit for §14.4's sample clause, and §14.6's target-scoping test | Accepted |
 | [ADR-0006](ADR-0006-package-loads-without-pgo.md) | Package loads disable profile-guided optimization | Accepted |
-| [ADR-0007](ADR-0007-who-packages.md) | `who --packages`: package-keyed owner detail for an external subject | Proposed |
+| [ADR-0007](ADR-0007-who-packages.md) | `who --packages`: package-keyed owner detail for an external subject | Accepted |
 
 See `PENDING-DECISIONS.md` for unresolved review findings.

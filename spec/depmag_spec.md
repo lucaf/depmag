@@ -1401,7 +1401,7 @@ Flags common to every command:
 ```text
 --module        resolve the subject as a module path
 --package       resolve the subject as a package path
---packages      per-package detail for a module subject   (§6.4)
+--packages      per-package owner detail for the subject   (§6.4)
 --all-paths     every path per owner instead of one shortest
 ```
 
@@ -1669,7 +1669,7 @@ google.golang.org/grpc
 
 Exhaustive enumeration is available behind `--all-paths` and is never the default.
 
-Module-level `who` summarizes at module granularity. Per-package detail is available behind `--packages`.
+Module-level `who` summarizes at module granularity. Per-package detail is available behind `--packages`, for an external subject of either kind: one row for each package path of the subject's reported distinct packages, naming that package's `owners(p)` (§4.8), the union over its variants, and stating a package no direct root owns as ownerless rather than omitting it. A module subject has a row per such package; a package subject has one row, or none under `--tests=only` when it is not test-only. Rows are in ascending order of package path and the owners within a row in ascending order of root path, both compared byte by byte. Under `--tests=only` the rows are the projected packages and each owner set is `G_test`'s, not projected (§10.2), so an owner listed with a count of zero is named in no row. The detail adds no count of its own; the distinct total stays beside the per-owner counts. Paths are unchanged: one shortest path per owner. `--packages` selects no subject kind. A subject that is not external is answered as above, with or without the flag. `--json` writes the same document with or without `--packages`; a package's owners are read through §8.4's `distinct_packages` join.
 
 ---
 
@@ -2638,7 +2638,7 @@ Fixture semantics are part of the specification. The matrix must be green before
 | direct root whose downstream surface overlaps another root, but which is not itself retained | retention statistic | `RootStillReachable` false; not counted as co-owned |
 | direct root retained only via an unresolved local boundary | retention statistic | excluded from the co-ownership statistic |
 | **external module importing first-party code, which imports a further external module** | **frontier root definition** | only the outer module is a direct root; per-root LOST sets stay disjoint |
-| local module on the only path to external code | attribution completeness | package is ownerless; `ownership_complete=false` |
+| local module on the only path to external code | attribution completeness | package is ownerless; `ownership_complete=false`; `who --packages` on its module keeps a row for each such package, stating it ownerless rather than omitting it |
 | local module downstream of a direct root | attribution completeness | package is root-owned; `ownership_complete=true`; boundary not listed |
 | package reachable via a root and via a local boundary | shared split | owned, but appears in `S_X^local`; SHARED not labelled "through other roots" |
 | the same external package imported by the target and by a local module the target imports | §3.4 identity guard | `ownership_complete=true` and some direct root's `S_X^local` non-empty; the §3.4 identity is not asserted, and the report states that the `S_X^local` condition failed, not `ownership_complete` |
@@ -2656,7 +2656,7 @@ Fixture semantics are part of the specification. The matrix must be green before
 | test-only dependency | test set semantics | appears in `P_test_only`, absent from `P_runtime` |
 | dependency imported by both tests and runtime | test set semantics | absent from `P_test_only` |
 | root used by both runtime and tests | `--tests=only` projection | listed with its projected (possibly zero) test-only surface |
-| test-only route passing through a runtime package | `--tests=only` `who` | ownership computed in `G_test`; no false owners |
+| test-only route passing through a runtime package | `--tests=only` `who` | ownership computed in `G_test`; no false owners; with `--packages`, the rows are exactly the subject's reported packages in `P_test_only`, each naming its `G_test` owner set, not projected, with no false owner |
 | package variant with imports absent from its base | variant identity | variants distinct in the graph, merged only at reporting |
 | shared dep becomes sole-owned after another root changes | ownership transition | ownership cardinality is graph-relative |
 | high-package / low-module root | ranking | package ranking differs from module ranking |
@@ -2679,8 +2679,8 @@ Fixture semantics are part of the specification. The matrix must be green before
 | `golang.org/x/*` | grouping | counted external, grouped separately |
 | a module path adjacent to the group prefix | grouping | `golang.org/xyz` counted in other external |
 | reverse sole-owned module | `who` | one owner |
-| reverse shared module | `who` | all owners shown, all paths required |
-| reverse package query | `who` package mode | exact package ownership |
+| reverse shared module | `who` | all owners shown, all paths required; with `--packages`, exactly one row per package path in the reported distinct packages under the selected test policy and no other, rows in ascending byte order of package path, each naming exactly that path's owners, the union over its variants, in ascending byte order of root path, and a package with no owner kept as an ownerless row at its own position |
+| reverse package query | `who` package mode | exact package ownership; with `--packages`, one row for the package, naming exactly its owners or stating it ownerless, when it is in the reported distinct packages, and no row when `--tests=only` projects it out; never a row for another package of its module |
 | ambiguous module/package subject, at least one reading external | subject resolution | explicit disambiguation demanded |
 | `local` `who` subject on a direct root's path | `R_X` membership | answered outside the third-party surface, exit 0; no owners, package count or removal condition |
 | `who` name whose package and module readings are both non-external and differ in class | subject resolution | answered outside the third-party surface, exit 0, without demanding a kind; each reading named with its class |
