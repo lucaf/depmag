@@ -87,7 +87,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		allowDownload bool
 		configPath    string
 		// who's own flags (§6.1). --module and --package name the subject's
-		// kind (§6.4); --packages adds owner detail and selects none. --all-paths
+		// kind (§6.4); --packages adds owner detail, selecting no kind. --all-paths
 		// is registered so that a grammatical invocation is refused by name,
 		// not as an unknown flag, since it is not built - see who().
 		asModule, asPackage, perPackage, allPaths bool

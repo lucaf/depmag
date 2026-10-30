@@ -181,6 +181,10 @@ func TestWhoPackagesRows(t *testing.T) {
 				strings.Index(out, "\nOwnership\n"); !(i >= 0 && i < j && j < k) {
 				t.Errorf("the section is not between the owners and Ownership:\n%s", out)
 			}
+			// ... and after the overlap note, where there is one.
+			if n := strings.Index(out, "Do not add up the counts above."); n >= 0 && n > strings.Index(out, "\nPer-package owners") {
+				t.Errorf("the section precedes the overlap note:\n%s", out)
+			}
 
 			if c.counts != nil {
 				got := map[string]int{}

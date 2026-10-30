@@ -5,8 +5,8 @@ A target-scoped Go dependency surface, ownership, and reverse-attribution analyz
 > **Status: early implementation.** Target-scoped graph collection, ownership
 > configuration discovery, module classification, and the `surface`, `impact`
 > and `who` analyses are implemented and answer today.
-> `who` accepts `--module`, `--package` and `--packages`, for per-package
-> owners; `--all-paths` is refused by name as not available in this build. `--tests` takes
+> `who` accepts `--module`, `--package` and `--packages` (owners per package);
+> `--all-paths` is refused by name, not available in this build. `--tests` takes
 > `exclude`, `include` or `only`. `--tests=only` analyzes the test-aware
 > graph and projects reported sets to the test-only surface, as §10.2
 > defines per command; some figures are not projected, and the
