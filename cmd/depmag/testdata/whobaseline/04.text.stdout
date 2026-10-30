@@ -1,0 +1,43 @@
+DepMag who — corp.example/m/p3
+
+Target
+  ./app/lib
+
+Build context
+  linux/amd64, cgo=false, mode=vendor, tests=include
+  workspace: example.com/or/app, example.com/or/tools
+  go 1.24, analysed with {{GOVERSION}}
+
+Subject
+  package corp.example/m/p3
+
+Reachable packages at this import path
+  1
+
+Direct-root owners
+  corp.example/a
+    reaches 1 package at this import path
+    shortest path:
+      corp.example/a
+        -> corp.example/m/p3
+  corp.example/c
+    reaches 1 package at this import path
+    shortest path:
+      corp.example/c
+        -> corp.example/m/p3
+
+  Per-owner counts overlap: the subject has 1 reachable package in total.
+  Do not add up the counts above.
+
+Ownership
+  shared by 2 direct roots
+
+Removal condition
+  No single root is sufficient. Under the current graph, all paths from these
+  direct roots to corp.example/m/p3 must be eliminated before the package becomes
+  unreachable from ./app/lib.
+
+Unclassified local modules: 1     (not counted above)
+  example.com/or/tools  [go.work]
+
+  Classify these in .depmag.json to include or exclude them.

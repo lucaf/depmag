@@ -1,0 +1,679 @@
+{
+ "about": "Condition D (ADR-0007): who's default output, without --packages, as the baseline build printed it. See README.md.",
+ "baseline_commit": "46452cc20cca0de9c6b8a6704372008c121dddc7",
+ "build": "git archive 46452cc20cca0de9c6b8a6704372008c121dddc7, then GOTOOLCHAIN=local go build -trimpath ./cmd/depmag, with go1.27.1 darwin/arm64",
+ "fixtures": "internal/collect/testdata at 1606e6cd0bf327ee5e19bed02385e5bc4de48902, tree 1e8910e8d4602326432c9f19898581e3e5b13759",
+ "context": [
+  "--goos=linux",
+  "--goarch=amd64",
+  "--cgo=0"
+ ],
+ "environment": "GOTOOLCHAIN=local; GOFLAGS, GOOS, GOARCH, CGO_ENABLED and GOROOT unset; the invoked go first on PATH",
+ "invoked_toolchains_measured": [
+  "go1.26.3",
+  "go1.26.8",
+  "go1.27.1"
+ ],
+ "captured_with": "go1.27.1",
+ "placeholder": "{{GOVERSION}}",
+ "substitution": "in stdout only, the one invoked-toolchain version: the text scope line's \"analysed with\" value and the document's effective_context.toolchain; the test puts back `go env GOVERSION` run under GOTOOLCHAIN=local",
+ "original_context_check": {
+  "what": "Before the context controls: the same 16 cases without --goos, --goarch or --cgo (darwin/arm64, cgo enabled, invoked go1.27.1), run from the baseline build; stdout sha256, first 16 hex digits, equal to the 2,610-case comparison's records for these cases. That comparison kept no stderr. The committed files are a new controlled capture: their bytes are not those hashes.",
+  "records": [
+   {
+    "case": "onlyrows/app ./lib --tests=exclude --module corp.example/m",
+    "exit": 0,
+    "text": "752f29c7959f9a79",
+    "json": "8b85f470edc31be5"
+   },
+   {
+    "case": "onlyrows/app ./lib --tests=include --module corp.example/m",
+    "exit": 0,
+    "text": "1d2b92c4d75ffd84",
+    "json": "d97370aa4cc07f1a"
+   },
+   {
+    "case": "onlyrows/app ./lib --tests=only --module corp.example/m",
+    "exit": 0,
+    "text": "c6aa734032b41ed7",
+    "json": "f7f2e2bf32ae1a06"
+   },
+   {
+    "case": "onlyrows/app ./lib --tests=include --package corp.example/m/p3",
+    "exit": 0,
+    "text": "3546515e34f3fab3",
+    "json": "65ecde0e37939589"
+   },
+   {
+    "case": "whoincomplete/app ./cmd/app --tests=exclude --module corp.example/y",
+    "exit": 0,
+    "text": "2cd67054f8c25970",
+    "json": "82de6a919473e69d"
+   },
+   {
+    "case": "sharedmodule ./cmd/app --tests=exclude --module corp.example/y",
+    "exit": 0,
+    "text": "530db78375eec514",
+    "json": "10930d5590151312"
+   },
+   {
+    "case": "sharedmodule ./cmd/app --tests=exclude --module corp.example/a",
+    "exit": 0,
+    "text": "145a686aa5452c00",
+    "json": "29021cd8951c0e01"
+   },
+   {
+    "case": "sharedmodule ./cmd/app --tests=exclude corp.example/a",
+    "exit": 2,
+    "text": "e3b0c44298fc1c14",
+    "json": "e3b0c44298fc1c14"
+   },
+   {
+    "case": "ownerless/app ./cmd/app --tests=exclude --module corp.example/e",
+    "exit": 0,
+    "text": "533c85b134213a76",
+    "json": "66b56c72aed2550a"
+   },
+   {
+    "case": "testmodes ./... --tests=only --module corp.example/both",
+    "exit": 0,
+    "text": "d2006466b13f86bf",
+    "json": "9564d4c57a67c953"
+   },
+   {
+    "case": "testmodes ./... --tests=only --module corp.example/tdep",
+    "exit": 0,
+    "text": "bcc8027c12ed73c1",
+    "json": "4a54ce7e94429a8e"
+   },
+   {
+    "case": "onlysurvive ./app --tests=only --package corp.example/m",
+    "exit": 0,
+    "text": "39000edeaf7fd9d6",
+    "json": "94d60a41c57eaffc"
+   },
+   {
+    "case": "localvariant/app ./... --tests=include --module corp.example/e",
+    "exit": 0,
+    "text": "381ddb63be4ab503",
+    "json": "f7bbf3225f364bdd"
+   },
+   {
+    "case": "localboundary/app ./cmd/app --tests=exclude example.com/lb/tools",
+    "exit": 0,
+    "text": "ad5809ea6868bb63",
+    "json": "f0eb3f6ff9f549bd"
+   },
+   {
+    "case": "onlyownerless/app ./... --tests=only --module corp.example/t",
+    "exit": 0,
+    "text": "29887dc0b6e44517",
+    "json": "bd6f976c5617e9fc"
+   },
+   {
+    "case": "assertedexternal/app ./cmd/app --tests=exclude --module example.com/ae/app",
+    "exit": 0,
+    "text": "8d92c4f3cb6ecba8",
+    "json": "f52ce061a0c23260"
+   }
+  ]
+ },
+ "invocations": [
+  {
+   "case": 1,
+   "dir": "onlyrows/app",
+   "args": [
+    "who",
+    "--tests=exclude",
+    "--goos=linux",
+    "--goarch=amd64",
+    "--cgo=0",
+    "--module",
+    "./lib",
+    "corp.example/m"
+   ],
+   "exit": 0,
+   "stdout": "01.text.stdout",
+   "stderr": ""
+  },
+  {
+   "case": 1,
+   "dir": "onlyrows/app",
+   "args": [
+    "who",
+    "--json",
+    "--tests=exclude",
+    "--goos=linux",
+    "--goarch=amd64",
+    "--cgo=0",
+    "--module",
+    "./lib",
+    "corp.example/m"
+   ],
+   "exit": 0,
+   "stdout": "01.json.stdout",
+   "stderr": ""
+  },
+  {
+   "case": 2,
+   "dir": "onlyrows/app",
+   "args": [
+    "who",
+    "--tests=include",
+    "--goos=linux",
+    "--goarch=amd64",
+    "--cgo=0",
+    "--module",
+    "./lib",
+    "corp.example/m"
+   ],
+   "exit": 0,
+   "stdout": "02.text.stdout",
+   "stderr": ""
+  },
+  {
+   "case": 2,
+   "dir": "onlyrows/app",
+   "args": [
+    "who",
+    "--json",
+    "--tests=include",
+    "--goos=linux",
+    "--goarch=amd64",
+    "--cgo=0",
+    "--module",
+    "./lib",
+    "corp.example/m"
+   ],
+   "exit": 0,
+   "stdout": "02.json.stdout",
+   "stderr": ""
+  },
+  {
+   "case": 3,
+   "dir": "onlyrows/app",
+   "args": [
+    "who",
+    "--tests=only",
+    "--goos=linux",
+    "--goarch=amd64",
+    "--cgo=0",
+    "--module",
+    "./lib",
+    "corp.example/m"
+   ],
+   "exit": 0,
+   "stdout": "03.text.stdout",
+   "stderr": ""
+  },
+  {
+   "case": 3,
+   "dir": "onlyrows/app",
+   "args": [
+    "who",
+    "--json",
+    "--tests=only",
+    "--goos=linux",
+    "--goarch=amd64",
+    "--cgo=0",
+    "--module",
+    "./lib",
+    "corp.example/m"
+   ],
+   "exit": 0,
+   "stdout": "03.json.stdout",
+   "stderr": ""
+  },
+  {
+   "case": 4,
+   "dir": "onlyrows/app",
+   "args": [
+    "who",
+    "--tests=include",
+    "--goos=linux",
+    "--goarch=amd64",
+    "--cgo=0",
+    "--package",
+    "./lib",
+    "corp.example/m/p3"
+   ],
+   "exit": 0,
+   "stdout": "04.text.stdout",
+   "stderr": ""
+  },
+  {
+   "case": 4,
+   "dir": "onlyrows/app",
+   "args": [
+    "who",
+    "--json",
+    "--tests=include",
+    "--goos=linux",
+    "--goarch=amd64",
+    "--cgo=0",
+    "--package",
+    "./lib",
+    "corp.example/m/p3"
+   ],
+   "exit": 0,
+   "stdout": "04.json.stdout",
+   "stderr": ""
+  },
+  {
+   "case": 5,
+   "dir": "whoincomplete/app",
+   "args": [
+    "who",
+    "--tests=exclude",
+    "--goos=linux",
+    "--goarch=amd64",
+    "--cgo=0",
+    "--module",
+    "./cmd/app",
+    "corp.example/y"
+   ],
+   "exit": 0,
+   "stdout": "05.text.stdout",
+   "stderr": ""
+  },
+  {
+   "case": 5,
+   "dir": "whoincomplete/app",
+   "args": [
+    "who",
+    "--json",
+    "--tests=exclude",
+    "--goos=linux",
+    "--goarch=amd64",
+    "--cgo=0",
+    "--module",
+    "./cmd/app",
+    "corp.example/y"
+   ],
+   "exit": 0,
+   "stdout": "05.json.stdout",
+   "stderr": ""
+  },
+  {
+   "case": 6,
+   "dir": "sharedmodule",
+   "args": [
+    "who",
+    "--tests=exclude",
+    "--goos=linux",
+    "--goarch=amd64",
+    "--cgo=0",
+    "--module",
+    "./cmd/app",
+    "corp.example/y"
+   ],
+   "exit": 0,
+   "stdout": "06.text.stdout",
+   "stderr": ""
+  },
+  {
+   "case": 6,
+   "dir": "sharedmodule",
+   "args": [
+    "who",
+    "--json",
+    "--tests=exclude",
+    "--goos=linux",
+    "--goarch=amd64",
+    "--cgo=0",
+    "--module",
+    "./cmd/app",
+    "corp.example/y"
+   ],
+   "exit": 0,
+   "stdout": "06.json.stdout",
+   "stderr": ""
+  },
+  {
+   "case": 7,
+   "dir": "sharedmodule",
+   "args": [
+    "who",
+    "--tests=exclude",
+    "--goos=linux",
+    "--goarch=amd64",
+    "--cgo=0",
+    "--module",
+    "./cmd/app",
+    "corp.example/a"
+   ],
+   "exit": 0,
+   "stdout": "07.text.stdout",
+   "stderr": ""
+  },
+  {
+   "case": 7,
+   "dir": "sharedmodule",
+   "args": [
+    "who",
+    "--json",
+    "--tests=exclude",
+    "--goos=linux",
+    "--goarch=amd64",
+    "--cgo=0",
+    "--module",
+    "./cmd/app",
+    "corp.example/a"
+   ],
+   "exit": 0,
+   "stdout": "07.json.stdout",
+   "stderr": ""
+  },
+  {
+   "case": 8,
+   "dir": "sharedmodule",
+   "args": [
+    "who",
+    "--tests=exclude",
+    "--goos=linux",
+    "--goarch=amd64",
+    "--cgo=0",
+    "./cmd/app",
+    "corp.example/a"
+   ],
+   "exit": 2,
+   "stdout": "",
+   "stderr": "08.text.stderr"
+  },
+  {
+   "case": 8,
+   "dir": "sharedmodule",
+   "args": [
+    "who",
+    "--json",
+    "--tests=exclude",
+    "--goos=linux",
+    "--goarch=amd64",
+    "--cgo=0",
+    "./cmd/app",
+    "corp.example/a"
+   ],
+   "exit": 2,
+   "stdout": "",
+   "stderr": "08.json.stderr"
+  },
+  {
+   "case": 9,
+   "dir": "ownerless/app",
+   "args": [
+    "who",
+    "--tests=exclude",
+    "--goos=linux",
+    "--goarch=amd64",
+    "--cgo=0",
+    "--module",
+    "./cmd/app",
+    "corp.example/e"
+   ],
+   "exit": 0,
+   "stdout": "09.text.stdout",
+   "stderr": ""
+  },
+  {
+   "case": 9,
+   "dir": "ownerless/app",
+   "args": [
+    "who",
+    "--json",
+    "--tests=exclude",
+    "--goos=linux",
+    "--goarch=amd64",
+    "--cgo=0",
+    "--module",
+    "./cmd/app",
+    "corp.example/e"
+   ],
+   "exit": 0,
+   "stdout": "09.json.stdout",
+   "stderr": ""
+  },
+  {
+   "case": 10,
+   "dir": "testmodes",
+   "args": [
+    "who",
+    "--tests=only",
+    "--goos=linux",
+    "--goarch=amd64",
+    "--cgo=0",
+    "--module",
+    "./...",
+    "corp.example/both"
+   ],
+   "exit": 0,
+   "stdout": "10.text.stdout",
+   "stderr": ""
+  },
+  {
+   "case": 10,
+   "dir": "testmodes",
+   "args": [
+    "who",
+    "--json",
+    "--tests=only",
+    "--goos=linux",
+    "--goarch=amd64",
+    "--cgo=0",
+    "--module",
+    "./...",
+    "corp.example/both"
+   ],
+   "exit": 0,
+   "stdout": "10.json.stdout",
+   "stderr": ""
+  },
+  {
+   "case": 11,
+   "dir": "testmodes",
+   "args": [
+    "who",
+    "--tests=only",
+    "--goos=linux",
+    "--goarch=amd64",
+    "--cgo=0",
+    "--module",
+    "./...",
+    "corp.example/tdep"
+   ],
+   "exit": 0,
+   "stdout": "11.text.stdout",
+   "stderr": ""
+  },
+  {
+   "case": 11,
+   "dir": "testmodes",
+   "args": [
+    "who",
+    "--json",
+    "--tests=only",
+    "--goos=linux",
+    "--goarch=amd64",
+    "--cgo=0",
+    "--module",
+    "./...",
+    "corp.example/tdep"
+   ],
+   "exit": 0,
+   "stdout": "11.json.stdout",
+   "stderr": ""
+  },
+  {
+   "case": 12,
+   "dir": "onlysurvive",
+   "args": [
+    "who",
+    "--tests=only",
+    "--goos=linux",
+    "--goarch=amd64",
+    "--cgo=0",
+    "--package",
+    "./app",
+    "corp.example/m"
+   ],
+   "exit": 0,
+   "stdout": "12.text.stdout",
+   "stderr": ""
+  },
+  {
+   "case": 12,
+   "dir": "onlysurvive",
+   "args": [
+    "who",
+    "--json",
+    "--tests=only",
+    "--goos=linux",
+    "--goarch=amd64",
+    "--cgo=0",
+    "--package",
+    "./app",
+    "corp.example/m"
+   ],
+   "exit": 0,
+   "stdout": "12.json.stdout",
+   "stderr": ""
+  },
+  {
+   "case": 13,
+   "dir": "localvariant/app",
+   "args": [
+    "who",
+    "--tests=include",
+    "--goos=linux",
+    "--goarch=amd64",
+    "--cgo=0",
+    "--module",
+    "./...",
+    "corp.example/e"
+   ],
+   "exit": 0,
+   "stdout": "13.text.stdout",
+   "stderr": ""
+  },
+  {
+   "case": 13,
+   "dir": "localvariant/app",
+   "args": [
+    "who",
+    "--json",
+    "--tests=include",
+    "--goos=linux",
+    "--goarch=amd64",
+    "--cgo=0",
+    "--module",
+    "./...",
+    "corp.example/e"
+   ],
+   "exit": 0,
+   "stdout": "13.json.stdout",
+   "stderr": ""
+  },
+  {
+   "case": 14,
+   "dir": "localboundary/app",
+   "args": [
+    "who",
+    "--tests=exclude",
+    "--goos=linux",
+    "--goarch=amd64",
+    "--cgo=0",
+    "./cmd/app",
+    "example.com/lb/tools"
+   ],
+   "exit": 0,
+   "stdout": "14.text.stdout",
+   "stderr": ""
+  },
+  {
+   "case": 14,
+   "dir": "localboundary/app",
+   "args": [
+    "who",
+    "--json",
+    "--tests=exclude",
+    "--goos=linux",
+    "--goarch=amd64",
+    "--cgo=0",
+    "./cmd/app",
+    "example.com/lb/tools"
+   ],
+   "exit": 0,
+   "stdout": "14.json.stdout",
+   "stderr": ""
+  },
+  {
+   "case": 15,
+   "dir": "onlyownerless/app",
+   "args": [
+    "who",
+    "--tests=only",
+    "--goos=linux",
+    "--goarch=amd64",
+    "--cgo=0",
+    "--module",
+    "./...",
+    "corp.example/t"
+   ],
+   "exit": 0,
+   "stdout": "15.text.stdout",
+   "stderr": ""
+  },
+  {
+   "case": 15,
+   "dir": "onlyownerless/app",
+   "args": [
+    "who",
+    "--json",
+    "--tests=only",
+    "--goos=linux",
+    "--goarch=amd64",
+    "--cgo=0",
+    "--module",
+    "./...",
+    "corp.example/t"
+   ],
+   "exit": 0,
+   "stdout": "15.json.stdout",
+   "stderr": ""
+  },
+  {
+   "case": 16,
+   "dir": "assertedexternal/app",
+   "args": [
+    "who",
+    "--tests=exclude",
+    "--goos=linux",
+    "--goarch=amd64",
+    "--cgo=0",
+    "--module",
+    "./cmd/app",
+    "example.com/ae/app"
+   ],
+   "exit": 0,
+   "stdout": "16.text.stdout",
+   "stderr": ""
+  },
+  {
+   "case": 16,
+   "dir": "assertedexternal/app",
+   "args": [
+    "who",
+    "--json",
+    "--tests=exclude",
+    "--goos=linux",
+    "--goarch=amd64",
+    "--cgo=0",
+    "--module",
+    "./cmd/app",
+    "example.com/ae/app"
+   ],
+   "exit": 0,
+   "stdout": "16.json.stdout",
+   "stderr": ""
+  }
+ ]
+}

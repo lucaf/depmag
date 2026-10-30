@@ -1,0 +1,37 @@
+DepMag who — corp.example/y
+
+Target
+  ./cmd/app
+
+Build context
+  linux/amd64, cgo=false, mode=vendor, tests=exclude
+  go 1.24, analysed with {{GOVERSION}}
+
+Subject
+  module corp.example/y
+
+Reachable packages in this module
+  2
+
+Direct-root owners
+  corp.example/a
+    reaches 1 package in this module
+    shortest path:
+      corp.example/a
+        -> corp.example/y/p1
+  corp.example/b
+    reaches 1 package in this module
+    shortest path:
+      corp.example/b
+        -> corp.example/y/p2
+
+  Per-owner counts overlap: the subject has 2 reachable packages in total.
+  Do not add up the counts above.
+
+Ownership
+  shared by 2 direct roots
+
+Removal condition
+  No single root is sufficient. Under the current graph, all paths from these
+  direct roots to corp.example/y must be eliminated before the module becomes
+  unreachable from ./cmd/app.

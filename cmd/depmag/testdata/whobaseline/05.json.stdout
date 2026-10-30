@@ -1,0 +1,113 @@
+{
+  "schema_version": 1,
+  "target": [
+    "./app/cmd/app"
+  ],
+  "effective_context": {
+    "goos": "linux",
+    "goarch": "amd64",
+    "cgo": false,
+    "tags": [],
+    "module_mode": "vendor",
+    "modfile": null,
+    "overlay": null,
+    "workspace": [
+      "example.com/wi/app",
+      "example.com/wi/tools"
+    ],
+    "tests": "exclude",
+    "toolchain": "{{GOVERSION}}",
+    "declared_go": "1.24",
+    "declared_toolchain": null
+  },
+  "classification": {
+    "applied_rules": [],
+    "excluded_by_rule": [],
+    "excluded_total": {
+      "modules": 0,
+      "packages": 0
+    }
+  },
+  "findings": {
+    "unmatched_rules": [],
+    "overlapping": []
+  },
+  "matched_packages": [
+    "example.com/wi/app/cmd/app"
+  ],
+  "first_party_modules": [
+    "example.com/wi/app"
+  ],
+  "modules": [
+    {
+      "module": "corp.example/a",
+      "class": "external",
+      "decided_by": "version",
+      "version": "v1.0.0",
+      "replace": null
+    },
+    {
+      "module": "corp.example/b",
+      "class": "external",
+      "decided_by": "version",
+      "version": "v1.0.0",
+      "replace": null
+    },
+    {
+      "module": "corp.example/y",
+      "class": "external",
+      "decided_by": "version",
+      "version": "v1.0.0",
+      "replace": null
+    },
+    {
+      "module": "example.com/wi/app",
+      "class": "first-party",
+      "decided_by": "target",
+      "version": null,
+      "replace": null
+    },
+    {
+      "module": "example.com/wi/tools",
+      "class": "local",
+      "decided_by": "workspace-member",
+      "version": null,
+      "replace": null
+    }
+  ],
+  "ownership_complete": true,
+  "unresolved_local_boundaries": [],
+  "ownerless_external_packages": 0,
+  "who": {
+    "answer": "owners",
+    "subject_kind": "module",
+    "subject": "corp.example/y",
+    "distinct_packages": [
+      "corp.example/y/p1",
+      "corp.example/y/p2"
+    ],
+    "owners": [
+      {
+        "root": "corp.example/a",
+        "subject_packages_reached": 1,
+        "shortest_path": [
+          "corp.example/a",
+          "corp.example/y/p1"
+        ]
+      },
+      {
+        "root": "corp.example/b",
+        "subject_packages_reached": 2,
+        "shortest_path": [
+          "corp.example/b",
+          "corp.example/y/p1"
+        ]
+      }
+    ],
+    "requires_all_ownership_paths": true,
+    "all_paths_root_owned": false,
+    "unowned_path_boundaries": [
+      "example.com/wi/tools"
+    ]
+  }
+}

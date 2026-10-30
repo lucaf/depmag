@@ -7,13 +7,15 @@ import (
 	"github.com/lucaf/depmag/internal/model"
 )
 
-// TestWhoReportRefusesAnOwnerlessRowOnACompleteSubject is A3 through
-// WhoReport, so the check is held to being called, not only to being right.
+// TestWhoReportLeavesA3ToTheDetailScreen: A3 is evaluated for the terminal
+// `who --packages` screen only (report.WhoPackages), so WhoReport - which
+// plain `who`, `--json` with or without --packages and Who read - answers an
+// inconsistent attribution, and CheckRows refuses the same report.
 // On onlysurvive under --tests=include, module corp.example/m is complete
 // with rows m {m, r} and m/m2 {m}. Erasing the owners of m/m2's variants
 // leaves m owned, so OwnershipResult.Assert still holds, and Complete does
-// not read owner sets: only checkRows can see the ownerless row.
-func TestWhoReportRefusesAnOwnerlessRowOnACompleteSubject(t *testing.T) {
+// not read owner sets: only CheckRows can see the ownerless row.
+func TestWhoReportLeavesA3ToTheDetailScreen(t *testing.T) {
 	res := collectTests(t, "onlysurvive", "./app", "include")
 	rep, err := res.WhoReport("corp.example/m", model.SubjectModule)
 	if err != nil {
@@ -32,9 +34,15 @@ func TestWhoReportRefusesAnOwnerlessRowOnACompleteSubject(t *testing.T) {
 	if erased == 0 {
 		t.Fatal("fixture drifted: corp.example/m/m2 is not in the graph")
 	}
-	_, err = res.WhoReport("corp.example/m", model.SubjectModule)
-	if err == nil || !strings.Contains(err.Error(), "lists corp.example/m/m2 as ownerless") {
-		t.Errorf("WhoReport did not refuse an ownerless row on a complete subject: %v", err)
+	rep, err = res.WhoReport("corp.example/m", model.SubjectModule)
+	if err != nil {
+		t.Fatalf("WhoReport evaluated A3, or failed otherwise: %v", err)
+	}
+	if _, err := res.Who("corp.example/m", model.SubjectModule); err != nil {
+		t.Errorf("Who, which impact's hint reads, failed: %v", err)
+	}
+	if err := rep.CheckRows(); err == nil || !strings.Contains(err.Error(), "lists corp.example/m/m2 as ownerless") {
+		t.Errorf("CheckRows did not refuse an ownerless row on a complete subject: %v", err)
 	}
 }
 

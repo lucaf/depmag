@@ -19,6 +19,22 @@ func WhoPackages(w io.Writer, r *collect.Result, subject, kind string) error {
 	return whoScreen(w, r, subject, kind, true)
 }
 
+// whoReportOf is (*collect.Result).WhoReport; a test replaces it to hand the
+// screen inconsistent rows.
+var whoReportOf = (*collect.Result).WhoReport
+
+// whoReport is the result whoScreen prints. With --packages it is also held
+// to A3 (collect.WhoReport.CheckRows), before anything is written, so an
+// inconsistent detail is an error and never a partial screen. Without the
+// flag it is WhoReport's, unchecked by A3, as are `--json`'s and Who's.
+func whoReport(r *collect.Result, subject, kind string, perPackage bool) (collect.WhoReport, error) {
+	rep, err := whoReportOf(r, subject, kind)
+	if err != nil || !perPackage {
+		return rep, err
+	}
+	return rep, rep.CheckRows()
+}
+
 // packageRows is `--packages`' section (§6.4, ADR-0007 C4), printed only when
 // the flag asked for it: one row per reported package path, in path order,
 // each naming its owners in root order, an ownerless package in its place

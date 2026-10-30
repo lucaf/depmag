@@ -1,0 +1,44 @@
+DepMag who — corp.example/e
+
+Target
+  ./app/...
+
+Build context
+  linux/amd64, cgo=false, mode=vendor, tests=include
+  workspace: example.com/lv/app, example.com/lv/l
+  go 1.24, analysed with {{GOVERSION}}
+
+Subject
+  module corp.example/e
+
+Reachable packages in this module
+  1
+
+Direct-root owners
+  corp.example/x
+    reaches 1 package in this module
+    shortest path:
+      corp.example/x
+        -> corp.example/e
+  corp.example/y
+    reaches 1 package in this module
+    shortest path:
+      corp.example/y
+        -> corp.example/e
+
+  Per-owner counts overlap: the subject has 1 reachable package in total.
+  Do not add up the counts above.
+
+Ownership
+  shared by 2 direct roots
+  INCOMPLETE — at least one path to this subject passes through an unresolved
+  local boundary (example.com/lv/l)
+
+Removal condition
+  Eliminating the listed root paths is necessary but may not be sufficient.
+  Resolve ownership of example.com/lv/l to determine the full condition.
+
+Unclassified local modules: 1     (not counted above)
+  example.com/lv/l  [go.work]
+
+  Classify these in .depmag.json to include or exclude them.

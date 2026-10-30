@@ -1,0 +1,59 @@
+# `who` default-output baseline (ADR-0007 condition D)
+
+`TestWhoDefaultOutputMatchesTheBaseline` (`cmd/depmag/whobaseline_test.go`)
+runs each invocation in `cases.json` through `run()` in its fixture under
+`internal/collect/testdata` and compares exit status, stdout and stderr byte
+for byte with the files named there. An empty name means empty output.
+
+The expected bytes were not produced by this build. They were printed by a
+binary built from the commit before `--packages` existed:
+
+```text
+git archive 46452cc20cca0de9c6b8a6704372008c121dddc7 | tar -x -C BASE
+cd BASE && GOTOOLCHAIN=local go build -trimpath -o depmag ./cmd/depmag   # go1.27.1
+```
+
+and run, from a copy of `internal/collect/testdata` at
+`1606e6cd0bf327ee5e19bed02385e5bc4de48902`, as
+`depmag ARGS` in `internal/collect/testdata/DIR` for each invocation, with
+`GOTOOLCHAIN=local`, the invoked `go` first on `PATH`, and `GOFLAGS`, `GOOS`,
+`GOARCH`, `CGO_ENABLED` and `GOROOT` unset.
+
+## Controlled and substituted fields
+
+- **Build context.** Every invocation carries `--goos=linux --goarch=amd64
+  --cgo=0`, the controls `printed_test.go`'s `goos=linux` and `cgo=0`
+  contexts already use, so the context fields do not follow the host. No C
+  compiler is needed. The test clears `GOFLAGS`, `GOOS`, `GOARCH` and
+  `CGO_ENABLED`.
+- **Invoked toolchain version.** §11 requires it in every result. No flag
+  sets it, so the one occurrence in each non-empty stdout - the text scope
+  line's `analysed with` value and the document's
+  `effective_context.toolchain` - is stored as `{{GOVERSION}}`. The test
+  puts back `go env GOVERSION`, run under `GOTOOLCHAIN=local`, so the
+  version is still compared in place. Nothing else is substituted, and the
+  candidate's output is never altered.
+  `TestTheToolchainVersionIsRecordedInEveryResultInBothFormats`
+  (`internal/report`) checks the same value on every result independently.
+
+## Measurements behind it (2026-10-31, darwin/arm64)
+
+- The same baseline binary was run under three invoked toolchains,
+  go1.26.3, go1.26.8 and go1.27.1, with the build toolchain fixed at
+  go1.27.1. Only the version field differed: one line in each non-empty
+  stdout. A second go1.27.1 run was byte-identical to the first.
+- Without the context flags, the 16 cases' stdout hashes equal those the
+  2,610-case comparison recorded (`original_context_check` in `cases.json`).
+  That comparison kept no stderr, so the stderr files are new measurements.
+  The committed bytes are a new controlled capture: they are not the bytes
+  those hashes describe.
+- The captures were not run on Linux. That the cross-context load succeeds
+  on Linux, and gives these bytes there, is for CI to show.
+
+## Regenerating
+
+Build the baseline as above, run each invocation, and replace only the one
+version occurrence per non-empty stdout with `{{GOVERSION}}`. Compare with
+the committed files. Do not edit an expected file to agree with a newer
+build: a difference is either an unintended change to default output or a
+decision that this baseline no longer describes.

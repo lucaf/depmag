@@ -75,7 +75,7 @@ var packagesCases = []packagesCase{
 		[]string{"e: y"}, map[string]int{"y": 1}, &isIncomplete},
 	// y is reached only as a test variant, so a lookup of its owners by
 	// path string would read it ownerless; the subject is complete, so
-	// checkRows (A3) would also refuse that.
+	// the --packages screen's A3 (CheckRows) would also refuse that.
 	{"localvariant/app", "./...", "include", "corp.example/y", model.SubjectModule,
 		[]string{"y: y"}, map[string]int{"y": 1}, &isComplete},
 	{"onlyownerless/app", "./...", "include", "corp.example/e", model.SubjectModule,
@@ -378,4 +378,46 @@ func whoDocSubject(t *testing.T, d whoDoc) (string, string) {
 		t.Fatalf("%q is not a who document name", d.name)
 	}
 	return subject, kind
+}
+
+// TestWhoPackagesRefusesInconsistentRowsBeforePrinting holds A3's call to
+// the terminal `--packages` screen: given rows WhoReport would never build,
+// one ownerless on a complete subject, WhoPackages refuses and writes
+// nothing, while Who prints its screen from the same report. The rows come
+// from a real result (onlysurvive under --tests=include, corp.example/m,
+// complete), with one row's owners erased on the way to the screen.
+// `--json` and Result.Who read collect.WhoReport, which evaluates no A3
+// (internal/collect's TestWhoReportLeavesA3ToTheDetailScreen).
+func TestWhoPackagesRefusesInconsistentRowsBeforePrinting(t *testing.T) {
+	res := collectMode(t, "onlysurvive", []string{"./app"}, "include")
+	t.Cleanup(func() { whoReportOf = (*collect.Result).WhoReport })
+	whoReportOf = func(r *collect.Result, subject, kind string) (collect.WhoReport, error) {
+		rep, err := r.WhoReport(subject, kind)
+		if err != nil || !rep.Complete {
+			t.Fatalf("fixture drifted: corp.example/m is not answered as complete: %v", err)
+		}
+		erased := false
+		for i := range rep.Rows {
+			if rep.Rows[i].Package == "corp.example/m/m2" {
+				rep.Rows[i].Owners, erased = nil, true
+			}
+		}
+		if !erased {
+			t.Fatal("fixture drifted: corp.example/m/m2 has no row")
+		}
+		return rep, nil
+	}
+
+	var b bytes.Buffer
+	err := WhoPackages(&b, res, "corp.example/m", model.SubjectModule)
+	if err == nil || !strings.Contains(err.Error(), "lists corp.example/m/m2 as ownerless") {
+		t.Errorf("WhoPackages did not refuse an ownerless row on a complete subject: %v", err)
+	}
+	if b.Len() != 0 {
+		t.Errorf("WhoPackages wrote a partial screen before refusing:\n%s", b.String())
+	}
+	b.Reset()
+	if err := Who(&b, res, "corp.example/m", model.SubjectModule); err != nil || b.Len() == 0 {
+		t.Errorf("plain Who evaluated A3, or printed nothing: %v", err)
+	}
 }

@@ -1,0 +1,29 @@
+DepMag who — corp.example/m
+
+Target
+  ./app/lib
+
+Build context
+  linux/amd64, cgo=false, mode=vendor, tests=exclude
+  workspace: example.com/or/app, example.com/or/tools
+  go 1.24, analysed with {{GOVERSION}}
+
+Subject
+  module corp.example/m
+
+Reachable packages in this module
+  1
+
+Direct-root owners
+  corp.example/r
+    reaches 1 package in this module
+    shortest path:
+      corp.example/r
+        -> corp.example/m
+
+Ownership
+  sole owner: corp.example/r   (ownership cardinality 1)
+
+Removal condition
+  Eliminating corp.example/r's current path to this module makes it unreachable
+  from the selected target.

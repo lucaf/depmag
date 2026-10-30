@@ -1,0 +1,8 @@
+depmag: corp.example/a is both a reachable package and a reachable module of ./cmd/app,
+so the subject is ambiguous. Name the one you mean:
+
+  depmag who --goos=linux --goarch=amd64 --cgo=0 --tests=exclude --package ./cmd/app corp.example/a
+  depmag who --goos=linux --goarch=amd64 --cgo=0 --tests=exclude --module ./cmd/app corp.example/a
+  (Run from this directory, under the same build context and configuration: not all of either can be passed as a flag.)
+
+The analysis itself completed.

@@ -1,0 +1,45 @@
+DepMag who — corp.example/t
+
+Target
+  ./app/...
+
+Build context
+  linux/amd64, cgo=false, mode=vendor, tests=only
+  workspace: example.com/oo/app, example.com/oo/tools, example.com/oo/tt
+  go 1.24, analysed with {{GOVERSION}}
+
+Subject
+  module corp.example/t
+
+Test-only
+  yes: the same target under --tests=exclude reaches no package of this
+  module. It is reachable only because tests are enabled.
+  The package counts on this screen count test-only packages alone: those the
+  same target does not reach under --tests=exclude. The owners, paths,
+  ownership and removal condition are not projected and read the same as under
+  --tests=include, because a test-only route can pass through packages the
+  runtime build also reaches. An owner stays listed when it reaches none of
+  the test-only packages.
+
+Reachable packages in this module on the test-only surface
+  1
+
+Direct-root owners
+  none: no direct root reaches this subject. Every path to it leaves
+  first-party code your target reaches on its own through a local module.
+
+Ownership
+  no direct-root owner
+  INCOMPLETE — at least one path to this subject passes through an unresolved
+  local boundary (example.com/oo/tt)
+
+Removal condition
+  No direct root's path reaches this subject, so eliminating root paths cannot
+  remove it.
+  Resolve ownership of example.com/oo/tt to determine the removal condition.
+
+Unclassified local modules: 2     (not counted above)
+  example.com/oo/tools  [go.work]
+  example.com/oo/tt     [go.work]
+
+  Classify these in .depmag.json to include or exclude them.

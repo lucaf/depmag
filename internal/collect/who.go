@@ -60,10 +60,11 @@ type WhoReport struct {
 	// construction and are not checked at run time: there is a row for every
 	// path of Packages and no other (ADR-0007 A1), and the rows naming an
 	// owner number exactly its Reached count (A2). Neither proves an owner
-	// is assigned to the right row. checkRows checks the one property that
-	// reads an independent source, completeness (A3), on every `who` result,
-	// with --packages or without, text or JSON: a failure is an internal
-	// error, as Assert's are.
+	// is assigned to the right row. CheckRows checks the one property that
+	// reads an independent source, completeness (A3). WhoReport does not call
+	// it: the terminal `who --packages` screen does, before it prints, and
+	// nothing else - not plain `who`, not `--json` with or without
+	// --packages, not Who - so no answer without the detail gains a failure.
 	Rows []PackageOwners
 }
 
@@ -127,9 +128,6 @@ func (r *Result) WhoReport(subject, kind string) (WhoReport, error) {
 		return WhoReport{}, err
 	}
 	rep.Packages, rep.Reached, rep.Rows = projectWho(full, pathOf, r.attribution.Owners, r.runtime)
-	if err := checkRows(rep); err != nil {
-		return WhoReport{}, err
-	}
 	return rep, nil
 }
 
@@ -186,14 +184,18 @@ func projectWho(o model.OwnershipResult, pathOf map[model.PackageID]string,
 	return packages, counts, rows
 }
 
-// checkRows is ADR-0007's A3: a row with no owner is a path to the subject
+// CheckRows is ADR-0007's A3: a row with no owner is a path to the subject
 // that no direct root controls, so the subject's removal condition cannot be
 // complete. Complete is reach.Who's, computed from the walks that leave F0
 // other than through an entry edge, while the rows read the owner sets built
 // from the entry edges, so this is the one row property with a second
 // source. The converse does not hold - §4.8's "Too narrow" subject is owned
 // on every row and still incomplete - and is not checked.
-func checkRows(rep WhoReport) error {
+//
+// It is evaluated for the terminal `who --packages` screen only, the one
+// output that prints the rows (report.WhoPackages), by the owner's scope
+// decision of 2026-10-31. A failure is an internal error, as Assert's are.
+func (rep WhoReport) CheckRows() error {
 	if !rep.Complete {
 		return nil
 	}

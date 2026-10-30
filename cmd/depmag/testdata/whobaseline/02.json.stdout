@@ -1,0 +1,133 @@
+{
+  "schema_version": 1,
+  "target": [
+    "./app/lib"
+  ],
+  "effective_context": {
+    "goos": "linux",
+    "goarch": "amd64",
+    "cgo": false,
+    "tags": [],
+    "module_mode": "vendor",
+    "modfile": null,
+    "overlay": null,
+    "workspace": [
+      "example.com/or/app",
+      "example.com/or/tools"
+    ],
+    "tests": "include",
+    "toolchain": "{{GOVERSION}}",
+    "declared_go": "1.24",
+    "declared_toolchain": null
+  },
+  "classification": {
+    "applied_rules": [],
+    "excluded_by_rule": [],
+    "excluded_total": {
+      "modules": 0,
+      "packages": 0
+    }
+  },
+  "findings": {
+    "unmatched_rules": [],
+    "overlapping": []
+  },
+  "matched_packages": [
+    "example.com/or/app/lib",
+    "example.com/or/app/lib_test [example.com/or/app/lib.test]"
+  ],
+  "first_party_modules": [
+    "example.com/or/app"
+  ],
+  "modules": [
+    {
+      "module": "corp.example/a",
+      "class": "external",
+      "decided_by": "version",
+      "version": "v1.0.0",
+      "replace": null
+    },
+    {
+      "module": "corp.example/c",
+      "class": "external",
+      "decided_by": "version",
+      "version": "v1.0.0",
+      "replace": null
+    },
+    {
+      "module": "corp.example/m",
+      "class": "external",
+      "decided_by": "version",
+      "version": "v1.0.0",
+      "replace": null
+    },
+    {
+      "module": "corp.example/r",
+      "class": "external",
+      "decided_by": "version",
+      "version": "v1.0.0",
+      "replace": null
+    },
+    {
+      "module": "example.com/or/app",
+      "class": "first-party",
+      "decided_by": "target",
+      "version": null,
+      "replace": null
+    },
+    {
+      "module": "example.com/or/tools",
+      "class": "local",
+      "decided_by": "workspace-member",
+      "version": null,
+      "replace": null
+    }
+  ],
+  "ownership_complete": false,
+  "unresolved_local_boundaries": [
+    "example.com/or/tools"
+  ],
+  "ownerless_external_packages": 1,
+  "who": {
+    "answer": "owners",
+    "subject_kind": "module",
+    "subject": "corp.example/m",
+    "distinct_packages": [
+      "corp.example/m",
+      "corp.example/m/p1",
+      "corp.example/m/p2",
+      "corp.example/m/p3"
+    ],
+    "owners": [
+      {
+        "root": "corp.example/a",
+        "subject_packages_reached": 1,
+        "shortest_path": [
+          "corp.example/a",
+          "corp.example/m/p3"
+        ]
+      },
+      {
+        "root": "corp.example/c",
+        "subject_packages_reached": 2,
+        "shortest_path": [
+          "corp.example/c",
+          "corp.example/m/p1"
+        ]
+      },
+      {
+        "root": "corp.example/r",
+        "subject_packages_reached": 1,
+        "shortest_path": [
+          "corp.example/r",
+          "corp.example/m"
+        ]
+      }
+    ],
+    "requires_all_ownership_paths": true,
+    "all_paths_root_owned": false,
+    "unowned_path_boundaries": [
+      "example.com/or/tools"
+    ]
+  }
+}

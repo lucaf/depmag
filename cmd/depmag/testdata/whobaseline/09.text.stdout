@@ -1,0 +1,34 @@
+DepMag who — corp.example/e
+
+Target
+  ./app/cmd/app
+
+Build context
+  linux/amd64, cgo=false, mode=vendor, tests=exclude
+  workspace: example.com/ol/app, example.com/ol/tools
+  go 1.24, analysed with {{GOVERSION}}
+
+Subject
+  module corp.example/e
+
+Reachable packages in this module
+  2
+
+Direct-root owners
+  none: no direct root reaches this subject. Every path to it leaves
+  first-party code your target reaches on its own through a local module.
+
+Ownership
+  no direct-root owner
+  INCOMPLETE — at least one path to this subject passes through an unresolved
+  local boundary (example.com/ol/tools)
+
+Removal condition
+  No direct root's path reaches this subject, so eliminating root paths cannot
+  remove it.
+  Resolve ownership of example.com/ol/tools to determine the removal condition.
+
+Unclassified local modules: 1     (not counted above)
+  example.com/ol/tools  [go.work]
+
+  Classify these in .depmag.json to include or exclude them.

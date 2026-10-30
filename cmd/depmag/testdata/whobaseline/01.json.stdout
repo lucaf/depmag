@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "target": [
+    "./app/lib"
+  ],
+  "effective_context": {
+    "goos": "linux",
+    "goarch": "amd64",
+    "cgo": false,
+    "tags": [],
+    "module_mode": "vendor",
+    "modfile": null,
+    "overlay": null,
+    "workspace": [
+      "example.com/or/app",
+      "example.com/or/tools"
+    ],
+    "tests": "exclude",
+    "toolchain": "{{GOVERSION}}",
+    "declared_go": "1.24",
+    "declared_toolchain": null
+  },
+  "classification": {
+    "applied_rules": [],
+    "excluded_by_rule": [],
+    "excluded_total": {
+      "modules": 0,
+      "packages": 0
+    }
+  },
+  "findings": {
+    "unmatched_rules": [],
+    "overlapping": []
+  },
+  "matched_packages": [
+    "example.com/or/app/lib"
+  ],
+  "first_party_modules": [
+    "example.com/or/app"
+  ],
+  "modules": [
+    {
+      "module": "corp.example/m",
+      "class": "external",
+      "decided_by": "version",
+      "version": "v1.0.0",
+      "replace": null
+    },
+    {
+      "module": "corp.example/r",
+      "class": "external",
+      "decided_by": "version",
+      "version": "v1.0.0",
+      "replace": null
+    },
+    {
+      "module": "example.com/or/app",
+      "class": "first-party",
+      "decided_by": "target",
+      "version": null,
+      "replace": null
+    }
+  ],
+  "ownership_complete": true,
+  "unresolved_local_boundaries": [],
+  "ownerless_external_packages": 0,
+  "who": {
+    "answer": "owners",
+    "subject_kind": "module",
+    "subject": "corp.example/m",
+    "distinct_packages": [
+      "corp.example/m"
+    ],
+    "owners": [
+      {
+        "root": "corp.example/r",
+        "subject_packages_reached": 1,
+        "shortest_path": [
+          "corp.example/r",
+          "corp.example/m"
+        ]
+      }
+    ],
+    "requires_all_ownership_paths": false,
+    "all_paths_root_owned": true,
+    "unowned_path_boundaries": []
+  }
+}

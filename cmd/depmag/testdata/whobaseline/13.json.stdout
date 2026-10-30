@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "target": [
+    "./app/..."
+  ],
+  "effective_context": {
+    "goos": "linux",
+    "goarch": "amd64",
+    "cgo": false,
+    "tags": [],
+    "module_mode": "vendor",
+    "modfile": null,
+    "overlay": null,
+    "workspace": [
+      "example.com/lv/app",
+      "example.com/lv/l"
+    ],
+    "tests": "include",
+    "toolchain": "{{GOVERSION}}",
+    "declared_go": "1.24",
+    "declared_toolchain": null
+  },
+  "classification": {
+    "applied_rules": [],
+    "excluded_by_rule": [],
+    "excluded_total": {
+      "modules": 0,
+      "packages": 0
+    }
+  },
+  "findings": {
+    "unmatched_rules": [],
+    "overlapping": []
+  },
+  "matched_packages": [
+    "example.com/lv/app/a",
+    "example.com/lv/app/a [example.com/lv/app/a.test]",
+    "example.com/lv/app/a_test [example.com/lv/app/a.test]",
+    "example.com/lv/app/cmd/tool"
+  ],
+  "first_party_modules": [
+    "example.com/lv/app"
+  ],
+  "modules": [
+    {
+      "module": "corp.example/e",
+      "class": "external",
+      "decided_by": "version",
+      "version": "v1.0.0",
+      "replace": null
+    },
+    {
+      "module": "corp.example/x",
+      "class": "external",
+      "decided_by": "version",
+      "version": "v1.0.0",
+      "replace": null
+    },
+    {
+      "module": "corp.example/y",
+      "class": "external",
+      "decided_by": "version",
+      "version": "v1.0.0",
+      "replace": null
+    },
+    {
+      "module": "example.com/lv/app",
+      "class": "first-party",
+      "decided_by": "target",
+      "version": null,
+      "replace": null
+    },
+    {
+      "module": "example.com/lv/l",
+      "class": "local",
+      "decided_by": "workspace-member",
+      "version": null,
+      "replace": null
+    }
+  ],
+  "ownership_complete": true,
+  "unresolved_local_boundaries": [],
+  "ownerless_external_packages": 0,
+  "who": {
+    "answer": "owners",
+    "subject_kind": "module",
+    "subject": "corp.example/e",
+    "distinct_packages": [
+      "corp.example/e"
+    ],
+    "owners": [
+      {
+        "root": "corp.example/x",
+        "subject_packages_reached": 1,
+        "shortest_path": [
+          "corp.example/x",
+          "corp.example/e"
+        ]
+      },
+      {
+        "root": "corp.example/y",
+        "subject_packages_reached": 1,
+        "shortest_path": [
+          "corp.example/y",
+          "corp.example/e"
+        ]
+      }
+    ],
+    "requires_all_ownership_paths": true,
+    "all_paths_root_owned": false,
+    "unowned_path_boundaries": [
+      "example.com/lv/l"
+    ]
+  }
+}

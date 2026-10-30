@@ -515,16 +515,16 @@ func TestCheckRowsRejectsAnOwnerlessRowOnACompleteSubject(t *testing.T) {
 	owned := PackageOwners{Package: "corp.example/y/p1", Owners: []model.ModuleID{"corp.example/a"}}
 	ownerless := PackageOwners{Package: "corp.example/y/p2", Owners: []model.ModuleID{}}
 
-	if err := checkRows(rep(true, owned, ownerless)); err == nil {
+	if err := rep(true, owned, ownerless).CheckRows(); err == nil {
 		t.Error("an ownerless row on a complete subject was accepted")
 	}
-	if err := checkRows(rep(false, owned, ownerless)); err != nil {
+	if err := rep(false, owned, ownerless).CheckRows(); err != nil {
 		t.Errorf("an ownerless row on an incomplete subject was refused: %v", err)
 	}
-	if err := checkRows(rep(false, owned)); err != nil {
+	if err := rep(false, owned).CheckRows(); err != nil {
 		t.Errorf("an incomplete subject with no ownerless row was refused: %v", err)
 	}
-	if err := checkRows(rep(true, owned)); err != nil {
+	if err := rep(true, owned).CheckRows(); err != nil {
 		t.Errorf("a complete subject with every row owned was refused: %v", err)
 	}
 }

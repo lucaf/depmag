@@ -33,7 +33,7 @@ import (
 // by count would read as a ranking of who is most to blame, which §7.3 and
 // §7.4 keep out of the tool's voice.
 func whoScreen(w io.Writer, r *collect.Result, subject, kind string, perPackage bool) error {
-	rep, err := r.WhoReport(subject, kind)
+	rep, err := whoReport(r, subject, kind, perPackage)
 	if err != nil {
 		var se *reach.SubjectError
 		if errors.As(err, &se) && se.Reason == reach.SubjectNotExternal {

@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "target": [
+    "./app/cmd/app"
+  ],
+  "effective_context": {
+    "goos": "linux",
+    "goarch": "amd64",
+    "cgo": false,
+    "tags": [],
+    "module_mode": "vendor",
+    "modfile": null,
+    "overlay": null,
+    "workspace": [
+      "example.com/ae/app",
+      "example.com/ae/tools"
+    ],
+    "tests": "exclude",
+    "toolchain": "{{GOVERSION}}",
+    "declared_go": "1.24",
+    "declared_toolchain": null
+  },
+  "config": {
+    "sources": [
+      {
+        "kind": "workspace"
+      }
+    ],
+    "path": ".depmag.json",
+    "digest": "8d3e769f03ef9c9a6e26fd55ae8ad738ea18f099666bd61fdbf61eddfd60004a",
+    "declared_rules": [
+      {
+        "class": "external",
+        "pattern": "example.com/ae/tools"
+      }
+    ]
+  },
+  "classification": {
+    "applied_rules": [
+      {
+        "class": "external",
+        "pattern": "example.com/ae/tools"
+      }
+    ],
+    "excluded_by_rule": [
+      {
+        "rule": {
+          "class": "external",
+          "pattern": "example.com/ae/tools"
+        },
+        "modules": 0,
+        "packages": 0
+      }
+    ],
+    "excluded_total": {
+      "modules": 0,
+      "packages": 0
+    }
+  },
+  "findings": {
+    "unmatched_rules": [],
+    "overlapping": []
+  },
+  "matched_packages": [
+    "example.com/ae/app/cmd/app"
+  ],
+  "first_party_modules": [
+    "example.com/ae/app"
+  ],
+  "modules": [
+    {
+      "module": "corp.example/e",
+      "class": "external",
+      "decided_by": "version",
+      "version": "v1.0.0",
+      "replace": null
+    },
+    {
+      "module": "example.com/ae/app",
+      "class": "first-party",
+      "decided_by": "target",
+      "version": null,
+      "replace": null
+    },
+    {
+      "module": "example.com/ae/tools",
+      "class": "external",
+      "decided_by": "assertion",
+      "rules": [
+        {
+          "class": "external",
+          "pattern": "example.com/ae/tools"
+        }
+      ],
+      "version": null,
+      "replace": null
+    }
+  ],
+  "ownership_complete": true,
+  "unresolved_local_boundaries": [],
+  "ownerless_external_packages": 0,
+  "who": {
+    "answer": "not_third_party",
+    "subject": "example.com/ae/app",
+    "readings": [
+      {
+        "kind": "module"
+      }
+    ]
+  }
+}

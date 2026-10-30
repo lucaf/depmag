@@ -1,0 +1,31 @@
+DepMag who — example.com/ae/app
+
+Target
+  ./app/cmd/app
+
+Build context
+  linux/amd64, cgo=false, mode=vendor, tests=exclude
+  workspace: example.com/ae/app, example.com/ae/tools
+  go 1.24, analysed with {{GOVERSION}}
+
+Subject
+  module example.com/ae/app
+
+Reachable, and not third-party code
+  Yes, example.com/ae/app is reachable from ./app/cmd/app: it is a module of
+  this target's graph, classified `first-party`.
+
+Not a question about this subject
+  `who` answers which third-party dependencies keep something reachable: the
+  direct roots that keep the external packages and modules of this target
+  reachable. This subject is not third-party code, so that question is not
+  about it. Direct-root ownership is defined only for third-party code, so
+  this subject has no owner set, which is not the same as having no owner.
+
+  DepMag does not answer which of your packages import your own code, a
+  `local` module or the standard library.
+
+  ownership configuration selected: .depmag.json
+    reached as: workspace
+    digest:     8d3e769f03ef9c9a
+    declares:   1 rule(s)

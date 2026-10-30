@@ -1,0 +1,58 @@
+DepMag who — corp.example/both
+
+Target
+  ./...
+
+Build context
+  linux/amd64, cgo=false, mode=vendor, tests=only
+  go 1.24, analysed with {{GOVERSION}}
+
+Subject
+  module corp.example/both
+
+Test-only
+  no: the same target under --tests=exclude also reaches a package of this
+  module.
+  The package counts on this screen count test-only packages alone: those the
+  same target does not reach under --tests=exclude. The owners, paths,
+  ownership and removal condition are not projected and read the same as under
+  --tests=include, because a test-only route can pass through packages the
+  runtime build also reaches. An owner stays listed when it reaches none of
+  the test-only packages.
+
+Reachable packages in this module on the test-only surface
+  1
+
+Direct-root owners
+  corp.example/both
+    reaches 1 package in this module on the test-only surface
+    shortest path:
+      corp.example/both
+  corp.example/only
+    reaches 1 package in this module on the test-only surface
+    shortest path:
+      corp.example/only
+        -> corp.example/both/testkit
+
+  Per-owner counts overlap: the subject has 1 reachable package on the
+  test-only surface in total.
+  Do not add up the counts above.
+
+Ownership
+  shared by 2 direct roots
+
+Removal condition
+  No single root is sufficient. Under the current graph, all paths from these
+  direct roots to corp.example/both must be eliminated before the module becomes
+  unreachable from ./....
+
+Direct root
+  corp.example/both is itself a direct root of ./....
+  To see which packages of the first-party code your target reaches on its own
+  import it directly, run
+
+    depmag impact --goos=linux --goarch=amd64 --cgo=0 --tests=only ./... corp.example/both
+    (Run from this directory, under the same build context and configuration: not all of either can be passed as a flag.)
+
+  Its Direct import edges block lists up to ten of those imports and says how
+  many more there are.

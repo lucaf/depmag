@@ -1,0 +1,60 @@
+DepMag who — corp.example/m
+
+Target
+  ./app/lib
+
+Build context
+  linux/amd64, cgo=false, mode=vendor, tests=only
+  workspace: example.com/or/app, example.com/or/tools
+  go 1.24, analysed with {{GOVERSION}}
+
+Subject
+  module corp.example/m
+
+Test-only
+  no: the same target under --tests=exclude also reaches a package of this
+  module.
+  The package counts on this screen count test-only packages alone: those the
+  same target does not reach under --tests=exclude. The owners, paths,
+  ownership and removal condition are not projected and read the same as under
+  --tests=include, because a test-only route can pass through packages the
+  runtime build also reaches. An owner stays listed when it reaches none of
+  the test-only packages.
+
+Reachable packages in this module on the test-only surface
+  3
+
+Direct-root owners
+  corp.example/a
+    reaches 1 package in this module on the test-only surface
+    shortest path:
+      corp.example/a
+        -> corp.example/m/p3
+  corp.example/c
+    reaches 2 packages in this module on the test-only surface
+    shortest path:
+      corp.example/c
+        -> corp.example/m/p1
+  corp.example/r
+    reaches 0 packages in this module on the test-only surface
+    shortest path:
+      corp.example/r
+        -> corp.example/m
+
+  Per-owner counts overlap: the subject has 3 reachable packages on the
+  test-only surface in total.
+  Do not add up the counts above.
+
+Ownership
+  shared by 3 direct roots
+  INCOMPLETE — at least one path to this subject passes through an unresolved
+  local boundary (example.com/or/tools)
+
+Removal condition
+  Eliminating the listed root paths is necessary but may not be sufficient.
+  Resolve ownership of example.com/or/tools to determine the full condition.
+
+Unclassified local modules: 1     (not counted above)
+  example.com/or/tools  [go.work]
+
+  Classify these in .depmag.json to include or exclude them.
