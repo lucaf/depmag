@@ -281,7 +281,7 @@ var registry = map[string]registration{
 		"internal/report:TestWhoScreensTakeTheSpecsShapes",
 		"internal/report:TestWhoPackagesRows",
 		"internal/report:TestWhoPackagesAgreesWithTheDocuments",
-	}, reading: "the --packages clause: sharedmodule ./cmd/app corp.example/y has the rows y/p1 naming a and y/p2 naming b, exactly; root order within a row on whoincomplete corp.example/y (y/p1 naming a then b), an ownerless row in its place between owned rows on onlyrows corp.example/m, under each test policy; TestWhoPackagesAgreesWithTheDocuments holds every module subject's rows to distinct_packages and to the surface join"},
+	}, reading: "the --packages clause: sharedmodule ./cmd/app corp.example/y has the rows y/p1 naming a and y/p2 naming b, exactly; root order within a row on whoincomplete corp.example/y (y/p1 naming a then b), an ownerless row in its place between owned rows on onlyrows corp.example/m under --tests=include and --tests=only, its one row under exclude; the union over variants on localvariant corp.example/e; TestWhoPackagesAgreesWithTheDocuments holds every module subject's rows to distinct_packages and to the surface join"},
 	"reverse package query": {tests: []string{
 		"internal/collect:TestWhoPackageQueryIsExactPackageOwnership",
 		"internal/report:TestWhoPackagesRows",

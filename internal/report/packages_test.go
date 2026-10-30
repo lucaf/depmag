@@ -14,9 +14,11 @@ import (
 // `who --packages` (§6.4, ADR-0007): one row per reported package path, in
 // path order, each naming owners(p) in root order, an ownerless package in
 // its place. The expected rows below were derived by hand from each
-// fixture's sources, before the section existed, and the ADR's measurements
-// at afffdd3 (its Worked membership table) agree with them; none was copied
-// from this build's output. Rows are written relative to corp.example/, as
+// fixture's sources, before the section existed; none was copied from this
+// build's output. Where ADR-0007 measured a case at afffdd3 (its Worked
+// membership table and its package-subject measurements, 18 of these) it
+// agrees; the testmodes, localvariant y, sharedmodule, onlyrows package and
+// ownerless package cases it did not measure. Rows are written relative to corp.example/, as
 // "path: owner owner" or "path: -" for an ownerless path.
 type packagesCase struct {
 	dir, pattern, tests, subject, kind string
@@ -43,13 +45,13 @@ var packagesCases = []packagesCase{
 	{"onlyownerless/app", "./...", "only", "corp.example/t", model.SubjectModule,
 		[]string{"t: -"}, map[string]int{}, &isIncomplete},
 	{"localvariant/app", "./...", "only", "corp.example/e", model.SubjectModule,
-		nil, map[string]int{"x": 0, "y": 0}, nil},
+		nil, map[string]int{"x": 0, "y": 0}, &isIncomplete},
 	{"ownedvariant/app", "./...", "only", "corp.example/e", model.SubjectModule,
-		nil, map[string]int{"y": 0}, nil},
+		nil, map[string]int{"y": 0}, &isIncomplete},
 	// Condition A: overlapping counts. One row naming both owners, so the
 	// distinct total 1 is less than the sum of the counts, 1 + 1.
 	{"testmodes", "./...", "only", "corp.example/both", model.SubjectModule,
-		[]string{"both/testkit: both only"}, map[string]int{"both": 1, "only": 1}, nil},
+		[]string{"both/testkit: both only"}, map[string]int{"both": 1, "only": 1}, &isComplete},
 
 	// §11's test-only route passing through a runtime package: G_test holds
 	// a route to tdep through the runtime package x, which a walk that does
@@ -70,7 +72,7 @@ var packagesCases = []packagesCase{
 	{"localvariant/app", "./...", "include", "corp.example/e", model.SubjectModule,
 		[]string{"e: x y"}, nil, &isIncomplete},
 	{"ownedvariant/app", "./...", "include", "corp.example/e", model.SubjectModule,
-		[]string{"e: y"}, nil, nil},
+		[]string{"e: y"}, map[string]int{"y": 1}, &isIncomplete},
 	// y is reached only as a test variant, so a lookup of its owners by
 	// path string would read it ownerless; the subject is complete, so
 	// checkRows (A3) would also refuse that.
@@ -117,11 +119,11 @@ var packagesCases = []packagesCase{
 	{"onlysurvive", "./app", "only", "corp.example/m", model.SubjectPackage,
 		nil, map[string]int{"m": 0, "r": 0}, &isComplete},
 	{"onlysurvive", "./app", "only", "corp.example/m/m2", model.SubjectPackage,
-		[]string{"m/m2: m"}, map[string]int{"m": 1}, nil},
+		[]string{"m/m2: m"}, map[string]int{"m": 1}, &isComplete},
 	{"localvariant/app", "./...", "include", "corp.example/e", model.SubjectPackage,
-		[]string{"e: x y"}, nil, nil},
+		[]string{"e: x y"}, map[string]int{"x": 1, "y": 1}, &isIncomplete},
 	{"ownedvariant/app", "./...", "include", "corp.example/e", model.SubjectPackage,
-		[]string{"e: y"}, nil, nil},
+		[]string{"e: y"}, map[string]int{"y": 1}, &isIncomplete},
 }
 
 // expectedSection is the section packageRows prints for c's rows, on a

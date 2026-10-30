@@ -61,7 +61,9 @@ type WhoReport struct {
 	// path of Packages and no other (ADR-0007 A1), and the rows naming an
 	// owner number exactly its Reached count (A2). Neither proves an owner
 	// is assigned to the right row. checkRows checks the one property that
-	// reads an independent source, completeness (A3).
+	// reads an independent source, completeness (A3), on every `who` result,
+	// with --packages or without, text or JSON: a failure is an internal
+	// error, as Assert's are.
 	Rows []PackageOwners
 }
 
