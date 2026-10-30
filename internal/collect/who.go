@@ -48,6 +48,28 @@ type WhoReport struct {
 	// owner's count exceeds len(Packages).
 	Packages []model.PackageID
 	Reached  map[model.ModuleID]int
+
+	// Rows is `who --packages`' detail (§6.4, ADR-0007): one row per path of
+	// Packages, in the same order, each naming owners(p), the union of
+	// Attribution.Owners over the subject's variants with that path, in root
+	// order. An ownerless path has a row with no owners. Under --tests=only
+	// the rows are projected with Packages and the owner sets are not.
+	//
+	// projectWho builds Rows, Packages and Reached in one pass over the same
+	// variants and the same owner map, so two identities hold by
+	// construction and are not checked at run time: there is a row for every
+	// path of Packages and no other (ADR-0007 A1), and the rows naming an
+	// owner number exactly its Reached count (A2). Neither proves an owner
+	// is assigned to the right row. checkRows checks the one property that
+	// reads an independent source, completeness (A3).
+	Rows []PackageOwners
+}
+
+// PackageOwners is one row of `who --packages`: a package path and its
+// owners(p) (§4.8), empty for an ownerless package.
+type PackageOwners struct {
+	Package model.PackageID
+	Owners  []model.ModuleID
 }
 
 // Who is WhoReport's ownership result. A subject `who` cannot answer for is
@@ -102,7 +124,10 @@ func (r *Result) WhoReport(subject, kind string) (WhoReport, error) {
 	if err != nil {
 		return WhoReport{}, err
 	}
-	rep.Packages, rep.Reached = projectWho(full, pathOf, r.attribution.Owners, r.runtime)
+	rep.Packages, rep.Reached, rep.Rows = projectWho(full, pathOf, r.attribution.Owners, r.runtime)
+	if err := checkRows(rep); err != nil {
+		return WhoReport{}, err
+	}
 	return rep, nil
 }
 
@@ -111,10 +136,17 @@ func (r *Result) WhoReport(subject, kind string) (WhoReport, error) {
 // subject path when it is nil, and per owner the paths of those it reaches.
 // A subject is external (reach.Who returns any other as a SubjectError), so a subject path is in
 // P_test_only exactly when the runtime load does not reach it.
+//
+// The rows are the same reading turned around: per reported path, the owners
+// that reach it. They are keyed by path, never looked up by it - a test
+// variant's owners are under its bracketed ID, so a lookup by path string
+// would read an owned path as ownerless.
 func projectWho(o model.OwnershipResult, pathOf map[model.PackageID]string,
-	owners map[model.PackageID][]model.ModuleID, runtime map[string]bool) ([]model.PackageID, map[model.ModuleID]int) {
+	owners map[model.PackageID][]model.ModuleID, runtime map[string]bool,
+) ([]model.PackageID, map[model.ModuleID]int, []PackageOwners) {
 	keep := map[model.PackageID]bool{}
 	reached := map[model.ModuleID]map[model.PackageID]bool{}
+	rowOwners := map[model.PackageID]map[model.ModuleID]bool{}
 	for _, id := range o.DistinctPackages {
 		p := pathOf[id]
 		if p == "" {
@@ -129,13 +161,47 @@ func projectWho(o model.OwnershipResult, pathOf map[model.PackageID]string,
 				reached[m] = map[model.PackageID]bool{}
 			}
 			reached[m][model.PackageID(p)] = true
+			if rowOwners[model.PackageID(p)] == nil {
+				rowOwners[model.PackageID(p)] = map[model.ModuleID]bool{}
+			}
+			rowOwners[model.PackageID(p)][m] = true
 		}
 	}
 	counts := make(map[model.ModuleID]int, len(o.Owners))
 	for _, ow := range o.Owners {
 		counts[ow.Root] = len(reached[ow.Root])
 	}
-	return sortedPackages(keep), counts
+	packages := sortedPackages(keep)
+	rows := make([]PackageOwners, len(packages))
+	for i, p := range packages {
+		ms := make([]model.ModuleID, 0, len(rowOwners[p]))
+		for m := range rowOwners[p] {
+			ms = append(ms, m)
+		}
+		model.SortIDs(ms)
+		rows[i] = PackageOwners{Package: p, Owners: ms}
+	}
+	return packages, counts, rows
+}
+
+// checkRows is ADR-0007's A3: a row with no owner is a path to the subject
+// that no direct root controls, so the subject's removal condition cannot be
+// complete. Complete is reach.Who's, computed from the walks that leave F0
+// other than through an entry edge, while the rows read the owner sets built
+// from the entry edges, so this is the one row property with a second
+// source. The converse does not hold - §4.8's "Too narrow" subject is owned
+// on every row and still incomplete - and is not checked.
+func checkRows(rep WhoReport) error {
+	if !rep.Complete {
+		return nil
+	}
+	for _, row := range rep.Rows {
+		if len(row.Owners) == 0 {
+			return fmt.Errorf("internal invariant violated (not a user error): who %s lists %s "+
+				"as ownerless, but every path to the subject is root-owned", rep.Subject, row.Package)
+		}
+	}
+	return nil
 }
 
 // aggregateWho merges a `who` result's variant nodes by underlying package path

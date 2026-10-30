@@ -40,8 +40,8 @@ func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
 // its TARGET is its only parameter. `who` takes one TARGET and one subject, as
 // `impact` does: telling several target patterns apart from a subject is the
 // open §6.1 question DEFECTS.md D17 records, which this table does not settle.
-// --packages and --all-paths are accepted by the parser and refused by name -
-// see who().
+// --packages is answered; --all-paths is accepted by the parser and refused by
+// name - see who().
 var commands = map[string]struct {
 	args []string // positional parameter names, §6.1's spelling
 	// many is true where TARGET, args[0], is the only parameter, so every
@@ -87,9 +87,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 		allowDownload bool
 		configPath    string
 		// who's own flags (§6.1). --module and --package name the subject's
-		// kind (§6.4). --packages and --all-paths are registered so that a
-		// grammatical invocation is refused by name, not as an unknown flag,
-		// since neither is built - see who().
+		// kind (§6.4); --packages adds owner detail and selects none. --all-paths
+		// is registered so that a grammatical invocation is refused by name,
+		// not as an unknown flag, since it is not built - see who().
 		asModule, asPackage, perPackage, allPaths bool
 	)
 	fs := flag.NewFlagSet("depmag "+name, flag.ContinueOnError)
@@ -106,7 +106,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if name == "who" {
 		fs.BoolVar(&asModule, "module", false, "resolve the subject as a module path")
 		fs.BoolVar(&asPackage, "package", false, "resolve the subject as a package path")
-		fs.BoolVar(&perPackage, "packages", false, "per-package detail for a module subject")
+		fs.BoolVar(&perPackage, "packages", false, "per-package owner detail for the subject")
 		fs.BoolVar(&allPaths, "all-paths", false, "every path per owner instead of one shortest")
 	}
 	fs.Usage = func() {
@@ -196,12 +196,17 @@ func run(args []string, stdout, stderr io.Writer) int {
 // who answers §6.4 for one subject, through report.Who, or with --json §8.4's
 // `who` document.
 //
-// --packages and --all-paths are §6.1's and are refused by name: per-package
-// detail and exhaustive path enumeration are not built, and a result that
-// silently ignored either flag would answer a different question from the one
-// asked. Reporting either as an unknown flag would make the grammar a lie.
-// They are checked here, after collection, so that the dispatcher keeps one
-// line per command.
+// --all-paths is §6.1's and is refused by name, with --packages or without:
+// exhaustive path enumeration is not built, and a result that silently
+// ignored the flag would answer a different question from the one asked.
+// Reporting it as an unknown flag would make the grammar a lie. It is checked
+// here, after collection, so that the dispatcher keeps one line per command.
+//
+// --packages adds report.WhoPackages' per-package owner detail to an external
+// subject's screen (§6.4, ADR-0007). It selects no subject kind, so an
+// ambiguous subject stays ambiguous, and it changes no other answer. With
+// --json it changes nothing: the document is the same, and a package's owners
+// are read through §8.4's distinct_packages join.
 //
 // --module and --package together name no kind at all, and are refused.
 //
@@ -211,17 +216,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 // directory (Result.CommandTarget, D30); nothing else on this screen reads it.
 func who(stdout, stderr io.Writer, r *collect.Result, subject string,
 	asJSON, asModule, asPackage, perPackage, allPaths bool) int {
-	for _, f := range []struct {
-		set  bool
-		name string
-	}{{perPackage, "--packages"}, {allPaths, "--all-paths"}} {
-		if !f.set {
-			continue
-		}
-		fmt.Fprintf(stderr, "depmag: %s is not available in this build.\n", f.name)
+	if allPaths {
+		fmt.Fprintln(stderr, "depmag: --all-paths is not available in this build.")
 		fmt.Fprintln(stderr, "\nThe flag is part of the `who` grammar, which is why it is refused by name")
 		fmt.Fprintln(stderr, "here rather than reported as unknown; it is planned but not implemented yet.")
-		fmt.Fprintf(stderr, "Re-run without %s for one shortest path per owner.\n", f.name)
+		fmt.Fprintln(stderr, "Re-run without --all-paths for one shortest path per owner.")
 		return exitError
 	}
 	if asModule && asPackage {
@@ -236,6 +235,9 @@ func who(stdout, stderr io.Writer, r *collect.Result, subject string,
 		kind = model.SubjectPackage
 	}
 	render := report.Who
+	if perPackage {
+		render = report.WhoPackages
+	}
 	if asJSON {
 		render = report.WhoJSON
 	}

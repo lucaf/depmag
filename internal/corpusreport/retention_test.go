@@ -144,7 +144,7 @@ var fixtureTargets = []struct {
 	{"mixchainboth", []string{"./..."}}, {"mixdirect", []string{"./..."}}, {"mixedreading/app", []string{"./cmd/app"}},
 	{"localvariant/app", []string{"./..."}}, {"mixshared", []string{"./..."}}, {"outsider", []string{"."}},
 	{"onlyownerless/app", []string{"./..."}}, {"onlyownerless/app", []string{"./lib2"}}, {"onlyownerless/app", []string{"./lib3"}},
-	{"onlylocal/app", []string{"./lib"}}, {"onlysurvive", []string{"./app"}}, {"overlayplain", []string{"./cmd/v"}},
+	{"onlylocal/app", []string{"./lib"}}, {"onlyrows/app", []string{"./lib"}}, {"onlysurvive", []string{"./app"}}, {"overlayplain", []string{"./cmd/v"}},
 	{"ownerless/app", []string{"./cmd/app"}}, {"ownedvariant/app", []string{"./..."}}, {"partialdepfixed", []string{"."}},
 	{"partialmodule", []string{"./cmd/app"}}, {"rankflip", []string{"./cmd/app"}},
 	{"pgodup", []string{"./cmd/m", "./cmd/other"}}, {"pgoreentry", []string{"./cmd/direct", "./cmd/reentry"}},

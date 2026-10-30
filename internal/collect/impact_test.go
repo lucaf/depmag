@@ -418,6 +418,7 @@ var impactTargets = []impactTarget{
 	{"onlyownerless/app", []string{"./lib2"}},
 	{"onlyownerless/app", []string{"./lib3"}},
 	{"onlylocal/app", []string{"./lib"}},
+	{"onlyrows/app", []string{"./lib"}},
 	{"onlysurvive", []string{"./app"}}, {"overlayplain", []string{"./cmd/v"}},
 	{"ownerless/app", []string{"./cmd/app"}},
 	{"ownedvariant/app", []string{"./..."}},

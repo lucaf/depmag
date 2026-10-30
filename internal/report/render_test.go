@@ -41,6 +41,7 @@ var renderTargets = []struct {
 	{"matchednotreachable", []string{"./cmd/app"}},
 	{"mixedreading/app", []string{"./cmd/app"}},
 	{"outsider", []string{"."}},
+	{"onlyrows/app", []string{"./lib"}},
 	{"ownerless/app", []string{"./cmd/app"}},
 	{"partialmodule", []string{"./cmd/app"}},
 	{"reentry", []string{"./cmd/direct"}},

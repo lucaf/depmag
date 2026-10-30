@@ -500,3 +500,31 @@ func TestWhoFrontierFixture(t *testing.T) {
 		}
 	}
 }
+
+// TestCheckRowsRejectsAnOwnerlessRowOnACompleteSubject is ADR-0007's A3 given
+// the one input it exists to refuse - an ownerless row on a subject every
+// path to which is root-owned - and the two it must accept: the same row on
+// an incomplete subject, and §4.8's "Too narrow" subject, owned on every row
+// and still incomplete, where the converse would wrongly fire.
+func TestCheckRowsRejectsAnOwnerlessRowOnACompleteSubject(t *testing.T) {
+	rep := func(complete bool, rows ...PackageOwners) WhoReport {
+		r := WhoReport{Rows: rows}
+		r.Subject, r.Complete = "corp.example/y", complete
+		return r
+	}
+	owned := PackageOwners{Package: "corp.example/y/p1", Owners: []model.ModuleID{"corp.example/a"}}
+	ownerless := PackageOwners{Package: "corp.example/y/p2", Owners: []model.ModuleID{}}
+
+	if err := checkRows(rep(true, owned, ownerless)); err == nil {
+		t.Error("an ownerless row on a complete subject was accepted")
+	}
+	if err := checkRows(rep(false, owned, ownerless)); err != nil {
+		t.Errorf("an ownerless row on an incomplete subject was refused: %v", err)
+	}
+	if err := checkRows(rep(false, owned)); err != nil {
+		t.Errorf("an incomplete subject with no ownerless row was refused: %v", err)
+	}
+	if err := checkRows(rep(true, owned)); err != nil {
+		t.Errorf("a complete subject with every row owned was refused: %v", err)
+	}
+}

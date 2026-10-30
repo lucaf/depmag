@@ -58,6 +58,8 @@ var modeTargets = []struct{ dir, pattern, tests string }{
 	{"onlyownerless/app", "./lib2", "only"},
 	{"onlysurvive", "./app", "include"},
 	{"onlysurvive", "./app", "only"},
+	{"onlyrows/app", "./lib", "include"},
+	{"onlyrows/app", "./lib", "only"},
 }
 
 // impactDocuments encodes one `impact` document per direct root of every

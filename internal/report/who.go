@@ -11,8 +11,8 @@ import (
 	"github.com/lucaf/depmag/internal/reach"
 )
 
-// Who renders §6.4 for one subject: the direct roots that keep it reachable,
-// how much of it each reaches, and the removal condition.
+// whoScreen renders §6.4 for one subject: the direct roots that keep it
+// reachable, how much of it each reaches, and the removal condition.
 //
 // It computes nothing beyond calling the analysis once. Every figure is read
 // off model.OwnershipResult, which reach.Who has already asserted (§8.3).
@@ -32,7 +32,7 @@ import (
 // Owners are listed in root-path order. §6.4 gives them no order, and ordering
 // by count would read as a ranking of who is most to blame, which §7.3 and
 // §7.4 keep out of the tool's voice.
-func Who(w io.Writer, r *collect.Result, subject, kind string) error {
+func whoScreen(w io.Writer, r *collect.Result, subject, kind string, perPackage bool) error {
 	rep, err := r.WhoReport(subject, kind)
 	if err != nil {
 		var se *reach.SubjectError
@@ -96,7 +96,7 @@ func Who(w io.Writer, r *collect.Result, subject, kind string) error {
 		para(w, "  ", "Per-owner counts overlap: the subject has "+total+" in total.")
 		fmt.Fprintln(w, "  Do not add up the counts above.")
 	}
-
+	packageRows(w, rep, where, perPackage)
 	fmt.Fprintln(w, "\nOwnership")
 	switch len(o.Owners) {
 	case 0:

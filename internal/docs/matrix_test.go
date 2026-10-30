@@ -127,7 +127,8 @@ var registry = map[string]registration{
 	}, reading: "reentry ./cmd/reentry is the shape (x -> first-party f -> y) and its direct roots are exactly {x}; with one root the per-root LOST sets are disjoint trivially. Registered under Owner's ruling of 2026-09-26: Q5: this row states the invariant, while §11.2 adds explicit values, and §11.2 stays a gap while its impact(X) assertion is absent; gap batch 3 added that assertion and registered §11.2"},
 	"local module on the only path to external code": {tests: []string{
 		"internal/collect:TestOwnerSetsExternalSurfaceBehindALocalBoundaryIsOwnerless",
-	}},
+		"internal/report:TestWhoPackagesRows",
+	}, reading: "the --packages clause: ownerless/app ./cmd/app, `who --packages --module corp.example/e` has the rows corp.example/e and corp.example/e/sub, each stated ownerless, and `--package corp.example/e` its one ownerless row"},
 	"local module downstream of a direct root": {tests: []string{
 		"internal/collect:TestOwnerSetsLocalModuleDownstreamOfARootIsNotABoundary",
 	}},
@@ -193,7 +194,8 @@ var registry = map[string]registration{
 	}},
 	"test-only route passing through a runtime package": {tests: []string{
 		"internal/collect:TestWhoTestOnlyRouteThroughARuntimePackageHasNoFalseOwner",
-	}, reading: "\"computed in G_test\" holds because the subject exists only in G_test; the route's shape is guarded before the owner set is asserted"},
+		"internal/report:TestWhoPackagesRows",
+	}, reading: "\"computed in G_test\" holds because the subject exists only in G_test; the route's shape is guarded before the owner set is asserted. The --packages clause: testmodes ./... under --tests=only, corp.example/tdep as module and as package, has exactly the row corp.example/tdep naming corp.example/tdep alone, not the runtime package's corp.example/x; the projected rows and G_test owner sets are asserted on onlyrows, onlysurvive and testmodes corp.example/both, an owner at count 0 named in no row"},
 	"package variant with imports absent from its base": {tests: []string{
 		"internal/collect:TestVariantsAreDistinctInTheGraphAndMergedOnlyWhenReported",
 	}},
@@ -277,10 +279,13 @@ var registry = map[string]registration{
 	"reverse shared module": {tests: []string{
 		"internal/collect:TestWhoSharedOwnerFixture",
 		"internal/report:TestWhoScreensTakeTheSpecsShapes",
-	}},
+		"internal/report:TestWhoPackagesRows",
+		"internal/report:TestWhoPackagesAgreesWithTheDocuments",
+	}, reading: "the --packages clause: sharedmodule ./cmd/app corp.example/y has the rows y/p1 naming a and y/p2 naming b, exactly; root order within a row on whoincomplete corp.example/y (y/p1 naming a then b), an ownerless row in its place between owned rows on onlyrows corp.example/m, under each test policy; TestWhoPackagesAgreesWithTheDocuments holds every module subject's rows to distinct_packages and to the surface join"},
 	"reverse package query": {tests: []string{
 		"internal/collect:TestWhoPackageQueryIsExactPackageOwnership",
-	}},
+		"internal/report:TestWhoPackagesRows",
+	}, reading: "the --packages clause: onlyrows ./lib under --tests=include, --package corp.example/m/p3 has one row naming a and c, not its module's four, and corp.example/m/p2 one ownerless row; onlysurvive ./app under --tests=only, --package corp.example/m has no row while its owners stay listed at 0"},
 	"ambiguous module/package subject, at least one reading external": {tests: []string{
 		"internal/collect:TestWhoAmbiguousSubjectDemandsAKind",
 		"internal/collect:TestWhoReadingsOfDifferentClasses",
