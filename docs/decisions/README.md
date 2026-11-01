@@ -22,5 +22,6 @@ pending.
 | [ADR-0005](ADR-0005-corpus-sample-unit.md) | The corpus sampling unit for §14.4's sample clause, and §14.6's target-scoping test | Accepted |
 | [ADR-0006](ADR-0006-package-loads-without-pgo.md) | Package loads disable profile-guided optimization | Accepted |
 | [ADR-0007](ADR-0007-who-packages.md) | `who --packages`: package-keyed owner detail for an external subject | Accepted |
+| [ADR-0008](ADR-0008-who-all-paths.md) | `who --all-paths`: every path per owner | Proposed |
 
 See `PENDING-DECISIONS.md` for unresolved review findings.
