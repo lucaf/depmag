@@ -27,9 +27,10 @@ Each statement is one of these kinds, and is labelled:
 - **D — derived consequences.** What follows from E, with the derivation.
   None is a choice.
 - **S — owner-selected decisions.** What the owner selected for this
-  proposal. None is claimed to be compelled by E.
-- **X — author's clarification.** One point the owner has not ruled on,
-  stated so that the owner can.
+  proposal. None is claimed to be compelled by E. Clauses that come from the
+  owner's repair brief of 2026-11-01 say so.
+- **X — the no-repeated-node description.** Kept at the owner's direction,
+  with the explanation the owner's repair brief asks for.
 - **P — proposed amendments.** The exact specification text, in one
   delimited block.
 - **AC — implementation acceptance conditions.** What the eventual
@@ -67,8 +68,11 @@ same commit.
   string, over node IDs.
 - **`W_X`.** The nodes `R_X`'s walk visits: those reachable from `X`'s heads
   without entering `F0`.
-- **`C_X`.** The nodes of `W_X` from which some subject node can be reached
-  without entering `F0`. The subject nodes of `W_X` are in it.
+- **`B`.** The subject's co-reachable set: the nodes outside `F0` from which
+  some subject node can be reached without entering `F0`. The subject nodes
+  are in it. It depends on the subject, the graph and `F0`, not on an owner.
+- **`C_X`.** `B ∩ W_X`, the owner-local view of `B`: the nodes of `W_X` from
+  which some subject node can be reached without entering `F0`.
 
 ## Existing requirements (E)
 
@@ -79,9 +83,9 @@ same commit.
   - §6.4, 1670: "Exhaustive enumeration is available behind `--all-paths`
     and is never the default."
 - **E2. `R_X`'s walk.**
-  - §3.4, 447-448: "R_X = external packages reached from X's entry edges by
+  - §3.4, 448-449: "R_X = external packages reached from X's entry edges by
     a walk that does not expand any package in F0, before removal".
-  - §3.4, 465-468: "`R_X`'s walk begins at the heads of `X`'s entry edges. A
+  - §3.4, 463-467: "`R_X`'s walk begins at the heads of `X`'s entry edges. A
     package of `F0` that the walk reaches is not added to `R_X` — it is
     first-party, not external — and its imports are not followed: the walk
     has arrived back at the frontier, and what lies beyond it belongs to
@@ -92,7 +96,7 @@ same commit.
   - §6.4, 1658: "Their *paths* to the subject must be eliminated, which may
     happen through an upgrade or a refactor."
 - **E4. Variant identity.** The two §10.2 lines under *Identities*, and
-  §10.3, 2604-2606: "These are distinct nodes during analysis and are
+  §10.3, 2604-2605: "These are distinct nodes during analysis and are
   aggregated by underlying package path only when a count or set is reported
   (§10.2)."
 - **E5. Ownership under `--tests=only`.**
@@ -104,6 +108,10 @@ same commit.
     Ownership in this sense is computed in `G_test` and is not projected,
     because a test-only route may pass through runtime packages and
     truncating those paths would produce false owners."
+  - §10.2, 2549-2552: "The reason for keeping ownership in `G_test` protects
+    which owners appear, and projecting a count cannot add or remove an
+    owner, so an owner that reaches only runtime packages of the subject
+    stays listed with a count of zero."
   - §10.2, 2558-2559: "Projection is applied to reported sets only. It is
     never applied to the graph before analysis."
 - **E6. A subject that is not external.** §6.4, 1573-1575: "It reports no
@@ -146,6 +154,10 @@ same commit.
 - **E12. Cost.** §12, 2843: "Naive per-root recomputation is `O(R · (V +
   E))`." §12, 2845: "Do not implement dominator analysis, reference
   counting, or subgraph memoization before profiling demonstrates a need."
+- **E13. A failed load is not analysed.** §9, 2268-2275: "`go list` is run
+  without `-e`, and a non-zero exit is the guard against a truncated graph.
+  […] So on a non-zero exit DepMag reads none of the records `go list`
+  printed on standard output, and exits 2 with no result."
 
 ### What the build does (source inspection at `7032934`)
 
@@ -165,7 +177,11 @@ same commit.
   in this order: incomplete with no owner; incomplete; then, on a complete
   result, `RequiresAllOwnershipPaths` for the shared sentence; otherwise the
   sole-owned sentence. The boolean is read only on a complete result.
-- `collect.aggregateWho` prints each shortest path by package path.
+- `collect.aggregateWho` maps each node of a shortest path to its package
+  path.
+- `internal/collect/collect.go` builds the graph's edges from each record's
+  `Imports` as `go list` reports them, keeping only imports of loaded
+  packages and removing duplicates. It adds no other edge.
 - The result is computed before anything is written, for the screen
   (`whoScreen` calls `whoReport` first) and for the document
   (`writeDocument` marshals the whole document, then makes one `Write`).
@@ -203,8 +219,8 @@ This boundary is derived. Where a path *ends* is not: that is S4.
 **D3. `F0` is decided per node.** `F0` is a set of nodes (E4). So "contains no
 node of `F0`" is decided at variant identity. A variant of a package can lie
 on a path while another node of the same package path is in `F0` (H4,
-`varf0`). A check written on printed package paths would reject that path
-wrongly.
+`varf0`; AC5, `variantorder`). A check written on printed package paths
+would reject that path wrongly.
 
 **D4. Under `--tests=only`, paths are `G_test`'s and are not projected.**
 - E5 counts "one shortest path per owner" as part of ownership.
@@ -217,6 +233,9 @@ wrongly.
   under `--tests=include`. They are exactly the paths `--tests=include`
   lists for the same target and subject, including paths through or ending
   at runtime packages. They are not truncated to test-only packages.
+- E5 also keeps an owner that reaches only runtime packages "listed with a
+  count of zero". Such an owner keeps its paths, since paths are not
+  projected, so its `paths` list is not empty (AC3).
 
 This is a derivation from existing authority, not an owner-selected
 alternative. P8 makes §10.2 say it.
@@ -231,10 +250,20 @@ result, above a threshold. S7 decides that.
   at its first subject node (S4), is a path of `X`.
 - The default's breadth-first path starts at a head, enters no node of
   `F0`, and returns at the first subject node it reaches, so its earlier
-  nodes are not subject nodes. It is therefore one of `X`'s paths, and none
-  is shorter.
-- It need not come first in S6's order. The breadth-first walk breaks ties
-  by the order it discovers node IDs, and S6 orders printed package paths.
+  nodes are not subject nodes. Printed, it is therefore one of `X`'s listed
+  paths.
+- No path of `X` has fewer nodes, because the breadth-first walk finds a
+  minimum over every head and every subject node. A printed path has one
+  package path per node, and S6 puts the fewest first. So the default's
+  path has as many package paths as the first of `X`'s listed paths.
+- It need not be that first path. §6.4 fixes that the default path is a
+  shortest one, "Default: one shortest explanatory path per owner" (1662),
+  and fixes no tie-break. The breadth-first walk breaks ties in the order it
+  discovers node IDs; S6 orders printed package paths. AC5's
+  `variantorder` graph is a case where the two differ.
+- These two cross-checks, membership and equal length, are consequences of
+  the definitions. They compare printed sequences after S5's merge. No
+  contradiction with the existing field was found.
 
 **D7. Paths of different owners never coincide.** A path's first node is a
 head of its owner, in its owner's module (§2.6). Printed paths of two owners
@@ -245,13 +274,15 @@ differ at their first entry, so S5's merge never joins two owners' paths.
   no owner (S1, S3). It does not select `--all-paths`.
 - The reporter reads it only on a complete result. An incomplete result's
   condition is qualified whatever its value.
-- It is false for a sole owner with several paths, although no single path's
-  elimination then removes the subject. *Hand-derived:* `vendorplain`
-  `--module corp.example/auth` has paths `[auth]` and `[auth/jwt]`, since
+- It counts owners, not paths: a sole owner can have several listed paths
+  and the boolean is then false. *Hand-derived:* `vendorplain`
+  `--module ./cmd/v corp.example/auth` has `[auth]` and `[auth/jwt]`, since
   `cmd/v` imports both and neither imports the other.
-- So "no single path elimination removes the subject", §11.4's wording for
-  its two-owner fixture, is true when the boolean is set and can be true when
-  it is not. P4 clarifies §8.2's comment and leaves the computation alone.
+- This record makes no general claim about what eliminating one path, or
+  removing one edge, accomplishes. It does not equate the boolean with any
+  reading of "no single path elimination removes the subject", §11.4's
+  wording for its two-owner fixture.
+- P4 states the computation in §8.2's comment and leaves it unchanged.
 - No evidence that any consumer has misread the field is claimed.
 
 **D9. Enumeration completes before the document is written.**
@@ -308,16 +339,36 @@ Its limits:
 - **S8. Terminal output.**
   - The existing path idiom is used, with one exact example of the flag-on
     layout.
-  - For a complete result whose sole owner has several paths, the removal
-    condition says that every listed path must be eliminated. With one path
-    the existing sole-owned sentence is printed.
+  - On the screen the flag changes only how the owners' paths are rendered
+    and, in one case, the removal sentence. Everything else is as without
+    the flag. *(Owner's repair brief.)*
+  - The several-path sentence, saying that every listed path must be
+    eliminated, is printed only when the result is complete, it has exactly
+    one owner, and that owner has more than one listed path, counted after
+    S5's merge. With one listed path the existing sole-owned sentence is
+    printed. An incomplete result keeps its qualified condition however many
+    paths its owner has. *(The three conditions are the owner's repair
+    brief's.)*
   - The default sole-owned example, "Eliminating client-go's current path to
-    this module makes it unreachable", is kept unchanged. That is a narrow
-    ruling about the unchanged default. It does not establish that
-    eliminating any one route always makes a sole-owned subject unreachable.
-- **S9. Pruning within the walk.** Enumeration expands only nodes of `C_X`.
-  Plain graph reachability is not enough: it may cross `F0` and leave
-  through another root.
+    this module makes it unreachable", is kept unchanged. The owner's ruling
+    is narrow: it is about that unchanged default example. The default
+    screen's own sentence is unchanged because of S12, not because of this
+    ruling. The ruling does not establish that eliminating any one route
+    always makes a sole-owned subject unreachable. How the default sentence
+    reads for a sole owner with several paths remains an open question, which
+    this record does not resolve.
+- **S9. Pruning within the walk.** Enumeration expands only nodes from which
+  a subject node can be reached without entering `F0`. Plain graph
+  reachability is not enough: it may cross `F0` and leave through another
+  root.
+  - *(Owner's repair brief.)* Those nodes may be found once for the subject,
+    as a co-reachable set `B` shared by every owner, because all owners use
+    the same graph and the same `F0` cut. Separately stored sets per owner
+    are not required; an implementation may derive the owner-local views
+    `C_X = B ∩ W_X`.
+  - *(Owner's repair brief.)* The work of building reverse adjacency and of
+    the backward walk is bounded by the graph, not by the number of routes,
+    so an unpruned search cannot hide there (AC1).
 - **S10. JSON.** `schema_version` stays 1 and default documents keep their
   bytes. With `--all-paths`, the owners payload carries `paths_reported:
   "all"` and each owner carries `paths`. Existing fields, `shortest_path`
@@ -325,6 +376,12 @@ Its limits:
   `effective_context`, since the flag does not affect graph construction.
   Answers that are not external keep their shape. *JSON shape*, below, gives
   the presence rules.
+  - *(Owner's repair brief.)* For otherwise identical invocations with and
+    without the flag, every existing field keeps its exact value. The marker
+    and the `paths` lists are additions. Each owner's `shortest_path` is
+    exactly its value without the flag, not a replacement chosen from the
+    enumerated paths. D6's two cross-checks hold of it; equality with
+    `paths[0]` is not required.
 - **S11. The screen waits for enumeration.** The successful screen is
   printed only after enumeration completes. This is the owner's choice for
   terminal output. It is separate from D9, which §8.4 compels for documents
@@ -332,16 +389,26 @@ Its limits:
 - **S12. Defaults unchanged.** Without `--all-paths`, every screen and
   document is unchanged, byte for byte.
 
-## Author's clarification for owner ruling (X)
+## The no-repeated-node description (X)
 
-**X1. A path visits no node twice.** The owner has not ruled on this; it is
-stated so that "every path" names a finite set on any graph.
-- It is the ordinary meaning of a path, not a cycle policy. It adds no
-  refusal and no detection, and it claims no acyclicity.
-- Collect refused a runtime and a test-build import cycle in the layouts
-  measured (H5). On a graph with no cycle among the nodes an owner's walk
-  visits, every route already visits each node once, so the clause changes
-  no listed path there.
+**X1. A path visits no node twice.** The block defines a path as "a sequence
+of distinct nodes". The owner's repair brief keeps that description and
+directs the explanation below. It is not a cycle-handling feature, and no
+ruling on cycle semantics is claimed.
+- For the successful Go import graphs DepMag analyses, the description adds
+  no separate traversal policy. The Go command rejects import cycles, and a
+  load it rejects produces no analysis result (E13).
+- Supporting evidence, not a universal proof: Collect refused a runtime
+  import cycle and a test-build import cycle in the layouts measured (H5).
+- Collect's edges are exactly the imports `go list` reports, filtered and
+  deduplicated (source inspection above), so Collect adds no edge that could
+  close a cycle the Go command did not see. Source inspection found no
+  accepted graph that contradicts the description.
+- "Distinct" is at variant identity. Different variant nodes can print the
+  same package path; S5's merge is about printed paths, not about this
+  description.
+- No visited set per route is required to enforce it. Bookkeeping that the
+  backward walk needs, such as a visited set over nodes, is not affected.
 
 ## JSON shape
 
@@ -355,6 +422,12 @@ stated so that "every path" names a finite set on any graph.
 - The marker's own omission rule does not exempt `paths` from E8's "Every
   list is emitted". `paths` needs its own exception there, and P5 adds both.
 - With no owner, `owners` is `[]` and `paths_reported` is still present.
+- **Exact values** (S10). For otherwise identical invocations, removing
+  `paths_reported` and every `paths` from the flag-on document leaves the
+  flag-off document's values exactly, `shortest_path` included.
+- **Cross-checks** (D6). For every owner, `shortest_path` is a member of
+  `paths`, and its length equals that of `paths[0]`. Both compare printed
+  sequences after S5's merge. `shortest_path == paths[0]` is not required.
 
 *Hand-derived illustration*, the owner `corp.example/b` of `whoincomplete`'s
 `corp.example/y`, whose default document is
@@ -409,7 +482,7 @@ No contradiction with ADR-0005 or the readers was found.
 - **§6.1's exit codes.** No cancellation feature, no new code (D9).
 - **"Nothing else is emitted"**, §8.4, 2246-2249. The new fields are named in
   §8.4 itself.
-- **§12's second sentence.** A walk that computes `C_X` is a reachability
+- **§12's second sentence.** A walk that computes `B` is a reachability
   computation, not dominator analysis, reference counting or subgraph
   memoization. Requiring it needs no exemption.
 - **§11.4's "no single path elimination removes Y".** It is true of its
@@ -424,14 +497,16 @@ expected, except P7, which is justified on its own.
 - **P1. §6.1's flag line.** "instead of one shortest" conflicts with S10,
   which keeps `shortest_path` beside `paths` in the document. The new line
   also names §6.4.
-- **P2. §6.4, *Paths*.** It defines a path (D2, D3, S4, X1), printing and
-  merge (S5), exhaustiveness (D5, S7), order by reference to §8.4 (S6),
-  `--tests=only` (D4), pruning (S9), completion (D9, S11), the layout (S8)
-  and the one changed removal sentence (S8).
+- **P2. §6.4, *Paths*.** It states what the flag leaves unchanged (S1, S3,
+  S8, S10), defines a path (D2, D3, S4, X1), printing and merge (S5), the
+  preserved shortest path and its cross-checks (S10, D6), exhaustiveness
+  (D5, S7), order by reference to §8.4 (S6), `--tests=only` (D4), pruning
+  and the shared set (S9), completion (D9, S11), the layout (S8) and the one
+  changed removal sentence with its three conditions (S8).
 - **P3. §6.4's `--packages` paragraph.** Its sentence "Paths are unchanged:
   one shortest path per owner." contradicts S2.
-- **P4. §8.2.** It states the boolean's computation and limits (D8), and
-  declares `Paths`, so §8.4's snake_case rule names it `paths`.
+- **P4. §8.2.** It states the boolean's computation (D8), and declares
+  `Paths`, so §8.4's snake_case rule names it `paths`.
 - **P5. §8.4's emission and order paragraph.** Three separate changes:
   - a list exception for `paths`. Without it, E8 requires `paths` on every
     owner of every document, as `[]` where there are none.
@@ -439,13 +514,16 @@ expected, except P7, which is justified on its own.
     E8's list of fields omitted rather than `null` is closed.
   - the order within a path and among the paths of one list. E8 orders
     `shortest_path` only, and has no order for a list of paths.
-- **P6. §8.4's `owners` answer.** The two fields, their presence, the zero
-  owner case, non-projection and the unchanged boolean (S10, D4, D8).
+- **P6. §8.4's `owners` answer.** The two fields, their presence, the exact
+  values of every other field, the preserved `shortest_path` and its
+  cross-checks, the zero-owner case, non-projection and the unchanged
+  boolean (S10, D4, D6, D8).
 - **P7. §8.4's join sentence (additional location).** "The join does not
   reach an entry edge's ends or a `shortest_path`, which are not projected."
-  It names the unprojected path data the join excludes. Left as it is, it
-  would name `shortest_path` and say nothing of `paths`, which holds the same
-  kind of data, so whether the join reaches `paths` would be left open.
+  This is a parallel clarification, not a compelled one. The join's list of
+  fields (2156-2157) is closed, so the join does not reach `paths` without
+  it. It is kept so that the sentence naming the unprojected path data does
+  not name `shortest_path` alone.
 - **P8. §10.2's `who` bullet.** It makes D4 part of the text.
 - **P9. §11, three *Expected invariant* cells.** See *§11 obligations*.
 - **P10. §12.** One sentence: the bound is per-root recomputation's, not
@@ -455,10 +533,10 @@ The amendment text is the block between the two marker lines below. Its
 SHA-256 is:
 
 ```text
-b6d334130d3735d1a663ba7f66da987d2bda12922787a64c2d9153f4c8209532
+9001ba32b64bbd0e2e4a240c1d426abd1e0b135540024efbb3792572ae0d05f1
 ```
 
-That is 271 lines, from the opening four-backtick `text` fence to the
+That is 291 lines, from the opening four-backtick `text` fence to the
 closing four-backtick fence.
 
 **What is hashed.** Every line strictly between the begin marker line and the
@@ -501,9 +579,9 @@ Proposed:
 
 --all-paths     every path per owner, not only one shortest   (§6.4)
 
-P2. §6.4, *Paths*: the sentence at line 1670 is replaced by the seven
-paragraphs and two examples below, the last paragraph being "With one path,
-the sole-owned sentence above is printed."
+P2. §6.4, *Paths*: the sentence at line 1670 is replaced by the eight
+paragraphs and two examples below, the last paragraph beginning "With one
+listed path".
 
 Current:
 
@@ -513,14 +591,18 @@ Proposed:
 
 Exhaustive enumeration is available behind `--all-paths` and is never the
 default. The flag is accepted for a package or a module subject and selects
-no subject kind: resolution and ambiguity are as above. It changes the paths
-each owner lists and, in the one case below, the wording of the removal
-condition. The owners and their order, the package counts, ownership,
-completeness and its boundaries are as without the flag. A subject that is
-not external is answered exactly as without the flag, in both formats. A
-subject that no direct root owns has the same screen as without the flag: no
-path is listed for an owner that does not exist, and none for a path no
-direct root controls, which the qualified removal condition states (§4.8).
+no subject kind. It does not change subject resolution or ambiguity
+handling, the owners or their order, the package counts, ownership, or
+completeness and its boundaries: each is exactly as without the flag. A
+subject that is not external is answered exactly as without the flag, in
+both formats. A subject that no direct root owns has the same screen as
+without the flag: no path is listed for an owner that does not exist, and
+none for a path no direct root controls, which the qualified removal
+condition states (§4.8). On the screen the flag changes only how each
+owner's paths are rendered and, in the one case below, the removal
+sentence; everything else on the screen is as without the flag. In the
+document every field written without the flag keeps its exact value, and
+the flag adds only the fields §8.4 names for it.
 
 Paths are defined on the analysis graph, whose nodes are packages at
 variant identity (§10.2). Membership of `F0` is a property of a node, not of
@@ -535,27 +617,36 @@ that head's root's. A path ends at the first subject node it reaches: a node
 of a package of the module, for a module subject, or a node of the package,
 for a package subject.
 
-A path is printed as the sequence of its nodes' package paths (§10.3). Two
-paths of one owner with the same printed sequence are listed once, so routes
-through different variants that print alike are one path. The default's
-shortest path is one of an owner's paths, and none is shorter.
+A path is printed as the sequence of its nodes' package paths (§10.3).
+Different nodes can print the same package path, so two paths of one owner
+can print alike. Such paths are listed once, as one path, and an owner's
+paths below are its paths as listed. Each owner's shortest path is exactly
+the one reported without the flag: it is not chosen again from the listed
+paths. It is one of them, and it has as many package paths as the first of
+them in §8.4's order, which need not be the same path.
 
 Every path is listed, with no cap and no truncation, and no threshold on
 their number refuses the answer. On the screen and in the document each
 owner's paths are in §8.4's order. Under `--tests=only` they are `G_test`'s
 and are not projected (§10.2): they are the paths `--tests=include` lists,
-including those through or ending at a runtime package. Enumeration follows
-a node's imports only when the node is not a subject node and some subject
-node can be reached from it without entering `F0`. Pruning by plain
-reachability does not meet this, since it counts routes through `F0`, and
-what lies beyond an `F0` node belongs to whichever root crosses there
-(§3.4). No bound is stated on the number of paths or on the work: both can
+including those through or ending at a runtime package, and an owner listed
+with a count of zero keeps them.
+
+Enumeration follows a node's imports only when the node is not a subject
+node and some subject node can be reached from it without entering `F0`.
+Which nodes qualify may be found once for the subject, by a walk back from
+its nodes that does not enter `F0`, and shared by every owner, since all of
+them use the same graph and the same `F0`. Pruning by plain reachability
+does not meet this, since it counts routes through `F0`, and what lies
+beyond an `F0` node belongs to whichever root crosses there (§3.4). No bound
+is stated on the number of paths or on the work of listing them: both can
 grow exponentially with the graph (§12). The screen is printed, and the
 document written (§8.4), only once every owner's paths have been
 enumerated.
 
-On the screen each owner's paths take the place of its shortest path, each
-in the form above, one after another:
+On the screen, with the flag, each owner lists every path, each in the form
+above, one after another, where without the flag it shows its one shortest
+path:
 
 ```text
 Direct-root owners
@@ -573,9 +664,10 @@ Direct-root owners
         -> corp.example/y/p2
 ```
 
-The removal condition is worded as without the flag, except on a complete
-result whose one owner has more than one path. That condition says that
-every listed path must be eliminated:
+The removal condition is worded as without the flag, with one exception.
+When the result is complete, it has exactly one owner, and that owner has
+more than one listed path, the condition says that every listed path must be
+eliminated. For a package subject it reads "this package":
 
 ```text
 Removal condition
@@ -584,7 +676,9 @@ Removal condition
   target.
 ```
 
-With one path, the sole-owned sentence above is printed.
+With one listed path, the sole-owned sentence above is printed, also when
+paths that print alike were merged into it. An incomplete result keeps its
+qualified condition (§4.8), however many paths its owner has.
 
 P3. §6.4, in the paragraph at line 1672, one sentence.
 
@@ -633,9 +727,8 @@ type OwnershipResult struct {
     Owners           []OwnerResult
 
     // len(Owners) >= 2. It does not select --all-paths, and --all-paths
-    // does not change it. It is not the removal condition alone, which
-    // also reads Complete, and false does not mean that eliminating one
-    // path suffices: a sole owner can have several paths (§6.4).
+    // does not change it. It is not by itself the removal condition,
+    // which also depends on Complete (§4.8, §6.4).
     RequiresAllOwnershipPaths bool
 
     Complete            bool         // no unowned path reaches the subject
@@ -679,8 +772,8 @@ lists are in canonical package order (§8), module lists in module-path
 order, `roots` and `owners` by root, module rows by module, edges by tail
 then head, and `shortest_path` and each path in `paths` in path order, from
 the head of an entry edge to the subject. The paths in one `paths` list are
-ordered by length, then by their package paths: at the first position where
-two paths differ, the package paths there are compared byte by byte.
+in ascending order: fewer package paths first, then, at the first position
+where two paths differ, by the package paths there, compared byte by byte.
 
 P6. §8.4, the `"owners"` answer: after its last sentence, at line 2233,
 "... so `all_paths_root_owned` can be false where `ownership_complete` is
@@ -689,8 +782,13 @@ true.", the bullet continues:
   Each owner's `shortest_path` is its one shortest path (§6.4). With
   `--all-paths` the payload also carries `paths_reported`, whose only value
   is `"all"`, and every owner carries `paths`, the list of its paths (§6.4),
-  each a list of package paths, `shortest_path` among them. Without the flag
-  neither field is present. `paths_reported` is on the payload and not in
+  each a list of package paths. Those two are additions: for otherwise
+  identical invocations every other field keeps the exact value it has
+  without the flag. In particular each owner's `shortest_path` is exactly
+  its value without the flag, not a path chosen again from `paths`. It is
+  one of the owner's `paths` and has as many entries as the first of them,
+  which need not be the same path. Without the flag neither added field is
+  present. `paths_reported` is on the payload and not in
   `effective_context`, because the flag selects what is reported and does
   not change the graph. It is present whatever the number of owners, so a
   subject with none has `owners: []` beside it. Under `--tests=only`,
@@ -739,7 +837,7 @@ Current, line 2681:
 
 Proposed:
 
-| reverse sole-owned module | `who` | one owner; with `--all-paths`, exactly that owner's paths and no other, in §8.4's order, and on a complete result whose owner has more than one path a removal condition saying that every listed path must be eliminated, the sole-owned sentence when it has one |
+| reverse sole-owned module | `who` | one owner; with `--all-paths`, exactly that owner's paths and no other, in §8.4's order, and on a complete result whose owner has more than one listed path, paths that print alike counted once, a removal condition saying that every listed path must be eliminated, the sole-owned sentence when it has one listed path, and the qualified condition on an incomplete result however many paths it has |
 
 Current, line 2682:
 
@@ -747,7 +845,7 @@ Current, line 2682:
 
 Proposed:
 
-| reverse shared module | `who` | all owners shown, all paths required, which is the removal condition: every owner's paths must be eliminated before the subject becomes unreachable, and it does not say which paths are listed; with `--packages`, exactly one row per package path in the reported distinct packages under the selected test policy and no other, rows in ascending byte order of package path, each naming exactly that path's owners, the union over its variants, in ascending byte order of root path, and a package with no owner kept as an ownerless row at its own position; with `--all-paths`, each owner lists exactly its paths and no other, in §8.4's order, each from the head of one of its entry edges to the first subject node, through no node of `F0` and through another root's head where its walk passes one, each printed sequence once, `shortest_path` among them, and `requires_all_ownership_paths` as without the flag |
+| reverse shared module | `who` | all owners shown, all paths required, which is the removal condition: every owner's paths must be eliminated before the subject becomes unreachable, and it does not say which paths are listed; with `--packages`, exactly one row per package path in the reported distinct packages under the selected test policy and no other, rows in ascending byte order of package path, each naming exactly that path's owners, the union over its variants, in ascending byte order of root path, and a package with no owner kept as an ownerless row at its own position; with `--all-paths`, each owner lists exactly its paths and no other, in §8.4's order, each from the head of one of its entry edges to the first subject node, through no node of `F0` and through another root's head where its walk passes one, each printed sequence once, `shortest_path` exactly as without the flag and among them, and `requires_all_ownership_paths` as without the flag |
 
 P10. §12, after the sentence at line 2843, "Naive per-root recomputation is
 `O(R · (V + E))`. On a target with 6 roots and 528 external packages this is
@@ -786,8 +884,9 @@ against tests that do not use the flag:
   and `internal/report:TestWhoPackagesRows`.
 
 The registry checks that a mapping exists and that its tests exist. It does
-not check that they exercise a row's new clause. Once the cells are extended, the
-matrix stays green while none of the new obligations is tested. The
+not check that they exercise a row's new clause. Once the cells are
+extended, the matrix stays green while none of the new obligations is
+tested. The
 implementation must add the assertions and update each registration's
 reading to say which tests exercise the `--all-paths` clause.
 
@@ -796,33 +895,40 @@ implementation acceptance conditions only:
 - paths for a package subject (the "reverse package query" row would be
   their natural home);
 - `F0` decided at node identity, and the variant merge;
-- pruning and its use;
-- the JSON presence rules;
+- pruning and the work it saves;
+- the JSON presence rules, and the exact values of the existing fields;
 - completion before the document is written, and before the screen is
   printed;
-- unchanged default output, ownerless and non-external answers, and
-  composition with `--packages`.
+- unchanged resolution, ambiguity, counts and completeness, unchanged
+  default output, ownerless and non-external answers, and composition with
+  `--packages`.
 
 ## Implementation acceptance conditions (AC)
 
 These are requirements for executable tests written with the
 implementation. The implementation is not accepted until each is verified.
-Nothing here implements or proves any of them. Every membership case
-asserts exact paths and their order at the stated identity, and counts only
-in addition. The smallest suitable set of fixtures is used: one case may
-serve several conditions, and a new fixture is added only where no existing
-one has the shape.
+Nothing here implements or proves any of them, and every expected value
+below is hand-derived from fixture sources or relayed, as marked, until an
+implementation measures it.
+
+Every membership case asserts exact paths and their order at the stated
+identity, and counts only in addition. The smallest suitable set of
+fixtures is used: one case may serve several conditions, and a new fixture
+is added only where no committed one has the shape. A case that needs a
+changed fixture works on an owned copy; no committed fixture is modified.
 
 Package paths are abbreviated by dropping a leading `corp.example/` or
-`example.com/`, except where written in full. `deadf0`, `nested` and `varf0`
-use the names their records give.
+`example.com/`, except where written in full. `deadf0`, `nested`, `varf0`
+and `variantorder` use the names given where they are described. Each
+invocation runs `depmag` in the named directory under
+`internal/collect/testdata`, from the directory the fixture's existing
+tests use.
 
-### AC1. Pruning, and its use by `who`
+### AC1. Pruning and the work it saves
 
 **The graph, `deadf0`** (structure as *Evidence* gives its source). The main
 module is `example.com/df`, under a runtime load, so each node is a package
-path. `r`,
-`s` and `y` are external modules; `f` is first-party.
+path. `r`, `s` and `y` are external modules; `f` is first-party.
 - `cmd/app` imports `r` and `f`.
 - `f` imports `s`, and `s` imports `y`.
 - `r` imports `y`, `r/a1` and `r/b1`.
@@ -831,45 +937,68 @@ path. `r`,
 - `K = 6` was measured.
 
 **Expected, for the module subject `y`:**
+- `F0` is `{cmd/app, f}`. `r`'s only head is `r`; `s`'s only head is `s`,
+  since `f -> s` is an entry edge.
+- The shared co-reachable set is `B = {r, s, y}`. No diamond node is in it,
+  nor `f` or `cmd/app`: every diamond node's routes to `y` cross `f`, which
+  is in `F0`.
+- An implementation may keep owner-local views instead. Derived from `B`,
+  they are `{r, y}` for `r` and `{s, y}` for `s`. That representation is
+  permitted, not required.
+- Forward imports read during path enumeration: exactly `{r}` for `r` and
+  `{s}` for `s`.
+- Paths: `r` has exactly `[[r, y]]` and `s` exactly `[[s, y]]`.
+- Historical contrast (H1): pruning by plain reachability expanded 19 nodes
+  for `r`, itself and the 18 diamond nodes.
 
-| | owner `r` | owner `s` |
-|---|---|---|
-| heads | `{r}` | `{s}` |
-| `C_X` | `{r, y}` | `{s, y}` |
-| nodes expanded | exactly `{r}` | exactly `{s}` |
-| paths | exactly `[[r, y]]` | exactly `[[s, y]]` |
+**The phases, and what is observed in each:**
+1. *Reverse adjacency.* Building it, where the implementation does, may read
+   every node's imports.
+2. *Backward co-reachability.* The walk back from the subject nodes follows
+   importers and does not enter `F0`.
+3. *Forward enumeration.* From each owner's heads it reads the imports only
+   of nodes that qualify.
 
-`F0` is `{cmd/app, f}`. No diamond node, `f` or `cmd/app` is in `C_r`. With
-pruning by plain reachability, `r` expanded 19 nodes: itself and the 18
-diamond nodes (H1).
+Reads that `who` already makes for subject resolution, the default shortest
+path and completeness belong to none of these phases and are not counted
+against them.
 
 **Required:**
-- Exact membership of each `C_X`, as the production code computes it, at
-  node identity. A count or a wall-clock limit is not a substitute.
-- Exact membership of the nodes expanded, where expanding a node means
-  reading its imports.
-- The test drives the enumeration that `who` invokes, through the
-  production path, not only an enumerator helper.
-- The expanded nodes are observed from the traversal's actual reads, by a
-  means outside the enumerator's own report. A set the enumerator returns
-  about itself does not establish which nodes it expanded.
-- **Excluded counter-implementation.** One that searches without pruning,
-  filters the resulting paths, and reports a fabricated expanded set equal
-  to `{r}`. Its paths and its reported set are both right, so the test must
-  fail it on the observed reads.
-- The mechanism is the implementation's choice, the smallest that meets
-  these.
+- The test drives the code `who` calls, through the production path, not an
+  enumerator helper alone.
+- It observes actual reads, separately for phases 1 and 2 together and for
+  phase 3, by a means outside the code's own report. A set the code reports
+  about itself is not evidence of what it traversed.
+- In phase 3 the forward imports read are exactly `{r}` for `r` and `{s}`
+  for `s`.
+- Phases 1 and 2 are bounded by the graph, not by the number of routes. No
+  node's imports, and no node's importers, are read more than once in each
+  phase, or once per owner where a phase runs per owner.
+- The set consulted has the exact membership above at node identity, as `B`
+  or as its owner-local views. Counts and wall-clock limits are not
+  substitutes.
+- **Rejected counter-implementations:**
+  - an unpruned search that filters its resulting paths and reports a
+    fabricated expansion set equal to `{r}`. Phase 3's observed reads expose
+    it.
+  - an unpruned route search moved into phase 1 or 2 to compute the set,
+    followed by a pruned enumeration. The read bound exposes it: on
+    `deadf0` such a search reads `r/jK`'s imports once per route reaching
+    it, 2^K times (hand-derived).
+- The observation mechanism is the implementation's choice, the smallest
+  that meets these.
 
 ### AC2. The five cases
 
-1. **A path through another root's head.** `edgeremoval ./cmd/app`,
-   `--module corp.example/c`, a name that is also a package path, so the
-   kind is given. *Hand-derived* from its sources (`b.go` imports
-   `corp.example/a`, `a.go` imports `corp.example/c`):
+1. **A path through another root's head.** `edgeremoval`:
+   `who --all-paths --module ./cmd/app corp.example/c`. The name is also a
+   package path, so the kind is given. *Hand-derived* from its sources
+   (`b.go` imports `corp.example/a`, and `a.go` imports `corp.example/c`):
    - `corp.example/a`: `[[a, c]]`;
    - `corp.example/b`: `[[b, a, c]]`, through `a`'s head.
-2. **`--tests=only` at the JSON layer.** `onlyrows/app`, `who --json
-   --all-paths --tests=only --module ./lib corp.example/m`. *Hand-derived:*
+2. **`--tests=only` at the JSON layer.** `onlyrows/app`:
+   `who --json --all-paths --tests=only --module ./lib corp.example/m`.
+   *Hand-derived:*
    - `paths_reported` is `"all"`;
    - `corp.example/a`: `[[a, m/p3]]`;
    - `corp.example/c`: `[[c, m/p1], [c, m/p3]]`;
@@ -877,88 +1006,253 @@ diamond nodes (H1).
      ends at the runtime package `m`;
    - every owner's `paths` equal those of the same command under
      `--tests=include`.
-3. **A `local` node inside an owner's walk.** `localdownstream/app
-   ./cmd/app`, module `corp.example/e`: `corp.example/x` has exactly
-   `[[corp.example/x, example.com/ld/tools, corp.example/e]]`. The existing
-   `TestWhoLocalModuleDownstreamOfARootIsNotABoundary` already pins this as
-   the shortest path.
-4. **The one-path counterpart.** The same `localdownstream` case is complete,
-   with one owner and one path. With `--all-paths` its removal condition is
-   the sole-owned sentence, not the several-path one. The several-path
-   sentence is required on `vendorplain --module ./cmd/v corp.example/auth`,
-   *hand-derived* `[[auth], [auth/jwt]]`, and on `partialdepfixed .`, module
-   `example.com/ext2`, *hand-derived* `[[ext/p, ext/q, ext2/r], [ext/p,
-   ext/q, ext2/s]]`.
-5. **`F0` re-entry, in a test-aware mode.** A graph under `--tests=include`
-   or `--tests=only` in which an owner has a path and also a route from its
-   head that enters a node of `F0` and continues to the subject. Exact paths
-   list only the former.
-   - No committed fixture does this at path level. In `reentry ./cmd/direct`
-     and `pgotestre`, the root whose route re-enters `F0` owns no subject
-     package, so they separate owners, not paths (source inspection).
-   - *Suggested, hand-derived and unmeasured:* `pgotestre` with
-     `corp.example/x` also importing `corp.example/z`, under
-     `--tests=include ./cmd/...` with `--module corp.example/z`. Its owners
-     are `x` and `y`. `x` has exactly `[[x, z]]` and not `[x, f, y, z]`; `y` has
-     `[[y, z]]`.
 
-### AC3. The other discriminations
+   AC3 adds the case where the projection is empty.
+3. **A `local` node inside an owner's walk.** `localdownstream/app`:
+   `who --all-paths --module ./cmd/app corp.example/e`. `corp.example/x` has
+   exactly `[[corp.example/x, example.com/ld/tools, corp.example/e]]`. The
+   existing `TestWhoLocalModuleDownstreamOfARootIsNotABoundary` already pins
+   this as the shortest path.
+4. **The removal sentence, with its one-path counterpart.** Each case
+   asserts the whole removal condition.
+   - *Complete, one owner, several listed paths: the several-path
+     sentence.*
+     - `vendorplain`: `who --all-paths --module ./cmd/v corp.example/auth`,
+       *hand-derived* `[[auth], [auth/jwt]]`, since `cmd/v` imports both and
+       neither imports the other.
+     - `partialdepfixed`: `who --all-paths --module . example.com/ext2`,
+       *hand-derived* `[[ext/p, ext/q, ext2/r], [ext/p, ext/q, ext2/s]]`.
+   - *The one-path counterpart: the sole-owned sentence, not the
+     several-path one.*
+     - `localdownstream`, case 3 above: one route.
+     - `testmodes`: `who --all-paths --tests=include --module ./...
+       corp.example/x`. `corp.example/x` has two heads, `x`, which
+       `cmd/tool` imports, and `x [app.test]`, which `app_test [app.test]`
+       imports, rebuilt because `x` imports `example.com/tm/app`. Both are
+       subject nodes, so the two routes print alike and the owner has
+       exactly one listed path, `[[x]]` (*hand-derived*). An implementation
+       that counts routes instead of listed paths prints the several-path
+       sentence here and fails.
+   - *Incomplete, one owner, several listed paths: the qualified condition.*
+     An owned copy of `whoincomplete` in which `app/cmd/app/main.go` imports
+     only `corp.example/b` and `example.com/wi/tools`, run from the copy's
+     `app` directory: `who --all-paths --module ./cmd/app corp.example/y`.
+     *Hand-derived:* the one owner `b` has `[[b, y/p1], [b, y/p2]]`, the
+     route through `tools` makes the result incomplete, and the condition is
+     the qualified one, "Eliminating the listed root paths is necessary but
+     may not be sufficient.", not the several-path sentence.
+5. **`F0` re-entry in a test-aware mode.** AC5's `variantorder` graph under
+   `--tests=include`. Routes from `x`'s heads re-enter `F0` at the node `m`,
+   or at `a/t [a/t.test]`, and continue to `z/b`. `x`'s listed paths exclude
+   them: `[x, w, example.com/vo/m, example.com/vo/a/t, z/b]` is not listed.
+   No committed fixture does this at path level: in `reentry ./cmd/direct`
+   and `pgotestre` the root whose route
+   re-enters `F0` owns no subject package, so they separate owners, not
+   paths (source inspection).
+
+### AC3. A zero-count owner keeps its paths under `--tests=only`
+
+`onlysurvive`:
+
+```sh
+depmag who --json --all-paths --tests=only --package ./app corp.example/m
+```
+
+Grounding: §10.2 keeps an owner that reaches only runtime packages "listed
+with a count of zero" (E5), and ownership, its paths included, is not
+projected (D4).
+
+*Hand-derived* from the sources:
+- `app/app.go` imports `corp.example/m` and `corp.example/r`.
+- `app/app_test.go`, package `app_test`, imports `corp.example/m/m2`.
+- `corp.example/r` imports `corp.example/m`; `m` and `m/m2` import nothing.
+- So `m`'s heads are `m` and `m/m2`, and `r`'s head is `r`. The subject's one
+  node is `m`, which is in `P_runtime`, so the projection empties
+  `distinct_packages`.
+
+**Required:**
+- `distinct_packages` is `[]`;
+- both owners, `corp.example/m` and `corp.example/r`, remain present, each
+  with `subject_packages_reached` 0;
+- `corp.example/m`: `paths` is exactly `[["corp.example/m"]]`. Its head
+  `m/m2` reaches no subject node.
+- `corp.example/r`: `paths` is exactly
+  `[["corp.example/r", "corp.example/m"]]`;
+- each `paths` is non-empty, each unchanged `shortest_path` belongs to it,
+  and its length equals the minimum path length;
+- `paths_reported` is `"all"`;
+- every other field equals the flag-off document,
+  `cmd/depmag/testdata/whobaseline/12.json.stdout`, which records
+  `distinct_packages: []`, `m` at 0 with `["corp.example/m"]` and `r` at 0
+  with `["corp.example/r", "corp.example/m"]`. For that comparison the run
+  adds the file's `--goos=linux --goarch=amd64 --cgo=0` controls, and the
+  toolchain version is substituted as the baseline README describes.
+
+An implementation that truncates paths to test-only packages emits `[]` for
+both owners and fails. The baseline file is the historical flag-off capture.
+The `paths` values are hand-derived expectations, not measurements.
+
+### AC4. Unchanged values, the cross-checks, and the screen
+
+- **Exact values.** On every AC case with owners, the flag-on document with
+  `paths_reported` and every `paths` removed equals the flag-off document,
+  as a JSON value.
+- **Cross-checks.** For every owner of every case: `paths` is non-empty,
+  `shortest_path` is a member of `paths`, and its length equals that of
+  `paths[0]`, comparing printed sequences after S5's merge.
+  `shortest_path == paths[0]` is not asserted.
+- **The old field is not replaced.** On `variantorder` (AC5),
+  `shortest_path` for `x` stays `[x, w, zz.example/k, z/b]` while
+  `paths[0]` is `[x, w, example.com/vo/m, z/a]`. An implementation that
+  takes `shortest_path` from the enumerator fails here.
+- **Counts.** `partialdepfixed`: `who --json --all-paths --module .
+  example.com/ext` has `subject_packages_reached` 2 while `paths` is exactly
+  `[[ext/p]]` (S4), since `ext/q` is also a subject package. A count derived
+  from where paths end gives 1 and fails.
+- **Resolution and ambiguity.** `edgeremoval`:
+  `who --all-paths ./cmd/app corp.example/c`, with no kind given, and its
+  `--json` form exit 2 with nothing on standard output and the same standard
+  error as without `--all-paths`. So does an unreachable subject, for
+  example `corp.example/nosuch`.
+- **The screen.** On every case with owners, the flag-on screen equals the
+  flag-off screen except for each owner's path block and, where AC2.4's
+  condition holds, the removal sentence.
+- **The layout example.** `whoincomplete/app`:
+  `who --all-paths --module ./cmd/app corp.example/y` prints P2's
+  `Direct-root owners` example byte for byte.
+
+### AC5. Order, variant identity and the merge: `variantorder`
+
+A new fixture, or an owned construction, *hand-derived and unmeasured*. The
+structure follows `varf0`'s relayed shape (H4).
+- **Main module `example.com/vo`:**
+  - `a/cmd`, package `main`, imports `corp.example/x` and
+    `example.com/vo/m`;
+  - `m` imports `example.com/vo/a/t` and `corp.example/z/a`;
+  - `a/t` imports `corp.example/z/b`. It has an internal test file, and an
+    external test, package `t_test`, that imports `corp.example/x`.
+- **Vendored modules:**
+  - `corp.example/x` imports `corp.example/w`;
+  - `corp.example/w` imports `example.com/vo/m` and `zz.example/k`;
+  - `zz.example/k` imports `corp.example/z/b`;
+  - `corp.example/z/a` and `corp.example/z/b` import nothing.
+- **Invocation:** `who --json --all-paths --tests=include --module ./a/...
+  corp.example/z`. `who` takes one target pattern, and `./a/...` matches
+  `a/cmd` and `a/t` but not `m`.
+- **Derivation.**
+  - `a/t`'s test rebuilds what depends on `a/t`: `x [a/t.test]`,
+    `w [a/t.test]` and `m [a/t.test]`.
+  - `F0` is `{a/cmd, m, a/t, a/t [a/t.test], a/t_test [a/t.test]}`. The base
+    `m` is in it because `a/cmd` imports it. `m [a/t.test]` is not: only
+    `w [a/t.test]` imports it, and it is not matched.
+  - The roots are `x`, with heads `x` and `x [a/t.test]`, and `z`, with
+    heads `z/a` and `z/b`.
+  - The result is complete, with two owners.
+- **Expected,** with `m` and `k` written in full:
+  - `x`: `paths` exactly
+    `[[x, w, example.com/vo/m, z/a], [x, w, zz.example/k, z/b]]`, in that
+    order. At the third position `example.com/vo/m` sorts before
+    `zz.example/k`.
+  - The second path is reached both from `x` and from `x [a/t.test]`,
+    through `w [a/t.test]`. The two routes print alike and are listed once.
+  - The first path passes through `m [a/t.test]`, whose base node `m` is in
+    `F0`. A check that decides `F0` by package path drops it.
+  - `x`'s `shortest_path` is `[x, w, zz.example/k, z/b]`, the breadth-first
+    choice, which reaches `z/b` first. It is a member of `paths` and as long
+    as `paths[0]`, and not equal to it.
+  - `z`: `paths` exactly `[[z/a], [z/b]]`; `shortest_path` `[z/a]`.
+- **What it separates:**
+  - *ordering by node IDs instead of printed paths*, which puts the `k`
+    path first, since `x` sorts before `x [a/t.test]`;
+  - *taking `shortest_path` from the enumerator* (AC4);
+  - *deciding `F0` by package path*, which drops the `m` path;
+  - *not merging*, which lists the `k` path twice;
+  - *enumerating across `F0`*, or using the runtime `F0` under a test-aware
+    load, which adds `[x, w, example.com/vo/m, example.com/vo/a/t, z/b]`
+    (AC2.5).
+
+`testmodes`' `corp.example/x` (AC2.4) is the committed case of two heads
+that print alike. `varf0` (H4) is relayed evidence of the variant shape and
+need not be rebuilt if `variantorder` is.
+
+### AC6. The other discriminations
 
 Exact paths, not path counts, for each of these:
-- **One owner with several routes.** `whoincomplete`, `corp.example/b`:
-  *hand-derived* `[[b, y/p1], [b, y/p2]]`. This also fixes order at equal
-  length.
-- **Several owners.** The same subject, `corp.example/a`: `[[a, y/p1]]`; and
-  `edgeremoval` (AC2.1).
-- **Another head of the same owner, `nested`** (H4). `cmd/app` imports `r`
-  and `r/a`, `r` imports `r/a`, and `r/a` imports `y`. Heads `{r, r/a}`;
-  paths `[[r/a, y], [r, r/a, y]]`, in that order: length decides before byte
-  order, although `r` sorts before `r/a`. `shortest_path` is `[r/a, y]`.
-- **Stopping at the first subject node.** `partialdepfixed .`, module
-  `example.com/ext`: exactly `[[ext/p]]` (S4).
-- **Variant and `F0` identity, `varf0`** (H4), under `--tests=include
-  ./t/...`, module `corp.example/z`.
-  - `t/app` has an internal test, and an external test that imports `x`.
-  - `t/m` imports `lib/q`; `lib/q` imports `z` and `t/app`; `x` imports
-    `lib/q`.
-  - The base node `lib/q` is in `F0`.
-  - `x`'s path prints `[x, lib/q, z]` and passes through the node
-    `lib/q [t/app.test]`, which is not in `F0`. `z` has `[[z]]`.
-  - Any check that a path contains no `F0` node is made at node identity.
-- **Variant routes that print alike.** `testmodes` `x`, `mixdirect` `e`, and
-  `mixchainboth` `x` and `y`. The withdrawn draft records two variant routes
-  printing as one path for each; that is historical, not re-measured here.
-  The implementation derives each printed path by hand before measuring,
-  asserts it listed once, and confirms the two routes at node identity, so
-  the merge is exercised.
-- **The boolean unchanged.** `whoincomplete` `corp.example/y` true and
-  `partialdepfixed` `example.com/ext2` false, with and without the flag, in
-  both formats.
-- **A package subject.** `whoincomplete --package corp.example/y/p1`:
-  *hand-derived* `a: [[a, y/p1]]`, `b: [[b, y/p1]]`. The auto-detected
-  subject gives the same paths as `--package`.
-- **`--packages --all-paths`.** `onlyrows/app ./lib corp.example/m`, under
-  `--tests=include`:
-  - the per-package section equals that of `--packages` alone;
+- **One owner with several routes, and several owners.**
+  `whoincomplete/app`: `who --all-paths --module ./cmd/app corp.example/y`.
+  *Hand-derived:* `a` has `[[a, y/p1]]`, and `b` has `[[b, y/p1], [b, y/p2]]`.
+  `edgeremoval` (AC2.1) is a second several-owner case.
+- **Another head of the same owner, `nested`** (H4), as a new fixture or an
+  owned construction. `cmd/app` imports `r` and `r/a`, `r` imports `r/a`, and
+  `r/a` imports `y`. Heads `{r, r/a}`; paths `[[r/a, y], [r, r/a, y]]`, in
+  that order: fewer package paths first, although `r` sorts before `r/a`.
+  `shortest_path` is `[r/a, y]`.
+- **Stopping at the first subject node.** `partialdepfixed`:
+  `who --all-paths --module . example.com/ext`: exactly `[[ext/p]]` (S4).
+- **The boolean unchanged.** `requires_all_ownership_paths` is true for
+  `whoincomplete`'s `corp.example/y` and false for `partialdepfixed`'s
+  `example.com/ext2`, with and without the flag, in both formats.
+- **A package subject.** `whoincomplete/app`:
+  `who --all-paths --package ./cmd/app corp.example/y/p1`. *Hand-derived:*
+  `a` has `[[a, y/p1]]` and `b` has `[[b, y/p1]]`. The same command without
+  `--package` resolves to the same subject and gives the same paths.
+- **`--packages --all-paths`.** `onlyrows/app`, target `./lib`,
+  `--tests=include`, `--module corp.example/m`:
+  - with `--packages --all-paths`, the per-package section equals that of
+    `--packages` alone;
   - the owners block equals that of `--all-paths` alone;
-  - the `--json` output equals that of `--json --all-paths`, byte for byte.
-- **Ownerless.** `ownerless/app ./cmd/app`, `--module corp.example/e`:
-  - the screen is byte-identical with and without the flag;
-  - the document has `owners: []` and `paths_reported: "all"`, and is
+  - `--json --packages --all-paths` equals `--json --all-paths`, byte for
+    byte.
+- **Ownerless.** `ownerless/app`:
+  `who --all-paths --module ./cmd/app corp.example/e`.
+  - The screen is byte-identical with and without the flag.
+  - The document has `owners: []` and `paths_reported: "all"`, and is
     otherwise equal to the default document.
-- **Not external.** `localboundary/app ./cmd/app example.com/lb/tools`: both
-  formats byte-identical with and without the flag.
-- **Defaults unchanged.** `TestWhoDefaultOutputMatchesTheBaseline` passes
-  with its expected files untouched. A default document carries neither new
-  field.
+- **Not external.** `localboundary/app`:
+  `who --all-paths ./cmd/app example.com/lb/tools`. Both formats are
+  byte-identical with and without the flag.
 - **Completion before output.** An enumeration failure injected after at
   least one owner's paths are computed makes the run exit 2 with nothing on
   standard output. This is required for `--json` (D9) and for the screen
   (S11). The injection mechanism is the implementation's choice.
-- **On every case above:** every owner's paths are non-empty,
-  `shortest_path` is one of them, and none is shorter (D6).
 
-### AC4. §11
+### AC7. Default output, and FR-3
+
+- `TestWhoDefaultOutputMatchesTheBaseline` passes with its expected files
+  untouched, and a default document carries neither new field.
+- **What existing coverage does not establish.** The baseline
+  (`cmd/depmag/testdata/whobaseline/cases.json`) pins the default
+  sole-owned sentence on three complete cases, 01, 07 and 11. In each, the
+  sole owner has one printed path, from the sources:
+  - case 01, `onlyrows/app`,
+    `who --tests=exclude --module ./lib corp.example/m`: under `exclude`
+    only `lib` imports `corp.example/r`, and `r` imports only
+    `corp.example/m`, so `r` has the one path `[r, m]`. Its sentence is
+    `01.text.stdout:28`: "Eliminating corp.example/r's current path to this
+    module makes it unreachable".
+  - case 07, `sharedmodule`, `--module corp.example/a`: the head `a` is
+    itself the subject node.
+  - case 11, `testmodes`, `--tests=only --module corp.example/tdep`: the
+    head `tdep` is itself the subject node.
+
+  No other committed test asserts the default sentence for a sole owner with
+  several printed paths. So existing coverage does not establish that the
+  default screen is unchanged there.
+- **Remaining condition.** The baseline gains two invocations, text and
+  JSON, each with the baseline's `--goos=linux --goarch=amd64 --cgo=0`
+  controls:
+  - `vendorplain`: `who --module ./cmd/v corp.example/auth`;
+  - `partialdepfixed`: `who --module . example.com/ext2`.
+
+  Their expected bytes are captured by the baseline README's procedure, from
+  a build without `--all-paths`, never from the implementation under test.
+  By source inspection, `removalCondition`'s last branch prints
+  "Eliminating corp.example/auth's current path to this module makes it
+  unreachable" for the first, and the same with `example.com/ext` for the
+  second. An implementation that keys the several-path sentence on the path
+  count without regard to the flag changes these screens and fails.
+
+### AC8. §11
 
 The registrations of the three rows in P9 are updated with tests that
 exercise the new clauses, and each reading says which tests do. The owner
@@ -968,14 +1262,22 @@ accepts the registrations with the implementation.
 
 These change with the implementation and are listed so they are not missed:
 - `cmd/depmag/main.go`'s refusal and its comment.
+- The flag's usage string at `cmd/depmag/main.go:110`, "every path per owner
+  instead of one shortest", which repeats the §6.1 line that P1 changes.
 - The refusal cases in `cmd/depmag/main_test.go` ("--packages --all-paths"
   and "--all-paths"), and the flag's appearances in
   `TestNoCitationInCLIOutput` and in `cmd/depmag/printed_test.go`.
 - `README.md`, "`--all-paths` is refused by name, not available in this
   build."
-- `internal/model/model.go`'s comment on `RequiresAllOwnershipPaths`, "With
-  exactly one owner the single path is the whole condition", which is wrong
-  for a sole owner with several paths (D8).
+- **A follow-up outside this proposal's scope.** The comment on
+  `RequiresAllOwnershipPaths` in `internal/model/model.go` makes route
+  claims this record does not support: "every owner's path is
+  independently a route to it" and "With exactly one owner the single path
+  is the whole condition". *Hand-derived* counterexamples:
+  - in `edgeremoval` (AC2.1), `b`'s only path passes through `a`'s head;
+  - in `vendorplain` (AC2.4), the sole owner has two paths.
+
+  The code is not edited here.
 
 ## Owner-only follow-ups to Accepted ADR-0007 (F)
 
@@ -1011,6 +1313,10 @@ ADR-0007 is not edited here. These changes are the owner's.
   2 and names `--all-paths`."
 - **F9.** The applied block's "Paths are unchanged: one shortest path per
   owner.", kept as the text applied then.
+- **F10.** *D3*, "A zero-count owner stays in the owners block, with its
+  count and its shortest path". With `--all-paths` the screen lists that
+  owner's every path instead, and the document keeps `shortest_path` beside
+  `paths` (AC3).
 
 ## Evidence
 
@@ -1019,32 +1325,40 @@ ADR-0007 is not edited here. These changes are the owner's.
 Made at `368365d`, whose product code is main's. That carries to this
 candidate's unchanged product code without re-running. They were not
 measured by this session.
-- **H1. `deadf0`.** The sets, expanded nodes and paths of AC1, at `K = 6`.
-  Pruning by plain reachability expanded 19 nodes for `r`.
+- **H1. `deadf0`.** The owner relayed, per owner, `r`'s co-reachable set
+  `{r, y}` and `s`'s `{s, y}`, the expanded nodes `{r}` and `{s}`, and the
+  paths `[[r, y]]` and `[[s, y]]`, at `K = 6`. Pruning by plain reachability
+  expanded 19 nodes for `r`. The shared set `{r, s, y}` in AC1 is not a
+  measurement: it follows from the same structure, and the owner's repair
+  brief states it.
 - **H2. Diamond chains.** The number of paths grows exponentially with the
   chain.
 - **H3. Dead ends.** An unpruned traversal does exponentially growing wasted
   work on a graph with one output path.
-- **H4. Counterexamples.**
+- **H4. Counterexamples.** The owner relayed that the local-exit,
+  nested-head, cross-root and variant/`F0` counterexamples exist. Their exact
+  values below are those the withdrawn draft recorded, and this session
+  re-derived each by hand from the stated structure. They are not relayed
+  values.
   - *nested-head* and *variant/`F0`* (`nested`, `varf0`): structures and
-    results under AC3.
+    values under AC6 and AC5.
   - *local-exit*: `mixedreading` with an import from `a` to the first-party
-    `f` added. `a` has exactly `[a, p]`, and `all_paths_root_owned` is
-    false.
+    `f` added. `a` has exactly `[a, p]`, since `f` is in `F0` and stops the
+    route to `tools`, and `all_paths_root_owned` is false.
   - *cross-root*: `cmd/app` imports `r` and `s`, both import `s/t`, and
     `s/t` imports `y`. `r` has `[r, s/t, y]` and `s` has `[s, s/t, y]`.
 - **H5. Cycles.** Collect refused a runtime import cycle and a test-build
-  import cycle.
+  import cycle. This is supporting evidence for X1, not a universal proof.
 
-**Where the structures come from.** The owner relayed the results above. The
-graph structures of `deadf0`, `nested`, `varf0` and the local-exit and
-cross-root cases are restated in this record's words from the withdrawn
-draft at `8c5d5de`, which described the scratch graphs those measurements
-used. That draft is not authority, and no argument or table of it is carried.
+**Where the structures come from.** The graph structures of `deadf0`,
+`nested`, `varf0` and the local-exit and cross-root cases are restated in
+this record's words from the withdrawn draft at `8c5d5de`, which described
+the scratch graphs the measurements used. That draft is not authority, and no
+argument or table of it is carried. `variantorder` (AC5) is this record's
+own construction, hand-derived and unmeasured.
 
-Not relayed by the owner, and not re-measured: the variant routes that print
-alike (AC3) are recorded only in the withdrawn draft. The expectations
-marked *hand-derived* are this record's inferences from fixture sources.
+The expectations marked *hand-derived* are this record's inferences from
+fixture sources. None of the new `paths` values is a measurement.
 
 **Their limits:**
 - no general proof that work is proportional to output;
@@ -1062,6 +1376,11 @@ marked *hand-derived* are this record's inferences from fixture sources.
   row, so `368365d`'s product code is main's.
 - A search for the `who` payload's JSON keys outside
   `internal/report/document.go` found no non-test reader.
+- The `who` baseline's committed cases, read from
+  `cmd/depmag/testdata/whobaseline/cases.json` and its expected files, with
+  the fixture sources of its sole-owner cases (AC7).
+- `internal/collect/collect.go`'s edge construction, and §9's failed-load
+  rule, for X1.
 - No `depmag` or `go run` was invoked by hand, on the corpus or on a
   fixture. The only execution is `make check` on the committed candidate,
   reported with it.
@@ -1099,8 +1418,8 @@ marked *hand-derived* are this record's inferences from fixture sources.
 - Output and work can be exponential in the graph, and no bound is given. A
   large enumeration may exhaust memory, with behaviour not measured.
 - Without the flag, a sole owner with several paths still reads "current
-  path", by the owner's ruling (S8). This record does not claim that sentence
-  holds of one route.
+  path", by the owner's narrow ruling (S8). This record does not claim that
+  sentence holds of one route, and the general question stays open.
 - A consumer of `--all-paths` documents must read `paths_reported`.
 
 ### Compatibility / migration
