@@ -353,9 +353,9 @@ Its limits:
     to this module makes it unreachable". The owner's ruling, in the
     owner's words: "The owner chose to preserve the default sole-owner
     example unchanged. This does not establish that eliminating any one
-    route always makes a sole-owned subject unreachable." The ruling does
-    not resolve the general question, and this record does not resolve it
-    either.
+    route always makes a sole-owned subject unreachable." How the default
+    sentence reads for a sole owner with several paths remains open; neither
+    the ruling nor this record resolves it.
 - **S9. Pruning within the walk.** Enumeration expands only nodes from which
   a subject node can be reached without entering `F0`. Plain graph
   reachability is not enough: it may cross `F0` and leave through another
@@ -365,13 +365,14 @@ Its limits:
     the same graph and the same `F0` cut. Separately stored sets per owner
     are not required; an implementation may derive the owner-local views
     `C_X = B ∩ W_X`.
-  - *(Owner's repair brief.)* A requirement on the implementation: the
-    preprocessing that finds those nodes, building reverse adjacency and the
-    backward walk, must not hide an exponential unpruned search, and neither
-    may any other traversal the flag adds. AC1 states the one work bound
-    used: each node's imports and importers are processed at most once for
-    the subject, or once per owner where preprocessing runs per owner.
-    Nothing observes this yet; AC1 requires the test that will.
+  - *Implementation requirement.* The preprocessing that finds those nodes,
+    building reverse adjacency and the backward walk, is bounded by the size
+    of the graph, not by the number of routes. So is any other traversal the
+    feature introduces or changes outside enumeration. Enumeration may do the
+    work of producing the paths. AC1's work requirement states how the tests
+    check this, and AC1's source review identifies which traversals they
+    observe. This is a requirement, not a measured complexity result, and
+    the observations AC1 requires do not exist yet.
 - **S10. JSON.** `schema_version` stays 1 and default documents keep their
   bytes. With `--all-paths`, the owners payload carries `paths_reported:
   "all"` and each owner carries `paths`. Existing fields, `shortest_path`
@@ -887,11 +888,11 @@ against tests that do not use the flag:
   and `internal/report:TestWhoPackagesRows`.
 
 The registry checks that a mapping exists and that its tests exist. It does
-not check that they exercise a row's new clause. Once the cells are
-extended, the matrix stays green while none of the new obligations is
-tested. The
-implementation must add the assertions and update each registration's
-reading to say which tests exercise the `--all-paths` clause.
+not check that they exercise a row's new clause. So once the cells are
+extended, the matrix stays green whether or not the registered tests
+exercise the new clauses. The implementation must add the assertions and
+update each registration's reading to say which tests exercise the
+`--all-paths` clause.
 
 **Obligations that fit none of the three rows.** These are carried as
 implementation acceptance conditions only:
@@ -929,8 +930,9 @@ tests use.
 
 ### AC1. Pruning and the work it saves
 
-AC1 states requirements for the implementation's tests. None of the
-observations it describes exists yet, and nothing here proves the wiring.
+AC1 states requirements for the implementation and its tests. The
+observations it requires do not exist yet, and nothing here proves the
+wiring. The values marked H1 are historical, relayed measurements.
 
 **The graph, `deadf0`** (structure as *Evidence* gives its source). The main
 module is `example.com/df`, under a runtime load, so each node is a package
@@ -966,10 +968,31 @@ path. `r`, `s` and `y` are external modules; `f` is first-party.
 - Historical contrast (H1): pruning by plain reachability expanded 19 nodes
   for `r`, itself and the 18 diamond nodes.
 
-**A reconverging backward walk: `partialdepfixed`.** On `deadf0` every node
-of `B` is reached backward along one route, so repeated processing there
-cannot show. The committed `partialdepfixed` fixture, with the module subject
-`example.com/ext2`, has the reconvergence inside the shared set:
+**The diamond: reconvergence on one subject node.** An owned construction,
+*hand-derived and unmeasured*.
+- The main module is `example.com/dia`, whose `cmd/app` imports
+  `corp.example/a`.
+- In the external module `corp.example/a`: `a` imports `a/b` and `a/c`;
+  both import `a/d`; `a/d` imports `corp.example/y`, the one package of the
+  subject module.
+- Invocation: `who --all-paths --module ./cmd/app corp.example/y`. The name
+  is also a package path, so the kind is given.
+- `F0` is `{cmd/app}`. The one owner is `corp.example/a`, with head `a`, and
+  `a`, `a/b`, `a/c` and `a/d` all reach `y` within the permitted graph.
+- The shared set is `{a, a/b, a/c, a/d, y}`, and its non-subject members are
+  exactly `{a, a/b, a/c, a/d}`, under either subject-node convention.
+- A backward walk that starts at `y`, or at `y`'s importer `a/d`, reaches `a`
+  by two routes, through `a/b` and through `a/c`.
+- Preprocessing processes `a`'s importers, like every node's, once. A walk
+  that does not track already processed nodes processes them twice and
+  fails, whatever its final set.
+- The nodes whose forward imports enumeration reads: exactly
+  `{a, a/b, a/c, a/d}`. Enumeration expands `a/d` once under each of the
+  prefixes `[a, a/b]` and `[a, a/c]`, which is permitted.
+- Paths: `[[a, a/b, a/d, y], [a, a/c, a/d, y]]`.
+
+**The committed reconvergence: `partialdepfixed`.** With the module subject
+`example.com/ext2`, the reconvergence lies inside the shared set:
 - the main package imports `ext/p`, `ext/p` imports `ext/q`, and `ext/q`
   imports `ext2/r` and `ext2/s`, both subject nodes;
 - walking back from both subject nodes reaches `ext/q` twice, once from
@@ -987,63 +1010,96 @@ cannot show. The committed `partialdepfixed` fixture, with the module subject
   ext/q}`;
 - paths: `[[ext/p, ext/q, ext2/r], [ext/p, ext/q, ext2/s]]` (AC2.4).
 
-A single-subject diamond, `a` importing `b` and `c` and both importing `d`,
-which imports `y`, has the same property. `partialdepfixed` is used instead
-because it is committed. It also rejects a walk that keeps a separate
-visited set for each subject node.
+The diamond and `partialdepfixed` test different faults, and neither
+replaces the other. The diamond rejects a walk that starts from the subject
+nodes' importers and tracks nothing; on `partialdepfixed` that walk starts
+from `ext/q` alone and passes. `partialdepfixed` rejects a walk that tracks
+processed nodes separately for each subject node; the diamond, with one
+subject node, cannot.
 
 **The two phases.**
 1. *Preprocessing.* Building reverse adjacency, where the implementation does
    so, and the backward co-reachability walk, which follows importers and
-   does not enter `F0`. It may read every node's imports.
+   does not enter `F0`.
 2. *Enumeration.* From each owner's heads, forward, reading the imports only
-   of nodes that qualify. A node can be expanded once for each path prefix
-   that reaches it, as `d` is in the diamond above, and that is not repeated
-   processing. The preprocessing bound does not apply to those prefixes.
+   of nodes that qualify. It may do the work of producing the paths: a node
+   can be expanded once for each path prefix that reaches it, as `a/d` is in
+   the diamond, and that is not repeated processing.
 
-**What is observed.** The requirement concerns the production flag-on
-execution of `who` as a whole:
-- It includes any copy of the graph the code makes, and every helper it
-  calls, not only functions named for these phases.
-- The traversal `who` performs without the flag, for subject resolution, the
-  default shortest path and completeness, is not attributed to either phase.
-- Any additional graph traversal that `--all-paths` introduces, wherever the
-  code places it, is accounted as preprocessing or as enumeration and held to
-  that phase's requirement. An unpruned search moved into the shortest-path
-  computation, or into another helper, does not escape.
-- Flag-on reads need not equal flag-off reads: unchanged values do not imply
-  identical internal execution.
+**The work requirement.** Preprocessing is bounded by the size of the graph,
+not by the number of routes. The tests check it as follows: each node's
+imports, and each node's importers, are processed at most once for the
+subject, or once per owner where the implementation preprocesses per owner.
+This requirement does not apply to enumeration's work along different
+prefixes. It is a requirement on the implementation, not a measured
+complexity result.
+
+**Where the preprocessing observations apply:**
+- `deadf0`, to expose an unpruned path search hidden in preprocessing. Such
+  a search reads `r/jK`'s imports once per route reaching it, 2^K times
+  (hand-derived).
+- the diamond, to expose repeated backward processing caused by not
+  tracking processed nodes;
+- `partialdepfixed`, for its own discrimination: processed nodes tracked
+  separately for each subject node.
+
+**Which traversals are observed: source review and runtime observation.**
+Source review identifies what must be observed; runtime tests observe it.
+- *Source review.* Reviewing the implementation's diff and its affected call
+  paths against `703293457854e22804b0e9a67041de3dee479d01` identifies the
+  complete set of graph traversals the feature introduces or modifies.
+  - This is source inspection, not a comparison of runtime read counts
+    between builds.
+  - A traversal is identified as changed by following call paths and helper
+    changes, not by file name, function name or flag branch.
+  - A new unpruned search placed in an existing shortest-path helper is a
+    changed traversal. It gets no exemption because the helper already
+    existed, or because the search also runs without `--all-paths`.
+- *What is exempt.* Only the accepted computations at `7032934`, for subject
+  resolution, owner attribution, the default shortest path and completeness,
+  and only as far as the feature leaves them unchanged. Work that a future
+  flag-off implementation performs is not exempt for being flag-off.
+- *Runtime observation.* Tests observe what each identified new or changed
+  traversal actually reads, including through any copy of the graph the
+  code makes and every helper it calls.
+  - The enumeration assertions and the work requirement apply there.
+  - A set the code reports about itself is not evidence of what it
+    traversed.
+  - Flag-on reads need not equal flag-off reads: unchanged values do not
+    imply identical internal execution.
+- Not required: instrumenting the accepted baseline, comparing internal read
+  traces across builds, or modifying the accepted tree.
 
 **Required:**
-- The test drives the production path `who` calls with the flag, not an
+- The tests drive the production path `who` calls with the flag, not an
   enumerator helper alone.
-- It observes actual work, separately for preprocessing and for enumeration,
-  by a means outside the code's own report. A set the code reports about
-  itself is not evidence of what it traversed.
-- **Preprocessing bound**, the one work bound this record uses: each node's
-  imports, and each node's importers, are processed at most once for the
-  subject, or at most once per owner where the implementation preprocesses
-  per owner. The test checks the processing, on `partialdepfixed`, not only
-  the final set.
-- **Enumeration:** the nodes whose forward imports are read are exactly as
-  stated for `deadf0` and `partialdepfixed`.
+- They observe each identified traversal's actual work, separately for
+  preprocessing and for enumeration, by a means outside the code's own
+  report.
+- Preprocessing meets the work requirement on `deadf0`, on the diamond and on
+  `partialdepfixed`.
+- Enumeration reads the imports of exactly the nodes stated for each of the
+  three graphs.
 - The pruning set's non-subject membership is exact at node identity, under
   either subject-node convention. Counts and wall-clock limits are not
   substitutes.
 - **Rejected counter-implementations:**
   - an unpruned search that filters its resulting paths and reports a
-    fabricated expansion set equal to `{r}`. Enumeration's observed reads
-    expose it.
-  - an unpruned route search placed in preprocessing, in the shortest-path
-    computation or in another helper, followed by a pruned enumeration. It
-    fails in whichever phase its work is counted. As enumeration it reads the
-    diamond nodes' imports, outside `{r}`. As preprocessing it reads `r/jK`'s
-    imports once per route reaching it, 2^K times (hand-derived), against the
-    bound of once.
-- The implementation supplies a practical test of the actual production
-  path, supported by code review. This record prescribes no tracing
-  mechanism; the observation mechanism is the implementation's choice, the
-  smallest that meets these requirements.
+    fabricated expansion set equal to `{r}`. Enumeration's observed reads on
+    `deadf0` expose it.
+  - an unpruned route search placed in preprocessing, followed by a pruned
+    enumeration. The work requirement on `deadf0` exposes it.
+  - a new unpruned route search placed in the default shortest-path step,
+    running both with and without the flag. Source review identifies it as
+    a changed traversal. Runtime observation on `deadf0` then exposes it, as
+    enumeration outside `{r}` or as preprocessing against the work
+    requirement.
+  - a backward walk that starts from the subject nodes' importers and does not
+    track processed nodes. The diamond exposes it.
+- The implementation provides practical regression tests for these known
+  examples, and code-review evidence that the observations cover its actual
+  production traversal. Finite tests do not prove the absence of every
+  conceivable hidden algorithm. This record prescribes no tracing mechanism.
 
 ### AC2. The five cases
 
@@ -1102,10 +1158,9 @@ execution of `who` as a whole:
    `--tests=include`. Routes from `x`'s heads re-enter `F0` at the node `m`,
    or at `a/t [a/t.test]`, and continue to `z/b`. `x`'s listed paths exclude
    them: `[x, w, example.com/vo/m, example.com/vo/a/t, z/b]` is not listed.
-   No committed fixture does this at path level: in `reentry ./cmd/direct`
-   and `pgotestre` the root whose route
-   re-enters `F0` owns no subject package, so they separate owners, not
-   paths (source inspection).
+   In `reentry ./cmd/direct` and in `pgotestre`, the root whose route
+   re-enters `F0` owns no subject package, so those fixtures separate owners
+   rather than paths (source inspection).
 
 ### AC3. A zero-count owner keeps its paths under `--tests=only`
 
@@ -1291,7 +1346,7 @@ Exact paths, not path counts, for each of these:
 
 - `TestWhoDefaultOutputMatchesTheBaseline` passes with its expected files
   untouched, and a default document carries neither new field.
-- **What the baseline does not establish.** The baseline
+- **The baseline's sole-owner cases.** The baseline
   (`cmd/depmag/testdata/whobaseline/cases.json`) pins the default
   sole-owned sentence on three complete cases, 01, 07 and 11. In each, the
   sole owner has one printed path, from the sources:
@@ -1305,41 +1360,39 @@ Exact paths, not path counts, for each of these:
     itself the subject node.
   - case 11, `testmodes`, `--tests=only --module corp.example/tdep`: the
     head `tdep` is itself the subject node.
-- **Existing partial coverage.** The test
-  `TestEveryWhoScreenStatesItsRemovalCondition`
-  (`internal/report/who_test.go:379`) renders every `who` subject of every
-  target in the render matrix, which includes `{"vendorplain",
-  []string{"./cmd/v"}}` (`internal/report/render_test.go:58`).
-  - On each screen it requires exactly one of four condition sentences
-    ("want exactly one", `who_test.go:393`).
-  - On a complete result with one owner it requires `condSole`
+- **Existing coverage of the two several-path sole owners:**
+  - *A shape check.* The test `TestEveryWhoScreenStatesItsRemovalCondition`
+    (`internal/report/who_test.go:379`) renders every `who` subject of the
+    render matrix, which includes `{"vendorplain", []string{"./cmd/v"}}`
+    (`internal/report/render_test.go:58`). On each screen it requires
+    exactly one condition sentence ("want exactly one", `who_test.go:393`).
+    On a complete result with one owner that sentence must be `condSole`
     (`who_test.go:398`, `want := condSole`), which is "makes it unreachable
-    from the selected target." (`who_test.go:33`).
-  - So it already checks the sole-owned sentence's shape on `vendorplain
-    --module corp.example/auth`, a complete sole owner with two printed
-    paths. An implementation that prints the several-path sentence there
-    without the flag already fails it.
-  - It does not pin the screen's bytes, including "current path" and the
-    root's name, nor the document. `partialdepfixed` is not in the render
-    matrix.
-- **Remaining condition.** A byte-level pin of the default screen and
-  document for both sole owners with several paths, added to the baseline,
-  text and JSON, each with the baseline's `--goos=linux --goarch=amd64
-  --cgo=0` controls:
-  - `vendorplain`: `who --module ./cmd/v corp.example/auth`, whose shape the
-    existing test checks but whose bytes nothing pins;
-  - `partialdepfixed`: `who --module . example.com/ext2`, which no existing
-    test renders. Its owner's heads are not themselves subject nodes, unlike
-    `vendorplain`'s.
+    from the selected target." (`who_test.go:33`). So it checks the
+    sole-owned sentence's shape on `vendorplain --module corp.example/auth`.
+  - *A command check.* The test `TestEveryPrintedCommandRunsAsPromised`
+    (`cmd/depmag/printed_test.go:175`) runs, among its targets,
+    `{"partialdepfixed", "."}` (`cmd/depmag/printed_test.go:80`). Through
+    `driveReport` it renders each subject's `who` answer with `report.Who`
+    (`cmd/depmag/printed_test.go:453`), `example.com/ext2` included, to
+    check the commands those screens print.
+- **The obligation: a full-byte expectation.** The default screen and
+  document of both sole owners are pinned byte for byte, each in text and
+  JSON with the baseline's `--goos=linux --goarch=amd64 --cgo=0` controls:
+  - `vendorplain`: `who --module ./cmd/v corp.example/auth`;
+  - `partialdepfixed`: `who --module . example.com/ext2`.
 
-  Their expected bytes are captured by the baseline README's procedure, from
-  a build without `--all-paths`, never from the implementation under test.
-  By source inspection, `removalCondition`'s last branch prints
-  "Eliminating corp.example/auth's current path to this module makes it
-  unreachable" for the first, and the same with `example.com/ext` for the
-  second. The baseline's case count changes with the addition, and so does
-  the count its test checks, now "16 cases, text and JSON each"
-  (`cmd/depmag/whobaseline_test.go:53`).
+  The expected output is what a build without `--all-paths` prints, captured
+  by the baseline README's procedure, never by the implementation under
+  test. The comparison is the baseline's: exit status, standard output and
+  standard error, byte for byte, with the toolchain version substituted as
+  the README describes. By source inspection, `removalCondition`'s last
+  branch prints "Eliminating corp.example/auth's current path to this module
+  makes it unreachable" for the first, and the same with `example.com/ext`
+  for the second. This obligation stands on its own, whatever other tests
+  render these screens. The baseline's case count changes with the
+  addition, and so does the count its test checks, now "16 cases, text and
+  JSON each" (`cmd/depmag/whobaseline_test.go:53`).
 
 ### AC8. §11
 
@@ -1515,8 +1568,8 @@ fixture sources. None of the new `paths` values is a measurement.
 - Without the flag, a sole owner with several paths still reads "current
   path". The owner chose to preserve the default sole-owner example
   unchanged (S8). This does not establish that eliminating any one route
-  always makes a sole-owned subject unreachable, and the general question
-  stays open.
+  always makes a sole-owned subject unreachable. How the default sentence
+  reads for a sole owner with several paths stays open (S8).
 - A consumer of `--all-paths` documents must read `paths_reported`.
 
 ### Compatibility / migration
