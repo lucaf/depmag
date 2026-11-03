@@ -261,11 +261,19 @@ type impactDocument struct {
 // owner can reach 0, and TestOnly is §10.2's statement. In every other mode
 // TestOnly is omitted, §8.4's own exception to null-not-omitted, since
 // `effective_context` determines whether it applies.
+//
+// PathsReported is "all" exactly with --all-paths, whatever the number of
+// owners, and omitted without it: §8.4's other exception beside test_only.
+// It is on the payload and not in effective_context, because the flag
+// selects what is reported and does not change the graph. Every owner then
+// carries Paths, and without the flag none does, so a default document keeps
+// its bytes.
 type whoOwnersPayload struct {
 	Answer                    string            `json:"answer"`
 	SubjectKind               string            `json:"subject_kind"`
 	Subject                   string            `json:"subject"`
 	DistinctPackages          []model.PackageID `json:"distinct_packages"`
+	PathsReported             string            `json:"paths_reported,omitempty"`
 	Owners                    []ownerDoc        `json:"owners"`
 	RequiresAllOwnershipPaths bool              `json:"requires_all_ownership_paths"`
 	AllPathsRootOwned         bool              `json:"all_paths_root_owned"`
@@ -274,11 +282,15 @@ type whoOwnersPayload struct {
 }
 
 // ownerDoc is one direct-root owner (§8.2). ShortestPath is in path order, at
-// underlying path identity, and is not projected (§8.4).
+// underlying path identity, and is not projected (§8.4). Paths, only with
+// --all-paths, is every path of the owner in §8.4's order, each in path
+// order, and is not projected either; it is never empty when present, so
+// omitempty omits it exactly when the flag was not given.
 type ownerDoc struct {
-	Root                   model.ModuleID    `json:"root"`
-	SubjectPackagesReached int               `json:"subject_packages_reached"`
-	ShortestPath           []model.PackageID `json:"shortest_path"`
+	Root                   model.ModuleID      `json:"root"`
+	SubjectPackagesReached int                 `json:"subject_packages_reached"`
+	ShortestPath           []model.PackageID   `json:"shortest_path"`
+	Paths                  [][]model.PackageID `json:"paths,omitempty"`
 }
 
 // whoNotThirdPartyPayload is the `who` payload for a reachable subject that is
@@ -382,7 +394,20 @@ func newImpactPayload(im model.ImpactResult) impactPayload {
 // found - is the error the text screen returns, so the run exits 2 and writes
 // no document.
 func WhoJSON(w io.Writer, r *collect.Result, subject, kind string) error {
-	rep, err := r.WhoReport(subject, kind)
+	return WhoJSONWith(w, r, subject, kind, WhoOptions{})
+}
+
+// WhoJSONWith is WhoJSON under opt. --packages changes nothing in the document
+// (ADR-0007); --all-paths adds paths_reported and each owner's paths to the
+// owners shape (§8.4), and changes no other field and no not_third_party
+// answer. The result, every owner's paths included, is computed and encoded in
+// full before the one write (§8.4).
+func WhoJSONWith(w io.Writer, r *collect.Result, subject, kind string, opt WhoOptions) error {
+	report := r.WhoReport
+	if opt.AllPaths {
+		report = r.WhoReportAllPaths
+	}
+	rep, err := report(subject, kind)
 	var payload any
 	if err != nil {
 		var se *reach.SubjectError
@@ -395,7 +420,7 @@ func WhoJSON(w io.Writer, r *collect.Result, subject, kind string) error {
 			return err
 		}
 	} else {
-		payload = newOwnersPayload(rep)
+		payload = newOwnersPayload(rep, opt.AllPaths)
 	}
 	env, err := newEnvelope(r)
 	if err != nil {
@@ -408,15 +433,21 @@ func WhoJSON(w io.Writer, r *collect.Result, subject, kind string) error {
 // package counts are the reported ones, WhoReport.Packages and
 // WhoReport.Reached, which are the result's own outside --tests=only and the
 // projected counts under it (collect.WhoReport).
-func newOwnersPayload(rep collect.WhoReport) whoOwnersPayload {
+func newOwnersPayload(rep collect.WhoReport, allPaths bool) whoOwnersPayload {
 	o := rep.OwnershipResult
 	owners := make([]ownerDoc, 0, len(o.Owners))
 	for _, ow := range o.Owners {
-		owners = append(owners, ownerDoc{
+		d := ownerDoc{
 			Root:                   ow.Root,
 			SubjectPackagesReached: rep.Reached[ow.Root],
 			ShortestPath:           list(append([]model.PackageID{}, ow.ShortestPath...)),
-		})
+		}
+		if allPaths {
+			for _, p := range rep.Paths[ow.Root] {
+				d.Paths = append(d.Paths, append([]model.PackageID{}, p...))
+			}
+		}
+		owners = append(owners, d)
 	}
 	sort.Slice(owners, func(i, j int) bool { return owners[i].Root < owners[j].Root })
 	p := whoOwnersPayload{
@@ -432,6 +463,9 @@ func newOwnersPayload(rep collect.WhoReport) whoOwnersPayload {
 	if rep.Projected {
 		testOnly := rep.TestOnly
 		p.TestOnly = &testOnly
+	}
+	if allPaths {
+		p.PathsReported = "all"
 	}
 	return p
 }

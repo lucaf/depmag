@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "target": [
+    "./cmd/v"
+  ],
+  "effective_context": {
+    "goos": "linux",
+    "goarch": "amd64",
+    "cgo": false,
+    "tags": [],
+    "module_mode": "vendor",
+    "modfile": null,
+    "overlay": null,
+    "workspace": [],
+    "tests": "exclude",
+    "toolchain": "{{GOVERSION}}",
+    "declared_go": "1.24",
+    "declared_toolchain": null
+  },
+  "classification": {
+    "applied_rules": [],
+    "excluded_by_rule": [],
+    "excluded_total": {
+      "modules": 0,
+      "packages": 0
+    }
+  },
+  "findings": {
+    "unmatched_rules": [],
+    "overlapping": []
+  },
+  "matched_packages": [
+    "example.com/vend/cmd/v"
+  ],
+  "first_party_modules": [
+    "example.com/vend"
+  ],
+  "modules": [
+    {
+      "module": "corp.example/auth",
+      "class": "external",
+      "decided_by": "version",
+      "version": "v1.0.0",
+      "replace": null
+    },
+    {
+      "module": "example.com/vend",
+      "class": "first-party",
+      "decided_by": "target",
+      "version": null,
+      "replace": null
+    }
+  ],
+  "ownership_complete": true,
+  "unresolved_local_boundaries": [],
+  "ownerless_external_packages": 0,
+  "who": {
+    "answer": "owners",
+    "subject_kind": "module",
+    "subject": "corp.example/auth",
+    "distinct_packages": [
+      "corp.example/auth",
+      "corp.example/auth/jwt"
+    ],
+    "owners": [
+      {
+        "root": "corp.example/auth",
+        "subject_packages_reached": 2,
+        "shortest_path": [
+          "corp.example/auth"
+        ]
+      }
+    ],
+    "requires_all_ownership_paths": false,
+    "all_paths_root_owned": true,
+    "unowned_path_boundaries": []
+  }
+}

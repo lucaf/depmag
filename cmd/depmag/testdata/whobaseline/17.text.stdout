@@ -1,0 +1,38 @@
+DepMag who — corp.example/auth
+
+Target
+  ./cmd/v
+
+Build context
+  linux/amd64, cgo=false, mode=vendor, tests=exclude
+  go 1.24, analysed with {{GOVERSION}}
+
+Subject
+  module corp.example/auth
+
+Reachable packages in this module
+  2
+
+Direct-root owners
+  corp.example/auth
+    reaches 2 packages in this module
+    shortest path:
+      corp.example/auth
+
+Ownership
+  sole owner: corp.example/auth   (ownership cardinality 1)
+
+Removal condition
+  Eliminating corp.example/auth's current path to this module makes it unreachable
+  from the selected target.
+
+Direct root
+  corp.example/auth is itself a direct root of ./cmd/v.
+  To see which packages of the first-party code your target reaches on its own
+  import it directly, run
+
+    depmag impact --goos=linux --goarch=amd64 --cgo=0 --tests=exclude ./cmd/v corp.example/auth
+    (Run from this directory, under the same build context and configuration: not all of either can be passed as a flag.)
+
+  Its Direct import edges block lists up to ten of those imports and says how
+  many more there are.

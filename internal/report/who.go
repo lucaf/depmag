@@ -25,15 +25,15 @@ import (
 //     "`who` under incomplete attribution"), in §4.8's own words;
 //   - the distinct total alongside the per-owner counts, "so 8 + 11 + 4 is not
 //     read as 23";
-//   - one shortest explanatory path per owner;
+//   - one shortest explanatory path per owner, or with --all-paths every path;
 //   - §7.6's scope, and §4.4's local bucket and §7.7's findings as on the
 //     other two screens.
 //
 // Owners are listed in root-path order. §6.4 gives them no order, and ordering
 // by count would read as a ranking of who is most to blame, which §7.3 and
 // §7.4 keep out of the tool's voice.
-func whoScreen(w io.Writer, r *collect.Result, subject, kind string, perPackage bool) error {
-	rep, err := whoReport(r, subject, kind, perPackage)
+func whoScreen(w io.Writer, r *collect.Result, subject, kind string, opt WhoOptions) error {
+	rep, err := whoReport(r, subject, kind, opt)
 	if err != nil {
 		var se *reach.SubjectError
 		if errors.As(err, &se) && se.Reason == reach.SubjectNotExternal {
@@ -74,14 +74,12 @@ func whoScreen(w io.Writer, r *collect.Result, subject, kind string, perPackage 
 	for _, ow := range o.Owners {
 		fmt.Fprintf(w, "  %s\n", ow.Root)
 		fmt.Fprintf(w, "    reaches %s %s\n", plural(rep.Reached[ow.Root], "package"), where)
-		fmt.Fprintln(w, "    shortest path:")
-		for i, p := range ow.ShortestPath {
-			if i == 0 {
-				fmt.Fprintf(w, "      %s\n", p)
-				continue
-			}
-			fmt.Fprintf(w, "        -> %s\n", p)
+		heading, paths := "shortest path:", [][]model.PackageID{ow.ShortestPath}
+		if opt.AllPaths { // every listed path, in §8.4's order, each in the same form (§6.4)
+			heading, paths = "every path:", rep.Paths[ow.Root]
 		}
+		fmt.Fprintf(w, "    %s\n", heading)
+		pathLines(w, paths)
 	}
 	// §6.4: "Per-owner package counts overlap. The distinct total must be shown
 	// alongside them". The total is printed above the list; this line says
@@ -96,7 +94,7 @@ func whoScreen(w io.Writer, r *collect.Result, subject, kind string, perPackage 
 		para(w, "  ", "Per-owner counts overlap: the subject has "+total+" in total.")
 		fmt.Fprintln(w, "  Do not add up the counts above.")
 	}
-	packageRows(w, rep, where, perPackage)
+	packageRows(w, rep, where, opt.Packages)
 	fmt.Fprintln(w, "\nOwnership")
 	switch len(o.Owners) {
 	case 0:
@@ -119,7 +117,7 @@ func whoScreen(w io.Writer, r *collect.Result, subject, kind string, perPackage 
 	}
 
 	fmt.Fprintln(w, "\nRemoval condition")
-	removalCondition(w, o, strings.Join(r.Target, " "))
+	removalCondition(w, o, strings.Join(r.Target, " "), rep.Paths)
 	directRootNote(w, r, o)
 
 	localBucket(w, r)
@@ -142,7 +140,7 @@ func whoScreen(w io.Writer, r *collect.Result, subject, kind string, perPackage 
 // specification's (§4.8, §6.4). The zero-owner shape has none there - §4.8's
 // example has two owners - so it says only what the result establishes: no
 // root path reaches the subject, so no root path's elimination can remove it.
-func removalCondition(w io.Writer, o model.OwnershipResult, target string) {
+func removalCondition(w io.Writer, o model.OwnershipResult, target string, paths map[model.ModuleID][][]model.PackageID) {
 	resolve := "the local modules on those paths"
 	if len(o.UnresolvedBoundaries) > 0 {
 		resolve = joinIDs(o.UnresolvedBoundaries)
@@ -159,6 +157,8 @@ func removalCondition(w io.Writer, o model.OwnershipResult, target string) {
 		fmt.Fprintln(w, "  No single root is sufficient. Under the current graph, all paths from these")
 		fmt.Fprintf(w, "  direct roots to %s must be eliminated before the %s becomes\n", o.Subject, o.SubjectKind)
 		fmt.Fprintf(w, "  unreachable from %s.\n", target)
+	case len(paths[o.Owners[0].Root]) > 1: // --all-paths only: severalPaths says when and why
+		severalPaths(w, o)
 	default:
 		fmt.Fprintf(w, "  Eliminating %s's current path to this %s makes it unreachable\n",
 			o.Owners[0].Root, o.SubjectKind)

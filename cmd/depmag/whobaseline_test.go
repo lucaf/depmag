@@ -26,7 +26,10 @@ import (
 // is rewritten.
 //
 // The expectations protect default-output compatibility only. Memberships,
-// projection and order are held by the hand-derived tests, not here.
+// projection and order are held by the hand-derived tests, not here. Cases
+// 17 and 18 are ADR-0008 AC7's: the default screen and document of a
+// complete sole owner with several paths, which --all-paths must leave as
+// the build before it printed them.
 func TestWhoDefaultOutputMatchesTheBaseline(t *testing.T) {
 	var m struct {
 		Placeholder string `json:"placeholder"`
@@ -50,9 +53,10 @@ func TestWhoDefaultOutputMatchesTheBaseline(t *testing.T) {
 	if err := json.Unmarshal(blob, &m); err != nil {
 		t.Fatal(err)
 	}
-	// 16 cases, text and JSON each.
-	if m.Placeholder == "" || len(m.Invocations) != 32 {
-		t.Fatalf("cases.json: placeholder %q, %d invocations; want one and 32", m.Placeholder, len(m.Invocations))
+	// 18 cases, text and JSON each: ADR-0007 condition D's 16, and the two
+	// sole owners with several paths that ADR-0008 AC7 pins.
+	if m.Placeholder == "" || len(m.Invocations) != 36 {
+		t.Fatalf("cases.json: placeholder %q, %d invocations; want one and 36", m.Placeholder, len(m.Invocations))
 	}
 
 	cmd := exec.Command("go", "env", "GOVERSION")

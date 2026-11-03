@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "target": [
+    "."
+  ],
+  "effective_context": {
+    "goos": "linux",
+    "goarch": "amd64",
+    "cgo": false,
+    "tags": [],
+    "module_mode": "vendor",
+    "modfile": null,
+    "overlay": null,
+    "workspace": [],
+    "tests": "exclude",
+    "toolchain": "{{GOVERSION}}",
+    "declared_go": "1.24",
+    "declared_toolchain": null
+  },
+  "classification": {
+    "applied_rules": [],
+    "excluded_by_rule": [],
+    "excluded_total": {
+      "modules": 0,
+      "packages": 0
+    }
+  },
+  "findings": {
+    "unmatched_rules": [],
+    "overlapping": []
+  },
+  "matched_packages": [
+    "example.com/partialdepfixed"
+  ],
+  "first_party_modules": [
+    "example.com/partialdepfixed"
+  ],
+  "modules": [
+    {
+      "module": "example.com/ext",
+      "class": "external",
+      "decided_by": "version",
+      "version": "v1.0.0",
+      "replace": null
+    },
+    {
+      "module": "example.com/ext2",
+      "class": "external",
+      "decided_by": "version",
+      "version": "v1.0.0",
+      "replace": null
+    },
+    {
+      "module": "example.com/partialdepfixed",
+      "class": "first-party",
+      "decided_by": "target",
+      "version": null,
+      "replace": null
+    }
+  ],
+  "ownership_complete": true,
+  "unresolved_local_boundaries": [],
+  "ownerless_external_packages": 0,
+  "who": {
+    "answer": "owners",
+    "subject_kind": "module",
+    "subject": "example.com/ext2",
+    "distinct_packages": [
+      "example.com/ext2/r",
+      "example.com/ext2/s"
+    ],
+    "owners": [
+      {
+        "root": "example.com/ext",
+        "subject_packages_reached": 2,
+        "shortest_path": [
+          "example.com/ext/p",
+          "example.com/ext/q",
+          "example.com/ext2/r"
+        ]
+      }
+    ],
+    "requires_all_ownership_paths": false,
+    "all_paths_root_owned": true,
+    "unowned_path_boundaries": []
+  }
+}

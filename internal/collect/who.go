@@ -66,6 +66,14 @@ type WhoReport struct {
 	// nothing else - not plain `who`, not `--json` with or without
 	// --packages, not Who - so no answer without the detail gains a failure.
 	Rows []PackageOwners
+
+	// Paths is `who --all-paths`' every path per owner, keyed by root, nil
+	// without the flag (§6.4). Each is printed by package path, the paths of
+	// one owner that print alike are listed once, and each owner's are in
+	// §8.4's order. Carried beside the result, as Packages and Reached are:
+	// they are not projected under --tests=only (§10.2), and OwnershipResult,
+	// every field of which keeps its value without the flag, is not touched.
+	Paths map[model.ModuleID][][]model.PackageID
 }
 
 // PackageOwners is one row of `who --packages`: a package path and its
@@ -96,11 +104,22 @@ func (r *Result) Who(subject, kind string) (model.OwnershipResult, error) {
 // kind is "" to auto-detect the subject's kind, or model.SubjectModule /
 // model.SubjectPackage.
 func (r *Result) WhoReport(subject, kind string) (WhoReport, error) {
+	return r.whoReport(subject, kind, false)
+}
+
+// WhoReportAllPaths is WhoReport with `--all-paths` (§6.4): the same report,
+// field for field, with Paths, every path per owner, computed in full before
+// it returns. Without the flag no path is enumerated.
+func (r *Result) WhoReportAllPaths(subject, kind string) (WhoReport, error) {
+	return r.whoReport(subject, kind, true)
+}
+
+func (r *Result) whoReport(subject, kind string, allPaths bool) (WhoReport, error) {
 	pathOf := make(map[model.PackageID]string, len(r.Packages))
 	for _, p := range r.Packages {
 		pathOf[p.ID] = p.Path
 	}
-	full, err := reach.Who(reach.WhoInput{
+	in := reach.WhoInput{
 		OwnerSetsInput: reach.OwnerSetsInput{
 			F0:        r.graph.FirstPartyClosure,
 			Edges:     r.graph.Edges,
@@ -113,7 +132,8 @@ func (r *Result) WhoReport(subject, kind string) (WhoReport, error) {
 		Attribution: r.attribution,
 		Subject:     subject,
 		Kind:        kind,
-	})
+	}
+	full, err := reach.Who(in)
 	if err != nil {
 		return WhoReport{}, err
 	}
@@ -128,6 +148,15 @@ func (r *Result) WhoReport(subject, kind string) (WhoReport, error) {
 		return WhoReport{}, err
 	}
 	rep.Packages, rep.Reached, rep.Rows = projectWho(full, pathOf, r.attribution.Owners, r.runtime)
+	if allPaths {
+		routes, err := reach.AllPaths(in, full)
+		if err != nil {
+			return WhoReport{}, err
+		}
+		if rep.Paths, err = reportPaths(rep.OwnershipResult, routes, pathOf); err != nil {
+			return WhoReport{}, err
+		}
+	}
 	return rep, nil
 }
 

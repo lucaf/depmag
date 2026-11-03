@@ -1,0 +1,27 @@
+# corp.example/r v1.0.0
+## explicit; go 1.24
+corp.example/r
+corp.example/r/a1
+corp.example/r/a2
+corp.example/r/a3
+corp.example/r/a4
+corp.example/r/a5
+corp.example/r/a6
+corp.example/r/b1
+corp.example/r/b2
+corp.example/r/b3
+corp.example/r/b4
+corp.example/r/b5
+corp.example/r/b6
+corp.example/r/j1
+corp.example/r/j2
+corp.example/r/j3
+corp.example/r/j4
+corp.example/r/j5
+corp.example/r/j6
+# corp.example/s v1.0.0
+## explicit; go 1.24
+corp.example/s
+# corp.example/y v1.0.0
+## explicit; go 1.24
+corp.example/y

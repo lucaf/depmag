@@ -118,6 +118,14 @@
    }
   ]
  },
+ "added_cases": {
+  "what": "Cases 17 and 18, added for ADR-0008 AC7: the default screen and document of the two complete sole owners with several paths. Captured 2026-11-03 on darwin/arm64 by the same procedure and from the same baseline build, fixtures and environment as the 16 above, with the same context flags; the invocations carry no --tests flag, as AC7 states them. The baseline build was run under the invoked go1.26.3, go1.26.8 and go1.27.1; only the version field differed, one line in each stdout, and a second go1.27.1 run was byte-identical to the first. Neither case has an original_context_check record.",
+  "cases": [
+   17,
+   18
+  ],
+  "captured_with": "go1.27.1"
+ },
  "invocations": [
   {
    "case": 1,
@@ -673,6 +681,72 @@
    ],
    "exit": 0,
    "stdout": "16.json.stdout",
+   "stderr": ""
+  },
+  {
+   "case": 17,
+   "dir": "vendorplain",
+   "args": [
+    "who",
+    "--goos=linux",
+    "--goarch=amd64",
+    "--cgo=0",
+    "--module",
+    "./cmd/v",
+    "corp.example/auth"
+   ],
+   "exit": 0,
+   "stdout": "17.text.stdout",
+   "stderr": ""
+  },
+  {
+   "case": 17,
+   "dir": "vendorplain",
+   "args": [
+    "who",
+    "--json",
+    "--goos=linux",
+    "--goarch=amd64",
+    "--cgo=0",
+    "--module",
+    "./cmd/v",
+    "corp.example/auth"
+   ],
+   "exit": 0,
+   "stdout": "17.json.stdout",
+   "stderr": ""
+  },
+  {
+   "case": 18,
+   "dir": "partialdepfixed",
+   "args": [
+    "who",
+    "--goos=linux",
+    "--goarch=amd64",
+    "--cgo=0",
+    "--module",
+    ".",
+    "example.com/ext2"
+   ],
+   "exit": 0,
+   "stdout": "18.text.stdout",
+   "stderr": ""
+  },
+  {
+   "case": 18,
+   "dir": "partialdepfixed",
+   "args": [
+    "who",
+    "--json",
+    "--goos=linux",
+    "--goarch=amd64",
+    "--cgo=0",
+    "--module",
+    ".",
+    "example.com/ext2"
+   ],
+   "exit": 0,
+   "stdout": "18.json.stdout",
    "stderr": ""
   }
  ]

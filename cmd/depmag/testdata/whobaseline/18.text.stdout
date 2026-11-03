@@ -1,0 +1,29 @@
+DepMag who — example.com/ext2
+
+Target
+  .
+
+Build context
+  linux/amd64, cgo=false, mode=vendor, tests=exclude
+  go 1.24, analysed with {{GOVERSION}}
+
+Subject
+  module example.com/ext2
+
+Reachable packages in this module
+  2
+
+Direct-root owners
+  example.com/ext
+    reaches 2 packages in this module
+    shortest path:
+      example.com/ext/p
+        -> example.com/ext/q
+        -> example.com/ext2/r
+
+Ownership
+  sole owner: example.com/ext   (ownership cardinality 1)
+
+Removal condition
+  Eliminating example.com/ext's current path to this module makes it unreachable
+  from the selected target.

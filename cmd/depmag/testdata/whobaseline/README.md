@@ -50,6 +50,20 @@ and run, from a copy of `internal/collect/testdata` at
 - The captures were not run on Linux. That the cross-context load succeeds
   on Linux, and gives these bytes there, is for CI to show.
 
+## Cases 17 and 18 (2026-11-03, darwin/arm64)
+
+ADR-0008 AC7 adds the default screen and document of the two complete sole
+owners with several paths: `vendorplain`, `who --module ./cmd/v
+corp.example/auth`, and `partialdepfixed`, `who --module . example.com/ext2`,
+each with the same context flags and no `--tests` flag, as AC7 states them.
+They were captured by the procedure above, from the same baseline build and
+the same fixture commit, whose two fixture directories are unchanged since.
+The baseline build was run under the invoked go1.26.3, go1.26.8 and go1.27.1;
+only the version field differed, and a second go1.27.1 run was
+byte-identical to the first. The 2,610-case comparison was not repeated, so
+neither case has an `original_context_check` record. They were not run on
+Linux either.
+
 ## Regenerating
 
 Build the baseline as above, run each invocation, and replace only the one

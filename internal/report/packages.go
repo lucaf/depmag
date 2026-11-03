@@ -9,27 +9,28 @@ import (
 
 // Who renders §6.4 for one subject, as whoScreen describes.
 func Who(w io.Writer, r *collect.Result, subject, kind string) error {
-	return whoScreen(w, r, subject, kind, false)
+	return whoScreen(w, r, subject, kind, WhoOptions{})
 }
 
 // WhoPackages is Who with `--packages` (§6.4, ADR-0007): the same screen plus
 // one section, packageRows, for an external subject. Every other answer - a
 // subject that is not external, and each error - is Who's, unchanged.
 func WhoPackages(w io.Writer, r *collect.Result, subject, kind string) error {
-	return whoScreen(w, r, subject, kind, true)
+	return whoScreen(w, r, subject, kind, WhoOptions{Packages: true})
 }
 
 // whoReportOf is (*collect.Result).WhoReport; a test replaces it to hand the
 // screen inconsistent rows.
 var whoReportOf = (*collect.Result).WhoReport
 
-// whoReport is the result whoScreen prints. With --packages it is also held
-// to A3 (collect.WhoReport.CheckRows), before anything is written, so an
-// inconsistent detail is an error and never a partial screen. Without the
-// flag it is WhoReport's, unchecked by A3, as are `--json`'s and Who's.
-func whoReport(r *collect.Result, subject, kind string, perPackage bool) (collect.WhoReport, error) {
-	rep, err := whoReportOf(r, subject, kind)
-	if err != nil || !perPackage {
+// whoReport is the result whoScreen prints, every path included with
+// --all-paths, before anything is written. With --packages, with or without
+// --all-paths, it is also held to A3 (collect.WhoReport.CheckRows), so an
+// inconsistent detail is an error and never a partial screen. Otherwise it is
+// WhoReport's, unchecked by A3, as are `--json`'s and Who's.
+func whoReport(r *collect.Result, subject, kind string, opt WhoOptions) (collect.WhoReport, error) {
+	rep, err := reportOf(opt)(r, subject, kind)
+	if err != nil || !opt.Packages {
 		return rep, err
 	}
 	return rep, rep.CheckRows()
