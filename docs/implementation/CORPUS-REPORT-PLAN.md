@@ -20,61 +20,61 @@ Product authority is `spec/depmag_spec.md` §14 and Accepted ADR-0005
 (`docs/decisions/ADR-0005-corpus-sample-unit.md`). The invariants the
 implementation must preserve, each with its source:
 
-- **One observation per target** (`spec/depmag_spec.md:3107`, "One
+- **One observation per target** (`spec/depmag_spec.md:3222`, "One
   observation per target."), and **the repository is the sampling unit** for
   prevalence and continuation claims: "one data point per repository,
   whatever its target count, and only where it retains an admitted target"
-  (`spec/depmag_spec.md:3146–3148`). "Preflight-passing patterns and admitted
+  (`spec/depmag_spec.md:3261–3263`). "Preflight-passing patterns and admitted
   observations are counted separately and reported side by side"
-  (`spec/depmag_spec.md:3149–3150`).
+  (`spec/depmag_spec.md:3264–3265`).
 - **Admission**: "no confirmatory observation is admitted with
-  `ownership_complete == false`" (`spec/depmag_spec.md:3134–3135`). **Registered
+  `ownership_complete == false`" (`spec/depmag_spec.md:3249–3250`). **Registered
   identity**: "An observation is admissible only where its `target`, its
   `effective_context` and its `first_party_modules` each equal what the
   registration fixed. `matched_packages` is not registered and is not
-  compared." (`spec/depmag_spec.md:3185–3188`).
+  compared." (`spec/depmag_spec.md:3300–3303`).
 - **Class D runs with configuration active**: "analyze documented application
   targets per component, with ownership configuration active"
-  (`spec/depmag_spec.md:3017`).
+  (`spec/depmag_spec.md:3132`).
 - **Co-ownership** is retention through another root only: "Only the first
-  counts as co-ownership" (`spec/depmag_spec.md:2950`).
+  counts as co-ownership" (`spec/depmag_spec.md:3065`).
 - **Rates and bands**: "A repository's rate is the pooled ratio over its
-  admitted targets" (`spec/depmag_spec.md:2998`); a zero-root repository
+  admitted targets" (`spec/depmag_spec.md:3113`); a zero-root repository
   "remains listed as admitted with rate `N/A`; it is excluded from the rate
-  median's denominator and is never scored 0%" (`:3001–3002`); "The band is
+  median's denominator and is never scored 0%" (`:3116–3117`); "The band is
   read off the median per-repository rate over admitted application
   repositories with a defined rate, and that denominator is reported with the
-  figure" (`:2992–2994`); "Pooled and median disagreeing is itself a finding"
-  (`:2981`). Bands: `< 10%` rare, `10% – 25%` inconclusive, `> 25%` common
-  (`:2986–2988`); both boundaries belong to the inconclusive band.
+  figure" (`:3107–3109`); "Pooled and median disagreeing is itself a finding"
+  (`:3096`). Bands: `< 10%` rare, `10% – 25%` inconclusive, `> 25%` common
+  (`:3101–3103`); both boundaries belong to the inconclusive band.
 - **Sensitivity**: "leave-one-repository-out within each figure's eligible
   stratum. Where fewer than four repositories have the quantity defined, the
-  check reports `N/A` with the stratum's size" (`spec/depmag_spec.md:3004–3006`).
+  check reports `N/A` with the stratum's size" (`spec/depmag_spec.md:3119–3121`).
 - **Strata and denominators**: class C "reported apart from application
   targets"; "Each application prevalence rate and each §14.6 criterion states
   its own denominator"; "Groups smaller than four repositories are
   descriptive. The origin pool … is not an outcome stratum"
-  (`spec/depmag_spec.md:3152–3157`).
-- **§14.5 ratio** `aggregate / target` (`spec/depmag_spec.md:3197`), "a
-  surface statistic, not the §14.6 test of changed attribution" (`:3201–3202`);
-  the aggregate "is a diagnostic, not an admitted observation" (`:3213`);
+  (`spec/depmag_spec.md:3267–3272`).
+- **§14.5 ratio** `aggregate / target` (`spec/depmag_spec.md:3312`), "a
+  surface statistic, not the §14.6 test of changed attribution" (`:3316–3317`);
+  the aggregate "is a diagnostic, not an admitted observation" (`:3328`);
   incomplete aggregate ownership makes "the aggregate's ratios … `N/A` and
   excluded from their reported denominator, with the exclusion disclosed; its
   §14.6 comparison is unscored"; "A target with zero external package surface
   has ratio `N/A`. If the aggregate has zero external package surface, all its
   ratios are `N/A` and the repository has no §14.5 ratio summary"
-  (`:3216–3220`). Cert-manager "is the explicit exception … its aggregate ratio
+  (`:3331–3335`). Cert-manager "is the explicit exception … its aggregate ratio
   and §14.6 target-scoping comparison are undefined. Disclose its exclusion
-  from both denominators and do not count it as unchanged" (`:3231–3236`).
+  from both denominators and do not count it as unchanged" (`:3346–3351`).
 - **§14.6 target scoping**: "A target counts as changed if either relation has
   a (root, package) pair the other lacks; a repository counts if at least one
-  of its admitted targets does" (`spec/depmag_spec.md:3260–3262`); "A
+  of its admitted targets does" (`spec/depmag_spec.md:3375–3377`); "A
   comparison is unscored if either document has incomplete ownership or the
-  aggregate has a root with non-empty `S_X^local`" (`:3264–3265`); "Where an
+  aggregate has a root with non-empty `S_X^local`" (`:3379–3380`); "Where an
   aggregate cannot be obtained or the comparison cannot be scored, name the
   repository and exclude it from this criterion's denominator, never counting
-  it as unchanged" (`:3268–3271`). The checker's refusals "make no comparison;
-  they do not produce a negative result" (`:3278–3279`).
+  it as unchanged" (`:3383–3386`). The checker's refusals "make no comparison;
+  they do not produce a negative result" (`:3393–3394`).
 - **ADR-0005**: "The boolean is not the ratio" and "an N/A ratio does not make
   it N/A" (`docs/decisions/ADR-0005-corpus-sample-unit.md:#`); the checker's
   output record and exit statuses are fixed under *Implementation notes*
@@ -914,14 +914,14 @@ or accepts the candidate.
 - **Combined versus separated, conditional.** Both readings are kept with
   no unconditional headline (§7). The tension is §14.2's median over
   admitted application repositories with a defined rate
-  (`spec/depmag_spec.md:2992–2994`), §4.7's restriction of comparability
+  (`spec/depmag_spec.md:3107–3109`), §4.7's restriction of comparability
   under ownership assertions (`spec/depmag_spec.md:1161`), and the recorded
   owner ruling that configured and unconfigured observations are never
-  pooled; §14.2's "settled per repository" (`spec/depmag_spec.md:2969`)
+  pooled; §14.2's "settled per repository" (`spec/depmag_spec.md:3084`)
   does not make configuration states identical across repositories.
 - **Empty policies, conditional grouping.** A verified empty policy
   satisfies §14.3's active-configuration requirement
-  (`spec/depmag_spec.md:3017`); its statistical grouping is unresolved, and
+  (`spec/depmag_spec.md:3132`); its statistical grouping is unresolved, and
   the configuration-presence reading is labelled conditional, not the
   owner's normative choice.
 

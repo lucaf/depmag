@@ -6,9 +6,9 @@ part 2; the next step is the owner's to choose.
 
 ## Normative sources
 
-- `spec/depmag_spec.md` §8.4 (the two payloads, `spec/depmag_spec.md:2166-2170`
-  and `:2219-2244`; the cross-payload rules, `:2134-2143`, `:2146-2159`,
-  `:2172-2179`, `:2206-2211`, `:2246-2249`), §8.1, §8.2, §3.3, §3.5, §6.4,
+- `spec/depmag_spec.md` §8.4 (the two payloads, `spec/depmag_spec.md:2264-2268`
+  and `:2317-2358`; the cross-payload rules, `:2227-2240`, `:2243-2257`,
+  `:2270-2277`, `:2304-2309`, `:2360-2363`), §8.1, §8.2, §3.3, §3.5, §6.4,
   §10.2, §10.3.
 - MILESTONE-0011's field sweep (`ImpactResult`, `ModuleImpact`, `Edge`,
   `WhoReport`, `OwnershipResult`, `OwnerResult`, `SubjectError` tables) and
@@ -119,8 +119,8 @@ and eight test-aware collections, plus seven `not_third_party` cases
 - The sweep's `who` table and §8.4 agree on every field. The sweep's
   `RequiresAllOwnershipPaths` row is "emitted" with no name; §8.4's naming
   rule gives `requires_all_ownership_paths`.
-- §8.4 (`spec/depmag_spec.md:2227-2228`) and the sweep agree on the two
-  renamings; §8.4 (`:2169`) and the sweep's `Modules` row agree on
+- §8.4 (`spec/depmag_spec.md:2325-2326`) and the sweep agree on the two
+  renamings; §8.4 (`:2267`) and the sweep's `Modules` row agree on
   `module_impact`.
 - Relayed claim 1 (what the sweep contains): verified, the sweep's tables
   from `model.ImpactResult` to `reach.SubjectError`

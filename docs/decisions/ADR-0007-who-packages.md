@@ -9,7 +9,11 @@ The owner accepted the selected contract (C1-C6, with J1) on 2026-10-30.
 Its normative text is the block under *Authority amendment assessment*,
 applied to §6.1 and §6.4 of `spec/depmag_spec.md` in the same change as this
 status. The specification carries the §6.4 paragraph on one line, as the
-paragraphs around it are; its words are the block's, unchanged.
+paragraphs around it were when it was applied; its words are the block's,
+unchanged.
+*At ADR-0008's adoption* one sentence of that paragraph, "Paths are
+unchanged: one shortest path per owner.", was replaced by ADR-0008's P3. The
+block below keeps the text applied on 2026-10-30.
 
 The rest of this record was written and reviewed while it was `Proposed`,
 and reads accordingly. The derivations (E, D) and measurements (M) are the
@@ -17,6 +21,17 @@ reviewed reasoning for the contract. The planned assertions (A), the
 *Implementation scope* and the *Acceptance plan* are non-normative planning
 guidance: nothing in them is implemented or verified, and the plan is not
 complete.
+
+*Status at ADR-0008's adoption.* The previous paragraph describes this record
+when its contract was accepted.
+- The `--packages` implementation has since been accepted on `main`, through
+  `7032934`. A3's scope was selected by the owner and implemented there; see
+  *Proposed completeness cross-check (A3, proposed)*.
+- ADR-0008 amends C5 and C6, clarifies C1, whose policy is unchanged, and
+  annotates the note above, each marked where it stands. It does not
+  implement `--all-paths`. Until that implementation is accepted, the build
+  refuses `--all-paths`, with or without `--packages`.
+- The planning text below is kept as written.
 
 ### Disposition of the open acceptance-plan findings
 
@@ -84,7 +99,8 @@ That remains true of rows; it does not mean that no §11 obligation is
 extended. The existing registrations of these four rows predate
 `--packages` and do not establish the added obligations. Their coverage
 awaits the implementation, its independent review and the acceptance of
-`candidate/who-packages-implementation`.
+`candidate/who-packages-implementation`. *At ADR-0008's adoption:* that
+implementation has been accepted, through `7032934`.
 
 ## Decision question
 
@@ -384,6 +400,9 @@ These are owner directions for the proposed contract.
   `schema_version` stays 1 and ADR-0005 is not amended. The detail is
   obtained from that document and the `surface` document with the same
   identity, through E7. Grounds are under *JSON* below.
+  - *Clarified at ADR-0008's adoption.* The two invocations carry the same
+    other arguments, `--all-paths` among them: `who --json --packages
+    --all-paths` writes what `who --json --all-paths` writes (ADR-0008, S2).
 - **C2. Package subjects.** `--packages` is accepted on a package subject.
   Subject resolution and ambiguity handling are unchanged (E6). The detail
   has a row for the package exactly when the package is in `D` under the
@@ -419,11 +438,19 @@ These are owner directions for the proposed contract.
     `Ownership`.
   - The distinct total stays beside the overlapping per-owner counts (E4).
     No per-row count is introduced.
-- **C5. Paths unchanged.** No per-package path is added. Each owner keeps its
-  one shortest path (E3). `--all-paths` is outside this feature and stays
-  refused, including together with `--packages`.
-- **C6. Defaults unchanged.** Without `--packages`, every screen and
-  document is byte-identical to `3c0f22a`'s.
+- **C5. Paths unchanged.** No per-package path is added. Without
+  `--all-paths`, each owner keeps its one shortest path (E3). With it, each
+  owner lists every path (§6.4), and `--all-paths` composes with `--packages`
+  (ADR-0008, S2).
+  - *Amended at ADR-0008's adoption.* As accepted, C5 read: "Each owner keeps
+    its one shortest path (E3). `--all-paths` is outside this feature and
+    stays refused, including together with `--packages`."
+- **C6. Defaults unchanged.** Without `--packages` and without
+  `--all-paths`, every screen and document is byte-identical to `3c0f22a`'s.
+  - *Amended at ADR-0008's adoption.* As accepted, C6 read: "Without
+    `--packages`, every screen and document is byte-identical to
+    `3c0f22a`'s." That build refused `--all-paths`. Condition D's baseline,
+    whose invocations carry neither flag, is unaffected.
 
 ## Derived consequences (D)
 
@@ -663,6 +690,14 @@ So:
 
 A3 stays *proposed*. Its derivation is above. Whether the owner adopts it,
 and where the implementation evaluates it, is decided at implementation.
+
+*Historical, overtaken at implementation.* The paragraph above was written
+while this record was `Proposed`. The owner's scope decision, implemented in
+`7032934`, settled it: A3 is evaluated for the terminal `who --packages`
+screen, including when that screen is combined with `--all-paths`, and not
+for plain `who`, for JSON output or for impact's hint. This note records that
+decision at ADR-0008's adoption; the adoption changes no production
+behaviour.
 
 ## Recommended terminal contract (C4)
 

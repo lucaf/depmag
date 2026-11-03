@@ -441,7 +441,7 @@ completion inventory's result, and checked against the current test and
 source by the session that filed it, by reading alone.
 
 The row asks that reversed and repeated target patterns "give one entry per
-distinct rendered string in byte order" (`spec/depmag_spec.md:2671`).
+distinct rendered string in byte order" (`spec/depmag_spec.md:2786`).
 
 - `TestTargetIsSortedAndDeduplicatedAndTheTypedPatternsAreKept`
   (`internal/collect`) expects the target `./app/...`, `./sib/...`. Byte

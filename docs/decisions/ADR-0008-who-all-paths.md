@@ -1,7 +1,62 @@
 # ADR-0008 — `who --all-paths`: every path per owner
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-11-01
+
+## Owner acceptance
+
+The owner accepted this record in the change that sets its status. That
+change does three different things, kept apart here.
+
+- **Adopted normative contract.** The block under *Proposed specification
+  amendments (P)*, P1-P10, is applied to `spec/depmag_spec.md` in the same
+  change. The block is kept byte for byte, so its hash below still holds.
+  Its "Current" excerpts and its line numbers are historical: they state the
+  specification at `703293457854e22804b0e9a67041de3dee479d01`, before
+  adoption, not the current text.
+  - The words and their order are the block's. P1, P2, P4, P5, P6 and the
+    three P9 cells are the block's lines byte for byte, and P2's eight
+    paragraphs and two examples keep the block's line breaks. P3's and P10's
+    sentences are joined onto the one-line paragraphs they extend. P7's
+    sentence and P8's phrase are each rewrapped onto one more line than they
+    had; P8 leaves one short line.
+  - ADR-0007 is edited in the same change. F1-F3 amend C5 and C6, with their
+    accepted wording quoted as historical. F4 clarifies C1, whose policy is
+    unchanged. F5 annotates the owner-acceptance note, which also completes
+    F9. The same change records the accepted `--packages` implementation
+    and A3's selected scope, and notes that implementation's acceptance
+    beside the §11 coverage sentence.
+- **Implementation acceptance conditions.** AC2-AC8 and *§11 obligations* are
+  requirements on the implementation. AC1 is planning and acceptance
+  guidance: it records the selected strategy, which has not been
+  implemented, and the runtime checks written against it. None of this is
+  behaviour of this build.
+  The three §11 cells P9 extends keep their keys and stay registered against
+  tests that do not use the flag. That registration does not establish the
+  new clauses; AC8 requires the tests that will.
+- **Still to be done.** `--all-paths` is not implemented, and this build
+  still refuses it by name, with exit 2. The implementation, its tests, its
+  independent reviews and its acceptance are pending, and so are F6-F8,
+  F10 and the implementation notes.
+
+**Written at adoption.** These were edited after the proposal's reviews,
+which did not see them. They change no specification text:
+- AC1 as a whole, which replaces the proposal's AC1:
+  - the selected implementation strategy, its status, and the reporting
+    rule for a different strategy;
+  - the runtime checks and the named graphs;
+  - the diamond's direct edge from `a` to `a/d` and the expectations it
+    changes, together with the sentence marking the diamond as a future
+    fixture;
+  - the `variantorder` reconvergence fact;
+  - the retirement of `partialdepfixed` from AC1's work checks;
+- S9's *Implementation plan*, and the sentences of the AC preamble that
+  mention AC1 and the diamond;
+- S8's and *Consequences*' statement of the default sentence;
+- this section, the opening sentences of *F*, and F9's status.
+
+The rest of this record was written while it was `Proposed`, and reads
+accordingly.
 
 An earlier draft of this record, at
 `8c5d5de2443e7c56eca69fa16bcfa44e925a7216` on
@@ -350,12 +405,14 @@ Its limits:
     paths its owner has. *(The three conditions are the owner's repair
     brief's.)*
   - The default sole-owned example is "Eliminating client-go's current path
-    to this module makes it unreachable". The owner's ruling, in the
-    owner's words: "The owner chose to preserve the default sole-owner
-    example unchanged. This does not establish that eliminating any one
-    route always makes a sole-owned subject unreachable." How the default
-    sentence reads for a sole owner with several paths remains open; neither
-    the ruling nor this record resolves it.
+    to this module makes it unreachable". A narrow ruling of the owner
+    preserved that example unchanged, so which wording is printed is
+    settled. What remains open is the general adequacy of that wording for
+    a sole owner with several paths, where "current path" names one of
+    them. The owner's ruling, in the owner's words: "The owner chose to
+    preserve the default sole-owner example unchanged. This does not
+    establish that eliminating any one route always makes a sole-owned
+    subject unreachable."
 - **S9. Pruning within the walk.** Enumeration expands only nodes from which
   a subject node can be reached without entering `F0`. Plain graph
   reachability is not enough: it may cross `F0` and leave through another
@@ -365,14 +422,18 @@ Its limits:
     the same graph and the same `F0` cut. Separately stored sets per owner
     are not required; an implementation may derive the owner-local views
     `C_X = B ∩ W_X`.
-  - *Implementation requirement.* The preprocessing that finds those nodes,
-    building reverse adjacency and the backward walk, is bounded by the size
-    of the graph, not by the number of routes. So is any other traversal the
-    feature introduces or changes outside enumeration. Enumeration may do the
-    work of producing the paths. AC1's work requirement states how the tests
-    check this, and AC1's source review identifies which traversals they
-    observe. This is a requirement, not a measured complexity result, and
-    the observations AC1 requires do not exist yet.
+  - *Implementation plan.* AC1 records the selected implementation
+    strategy:
+    - reverse adjacency;
+    - a backward walk with global processed-node tracking that does not
+      enter `F0`;
+    - forward enumeration through the qualifying graph, run only with
+      `--all-paths`.
+
+    It also records the runtime checks written against that strategy, among
+    them that each node's reverse adjacency is processed at most once per
+    invocation. That is planning and acceptance guidance, not a measured
+    complexity result. Implementation has not started.
 - **S10. JSON.** `schema_version` stays 1 and default documents keep their
   bytes. With `--all-paths`, the owners payload carries `paths_reported:
   "all"` and each owner carries `paths`. Existing fields, `shortest_path`
@@ -911,6 +972,8 @@ implementation acceptance conditions only:
 
 These are requirements for executable tests written with the
 implementation. The implementation is not accepted until each is verified.
+AC1 is implementation planning and acceptance guidance: the selected strategy
+and the runtime checks written against it.
 Nothing here implements or proves any of them, and every expected value
 below is hand-derived from fixture sources or relayed, as marked, until an
 implementation measures it.
@@ -922,21 +985,92 @@ is added only where no committed one has the shape. A case that needs a
 changed fixture works on an owned copy; no committed fixture is modified.
 
 Package paths are abbreviated by dropping a leading `corp.example/` or
-`example.com/`, except where written in full. `deadf0`, `nested`, `varf0`
-and `variantorder` use the names given where they are described. Each
+`example.com/`, except where written in full. `deadf0`, the diamond,
+`nested`, `varf0` and `variantorder` use the names given where they are
+described. Each
 invocation runs `depmag` in the named directory under
 `internal/collect/testdata`, from the directory the fixture's existing
 tests use.
 
-### AC1. Pruning and the work it saves
+### AC1. The selected implementation strategy and its runtime checks
 
-AC1 states requirements for the implementation and its tests. The
-observations it requires do not exist yet, and nothing here proves the
-wiring. The values marked H1 are historical, relayed measurements.
+*Implementation planning and acceptance guidance, not normative text.* AC1
+supports the requirements it serves without adding to them:
+- §6.4, "Enumeration follows a node's imports only when the node is not a
+  subject node and some subject node can be reached from it without
+  entering `F0`";
+- `R_X`'s walk (§3.4);
+- S9.
 
-**The graph, `deadf0`** (structure as *Evidence* gives its source). The main
-module is `example.com/df`, under a runtime load, so each node is a package
-path. `r`, `s` and `y` are external modules; `f` is first-party.
+**Status.** Implementation has not started. The strategy below is the
+selected implementation strategy, and the runtime acceptance tests below
+are written against it.
+
+**The selected strategy.**
+1. The accepted attribution and shortest-path algorithms are kept
+   unchanged.
+2. The new path-enumeration work runs only with `--all-paths`.
+3. Reverse adjacency is built for the permitted graph, the import edges
+   that `R_X`'s walk may follow.
+4. The co-reachable set `B` is found by a backward walk from the subject
+   nodes. The walk tracks processed nodes globally, across the whole walk,
+   and does not enter `F0`.
+5. Each owner's paths are enumerated forward from its heads through the
+   qualifying graph. Imports are followed only from nodes of `B` that are
+   not subject nodes, and a path ends at the first subject node it reaches.
+6. Each owner's existing `shortest_path` is kept as it is. Printed paths are
+   merged and ordered as §6.4 and §8.4 require.
+
+**A different strategy.** If a genuine obstacle requires a different
+strategy, the implementer reports the concrete obstacle, and the reason, to
+the owner before using that strategy. The runtime acceptance tests below do
+not transfer automatically to it. Its consistency with the normative
+contract, and the tests appropriate to it, are settled explicitly before the
+work proceeds.
+
+**How the strategy is checked.** Runtime tests check the selected strategy;
+source review checks that the code implements it.
+- Source review against `703293457854e22804b0e9a67041de3dee479d01` checks
+  that the accepted computations are unchanged: subject resolution, owner
+  attribution, the default shortest path and completeness. It also
+  identifies the actual differences of the implementation.
+- Runtime tests check the new algorithm.
+- The accepted baseline is not instrumented.
+
+On each named graph's invocation with `--all-paths`, the runtime tests
+check:
+- each node's reverse adjacency is processed at most once per invocation;
+- the pruning set's non-subject membership, exactly, at node identity, where
+  a graph below states it;
+- the nodes whose imports enumeration reads, exactly, where a graph below
+  states them;
+- each owner's paths, exactly, in order.
+
+Without `--all-paths`, the same invocation builds no reverse adjacency and
+enumerates no path.
+
+The tests drive the production path that `who` calls, not an enumerator
+helper alone. They observe the reverse-adjacency processing and the
+enumeration's reads by a means outside the code's own report. Counts and
+wall-clock limits are not substitutes for the stated sets. This record
+prescribes no tracing mechanism. The implementation brief names the
+complete invocations, and any further cases that the implementation's
+actual code branches need.
+
+**The subject-node convention is the implementation's.** Its pruning set may
+include the subject nodes, each reaching itself by a route of length zero,
+or it may handle subject endpoints separately and leave them out. Either is
+admitted. The non-subject membership is fixed. A test compares the observed
+set without its subject nodes, or adjoins the subject endpoints to the
+observed set before comparing. Either way a subject node is still admitted
+as an endpoint, and enumeration stops there.
+
+The values marked H1 are historical, relayed measurements.
+
+**`deadf0`: `F0`-respecting pruning and actual forward expansions.** The
+structure is as *Evidence* gives its source. The main module is
+`example.com/df`, under a runtime load, so each node is a package path.
+`r`, `s` and `y` are external modules; `f` is first-party.
 - `cmd/app` imports `r` and `f`.
 - `f` imports `s`, and `s` imports `y`.
 - `r` imports `y`, `r/a1` and `r/b1`.
@@ -944,162 +1078,89 @@ path. `r`, `s` and `y` are external modules; `f` is first-party.
   `r/jᵢ` imports `r/aᵢ₊₁` and `r/bᵢ₊₁`. `r/jK` imports `f`.
 - The relayed measurement used `K = 6` (H1).
 
-**Expected, for the module subject `y`:**
-- `F0` is `{cmd/app, f}`. `r`'s only head is `r`; `s`'s only head is `s`,
+*Expected,* for the module subject `y`:
+- `F0` is `{cmd/app, f}`. `r`'s only head is `r`. `s`'s only head is `s`,
   since `f -> s` is an entry edge.
 - The shared co-reachable set is `B = {r, s, y}`. No diamond node is in it,
-  nor `f` or `cmd/app`: every diamond node's routes to `y` cross `f`, which
-  is in `F0`.
-- **The subject-node convention is the implementation's.** Its pruning set
-  may include the subject nodes, each reaching itself by a route of length
-  zero, or it may handle subject endpoints separately and leave them out.
-  Either is admitted. The non-subject membership is fixed:
-  - `B` without its subject node `y` is exactly `{r, s}`.
-  - A test compares that, or adjoins the subject endpoints to the observed
-    set before comparing it with `{r, s, y}`.
-  - Either way `y` is still admitted as an endpoint and enumeration stops
-    there. Leaving `y` out of an internal pruning set must not drop `[r, y]`
-    or `[s, y]`.
+  and neither is `f` or `cmd/app`: every diamond node's routes to `y` cross
+  `f`, which is in `F0`.
+- `B` without its subject node `y` is exactly `{r, s}`. Leaving `y` out of
+  an internal pruning set must not drop `[r, y]` or `[s, y]`.
 - Owner-local views derived from `B` are permitted, not required: `{r, y}`
   for `r` and `{s, y}` for `s`, or `{r}` and `{s}` without the subject node.
 - The nodes whose forward imports enumeration reads: exactly `{r}` for `r`
   and `{s}` for `s`.
-- Paths: `r` has exactly `[[r, y]]` and `s` exactly `[[s, y]]`.
+- Paths: `r` has exactly `[[r, y]]`, and `s` exactly `[[s, y]]`.
 - Historical contrast (H1): pruning by plain reachability expanded 19 nodes
   for `r`, itself and the 18 diamond nodes.
 
-**The diamond: reconvergence on one subject node.** An owned construction,
-*hand-derived and unmeasured*.
+**The amended diamond: backward reconvergence at different depths.** An
+owned construction, *hand-derived and unmeasured*. It is a requirement on a
+future fixture, not an implemented or measured test.
 - The main module is `example.com/dia`, whose `cmd/app` imports
   `corp.example/a`.
-- In the external module `corp.example/a`: `a` imports `a/b` and `a/c`;
-  both import `a/d`; `a/d` imports `corp.example/y`, the one package of the
-  subject module.
+- In the external module `corp.example/a`:
+  - `a` imports `a/b`, `a/c` and `a/d`;
+  - `a/b` and `a/c` import `a/d`;
+  - `a/d` imports `corp.example/y`, the one package of the subject module.
 - Invocation: `who --all-paths --module ./cmd/app corp.example/y`. The name
   is also a package path, so the kind is given.
-- `F0` is `{cmd/app}`. The one owner is `corp.example/a`, with head `a`, and
+- `F0` is `{cmd/app}`. The one owner is `corp.example/a`, with head `a`.
   `a`, `a/b`, `a/c` and `a/d` all reach `y` within the permitted graph.
-- The shared set is `{a, a/b, a/c, a/d, y}`, and its non-subject members are
+- The shared set is `{a, a/b, a/c, a/d, y}`. Its non-subject members are
   exactly `{a, a/b, a/c, a/d}`, under either subject-node convention.
-- A backward walk that starts at `y`, or at `y`'s importer `a/d`, reaches `a`
-  by two routes, through `a/b` and through `a/c`.
-- Preprocessing processes `a`'s importers, like every node's, once. A walk
-  that does not track already processed nodes processes them twice and
-  fails, whatever its final set.
+- Walking back from the subject node `y`:
+  - the walk reaches `a/d` at depth 1;
+  - it reaches `a` at depth 2 through the direct edge `a -> a/d`, and at
+    depth 3 through `a/b` and through `a/c`;
+  - so `a` is reached by three backward routes, at two depths.
+- `a`'s reverse adjacency is processed at most once. A walk without global
+  processed-node tracking would process it three times, once per backward
+  route. A walk that removes duplicates only within one depth would process
+  it twice, once at each depth.
 - The nodes whose forward imports enumeration reads: exactly
   `{a, a/b, a/c, a/d}`. Enumeration expands `a/d` once under each of the
-  prefixes `[a, a/b]` and `[a, a/c]`, which is permitted.
-- Paths: `[[a, a/b, a/d, y], [a, a/c, a/d, y]]`.
+  prefixes `[a]`, `[a, a/b]` and `[a, a/c]`, as the selected strategy does.
+- Paths: `[[a, a/d, y], [a, a/b, a/d, y], [a, a/c, a/d, y]]`, in that order:
+  first the path with three package paths, then the two with four, `a/b`
+  before `a/c` at the second position.
+- `shortest_path`: `[a, a/d, y]`, the only path with three package paths.
 
-**The committed reconvergence: `partialdepfixed`.** With the module subject
-`example.com/ext2`, the reconvergence lies inside the shared set:
-- the main package imports `ext/p`, `ext/p` imports `ext/q`, and `ext/q`
-  imports `ext2/r` and `ext2/s`, both subject nodes;
-- walking back from both subject nodes reaches `ext/q` twice, once from
-  each, and `ext/p` through it each time;
-- `F0` is the main package alone, which stops the walk at `ext/p`'s
-  importer.
+**`onlysurvive`: unprojected paths for zero-count owners under
+`--tests=only`.** The invocation, the fixture's structure and the exact
+expectations are AC3's, and AC3's expected values are the ones the runtime
+checks use.
 
-*Hand-derived,* for `who --all-paths --module . example.com/ext2`:
-- `B` is `{ext/p, ext/q, ext2/r, ext2/s}`, and its non-subject members are
-  exactly `{ext/p, ext/q}`;
-- `ext/q`'s importers and `ext/p`'s importers are each processed once. A
-  walk that processes them once per subject node, or once per backward route,
-  fails, whatever its final set.
-- the nodes whose forward imports enumeration reads: exactly `{ext/p,
-  ext/q}`;
-- paths: `[[ext/p, ext/q, ext2/r], [ext/p, ext/q, ext2/s]]` (AC2.4).
+**`variantorder`: variant identity, merging and order, in text and JSON.**
+The structure, the two invocations and the exact expectations are AC5's.
+One further fact is *hand-derived* from that structure for the
+reverse-adjacency check:
+- The subject has two nodes, `z/a` and `z/b`.
+- Their importers outside `F0` are `m [a/t.test]` and `zz.example/k`. The
+  base `m`, `a/t` and `a/t [a/t.test]` are in `F0`.
+- `m [a/t.test]` is imported by `w [a/t.test]`. `zz.example/k` is imported
+  by `w` and by `w [a/t.test]`.
+- So the backward walks from the two subject nodes meet at `w [a/t.test]`.
+  A walk that tracked processed nodes separately for each subject node
+  would process `w [a/t.test]`'s reverse adjacency twice.
 
-The diamond and `partialdepfixed` test different faults, and neither
-replaces the other. The diamond rejects a walk that starts from the subject
-nodes' importers and tracks nothing; on `partialdepfixed` that walk starts
-from `ext/q` alone and passes. `partialdepfixed` rejects a walk that tracks
-processed nodes separately for each subject node; the diamond, with one
-subject node, cannot.
+**`partialdepfixed` is not one of AC1's work-check graphs.** Each work
+failure identified for these checks is covered by a named graph:
+- a backward walk without global processed-node tracking, by the diamond
+  and by `variantorder`;
+- a backward walk that removes duplicates only within one depth, by the
+  diamond;
+- a backward walk that tracks processed nodes separately for each subject
+  node, by `variantorder`;
+- an unpruned forward route search, by `deadf0`, where such a search reads
+  `r/jK`'s imports once per route reaching it, 2^K times (hand-derived).
 
-**The two phases.**
-1. *Preprocessing.* Building reverse adjacency, where the implementation does
-   so, and the backward co-reachability walk, which follows importers and
-   does not enter `F0`.
-2. *Enumeration.* From each owner's heads, forward, reading the imports only
-   of nodes that qualify. It may do the work of producing the paths: a node
-   can be expanded once for each path prefix that reaches it, as `a/d` is in
-   the diamond, and that is not repeated processing.
-
-**The work requirement.** Preprocessing is bounded by the size of the graph,
-not by the number of routes. The tests check it as follows: each node's
-imports, and each node's importers, are processed at most once for the
-subject, or once per owner where the implementation preprocesses per owner.
-This requirement does not apply to enumeration's work along different
-prefixes. It is a requirement on the implementation, not a measured
-complexity result.
-
-**Where the preprocessing observations apply:**
-- `deadf0`, to expose an unpruned path search hidden in preprocessing. Such
-  a search reads `r/jK`'s imports once per route reaching it, 2^K times
-  (hand-derived).
-- the diamond, to expose repeated backward processing caused by not
-  tracking processed nodes;
-- `partialdepfixed`, for its own discrimination: processed nodes tracked
-  separately for each subject node.
-
-**Which traversals are observed: source review and runtime observation.**
-Source review identifies what must be observed; runtime tests observe it.
-- *Source review.* Reviewing the implementation's diff and its affected call
-  paths against `703293457854e22804b0e9a67041de3dee479d01` identifies the
-  complete set of graph traversals the feature introduces or modifies.
-  - This is source inspection, not a comparison of runtime read counts
-    between builds.
-  - A traversal is identified as changed by following call paths and helper
-    changes, not by file name, function name or flag branch.
-  - A new unpruned search placed in an existing shortest-path helper is a
-    changed traversal. It gets no exemption because the helper already
-    existed, or because the search also runs without `--all-paths`.
-- *What is exempt.* Only the accepted computations at `7032934`, for subject
-  resolution, owner attribution, the default shortest path and completeness,
-  and only as far as the feature leaves them unchanged. Work that a future
-  flag-off implementation performs is not exempt for being flag-off.
-- *Runtime observation.* Tests observe what each identified new or changed
-  traversal actually reads, including through any copy of the graph the
-  code makes and every helper it calls.
-  - The enumeration assertions and the work requirement apply there.
-  - A set the code reports about itself is not evidence of what it
-    traversed.
-  - Flag-on reads need not equal flag-off reads: unchanged values do not
-    imply identical internal execution.
-- Not required: instrumenting the accepted baseline, comparing internal read
-  traces across builds, or modifying the accepted tree.
-
-**Required:**
-- The tests drive the production path `who` calls with the flag, not an
-  enumerator helper alone.
-- They observe each identified traversal's actual work, separately for
-  preprocessing and for enumeration, by a means outside the code's own
-  report.
-- Preprocessing meets the work requirement on `deadf0`, on the diamond and on
-  `partialdepfixed`.
-- Enumeration reads the imports of exactly the nodes stated for each of the
-  three graphs.
-- The pruning set's non-subject membership is exact at node identity, under
-  either subject-node convention. Counts and wall-clock limits are not
-  substitutes.
-- **Rejected counter-implementations:**
-  - an unpruned search that filters its resulting paths and reports a
-    fabricated expansion set equal to `{r}`. Enumeration's observed reads on
-    `deadf0` expose it.
-  - an unpruned route search placed in preprocessing, followed by a pruned
-    enumeration. The work requirement on `deadf0` exposes it.
-  - a new unpruned route search placed in the default shortest-path step,
-    running both with and without the flag. Source review identifies it as
-    a changed traversal. Runtime observation on `deadf0` then exposes it, as
-    enumeration outside `{r}` or as preprocessing against the work
-    requirement.
-  - a backward walk that starts from the subject nodes' importers and does not
-    track processed nodes. The diamond exposes it.
-- The implementation provides practical regression tests for these known
-  examples, and code-review evidence that the observations cover its actual
-  production traversal. Finite tests do not prove the absence of every
-  conceivable hidden algorithm. This record prescribes no tracing mechanism.
+So `partialdepfixed` adds no necessary discriminator for these checks.
+Its other roles are unchanged:
+- AC2.4, the several-path sentence;
+- AC4, the count case;
+- AC6, stopping at the first subject node, and the boolean;
+- AC7, the default output's byte pin.
 
 ### AC2. The five cases
 
@@ -1423,7 +1484,9 @@ These change with the implementation and are listed so they are not missed:
 
 ## Owner-only follow-ups to Accepted ADR-0007 (F)
 
-ADR-0007 is not edited here. These changes are the owner's.
+The proposal did not edit ADR-0007. F1-F5 are applied to it in the adoption
+change, and F5's annotation also completes F9. F6-F8 and F10 wait for the
+implementation.
 
 **Current authority to amend at adoption:**
 - **F1. C5's refusal.** "`--all-paths` is outside this feature and stays
@@ -1454,7 +1517,8 @@ ADR-0007 is not edited here. These changes are the owner's.
 - **F8.** *Acceptance plan*, *Refusals kept*: "`--packages --all-paths` exits
   2 and names `--all-paths`."
 - **F9.** The applied block's "Paths are unchanged: one shortest path per
-  owner.", kept as the text applied then.
+  owner.", kept as the text applied then. *Completed at adoption* by F5's
+  annotation.
 - **F10.** *D3*, "A zero-count owner stays in the owners block, with its
   count and its shortest path". With `--all-paths` the screen lists that
   owner's every path instead, and the document keeps `shortest_path` beside
@@ -1566,10 +1630,9 @@ fixture sources. None of the new `paths` values is a measurement.
 - Output and work can be exponential in the graph, and no bound is given. A
   large enumeration may exhaust memory, with behaviour not measured.
 - Without the flag, a sole owner with several paths still reads "current
-  path". The owner chose to preserve the default sole-owner example
-  unchanged (S8). This does not establish that eliminating any one route
-  always makes a sole-owned subject unreachable. How the default sentence
-  reads for a sole owner with several paths stays open (S8).
+  path". A narrow ruling of the owner preserved the default example (S8).
+  The general adequacy of that wording for a sole owner with several paths
+  remains open.
 - A consumer of `--all-paths` documents must read `paths_reported`.
 
 ### Compatibility / migration

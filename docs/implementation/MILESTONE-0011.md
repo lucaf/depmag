@@ -13,12 +13,12 @@ the two differ.
 
 ## Normative sources
 
-- `spec/depmag_spec.md` §8 (`:2029`, "One source of truth per fact"), §8.1,
-  §8.2, §8.3 (`:2090`), §4.3.1 (`:746-747`), §4.6's provenance block
-  (`:949-957`), §4.8's fields (`:1210-1214`), §8's views (`:1928-1943`) and
-  their reasoning (`:1947-1950`, `:1963-1967`), *Empty is stated, not
-  implied* (`:1969-1996`), §2.2.2, §3.3-§3.5, §6.4, §7.1 (`:1698`), §7.7,
-  §9.4, §10.2, §10.3, §14.4 (`spec/depmag_spec.md:3105-3129`), §16
+- `spec/depmag_spec.md` §8 (`:2118`, "One source of truth per fact"), §8.1,
+  §8.2, §8.3 (`:2183`), §4.3.1 (`:746-747`), §4.6's provenance block
+  (`:949-957`), §4.8's fields (`:1210-1214`), §8's views (`:2017-2032`) and
+  their reasoning (`:2036-2039`, `:2052-2056`), *Empty is stated, not
+  implied* (`:2058-2085`), §2.2.2, §3.3-§3.5, §6.4, §7.1 (`:1787`), §7.7,
+  §9.4, §10.2, §10.3, §14.4 (`spec/depmag_spec.md:3220-3244`), §16
   principle 24.
 - Line numbers follow the current specification. Principles are cited by number.
 
@@ -27,7 +27,7 @@ the two differ.
 Two edits, both applied. Every name fixed by §4.6, §4.8 or §8's views is
 used as fixed.
 
-**Edit 1**, `spec/depmag_spec.md:1928` before the apply, in place, no line
+**Edit 1**, `spec/depmag_spec.md:2017` before the apply, in place, no line
 added. The line
 that opens §8's list of views,
 
@@ -45,7 +45,7 @@ so a reader arriving at §8's views finds the rest, and §8.4's first sentence
 points back. Both directions are needed: §8's views are where the existing
 emission rules are read.
 
-**Edit 2**, a new subsection after §8.3 (after `spec/depmag_spec.md:2090`,
+**Edit 2**, a new subsection after §8.3 (after `spec/depmag_spec.md:2183`,
 before the apply).
 Its size and the citations it moves are measured under *Application*.
 
@@ -367,10 +367,10 @@ Three changes and three confirmations, on review of `cc82983`.
    (An earlier revision said the derivation restates §9.4's rule. It does
    not: a consumer reading two nulls learns that this replacement got no
    path, not which directories get one, and both round-8 reviews said so.)
-   §8's own sentence does not reach the question: the owner cited it as `:1985`, and the
+   §8's own sentence does not reach the question: the owner cited it as `:2074`, and the
    sentence — "`[]` is the reassurance of principle 22 … while an absent field
    is indistinguishable from a field this version does not produce" — is at
-   `spec/depmag_spec.md:1994-1996`; `:1985` is the blank line above
+   `spec/depmag_spec.md:2083-2085`; `:2074` is the blank line above
    `excluded_total`'s paragraph. It is about an ABSENT field, and §8.4 emits `null` rather than
    omitting, so the ambiguity it names does not arise. The reading holds for
    the case it is about; it does not decide this one, and the views rule does.
@@ -378,16 +378,16 @@ Three changes and three confirmations, on review of `cc82983`.
    two definitions inside the specification disagreeing. It carries both
    readings, a measurement of each direction on real git repositories, the
    survey of where each reading is written — five further §9.4-side sites
-   beyond `spec/depmag_spec.md:1775`, and the analysis-root pattern §8 uses
+   beyond `spec/depmag_spec.md:1864`, and the analysis-root pattern §8 uses
    for other path fields — and the reason neither side may be moved silently.
 3. **D24 is re-anchored.** It then stood on §9.4's own "In-repository
    `replace` targets are displayed as repository-relative paths", the
    wording `cf275dc` replaced, rather than on §8.4's deleted rule, and said
    that D25 reaches the same `if` without pre-empting it.
 4. **Load errors stay unemitted**, on §9's "A failed load is not analysed"
-   (`spec/depmag_spec.md:2269`) rather than on ruling 6, with the two triggers
-   that reopen it recorded. The owner's citation was `:2260`; the sentence is
-   at `:2269`, and `:2260` is a line of §9's `go list` command block. A third
+   (`spec/depmag_spec.md:2383`) rather than on ruling 6, with the two triggers
+   that reopen it recorded. The owner's citation was `:2374`; the sentence is
+   at `:2383`, and `:2374` is a line of §9's `go list` command block. A third
    trigger, from round 8: D22's guard rests on one toolchain's source, so a
    toolchain that returns such a record on a zero exit reopens it without
    either of the other two.
@@ -531,7 +531,7 @@ emitted; `DistinctExternalPackages` equals the derivable package count.
 
 **Load errors (`Package.Errors`, `Result.Diagnostics`) — confirmed by the
 owner, not emitted.** The ground is §9's "A failed load is not analysed"
-(`spec/depmag_spec.md:2269`): on a non-zero `go list` exit DepMag "reads none
+(`spec/depmag_spec.md:2383`): on a non-zero `go list` exit DepMag "reads none
 of the records `go list` printed on standard output, and exits 2 with no
 result", so a document never carries a load error to begin with. `DEFECTS.md`
 D22 records the same guard. The text's closing sentence also notes that the
@@ -549,14 +549,14 @@ cheap before a consumer exists and expensive after. Not changed in this
 round, on the owner's instruction. Settled since: `module_impact`, stated
 beside §8.1's `Modules` as §8.4 states its other renamed fields. The pair is
 redundant on purpose: §8.4 derives two views from "the per-module
-accounting" (`spec/depmag_spec.md:2181-2182`) and §8.1 derives the same two
-from `Modules` (`:2058-2059`), so the two names were already one field. The
+accounting" (`spec/depmag_spec.md:2279-2280`) and §8.1 derives the same two
+from `Modules` (`:2147-2148`), so the two names were already one field. The
 owner kept the link so a reader meeting the key need not infer which it is. It is a
 singular key on a list, on purpose: `impacted_modules`
 mis-describes the rows that carry zero lost packages, and the singular reads
 as the per-module impact data rather than a count of modules. The rename
 moved no spec line: the rewrap fits the two lines it replaced
-(`spec/depmag_spec.md:2169-2170`). That holds for this wording only; a later
+(`spec/depmag_spec.md:2267-2268`). That holds for this wording only; a later
 rewording of those two lines that adds one shifts every citation below it.
 The lines this item adds shift the rest of this file; nothing cites it by line.
 2. **`target` normalization, `DEFECTS.md` D1 (open).** `Result.Target`
@@ -772,7 +772,7 @@ exactly what D24's heading says.
 
 **Round 8**, at `9b298eb`, fresh, scoped to the three final rulings. Both
 reviews reproduced D25 and D24 on their own fixtures, re-measured the apply
-numbers independently, and confirmed the citations except `:1985`. Both rated
+numbers independently, and confirmed the citations except `:2074`. Both rated
 two findings blocking, and a third came from one side:
 
 - **§8.4 contradicted itself on `path_withheld`** (both). The boundary rewrite
@@ -783,8 +783,8 @@ two findings blocking, and a third came from one side:
   displayed, true where none is — and `rel_dir` is stated against it.
 - **D25's survey of the specification was wrong, and its remedy insufficient**
   (semantic). The repository reading is written in five more places than
-  `spec/depmag_spec.md:1775`, including `:671` ("Only their display differs"),
-  §4.3's two rows at `:650-651` — which is what `:1775` means by the
+  `spec/depmag_spec.md:1864`, including `:671` ("Only their display differs"),
+  §4.3's two rows at `:650-651` — which is what `:1864` means by the
   inside/outside distinction — `:641`, and §11's two required fixtures.
   Editing §9.4's sentence alone would have left the specification holding both
   boundaries, which is what ruling 1 removed §8.4's boundary to prevent. D25
@@ -815,7 +815,7 @@ repaired here:
   commit after §8.4 stopped saying it. Ruling 1 now states the total field.
 - **§8.4 said §9.4 keeps the replacement `path` out of canonical output**,
   without qualification. §9.4's exclusion is of machine-local absolute paths
-  (`spec/depmag_spec.md:2441-2452`), and a relative as-written path is not
+  (`spec/depmag_spec.md:2555-2566`), and a relative as-written path is not
   one: the clause is now conditional, as the sweep row already was.
 - **"`rel_dir` is then that path"** left its spelling open: canonical output
   prints `./plain/x` while the recorded value is `plain/x`
@@ -931,7 +931,7 @@ sites bear on the repository wording — `spec/depmag_spec.md:822` uses it, and
 the example outputs at `spec/depmag_spec.md:813` and
 `spec/depmag_spec.md:1198` display a relative path for a replaced directory —
 which strengthen the survey rather than change it — three sites, not the two
-the sentence still counts; "the six sites above" counts `:1775`, which refers to §4.3's
+the sentence still counts; "the six sites above" counts `:1864`, which refers to §4.3's
 rows rather than using the word itself; the gate item and D24 together mean
 D24's repair waits on D25 in schedule though not in ground; the sweep's
 legend still defines an "owner" verdict no row now uses; §8.4 uses "canonical
@@ -945,12 +945,12 @@ place the new name misleads; the round-4 and round-6 entries still describe
 superseded marker; D25 states the cost of the §9.4 reading without measuring
 what a repository lookup would cost; and three added lines are over the wrap.
 The grounds corrected this round — the derivation restating §8.4's shape rule
-rather than §9.4's, the load-error third trigger, `:1985` being a blank line,
+rather than §9.4's, the load-error third trigger, `:2074` being a blank line,
 and the meaning-versus-extension wording — are in *The owner's final rulings*
 and *Decide before part 2*.
 
 Non-blocking round-7 findings, not acted on: D24 is stronger than filed, and
-both reviews said so — `spec/depmag_spec.md:2454` ("In-repository `replace`
+both reviews said so — `spec/depmag_spec.md:2568` ("In-repository `replace`
 targets are displayed as repository-relative paths") is accepted text that the
 `..cache` case already breaks, so the repair does not wait on the §9.4
 boundary decision; the `Replacement.RelDir` sweep row does not name D24
@@ -967,7 +967,7 @@ Non-blocking round-6 findings, not acted on: the sweep row said "the code
 records no path outside it" while the row above says the model keeps
 `Replacement.Path` — reworded to "canonical output carries no path", which is
 what the screen does; the round-4 entry still states "which §9.4 requires"
-without a superseded marker; `spec/depmag_spec.md:1775` is a second site
+without a superseded marker; `spec/depmag_spec.md:1864` is a second site
 pinning the inside/outside distinction to §9.4, which an owner amending the
 boundary would also touch; `internal/collect/replace_test.go`'s three cases
 start at `:36`, not `:38`; `model.Replacement`'s `omitempty` tags mean part 2
@@ -1045,7 +1045,7 @@ commit:
 - edit 1's and edit 2's line references gain "before the apply", since both
   name lines of the specification as it stood.
 
-Two things the check will not tell the owner. Seven citations past `:2090`,
+Two things the check will not tell the owner. Seven citations past `:2183`,
 in `PILOT-OBSERVATIONS.md` and `PILOT-REGISTRATION.md`, are not re-pinned by
 anything: they already fail the report-only half of that check today, so the
 apply makes nothing true become false. And this record is report-only too

@@ -142,7 +142,7 @@ resolves an all-non-external name directly, and without the other four,
 otherwise. D6 records the drafts, the reasons and the
 measured output. The three §11 rows D6 drafts beside E10 are part of the
 change too: §11 states that fixture semantics are part of the specification
-(`spec/depmag_spec.md:2629`), and the specification and the fixtures move as
+(`spec/depmag_spec.md:2744`), and the specification and the fixtures move as
 "one coherent semantic change" (`GOVERNANCE.md:#`). D6 gives the test each row
 met and the measurements behind it. A test adopted earlier in the batch — a
 case needs a row when everything that catches its wrong rule is about that
@@ -205,15 +205,15 @@ both readings external is ambiguous in §6.4's ordinary form.
 no longer drafts a form. A first draft had the result carry "the subject, its
 kind and its class"; the owner deleted it, because no such field can be
 defined as written. A standard-library package has no class, since §8 allows
-exactly three values (`spec/depmag_spec.md:1759`); a name read both as a
+exactly three values (`spec/depmag_spec.md:1848`); a name read both as a
 package and as a module always has two kinds, and two classes when its
 readings differ in class; and for a module the class would duplicate
-`Module.Ownership` (`:1770`), against §8.1's "One source of truth per fact"
-(`:2029`) and principle 24 (`:3372`). The no-number constraint does not lapse
+`Module.Ownership` (`:1859`), against §8.1's "One source of truth per fact"
+(`:2118`) and principle 24 (`:3487`). The no-number constraint does not lapse
 with the form: E6 says the answer reports no owners, no package count and no
 removal condition, and no zero or empty list in their place, and §8.3
 requires JSON to expose the same semantic objects the text reporter consumes
-(`:2090`). Whatever form step 16 chooses carries no
+(`:2183`). Whatever form step 16 chooses carries no
 such field. The refusal above is the step-10 build's; step 16 chose §8.4's
 `not_third_party` shape, implemented in MILESTONE-0013: `answer`, `subject`
 and `readings`, a reading naming its kind and, for a package, its module; the
@@ -256,7 +256,7 @@ what follows: a D8-shaped target is "admitted to the corpus with its §3.4
 identity unchecked"
 (`docs/decisions/ADR-0004-frontier-stopping-traversal.md:#`). Of rule 3's
 two clauses, §14.4 admits on the first alone: "no confirmatory observation is
-admitted with" (`spec/depmag_spec.md:3134–3135`) `ownership_complete ==
+admitted with" (`spec/depmag_spec.md:3249–3250`) `ownership_complete ==
 false`, and §4.8's Rules say the same. ADR-0004 left whether §14.4 should
 adopt rule 3's second clause as a corpus-protocol question, "not a
 graph-semantics one, and is left open here"
@@ -288,7 +288,7 @@ confirmatory observation is admitted"; the ruling below meets it.
 ownership admission condition and reject adding a requirement that every
 `S_X^local` be empty. The clarification states: "A non-empty `S_X^local`
 does not by itself bar an otherwise admissible target with complete
-ownership" (`spec/depmag_spec.md:3135`). All other admission requirements
+ownership" (`spec/depmag_spec.md:3250`). All other admission requirements
 remain, including the registered target, effective context and
 first-party module set, and reproducible configuration bytes.
 
@@ -338,7 +338,7 @@ unchosen. §14.3's pre-registered composition constrains that set.
 *The pilot's five: excluded, by a reversal.* §14.2 clause 4 requires that
 "pilot repositories are excluded from the confirmatory corpus, or explicitly
 declared as development-set carry-overs and reported separately"
-(`spec/depmag_spec.md:2971`), and the registration recorded that choice as
+(`spec/depmag_spec.md:3086`), and the registration recorded that choice as
 undecided. *Decided by the owner 2026-09-10:* they are carry-overs, reported
 separately — clause 4's second option. *Reversed by the owner 2026-09-25:*
 they are excluded from the confirmatory corpus — clause 4's first option. The
@@ -346,7 +346,7 @@ first decision is kept here so that the ledger shows how it reached the
 second, not only where it stands. An earlier draft of the reversal, which the
 owner's ruling of 2026-09-25 itself reports, called exclusion "§14.2's second
 option"; it is the first. The pilot's standing as
-"Not cited as evidence" (`spec/depmag_spec.md:2963`) is §14.2's own line and
+"Not cited as evidence" (`spec/depmag_spec.md:3078`) is §14.2's own line and
 holds under either option; it does not decide between them.
 
 *Why it changed: the owner's reason, relayed, with the records it rests on
@@ -379,7 +379,7 @@ pointer to this reversal beside it: the registration, at
 
 *Decided by the owner 2026-09-25 — the selection basis, and how the twenty are
 derived from it.* §14.3 says "Repositories are not selected for producing
-dramatic output" (`spec/depmag_spec.md:3103`), so the basis must be independent
+dramatic output" (`spec/depmag_spec.md:3218`), so the basis must be independent
 of anything DepMag would report. The owner's recall is not; a ranking anyone
 can re-derive is. The basis is therefore **a named external ranking, applied in
 list order** (superseded for the ranking only on 2026-09-26, when the owner's
@@ -402,7 +402,7 @@ rulings and kept labelled as the entry's):
    under the registered context; reaches `ownership_complete == true`, the
    admission criterion §14.4 states as "no confirmatory observation is
    admitted with `ownership_complete == false`"
-   (`spec/depmag_spec.md:3134–3135`). *Read with the second rulings below:*
+   (`spec/depmag_spec.md:3249–3250`). *Read with the second rulings below:*
    completeness is checked per target, after registration, and its failure
    is an admission failure rather than a registration-time exclusion;
 3. **an unfilled quota:** when a composition row's top-N does not fill its
@@ -429,7 +429,7 @@ owner approves, and any adjustment the owner makes is recorded with its reason,
 so a later reader can judge whether a swap was outcome-driven. Had the owner
 picked the names from memory, the pre-registration would be the owner's recall,
 at the one point where the specification names the failure, selection "for
-producing dramatic output" (`spec/depmag_spec.md:3103`).
+producing dramatic output" (`spec/depmag_spec.md:3218`).
 
 *One commit.* *Read with the sixth rulings below: the rule attaches to the
 twenty and their evidence, not to the commit of the pool.* The basis and the
@@ -501,7 +501,7 @@ reading*, and the open points are gathered again at the end.
   is taken and the alternative recorded. Never the deriver's judgement
   unquoted. *Still open:* two of the seven rows are named by shape rather than
   function, "2   libraries" and "2   multi-binary or monorepo projects"
-  (`spec/depmag_spec.md:3099–3100`), and the second rulings classify rows by
+  (`spec/depmag_spec.md:3214–3215`), and the second rulings classify rows by
   stated purpose and classes A–D by shape. Whether a repository's class feeds
   those two rows, or only its description does, is not stated. Under
   description alone, a class-B or class-D repository whose description leads
@@ -513,7 +513,7 @@ reading*, and the open points are gathered again at the end.
   2026-09-25, third rulings:* the class (A–D) decides which target is
   analysed; the repository's stated purpose decides the composition row for
   the five domain-named rows; and for "2   libraries" and "2   multi-binary or
-  monorepo projects" (`spec/depmag_spec.md:3099–3100`) shape overrides domain:
+  monorepo projects" (`spec/depmag_spec.md:3214–3215`) shape overrides domain:
   a library goes in the libraries row even if it is an observability library,
   and a monorepo in the monorepo row even if it is a service, because the
   quota exists to guarantee those shapes appear and could go unfilled while
@@ -537,11 +537,11 @@ reading*, and the open points are gathered again at the end.
   two of twenty carry more than one target." That leaves §14.5's
   target-scoping statistic with a sample of two, which is not a statistic,
   while §14.4's "Corpus statistics must prevent one monorepo from dominating
-  the sample" (`spec/depmag_spec.md:3142`) assumes the opposite problem. In
+  the sample" (`spec/depmag_spec.md:3257`) assumes the opposite problem. In
   the owner's words: "§14.2 has a dominance line too, about a large repository
   skewing the rate; that is a different concern and not this one" (that line
   is "resistant to one large repository dominating",
-  `spec/depmag_spec.md:2978`). *This entry's reading:* the consequence the
+  `spec/depmag_spec.md:3093`). *This entry's reading:* the consequence the
   owner confirms is stated for "every class B, C or D repository", which puts
   class B in a shape slot, so the alternative reading above, class D alone, is
   closed by it; the owner states no definition, and under the fill order the
@@ -596,7 +596,7 @@ reading*, and the open points are gathered again at the end.
   reason, not seeing a DepMag figure, does not reach a `go list` run, which
   reports none. The same reading reaches "buildable": the precedence rule's
   "no buildable `main` at all" and §14.3 B's "all buildable `main` packages"
-  (`spec/depmag_spec.md:3015`) cannot be settled by a grep, since a `main`
+  (`spec/depmag_spec.md:3130`) cannot be settled by a grep, since a `main`
   whose files are all build-constrained is a `main` by grep and not
   buildable by `go list`, so the class, the target list and the row can
   differ between registration and collection; the pilot met one such case
@@ -633,7 +633,7 @@ reading*, and the open points are gathered again at the end.
 - **Whether the `ownership_complete` exclusion applies to a repository or to
   each of its targets.** The ranking's entries are repositories; the criterion
   is per observation, and "One observation per target"
-  (`spec/depmag_spec.md:3107`); the pilot's own rule is per target too, "Any
+  (`spec/depmag_spec.md:3222`); the pilot's own rule is per target too, "Any
   target whose attribution comes back incomplete is excluded and reported"
   (`docs/implementation/PILOT-REGISTRATION.md:#`). *Ruled
   2026-09-25: per target, not per repository.* A repository may contribute
@@ -703,7 +703,7 @@ reading*, and the open points are gathered again at the end.
   run; examples, benchmarks, test helpers and internal tooling do not.
   §14.3's row A already sets documentation as the evidence standard,
   "analyze the documented primary binary; record the evidence"
-  (`spec/depmag_spec.md:3014`), and the literal reading takes grpc-go out of
+  (`spec/depmag_spec.md:3129`), and the literal reading takes grpc-go out of
   class C, which the owner calls plainly wrong about what grpc-go is. The
   "row" sentence is corrected under classification above: it was about the
   class table.
@@ -750,10 +750,10 @@ reading*, and the open points are gathered again at the end.
   maintenance rule requires.
 - **Under what ownership configuration completeness is evaluated.** The pilot
   protocol settles configuration "per repository before measuring"
-  (`spec/depmag_spec.md:2969`), §14.3 analyses class D "with ownership
-  configuration active" (`spec/depmag_spec.md:3017`), and §14.4 has an
+  (`spec/depmag_spec.md:3084`), §14.3 analyses class D "with ownership
+  configuration active" (`spec/depmag_spec.md:3132`), and §14.4 has an
   incomplete target "either resolved by configuration or excluded"
-  (`spec/depmag_spec.md:3141–3142`). *Ruled 2026-09-25: configuration is
+  (`spec/depmag_spec.md:3256–3257`). *Ruled 2026-09-25: configuration is
   permitted, disclosed, and never pooled — a reversal, recorded as one.* The
   owner reports an earlier ruling under which a repository needing a
   configuration counted as an admission failure rather than a configured pass;
@@ -764,7 +764,7 @@ reading*, and the open points are gathered again at the end.
   alongside the analysis" (`spec/depmag_spec.md:1161`). The guard is
   reproducibility and disclosure, not prohibition, as §14.4 states: "what is
   inadmissible is an assertion nobody else can reproduce"
-  (`spec/depmag_spec.md:3140–3141`). So configuration is permitted wherever
+  (`spec/depmag_spec.md:3255–3256`). So configuration is permitted wherever
   §14.4 permits it, not only in row D; every assertion is recorded with the
   observation in §14.4's `ownership_assertions`; and a configured result is
   reported as configured and never pooled with an unconfigured one, since "Any
@@ -775,7 +775,7 @@ reading*, and the open points are gathered again at the end.
   by someone else, not invented to make a target pass. *This entry's note:*
   §14.4's own rule, for a configuration outside the analysis root, is that its
   bytes are "committed alongside the analysed repository" or archived and
-  checked against a digest (`spec/depmag_spec.md:3137–3139`); that lets
+  checked against a digest (`spec/depmag_spec.md:3252–3254`); that lets
   someone else re-run the analysis and is necessary, and it is not the whole
   of the owner's test, which asks that the assertion itself be derivable from
   the repository. *Still open: when a configuration may be written.* The
@@ -788,7 +788,7 @@ reading*, and the open points are gathered again at the end.
   itself point the other way or leave it open: configuration is permitted
   "wherever §14.4 permits it", and §14.4 says "resolved by configuration" of a
   target whose attribution has already come back incomplete
-  (`spec/depmag_spec.md:3141–3142`); the reversal's reason is that the earlier
+  (`spec/depmag_spec.md:3256–3257`); the reversal's reason is that the earlier
   ruling deleted one of §14.4's two options; and the test is worded against an
   assertion "invented to make a target pass", which presumes a configuration
   written after a result. Under the before-only reading, a configuration is
@@ -805,7 +805,7 @@ reading*, and the open points are gathered again at the end.
   reversed. It rests on reproducibility and disclosure alone, where §14.4
   already put it (the fourth rulings, below, strike its premise and leave it
   resting there): bounded by §14.4's own test, "what is inadmissible is an
-  assertion nobody else can reproduce" (`spec/depmag_spec.md:3140–3141`);
+  assertion nobody else can reproduce" (`spec/depmag_spec.md:3255–3256`);
   disclosed in `ownership_assertions`; reported as configured and never
   pooled, being "not comparable to one produced without"
   (`spec/depmag_spec.md:1161`); and the record states that the need was
@@ -824,8 +824,8 @@ reading*, and the open points are gathered again at the end.
   collector reads from the document and not for what the screen shows, and the
   owner's cover note calls the withdrawn premise false; *this entry's note:*
   it fails for the document too, since §8.4 puts `retained_by_root`
-  (`spec/depmag_spec.md:2162–2164`) under `roots` in the same document that
-  carries `ownership_complete` (`spec/depmag_spec.md:2104`). *The ruling,
+  (`spec/depmag_spec.md:2260–2262`) under `roots` in the same document that
+  carries `ownership_complete` (`spec/depmag_spec.md:2197`). *The ruling,
   resuming:* either way the owner struck it: "it was never the guard", and
   "Reproducibility does not depend on what the collector saw." The sentence is
   gone from the ruling above and its withdrawal recorded here, so the record
@@ -850,13 +850,13 @@ reading*, and the open points are gathered again at the end.
   (`docs/implementation/PILOT-OBSERVATIONS.md:#`). *Ruled 2026-09-25:
   already specified, no ruling needed.* §14.2 gives the pooled rate as "Σ
   co-owned roots / Σ total roots" and the per-repository rates as "the
-  individual ratios" (`spec/depmag_spec.md:2976–2977`), with the median beside
+  individual ratios" (`spec/depmag_spec.md:3091–3092`), with the median beside
   them. A repository contributing four targets enters the pooled rate four
   times and the per-repository rates once. §14.4 adds that "Corpus statistics
   must prevent one monorepo from dominating the sample"
-  (`spec/depmag_spec.md:3142`); this entry first read the median, which §14.2
+  (`spec/depmag_spec.md:3257`); this entry first read the median, which §14.2
   calls "resistant to one large repository dominating"
-  (`spec/depmag_spec.md:2978`), as the instrument for that. The fourth
+  (`spec/depmag_spec.md:3093`), as the instrument for that. The fourth
   rulings, under classification above, distinguish the two: §14.2's line is
   about a large repository skewing the rate, and §14.4's clause is a different
   concern. So the median answers §14.2's concern, and what answers §14.4's
@@ -909,7 +909,7 @@ fill order decides which repositories fill that row first and rests on the
 owner's stated consequence rather than a stated definition. Two collection-time
 points, neither a bar to registration, stay noted where they are: the priming
 column's fuller record, and what answers §14.4's "Corpus statistics must
-prevent one monorepo from dominating the sample" (`spec/depmag_spec.md:3142`),
+prevent one monorepo from dominating the sample" (`spec/depmag_spec.md:3257`),
 which the fourth rulings distinguish from the concern the median answers. The
 note on the configuration ruling's premise is closed by the fourth rulings,
 which withdrew the premise. The corpus-analyst role's "before measurement", as
@@ -1022,7 +1022,7 @@ one-commit rule governs. Kept here as ruled, marked, not deleted.
   services / APIs", "3–4 CLI tools", "3–4 controller / operator projects", "2
   observability projects", "2   cloud / infrastructure agents", "2
   libraries" and "2   multi-binary or monorepo projects"
-  (`spec/depmag_spec.md:3094–3100`). Neither file can fill all seven (the
+  (`spec/depmag_spec.md:3209–3215`). Neither file can fill all seven (the
   owner's claim, unmeasured, inside a clause the sixth rulings withdrew).
   Bound, so that no row's source becomes a judgement call at repository
   twelve: from `cncf/landscape`, controller / operator, observability, cloud /
@@ -1045,7 +1045,7 @@ one-commit rule governs. Kept here as ruled, marked, not deleted.
 - **(h) The pinned files are committed.** §14.4 admits an external input
   "only once those bytes are committed alongside the analysed repository,
   or archived with the observation and verified against the recorded
-  digest" (`spec/depmag_spec.md:3137–3139`); the owner cites that sentence
+  digest" (`spec/depmag_spec.md:3252–3254`); the owner cites that sentence
   for the precedent it sets, not as authority over list files, since it
   governs ownership configuration, and directs that the distinction be
   recorded. The owner placed the files, untracked, at
@@ -1308,7 +1308,7 @@ and the owner marks the findings adopted from it as the reviewer's.
    repository enters the confirmatory corpus only if it appears in one of
    the two pinned files. That is the constraint carrying the anti-bias
    weight: §14.3's "Repositories are not selected for producing dramatic
-   output" (`spec/depmag_spec.md:3103`) forbids selecting for an output, and
+   output" (`spec/depmag_spec.md:3218`) forbids selecting for an output, and
    a pool fixed by two curated lists the owner did not write, pinned at
    commit SHAs, bounds the owner's recall to names someone else chose. The
    pool is permissive by design: membership is not an endorsement and
@@ -1476,7 +1476,7 @@ and the owner marks the findings adopted from it as the reviewer's.
    current upstream code, so a later reader comparing a section against today's
    upstream may find differences, which is expected. §14.4 is unaffected: it
    requires resolution "at that target's pinned revision"
-   (`spec/depmag_spec.md:3161–3162`), which a fixed revision satisfies.
+   (`spec/depmag_spec.md:3276–3277`), which a fixed revision satisfies.
    (3) [4] `additional_repos` are included; a wider pool bounds
    recall no less than a narrow one. (4) [5, 6] Table-of-contents anchors are
    out, naming no repository; `####` bullets and the two mis-indented bullets
@@ -1604,7 +1604,7 @@ twenty. *Ruled 2026-09-25: it is not; see the fixture-shapes item above.*
   (`docs/decisions/PENDING-DECISIONS.md:#`), and hash order survives only as
   the tie-break for a registered target that fails admission at collection.
 - **Which modules are in scope when B's targets are enumerated.** §14.3 B
-  analyses "all buildable `main` packages" (`spec/depmag_spec.md:3015`) and
+  analyses "all buildable `main` packages" (`spec/depmag_spec.md:3130`) and
   names no module. The pilot scoped it to the analysed module and marked that
   as its own: "the scoping to the analysed module is this registration's own"
   (`docs/implementation/PILOT-REGISTRATION.md:#`). Left there, scope is
@@ -1643,11 +1643,11 @@ twenty. *Ruled 2026-09-25: it is not; see the fixture-shapes item above.*
   observation's `target`, `effective_context` and `first_party_modules` must
   each equal what was registered — "A result's identity is its `target`,
   `effective_context`, `matched_packages`, `first_party_modules` and the
-  configuration's `digest`" (`spec/depmag_spec.md:2122–2123`) — and
+  configuration's `digest`" (`spec/depmag_spec.md:2215–2216`) — and
   `matched_packages` is not registered and is not compared.
 - **A class-C repository holding several peer library modules.** §14.3 C
   analyses "`./...`, labelled `library_aggregate`"
-  (`spec/depmag_spec.md:3016`) and does not say which module's `./...` when a
+  (`spec/depmag_spec.md:3131`) and does not say which module's `./...` when a
   repository holds several peers. *Ruled 2026-10-09:* the registration
   designates exactly one in-scope module per class-C repository and records
   the basis before any result exists; every other module is recorded as an
@@ -1662,11 +1662,11 @@ twenty. *Ruled 2026-09-25: it is not; see the fixture-shapes item above.*
   peer where the modules share a prefix and one module where they do not, so
   the measurement would turn on import-path layout, and the preflight
   compares modules rather than packages. Because the class contributes one
-  target, §14.5's "aggregate / target" (`spec/depmag_spec.md:3197`) does not
+  target, §14.5's "aggregate / target" (`spec/depmag_spec.md:3312`) does not
   arise for it.
 - **Whether class D analyses every documented application target.** §14.3 D
   reads "analyze documented application targets per component"
-  (`spec/depmag_spec.md:3017`) and does not say whether every documented
+  (`spec/depmag_spec.md:3132`) and does not say whether every documented
   target must be analysed. Row 1 registered three of ten server targets and
   records that nothing it read "singles out these three over the other seven"
   (`docs/implementation/PILOT-REGISTRATION.md:#`). *Ruled 2026-10-09:* a
@@ -1681,7 +1681,7 @@ twenty. *Ruled 2026-09-25: it is not; see the fixture-shapes item above.*
   applies prospectively: the development pilot stands as recorded, and row 1
   does not meet it. It does not discharge §14.4's separate requirement that
   "Corpus statistics must prevent one monorepo from dominating the sample"
-  (`spec/depmag_spec.md:3142`).
+  (`spec/depmag_spec.md:3257`).
 
 **Blocks:** the narrative-band decision that governs corpus design. It no
 longer blocks the §14.2 pilot. The pilot was blocked on ADR-0003's
@@ -1841,7 +1841,7 @@ ADR-0001 states "An absolute path never appears in output, on any path,
 success or failure."
 (`docs/decisions/ADR-0001-ownership-configuration-discovery.md:#`). §9.4
 says of a `replace` target it displays without a path that "the path appears
-only in diagnostics" (`spec/depmag_spec.md:2454`). Two questions:
+only in diagnostics" (`spec/depmag_spec.md:2568`). Two questions:
 
 - **How far the rule reaches.** It sits among the configuration locators, and
   it says "on any path". Read as covering all output, it does not hold today:
@@ -1886,7 +1886,7 @@ can hold an absolute path (`DEFECTS.md` D45, D46).
 ### O9 — Whether a repository under WSL's Windows-drive mount is in scope — *open*
 
 §15.1 requires a POSIX host and says that on Windows DepMag runs under WSL
-(`spec/depmag_spec.md:3314`). It does not say what happens when the repository
+(`spec/depmag_spec.md:3429`). It does not say what happens when the repository
 being analysed sits on the Windows side, reached through the mount WSL exposes
 Windows drives at. That is the ordinary case for a Windows developer, whose
 work is on the system drive rather than inside the Linux filesystem.
@@ -1895,7 +1895,7 @@ Half the question is measurable here and half is not. §9.4 makes its
 one-`target` guarantee conditional rather than imposing a rule on the caller:
 patterns record one `target` wherever they were typed, "provided the analysis
 root and the pattern are spelled through the same resolution of whatever path
-they share" (`spec/depmag_spec.md:2456`). A mount that folded case, or
+they share" (`spec/depmag_spec.md:2570`). A mount that folded case, or
 resolved links differently, would put no user in breach of anything; the
 guarantee would lapse silently. That is the shape D33 records, where a
 replaced directory is displayed or not according to how the working directory
@@ -1933,7 +1933,7 @@ specification calls them comparable whether or not they are.
 ### O11 — §14.5's repository aggregate for the multi-pattern repositories, and cert-manager's — Resolved (§§14.5–14.6)
 
 §14.5 requires "For multi-target repositories, record target-level and
-repository-aggregate surface" (`spec/depmag_spec.md:3194`). Nine of the
+repository-aggregate surface" (`spec/depmag_spec.md:3309`). Nine of the
 twenty registered repositories have more than one preflight-passing pattern,
 counted from the target table of `docs/implementation/CORPUS-COLLECTION.md`:
 containerd fourteen, nomad five, loki four, etcd and cert-manager three each,
@@ -2004,7 +2004,7 @@ surface, the numerator of §14.5's ratio. Ruling 1 below chooses the second.
 
 1. **What the aggregate is.** "Repository aggregate" in §14.5, which asks to
    "record target-level and repository-aggregate surface"
-   (`spec/depmag_spec.md:3194`), means every package in the repository's
+   (`spec/depmag_spec.md:3309`), means every package in the repository's
    registered in-scope modules, under that repository's fixed context. Where
    only the root module is in scope, this is the set `./...` reports there;
    wildcard-skipped directories are outside it. It is a §14.5 diagnostic
@@ -2023,7 +2023,7 @@ surface, the numerator of §14.5's ratio. Ruling 1 below chooses the second.
    module paths)" (`spec/depmag_spec.md:153`) — so a ratio taken that way
    would mix a context change with the scope change §14.5 measures: "This
    quantifies the error introduced by flat repository-level attribution"
-   (`:3200`).
+   (`:3315`).
 3. **No union of separate results.** A repository's aggregate surface is
    computed from one closure over the combined package set, never by summing
    per-module analyses. Each run seeds its closure from its own matched
@@ -2085,7 +2085,7 @@ no observation and report no corpus graph result.
 ### O12 — Where ADR-0005's target-scoping comparison is verified — Resolved (§§11 and 14.6)
 
 ADR-0005, Accepted, tests §14.6's "target scoping changes attribution"
-(`spec/depmag_spec.md:3248`) by comparing a target's and its repository
+(`spec/depmag_spec.md:3363`) by comparing a target's and its repository
 aggregate's per-root `reachable_packages` relations, in both directions,
 read from two surface documents. Its fixture review found a fixture needed
 at acceptance. A §11 row can assert each document's per-root relations. It
@@ -2100,10 +2100,10 @@ analyzer, with a specified independent check.
 is executable: a checker that reads two completed surface documents and
 tests the per-root `reachable_packages` relation difference in both
 directions. The rows it reads are already emitted — "under `roots` one row
-per direct root" (`spec/depmag_spec.md:2162`), each with its
+per direct root" (`spec/depmag_spec.md:2260`), each with its
 `reachable_packages` — and the equivalence is the spec's: "`owners(p)` as
 the roots whose `reachable_packages` contain `p` (§4.8)"
-(`spec/depmag_spec.md:2157–2158`). The checker and its fixtures must exist
+(`spec/depmag_spec.md:2254–2255`). The checker and its fixtures must exist
 and pass before ADR-0005 becomes Accepted, hence before any corpus result is
 computed or seen.
 
@@ -2152,16 +2152,16 @@ change. The checker remains a reporting procedure outside the analyzer.
 order, so a reordered or repeated pattern gave the same analysis a different
 `target`. `target` is part of result identity: "A result's identity is its
 `target`, `effective_context`, `matched_packages`,"
-(`spec/depmag_spec.md:2122`). No specification sentence stated the list's
+(`spec/depmag_spec.md:2215`). No specification sentence stated the list's
 order or its repeats; §9.4 normalizes each entry, and states that "patterns
 the toolchain resolves alike record one `target` wherever they were typed"
-(`spec/depmag_spec.md:2456`).
+(`spec/depmag_spec.md:2570`).
 
 **Owner ruling of 2026-10-15.** After §9.4 renders each pattern, the target
 entries are sorted in byte order and duplicates removed. The typed arguments
 are kept separately, for the printed command, which D30 already separates as
 what runs where the user stands. The graph does not change; emitted output
-and result identity do (§8.4, `spec/depmag_spec.md:2122`). This is a new
+and result identity do (§8.4, `spec/depmag_spec.md:2215`). This is a new
 ruling: §2.1's canonical-form rule and D30's identity principle support it
 without specifying list order or repeats, and §2.1 governs individual
 patterns rather than the list.
@@ -2255,7 +2255,7 @@ for the resolved target:
   not reproduce the Go command's default rule;
 - only a process 0 or 1 is an assertion, so a valid `--cgo` conflicts with a
   disagreeing one and overrides any other process value. This is how
-  principle 26 (`spec/depmag_spec.md:3375–3376`, "Graph-affecting inputs
+  principle 26 (`spec/depmag_spec.md:3490–3491`, "Graph-affecting inputs
   that disagree are rejected, never resolved by a silent precedence rule.")
   reads for CGO_ENABLED, not an exception to it: a process value the Go
   command does not honour is no setting, so no input disagrees;

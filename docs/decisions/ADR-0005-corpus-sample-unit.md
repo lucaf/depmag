@@ -17,28 +17,28 @@ from the first.
 
 - **(a)** How do corpus statistics satisfy §14.4's "Corpus statistics must
   prevent one monorepo from dominating the sample"
-  (`spec/depmag_spec.md:3142`)? That covers what one data point is, how a
+  (`spec/depmag_spec.md:3257`)? That covers what one data point is, how a
   repository's rate is formed from its targets, what a repository with no
   roots contributes, how the corpus is stratified, how §14.2's bands are
   read, what sensitivity check accompanies them, and what the corpus's
   counts are called.
 - **(b)** What is the operational test for §14.6's "target scoping changes
-  attribution" (`spec/depmag_spec.md:3248`), which §14.6 lists and no
+  attribution" (`spec/depmag_spec.md:3363`), which §14.6 lists and no
   section defines?
 
 ## Context
 
 **What the specification says.** §14.2 reports three figures, the "pooled
 root-level rate", "per-repository rates" and the "median per-repository
-rate" (`spec/depmag_spec.md:2976–2978`), and reads the result against three
-bands (`:2985–2988`). §14.3 classifies repositories A–D and gives each class
+rate" (`spec/depmag_spec.md:3091–3093`), and reads the result against three
+bands (`:3100–3103`). §14.3 classifies repositories A–D and gives each class
 its own target rule; class B's is to "analyze all buildable `main` packages"
-(`:3015`), and class C's targets are "never pooled with application targets
-without stratification" (`:3016`). §14.4 fixes "One observation per target"
-(`:3107`), admits no confirmatory observation with `ownership_complete ==
+(`:3130`), and class C's targets are "never pooled with application targets
+without stratification" (`:3131`). §14.4 fixes "One observation per target"
+(`:3222`), admits no confirmatory observation with `ownership_complete ==
 false` (§14.4), and closes its admission paragraph with the sample clause.
 §14.5 asks, "For multi-target repositories", for target-level and
-repository-aggregate surface and their ratio (`:3194`). §14.6 lists seven
+repository-aggregate surface and their ratio (`:3309`). §14.6 lists seven
 continuation criteria.
 
 **The question this decision closed.** The registration's note stated: "The
@@ -164,7 +164,7 @@ The clause governs corpus prevalence and continuation claims. For those, the
 repository is the sampling unit: one data point per repository whatever its
 target count, and only where it retains at least one admitted target.
 §14.2's pooled rate, "Σ co-owned roots / Σ total roots"
-(`spec/depmag_spec.md:2976`), is still reported, labelled a root-level
+(`spec/depmag_spec.md:3091`), is still reported, labelled a root-level
 figure, and is not the repository-sample headline.
 
 The ground: the sample was designed per repository, one section per
@@ -184,7 +184,7 @@ targets' rates.
 
 The forty-eight are preflight-passing patterns, never "admissible". Admission
 is still pending under §14.4: "no confirmatory observation is admitted with"
-(`spec/depmag_spec.md:3134–3135`) `ownership_complete == false`. Every
+(`spec/depmag_spec.md:3249–3250`) `ownership_complete == false`. Every
 denominator states the admitted count beside the preflight-passing count.
 
 ### 5. Zero-root cases
@@ -209,7 +209,7 @@ origin pools        landscape 14, awesome-go 6
 ```
 
 Class C is reported separately: its targets are "never pooled with
-application targets without stratification" (`spec/depmag_spec.md:3016`).
+application targets without stratification" (`spec/depmag_spec.md:3131`).
 
 Eighteen is the starting count of application repositories, not a
 denominator. Every rate and every §14.6 criterion carries its own reported
@@ -228,7 +228,7 @@ application repositories with a defined rate, that denominator reported with
 the figure. The pooled root-level figure is reported beside it. A
 disagreement between the two that crosses a band boundary is reported as the
 finding §14.2 anticipates — "Pooled and median disagreeing is itself a
-finding" (`spec/depmag_spec.md:2981`) — and is not resolved in favour of
+finding" (`spec/depmag_spec.md:3096`) — and is not resolved in favour of
 either.
 
 Sensitivity is leave-one-repository-out within each figure's own eligible
@@ -243,15 +243,15 @@ by construction.
 
 **The comparison.** §14.5's own purpose line is the criterion restated:
 "This quantifies the error introduced by flat repository-level attribution"
-(`spec/depmag_spec.md:3200`). The test compares a target with its
+(`spec/depmag_spec.md:3315`). The test compares a target with its
 repository's aggregate on the per-root `reachable_packages` relation —
 equivalently, on each package's owner set, which §8.4 reads as "`owners(p)`
 as the roots whose `reachable_packages` contain `p` (§4.8)"
-(`spec/depmag_spec.md:2157–2158`).
+(`spec/depmag_spec.md:2254–2255`).
 
 **Its inputs are two surface documents.** The rows are already emitted:
 the surface payload carries, "under `roots` one row per direct root"
-(`spec/depmag_spec.md:2162`), each with its `reachable_packages`. An impact
+(`spec/depmag_spec.md:2260`), each with its `reachable_packages`. An impact
 payload carries no owner sets (§8.4), so the comparison reads the target's
 surface document and the aggregate's.
 
@@ -303,7 +303,7 @@ here. The owner's rulings, recorded under O11 in
    — "workspace mode (go.work in effect, and its members' module paths)"
    (`spec/depmag_spec.md:153`) — so a ratio taken that way would mix a
    context change with the scope change §14.5 measures: "This quantifies
-   the error introduced by flat repository-level attribution" (`:3200`).
+   the error introduced by flat repository-level attribution" (`:3315`).
 3. No union of separate results. A repository's aggregate surface is
    computed from one closure over the combined package set, never by summing
    per-module analyses. Each run seeds its closure from its own matched
@@ -342,7 +342,7 @@ Point 1's timing binds these as it binds the rest: they are recorded before
 any corpus result is computed or seen.
 
 **Single-target repositories.** §14.5 requires the aggregate only "For
-multi-target repositories" (`spec/depmag_spec.md:3194`). The check extends to
+multi-target repositories" (`spec/depmag_spec.md:3309`). The check extends to
 single-target application repositories as well, wherever a repository
 aggregate can be obtained under the fixed effective context: it is
 computable there and says how much flat attribution would overcharge that
@@ -359,7 +359,7 @@ copy as the collection record describes. That establishes package
 coverage; no DepMag aggregate analysis is recorded.
 
 **The per-repository boolean.** §14.6 asks whether a criterion remains
-"common across real repositories" (`spec/depmag_spec.md:3242`), which needs
+"common across real repositories" (`spec/depmag_spec.md:3357`), which needs
 a yes or no per repository. A target counts as changed attribution
 where the relation differs in either direction — not merely where the sets
 differ — and a repository counts where at least one admitted target does.
@@ -514,7 +514,7 @@ this is a normative amendment, and it would reach etcd as well. This alternative
   incomplete. In the zero-direct-root case it does: no root exists to own a
   package, so any reachable external package is ownerless,
   `ownership_complete` is false, and §14.4 excludes the target
-  (`spec/depmag_spec.md:3134–3135`). Where no external package is
+  (`spec/depmag_spec.md:3249–3250`). Where no external package is
   reachable, `ownership_complete` holds vacuously and the target can be
   admitted, the case point 5 names. Point 5 covers only that case.
 - An aggregate whose own `ownership_complete` is false, or whose
@@ -584,7 +584,7 @@ The owner updated these specification sections with this acceptance:
 - **§11, the matrix.** The row the checker needs: the fixture below, with a
   registered test that runs the checker's entry point on the analyzer's
   own surface documents. §11 requires the matrix green "before any corpus
-  measurement" (`spec/depmag_spec.md:2629`). A row asserting only the two
+  measurement" (`spec/depmag_spec.md:2744`). A row asserting only the two
   documents' per-root relations would not test the comparison between
   them; this one does, through the checker.
 
@@ -642,9 +642,9 @@ directions, and the boolean.
 is executable: a checker that reads two completed surface documents and
 tests the per-root `reachable_packages` relation difference in both
 directions. The rows it reads are already emitted, "under `roots` one row
-per direct root" (`spec/depmag_spec.md:2162`), and the equivalence is the
+per direct root" (`spec/depmag_spec.md:2260`), and the equivalence is the
 spec's, "`owners(p)` as the roots whose `reachable_packages` contain `p`
-(§4.8)" (`spec/depmag_spec.md:2157–2158`). **Deadline:** the checker and its
+(§4.8)" (`spec/depmag_spec.md:2254–2255`). **Deadline:** the checker and its
 fixtures must exist and pass before this record becomes Accepted, hence
 before any corpus result is computed or seen.
 

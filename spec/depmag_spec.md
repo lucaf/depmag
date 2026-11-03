@@ -1402,7 +1402,7 @@ Flags common to every command:
 --module        resolve the subject as a module path
 --package       resolve the subject as a package path
 --packages      per-package owner detail for the subject   (§6.4)
---all-paths     every path per owner instead of one shortest
+--all-paths     every path per owner, not only one shortest   (§6.4)
 ```
 
 A graph-affecting flag that disagrees with an inherited `GOFLAGS` setting is
@@ -1667,9 +1667,98 @@ google.golang.org/grpc
   -> golang.org/x/net/http2
 ```
 
-Exhaustive enumeration is available behind `--all-paths` and is never the default.
+Exhaustive enumeration is available behind `--all-paths` and is never the
+default. The flag is accepted for a package or a module subject and selects
+no subject kind. It does not change subject resolution or ambiguity
+handling, the owners or their order, the package counts, ownership, or
+completeness and its boundaries: each is exactly as without the flag. A
+subject that is not external is answered exactly as without the flag, in
+both formats. A subject that no direct root owns has the same screen as
+without the flag: no path is listed for an owner that does not exist, and
+none for a path no direct root controls, which the qualified removal
+condition states (§4.8). On the screen the flag changes only how each
+owner's paths are rendered and, in the one case below, the removal
+sentence; everything else on the screen is as without the flag. In the
+document every field written without the flag keeps its exact value, and
+the flag adds only the fields §8.4 names for it.
 
-Module-level `who` summarizes at module granularity. Per-package detail is available behind `--packages`, for an external subject of either kind: one row for each package path of the subject's reported distinct packages, naming that package's `owners(p)` (§4.8), the union over its variants, and stating a package no direct root owns as ownerless rather than omitting it. A module subject has a row per such package; a package subject has one row, or none under `--tests=only` when it is not test-only. Rows are in ascending order of package path and the owners within a row in ascending order of root path, both compared byte by byte. Under `--tests=only` the rows are the projected packages and each owner set is `G_test`'s, not projected (§10.2), so an owner listed with a count of zero is named in no row. The detail adds no count of its own; the distinct total stays beside the per-owner counts. Paths are unchanged: one shortest path per owner. `--packages` selects no subject kind. A subject that is not external is answered as above, with or without the flag. `--json` writes the same document with or without `--packages`; a package's owners are read through §8.4's `distinct_packages` join.
+Paths are defined on the analysis graph, whose nodes are packages at
+variant identity (§10.2). Membership of `F0` is a property of a node, not of
+a package path: a variant of a package can lie on a path while another node
+of the same package is in `F0`. A path of an owner `X` is a sequence of
+distinct nodes. It starts at the head of one of `X`'s entry edges and follows
+import edges as `R_X`'s walk does (§3.4), so no node of it is in `F0`. Any
+other node can lie on it, whatever its class: a `local` package, a
+first-party package outside `F0`, or the head of another entry edge, of `X`
+or of another root. Reaching a head does not of itself end a path or make it
+that head's root's. A path ends at the first subject node it reaches: a node
+of a package of the module, for a module subject, or a node of the package,
+for a package subject.
+
+A path is printed as the sequence of its nodes' package paths (§10.3).
+Different nodes can print the same package path, so two paths of one owner
+can print alike. Such paths are listed once, as one path, and an owner's
+paths below are its paths as listed. Each owner's shortest path is exactly
+the one reported without the flag: it is not chosen again from the listed
+paths. It is one of them, and it has as many package paths as the first of
+them in §8.4's order, which need not be the same path.
+
+Every path is listed, with no cap and no truncation, and no threshold on
+their number refuses the answer. On the screen and in the document each
+owner's paths are in §8.4's order. Under `--tests=only` they are `G_test`'s
+and are not projected (§10.2): they are the paths `--tests=include` lists,
+including those through or ending at a runtime package, and an owner listed
+with a count of zero keeps them.
+
+Enumeration follows a node's imports only when the node is not a subject
+node and some subject node can be reached from it without entering `F0`.
+Which nodes qualify may be found once for the subject, by a walk back from
+its nodes that does not enter `F0`, and shared by every owner, since all of
+them use the same graph and the same `F0`. Pruning by plain reachability
+does not meet this, since it counts routes through `F0`, and what lies
+beyond an `F0` node belongs to whichever root crosses there (§3.4). No bound
+is stated on the number of paths or on the work of listing them: both can
+grow exponentially with the graph (§12). The screen is printed, and the
+document written (§8.4), only once every owner's paths have been
+enumerated.
+
+On the screen, with the flag, each owner lists every path, each in the form
+above, one after another, where without the flag it shows its one shortest
+path:
+
+```text
+Direct-root owners
+  corp.example/a
+    reaches 1 package in this module
+    every path:
+      corp.example/a
+        -> corp.example/y/p1
+  corp.example/b
+    reaches 2 packages in this module
+    every path:
+      corp.example/b
+        -> corp.example/y/p1
+      corp.example/b
+        -> corp.example/y/p2
+```
+
+The removal condition is worded as without the flag, with one exception.
+When the result is complete, it has exactly one owner, and that owner has
+more than one listed path, the condition says that every listed path must be
+eliminated. For a package subject it reads "this package":
+
+```text
+Removal condition
+  Under the current graph, every listed path from k8s.io/client-go to this
+  module must be eliminated before it becomes unreachable from the selected
+  target.
+```
+
+With one listed path, the sole-owned sentence above is printed, also when
+paths that print alike were merged into it. An incomplete result keeps its
+qualified condition (§4.8), however many paths its owner has.
+
+Module-level `who` summarizes at module granularity. Per-package detail is available behind `--packages`, for an external subject of either kind: one row for each package path of the subject's reported distinct packages, naming that package's `owners(p)` (§4.8), the union over its variants, and stating a package no direct root owns as ownerless rather than omitting it. A module subject has a row per such package; a package subject has one row, or none under `--tests=only` when it is not test-only. Rows are in ascending order of package path and the owners within a row in ascending order of root path, both compared byte by byte. Under `--tests=only` the rows are the projected packages and each owner set is `G_test`'s, not projected (§10.2), so an owner listed with a count of zero is named in no row. The detail adds no count of its own; the distinct total stays beside the per-owner counts. The owners' paths are as without `--packages`: one shortest path per owner, or with `--all-paths` every path (above). `--packages` selects no subject kind. A subject that is not external is answered as above, with or without the flag. `--json` writes the same document with or without `--packages`; a package's owners are read through §8.4's `distinct_packages` join.
 
 ---
 
@@ -2072,6 +2161,9 @@ type OwnershipResult struct {
     DistinctPackages []PackageID
     Owners           []OwnerResult
 
+    // len(Owners) >= 2. It does not select --all-paths, and --all-paths
+    // does not change it. It is not by itself the removal condition,
+    // which also depends on Complete (§4.8, §6.4).
     RequiresAllOwnershipPaths bool
 
     Complete            bool         // no unowned path reaches the subject
@@ -2082,6 +2174,7 @@ type OwnerResult struct {
     Root                   ModuleID
     SubjectPackagesReached int
     ShortestPath           []PackageID
+    Paths                  [][]PackageID // only with --all-paths: every path (§6.4)
 }
 ```
 
@@ -2131,16 +2224,20 @@ incompatibility; §10.2 for its `tests` policy, one mode against another;
 command. It says what shape a document has, and never that two results are
 comparable.
 
-Every list is emitted, `[]` when empty, except `module.rules` (§8) and the
-lists a `not_third_party` answer does not carry (below). A field with no
+Every list is emitted, `[]` when empty, except `module.rules` (§8), an
+owner's `paths`, which is present only beside `paths_reported` (below), and
+the lists a `not_third_party` answer does not carry (below). A field with no
 value is `null`, not omitted: an unversioned module's `version`, an
 unreplaced module's `replace`, a standard-library package's `module`. The
 exceptions are `config` and its `path`, omitted by §8, a source's `owner`,
-which §8 sets only on a module source, and `test_only` (below); a
-`not_third_party` answer carries only its own fields. Package lists are in
-canonical package order (§8), module lists in module-path order,
-`roots` and `owners` by root, module rows by module, edges by tail then head,
-and `shortest_path` in path order.
+which §8 sets only on a module source, and `test_only` and `paths_reported`
+(below); a `not_third_party` answer carries only its own fields. Package
+lists are in canonical package order (§8), module lists in module-path
+order, `roots` and `owners` by root, module rows by module, edges by tail
+then head, and `shortest_path` and each path in `paths` in path order, from
+the head of an entry edge to the subject. The paths in one `paths` list are
+in ascending order: fewer package paths first, then, at the first position
+where two paths differ, by the package paths there, compared byte by byte.
 
 `modules` is in the envelope because classification is stated module-first.
 `packages` is in the `surface` payload only. It is the graph: every package
@@ -2156,7 +2253,8 @@ read beyond their payload is in the `surface` document with the same identity
 and, for a package in a payload's `reachable_packages`, `lost_packages`,
 `retained_by_root`, `retained_via_local` or `distinct_packages`, `owners(p)`
 as the roots whose `reachable_packages` contain `p` (§4.8). The join does not
-reach an entry edge's ends or a `shortest_path`, which are not projected.
+reach an entry edge's ends, a `shortest_path` or a path in `paths`, which are
+not projected.
 
 The `surface` payload carries `packages`, §6.2's `external_modules` count
 under §14.4's name, and under `roots` one row per direct root, in `root`
@@ -2231,6 +2329,22 @@ payload carries:
   packages in the target. A subject with root owners can still be reachable
   along a path no root controls (§4.8, "Too narrow"), so `all_paths_root_owned`
   can be false where `ownership_complete` is true.
+  Each owner's `shortest_path` is its one shortest path (§6.4). With
+  `--all-paths` the payload also carries `paths_reported`, whose only value
+  is `"all"`, and every owner carries `paths`, the list of its paths (§6.4),
+  each a list of package paths. Those two are additions: for otherwise
+  identical invocations every other field keeps the exact value it has
+  without the flag. In particular each owner's `shortest_path` is exactly
+  its value without the flag, not a path chosen again from `paths`. It is
+  one of the owner's `paths` and has as many entries as the first of them,
+  which need not be the same path. Without the flag neither added field is
+  present. `paths_reported` is on the payload and not in
+  `effective_context`, because the flag selects what is reported and does
+  not change the graph. It is present whatever the number of owners, so a
+  subject with none has `owners: []` beside it. Under `--tests=only`,
+  `paths` is not projected (§10.2). `requires_all_ownership_paths` is the
+  same with or without the flag. A `not_third_party` answer carries neither
+  field.
 - `"not_third_party"`: a reachable subject that is not external (§6.4). It
   carries `subject` and `readings`, one per reading the answer names, package
   first: `{ "kind": "package", "module": M }`, with `M` null for a
@@ -2539,7 +2653,8 @@ Command semantics under `--tests=only`:
   output says that these facts are about the test-only surface.
 - **`who`** — the subject is resolved against `G_test`. "Ownership" here means
   which direct roots own the subject and what follows from that: the owners,
-  one shortest path per owner, the removal condition, and whether that
+  one shortest path per owner or, with `--all-paths`, every path per owner
+  (§6.4), the removal condition, and whether that
   condition is complete, with the boundaries that make it incomplete. It does
   not mean the package counts. Ownership in this sense is computed in `G_test`
   and is not projected, because a test-only route may pass through runtime
@@ -2656,7 +2771,7 @@ Fixture semantics are part of the specification. The matrix must be green before
 | test-only dependency | test set semantics | appears in `P_test_only`, absent from `P_runtime` |
 | dependency imported by both tests and runtime | test set semantics | absent from `P_test_only` |
 | root used by both runtime and tests | `--tests=only` projection | listed with its projected (possibly zero) test-only surface |
-| test-only route passing through a runtime package | `--tests=only` `who` | ownership computed in `G_test`; no false owners; with `--packages`, the rows are exactly the subject's reported packages in `P_test_only`, each naming its `G_test` owner set, not projected, with no false owner |
+| test-only route passing through a runtime package | `--tests=only` `who` | ownership computed in `G_test`; no false owners; with `--packages`, the rows are exactly the subject's reported packages in `P_test_only`, each naming its `G_test` owner set, not projected, with no false owner; with `--all-paths`, each owner's paths are exactly its `G_test` paths, not projected, a path through or ending at a runtime package listed whole, and an owner at count zero keeps its paths |
 | package variant with imports absent from its base | variant identity | variants distinct in the graph, merged only at reporting |
 | shared dep becomes sole-owned after another root changes | ownership transition | ownership cardinality is graph-relative |
 | high-package / low-module root | ranking | package ranking differs from module ranking |
@@ -2678,8 +2793,8 @@ Fixture semantics are part of the specification. The matrix must be green before
 | staging-module monorepo | ownership at scale | large `local` bucket without config; correct surface with config |
 | `golang.org/x/*` | grouping | counted external, grouped separately |
 | a module path adjacent to the group prefix | grouping | `golang.org/xyz` counted in other external |
-| reverse sole-owned module | `who` | one owner |
-| reverse shared module | `who` | all owners shown, all paths required; with `--packages`, exactly one row per package path in the reported distinct packages under the selected test policy and no other, rows in ascending byte order of package path, each naming exactly that path's owners, the union over its variants, in ascending byte order of root path, and a package with no owner kept as an ownerless row at its own position |
+| reverse sole-owned module | `who` | one owner; with `--all-paths`, exactly that owner's paths and no other, in §8.4's order, and on a complete result whose owner has more than one listed path, paths that print alike counted once, a removal condition saying that every listed path must be eliminated, the sole-owned sentence when it has one listed path, and the qualified condition on an incomplete result however many paths it has |
+| reverse shared module | `who` | all owners shown, all paths required, which is the removal condition: every owner's paths must be eliminated before the subject becomes unreachable, and it does not say which paths are listed; with `--packages`, exactly one row per package path in the reported distinct packages under the selected test policy and no other, rows in ascending byte order of package path, each naming exactly that path's owners, the union over its variants, in ascending byte order of root path, and a package with no owner kept as an ownerless row at its own position; with `--all-paths`, each owner lists exactly its paths and no other, in §8.4's order, each from the head of one of its entry edges to the first subject node, through no node of `F0` and through another root's head where its walk passes one, each printed sequence once, `shortest_path` exactly as without the flag and among them, and `requires_all_ownership_paths` as without the flag |
 | reverse package query | `who` package mode | exact package ownership; with `--packages`, one row for the package, naming exactly its owners or stating it ownerless, when it is in the reported distinct packages, and no row when `--tests=only` projects it out; never a row for another package of its module |
 | ambiguous module/package subject, at least one reading external | subject resolution | explicit disambiguation demanded |
 | `local` `who` subject on a direct root's path | `R_X` membership | answered outside the third-party surface, exit 0; no owners, package count or removal condition |
@@ -2840,7 +2955,7 @@ V = reachable packages
 E = import edges
 ```
 
-Naive per-root recomputation is `O(R · (V + E))`. On a target with 6 roots and 528 external packages this is effectively instant.
+Naive per-root recomputation is `O(R · (V + E))`. On a target with 6 roots and 528 external packages this is effectively instant. That bound is for per-root recomputation and does not cover `who --all-paths`, whose number of paths can grow exponentially with the graph (§6.4).
 
 Do not implement dominator analysis, reference counting, or subgraph memoization before profiling demonstrates a need.
 
