@@ -3469,6 +3469,79 @@ current project-completion scope. The defect remains Open and unrepaired.
 The deferral does not say the behaviour is correct, amends no
 specification, and fixes nothing.
 
+### D63 — The `RequiresAllOwnershipPaths` comment makes the boolean the removal condition and gives a sole owner one path
+
+Filed on the owner's direction, through the brief of 2026-11-03 (relayed),
+as a defect in source documentation: a comment in `internal/model` states
+result semantics that the specification contradicts. No analysis and no
+emitted result is shown wrong by it. No run reproduces it, contrary to this
+file's preamble, and none is offered, since the comment computes nothing.
+The evidence is the source and the authority below, read by the session
+filing this.
+
+The comment is on `OwnershipResult`'s boolean. After its first clause it
+says that eliminating one owner's paths is then not enough, and "With
+exactly one owner the single path is the whole condition"
+(`internal/model/model.go:752–754` at
+`03f94e42999bbb5d157eaa1e7348d8156f5edb57`), and §6.4's sole-owned shape
+applies instead. The comment is unchanged at
+`59e77692f4297856452dc2e51148d5fd0817e763`: `git diff --quiet` between the
+two commits on `internal/` exits 0.
+
+What the authority and the code say:
+
+- The boolean counts owners. §8.2's comment on the field reads
+  "len(Owners) >= 2" (`spec/depmag_spec.md:2164`), and the code computes it
+  so,
+  "out.RequiresAllOwnershipPaths = len(out.Owners) >= 2"
+  (`internal/reach/who.go:230` at
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`). The comment's first clause,
+  "more than one direct root owns the", agrees.
+- It is not by itself the removal condition. §8.2: "It is not by itself the
+  removal condition" (`spec/depmag_spec.md:2165`), "which also depends on
+  Complete (§4.8, §6.4)" (`spec/depmag_spec.md:2166`). The comment
+  presents the boolean as the choice between the shared condition and the
+  sole-owned one.
+- Completeness decides the qualified condition. §6.4: "An incomplete result
+  keeps its qualified condition (§4.8), however many paths its owner has"
+  (`spec/depmag_spec.md:1758–1759`). With one owner and an incomplete
+  result, the sole-owned shape does not apply. The renderer tests
+  completeness first: "case !o.Complete:" (`internal/report/who.go:153` at
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`) comes before "case
+  o.RequiresAllOwnershipPaths:" (`internal/report/who.go:156` at
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`).
+- A sole owner can have several paths. §6.4 names the case in which "it has
+  exactly one owner, and that owner has more than one listed path"
+  (`spec/depmag_spec.md:1746–1747`), and ADR-0008's D8 says that a sole
+  owner can have several listed paths while the boolean is false. "The
+  single path" assumes one.
+
+By reading, the renderer's order of cases agrees with these points. This
+entry does not test it, and it concerns the comment only.
+
+ADR-0008 had already named this comment. Its *Implementation notes (not
+owner-only)* list it as a follow-up outside that record's scope, and also
+quote a route claim from it, "every owner's path is independently a route
+to it", with a hand-derived counterexample. Its *Implementation acceptance*
+note records the comment as unchanged by the implementation. That route
+claim is ADR-0008's and is not re-derived here.
+
+Why this is filed while a nearby comment is only carried. Item I of
+`CARRIED-FINDINGS.md`'s section on `who --all-paths` concerns
+`OwnershipResult`'s "Field names are §8.2's, verbatim."
+(`internal/model/model.go:715` at
+`03f94e42999bbb5d157eaa1e7348d8156f5edb57`). The owner's representation
+ruling, recorded in ADR-0008's *Implementation representation*, leaves
+that comment incomplete about the host-type departure the ruling permits.
+It asserts no result semantics, so it is carried as an observation. The
+comment filed here makes a false semantic assertion. That file's rule is
+"An item is a defect only if" (`docs/implementation/CARRIED-FINDINGS.md:14`
+at `03f94e42999bbb5d157eaa1e7348d8156f5edb57`) this file files it. This
+entry files this comment. Nothing files item I.
+
+Open, and not repaired: no comment, code or test was changed for it. No
+deferral is recorded.
+
 ## Fixed
 
 ### D52 — Variants a main package's profile makes are counted as separate packages

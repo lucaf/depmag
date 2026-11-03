@@ -1,4 +1,14 @@
-# Findings carried from D52's reviews
+# Carried review findings
+
+Review findings from more than one workstream, filed so that they are not
+lost. Each workstream's material states its own provenance. The paragraph
+after this one is the provenance of the D52 material only: the *Sources*
+and *Findings* sections below, items 1–28. It is kept as written when this
+file held nothing else, and it says nothing about the origin of any later
+section. The two sections outside the D52 ledger name their own sources,
+and the section *`who --all-paths`, carried on 2026-11-03* states its
+provenance at its head. *What this file is not* and *How references are
+pinned* apply to the whole file.
 
 Historical findings from the reviews of D52's repair and of ADR-0006, filed
 so that they are not lost. The list is the owner's, relayed from the
@@ -277,3 +287,312 @@ r4 and r5 patches.
   Disposition: **not repaired**. It awaits a future owner-only edit of
   ADR-0006, and is not a requirement for completing the project. It does
   not reopen D52.
+
+## `who --all-paths`, carried on 2026-11-03
+
+Provenance. These items come from the reviews of ADR-0008's
+implementation and of the owner's later records correction, and from the
+owner's account of a recurring worktree-hygiene incident. They are
+owner-relayed: the items, their finding IDs, the reviewers' verdicts and
+their mutant and run results reach this file through the owner's brief of
+2026-11-03 that directed this filing. The review reports were not
+available to the session that filed this section and were not consulted.
+That session reproduced no mutant and ran no graph experiment. It checked
+source by reading it at `03f94e42999bbb5d157eaa1e7348d8156f5edb57`, with
+`git show 03f94e42999bbb5d157eaa1e7348d8156f5edb57:<path>`. Each item says
+which of its statements are such a check. `spec/`, `internal/` and `cmd/`
+are byte-identical between that commit and this filing's base,
+`59e77692f4297856452dc2e51148d5fd0817e763`, checked with `git diff --quiet`
+on those three paths, so each line pinned below stood unchanged there too.
+The pins stay on the reviewed commit.
+
+Where an item has them, it keeps five things apart: **Relayed**, the
+reviewers' findings and results; **Source check**, what this filing read;
+**Inference**, marked as such; **Owner decision**, relayed as the owner's;
+and **Remaining**, the action carried.
+
+Marks. In this section `CR-n`, `FR-n` and `SR-n` are finding IDs of the
+code, fixture and semantic reviews of
+`03f94e42999bbb5d157eaa1e7348d8156f5edb57`, the reviews ADR-0008's
+*Implementation acceptance* names as part of that acceptance's reported
+basis. They are not the D52 section's CR, FR and SR. The *owner-records*
+code and semantic reviews are the reviews of the owner's records correction
+that recorded that acceptance. The relay does not name the commit they
+reviewed, and none is inferred here. IDs grouped under one item were
+relayed as one finding reported by more than one review.
+
+Kinds and dispositions are the *Findings* section's. Four items concern
+comments in production code, which that list does not name. They are
+marked *source comment*, by analogy with *test comment*, and no other kind
+is added. A §11 reading in `internal/docs/matrix_test.go` is prose in a test
+file and is marked *test comment*. The items are lettered so that none is
+read as an item of the D52 ledger.
+
+Classification. "An item is a defect only if"
+(`docs/implementation/CARRIED-FINDINGS.md:14` at
+`03f94e42999bbb5d157eaa1e7348d8156f5edb57`) `DEFECTS.md` files it. No item
+in this section is filed as a defect. One comment beside item I is:
+`DEFECTS.md` D63.
+
+### A. The several-path sentence for a package subject
+
+*Test hardening.* Sources: CR-2, FR-1, SR-1. **Follow-up.**
+
+- Relayed: a mutant that always prints "module" in the several-path removal
+  sentence survived the suite.
+- Source check: the sentence names the subject's kind, "every listed path
+  from %s to this %s " (`internal/report/allpaths.go:67` at
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`), filled from `o.SubjectKind`
+  (`:69` at `03f94e42999bbb5d157eaa1e7348d8156f5edb57`). The test's
+  expected sentence is fixed text, "to this\n" + "  module must be
+  eliminated" (`cmd/depmag/allpaths_test.go:40–41` at
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`). In `allPathsCases`, every
+  case that sets `several` passes `--module`: `diamond`, `vendorplain`,
+  `partialdepfixed ext2` and `nested`, each with `severalSentence`
+  (`:60` at `03f94e42999bbb5d157eaa1e7348d8156f5edb57`,
+  `:83` at `03f94e42999bbb5d157eaa1e7348d8156f5edb57`,
+  `:90` at `03f94e42999bbb5d157eaa1e7348d8156f5edb57` and
+  `:137` at `03f94e42999bbb5d157eaa1e7348d8156f5edb57`). This is a fact
+  about that table only.
+- Inference: that table cannot tell the kind-naming code from the mutant.
+  That agrees with the relayed result; it is not a measurement of it.
+- Remaining: a case of a complete result with one owner, several listed
+  paths and a package subject, expecting §6.4's "For a package subject it
+  reads" wording (`spec/depmag_spec.md:1748`).
+
+### B. Ordinal references in two §11 readings
+
+*Test comment.* Sources: FR-2, CR-5, SR-5. **Follow-up.**
+
+- Relayed: the readings of two §11 rows refer to their registered tests by
+  ordinal, and those references are ambiguous or incorrect. The surviving
+  relay does not say which ordinal was found wrong, or, for each, whether
+  the finding was ambiguity or error. That detail is not recovered here.
+- Source check, row "test-only route passing through a runtime package":
+  its registered tests are, in order,
+  `TestWhoTestOnlyRouteThroughARuntimePackageHasNoFalseOwner`,
+  `TestWhoPackagesRows`, `TestWhoAllPathsCases`,
+  `TestWhoAllPathsUnderTestsOnlyAgainstTheBaseline` and
+  `TestWhoAllPathsKeepsTheFlagOffValues`
+  (`internal/docs/matrix_test.go:196–200` at
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`). Its reading says that
+  onlysurvive's document equals the baseline capture "(the second; the zero
+  counts and the empty distinct_packages by the third)" (`:201` at
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`).
+- Source check, row "reverse shared module": its registered tests are, in
+  order, `TestWhoSharedOwnerFixture`, `TestWhoScreensTakeTheSpecsShapes`,
+  `TestWhoPackagesRows`, `TestWhoPackagesAgreesWithTheDocuments`,
+  `TestWhoAllPathsCases`, `TestWhoAllPathsKeepsTheFlagOffValues` and
+  `TestAllPathsDoesTheSelectedStrategysWork` (`:285–291` at
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`). Its reading writes "(the
+  second)" after the boolean on whoincomplete and "(the first)" after
+  partialdepfixed's `[[ext/p]]` (`:292` at
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`).
+- Source check: neither reading says what its ordinals count, the whole
+  list or only the tests its `--all-paths` clause names. The assertions
+  themselves are here: the baseline comparison in
+  `TestWhoAllPathsUnderTestsOnlyAgainstTheBaseline`, "withoutAllPaths(doc),
+  baseline" (`cmd/depmag/allpaths_test.go:513` at
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`); onlysurvive's zero counts
+  and empty `distinct_packages`, and the boolean with and without the flag,
+  in `TestWhoAllPathsKeepsTheFlagOffValues`, "distinct_packages %v, want []"
+  (`:409–420` at `03f94e42999bbb5d157eaa1e7348d8156f5edb57`) and
+  "requires_all_ownership_paths %v, want %v" (`:421–438` at
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`); and partialdepfixed's
+  `[[ext/p]]` in the `TestWhoAllPathsCases` case "partialdepfixed ext"
+  (`:115–116` at `03f94e42999bbb5d157eaa1e7348d8156f5edb57`). These locate the assertions. They are
+  not the reviewers' finding, and no replacement reading is proposed.
+- Remaining: each reading's references to its tests made unambiguous, at
+  the next edit of that file. The wording is not decided here.
+
+### C. Four fixtures in three target lists
+
+*Test hardening.* Source: FR-4. **Follow-up.**
+
+- Relayed: `deadf0`, `diamond`, `nested` and `variantorder` are absent from
+  `renderTargets`, from `modeTargets` and from the printed-command list for
+  `--tests=only`.
+- Source check: none of the four is in `renderTargets`
+  (`internal/report/render_test.go:28–65` at
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`), in `modeTargets`
+  (`internal/report/payloads_test.go:52–63` at
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`), or in the `only` list of the
+  print context "tests=only" (`cmd/depmag/printed_test.go:129–130` at
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`). All four are in
+  `printedTargets`: `deadf0` and `diamond` (`:57` at
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`), `nested` (`:71` at
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`) and `variantorder` (`:94` at
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`). Their printed commands are
+  therefore driven in the contexts that have no `only` list. These are facts
+  about three lists, not a claim that the fixtures are covered nowhere.
+  `renderTargets`' own comment says that a fixture missing from it "is
+  simply not rendered" (`internal/report/render_test.go:25` at
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`).
+- Remaining: which of the four each list should take. That is not decided
+  here.
+
+### D. An injected enumeration failure through `run()`
+
+*Test hardening.* Source: FR-6. **Follow-up.**
+
+- Relayed: the reviewer drove an injected enumeration failure through
+  `run()` and measured exit 2 with nothing on standard output. How it was
+  injected is not in the relay. The experiment was not repeated here.
+- Source check: `TestAnEnumerationFailureWritesNothing` injects the failure
+  below `run()`, at `report.WhoJSONWith` and `report.WhoWith`
+  (`internal/reach/allpaths_test.go:288–295` at
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`). Its comment gives the exit
+  status as "a reading of that code" (`:280–281` at
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`). The code it reads is
+  `who`, which after a failed render reaches "return exitError"
+  (`cmd/depmag/main.go:236` at `03f94e42999bbb5d157eaa1e7348d8156f5edb57`).
+  The comment is a pointer to source, not evidence of the reviewer's run.
+- Remaining: a committed test that injects an enumeration failure, drives
+  it through `run()`, and asserts exit 2 and an empty standard output.
+
+### E. AllPaths's "not changed" and the input it receives
+
+*Source comment.* Source: SR-3. **Follow-up.**
+
+- Relayed: SR-3. An earlier assessment, relayed with it, found behaviour
+  apparently unaffected.
+- Source check: AllPaths's comment says its argument "is Who(in)'s result,
+  read for its subject nodes and its owners and not changed"
+  (`internal/reach/allpaths.go:10–11` at
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`). Its caller passes `full`,
+  "reach.AllPaths(in, full)" (`internal/collect/who.go:152` at
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`). Before that call,
+  "aggregateWho(full, pathOf, r.attribution.Owners)" (`:146` at
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`) takes `full` by value. The
+  copy's `Owners`
+  shares `full`'s backing array, and its loop writes each owner's
+  `SubjectPackagesReached` and `ShortestPath` through "ow := &o.Owners[i]"
+  (`:265–272` at `03f94e42999bbb5d157eaa1e7348d8156f5edb57`). When AllPaths
+  is called, then, `full.Owners` holds the aggregated counts and the
+  package-path shortest paths, not Who's. "Not changed" describes what
+  AllPaths does. "Who(in)'s result" does not exactly describe what it is
+  given.
+- Not established: any runtime error. This filing ran nothing.
+- Remaining: the comment, or the call, made to state the input exactly.
+  Which is not decided here.
+
+### F. The testmodes tdep case: provenance and discrimination
+
+*Test comment* and *test hardening.* Sources: CR-4, and FR-3 as related.
+**Follow-up.**
+
+- Relayed: CR-4, that the case's provenance is overstated; FR-3, related,
+  that it discriminates an enumeration or `F0` fault only weakly. Both are
+  the reviewers' assessments.
+- Source check: the case's comment attributes it to a §11 row and states a
+  route, "x [app.test] reaches tdep only through the first-party app
+  [app.test]" (`cmd/depmag/allpaths_test.go:95–97` at
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`). It expects one owner,
+  `corp.example/tdep`, whose one path is the subject alone,
+  `{{"corp.example/tdep"}}` (`:100` at
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`).
+  The file's preamble says its expectations are ADR-0008's, "hand-derived
+  there from the fixtures' sources (AC2-AC6)" (`:16–17` at
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`). At the same
+  commit ADR-0008 names this command once, by `grep -n tdep`: as AC7's
+  baseline case 11, where "the head `tdep` is itself the subject node"
+  (`docs/decisions/ADR-0008-who-all-paths.md:1422–1423` at
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`).
+- Whether that makes the attribution overstated, and how far the case
+  discriminates such a fault, stay the reviewers' assessments, relayed.
+- Remaining: the comment's provenance stated as what it is, and, if the
+  case is to discriminate such a fault, an expectation that does.
+
+### G. The paths' host type: CR-1 resolved, SR-2 remaining
+
+*Source comment.* Sources: CR-1 and SR-2.
+
+- Owner decision: CR-1, on where each owner's paths are held, is
+  **resolved** by the owner's decision, relayed, recorded in ADR-0008 under
+  *Implementation representation* at
+  `59e77692f4297856452dc2e51148d5fd0817e763`.
+- Source check: the field's comment explains its placement, "Carried beside
+  the result, as Packages and Reached are" (`internal/collect/who.go:73` at
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`), in the comment that begins
+  "Paths is `who --all-paths`' every path per owner" (`:70–75` at
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`). It names
+  neither §8.2 nor `OwnerResult`, the type on which §8.2 declares `Paths`
+  (`spec/depmag_spec.md:2177`).
+- Remaining, SR-2: an explicit cross-reference in the code to §8.2's host
+  type. **Follow-up.** ADR-0008's note records the same and adds none.
+
+### H. A stale caller name in CheckRows' comment
+
+*Source comment.* Source: owner-records code review, CR NIT 5.
+**Follow-up.**
+
+- Source check: the comment names the screen by "the one output that prints
+  the rows (report.WhoPackages)" (`internal/collect/who.go:224–225` at
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`). The non-test path that
+  evaluates `CheckRows` starts in `cmd/depmag`'s `who`, at
+  "render(stdout, r, subject, kind, opt)" (`cmd/depmag/main.go:234` at
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`), where the screen's renderer
+  is `report.WhoWith`. That calls "return whoScreen(w, r, subject, kind,
+  opt)" (`internal/report/allpaths.go:29–30` at
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`); `whoScreen` calls "rep, err
+  := whoReport(r, subject, kind, opt)" (`internal/report/who.go:35–36` at
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`); and `whoReport`, when
+  `--packages` is given, reaches "return rep, rep.CheckRows()"
+  (`internal/report/packages.go:36` at
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`). "func WhoPackages"
+  (`internal/report/packages.go:18` at
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`) still reaches the check too,
+  but by `git grep` at that commit only tests call it.
+- Remaining: the comment's caller name corrected. Not changed here.
+
+### I. "Field names are §8.2's, verbatim."
+
+*Source comment.* Source: owner-records semantic review, a residual.
+**Observation**, awaiting a clarification. It is not filed as a defect.
+
+- Source check: `OwnershipResult`'s comment says "Field names are §8.2's,
+  verbatim." (`internal/model/model.go:715` at
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`). At that commit the
+  declaration "type OwnerResult struct" (`:772–786` at
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`) has no `Paths` field, while
+  §8.2 declares one on `OwnerResult`. Item G's accepted representation
+  ruling permits that departure.
+- Disposition: this is a clarification prompted by that ruling. The ruling
+  leaves the naming comment incomplete about the host-type departure. The
+  comment asserts nothing about result semantics, so it is carried as an
+  observation. That is unlike the `RequiresAllOwnershipPaths` comment,
+  which asserts false result semantics and is filed as `DEFECTS.md` D63.
+  Under this file's rule above, item I is not a defect, since `DEFECTS.md`
+  does not file it.
+- Remaining: the comment to say that `Paths` is held at the reporting
+  boundary, as the ruling permits.
+
+### J. Empty client directories in fixture trees
+
+*Process.* Source: the owner's relay. **Observation.**
+
+- Relayed: five occurrences of one pattern. A persistent shell's working
+  directory moved into a fixture tree, and empty `.claude/.cc-writes`
+  directories then appeared there. The relay gives no date, path or
+  process for each occurrence, and none is supplied here, so no incident
+  path is cited.
+- Relayed, the established handling: the directories were found, in some
+  cases through a fixture-coverage test failure; they were verified to be
+  empty and created in the session; they were removed with a
+  non-recursive `rmdir`; and the `.claude/.cc-writes` directories at
+  worktree roots that existed before the session were kept.
+- Observation versus inference: the directories' appearance where the shell
+  had moved is the observation. That the client created them is an
+  inference from that, not a measurement of the creating process.
+- Source check, on 2026-11-03 at this filing's base: `find . -name
+  .cc-writes -not -path './.git/*'`, run from the worktree root, lists only
+  `./.claude/.cc-writes`.
+- `DEFECTS.md` D36 records earlier occurrences, in the §11 gap batches.
+  Whether any of the five is among them is not established.
+- Relayed: repeated instructions have not prevented recurrence.
+
+### K. Mechanical prevention of item J
+
+*Governance.* Source: the owner's relay. **Follow-up** for a separate
+workstream. Mechanical prevention of item J's pattern is not implemented
+here, and no policy, hook, role or adapter changed in this filing.
