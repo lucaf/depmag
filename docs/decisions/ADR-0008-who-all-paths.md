@@ -63,6 +63,106 @@ An earlier draft of this record, at
 `candidate/who-all-paths-proposal`, is withdrawn and replaced by this
 proposal.
 
+### Implementation acceptance
+
+*Added by a later owner records correction.* It supplements *Owner
+acceptance* and leaves the text above unchanged. Three events are kept
+apart:
+- **Adoption.** The record became `Accepted`, and P1-P10 were applied, in
+  `ee7490135a7774d612a6add00b9f5dc84f0d9e03`.
+- **Implementation acceptance.** The owner accepted the implementation at
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`. Since then `who --all-paths`
+  is answered, alone or with `--packages`, and is no longer refused. The
+  acceptance includes the §11 registrations accepted with the
+  implementation (AC8). Its reported basis, relayed by the owner, is the
+  implementation report's AC1-AC8 correspondence between obligations,
+  production code and tests; the code, fixture and semantic reviews of
+  `03f94e4`; and the owner's resolution of CR-1 on the internal
+  representation (below). The source facts this note states were checked
+  at `03f94e4` by this records correction.
+- **This note.** It was written in a later owner change. The implementation
+  commit changed no file under `docs/`, so the passages below kept their
+  wording through it and until this note.
+
+These passages are historical, overtaken by that acceptance, and are kept as
+written:
+- *Owner acceptance*: "which has not been implemented" and "None of this is
+  behaviour of this build", and the whole *Still to be done* bullet;
+- *Decision question*: "This build refuses the flag by name, with exit 2.";
+- *What the build does*, which describes `7032934`, as its heading says;
+- S9's and AC1's "Implementation has not started.";
+- the registration status: *Owner acceptance*'s "stay registered against
+  tests that do not use the flag. That registration does not establish the
+  new clauses; AC8 requires the tests that will.", and *§11 obligations*'
+  "The three rows are registered today against tests that do not use the
+  flag" and "The implementation must add the assertions and update each
+  registration's reading to say which tests exercise the `--all-paths`
+  clause." The implementation commit updated `internal/docs/matrix_test.go`
+  with `--all-paths` registrations for the three rows. Registration alone
+  is not proof of coverage. At `03f94e4` that file says so itself (lines
+  18-19): "It proves that a mapping exists and that the tests it names
+  exist. It cannot prove that a mapped test exercises its row". The
+  following registry-limit sentences remain current: "The registry checks
+  that a mapping exists and that its tests exist. It does not check that
+  they exercise a row's new clause.";
+- the amended diamond's "a requirement on a future fixture": the fixture
+  `diamond` is part of the implementation;
+- *Implementation notes*: the refusal, its comment, the usage string, the
+  refusal tests and `README.md` were changed by the implementation. Its
+  follow-up on the `RequiresAllOwnershipPaths` comment in
+  `internal/model/model.go` was not: that comment is unchanged at
+  `03f94e4`;
+- *F*'s "F6-F8 and F10 wait for the implementation", and the heading
+  "to annotate when the implementation ships". ADR-0007's note *Status at
+  ADR-0008's implementation* takes them up;
+- *Compatibility / migration*: "The refusal and its tests change with the
+  implementation."
+
+This note records the acceptance and its basis; it does not reperform the
+implementation review. It claims no verification on native Linux and no
+completion of the project as a whole.
+
+#### Implementation representation
+
+This supplements *Owner acceptance*. It is the owner's resolution of CR-1,
+an implementation-review finding on where each owner's paths are held. The
+decision below is the owner's, relayed through the task brief for this
+correction. Neither it nor CR-1 is measured here. The code locations after
+it were checked against `03f94e4`. The owner's decision:
+
+> For exhaustive per-owner paths, §8.2's OwnerResult.Paths defines the
+> required semantic data and owner-level document field. The implementation
+> may store that data in collect.WhoReport.Paths at the reporting boundary,
+> provided owner association, values, presence rules and reporting behavior
+> match. This decision does not relax placement requirements backed by an
+> explicit correctness rationale, including MatchedPackages.
+
+At `03f94e4` the data is `collect.WhoReport`'s field `Paths`
+(`internal/collect/who.go`), a map from each owner's root to its listed
+paths, set only with `--all-paths`. `model.OwnerResult` has no `Paths`
+field. The document emits each owner's entry as that owner's `paths`
+(`ownerDoc`, `internal/report/document.go`).
+
+The basis is §8.3 (line 2183 of `spec/depmag_spec.md` at `03f94e4`):
+"Analysis never depends on reporting. Result types are the interface
+between them, and terminal formatting never leaks into the model." Listed
+paths are a reported view: printed by package path, merged where they print
+alike, and ordered by printed sequence (§6.4, §8.4, §10.3). The
+implementation builds that view at the reporting boundary and holds it
+there, beside the analysis result. `model.OwnershipResult` is unchanged, and
+each of its fields has the same value with and without the flag. Keeping
+that separation supports this representation. It is a reason for this
+placement only. It does not say that every flag-dependent semantic field
+breaks §8.3, and it sets no general rule for concrete layouts.
+
+What remains for the code: SR-2, an implementation-review finding relayed
+by the owner, is that the code lacks an explicit cross-reference to the
+host type §8.2 declares. The code does explain the placement:
+`internal/collect/who.go:70-75` at `03f94e4` says the paths are "Carried
+beside the result, as Packages and Reached are", but names neither §8.2 nor
+`OwnerResult`. This note records the decision and does not add that
+cross-reference.
+
 ## Decision question
 
 §6.1 declares `--all-paths` for `who`, and §6.4 says exhaustive enumeration

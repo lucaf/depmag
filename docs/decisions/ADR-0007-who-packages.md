@@ -33,6 +33,39 @@ when its contract was accepted.
   refuses `--all-paths`, with or without `--packages`.
 - The planning text below is kept as written.
 
+*Status at ADR-0008's implementation.* Added by a later owner records
+correction. The owner accepted ADR-0008's implementation at
+`03f94e42999bbb5d157eaa1e7348d8156f5edb57`. Since then `--all-paths` is
+answered, alone or with `--packages`. The previous paragraph's "Until that
+implementation is accepted, the build refuses `--all-paths`, with or without
+`--packages`." is historical. So are these passages, which ADR-0008 lists as
+F6-F8 and F10, kept as written:
+- *Context*, *What the build does today*, which describes `3c0f22a`, as its
+  heading says, refusals included;
+- *Implementation scope*, step 1: "keep refusing `--all-paths`, including
+  with `--packages`.";
+- *Acceptance plan*, *Refusals kept*: "`--packages --all-paths` exits 2 and
+  names `--all-paths`.";
+- D3's "A zero-count owner stays in the owners block, with its count and its
+  shortest path". That still holds without `--all-paths`. With it, the
+  screen lists that owner's every path in place of the shortest one, and the
+  document keeps `shortest_path` beside `paths` (ADR-0008, AC3).
+
+Three passages written in `515156e` still read as they did then. Two are
+summaries that refer to C6: under *Recommended terminal contract*, "Without
+`--packages`, nothing changes (C6)."; and under *Compatibility /
+migration*, "Without `--packages`, outputs do not change (C6).". They do
+not override C6. ADR-0008's adoption,
+`ee7490135a7774d612a6add00b9f5dc84f0d9e03`, amended C6's boundary to
+"Without `--packages` and without `--all-paths`", so it excludes
+`--all-paths`. The third is the *Acceptance plan*'s *Preservation* line,
+"`who` without `--packages` is byte-identical to `3c0f22a`'s output". It
+does not refer to C6. It is non-normative planning guidance, and the plan's
+preamble says condition D replaces its comparisons with "`3c0f22a`'s
+output". The implementation accepted at `03f94e4` made the flag available.
+This correction annotates the three passages, which were left unchanged by
+both of those changes. The policy is unchanged.
+
 ### Disposition of the open acceptance-plan findings
 
 The fixture review of the proposal at
@@ -694,10 +727,20 @@ and where the implementation evaluates it, is decided at implementation.
 *Historical, overtaken at implementation.* The paragraph above was written
 while this record was `Proposed`. The owner's scope decision, implemented in
 `7032934`, settled it: A3 is evaluated for the terminal `who --packages`
-screen, including when that screen is combined with `--all-paths`, and not
-for plain `who`, for JSON output or for impact's hint. This note records that
-decision at ADR-0008's adoption; the adoption changes no production
-behaviour.
+screen, and not for plain `who`, for JSON output or for impact's hint. This
+note records that decision at ADR-0008's adoption; the adoption changes no
+production behaviour.
+- *Attribution corrected after ADR-0008's implementation.* As written at
+  adoption, the note also said "including when that screen is combined with
+  `--all-paths`", attributed to `7032934`. That build refused `--all-paths`,
+  with or without `--packages`, so it established the scope above for the
+  terminal `--packages` screen alone. The combination is established by
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57` and its test
+  `TestWhoAllPathsKeepsA3OnThePackagesScreenOnly`
+  (`internal/report/allpaths_test.go`): the terminal `--packages
+  --all-paths` screen evaluates A3 and writes nothing when it fails, and the
+  `--all-paths` screen without `--packages` does not evaluate it. A3's
+  behaviour and scope are unchanged.
 
 ## Recommended terminal contract (C4)
 
