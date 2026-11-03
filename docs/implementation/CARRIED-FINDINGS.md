@@ -3,8 +3,8 @@
 Review findings from more than one workstream, filed so that they are not
 lost. Each workstream's material states its own provenance. The paragraph
 after this one is the provenance of the D52 material only: the *Sources*
-and *Findings* sections below, items 1–28. It is kept as written when this
-file held nothing else, and it says nothing about the origin of any later
+and *Findings* sections below, items 1–28. It is retained verbatim and
+says nothing about the origin of any later
 section. The two sections outside the D52 ledger name their own sources,
 and the section *`who --all-paths`, carried on 2026-11-03* states its
 provenance at its head. *What this file is not* and *How references are
@@ -300,11 +300,8 @@ available to the session that filed this section and were not consulted.
 That session reproduced no mutant and ran no graph experiment. It checked
 source by reading it at `03f94e42999bbb5d157eaa1e7348d8156f5edb57`, with
 `git show 03f94e42999bbb5d157eaa1e7348d8156f5edb57:<path>`. Each item says
-which of its statements are such a check. `spec/`, `internal/` and `cmd/`
-are byte-identical between that commit and this filing's base,
-`59e77692f4297856452dc2e51148d5fd0817e763`, checked with `git diff --quiet`
-on those three paths, so each line pinned below stood unchanged there too.
-The pins stay on the reviewed commit.
+which of its statements are such a check. Each pinned line reference and
+source check below is a statement about the commit named beside it.
 
 Where an item has them, it keeps five things apart: **Relayed**, the
 reviewers' findings and results; **Source check**, what this filing read;
@@ -315,17 +312,21 @@ Marks. In this section `CR-n`, `FR-n` and `SR-n` are finding IDs of the
 code, fixture and semantic reviews of
 `03f94e42999bbb5d157eaa1e7348d8156f5edb57`, the reviews ADR-0008's
 *Implementation acceptance* names as part of that acceptance's reported
-basis. They are not the D52 section's CR, FR and SR. The *owner-records*
-code and semantic reviews are the reviews of the owner's records correction
-that recorded that acceptance. The relay does not name the commit they
-reviewed, and none is inferred here. IDs grouped under one item were
-relayed as one finding reported by more than one review.
+basis; that attribution is this filing's reading of the relay. They are
+not the D52 section's CR, FR and SR. By the same reading, the
+*owner-records* code and semantic reviews are the reviews of the owner's
+records correction that recorded that acceptance. The relay does not name
+the commit they reviewed, and none is inferred here. Related findings are
+grouped for filing; their IDs retain their separate provenance and
+dispositions.
 
-Kinds and dispositions are the *Findings* section's. Four items concern
-comments in production code, which that list does not name. They are
-marked *source comment*, by analogy with *test comment*, and no other kind
-is added. A §11 reading in `internal/docs/matrix_test.go` is prose in a test
-file and is marked *test comment*. The items are lettered so that none is
+Kinds and dispositions are the *Findings* section's, with one descriptive
+kind added in this section: *source comment*, a comment in production
+source. Beside it, *test comment* covers comments and explanatory
+annotations in test files, so a §11 reading in
+`internal/docs/matrix_test.go` is a *test comment*. A kind does not decide
+whether an item is a defect; the rule below does. The addition is this
+section's, not the D52 ledger's. The items are lettered so that none is
 read as an item of the D52 ledger.
 
 Classification. "An item is a defect only if"
@@ -422,8 +423,8 @@ in this section is filed as a defect. One comment beside item I is:
   `printedTargets`: `deadf0` and `diamond` (`:57` at
   `03f94e42999bbb5d157eaa1e7348d8156f5edb57`), `nested` (`:71` at
   `03f94e42999bbb5d157eaa1e7348d8156f5edb57`) and `variantorder` (`:94` at
-  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`). Their printed commands are
-  therefore driven in the contexts that have no `only` list. These are facts
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`). By reading, their printed
+  commands are driven in the contexts that have no `only` list. These are facts
   about three lists, not a claim that the fixtures are covered nowhere.
   `renderTargets`' own comment says that a fixture missing from it "is
   simply not rendered" (`internal/report/render_test.go:25` at
@@ -435,12 +436,15 @@ in this section is filed as a defect. One comment beside item I is:
 
 *Test hardening.* Source: FR-6. **Follow-up.**
 
-- Relayed: the reviewer drove an injected enumeration failure through
-  `run()` and measured exit 2 with nothing on standard output. How it was
-  injected is not in the relay. The experiment was not repeated here.
-- Source check: `TestAnEnumerationFailureWritesNothing` injects the failure
-  below `run()`, at `report.WhoJSONWith` and `report.WhoWith`
+- Relayed: the reviewer measured exit 2 with nothing on standard output for
+  an injected enumeration failure. How it was injected, and through which
+  entry point, is not in the relay. The experiment was not repeated here.
+- Source check: `TestAnEnumerationFailureWritesNothing` calls the renderers
+  directly, `report.WhoJSONWith` and `report.WhoWith`
   (`internal/reach/allpaths_test.go:288–295` at
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`), not `run()`. The failure is
+  installed by the test hook, "obs := reach.Observe(t, func(model.ModuleID)
+  error { return errInjected })" (`:299` at
   `03f94e42999bbb5d157eaa1e7348d8156f5edb57`). Its comment gives the exit
   status as "a reading of that code" (`:280–281` at
   `03f94e42999bbb5d157eaa1e7348d8156f5edb57`). The code it reads is
@@ -467,12 +471,12 @@ in this section is filed as a defect. One comment beside item I is:
   copy's `Owners`
   shares `full`'s backing array, and its loop writes each owner's
   `SubjectPackagesReached` and `ShortestPath` through "ow := &o.Owners[i]"
-  (`:265–272` at `03f94e42999bbb5d157eaa1e7348d8156f5edb57`). When AllPaths
-  is called, then, `full.Owners` holds the aggregated counts and the
+  (`:265–272` at `03f94e42999bbb5d157eaa1e7348d8156f5edb57`). By reading,
+  when AllPaths is called, `full.Owners` holds the aggregated counts and the
   package-path shortest paths, not Who's. "Not changed" describes what
   AllPaths does. "Who(in)'s result" does not exactly describe what it is
   given.
-- Not established: any runtime error. This filing ran nothing.
+- Not established: any runtime error. No experiment was run for this item.
 - Remaining: the comment, or the call, made to state the input exactly.
   Which is not decided here.
 
@@ -548,7 +552,8 @@ in this section is filed as a defect. One comment beside item I is:
 ### I. "Field names are §8.2's, verbatim."
 
 *Source comment.* Source: owner-records semantic review, a residual.
-**Observation**, awaiting a clarification. It is not filed as a defect.
+**Observation**, awaiting a clarification, by the owner's direction below.
+It is not filed as a defect.
 
 - Source check: `OwnershipResult`'s comment says "Field names are §8.2's,
   verbatim." (`internal/model/model.go:715` at
@@ -557,12 +562,13 @@ in this section is filed as a defect. One comment beside item I is:
   `03f94e42999bbb5d157eaa1e7348d8156f5edb57`) has no `Paths` field, while
   §8.2 declares one on `OwnerResult`. Item G's accepted representation
   ruling permits that departure.
-- Disposition: this is a clarification prompted by that ruling. The ruling
-  leaves the naming comment incomplete about the host-type departure. The
-  comment asserts nothing about result semantics, so it is carried as an
-  observation. That is unlike the `RequiresAllOwnershipPaths` comment,
-  which asserts false result semantics and is filed as `DEFECTS.md` D63.
-  Under this file's rule above, item I is not a defect, since `DEFECTS.md`
+- Owner direction, relayed through the brief of 2026-11-03: this is a
+  clarification prompted by that ruling, which leaves the naming comment
+  incomplete about the host-type departure, and it is carried as an
+  observation, not filed as a defect. The direction contrasts it with the
+  `RequiresAllOwnershipPaths` comment, which asserts false result
+  semantics and is filed as `DEFECTS.md` D63.
+- Under this file's rule above, item I is not a defect, since `DEFECTS.md`
   does not file it.
 - Remaining: the comment to say that `Paths` is held at the reporting
   boundary, as the ruling permits.
@@ -573,7 +579,8 @@ in this section is filed as a defect. One comment beside item I is:
 
 - Relayed: five occurrences of one pattern. A persistent shell's working
   directory moved into a fixture tree, and empty `.claude/.cc-writes`
-  directories then appeared there. The relay gives no date, path or
+  directories were found there. The relay reports the two together and
+  gives no order or cause between them. The relay gives no date, path or
   process for each occurrence, and none is supplied here, so no incident
   path is cited.
 - Relayed, the established handling: the directories were found, in some
@@ -581,10 +588,10 @@ in this section is filed as a defect. One comment beside item I is:
   empty and created in the session; they were removed with a
   non-recursive `rmdir`; and the `.claude/.cc-writes` directories at
   worktree roots that existed before the session were kept.
-- Observation versus inference: the directories' appearance where the shell
-  had moved is the observation. That the client created them is an
-  inference from that, not a measurement of the creating process.
-- Source check, on 2026-11-03 at this filing's base: `find . -name
+- Reported association versus inference: the relay places the directories
+  in fixture trees the shell had entered. That the client created them is
+  an inference, not a measurement of the creating process.
+- Worktree-state check, on 2026-11-03: `find . -name
   .cc-writes -not -path './.git/*'`, run from the worktree root, lists only
   `./.claude/.cc-writes`.
 - `DEFECTS.md` D36 records earlier occurrences, in the §11 gap batches.

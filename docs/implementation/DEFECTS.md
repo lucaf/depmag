@@ -1481,6 +1481,46 @@ becomes a CORRECTNESS finding if a measurement shows it false.
   caught that way in the session that asked for this extension; that is
   relayed, not measured here.
 
+**Follow-up of 2026-11-04, queued: enforce `CARRIED-FINDINGS.md`.** Filed
+on the owner's direction, through the brief of 2026-11-04: a proposal to
+move `docs/implementation/CARRIED-FINDINGS.md` from report-only into the
+enforced set. It is not applied, this entry stays open, and no other file
+under `docs/` is proposed with it. Evidence: on the reviewed candidate
+`bb53f56fcc646e37b9ecd655b601e77db463a6fb` the ledger's report-only line
+gave 2 specification, 47 code and 4 record citations and 0 problems; on
+the commit adding this paragraph it gives 2, 48 and 4, and 0. Zero
+report-only problems does not by itself show that enforcement passes. The
+prerequisites, read in the check at
+`bb53f56fcc646e37b9ecd655b601e77db463a6fb`, where `internal/` is unchanged
+from `main`:
+
+- *A specification citation and a file citation.* An enforced record
+  without one fails, "no specification citations found"
+  (`internal/docs/citations_test.go:168` at
+  `bb53f56fcc646e37b9ecd655b601e77db463a6fb`) and "no file citations
+  found" (`:171` at `bb53f56fcc646e37b9ecd655b601e77db463a6fb`). Met, but
+  only by the two specification citations in the ledger's `who
+  --all-paths` section; at `59e77692f4297856452dc2e51148d5fd0817e763` the
+  ledger had none.
+- *The set is asserted twice.* The path goes into the slice `enforced`
+  (`internal/docs/citations_test.go:54–59` at
+  `bb53f56fcc646e37b9ecd655b601e77db463a6fb`) and into
+  `TestTheEnforcedSetIsWhatItClaims` (`:1724` at
+  `bb53f56fcc646e37b9ecd655b601e77db463a6fb`). Unmet: that is a change to
+  the test file, not made here.
+- *Pins in other checkouts.* `TestPinnedCitationsInEachKindOfCheckout`
+  (`internal/docs/citations_test.go:2008` at
+  `bb53f56fcc646e37b9ecd655b601e77db463a6fb`) compares the enforced
+  records' problems across a full clone, a shallow clone and an export.
+  The ledger's pins would join that comparison. Not run with the ledger
+  enforced.
+- *Statements of the bound.* This entry's heading and enumeration, and the
+  comment above `enforced`, would change with it. Unmet, and found in
+  reading them: the heading and the enumeration name four records, while
+  the slice already holds five, among them `CORPUS-RESULTS.md`
+  (`internal/docs/citations_test.go:58` at
+  `bb53f56fcc646e37b9ecd655b601e77db463a6fb`). Not corrected here.
+
 ### D23 — §7.2 does not name `AFF`, and `AFF` overlaps across roots
 
 §7.2's rule names two columns: "Per-root `REACH` and `SHARED` sets overlap
@@ -3479,7 +3519,9 @@ file's preamble, and none is offered, since the comment computes nothing.
 The evidence is the source and the authority below, read by the session
 filing this.
 
-The comment is on `OwnershipResult`'s boolean. After its first clause it
+The comment is on `OwnershipResult`'s boolean,
+`RequiresAllOwnershipPaths` (`internal/model/model.go:751–756` at
+`03f94e42999bbb5d157eaa1e7348d8156f5edb57`). After its first clause it
 says that eliminating one owner's paths is then not enough, and "With
 exactly one owner the single path is the whole condition"
 (`internal/model/model.go:752–754` at
@@ -3520,11 +3562,13 @@ By reading, the renderer's order of cases agrees with these points. This
 entry does not test it, and it concerns the comment only.
 
 ADR-0008 had already named this comment. Its *Implementation notes (not
-owner-only)* list it as a follow-up outside that record's scope, and also
-quote a route claim from it, "every owner's path is independently a route
-to it", with a hand-derived counterexample. Its *Implementation acceptance*
-note records the comment as unchanged by the implementation. That route
-claim is ADR-0008's and is not re-derived here.
+owner-only)* list it as a follow-up outside that record's scope, quoting
+its route claims "every owner's path is independently a route to it" and
+"With exactly one owner the single path is the whole condition", with
+hand-derived counterexamples in `edgeremoval` and `vendorplain`. Its
+*Implementation acceptance* note records the comment as unchanged by the
+implementation. Those counterexamples are ADR-0008's and are not
+re-derived here.
 
 Why this is filed while a nearby comment is only carried. Item I of
 `CARRIED-FINDINGS.md`'s section on `who --all-paths` concerns
@@ -3533,8 +3577,9 @@ Why this is filed while a nearby comment is only carried. Item I of
 `03f94e42999bbb5d157eaa1e7348d8156f5edb57`). The owner's representation
 ruling, recorded in ADR-0008's *Implementation representation*, leaves
 that comment incomplete about the host-type departure the ruling permits.
-It asserts no result semantics, so it is carried as an observation. The
-comment filed here makes a false semantic assertion. That file's rule is
+By the owner's direction, relayed through the same brief, it is carried as
+an observation: it lacks a clarification about the accepted internal
+representation. The comment filed here makes a false semantic assertion. That file's rule is
 "An item is a defect only if" (`docs/implementation/CARRIED-FINDINGS.md:14`
 at `03f94e42999bbb5d157eaa1e7348d8156f5edb57`) this file files it. This
 entry files this comment. Nothing files item I.
