@@ -1314,6 +1314,27 @@ measurement.
 or §13.1 steps 15–17. A test that fails on it and the fix belong to a
 separate change.
 
+**Implemented, in `a86708d97522c4bacd081d3e4ce1c043cc742ccf`.** In `a86708d`,
+the branch `default` of `notADirectRoot` first asks `notExternalModule`
+(`internal/report/impact.go`), which calls `r.Who` with the module kind.
+When the module reading is reachable and not external, `impact` exits 2
+naming the module's class and suggests `who` with the context flags,
+`--module`, the target as typed and the subject. `--module` is printed
+whether or not the bare name is ambiguous. The external branches, a direct
+root, an unreachable module and a reachable package that is not a module path
+keep their behaviour, and the final branch's "Checked" sentence now names the
+module check. `TestImpactRedirectsAReachableNonExternalModule` and
+`TestImpactRedirectKeepsItsOtherBranches` (`cmd/depmag`) pin it through
+`run()` on `byteorder`, `edgeremoval` and `localboundary/app`, running the
+recorded command; `TestImpactDoesNotCallALocalOrFirstPartySubjectUnreachable`
+(`internal/report`) now expects the redirect for `example.com/lb/tools` and
+`example.com/lb/app`. Measured with `go test -count=1 ./cmd/depmag -run
+'TestImpactRedirectsAReachableNonExternalModule|TestImpactRedirectKeepsItsOtherBranches'`
+on a `git archive` of `dd684ce` with only that test file added: the first
+test's three cases fail with no command recorded, and the second's four
+cases pass. The change has not been through the acceptance gate, and the
+entry stays under *Open*.
+
 ### D19 — the non-external `who` answer calls a `local` subject "not third-party code"
 
 `who`'s answer for a reachable non-external subject heads a block "Reachable,
