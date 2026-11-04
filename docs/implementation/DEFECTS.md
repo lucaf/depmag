@@ -1486,10 +1486,8 @@ on the owner's direction, through the brief of 2026-11-04: a proposal to
 move `docs/implementation/CARRIED-FINDINGS.md` from report-only into the
 enforced set. It is not applied, and this entry stays open.
 
-- Reported result: at `bb53f56fcc646e37b9ecd655b601e77db463a6fb` the
-  check's report-only line for the ledger gave 0 problems over 2
-  specification, 47 code and 4 record citations, as measured by the
-  session filing that commit.
+- Reported for `bb53f56fcc646e37b9ecd655b601e77db463a6fb`: 47 code
+  citations, zero problems.
 - Requirement: promotion keeps true the current unpinned references into
   `internal/docs/citations_test.go`, among them this entry's citation of
   the comment above `TestTheEnforcedSetIsWhatItClaims` and
@@ -1500,6 +1498,11 @@ enforced set. It is not applied, and this entry stays open.
   `8766e0e48986e392a30ea49d0ae485e1e4530c24`: a private prototype that
   added the ledger on new lines, without rebasing the referring citations,
   failed on three citations, or on four with an additional comment line.
+- The enforced slice contains five records, including
+  `CORPUS-RESULTS.md`, while its preceding explanation describes four and
+  does not mention `CORPUS-RESULTS.md`
+  (`internal/docs/citations_test.go:44–59` at
+  `066d527d6b3e8790fa83cea27a682058d0c69272`).
 - The task that implements the promotion establishes the remaining
   requirements and performs the final validation.
 
