@@ -240,8 +240,8 @@ func TestImpactAndWhoTakeAMultiPatternTarget(t *testing.T) {
 // typed among them is refused by name rather than read as a pattern or as the
 // subject. A leading `--` ends the flags as Go's flag package defines, and the
 // arguments after it keep their roles. `impact -- -x corp.example/a` is the
-// refusal DEFECTS.md's carried F7 describes; it is kept here as it was, not
-// repaired.
+// refusal docs/implementation/CARRIED-FINDINGS.md records under "D17 leading
+// dash diagnostic"; it is kept here as it was, not repaired.
 func TestImpactAndWhoKeepTheirOptionHandling(t *testing.T) {
 	t.Chdir(fixtureDir(t, impactWhoDir))
 	for _, c := range []struct {
@@ -390,6 +390,20 @@ func TestASubjectSpelledAsAPathIsNamedAsTheSubject(t *testing.T) {
 		"who":    "is the last argument, the subject, where a module or package import path\nis required.",
 	}
 	const spelled = "It is spelled as a filesystem path, the way a target pattern\nis spelled."
+	// impactNoted is the whole of impact's stderr for a subject spelled as a
+	// path on this fixture, which reaches no external package: the existing
+	// default-branch diagnostic, then the note, then nothing else.
+	impactNoted := func(subject string) string {
+		return "depmag: " + subject + " is not a direct root of ./cmd/app.\n" +
+			"It is not among the external packages or modules that target reaches, and\n" +
+			"`impact` accepts direct roots only.\n\n" +
+			"Checked: this target's direct roots, and the 0 external package(s) in 0\n" +
+			"external module(s) of its reachable set. First-party modules, unclassified\n" +
+			"`local` modules and standard-library packages are in none of those\n" +
+			"sets and were not checked, so this does not say the subject is absent from\n" +
+			"the graph.\n\nThe analysis itself completed.\n\n" +
+			subject + " " + note["impact"] + " " + spelled + "\n"
+	}
 	for _, c := range []struct {
 		args []string
 		hint bool
@@ -422,6 +436,16 @@ func TestASubjectSpelledAsAPathIsNamedAsTheSubject(t *testing.T) {
 			for _, wrong := range []string{"depmag " + c.args[0], "forg", "missing"} {
 				if strings.Contains(errb.String(), wrong) {
 					t.Errorf("the diagnostic contains %q:\n%s", wrong, errb.String())
+				}
+			}
+			// Read off the text, not off CommandRecorder, so a command written
+			// into the message directly is caught too.
+			if cmds := printedCommands(errb.String()); len(cmds) != 0 {
+				t.Errorf("the diagnostic prints a command, %q:\n%s", cmds, errb.String())
+			}
+			if c.hint && c.args[0] == "impact" {
+				if want := impactNoted(subject); errb.String() != want {
+					t.Errorf("stderr = %q, want %q", errb.String(), want)
 				}
 			}
 			if out.Len() != 0 {

@@ -1029,9 +1029,9 @@ no test variant, nothing in this entry's argument changes.
 
 ### D17 — The CLI accepts one target pattern; §2.1, §4.3.1 and ADR-0003 define multi-pattern targets
 
-This heading states the defect as filed. Since `0d7d724` it holds for
-`impact` and `who` only: the `surface` half is repaired (below), and the
-entry stays under *Open* for the other two.
+This heading states the defect as filed. `0d7d724` repaired the `surface`
+half and `289c7ff` implements the `impact` and `who` half (both below); the
+entry stays under *Open*.
 
 **As filed, at `1db7225`.** The command table fixed each command's
 positional arguments (`commands`, `cmd/depmag/main.go:43–49` at `1db7225`).
@@ -1057,8 +1057,8 @@ slice, and tests pass `./...` with `../sib/...`:
 `TestFirstPartyClosureSeedsFromBothMatchedModules`
 (`internal/collect/firstparty_test.go:432–434`) and
 `TestExplicitMemberPatternsExcludeTheOutsideMember`
-(`workoutside_test.go:27–29`). Only the CLI refused, and since `0d7d724` it
-refuses only for `impact` and `who`.
+(`workoutside_test.go:27–29`). Only the CLI refused; `0d7d724` lifted the
+refusal for `surface`, and `289c7ff` for `impact` and `who`.
 
 The comment at `main.go:138–140` (`One TARGET pattern, not one package`) at
 `1db7225` read §6.1's grammar, `depmag surface TARGET`, as a single pattern.
@@ -1089,7 +1089,8 @@ repository-aggregate surface that §14.5's `aggregate / target` needs for a
 multi-target repository. The pilot could not compute §14.5 for its rows 1
 and 3. Since `0d7d724`, `surface` accepts a multi-pattern target. The pilot's
 invocation above was not re-run against that commit, and nothing in this
-entry measures a §14.5 value. `impact` and `who` still cannot be given one.
+entry measures a §14.5 value. Until `289c7ff`, `impact` and `who` could not
+be given one.
 
 **What the rest of the fix has to decide.** For `impact` and `who` the last
 positional argument is a subject, not a pattern. Accepting several patterns
@@ -1129,20 +1130,19 @@ written. The §2.1 quotations in this entry, in D40 and in
 leaves a final argument which is itself a valid subject is answered as that
 subject; the grammar does not infer intent.
 
-**Not implemented.** The parser still enforces the exact arity
-(`case !spec.many && fs.NArg() != len(spec.args)`, `cmd/depmag/main.go:136`
-at `d1001bb`), so `impact` and `who` still refuse several patterns. The
-parser change, its usage and help text, the tests that pin the old arity
-(including `TestImpactAndWhoKeepTheirExactArity`, which reverses) and §11's
+**Not implemented, at the adoption commit `41cd73a`.** The parser still
+enforced the exact arity (`case !spec.many && fs.NArg() != len(spec.args)`,
+`cmd/depmag/main.go:136` at `d1001bb`), so `impact` and `who` still refused
+several patterns. The parser change, its usage and help text, the tests that
+pinned the old arity (including `TestImpactAndWhoKeepTheirExactArity`, to be
+reversed) and §11's
 suggested-command assertion for the "`go.work` workspace, target spanning
-two modules" row remain pending. The same row's byte-order assertion is the
+two modules" row were pending. The same row's byte-order assertion is the
 follow-up carried in `CARRIED-FINDINGS.md` (*Coverage follow-ups outside the
-D52 ledger*), not this entry's own scope, and is still pending as well. The
-entry stays under *Open*.
+D52 ledger*), not this entry's own scope, and was pending as well.
 
-**Implemented, in `289c7ffb33929fc9be700bec47f5e1ce9f4fcbbb`.** The paragraph
-above is the status at the adoption commit `41cd73a`. In `289c7ff`, `impact`
-and `who` refuse fewer than two positional arguments before collecting,
+**Implemented, in `289c7ffb33929fc9be700bec47f5e1ce9f4fcbbb`.** In `289c7ff`,
+`impact` and `who` refuse fewer than two positional arguments before collecting,
 pass every argument but the last to `Collect` as a pattern, and take the
 last as the subject (`cmd/depmag/main.go`); `fs.Parse` and the refusal of a
 positional beginning with `-` are unchanged. Through `run()`,
@@ -1174,16 +1174,18 @@ single-pattern grammar: the table gave `who` two arguments
 (`MODULE_OR_PACKAGE`, `main.go:49` at `1db7225`) and the arity check refused
 any other count (`fs.NArg() != len(spec.args)`, `:125–127`). A multi-pattern
 grammar for `who` makes that wording false, so the `who` half of the fix
-changes that case too. Both still hold for `who`, which keeps its arity.
+changes that case too. Both held for `who` until `289c7ff`, which replaces
+the comment and the case's expected wording.
 
 **Partly fixed: the `surface` half, in `0d7d724`.** As filed, this entry
 closed: "**Filed, not fixed.** A product defect, found by the pilot. The
 grammar decision, a regression test that fails on it, and the fix belong to
-a separate change." That now holds for `impact` and `who` only. `surface`
-takes one or more patterns, `impact` and `who` keep their exact arity
-(`commands`, `cmd/depmag/main.go:45–55` at `41cd73a`), and the arity check
-reads the table (`case !spec.many && fs.NArg() != len(spec.args)`, `:136` at
-`41cd73a`). Pinned through `run()` by:
+a separate change." From `0d7d724` until `289c7ff` that held for `impact`
+and `who` only. `surface` took one or more patterns, `impact` and `who` kept
+their exact arity (`commands`, `cmd/depmag/main.go:45–55` at `41cd73a`), and
+the arity check read the table (`case !spec.many && fs.NArg() !=
+len(spec.args)`, `:136` at `41cd73a`). That half was pinned through `run()`
+by:
 
 - `TestSurfaceTakesAMultiPatternTarget`
   (`cmd/depmag/multipattern_test.go:30` at `41cd73a`): ADR-0003's fixtures 2 and 3 on
@@ -1199,7 +1201,7 @@ reads the table (`case !spec.many && fs.NArg() != len(spec.args)`, `:136` at
   resolving pattern, last, first or between two, which no command-line run
   could reach before;
 - `TestImpactAndWhoKeepTheirExactArity` (`:99` at `41cd73a`): two patterns
-  and a subject are still refused, on the arity;
+  and a subject were still refused, on the arity (replaced in `289c7ff`);
 - `TestExitCodes`, whose case *"surface with two target patterns completes"*
   (`main_test.go:42`) replaces the one above.
 
@@ -1208,8 +1210,8 @@ Measured with `go test -count=1 ./cmd/depmag -run
 on a `git archive` of `0d7d724`, with `cmd/depmag/main.go` taken from
 `1db7225`: both fixture subtests, all four rejection subtests and the
 reversed `TestExitCodes` case fail, and `TestImpactAndWhoKeepTheirExactArity`
-passes; with `0d7d724`'s own `main.go` all pass. The arity test passes on
-both: it guards the half left open and pins no change.
+passes; with `0d7d724`'s own `main.go` all pass. The arity test passed on
+both: it guarded the half then left open and pinned no change.
 
 ### D18 — `impact` gives no `who` redirect for a reachable module that is not external
 

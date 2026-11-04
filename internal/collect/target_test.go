@@ -959,19 +959,23 @@ func TestTargetIsSortedAndDeduplicatedAndTheTypedPatternsAreKept(t *testing.T) {
 // TestTargetSortsInByteOrderNotPathOrder is §11's "`go.work` workspace, target
 // spanning two modules" where its byte-order clause discriminates: "one entry
 // per distinct rendered string in byte order". byteorder is a pure workspace of
-// three members, a/b, a-b and lib; a/b imports lib. Typed from the workspace
-// root, ./a/b/... and ./a-b/... each match one package of a different member.
-// In path-component order ./a/b/... comes first, `a` before `a-b`; in byte
-// order ./a-b/... does, since '-' (0x2d) sorts before '/' (0x2f). The first
-// spelling is typed in path-component order, so a renderer that kept argument
-// order, or compared path elements, would fail. Its reversal and a repeat are
-// the same analysis: the same matched packages and graph. The other members
-// stay as the row requires: both owning modules first-party decided_by target,
-// lib in the graph and local decided_by workspace-member.
+// three members: directory a/b holds module example.com/bo/first, a-b holds
+// example.com/bo/second, and lib example.com/bo/lib, which first imports.
+// go.work uses them in that order. Typed from the workspace root, ./a/b/...
+// and ./a-b/... each match one package of a different member. In byte order
+// ./a-b/... comes first, since '-' (0x2d) sorts before '/' (0x2f); in
+// path-component order, `a` before `a-b`, in matched-package and
+// owning-module order, first before second, and in go.work use order,
+// ./a/b/... does. The first spelling is typed in path-component order, so a
+// renderer that kept argument order, compared path elements, or ordered
+// entries by the packages or modules they match would fail. Its reversal and
+// a repeat are the same analysis: the same matched packages and graph. The
+// other members stay as the row requires: both owning modules first-party
+// decided_by target, lib in the graph and local decided_by workspace-member.
 func TestTargetSortsInByteOrderNotPathOrder(t *testing.T) {
 	dir := fixture(t, "byteorder")
 	want := []string{"./a-b/...", "./a/b/..."}
-	owning := []string{"example.com/bo/a-b", "example.com/bo/a/b"}
+	owning := []string{"example.com/bo/first", "example.com/bo/second"}
 	var first *Result
 	for _, typed := range [][]string{
 		{"./a/b/...", "./a-b/..."},
@@ -1010,7 +1014,7 @@ func TestTargetSortsInByteOrderNotPathOrder(t *testing.T) {
 		}
 		if first == nil {
 			first = res
-			if want := []model.PackageID{"example.com/bo/a-b", "example.com/bo/a/b"}; !slices.Equal(res.MatchedPackages, want) {
+			if want := []model.PackageID{"example.com/bo/first", "example.com/bo/second"}; !slices.Equal(res.MatchedPackages, want) {
 				t.Errorf("matched_packages %q, want %q", res.MatchedPackages, want)
 			}
 			continue

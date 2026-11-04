@@ -1,3 +1,3 @@
-module example.com/bo/a/b
+module example.com/bo/first
 
 go 1.24

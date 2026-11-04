@@ -605,3 +605,24 @@ It is not filed as a defect.
 *Governance.* Source: the owner's relay. **Follow-up** for a separate
 workstream. Mechanical prevention of item J's pattern is not implemented
 here, and no policy, hook, role or adapter changed in this filing.
+
+## D17 leading dash diagnostic
+
+*Diagnostic accuracy.* Source: the D17 grammar assessment, where this is
+finding F7. That ID is the assessment's, not an F7 of any other document.
+**Follow-up**, not repaired.
+
+- Measured in that assessment, with a binary built from
+  `d1001bbf60b8fbf666aa894e30c7506d39c2aff0`: `depmag impact -- -x
+  corp.example/a` exits 2 with `depmag: "-x" looks like a flag but follows
+  the arguments; flags must precede TARGET DIRECT_ROOT`. Go's flag package
+  consumes the leading `--` as the end of the options, so `-x` is the first
+  positional argument, not one that follows the others.
+- Source: `fs.Parse(args[1:])` (`cmd/depmag/main.go:116` at
+  `d1001bbf60b8fbf666aa894e30c7506d39c2aff0`) and the refusal of every
+  positional argument that begins with `-`, "looks like a flag but follows
+  the arguments" (`cmd/depmag/main.go:123–129` at
+  `d1001bbf60b8fbf666aa894e30c7506d39c2aff0`).
+- Disposition: **follow-up**. The diagnostic is unchanged, and
+  `TestImpactAndWhoKeepTheirOptionHandling` (`cmd/depmag`) keeps the
+  refusal as it is.
