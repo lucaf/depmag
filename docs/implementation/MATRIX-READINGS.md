@@ -290,8 +290,8 @@ Given on the report of `5eb3e40`.
 - **2 — `std`, `cmd` and `main` in mixed position.** §11's general phrase
   "every rejected spelling in mixed position" governs; it is derived from
   §2.1, not competing with the `std`/`cmd` row. The specification states it
-  outright: "It applies when a rejected spelling appears anywhere in the
-  argument list, not only as the sole pattern"
+  outright: "It applies to a rejected spelling in any `TARGET` pattern
+  position, not only as the sole pattern"
   (`spec/depmag_spec.md:113–117`), and `std`, `cmd` and `main` are reserved
   names in §2.1's table, which "is normative for reserved names"
   (`spec/depmag_spec.md:105`). The `std`/`cmd` row's closing clause "the mixed

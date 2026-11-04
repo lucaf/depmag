@@ -112,9 +112,9 @@ amendment.
 
 Rejection is fatal: exit 2, with the diagnostic naming the pattern as a
 reserved name or as unanchored — never as matching nothing, which would be
-factually false for a pattern that matched packages. It applies when a
-rejected spelling appears anywhere in the argument list, not only as the sole
-pattern.
+factually false for a pattern that matched packages. It applies to a
+rejected spelling in any `TARGET` pattern position, not only as the sole
+pattern, and not to the subject of `impact` or `who` (§6.1).
 §9.4 adds a third, applied after resolution and not by the two stages below: a pattern whose `target` would be written from the filesystem root is refused, exit 2, although it is anchored and resolved.
 
 The test is applied in two stages, sequenced in §9.1.1. **Stage 2 — comparing
@@ -1375,7 +1375,7 @@ runtime as §3.4's identity is.
 
 ### 6.1 CLI grammar
 
-Subcommands only. Positional-only forms are not mixed with subcommand forms.
+Subcommands only. Positional-only forms are not mixed with subcommand forms. For `impact` and `who`, at least two positional arguments are required: the last is the subject and all preceding arguments are patterns of `TARGET` (§4.3.1). These roles are assigned by position.
 
 ```bash
 depmag surface TARGET
@@ -2849,7 +2849,7 @@ Fixture semantics are part of the specification. The matrix must be green before
 | `tool` as the target | reserved name | exit 2; with the rule removed the tool module reports `first-party \| decided_by: target`; paired with `corp.example/...`, which must keep working |
 | `work` in a workspace with a member outside the analysis root | reserved name | exit 2; with the rule removed every member including the outside one reports `first-party \| decided_by: target`; paired with explicit member patterns from a member directory, which must keep working |
 | `std`, `cmd`, `main` alone, and `std`/`cmd` among several patterns | reserved names | exit 2, the diagnostic naming the pattern as reserved rather than as matching nothing |
-| every rejected spelling in mixed position | argument-list property | any rejected spelling beside a valid pattern exits 2 — for example `all`, `tool`, `work`, `...`, `...auth`, one Clean-equivalent and one backslash form; the list illustrates the rule and does not exhaust it; **both merge orders required**, and both exit 2 — stage 1 is permitted to miss a rejected spelling, so stage 2 must also refuse, as a reserved name, the records `go list` reports for each order, whether or not stage 1 refused it first; as `go list` reports them, `./vendor/... ./... 'all\'` puts the reserved value last on every record the reserved pattern matched and `'all\' ./vendor/... ./...` puts it first, so this pins stage 2's comparison of every entry |
+| every rejected spelling in mixed position | `TARGET` pattern-position property | any rejected spelling in a `TARGET` pattern position beside a valid target pattern exits 2 — for example `all`, `tool`, `work`, `...`, `...auth`, one Clean-equivalent and one backslash form; the list illustrates the rule and does not exhaust it; **both merge orders required**, and both exit 2 — stage 1 is permitted to miss a rejected spelling, so stage 2 must also refuse, as a reserved name, the records `go list` reports for each order, whether or not stage 1 refused it first; as `go list` reports them, `./vendor/... ./... 'all\'` puts the reserved value last on every record the reserved pattern matched and `'all\' ./vendor/... ./...` puts it first, so this pins stage 2's comparison of every entry |
 | `./vendor/...` as the target | anchored acceptance | exit 0; vendored modules `first-party \| decided_by: target`, external surface empty; paired with `vendor/...`, which fails as an unresolved pattern, not as a rejection |
 | `...` and `...auth` | unanchored wildcard | exit 2; with the rule removed `...` reports `2 first-party, 0 external`; `...auth` matches a GOROOT-internal package and the versioned dependency in one stroke |
 | a file argument | no-module anchor | `depmag surface ./cmd/depmag/main.go` exits 2 naming `command-line-arguments` and the missing module, not *matches no package*, which is false — the pattern matched one |

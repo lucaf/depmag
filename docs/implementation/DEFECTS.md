@@ -1042,8 +1042,8 @@ pattern therefore cannot be given to any command."
 
 The specification and an Accepted ADR define such targets:
 
-- §2.1 applies the reserved-name rejection *"when a rejected spelling
-  appears anywhere in the argument list, not only as the sole pattern"*
+- §2.1 applies the reserved-name rejection *"to a rejected spelling in any
+  `TARGET` pattern position, not only as the sole pattern"*
   (`spec/depmag_spec.md:115–117`);
 - §4.3.1 spells the whole-workspace case from a member directory as
   `./... ../sibling/...` (`:757–758`), and states a per-pattern rule for
@@ -1098,6 +1098,47 @@ That is a §6.1 grammar decision, and it is not decided here. One reading is
 available: the last argument is the subject, and every argument before it is
 a pattern. Choosing that reading or requiring a separator is the owner's open
 choice, and it is not a blocker.
+
+**The grammar, decided by the owner.** The previous paragraph states the
+position before the owner's ruling. The owner selected the reading it
+describes, and §6.1 now states it: "For `impact` and `who`, at least two
+positional arguments are required: the last is the subject and all preceding
+arguments are patterns of `TARGET` (§4.3.1). These roles are assigned by
+position." No separator is introduced, so the separator alternative is
+closed. Subject resolution and the existing option handling are kept by the
+implementation; the specification adds no rule for them.
+
+The same change narrows §2.1. Its rejection of a reserved or unanchored
+spelling read "anywhere in the argument list", which for `impact` and `who`
+also contains the subject; it now reads "in any `TARGET` pattern position
+… and not to the subject of `impact` or `who` (§6.1)". That is a choice
+between readings, not a restatement. Under the subject-inclusive reading a
+subject spelled as a reserved name would be refused, while at
+`d1001bbf60b8fbf666aa894e30c7506d39c2aff0`, measured by the semantic review
+of the D17 grammar assessment (relayed) on a probe main module whose path is
+`tool`, with a package `tool/x` that `./cmd/app` imports,
+`depmag surface tool` exits 2 naming a reserved name and
+`depmag who ./cmd/app tool` exits 0, answering about the module `tool`. The
+narrowing keeps that valid-subject behaviour and retires the
+subject-inclusive reading. §11's row "every rejected spelling in mixed
+position" is aligned to the same `TARGET` pattern positions, its first cell
+unchanged, and `docs/decisions/ADR-0003-matched-packages.md` carries an
+appended annotation for its two "argument list" passages, which are kept as
+written. The §2.1 quotations in this entry, in D40 and in
+`MATRIX-READINGS.md` are updated to the new wording. A forgotten subject that
+leaves a final argument which is itself a valid subject is answered as that
+subject; the grammar does not infer intent.
+
+**Not implemented.** The parser still enforces the exact arity
+(`case !spec.many && fs.NArg() != len(spec.args)`, `cmd/depmag/main.go:136`
+at `d1001bb`), so `impact` and `who` still refuse several patterns. The
+parser change, its usage and help text, the tests that pin the old arity
+(including `TestImpactAndWhoKeepTheirExactArity`, which reverses) and §11's
+suggested-command assertion for the "`go.work` workspace, target spanning
+two modules" row remain pending. The same row's byte-order assertion is the
+follow-up carried in `CARRIED-FINDINGS.md` (*Coverage follow-ups outside the
+D52 ledger*), not this entry's own scope, and is still pending as well. The
+entry stays under *Open*.
 
 **The tests that held the single-pattern reading, at `1db7225`.**
 *"surface with two targets fails"* (`cmd/depmag/main_test.go:42` at
@@ -6320,8 +6361,8 @@ registered both at `321da48`.
 "`std`/`cmd` among several patterns", had the invariant "exit 2" and ended
 "the mixed forms succeed today", a quotation of the row text before
 `47610fe`, which removed the clause (`spec/depmag_spec.md:2851`). §2.1 states
-the rule that clause contradicted: rejection "applies when a rejected spelling
-appears anywhere in the argument list, not only as the sole pattern"
+the rule that clause contradicted: rejection "applies to a rejected spelling
+in any `TARGET` pattern position, not only as the sole pattern"
 (`spec/depmag_spec.md:113–117`), and `std`, `cmd` and `main` are reserved names
 in its table, whose list "is normative for reserved names"
 (`spec/depmag_spec.md:105`). The next row, "every rejected spelling in mixed

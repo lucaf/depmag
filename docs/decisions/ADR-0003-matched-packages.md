@@ -1395,3 +1395,14 @@ from a pure workspace root). Acceptance of this ADR does not close either.
 The CI matrix items (a)–(f) in Implementation notes, and the toolchain floor
 they establish for §9, are follow-on work and are not satisfied by this
 acceptance.
+
+**Annotation: D17's `TARGET`-only scope.** Two passages above state the
+rejected-spelling rule over "the argument list": in the Decision, "Rejecting
+the name wherever it appears in the argument list closes the mixed case
+too", and under required fixture 8a, "The rejection is a property of the
+argument list". They are kept as written. Read literally, the argument list
+of `impact` and `who` also contains the subject. The owner's D17 decision
+(`docs/implementation/DEFECTS.md`, D17) applies the rule to `TARGET` pattern
+positions only, excluding the subject of `impact` or `who`, as §2.1 and §6.1
+now state. This annotation does not claim that the passages always meant
+that scope. No rule, set or fixture of this ADR changes.
