@@ -198,8 +198,8 @@ func TestImpactRedirectsAReachableNonExternalModule(t *testing.T) {
 
 // TestImpactRedirectKeepsItsOtherBranches holds the branches around D18's to
 // what they did before it: an external module that is not a direct root keeps
-// its redirect, a direct root is answered, a module the collection carries
-// but the target does not reach gets no command, and a reachable package that
+// its redirect, a direct root is answered, a workspace member absent from the
+// target's collected reachable graph gets no command, and a reachable package that
 // is not a module path gets no `who --module` command. Each through run(),
 // with the fixture fact that makes it that branch asserted first.
 func TestImpactRedirectKeepsItsOtherBranches(t *testing.T) {

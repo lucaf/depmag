@@ -1228,16 +1228,15 @@ class", and that for such a subject `who` "answers it and exits 0"
 subject would be worth little; a redirect to one that answers it is an answer
 `impact` withholds.
 
-`impact`'s refusal, `notADirectRoot` (`internal/report/impact.go:385–468`
-at `dd684ce`), redirects to `who` only when the subject is in the reported
-external modules or packages (`reachableMod` and `reachablePkg`, `:392–399`
+At `dd684ce`, `impact`'s refusal, `notADirectRoot`
+(`internal/report/impact.go:385–468` at `dd684ce`), redirected to `who` only
+when the subject was in the reported external modules or packages (`reachableMod` and `reachablePkg`, `:392–399`
 at `dd684ce`, built from `AnalysedExternalModules` and
-`AnalysedExternalPackages`). Any other subject reaches the branch `default`
+`AnalysedExternalPackages`). Any other subject reached the branch `default`
 (`:442–467` at `dd684ce`). Its message (`is not a direct root of`, `:448–456`
-at `dd684ce`) says the
-subject "is not among the external packages or modules that target reaches"
-and offers no command. A reachable first-party or `local` module is such a
-subject.
+at `dd684ce`) said the subject "is not among the external packages or modules
+that target reaches" and offered no command. A reachable first-party or
+`local` module was such a subject.
 
 **Measured** with a binary built from `a3ef2d5`, in
 `internal/collect/testdata/localdownstream/app`:
@@ -1266,7 +1265,7 @@ exit 2
 ```
 
 The first two are reachable modules that are not direct roots, and neither
-gets §6.3's redirect. The third, an external module, does.
+got §6.3's redirect. The third, an external module, did.
 
 Two further instances, measured the same way, each exiting 2 with no `Use:`
 block: `impact ./cmd/app example.com/lb/tools` in `localboundary/app` (the
@@ -1280,10 +1279,11 @@ A standard-library package is out of scope: §6.3 promises the redirect "for a
 reachable module that is not a direct root", and a standard-library package
 belongs to no module.
 
-No test demonstrates the defect. `TestImpactDoesNotCallALocalOrFirstPartySubjectUnreachable`
-(`internal/report/commands_test.go:299–327` at `dd684ce`) runs this branch for
+At `dd684ce`, no test demonstrated the defect.
+`TestImpactDoesNotCallALocalOrFirstPartySubjectUnreachable`
+(`internal/report/commands_test.go:299–327` at `dd684ce`) ran this branch for
 `example.com/lb/tools`, `example.com/lb/app` and `example.com/lb/app/cmd/app`
-and checks what the message says it established, not whether it redirects.
+and checked what the message said it established, not whether it redirected.
 
 **Origin.** The third-party limit is older than the message. At `ac0a593`
 (2026-09-09), which built the CLI, `notADirectRoot` built its reachable packages
@@ -1297,7 +1297,7 @@ collect.Result, so asserting reachability would be an analysis-side change
 `c6c04ff` (2026-09-11), refusing non-external subjects, and O4's reversal at
 `8d5506a` (2026-09-16) did not revisit this branch.
 
-That reason no longer holds, and the fix looks message-side. Since `c6c04ff`,
+That reason no longer held, and the fix looked message-side. Since `c6c04ff`,
 `reach.Who` resolves a subject against reachability over every class
 (`reach.Who`'s `reachableFrom(in.Seeds, in.Edges, nil)`,
 `internal/reach/who.go:142` at `c6c04ff`), and since `65aa057` (2026-09-11)
@@ -1306,21 +1306,24 @@ That reason no longer holds, and the fix looks message-side. Since `c6c04ff`,
 `who` resolves every subject above as reachable. The default branch could ask
 `r.Who` whether a non-external module is reachable before it falls back. The
 comment at `impact.go:380–384` at `dd684ce` (`an analysis-side widening`)
-still gives the analysis-side reason and is out of date with it. A fix has not
-been built, so "message-side" is an inference from those two facts, not a
-measurement.
+gave the analysis-side reason and was out of date with it. Until
+`a86708d97522c4bacd081d3e4ce1c043cc742ccf` no fix had been built, so
+"message-side" was then an inference from those two facts, not a measurement.
 
-**Filed, not fixed.** Found on review of `d6dd741`. It does not block D6, O4
-or §13.1 steps 15–17. A test that fails on it and the fix belong to a
-separate change.
+**Filed, not fixed (until `a86708d`).** Found on review of `d6dd741`. It does
+not block D6, O4 or §13.1 steps 15–17. A test that fails on it and the fix
+were left to a separate change, which is `a86708d`.
 
 **Implemented, in `a86708d97522c4bacd081d3e4ce1c043cc742ccf`.** In `a86708d`,
 the branch `default` of `notADirectRoot` first asks `notExternalModule`
 (`internal/report/impact.go`), which calls `r.Who` with the module kind.
 When the module reading is reachable and not external, `impact` exits 2
 naming the module's class and suggests `who` with the context flags,
-`--module`, the target as typed and the subject. `--module` is printed
-whether or not the bare name is ambiguous. The external branches, a direct
+`--module`, the target as typed and the subject. The branch follows the
+external-package one, so a package reading of the same path is not external,
+and under §6.4's rule 3 a bare `who` names both readings when both match and
+their classes differ (`spec/depmag_spec.md:1594–1597`). `--module` answers the
+module question `impact` was asked. The external branches, a direct
 root, an unreachable module and a reachable package that is not a module path
 keep their behaviour, and the final branch's "Checked" sentence now names the
 module check. `TestImpactRedirectsAReachableNonExternalModule` and
@@ -1332,8 +1335,25 @@ recorded command; `TestImpactDoesNotCallALocalOrFirstPartySubjectUnreachable`
 'TestImpactRedirectsAReachableNonExternalModule|TestImpactRedirectKeepsItsOtherBranches'`
 on a `git archive` of `dd684ce` with only that test file added: the first
 test's three cases fail with no command recorded, and the second's four
-cases pass. The change has not been through the acceptance gate, and the
-entry stays under *Open*.
+cases pass.
+
+Owner dispositions on review of `ceff800`. A subject that is both an external
+package and a `local` module keeps the external-package redirect alone and no
+suggestion for the module reading. Measured with a binary built from
+`ceff800`, from `mixedexternal`'s root: `impact ./app/... corp.example/e/tools`
+exits 2 suggesting only `impact … ./app/... corp.example/e`, and `who ./app/...
+corp.example/e/tools` names the package reading `external` and the module
+reading `local`. §6.4 says "When exactly one reading is `external`, the
+ambiguity is reported and only that reading's `--package` or `--module`
+form is offered" (`spec/depmag_spec.md:1598–1599`). A reachable first-party or `local` package
+whose path is not a module path gets no redirect: §6.3's promise is "For a
+reachable module that is not a direct root" (`spec/depmag_spec.md:1534`), and
+extending it to packages would need a §6.3 amendment. The final branch's
+"Checked" sentence is reworded because the module check made the old one
+inaccurate.
+
+The implementation exists; owner acceptance is pending, and the entry stays
+under *Open*.
 
 ### D19 — the non-external `who` answer calls a `local` subject "not third-party code"
 

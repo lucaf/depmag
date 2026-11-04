@@ -430,10 +430,12 @@ func notADirectRoot(r *collect.Result, subject string) error {
 	default:
 		// §6.3's redirect is "for a reachable module that is not a direct
 		// root", and does not restrict the module's class. A first-party or
-		// `local` module is never a direct root, which is external. The
-		// command names --module whether or not the bare name would be
-		// ambiguous: the subject was established as a module, and the selector
-		// keeps `who` from answering a package of the same path instead.
+		// `local` module is never a direct root, which is external. This
+		// branch follows the external-package one, so any package reading of
+		// the same path is not external either, and under §6.4's rule 3 a bare
+		// `who` names both readings when both match and their classes differ. The
+		// command names --module to answer the module question impact was
+		// asked.
 		if class, ok := notExternalModule(r, subject); ok {
 			return &SubjectError{fmt.Sprintf(
 				"%s is reachable but is not a direct root for %s.\n"+
