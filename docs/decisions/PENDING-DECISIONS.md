@@ -1803,7 +1803,7 @@ no owner set, which is not the same as having no owner."
 (`internal/report/who.go:257–261` at `a3ef2d5`, measured there on
 `localboundary/app` with `who --module ./cmd/app example.com/lb/tools`). That is
 the first reading, in user-visible text. The same reading is in code comments,
-`no owner set` (`internal/report/who.go:234–237` and
+`no owner set` (`internal/report/who.go:237–240` and
 `internal/reach/who.go:50–51`), which are not printed. Three tests asserted the
 printed wording, all written by this candidate at `8d5506a`:
 `cmd/depmag/main_test.go`'s non-external answer test,
@@ -1816,7 +1816,7 @@ and the comments are recorded, not changed.
 *The rider is deliberately unpinned.* The sentence that takes the side is the
 tail, "Direct-root ownership is defined only for third-party code, so this
 subject has no owner set, which is not the same as having no owner"
-(`internal/report/who.go:263–264`). Measured at `b997118` plus this round's
+(`internal/report/who.go:266–267`). Measured at `b997118` plus this round's
 test changes, with `go test -count=1 ./...`: deleting it leaves the suite
 green, and so does replacing it with the other reading, "Its owner set is
 empty, which is not the same as having no owner set." Nothing asks for it, and
@@ -1987,10 +1987,10 @@ was the defect that blocked them: "The arity check refuses any other count"
 (`docs/implementation/DEFECTS.md:#`), while "The collection layer
 accepts several patterns" (`docs/implementation/DEFECTS.md:#`). Its
 `surface` half is repaired at `0d7d724`, so one `surface` invocation can
-carry several patterns; `impact` and `who` still take one. That does not let
-one invocation span modules with no workspace between them, which is
-cert-manager's case; that last point is an inference about the Go command's
-module loading, not measured here.
+carry several patterns; `impact` and `who` now take several too, before the
+subject (§6.1). That does not let one invocation span modules with no
+workspace between them, which is cert-manager's case; that last point is an
+inference about the Go command's module loading, not measured here.
 
 **What the aggregate is, as well as how it is spelled.** Two readings of
 "repository aggregate" were open, and they differ in substance: the union

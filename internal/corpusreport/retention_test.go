@@ -133,7 +133,7 @@ var fixtureTargets = []struct {
 	dir      string
 	patterns []string
 }{
-	{"assertedexternal/app", []string{"./cmd/app"}}, {"assertedtail/app", []string{"./cmd/app"}}, {"cgo", []string{"./cmd/c"}},
+	{"assertedexternal/app", []string{"./cmd/app"}}, {"assertedtail/app", []string{"./cmd/app"}}, {"byteorder", []string{"./a/b/...", "./a-b/..."}}, {"cgo", []string{"./cmd/c"}},
 	{"classified", []string{"./app/cmd/app"}}, {"cfgescape", []string{"example.com/esc/..."}}, {"cfgmember", []string{"./a/..."}},
 	{"cfgmember", []string{"./c/..."}}, {"cfgoutside", []string{"."}}, {"cfgroot", []string{"./cmd/app"}},
 	{"contextroots", []string{"./cmd/app"}}, {"deadf0", []string{"./cmd/app"}}, {"diamond", []string{"./cmd/app"}}, {"dupimport", []string{"./cmd/app"}}, {"edgeremoval", []string{"./cmd/app"}},
@@ -155,7 +155,7 @@ var fixtureTargets = []struct {
 	{"replacewithheld/app", []string{"./cmd/app"}}, {"sharedmodule", []string{"./cmd/app"}},
 	{"sharedowner", []string{"./cmd/app"}}, {"stagingmono", []string{"./cmd/app"}}, {"stagingwork", []string{"./cmd/app"}},
 	{"tags", []string{"./cmd/t"}}, {"testmodes", []string{"./..."}}, {"testseeds/app", []string{"./a"}},
-	{"tooldir", []string{"./..."}}, {"toolvend", []string{"./..."}}, {"twotargets", []string{"./cmd/alpha"}},
+	{"tooldir", []string{"./..."}}, {"toolvend", []string{"./..."}}, {"toolsubject", []string{"./cmd/app", "./cmd/b"}}, {"twotargets", []string{"./cmd/alpha"}},
 	{"twotargets", []string{"./cmd/beta"}}, {"variantorder", []string{"./a/..."}}, {"vendored", []string{"./cmd/v"}}, {"vendoredfork", []string{"./cmd/app"}},
 	{"vendorplain", []string{"./cmd/v"}}, {"versioned", []string{"./cmd/v"}}, {"whoincomplete/app", []string{"./cmd/app"}},
 	{"workoutside/app", []string{"./...", "../sib/..."}}, {"workspace", []string{"./app/..."}},

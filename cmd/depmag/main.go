@@ -36,22 +36,24 @@ func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
 // commands is §6.1's grammar as data, so the dispatcher cannot answer a
 // command the grammar does not declare, and cannot refuse one it does.
 //
-// All three are answered. `surface` takes one or more target patterns, since
-// its TARGET is its only parameter. `who` takes one TARGET and one subject, as
-// `impact` does: telling several target patterns apart from a subject is the
-// open §6.1 question DEFECTS.md D17 records, which this table does not settle.
-// who's --packages and --all-paths are both answered, alone or together - see
-// who().
+// All three are answered, and each takes a TARGET of one or more patterns
+// (§2.1, §4.3.1, ADR-0003). `surface` has no other parameter, so every
+// argument is one of its patterns. `impact` and `who` also take a subject, and
+// §6.1 assigns the roles by position: "the last is the subject and all
+// preceding arguments are patterns of `TARGET`". Nothing here reads a role off
+// an argument's spelling. who's --packages and --all-paths are both answered,
+// alone or together - see who().
 var commands = map[string]struct {
 	args []string // positional parameter names, §6.1's spelling
-	// many is true where TARGET, args[0], is the only parameter, so every
-	// argument is one of its patterns (§2.1, §4.3.1, ADR-0003).
-	many  bool
-	short string
+	// subject is true where the last positional argument, args[1], is the
+	// subject and every argument before it a pattern of TARGET, args[0]. Where
+	// it is false TARGET is the only parameter.
+	subject bool
+	short   string
 }{
-	"surface": {[]string{"TARGET"}, true, "rank direct roots by marginal package surface"},
-	"impact":  {[]string{"TARGET", "DIRECT_ROOT"}, false, "marginal effect of dropping one direct root"},
-	"who":     {[]string{"TARGET", "MODULE_OR_PACKAGE"}, false, "trace an indirect subject back to its direct roots"},
+	"surface": {[]string{"TARGET"}, false, "rank direct roots by marginal package surface"},
+	"impact":  {[]string{"TARGET", "DIRECT_ROOT"}, true, "marginal effect of dropping one direct root"},
+	"who":     {[]string{"TARGET", "MODULE_OR_PACKAGE"}, true, "trace an indirect subject back to its direct roots"},
 }
 
 func usage(w io.Writer) {
@@ -61,7 +63,7 @@ func usage(w io.Writer) {
 		c := commands[name]
 		fmt.Fprintf(w, "  depmag %-7s %-26s %s\n", name, strings.Join(c.args, " "), c.short)
 	}
-	fmt.Fprintln(w, "\nFlags follow the command. Run `depmag <command> -h` for them.")
+	fmt.Fprintln(w, "\nTARGET is one or more patterns. Flags follow the command. Run `depmag <command> -h` for them.")
 }
 
 func run(args []string, stdout, stderr io.Writer) int {
@@ -110,7 +112,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fs.BoolVar(&allPaths, "all-paths", false, "every path per owner, not only one shortest")
 	}
 	fs.Usage = func() {
-		fmt.Fprintf(stderr, "usage: depmag %s [flags] %s\n\nflags:\n", name, strings.Join(spec.args, " "))
+		fmt.Fprintf(stderr, "usage: depmag %s [flags] %s\n\n", name, strings.Join(spec.args, " "))
+		if spec.subject {
+			fmt.Fprintf(stderr, "TARGET is one or more patterns, and the last argument is %s.\n\n", spec.args[1])
+		} else {
+			fmt.Fprint(stderr, "TARGET is one or more patterns.\n\n")
+		}
+		fmt.Fprintln(stderr, "flags:")
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args[1:]); err != nil {
@@ -118,8 +126,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 
 	// Go's flag package stops at the first non-flag argument, so a flag typed
-	// after the positional arguments silently becomes one of them: an arity
-	// error for `impact` and `who`, a pattern for `surface`. Named for what it is.
+	// after the positional arguments silently becomes one of them: a pattern,
+	// or for `impact` and `who` possibly the subject. Named for what it is.
 	for _, a := range fs.Args() {
 		if strings.HasPrefix(a, "-") {
 			fmt.Fprintf(stderr, "depmag: %q looks like a flag but follows the arguments; "+
@@ -127,15 +135,19 @@ func run(args []string, stdout, stderr io.Writer) int {
 			return exitError
 		}
 	}
+	// §6.1: "at least two positional arguments are required" for `impact` and
+	// `who`. With fewer there is no subject and no pattern to be told apart,
+	// so nothing is collected and no default stands in for either.
 	switch {
-	case spec.many && fs.NArg() == 0:
+	case !spec.subject && fs.NArg() == 0:
 		fmt.Fprintf(stderr, "depmag: %s takes one or more target patterns, %s; got none\n",
 			name, strings.Join(spec.args, " "))
 		fs.Usage()
 		return exitError
-	case !spec.many && fs.NArg() != len(spec.args):
-		fmt.Fprintf(stderr, "depmag: %s takes exactly %d argument(s), %s; got %d\n",
-			name, len(spec.args), strings.Join(spec.args, " "), fs.NArg())
+	case spec.subject && fs.NArg() < 2:
+		fmt.Fprintf(stderr, "depmag: %s takes one or more target patterns and then %s, "+
+			"at least 2 arguments, %s; got %d\n",
+			name, spec.args[1], strings.Join(spec.args, " "), fs.NArg())
 		fs.Usage()
 		return exitError
 	}
@@ -148,11 +160,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 	// A TARGET is one or more patterns, each resolving to many packages
 	// (§2.1, §4.3.1, ADR-0003). `surface` passes every argument as a pattern.
-	// `impact` and `who` pass their first only: which of several arguments is
-	// the subject is the §6.1 question DEFECTS.md D17 leaves open.
-	patterns := fs.Args()
-	if !spec.many {
-		patterns = patterns[:1]
+	// `impact` and `who` pass every argument but the last, which is the
+	// subject (§6.1) and never reaches Collect, so §2.1's refusal of a
+	// reserved or unanchored spelling applies to the patterns and not to it.
+	patterns, subject := fs.Args(), ""
+	if spec.subject {
+		n := len(patterns)
+		patterns, subject = patterns[:n-1:n-1], patterns[n-1]
 	}
 	res, err := collect.Collect(collect.Options{
 		Dir: dir, Patterns: patterns, Flags: f,
@@ -175,13 +189,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 		return exitOK
 	case "impact":
-		if err := impact(stdout, res, fs.Arg(1), asJSON); err != nil {
+		if err := impact(stdout, res, subject, asJSON); err != nil {
 			fmt.Fprintln(stderr, "depmag:", err)
 			return exitError
 		}
 		return exitOK
 	case "who":
-		return who(stdout, stderr, res, fs.Arg(1), asJSON, asModule, asPackage, perPackage, allPaths)
+		return who(stdout, stderr, res, subject, asJSON, asModule, asPackage, perPackage, allPaths)
 	default:
 		// Unreachable while `commands` and this switch agree, and that is the
 		// point of writing it out: `who` used to be answered from the default

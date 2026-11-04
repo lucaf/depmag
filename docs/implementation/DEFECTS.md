@@ -1063,9 +1063,9 @@ refuses only for `impact` and `who`.
 The comment at `main.go:138–140` (`One TARGET pattern, not one package`) at
 `1db7225` read §6.1's grammar, `depmag surface TARGET`, as a single pattern.
 That reading is what this entry disputes. `0d7d724` replaced the comment; its
-successor (`cmd/depmag/main.go:149–152`, "A TARGET is one or more patterns")
-passes every argument of `surface` as a pattern and the first argument of
-`impact` and `who`.
+successor (`cmd/depmag/main.go:149–152` at `41cd73a`, "A TARGET is one or
+more patterns") passed every argument of `surface` as a pattern and the first
+argument of `impact` and `who`.
 
 **Measured.** Run from the prometheus clone at the pilot's pinned commit,
 under the pilot's registered context, with the binary built from `d57c2bb`:
@@ -1159,12 +1159,12 @@ closed: "**Filed, not fixed.** A product defect, found by the pilot. The
 grammar decision, a regression test that fails on it, and the fix belong to
 a separate change." That now holds for `impact` and `who` only. `surface`
 takes one or more patterns, `impact` and `who` keep their exact arity
-(`commands`, `cmd/depmag/main.go:45–55`), and the arity check reads the
-table (`case !spec.many && fs.NArg() != len(spec.args)`, `:136`). Pinned
-through `run()` by:
+(`commands`, `cmd/depmag/main.go:45–55` at `41cd73a`), and the arity check
+reads the table (`case !spec.many && fs.NArg() != len(spec.args)`, `:136` at
+`41cd73a`). Pinned through `run()` by:
 
 - `TestSurfaceTakesAMultiPatternTarget`
-  (`cmd/depmag/multipattern_test.go:30`): ADR-0003's fixtures 2 and 3 on
+  (`cmd/depmag/multipattern_test.go:30` at `41cd73a`): ADR-0003's fixtures 2 and 3 on
   `workoutside/app`, two patterns into different modules and three
   overlapping ones, asserting `target`, `matched_packages` and
   `first_party_modules` including their order. At `0d7d724` it pinned
@@ -1172,11 +1172,12 @@ through `run()` by:
   (`PENDING-DECISIONS.md`, O13) it pins `target` sorted in byte order with
   repeats removed, and a reversed and a repeated spelling writing the same
   document;
-- `TestARejectedSpellingAnywhereInTheTargetIsRefused` (`:127`): §2.1's
-  rejection of a reserved or unanchored spelling beside a resolving pattern,
-  last, first or between two, which no command-line run could reach before;
-- `TestImpactAndWhoKeepTheirExactArity` (`:99`): two patterns and a subject
-  are still refused, on the arity;
+- `TestARejectedSpellingAnywhereInTheTargetIsRefused` (`:127` at
+  `41cd73a`): §2.1's rejection of a reserved or unanchored spelling beside a
+  resolving pattern, last, first or between two, which no command-line run
+  could reach before;
+- `TestImpactAndWhoKeepTheirExactArity` (`:99` at `41cd73a`): two patterns
+  and a subject are still refused, on the arity;
 - `TestExitCodes`, whose case *"surface with two target patterns completes"*
   (`main_test.go:42`) replaces the one above.
 
@@ -1276,7 +1277,7 @@ That reason no longer holds, and the fix looks message-side. Since `c6c04ff`,
 (`reach.Who`'s `reachableFrom(in.Seeds, in.Edges, nil)`,
 `internal/reach/who.go:142` at `c6c04ff`), and since `65aa057` (2026-09-11)
 `impact` asks it: `whoHint` calls `r.Who(subject, "")`
-(`internal/report/impact.go:474`). Measured at `a3ef2d5`, `who` resolves every
+(`internal/report/impact.go:477`). Measured at `a3ef2d5`, `who` resolves every
 subject above as reachable. The default branch could ask `r.Who` whether a
 non-external module is reachable before it falls back. The comment at
 `impact.go:379–383` (`an analysis-side widening`) still gives the analysis-side
@@ -1290,8 +1291,8 @@ separate change.
 ### D19 — the non-external `who` answer calls a `local` subject "not third-party code"
 
 `who`'s answer for a reachable non-external subject heads a block "Reachable,
-and not third-party code" (`internal/report/who.go:255`) and states "This
-subject is not third-party code, so that question is not about it" (`:262–263`).
+and not third-party code" (`internal/report/who.go:258`) and states "This
+subject is not third-party code, so that question is not about it" (`:265–266`).
 
 §6.4 specifies what that answer says, and the phrase the screen prints is not
 it. As applied, the answer "states that the subject is reachable, says what it
@@ -1351,14 +1352,14 @@ running `go test -count=1 ./...`. The sentence and the heading are pinned
 separately, and this candidate added the heading's pins:
 
 - The **sentence** (`This subject is not third-party code`,
-  `internal/report/who.go:262–263`) is asserted at four sites —
+  `internal/report/who.go:265–266`) is asserted at four sites —
   `This subject is not third-party code` (`cmd/depmag/main_test.go:567` and
   `:637`, `cmd/depmag/printed_test.go:424` and
   `internal/report/who_test.go:163`) —
   and rewording it fails five test functions, since the last site is in the
   shared helper `checkNotThirdParty`, which two functions call.
 - The **heading** (`Reachable, and not third-party code`,
-  `internal/report/who.go:255`) is asserted at two sites, the
+  `internal/report/who.go:258`) is asserted at two sites, the
   heading-membership lists added at `32ccf8e`:
   `Reachable, and not third-party code` (`cmd/depmag/main_test.go:751–752` and
   `internal/report/who_test.go:198–199`). Rewording it fails three test
@@ -5984,7 +5985,7 @@ the three toolchains; `make check` is reported with the commit.
 
 ### D58 — An invalid `--cgo` value was analysed as CGO_ENABLED=0, with exit 0 and no diagnostic
 
-`--cgo` is registered as "CGO_ENABLED (0 or 1)" (`cmd/depmag/main.go:100`),
+`--cgo` is registered as "CGO_ENABLED (0 or 1)" (`cmd/depmag/main.go:102`),
 and `Resolve` set `c.CGOEnabled = cgo == "1"` on whatever value
 `resolveScalar` picked, so every value but `1` read as 0. Found by the
 semantic review of `4babf4c` (2026-10-26, its F1), on go1.27.1 and a bare
@@ -7569,7 +7570,7 @@ that reading's `--package` or `--module` form is offered. When both are
     qualifier, proves nothing either way: §6.3 labels `impact`'s figure
     "Reachable packages" too (`spec/depmag_spec.md:1488`), and that one is
     `R_X`, external by §3.4's definition (`:448`) — which
-    `internal/report/impact.go:151–156` (`Reachable packages is this root's
+    `internal/report/impact.go:152–157` (`Reachable packages is this root's
     REACH`) states where it prints the label.
   - A second rebuttal, that §4.4 has the specification print a count of
     non-external things, is dropped. It does not answer the objection: §4.4's
@@ -8054,7 +8055,7 @@ pass, and each is a stated limit rather than an oversight:
 
 The answer's affirmative marker is checked elsewhere, and this test does not
 repeat it: measured the same way, turning "Yes," into "No," at
-`internal/report/who.go:256` (`Yes, %s is reachable`) fails
+`internal/report/who.go:259` (`Yes, %s is reachable`) fails
 `TestWhoAnswersANonExternalSubjectEndToEnd`,
 `TestWhoAnswersANonExternalSubjectUnderTestsOnlyAndAssertions`,
 `TestWhoMixedClassNamesThroughRun` (its `mixedlocal` subtest) and, in
@@ -8167,7 +8168,7 @@ these blocks D6's closure, O4's, or §13.1 steps 15–17.
   of them dedicated to it. Recorded so the silence is not read later as an
   oversight; it is not a defect and nothing here asks for a row.
 - *N1: the E6 shape assertions never reach the both-readings screen.*
-  `internal/report/who.go:249–250` (`e.BothReadings`) renders the subject line
+  `internal/report/who.go:252–253` (`e.BothReadings`) renders the subject line
   for a name whose
   package and module readings are both non-external, and no test drives that
   screen through those assertions: `whoNonExternalHeadings` runs only on
@@ -8275,7 +8276,7 @@ these blocks D6's closure, O4's, or §13.1 steps 15–17.
   ("Refused, naming both"), `:163–165` (`TestWhoAmbiguousSubjectDemandsAKind`,
   §11's row and §6.4 rule 3 quoted unbounded), `:344–346` (`§4.8`, its 1255–1256
   quoted unbounded) and `:358` (`localboundary`, §11's row 2328 named
-  unbounded); `internal/report/who.go:238–239` ("names its class as §4.3
+  unbounded); `internal/report/who.go:241–242` ("names its class as §4.3
   classified it", with the standard-library problem E6 had).
   `docs/implementation/MILESTONE-0009.md:#` (`read by nothing`) says
   `--all-paths`, `--packages`, `--module` and `--package` are read by nothing;

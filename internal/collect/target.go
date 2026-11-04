@@ -511,3 +511,11 @@ func matchedProvenance(raw []gotool.RawPackage) map[model.PackageID][]string {
 	}
 	return by
 }
+
+// SpelledAsFilesystemPath reports an argument spelled as a filesystem path
+// under the rule renderTarget re-bases target patterns by: `.` or `..`, below
+// either, or absolute. It reads the spelling as given and cleans nothing, and
+// a `...` anywhere else in it does not count: `example.com/dots/a...b` is an
+// import path. internal/report asks it of a subject, which is never a pattern
+// (§6.1), only to say so when a subject is spelled as one.
+func SpelledAsFilesystemPath(arg string) bool { return isFilesystemPattern(arg) }

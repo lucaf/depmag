@@ -31,6 +31,7 @@ var renderTargets = []struct {
 }{
 	{"assertedexternal/app", []string{"./cmd/app"}},
 	{"assertedtail/app", []string{"./cmd/app"}},
+	{"byteorder", []string{"./a/b/...", "./a-b/..."}},
 	{"cgo", []string{"./cmd/c"}},
 	{"classified", []string{"./app/cmd/app"}},
 	{"dupimport", []string{"./cmd/app"}},
@@ -52,6 +53,7 @@ var renderTargets = []struct {
 	{"testmodes", []string{"./..."}},
 	{"testseeds/app", []string{"./a"}},
 	{"tooldir", []string{"./..."}},
+	{"toolsubject", []string{"./cmd/app", "./cmd/b"}},
 	{"twotargets", []string{"./cmd/alpha"}},
 	{"twotargets", []string{"./cmd/beta"}},
 	{"vendored", []string{"./cmd/v"}},

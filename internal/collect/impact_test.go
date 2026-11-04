@@ -391,6 +391,7 @@ type impactTarget struct {
 var impactTargets = []impactTarget{
 	{"assertedexternal/app", []string{"./cmd/app"}},
 	{"assertedtail/app", []string{"./cmd/app"}},
+	{"byteorder", []string{"./a/b/...", "./a-b/..."}},
 	{"cgo", []string{"./cmd/c"}},
 	{"classified", []string{"./app/cmd/app"}},
 	{"cfgescape", []string{"example.com/esc/..."}}, {"cfgmember", []string{"./a/..."}},
@@ -441,6 +442,7 @@ var impactTargets = []impactTarget{
 	{"testmodes", []string{"./..."}},
 	{"testseeds/app", []string{"./a"}},
 	{"tooldir", []string{"./..."}}, {"toolvend", []string{"./..."}},
+	{"toolsubject", []string{"./cmd/app", "./cmd/b"}},
 	{"twotargets", []string{"./cmd/alpha"}},
 	{"twotargets", []string{"./cmd/beta"}},
 	{"variantorder", []string{"./a/..."}},

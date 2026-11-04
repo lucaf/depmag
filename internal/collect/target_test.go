@@ -955,3 +955,71 @@ func TestTargetIsSortedAndDeduplicatedAndTheTypedPatternsAreKept(t *testing.T) {
 		}
 	}
 }
+
+// TestTargetSortsInByteOrderNotPathOrder is §11's "`go.work` workspace, target
+// spanning two modules" where its byte-order clause discriminates: "one entry
+// per distinct rendered string in byte order". byteorder is a pure workspace of
+// three members, a/b, a-b and lib; a/b imports lib. Typed from the workspace
+// root, ./a/b/... and ./a-b/... each match one package of a different member.
+// In path-component order ./a/b/... comes first, `a` before `a-b`; in byte
+// order ./a-b/... does, since '-' (0x2d) sorts before '/' (0x2f). The first
+// spelling is typed in path-component order, so a renderer that kept argument
+// order, or compared path elements, would fail. Its reversal and a repeat are
+// the same analysis: the same matched packages and graph. The other members
+// stay as the row requires: both owning modules first-party decided_by target,
+// lib in the graph and local decided_by workspace-member.
+func TestTargetSortsInByteOrderNotPathOrder(t *testing.T) {
+	dir := fixture(t, "byteorder")
+	want := []string{"./a-b/...", "./a/b/..."}
+	owning := []string{"example.com/bo/a-b", "example.com/bo/a/b"}
+	var first *Result
+	for _, typed := range [][]string{
+		{"./a/b/...", "./a-b/..."},
+		{"./a-b/...", "./a/b/..."},
+		{"./a/b/...", "./a-b/...", "./a/b/...", "./a-b/..."},
+	} {
+		res, err := Collect(Options{Dir: dir, Patterns: slices.Clone(typed)})
+		if err != nil {
+			t.Fatalf("%v: %v", typed, err)
+		}
+		if !res.Context.InWorkspace() {
+			t.Fatalf("%v: byteorder is not analysed in workspace mode; the case measures nothing", typed)
+		}
+		if !slices.Equal(res.Target, want) {
+			t.Errorf("%v: target %q, want %q", typed, res.Target, want)
+		}
+		if got, ok := res.CommandTarget(); !ok || !slices.Equal(got, typed) {
+			t.Errorf("%v: CommandTarget = %q (ok %v), want what was typed", typed, got, ok)
+		}
+		classes := map[string]model.Module{}
+		for _, m := range res.Modules {
+			classes[m.Path] = m
+			if m.Ownership == model.FirstParty && !slices.Contains(owning, m.Path) {
+				t.Errorf("%v: %s is first-party too; want exactly %v", typed, m.Path, owning)
+			}
+		}
+		for _, m := range owning {
+			if c := classes[m]; c.Ownership != model.FirstParty || c.DecidedBy != model.ByTarget {
+				t.Errorf("%v: %s = %s decided_by %s, want first-party decided_by target", typed, m, c.Ownership, c.DecidedBy)
+			}
+		}
+		if lib, ok := classes["example.com/bo/lib"]; !ok {
+			t.Errorf("%v: the third member example.com/bo/lib is not in the graph", typed)
+		} else if lib.Ownership != model.Local || lib.DecidedBy != model.ByWorkspaceMember {
+			t.Errorf("%v: example.com/bo/lib = %s decided_by %s, want local decided_by workspace-member", typed, lib.Ownership, lib.DecidedBy)
+		}
+		if first == nil {
+			first = res
+			if want := []model.PackageID{"example.com/bo/a-b", "example.com/bo/a/b"}; !slices.Equal(res.MatchedPackages, want) {
+				t.Errorf("matched_packages %q, want %q", res.MatchedPackages, want)
+			}
+			continue
+		}
+		if !slices.Equal(res.MatchedPackages, first.MatchedPackages) {
+			t.Errorf("%v: matched_packages %q, want %q", typed, res.MatchedPackages, first.MatchedPackages)
+		}
+		if !reflect.DeepEqual(res.Packages, first.Packages) || !reflect.DeepEqual(res.Modules, first.Modules) {
+			t.Errorf("%v: analysed a different graph from %v", typed, first.invoked.patterns)
+		}
+	}
+}

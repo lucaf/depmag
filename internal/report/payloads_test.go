@@ -48,7 +48,8 @@ var (
 
 // modeTargets are the test-aware collections the matrix does not reach, for
 // both payloads: the fixtures with test variants and with ownerless or
-// surviving test-only surface.
+// surviving test-only surface. byteorder and toolsubject hold no test file,
+// so they have no test-aware collection of their own to add.
 var modeTargets = []struct{ dir, pattern, tests string }{
 	{"testmodes", "./...", "include"},
 	{"testmodes", "./...", "only"},

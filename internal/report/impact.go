@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/lucaf/depmag/internal/collect"
 	"github.com/lucaf/depmag/internal/model"
@@ -397,10 +398,12 @@ func notADirectRoot(r *collect.Result, subject string) error {
 		reachableMod[m] = true
 	}
 
-	target := ""
-	if len(r.Target) > 0 {
-		target = r.Target[0]
-	}
+	// The whole canonical target, as who's diagnostics name it: a TARGET of
+	// several patterns is one target (§4.3.1), and naming its first pattern
+	// alone would say the subject is not a root of something narrower than
+	// what was analysed. The suggested command is a different rendering, the
+	// typed arguments (Result.CommandTarget), and suggest builds it.
+	target := strings.Join(r.Target, " ")
 	switch {
 	// Why it is not a root is said in the REACH gloss's words for F0, "the
 	// first-party code your target reaches on its own". Not "your own code": a
@@ -460,7 +463,7 @@ func notADirectRoot(r *collect.Result, subject string) error {
 				"\n\nThe collection does carry a module %s, classified `%s`.",
 				subject, m.Ownership)
 		}
-		return &SubjectError{msg}
+		return &SubjectError{msg + subjectSpelledAsPath(subject, "a direct root's module path")}
 	}
 }
 
@@ -487,4 +490,20 @@ func moduleNamed(r *collect.Result, id model.ModuleID) *model.Module {
 		}
 	}
 	return nil
+}
+
+// subjectSpelledAsPath is the note a subject diagnostic carries when the
+// subject is spelled as a filesystem path, the spelling of a target pattern
+// and never of an import path (collect.SpelledAsFilesystemPath). It is reached
+// only once collection has succeeded, so every target and collection error has
+// already been reported in its place. It states where the argument stands and
+// what that position takes, and no more: the grammar assigns roles by position
+// (§6.1), so it does not guess what was meant, and it prints no command.
+func subjectSpelledAsPath(subject, takes string) string {
+	if !collect.SpelledAsFilesystemPath(subject) {
+		return ""
+	}
+	return fmt.Sprintf("\n\n%s is the last argument, the subject, where %s\n"+
+		"is required. It is spelled as a filesystem path, the way a target pattern\n"+
+		"is spelled.", subject, takes)
 }

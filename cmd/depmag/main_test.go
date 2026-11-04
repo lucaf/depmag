@@ -212,7 +212,7 @@ func TestWhoAnswersThroughRun(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"wrong arity", []string{"who", "./cmd/app"}, "takes exactly 2 argument"},
+		{"wrong arity", []string{"who", "./cmd/app"}, "takes one or more target patterns and then MODULE_OR_PACKAGE"},
 		{"ambiguous subject", []string{"who", "./cmd/app", "corp.example/a"},
 			"--module ./cmd/app corp.example/a"},
 		{"both kinds named", []string{"who", "--module", "--package", "./cmd/app", "corp.example/a"},
@@ -263,9 +263,9 @@ func TestWhoAnswersThroughRun(t *testing.T) {
 // The sink is now who(), and every line it prints, result or diagnostic, is
 // rendered by internal/report from the Result. The test is written on a Result
 // whose Target has TWO elements, which is where the two forms separate
-// observably: fs.Arg(0) is one string and can echo only one of them. §6.1's
-// grammar gives `who` a single TARGET, so this shape is not reachable through
-// run() - it measures the renderer, not the parser. workoutside reaches no
+// observably: fs.Arg(0) is one string and can echo only one of them. It drives
+// who() itself, so it measures the renderer, not the parser, which
+// TestImpactAndWhoTakeAMultiPatternTarget drives. workoutside reaches no
 // external package, so the subject is not found and the diagnostic is what
 // must carry both.
 func TestWhoEchoesTheCollectedTargetNotTheArgumentVector(t *testing.T) {

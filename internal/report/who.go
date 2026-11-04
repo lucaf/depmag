@@ -222,6 +222,9 @@ func whoSubjectError(r *collect.Result, e *reach.SubjectError) error {
 		return e
 	}
 	fmt.Fprint(&b, "\nThe analysis itself completed.")
+	if e.Reason == reach.SubjectNotFound {
+		b.WriteString(subjectSpelledAsPath(e.Subject, "a module or package import path"))
+	}
 	return &SubjectError{b.String()}
 }
 

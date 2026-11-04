@@ -45,12 +45,12 @@ func printedCommands(text string) []string {
 	return out
 }
 
-// printedTargets is one TARGET per fixture root the CLI accepts. Printed
-// commands take a single pattern (D17), so workoutside/app is given one.
-// TestPrintedCommandsCoverEveryFixture keeps the list from drifting.
+// printedTargets is one TARGET per fixture root the CLI accepts, and more:
+// pattern is a TARGET's patterns, space-separated, as every command printed
+// for it carries them. TestPrintedCommandsCoverEveryFixture keeps it current.
 var printedTargets = []struct{ dir, pattern string }{
 	{"assertedexternal/app", "./cmd/app"},
-	{"assertedtail/app", "./cmd/app"},
+	{"assertedtail/app", "./cmd/app"}, {"byteorder", "./a/b/... ./a-b/..."},
 	{"cgo", "./cmd/c"},
 	{"classified", "./app/cmd/app"}, {"cfgescape", "example.com/esc/..."}, {"cfgmember", "./a/..."}, {"cfgmember", "./c/..."}, {"cfgoutside", "."}, {"cfgroot", "./cmd/app"},
 	{"contextroots", "./cmd/app"},
@@ -72,7 +72,7 @@ var printedTargets = []struct{ dir, pattern string }{
 	{"outsider", "."},
 	{"onlyownerless/app", "./..."},
 	{"onlyownerless/app", "./lib2"},
-	{"onlyownerless/app", "./lib3"},
+	{"onlyownerless/app", "./lib3"}, {"onlyownerless/app", "../tools/... ./... ./..."},
 	{"onlylocal/app", "./lib"}, {"onlyrows/app", "./lib"},
 	{"onlysurvive", "./app"}, {"overlayplain", "./cmd/v"},
 	{"ownerless/app", "./cmd/app"},
@@ -88,14 +88,14 @@ var printedTargets = []struct{ dir, pattern string }{
 	{"tags", "./cmd/t"},
 	{"testmodes", "./..."},
 	{"testseeds/app", "./a"},
-	{"tooldir", "./..."}, {"toolvend", "./..."},
+	{"tooldir", "./..."}, {"toolvend", "./..."}, {"toolsubject", "./cmd/app ./cmd/b"},
 	{"twotargets", "./cmd/alpha"},
 	{"twotargets", "./cmd/beta"},
 	{"variantorder", "./a/..."}, {"vendored", "./cmd/v"}, {"vendoredfork", "./cmd/app"},
 	{"vendorplain", "./cmd/v"},
 	{"versioned", "./cmd/v"},
 	{"whoincomplete/app", "./cmd/app"},
-	{"workoutside/app", "./..."},
+	{"workoutside/app", "./..."}, {"workoutside/app", "./... ../sib/..."},
 	{"workspace", "./app/..."},
 	{"wsvendor", "./app/cmd/app"},
 	{"xgroup", "./..."},
@@ -125,7 +125,7 @@ var printContexts = []printContext{
 	{name: "tests=include", args: []string{"--tests=include"}, flags: buildctx.Flags{Tests: "include"}},
 	// --tests=only takes a second, runtime load (§10.3), so it is driven on
 	// the two fixtures whose test-aware graph differs from their runtime one,
-	// not on the whole matrix.
+	// not on the whole matrix. byteorder and toolsubject hold no test file.
 	{name: "tests=only", args: []string{"--tests=only"}, flags: buildctx.Flags{Tests: "only"},
 		only: []string{"testmodes", "testseeds/app", "onlysurvive", "onlyownerless/app", "mixshared", "localvariant/app", "ownedvariant/app", "onlylocal/app", "onlyrows/app", "xgroup", "pgotests", "pgotestre", "pgodup"}},
 	{name: "tags=gated", args: []string{"--tags=gated"}, flags: buildctx.Flags{Tags: "gated"},
@@ -186,7 +186,7 @@ func TestEveryPrintedCommandRunsAsPromised(t *testing.T) {
 					t.Setenv(k, v)
 				}
 				res, err := collect.Collect(collect.Options{
-					Dir: dir, Patterns: []string{tgt.pattern}, Flags: pc.flags,
+					Dir: dir, Patterns: strings.Fields(tgt.pattern), Flags: pc.flags,
 				})
 				if err != nil {
 					t.Fatalf("collecting: %v", err)
@@ -202,7 +202,7 @@ func TestEveryPrintedCommandRunsAsPromised(t *testing.T) {
 							{"who", "--all-paths"},
 							{"who", "--module", "--package"},
 						} {
-							args := append(append(append([]string{}, inv...), pc.args...), tgt.pattern)
+							args := append(append(append([]string{}, inv...), pc.args...), strings.Fields(tgt.pattern)...)
 							if inv[0] == "who" {
 								args = append(args, "corp.example/u")
 							}

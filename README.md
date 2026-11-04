@@ -12,10 +12,10 @@ A target-scoped Go dependency surface, ownership, and reverse-attribution analyz
 > defines per command; some figures are not projected, and the
 > human-readable output says which. Output is
 > human-readable by default; `--json` writes §8.4's machine-readable document
-> for each command. `surface` takes one or more target
-> patterns; `impact` and `who` take exactly one, and refuse a multi-pattern
-> target, which §2.1 and §4.3.1 define (`docs/implementation/DEFECTS.md`,
-> D17). `spec/depmag_spec.md` is normative.
+> for each command. Every command takes a target of one or more
+> patterns (§2.1, §4.3.1); `impact` and `who` take their subject as the last
+> argument, after the patterns, as §6.1 assigns the roles by position.
+> `spec/depmag_spec.md` is normative.
 >
 > The confirmatory corpus has been registered
 > ([CORPUS-REGISTRATION.md](docs/implementation/CORPUS-REGISTRATION.md)) and
@@ -66,6 +66,11 @@ depmag who     TARGET MODULE_OR_PACKAGE  which dependencies keep this indirect
                                          would have to stop for it to disappear
 ```
 
+`TARGET` is one or more patterns. For `impact` and `who` the last argument is
+the subject and every argument before it is a pattern, so
+`depmag who ./cmd/app ./cmd/tool corp.example/y` asks about `corp.example/y`
+for a target of two patterns.
+
 A `who` subject that is both a reachable package and a reachable module is
 checked by class first. If both readings are third-party, it is refused as
 ambiguous until `--module` or `--package` names one. If only one is, `who`
@@ -74,7 +79,7 @@ the subject is reachable, names its class, and says that the question it
 answers is not about that subject, with no owner or package count.
 
 Flags go between the command and its arguments. This build refuses a flag
-placed after `TARGET`.
+placed among or after the positional arguments.
 
 Three properties distinguish it from reading the manifest:
 
