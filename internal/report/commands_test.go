@@ -291,37 +291,43 @@ func TestImpactSaysWhatItCheckedForAnUnmatchedSubject(t *testing.T) {
 //
 // localboundary/app's cmd/app/main.go imports example.com/lb/tools directly;
 // example.com/lb/app is the target's own module; example.com/lb/app/cmd/app is
-// the matched seed. None of the three is in the external projection
-// notADirectRoot can see, and none of them may be described as unreachable.
-// §6.4's "`who` under incomplete attribution" (§4.8) makes a local module a
-// legitimate subject, so telling the user it is not in the graph is the one
-// answer that is certainly wrong.
+// the matched seed. None of the three is in the external projection, and none
+// of them may be described as unreachable. The two modules are reachable
+// modules that are not direct roots, so §6.3's redirect applies to them
+// whatever their class (DEFECTS.md D18): each names its class and redirects
+// to `who --module`. The package is not a module, so it keeps the final
+// branch, which states what it checked and prints no command.
 func TestImpactDoesNotCallALocalOrFirstPartySubjectUnreachable(t *testing.T) {
-	for _, subject := range []string{
-		"example.com/lb/tools",
-		"example.com/lb/app",
-		"example.com/lb/app/cmd/app",
+	for _, c := range []struct{ subject, class string }{
+		{"example.com/lb/tools", "local"},
+		{"example.com/lb/app", "first-party"},
+		{"example.com/lb/app/cmd/app", ""},
 	} {
-		_, err := impactOf(t, "localboundary/app", subject, "./cmd/app")
+		_, err := impactOf(t, "localboundary/app", c.subject, "./cmd/app")
 		if err == nil {
-			t.Fatalf("%s: impact answered for a subject that is not a direct root", subject)
+			t.Fatalf("%s: impact answered for a subject that is not a direct root", c.subject)
 		}
-		if strings.Contains(err.Error(), "not reachable") {
-			t.Errorf("%s: the diagnostic asserts unreachability it did not check: %v", subject, err)
+		msg := flatten(err.Error())
+		if strings.Contains(msg, "not reachable") {
+			t.Errorf("%s: the diagnostic asserts unreachability it did not check: %v", c.subject, err)
 		}
-		if !strings.Contains(err.Error(), "is not a direct root of") {
-			t.Errorf("%s: the diagnostic does not say what it did establish: %v", subject, err)
+		if c.class == "" {
+			if !strings.Contains(msg, "is not a direct root of") {
+				t.Errorf("%s: the diagnostic does not say what it did establish: %v", c.subject, err)
+			}
+			if strings.Contains(msg, "depmag who") {
+				t.Errorf("%s: a package that is not a module is redirected to `who --module`: %v", c.subject, err)
+			}
+			continue
 		}
-	}
-	// And the one fact it CAN establish without a second reachability
-	// computation: the collection carries the module, with its §4.3 class.
-	out, err := impactOf(t, "localboundary/app", "example.com/lb/tools", "./cmd/app")
-	if err == nil {
-		t.Fatalf("impact answered for a local subject:\n%s", out)
-	}
-	for _, want := range []string{"does carry a module example.com/lb/tools", "`local`"} {
-		if !strings.Contains(err.Error(), want) {
-			t.Errorf("the diagnostic is missing %q: %v", want, err)
+		for _, want := range []string{
+			c.subject + " is reachable but is not a direct root for ",
+			"classified `" + c.class + "`",
+			"--module ./cmd/app " + c.subject,
+		} {
+			if !strings.Contains(msg, want) {
+				t.Errorf("%s: the redirect is missing %q: %v", c.subject, want, err)
+			}
 		}
 	}
 }

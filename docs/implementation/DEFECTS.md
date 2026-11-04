@@ -1228,12 +1228,13 @@ class", and that for such a subject `who` "answers it and exits 0"
 subject would be worth little; a redirect to one that answers it is an answer
 `impact` withholds.
 
-`impact`'s refusal, `notADirectRoot` (`internal/report/impact.go:384–465`),
-redirects to `who` only when the subject is in the reported external modules
-or packages (`reachableMod` and `reachablePkg`, `:391–398`, built from
-`AnalysedExternalModules` and `AnalysedExternalPackages`). Any other subject
-reaches the branch `default` (`:439–464`). Its message
-(`is not a direct root of`, `:445–452`) says the
+`impact`'s refusal, `notADirectRoot` (`internal/report/impact.go:385–468`
+at `dd684ce`), redirects to `who` only when the subject is in the reported
+external modules or packages (`reachableMod` and `reachablePkg`, `:392–399`
+at `dd684ce`, built from `AnalysedExternalModules` and
+`AnalysedExternalPackages`). Any other subject reaches the branch `default`
+(`:442–467` at `dd684ce`). Its message (`is not a direct root of`, `:448–456`
+at `dd684ce`) says the
 subject "is not among the external packages or modules that target reaches"
 and offers no command. A reachable first-party or `local` module is such a
 subject.
@@ -1280,7 +1281,7 @@ reachable module that is not a direct root", and a standard-library package
 belongs to no module.
 
 No test demonstrates the defect. `TestImpactDoesNotCallALocalOrFirstPartySubjectUnreachable`
-(`internal/report/commands_test.go:299–327`) runs this branch for
+(`internal/report/commands_test.go:299–327` at `dd684ce`) runs this branch for
 `example.com/lb/tools`, `example.com/lb/app` and `example.com/lb/app/cmd/app`
 and checks what the message says it established, not whether it redirects.
 
@@ -1301,12 +1302,13 @@ That reason no longer holds, and the fix looks message-side. Since `c6c04ff`,
 (`reach.Who`'s `reachableFrom(in.Seeds, in.Edges, nil)`,
 `internal/reach/who.go:142` at `c6c04ff`), and since `65aa057` (2026-09-11)
 `impact` asks it: `whoHint` calls `r.Who(subject, "")`
-(`internal/report/impact.go:477`). Measured at `a3ef2d5`, `who` resolves every
-subject above as reachable. The default branch could ask `r.Who` whether a
-non-external module is reachable before it falls back. The comment at
-`impact.go:379–383` (`an analysis-side widening`) still gives the analysis-side
-reason and is out of date with it. A fix has not been built, so "message-side"
-is an inference from those two facts, not a measurement.
+(`internal/report/impact.go:477` at `dd684ce`). Measured at `a3ef2d5`,
+`who` resolves every subject above as reachable. The default branch could ask
+`r.Who` whether a non-external module is reachable before it falls back. The
+comment at `impact.go:380–384` at `dd684ce` (`an analysis-side widening`)
+still gives the analysis-side reason and is out of date with it. A fix has not
+been built, so "message-side" is an inference from those two facts, not a
+measurement.
 
 **Filed, not fixed.** Found on review of `d6dd741`. It does not block D6, O4
 or §13.1 steps 15–17. A test that fails on it and the fix belong to a

@@ -358,30 +358,18 @@ func sortedIDs(set map[model.ModuleID]bool) []model.ModuleID {
 //
 // "Overloading indirect subjects into `impact` would conflate two different
 // questions", so a reachable non-root subject is redirected to `who` rather
-// than answered here. The two cases are distinguished by measurement, not by
-// path shape: reachability is read off the owner sets and the ownerless list,
-// which together are exactly the EXTERNAL packages of Reachable(T, G) - the
-// same set TargetIdentity.DistinctExternalPackages counts.
+// than answered here. The cases are distinguished by measurement, not by path
+// shape. External reachability is read off the reported external packages and
+// their modules, the external projection of Reachable(T, G). A module of any
+// other class - first-party or an unclassified `local` module - is asked of
+// `who`'s own resolver (notExternalModule), which matches the subject against
+// Reachable(T, G) over every class, from the graph Collect stored.
 //
-// That last word is why the final branch no longer says "is not reachable
-// from T". Owners ∪ OwnerlessPackages is the external projection of
-// Reachable(T, G) and nothing else, so a first-party module, an unclassified
-// `local` module (§4.4) or a standard-library package is absent from it while
-// being plainly reachable. Measured at the parent commit on
-// internal/collect/testdata/localboundary/app, all three printing "is not
-// reachable from ./cmd/app": `impact ./cmd/app example.com/lb/tools`, a module
-// that cmd/app/main.go imports directly; `impact ./cmd/app example.com/lb/app`,
-// the target's own module; and `impact ./cmd/app example.com/lb/app/cmd/app`,
-// the matched seed package itself. On testdata/ownerless/app,
-// `impact ./cmd/app example.com/ol/tools` said the same while `surface` on the
-// same target named that module as the unresolved local boundary on the
-// reachable path.
-//
-// Positively asserting reachability instead would need Reachable(T, G) itself,
-// which collect.Result does not store - only its external projection is kept -
-// so it is an analysis-side widening rather than a message repair. §8.3 puts
-// that outside this file. What this function CAN state exactly is which sets
-// it looked in, so it states those and stops.
+// That is why the final branch does not say "is not reachable from T". A
+// first-party or `local` PACKAGE, or a standard-library package, is in none
+// of the sets the final branch names while being plainly reachable, and §6.3's
+// redirect is for modules (TestImpactSaysWhatItCheckedForAnUnmatchedSubject
+// records the message this replaced).
 func notADirectRoot(r *collect.Result, subject string) error {
 	// By underlying package path (§10.3), and never projected: these are the
 	// sets the message says were checked, which under --tests=only is still
@@ -440,6 +428,20 @@ func notADirectRoot(r *collect.Result, subject string) error {
 				"root of %s.\n\nUse:\n%s",
 			subject, mod, target, suggest(r, "  ", whoHint(r, subject, model.SubjectPackage)))}
 	default:
+		// §6.3's redirect is "for a reachable module that is not a direct
+		// root", and does not restrict the module's class. A first-party or
+		// `local` module is never a direct root, which is external. The
+		// command names --module whether or not the bare name would be
+		// ambiguous: the subject was established as a module, and the selector
+		// keeps `who` from answering a package of the same path instead.
+		if class, ok := notExternalModule(r, subject); ok {
+			return &SubjectError{fmt.Sprintf(
+				"%s is reachable but is not a direct root for %s.\n"+
+					"It is a module of this target's graph, classified `%s`, and `impact`\n"+
+					"accepts direct roots only.\n\nUse:\n%s",
+				subject, target, class,
+				suggest(r, "  ", cmdSpec{"who", []string{"--" + model.SubjectModule}, []string{subject}}))}
+		}
 		nPkgs, nMods := len(rep.AnalysedExternalPackages), len(rep.AnalysedExternalModules)
 		// nMods is not split (§5.2), by the owner's step-15 ruling: it states
 		// where the search looked, not how much surface the target carries;
@@ -448,16 +450,17 @@ func notADirectRoot(r *collect.Result, subject string) error {
 		msg := fmt.Sprintf(
 			"%s is not a direct root of %s.\nIt is not among the external packages or "+
 				"modules that target reaches, and\n`impact` accepts direct roots only.\n\n"+
-				"Checked: this target's direct roots, and the %d external package(s) in %d\n"+
-				"external module(s) of its reachable set. First-party modules, unclassified\n"+
-				"`local` modules and standard-library packages are in none of those\n"+
-				"sets and were not checked, so this does not say the subject is absent from\n"+
-				"the graph.\n\nThe analysis itself completed.",
+				"Checked: this target's direct roots, the modules of every class it reaches,\n"+
+				"and the %d external package(s) in %d external module(s) of its reachable\n"+
+				"set. First-party packages, packages of unclassified `local` modules and\n"+
+				"standard-library packages are in none of those sets and were not checked,\n"+
+				"so this does not say the subject is absent from the graph.\n\n"+
+				"The analysis itself completed.",
 			subject, target, nPkgs, nMods)
-		// One thing that IS measurable without a second reachability
-		// computation: whether the collection carries a module by this name at
-		// all, and how §4.3 classified it. Read straight off r.Modules, the
-		// same slice localBucket reads.
+		// Whether the collection carries a module by this name at all, and how
+		// §4.3 classified it, read straight off r.Modules, the same slice
+		// localBucket reads. Reached here, such a module is not one the target
+		// reaches, or it would have been redirected above.
 		if m := moduleNamed(r, model.ModuleID(subject)); m != nil {
 			msg += fmt.Sprintf(
 				"\n\nThe collection does carry a module %s, classified `%s`.",
@@ -465,6 +468,22 @@ func notADirectRoot(r *collect.Result, subject string) error {
 		}
 		return &SubjectError{msg + subjectSpelledAsPath(subject, "a direct root's module path")}
 	}
+}
+
+// notExternalModule reports whether subject is a module of Reachable(T, G)
+// that is not external, and its class. It asks `who`'s own resolver for the
+// module reading (--module), so impact and who cannot disagree about whether
+// the module is reachable: membership is decided by the modules of the
+// packages the target reaches, never by a module merely being in the build
+// list, by workspace membership, or by the shape of the string. It runs no Go
+// command; Who reads the graph Collect stored.
+func notExternalModule(r *collect.Result, subject string) (model.OwnershipClass, bool) {
+	var se *reach.SubjectError
+	if _, err := r.Who(subject, model.SubjectModule); errors.As(err, &se) &&
+		se.Reason == reach.SubjectNotExternal && se.Kind == model.SubjectModule {
+		return se.Class, true
+	}
+	return "", false
 }
 
 // whoHint is the `who` command impact redirects to. It carries --module or

@@ -397,11 +397,12 @@ func TestASubjectSpelledAsAPathIsNamedAsTheSubject(t *testing.T) {
 		return "depmag: " + subject + " is not a direct root of ./cmd/app.\n" +
 			"It is not among the external packages or modules that target reaches, and\n" +
 			"`impact` accepts direct roots only.\n\n" +
-			"Checked: this target's direct roots, and the 0 external package(s) in 0\n" +
-			"external module(s) of its reachable set. First-party modules, unclassified\n" +
-			"`local` modules and standard-library packages are in none of those\n" +
-			"sets and were not checked, so this does not say the subject is absent from\n" +
-			"the graph.\n\nThe analysis itself completed.\n\n" +
+			"Checked: this target's direct roots, the modules of every class it reaches,\n" +
+			"and the 0 external package(s) in 0 external module(s) of its reachable\n" +
+			"set. First-party packages, packages of unclassified `local` modules and\n" +
+			"standard-library packages are in none of those sets and were not checked,\n" +
+			"so this does not say the subject is absent from the graph.\n\n" +
+			"The analysis itself completed.\n\n" +
 			subject + " " + note["impact"] + " " + spelled + "\n"
 	}
 	for _, c := range []struct {
