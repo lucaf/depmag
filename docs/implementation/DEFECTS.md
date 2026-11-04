@@ -1484,42 +1484,24 @@ becomes a CORRECTNESS finding if a measurement shows it false.
 **Follow-up of 2026-11-04, queued: enforce `CARRIED-FINDINGS.md`.** Filed
 on the owner's direction, through the brief of 2026-11-04: a proposal to
 move `docs/implementation/CARRIED-FINDINGS.md` from report-only into the
-enforced set. It is not applied, this entry stays open, and no other file
-under `docs/` is proposed with it. Evidence: on the reviewed candidate
-`bb53f56fcc646e37b9ecd655b601e77db463a6fb` the ledger's report-only line
-gave 2 specification, 47 code and 4 record citations and 0 problems; on
-the commit adding this paragraph it gives 2, 48 and 4, and 0. Zero
-report-only problems does not by itself show that enforcement passes. The
-prerequisites, read in the check at
-`bb53f56fcc646e37b9ecd655b601e77db463a6fb`, where `internal/` is unchanged
-from `main`:
+enforced set. It is not applied, and this entry stays open.
 
-- *A specification citation and a file citation.* An enforced record
-  without one fails, "no specification citations found"
-  (`internal/docs/citations_test.go:168` at
-  `bb53f56fcc646e37b9ecd655b601e77db463a6fb`) and "no file citations
-  found" (`:171` at `bb53f56fcc646e37b9ecd655b601e77db463a6fb`). Met, but
-  only by the two specification citations in the ledger's `who
-  --all-paths` section; at `59e77692f4297856452dc2e51148d5fd0817e763` the
-  ledger had none.
-- *The set is asserted twice.* The path goes into the slice `enforced`
-  (`internal/docs/citations_test.go:54–59` at
-  `bb53f56fcc646e37b9ecd655b601e77db463a6fb`) and into
-  `TestTheEnforcedSetIsWhatItClaims` (`:1724` at
-  `bb53f56fcc646e37b9ecd655b601e77db463a6fb`). Unmet: that is a change to
-  the test file, not made here.
-- *Pins in other checkouts.* `TestPinnedCitationsInEachKindOfCheckout`
-  (`internal/docs/citations_test.go:2008` at
-  `bb53f56fcc646e37b9ecd655b601e77db463a6fb`) compares the enforced
-  records' problems across a full clone, a shallow clone and an export.
-  The ledger's pins would join that comparison. Not run with the ledger
-  enforced.
-- *Statements of the bound.* This entry's heading and enumeration, and the
-  comment above `enforced`, would change with it. Unmet, and found in
-  reading them: the heading and the enumeration name four records, while
-  the slice already holds five, among them `CORPUS-RESULTS.md`
-  (`internal/docs/citations_test.go:58` at
-  `bb53f56fcc646e37b9ecd655b601e77db463a6fb`). Not corrected here.
+- Reported result: at `bb53f56fcc646e37b9ecd655b601e77db463a6fb` the
+  check's report-only line for the ledger gave 0 problems over 2
+  specification, 47 code and 4 record citations, as measured by the
+  session filing that commit.
+- Requirement: promotion keeps true the current unpinned references into
+  `internal/docs/citations_test.go`, among them this entry's citation of
+  the comment above `TestTheEnforcedSetIsWhatItClaims` and
+  `MATRIX-READINGS.md`'s citations of the check's comment, the enforced
+  list, the walk and the presence assertion. The owner's direction: "Do not require squeezing new
+  entries onto existing lines merely to avoid citation maintenance."
+- Relayed by the owner from the semantic review of
+  `8766e0e48986e392a30ea49d0ae485e1e4530c24`: a private prototype that
+  added the ledger on new lines, without rebasing the referring citations,
+  failed on three citations, or on four with an additional comment line.
+- The task that implements the promotion establishes the remaining
+  requirements and performs the final validation.
 
 ### D23 — §7.2 does not name `AFF`, and `AFF` overlaps across roots
 
@@ -3517,7 +3499,7 @@ result semantics that the specification contradicts. No analysis and no
 emitted result is shown wrong by it. No run reproduces it, contrary to this
 file's preamble, and none is offered, since the comment computes nothing.
 The evidence is the source and the authority below, read by the session
-filing this.
+filing this; the whole-comment pin was added in a later repair.
 
 The comment is on `OwnershipResult`'s boolean,
 `RequiresAllOwnershipPaths` (`internal/model/model.go:751–756` at

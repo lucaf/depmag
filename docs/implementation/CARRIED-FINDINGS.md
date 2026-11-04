@@ -1,14 +1,10 @@
 # Carried review findings
 
 Review findings from more than one workstream, filed so that they are not
-lost. Each workstream's material states its own provenance. The paragraph
-after this one is the provenance of the D52 material only: the *Sources*
-and *Findings* sections below, items 1–28. It is retained verbatim and
-says nothing about the origin of any later
-section. The two sections outside the D52 ledger name their own sources,
-and the section *`who --all-paths`, carried on 2026-11-03* states its
-provenance at its head. *What this file is not* and *How references are
-pinned* apply to the whole file.
+lost. Each workstream's material states its own provenance. The original
+provenance paragraph is retained verbatim. Its attribution applies to the
+D52 material. *What this file is not* and *How references are pinned*
+apply to the whole file.
 
 Historical findings from the reviews of D52's repair and of ADR-0006, filed
 so that they are not lost. The list is the owner's, relayed from the
@@ -300,13 +296,17 @@ available to the session that filed this section and were not consulted.
 That session reproduced no mutant and ran no graph experiment. It checked
 source by reading it at `03f94e42999bbb5d157eaa1e7348d8156f5edb57`, with
 `git show 03f94e42999bbb5d157eaa1e7348d8156f5edb57:<path>`. Each item says
-which of its statements are such a check. Each pinned line reference and
-source check below is a statement about the commit named beside it.
+which of its statements are such a check. Item D's test-hook check was
+added in a later repair of this filing, read the same way. Each pinned
+line reference identifies text at the commit it names.
 
 Where an item has them, it keeps five things apart: **Relayed**, the
 reviewers' findings and results; **Source check**, what this filing read;
 **Inference**, marked as such; **Owner decision**, relayed as the owner's;
-and **Remaining**, the action carried.
+and **Remaining**, the action carried. **Owner direction** (an owner's
+instruction relayed through a brief), **Worktree-state check** (a check of
+the worktree, not of source) and "By reading" (an inference from reading
+source) are evidence labels of the same sort, not finding kinds.
 
 Marks. In this section `CR-n`, `FR-n` and `SR-n` are finding IDs of the
 code, fixture and semantic reviews of
@@ -476,7 +476,7 @@ in this section is filed as a defect. One comment beside item I is:
   package-path shortest paths, not Who's. "Not changed" describes what
   AllPaths does. "Who(in)'s result" does not exactly describe what it is
   given.
-- Not established: any runtime error. No experiment was run for this item.
+- Not established: any runtime error. This filing ran no experiment for this item.
 - Remaining: the comment, or the call, made to state the input exactly.
   Which is not decided here.
 
@@ -509,7 +509,7 @@ in this section is filed as a defect. One comment beside item I is:
 
 ### G. The paths' host type: CR-1 resolved, SR-2 remaining
 
-*Source comment.* Sources: CR-1 and SR-2.
+*Source comment*, for SR-2's follow-up. Sources: CR-1 and SR-2.
 
 - Owner decision: CR-1, on where each owner's paths are held, is
   **resolved** by the owner's decision, relayed, recorded in ADR-0008 under
@@ -565,7 +565,7 @@ It is not filed as a defect.
 - Owner direction, relayed through the brief of 2026-11-03: this is a
   clarification prompted by that ruling, which leaves the naming comment
   incomplete about the host-type departure, and it is carried as an
-  observation, not filed as a defect. The direction contrasts it with the
+  observation, not filed as a defect in this task. The direction contrasts it with the
   `RequiresAllOwnershipPaths` comment, which asserts false result
   semantics and is filed as `DEFECTS.md` D63.
 - Under this file's rule above, item I is not a defect, since `DEFECTS.md`
@@ -588,9 +588,7 @@ It is not filed as a defect.
   empty and created in the session; they were removed with a
   non-recursive `rmdir`; and the `.claude/.cc-writes` directories at
   worktree roots that existed before the session were kept.
-- Reported association versus inference: the relay places the directories
-  in fixture trees the shell had entered. That the client created them is
-  an inference, not a measurement of the creating process.
+- Inference, not measured: that the client created the directories.
 - Worktree-state check, on 2026-11-03: `find . -name
   .cc-writes -not -path './.git/*'`, run from the worktree root, lists only
   `./.claude/.cc-writes`.
