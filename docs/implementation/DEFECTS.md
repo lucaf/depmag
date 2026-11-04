@@ -1140,6 +1140,28 @@ follow-up carried in `CARRIED-FINDINGS.md` (*Coverage follow-ups outside the
 D52 ledger*), not this entry's own scope, and is still pending as well. The
 entry stays under *Open*.
 
+**Implemented, in `289c7ffb33929fc9be700bec47f5e1ce9f4fcbbb`.** The paragraph
+above is the status at the adoption commit `41cd73a`. In `289c7ff`, `impact`
+and `who` refuse fewer than two positional arguments before collecting,
+pass every argument but the last to `Collect` as a pattern, and take the
+last as the subject (`cmd/depmag/main.go`); `fs.Parse` and the refusal of a
+positional beginning with `-` are unchanged. Through `run()`,
+`TestImpactAndWhoTakeAtLeastTwoArguments` replaces
+`TestImpactAndWhoKeepTheirExactArity`, and
+`TestImpactAndWhoTakeAMultiPatternTarget`,
+`TestImpactAndWhoKeepTheirOptionHandling`,
+`TestImpactAndWhoRefuseARejectedSpellingInATargetPosition` and
+`TestAReservedSpellingIsAnsweredAsTheSubject` (`cmd/depmag`) pin it. The
+row's suggested-command assertion is
+`TestImpactSuggestsTheTypedMultiPatternTarget` (`cmd/depmag`), registered
+against the row with its reading, and its byte-order assertion is
+`TestTargetSortsInByteOrderNotPathOrder` (`internal/collect`). Two further
+behaviours in `289c7ff` come from the owner's implementation brief, not
+from §6.1: a subject diagnostic notes a subject spelled as a filesystem
+path (`TestASubjectSpelledAsAPathIsNamedAsTheSubject`), and impact's
+redirect names the whole target. The change has not been through the
+acceptance gate, and the entry stays under *Open*.
+
 **The tests that held the single-pattern reading, at `1db7225`.**
 *"surface with two targets fails"* (`cmd/depmag/main_test.go:42` at
 `1db7225`) expected exit 2 for `surface ./cmd/alpha ./cmd/beta`. It pinned

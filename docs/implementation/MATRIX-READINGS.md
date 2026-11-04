@@ -471,3 +471,8 @@ The row's
 other obligations, which the registry's reading records as asserted, are
 not in question here. Nor does this note reinterpret an accepted corpus
 result or show that §11's corpus gate failed when it was passed.
+
+*Later status.* The discriminating assertion is
+`TestTargetSortsInByteOrderNotPathOrder` (`internal/collect`), in
+`289c7ffb33929fc9be700bec47f5e1ce9f4fcbbb`, with the row's reading updated
+beside it; the paragraphs above are kept as the note was written.

@@ -249,7 +249,11 @@ item number in that list.
   order to one of the row's registered tests, for example
   `TestTargetIsSortedAndDeduplicatedAndTheTypedPatternsAreKept`
   (`internal/collect`), and update the row's reading in that file
-  alongside it. Not authorized by this record.
+  alongside it. Not authorized by this record. Status: implemented in
+  `289c7ffb33929fc9be700bec47f5e1ce9f4fcbbb`, not yet accepted.
+  `TestTargetSortsInByteOrderNotPathOrder` (`internal/collect`) runs
+  `./a/b/... ./a-b/...` through `Collect` on a new fixture, `byteorder`, and
+  expects `./a-b/...`, `./a/b/...`; the row's reading is updated beside it.
 
 ## Authority-wording observations outside the D52 ledger
 
