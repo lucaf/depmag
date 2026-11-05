@@ -609,7 +609,7 @@ here, and no policy, hook, role or adapter changed in this filing.
 ## D17 leading dash diagnostic
 
 *Diagnostic accuracy.* Source: the D17 grammar assessment, where this is
-finding F7. That ID is the assessment's, not an F7 of any other document.
+the D17 assessment's F7, not an F7 of any other document.
 **Follow-up**, not repaired.
 
 - Measured in that assessment, with a binary built from
@@ -626,3 +626,150 @@ finding F7. That ID is the assessment's, not an F7 of any other document.
 - Disposition: **follow-up**. The diagnostic is unchanged, and
   `TestImpactAndWhoKeepTheirOptionHandling` (`cmd/depmag`) keeps the
   refusal as it is.
+
+## D18's implementation, carried on 2026-11-05
+
+Provenance. These items are findings of the reviews of D18's
+implementation, relayed by the owner through the brief of 2026-11-05 that
+directed this filing. Their IDs, the reviewers' verdicts and their mutant
+and sweep results reach this file only through that relay; the review
+reports were not consulted. The session that filed this section ran no
+mutant and no fixture sweep. Its **Source check** bullets are readings of
+`1b743d383ff428942a68ee02d776feb3dd4d5fbe` by `git show` and `git grep`.
+
+The IDs are the relay's, and are not the marks of the D52 section or of
+*`who --all-paths`, carried on 2026-11-03*. Where the relay pairs two IDs,
+as in `N1` / `NIT-1`, they are filed together; each keeps its own
+provenance, and the pairing does not make them one original finding. The
+items are titled by ID and are not numbered or lettered, so none is read as
+an item of another section. Kinds, dispositions and evidence labels are
+those of the sections above, with two descriptive kinds added here: *error
+handling*, how production source handles an error; and *presentation*, how
+a record or comment is laid out. No item is filed as a defect. The relay's
+`CR-1` / `NEW-4`, `CR-2` / `NEW-3`, `NEW-1` and `PRES-1` were corrected in
+`DEFECTS.md` D18 and D19 by the records task that filed this section, and
+are not carried here.
+
+### NEW-2: the "Checked:" explanation in impact's final branch
+
+*Diagnostic accuracy*, relayed as a source comment. Source: NEW-2.
+**Follow-up**, at a later touch of `internal/report/impact.go`, which this
+filing does not edit.
+
+- Relayed: the explanation understates the work performed, because `r.Who`
+  also scans package paths. The reviewers found that it makes no false
+  claim.
+- Source check: the text is part of the final branch's message, "Checked:
+  this target's direct roots, the modules of every class it reaches,"
+  (`internal/report/impact.go:455` at
+  `1b743d383ff428942a68ee02d776feb3dd4d5fbe`), and the module check it
+  names is `notExternalModule`'s call "r.Who(subject, model.SubjectModule)"
+  (`:484` at `1b743d383ff428942a68ee02d776feb3dd4d5fbe`).
+- Remaining: the explanation made to state what is checked. The wording is
+  not decided here.
+
+### N1 / NIT-1: the "collection does carry a module" branch
+
+*Test hardening.* Sources: N1, NIT-1. **Follow-up.**
+
+- Relayed: the branch was not reached in the reviewers' fixture sweeps.
+  This does not establish that it is universally unreachable.
+- Source check: the branch appends "The collection does carry a module %s,
+  classified `%s`." (`internal/report/impact.go:468` at
+  `1b743d383ff428942a68ee02d776feb3dd4d5fbe`). `git grep "does carry a
+  module"` at that commit matches no `*_test.go` file, so no test pins it.
+  Its comment says that a module reaching it "is not one the target
+  reaches, or it would have been redirected above" (`:464–465` at
+  `1b743d383ff428942a68ee02d776feb3dd4d5fbe`).
+- Remaining: a fixture that reaches the branch, and a test that pins it, or
+  an account of why none can.
+
+### N2 / NIT-2: "the target as typed"
+
+*Record* and *test comment.* Sources: N2, NIT-2. **Follow-up.**
+
+- Relayed: "the target as typed" is imprecise as a description of the
+  suggested command, because an absolute pattern can be rendered relative to
+  the working directory.
+- Source check: the phrase occurs in D18's *Implemented* paragraph, "the
+  target as typed and the subject" (`docs/implementation/DEFECTS.md:1322` at
+  `1b743d383ff428942a68ee02d776feb3dd4d5fbe`), and in the comment of
+  `TestImpactRedirectsAReachableNonExternalModule`, "the target as typed"
+  (`cmd/depmag/impactredirect_test.go:82` at
+  `1b743d383ff428942a68ee02d776feb3dd4d5fbe`). The relay does not say which
+  it concerns. `CommandTarget`'s comment says of a pattern "An absolute one
+  is rendered relative to it, never kept" (`internal/collect/collect.go:1124`
+  at `1b743d383ff428942a68ee02d776feb3dd4d5fbe`).
+- Remaining: the description made exact. `CommandTarget`'s behaviour is
+  kept; only the wording is carried.
+
+### CR-4 / NIT-3: test modes and mixedlocal through run()
+
+*Test hardening.* Sources: CR-4, NIT-3. **Follow-up.**
+
+- Relayed: the printed-command crawl covers further test modes and
+  `mixedlocal`, but the `run()`-level impact tests do not pin those cases.
+  The exact `--module` argument vector is asserted in `byteorder`'s default
+  context.
+- Source check: `TestImpactRedirectsAReachableNonExternalModule` runs on
+  `byteorder`, "fixtureDir(t, "byteorder")"
+  (`cmd/depmag/impactredirect_test.go:88` at
+  `1b743d383ff428942a68ee02d776feb3dd4d5fbe`); its three cases set no
+  flags or `--cgo=0` and no `--tests` mode (`:99–104` at
+  `1b743d383ff428942a68ee02d776feb3dd4d5fbe`); and it compares the recorded
+  vector exactly, "slices.Equal(argv, want)" (`:150` at
+  `1b743d383ff428942a68ee02d776feb3dd4d5fbe`). This is a fact about that
+  test, not a claim that the cases are covered nowhere.
+- Remaining: `run()`-level cases under the other test modes and on
+  `mixedlocal`. Which are added is not decided here.
+
+### NIT-4: an error notExternalModule does not report
+
+*Error handling.* Source: NIT-4. **Observation**, carried for a later touch
+of the code.
+
+- Relayed: `notExternalModule` suppresses a non-subject error. The
+  reviewers narrowed this to a possible broken-invariant case, not a
+  demonstrated failure.
+- Source check: `notExternalModule` returns a class only for a subject
+  error of reason not-external and module kind, "se.Reason ==
+  reach.SubjectNotExternal && se.Kind == model.SubjectModule"
+  (`internal/report/impact.go:485` at
+  `1b743d383ff428942a68ee02d776feb3dd4d5fbe`), and otherwise "return "",
+  false" (`:488` at `1b743d383ff428942a68ee02d776feb3dd4d5fbe`), whatever
+  the error was.
+- Not established: any current observable defect.
+- Remaining: whether such an error should be reported. Not decided here.
+
+### CR-6: wrapping, and MILESTONE-0009's historical descriptions
+
+*Presentation* and *record*. Source: CR-6. **Observation.**
+
+- Relayed: some wrapping remains, and `MILESTONE-0009.md` retains
+  historical descriptions of older assertions. The relay does not say which
+  lines are wrapped.
+- Source check: one such description, which may or may not be the one the
+  reviewers meant, lists `TestImpactDoesNotCallALocalOrFirstPartySubjectUnreachable`
+  as "asserts no unreachability"
+  (`docs/implementation/MILESTONE-0009.md:397` at
+  `1b743d383ff428942a68ee02d776feb3dd4d5fbe`); D18's *Implemented* paragraph
+  records that the test now expects the redirect for two of its subjects.
+- Neither `MILESTONE-0009.md` nor any wrapping is changed here, and its
+  historical evidence is not rewritten.
+
+### Presence versus reachability
+
+*Test hardening.* Source: the relayed reviews. **Follow-up.**
+
+- Relayed: a mutant that decides the module reading by its presence in the
+  collection, rather than by reachability, survives the suite. The
+  reviewers found no collected but unreachable module in their sweeps, and
+  inferred from how the collection is built that the mutant may be
+  equivalent; equivalence was not proved. No separating fixture was added.
+- Source check: `notExternalModule`'s comment says membership is decided by
+  reachability, "never by a module merely being in the build list"
+  (`internal/report/impact.go:479–480` at
+  `1b743d383ff428942a68ee02d776feb3dd4d5fbe`).
+- Inference, not measured: a fixture that separated the mutant would also
+  reach the branch carried under `N1` / `NIT-1`.
+- Remaining: a separating fixture, or a proof that none exists.

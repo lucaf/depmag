@@ -1159,8 +1159,15 @@ against the row with its reading, and its byte-order assertion is
 behaviours in `289c7ff` come from the owner's implementation brief, not
 from §6.1: a subject diagnostic notes a subject spelled as a filesystem
 path (`TestASubjectSpelledAsAPathIsNamedAsTheSubject`), and impact's
-redirect names the whole target. The change has not been through the
-acceptance gate, and the entry stays under *Open*.
+redirect names the whole target. When this paragraph was written the change
+had not been through the acceptance gate; a later records task corrected
+that statement. The change was accepted at
+`dd684ce234c210ed68eee69b1d2cee68fc31cc1b`. The entry stays under *Open* only
+because its move to *Fixed* is deferred to a later records task, to avoid
+the line movement that relocating an entry within this enforced record
+causes. That placement does not mean the defect as filed is unresolved. A
+finding carried in `CARRIED-FINDINGS.md`, such as *D17 leading dash
+diagnostic*, is a separate item, not an open part of this entry.
 
 **The tests that held the single-pattern reading, at `1db7225`.**
 *"surface with two targets fails"* (`cmd/depmag/main_test.go:42` at
@@ -1215,6 +1222,10 @@ both: it guarded the half then left open and pinned no change.
 
 ### D18 — `impact` gives no `who` redirect for a reachable module that is not external
 
+This heading, like the last sentence of the paragraph beginning "With §6.4
+applied", states the defect as filed, not current behaviour; *Filed, not
+fixed* below gives the history.
+
 §6.3 promises a redirect for every reachable module that is not a direct
 root: *"`impact` accepts direct roots only. For a reachable module that is not
 a direct root:"*, followed by a `Use: depmag who …` block
@@ -1225,8 +1236,8 @@ With §6.4 applied, that redirect resolves rather than dead-ends, and this is
 the entry's ground. §6.4 says rules 1 and 2 "match a reachable subject of any
 class", and that for such a subject `who` "answers it and exits 0"
 (`spec/depmag_spec.md:1563–1566`). A redirect to a command that refused the
-subject would be worth little; a redirect to one that answers it is an answer
-`impact` withholds.
+subject would be worth little; as filed, a redirect to one that answers it
+was an answer `impact` withheld.
 
 At `dd684ce`, `impact`'s refusal, `notADirectRoot`
 (`internal/report/impact.go:385–468` at `dd684ce`), redirected to `who` only
@@ -1310,9 +1321,15 @@ gave the analysis-side reason and was out of date with it. Until
 `a86708d97522c4bacd081d3e4ce1c043cc742ccf` no fix had been built, so
 "message-side" was then an inference from those two facts, not a measurement.
 
-**Filed, not fixed (until `a86708d`).** Found on review of `d6dd741`. It does
-not block D6, O4 or §13.1 steps 15–17. A test that fails on it and the fix
-were left to a separate change, which is `a86708d`.
+**Filed, not fixed (until `a86708d`).** As filed: found on review of
+`d6dd741`; it does not block D6, O4 or §13.1 steps 15–17; a test that fails
+on it and the fix were left to a separate change. That change was
+implemented at `a86708d97522c4bacd081d3e4ce1c043cc742ccf` and accepted at
+`1b743d383ff428942a68ee02d776feb3dd4d5fbe`. The heading, and the last
+sentence of the paragraph beginning "With §6.4 applied", kept their filed
+wording, in the present tense, through both; a later records task added the
+notes saying that they state the defect as filed, and put that sentence in
+the past tense.
 
 **Implemented, in `a86708d97522c4bacd081d3e4ce1c043cc742ccf`.** In `a86708d`,
 the branch `default` of `notADirectRoot` first asks `notExternalModule`
@@ -1339,21 +1356,32 @@ cases pass.
 
 Owner dispositions on review of `ceff800`. A subject that is both an external
 package and a `local` module keeps the external-package redirect alone and no
-suggestion for the module reading. Measured with a binary built from
+suggestion for the module reading. As the owner states it, the disposition
+covers a first-party module reading the same way: it applies whenever the
+other reading is external, on §6.4's general rule "When exactly one reading
+is `external`, the ambiguity is reported and only that reading's `--package`
+or `--module` form is offered" (`spec/depmag_spec.md:1598–1599`). The
+measurement is of the `local` case only. Measured with a binary built from
 `ceff800`, from `mixedexternal`'s root: `impact ./app/... corp.example/e/tools`
 exits 2 suggesting only `impact … ./app/... corp.example/e`, and `who ./app/...
 corp.example/e/tools` names the package reading `external` and the module
-reading `local`. §6.4 says "When exactly one reading is `external`, the
-ambiguity is reported and only that reading's `--package` or `--module`
-form is offered" (`spec/depmag_spec.md:1598–1599`). A reachable first-party or `local` package
-whose path is not a module path gets no redirect: §6.3's promise is "For a
-reachable module that is not a direct root" (`spec/depmag_spec.md:1534`), and
-extending it to packages would need a §6.3 amendment. The final branch's
-"Checked" sentence is reworded because the module check made the old one
-inaccurate.
+reading `local`. A reachable first-party or `local` package whose path is
+not a module path gets no redirect. §6.3's promise is "For a reachable
+module that is not a direct root" (`spec/depmag_spec.md:1534`). Redirects
+for external packages already exist; §6.3 does not require one for a
+reachable non-external package whose path is not a module path, and
+extending that normative promise to such packages would require amending
+§6.3. The final branch's "Checked" sentence is reworded because the module
+check made the old one inaccurate.
 
-The implementation exists; owner acceptance is pending, and the entry stays
-under *Open*.
+When this paragraph was written owner acceptance was pending; a later
+records task corrected that statement. The implementation was accepted at
+`1b743d383ff428942a68ee02d776feb3dd4d5fbe`. The entry stays under *Open* only
+because its move to *Fixed* is deferred to a later records task, to avoid
+the line movement that relocating an entry within this enforced record
+causes. That placement does not mean the defect as filed is unresolved. The
+findings carried in `CARRIED-FINDINGS.md` under *D18's implementation,
+carried on 2026-11-05* are separate items, not open parts of this entry.
 
 ### D19 — the non-external `who` answer calls a `local` subject "not third-party code"
 
@@ -1437,13 +1465,41 @@ separately, and this candidate added the heading's pins:
 - The second site adds one more, `cmd/depmag/printed_test.go:317`
   (`The module reading is`), and one
   more function, `TestWhoMixedClassNamesThroughRun`, which is not among the
-  five. **Seven sites in six test functions** for the defect as a whole.
+  five. **Seven sites in six test functions** for the defect as a whole, at
+  `1188f29`.
 - The repair is not string-for-string either: `checkNotThirdParty` asserts the
   same sentence for `local`, first-party and standard-library subjects (`This
   subject is not third-party code`, `internal/report/who_test.go:160–166`), as
   does the table at `cmd/depmag/main_test.go:564–568` (`This subject is not
   third-party code`), so a repair that says something different for a `local`
   subject needs a per-subject expected string and a helper-signature change.
+
+**Re-measured at `1b743d383ff428942a68ee02d776feb3dd4d5fbe`**, the same way:
+each piece reworded alone in `internal/report/who.go` on a `git archive` of
+that commit, then `go test -count=1 ./...`; membership by `git grep` of each
+string in `*_test.go` at that commit. One site is new, the heading in
+`TestImpactRedirectsAReachableNonExternalModule`, added at `a86708d`:
+`cmd/depmag/impactredirect_test.go:170` at
+`1b743d383ff428942a68ee02d776feb3dd4d5fbe`
+(`Reachable, and not third-party code`). That makes **eight sites in seven test functions**:
+`TestWhoAnswersANonExternalSubjectEndToEnd`,
+`TestWhoAnswersANonExternalSubjectARootPathReaches`,
+`TestWhoAnswersAnAmbiguousNonExternalNameDirectly`,
+`TestWhoAnswersANonExternalSubjectWithoutANumber`,
+`TestWhoNonExternalAnswerHasNoNumberUnderTestsOnlyOrAssertions`,
+`TestWhoMixedClassNamesThroughRun` and
+`TestImpactRedirectsAReachableNonExternalModule`. Rewording also fails a
+function that holds no such site: `TestWhoDefaultOutputMatchesTheBaseline`
+(`cmd/depmag`), added at `7032934`, after the measurement above, compares
+whole screens with golden outputs, and two of them,
+`cmd/depmag/testdata/whobaseline/14.text.stdout` and `16.text.stdout`, hold
+both the heading and the sentence. So the sentence fails the first five
+functions listed and that one; the heading fails the second, fourth and
+fifth, `TestImpactRedirectsAReachableNonExternalModule` and that one; and
+the second site fails `TestWhoMixedClassNamesThroughRun` alone. Each
+rewording also fails `TestSpecificationCitationsAreTrue` (`internal/docs`),
+because this entry quotes the reworded lines; that is the record's own
+check, not a pin of the wording.
 
 **Origin.** Not inherited: `git log -L` puts both lines at `8d5506a`, this
 candidate's own commit, where the exit-0 answer was built. The ruling that
@@ -1464,9 +1520,11 @@ candidate.** Three reasons, recorded so the posture is not reopened:
   behaviour. Changing shipped, user-visible text ahead of the specification
   inverts that order.
 
-It does not block D6, O4, O7 or §13.1 steps 15–17. The site totals above —
-seven sites in six test functions, across the two screens — stand as the
-reviews confirmed them, and are what a later repair has to move.
+It does not block D6, O4, O7 or §13.1 steps 15–17. The site totals measured
+at `1188f29` — seven sites in six test functions, across the two screens —
+stood as the reviews confirmed them. What a later repair has to move is the
+re-measured set above: eight sites in seven test functions at `1b743d3`, and
+the two golden outputs.
 
 ### D21 — The citation check is enforced on four files; the rest of `docs/` carries a backlog
 
