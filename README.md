@@ -6,7 +6,7 @@ A target-scoped Go dependency surface, ownership, and reverse-attribution analyz
 > configuration discovery, module classification, and the `surface`, `impact`
 > and `who` analyses are implemented and answer today.
 > `who` accepts `--module`, `--package`, `--packages` (owners per package) and
-> `--all-paths` (every path per owner, beside its shortest). `--tests` takes
+> `--all-paths` (every path per owner, not only one shortest). `--tests` takes
 > `exclude`, `include` or `only`. `--tests=only` analyzes the test-aware
 > graph and projects reported sets to the test-only surface, as §10.2
 > defines per command; some figures are not projected, and the
@@ -235,7 +235,8 @@ done
 ```
 
 For kubernetes and prometheus the rate sums roots across targets. How a
-multi-target repository's targets combine is not registered.
+multi-target repository's targets combine is not registered; current §14.2
+defines a repository's rate as the pooled ratio over its admitted targets.
 `PILOT-OBSERVATIONS.md` computes four readings, and all four keep every rate
 above in the same band.
 
@@ -245,11 +246,10 @@ rare, `10% – 25%` inconclusive, and `> 25%` common. Every rate above falls in
 defined the specification, and an ancestor of every registration commit. The
 registration was first committed in `5b7c3b3` (2026-09-04). Its pinned commits
 and four-target Prometheus list were added in `0edf2ff`, and its build context
-in `dc42f22`, both on 2026-09-10. Its last edit is `d57c2bb` (2026-09-10
-21:35 +0200), which is also the pilot's build commit. The collection was
-recorded in `2a594cd` (2026-09-10 22:30 +0200). The bands text has not changed
-since `7b40d43`: `git log -L '/^Bands:/,+7:spec/depmag_spec.md'` lists
-no other commit.
+in `dc42f22`, both on 2026-09-10. The registration did not change between
+the pilot's build at `d57c2bb` and its collection at `2a594cd`. The bands
+text has not changed since `7b40d43`:
+`git log -L '/^Bands:/,+7:spec/depmag_spec.md'` lists no other commit.
 
 **What this does not establish.**
 
