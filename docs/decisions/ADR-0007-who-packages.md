@@ -561,10 +561,10 @@ The detail is not emitted. The grounds:
    payload: P1 cites §8.3 and points to the `surface` document with the same
    identity. The `--packages` section consumes owner sets that P1 places
    there. The build already relies on this reading in two places.
-   `retainedModules` (`internal/report/impact.go:292-298`) reads
+   `retainedModules` (`internal/report/impact.go:293-299`) reads
    `Reported().Owners` for `impact`'s "also reachable through" block
-   (`:334`), although an `impact` payload "carries no owner sets" (P1).
-   `directRootNote` (`internal/report/who.go:326-335`) reads a package's
+   (`:335`), although an `impact` payload "carries no owner sets" (P1).
+   `directRootNote` (`internal/report/who.go:329-338`) reads a package's
    module, which a `who` payload "does not say" (P1).
 
 **What the emission test does not establish.** The emission test (2189-2192)

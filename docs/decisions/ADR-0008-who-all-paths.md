@@ -1418,7 +1418,7 @@ the withdrawn draft.
   - the screen: `who --all-paths --tests=include --module ./a/...
     corp.example/z`.
 
-  `who` takes one target pattern, and `./a/...` matches `a/cmd` and `a/t`
+  The target is the one pattern `./a/...`, which matches `a/cmd` and `a/t`
   but not `m`.
 - **Derivation.**
   - `a/t`'s test rebuilds what depends on `a/t`: `x [a/t.test]`,

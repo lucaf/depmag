@@ -294,7 +294,7 @@ review of `2127a89`; each is recorded with what showed it.
    so the text names the join through `packages`.
 3. **`packages_before` is target-scoped, not per-root.** The brief put
    §7.2's no-summing caveat on these counts. §7.2 is not printed on `impact`
-   (`internal/report/impact.go:49-54` records why) and names `REACH` and
+   (`internal/report/impact.go:50-55` records why) and names `REACH` and
    `SHARED` only. `packages_before` is counted once per target
    (`internal/collect/reported.go:319`), so it is the same for every root;
    the screen's caveat beneath the module table is about scope. The text
