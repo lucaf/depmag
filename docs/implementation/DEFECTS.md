@@ -1491,12 +1491,15 @@ definition, stated so that a later measurement can reproduce it:
   `Reachable, and not third-party code`; and the ambiguous-name screen's
   template, for any reading and class,
   `not third-party code, so the question`.
-- An *affected test function* is one that fails when one template is
-  reworded alone in `internal/report/who.go` on a `git archive` of the
-  commit and `go test -count=1 ./...` is run there.
-- A *golden expectation file* is a file outside `*_test.go` that holds a
-  template string and detects the same rewording through the test that
-  reads it. It is not an assertion site under this definition.
+- For this inventory, an *affected test function* is one that fails when
+  a template is reworded alone in `internal/report/who.go`, excluding the
+  documentation citation check — which fails only because this record
+  quotes the wording. The rewording is made on a `git archive` of the
+  commit, and `go test -count=1 ./...` is run there.
+- For this inventory, a *golden expectation file* is a committed CLI output
+  expectation read by `TestWhoDefaultOutputMatchesTheBaseline` that detects
+  the same rewording. Documentation records quoting the wording are not
+  golden expectation files.
 
 Membership at that commit:
 
@@ -1551,10 +1554,7 @@ fails the second, fourth and fifth,
 `TestWhoDefaultOutputMatchesTheBaseline`; and the template fails
 `TestWhoMixedClassNamesThroughRun`, in its `mixedexternal` and `mixedclass`
 subtests. So the affected test functions are the seven and, through the
-golden files, `TestWhoDefaultOutputMatchesTheBaseline`. Every rewording
-also fails `TestSpecificationCitationsAreTrue` (`internal/docs`), because
-this entry quotes the reworded lines; that is the record's own check, not
-a pin of the wording.
+golden files, `TestWhoDefaultOutputMatchesTheBaseline`.
 
 **Origin.** Not inherited: `git log -L` puts both lines at `8d5506a`, this
 candidate's own commit, where the exit-0 answer was built. The ruling that
