@@ -250,7 +250,10 @@ item number in that list.
   `TestTargetIsSortedAndDeduplicatedAndTheTypedPatternsAreKept`
   (`internal/collect`), and update the row's reading in that file
   alongside it. Not authorized by this record. Status: implemented in
-  `289c7ffb33929fc9be700bec47f5e1ce9f4fcbbb`, not yet accepted.
+  `289c7ffb33929fc9be700bec47f5e1ce9f4fcbbb`, not yet accepted when this
+  was written. It was accepted at
+  `dd684ce234c210ed68eee69b1d2cee68fc31cc1b`; a later records task corrected
+  this status.
   `TestTargetSortsInByteOrderNotPathOrder` (`internal/collect`) runs
   `./a/b/... ./a-b/...` through `Collect` on a new fixture, `byteorder`, and
   expects `./a-b/...`, `./a/b/...`; the row's reading is updated beside it.
@@ -633,8 +636,7 @@ Provenance. These items are findings of the reviews of D18's
 implementation, relayed by the owner through the brief of 2026-11-05 that
 directed this filing. Their IDs, the reviewers' verdicts and their mutant
 and sweep results reach this file only through that relay; the review
-reports were not consulted. The session that filed this section ran no
-mutant and no fixture sweep. Its **Source check** bullets are readings of
+reports were not consulted. Its **Source check** bullets are readings of
 `1b743d383ff428942a68ee02d776feb3dd4d5fbe` by `git show` and `git grep`.
 
 The IDs are the relay's, and are not the marks of the D52 section or of
@@ -652,7 +654,7 @@ are not carried here.
 
 ### NEW-2: the "Checked:" explanation in impact's final branch
 
-*Diagnostic accuracy*, relayed as a source comment. Source: NEW-2.
+*Diagnostic accuracy*: the wording of a diagnostic message. Source: NEW-2.
 **Follow-up**, at a later touch of `internal/report/impact.go`, which this
 filing does not edit.
 
@@ -749,13 +751,15 @@ of the code.
   historical descriptions of older assertions. The relay does not say which
   lines are wrapped.
 - Source check: one such description, which may or may not be the one the
-  reviewers meant, lists `TestImpactDoesNotCallALocalOrFirstPartySubjectUnreachable`
-  as "asserts no unreachability"
-  (`docs/implementation/MILESTONE-0009.md:397` at
+  reviewers meant, lists `TestImpactSaysWhatItCheckedForAnUnmatchedSubject`
+  and `TestImpactDoesNotCallALocalOrFirstPartySubjectUnreachable` together
+  as asserting "no unreachability"
+  (`docs/implementation/MILESTONE-0009.md:395–398` at
   `1b743d383ff428942a68ee02d776feb3dd4d5fbe`); D18's *Implemented* paragraph
-  records that the test now expects the redirect for two of its subjects.
-- Neither `MILESTONE-0009.md` nor any wrapping is changed here, and its
-  historical evidence is not rewritten.
+  records that the second test now expects the redirect for two of its
+  subjects.
+- `MILESTONE-0009.md` is not changed here, and its historical evidence is
+  not rewritten.
 
 ### Presence versus reachability
 
