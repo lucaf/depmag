@@ -36,7 +36,8 @@ record's except where quoted.
    `MILESTONE-0006.md` under *Open finding*. No code, specification or
    corpus change follows.
 4. **One source-documentation defect filed.** D64 in `DEFECTS.md`, outside
-   this milestone and not repaired.
+   this milestone and not repaired. (Status note: see *D63 and D64 after
+   this record*.)
 5. **O8 stays open.** No path-policy decision is made; see *O8 and the
    path-policy entries* below.
 
@@ -120,8 +121,8 @@ the entry's behaviour is correct, resolve its question, or amend authority.
 | D55 | Unfinished, outside this milestone | A specification observation; the warning waits on §15's deferred snapshots. |
 | D61 | Unfinished, outside this milestone | Deferred by the owner on 2026-10-29, as the entry records. |
 | D62 | Unfinished, outside this milestone | Deferred by the owner on 2026-10-29, as the entry records. |
-| D63 | Unfinished, outside this milestone | Source documentation; not repaired. |
-| D64 | Unfinished, outside this milestone | Source documentation; not repaired. |
+| D63 | Unfinished, outside this milestone | Source documentation; not repaired. Status note: see *D63 and D64 after this record*. |
+| D64 | Unfinished, outside this milestone | Source documentation; not repaired. Status note: see *D63 and D64 after this record*. |
 
 ## Pending questions and ADR-0008 S8
 
@@ -201,3 +202,17 @@ found no existing entry.
   no change between or after them. The review reports themselves were not
   inspected for this record. The commit message does not mention the
   reviews, and that does not affect the evidence.
+
+## D63 and D64 after this record
+
+A status note added on 2026-11-06, after this record. It changes no decision,
+classification or baseline above, and does not make either correction a
+requirement of this milestone.
+
+"Unfinished" in the D63 and D64 rows, and "not repaired" in those rows and in
+decision 4, describe both entries' recorded state at
+`60e1185b5d7a85c0864966053afc45c3cc8e7ec4`. Their comments were corrected in
+`6796392d41b45469fdc2ec04e17038e80cd85586`, comments only. The accepted tip
+that carries that correction and its records in `DEFECTS.md` is
+`1fda48626247b0ee5e83b94a3192671db4db2cb9`. Both entries stay under *Open* in
+`DEFECTS.md`, with their move to *Fixed* deferred as those entries record.
