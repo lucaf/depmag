@@ -16,8 +16,10 @@ remain open. O2, corpus repository selection, is **partially resolved**: the
 five pilot repositories are pre-registered and, by a reversal of 2026-09-25,
 excluded from the confirmatory corpus; on 2026-09-26 the owner withdrew the
 mechanical walk and kept two pinned files as the admissible pool, committed
-with their derived pool lists, and the twenty are the owner's to select from
-that pool. Five are product questions: O5, reverse imports within first-party
+with their derived pool lists; the owner selected the twenty from that pool
+and registered them on 2026-10-13, and they have since been collected and
+reported (`docs/implementation/CORPUS-RESULTS.md`). Five are product
+questions: O5, reverse imports within first-party
 code, O6, graph-format output, O7, the domain of `owners(p)`, O8, the reach of
 ADR-0001's absolute-path rule against §9.4's diagnostics clause, and O9,
 whether a repository under WSL's Windows-drive mount is in scope. O14, how
@@ -1695,12 +1697,13 @@ twenty. *Ruled 2026-09-25: it is not; see the fixture-shapes item above.*
 longer blocks the §14.2 pilot. The pilot was blocked on ADR-0003's
 implementation, done at `fe0e850`, and on the recorded shape verification,
 now done, and it has since been collected
-(`docs/implementation/PILOT-OBSERVATIONS.md`). What remains before the twenty
-are registered is, since the sixth rulings of 2026-09-26, the owner's
-selection of the twenty from the committed pools, recorded per repository as
-ruling 4 lists; the two collection-time points stay under *Still open after
-the third rulings*; what else remains before they are collected is in the
-pilot's observations.
+(`docs/implementation/PILOT-OBSERVATIONS.md`). The owner's selection of the
+twenty from the committed pools, which the sixth rulings of 2026-09-26 left
+as what remained before registration, was made and registered on 2026-10-13
+(`docs/implementation/CORPUS-REGISTRATION.md`), and the twenty have since
+been collected and reported (`docs/implementation/CORPUS-RESULTS.md`). The
+two collection-time points stay under *Still open after the third rulings*,
+and the pilot's observations record the gates on collecting the twenty.
 The rulings of 2026-10-09 above add to what each registration records: the
 module inventory, each target's expected module set, class C's designated
 module, and class D's selection rule.

@@ -5,17 +5,15 @@
 when this record was written.
 
 This record holds the owner's completion-scope decisions of 2026-11-06 and
-the evidence they were assessed against. Every statement about the product,
-its records and its verification is about the baseline. The record is
-committed after the baseline, and the commit that carries it is not the
-commit assessed.
+the evidence they were assessed against. The record is committed after the
+baseline, and the commit that carries it is not the commit assessed.
 
 It amends no specification, Accepted ADR, governance file or record of
 measurement, and it adopts no new policy.
 
 ## Owner decisions, 2026-11-06
 
-Relayed through the owner's brief of that date. The wording below is this
+Relayed through the owner's briefs of that date. The wording below is this
 record's except where quoted.
 
 1. **Completion scope.** In the owner's words: "The agreed completion
@@ -24,8 +22,9 @@ record's except where quoted.
    deliverables are deferred beyond this milestone. That classification does
    not declare their behaviour correct, resolve their underlying questions or
    amend product authority."
-2. **Configuration discovery on a real repository.** The requirement the
-   pilot set for the confirmatory corpus is ruled satisfied by the recorded
+2. **Configuration discovery on a real repository.** The owner's requirement,
+   by the decision of 2026-09-10, that the confirmatory corpus exercise it is
+   ruled satisfied by the recorded
    corpus attempts that ran discovery without `--config` and reported no
    configuration. Recorded in `PILOT-OBSERVATIONS.md`, item 1 of *Coverage
    gaps and gates on the confirmatory corpus*, and in O2 of
@@ -43,33 +42,41 @@ record's except where quoted.
 
 ## The deliverables
 
-The final inventory that assessed the deliverables is not committed. The
-list below is this record's reading of the committed records it names, not
-a quotation of that inventory.
+The milestone's scope is the owner's instruction, given in the owner's
+briefs of 2026-11-06. The final inventory of the baseline assessed it; that
+inventory is preserved outside the repository and is supporting evidence,
+not authority for the owner's decisions. Each commit named below is the
+baseline or an ancestor of it.
 
-- **The analyzer and its commands.** `surface`, `impact` and `who`, with
-  `--json`, `--tests`, a target of one or more patterns, `who --packages`
-  and `who --all-paths`: the MILESTONE records and ADR-0001 to ADR-0008.
-  Accepted implementation references named in those records and checked as
-  ancestors of the baseline: `who --packages` through
-  `703293457854e22804b0e9a67041de3dee479d01` (ADR-0007); `who --all-paths`
-  at `03f94e42999bbb5d157eaa1e7348d8156f5edb57` (ADR-0008); D17's
-  `impact`/`who` grammar, implemented in
-  `289c7ffb33929fc9be700bec47f5e1ce9f4fcbbb` and accepted at
-  `dd684ce234c210ed68eee69b1d2cee68fc31cc1b`; D18's redirect, implemented
-  in `a86708d97522c4bacd081d3e4ce1c043cc742ccf` and accepted at
-  `1b743d383ff428942a68ee02d776feb3dd4d5fbe`.
-- **§11's fixture matrix registered with no gap.** D36's ledger: 116 rows,
-  116 registered, `gapBudget` 0 at `d233a77`, with the overlay row's repair
-  in `2e99c291ac359c6a2a55b85941f058f6c17a4e3e`. `gapBudget` is 0 at the
-  baseline.
-- **The §14.2 pilot and the confirmatory corpus.** `PILOT-OBSERVATIONS.md`;
-  `CORPUS-REGISTRATION.md`, registered by the owner on 2026-10-13;
-  `CORPUS-COLLECTION.md`, `CORPUS-OWNERSHIP.md` and `CORPUS-RESULTS.md`, the
-  report at accepted commit `594ae79434f4e3a03a1213c44ef27d42af681cf7`; and
-  the continuation decision of 2026-10-23 in `CORPUS-CONCLUSION.md`, with
-  the limits that record states.
-- **The README** as corrected at the baseline.
+1. `who --packages`: accepted on `main` through
+   `703293457854e22804b0e9a67041de3dee479d01` (ADR-0007).
+2. `who --all-paths`, alone and with `--packages`: implementation accepted at
+   `03f94e42999bbb5d157eaa1e7348d8156f5edb57` (ADR-0008).
+3. D17's multi-pattern behaviour: `surface` in
+   `0d7d72479773b1e90996e6471ec51172f49ea8c7`; `impact` and `who` implemented
+   in `289c7ffb33929fc9be700bec47f5e1ce9f4fcbbb` and accepted at
+   `dd684ce234c210ed68eee69b1d2cee68fc31cc1b` (D17).
+4. The §11 row "`go.work` workspace, target spanning two modules": its
+   byte-order and suggested-command obligations, in `289c7ff`, accepted at
+   `dd684ce` (D17; `CARRIED-FINDINGS.md`, *Coverage follow-ups outside the
+   D52 ledger*).
+5. D18's suggestion for a reachable non-external module: implemented in
+   `a86708d97522c4bacd081d3e4ce1c043cc742ccf` and accepted at
+   `1b743d383ff428942a68ee02d776feb3dd4d5fbe` (D18).
+6. The owner's ADR cleanup:
+   `5aa4e1835971f7970e55a1ea6f8863b8e79a322e`.
+7. The README accuracy repairs: `cd51800`.
+8. The accepted corpus and its prerequisite dispositions: `CORPUS-RESULTS.md`
+   at accepted commit `594ae79434f4e3a03a1213c44ef27d42af681cf7`, and the
+   continuation decision of 2026-10-23 in `CORPUS-CONCLUSION.md`, with the
+   limits that record states. §11's matrix is registered with no gap, D36's
+   ledger reaching `gapBudget` 0 at `d233a77` with the overlay row's repair in
+   `2e99c291ac359c6a2a55b85941f058f6c17a4e3e`; `gapBudget` is 0 at the
+   baseline. The discovery requirement is disposed of by decision 2 above.
+9. The outside-sandbox offline canary: under *Verification and review
+   evidence* below.
+10. Final-tip Linux CI on Go 1.26.3, 1.26.8 and 1.27.1: under the same
+    heading.
 
 ## Open defects
 
@@ -186,9 +193,11 @@ found no existing entry.
   records no commit. The owner's report, and the point in the conversation
   at which it was given, are distinct from a verified identity of the
   product code it ran, which the output does not supply.
-- **The README change.** The completion report of the session that made
-  `cd51800` states that independent code and semantic reviews ran on
-  `cd5180078164e9e8c1763117fb818bab292ba8e3`, with no change between or
-  after them. That is session-reported evidence: the review reports were not
+- **The README change.** Session-reported evidence, relayed through the
+  owner's brief of 2026-11-06. Its basis is the README session's completion
+  report, "README final check: three fixes committed, no blocking findings".
+  That report identifies `cd5180078164e9e8c1763117fb818bab292ba8e3` and
+  states that independent code and semantic reviews ran on that commit, with
+  no change between or after them. The review reports themselves were not
   inspected for this record. The commit message does not mention the
   reviews, and that does not affect the evidence.

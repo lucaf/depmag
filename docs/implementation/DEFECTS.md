@@ -3791,8 +3791,10 @@ representation. The comment filed here makes a false semantic assertion. That fi
 at `03f94e42999bbb5d157eaa1e7348d8156f5edb57`) this file files it. This
 entry files this comment. Nothing files item I.
 
-Open, and not repaired: no comment, code or test was changed for it. No
-deferral is recorded.
+Open, and not repaired: no comment, code or test was changed for it.
+`docs/implementation/COMPLETION-SCOPE.md` classifies it "Unfinished, outside
+this milestone". That classification repairs no comment and does not say the
+comment's semantics are correct.
 
 ### D64 — Three source comments put `--all-paths`' list beside the shortest path, where the screen replaces it
 
