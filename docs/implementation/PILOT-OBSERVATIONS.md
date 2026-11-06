@@ -720,6 +720,24 @@ changes a figure.
    collapse of a workspace and a module candidate onto one file, and of its
    fixed source order, `workspace` before `module` origins. Binary built from
    `084cb907debc431facb14153cf586524540a1ac8`.
+
+   **Ruled satisfied by the owner, 2026-11-06.** The owner's disposition:
+   the requirement above is met by the recorded corpus attempts that ran
+   discovery without `--config` and reported no configuration. Those are
+   the 65 attempts in `docs/implementation/corpus-data/attempts.tsv` whose
+   `config` is `none`, 48 of targets and 17 of aggregates, covering all
+   twenty registered repositories; each has the check result
+   `ok: no configuration discovered and none in the document`. Counted
+   from that file at `cd51800`. They exercise discovery's
+   no-configuration-found path. They do not show discovery selecting a
+   configuration file present in a pinned corpus repository: every
+   configured corpus run passed its archived file with `--config`
+   (`CORPUS-OWNERSHIP.md`, *Configured rerun*). That selected-file case
+   stays a coverage gap. The rehearsal of 2026-10-08 above is a separate
+   exercise on a pilot clone and is not among the 65. The sentence above
+   that one of the twenty "still has to be collected by discovery" is kept
+   as written then; under this disposition it is no longer an outstanding
+   requirement. No figure changes, and nothing was collected again.
 2. **Owner sets: gated on `who`.** §14.4's per-observation record cannot be
    fully satisfied until §13.1 steps 11–13 build `who`
    ([Per-direct-root records](#per-direct-root-records)). **Gate on the

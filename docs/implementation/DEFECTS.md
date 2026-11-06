@@ -3794,6 +3794,60 @@ entry files this comment. Nothing files item I.
 Open, and not repaired: no comment, code or test was changed for it. No
 deferral is recorded.
 
+### D64 — Three source comments put `--all-paths`' list beside the shortest path, where the screen replaces it
+
+Filed on the owner's direction of 2026-11-06 (relayed) as one defect in
+source documentation, grouping three comments. No analysis and no emitted
+result is shown wrong by it. No run reproduces it, contrary to this file's
+preamble, since the comments compute nothing. The evidence is the source and
+the authority below, read at `cd5180078164e9e8c1763117fb818bab292ba8e3` by
+the session filing this.
+
+What the flag does. On the screen each owner's list of every path takes the
+place of its shortest-path block, and the list includes the shortest path.
+§6.4: "On the screen, with the flag, each owner lists every path, each in the
+form above, one after another, where without the flag it shows its one
+shortest" (`spec/depmag_spec.md:1725–1726`). §8.4 says each owner's
+`shortest_path` is "one of the owner's `paths`" (`spec/depmag_spec.md:2339`).
+The renderer swaps the heading and the list
+(`internal/report/who.go:77–79` (`if opt.AllPaths {`) at
+`cd5180078164e9e8c1763117fb818bab292ba8e3`). The document keeps
+`shortest_path` beside `paths`
+(`internal/report/document.go:292–293` (`ShortestPath`) at
+`cd5180078164e9e8c1763117fb818bab292ba8e3`).
+
+The three comments, at that commit:
+
+- `cmd/depmag/main.go:92–93` at `cd5180078164e9e8c1763117fb818bab292ba8e3`,
+  "--all-paths every path per owner beside the shortest one". It names no
+  format. It is true of the document and misleading for the screen.
+- `cmd/depmag/main.go:219–220` at `cd5180078164e9e8c1763117fb818bab292ba8e3`,
+  "--all-paths lists every path per owner beside its shortest one, on the
+  screen and in the document".
+- `internal/report/allpaths.go:17–18` at
+  `cd5180078164e9e8c1763117fb818bab292ba8e3`, "every path per owner, beside
+  its shortest one, on the screen and in the document".
+
+The second and third claim that layout for the screen explicitly, where it
+does not hold. In the same file as the third, `WhoWith`'s comment states the
+screen correctly, "which lists every path where Who's shows the shortest
+one" (`internal/report/allpaths.go:25–26` at
+`cd5180078164e9e8c1763117fb818bab292ba8e3`).
+
+What is accurate. The behaviour is §6.4's. `expectedScreen` and
+`TestWhoAllPathsLayoutIsTheSpecsExample` (`cmd/depmag`) pin the replacement.
+The flag's help text uses §6.1's wording, "every path per owner, not only one
+shortest" (`spec/depmag_spec.md:1405`), and so does the README since
+`cd51800` corrected it. The help text is `cmd/depmag/main.go:112` at
+`cd5180078164e9e8c1763117fb818bab292ba8e3`, "every path per owner, not only
+one shortest"; the README's is `README.md:9` at
+`cd5180078164e9e8c1763117fb818bab292ba8e3`, "every path per owner, not only
+one shortest".
+
+Outside the agreed completion milestone
+(`docs/implementation/COMPLETION-SCOPE.md`). Open, and not repaired: no
+comment, code or test was changed for it.
+
 ## Fixed
 
 ### D52 — Variants a main package's profile makes are counted as separate packages

@@ -332,8 +332,10 @@ with their §14.3 A evidence now recorded in the registration's row-2 and
 row-4 evidence sections — and Prometheus' target list was
 corrected from two to four before any measurement.
 
-**Still open — the confirmatory corpus.** The twenty repositories are
-unchosen. §14.3's pre-registered composition constrains that set.
+**Still open — the confirmatory corpus.** The twenty repositories were
+unchosen when this was written. The owner registered them on 2026-10-13, in
+`docs/implementation/CORPUS-REGISTRATION.md`. §14.3's pre-registered
+composition constrains that set.
 
 *The pilot's five: excluded, by a reversal.* §14.2 clause 4 requires that
 "pilot repositories are excluded from the confirmatory corpus, or explicitly
@@ -1571,7 +1573,13 @@ owner's decision, that configuration discovery is exercised on a real
 repository; a gate, by the owner's decision, on `who` being built; and, as
 that record's own inference — "It is not the owner's words"
 (`docs/implementation/PILOT-OBSERVATIONS.md:#`) — §14.5 blocked on D17 for
-every multi-target repository.
+every multi-target repository. *Ruled by the owner, 2026-11-06, for the
+discovery requirement only:* it is satisfied by the recorded corpus
+attempts that ran discovery without `--config` and reported no
+configuration. They exercised the no-configuration-found path and not
+discovery selecting a file present in a pinned corpus repository, which
+stays a coverage gap. The pilot's observations record what was counted
+under that item. This answers no other point of O2.
 
 ~~**Also open:** no `go.work` repository is in the pilot set, so workspace
 geometry stays fixture-only.~~ *Corrected 2026-09-10:* Kubernetes and

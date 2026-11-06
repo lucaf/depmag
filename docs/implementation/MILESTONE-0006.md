@@ -4,7 +4,9 @@
 **Status:** partial — the work is finished and verified; one contested review
 finding is open and only the owner can resolve it (see *Open finding* below),
 and `GOVERNANCE.md` says an author in that position "reports it as open and
-does not declare the task complete".
+does not declare the task complete". *Resolved by the owner, 2026-11-06:*
+that finding is resolved in favour of the reading the code implements (see
+*Open finding* below). It was the only open item this status named.
 
 Implements §13.1 step 6 over ADR-0004 (Accepted, `cd7bf00`): the owner set
 `R_X` of every direct root, §4.8's attribution-completeness condition, and the
@@ -281,6 +283,36 @@ is correct, `UnresolvedLocalBoundaries` must also name the `local` modules on
 non-root-owned paths to packages that *have* owners, which would make it
 non-empty on `localboundary` and `mixedreading`, where the tests currently pin
 it empty.
+
+**Resolved by the owner, 2026-11-06, in favour of reading (A).** Reading (A)
+is the owner's label for the reading `unresolvedBoundaries` implements:
+`unresolved_local_boundaries` holds the `local` boundaries on paths to
+ownerless packages. The finding and the contest above are kept as the
+history of the question. The resolution rests on two passages of the
+specification. §4.8: "Only the local boundaries lying on ownerless paths are
+reported as unresolved; a `local` module sitting downstream of a root is not
+a boundary and is not listed." (`spec/depmag_spec.md:1244–1246`). And §8.4
+separates two quantities explicitly. `who`'s `all_paths_root_owned` and
+`unowned_path_boundaries` are about one subject, and "They are about paths
+to this subject, while §4.8's `ownership_complete` and
+`unresolved_local_boundaries`, in the same envelope, are about ownerless
+packages in the target" (`spec/depmag_spec.md:2326–2329`). §8.4 then states
+the case the "too narrow" paragraph describes: "`all_paths_root_owned` can be
+false where `ownership_complete` is true" (`spec/depmag_spec.md:2330–2331`).
+The two lists are distinct quantities. For a `who` subject, a `local` module
+on a path no root controls is what §8.2's `UnresolvedBoundaries` reports,
+"local boundaries on unowned paths" (`spec/depmag_spec.md:2170`), and not
+what the target-wide list holds, so the contradiction the finding alleged
+does not require changing the implementation. The tests that pin the
+target-wide list empty on `localboundary` and `mixedreading` stand. No code,
+specification or corpus change follows from this resolution.
+
+This is not the earlier Q1 ruling. The second set of rulings of 2026-09-26
+(`MATRIX-READINGS.md`, *Rulings of 2026-09-26, second set*) gave in Q1 what
+"unresolved" means in §11's row "direct root retained only via an unresolved
+local boundary": a boundary appearing in `unresolved_local_boundaries`. That
+ruling said which list the row refers to. It did not say what the list
+contains, which is the question resolved here.
 
 The review was right about one thing regardless, and it is repaired: §8.2
 already names and shapes the quantity `who` will need, so follow-up 1's

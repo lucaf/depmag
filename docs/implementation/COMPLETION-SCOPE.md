@@ -1,0 +1,194 @@
+# Completion scope
+
+**Recorded:** 2026-11-06.
+**Assessed baseline:** `cd5180078164e9e8c1763117fb818bab292ba8e3`, `main`
+when this record was written.
+
+This record holds the owner's completion-scope decisions of 2026-11-06 and
+the evidence they were assessed against. Every statement about the product,
+its records and its verification is about the baseline. The record is
+committed after the baseline, and the commit that carries it is not the
+commit assessed.
+
+It amends no specification, Accepted ADR, governance file or record of
+measurement, and it adopts no new policy.
+
+## Owner decisions, 2026-11-06
+
+Relayed through the owner's brief of that date. The wording below is this
+record's except where quoted.
+
+1. **Completion scope.** In the owner's words: "The agreed completion
+   milestone consists of the deliverables assessed by the final inventory.
+   Remaining unfinished defects and product questions outside those
+   deliverables are deferred beyond this milestone. That classification does
+   not declare their behaviour correct, resolve their underlying questions or
+   amend product authority."
+2. **Configuration discovery on a real repository.** The requirement the
+   pilot set for the confirmatory corpus is ruled satisfied by the recorded
+   corpus attempts that ran discovery without `--config` and reported no
+   configuration. Recorded in `PILOT-OBSERVATIONS.md`, item 1 of *Coverage
+   gaps and gates on the confirmatory corpus*, and in O2 of
+   `docs/decisions/PENDING-DECISIONS.md`. The limit is under *Coverage
+   limits* below.
+3. **MILESTONE-0006's contested finding.** Resolved in favour of reading
+   (A): `unresolved_local_boundaries` holds the `local` boundaries on paths
+   to ownerless packages. Recorded, with its grounds in §4.8 and §8.4, in
+   `MILESTONE-0006.md` under *Open finding*. No code, specification or
+   corpus change follows.
+4. **One source-documentation defect filed.** D64 in `DEFECTS.md`, outside
+   this milestone and not repaired.
+5. **O8 stays open.** No path-policy decision is made; see *O8 and the
+   path-policy entries* below.
+
+## The deliverables
+
+The final inventory that assessed the deliverables is not committed. The
+list below is this record's reading of the committed records it names, not
+a quotation of that inventory.
+
+- **The analyzer and its commands.** `surface`, `impact` and `who`, with
+  `--json`, `--tests`, a target of one or more patterns, `who --packages`
+  and `who --all-paths`: the MILESTONE records and ADR-0001 to ADR-0008.
+  Accepted implementation references named in those records and checked as
+  ancestors of the baseline: `who --packages` through
+  `703293457854e22804b0e9a67041de3dee479d01` (ADR-0007); `who --all-paths`
+  at `03f94e42999bbb5d157eaa1e7348d8156f5edb57` (ADR-0008); D17's
+  `impact`/`who` grammar, implemented in
+  `289c7ffb33929fc9be700bec47f5e1ce9f4fcbbb` and accepted at
+  `dd684ce234c210ed68eee69b1d2cee68fc31cc1b`; D18's redirect, implemented
+  in `a86708d97522c4bacd081d3e4ce1c043cc742ccf` and accepted at
+  `1b743d383ff428942a68ee02d776feb3dd4d5fbe`.
+- **§11's fixture matrix registered with no gap.** D36's ledger: 116 rows,
+  116 registered, `gapBudget` 0 at `d233a77`, with the overlay row's repair
+  in `2e99c291ac359c6a2a55b85941f058f6c17a4e3e`. `gapBudget` is 0 at the
+  baseline.
+- **The §14.2 pilot and the confirmatory corpus.** `PILOT-OBSERVATIONS.md`;
+  `CORPUS-REGISTRATION.md`, registered by the owner on 2026-10-13;
+  `CORPUS-COLLECTION.md`, `CORPUS-OWNERSHIP.md` and `CORPUS-RESULTS.md`, the
+  report at accepted commit `594ae79434f4e3a03a1213c44ef27d42af681cf7`; and
+  the continuation decision of 2026-10-23 in `CORPUS-CONCLUSION.md`, with
+  the limits that record states.
+- **The README** as corrected at the baseline.
+
+## Open defects
+
+`DEFECTS.md`'s *Open* section at the baseline holds 33 entries, D1 to D63
+as listed below, counted from its `###` headings between `## Open` and
+`## Fixed`. D64 is filed with this record, so the table has 34 rows. A
+classification places an entry relative to this milestone. It does not say
+the entry's behaviour is correct, resolve its question, or amend authority.
+
+| ID | Classification | Basis |
+|---|---|---|
+| D1 | Partly done, with stated limits | Absolute and relative patterns are rendered against the analysis root, and §9.4 states it; §9.4 leaves a pattern outside the analysis root unsettled. |
+| D4 | Unfinished, outside this milestone | Governance suite; its fix is designed and deferred in the entry. |
+| D5 | Unfinished, outside this milestone | Governance: network egress declared and, as measured there, neither enforced nor probed. |
+| D10 | Unfinished, outside this milestone | Governance; no fix proposed. |
+| D11 | Unfinished, outside this milestone | Governance and process; no fix proposed. |
+| D12 | Unfinished, outside this milestone | Governance; no fix proposed. |
+| D14 | Unfinished, outside this milestone | The repair is an owner's choice, to print the caveat unconditionally or amend §4.6. |
+| D15 | Unfinished, outside this milestone | No command calls `report.Summary`, so no screen prints the label; the repair has a choice in it. |
+| D17 | Implemented and accepted; relocation deferred | Accepted at `dd684ce`. The entry stays under *Open* by an owner's brief deferring its move to *Fixed*. |
+| D18 | Implemented and accepted; relocation deferred | Accepted at `1b743d3`. The entry stays under *Open* by an owner's brief deferring its move to *Fixed*. |
+| D19 | Unfinished, outside this milestone | Filed, not fixed: the replacement wording is a semantic choice. |
+| D21 | Unfinished, outside this milestone | The check is enforced on five records; enforcing the rest is the backlog. |
+| D23 | Unfinished, outside this milestone | A specification gap: §7.2 does not name `AFF`. |
+| D26 | Partly done, with stated limits | The resolution half is fixed in `c4a7491`; the leak half waits on O8. |
+| D27 | Unfinished, outside this milestone | Waits on O8. |
+| D28 | Unfinished, outside this milestone | Presentation; the entry finds no rule broken. |
+| D29 | Unfinished, outside this milestone | The locator hashes the path; independent of O8. |
+| D34 | Unfinished, outside this milestone | The sanitizer rewrites inside a longer path. |
+| D35 | Partly done, with stated limits | Citations of records in the three records then enforced were converted to anchors; the report-only records and the registration pointer are not done. |
+| D36 | Prerequisite met | The matrix is registered with no gap, so §11's precondition for corpus measurement is met. The entry stays under *Open* for its ledger; moving it is the owner's. |
+| D37 | Partly done, with stated limits | Three rows applied at `47610fe`; one row and two observations remain the owner's. |
+| D38 | Unfinished, outside this milestone | A defect in Accepted ADR-0003, whose correction is the owner's. |
+| D43 | Deferred interpretation, outside this milestone | Deferred by the owner on 2026-10-04, not answered; its 2026-10-07 ruling depends on O8. |
+| D44 | Unfinished, outside this milestone | A repair would change result identity, which is the owner's. |
+| D46 | Partly done, with stated limits | The guard ships with the gaps the entry lists, by the owner's ruling of 2026-10-05. |
+| D49 | Unfinished, outside this milestone | The sanitizer rewrites only the directory DepMag runs in. |
+| D50 | Ruled not a breach | By the owner on 2026-10-07. |
+| D51 | Unfinished, outside this milestone | A missing std import is reported as a target matching no package. |
+| D54 | Ruled not a breach | By the owner on 2026-10-07. |
+| D55 | Unfinished, outside this milestone | A specification observation; the warning waits on §15's deferred snapshots. |
+| D61 | Unfinished, outside this milestone | Deferred by the owner on 2026-10-29, as the entry records. |
+| D62 | Unfinished, outside this milestone | Deferred by the owner on 2026-10-29, as the entry records. |
+| D63 | Unfinished, outside this milestone | Source documentation; not repaired. |
+| D64 | Unfinished, outside this milestone | Source documentation; not repaired. |
+
+## Pending questions and ADR-0008 S8
+
+- **O2, pilot and corpus repository selection.** Still *partially
+  resolved*. The corpus work it governed is done: the twenty were registered
+  on 2026-10-13 and measured. That does not close O2's remaining points,
+  which its entry lists, and the discovery disposition answers only the
+  discovery requirement.
+- **O5, reverse imports within first-party code; O6, graph-format output;
+  O7, the domain of `owners(p)`; O8, the reach of ADR-0001's absolute-path
+  rule; O9, WSL's Windows-drive mount.** Open, and outside this milestone.
+  None is answered here.
+- **ADR-0008 S8.** Which default sole-owner sentence is printed is settled.
+  The general adequacy of that wording for a sole owner with several paths
+  is open, as ADR-0008 records, and is outside this milestone.
+
+## O8 and the path-policy entries
+
+O8 stays open. The owner's interpretation of 2026-10-07, recorded under
+D43, stays the recorded one: `GOVERNANCE.md`'s completion criterion on
+machine-local paths is read as excepting a filed or ruled path, and that
+reading settles neither of O8's questions. It is not extended here into a
+general exception for machine-local paths.
+
+D26's leak half, D27, D34 and D49 concern machine-local paths in
+diagnostics, printed whole or rewritten wrongly, and D43's ruling of
+2026-10-07 depends on how O8 is answered.
+Classifying them outside this milestone does not establish that DepMag
+meets every path-policy requirement.
+
+## Coverage limits
+
+- **Discovery.** The 65 corpus attempts with no configuration exercised
+  discovery's no-configuration-found path. No corpus attempt shows discovery
+  selecting a configuration file present in a pinned corpus repository.
+  That stays a coverage gap. The rehearsal of 2026-10-08 on a pilot clone is
+  a separate exercise.
+- **The matrix.** D36's check proves that every row maps to existing tests.
+  It does not prove that a mapped test exercises its row.
+- **The corpus.** The evidence is limited as `CORPUS-CONCLUSION.md` states.
+- **This milestone** is not evidence that the product conforms to the whole
+  specification or has no known defects. The table above lists open
+  defects.
+
+## Follow-ups outside this milestone
+
+None of these blocks the milestone. Each is kept where it is already
+recorded and is not repeated here, except the first, for which this record
+found no existing entry.
+
+- **A default-selected-path marker.** An optional design proposal, not a
+  defect: a marker identifying, among `--all-paths`' listed paths, the one
+  the default output selects. Not adopted.
+- **D21's enforcement expansion**, including the queued promotion of
+  `CARRIED-FINDINGS.md`, recorded in D21.
+- **The ADR-date convention**, item 27 of `CARRIED-FINDINGS.md`.
+- **D17 and D18's move to *Fixed***, deferred in both entries.
+- **Carried test hardening**, in `CARRIED-FINDINGS.md`.
+- **Governance and filesystem-boundary work**: D4, D5, D10, D11 and D12,
+  and item 25 of `CARRIED-FINDINGS.md`.
+
+## Verification and review evidence
+
+- **CI.** The owner reported Linux CI green for `cd51800` on Go 1.26.3,
+  1.26.8 and 1.27.1, the versions `.github/workflows/check.yml` names. No
+  run identifier was relayed. That report covers the baseline, not the
+  commit that carries this record.
+- **Canary.** The owner reported an outside-sandbox canary PASS. Its output
+  records no commit. The owner's report, and the point in the conversation
+  at which it was given, are distinct from a verified identity of the
+  product code it ran, which the output does not supply.
+- **The README change.** The completion report of the session that made
+  `cd51800` states that independent code and semantic reviews ran on
+  `cd5180078164e9e8c1763117fb818bab292ba8e3`, with no change between or
+  after them. That is session-reported evidence: the review reports were not
+  inspected for this record. The commit message does not mention the
+  reviews, and that does not affect the evidence.
