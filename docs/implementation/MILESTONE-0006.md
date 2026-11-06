@@ -299,10 +299,9 @@ to this subject, while §4.8's `ownership_complete` and
 packages in the target" (`spec/depmag_spec.md:2326–2329`). §8.4 then states
 the case the "too narrow" paragraph describes: "`all_paths_root_owned` can be
 false where `ownership_complete` is true" (`spec/depmag_spec.md:2330–2331`).
-The two lists are distinct quantities, so the contradiction the finding
-alleged does not require changing the implementation. The tests that pin the
-target-wide list empty on `localboundary` and `mixedreading` stand. No code,
-specification or corpus change follows from this resolution.
+The tests that pin the target-wide list empty on `localboundary` and
+`mixedreading` stand. No code, specification or corpus change follows from
+this resolution.
 
 This is not the earlier Q1 ruling. The second set of rulings of 2026-09-26
 (`MATRIX-READINGS.md`, *Rulings of 2026-09-26, second set*) gave in Q1 what
