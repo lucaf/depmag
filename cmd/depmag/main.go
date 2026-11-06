@@ -90,7 +90,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		configPath    string
 		// who's own flags (§6.1). --module and --package name the subject's
 		// kind (§6.4); --packages adds owner detail and --all-paths every path
-		// per owner beside the shortest one (§6.4, ADR-0008). Neither selects a
+		// per owner, not only one shortest (§6.4, ADR-0008). Neither selects a
 		// kind.
 		asModule, asPackage, perPackage, allPaths bool
 	)
@@ -216,7 +216,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 // nothing: the document is the same, and a package's owners are read through
 // §8.4's distinct_packages join.
 //
-// --all-paths lists every path per owner beside its shortest one, on the
+// --all-paths lists every path per owner, not only one shortest, on the
 // screen and in the document (§6.4, ADR-0008). It too selects no subject kind
 // and changes no other answer, and it composes with --packages. The paths are
 // enumerated in full before anything is written.

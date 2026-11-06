@@ -14,8 +14,8 @@ type WhoOptions struct {
 	// Packages is `--packages`: the per-package owner section on the screen
 	// (ADR-0007). It changes no document.
 	Packages bool
-	// AllPaths is `--all-paths`: every path per owner, beside its shortest
-	// one, on the screen and in the document (§6.4, ADR-0008).
+	// AllPaths is `--all-paths`: every path per owner, not only one shortest,
+	// on the screen and in the document (§6.4, ADR-0008).
 	AllPaths bool
 }
 

@@ -748,12 +748,12 @@ type OwnershipResult struct {
 	// recomputed (§8.1's "One source of truth per fact").
 	Owners []OwnerResult
 
-	// RequiresAllOwnershipPaths is true when more than one direct root owns the
-	// subject: eliminating one owner's paths is then not enough, since every
-	// owner's path is independently a route to it (§3.7, §6.4). With exactly
-	// one owner the single path is the whole condition, and §6.4's sole-owned
-	// shape applies instead. No root subset is searched - §3.7 rules that out
-	// as 2^R - because none needs to be: every owner is required.
+	// RequiresAllOwnershipPaths is §8.2's len(Owners) >= 2: more than one
+	// direct root owns the subject. It counts owners, not paths: a sole owner
+	// can have more than one path, and the boolean is then false. It is not by
+	// itself the removal condition, which also depends on Complete (§4.8,
+	// §6.4). --all-paths neither selects nor changes it. No root subset is
+	// searched: §3.7 rules that out as 2^R.
 	RequiresAllOwnershipPaths bool
 
 	// Complete is §8.2's "no unowned path reaches the subject": every path
