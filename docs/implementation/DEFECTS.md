@@ -3791,10 +3791,18 @@ representation. The comment filed here makes a false semantic assertion. That fi
 at `03f94e42999bbb5d157eaa1e7348d8156f5edb57`) this file files it. This
 entry files this comment. Nothing files item I.
 
-Open, and not repaired: no comment, code or test was changed for it.
+**Comment corrected in `6796392d41b45469fdc2ec04e17038e80cd85586`.** The
+heading and the paragraphs above state the defect as filed. That commit
+changes comments only: the comment now gives the boolean as §8.2's
+`len(Owners) >= 2`, counting owners and not paths, so that a sole owner can
+have more than one path, and says it is not by itself the removal
+condition, which also depends on `Complete`. Its route claims are removed.
+No code or test was changed, and no test pins the wording, since the
+comment computes nothing. The entry stays under *Open*: its move to *Fixed*
+is deferred, to avoid moving unrelated lines in this enforced record. The
+placement does not mean the comment is still wrong.
 `docs/implementation/COMPLETION-SCOPE.md` classifies it "Unfinished, outside
-this milestone". That classification repairs no comment and does not say the
-comment's semantics are correct.
+this milestone". That record was not updated by this correction.
 
 ### D64 — Three source comments put `--all-paths`' list beside the shortest path, where the screen replaces it
 
@@ -3847,8 +3855,18 @@ one shortest"; the README's is `README.md:9` at
 one shortest".
 
 Outside the agreed completion milestone
-(`docs/implementation/COMPLETION-SCOPE.md`). Open, and not repaired: no
-comment, code or test was changed for it.
+(`docs/implementation/COMPLETION-SCOPE.md`).
+
+**Comments corrected in `6796392d41b45469fdc2ec04e17038e80cd85586`.** The
+heading and the paragraphs above state the defect as filed. That commit
+changes comments only: each of the three now says, in §6.1's wording,
+"every path per owner, not only one shortest", and none places the list
+beside the shortest path. No code, help text or test was changed, and no
+test pins the wording, since the comments compute nothing. The entry stays
+under *Open*: its move to *Fixed* is deferred, to avoid moving unrelated
+lines in this enforced record. The placement does not mean the comments are
+still wrong. `docs/implementation/COMPLETION-SCOPE.md` was not updated by
+this correction.
 
 ## Fixed
 
