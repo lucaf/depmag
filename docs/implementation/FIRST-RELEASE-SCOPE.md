@@ -34,9 +34,10 @@ the commit above), *owner report* (relayed through the owner's brief of
 immutable Git tag on the accepted commit that carries the last
 release-preparation change. `v0` keeps the module path unchanged; a `v2` or
 later tag would need a `/v2` path suffix, and `v1.0.0` would assert the
-stability below declines to promise. The number is the owner's to choose. No
-local tag was found and remote tags were not checked, so this record does
-not establish that the name is unused.
+stability below declines to promise. The number is the owner's to choose,
+and stays provisional until remote availability is checked through an
+authorized operation: no local tag was found, and remote tags were not
+checked.
 
 ## Compatibility policy
 
@@ -58,8 +59,8 @@ interface, and that it must say so when it does.
 | JSON documents | §8.4's documents under `schema_version` 1, as adopted. JSON is the intended machine-readable format, but it is not stable under 0.x: a release may change a document, and its notes say how. `schema_version` describes document shape. It is not the application's version, and it never says that two results are comparable (§8.4). |
 | Configuration files | §4.6's `.depmag.json`, read strictly: an unknown key is refused (`dec.DisallowUnknownFields()`, `internal/ownership/config.go:337`). A file written for a later release may therefore be refused by an earlier one. The file carries no version field. |
 | Human-readable terminal output | No public compatibility guarantee. It is not a machine-readable interface and has no byte-for-byte promise between releases. See *Terminal output*. |
-| Toolchains and platforms | See *Supported environment*. Support is claimed only where it has been tested. |
-| Producing-release identification | Pending owner decision; see *Identifying the producing release*. |
+| Toolchains and platforms | Pending owner selection; see *Tested environments*. |
+| Producing-release identification | Outputs do not name their producer; see *Identifying the producing release*. |
 
 ### Questions that bear on these boundaries
 
@@ -74,13 +75,9 @@ would settle, so none of them blocks the release.
   statement. The release can say that a checkout on the Windows side is not
   tested, without deciding O9.
 - **O8, path policy.** O8 asks how far ADR-0001's absolute-path rule
-  reaches and what §9.4's diagnostics clause allows. It bears on any claim
-  that output carries no machine-local path, and the release makes no such
-  general claim. The known limitations would name the cases O8 records: the
-  open D26 leak half and D27, D34 and D49; D1's stated limit; and the
-  absolute paths passed through by the owner's ruling of 2026-10-07 (D31's
-  `-modfile` and `-overlay` paths and echoes, and the refusals naming an
-  entry in D45 and D46).
+  reaches and what §9.4's diagnostics clause allows. The release makes no
+  general claim that output carries no machine-local path, so it does not
+  need O8 answered.
 - **ADR-0007's J2 and ADR-0008's S10.** These show that `schema_version` 1
   already admits conditional fields. ADR-0008's S10 keeps it at 1 while
   `--all-paths` adds `paths_reported` and `paths`, and states their presence
@@ -140,88 +137,38 @@ output carries no promise.
   (`identityOf`, `internal/corpusownership/session.go:67`).
   That tooling is internal and does not reach a user.
 
-Five things should be kept apart: the DepMag release or build, the Go
-toolchain version, `schema_version`, the graph-affecting effective context,
-and whether two results are comparable.
+Distinctions this proposal keeps:
 
+- The application's version is not `schema_version`, which describes
+  document shape.
 - Different DepMag releases may produce different graphs or results for
-  otherwise identical supplied inputs and an identical `effective_context`.
-  §2.2's list of graph-affecting inputs does not name the producer.
-  *Relayed, not checked here:* the semantic review of `df30720` gives
-  ADR-0006's change, which added `-pgo=off` to every package load, as such a
-  case.
-- `schema_version` does not establish that results from two releases are
-  comparable; §8.4 says it never establishes comparability.
+  otherwise identical supplied inputs and `effective_context`. ADR-0006
+  records such a case: results produced before and after it "can have
+  identical §8.4 identity fields while reporting different answers"
+  (`docs/decisions/ADR-0006-package-loads-without-pgo.md:186–187`).
 - Identifying the producer would not by itself establish comparability.
-  Open defects already weaken comparability within one release: D43 (a
-  graph-changing `GOFLAGS` entry is dropped without record) and D44 (an
-  overlay digest does not determine the program).
+  Whether the producer belongs to a result's identity is not decided here.
 
-Whether the producer belongs to a result's identity, or to comparability, is
-not settled here, under either option.
+*Proposal for `v0.1.0`.* Outputs carry no embedded producer identifier, and
+users retain producer provenance separately. Embedded producer
+identification is not proposed for this release. Choosing it would require a
+separate authority and implementation proposal before release scope could be
+finalized.
 
-**Option 1: outputs identify their producer.** Authority changes the owner
-would make before an implementation could claim conformance:
+Current authority and preservation obligations remain binding unless changed
+through their proper route. Internal test changes do not amend that
+authority.
 
-- §8.4, to admit a producer field past "Nothing else is emitted", with its
-  value for a tagged and an untagged build, and where it sits. Placing it in
-  `effective_context` is not assumed.
-- The identity and comparability question above.
-- A `schema_version` decision. The in-repository readers refuse any version
-  but 1 (ADR-0005), and an always-present field is not one of ADR-0008 S10's
-  conditional additions.
-- §7.6, if the screen is to print the producer.
-- The byte-preservation obligations, if the field or line appears in output
-  they protect. Neither names a command, and both are decided in records
-  about `who`:
-  - ADR-0007's C6, as amended at ADR-0008's adoption: "Without `--packages`
-    and without `--all-paths`, every screen and document is byte-identical
-    to `3c0f22a`'s."
-  - ADR-0008's S12: "Without `--all-paths`, every screen and document is
-    unchanged, byte for byte."
+The provenance the release notes would ask users to keep:
 
-  A producer field in default output breaches both as written, so both
-  would need the owner's amendment. ADR-0008's AC7 also requires
-  `TestWhoDefaultOutputMatchesTheBaseline` to pass "with its expected files
-  untouched", which is an acceptance condition of that ADR's
-  implementation.
+- primary: the exact source commit, evidence that the tree was clean when
+  built (`git status --porcelain` empty), and the binary's SHA-256;
+- supplementary: `go version <binary>` and `go version -m <binary>`.
 
-Test changes, separate from those authority changes:
-
-- Condition D leaves the comparison mechanism to the implementation ("The
-  implementation chooses and documents an executable comparison"). Adjusting
-  that mechanism, for example comparing with exactly the new field removed,
-  is a test change. It neither amends nor satisfies C6 or S12.
-- The historical captures under `cmd/depmag/testdata/whobaseline` and their
-  provenance stay as they are; they cannot contain the new field.
-- The document and screen tests, and possibly the README's marked blocks,
-  change only where the field or line is intended.
-
-None of these changes is made by this record.
-
-**Option 2: outputs stay non-self-identifying.** The policy states that
-documents and screens do not name the DepMag release that produced them, and
-that a user who retains or compares outputs keeps the producer's provenance
-separately. The release notes would ask for:
-
-- the exact source commit built, and whether the source tree was clean;
-- the Go toolchain that built the binary (`go version`);
-- the binary's SHA-256;
-- as supplementary build information, the output of `go version -m` on the
-  binary.
-
-`go version -m` reports what the build stamped. It is not assumed to give a
-release version. A build from an archive with no `.git` carries build
-information whose main-module version is `(devel)`, which is not the same
-as missing build information. Both reviews of `df30720` measured `(devel)`
-for such a build, a pseudo-version for an untagged clean clone, and the tag
-for a clone at a tag (relayed). No CLI, specification or expectation change
-is needed.
-
-**Recommendation: Option 2 for the proposed first release.** Its cost is
-that a retained document cannot be traced to its producer from its own
-contents; users must keep that provenance themselves. Option 1 can follow in
-a later 0.x release through the route above. **Pending owner decision.**
+The supplementary output reports what the build stamped; it does not prove
+which release was built, and is not relied on to name one. A build reporting
+`(devel)` carries build information; that is not missing information.
+**Pending owner decision.**
 
 ## Proposed release work
 
@@ -238,12 +185,17 @@ unmatched (`case err != nil || len(raw) == 0:`,
 go1.27.1 under `--tests=include`: `./broken` alone exits 2 with the Go
 command's load failure; `./empty/... ./broken` exits 2 with
 `target matches no package: ./empty/... ./broken`; adding `./cmd/...` gives
-that line, then D60's conflict, at `d2c7584`. Whether D51 and D62 share one
-cause is what the investigation would establish. On
+that line, then D60's conflict, at `d2c7584`. The semantic review of
+`962b2a6` reports, relayed, that D51's single-pattern case exits 2 through
+the fallback taken when every pattern fails: `probeUnresolved` returns nil
+(`if len(bad) == len(patterns) {`, `internal/collect/target.go:490`) and the
+caller names every pattern. So a change confined to `probeUnresolved` is not
+assumed sufficient. Whether D51 and D62 share one cause is what the
+investigation would establish. On
 each input below, and on the three CI toolchains, it would record:
 
 - the failure condition and the Go command's own stderr and exit status;
-- DepMag's diagnostic and exit status (D51 does not record its exit status);
+- DepMag's diagnostic and exit status (D51's entry records none);
 - whether the target pattern matched packages, as distinct from whether the
   package load failed;
 - which error wins when several apply, D62's third row among them, where a
@@ -254,7 +206,9 @@ each input below, and on the three CI toolchains, it would record:
 
 The inputs are D51's tree, D62's `dotbroken` rows, and D62's unmeasured
 `exclude` and `only` modes. The fix, and any authority question it raises,
-would be proposed after the investigation, not before.
+would be proposed after the investigation, not before. Any diagnostic fix
+must check the preservation obligations and expectations it affects,
+including the stderr cases in condition D's baseline.
 
 *Proposal, D62's disposition.* D62 was deferred beyond the completion
 milestone on 2026-10-29. That deferral is left as it was recorded, and it
@@ -303,95 +257,81 @@ row maps to tests, not that the mapped tests exercise it.
 neither blocks the release. Both are listed as limits. The owner may apply
 the §11 text before the tag, as a specification commit.
 
-**D55: an owner decision on what §2.2.2 requires.** *Inspected.* §2.2.2:
-"A difference is reported as a **warning** rather than a hard
-incompatibility" (`spec/depmag_spec.md:215–216`), "but it is never silently
-ignored". §8.4 restates it: "a toolchain difference is a warning, never
-silently ignored" (`spec/depmag_spec.md:2219–2220`). DepMag produces one
-result and compares it with nothing, so it issues no such warning (D55);
-each result records `effective_context.toolchain`. The owner's `3a00f9a`
-reworded §11's two comparability rows because they "described behaviour the
-specification has decided not to build yet", comparing two results needing
-§15's deferred "snapshots and snapshot diffing", and said §2.2.2's rule
-"stays where it is, to be applied by whoever holds two results". D55 says
-the warning "waits on a decision §15 has deferred".
+**Unimplemented requirements: one proposed framework.** For each current
+requirement that the release would not meet, the owner chooses:
 
-*Interpretation.* The passive sentence does not say who reports the
-warning. The owner's choices:
+- **A.** Meet the requirement before release.
+- **B.** Explicitly exclude its implementation from this release, recording
+  that the requirement remains unmet and that the release does not claim
+  full specification conformance.
+- **C.** Amend the requirement through the appropriate authority route.
 
-1. **The requirement binds DepMag.** Supported by the sentence read as a
-   duty of the tool, and by `buildctx.Context`'s comment, "a difference is
-   reported rather than treated as incompatible". Consequence: a comparison
-   facility must be implemented before the release, which needs §15's
-   deferral lifted and a command §6.1 does not name.
-2. **The owner clarifies that it binds whoever compares two results.**
-   Supported by `3a00f9a`'s "to be applied by whoever holds two results".
-   Consequence: a specification clarification of §2.2.2 (and §8.4's
-   restatement), and release notes telling users to compare
-   `effective_context.toolchain` themselves.
-3. **The owner explicitly defers or amends it** through the specification
-   route, alongside §15's snapshots. Supported by `3a00f9a`'s "decided not
-   to build yet" and D55's "waits on". Consequence: a specification change,
-   and the release notes listing the warning as not provided.
+A release-scope exclusion (B) is not an amendment, a discharge or evidence
+of conformance. Whether a defect is filed is a separate owner decision under
+each choice. This record files, implements and amends nothing.
 
-This record chooses none of them and does not count the obligation as met.
+**D55, §2.2.2's toolchain warning.** *Inspected.* §2.2.2: "A difference is
+reported as a **warning** rather than a hard incompatibility"
+(`spec/depmag_spec.md:215–216`), "but it is never silently ignored". §8.4
+restates it: "a toolchain difference is a warning, never silently ignored"
+(`spec/depmag_spec.md:2219–2220`). D55 records that DepMag compares no two
+results and issues no such warning; each result records
+`effective_context.toolchain`. The owner's `3a00f9a` reworded §11's two
+comparability rows because they "described behaviour the specification has
+decided not to build yet", and said §2.2.2's rule "stays where it is, to be
+applied by whoever holds two results". D55 says the warning "waits on a
+decision §15 has deferred".
 
-**Configuration scaffolding.** *Inspected.* Among §4.6's rules: "`depmag`
-must be able to scaffold a starting configuration listing every `local`
-module with a suggested class and the evidence behind the suggestion"
-(`spec/depmag_spec.md:860–862`). §4.5 lets a heuristic "propose" a
-classification "in configuration scaffolding output", and §13.1 step 4a
-lists scaffolding. The CLI dispatches only `surface`, `impact` and `who`,
-the commands §6.1 names. The nearest existing output is `surface`'s list of
-unclassified local modules with each one's basis, followed by "Classify these
-in .depmag.json to include or exclude them." (`localBucket`,
-`internal/report/surface.go`). It gives no suggested class and writes no
-configuration. A search of `docs/` and `internal/` and `cmd/` for "scaffold"
-and "starting configuration" found no defect entry, pending decision or
-other disposition; the one record hit, in `DEFECTS.md`'s survey of
-"the repository" wording, concerns §4.5's sentence, not its implementation.
+*Interpretation, for the owner first.* The passive sentence does not say who
+reports the warning: DepMag, or whoever compares two results. If it binds
+DepMag, A, B and C apply; A needs a comparison facility, which §15 defers
+and §6.1 does not name. If the owner rules that it binds whoever compares,
+that ruling goes through the specification route, and the release notes
+tell users to compare `effective_context.toolchain`. This record decides
+neither.
 
-*Interpretation.* This is a current unimplemented requirement with no
-recorded disposition. Whether `surface`'s list partly meets it is for the
-owner. The release choices:
+**§4.6 configuration scaffolding.** *Inspected at `1fda486`.* In
+`spec/depmag_spec.md`, §4.6 *Configuration*, its *Rules* list, lines
+860–862: "`depmag` must be able to scaffold a starting configuration
+listing every `local` module with a suggested class and the evidence behind
+the suggestion". It is worded "must", in the normative specification, present
+since `7b40d43`. §4.5 lets a heuristic "propose" a classification "in
+configuration scaffolding output", and §13.1 step 4a lists scaffolding. The
+CLI dispatches only `surface`, `impact` and `who`, the commands §6.1 names.
+The nearest output is `surface`'s list of unclassified local modules with
+each one's basis and "Classify these in .depmag.json to include or exclude
+them." (`localBucket`, `internal/report/surface.go`), with no suggested class
+and no configuration written. `git grep` for "scaffold" at `1fda486` finds,
+outside the specification, only a `DEFECTS.md` survey line about §4.5's
+wording; no defect, pending decision or other disposition was found.
 
-1. **Implement before release.** A new command or flag needs §6.1 amended
-   (and an ADR, since it is a CLI decision), then implementation and tests.
-2. **Explicitly defer.** The owner files the defect and records the
-   deferral; the release notes list it as not provided. The "must" stays in
-   §4.6 until amended.
-3. **Amend it away**, through the specification route (§4.6, §4.5, §13.1).
-
-This record files nothing and waives nothing.
+*Interpretation.* A current requirement, unimplemented by this reading, with
+no recorded disposition. A, B and C apply. A would add a command or flag,
+which needs §6.1 amended first. Whether `surface`'s list partly meets it is
+for the owner.
 
 Fixing the defects above would not show that every answer DepMag gives is
 correct, or that every failure exits 2. The release notes list open defects
 as known limitations. They do not certify their absence.
 
-## Supported environment
+## Tested environments
 
-*Inspected: observed test coverage.*
+*Established evidence only.*
 
-- Linux CI, `.github/workflows/check.yml`, runs `make check` on Go 1.26.3,
-  1.26.8 and 1.27.1, the same toolchain building and invoked. The runner's
-  architecture is not recorded in the workflow.
-- §9 states that the `go` directive, 1.26.3, "is a floor on the toolchain
-  that builds DepMag, not on the toolchain DepMag invokes". That is a
-  requirement for building, not tested coverage of later versions. A minimum
-  invoked toolchain is not established.
-- The session measurements this record cites, among them condition D's
-  captures and D61's and D62's, were taken on darwin/arm64, not by CI.
-- Build-context settings, such as `--goos=linux` on another host, change the
-  analysed graph, not the host; they are not evidence that DepMag runs on
-  that platform.
+- CI: `ubuntu-latest`, by `.github/workflows/check.yml`, on Go 1.26.3,
+  1.26.8 and 1.27.1; green results are owner-reported. In those jobs the same
+  toolchain built DepMag and was invoked by it.
+- The runner's architecture is not established here.
+- Not covered: other Linux architectures, a binary built by one toolchain
+  invoking another, intervening or later Go versions, and other hosts.
+  Build-context settings such as `--goos=linux` change the analysed graph,
+  not the host.
+- The session measurements this record cites were taken on darwin/arm64,
+  not by CI.
 
-*Proposal: support policy.* The release claims Linux with Go 1.26.3, 1.26.8
-and 1.27.1, and no other version or platform. It states that darwin/arm64
-was used in development, not tested by CI. §15.1 requires a POSIX host and
+*Pending.* The supported environment is the owner's selection, and needs
+the clean-install verification below. §15.1 requires a POSIX host and
 excludes native Windows; WSL is not tested, and O9 is open.
-
-*Still required:* the clean-install verification below, on the claimed
-versions.
 
 ## Installation and first-use verification
 
@@ -416,44 +356,39 @@ No prebuilt binaries and no release automation. `go install …@v0.1.0` is not
 advertised as a supported path unless a separate verification plan for that
 exact path is approved and completed.
 
-**A. Before publication.** On a fresh Linux environment, once per claimed Go
-version: an empty `GOPATH`, module cache and build cache, a new `HOME`, git
-and the Go toolchain installed, `GOTOOLCHAIN=local` throughout, and a fresh
-checkout of the exact proposed release commit. This validates the
+**A. Before publication.** On a fresh environment of each selected kind:
+its own isolated `GOPATH`, module cache and build cache, a new `HOME`, git
+and the Go toolchain installed, `GOTOOLCHAIN=local` throughout, a defined
+acquisition procedure, and a fresh checkout of the exact proposed release
+commit. No metadata from a shared cache is reused. This validates the
 checkout-and-build route. It is not a module-zip or `go install` rehearsal.
 
 | Step | Evidence |
 |---|---|
 | Environment | OS release, architecture, `go version`, `git --version`, and `go env GOOS GOARCH GOPROXY GOFLAGS GOTOOLCHAIN`. |
 | Acquisition | How the commit reached the environment, and `git rev-parse HEAD` equal to the proposed commit. |
-| Build | The documented build command and its exit status; the module cache stays empty, since DepMag requires no module (expected, to be observed). |
-| Producer provenance (Option 2) | The commit, `git status --porcelain` output (empty for a clean tree), `go version`, the binary's SHA-256, and `go version -m` output. |
-| Invocation outside the checkout | From a directory outside any module: `depmag` with no arguments prints usage and exits 2. `depmag surface -h` is expected to exit 2 with the flags on stderr: by reading, `fs.Parse` returns an error for `-h` and `run` returns 2 (both reviews of `df30720` measured 2, relayed). |
+| Build | The documented build command and its exit status. |
+| Producer provenance | The commit, `git status --porcelain` output, the binary's SHA-256; supplementary `go version <binary>` and `go version -m <binary>`. |
+| Invocation outside the checkout | From a directory outside any module: `depmag` with no arguments prints usage and exits 2. `depmag surface -h` is expected to exit 2 with the flags on stderr: by reading, `fs.Parse` returns an error for `-h` and `run` returns 2. |
 | First use | The self-contained first-use example the release README will document, run from outside the source tree, its exit status, and its output compared with the README's quotation. |
 | Offline | The first-use example rerun with the network disabled: exit 0 and the same output. A target whose dependencies are missing from the cache exits 2 with §9.2's diagnostic naming what is missing. |
 
-**B. Owner publication decision.** After A and the other prepublication
-requirements pass, the owner explicitly authorizes pushing the tag. A public
-tag is not a reversible test fixture: once pushed, others may fetch it, and
-the Go module proxy and checksum database may record it.
+**B. Publication.** After A and the other prepublication requirements pass,
+the owner separately authorizes pushing the tag. A public tag is not a
+reversible test fixture.
 
-**C. After publication.** Retrieve the published tag and follow the
-documented source installation instructions, recording the same evidence as
-in A. If it fails, the failure is recorded and the release notes say so; the
-published tag and its contents are not moved or replaced. A correction ships
-as a new release, such as `v0.1.1`.
+**C. After publication.** Retrieve the published tag in an environment with
+independently isolated caches and follow the documented source-build
+instructions, recording the same evidence as in A. If it fails, the failure
+is reported to the owner, and the published tag is not moved or replaced.
+Any corrective release needs a new version and the owner's authorization.
 
-**Authorization needed**, none of it performed here:
+**Future authorizations**, distinct, and none granted by this record:
 
-- installing the Go toolchains, git and any container or VM image for the
-  clean environment;
-- transferring the proposed commit into that environment, and any push
-  this requires;
-- pushing the tag (stage B);
-- fetching the published tag from GitHub (stage C);
-- any `go install …@v0.1.0` verification, which would contact
-  `proxy.golang.org` and `sum.golang.org`, only under a separately approved
-  plan.
+- acquiring the dependencies and environments for stages A and C;
+- pushing `main` for final-tip CI;
+- publishing the tag (stage B);
+- retrieving the published source for verification (stage C).
 
 ## Preservation expectations
 
@@ -465,9 +400,9 @@ identification names the existing expectations it actually affects. It then:
 - changes only the expectations for behaviour it intends to change, and says
   why each changed;
 - keeps the checks that catch unintended output changes;
-- obtains the owner's authority change before it breaches a normative
-  preservation obligation, such as ADR-0007's C6 or ADR-0008's S12.
-  Changing the comparison mechanism alone neither amends nor satisfies one.
+- leaves current authority and preservation obligations binding unless
+  they are changed through their proper route; an internal test change does
+  not amend them.
 
 Golden files are not regenerated wholesale. No old baseline is described as
 containing behaviour introduced after it was captured. The public
@@ -486,36 +421,39 @@ enhancement; **V** verification.
 | Kind | Requirement | Evidence needed | Current state | Next task or owner decision |
 |---|---|---|---|---|
 | P | Version `v0.1.0` and the 0.x policy | The owner's acceptance of this record | Proposed | Owner decision |
-| P | Producing-release identification | Option 1: the owner's §8.4, identity, `schema_version`, C6 and S12 decisions before implementation, then the implementation and tests. Option 2: release notes stating that outputs are not self-identifying and listing the provenance to keep, and stage A recording it | No producer in any output; no version command | Owner chooses the option |
+| P | Producer provenance, not embedded | Release notes stating that outputs do not name their producer and listing the provenance to keep; stage A recording it | No producer in any output; no version command | Owner decision |
 | P | Terminal output carries no public guarantee | Policy text in the release notes | Proposed; internal checks unchanged | Owner decision |
-| P | Supported-environment statement | Text naming Linux with Go 1.26.3, 1.26.8 and 1.27.1 only | Linux CI on those three versions | Owner decision |
-| I | D51 and D62: a shared cause or not | The per-input record in *Proposed release work* | Mechanism read, not measured; D51 has no recorded exit status | A bounded investigation task |
+| P | Supported-environment selection | The owner's selection, within the tested evidence, verified by stage A | `ubuntu-latest` CI on three Go versions, owner-reported green | Owner decision |
+| I | D51 and D62: a shared cause or not | The per-input record in *Proposed release work* | Mechanism read; D51's exit 2 relayed from review | A bounded investigation task |
 | F or D | D51 and D62 correction | A fix with its regression tests, or the owner's deferral listed in the notes | Open | Owner, after the investigation |
 | D | D61 | A known-limitations entry | Open, deferred 2026-10-29 | Owner confirms the deferral for the release |
 | D | D37's §11 text, and mapped-not-exercised coverage | A stated limit; optionally the owner's §11 commit | One row and two observations open | Owner decision |
-| P | D55 | One of the three choices, with its consequence: implementation, a clarification, or a deferral or amendment | No warning is issued; the reading is open | Owner decision |
-| P | §4.6 scaffolding | A filed defect and one of the three choices: implement, defer, or amend | Unimplemented; no recorded disposition found | Owner decision |
-| F | Release notes: changes, known limitations, the compatibility policy, and how to record the version | A reviewed notes file | None exists | A records task after the decisions above |
+| P | D55 | The interpretation ruling, then A, B or C where it binds DepMag; whether to file anything | No warning is issued; the reading is open | Owner decision |
+| P | §4.6 scaffolding | A, B or C; whether to file a defect | Unimplemented by reading; no recorded disposition found | Owner decision |
+| F | Release notes: changes, known limitations, unmet requirements under B, the compatibility policy, and the provenance to keep | A reviewed notes file in the tagged tree | None exists | A records task after the decisions above |
 | F | README install and first-use section | The source-checkout build of the tag, a self-contained first-use example, offline behaviour, provenance recording | Checkout build only | A documentation task |
 | P | README status wording | The owner's edit of the status label | "Status: early implementation." | Owner. Suggested: "**Status: 0.x pre-release.** First public release `v0.1.0`; interfaces may change before 1.0.0; see the release notes for known limitations." |
 | V | Prepublication verification (stage A) | The table in *Installation and first-use verification*, on the exact proposed commit | Not recorded | Authorized run before publication |
 | V | Final-tip verification | After the last release-preparation commit: `make check` unpiped on a clean history-bearing clone of the tip, and Linux CI green on Go 1.26.3, 1.26.8 and 1.27.1 for that exact SHA | Owner reports CI green at `1fda486`, which is not the final release tip | Run at the final tip |
 | P | Tag and publication (stage B) | The owner's explicit authorization, after stage A and the final-tip verification pass | No local tag | Owner action |
-| V | Postpublication verification (stage C) | Stage A's evidence from the published tag; a failure recorded and fixed in a new release, never by moving the tag | — | After publication |
-| O | A producer field or a version command (Option 1); a verified `go install` path; prebuilt binaries; release automation; macOS CI; the default-selected-path marker | — | Not proposed for `v0.1.0` | Later 0.x releases |
+| V | Postpublication verification (stage C) | Stage A's evidence from the published tag, with isolated caches; a failure reported to the owner, the tag not moved | — | After publication |
+| O | Embedded producer identification or a version command; a verified `go install` path; prebuilt binaries; release automation; macOS CI; the default-selected-path marker | A separate proposal for each | Not proposed for `v0.1.0` | Later 0.x releases |
 
 ## Owner decisions this proposal needs
 
-1. The version, `v0.1.0` or another, and the 0.x policy text.
-2. Producing-release identification: Option 1 or Option 2.
-3. The terminal-output policy, and the supported-environment statement.
-4. D55: which of the three readings governs.
-5. Scaffolding: whether to file it, and whether to implement, defer or amend.
+1. The version, `v0.1.0` or another, provisional until remote availability
+   is checked, and the 0.x policy text.
+2. Whether outputs stay without an embedded producer identifier for this
+   release, with provenance kept separately.
+3. The terminal-output policy, and the supported environment.
+4. D55: who the warning binds; then A, B or C if it binds DepMag; and
+   whether to file anything.
+5. Scaffolding: A, B or C, and whether to file a defect.
 6. Whether D61 and D37's §11 text are deferred for the release.
 7. Whether a D51/D62 fix gates the release, decided after the investigation.
 8. The README status wording.
-9. Authorization for stage A's environment acquisition, and later for
-   stage B's tag push.
+9. Each future authorization listed under *Installation and first-use
+   verification*.
 
 *Proposal.* Once decisions 1 to 6 are made, the first task is the bounded
 D51/D62 investigation. It changes no code, and needs no network access
