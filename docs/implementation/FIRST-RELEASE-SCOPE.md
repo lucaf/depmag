@@ -34,10 +34,22 @@ the commit above), *owner report* (relayed through the owner's brief of
 immutable Git tag on the accepted commit that carries the last
 release-preparation change. `v0` keeps the module path unchanged; a `v2` or
 later tag would need a `/v2` path suffix, and `v1.0.0` would assert the
-stability below declines to promise. The number is the owner's to choose,
-and stays provisional until remote availability is checked through an
-authorized operation: no local tag was found, and remote tags were not
-checked.
+stability below declines to promise. The number is the owner's to choose.
+It stays provisional: no local tag was found, and no remote source was
+checked. Its presence here is neither publication nor confirmation that it
+is available.
+
+*Proposal: the release-identifier check.* A bounded, owner-authorized
+network check of two sources: the tags the canonical repository advertises,
+and any existing record of the module at that version in the public Go
+module proxy and checksum database. It shows only what those sources hold
+when checked, not absence from every cache or service. It runs before the
+owner confirms the identifier, before the final release-preparation commit
+writes it into the tree, and before the final prepublication build and CI.
+If a checked source already records the version, or the result is
+inconclusive, the evidence goes back to the owner before anything proceeds.
+Nothing published is deleted or replaced. The shared local module cache is
+not used to resolve the identifier.
 
 ## Compatibility policy
 
@@ -74,10 +86,9 @@ would settle, so none of them blocks the release.
 - **O9, WSL's Windows-drive mount.** It bears on the supported-environment
   statement. The release can say that a checkout on the Windows side is not
   tested, without deciding O9.
-- **O8, path policy.** O8 asks how far ADR-0001's absolute-path rule
-  reaches and what §9.4's diagnostics clause allows. The release makes no
-  general claim that output carries no machine-local path, so it does not
-  need O8 answered.
+- **O8, path policy.** It is an owner release decision, set out under
+  *ADR-0001's absolute-path rule (O8)* below. Not advertising a path
+  guarantee does not remove the rule.
 - **ADR-0007's J2 and ADR-0008's S10.** These show that `schema_version` 1
   already admits conditional fields. ADR-0008's S10 keeps it at 1 while
   `--all-paths` adds `paths_reported` and `paths`, and states their presence
@@ -103,7 +114,9 @@ expected bytes were captured from a binary built at `46452cc`, as
 toolchain's version is substituted. So the owner's relayed description,
 that condition D pins default terminal output byte for byte, holds for
 default `who` output on those fixtures and flags. It does not hold for every
-screen; other output is not covered by this baseline.
+screen; other output is not covered by this baseline. The baseline tests a
+subset of ADR-0007 C6's and ADR-0008 S12's byte-preservation obligations
+and does not define their scope.
 
 These checks guard against regressions. They stay in force under the public
 policy. They are not made disposable by the fact that the public terminal
@@ -189,13 +202,15 @@ that line, then D60's conflict, at `d2c7584`. The semantic review of
 `962b2a6` reports, relayed, that D51's single-pattern case exits 2 through
 the fallback taken when every pattern fails: `probeUnresolved` returns nil
 (`if len(bad) == len(patterns) {`, `internal/collect/target.go:490`) and the
-caller names every pattern. So a change confined to `probeUnresolved` is not
-assumed sufficient. Whether D51 and D62 share one cause is what the
-investigation would establish. On
-each input below, and on the three CI toolchains, it would record:
+caller names every pattern. By the semantic review of `98f253d`'s reading,
+relayed and not run, D62's second row reaches the same fallback. So a change
+confined to `probeUnresolved` is not assumed sufficient. Whether D51 and D62
+share one cause is what the investigation would establish. On each input
+below, and on the three CI toolchains, it would record:
 
 - the failure condition and the Go command's own stderr and exit status;
-- DepMag's diagnostic and exit status (D51's entry records none);
+- DepMag's diagnostic and exit status (D51's entry records the diagnostic
+  but no exit status);
 - whether the target pattern matched packages, as distinct from whether the
   package load failed;
 - which error wins when several apply, D62's third row among them, where a
@@ -208,7 +223,7 @@ The inputs are D51's tree, D62's `dotbroken` rows, and D62's unmeasured
 `exclude` and `only` modes. The fix, and any authority question it raises,
 would be proposed after the investigation, not before. Any diagnostic fix
 must check the preservation obligations and expectations it affects,
-including the stderr cases in condition D's baseline.
+including stderr cases; condition D's baseline holds only some of them.
 
 *Proposal, D62's disposition.* D62 was deferred beyond the completion
 milestone on 2026-10-29. That deferral is left as it was recorded, and it
@@ -301,14 +316,29 @@ CLI dispatches only `surface`, `impact` and `who`, the commands §6.1 names.
 The nearest output is `surface`'s list of unclassified local modules with
 each one's basis and "Classify these in .depmag.json to include or exclude
 them." (`localBucket`, `internal/report/surface.go`), with no suggested class
-and no configuration written. `git grep` for "scaffold" at `1fda486` finds,
-outside the specification, only a `DEFECTS.md` survey line about §4.5's
-wording; no defect, pending decision or other disposition was found.
+and no configuration written. A search of the defect and pending-decision
+records for "scaffold" found no defect entry or disposition for it.
 
 *Interpretation.* A current requirement, unimplemented by this reading, with
 no recorded disposition. A, B and C apply. A would add a command or flag,
 which needs §6.1 amended first. Whether `surface`'s list partly meets it is
 for the owner.
+
+**ADR-0001's absolute-path rule (O8).** *Inspected.* Accepted ADR-0001
+states "An absolute path never appears in output, on any path, success or
+failure."
+(`docs/decisions/ADR-0001-ownership-configuration-discovery.md:215`). O8
+asks how far that rule reaches and what §9.4's diagnostics clause allows,
+and records that, "Read as covering all output, it does not hold today"
+(`docs/decisions/PENDING-DECISIONS.md:1854`), naming D26.
+
+*Proposal.* The owner first rules, through O8, whether current behaviour
+leaves the requirement unmet. If it does, A, B or C applies as for any other
+current requirement. A public compatibility policy that promises nothing
+about paths does not discharge an Accepted ADR's rule. This record answers
+neither O8 question and adds no exception. The completion milestone's
+treatment of O8, under *O8 and the path-policy entries* in
+`COMPLETION-SCOPE.md`, stays as recorded; it does not decide the release.
 
 Fixing the defects above would not show that every answer DepMag gives is
 correct, or that every failure exits 2. The release notes list open defects
@@ -326,8 +356,8 @@ as known limitations. They do not certify their absence.
   invoking another, intervening or later Go versions, and other hosts.
   Build-context settings such as `--goos=linux` change the analysed graph,
   not the host.
-- The session measurements this record cites were taken on darwin/arm64,
-  not by CI.
+- The session measurements this record cites were not taken by CI; the
+  whobaseline captures, D61 and D62 record darwin/arm64.
 
 *Pending.* The supported environment is the owner's selection, and needs
 the clean-install verification below. §15.1 requires a POSIX host and
@@ -374,7 +404,8 @@ checkout-and-build route. It is not a module-zip or `go install` rehearsal.
 | Offline | The first-use example rerun with the network disabled: exit 0 and the same output. A target whose dependencies are missing from the cache exits 2 with §9.2's diagnostic naming what is missing. |
 
 **B. Publication.** After A and the other prepublication requirements pass,
-the owner separately authorizes pushing the tag. A public tag is not a
+the owner separately authorizes pushing the tag. The push uses the confirmed
+identifier and refuses to overwrite an existing tag. A public tag is not a
 reversible test fixture.
 
 **C. After publication.** Retrieve the published tag in an environment with
@@ -385,8 +416,9 @@ Any corrective release needs a new version and the owner's authorization.
 
 **Future authorizations**, distinct, and none granted by this record:
 
+- the release-identifier check, before the identifier is confirmed;
 - acquiring the dependencies and environments for stages A and C;
-- pushing `main` for final-tip CI;
+- pushing `main` for final-tip CI, separately from the tag;
 - publishing the tag (stage B);
 - retrieving the published source for verification (stage C).
 
@@ -420,7 +452,8 @@ enhancement; **V** verification.
 
 | Kind | Requirement | Evidence needed | Current state | Next task or owner decision |
 |---|---|---|---|---|
-| P | Version `v0.1.0` and the 0.x policy | The owner's acceptance of this record | Proposed | Owner decision |
+| P | Version `v0.1.0` and the 0.x policy | The owner's acceptance of this record | Proposed; identifier provisional | Owner decision |
+| V | Release-identifier check | The check's result for the canonical repository's tags and the public module proxy and checksum database, returned to the owner | Not run | Authorized check, before the identifier is confirmed and before the final release-preparation commit |
 | P | Producer provenance, not embedded | Release notes stating that outputs do not name their producer and listing the provenance to keep; stage A recording it | No producer in any output; no version command | Owner decision |
 | P | Terminal output carries no public guarantee | Policy text in the release notes | Proposed; internal checks unchanged | Owner decision |
 | P | Supported-environment selection | The owner's selection, within the tested evidence, verified by stage A | `ubuntu-latest` CI on three Go versions, owner-reported green | Owner decision |
@@ -430,31 +463,33 @@ enhancement; **V** verification.
 | D | D37's §11 text, and mapped-not-exercised coverage | A stated limit; optionally the owner's §11 commit | One row and two observations open | Owner decision |
 | P | D55 | The interpretation ruling, then A, B or C where it binds DepMag; whether to file anything | No warning is issued; the reading is open | Owner decision |
 | P | §4.6 scaffolding | A, B or C; whether to file a defect | Unimplemented by reading; no recorded disposition found | Owner decision |
+| P | ADR-0001's absolute-path rule (O8) | The owner's O8 ruling on whether it is unmet; then A, B or C | O8 open | Owner decision |
 | F | Release notes: changes, known limitations, unmet requirements under B, the compatibility policy, and the provenance to keep | A reviewed notes file in the tagged tree | None exists | A records task after the decisions above |
 | F | README install and first-use section | The source-checkout build of the tag, a self-contained first-use example, offline behaviour, provenance recording | Checkout build only | A documentation task |
 | P | README status wording | The owner's edit of the status label | "Status: early implementation." | Owner. Suggested: "**Status: 0.x pre-release.** First public release `v0.1.0`; interfaces may change before 1.0.0; see the release notes for known limitations." |
 | V | Prepublication verification (stage A) | The table in *Installation and first-use verification*, on the exact proposed commit | Not recorded | Authorized run before publication |
 | V | Final-tip verification | After the last release-preparation commit: `make check` unpiped on a clean history-bearing clone of the tip, and Linux CI green on Go 1.26.3, 1.26.8 and 1.27.1 for that exact SHA | Owner reports CI green at `1fda486`, which is not the final release tip | Run at the final tip |
-| P | Tag and publication (stage B) | The owner's explicit authorization, after stage A and the final-tip verification pass | No local tag | Owner action |
+| P | Tag and publication (stage B) | The owner's explicit authorization, after the identifier check, stage A and the final-tip verification pass; the confirmed identifier, with no existing tag overwritten | No local tag | Owner action |
 | V | Postpublication verification (stage C) | Stage A's evidence from the published tag, with isolated caches; a failure reported to the owner, the tag not moved | — | After publication |
 | O | Embedded producer identification or a version command; a verified `go install` path; prebuilt binaries; release automation; macOS CI; the default-selected-path marker | A separate proposal for each | Not proposed for `v0.1.0` | Later 0.x releases |
 
 ## Owner decisions this proposal needs
 
-1. The version, `v0.1.0` or another, provisional until remote availability
-   is checked, and the 0.x policy text.
+1. The version, `v0.1.0` or another, confirmed only after the
+   release-identifier check, and the 0.x policy text.
 2. Whether outputs stay without an embedded producer identifier for this
    release, with provenance kept separately.
 3. The terminal-output policy, and the supported environment.
 4. D55: who the warning binds; then A, B or C if it binds DepMag; and
    whether to file anything.
 5. Scaffolding: A, B or C, and whether to file a defect.
-6. Whether D61 and D37's §11 text are deferred for the release.
-7. Whether a D51/D62 fix gates the release, decided after the investigation.
-8. The README status wording.
-9. Each future authorization listed under *Installation and first-use
+6. O8: whether ADR-0001's absolute-path rule is unmet; if so, A, B or C.
+7. Whether D61 and D37's §11 text are deferred for the release.
+8. Whether a D51/D62 fix gates the release, decided after the investigation.
+9. The README status wording.
+10. Each future authorization listed under *Installation and first-use
    verification*.
 
-*Proposal.* Once decisions 1 to 6 are made, the first task is the bounded
+*Proposal.* Once decisions 2 to 7 are made, the first task is the bounded
 D51/D62 investigation. It changes no code, and needs no network access
 beyond toolchains already installed.
