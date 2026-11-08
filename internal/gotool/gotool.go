@@ -123,8 +123,16 @@ func (e *Error) sanitize(msg string) string {
 	return msg
 }
 
-// NoMatch reports whether the Go command failed because the pattern named
-// nothing, rather than because the analysis is broken.
+// NoMatch reports whether a failed load's stderr holds anything that could
+// come from a pattern naming nothing, rather than only from a broken analysis.
+// It reads the whole invocation, so with several patterns it cannot say
+// which: it decides only whether each pattern is loaded again on its own, and
+// it establishes no pattern's classification. "is not in std" is also printed
+// for an import missing from std, a load failure of a target that matched
+// (DEFECTS.md D51); "matched no packages" beside another pattern's load
+// failure (D62); and a `pattern ` line for a //go:embed pattern, or under an
+// -overlay naming an absent file. Which pattern matched nothing is
+// PatternUnmatched's, on that pattern's own load.
 func (e *Error) NoMatch() bool {
 	// A refused checksum update is not a zero-match, whatever else stderr
 	// holds: beside a pattern matching nothing the Go command prints that
@@ -155,6 +163,60 @@ func (e *Error) NoMatch() bool {
 	// when it is a PATTERN that failed to resolve.
 	return strings.Contains(e.Stderr, "pattern ") &&
 		strings.Contains(e.Stderr, "no such file or directory")
+}
+
+// PatternUnmatched reports whether the failed load of one pattern, given in
+// the canonical form the Go command prints it in (collect's cleanPattern),
+// failed because that pattern itself matches nothing. It holds the standard
+// NoMatch's last clause states, that the message must concern the pattern
+// and not anything the pattern's packages do, to every form, and reads each
+// line whole:
+//
+//	package <pattern> is not in std (<dir>)                  an import path naming nothing
+//	pattern <pattern>: lstat <dir>: no such file or directory a wildcard over a missing directory
+//	stat <dir>: directory not found                           a missing literal directory
+//	no Go files in <dir>                                      a literal directory holding none
+//
+// Measured on go1.26.3, go1.26.8 and go1.27.1, offline, for nosuchstd/pkg,
+// ./nosuch/..., ./nosuch/foo..., ./nosuch, and ./empty, with and without
+// -test. In every failure measured of a package the pattern matched, the
+// message came after a position or a prefix, not at the start of a line: an
+// import missing from std as `cmd/app/main.go:4:2: package nosuchstd/pkg is
+// not in std`, the same from a test file after `go: can't load test package:
+// `, and a failing //go:embed pattern after the embedding file's position. A
+// line beginning `pattern <pattern>: stat ` is not the wildcard's form
+// either: cmd/go lstats only the directory its walk starts from (read in
+// go1.27.1's cmd/go/internal/fsys.WalkDir), and an -overlay naming an absent
+// file in a directory absent on disk gives `stat` of that file while the
+// wildcard matches packages.
+//
+// The two directory forms name an absolute directory rather than the
+// pattern. They are taken from the load of that one pattern alone, which is
+// how they concern it, and they are what a literal directory pattern gives.
+//
+// A form spelled otherwise, a pattern printed otherwise than canonical says
+// (an absolute Windows spelling, unmeasured), and every other failure
+// establish nothing: the caller then reports the target's own failure, not a
+// pattern matching nothing. A refused checksum update is never a pattern
+// matching nothing (D53).
+func (e *Error) PatternUnmatched(canonical string) bool {
+	if e.SumUpdateRefused() {
+		return false
+	}
+	for line := range strings.SplitSeq(e.Stderr, "\n") {
+		switch {
+		case strings.HasPrefix(line, "package "+canonical+" is not in std ("):
+			return true
+		case strings.HasPrefix(line, "pattern "+canonical+": lstat ") &&
+			strings.HasSuffix(line, ": no such file or directory"):
+			return true
+		case strings.HasPrefix(line, "stat ") && strings.HasSuffix(line, ": directory not found"):
+			return true
+		case strings.HasPrefix(line, "no Go files in "):
+			return true
+		}
+	}
+	return false
 }
 
 func (e *Error) Unwrap() error { return e.Err }

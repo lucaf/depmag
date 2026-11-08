@@ -455,42 +455,60 @@ func ownsNoModule(matched []model.PackageID, raw []gotool.RawPackage) (names []s
 // reimplementing module resolution - the thing §9 exists to refuse.
 //
 // So the toolchain answers, once per pattern, on a path that is already
-// fatal. A pattern whose individual load also fails is one that contributed
-// nothing. A load listing two different records under one ID (DEFECTS.md
-// D60) is not a failure to match: the pattern matched packages, and the
-// conflict is returned beside the patterns that did not. Where no single
-// pattern's load holds both records, the patterns that matched are loaded
-// together once more, which is the load the target asked for less what
-// matched nothing; only a conflict is taken from it.
-func probeUnresolved(list func(...string) ([]gotool.RawPackage, error), patterns []string) ([]string, *gotool.ConflictError) {
-	var bad, good []string
-	var conflict *gotool.ConflictError
+// fatal. Each pattern's own load establishes one of three things:
+//
+//   - it succeeded and listed no record, or it failed in one of the forms in
+//     which the Go command says that this pattern matches nothing
+//     (gotool.Error.PatternUnmatched): the pattern matched nothing, and is
+//     returned;
+//   - it succeeded and listed records, a load listing two different records
+//     under one ID (DEFECTS.md D60) included: the pattern matched packages;
+//   - it failed otherwise: nothing is established. A failed load is not
+//     analysed (§9), and its failure is no evidence that the pattern matched
+//     nothing (DEFECTS.md D51, D62): an import missing from std, a missing
+//     module or a failing //go:embed is a failure of a pattern that matched.
+//     Such a pattern is not returned.
+//
+// Every pattern established as matching nothing is returned, all of them
+// included; none is returned that was not established. The caller reports
+// the target's original failure when none is.
+//
+// A conflict is returned beside them. Where no single pattern's load holds
+// both records, the patterns that matched are loaded together once more,
+// which is the load the target asked for less every pattern whose own load
+// did not list records; only a conflict is taken from it. A pattern whose own
+// load failed is left out of it, so its failure cannot hide a conflict the
+// others' records establish.
+//
+// A refused checksum update never establishes that a pattern matched nothing
+// (PatternUnmatched, D53). Every record read here comes from a load that
+// succeeded.
+func probeUnresolved(list func(...string) ([]gotool.RawPackage, error), patterns []string) (unmatched []string, conflict *gotool.ConflictError) {
+	var good []string
 	for _, p := range patterns {
 		raw, err := list(p)
 		var ce *gotool.ConflictError
+		var ge *gotool.Error
 		switch {
 		case errors.As(err, &ce):
 			if conflict == nil {
 				conflict = ce
 			}
 			good = append(good, p)
-		case err != nil || len(raw) == 0:
-			bad = append(bad, p)
-		default:
+		case err == nil && len(raw) == 0:
+			unmatched = append(unmatched, p)
+		case err == nil:
 			good = append(good, p)
+		case errors.As(err, &ge) && ge.PatternUnmatched(cleanPattern(p)):
+			unmatched = append(unmatched, p)
 		}
 	}
-	if conflict == nil && len(bad) > 0 && len(good) > 1 {
+	if conflict == nil && len(good) > 1 && len(good) < len(patterns) {
 		if _, err := list(good...); !errors.As(err, &conflict) {
 			conflict = nil
 		}
 	}
-	// Every pattern failing individually says nothing the caller does not
-	// already know, and naming them all is what this exists to avoid.
-	if len(bad) == len(patterns) {
-		return nil, nil
-	}
-	return bad, conflict
+	return unmatched, conflict
 }
 
 // matchedProvenance is the per-pattern provenance of §8: which canonical

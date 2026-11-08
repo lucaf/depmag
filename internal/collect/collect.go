@@ -334,14 +334,17 @@ func Collect(opt Options) (*Result, error) {
 			// instead of guessing: this runs only on an already-fatal path,
 			// and go's own stderr cannot be quoted because it carries
 			// machine-local absolute paths (§9.4).
+			//
+			// NoMatch only says that some pattern may match nothing. Where
+			// no pattern's own load establishes one, the failure is the
+			// target's, and it is reported as the Go command gave it, through
+			// describe, then any conflict the patterns' loads established:
+			// the owner's instruction of 2026-11-08 for D62.
 			bad, conflict := probeUnresolved(list, opt.Patterns)
 			if len(bad) > 0 {
 				return nil, withConflict(fmt.Errorf("%w: %s", ErrNoMatch, strings.Join(bad, " ")), conflict)
 			}
-			if conflict != nil {
-				return nil, conflict
-			}
-			return nil, fmt.Errorf("%w: %s", ErrNoMatch, strings.Join(opt.Patterns, " "))
+			return nil, withConflict(describe(err, opt.AllowDownload), conflict)
 		}
 		return nil, describe(err, opt.AllowDownload)
 	}

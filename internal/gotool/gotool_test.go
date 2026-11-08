@@ -183,3 +183,50 @@ func TestARefusedChecksumUpdateIsNotAZeroMatch(t *testing.T) {
 		}
 	}
 }
+
+// PatternUnmatched, on the stderr of one pattern's own load (DEFECTS.md D51,
+// D62, and under an -overlay). Each measured row is a line `go list -pgo=off -deps -json`
+// printed for that pattern alone, offline, byte for byte alike on go1.26.3,
+// go1.26.8 and go1.27.1 in module mode, with the directories and GOROOT it
+// named written /dir and /goroot here; ./cmd/timp's under -test. ./nosuch/...,
+// ./nosuch and ./empty printed the same in workspace mode under an -overlay;
+// in vendor mode so did nosuchstd/pkg, ./broken (ending -mod=vendor) and
+// ./cmd/app's import, from a package in app/. A constructed row is a shape no
+// load here printed. NoMatch, which reads the whole load and only decides
+// whether to probe, holds for several of the rows PatternUnmatched refuses:
+// that is D51, and the -overlay rows.
+func TestPatternUnmatchedReadsOnlyThePatternsOwnFailure(t *testing.T) {
+	const refusal = "go: updates to go.sum needed, but go.sum is part of the overlay specified with -overlay\n"
+	for _, tc := range []struct {
+		pattern, stderr, overlay string
+		unmatched, noMatch       bool
+		how                      string
+	}{
+		{"nosuchstd/pkg", "package nosuchstd/pkg is not in std (/goroot/src/nosuchstd/pkg)\n", "", true, true, "measured"},
+		{"./nosuch/...", "pattern ./nosuch/...: lstat ./nosuch/: no such file or directory\n", "", true, true, "measured"},
+		{"./nosuch/foo...", "pattern ./nosuch/foo...: lstat ./nosuch/: no such file or directory\n", "", true, true, "measured"},
+		{"./nosuch", "stat /dir/nosuch: directory not found\n", "", true, true, "measured"},
+		{"./empty", "no Go files in /dir/empty\n", "", true, true, "measured"},
+		// D51: an import of the pattern's package, from a file and from a test.
+		{"./cmd/app", "cmd/app/main.go:4:2: package nosuchstd/pkg is not in std (/goroot/src/nosuchstd/pkg)\n", "", false, true, "measured"},
+		{"./cmd/timp", "go: can't load test package: cmd/timp/t_test.go:5:2: package nosuchstd/pkg is not in std (/goroot/src/nosuchstd/pkg)\n", "", false, true, "measured"},
+		// D62: a missing module.
+		{"./broken", "broken/b.go:3:8: cannot find module providing package corp.example/missing: import lookup disabled by -mod=readonly\n", "", false, false, "measured"},
+		// Under an -overlay: an embed pattern's absent file, and an absent file under a wildcard that matched.
+		{"./cmd/emb", "cmd/emb/main.go:5:12: pattern *.txt: stat /dir/cmd/emb/gone.txt: no such file or directory\n", "", false, true, "measured"},
+		{"./good/...", "pattern ./good/...: stat /dir/good/ghost/x.go: no such file or directory\n", "", false, true, "measured"},
+		// Another pattern's form is not this one's.
+		{"./other/...", "pattern ./nosuch/...: lstat ./nosuch/: no such file or directory\n", "", false, true, "constructed"},
+		{"example.com/m/cmd/app", "package example.com/m/cmd/app: package nosuchstd/pkg is not in std (/goroot/src/nosuchstd/pkg)\n", "", false, true, "constructed"},
+		// D53: a refused update is never a pattern matching nothing.
+		{"./nosuch", "stat /dir/nosuch: directory not found\n" + refusal, "/t/ov.json", false, false, "constructed"},
+	} {
+		e := &Error{Args: []string{"list", tc.pattern}, Stderr: tc.stderr, Overlay: tc.overlay}
+		if got := e.PatternUnmatched(tc.pattern); got != tc.unmatched {
+			t.Errorf("%s (%s) %q: PatternUnmatched = %v, want %v", tc.pattern, tc.how, tc.stderr, got, tc.unmatched)
+		}
+		if got := e.NoMatch(); got != tc.noMatch {
+			t.Errorf("%s (%s) %q: NoMatch = %v, want %v", tc.pattern, tc.how, tc.stderr, got, tc.noMatch)
+		}
+	}
+}

@@ -3687,9 +3687,9 @@ Source inspection at `d2c7584` by the session filing this (no run) agrees
 with it:
 
 - `NoMatch` counts any stderr holding that warning as a zero-match
-  (`"matched no packages",`, `internal/gotool/gotool.go:138`).
+  (`"matched no packages",`, `internal/gotool/gotool.go:146`).
 - `probeUnresolved`'s `case err != nil || len(raw) == 0:`
-  (`internal/collect/target.go:477`) puts every failed probe in `bad`.
+  (`internal/collect/target.go:477` at `983a22e`) puts every failed probe in `bad`.
 
 D53 repaired one cause of this class, a refused checksum update ("A refused
 update is not a zero-match"). The general case is filed nowhere else; the
@@ -3920,7 +3920,7 @@ owner chose to load the graph with profile-guided optimization off, over
 merging the copies (proposals for that, a `node` field and schema version 2,
 were drafted and reviewed that day, never accepted, and are superseded).
 `listDeps` passes `-pgo=off` as its own argument on every package load
-(`"list", "-pgo=off", "-deps"`, `internal/gotool/gotool.go:364`): the
+(`"list", "-pgo=off", "-deps"`, `internal/gotool/gotool.go:426`): the
 runtime load, the test load, both
 loads of `--tests=only` and the per-pattern probe of an unresolved target.
 `go env`, `go mod edit`, `go work edit` and `go list -m` take none. An
@@ -3981,8 +3981,8 @@ tells them apart.
 
 `go list -deps -test` can return two distinct package records with the same
 `ImportPath`. DepMag keys records by that ID — `build` stores each one with
-`pkgs[id] = pkg` (`internal/collect/collect.go:713`), into the map `pkgs`
-made by `make(map[model.PackageID]*model.Package, len(raw))` (`:680`) — so
+`pkgs[id] = pkg` (`internal/collect/collect.go:716`), into the map `pkgs`
+made by `make(map[model.PackageID]*model.Package, len(raw))` (`:683`) — so
 the later record replaces the earlier one, and nothing reports
 it. Found by the fixture review of the D52 equivalence experiment (revision
 3, 2026-10-27, fixture-reviewer adapter); the reproduction below is the
@@ -4164,13 +4164,13 @@ answer correctly (`dottest`, `dotnoimp`, `dotlib`: `y` {y}/{y}/∅; `cyd2`: no
 root).
 
 The check. `listDeps` returns `decodePackages`
-(`internal/gotool/gotool.go:374`), which every package load goes through:
+(`internal/gotool/gotool.go:436`), which every package load goes through:
 the runtime and test-aware loads, both loads of `--tests=only` (the second
 is a `--tests=exclude` collection) and the per-pattern probe. It runs as
 the records are decoded, before the matched set, provenance, module
 discovery or `build` read any record by its ID. `decodePackages`
-(`:395`) keeps the first record for each ID and compares every later one
-with it; `sameRecord` (`:456`) calls two records equivalent when every field
+(`:457`) keeps the first record for each ID and compares every later one
+with it; `sameRecord` (`:518`) calls two records equivalent when every field
 `RawPackage` decodes is equal: `Name`, `ForTest`, `Standard`, the `Module`
 block (path, version, `Main`, Go version, directory, `GoMod` and
 replacement, recursively), `Imports` in order, `ImportMap`, `Dir`, `Root`,
@@ -4178,16 +4178,16 @@ replacement, recursively), `Imports` in order, `ImportMap`, `Dir`, `Root`,
 `DepsErrors`. An absent list or map equals an empty one; records are
 compared decoded, so spacing and key order do not count. A field
 `RawPackage` does not decode, `GoFiles` say, is not compared: DepMag reads
-nothing from it. A conflict is `ConflictError` (`:429`), through the
+nothing from it. A conflict is `ConflictError` (`:491`), through the
 ordinary error path to exit 2 with nothing on standard output. Its
 diagnostic names the ID with `%q` and the first differing field in that
 order, without any directory, for example: `the Go command listed two
 different packages with the ID "example.com/dt/cmd/m.test": the first
 imports "corp.example/y" and the second does not.` A difference of module
 names the module paths, also with `%q`, and never a module's directory,
-`go.mod` or replacement (`moduleDifference`, `:503`). Where the two
+`go.mod` or replacement (`moduleDifference`, `:565`). Where the two
 records' module paths differ, or one has no module, both are named
-whatever field differs first (`withModulePaths`, `:519`), as the owner
+whatever field differs first (`withModulePaths`, `:581`), as the owner
 ruled on 2026-10-29: in `dotmod`, below, the difference reads `the first is
 package "mtest" and the second package "main", and the first belongs to
 module "example.com/a/cmd/m.test" and the second to module "example.com/a"`.
@@ -4212,14 +4212,14 @@ and `ConflictError` carries every record listed, both of each pair.
 patterns need. Those are stage 2 (§2.1), the per-pattern zero-match
 check and the matched packages owning no module (§4.3.1), run in their
 existing order. The finding is reported first and the conflict after it, a
-line each (`withConflict`, `:951`). With no finding the conflict is reported
+line each (`withConflict`, `:954`). With no finding the conflict is reported
 alone, and nothing reaches `build`. These checks read `Match` and `Module`
 record by record, so the collision does not change what they establish,
 with one exception. A package is said to own no module only when no record
 under its ID belongs to one (`ownsNoModule`,
 `internal/collect/target.go:429`). The other case is a load that exits
 non-zero with no match. There the per-pattern probe (`probeUnresolved`,
-`:465`) counts a pattern whose own load holds a conflict as matched, keeps
+`:486`) counts a pattern whose own load holds a conflict as matched, keeps
 the conflict, and returns it beside the patterns that matched nothing.
 Where no single pattern's load holds both records, it loads the matched
 patterns together once more, which is the load the target asked for less
@@ -4677,7 +4677,7 @@ removing the conflict rule.
 
 **Fixed at `41aefb2`, the commit after `ca80644`, and repaired in the
 commit after `41aefb2`** (below), as an implementation repair against §9.3
-and §2.2.1. `vendorMode` (`internal/collect/collect.go:893`)
+and §2.2.1. `vendorMode` (`internal/collect/collect.go:896`)
 replaces `vendorPresent`, and its result reaches `resolveMode`
 (`internal/buildctx/buildctx.go:538`) as before, so the conflict rule is
 unchanged. Pinned by `TestAVendorDirectoryWithoutModulesTxtIsVendorMode`,
@@ -4839,11 +4839,11 @@ on all four layouts, `"declared_go": "1.24"` beside it from the later read;
 the collection otherwise drops (D43). No other detection-independent flag
 was examined beyond the cases listed under the write observations below.
 
-`declaredDirectives` (`internal/collect/collect.go:1173`) now names the
+`declaredDirectives` (`internal/collect/collect.go:1176`) now names the
 effective file on the command line, the go.work in a workspace, else a
 `-modfile` in GOFLAGS, else go.mod, or an `-overlay`'s replacement of it,
 and runs both directive reads with GOFLAGS blank (`runner = runner.With("GOFLAGS= ")`,
-`:1187`). Blank, not empty: with a go env file of the author's holding
+`:1190`). Blank, not empty: with a go env file of the author's holding
 `GOFLAGS=-go=1.13`, `go mod edit -json go.mod` reports `"Go": "1.13"` with
 the process's GOFLAGS empty and `"1.24"` with it a single space, on
 go1.26.3, go1.26.8 and go1.27.1, and `"1.13"` with it unset on go1.27.1, so
@@ -9024,8 +9024,8 @@ observable follows on this fixture.
 
 No `Error`, `DepsErrors` or `Incomplete` appears in `spec/depmag_spec.md`, and
 `-e` is not among the arguments `listDeps` builds
-(`"list", "-pgo=off", "-deps"`, `internal/gotool/gotool.go:364–369`; the reason is
-stated at `:342–344`, "-e is deliberately not used"). A dependency that fails
+(`"list", "-pgo=off", "-deps"`, `internal/gotool/gotool.go:426–431`; the reason is
+stated at `:404–406`, "-e is deliberately not used"). A dependency that fails
 to load yields a record with truncated `Imports`, and a graph built from such
 records reports a smaller third-party surface than the program has — the
 under-reporting §4.1 exists to prevent: "Over-reporting third-party surface is
@@ -9048,9 +9048,9 @@ The truncation is real: `example.com/absent/pkg` is a node with no imports and
 its subtree is not in the output. `Incomplete` is emitted without `-e`. What
 keeps that graph out of an analysis is the exit code: `Runner.run` returns
 stdout *together with* the error
-(`return stdout.Bytes(), e`, `internal/gotool/gotool.go:215–220`), and
+(`return stdout.Bytes(), e`, `internal/gotool/gotool.go:277–282`), and
 `listDeps` is what discards it
-(`return nil, err`, `internal/gotool/gotool.go:370–373`), so
+(`return nil, err`, `internal/gotool/gotool.go:432–435`), so
 DepMag fails rather than under-reports. The discard is one level above the
 truncation, which is part of the point: a future caller of `run` that read
 stdout on error would get the truncated graph.
@@ -9084,7 +9084,7 @@ the whole of the evidence for the universal below.
 **What is defective is that nothing states this.** The specification names
 neither the fields nor the exit code as the guard, so the protection is a
 property of one invocation rather than a rule. `collectErrors`
-(`internal/collect/collect.go:841`) already files `Error` and `DepsErrors`
+(`internal/collect/collect.go:844`) already files `Error` and `DepsErrors`
 into `Package.Errors` and `Result.Diagnostics`, and on the reading above no
 record carrying either reaches it today — so the one code path that would
 report such an error is the one path nothing can exercise.
@@ -9257,7 +9257,7 @@ The other reading is not written for `replace` targets at all. §2.2 defines
 the analysis root as "a local base for rendering paths", whose "absolute value
 is never recorded" (`spec/depmag_spec.md:158-162`), and `internal/collect`
 renders replacement paths against it
-(`m.Replace.Dir`, `internal/collect/collect.go:820-828`).
+(`m.Replace.Dir`, `internal/collect/collect.go:823-831`).
 §4.6 states that pattern for the configuration's own path, which is
 "relative to the analysis root, only when the file is inside it"
 (`spec/depmag_spec.md:1108`).
