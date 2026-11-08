@@ -67,7 +67,8 @@ func wantTargetFailure(t *testing.T, label string, err error, mode string, patte
 // D51. ./app matched a package; its load failed on an import missing
 // from std, and that is the failure, alone or beside a pattern that loads,
 // in either order, in each test mode, and as a file argument. On 983a22e
-// each was "target matches no package", naming every pattern given.
+// each was "target matches no package: ./app" (or ./app/main.go), naming the
+// D51 pattern alone even beside ./cmd/m (measured on a copy of 983a22e).
 func TestAnImportMissingFromStdIsTheTargetsFailure(t *testing.T) {
 	dir := duplicateIDTree(t, "dotbroken")
 	for _, patterns := range [][]string{
@@ -87,47 +88,191 @@ func TestAnImportMissingFromStdIsTheTargetsFailure(t *testing.T) {
 	}
 }
 
+// wantMixed fails the test unless err is the bounded report the owner
+// directed for D62 (2026-11-08): the zero-match line naming exactly the
+// patterns established as matching nothing, then the target's own failed
+// load, once, as describe renders it, then the conflict when one is wanted.
+// The error identities callers test hold for each part.
+func wantMixed(t *testing.T, label string, err error, mode string, patterns []string, bad, conflictID string) string {
+	t.Helper()
+	if err == nil {
+		t.Errorf("%s: no error", label)
+		return ""
+	}
+	args := []string{"list", "-pgo=off", "-deps", "-json"}
+	if mode != "exclude" {
+		args = []string{"list", "-pgo=off", "-deps", "-test", "-json"}
+	}
+	args = append(args, patterns...)
+	var ge *gotool.Error
+	if !errors.Is(err, ErrNoMatch) || !errors.As(err, &ge) || !slices.Equal(ge.Args, args) {
+		t.Errorf("%s: err %v, want a zero-match and the failure of go %s", label, err, strings.Join(args, " "))
+		return err.Error()
+	}
+	want := ErrNoMatch.Error() + ": " + bad + "\n" + describe(ge, false).Error()
+	var ce *gotool.ConflictError
+	if got := errors.As(err, &ce); got != (conflictID != "") || got && ce.ID != conflictID {
+		t.Errorf("%s: err %v, want a conflict on %q", label, err, conflictID)
+	} else if got {
+		want += "\n" + ce.Error()
+	}
+	if err.Error() != want {
+		t.Errorf("%s: the diagnostic reads\n%s\nwant\n%s", label, err, want)
+	}
+	if n := strings.Count(err.Error(), "go "+strings.Join(args, " ")+":"); n != 1 {
+		t.Errorf("%s: the target's failure is reported %d times, want once:\n%s", label, n, err)
+	}
+	return err.Error()
+}
+
+// wantRootSanitized fails the test if msg carries the analysis root in any
+// spelling it has here (rootSpellingIn). Paths outside the root are not this
+// check's concern.
+func wantRootSanitized(t *testing.T, label, msg, root string) {
+	t.Helper()
+	if s := rootSpellingIn(msg, root); s != "" {
+		t.Errorf("%s: the diagnostic carries the analysis root as %q:\n%s", label, s, msg)
+	}
+}
+
+// rootSpellingIn returns the spelling of root that msg carries, or "": as
+// given, with its links resolved, or abbreviated from the home directory, as
+// the existing sanitizer would write a path below home that the root
+// replacement missed.
+func rootSpellingIn(msg, root string) string {
+	spellings := []string{root}
+	if r, err := filepath.EvalSymlinks(root); err == nil && r != root {
+		spellings = append(spellings, r)
+	}
+	if home, err := os.UserHomeDir(); err == nil && home != "" && home != "/" {
+		for _, s := range spellings {
+			if rest, ok := strings.CutPrefix(s, home); ok {
+				spellings = append(spellings, "~"+rest)
+			}
+		}
+	}
+	for _, s := range spellings {
+		if strings.Contains(msg, s) {
+			return s
+		}
+	}
+	return ""
+}
+
+// The check itself: a root below home is caught as given and in the home
+// directory's abbreviation, and the sanitized "." rendering passes.
+func TestRootSpellingInCatchesTheHomeAbbreviation(t *testing.T) {
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" || home == "/" {
+		t.Skip("no home directory to abbreviate")
+	}
+	root := filepath.Join(home, "proj", "m")
+	for msg, want := range map[string]string{
+		"stat " + root + "/nosuch: directory not found": root,
+		"stat ~/proj/m/nosuch: directory not found":     "~/proj/m",
+		"stat ./nosuch: directory not found":            "",
+	} {
+		if got := rootSpellingIn(msg, root); got != want {
+			t.Errorf("rootSpellingIn(%q) = %q, want %q", msg, got, want)
+		}
+	}
+}
+
 // D62. Beside a pattern matching nothing, a pattern whose load failed
-// otherwise is not named; the pattern matching nothing is, alone. Where the
-// patterns' loads establish D60's conflict, it follows, as before: within
-// ./cmd/...'s own load, or from the load of the patterns that matched
-// (./cmd/m ./cmd/m.test), which leaves out ./broken. Under exclude no test
-// main is generated, and there is no conflict. On 983a22e every row also
-// named ./broken; the fourth, at main's re-load, kept the conflict.
+// otherwise is not named on the zero-match line; the pattern matching nothing
+// is, alone, and the target's own failed load follows it, once (the owner's
+// instruction of 2026-11-08), so that what failed stays visible. Where the
+// patterns' loads establish D60's conflict, it comes last: from ./cmd/...'s
+// own load in the fourth row, and from the load of the patterns that matched
+// (./cmd/m ./cmd/m.test), which leaves out the failed pattern, in the fifth
+// and sixth. Under exclude no test main is generated, and there is no
+// conflict. On 983a22e the zero-match line of the first five rows also named
+// ./broken, and the sixth's named ./app, and no row showed the failure; at
+// 40592e8 each row was the zero-match line and the conflict alone.
 func TestBesideAPatternMatchingNothingAFailedLoadIsNotNamed(t *testing.T) {
 	dir := duplicateIDTree(t, "dotbroken")
 	const id = "example.com/dt/cmd/m.test"
 	for _, c := range []struct {
 		patterns []string
 		bad      string
-		conflict bool // under include and only
+		conflict bool   // under include and only
+		says     string // in the target's failure
 	}{
-		{[]string{"./empty/...", "./broken"}, "./empty/...", false},
-		{[]string{"./broken", "./empty/..."}, "./empty/...", false},
-		{[]string{"./nosuch", "./broken"}, "./nosuch", false},
-		{[]string{"./empty/...", "./broken", "./cmd/..."}, "./empty/...", true},
-		{[]string{"./nosuch", "./broken", "./cmd/m", "./cmd/m.test"}, "./nosuch", true},
-		{[]string{"./app", "./nosuch", "./cmd/m", "./cmd/m.test"}, "./nosuch", true},
+		{[]string{"./empty/...", "./broken"}, "./empty/...", false, "corp.example/missing"},
+		{[]string{"./broken", "./empty/..."}, "./empty/...", false, "corp.example/missing"},
+		{[]string{"./nosuch", "./broken"}, "./nosuch", false, "stat ./nosuch: directory not found"},
+		{[]string{"./empty/...", "./broken", "./cmd/..."}, "./empty/...", true, "corp.example/missing"},
+		{[]string{"./nosuch", "./broken", "./cmd/m", "./cmd/m.test"}, "./nosuch", true, "stat ./nosuch: directory not found"},
+		{[]string{"./app", "./nosuch", "./cmd/m", "./cmd/m.test"}, "./nosuch", true, "stat ./nosuch: directory not found"},
 	} {
 		for _, mode := range allTestModes {
 			label := fmt.Sprintf("%v %s", c.patterns, mode)
 			res, err := Collect(Options{Dir: dir, Patterns: c.patterns, Flags: buildctx.Flags{Tests: mode}})
-			if res != nil || err == nil {
-				t.Errorf("%s: a result, err %v", label, err)
-				continue
+			if res != nil {
+				t.Errorf("%s: a result", label)
 			}
-			lines := []string{ErrNoMatch.Error() + ": " + c.bad}
-			var ce *gotool.ConflictError
-			wantConflict := c.conflict && mode != "exclude"
-			if got := errors.As(err, &ce); got != wantConflict || got && ce.ID != id {
-				t.Errorf("%s: err %v, want a conflict %v", label, err, wantConflict)
-			} else if got {
-				lines = append(lines, ce.Error())
+			conflict := ""
+			if c.conflict && mode != "exclude" {
+				conflict = id
 			}
-			if got := strings.Split(err.Error(), "\n"); !slices.Equal(got, lines) {
-				t.Errorf("%s: the diagnostic reads\n%q\nwant\n%q", label, got, lines)
+			msg := wantMixed(t, label, err, mode, c.patterns, c.bad, conflict)
+			if !strings.Contains(msg, c.says) {
+				t.Errorf("%s: the target's failure does not say %q:\n%s", label, c.says, msg)
+			}
+			wantRootSanitized(t, label, msg, dir)
+		}
+	}
+}
+
+// The two cases the owner's brief of 2026-11-08 names. A: from a pure go.work
+// root ./... matches no module (§2.1), and whether it is a pattern matching
+// no package (§4.3.1) is open; it is not named on the zero-match line, and
+// its failure, the Go command's `directory prefix .` line, stays visible. B:
+// ./broken imports example.com/x/p, required with complete checksums and
+// absent from the module cache, offline; §9.2 asks that the diagnostic name
+// what is missing, and the target's failure names the module and carries the
+// offline note. At 40592e8 both printed the zero-match line alone. Either
+// order of each.
+func TestAFailureBesideAPatternMatchingNothingStaysVisible(t *testing.T) {
+	t.Setenv("GOFLAGS", "")
+	t.Setenv("GOWORK", "")
+	ws := canonical(t, t.TempDir())
+	writeFiles(t, ws, map[string]string{
+		"go.work":        "go 1.24\n\nuse ./a\n",
+		"a/go.mod":       "module example.com/a\n\ngo 1.24\n",
+		"a/p/p.go":       "package p\n",
+		"a/empty/README": "not Go\n",
+	})
+	for _, patterns := range [][]string{{"./a/empty/...", "./..."}, {"./...", "./a/empty/..."}} {
+		label := fmt.Sprintf("A %v", patterns)
+		_, err := Collect(Options{Dir: ws, Patterns: patterns})
+		msg := wantMixed(t, label, err, "exclude", patterns, "./a/empty/...", "")
+		if !strings.Contains(msg, "pattern ./...: directory prefix . does not contain modules listed in go.work") {
+			t.Errorf("%s: ./...'s failure is not visible:\n%s", label, msg)
+		}
+		wantRootSanitized(t, label, msg, ws)
+	}
+
+	sums := downloadSums(t, fileProxy(t))
+	t.Setenv("GOMODCACHE", t.TempDir())
+	mod := canonical(t, t.TempDir())
+	writeFiles(t, mod, map[string]string{
+		"go.mod":       "module example.com/b\n\ngo 1.24\n\nrequire example.com/x v1.0.0\n",
+		"go.sum":       "example.com/x v1.0.0 " + sums.Sum + "\nexample.com/x v1.0.0/go.mod " + sums.GoModSum + "\n",
+		"broken/b.go":  "package broken\n\nimport \"example.com/x/p\"\n\nvar _ = p.F\n",
+		"empty/README": "not Go\n",
+	})
+	for _, patterns := range [][]string{{"./empty/...", "./broken"}, {"./broken", "./empty/..."}} {
+		label := fmt.Sprintf("B %v", patterns)
+		_, err := Collect(Options{Dir: mod, Patterns: patterns})
+		msg := wantMixed(t, label, err, "exclude", patterns, "./empty/...", "")
+		for _, says := range []string{"example.com/x", "broken/b.go:3:8: module lookup disabled by GOPROXY=off",
+			"re-run with --allow-download"} {
+			if !strings.Contains(msg, says) {
+				t.Errorf("%s: the diagnostic does not say %q:\n%s", label, says, msg)
 			}
 		}
+		wantRootSanitized(t, label, msg, mod)
 	}
 }
 
@@ -247,7 +392,8 @@ func TestFileArgumentsKeepTheirRefusals(t *testing.T) {
 // stat <dir>/good/ghost/x.go: no such file or directory`). Both measured on
 // go1.26.3, go1.26.8 and go1.27.1. On 983a22e each was "target matches no
 // package", alone and beside a pattern that loads. Beside ./empty/..., that
-// pattern alone is named.
+// pattern alone is named, and the overlay's failure follows it, with the
+// analysis root written "." (the owner's instruction of 2026-11-08).
 func TestAPatternFailingUnderAnOverlayIsNotAZeroMatch(t *testing.T) {
 	dir := canonical(t, t.TempDir())
 	writeFiles(t, dir, map[string]string{
@@ -273,10 +419,13 @@ func TestAPatternFailingUnderAnOverlayIsNotAZeroMatch(t *testing.T) {
 				_, err := Collect(Options{Dir: dir, Patterns: patterns})
 				wantTargetFailure(t, fmt.Sprint(patterns), err, "exclude", patterns, c.says)
 			}
-			_, err := Collect(Options{Dir: dir, Patterns: []string{"./empty/...", c.pattern}})
-			if want := ErrNoMatch.Error() + ": ./empty/..."; err == nil || err.Error() != want {
-				t.Errorf("./empty/... %s: err %v, want %q", c.pattern, err, want)
+			mixed := []string{"./empty/...", c.pattern}
+			_, err := Collect(Options{Dir: dir, Patterns: mixed})
+			msg := wantMixed(t, fmt.Sprint(mixed), err, "exclude", mixed, "./empty/...", "")
+			if !strings.Contains(msg, c.says) {
+				t.Errorf("%v: the target's failure does not say %q:\n%s", mixed, c.says, msg)
 			}
+			wantRootSanitized(t, fmt.Sprint(mixed), msg, dir)
 			collectIn(t, dir, []string{"./cmd/ok"}, "exclude")
 		})
 	}

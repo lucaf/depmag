@@ -448,10 +448,10 @@ func ownsNoModule(matched []model.PackageID, raw []gotool.RawPackage) (names []s
 // directory pattern causes for the entire invocation - so the records that
 // would name the culprit never exist.
 //
-// The alternative was to quote `go list`'s own stderr, which does name it:
-// `stat /Users/…/nosuch: directory not found`. That is a machine-local
-// absolute path, and §9.4 forbids one reaching output. The alternative after
-// that was to test the pattern against the filesystem here, which is
+// The whole load's stderr names a directory, not the typed pattern
+// (`stat /Users/…/nosuch: directory not found`), and with several patterns
+// it cannot say which pattern that directory came from without resolving
+// patterns here. Testing the pattern against the filesystem here is
 // reimplementing module resolution - the thing §9 exists to refuse.
 //
 // So the toolchain answers, once per pattern, on a path that is already
@@ -480,10 +480,13 @@ func ownsNoModule(matched []model.PackageID, raw []gotool.RawPackage) (names []s
 // load failed is left out of it, so its failure cannot hide a conflict the
 // others' records establish.
 //
+// failed reports that some pattern's own load failed without establishing
+// that it matched nothing; only that it happened is kept, not the failure.
+//
 // A refused checksum update never establishes that a pattern matched nothing
 // (PatternUnmatched, D53). Every record read here comes from a load that
 // succeeded.
-func probeUnresolved(list func(...string) ([]gotool.RawPackage, error), patterns []string) (unmatched []string, conflict *gotool.ConflictError) {
+func probeUnresolved(list func(...string) ([]gotool.RawPackage, error), patterns []string) (unmatched []string, conflict *gotool.ConflictError, failed bool) {
 	var good []string
 	for _, p := range patterns {
 		raw, err := list(p)
@@ -501,6 +504,8 @@ func probeUnresolved(list func(...string) ([]gotool.RawPackage, error), patterns
 			good = append(good, p)
 		case errors.As(err, &ge) && ge.PatternUnmatched(cleanPattern(p)):
 			unmatched = append(unmatched, p)
+		default:
+			failed = true
 		}
 	}
 	if conflict == nil && len(good) > 1 && len(good) < len(patterns) {
@@ -508,7 +513,7 @@ func probeUnresolved(list func(...string) ([]gotool.RawPackage, error), patterns
 			conflict = nil
 		}
 	}
-	return unmatched, conflict
+	return unmatched, conflict, failed
 }
 
 // matchedProvenance is the per-pattern provenance of §8: which canonical

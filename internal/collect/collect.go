@@ -332,16 +332,27 @@ func Collect(opt Options) (*Result, error) {
 			// culprit do not exist - and naming a pattern that resolved is
 			// exactly what the spec forbids. Ask the toolchain per pattern
 			// instead of guessing: this runs only on an already-fatal path,
-			// and go's own stderr cannot be quoted because it carries
-			// machine-local absolute paths (§9.4).
+			// and the whole load's stderr cannot say which typed pattern
+			// matched nothing.
 			//
-			// NoMatch only says that some pattern may match nothing. Where
-			// no pattern's own load establishes one, the failure is the
-			// target's, and it is reported as the Go command gave it, through
-			// describe, then any conflict the patterns' loads established:
-			// the owner's instruction of 2026-11-08 for D62.
-			bad, conflict := probeUnresolved(list, opt.Patterns)
-			if len(bad) > 0 {
+			// NoMatch only says that some pattern may match nothing. The
+			// patterns their own loads establish are named (§4.3.1). The
+			// whole load's failure is then reported as the Go command gave
+			// it, through describe, once, when some other pattern's load
+			// failed without establishing anything, and alone when none is
+			// established; any conflict the patterns' loads established
+			// comes last. Where every failed pattern is established, the
+			// zero-match is reported alone. The owner's instructions of
+			// 2026-11-08 for D62: the failure stays visible, as §9.2 needs
+			// where it names missing source, whatever classification of
+			// the failed pattern remains open.
+			bad, conflict, failed := probeUnresolved(list, opt.Patterns)
+			switch {
+			case len(bad) > 0 && failed:
+				return nil, withConflict(errors.Join(
+					fmt.Errorf("%w: %s", ErrNoMatch, strings.Join(bad, " ")),
+					describe(err, opt.AllowDownload)), conflict)
+			case len(bad) > 0:
 				return nil, withConflict(fmt.Errorf("%w: %s", ErrNoMatch, strings.Join(bad, " ")), conflict)
 			}
 			return nil, withConflict(describe(err, opt.AllowDownload), conflict)
