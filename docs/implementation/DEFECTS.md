@@ -3920,7 +3920,8 @@ renderer is unchanged: the analysis root is written `.` and the home
 directory `~`, and no other path is rewritten; this settles no other
 diagnostic-path question (O8).
 
-*How case B now meets §9.2.* `./empty/... ./broken`, either order, through
+*How case B now meets §9.2 (qualified by the correction after the review
+of `6631b43`, below).* `./empty/... ./broken`, either order, through
 `Collect` and through `surface`, text and `--json`, exits 2 with nothing on
 standard output: `target matches no package: ./empty/...`, then `go list
 -pgo=off -deps -json …: go: downloading example.com/x v1.0.0`, the warning,
@@ -4039,8 +4040,9 @@ What this establishes, for `./nosuch`, `./empty` or `./nosuch/...` beside
   combined failure, and `probeUnresolved` keeps only that some probe failed
   (`failed = true`), not its error.
 
-Whether a diagnostic that names the module only in a progress line, beside
-another pattern's error, is "a clear diagnostic naming what is missing"
+*Superseded, with its framing, by the correction after the review of
+`6631b43`, below:* whether a diagnostic that names the module only in a
+progress line, beside another pattern's error, is "a clear diagnostic naming what is missing"
 (§9.2) is not settled here. The record's "Open, a §9.2 defect" is
 superseded by this: open, the conformance interpretation unresolved, and
 the limit above stated. Nothing here places the case outside the
@@ -4060,6 +4062,113 @@ Cases A and B carry no absolute path in the Go text, so their checks cannot
 establish that sanitization happened. "Every mixed diagnostic they check is
 also checked for the analysis root", above, says what is checked, not that
 each check discriminates.
+
+**Corrected after the review of `6631b43`, 2026-11-08 (records only;
+production unchanged since `d651ffa`).** The semantic review of `6631b43`
+(semantic-reviewer adapter, model Opus, relayed) found, as an AMBIGUITY,
+that the open question above was framed on where the module's name
+appears, which does not set the residual cases apart: case B names it the
+same way.
+
+*The open question, restated.* For the residual literal and wildcard-error
+cases described here (`./nosuch`, `./empty` or `./nosuch/...` beside
+`./broken`), the module is named in a progress line, but the recorded
+combined output contains no explanation that its source is unavailable.
+Whether the resulting diagnostic clearly communicates what is missing, as
+§9.2 requires, remains unresolved. The question is about those cases and
+that evidence only. It is not about case B, and it is not decided here by
+the absence of any particular wording.
+
+*Case B, for comparison.* Case B also names `example.com/x` only in the line
+`go: downloading example.com/x v1.0.0`: neither `broken/b.go:3:8: module
+lookup disabled by GOPROXY=off` nor DepMag's offline note names the module
+or the import. What distinguishes it is the additional explanation that
+module lookup is disabled, with the note that the needed module cache is
+not present locally. §9.2 requires neither that phrase nor the note by
+name. The residual interpretation stays open.
+
+*Superseded, both explicitly.*
+
+- The premise that the combined output names no module, written above as
+  "names no unavailable module" (the paragraph headed *Not met by this
+  correction*) and, in `FIRST-RELEASE-SCOPE.md`, as "names no module". It
+  is false wherever the downloading line appears.
+- The conclusion that the residual case fails §9.2, written above as "so
+  §9.2 is still not met there" and "Open, a §9.2 defect", and in
+  `FIRST-RELEASE-SCOPE.md` as "§9.2 is not met where the zero-match is a
+  failing form". It is replaced by the open question above. The
+  clarification's own wording of that question, marked above, is
+  superseded by the restatement here.
+
+The measurements under those statements stand, with their commit context.
+
+*What the case-B tests establish, at `d651ffa` (code unchanged at
+`6631b43`).* The tests were run on go1.26.3, go1.26.8 and go1.27.1 on the
+tree committed as `d651ffa` (focused runs, 2026-11-08), and under
+`make check` at `b8ea33d` and `6631b43` on go1.27.1. The module is
+`example.com/x`, required with both checksums and absent from an empty
+module cache; the import is `example.com/x/p` in `broken/b.go`. Default
+mode `exclude`, both argument orders.
+
+- `TestAFailureBesideAPatternMatchingNothingStaysVisible`
+  (`internal/collect/probe_test.go`), through `Collect`, iterates
+  `[][]string{{"./empty/...", "./broken"}, {"./broken", "./empty/..."}}`.
+  Each order is checked two ways:
+  - `wantMixed`. Its comparisons are `want := ErrNoMatch.Error() + ": " + bad + "\n" + describe(ge, false).Error()`
+    and `if err.Error() != want {`, after `!slices.Equal(ge.Args, args)`
+    requires the error to be the whole load's. It checks structure and
+    order: the zero-match line naming `./empty/...` exactly, then that
+    load's failure as `describe` renders it, once. It compares the Go text
+    with itself, so it fixes no content of it.
+  - `for _, says := range []string{"example.com/x", "broken/b.go:3:8: module lookup disabled by GOPROXY=off",`
+    with `"re-run with --allow-download"}`, each by `strings.Contains`.
+    - `"example.com/x"` is a substring that the downloading line
+      satisfies. It establishes that the module's name appears, not that
+      it is identified as the missing one, and it would also hold in the
+      residual cases.
+    - The other two are fixed wording: the Go command's lookup-disabled
+      line and the second line of DepMag's offline note. They establish
+      that an explanation of unavailability is present in these exact
+      words. They do not judge clarity in general.
+- `TestAFailureBesideAPatternMatchingNothingIsReportedByTheCommand`
+  (`cmd/depmag/probe_test.go`), through `surface`, text and `--json`, in
+  the same two orders. It calls `wantFailedRun(t, args, mod, "depmag: target matches no package: ./empty/...", true,`
+  with `"broken/b.go:3:8: module lookup disabled by GOPROXY=off")`. That
+  helper requires:
+  - exit 2 and nothing on standard output;
+  - the first line equal to that zero-match line;
+  - `strings.Count(msg, says)` and `strings.Count(msg, "go list -pgo=off")`
+    each equal to 1.
+
+  The test then requires
+  `for _, says := range []string{"example.com/x v1.0.0", "re-run with --allow-download"} {`
+  by `strings.Contains`. So it checks structure (first line, one failure),
+  the module's name and version as a substring of the downloading line, and
+  the same fixed explanation wording.
+
+Neither test asserts the complete diagnostic, the `go: warning` line, or
+anything about the residual cases.
+
+*Kinds of evidence, for the statements this correction changes.*
+
+- Observations. These are session-recorded, filtered command output, not
+  capture files, and no exit status was recorded for any of them.
+  - The Go command alone, combined loads, in the order `./X ./broken`
+    only: on go1.26.3 and go1.26.8 for all four targets. On go1.27.1 the
+    same for the three residual forms; case B was cut after its first
+    line.
+  - `./broken` alone: only through DepMag's `surface ./broken`, on
+    go1.27.1, with binaries from `983a22e` and `704e630`. It is not a
+    separately captured run of the Go command.
+- Deduction from unchanged code. DepMag's probe of `./broken` under
+  `exclude` is that same `go list -pgo=off -deps -json ./broken`. Under
+  `include` or `only` it adds `-test`, which was not observed. That the
+  probe reported the unavailable source is therefore observed on go1.27.1
+  in that equivalent run, and only deduced for go1.26.3 and go1.26.8.
+- Test assertions, as listed above, for the current code's case-B output.
+  No complete diagnostic of the current code was preserved.
+- Reviewer reports, relayed: the summaries of the residual
+  `./nosuch ./broken` output at `b8ea33d`.
 
 ### D63 — The `RequiresAllOwnershipPaths` comment makes the boolean the removal condition and gives a sole owner one path
 
@@ -4261,21 +4370,41 @@ and §9.4 forbids a machine-local path in output - a rule the failure path
 has to obey too, not only the success path" (`internal/gotool/gotool.go:85–87`,
 from `fcbebad`).
 
-§9.4 states the prohibition for canonical output: machine-local paths "must
-never reach canonical output", its next sentence lists "Canonical output
-excludes", and a `replace` path outside the root "appears only in
-diagnostics". §8.4 keeps the Go command's load errors out of the document,
-"whose text is not normalized (§9.4)". Neither says that a failure
-diagnostic may carry no machine-local path. Whether §9.4 limits
-diagnostics at all is the open second question of
-`docs/decisions/PENDING-DECISIONS.md` O8. The owner withdrew reading the
-`replace` sentence as a permission, as recorded under D43. This entry does
-not decide it.
+The defect is the attribution. The comment gives §9.4 a blanket
+prohibition covering failure output, and §9.4's text states none.
 
-The defect is the comment stating as §9.4's rule what §9.4's text gives
-only for canonical output. The sanitizer itself (`sanitize`, which writes
-the analysis root `.` and the home directory `~`) is not in question. Open.
-The comment is not changed by the candidate that filed this.
+- §9.4 governs the normalization of canonical output: machine-local paths
+  "must never reach canonical output", with a list under "Canonical output
+  excludes". It also constrains a suggested command: "A suggested command
+  carries no absolute path." It says of a `replace` path outside the root
+  that "the path appears only in diagnostics".
+- §8.4 keeps the Go command's load errors out of the document and describes
+  their text as unnormalized: "whose text is not normalized (§9.4)".
+- The broader absolute-path rule is the Accepted ADR-0001's: "An absolute
+  path never appears in output, on any path, success or failure."
+  (`docs/decisions/ADR-0001-ownership-configuration-discovery.md:#`). The
+  comment's "a rule the failure path has to obey too" is in substance that
+  rule. It predates the rule's ADR-0001 text, and gives it the wrong
+  source.
+- `docs/decisions/PENDING-DECISIONS.md` O8 records two open questions:
+  - first, how far ADR-0001's rule reaches, including whether it reaches a
+    diagnostic;
+  - second, what §9.4's diagnostics clause does, read as a permission or as
+    a limit.
+
+This entry settles neither question. It does not authorize removing the
+failure-path protection the sanitizer gives (`sanitize`, which writes the
+checksum overlay `<checksum overlay>`, the analysis root `.` and the home
+directory `~`), and it does not authorize any new redaction. A later repair
+of the comment must account for O8's first question, which is open. Nothing
+here prescribes deleting the comment's failure-path clause as though that
+question were resolved. Open. The comment is unchanged.
+
+*Revised after the review of `6631b43`, 2026-11-08.* The first text of this
+entry said that §9.4 gives the rule "only for canonical output", leaving out
+its suggested-command sentence. It placed the question on diagnostics in
+O8's second question rather than its first, and did not name ADR-0001's
+rule. Those statements are superseded by the text above.
 
 ## Fixed
 

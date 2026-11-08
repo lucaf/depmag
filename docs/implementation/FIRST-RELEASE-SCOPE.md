@@ -578,3 +578,44 @@ are under D62 in `DEFECTS.md`.
 *Unchanged.* `./empty/... ./broken` is the case the correction repairs. The
 combined failure itself states the unavailable source there, and DepMag now
 reports it with the offline note.
+
+## Correction after the review of 6631b43, 2026-11-08: the open §9.2 question
+
+Added after the clarification above, which it corrects in part. The
+proposal, the outcome, the correction and the clarification are left as
+written. Nothing here decides the §9.2 interpretation, decision 8, O8 or any
+pattern classification, or adds anything to the release gate.
+
+*Superseded, both explicitly.* In the correction of 2026-11-08, under
+*Still open*:
+
+- the premise "the combined failure then names no module" is false: the Go
+  command's combined failure contains `go: downloading example.com/x
+  v1.0.0`;
+- the conclusion "§9.2 is not met where the zero-match is a failing form
+  (`./nosuch`, `./empty`, `./nosuch/...`) beside the uncached module" is
+  withdrawn. Whether that case meets §9.2 is open, as restated below.
+
+The clarification above already called the premise wrong. Its own wording
+of the open question ("Whether the resulting diagnostic meets §9.2's ...")
+is superseded by the restatement here.
+
+*The open question.* For the residual literal and wildcard-error cases
+(`./nosuch`, `./empty` or `./nosuch/...` beside `./broken`), the module is
+named in a progress line, but the recorded combined output contains no
+explanation that its source is unavailable. Whether the resulting diagnostic
+clearly communicates what is missing, as §9.2 requires, remains unresolved.
+
+*Case B, qualified.* The correction's "That meets §9.2 for the case above:
+the failure names the module and carries the offline note" stands, read with
+this:
+
+- case B also names `example.com/x` only in the downloading line;
+- what distinguishes it is the further explanation that module lookup is
+  disabled, `broken/b.go:3:8: module lookup disabled by GOPROXY=off`, with
+  DepMag's offline note;
+- §9.2 requires neither that phrase nor the note by name.
+
+The current code's output for case B rests on test assertions that check
+that wording, not on a preserved complete diagnostic. What those tests
+establish, and the evidence limits, are under D62 in `DEFECTS.md`.
