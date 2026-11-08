@@ -3782,14 +3782,16 @@ that `./cmd/...` loads, through `Collect` under `exclude`, `include` and
 `only`, on go1.26.3, go1.26.8 and go1.27.1 (sequential focused runs,
 2026-11-08, the Go command on PATH being the toolchain named):
 
-| Target | Diagnostic, after the repair | At `983a22e` |
-|---|---|---|
-| `./empty/... ./broken`, either order; `./nosuch ./broken` | the zero-match line naming the first pattern alone | both named |
-| `./empty/... ./broken ./cmd/...` | that line, then D60's conflict under `include` and `only` | `./broken` named too |
-| `./nosuch ./broken ./cmd/m ./cmd/m.test` | `./nosuch`, then the conflict from the re-load | `./broken` named too |
-| `./app ./nosuch ./cmd/m ./cmd/m.test` | `./nosuch`, then the conflict | `./app` named too |
-| `./app ./cmd/m ./cmd/m.test` | the whole load's Go failure, then the conflict under `include` and `only` | `./app` named, then the conflict |
-| `./app ./broken`, either order | the whole load's Go failure | both named |
+| Target | At `983a22e` | At `704e630` | From `d651ffa` (correction below) |
+|---|---|---|---|
+| `./empty/... ./broken`, either order; `./nosuch ./broken` | both named | the zero-match line naming the established pattern alone | that line, then the whole load's Go failure, once |
+| `./empty/... ./broken ./cmd/...` | `./broken` named too | that line, then D60's conflict under `include` and `only` | that line, the failure, then the conflict |
+| `./nosuch ./broken ./cmd/m ./cmd/m.test` | `./broken` named too | `./nosuch`, then the conflict from the re-load | `./nosuch`, the failure, then the conflict |
+| `./app ./nosuch ./cmd/m ./cmd/m.test` | `./app` named too | `./nosuch`, then the conflict | `./nosuch`, the failure, then the conflict |
+| `./app ./cmd/m ./cmd/m.test` | `./app` named, then the conflict | the whole load's Go failure, then the conflict under `include` and `only` | unchanged |
+| `./app ./broken`, either order | both named | the whole load's Go failure | unchanged |
+
+The `983a22e` and `704e630` columns are as measured at those commits.
 
 Pinned by `TestBesideAPatternMatchingNothingAFailedLoadIsNotNamed`,
 `TestWhereNoPatternIsEstablishedTheTargetsFailureIsReported`, and, through
@@ -3822,7 +3824,9 @@ the zero-match check, which this repair does not touch; file arguments
 `./empty/...` and `./nosuch`, `TestFileArgumentsKeepTheirRefusals`). No Go
 invocation kind, flag or record from a failed load is added.
 
-*Consequences recorded, not resolved.* Measured with binaries built from
+*Consequences recorded, not resolved; superseded in part by the
+correction below, which keeps the classifications open and reports the
+failures.* Measured with binaries built from
 `983a22e` and from `704e630`, go1.27.1: beside `./empty/...`, these are
 named at `983a22e` only because any failure was, and are not named now,
 each failing the same, exit 2, alone at both: `./sub/p`, a literal
@@ -3872,6 +3876,97 @@ GOROOT rewriting) are not carried, on the owner's brief of 2026-11-08
 (relayed), and its records' conclusions about its own commits are
 superseded by this entry. The entry stays under *Open* for the reason given
 for D51.
+
+**Corrected in `d651ffa62a2b0171b0a95c4498da82b755650793`, on the same
+candidate, 2026-11-08; not accepted on `main`.** The code review of
+`40592e8` (2026-11-08, code-reviewer adapter, relayed) found as an AMBIGUITY
+that the targets in the consequences above, `./a/empty/... ./...` from a
+pure go.work root among them, lost `./...`'s report beside a zero-match.
+From `704e630` to `40592e8`, whenever any pattern was established, the
+target's failed load was dropped, so what failed was not shown. Two things
+are kept apart here: whether such a pattern matches no package, which stays
+open, and whether its failure is shown, which this correction settles.
+
+*§9.2, a defect at `40592e8` and at `983a22e`.* §9.2: "When required source
+or toolchain is unavailable locally, DepMag fails with a clear diagnostic
+naming what is missing." Measured with binaries built from `983a22e` and
+`704e630` (the code of `40592e8`), go1.27.1: `example.com/b` requires
+`example.com/x v1.0.0` with both checksums, `broken/b.go` imports
+`example.com/x/p`, the module cache is empty and the run offline. Alone,
+`surface ./broken` names `example.com/x` and gives the offline note.
+`./empty/... ./broken`, either order, printed `target matches no package:
+./empty/...` at `704e630`, and `./empty/... ./broken` named as matching
+nothing at `983a22e`; neither named the missing module. That fails §9.2.
+
+*The owner's instruction of 2026-11-08 (relayed), the reporting rule and its
+order.* Where the probe route establishes one or more patterns as matching
+nothing and some other pattern's own load failed without establishing
+anything, DepMag reports the zero-match line naming the established
+patterns, then the target's original combined Go failure, once, through
+the existing `describe`, then any conflict the successful loads establish
+(`return nil, withConflict(errors.Join(`, `internal/collect/collect.go:352`).
+Where every failed pattern is established, the zero-match is reported
+alone; where none is, the original failure, as before. `probeUnresolved`
+reports only that such a failure occurred (`failed = true`,
+`internal/collect/target.go:508`). Naming the established patterns is
+§4.3.1's; naming the unavailable source is §9.2's; this rule, its
+application to failures whose classification is open, and the order are the
+owner's instruction. §9.1.1's reporting of both configuration findings,
+"suppressing the second would mean fixing one to discover the other", is a
+supporting analogy, not a rule for composing load errors. The original text
+is not deduplicated: the Go command's own `matched no packages` warning and,
+offline, its `go: downloading` line can appear beside DepMag's line. The
+renderer is unchanged: the analysis root is written `.` and the home
+directory `~`, and no other path is rewritten; this settles no other
+diagnostic-path question (O8).
+
+*How case B now meets §9.2.* `./empty/... ./broken`, either order, through
+`Collect` and through `surface`, text and `--json`, exits 2 with nothing on
+standard output: `target matches no package: ./empty/...`, then `go list
+-pgo=off -deps -json …: go: downloading example.com/x v1.0.0`, the warning,
+`broken/b.go:3:8: module lookup disabled by GOPROXY=off`, and the offline
+note (`TestAFailureBesideAPatternMatchingNothingStaysVisible`,
+`TestAFailureBesideAPatternMatchingNothingIsReportedByTheCommand`).
+
+*Not met by this correction, measured.* The semantic review of `40592e8`
+(2026-11-08, semantic-reviewer adapter, model Opus, preliminary assessment,
+relayed) found, and this session reproduced with the Go command alone on
+go1.26.3, go1.26.8 and go1.27.1 on the same tree: when the zero-match is
+one of §4.3.1's failing forms, `./nosuch`, `./empty` or `./nosuch/...`,
+beside `./broken`, the combined stderr is only `go: downloading
+example.com/x v1.0.0` and that pattern's own line. The original failure
+names no unavailable module, and `OfflineHint` finds nothing, so §9.2 is
+still not met there, as at `983a22e` and `40592e8`. Meeting it would need
+the failed pattern's own failure, which the owner's rule does not report.
+Open, a §9.2 defect.
+
+*Classifications kept open, failures now shown.* Measured through the
+command at `d651ffa`: `./a/empty/... ./...` from a pure go.work root,
+either order, names `./a/empty/...` alone on the zero-match line and then
+shows `pattern ./...: directory prefix . does not contain modules listed in
+go.work or their selected dependencies`. Whether `./...` there, the
+nested-module literal `./sub/p`, or the missing main-module import path
+`example.com/m/nosuch` is a pattern matching no package under §4.3.1 is
+still the owner's question; nothing in this correction depends on it, since
+each is now shown either way. `PatternUnmatched` is unchanged.
+
+The tests the earlier columns pinned now require the failure after the
+zero-match line, on the owner's instruction, not to make them pass:
+`TestBesideAPatternMatchingNothingAFailedLoadIsNotNamed`, the mixed case of
+`TestAPatternFailingUnderAnOverlayIsNotAZeroMatch`, and
+`TestAFailedLoadIsNotReportedAsAPatternMatchingNothing`. Each of these, and
+the two tests of cases A and B above, fails on a copy of `40592e8`. Every
+mixed diagnostic they check is also checked for the analysis root, as
+given, resolved and home-abbreviated (`TestRootSpellingInCatchesTheHomeAbbreviation`
+tests that check). `TestEachPatternMatchingNothingIsNamed`,
+`TestWhereNoPatternIsEstablishedTheTargetsFailureIsReported`, the D51,
+D53, D60 and file-argument tests pass unchanged.
+
+Not covered, by reading: `nosuchstd/pkg ./broken` with the module uncached
+fails without any `NoMatch` needle, so no pattern is probed; the Go failure
+names the module, and `nosuchstd/pkg` is not named (measured at `983a22e`
+and `40592e8` by the semantic review, relayed; `d651ffa` leaves the gate as
+it was, by reading).
 
 ### D63 — The `RequiresAllOwnershipPaths` comment makes the boolean the removal condition and gives a sole owner one path
 
@@ -4056,9 +4151,11 @@ repair: the embed's line follows a position, and the wildcard form is the
 `lstat` of cmd/go's walk root, not a `stat` of a file, so neither load
 establishes a pattern matching nothing. Each is now reported as the Go
 command gave it, with the analysis root written `.`, and beside
-`./empty/...` that pattern alone is named
+`./empty/...` that pattern alone was named at `704e630`
 (`TestAPatternFailingUnderAnOverlayIsNotAZeroMatch`, failing on a copy of
-`983a22e`). Through `Collect` under `exclude` only. No path rendering was
+`983a22e`). From `d651ffa62a2b0171b0a95c4498da82b755650793`, under the
+owner's rule recorded under D62, the overlay's failure follows that line,
+once, with the analysis root still written `.`. Through `Collect` under `exclude` only. No path rendering was
 changed. The entry stays under *Open* for the reason given for D51.
 
 ## Fixed

@@ -523,3 +523,34 @@ module, or `./...` from a pure go.work root, each beside a pattern matching
 nothing, is a pattern to be named under §4.3.1. How a zero-match beside an
 offline failure meets §9.2. Conflict recovery outside the existing gate, a
 proposal. Each is recorded under D62 in `DEFECTS.md`.
+
+## Correction, 2026-11-08: a failure beside a pattern matching nothing
+
+Added after the outcome above, which it corrects in part; the proposal and
+that outcome are left as written. Nothing here decides decision 8 or adds
+anything to the release gate.
+
+*Superseded.* The outcome's "Undecided" sentence, "How a zero-match beside
+an offline failure meets §9.2", was wrong to file that as undecided: at
+`40592e8` the mixed diagnostic dropped the target's failed load, so for
+`./empty/... ./broken` with `./broken`'s module uncached, offline, nothing
+named the missing module, which fails §9.2. That was a defect.
+
+*Repaired, on the candidate, not accepted on `main`.* In
+`d651ffa62a2b0171b0a95c4498da82b755650793`, where some pattern is
+established as matching nothing and another pattern's load failed without
+establishing anything, DepMag reports the zero-match line, then the
+target's original Go failure once, then any conflict. That meets §9.2 for
+the case above: the failure names the module and carries the offline note.
+§9.2 is the requirement; reporting the original failure in every such mixed
+case, and the order, are the owner's instruction of 2026-11-08, recorded
+under D62 in `DEFECTS.md`.
+
+*Still open.* §9.2 is not met where the zero-match is a failing form
+(`./nosuch`, `./empty`, `./nosuch/...`) beside the uncached module: the
+combined failure then names no module (recorded under D62). The
+classifications stay open: `./...` from a pure go.work root, a nested
+module's literal directory, and a missing main-module import path, whose
+failures are now shown but which are not named as matching nothing.
+Whether the fix gates the release (decision 8) and the conflict-recovery
+proposal are unchanged.
