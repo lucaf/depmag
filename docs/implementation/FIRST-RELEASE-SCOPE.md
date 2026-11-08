@@ -554,3 +554,27 @@ module's literal directory, and a missing main-module import path, whose
 failures are now shown but which are not named as matching nothing.
 Whether the fix gates the release (decision 8) and the conflict-recovery
 proposal are unchanged.
+
+## Clarification, 2026-11-08: the residual §9.2 case
+
+Added after the correction above, which it corrects in part. The proposal,
+the outcome and that correction are left as written. Nothing here decides
+decision 8, O8 or any open pattern classification, or adds anything to the
+release gate.
+
+*Superseded.* The correction's "the combined failure then names no module"
+is wrong. For `./nosuch`, `./empty` or `./nosuch/...` beside the uncached
+module, the Go command's combined failure contains `go: downloading
+example.com/x v1.0.0`, which names the module. What the captures show
+missing is a statement that its source is unavailable. The Go command
+reports only the pattern's own error. DepMag's offline note is absent too.
+The probe of `./broken`, which DepMag runs on that route, does report it
+(`module lookup disabled by GOPROXY=off`), and the bounded repair does not
+carry a probe's error. That is an implementation limit. Whether the
+resulting diagnostic meets §9.2's "a clear diagnostic naming what is
+missing" is left open, not decided either way. The evidence and its limits
+are under D62 in `DEFECTS.md`.
+
+*Unchanged.* `./empty/... ./broken` is the case the correction repairs. The
+combined failure itself states the unavailable source there, and DepMag now
+reports it with the offline note.

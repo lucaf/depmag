@@ -3928,7 +3928,8 @@ standard output: `target matches no package: ./empty/...`, then `go list
 note (`TestAFailureBesideAPatternMatchingNothingStaysVisible`,
 `TestAFailureBesideAPatternMatchingNothingIsReportedByTheCommand`).
 
-*Not met by this correction, measured.* The semantic review of `40592e8`
+*Not met by this correction, measured; its reading is superseded by the
+clarification below, which keeps the measurement.* The semantic review of `40592e8`
 (2026-11-08, semantic-reviewer adapter, model Opus, preliminary assessment,
 relayed) found, and this session reproduced with the Go command alone on
 go1.26.3, go1.26.8 and go1.27.1 on the same tree: when the zero-match is
@@ -3967,6 +3968,98 @@ fails without any `NoMatch` needle, so no pattern is probed; the Go failure
 names the module, and `nosuchstd/pkg` is not named (measured at `983a22e`
 and `40592e8` by the semantic review, relayed; `d651ffa` leaves the gate as
 it was, by reading).
+
+**Clarified, 2026-11-08 (records only; production unchanged at
+`d651ffa`).** On the owner's brief of that day (relayed), from captures
+already taken in this session, with no new run. Each capture is a command's
+output as the session recorded it; none was kept as a file. Exit statuses
+of the Go commands and of DepMag were not captured in these runs, and the
+outputs passed through filters, stated with each.
+
+- *The combined invocation*, the Go command alone on the tree of case B
+  (`go list -pgo=off -deps -json <patterns>`, `GOFLAGS=-mod=readonly`,
+  `GOPROXY=off`, `GONOPROXY=none`, `GOSUMDB=off`, `GOTOOLCHAIN=local`, an
+  empty module cache), standard error only, the scratch root written `<S>`,
+  lines beginning `{`, `}` or white space dropped, the first 40 lines kept.
+  On go1.26.3 and on go1.26.8, alike:
+  - `./nosuch ./broken`: `go: downloading example.com/x v1.0.0` /
+    `stat <S>/caseb/nosuch: directory not found`;
+  - `./empty ./broken`: the same first line / `no Go files in
+    <S>/caseb/empty`;
+  - `./nosuch/... ./broken`: the same first line / `pattern ./nosuch/...:
+    lstat ./nosuch/: no such file or directory`;
+  - `./empty/... ./broken`: the same first line / `go: warning:
+    "./empty/..." matched no packages` / `broken/b.go:3:8: module lookup
+    disabled by GOPROXY=off`.
+  On go1.27.1 the first three were the same; the fourth was cut after its
+  first line by the 40-line limit.
+- *The probe of `./broken`.* Not captured with the Go command alone. DepMag
+  runs it as `go list -pgo=off -deps -json ./broken`, the load
+  `surface ./broken` makes, which was captured with binaries built from
+  `983a22e` and from `704e630` (the code of `40592e8`), go1.27.1 on PATH,
+  the home directory written `<HOME>`, the first 6 lines kept, alike for
+  both: `depmag: go list -pgo=off -deps -json ./broken: go: downloading
+  example.com/x v1.0.0` / `broken/b.go:3:8: module lookup disabled by
+  GOPROXY=off` / (blank) / `the default path performs no network access:
+  the module cache or toolchain this project needs is not present
+  locally.` / `re-run with --allow-download to fetch it`. The probes of
+  `./nosuch`, `./empty` and `./nosuch/...` on this tree were not captured.
+- *DepMag's diagnostic.* With the same two binaries and filters:
+  `./empty/... ./broken` gave `depmag: target matches no package:
+  ./empty/... ./broken` at `983a22e` and `depmag: target matches no
+  package: ./empty/...` at `704e630`, each followed by a blank line and
+  `analysis is scoped to the target you name; it does not fall back to the
+  repository`. No complete diagnostic of `d651ffa`'s code was captured by
+  this session for any of these targets. For `./empty/... ./broken` its
+  content is what the tests named under case B assert, on go1.26.3,
+  go1.26.8 and go1.27.1. For `./nosuch ./broken` the code and semantic
+  reviews of `b8ea33d` relayed, as summaries: the zero-match line, then
+  the target's failure holding only `go: downloading example.com/x
+  v1.0.0` and `stat ./nosuch: directory not found`, with no offline note.
+
+What this establishes, for `./nosuch`, `./empty` or `./nosuch/...` beside
+`./broken`, where `example.com/x` is the missing module and
+`example.com/x/p` the import:
+
+- *Naming.* The combined failure names the module in the Go command's
+  progress line `go: downloading example.com/x v1.0.0`. The statement above
+  that it "names no unavailable module" is wrong and superseded, and so is
+  `FIRST-RELEASE-SCOPE.md`'s "names no module".
+- *Explanation.* No captured line of the combined invocation says that the
+  module's source is unavailable. The Go command reported the pattern's
+  error, and nothing of the import. The import is not named in it.
+- *Familiar wording.* `module lookup disabled by GOPROXY=off` and DepMag's
+  offline note are absent: none of `OfflineHint`'s needles is in the
+  captured combined stderr (by reading the needle list against it). §9.2
+  requires neither text by name.
+- *Where the information was.* The probe of `./broken`, which DepMag runs
+  on this route, did report the unavailable source, as captured above.
+  DepMag was told, and it does not report it. This is an implementation
+  limit, not missing evidence: the owner's rule reports the target's
+  combined failure, and `probeUnresolved` keeps only that some probe failed
+  (`failed = true`), not its error.
+
+Whether a diagnostic that names the module only in a progress line, beside
+another pattern's error, is "a clear diagnostic naming what is missing"
+(§9.2) is not settled here. The record's "Open, a §9.2 defect" is
+superseded by this: open, the conformance interpretation unresolved, and
+the limit above stated. Nothing here places the case outside the
+specification. The limit is not a reason to do so.
+
+`./empty/... ./broken`, either order, is the case the correction repairs.
+There the combined invocation itself reports the unavailable source, as
+captured on go1.26.3 and go1.26.8 (go1.27.1's capture cut off). At
+`40592e8` DepMag dropped that report, which was suppression. From
+`d651ffa` it reports it, with the offline note.
+
+*Sanitizer assertions, limits.* The root checks named above are unchanged.
+The fixture review of `b8ea33d` (relayed) found that, against its mutation
+writing the home directory before the analysis root, only the overlay rows
+and D62's `./nosuch` rows fail. Their messages carry a path below the root.
+Cases A and B carry no absolute path in the Go text, so their checks cannot
+establish that sanitization happened. "Every mixed diagnostic they check is
+also checked for the analysis root", above, says what is checked, not that
+each check discriminates.
 
 ### D63 — The `RequiresAllOwnershipPaths` comment makes the boolean the removal condition and gives a sole owner one path
 
@@ -4157,6 +4250,32 @@ command gave it, with the analysis root written `.`, and beside
 owner's rule recorded under D62, the overlay's failure follows that line,
 once, with the analysis root still written `.`. Through `Collect` under `exclude` only. No path rendering was
 changed. The entry stays under *Open* for the reason given for D51.
+
+### D66 — `gotool.Error`'s comment attributes to §9.4 a prohibition on paths in failure diagnostics
+
+A defect in source documentation, filed on the owner's brief of 2026-11-08
+(relayed), from the source and the specification read by this session. No
+run reproduces it, since the comment computes nothing. The comment on
+`gotool.Error`'s `Root` field reads "the Go command reports absolute paths,
+and §9.4 forbids a machine-local path in output - a rule the failure path
+has to obey too, not only the success path" (`internal/gotool/gotool.go:85–87`,
+from `fcbebad`).
+
+§9.4 states the prohibition for canonical output: machine-local paths "must
+never reach canonical output", its next sentence lists "Canonical output
+excludes", and a `replace` path outside the root "appears only in
+diagnostics". §8.4 keeps the Go command's load errors out of the document,
+"whose text is not normalized (§9.4)". Neither says that a failure
+diagnostic may carry no machine-local path. Whether §9.4 limits
+diagnostics at all is the open second question of
+`docs/decisions/PENDING-DECISIONS.md` O8. The owner withdrew reading the
+`replace` sentence as a permission, as recorded under D43. This entry does
+not decide it.
+
+The defect is the comment stating as §9.4's rule what §9.4's text gives
+only for canonical output. The sanitizer itself (`sanitize`, which writes
+the analysis root `.` and the home directory `~`) is not in question. Open.
+The comment is not changed by the candidate that filed this.
 
 ## Fixed
 
