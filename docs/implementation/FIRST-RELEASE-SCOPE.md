@@ -493,3 +493,33 @@ enhancement; **V** verification.
 *Proposal.* Once decisions 2 to 7 are made, the first task is the bounded
 D51/D62 investigation. It changes no code, and needs no network access
 beyond toolchains already installed.
+
+## Outcome, 2026-11-08: the D51/D62 repair
+
+Added after the proposal above, which is left as written. Nothing here
+accepts the proposal, decides decision 8, or adds anything to the release
+gate.
+
+*Repaired, on a candidate, not accepted on `main`.* D51, D62 and D65 are
+repaired in `704e630aea81fadd91517fff74642d82d850e62e` on
+`candidate/d51-d62-minimal-fix-20261108`. The investigation the I row asked
+for was answered by that work: D51 and D62 share one cause, the three
+coupled sites of the per-pattern probe (a failed load counted as matching
+nothing, the all-failed result discarded, and every pattern then named),
+and the fix changes only the diagnostic of failed targets, not what is
+collected or which inputs succeed. The measurements, tests and the owner's
+instruction for the replacement diagnostic (the original Go failure where
+no pattern is established as matching nothing) are in `DEFECTS.md` under
+D51, D62 and D65.
+
+*Withdrawn.* The earlier, unmerged repair on
+`candidate/d51-d62-classifier-fix-20261107` (frozen at `a35f68e`) is not
+carried, nor are the requirements and owner dispositions recorded only by
+its briefs, on the owner's brief of 2026-11-08.
+
+*Undecided.* Whether the fix gates the release (decision 8). Whether a
+nested module's literal directory, a missing import path of the main
+module, or `./...` from a pure go.work root, each beside a pattern matching
+nothing, is a pattern to be named under §4.3.1. How a zero-match beside an
+offline failure meets §9.2. Conflict recovery outside the existing gate, a
+proposal. Each is recorded under D62 in `DEFECTS.md`.
