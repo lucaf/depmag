@@ -4182,11 +4182,14 @@ message:
 
 - DepMag's own checksum overlay to `<checksum overlay>`:
   `msg = strings.ReplaceAll(msg, e.Overlay, "<checksum overlay>")`
-  (`internal/gotool/gotool.go:115` at `4e0b476`). It applies only when that
-  invocation was given the overlay, which the collection writes for a
-  workspace analysis (`e.Overlay, e.SumFile = r.SumOverlay, r.SumFile`,
-  `internal/gotool/gotool.go:278` at `4e0b476`). It has been there since
-  `57e8a9c` (D53), so it already existed when the statement was written.
+  (`internal/gotool/gotool.go:115` at `4e0b476`). The collection writes
+  that overlay for every workspace analysis, `if env.GOWORK != "" && env.GOWORK != "off" {`
+  (`internal/collect/collect.go:284–295` at `4e0b476`), and a failed
+  invocation's `Error` carries it only when that invocation was given it
+  (`e.Overlay, e.SumFile = r.SumOverlay, r.SumFile`,
+  `internal/gotool/gotool.go:277–278` at `4e0b476`). It has been there
+  since `57e8a9c` (D53), so it already existed when the statement was
+  written.
 - The Runner's directory to `.`: `Root: r.Dir`
   (`internal/gotool/gotool.go:276` at `4e0b476`), the directory DepMag runs
   in (`dir, err := os.Getwd()`, `cmd/depmag/main.go:155` at `4e0b476`). It
@@ -4194,11 +4197,22 @@ message:
 - The home directory to `~`, when it is known and is neither empty nor `/`.
 
 No other path is rewritten. Each substitution applies wherever its text
-occurs, inside a longer path too (D34). In the cases this entry measures,
-run outside a workspace from the directory that is the analysis root, the
-overlay substitution does not apply and the directory DepMag runs in is the
-analysis root, so the output recorded for them is unaffected by this
-correction.
+occurs, inside a longer path too (D34). This corrects what the earlier
+statement says the sanitizer does. It reaches no conclusion about any
+output this entry records: which substitutions changed a given recorded
+diagnostic depends on its own text, and much of that output is filtered
+or session-recorded, not complete.
+
+*Corrected after the reviews of `e9bf460`, 2026-11-09.* The first text of
+this paragraph also said that the cases this entry measures ran outside a
+workspace from the directory that is the analysis root, and that their
+recorded output was therefore unaffected. That is superseded. This entry
+records workspace cases: `./a/empty/... ./...` from a pure go.work root,
+and D53's refusal beside `./nosuch`, whose test,
+`TestARefusalBesideAMissingDirectoryIsReportedAlone`, runs `Collect` in
+the workspace member `app`, `Dir: filepath.Join(root, "app")`
+(`internal/collect/probe_test.go:458` at `4e0b476`), not at the analysis
+root.
 
 Two sibling statements, read with this one and left as written: D66's
 parenthesis, "the analysis root `.`", names the same directory the same

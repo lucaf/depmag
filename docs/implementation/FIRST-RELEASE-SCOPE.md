@@ -639,8 +639,8 @@ proposal the owner rejected, and *answered*, for a pending owner choice now
 made. A question recorded above as pending was pending; answering it does
 not make that record false.
 
-Citations into the specification and code are pinned at `4e0b476`, `main`
-and this record's starting commit.
+Citations into the specification and code are pinned at `4e0b476`, this
+record's starting commit, which was `main` when the section was written.
 
 ### Owner decisions
 
@@ -654,9 +654,9 @@ the release notes word the two together is not decided here.
 **Decision 2, producer identification: required for `v0.1.0`.** Outputs
 must identify the DepMag that produced them. The producer information is
 informational and not part of a result's identity: different producer
-versions must not by themselves make two results incomparable, and the
-producer information does not by itself establish that they are
-comparable. This record does not decide the field's name, whether it
+versions must not, by themselves, make results incomparable. Producer
+information also does not establish comparability. This record does not
+decide the field's name, whether it
 changes `schema_version`, the exact value for an untagged build, or which
 formats carry it.
 
@@ -756,6 +756,11 @@ granted*.
   release" as it applies to the §11 text.
 - In the acceptance table's optional row, the item "Embedded producer
   identification", by decision 2. Its other items are not affected.
+- In the acceptance table's row "Supported-environment selection", the
+  evidence condition "The owner's selection, within the tested evidence",
+  by decision 3, insofar as it would confine the selection to tested
+  environments: the selection includes WSL, which is not tested. The
+  row's "verified by stage A" stands.
 
 *Answered* (pending owner choices now made):
 
@@ -786,36 +791,69 @@ not accepted until the owner accepts it.
 
 1. **Scaffolding amendment (decision 5).**
    - A short ADR.
-   - Remove §4.6's scaffolding bullet (`spec/depmag_spec.md:860–862` at
-     `4e0b476`).
-   - Revise §4.5, which lets a heuristic "propose" "a classification in
-     configuration scaffolding output" (`spec/depmag_spec.md:822` at
-     `4e0b476`), to prohibit heuristic classification proposals and
-     assignments, preserving the reasoning the owner directed to retain.
-     The brief relayed to this record does not quote that reasoning. §4.5's
-     only stated reasoning is its second paragraph, "The difference between
-     a suggestion a user accepted and an inference the tool made"
-     (`spec/depmag_spec.md:824` at `4e0b476`); whether that is the reasoning
-     meant is for the owner to confirm.
+   - *Text requiring amendment*, read at `4e0b476`:
+     - §16 principle 9's first clause, "Heuristics may suggest an ownership
+       class" (`spec/depmag_spec.md:3461` at `4e0b476`): the permission to
+       suggest is removed. This is the load-bearing principle change.
+     - §4.6's scaffolding bullet, "must be able to scaffold a starting
+       configuration" (`spec/depmag_spec.md:860–862` at `4e0b476`):
+       removed.
+     - §4.5's scaffolding-output wording, that a heuristic may "propose" "a
+       classification in configuration scaffolding output"
+       (`spec/depmag_spec.md:822` at `4e0b476`): reworded under the owner's
+       no-guess decision, so that a heuristic neither proposes nor assigns
+       a classification. The owner directed that §4.5's reasoning be
+       preserved. The brief relayed to this record does not quote that
+       reasoning. §4.5's only stated reasoning is its second paragraph,
+       "The difference between a suggestion a user accepted and an inference the tool made"
+       (`spec/depmag_spec.md:824` at `4e0b476`), and whether that is the
+       reasoning meant is for the owner to confirm.
+     - §13.1 step 4a, "ownership classification (target-owning modules, assertions, scaffolding)"
+       (`spec/depmag_spec.md:2973` at `4e0b476`), verified at source. Its
+       item "scaffolding" names the step the removed bullet requires, and is
+       removed with it.
+   - *Text requiring consistency review*, not listed for amendment:
+     - §4.5's own heading, "Heuristics suggest; they do not decide"
+       (`spec/depmag_spec.md:820` at `4e0b476`), and its second paragraph's
+       "a suggestion a user accepted". Both state or presume the permission
+       principle 9 loses. The brief scopes §4.5's change to its
+       scaffolding-output wording. Whether the heading and that paragraph
+       change with it is a dependency for the owner, reported rather than
+       widened here.
+     - §4.6's versioned-module bullet, which admits the target case "by §16
+       principle 9" so "that this sentence and principle 8 do not contradict
+       it at two sites" (`spec/depmag_spec.md:850–856` at `4e0b476`). It
+       relies on principle 9's decider list, which is preserved, so it stays
+       consistent. Its "**no heuristic may do it**" agrees with the
+       amendment.
+     - Accepted ADR-0002's "decide no ownership, so principle 9 is intact"
+       (`docs/decisions/ADR-0002-classification-contract.md:#`), and
+       Accepted ADR-0003, which quotes principle 9 whole, its first clause
+       included, and rests on its decider list. Both rely on the surviving
+       decider list. They are consistency checks, not sites for amendment.
+       ADR-0003's quotation records the text as it then stood.
+   - *Authority left unchanged:*
+     - principle 8's prohibition, "provenance must not be promoted to
+       authorship by a version resolution or a heuristic"
+       (`spec/depmag_spec.md:3458–3459` at `4e0b476`);
+     - principle 9's decider list, "only the target-owning module, a version resolution, or an explicit user assertion may decide one",
+       and its `Main` sentence (`spec/depmag_spec.md:3461–3463` at
+       `4e0b476`);
+     - principle 11, "An unclassified `local` bucket is reported beside the counts it is excluded from."
+       (`spec/depmag_spec.md:3467` at `4e0b476`);
+     - §4.4, "`local` exists to be seen" (`spec/depmag_spec.md:802` at
+       `4e0b476`).
    - The amendment distinguishes a heuristic assignment from applying the
      user's explicit configuration. A pattern such as `example.com/company/*`
      is a user rule, not §4.5's "shared path prefix" heuristic, and the
      amendment must not be readable as prohibiting it. Any wording that
      cannot be settled without changing how configuration is applied is
      reported to the owner, not resolved by inference.
-   - Every other mention is reconciled. In the specification at `4e0b476`:
-     §4.5's heading, "Heuristics suggest; they do not decide"
-     (`spec/depmag_spec.md:820` at `4e0b476`); §13.1 step 4a,
-     "ownership classification (target-owning modules, assertions, scaffolding)"
-     (`spec/depmag_spec.md:2973` at `4e0b476`); and §16 principle 9,
-     "Heuristics may suggest an ownership class"
-     (`spec/depmag_spec.md:3461` at `4e0b476`). Each depends on the
-     wording chosen for §4.5. §4.6's "**no heuristic may do it**", for a
-     versioned module, is consistent with the amendment. Outside the
-     specification, the mentions are this record's own and D25's survey in
-     `DEFECTS.md`, both historical. Found by `grep -rn -i scaffold` over the
-     repository, excluding `.git` and the corpus basis, and a case-insensitive
-     search of the specification for "heuristic" and "suggest".
+   - Outside the specification, the scaffolding mentions are this record's
+     own and D25's survey in `DEFECTS.md`, both historical. Found by
+     `grep -rn -i scaffold` over the repository, excluding `.git` and the
+     corpus basis, and a case-insensitive search of the specification for
+     "heuristic" and "suggest", which also finds principle 8's line.
    - The implementation is inspected for existing heuristic-proposal
      behaviour. Read for this record at `4e0b476`, not a complete
      inspection: no command or flag scaffolds a configuration, and
@@ -832,7 +870,7 @@ not accepted until the owner accepts it.
    - A related site, for that check: §14.6's checker, which compares two
      completed documents "outside the analyzer", already issues the
      warning, "while a toolchain difference produces a warning"
-     (`spec/depmag_spec.md:3390–3391` at `4e0b476`); it holds two results.
+     (`spec/depmag_spec.md:3389–3391` at `4e0b476`); it holds two results.
    - The release notes tell users to compare the recorded toolchain.
    - D55's entry, "and nothing reports one"
      (`docs/implementation/DEFECTS.md:#`), records that the warning "waits
@@ -856,14 +894,29 @@ not accepted until the owner accepts it.
    asks for no behaviour change. The source agrees with this
    characterization. D36's mapped-not-exercised coverage limit, which the
    same acceptance row names, is not part of decision 7b.
+
+   One mechanical dependency, confirmed at source and not done here. The
+   §11 registry keys a row by "the verbatim text of its first cell"
+   (`internal/docs/matrix_test.go:45` at `4e0b476`), and `registryProblems`
+   compares the matrix's rows with the registry "in both directions"
+   (`internal/docs/matrix_test.go:782–783` at `4e0b476`). So if the §11 text
+   merges a duplicate-key pair, or otherwise changes a row's first cell,
+   the registry entry changes in the same commit. That is test maintenance,
+   not a behaviour change. Rewording only a row's invariant cell changes no
+   key.
 4. **Producer identification (decision 2).**
    - A short ADR.
    - The §8.4 amendment permitting the field. §8.4 currently closes with
      "Nothing else is emitted" (`spec/depmag_spec.md:2360` at `4e0b476`).
    - The implementation of the field.
    - A defined representation for an untagged build, accounting for the
-     `(devel)` build stamp the owner reports for current builds. Which
-     version string each build route stamps is not measured by this record.
+     `(devel)` stamp. The source of that statement is this file's original
+     proposal, under *Identifying the producing release*: "A build
+     reporting `(devel)` carries build information; that is not missing
+     information." It is conditional, and it was not measured there or by
+     this record. It does not establish that a current untagged build
+     reports `(devel)`. The producer workstream establishes the values each
+     build route actually stamps.
    - Reconciliation of the JSON expectations the field affects and of the
      Accepted ADRs' preservation obligations that apply. Among them:
      ADR-0007's "C6. Defaults unchanged." (`docs/decisions/ADR-0007-who-packages.md:#`)
@@ -913,11 +966,12 @@ corresponding verification again.
   diagnostic of failed targets.
 - *The bounded correction, accepted.* The repair `704e630` (D51, D62,
   D65), its records `40592e8`, the D62 reporting correction `d651ffa`, and
-  the records `b8ea33d`, `6631b43` and `4e0b476` are all on `main`: checked
-  with `git merge-base --is-ancestor <commit> main` for `704e630`,
-  `d651ffa`, `6631b43` and `4e0b476`, and `main`'s local reflog records
-  `main@{0}` as a fast-forward from `983a22e` to
-  `4e0b4762fb831a7d3f4c439666dce4569b9a944f`. The dated sections above,
+  the records `b8ea33d`, `6631b43` and
+  `4e0b4762fb831a7d3f4c439666dce4569b9a944f` are all ancestors of `main`,
+  checked on 2026-11-09 with `git merge-base --is-ancestor <commit> main`
+  for each of the six. The acceptance itself is owner-reported: the owner
+  reports accepting `4e0b476` and pushing it, with CI green afterwards. The
+  dated sections above,
   and the D51 and D62 entries, say "not accepted on `main`": that was
   the repair's state when they were written, and it has since changed.
   Kept open, separately, and
@@ -935,10 +989,11 @@ corresponding verification again.
 ### Verification gaps
 
 - *Linux.* CI is `ubuntu-latest` on Go 1.26.3, 1.26.8 and 1.27.1. Its green
-  results are owner-reported, at `1fda486` in the acceptance table. This
-  record holds no CI result for a later commit, and current CI does not
-  verify future release commits. The runner's architecture is not
-  established.
+  results are owner-reported. The acceptance table records the report at
+  `1fda486`, which stands as written. The owner has since reported CI
+  green after accepting and pushing `4e0b476`. Both are owner reports;
+  this record inspected no Actions metadata. Current CI does not verify
+  future release commits. The runner's architecture is not established.
 - *macOS.* Local darwin/arm64 session measurements only, among them the
   whobaseline captures, D61's and D62's. No macOS CI, and no other macOS
   architecture.
@@ -948,8 +1003,9 @@ corresponding verification again.
   one toolchain invoking another.
 - *Installation.* No clean-environment verification (stage A) is recorded
   on any platform.
-- *Producer stamp.* The build stamp of an untagged build is owner-reported,
-  not measured here.
+- *Producer stamp.* What an untagged build stamps is not measured: the
+  `(devel)` statement above is conditional and comes from the original
+  proposal.
 
 ### Unresolved questions
 
@@ -963,8 +1019,9 @@ corresponding verification again.
 - The producer field's name, its `schema_version` treatment, its untagged
   value and its format coverage.
 - The scaffolding amendment's wording dependencies: the reasoning §4.5
-  retains, §4.5's heading, §16 principle 9, and the line between a
-  heuristic and the user's pattern.
+  retains, whether §4.5's heading and second paragraph change with its
+  scaffolding-output wording, and the line between a heuristic and the
+  user's pattern.
 - The 0.x policy text, and how the release notes treat the provenance the
   proposal asked users to keep, now that outputs will name their producer.
 - D36's mapped-not-exercised coverage limit, how the release notes state
@@ -991,7 +1048,7 @@ is unchanged.
 | 2 | V | "Release-identifier check" | Pending; not authorized. Precedes the identifier's confirmation and the final release-preparation commit. |
 | 3 | P | "Producer provenance, not embedded" | Superseded by decision 2: producer identification is required for `v0.1.0`, informational and outside result identity. Required work is workstream 4. The release notes will not state that outputs do not name their producer. |
 | 4 | P | "Terminal output carries no public guarantee" | Superseded by decision 3's narrower policy: §6.1's exit-code semantics preserved, each screen's documented meaning stable, exact bytes not publicly promised, internal regression checks in force. |
-| 5 | P | "Supported-environment selection" | Answered by decision 3: macOS, Linux and Windows WSL; native Windows not selected. Verified only as under *Verification gaps*; WSL unverified, O9 open. Stage A verifies each selected platform. |
+| 5 | P | "Supported-environment selection" | Answered by decision 3: macOS, Linux and Windows WSL; native Windows not selected. Its condition "within the tested evidence" is superseded. Verified only as under *Verification gaps*; WSL unverified, O9 open. Stage A verifies each selected platform. |
 | 6 | I | "D51 and D62: a shared cause or not" | Completed: investigation delivered, one cause. |
 | 7 | F or D | "D51 and D62 correction" | Completed: the bounded D51/D62/D65 correction is accepted on `main` and is this release's correction work (decision 8). The residual §9.2 interpretation, the three pattern classifications and the conflict-recovery proposal stay open, outside this row. |
 | 8 | D | "D61" | Superseded as a deferral; required before the tag by decision 7a: investigate, decide, implement (workstream 5). |
