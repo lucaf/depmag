@@ -619,3 +619,391 @@ this:
 The current code's output for case B rests on test assertions that check
 that wording, not on a preserved complete diagnostic. What those tests
 establish, and the evidence limits, are under D62 in `DEFECTS.md`.
+
+## Decisions, 2026-11-09: revised first-release scope
+
+Added after the sections above, which are left as written: the proposal,
+its acceptance table, its numbered decisions and the dated sections of
+2026-11-08. Relayed from the owner's brief of 2026-11-09, which withdrew an
+earlier brief of the same day; nothing from that brief is carried, and in
+particular not its producer deferral, its conditional exclusion of D55, its
+exclusion of scaffolding or its deferral of D61 and D37.
+
+This section records owner decisions and the work they require. It amends
+no specification text, Accepted ADR or governance file, and it does not
+itself amend normative authority: where a decision needs an amendment, the
+amendment is listed below as work still to do, and until it is accepted
+the current text stays binding. Nothing here establishes that any
+requirement is met. Two words are used strictly: *superseded*, for a
+proposal the owner rejected, and *answered*, for a pending owner choice now
+made. A question recorded above as pending was pending; answering it does
+not make that record false.
+
+Citations into the specification and code are pinned at `4e0b476`, `main`
+and this record's starting commit.
+
+### Owner decisions
+
+**Decision 1, the identifier.** Not taken by this brief. `v0.1.0` remains
+provisional until the release-identifier check (decision 9 below). The 0.x
+policy text quoted under *Compatibility policy* is not adopted by this
+record. Its "CLI, JSON and configuration interfaces may change between
+releases" meets decision 3's exit-code and screen-meaning policy, and how
+the release notes word the two together is not decided here.
+
+**Decision 2, producer identification: required for `v0.1.0`.** Outputs
+must identify the DepMag that produced them. The producer information is
+informational and not part of a result's identity: different producer
+versions must not by themselves make two results incomparable, and the
+producer information does not by itself establish that they are
+comparable. This record does not decide the field's name, whether it
+changes `schema_version`, the exact value for an untagged build, or which
+formats carry it.
+
+**Decision 3, support and terminal policy.**
+
+- *Supported platforms:* macOS, Linux and Windows WSL. Native Windows is
+  not selected, as §15.1 states: "Native Windows is not a supported host"
+  (`spec/depmag_spec.md:3429–3430` at `4e0b476`). The selection is the
+  owner's and is not narrowed to the environments verified so far; what is
+  verified is under *Verification gaps* below.
+- *Exit codes:* the documented semantics of §6.1 are preserved. §6.1
+  defines them, and this record does not: `0  analysis completed` and
+  `2  analysis or configuration error`, with "DepMag issues no verdicts, so
+  it has no failure exit code." (`spec/depmag_spec.md:1411–1418` at
+  `4e0b476`).
+- *Screens:* the documented meaning of each screen is stable.
+- *Bytes:* the exact bytes of terminal output are not publicly promised.
+- *Internal checks:* the regression checks described under *Terminal
+  output* stay in force, among them condition D's baseline.
+
+**Decision 4, D55: interpretation settled.** §2.2.2's toolchain rule, a
+difference reported "rather than a hard incompatibility"
+(`spec/depmag_spec.md:215–217` at `4e0b476`), binds whoever holds two
+results, not DepMag. DepMag records the toolchain honestly and compares
+nothing. No comparison command or diff feature is requested. This is the
+owner's ruling. The specification does not yet say it: its clarification
+is outstanding, below. D55 is neither deferred nor excluded by this
+decision, and the specification is not described here as already
+incorporating it.
+
+**Decision 5, scaffolding: amend the requirement (C).** §4.6 requires that
+"`depmag` must be able to scaffold a starting configuration"
+(`spec/depmag_spec.md:860–862` at `4e0b476`). The owner chooses to amend
+that requirement, not to meet it or to exclude it from the release. The
+owner's rationale: configuration already accepts patterns, so one user
+rule can classify many modules. No scaffolding implementation is
+requested, and no scaffolding defect is filed. The current requirement
+stays normative until its amendment is accepted: it has not disappeared,
+and this record does not establish conformance with it. This decision is
+separate from the completed milestone's discovery disposition, "Configuration discovery on a real repository." (`docs/implementation/COMPLETION-SCOPE.md:#`),
+which concerns discovery on the corpus and says nothing of scaffolding.
+
+**Decision 7a, D61: investigate, decide and implement.** The proposed
+deferral is rejected. The work investigates, the owner decides, and the
+accepted answer is implemented. Neither analysis nor refusal of the layout
+is presumed, and the work is not limited to the diagnostic.
+
+**Decision 7b, D37: apply the remaining §11 text.** The proposed deferral
+is rejected. What remains is specification text; no behaviour change is
+requested.
+
+**Decision 8, the accepted correction.** The D51/D62/D65 bounded repair
+already accepted on `main` is this release's correction work. No further
+classifier repair is added to the release gate.
+
+**Decision 9, README status.** The drafted status wording in the acceptance
+table's README status row is adopted as a template. `v0.1.0` stays
+provisional until the identifier check, and the later README task writes
+the confirmed identifier. README is not edited by this record.
+
+**Not decided by this brief:** decision 6 (O8) and decision 10 (the future
+authorizations). See *Unresolved questions* and *Authorizations not
+granted*.
+
+### Superseded and answered
+
+*Superseded* (proposals the owner rejected):
+
+- The *Compatibility policy* table's row "Producing-release
+  identification", "Outputs do not name their producer", by decision 2.
+- The *Proposal for `v0.1.0`* under *Identifying the producing release*,
+  that outputs carry no embedded producer identifier and that embedded
+  producer identification is not proposed for this release, by decision 2.
+- In the acceptance table's row "Producer provenance, not embedded", the
+  evidence requiring "Release notes stating that outputs do not name their
+  producer", by decision 2. The release notes will not say that.
+- The *Compatibility policy* table's row "Human-readable terminal output",
+  insofar as it says "No public compatibility guarantee", by decision 3.
+  Its "no byte-for-byte promise between releases" agrees with decision 3
+  and stands.
+- Under *Terminal output*, "The public policy is that terminal output has
+  no compatibility guarantee", by decision 3; and, read with it, that
+  section's "the public terminal output carries no promise". Its account of
+  the internal checks stands.
+- The *Compatibility policy* table's row "CLI invocations and flags", whose
+  clause "A later 0.x release may add, rename or remove them" takes in
+  §6.1's grammar, flags and exit codes. Decision 3 supersedes that clause
+  insofar as it permits changing the documented exit-code semantics. The
+  grammar and flags may still change in a later 0.x release, each change
+  listed in its notes, as the row says; that permission does not override
+  decision 3's exit-code and screen-meaning policy. The row is left as
+  written and is read this way.
+- *D61: proposed for explicit deferral, as a known limitation*, by
+  decision 7a.
+- *D37: proposed for explicit deferral, as a stated limit*, for its §11
+  text, by decision 7b, together with that paragraph's "neither blocks the
+  release" as it applies to the §11 text.
+- In the acceptance table's optional row, the item "Embedded producer
+  identification", by decision 2. Its other items are not affected.
+
+*Answered* (pending owner choices now made):
+
+- The *Compatibility policy* table's row "Toolchains and platforms",
+  "Pending owner selection", by decision 3.
+- Under *Tested environments*, the paragraph beginning "The supported
+  environment is the owner's selection", by decision 3. Its other content
+  stands: the selected environments still need the clean-install
+  verification of stage A; §15.1 still requires a POSIX host and excludes
+  native Windows; WSL is still not tested; and O9 is still open. Selecting
+  WSL does not establish that it has been tested and does not answer O9.
+- *Identifying the producing release*'s "**Pending owner decision.**", by
+  decision 2.
+- Decision questions 2, 3, 4, 5, 7, 8 and 9 under *Owner decisions this
+  proposal needs*. Question 4's "then A, B or C if it binds DepMag" does not
+  arise, since the ruling is that it does not. Question 5 is answered C,
+  with no defect filed. Question 1 is open as to the identifier; questions
+  6 and 10 are not answered.
+- The dated sections' "Whether the fix gates the release (decision 8)", by
+  decision 8.
+
+### Required amendments and implementation, in order
+
+These are workstreams in the order the owner set, not promises of one
+commit or one session each. Each follows the applicable semantic workflow
+and its owner acceptance boundary; a Proposed ADR or specification text is
+not accepted until the owner accepts it.
+
+1. **Scaffolding amendment (decision 5).**
+   - A short ADR.
+   - Remove §4.6's scaffolding bullet (`spec/depmag_spec.md:860–862` at
+     `4e0b476`).
+   - Revise §4.5, which lets a heuristic "propose" "a classification in
+     configuration scaffolding output" (`spec/depmag_spec.md:822` at
+     `4e0b476`), to prohibit heuristic classification proposals and
+     assignments, preserving the reasoning the owner directed to retain.
+     The brief relayed to this record does not quote that reasoning. §4.5's
+     only stated reasoning is its second paragraph, "The difference between
+     a suggestion a user accepted and an inference the tool made"
+     (`spec/depmag_spec.md:824` at `4e0b476`); whether that is the reasoning
+     meant is for the owner to confirm.
+   - The amendment distinguishes a heuristic assignment from applying the
+     user's explicit configuration. A pattern such as `example.com/company/*`
+     is a user rule, not §4.5's "shared path prefix" heuristic, and the
+     amendment must not be readable as prohibiting it. Any wording that
+     cannot be settled without changing how configuration is applied is
+     reported to the owner, not resolved by inference.
+   - Every other mention is reconciled. In the specification at `4e0b476`:
+     §4.5's heading, "Heuristics suggest; they do not decide"
+     (`spec/depmag_spec.md:820` at `4e0b476`); §13.1 step 4a,
+     "ownership classification (target-owning modules, assertions, scaffolding)"
+     (`spec/depmag_spec.md:2973` at `4e0b476`); and §16 principle 9,
+     "Heuristics may suggest an ownership class"
+     (`spec/depmag_spec.md:3461` at `4e0b476`). Each depends on the
+     wording chosen for §4.5. §4.6's "**no heuristic may do it**", for a
+     versioned module, is consistent with the amendment. Outside the
+     specification, the mentions are this record's own and D25's survey in
+     `DEFECTS.md`, both historical. Found by `grep -rn -i scaffold` over the
+     repository, excluding `.git` and the corpus basis, and a case-insensitive
+     search of the specification for "heuristic" and "suggest".
+   - The implementation is inspected for existing heuristic-proposal
+     behaviour. Read for this record at `4e0b476`, not a complete
+     inspection: no command or flag scaffolds a configuration, and
+     `surface`'s list of unclassified local modules gives each one's
+     provenance (`[go.work]`, `[replace -> …]` or `[unclassified]`) and
+     "Classify these in .depmag.json to include or exclude them."
+     (`internal/report/surface.go:238` at `4e0b476`), with no suggested
+     class.
+2. **D55 specification clarification (decision 4).**
+   - Clarify §2.2.2 by naming who applies the rule.
+   - Check §8.4's restatement, "where a toolchain difference is a warning,
+     never silently ignored but not a hard incompatibility"
+     (`spec/depmag_spec.md:2219–2221` at `4e0b476`), for consistency.
+   - A related site, for that check: §14.6's checker, which compares two
+     completed documents "outside the analyzer", already issues the
+     warning, "while a toolchain difference produces a warning"
+     (`spec/depmag_spec.md:3390–3391` at `4e0b476`); it holds two results.
+   - The release notes tell users to compare the recorded toolchain.
+   - D55's entry, "and nothing reports one"
+     (`docs/implementation/DEFECTS.md:#`), records that the warning "waits
+     on a decision §15 has deferred". Its status is updated when the
+     clarification is accepted, not here.
+3. **D37's §11 text (decision 7b).** Read at source:
+   "An invariant wrong for its case." (`docs/implementation/DEFECTS.md:#`)
+   and "Observations: two keys over one row." (`docs/implementation/DEFECTS.md:#`).
+   The work:
+   - the local-to-first-party row's invariant, "promoted modules leave
+     external surface" (`spec/depmag_spec.md:2787` at `4e0b476`), where a
+     `local` module was never on that surface; the owner reads it as the
+     local-promotion quantification row's "the external surface is
+     unchanged" (`spec/depmag_spec.md:2836` at `4e0b476`);
+   - the two duplicate-key observations: the versioned-module assertion
+     rows (`spec/depmag_spec.md:2763` and `:2789` at `4e0b476`), and the
+     local-promotion rows (`spec/depmag_spec.md:2787` and `:2836` at
+     `4e0b476`).
+
+   Specification text only; the entry records each row as registered and
+   asks for no behaviour change. The source agrees with this
+   characterization. D36's mapped-not-exercised coverage limit, which the
+   same acceptance row names, is not part of decision 7b.
+4. **Producer identification (decision 2).**
+   - A short ADR.
+   - The §8.4 amendment permitting the field. §8.4 currently closes with
+     "Nothing else is emitted" (`spec/depmag_spec.md:2360` at `4e0b476`).
+   - The implementation of the field.
+   - A defined representation for an untagged build, accounting for the
+     `(devel)` build stamp the owner reports for current builds. Which
+     version string each build route stamps is not measured by this record.
+   - Reconciliation of the JSON expectations the field affects and of the
+     Accepted ADRs' preservation obligations that apply. Among them:
+     ADR-0007's "C6. Defaults unchanged." (`docs/decisions/ADR-0007-who-packages.md:#`)
+     and ADR-0008's "S12. Defaults unchanged." (`docs/decisions/ADR-0008-who-all-paths.md:#`),
+     which state default screens and documents byte for byte, and condition
+     D's baseline, which compares JSON byte for byte
+     (`TestWhoDefaultOutputMatchesTheBaseline`, `cmd/depmag/whobaseline_test.go:33` at `4e0b476`).
+     How each is reconciled is for the ADR, not this record.
+   - Historical baseline captures and their provenance stay as historical
+     evidence, `cmd/depmag/testdata/whobaseline` among them, as
+     *Preservation expectations* says. Wholesale regeneration is not the
+     preservation strategy.
+
+   It precedes D61 so that the JSON expectations D61's work introduces can
+   carry the producer field.
+5. **D61: investigation, decision and implementation (decision 7a).** Read
+   at source, "A layout a user can write is refused"
+   (`docs/implementation/DEFECTS.md:#`). The investigation answers:
+   - whether one package path can legitimately belong to two modules;
+   - whether a layout `go test` rejects should be analysed;
+   - if it is refused, which diagnostic and error class are correct.
+
+   The owner then decides, and the accepted answer is implemented.
+
+O8's assessment and the owner's later ruling on it proceed independently of
+this order.
+
+After the required decisions and work, in this order:
+
+1. release notes;
+2. README installation and first-use documentation;
+3. README status, written with the confirmed identifier;
+4. the final release-preparation commit;
+5. stage A on that exact SHA, on each selected platform, disclosing the
+   verification gaps that remain; no prerequisite is waived silently;
+6. final-tip `make check` and CI;
+7. tag publication, separately authorized (stage B);
+8. stage C.
+
+A tracked change after stage A makes a new SHA, which needs the
+corresponding verification again.
+
+### Completed work
+
+- *The D51/D62 investigation.* Delivered by the repair work, as *Outcome,
+  2026-11-08* records: one cause, and a fix that changes only the
+  diagnostic of failed targets.
+- *The bounded correction, accepted.* The repair `704e630` (D51, D62,
+  D65), its records `40592e8`, the D62 reporting correction `d651ffa`, and
+  the records `b8ea33d`, `6631b43` and `4e0b476` are all on `main`: checked
+  with `git merge-base --is-ancestor <commit> main` for `704e630`,
+  `d651ffa`, `6631b43` and `4e0b476`, and `main`'s local reflog records
+  `main@{0}` as a fast-forward from `983a22e` to
+  `4e0b4762fb831a7d3f4c439666dce4569b9a944f`. The dated sections above,
+  and the D51 and D62 entries, say "not accepted on `main`": that was
+  the repair's state when they were written, and it has since changed.
+  Kept open, separately, and
+  not added to the gate by this record:
+  - the residual §9.2 interpretation, "The open question, restated."
+    (`docs/implementation/DEFECTS.md:#`);
+  - the three pattern classifications, "Classifications kept open, failures now shown"
+    (`docs/implementation/DEFECTS.md:#`);
+  - the conflict-recovery proposal, "conflict recovery outside the `NoMatch` gate"
+    (`docs/implementation/DEFECTS.md:#`).
+
+  Whether a later answer to any of them bears on the release is not
+  decided here.
+
+### Verification gaps
+
+- *Linux.* CI is `ubuntu-latest` on Go 1.26.3, 1.26.8 and 1.27.1. Its green
+  results are owner-reported, at `1fda486` in the acceptance table. This
+  record holds no CI result for a later commit, and current CI does not
+  verify future release commits. The runner's architecture is not
+  established.
+- *macOS.* Local darwin/arm64 session measurements only, among them the
+  whobaseline captures, D61's and D62's. No macOS CI, and no other macOS
+  architecture.
+- *WSL.* Not verified. O9 is open. This is a disclosed gap in a selected
+  platform, not a narrower selection.
+- *Toolchains.* None beyond the three CI versions, and no binary built by
+  one toolchain invoking another.
+- *Installation.* No clean-environment verification (stage A) is recorded
+  on any platform.
+- *Producer stamp.* The build stamp of an untagged build is owner-reported,
+  not measured here.
+
+### Unresolved questions
+
+- O8, both questions, "How far ADR-0001's absolute-path rule reaches, and what §9.4's diagnostics clause allows"
+  (`docs/decisions/PENDING-DECISIONS.md:#`). Not answered by this record,
+  and no assessment of it is adopted here.
+- O9, WSL's Windows-drive mount.
+- The residual §9.2 interpretation, the three pattern classifications and
+  the conflict-recovery proposal, above.
+- D61's three questions, above.
+- The producer field's name, its `schema_version` treatment, its untagged
+  value and its format coverage.
+- The scaffolding amendment's wording dependencies: the reasoning §4.5
+  retains, §4.5's heading, §16 principle 9, and the line between a
+  heuristic and the user's pattern.
+- The 0.x policy text, and how the release notes treat the provenance the
+  proposal asked users to keep, now that outputs will name their producer.
+- D36's mapped-not-exercised coverage limit, how the release notes state
+  it.
+
+### Authorizations not granted
+
+None of the future authorizations under *Installation and first-use
+verification* is granted: the release-identifier check; acquiring the
+dependencies and environments for stages A and C, among them macOS and WSL
+environments; pushing `main` for final-tip CI; publishing the tag (stage
+B); retrieving the published source (stage C). Nor is acceptance of any
+ADR or specification amendment listed above.
+
+### The twenty acceptance rows
+
+One disposition per row of *Proposed acceptance conditions*, in the table's
+order. Each requirement is quoted as the table writes it; the table itself
+is unchanged.
+
+| # | Kind | Requirement, as written | Disposition |
+|---|---|---|---|
+| 1 | P | "Version `v0.1.0` and the 0.x policy" | Pending. The identifier stays provisional until the identifier check, which is not authorized; the 0.x policy text is not adopted by this record. |
+| 2 | V | "Release-identifier check" | Pending; not authorized. Precedes the identifier's confirmation and the final release-preparation commit. |
+| 3 | P | "Producer provenance, not embedded" | Superseded by decision 2: producer identification is required for `v0.1.0`, informational and outside result identity. Required work is workstream 4. The release notes will not state that outputs do not name their producer. |
+| 4 | P | "Terminal output carries no public guarantee" | Superseded by decision 3's narrower policy: §6.1's exit-code semantics preserved, each screen's documented meaning stable, exact bytes not publicly promised, internal regression checks in force. |
+| 5 | P | "Supported-environment selection" | Answered by decision 3: macOS, Linux and Windows WSL; native Windows not selected. Verified only as under *Verification gaps*; WSL unverified, O9 open. Stage A verifies each selected platform. |
+| 6 | I | "D51 and D62: a shared cause or not" | Completed: investigation delivered, one cause. |
+| 7 | F or D | "D51 and D62 correction" | Completed: the bounded D51/D62/D65 correction is accepted on `main` and is this release's correction work (decision 8). The residual §9.2 interpretation, the three pattern classifications and the conflict-recovery proposal stay open, outside this row. |
+| 8 | D | "D61" | Superseded as a deferral; required before the tag by decision 7a: investigate, decide, implement (workstream 5). |
+| 9 | D | "D37's §11 text, and mapped-not-exercised coverage" | §11 text: superseded as a deferral; required before the tag by decision 7b (workstream 3). Mapped-not-exercised coverage: not addressed by decision 7b; a recorded limit. |
+| 10 | P | "D55" | Answered by decision 4: binds whoever holds two results. Required before the tag: the §2.2.2 clarification and §8.4 check (workstream 2), and the release-notes instruction to compare the recorded toolchain. |
+| 11 | P | "§4.6 scaffolding" | Answered by decision 5: amend (C), no defect filed, no implementation. Required before the tag: workstream 1. The requirement stays normative until the amendment is accepted. |
+| 12 | P | "ADR-0001's absolute-path rule (O8)" | Unresolved. O8 is open; no ruling is made or adopted here. |
+| 13 | F | "Release notes: changes, known limitations, unmet requirements under B, the compatibility policy, and the provenance to keep" | Still required, after the workstreams. Changed in content: no statement that outputs do not name their producer; the decision 3 policy; the instruction to compare the recorded toolchain. No B exclusion is selected by this brief. |
+| 14 | F | "README install and first-use section" | Still required. |
+| 15 | P | "README status wording" | Answered by decision 9: the drafted wording is the template; the README task writes the confirmed identifier. README unchanged here. |
+| 16 | V | "Prepublication verification (stage A)" | Still required, on the exact final release-preparation SHA, for each selected platform, disclosing remaining gaps. Not authorized. |
+| 17 | V | "Final-tip verification" | Still required. Current CI does not verify future release commits. |
+| 18 | P | "Tag and publication (stage B)" | Pending; a separate owner authorization, not granted. |
+| 19 | V | "Postpublication verification (stage C)" | Pending; after publication; not authorized. |
+| 20 | O | "Embedded producer identification or a version command; a verified `go install` path; prebuilt binaries; release automation; macOS CI; the default-selected-path marker" | Split. Embedded producer identification: superseded, now required (row 3, workstream 4). The rest stay optional and are not release gates: a version command, a verified `go install` path, prebuilt binaries, release automation, macOS CI and the default-selected-path marker. A version command is not required by decision 2. |

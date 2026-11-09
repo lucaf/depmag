@@ -4170,6 +4170,43 @@ anything about the residual cases.
 - Reviewer reports, relayed: the summaries of the residual
   `./nosuch ./broken` output at `b8ea33d`.
 
+**Corrected, 2026-11-09: what the sanitizer rewrites (records only;
+production unchanged since `d651ffa`).** On the owner's brief of that day
+(relayed), from the source read at `4e0b476`, with no run. The correction
+of `d651ffa` above says "The renderer is unchanged: the analysis root is
+written `.` and the home directory `~`, and no other path is rewritten".
+Its first clause stands. The rest is superseded by this account of
+`sanitize` (`internal/gotool/gotool.go:113–124` at `4e0b476`), which makes
+three substitutions, in this order, each by `strings.ReplaceAll` over the
+message:
+
+- DepMag's own checksum overlay to `<checksum overlay>`:
+  `msg = strings.ReplaceAll(msg, e.Overlay, "<checksum overlay>")`
+  (`internal/gotool/gotool.go:115` at `4e0b476`). It applies only when that
+  invocation was given the overlay, which the collection writes for a
+  workspace analysis (`e.Overlay, e.SumFile = r.SumOverlay, r.SumFile`,
+  `internal/gotool/gotool.go:278` at `4e0b476`). It has been there since
+  `57e8a9c` (D53), so it already existed when the statement was written.
+- The Runner's directory to `.`: `Root: r.Dir`
+  (`internal/gotool/gotool.go:276` at `4e0b476`), the directory DepMag runs
+  in (`dir, err := os.Getwd()`, `cmd/depmag/main.go:155` at `4e0b476`). It
+  is the analysis root only when DepMag runs there, as D49 records.
+- The home directory to `~`, when it is known and is neither empty nor `/`.
+
+No other path is rewritten. Each substitution applies wherever its text
+occurs, inside a longer path too (D34). In the cases this entry measures,
+run outside a workspace from the directory that is the analysis root, the
+overlay substitution does not apply and the directory DepMag runs in is the
+analysis root, so the output recorded for them is unaffected by this
+correction.
+
+Two sibling statements, read with this one and left as written: D66's
+parenthesis, "the analysis root `.`", names the same directory the same
+way; D49's "and nothing else", written on 2026-10-05, before `57e8a9c`,
+omits the overlay substitution, which D26 names. This changes no sanitizer
+behaviour, repairs no comment, settles nothing of O8 and adds nothing to
+the release gate.
+
 ### D63 — The `RequiresAllOwnershipPaths` comment makes the boolean the removal condition and gives a sole owner one path
 
 Filed on the owner's direction, through the brief of 2026-11-03 (relayed),
