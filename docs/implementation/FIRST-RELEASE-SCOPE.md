@@ -795,6 +795,13 @@ not accepted until the owner accepts it.
      - §16 principle 9's first clause, "Heuristics may suggest an ownership
        class" (`spec/depmag_spec.md:3461` at `4e0b476`): the permission to
        suggest is removed. This is the load-bearing principle change.
+       Deleting that clause and keeping the next word for word would leave
+       "may decide one" with no antecedent, since "one" refers to "an
+       ownership class". The owner's intended wording for the surviving
+       clause, for the future amendment, is: "Only the target-owning module,
+       a version resolution, or an explicit user assertion may decide an
+       ownership class." It keeps the same three deciders and repairs the
+       grammar.
      - §4.6's scaffolding bullet, "must be able to scaffold a starting
        configuration" (`spec/depmag_spec.md:860–862` at `4e0b476`):
        removed.
@@ -827,18 +834,25 @@ not accepted until the owner accepts it.
        consistent. Its "**no heuristic may do it**" agrees with the
        amendment.
      - Accepted ADR-0002's "decide no ownership, so principle 9 is intact"
-       (`docs/decisions/ADR-0002-classification-contract.md:#`), and
-       Accepted ADR-0003, which quotes principle 9 whole, its first clause
-       included, and rests on its decider list. Both rely on the surviving
-       decider list. They are consistency checks, not sites for amendment.
-       ADR-0003's quotation records the text as it then stood.
+       (`docs/decisions/ADR-0002-classification-contract.md:#`). It relies
+       on principle 9's decider rule, which survives; a consistency check,
+       not a site for amendment.
+   - *Open dependency, Accepted ADR-0003:* it quotes the heuristic-suggestion
+     clause, "Heuristics may suggest an ownership class", that the planned
+     amendment removes. The future amendment determines whether that
+     quotation stands as historical rationale or whether a normative
+     dependency requires an amendment of ADR-0003. This record does not
+     decide it, and nothing in it authorizes editing ADR-0003.
    - *Authority left unchanged:*
      - principle 8's prohibition, "provenance must not be promoted to
        authorship by a version resolution or a heuristic"
        (`spec/depmag_spec.md:3458–3459` at `4e0b476`);
-     - principle 9's decider list, "only the target-owning module, a version resolution, or an explicit user assertion may decide one",
-       and its `Main` sentence (`spec/depmag_spec.md:3461–3463` at
-       `4e0b476`);
+     - principle 9's decider rule, "only the target-owning module, a version resolution, or an explicit user assertion may decide one"
+       (`spec/depmag_spec.md:3461–3462` at `4e0b476`): its rule is
+       preserved, the same three deciders, though not every word, since
+       its "one" becomes "an ownership class" as above;
+     - principle 9's `Main` sentence, "Go's `Main` flag never decides one",
+       unchanged (`spec/depmag_spec.md:3462–3463` at `4e0b476`);
      - principle 11, "An unclassified `local` bucket is reported beside the counts it is excluded from."
        (`spec/depmag_spec.md:3467` at `4e0b476`);
      - §4.4, "`local` exists to be seen" (`spec/depmag_spec.md:802` at
@@ -1022,6 +1036,8 @@ corresponding verification again.
   retains, whether §4.5's heading and second paragraph change with its
   scaffolding-output wording, and the line between a heuristic and the
   user's pattern.
+- Whether ADR-0003's quotation of principle 9's removed clause stands as
+  historical rationale or needs an ADR amendment, above.
 - The 0.x policy text, and how the release notes treat the provenance the
   proposal asked users to keep, now that outputs will name their producer.
 - D36's mapped-not-exercised coverage limit, how the release notes state
