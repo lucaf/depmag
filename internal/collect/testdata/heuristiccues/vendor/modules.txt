@@ -1,0 +1,15 @@
+# corp.example/libs/kit v0.0.0 => ./libs/kit
+## explicit; go 1.24
+corp.example/libs/kit
+# corp.example/libs/wire v0.0.0 => ./libs/wire
+## explicit; go 1.24
+corp.example/libs/wire
+# corp.example/platform v1.3.0
+## explicit; go 1.24
+corp.example/platform
+# github.com/upstream/lib v1.4.0 => ./third_party/lib
+## explicit; go 1.24
+github.com/upstream/lib
+# corp.example/libs/kit => ./libs/kit
+# corp.example/libs/wire => ./libs/wire
+# github.com/upstream/lib => ./third_party/lib

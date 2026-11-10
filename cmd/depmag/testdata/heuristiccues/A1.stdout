@@ -1,0 +1,43 @@
+DepMag surface
+
+Target
+  ./cmd/app
+
+Build context
+  linux/amd64, cgo=false, mode=vendor, tests=exclude
+  go 1.24, analysed with {{GOVERSION}}
+
+Distinct third-party surface
+  external packages:     1
+  external modules:      1
+    golang.org/x/*:      0
+    other external:      1
+  direct roots:          1
+    golang.org/x/*:      0
+    other external:      1
+
+  stdlib packages loaded: 0   (not third-party surface)
+
+Ownership attribution
+  complete
+
+Unclassified local modules: 3     (not counted above)
+  corp.example/libs/kit    [replace -> ./libs/kit]
+  corp.example/libs/wire   [replace -> ./libs/wire]
+  github.com/upstream/lib  [replace -> ./third_party/lib]
+
+  Classify these in .depmag.json to include or exclude them.
+
+DIRECT ROOT             REACH   LOST  SHARED   AFF  FULL
+corp.example/platform       1      1       0     1     1
+
+  REACH      external packages this root reaches, on routes that never pass
+             back into first-party code your target reaches on its own
+  LOST       packages lost if this target's direct-import edges to the root are cut
+  SHARED     packages that remain reachable through other roots
+  AFF        modules losing at least one package
+  FULL       modules losing every reachable package
+
+  Every row satisfies REACH = LOST + SHARED.
+  Rows overlap across roots; do not sum REACH or SHARED down the columns.
+  Only LOST sets are pairwise disjoint.

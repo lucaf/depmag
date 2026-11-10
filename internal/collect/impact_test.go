@@ -402,7 +402,7 @@ var impactTargets = []impactTarget{
 	{"deadf0", []string{"./cmd/app"}},
 	{"diamond", []string{"./cmd/app"}},
 	{"dupimport", []string{"./cmd/app"}},
-	{"edgeremoval", []string{"./cmd/app"}}, {"impactlocal/app", []string{"./cmd/app"}},
+	{"edgeremoval", []string{"./cmd/app"}}, {"heuristiccues", []string{"./cmd/app"}}, {"impactlocal/app", []string{"./cmd/app"}},
 	{"localboundary/app", []string{"./cmd/app"}},
 	{"localdownstream/app", []string{"./cmd/app"}},
 	{"localthrough/app", []string{"./cmd/app"}},

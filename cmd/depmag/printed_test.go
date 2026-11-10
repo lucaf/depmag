@@ -55,7 +55,7 @@ var printedTargets = []struct{ dir, pattern string }{
 	{"classified", "./app/cmd/app"}, {"cfgescape", "example.com/esc/..."}, {"cfgmember", "./a/..."}, {"cfgmember", "./c/..."}, {"cfgoutside", "."}, {"cfgroot", "./cmd/app"},
 	{"contextroots", "./cmd/app"},
 	{"deadf0", "./cmd/app"}, {"diamond", "./cmd/app"}, {"dupimport", "./cmd/app"},
-	{"edgeremoval", "./cmd/app"}, {"impactlocal/app", "./cmd/app"},
+	{"edgeremoval", "./cmd/app"}, {"heuristiccues", "./cmd/app"}, {"impactlocal/app", "./cmd/app"},
 	{"localboundary/app", "./cmd/app"},
 	{"localdownstream/app", "./cmd/app"},
 	{"localthrough/app", "./cmd/app"},
