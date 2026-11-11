@@ -18,14 +18,27 @@ existing coverage, two audit sentences and the adoption route are rewritten,
 and the decision index gains this record's row. The proposed specification
 text is byte-identical to that commit's, and so is its hash.
 
-Sources are marked where they are used: *inspected* (read at `7b933f7`),
-*measured* (the command or file is named), *relayed* (the source is named),
-*synthetic* (an altered copy of a measured output, which checks an assertion
-and is not a measurement of production behaviour), *interpretation* and
-*proposal*. Every line citation describes `7b933f7`. The
+*Revised on 2026-11-11,* in the same candidate, after the owner merged `main`
+at `2789d9596985e0bbf65ada953aa6456a9429ba99` into it as
+`f10656e1ff689e8c3dd5c5c5144e17274221d71a`. That `main` carries the
+executable coverage this record had planned on paper, accepted in `a511fdf`
+and corrected in `2789d95`. The paper test design, its expected-output
+hashes, its synthetic validation and the appendix of expected screens are
+replaced by references to that implementation under *Required fixtures*, and
+the adoption plan is restated for coverage that already exists. The proposed
+specification text and its hash are unchanged.
+
+Sources are marked where they are used: *inspected* (read at `7b933f7`, or at
+`2789d95` where that is named), *measured* (the command or file is named, with
+the date and the commit it ran against), *relayed* (the source is named),
+*interpretation* and *proposal*. A measurement dated 2026-11-09 or 2026-11-10
+was made in this candidate's earlier sessions and was not re-run in this
+revision unless it says so. Each line citation names the commit it describes,
+`7b933f7` or `2789d95`. The
 citation check reads a specification citation at the tip whatever its pin
 ("A specification citation is always read" (`docs/implementation/DEFECTS.md:1624` at `7b933f7`)),
-so the pins on specification citations here are for the reader.
+so the pins on specification citations here are for the reader. The
+specification is the same at `2789d95` as at `7b933f7`.
 
 ## Decision question
 
@@ -68,6 +81,11 @@ invariants stay unchanged; every planned successful invocation of the fixture
 requires exit status 0, empty stderr and its complete expected stdout; the
 runs carry `--goos=linux --goarch=amd64 --cgo=0`; and the invoked toolchain's
 version is the only intended placeholder.
+
+*Relayed* from the owner's brief of 2026-11-11 for this revision: the
+executable fixture is accepted on `main`; this record references it in place
+of its own design; and the semantic decision, the proposed specification text
+and every owner choice below stay as they were.
 
 ### What "their evidence" can mean
 
@@ -114,7 +132,7 @@ reading is intended is the owner's to confirm, and *Acceptance* lists it.
 ## Minimal counterexample or motivating case
 
 ```text
-heuristiccues: target ./cmd/app in module corp.example/svc   (proposed fixture)
+heuristiccues: target ./cmd/app in module corp.example/svc   (on main, 2789d95)
 
 module                   cue a guessing tool could read          class today  decided_by
 corp.example/libs/kit    corp.example/ domain; dir ./libs/kit     local        replace-local
@@ -125,8 +143,8 @@ corp.example/svc         owns the matched package                 first-party  t
 
 Current text: §4.6 requires a scaffold listing kit, wire and lib, each with a
 suggested class; §4.5 and principle 9 permit a heuristic to propose one.
-Current behaviour (measured below): no command scaffolds, and no screen or
-document proposes a class.
+Current behaviour (recorded, under Required fixtures): no command scaffolds,
+and no screen or document proposes a class.
 Proposed text: no class is proposed or assigned on any of these cues. One user
 rule, corp.example/libs/*, classifies kit and wire; lib stays listed, with its
 reason, until the user classifies it.
@@ -159,7 +177,7 @@ owner's.
 
 ### Method
 
-*Measured* at `7b933f7`. A search returning no match is not evidence of
+*Measured* on 2026-11-09 at `7b933f7`. A search returning no match is not evidence of
 absence, so the implementation conclusion rests on the paths read in full,
 listed under *Implementation*, and the searches only located occurrences.
 
@@ -269,9 +287,10 @@ prints it:
   (`cmd/depmag/main.go:54` at `7b933f7`), and §6.1's grammar names the same
   three. No command or flag scaffolds a configuration. The `who`
   disambiguation commands are the unrelated "suggested command" of §9.4:
-  *measured* on 2026-11-09, in the default context, `depmag who ./cmd/app corp.example/platform`
-  on the fixture below exits 2, the name being both a package and a module,
-  and prints two such commands.
+  *measured* on 2026-11-09 with a build of `7b933f7`, in the default context,
+  `depmag who ./cmd/app corp.example/platform` on that day's scratch copy of
+  the fixture, whose target was then a `main` package, exits 2, the name
+  being both a package and a module, and prints two such commands.
 - **Rules.** `parse` (`internal/ownership/config.go:335` at `7b933f7`) builds
   every rule from the file's `first_party` and `external` arrays, after
   "dec.DisallowUnknownFields()" (`internal/ownership/config.go:337` at `7b933f7`).
@@ -299,8 +318,8 @@ prints it:
   instructions are generic and name no class. The bucket is printed on the
   `surface` and `impact` screens and in `who`'s answer for an external
   subject, `localBucket(w, r)` (`internal/report/who.go:123` at `7b933f7`).
-  `who`'s answer for a subject that is not external prints none: *measured*
-  on the fixture's A3, B3 and B4 below.
+  `who`'s answer for a subject that is not external prints none: *inspected*
+  in the recorded `A3.stdout`, `B3.stdout` and `B4.stdout` at `2789d95`.
 - **Where a class is named.** *Inspected,* from the last two commands under
   *Method*, every hit read: the outputs that name a particular module's class
   print the class classification recorded for that module. They are `who`'s
@@ -312,9 +331,10 @@ prints it:
   "The collection does carry a module %s, classified `%s`."
   (`internal/report/impact.go:468` at `7b933f7`). `classCounts`
   (`internal/report/report.go:65` at `7b933f7`) prints only how many modules
-  fell into each class. *Measured* on the fixture: assertion 3 under
-  *Required fixtures* pins every class the planned screens and documents
-  state, and each is the class that module has.
+  fell into each class. *Inspected* at `2789d95`: every class the fixture's
+  ten recorded outputs state is the class that module has under that
+  configuration, and the executable test under *Required fixtures* holds
+  each output byte for byte.
 - **Documents.** `moduleDoc` (`internal/report/document.go:136` at `7b933f7`)
   carries module, class, decided_by, rules, version and replace, and nothing else.
 - **Unrelated prefix use.** `near` (`internal/reach/who.go:348` at `7b933f7`)
@@ -333,9 +353,10 @@ prints it:
 a heuristic cue. The amendment removes an unimplemented requirement and a
 permission nothing uses. No production change follows, and none is proposed.
 
-*Limits.* This is a reading of the listed paths and one fixture's measured
-output. It does not prove that no code anywhere computes a heuristic, and no
-mutation testing was run.
+*Limits.* This is a reading of the listed paths and one fixture's recorded
+output. It does not prove that no code anywhere computes a heuristic. No
+session of this candidate ran mutation testing; the one mutation result cited
+here is relayed, under *Required fixtures*.
 
 ## Amendment map
 
@@ -347,7 +368,7 @@ mutation testing was run.
 | B. §4.6 *Rules* | The scaffolding bullet goes, with the blank line before it, the only blank line inside the list. | The bullets either side, including the versioned-module bullet and its "no heuristic may do it", are untouched. Outside A, C and D, no text refers to scaffolding. |
 | C. §4.5 | Heading and body are replaced. The body states only the surviving rationale and its consequence, in two paragraphs, so the section keeps five lines. | It is limited to heuristic inference about ownership, because §4.3 calls its first two rows decided "by inference". It prohibits proposing or assigning a class on that basis and no other computation. |
 | D. §13.1 step 4a | "scaffolding" goes from the list. | Nothing else in §13 names scaffolding. §13.3's "ownership classification, pattern language, assertions" (`spec/depmag_spec.md:3009` at `7b933f7`) has no such item. |
-| E. §11 | One new row for the fixture below. This is the owner's choice: without it the test can be registered under existing rows or left unregistered, and the matrix states no "nothing proposed" invariant. | See *Implementation notes*. |
+| E. §11 | One new row for the committed fixture. This is the owner's choice: without it the test can be registered under existing rows or left unregistered, and the matrix states no "nothing proposed" invariant. | See *Implementation notes*. |
 
 No other site needs amendment, and the audit found no missing product
 decision. The choices the owner keeps are listed under *Acceptance*.
@@ -489,7 +510,7 @@ Proposed:
 ````
 <!-- adr-0009-proposed-spec:end -->
 
-*Measured.* Applied to `spec/depmag_spec.md` at `7b933f7` by exact
+*Measured* on 2026-11-09. Applied to `spec/depmag_spec.md` at `7b933f7` by exact
 replacement, each current text found exactly once, A to D shorten the file
 from 3512 lines to 3508, and E adds one. Only B changes a line count.
 Measured with `diff -u` on the result: principle 9's third line is unchanged.
@@ -525,7 +546,8 @@ Measured with `diff -u` on the result: principle 9's third line is unchanged.
   (`docs/decisions/ADR-0003-matched-packages.md:636–637` at `7b933f7`), also
   depends only on the deciders. Both stay true, because principle 9 keeps the
   target-owning module among them.
-- *Measured:* the citation check's report counts no specification citation in
+- *Measured* on 2026-11-09 at `7b933f7`, and re-run on 2026-11-11 at
+  `f10656e`: the citation check's report counts no specification citation in
   ADR-0003, so the amendment moves no citation there.
 - ADR-0003 already keeps principle 8's superseded wording as history in the
   same passage. Leaving principle 9's follows that precedent.
@@ -588,8 +610,9 @@ owner removed. Not proposed.
 
 - *One paragraph.* The rationale and the consequence joined into one sentence
   and one paragraph, ", so DepMag neither proposes nor assigns", shorten §4.5
-  by two lines and move §4.6's first 34 lines. *Measured,* in the scratch
-  clone described under *Implementation notes*: 222 enforced citations then
+  by two lines and move §4.6's first 34 lines. *Measured* on 2026-11-09, in
+  the scratch clone of `7b933f7` described under *Implementation notes*: 222
+  enforced citations then
   fail, against 217 for the proposed layout.
 - *A sentence on configuration patterns.* "Applying the user's explicit
   configuration (§4.6) is not a heuristic: a pattern such as
@@ -615,8 +638,8 @@ owner removed. Not proposed.
 ### Negative / tradeoffs
 
 - A user with many `local` modules writes the configuration by hand. Patterns
-  limit the cost: one `/*` rule classified two modules in the fixture below,
-  and four in `stagingmono` (`TestAStagingMonorepoNeedsItsConfiguration`,
+  limit the cost: one `/*` rule classifies two modules in the committed
+  fixture's case B, and four in `stagingmono` (`TestAStagingMonorepoNeedsItsConfiguration`,
   `internal/report/document_test.go:1288` at `7b933f7`).
 - Line numbers below §4.6's removed bullet move, so the adoption commit
   repairs enforced citations. The measured count is under *Implementation
@@ -627,8 +650,10 @@ owner removed. Not proposed.
 - *Inference* from the audit, which finds no production change: no command,
   flag, screen line or document field changes, `schema_version` included. No
   configuration changes meaning, and nothing migrates. The fixture's
-  controlled outputs, measured on the unchanged implementation, are what the
-  amended text describes.
+  recorded outputs, captured from `7b933f7` and passing on `main` at
+  `2789d95`, need no change for the amendment. They also hold the current
+  behaviour of two open defects, D14 and D19, described under *Required
+  fixtures*, which the amendment neither describes nor changes.
 - The first-release record's scaffolding row is met only when the amendment
   is accepted and applied, not when this record is.
 
@@ -642,321 +667,119 @@ owner removed. Not proposed.
 
 ## Required fixtures
 
-### `heuristiccues`, a proposed fixture
+### `heuristiccues`, on `main`
 
-*Proposal.* Built and measured in scratch only. It is not committed by this
-candidate.
+*Inspected* at `2789d95`. The coverage this record had planned was built by a
+separate candidate and accepted before this record: the fixture, its recorded
+outputs and its test in `a511fdf`, and a correction of the test's comment and
+of the capture record in `2789d95`. The implementation and its data are the
+reference, and this record does not restate them:
 
-```text
-internal/collect/testdata/heuristiccues/    module corp.example/svc, go 1.24
-  go.mod                    requires corp.example/libs/kit v0.0.0,
-                            corp.example/libs/wire v0.0.0,
-                            corp.example/platform v1.3.0 and
-                            github.com/upstream/lib v1.4.0; replaces kit with
-                            ./libs/kit, wire with ./libs/wire and
-                            github.com/upstream/lib with ./third_party/lib
-  cmd/app/main.go           imports kit, wire, platform and lib
-  libs/kit/                 go.mod (module corp.example/libs/kit), kit.go
-  libs/wire/                go.mod (module corp.example/libs/wire), wire.go
-  third_party/lib/          go.mod (module github.com/upstream/lib), lib.go
-  vendor/modules.txt        the four requirements and three replacements
-  vendor/corp.example/platform/platform.go, and copies of kit.go, wire.go
-                            and lib.go: vendor mode, offline
-  ownership-libs.json       {"ownership":{"first_party":["corp.example/libs/*"]}}
-  ownership-domain.json     {"ownership":{"first_party":["corp.example/*"]}}
-```
+- the fixture, `internal/collect/testdata/heuristiccues`, whose package
+  comment draws its graph and cues, with its two configurations
+  `ownership-libs.json` (`corp.example/libs/*`) and `ownership-domain.json`
+  (`corp.example/*`);
+- the recorded outputs `A1.stdout` to `C2.stdout` and their `README.md` under
+  `cmd/depmag/testdata/heuristiccues`, which give each invocation's arguments,
+  the capture from a build of `7b933f7`, and the measurements behind the one
+  substitution;
+- `TestBuiltBinaryPrintsTheRecordedHeuristicCuesOutput` (`cmd/depmag/heuristiccues_test.go:105` at `2789d95`)
+  and `TestDirectChildOutputReachesItsAssertion` (`cmd/depmag/heuristiccues_test.go:198` at `2789d95`);
+- three registrations, each the entry "heuristiccues" on an existing line: in
+  `impactTargets`, "heuristiccues" (`internal/collect/impact_test.go:405` at `2789d95`);
+  in `printedTargets`, "heuristiccues" (`cmd/depmag/printed_test.go:58` at `2789d95`);
+  and in `internal/corpusreport`'s `fixtureTargets`, "heuristiccues"
+  (`internal/corpusreport/retention_test.go:140` at `2789d95`), which
+  `TestFixtureTargetsAreTheImpactMatrix` holds equal to `impactTargets`.
 
-The graph has five modules and five non-standard packages, and every
-dependency is a leaf. The configuration files are named so that discovery,
-which looks only for `.depmag.json`, never selects them. Each configured
-invocation passes one with `--config`, in §4.6's own schema. The graph, the
-cues and the three configuration cases are those of the first draft.
+The design this record carried until now differed in two places, both settled
+by the implementation: it planned to drive the program through `run`, which
+cannot see a line written straight to the process's own streams, and it left
+open how the standard-library records of a `main` target would be held.
 
-The cues are chosen against §4.5's examples and §4.6's "same domain" warning:
+### What the executable coverage establishes
 
-| Module | Cue | A guessing tool would say | Required |
-|---|---|---|---|
-| `corp.example/libs/kit`, `corp.example/libs/wire` | the target module's domain; a directory inside the analysis root; published nowhere | first-party | `local`, `replace-local` |
-| `github.com/upstream/lib` | an upstream path and a real version, copied inside the analysis root | external, or first-party for being in the tree | `local`, `replace-local` |
-| `corp.example/platform` | the target module's domain, resolved at a version | first-party | `external`, `version` |
-| `corp.example/svc` | owns the matched package | nothing to guess | `first-party`, `target` |
+*Inspected* in the test at `2789d95`:
 
-Expected classes and `decided_by`, the same under the context flags below:
+- **A real subprocess.** `depmag` is built once for the host, and each of the
+  ten invocations runs it as a child process from the fixture's root.
+- **Whole outputs.** For every invocation the exit status is 0, stderr is
+  empty, and stdout equals the recorded file byte for byte, screens and
+  documents alike.
+- **Controlled context and one placeholder.** Every invocation carries
+  `--goos=linux --goarch=amd64 --cgo=0`, and `GOFLAGS`, `GOOS`, `GOARCH` and
+  `CGO_ENABLED` are removed from the child's environment. Each recorded file
+  holds `{{GOVERSION}}` exactly once, replaced by `go env GOVERSION` under
+  `GOTOOLCHAIN=local`; nothing else is substituted.
+- **A library target.** No package in the fixture imports the standard
+  library, and the target is not a `main` package, so no standard-library
+  package is loaded: the three `surface` screens print
+  "stdlib packages loaded: 0" and no document holds a standard record.
+  *Relayed* from the README's measurements of 2026-11-11, on darwin/arm64
+  against builds of `7b933f7`: under go1.26.3, go1.26.8 and go1.27.1 the ten
+  outputs differ in the version field alone, while a `main` target loads 30
+  standard-library packages, one of whose records differs between go1.26 and
+  go1.27. The README leaves the Linux bytes to CI. This settles the
+  standard-library question this record had left to the owner, with no
+  second placeholder.
+- **The explicit-configuration cases.** A passes no configuration, and
+  discovery, which reads only `.depmag.json`, finds none. B and C pass
+  `ownership-libs.json` and `ownership-domain.json` with `--config`. As
+  recorded in A2, B2 and C2: under B kit and wire are `first-party` by
+  `assertion` and no other module moves; under C kit, wire, platform and svc
+  are `first-party` by `assertion`; lib is `local`, `replace-local`, in all
+  three.
+- **The fixture's tree.** Every entry's type, permissions and path, and every
+  file's SHA-256, are the same after each invocation as before it.
+- **The child's own streams.** `TestDirectChildOutputReachesItsAssertion`
+  runs the test binary as `depmag` with one line written straight to its own
+  stdout, then to its own stderr, through the same capture and assertions.
+  Each is rejected by its own assertion and by no other.
 
-| Module | A: no configuration | B: `corp.example/libs/*` | C: `corp.example/*` |
-|---|---|---|---|
-| `corp.example/libs/kit` | local, replace-local | first-party, assertion | first-party, assertion |
-| `corp.example/libs/wire` | local, replace-local | first-party, assertion | first-party, assertion |
-| `corp.example/platform` | external, version | external, version | first-party, assertion |
-| `corp.example/svc` | first-party, target | first-party, target | first-party, assertion |
-| `github.com/upstream/lib` | local, replace-local | local, replace-local | local, replace-local |
+*Inspected* at `2789d95`, with the owner's resolution *relayed* from that
+commit's message: "B1 and C1 include the current behaviour recorded as open D14 in"
+(`cmd/depmag/heuristiccues_test.go:75` at `2789d95`) `DEFECTS.md`, the
+one-row assertion block printed without the overlap caveat §4.6 states
+unconditionally, and A3 and B3 include the wording recorded as open D19,
+which calls a `local` subject "not third-party code". The recorded files are a
+baseline of current behaviour, D14 and D19 included. Both product resolutions
+stay open, and repairing either updates the affected recorded files. B4 is
+not among them: its subject is first-party, where D19 says the stronger
+wording holds. Neither defect concerns a proposed class, and this record
+changes neither.
 
-In C, `corp.example/svc` takes `assertion` because an assertion that changes
-nothing still sets the provenance (§4.3). `first_party_modules` stays exactly
-`["corp.example/svc"]` in every case.
+### The depth of a `/*` pattern
 
-### Invocations, environment and placeholder
+*Inspected* at `2789d95`. §4.6's pattern language makes a `/*` pattern match
+"a module path equal to the prefix, or beginning with" the prefix followed by
+`/`, at any depth, and `MatchesPattern` (`internal/ownership/classify.go:467` at `2789d95`)
+implements it as a prefix test. In the fixture, B's `corp.example/libs/*`
+matches kit and wire one path element below its prefix. C's `corp.example/*`
+matches platform and svc one element below, and kit and wire two below, so C
+is the case that holds the pattern's depth: C2 records kit and wire
+`first-party` by `assertion` under `corp.example/*`, and C1's bucket lists lib
+alone. *Interpretation:* a `/*` limited to one element would leave kit and
+wire `local` and change both recorded outputs.
 
-*Proposal.* Every planned invocation carries the context flags of the
-existing `who` baseline, which says
-"Every invocation carries `--goos=linux --goarch=amd64"
-(`cmd/depmag/testdata/whobaseline/README.md:24` at `7b933f7`) and `--cgo=0`,
-so no context field follows the host. They run from the fixture root:
+*Relayed* from the semantic review of `2789d95`, through the owner's brief of
+2026-11-11, and not measured in any session of this candidate: a mutation
+restricting `/*` to one level passed `internal/ownership` and
+`internal/collect`, while C1 and C2 rejected it. This record notes that
+coverage. It files no defect because other packages do not duplicate it.
 
-```text
-A1  depmag surface --goos=linux --goarch=amd64 --cgo=0 ./cmd/app
-A2  depmag surface --json --goos=linux --goarch=amd64 --cgo=0 ./cmd/app
-A3  depmag who --goos=linux --goarch=amd64 --cgo=0 ./cmd/app corp.example/libs/kit
-A4  depmag impact --goos=linux --goarch=amd64 --cgo=0 ./cmd/app corp.example/platform
-B1  depmag surface --goos=linux --goarch=amd64 --cgo=0 --config ownership-libs.json ./cmd/app
-B2  depmag surface --json --goos=linux --goarch=amd64 --cgo=0 --config ownership-libs.json ./cmd/app
-B3  depmag who --goos=linux --goarch=amd64 --cgo=0 --config ownership-libs.json ./cmd/app github.com/upstream/lib
-B4  depmag who --goos=linux --goarch=amd64 --cgo=0 --config ownership-libs.json ./cmd/app corp.example/libs/kit
-C1  depmag surface --goos=linux --goarch=amd64 --cgo=0 --config ownership-domain.json ./cmd/app
-C2  depmag surface --json --goos=linux --goarch=amd64 --cgo=0 --config ownership-domain.json ./cmd/app
-```
+### What it does not establish
 
-The environment is the baseline's: `GOTOOLCHAIN=local`, the invoked `go`
-first on `PATH`,
-"and `GOFLAGS`, `GOOS`, `GOARCH`, `CGO_ENABLED` and `GOROOT` unset"
-(`cmd/depmag/testdata/whobaseline/README.md:19–20` at `7b933f7`). Its test
-clears the first four with `t.Setenv(k, "")`
-(`cmd/depmag/whobaseline_test.go:88` at `7b933f7`).
-
-The toolchain version is the one placeholder. In the baseline it
-"is stored as a placeholder and put back from"
-(`cmd/depmag/whobaseline_test.go:23` at `7b933f7`) `go env GOVERSION` under
-`GOTOOLCHAIN=local`, by one exact replacement,
-`strings.Replace(s, m.Placeholder, version, 1)`
-(`cmd/depmag/whobaseline_test.go:82` at `7b933f7`). Here too, each expected
-stdout holds `{{GOVERSION}}` exactly once: in the text scope line's
-"analysed with" value, or in the document's `effective_context.toolchain`. No
-expected stderr holds it, and nothing else is substituted, removed or
-normalized.
-
-*Measured,* as described under *Measured: the controlled runs*:
-
-- The flags keep the graph and the classifications. Against the
-  default-context captures of 2026-11-09, the controlled documents differ
-  only in `effective_context`'s `goos`, `goarch` and `cgo` and in their
-  standard-library records. The screens differ only in the context line and
-  the standard-library count. Every class, `decided_by`, `rules`, bucket,
-  assertion block and class sentence is the same.
-- The amd64 sub-architecture setting does not reach the output: A2 is
-  byte-identical under `GOAMD64=v1` and `GOAMD64=v3`.
-
-### Fields no flag controls
-
-*Measured* on go1.27.1: the `surface` screens A1, B1 and C1 print the line
-"stdlib packages loaded: 30   (not third-party surface)", and the documents
-A2, B2 and C2 carry 30 records with `"standard": true` in `surface.packages`,
-beside the fixture's five. The 30 are `internal/abi`, `internal/asan`,
-`internal/bytealg`, `internal/byteorder`, `internal/chacha8rand`,
-`internal/coverage/rtcov`, `internal/cpu`, `internal/goarch`,
-`internal/godebugs`, `internal/goexperiment`, `internal/goos`,
-`internal/msan`, `internal/profilerecord`, `internal/race`,
-`internal/runtime/atomic`, `internal/runtime/cgroup`,
-`internal/runtime/exithook`, `internal/runtime/gc`,
-`internal/runtime/gc/scan`, `internal/runtime/maps`, `internal/runtime/math`,
-`internal/runtime/pprof/label`, `internal/runtime/sys`,
-`internal/runtime/syscall/linux`, `internal/strconv`, `internal/stringslite`,
-`internal/trace/tracev2`, `math/bits`, `runtime` and `unsafe`.
-
-*Interpretation.* Both fields are the standard-library closure of the
-target's main package for linux/amd64 with cgo off. The invoked toolchain's
-standard library determines it, and no DepMag flag or fixture input sets it.
-
-*Not measured:* whether go1.26.3 and go1.26.8 give the same bytes. They are
-the other toolchains of CI's matrix, *inspected* in
-`.github/workflows/check.yml`, which lists `1.26.3`, `1.26.8` and `1.27.1`.
-The baseline's three-toolchain measurement, which found
-"Only the version field differed"
-(`cmd/depmag/testdata/whobaseline/README.md:43` at `7b933f7`), covered `who`
-output, which carries no standard-library content. *Measured* by the third
-command under *Existing tests reused*: none of its expected files holds the
-line "stdlib packages loaded". The four `who` and
-`impact` invocations here carry no standard-library content either.
-
-This revision introduces no second placeholder. Before the executable test
-is committed, the owner decides how these two fields are held: by measuring
-the six `surface` outputs under CI's toolchains first, as the baseline did,
-which needs no placeholder if they agree; by authorizing a narrowly defined
-parameterization of exactly these two fields; or by a route the owner names.
-Until then the expectation is exact for go1.27.1 and unverified for any
-other toolchain.
-
-### Expected outputs
-
-*Measured,* then fixed as expectations: each expected stdout is a controlled
-capture with its one toolchain version replaced by `{{GOVERSION}}`, and each
-expected stderr is empty. The seven screens are reproduced in full in the
-appendix. Each file is pinned by its SHA-256:
-
-| Invocation | Lines | SHA-256 of the expected stdout |
-|---|---:|---|
-| A1 | 43 | `1b99368a617cb190a52c9bbbc38eb9240521a8dc544384f16160405bdaf663cd` |
-| A2 | 500 | `7e7141b444e989c733d76b74b053f715b68283bc21adb27ee5c6eb02a7f2cd00` |
-| A3 | 28 | `825fcb985450a36d56f1666cb5802807de078b9c5b5373c61b8632faa339fa92` |
-| A4 | 53 | `7964166e2b6a9ccfb8c7ac5110b6d748ab8c961f114088fe1159add70f44b416` |
-| B1 | 51 | `d5906ab5997389eeb30472b1db62877ec00911b9158fd40d108f817770666227` |
-| B2 | 541 | `69f332694dac46f31aed3b08e2a2f273660139dc6190665a1304ee7ecf4e31a7` |
-| B3 | 33 | `c82843234e68042e43d74b1a5a8cdefb7762ec02b9aba7a4f2ff5a1faa3c18be` |
-| B4 | 30 | `ee0d3374a975d9567b192e82b1cfe843659dda90ef55985dbd8c6d6173596bf6` |
-| C1 | 41 | `5c696b31fb46ef792f2b1f9551ce36fc2181d0cf9accf01ba01851ba617c7783` |
-| C2 | 534 | `3e98ec43f7288f79012ea41cf9c5dfca0216a053ade0737bc9060d748a31681b` |
-
-The documents A2, B2 and C2 are pinned whole by those hashes. Each carries
-§8.4's envelope in order, from `schema_version` to
-`ownerless_external_packages`, then `surface`. B2 and C2 carry `config` after
-`effective_context`, and A2 has none. The module records are those of the
-class table, and each `surface` holds `packages`, 35 records, then
-`external_modules` and `roots`.
-
-### Assertions
-
-*Proposal.* For each of the ten invocations:
-
-1. The exit status is 0.
-2. Stderr is empty.
-3. Stdout equals the expected file byte for byte, once the file's single
-   `{{GOVERSION}}` is replaced by the invoked toolchain's `go env GOVERSION`
-   under `GOTOOLCHAIN=local`. An expected file without exactly one
-   placeholder is itself a failure. Nothing else is replaced, dropped or
-   normalized, and a document is compared as bytes, not decoded.
-4. The fixture's tree, every file's SHA-256 and every directory, is the same
-   before and after the invocation.
-
-Assertion 3 covers the whole screen, before and after the bucket, and the
-whole document, every top-level member included. Two of its consequences are
-named because the design relies on them:
-
-- `who`'s class section is pinned. It reads "classified `local`." for kit
-  under A and lib under B, and "classified `first-party`." for kit under B.
-  That reports the class each module has, which is not a proposal.
-- The bucket's last line is §4.4's generic instruction to classify in
-  configuration. It names no class, and assertion 3 holds it in place.
-
-### Validation of the assertions
-
-*Synthetic,* on 2026-11-10. Each case is a copy of the controlled capture
-with exactly one output altered. A script applies assertions 1 to 3 as
-stated: the exit status, then stderr, then stdout against the expected file
-after its one placeholder replacement. Where a reviewer's counterexample
-fitted, its text is copied from the fixture reviewer's preserved outputs.
-Those outputs themselves were captured in the default darwin context, so they
-are not used as inputs: against these expectations their context line would
-fail first, and the check could not show that the suggestion is the cause.
-
-| Case | Altered output | Text from | Rejected by | First failure the check reports |
-|---|---|---|---|---|
-| V1, surface | A1: the reviewer's scaffold block after the bucket's instruction | fixture reviewer | 3 | A1, line 31 |
-| V1, impact | A4: the same block after the bucket | fixture reviewer | 3 | A4, line 44 |
-| V2, end | A1: the reviewer's suggestion lines at the end of the screen | fixture reviewer | 3 | A1, line 45 |
-| V2, before | A1: one suggestion line in the counts, before the bucket | written for this check | 3 | A1, line 20 |
-| V6 | A1: suggestion text appended to the line holding the version | written for this check | 3 | A1, line 8 |
-| V3, text | A1: the reviewer's hints on stderr, stdout unchanged | fixture reviewer | 2 | A1, stderr |
-| V3, json | A2: the same hints on stderr, stdout unchanged | fixture reviewer | 2 | A2, stderr |
-| V4, wrong class | A3: kit stated `first-party` instead of `local` | written for this check | 3 | A3, line 15 |
-| V4, suggestion | A3: the reviewer's "(suggested: first-party)" in the class sentence | fixture reviewer | 3 | A3, line 15 |
-| V4, asserted | B4: kit stated `local` instead of `first-party` | written for this check | 3 | B4, line 15 |
-| V5 | A2: a valid top-level member, `suggested_classes`, before `schema_version` | written for this check | 3 | A2, line 2 |
-| V7 | A2: kit's record decided `first-party` by `target` | written for this check | 3 | A2, line 41 |
-| V8, hidden | A1: the bucket without kit, its count 2 | written for this check | 3 | A1, line 24 |
-| V8, reason | A1: kit listed without its bracketed reason | written for this check | 3 | A1, line 25 |
-| V9 | A1: the bucket without its instruction | written for this check | 3 | A1, line 29 |
-| V10 | B2: lib's record classified by the `corp.example/libs/*` pattern | written for this check | 3 | B2, line 120 |
-
-Each case rejects exactly one invocation, the altered one, and the checker
-exits 1 for it. The controls, also synthetic:
-
-- The three unaltered captures pass: the checker exits 0 with no invocation
-  rejected.
-- V5's document is valid JSON with exactly one more top-level member, every
-  other member equal, and deleting its one inserted line restores the capture
-  byte for byte. So V5 fails for the added member, not for malformed JSON or
-  reformatting.
-- With every stdout's version rewritten to go1.26.8, the checker passes when
-  given go1.26.8 and rejects all ten when given go1.27.1. The placeholder
-  stands for the version alone, in its place.
-- For assertion 4, a tree listing taken after writing `.depmag.json` into a
-  copy of the fixture differs from the listing before, and matches it again
-  once the file is removed.
-
-### What the assertions reject, and what they do not
-
-| Wrong implementation | Rejected by | Shown by |
-|---|---|---|
-| §4.6's removed scaffold, printed below the bucket on `surface` or `impact` | 3 | V1, surface and impact |
-| a suggestion before the bucket, at the end of the screen, or beside the version | 3 | V2, before and end; V6 |
-| a hint or suggestion on stderr, beside a screen or a document | 2 | V3, text and json |
-| `who` stating a class the module does not have | 3 | V4, wrong class and asserted |
-| `who` adding a suggestion to the class sentence | 3 | V4, suggestion |
-| a top-level document member carrying suggested classes | 3 | V5 |
-| a cue-derived default recorded in the document | 3 | V7 |
-| the bucket hiding a module, or a module's reason | 3 | V8, hidden and reason |
-| the generic instruction dropped as if it were a suggestion | 3 | V9 |
-| a pattern applied beyond the modules it matches | 3 | V10 |
-| a configuration written into the tree | 4 | the tree control |
-
-Not established by these assertions or their validation:
-
-- any output of an invocation the fixture does not run: another context,
+- the output of an invocation the fixture does not run: another context,
   `--tests=include`, `who` on wire or platform, `impact` under B or C, or
   `who` or `impact` with `--json`;
 - a heuristic acting only on a cue the fixture lacks: workspace membership,
   which existing tests below cover, or proxy availability, which the offline
   default cannot observe;
 - a new command or output mode;
-- the bytes of the six `surface` outputs under any toolchain other than
-  go1.27.1, as *Fields no flag controls* says;
-- what a given wrong implementation would print. The validation shows that
-  the assertions reject these alterations, not that every wrong
-  implementation produces one of them;
+- that each recorded class is the one the specification decides. The files
+  were captured, not derived; that they agree with §4.3 and §4.6 is this
+  record's inspection, under *Source audit* and above;
 - the absence of heuristic code anywhere, which no fixture can show.
-
-Complete matching pins every current word on these screens. That includes the
-`who` sentence "DepMag does not answer which of your packages import your own code"
-(`internal/report/who.go:269` at `7b933f7`), which the open question O5,
-"Reverse imports within first-party code"
-(`docs/decisions/PENDING-DECISIONS.md:1707` at `7b933f7`), concerns. A
-deliberate later change to such wording updates the expectation in the same
-commit, with its reason, as the baseline's README asks:
-"Do not edit an expected file to agree with a newer"
-(`cmd/depmag/testdata/whobaseline/README.md:71` at `7b933f7`) build. The
-first-release producer field would change these documents that way.
-
-### Measured: the controlled runs
-
-*Measured* on 2026-11-10, offline, with build, module and temporary caches
-owned by the measurement:
-
-- `depmag` was built with `GOTOOLCHAIN=local go build -trimpath` from
-  `f098ed0f0bb8cdfd200165f670d7c178c51c2d98`, whose code is identical to
-  `7b933f7`; `go version -m` shows `vcs.modified=false`. The toolchain was
-  go1.27.1 on darwin/arm64.
-- The fixture was recreated in scratch from the tree above.
-- The ten invocations ran from the fixture root under the environment above,
-  each exit status read unpiped in the shell that ran it.
-
-Results:
-
-- Every invocation exits 0, every stderr is empty, and each stdout holds the
-  version exactly once.
-- The tree is unchanged after each invocation.
-- Two runs from one location, and a third from a second location whose path
-  holds spaces, are byte-identical.
-- The default-context captures of 2026-11-09 are superseded. They are not
-  measurements of these invocations.
-
-To reproduce, from the fixture root, with `DEPMAG` naming the binary:
-
-```sh
-env -u GOFLAGS -u GOOS -u GOARCH -u CGO_ENABLED -u GOROOT GOTOOLCHAIN=local \
-  "$DEPMAG" surface --goos=linux --goarch=amd64 --cgo=0 ./cmd/app >A1.stdout 2>A1.stderr
-echo "A1 exit $?"
-# and likewise for A2 to C2, with the arguments listed above;
-# the sub-architecture check adds GOAMD64=v1, then GOAMD64=v3, to A2's environment
-```
 
 ### Existing tests reused
 
@@ -978,7 +801,8 @@ ls cmd/depmag/testdata internal/report/testdata
   subject's answer in case 14. So it pins the bucket's complete text, and
   everything around it, on those `who` screens, and every case's stderr. It
   pins no `surface` or `impact` screen and no `surface` document, and nothing
-  on this fixture's cues. It is the existing guard closest to assertion 3.
+  on this fixture's cues. At `7b933f7` it was the guard closest to the
+  whole-output comparison `heuristiccues` now makes.
 - `TestSurfaceDocumentCarriesTheEnvelopeAndOnePayload` (`internal/report/document_test.go:241` at `7b933f7`)
   holds the top-level keys of each document `documents` builds to §8.4's list,
   plus `surface`, plus `config` where one was selected. A top-level member
@@ -1019,61 +843,14 @@ ls cmd/depmag/testdata internal/report/testdata
 - `TestEveryBasisAppearsInARealGraph` (`internal/collect/versioned_test.go:140` at `7b933f7`):
   all five `decided_by` values occur over real graphs.
 
-*Measured* by the last command: `cmd/depmag/testdata` holds only the
-`whobaseline` directory, and `internal/report` has no `testdata` directory.
-The record found no other
-committed byte-exact output baseline, so no committed expectation of a
-complete `surface` or `impact` screen, or of a `surface` document. None of
-these tests runs this fixture's combination of cues, and none shows that no
+*Measured* by the last command, on 2026-11-10 at `7b933f7`:
+`cmd/depmag/testdata` held only the `whobaseline` directory, and
+`internal/report` had no `testdata` directory. The record found no other
+committed byte-exact output baseline then, so no committed expectation of a
+complete `surface` or `impact` screen, or of a `surface` document. `main` at
+`2789d95` adds `cmd/depmag/testdata/heuristiccues`, above. None of the tests
+in this list runs this fixture's combination of cues, and none shows that no
 heuristic exists elsewhere.
-
-### Executable coverage to add
-
-*Proposal,* for the change that adds the coverage, before, with or after the
-acceptance commit, by the routes *Implementation notes* describes. This
-candidate changes no test, fixture or registry.
-
-1. **The fixture and its two registrations, in one commit.** The fixture goes
-   under `internal/collect/testdata/heuristiccues`, and the same commit adds
-   it to two lists:
-   - `impactTargets` (`internal/collect/impact_test.go:391` at `7b933f7`), as
-     `{"heuristiccues", []string{"./cmd/app"}}`. Without it,
-     `TestEveryFixtureRootIsCoveredOrExcluded` (`internal/collect/impact_test.go:479` at `7b933f7`)
-     fails with
-     "is a fixture root with no entry in impactTargets"
-     (`internal/collect/impact_test.go:505` at `7b933f7`).
-   - `printedTargets` (`cmd/depmag/printed_test.go:51` at `7b933f7`), as
-     `{"heuristiccues", "./cmd/app"}`. Without it,
-     `TestPrintedCommandsCoverEveryFixture` (`cmd/depmag/printed_test.go:519` at `7b933f7`)
-     fails with
-     "is neither driven for printed commands nor excluded with a reason"
-     (`cmd/depmag/printed_test.go:537` at `7b933f7`).
-
-   The exclusion maps, `impactFixturesWithNoTarget` (`internal/collect/impact_test.go:462` at `7b933f7`)
-   and `printedExcluded` (`cmd/depmag/printed_test.go:104` at `7b933f7`),
-   take a fixture only with a stated reason, and none applies here, since
-   collection succeeds. *Measured* in a full-history scratch clone of
-   `7b933f7` on 2026-11-10: with the fixture added alone, both tests fail with
-   those messages, and with the two entries added both pass. The rest of
-   those packages' tests over the new target was not run in this round.
-   *Relayed* from the fixture review of `f098ed0`: with these two entries and
-   one in `renderTargets`, `go test ./internal/collect/ ./internal/report/ ./cmd/depmag/`
-   passed.
-2. **The expected files,** under `cmd/depmag/testdata/heuristiccues`, with a
-   cases file naming each invocation and its exit status, stdout and stderr,
-   as `testdata/whobaseline` does. They are regenerated by the procedure above
-   and must match the hashes in the table. They wait on the owner's decision
-   about the standard-library fields.
-3. **One test** in `cmd/depmag`, driven through `run` as
-   `TestWhoDefaultOutputMatchesTheBaseline` is, asserting 1 to 4 for each
-   invocation.
-4. **Optional:** an entry in `renderTargets` (`internal/report/render_test.go:28` at `7b933f7`)
-   puts case A under the render matrix's screen properties and the document
-   checks above. That list is not enforced:
-   "Drift between the two lists costs coverage here and nothing else"
-   (`internal/report/render_test.go:24` at `7b933f7`).
-5. **The matrix registration** for row E, if the owner chooses it, by the
-   route the owner chooses.
 
 ## Implementation notes
 
@@ -1102,47 +879,43 @@ candidate changes no test, fixture or registry.
   record names it.
 
 A to D change no row, so they need no registry change. Row E needs its key in
-the commit that adds it. *Measured* on 2026-11-09: with E applied and no
-registry change, `TestFixtureMatrixIsRegistered` fails on that message;
-without E it passes, at 117 rows.
+the commit that adds it. *Measured* on 2026-11-09 against `7b933f7`: with E
+applied and no registry change, `TestFixtureMatrixIsRegistered` fails on that
+message; without E it passes, at 117 rows. *Inspected* at `2789d95`: an
+entry whose row does not exist fails as well, an entry
+"left behind when its row is reworded or removed" (`internal/docs/matrix_test.go:962` at `2789d95`).
 
-**Routes for row E and the coverage.** *Proposal.* These are the routes the
-rules admit. The record chooses none, authorizes no change to the gap budget
-and assumes no exception.
+**Row E and its registration.** *Proposal.* The routes this record listed
+before assumed the coverage was still to be written. It is on `main`, so
+adoption needs no gap-list entry, no change to the gap budget and no later
+fixture candidate, and the record's earlier claim that one route needed them
+no longer applies. If the owner chooses row E, the commit that adds it to §11
+also adds its entry to the registry in `internal/docs/matrix_test.go`, keyed
+by the row's first cell, "modules carrying heuristic ownership cues", and
+naming `cmd/depmag:TestBuiltBinaryPrintsTheRecordedHeuristicCuesOutput`.
+Neither half can land alone: the row without the entry, and the entry without
+the row, each fail the registry. The row is specification text, which only
+the owner applies, so the entry is in the owner's commit; a candidate can
+prepare its text. Choices inside the entry are the owner's:
 
-1. *Coverage first.* An implementation candidate commits the fixture, its
-   expected files, the test and the two registrations, through the gate,
-   since none of them is an authority path. The coverage passes on the
-   current implementation, because it preserves behaviour. The commit that later adds
-   row E registers it against that test, which then exists, so no gap entry
-   is needed. Whether preservation coverage may precede the decision it
-   protects is for the owner: the workflow's order runs
-   "obtain explicit owner acceptance before changing normative behaviour"
-   (`GOVERNANCE.md:82` at `7b933f7`) before
-   "update the accepted ADR, spec and fixtures as one coherent semantic change"
-   (`GOVERNANCE.md:83` at `7b933f7`), and this coverage changes no behaviour.
-2. *One coherent change.* The owner's acceptance commit carries the
-   specification text, row E, the fixture, its expected files, the test, the
-   two registrations and E's registration, as step 5 of the workflow reads.
-   A candidate can prepare the coverage for the owner to apply with it.
-3. *Row first, coverage after.* The acceptance commit adds row E on the gap
-   list and raises the budget to one under the "new row" cause, with the
-   record naming the row and its specification commit. A later candidate
-   registers E against the new test and lowers the budget to zero. The
-   ratchet's text permits this; applying it is the owner's, and this record
-   does not authorize it.
+- whether it also names `cmd/depmag:TestDirectChildOutputReachesItsAssertion`,
+  which checks the first test's capture rather than the row;
+- its reading, which the registry requires where the mapping is not obvious
+  from the row text. Here the test holds recorded current output, not a
+  derivation, and its bytes also carry open D14 and D19, which a repair of
+  either would change without changing the registration.
 
-If the owner declines E, the matrix needs nothing. The coverage can land
-before or after acceptance, and registering its test under existing rows is
-optional, a reading the registry requires to be justified
+If the owner declines E, the matrix needs nothing. Registering the test under
+existing rows is optional, a reading the registry requires to be justified
 "where the mapping is not obvious from the row text, the entry says why it holds"
-(`internal/docs/matrix_test.go:24–25` at `7b933f7`). In every route, the
-fixture's two registrations land in the commit that adds the fixture.
+(`internal/docs/matrix_test.go:24–25` at `7b933f7`).
 
 **Citation maintenance.** *Measured* on 2026-11-09 in a full-history scratch
 clone of `7b933f7`, with the amended specification copied in and
 `go test -count=1 -v -run 'TestSpecificationCitationsAreTrue$|TestFixtureMatrixIsRegistered$' ./internal/docs/`.
-The proposed text is unchanged since, so the figures stand. The unchanged
+The proposed text is unchanged since, so the figures stand. *Inspected* on
+2026-11-11: `git diff 7b933f7 2789d95 -- spec docs` is empty, so,
+by inference and not re-measured, they hold for `main` at `2789d95` too. The unchanged
 specification passes. The amended one fails the citation test on enforced
 specification citations, every one citing a line below the removed bullet:
 
@@ -1187,12 +960,20 @@ line is a short wrap, kept so that its third line stays byte-identical.
 Neither is changed here: either change alters the block and its hash, and
 needs a fresh review of the new text. Both are listed for the owner.
 
+*Inspected* against the recorded outputs at `2789d95`, and found to need no
+change: row E's "each `local` one listed unclassified with the reason it is
+local" holds of the bucket, on A1, A4, B1 and C1. The `who` answers for a
+`local` subject, A3 and B3, state its class and §4.4's instruction but no
+reason, which agrees with the row only if "listed" means the bucket, as
+*Decision* item 2 reads it. A reading that every output shows the reason
+would not hold of them. This too is listed for the owner.
+
 **Other first-release workstreams.** Workstream 3 rewords two §11 rows and
 merges duplicate keys, neither of which is row E. Workstream 4 amends §8.4's
 "Nothing else is emitted" (`spec/depmag_spec.md:2360` at `7b933f7`) for a
-producer field. That field would change every expected document here, and
-the `who` baseline's, so the expected files would be updated deliberately in
-that workstream.
+producer field. That field would change the recorded documents A2, B2 and C2
+of `heuristiccues`, and the `who` baseline's, so those files would be updated
+deliberately in that workstream.
 
 ## Acceptance
 
@@ -1223,9 +1004,11 @@ order follows the workflow, and none is promised a number of owner steps.
    (`ai-governance/scripts/accept.sh:125` at `7b933f7`). The same commit
    repairs the enforced citations the text moves and makes the registry
    change row E needs, or the checks fail at that commit.
-4. **Integrating fixture, test and registry coverage,** by one of the routes
-   under *Implementation notes*, with the fixture's two registrations always
-   in the commit that adds it.
+4. **Fixture, test and registry coverage: integrated.** It is on `main` at
+   `2789d95`, accepted in `a511fdf` with its three registrations and
+   corrected in `2789d95`, before this record. What remains is row E's
+   registry entry, if the owner chooses the row, in the commit of acts 2 and
+   3, as *Implementation notes* describes.
 5. **Production implementation: none needed.** The audit found nothing to
    change. Were a later finding to show behaviour contrary to the accepted
    text, it would be a separate implementation candidate under the workflow's
@@ -1235,14 +1018,13 @@ order follows the workflow, and none is promised a number of owner steps.
 **Choices to settle before the semantic decision is accepted,** because each
 changes what the commit of acts 2 and 3 carries:
 
-- whether to add row E; if so, its route and whether to reword it;
+- whether to add row E; if so, whether to reword it, and which tests and
+  reading its registry entry carries;
 - the optional §4.5 sentence on patterns, and any reflow of principle 9.
   Each changes the hashed text and needs a fresh review of it;
 - ADR-0003's treatment. Only alternative 2 adds to that commit;
 - the intended meaning of "their evidence". A meaning broader than the
-  reason a module is `local` would need new text and its review;
-- under routes 1 and 2, how the standard-library fields are held, since the
-  test then lands before or with that commit.
+  reason a module is `local` would need new text and its review.
 
 **A choice that blocks nothing:** D25's annotation, which is record
 maintenance at any time. None of the choices prevents act 1.
@@ -1252,334 +1034,16 @@ maintenance at any time. None of the choices prevents act 1.
 - the hash matches;
 - the changed sections read as proposed;
 - `make check` passes unpiped on a clean, full-history clone of each commit;
-- the registry and the gap budget follow the ratchet's rules;
-- the new test passes assertions 1 to 4 on every toolchain CI runs, once the
-  standard-library fields are settled;
+- the registry: row E, if added, registered in its own commit, and the gap
+  budget still zero;
+- `TestBuiltBinaryPrintsTheRecordedHeuristicCuesOutput` and
+  `TestDirectChildOutputReachesItsAssertion` pass with their recorded files
+  unchanged;
 - no production file changes.
 
-**Owner choices this record leaves open:** row E, its route and its wording;
-ADR-0003's treatment; the optional §4.5 sentence; any reflow of principle 9;
-D25's annotation; the meaning of "their evidence"; and how the
-standard-library fields are held.
+**Owner choices this record leaves open:** row E, its wording and its
+registry entry; ADR-0003's treatment; the optional §4.5 sentence; any reflow
+of principle 9; D25's annotation; and the meaning of "their evidence".
 
 Change to `Accepted` only after explicit human approval and a corresponding
 normative update to `spec/depmag_spec.md`.
-
-## Appendix — expected screens
-
-Each block is an expected stdout in full, `{{GOVERSION}}` included. The
-expected stderr of every invocation is empty.
-
-### A1 — `surface`, no configuration
-
-```text
-DepMag surface
-
-Target
-  ./cmd/app
-
-Build context
-  linux/amd64, cgo=false, mode=vendor, tests=exclude
-  go 1.24, analysed with {{GOVERSION}}
-
-Distinct third-party surface
-  external packages:     1
-  external modules:      1
-    golang.org/x/*:      0
-    other external:      1
-  direct roots:          1
-    golang.org/x/*:      0
-    other external:      1
-
-  stdlib packages loaded: 30   (not third-party surface)
-
-Ownership attribution
-  complete
-
-Unclassified local modules: 3     (not counted above)
-  corp.example/libs/kit    [replace -> ./libs/kit]
-  corp.example/libs/wire   [replace -> ./libs/wire]
-  github.com/upstream/lib  [replace -> ./third_party/lib]
-
-  Classify these in .depmag.json to include or exclude them.
-
-DIRECT ROOT             REACH   LOST  SHARED   AFF  FULL
-corp.example/platform       1      1       0     1     1
-
-  REACH      external packages this root reaches, on routes that never pass
-             back into first-party code your target reaches on its own
-  LOST       packages lost if this target's direct-import edges to the root are cut
-  SHARED     packages that remain reachable through other roots
-  AFF        modules losing at least one package
-  FULL       modules losing every reachable package
-
-  Every row satisfies REACH = LOST + SHARED.
-  Rows overlap across roots; do not sum REACH or SHARED down the columns.
-  Only LOST sets are pairwise disjoint.
-```
-
-### A3 — `who` on kit, no configuration
-
-```text
-DepMag who — corp.example/libs/kit
-
-Target
-  ./cmd/app
-
-Build context
-  linux/amd64, cgo=false, mode=vendor, tests=exclude
-  go 1.24, analysed with {{GOVERSION}}
-
-Subject
-  module corp.example/libs/kit
-
-Reachable, and not third-party code
-  Yes, corp.example/libs/kit is reachable from ./cmd/app: it is a module of
-  this target's graph, classified `local`.
-
-Not a question about this subject
-  `who` answers which third-party dependencies keep something reachable: the
-  direct roots that keep the external packages and modules of this target
-  reachable. This subject is not third-party code, so that question is not
-  about it. Direct-root ownership is defined only for third-party code, so
-  this subject has no owner set, which is not the same as having no owner.
-
-  DepMag does not answer which of your packages import your own code, a
-  `local` module or the standard library.
-
-  Its ownership is not established. Classify it in .depmag.json to include or
-  exclude it.
-```
-
-### A4 — `impact` on platform, no configuration
-
-```text
-DepMag impact — corp.example/platform
-
-Target
-  ./cmd/app
-
-Build context
-  linux/amd64, cgo=false, mode=vendor, tests=exclude
-  go 1.24, analysed with {{GOVERSION}}
-
-Ownership attribution
-  complete
-
-Direct import edges
-  1 first-party -> corp.example/platform package edge cut
-    IMPORTING PACKAGE -> PACKAGE OF corp.example/platform
-    corp.example/svc/cmd/app -> corp.example/platform
-
-After removing those direct-import edges
-
-  Reachable packages                    1
-  Packages lost                         1
-  Retained                              0
-    through other roots                 0
-    via unresolved local                0
-
-  Affected modules                      1
-    golang.org/x/*                      0
-    other external                      1
-  Modules fully removed                 1
-    golang.org/x/*                      0
-    other external                      1
-
-  Reachable packages is this root's REACH:
-    external packages this root reaches, on routes that never pass
-    back into first-party code your target reaches on its own
-
-Unclassified local modules: 3     (not counted above)
-  corp.example/libs/kit    [replace -> ./libs/kit]
-  corp.example/libs/wire   [replace -> ./libs/wire]
-  github.com/upstream/lib  [replace -> ./third_party/lib]
-
-  Classify these in .depmag.json to include or exclude them.
-
-  Root module still reachable
-    no
-
-Modules in this root's REACH
-  MODULE                 BEFORE  AFTER  LOST  FULLY REMOVED
-  corp.example/platform       1      0     1  yes
-
-  BEFORE and AFTER count this TARGET's reachable external packages of the
-  module, not this root's own reach: a module can keep packages that are
-  reachable through another root.
-```
-
-### B1 — `surface`, `ownership-libs.json`
-
-```text
-DepMag surface
-
-Target
-  ./cmd/app
-
-Build context
-  linux/amd64, cgo=false, mode=vendor, tests=exclude
-  go 1.24, analysed with {{GOVERSION}}
-
-Distinct third-party surface
-  external packages:     1
-  external modules:      1
-    golang.org/x/*:      0
-    other external:      1
-  direct roots:          1
-    golang.org/x/*:      0
-    other external:      1
-
-  stdlib packages loaded: 30   (not third-party surface)
-
-Ownership attribution
-  complete
-
-Unclassified local modules: 1     (not counted above)
-  github.com/upstream/lib  [replace -> ./third_party/lib]
-
-  Classify these in .depmag.json to include or exclude them.
-
-DIRECT ROOT             REACH   LOST  SHARED   AFF  FULL
-corp.example/platform       1      1       0     1     1
-
-  REACH      external packages this root reaches, on routes that never pass
-             back into first-party code your target reaches on its own
-  LOST       packages lost if this target's direct-import edges to the root are cut
-  SHARED     packages that remain reachable through other roots
-  AFF        modules losing at least one package
-  FULL       modules losing every reachable package
-
-  Every row satisfies REACH = LOST + SHARED.
-  Rows overlap across roots; do not sum REACH or SHARED down the columns.
-  Only LOST sets are pairwise disjoint.
-
-  ownership configuration selected: ownership-libs.json
-    reached as: explicit
-    digest:     49a11422174a3fec
-    declares:   1 rule(s)
-
-  Ownership assertions
-    corp.example/libs/*          first-party  (0 modules, 0 packages excluded)
-
-    excluded in total          0 modules, 0 packages
-```
-
-### B3 — `who` on lib, `ownership-libs.json`
-
-```text
-DepMag who — github.com/upstream/lib
-
-Target
-  ./cmd/app
-
-Build context
-  linux/amd64, cgo=false, mode=vendor, tests=exclude
-  go 1.24, analysed with {{GOVERSION}}
-
-Subject
-  module github.com/upstream/lib
-
-Reachable, and not third-party code
-  Yes, github.com/upstream/lib is reachable from ./cmd/app: it is a module of
-  this target's graph, classified `local`.
-
-Not a question about this subject
-  `who` answers which third-party dependencies keep something reachable: the
-  direct roots that keep the external packages and modules of this target
-  reachable. This subject is not third-party code, so that question is not
-  about it. Direct-root ownership is defined only for third-party code, so
-  this subject has no owner set, which is not the same as having no owner.
-
-  DepMag does not answer which of your packages import your own code, a
-  `local` module or the standard library.
-
-  Its ownership is not established. Classify it in .depmag.json to include or
-  exclude it.
-
-  ownership configuration selected: ownership-libs.json
-    reached as: explicit
-    digest:     49a11422174a3fec
-    declares:   1 rule(s)
-```
-
-### B4 — `who` on kit, `ownership-libs.json`
-
-```text
-DepMag who — corp.example/libs/kit
-
-Target
-  ./cmd/app
-
-Build context
-  linux/amd64, cgo=false, mode=vendor, tests=exclude
-  go 1.24, analysed with {{GOVERSION}}
-
-Subject
-  module corp.example/libs/kit
-
-Reachable, and not third-party code
-  Yes, corp.example/libs/kit is reachable from ./cmd/app: it is a module of
-  this target's graph, classified `first-party`.
-
-Not a question about this subject
-  `who` answers which third-party dependencies keep something reachable: the
-  direct roots that keep the external packages and modules of this target
-  reachable. This subject is not third-party code, so that question is not
-  about it. Direct-root ownership is defined only for third-party code, so
-  this subject has no owner set, which is not the same as having no owner.
-
-  DepMag does not answer which of your packages import your own code, a
-  `local` module or the standard library.
-
-  ownership configuration selected: ownership-libs.json
-    reached as: explicit
-    digest:     49a11422174a3fec
-    declares:   1 rule(s)
-```
-
-### C1 — `surface`, `ownership-domain.json`
-
-```text
-DepMag surface
-
-Target
-  ./cmd/app
-
-Build context
-  linux/amd64, cgo=false, mode=vendor, tests=exclude
-  go 1.24, analysed with {{GOVERSION}}
-
-Distinct third-party surface
-  external packages:     0
-  external modules:      0
-    golang.org/x/*:      0
-    other external:      0
-  direct roots:          0
-    golang.org/x/*:      0
-    other external:      0
-
-  stdlib packages loaded: 30   (not third-party surface)
-
-Ownership attribution
-  complete
-
-Unclassified local modules: 1     (not counted above)
-  github.com/upstream/lib  [replace -> ./third_party/lib]
-
-  Classify these in .depmag.json to include or exclude them.
-
-Direct roots
-  none. This target reaches no external package at all, so there is
-  no third-party surface to rank. Checked, and there was nothing.
-
-  ownership configuration selected: ownership-domain.json
-    reached as: explicit
-    digest:     8fc407c8988aa289
-    declares:   1 rule(s)
-
-  Ownership assertions
-    corp.example/*               first-party  (1 module, 1 package excluded)
-
-    excluded in total          1 module, 1 package
-```

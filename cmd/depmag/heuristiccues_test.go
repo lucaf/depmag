@@ -98,10 +98,8 @@ const versionPlaceholder = "{{GOVERSION}}"
 // bytes, is the same after the run as before it.
 //
 // The expectations protect current output only. They were captured, not
-// derived, so what each class must be is held by the hand-derived tests of
-// internal/ownership and internal/collect, not here; and a deliberate change
-// to one of these screens or documents changes its recorded file in the same
-// commit, for its stated reason.
+// derived, and a deliberate change to one of these screens or documents
+// changes its recorded file in the same commit, for its stated reason.
 func TestBuiltBinaryPrintsTheRecordedHeuristicCuesOutput(t *testing.T) {
 	fixture := fixtureDir(t, "heuristiccues")
 	env := heuristicCuesEnviron()
