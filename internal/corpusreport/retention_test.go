@@ -137,7 +137,7 @@ var fixtureTargets = []struct {
 	{"classified", []string{"./app/cmd/app"}}, {"cfgescape", []string{"example.com/esc/..."}}, {"cfgmember", []string{"./a/..."}},
 	{"cfgmember", []string{"./c/..."}}, {"cfgoutside", []string{"."}}, {"cfgroot", []string{"./cmd/app"}},
 	{"contextroots", []string{"./cmd/app"}}, {"deadf0", []string{"./cmd/app"}}, {"diamond", []string{"./cmd/app"}}, {"dupimport", []string{"./cmd/app"}}, {"edgeremoval", []string{"./cmd/app"}},
-	{"impactlocal/app", []string{"./cmd/app"}}, {"localboundary/app", []string{"./cmd/app"}},
+	{"heuristiccues", []string{"./cmd/app"}}, {"impactlocal/app", []string{"./cmd/app"}}, {"localboundary/app", []string{"./cmd/app"}},
 	{"localdownstream/app", []string{"./cmd/app"}}, {"localthrough/app", []string{"./cmd/app"}},
 	{"matchednotreachable", []string{"./cmd/app"}}, {"mixedclass", []string{"./cmd/app"}},
 	{"mixedexternal/app", []string{"./cmd/app"}}, {"mixedlocal", []string{"./cmd/app"}}, {"mixchain", []string{"./..."}},

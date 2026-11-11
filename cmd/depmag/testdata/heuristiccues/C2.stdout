@@ -1,0 +1,197 @@
+{
+  "schema_version": 1,
+  "target": [
+    "./cmd/app"
+  ],
+  "effective_context": {
+    "goos": "linux",
+    "goarch": "amd64",
+    "cgo": false,
+    "tags": [],
+    "module_mode": "vendor",
+    "modfile": null,
+    "overlay": null,
+    "workspace": [],
+    "tests": "exclude",
+    "toolchain": "{{GOVERSION}}",
+    "declared_go": "1.24",
+    "declared_toolchain": null
+  },
+  "config": {
+    "sources": [
+      {
+        "kind": "explicit"
+      }
+    ],
+    "path": "ownership-domain.json",
+    "digest": "8fc407c8988aa28970c3e7d73a6b96637cb5866de26d966c105207b92a5f7532",
+    "declared_rules": [
+      {
+        "class": "first_party",
+        "pattern": "corp.example/*"
+      }
+    ]
+  },
+  "classification": {
+    "applied_rules": [
+      {
+        "class": "first_party",
+        "pattern": "corp.example/*"
+      }
+    ],
+    "excluded_by_rule": [
+      {
+        "rule": {
+          "class": "first_party",
+          "pattern": "corp.example/*"
+        },
+        "modules": 1,
+        "packages": 1
+      }
+    ],
+    "excluded_total": {
+      "modules": 1,
+      "packages": 1
+    }
+  },
+  "findings": {
+    "unmatched_rules": [],
+    "overlapping": []
+  },
+  "matched_packages": [
+    "corp.example/svc/cmd/app"
+  ],
+  "first_party_modules": [
+    "corp.example/svc"
+  ],
+  "modules": [
+    {
+      "module": "corp.example/libs/kit",
+      "class": "first-party",
+      "decided_by": "assertion",
+      "rules": [
+        {
+          "class": "first_party",
+          "pattern": "corp.example/*"
+        }
+      ],
+      "version": "v0.0.0",
+      "replace": {
+        "path": null,
+        "version": null,
+        "rel_dir": "libs/kit",
+        "path_withheld": false
+      }
+    },
+    {
+      "module": "corp.example/libs/wire",
+      "class": "first-party",
+      "decided_by": "assertion",
+      "rules": [
+        {
+          "class": "first_party",
+          "pattern": "corp.example/*"
+        }
+      ],
+      "version": "v0.0.0",
+      "replace": {
+        "path": null,
+        "version": null,
+        "rel_dir": "libs/wire",
+        "path_withheld": false
+      }
+    },
+    {
+      "module": "corp.example/platform",
+      "class": "first-party",
+      "decided_by": "assertion",
+      "rules": [
+        {
+          "class": "first_party",
+          "pattern": "corp.example/*"
+        }
+      ],
+      "version": "v1.3.0",
+      "replace": null
+    },
+    {
+      "module": "corp.example/svc",
+      "class": "first-party",
+      "decided_by": "assertion",
+      "rules": [
+        {
+          "class": "first_party",
+          "pattern": "corp.example/*"
+        }
+      ],
+      "version": null,
+      "replace": null
+    },
+    {
+      "module": "github.com/upstream/lib",
+      "class": "local",
+      "decided_by": "replace-local",
+      "version": "v1.4.0",
+      "replace": {
+        "path": null,
+        "version": null,
+        "rel_dir": "third_party/lib",
+        "path_withheld": false
+      }
+    }
+  ],
+  "ownership_complete": true,
+  "unresolved_local_boundaries": [],
+  "ownerless_external_packages": 0,
+  "surface": {
+    "packages": [
+      {
+        "id": "corp.example/libs/kit",
+        "path": "corp.example/libs/kit",
+        "module": "corp.example/libs/kit",
+        "standard": false,
+        "imports": [],
+        "for_test": null
+      },
+      {
+        "id": "corp.example/libs/wire",
+        "path": "corp.example/libs/wire",
+        "module": "corp.example/libs/wire",
+        "standard": false,
+        "imports": [],
+        "for_test": null
+      },
+      {
+        "id": "corp.example/platform",
+        "path": "corp.example/platform",
+        "module": "corp.example/platform",
+        "standard": false,
+        "imports": [],
+        "for_test": null
+      },
+      {
+        "id": "corp.example/svc/cmd/app",
+        "path": "corp.example/svc/cmd/app",
+        "module": "corp.example/svc",
+        "standard": false,
+        "imports": [
+          "corp.example/libs/kit",
+          "corp.example/libs/wire",
+          "corp.example/platform",
+          "github.com/upstream/lib"
+        ],
+        "for_test": null
+      },
+      {
+        "id": "github.com/upstream/lib",
+        "path": "github.com/upstream/lib",
+        "module": "github.com/upstream/lib",
+        "standard": false,
+        "imports": [],
+        "for_test": null
+      }
+    ],
+    "external_modules": 0,
+    "roots": []
+  }
+}
