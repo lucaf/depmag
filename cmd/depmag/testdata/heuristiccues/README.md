@@ -37,11 +37,11 @@ GOTOOLCHAIN=local go build -trimpath -o depmag ./cmd/depmag   # go1.27.1, darwin
 
 and run from the fixture's root as `depmag ARGS` for each row above, with
 `GOTOOLCHAIN=local`, the invoked `go` first on `PATH`, and `GOFLAGS`, `GOOS`,
-`GOARCH`, `CGO_ENABLED` and `GOROOT` unset. Every invocation exited 0 with an
-empty stderr and left the fixture's tree, every directory and every file's
-sha256, as it was. The files were first written on 2026-11-10 from a run that
-passed `--json` ahead of the context flags; the run of 2026-11-11, with each
-row as written above, printed the same bytes.
+`GOARCH`, `CGO_ENABLED`, `GOROOT` and `GOAMD64` unset. Every invocation exited
+0 with an empty stderr and left the fixture's tree, every directory and every
+file's sha256, as it was. The files were first written on 2026-11-10 from a
+run that passed `--json` ahead of the context flags; the run of 2026-11-11,
+with each row as written above, printed the same bytes.
 
 ## Controlled and substituted fields
 

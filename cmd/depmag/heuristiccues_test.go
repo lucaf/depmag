@@ -67,30 +67,15 @@ const versionPlaceholder = "{{GOVERSION}}"
 // gives the capture, the environment and the measurements behind the one
 // substitution.
 //
-// What the recorded bytes show, each under a provision that binds today:
+// §4.4 and §16 principle 11: an unclassified `local` bucket is on the screen
+// beside the counts it is excluded from. A1 and A4 list kit, wire and lib,
+// each with the replacement that makes it `local`; B1 and C1 list lib alone;
+// and every bucket ends with §4.4's instruction to classify in .depmag.json.
 //
-//   - §4.4 and §16 principle 11: an unclassified `local` bucket is on the
-//     screen beside the counts it is excluded from. A1 and A4 list kit, wire
-//     and lib, each with the replacement that makes it `local`; B1 and C1
-//     list lib alone; and every bucket ends with §4.4's instruction to
-//     classify in .depmag.json;
-//   - §4.3's defaults: with no configuration, A2 records kit, wire and lib
-//     `local` decided by replace-local, platform external decided by version
-//     and svc first-party decided by target, and A3's `who` states the class
-//     kit has, `local`;
-//   - §4.3's row "module matched by explicit configuration" with its
-//     transitions, and §4.6's pattern language: corp.example/libs/* makes kit
-//     and wire first-party decided by assertion and moves no other module
-//     (B2), so B4's `who` states `first-party` for kit and B3's `local` for
-//     lib. corp.example/* also takes platform, resolved at a version, and
-//     svc, the target-owning module, whose class it leaves as it was (C2);
-//   - §4.6's "What an assertion excluded": promoting `local` modules removes
-//     nothing from the external surface (B1: 0 modules, 0 packages), and
-//     promoting the versioned platform removes it (C1: 1 module, 1 package);
-//   - §4.6's "How a configuration is identified": a configuration given with
-//     --config is named with its source, its path and the digest of the
-//     bytes read. B2 and C2 carry the whole sha256, so these expectations
-//     hold the fixture's two configuration files to their committed bytes.
+// B1 and C1 include the current behaviour recorded as open D14 in
+// docs/implementation/DEFECTS.md. A3 and B3 include the wording recorded as
+// open D19 there. Repairing either defect requires updating the affected
+// expected files.
 //
 // It runs the program, not run(). The program is built once, for this host,
 // and every invocation is a child process of this test whose exit status,
