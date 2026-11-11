@@ -612,6 +612,13 @@ elided as it bears on `Main` rather than on this tension:
 > module**, a version resolution, or an explicit user assertion may decide
 > one.
 
+*Note added on the adoption of ADR-0009 (2026-11-11).* The quotation of
+principle 9 above is its text when this record was written. ADR-0009
+removed its first clause, "Heuristics may suggest an ownership class", and
+restated the rest as "Only the target-owning module, a version resolution,
+or an explicit user assertion may decide an ownership class." The deciders
+this record relies on are unchanged.
+
 Principle 9 names the target-owning module as a legitimate decider. Principle
 8 says only an assertion may move a *versioned* module out of the external
 surface. A versioned module named by the target satisfies 9 and violates 8.

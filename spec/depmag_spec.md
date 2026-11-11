@@ -817,11 +817,11 @@ Unclassified local modules: 3     (not counted above)
 
 A count that excludes an unclassified bucket must say so beside the count. Folding `local` silently into either side reintroduces the defect §4.1 exists to prevent.
 
-### 4.5 Heuristics suggest; they do not decide
+### 4.5 Heuristics neither propose nor assign a class
 
-A heuristic — shared path prefix, directory inside the analysis root, module absent from any proxy — may **propose** a classification in configuration scaffolding output. It may not apply one.
+A heuristic inference about ownership, such as one drawn from a shared path prefix, a directory inside the analysis root or a module's absence from any proxy, supplies plausibility rather than an authoritative classification.
 
-The difference between a suggestion a user accepted and an inference the tool made is the difference between an auditable number and a merely plausible one.
+DepMag therefore neither proposes nor assigns an ownership class on that basis.
 
 ### 4.6 Configuration
 
@@ -856,10 +856,6 @@ Rules:
   sentence and principle 8 do not contradict it at two sites;
 - every assertion that *removes* code from the external surface must be
   visible in output, together with how much it removed, quantified as below;
-
-- `depmag` must be able to scaffold a starting configuration listing every
-  `local` module with a suggested class and the evidence behind the
-  suggestion;
 - configuration is JSON. No YAML or TOML dependency is introduced.
 
 An assertion is not a way to make a number smaller quietly. It is a claim the
@@ -2970,7 +2966,7 @@ Do not implement dominator analysis, reference counting, or subgraph memoization
  2. package collection from go list, offline contract, module mode
  3. path canonicalization
  4. ownership configuration discovery (candidate set, containment, conflicts)
- 4a. ownership classification (target-owning modules, assertions, scaffolding)
+ 4a. ownership classification (target-owning modules, assertions)
  5. first-party closure F0
  6. owner sets, attribution completeness, retained-by-root vs retained-via-local
  7. entry-edge direct-root derivation from the F0 frontier
@@ -3458,8 +3454,8 @@ deferred for demand.
    analyse. Principle 8 governs *inference*: provenance must not be promoted
    to authorship by a version resolution or a heuristic. An anchored target
    naming a module is instruction, not inference, and is principle 9's case.
-9. Heuristics may suggest an ownership class; only the target-owning module,
-   a version resolution, or an explicit user assertion may decide one. Go's
+9. Only the target-owning module, a version resolution, or an explicit user
+   assertion may decide an ownership class. Go's
    `Main` flag never decides one — in a workspace every member is `Main`.
 10. Ownership assertions use a minimal pattern language. Contradictory and
     malformed rules are rejected, never resolved by precedence; a rule that is

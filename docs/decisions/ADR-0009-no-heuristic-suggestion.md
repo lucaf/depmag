@@ -1,7 +1,63 @@
 # ADR-0009 — No heuristic ownership suggestion, and no scaffolding requirement
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-11-09
+
+## Owner acceptance
+
+*Adopted on 2026-11-11.* The owner accepts this record in the change that
+sets its status and applies amendments A to D to `spec/depmag_spec.md`.
+
+- **Adopted text.** A to D of the block under *Proposed specification text*
+  are applied exactly as reviewed, and the specification goes from 3512 to
+  3508 lines. The block is kept byte for byte, so its hash,
+  `ee6791f3c4dbff6b52f322d0c91c12eb49f42d3acc1795398b8d4e0b06cf871d`, still
+  identifies the reviewed proposal, row E included. Its "Current" excerpts
+  and the line numbers it gives describe the specification at
+  `7b933f7b988a4e804f48f7d96f579db1d7af2a0f`, before adoption, not the
+  current text.
+- **The owner's choices.**
+  - A to D are adopted. Row E is declined: §11 gains no row, and the matrix
+    registry and its gap budget are unchanged.
+  - ADR-0003 receives alternative 2's historical note, after its first
+    quotation of principle 9. Both quotations are kept as written.
+  - The optional §4.5 sentence on configuration patterns is declined.
+  - Principle 9 keeps the reviewed wrapping, and its `Main` line is
+    byte-identical.
+  - D25 in `DEFECTS.md` is annotated with a dated note.
+  - "Their evidence" means the reason a module is `local` that DepMag already
+    reports: the bracketed basis beside each module in the bucket on the
+    screen, and `decided_by` in the document. No obligation to output cue
+    evidence is added.
+- **Also in this change.** The index row reads Accepted. The specification
+  citations in the enforced records that cite lines below the removed bullet
+  are rebased four lines up, their quotations unchanged.
+- **Resolved.** Every passage below that describes a choice as pending or as
+  the owner's to make was written while this record was `Proposed`, and this
+  note resolves it: *What "their evidence" can mean*, *ADR-0003's quotations
+  of principle 9*, *Alternative D*, row E, D25 and the wording the reviews
+  raised under *Implementation notes*, and the choices under *Acceptance*.
+
+**Before adoption.** The executable coverage was introduced in `a511fdf` and
+accepted at `2789d9596985e0bbf65ada953aa6456a9429ba99`, which corrected its
+test comment and capture record. The Proposed record reached `main` at
+`41786b882d1aec4e486ea4f92fd0d4e12bba3d3b`, which also deleted a clause from
+the comment of `cmd/depmag/heuristiccues_test.go` and changed none of its
+code.
+
+**Corrected at adoption,** after the reviews of the Proposed record:
+
+- the history of the coverage, which it said was accepted in `a511fdf`;
+- the attribution of the D14 quotation and of the owner's disposition;
+- the reason given for filing no defect on the depth of a `/*` pattern;
+- an unsupported count in *Required fixtures*, deleted;
+- the standard-library measurements, now kept apart from the owner's
+  acceptance;
+- the `who` instruction, now attributed to `who`'s output;
+- one label that called a command's result *inspected*.
+
+The rest of this record was written while it was `Proposed`, and reads
+accordingly.
 
 Drafted by an agent on `candidate/scaffolding-adr-20261109`, from
 `7b933f7b988a4e804f48f7d96f579db1d7af2a0f`, which was `main` when it was
@@ -21,9 +77,10 @@ text is byte-identical to that commit's, and so is its hash.
 *Revised on 2026-11-11,* in the same candidate, after the owner merged `main`
 at `2789d9596985e0bbf65ada953aa6456a9429ba99` into it as
 `f10656e1ff689e8c3dd5c5c5144e17274221d71a`. That `main` carries the
-executable coverage this record had planned on paper, accepted in `a511fdf`
-and corrected in `2789d95`. The paper test design, its expected-output
-hashes, its synthetic validation and the appendix of expected screens are
+executable coverage this record had planned on paper, introduced in
+`a511fdf` and accepted at `2789d95`. The paper test design, its
+expected-output hashes, its synthetic validation and the appendix of
+expected screens are
 replaced by references to that implementation under *Required fixtures*, and
 the adoption plan is restated for coverage that already exists. The proposed
 specification text and its hash are unchanged.
@@ -671,9 +728,10 @@ owner removed. Not proposed.
 
 *Inspected* at `2789d95`. The coverage this record had planned was built by a
 separate candidate and accepted before this record: the fixture, its recorded
-outputs and its test in `a511fdf`, and a correction of the test's comment and
-of the capture record in `2789d95`. The implementation and its data are the
-reference, and this record does not restate them:
+outputs and its test were introduced in `a511fdf`, and accepted at `2789d95`,
+which corrected the test's comment and the capture record. The
+implementation and its data are the reference, and this record does not
+restate them:
 
 - the fixture, `internal/collect/testdata/heuristiccues`, whose package
   comment draws its graph and cues, with its two configurations
@@ -691,11 +749,6 @@ reference, and this record does not restate them:
   and in `internal/corpusreport`'s `fixtureTargets`, "heuristiccues"
   (`internal/corpusreport/retention_test.go:140` at `2789d95`), which
   `TestFixtureTargetsAreTheImpactMatrix` holds equal to `impactTargets`.
-
-The design this record carried until now differed in two places, both settled
-by the implementation: it planned to drive the program through `run`, which
-cannot see a line written straight to the process's own streams, and it left
-open how the standard-library records of a `main` target would be held.
 
 ### What the executable coverage establishes
 
@@ -719,9 +772,10 @@ open how the standard-library records of a `main` target would be held.
   against builds of `7b933f7`: under go1.26.3, go1.26.8 and go1.27.1 the ten
   outputs differ in the version field alone, while a `main` target loads 30
   standard-library packages, one of whose records differs between go1.26 and
-  go1.27. The README leaves the Linux bytes to CI. This settles the
-  standard-library question this record had left to the owner, with no
-  second placeholder.
+  go1.27. The README leaves the Linux bytes to CI. Those are the README's
+  measurements, not the owner's. The owner accepted this coverage, library
+  target included, at `2789d95`, which closes the standard-library question
+  this record had left open, with no second placeholder.
 - **The explicit-configuration cases.** A passes no configuration, and
   discovery, which reads only `.depmag.json`, finds none. B and C pass
   `ownership-libs.json` and `ownership-domain.json` with `--config`. As
@@ -736,17 +790,18 @@ open how the standard-library records of a `main` target would be held.
   stdout, then to its own stderr, through the same capture and assertions.
   Each is rejected by its own assertion and by no other.
 
-*Inspected* at `2789d95`, with the owner's resolution *relayed* from that
-commit's message: "B1 and C1 include the current behaviour recorded as open D14 in"
+*Inspected* in the test comment at `2789d95`:
+"B1 and C1 include the current behaviour recorded as open D14 in"
 (`cmd/depmag/heuristiccues_test.go:75` at `2789d95`) `DEFECTS.md`, the
 one-row assertion block printed without the overlap caveat §4.6 states
 unconditionally, and A3 and B3 include the wording recorded as open D19,
-which calls a `local` subject "not third-party code". The recorded files are a
-baseline of current behaviour, D14 and D19 included. Both product resolutions
-stay open, and repairing either updates the affected recorded files. B4 is
-not among them: its subject is first-party, where D19 says the stronger
-wording holds. Neither defect concerns a proposed class, and this record
-changes neither.
+which calls a `local` subject "not third-party code". Repairing either
+updates the affected recorded files. *Relayed* from the message of
+`2789d95`, which reports the owner's resolution of the fixture review of
+`a511fdf`: the recorded files stay a baseline of current behaviour, D14 and
+D19 included, and both product resolutions stay open. B4 is not among them:
+its subject is first-party, where D19 says the stronger wording holds.
+Neither defect concerns a proposed class, and this record changes neither.
 
 ### The depth of a `/*` pattern
 
@@ -764,8 +819,8 @@ wire `local` and change both recorded outputs.
 *Relayed* from the semantic review of `2789d95`, through the owner's brief of
 2026-11-11, and not measured in any session of this candidate: a mutation
 restricting `/*` to one level passed `internal/ownership` and
-`internal/collect`, while C1 and C2 rejected it. This record notes that
-coverage. It files no defect because other packages do not duplicate it.
+`internal/collect`, while C1 and C2 rejected it. The accepted CLI test
+catches that mutation, so this record files no defect.
 
 ### What it does not establish
 
@@ -913,8 +968,8 @@ existing rows is optional, a reading the registry requires to be justified
 **Citation maintenance.** *Measured* on 2026-11-09 in a full-history scratch
 clone of `7b933f7`, with the amended specification copied in and
 `go test -count=1 -v -run 'TestSpecificationCitationsAreTrue$|TestFixtureMatrixIsRegistered$' ./internal/docs/`.
-The proposed text is unchanged since, so the figures stand. *Inspected* on
-2026-11-11: `git diff 7b933f7 2789d95 -- spec docs` is empty, so,
+The proposed text is unchanged since, so the figures stand. *Measured* on
+2026-11-11: `git diff 7b933f7 2789d95 -- spec docs` prints nothing, so,
 by inference and not re-measured, they hold for `main` at `2789d95` too. The unchanged
 specification passes. The amended one fails the citation test on enforced
 specification citations, every one citing a line below the removed bullet:
@@ -963,9 +1018,9 @@ needs a fresh review of the new text. Both are listed for the owner.
 *Inspected* against the recorded outputs at `2789d95`, and found to need no
 change: row E's "each `local` one listed unclassified with the reason it is
 local" holds of the bucket, on A1, A4, B1 and C1. The `who` answers for a
-`local` subject, A3 and B3, state its class and §4.4's instruction but no
-reason, which agrees with the row only if "listed" means the bucket, as
-*Decision* item 2 reads it. A reading that every output shows the reason
+`local` subject, A3 and B3, state its class and `who`'s instruction to
+classify it in `.depmag.json`, but no reason, which agrees with the row only
+if "listed" means the bucket, as *Decision* item 2 reads it. A reading that every output shows the reason
 would not hold of them. This too is listed for the owner.
 
 **Other first-release workstreams.** Workstream 3 rewords two §11 rows and
@@ -1005,8 +1060,8 @@ order follows the workflow, and none is promised a number of owner steps.
    repairs the enforced citations the text moves and makes the registry
    change row E needs, or the checks fail at that commit.
 4. **Fixture, test and registry coverage: integrated.** It is on `main` at
-   `2789d95`, accepted in `a511fdf` with its three registrations and
-   corrected in `2789d95`, before this record. What remains is row E's
+   `2789d95`, introduced in `a511fdf` with its three registrations and
+   accepted at `2789d95`, before this record. What remains is row E's
    registry entry, if the owner chooses the row, in the commit of acts 2 and
    3, as *Implementation notes* describes.
 5. **Production implementation: none needed.** The audit found nothing to
