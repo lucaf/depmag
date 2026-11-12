@@ -44,8 +44,21 @@ identifies that revision's block. Revision 3's reviews each found all twelve
 earlier blocking findings repaired. Between them they found two new ones,
 which this revision repairs: no planned check rendered a null `version`
 (found by all three reviews), and a source tree built inside another
-repository's work tree records that repository's state (found by the
-semantic review). Measurements of revision 4 are labelled *revision 4*.
+repository's work tree records build information that cannot be told from a
+genuine build's (found by the semantic review). Measurements of revision 4
+are labelled *revision 4*.
+
+**Revision 5.** Revision 4 is the commit
+`05a5187af199c87d93e67f3c8623c65bffe063cb`; its proposed-text block, hash
+`beae09db3121571731afe6a030501728876768495b98379552d1cc5e6cb2bee0`, is kept
+byte-identical in this revision. Revision 4's code and fixture reviews found
+no blocking finding; its semantic review found two, which this revision
+repairs: a table row and table column that generalized what an enclosing
+repository's build records, with no case where `(devel)` comes with recorded
+VCS state (S5-1), repaired by deleting the generalization and adding that
+case; and deductions that treated `Main.Version`
+as identifying the code built when no replacement is set (S5-2).
+Measurements of revision 5 are labelled *revision 5*.
 
 Sources are marked as they are used: *measured* (run in this candidate's
 session, with the command given), *inspected* (read in the repository or in
@@ -376,8 +389,8 @@ That was false.
   information, whose sentence begins "A build reporting"
   (`docs/implementation/FIRST-RELEASE-SCOPE.md:182`), does not describe a
   current checkout build: a clean, untagged checkout build stamps a
-  pseudo-version on all three toolchains. `(devel)` is what a build stamps
-  when it recorded no VCS state (F3, G1, G2, G4, G5).
+  pseudo-version on all three toolchains. F3, G1, G2, G4 and G5 recorded no
+  VCS state and stamped `(devel)`.
 - *Deduced from F9b, T1, M2 and M4b, and limited to `GOPROXY=off`.* A
   clean build of a tagged commit stamps the pseudo-version when the module
   cache already holds that commit's pseudo-version, and the tag in a fresh
@@ -395,9 +408,9 @@ That was false.
   and build cache"; a clean checkout of a tag built in a fresh cache stamps
   the tag.
 - *Deduced from G1 and G2.* A source tree built outside any git work tree,
-  such as an archive of the tag extracted there, stamps `(devel)`. Built
-  inside another repository's work tree, the same kind of tree records that
-  repository's state instead (*The limit of build metadata*, below).
+  such as an archive of the tag extracted there, stamps `(devel)`. For trees
+  built inside another repository's work tree, see *The limit of build
+  metadata*, below.
 
 ### The replaced-dependency route
 
@@ -430,12 +443,10 @@ recorded beside it. VCS settings are not stamped for such a build; the
 comment beside the check reads "main modules in a workspace, but local
 replacements don't count" (line 2534).
 
-*Deduced:* `Main.Version` names a release only when `Main.Replace` is null.
-Under a replacement it is whatever the building module requires, `v1.0.0`
-included (RD3), and says nothing about the code that was built; RD2 shows
-that even a tagged replacement checkout does not change it. `Main.Replace.Path`
-is a filesystem path as the building module wrote it, which can be
-machine-local (principle 27).
+Under a replacement `Main.Version` is the version the building module's
+build selects, `v1.0.0` included (RD3), whether or not the replacement
+checkout carries a tag (RD2). `Main.Replace.Path` is a filesystem path as
+the building module wrote it, which can be machine-local (principle 27).
 
 *Measured, revision 3, prototypes:* RD4 builds two scratch prototypes of the
 proposal as the replaced dependency, `require v0.1.0`. Revision 2's P3, which
@@ -459,11 +470,11 @@ extracted into `build/base`, a directory the clone's `.gitignore` ignores
 stayed empty. Each tree was built with `go build -trimpath -o … ./cmd/depmag`
 and a fresh module cache:
 
-| ID | Source compiled | Built in | Embedded repository state | `go version -m` |
-|---|---|---|---|---|
-| EN-genuine | `0393107`, the clone's own tree | the clone's root | `v0.1.0`, `vcs.revision=0393107…`, `vcs.modified=false` | — |
-| EN-archive | `46452cc`'s archive | `build/base`, ignored, inside the clone | the same as EN-genuine | identical to EN-genuine's (`diff` exit 0, 14 lines) |
-| EN-archive-nonignored | `46452cc`'s archive | a non-ignored directory inside the clone | `v0.1.0+dirty`, `vcs.modified=true` | — |
+| ID | Source compiled | Built in | `Main.Version` | `vcs.revision` | `vcs.modified` | `go version -m` |
+|---|---|---|---|---|---|---|
+| EN-genuine | `0393107`, the clone's own tree | the clone's root | `v0.1.0` | `0393107…` | `false` | — |
+| EN-archive | `46452cc`'s archive | `build/base`, ignored, inside the clone | `v0.1.0` | `0393107…` | `false` | identical to EN-genuine's (`diff` exit 0, 14 lines) |
+| EN-archive-nonignored | `46452cc`'s archive | a non-ignored directory inside the clone | `v0.1.0+dirty` | `0393107…` | `true` | — |
 
 The two binaries differ (their sha256 differ), and so does their behaviour:
 in `vendorplain`, `who --packages --module ./cmd/v corp.example/auth` exits 0
@@ -476,6 +487,19 @@ reported as changes. *Relayed* from the semantic review of revision 3, not
 reproduced here: an outer repository with no `go.mod` at its root, with the
 archive committed below it, stamps `(devel)` with that repository's
 `vcs.revision`.
+
+*Measured, revision 5*, offline, go1.27.1, in owned scratch: EO. A new
+repository whose root `go.mod` declares `module example.com/other`, with
+`third/` in its `.gitignore`, one commit, and the archive of prototype P5
+(`ea432e2`) extracted into `third/`; its status stayed empty. Built with
+`go build -o … ./cmd/depmag` in `third/` and a fresh module cache, the
+program records `Main.Version` `(devel)`, `vcs.revision`
+`ac863d8ba78c41f4e7ad1dd16e04b89ec2ae1894`, the outer repository's commit,
+and `vcs.modified` `false`. Its document's `producer` is
+`{"version": "(devel)", "revision": "ac863d8b…", "modified": false}` and its
+screen's line `  produced by DepMag (devel), revision ac863d8b…`. So a
+`(devel)` version can come with recorded VCS state, here a commit of another
+module's repository.
 
 So three things are distinct: the source that was compiled, the repository
 state the build embedded, and the producer information derived from that
@@ -501,10 +525,8 @@ source verification.
 
 ### Relayed
 
-The values in the tables are this session's measurements. One statement is
-relayed from the reviews and marked where used: the runs of
-`TestBuiltRunnerEndToEnd` with an empty cache, by revision 1's code review
-and revision 2's semantic review. The repository's earlier statements on what
+The values in the tables are this session's measurements. Statements
+relayed from the reviews are marked where they are used. The repository's earlier statements on what
 builds stamp (FIRST-RELEASE-SCOPE's conditional, and its *Verification gaps*
 line "What an untagged build stamps is not measured"
 (`docs/implementation/FIRST-RELEASE-SCOPE.md:1020`)) are superseded as facts
@@ -595,11 +617,9 @@ the build recorded the tag's commit as `vcs.revision`; a single version
 string would lose that. Like the version, the revision is what the build
 recorded, subject to *The limit of build metadata*.
 
-*Why `null` under a replacement* (revision 3). Where `Main.Replace` is set,
-`Main.Version` is the version another module requires, not the identity of
-the code built (RD1–RD4): reported, it would name a release, or a version
-that does not exist, for code that need not be either, which principle 33
-rules out. The mapping reads `Main.Version`, the presence of `Main.Replace`
+*Why `null` under a replacement* (revision 3). N2 gives the ground: where
+DepMag was built as a replaced module of another module's build, the version
+that build requires is not reported as DepMag's (RD1–RD5). The mapping reads `Main.Version`, the presence of `Main.Replace`
 and the `vcs.revision` and `vcs.modified` settings, and nothing else; it never
 reports `Main.Replace.Path`. The rule turns on `Main.Replace` alone: a build
 with no VCS settings and no replacement, such as an archive build, keeps its
@@ -608,7 +628,7 @@ built is an owner choice (OC10).
 
 *Why verbatim.* The program does not interpret the stamp, as it does not
 interpret the toolchain it records. `(devel)` is the Go command's own
-statement that the build recorded no version, so it is not a misleading
+value where it derived no module version, so it is not a misleading
 value under principle 33. The alternative of mapping it to `null` is listed
 for the owner (OC3).
 
@@ -627,8 +647,7 @@ From the measurements, with the proposal's mapping applied:
 | Release commit, that cache, `GOPROXY` an empty owned `file://` directory | `"v0.1.0"` | the tag's commit | `false` | M3, M4c |
 | Clean untagged checkout | `"v0.0.0-<time>-<12 hex>"`, or `"v0.1.1-0.<time>-<12 hex>"` after a tag | the commit | `false` | F1, F8, R11 |
 | Tracked change, or an untracked file | the above with `+dirty` | the commit | `true` | F7, M5, T4 |
-| No VCS state: `-buildvcs=false`, a tree outside any git work tree, no `git` on `PATH` | `"(devel)"` | `null` | `null` | F3, G5, G1, G2, G4 |
-| A source tree built inside another repository's work tree | that repository's stamp | its revision | its state | EN-archive, EN-archive-nonignored |
+| `-buildvcs=false`, a tree outside any git work tree, or no `git` on `PATH`, with no VCS settings recorded | `"(devel)"` | `null` | `null` | F3, G5, G1, G2, G4 |
 | Built as another module's dependency under a local `replace` | `null` | `null` | `null` | RD1–RD4 |
 | No build information | `null` | `null` | `null` | none; source inspection only |
 | Default `GOPROXY`; `go install …@v0.1.0` from the proxy | unmeasured | unmeasured | unmeasured | — |
@@ -784,8 +803,8 @@ Rendering a supplied value and acquiring the real one are tested apart.
   information is tested as a function on constructed inputs (*Coverage*,
   item 1), and its use by the program on one real built child whose stamp is
   established independently (item 5).
-- **Rendering.** Renderer tests supply two producer values that differ from
-  each other in every member and assert that each output follows its input
+- **Rendering.** Renderer tests supply distinct producer values, one with
+  every member null, and assert that each output follows its input
   (item 3). Nothing in them depends on how the test binary itself was built.
 - **Byte-exact tests do not hard-code the value.** They read it independently,
   `debug.ReadBuildInfo` for `run()` and `debug/buildinfo.ReadFile` for a built
@@ -1134,14 +1153,17 @@ Each item names the rule it protects and the wrong implementation it
 catches.
 
 1. **The mapping** (acquisition, as a function). A table test of the mapping
-   from build information, one row per measured case: a released version
+   from build information, one row per case: a released version
    with a revision and `false`; an untagged pseudo-version; `+dirty` with
-   `true`; `(devel)` with no `vcs.*`; an empty `Main.Version`; no build
+   `true`; `(devel)` with no `vcs.*`; `(devel)` with a recorded revision and
+   `modified` state, which both stay (EO); an empty `Main.Version`; no build
    information; and a replaced dependency,
    `Main.Version` `v0.1.0` with `Main.Replace` set, giving `version` `null`
    (RD1). One row's `GoVersion` differs from its `Main.Version`. *Catches:*
    reading the build toolchain, a setting misread, a null turned into a
-   value, and reporting a replaced dependency's required version (mutant MP).
+   value, reporting a replaced dependency's required version (mutant MP), and
+   dropping the recorded VCS state whenever the version is `(devel)` (mutant
+   MD).
 2. **Producer outside comparability, in the checker** (`internal/scopecheck`).
    The expected results are those of OC5's recommended option, under which
    N4 makes a version-1 document without `producer` valid. Under V2, S2a and
@@ -1211,7 +1233,7 @@ catches.
    working tree; at the acceptance gate and in CI the checkout is the clean
    candidate. The
    flag on the command line overrides an inherited `GOFLAGS=-buildvcs=false`
-   (measured: Q1), so an inherited setting cannot turn the child into a
+   (measured in revision 3), so an inherited setting cannot turn the child into a
    `(devel)` build. It runs the child for a document and a screen,
    and asserts:
    - the child recorded a revision, equal to the clone's `git rev-parse HEAD`,
@@ -1224,13 +1246,13 @@ catches.
 
    *Prerequisites,* stated rather than worked around: `git` on `PATH`, and a
    checkout that is a git repository, which the clone needs. Without `git` a
-   `-buildvcs=true` build fails (measured: Q3). Whether the test then fails,
+   `-buildvcs=true` build fails (measured in revision 3). Whether the test then fails,
    naming the missing prerequisite, or is skipped with that reason, as
    `TestBuiltRunnerEndToEnd` is skipped without `git`, is OC11. No skip is
    used for an inherited `-buildvcs` setting. Rule: the producer information
    reaches the built program, on its document and its screen. *Catches* a
-   `cmd/depmag` that supplies a constant `(devel)` (E1), which items 1 to 4
-   and the existing tests do not catch; and the two other mutants built, a
+   `cmd/depmag` that supplies a constant `(devel)` (E1); and the two other
+   mutants built, a
    renderer edit printing `(devel)` on the `surface` screen (E2), which item
    3 also catches, and a constant `modified: false` (E3), which the
    reconciled baselines also catch.
@@ -1255,10 +1277,17 @@ the design above, and its limits are stated.
   (revision 4), committed as `ea432e2cc2fff8e780aaeb196f444ce5697e2214`, is P4
   with the all-null supplied producer and its exact assertions, N3's present
   wording, and item 1's table without a combination the Go command does not
-  write.
-- **The mapping (item 1), revisions 3 and 4.** P4's and P5's tables pass.
-  Mutant MP, the mapping reading `Main.Version` whatever `Main.Replace` says,
-  fails each.
+  write. P6 (revision 5), committed as
+  `cc0dac6a113d2bb3e97364ee0fa4a1a730d73c06`, is P5 with item 1's EO row;
+  its production code is P5's.
+- **The mapping (item 1).** P4's and P5's tables pass, and mutant MP, the
+  mapping reading `Main.Version` whatever `Main.Replace` says, fails each;
+  these runs were made on each prototype's tree before it was committed, and
+  revision 3's and 4's reviews reproduced them on the committed trees,
+  *relayed*. *Revision 5:* P6's table, run on its commit, passes under the
+  default `-buildvcs` and under `-buildvcs=true`; mutant MD, which returns
+  with the version alone whenever it is `(devel)`, fails its EO row under
+  both, with exit 1.
 - **The renderer (item 3), revision 4.** P5's renderer test, on `edgeremoval`
   with ten outputs and three supplied producers, passes, and mutants R1, R2,
   R3, RN1 and RN2 each fail it, with exit 1. Each was run under the default
@@ -1266,7 +1295,11 @@ the design above, and its limits are stated.
   test binary's build information under each setting was read with
   `buildinfo.ReadFile` and kept: `(devel)` with no `vcs.*` under the
   default, and a `+dirty` pseudo-version with a revision under
-  `-buildvcs=true`. P5's full `internal/report` package passes. In
+  `-buildvcs=true`. P5's full `internal/report` package passes. These runs
+  were made on P5's tree before it was committed as `ea432e2`; revision 4's
+  code and fixture reviews reproduced them on the committed tree, *relayed*,
+  and in revision 5 P6's renderer test, unchanged from P5's, passes on its
+  commit under both settings. In
   revision 2, P3's who baseline test passed under R1 and R2, with exit 0:
   the baseline alone does not catch them. Limit: a setter, not a
   parameter; one fixture.
@@ -1294,13 +1327,22 @@ the design above, and its limits are stated.
   E1 failed on the document and the screen; E2 passed the document check and
   failed on the screen; E3 failed on `modified`. Each exited 1. In revision
   2, the existing heuristiccues built-child test passed under E1. *Relayed*
-  from revision 3's reviews: E1 also passes items 1 to 4 and the reconciled
-  baselines (fixture review); E2 as built, a renderer edit, is caught by
+  from revision 3's reviews: E2 as built, a renderer edit, is caught by
   item 3 (code and fixture reviews); E3 as built is caught by the reconciled
   baselines (fixture review). Limit: a shell script stands in for the Go
   test.
 - **The replaced dependency (P-A), revisions 3 and 4.** RD4 and RD5, above:
   P3 names `v0.1.0`; P4 and P5 report no version.
+- **`(devel)` with recorded VCS state (item 1, end to end), revision 5.** P6's
+  commit and a committed MD variant, each archived into `third/` of EO's
+  outer repository and built there, were run on `edgeremoval` for a
+  document and a `surface` screen. A scratch check compared each with the
+  binary's own build information, read independently. P6 passed: `producer`
+  `{"version": "(devel)", "revision": "ac863d8b…", "modified": false}` and
+  the line `  produced by DepMag (devel), revision ac863d8b…`. MD failed on
+  both, with exit 1: its document had a null revision and modified, and its
+  line ended after `(devel)`. Limit: a shell script stands in for a Go test,
+  and the input is the one EO layout.
 
 ## Alternatives considered
 
@@ -1328,9 +1370,7 @@ the design above, and its limits are stated.
 - **`version` `null` where `Main.Replace` is set** (proposed).
 - **`Main.Version` verbatim:** revision 2's mapping; it names the version the
   building module requires, `v1.0.0` included (RD3), as DepMag's.
-- **`Main.Replace.Version`:** for a local replacement it is `(devel)` (RD1);
-  for a module replacement it is another module's version. Neither is
-  DepMag's release.
+- **`Main.Replace.Version`:** for a local replacement it is `(devel)` (RD1).
 - **`null` for every build without VCS settings:** not proposed. It would also
   blank an archive build's `(devel)` and a proxy install's stamped version
   for no measured reason; the rule needs only `Main.Replace`.
@@ -1383,8 +1423,8 @@ See P-D: version 1 with N4 (recommended), version 2, and version 1 strict.
   acceptance gate verified on that machine; and by G1 and G2 it is
   `(devel)` for the tag's own source built outside any repository. The
   release notes need to say so.
-- Reported build metadata is not proof that the compiled source corresponds
-  to the named revision or release (*The limit of build metadata*).
+- The limit stated under *The limit of build metadata* applies to every
+  route.
 - A build of DepMag as a replaced dependency reports no version (RD4, RD5)
   and records no revision.
 - Under OC5's recommendation, version 1 names two envelope shapes, told
@@ -1415,9 +1455,9 @@ Recommendations are marked; none of them is decided by this record.
 - **OC1. Name:** `producer` (recommended).
 - **OC2. Representation:** the three-member object (recommended), or one of
   the alternatives.
-- **OC3. The untagged and no-VCS values:** stamped values verbatim, so an
-  untagged build reports its pseudo-version and a build with no VCS state
-  `(devel)` (recommended), or `(devel)` as `null`, in which case N2's
+- **OC3. The untagged and `(devel)` values:** stamped values verbatim, so an
+  untagged build reports its pseudo-version and a `(devel)` stamp `(devel)`
+  (recommended), or `(devel)` as `null`, in which case N2's
   "`(devel)` included" changes with it.
 - **OC4. Formats and wording:** every successful result in both formats,
   with N3's line (recommended), or documents only; and whether exit-2
@@ -1477,8 +1517,9 @@ Recommendations are marked; none of them is decided by this record.
    needed.
 4. **Then D61,** whose JSON expectations carry the producer, as the owner
    ordered.
-5. **The release notes,** later: what `producer` reports, and that it is not
-   proof of the compiled source; that a build as a replaced dependency
+5. **The release notes,** later: what `producer` reports, with the limit
+   stated under *The limit of build metadata*; that a build as a replaced
+   dependency
    reports no version; and that, under `GOPROXY=off`, a build of
    the tag on a machine whose module cache already holds the commit's
    pseudo-version stamps the pseudo-version.
