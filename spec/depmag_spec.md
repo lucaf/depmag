@@ -2780,7 +2780,7 @@ Fixture semantics are part of the specification. The matrix must be green before
 | local replace outside the analysis root | ownership inference | classified `local`, absolute path never emitted |
 | `go.work` workspace, target in one module | ownership inference | only the target-owning module is first-party; siblings are `local` despite `Main=true` |
 | `go.work` workspace, target spanning two modules | first-party set and target identity | both owning modules first-party; other members `local`; set recorded in the result; reversed and repeated target patterns give one entry per distinct rendered string in byte order, with the same `matched_packages` and graph; the suggested command keeps the typed arguments |
-| config promotes local → first-party | configuration | promoted modules leave external surface; assertion recorded |
+| config promotes local → first-party | configuration | the external surface is unchanged; assertion recorded |
 | config promotes local → external | configuration | promoted modules enter external surface |
 | config asserts a versioned module first-party | ownership assertion | leaves external surface; exclusion count displayed |
 | config pattern matches nothing in this target's graph | configuration guard | recorded as an unmatched rule; the analysis succeeds |

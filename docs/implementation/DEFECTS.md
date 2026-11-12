@@ -2872,13 +2872,18 @@ Filed by the owner's rulings of 2026-09-26 as specification defects and
 observations for the owner. No wording is proposed here; no row is edited
 from a candidate, and the registry records each row's status beside it.
 
-**Three rows applied, the entry still open.** The owner's specification
+**Three rows applied at `47610fe`, the remaining items disposed of later,
+the entry still under Open.** The owner's specification
 commit `47610fe` repaired the file-argument, stdlib-only and backslash rows,
 the first two bullets below. Those two bullets are rewritten in the past
 tense, rather than given an applied note, because each quoted and cited row
 text that the commit deleted: a note beside them would leave sentences that
 state, in the present tense, what §11 no longer says. The local-to-first-party
-row and the two observations are untouched by that commit and stay open.
+row and the two observations were untouched by that commit. A later owner
+specification commit corrected the local-to-first-party row's invariant and recorded the
+owner's ruling that both keys of each pair stay. The owner rules that it
+disposes of D37's remaining items. The entry stays under Open until a further
+owner commit moves it to **Fixed**, as this file's opening requires.
 
 - **Overtaken by §6.1's grammar. Applied at `47610fe`.** In §11 the
   file-argument row and the stdlib-only row described invocations that exit 2
@@ -2909,17 +2914,26 @@ row and the two observations are untouched by that commit and stay open.
   changed. The row stayed on the gap list, no longer as unmappable as
   written, until gap batch 3 registered it at `321da48`, asserting stage 2's
   class on the records `go list` reports.
-- **An invariant wrong for its case.** §11's local-to-first-party row says
-  "promoted modules leave external surface" (`spec/depmag_spec.md:2783`), but
-  a `local` module was never on that surface. The invariant the owner reads
-  for it is the one the local-promotion quantification row states,
-  "the external surface is unchanged" (`spec/depmag_spec.md:2832`).
-- **Observations: two keys over one row.** In §11, the versioned-module
+- **An invariant wrong for its case. Applied by the owner's specification
+  commit that rewrote this bullet.** §11's local-to-first-party row said
+  "promoted modules leave external surface", a quotation of the row text
+  before that commit, but a `local` module was never on that surface. The
+  invariant the owner reads for it is the one the local-promotion
+  quantification row states, "the external surface is unchanged"
+  (`spec/depmag_spec.md:2832`). That commit replaced the clause with it and
+  kept "assertion recorded": the row's last cell reads "the external surface
+  is unchanged; assertion recorded" (`spec/depmag_spec.md:2783`).
+- **Observations: two keys over one row. Both keys stay, by the owner's
+  ruling.** In §11, the versioned-module
   assertion rows at `spec/depmag_spec.md:2759` and `:2785` are the same
   semantic row, reached from the ownership-assertion cluster and the
   configuration cluster; the local-promotion rows at
   `spec/depmag_spec.md:2783` and `:2832` are two keys over one fixture. One
-  test may register both keys of each pair.
+  test may register both keys of each pair. The owner's ruling, relayed from
+  the owner's brief of 2026-11-12: both rows of each pair stay, none merged or
+  removed, and each key stays registered on its existing tests, so no first
+  cell and no registry key changes. The commit that rewrote this bullet
+  recorded the ruling.
 
 
 ### D38 — ADR-0003 names a fixture on which the counterfactual it calls decisive does not discriminate
