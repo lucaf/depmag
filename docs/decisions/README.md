@@ -24,5 +24,6 @@ pending.
 | [ADR-0007](ADR-0007-who-packages.md) | `who --packages`: package-keyed owner detail for an external subject | Accepted |
 | [ADR-0008](ADR-0008-who-all-paths.md) | `who --all-paths`: every path per owner | Accepted |
 | [ADR-0009](ADR-0009-no-heuristic-suggestion.md) | No heuristic ownership suggestion, and no scaffolding requirement | Accepted |
+| [ADR-0010](ADR-0010-producer-identification.md) | Producer identification in every result | Proposed |
 
 See `PENDING-DECISIONS.md` for unresolved review findings.
