@@ -215,7 +215,7 @@ matches.
 The Go toolchain version is part of that identity. A difference is reported as
 a **warning** rather than a hard incompatibility, because most minor upgrades
 do not change reachability — but it is never silently ignored, since stdlib
-boundaries and module resolution can change between releases.
+boundaries and module resolution can change between releases. The analyzer records the toolchain in each result and compares no two results; the warning is applied by whoever holds two results, as §14.6's checker does outside the analyzer.
 
 Presence of `-overlay` or a non-default `-modfile` makes results comparable
 only against another result with the identical overlay or modfile digest.

@@ -3595,6 +3595,23 @@ same reason; neither row cites this sentence now, and what each result
 records, `effective_toolchain` in the context and `toolchain` in the §8.4
 document, is what the warning would read. Recorded and left.
 
+Resolved by clarifying the specification; the account above is kept as
+written. The owner ruled, as decision 4, that §2.2.2's toolchain rule
+"binds whoever holds two results, not DepMag. DepMag records the toolchain honestly and compares nothing."
+(`docs/implementation/FIRST-RELEASE-SCOPE.md:#`). §2.2.2 now assigns the
+warning explicitly: "the warning is applied by whoever holds two results"
+(`spec/depmag_spec.md:218`). The analyzer's part already holds: every
+result records the toolchain that ran it, which §11's row "results from two
+toolchain versions" pins through
+`TestTheToolchainVersionIsRecordedInEveryResultInBothFormats`. The account
+above is of the analyzer. Outside it, §14.6's reporting checker in
+`internal/scopecheck`, which compares two completed documents, already
+issues the warning, "the documents' toolchains differ"
+(`internal/scopecheck/compare.go:222`), pinned by
+`TestContextRuleFollowsComparability`. No comparison command is requested,
+and the warning no longer waits on §15. The interpretation question is
+closed.
+
 ### D61 — A layout a user can write is refused as "internal invariant violated (not a user error)"
 
 Found by the semantic review of `e499870` (2026-10-29, semantic-reviewer
