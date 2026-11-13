@@ -164,8 +164,7 @@ revision 10 are labelled *revision 10*.
 `a58b0261c197de104802961594f17e84af332c3f`; the proposed-text block is kept
 byte-identical. Revision 10's reviews raised no blocking finding; this
 revision repairs every finding they raised, none deferred. The one about
-revision 10's mutant runs sharing a module cache, which affects no result,
-is repaired by giving each of revision 11's mutant runs its own. Item 1 gains a replacement by a module version
+revision 10's mutant runs sharing a module cache is repaired by giving each of revision 11's mutant runs its own. Item 1 gains a replacement by a module version
 (RS), and item 4's exit-2 clause gains usage text, `-h` and the
 `--version` refusal; H2's consequences are stated where H2 is defined and
 in OC6; the replaced-build deduction states what build information does
@@ -175,6 +174,27 @@ their refusal does not depend on the cache's seeding is marked *inspected*
 with its source; revision 10's go1.27.1 RN run is attributed with its own
 paths. Prototype P12 carries the changed items. Measurements of revision 11
 are labelled *revision 11*.
+
+**Revision 12.** Revision 11 is the commit
+`a89e5e80385edbb42427e0eedb41c550eddc9652`; the proposed-text block is kept
+byte-identical. Revision 11's reviews raised no blocking finding; this
+revision repairs every finding they raised, none deferred, and, by the
+owner's direction, two the code review named without raising: an
+inherited `GOWORK` and the suite's offline contract in items 5's and 7's
+child builds. Items 5 and 7 now give their git commands, builds and runs
+the inherited environment plus `gotool.Offline`, `GOWORK=off` and no user
+or system git configuration, and item 5 checks that its untracked file
+shows before it builds; P-A and P-B state the git-configuration condition
+on "modified"; the replaced-build note states when a module sum is
+recorded and that it is not a check of the files compiled, measured; item
+4's three usage runs state a non-empty standard error; the OC4 bullet
+leaves the reach of its alternative over usage text, `-h` and `--version`
+to that choice; H2's capture values are bounded by OC3; a revision-8
+measurement regains its label and two placeholders are defined at first
+use; and several labels and references are corrected. IN-off and the usage
+runs are re-run with their working directory and clone status logged.
+Prototype P13 carries the changed items. Measurements of revision 12 are
+labelled *revision 12*.
 
 Sources are marked as they are used: *measured* (run in this candidate's
 session, with the command given), *inspected* (read in the repository or in
@@ -811,17 +831,36 @@ Notes on the rows:
   the build resolved it, `main = *debugModFromModinfo(p.Module)` (line
   2399), whose version is the module's version in the build,
   `version := mi.Version` (line 2381), not anything read from the files
-  compiled. One value is tied to the code: a module with no replacement
-  of its own gets `dm.Sum = modfetch.Sum(…)` (line 2392), the hash of the
-  module zip as downloaded (`ziphash`, `cmd/go/internal/modfetch/fetch.go`,
-  line 884). A replaced module's record holds the replacement's record,
-  `dm.Replace = debugModFromModinfo(mi.Replace)` (line 2390), and so that
-  replacement's sum: RF's and RS's `Main.Replace` sum, as IN's `Main.Sum`
-  for an unreplaced install. That hash names the zip fetched, not a check
-  of the files compiled, and a directory replacement (RD1–RD3) has none.
-  In RD3 the required `v1.0.0` names no code at all.
+  compiled. The record can name the module zip that was downloaded: a
+  module with no replacement of its own, a version, and the build not in
+  vendor mode, `} else if mi.Version != "" && cfg.BuildMod != "vendor" {`
+  (line 2391), gets `dm.Sum = modfetch.Sum(…)` (line 2392), the zip's hash
+  "if present in the download cache" (`cmd/go/internal/modfetch/fetch.go`,
+  lines 876–877; read from `ziphash`, line 884). A replaced module's record
+  holds the replacement's record, `dm.Replace = debugModFromModinfo(mi.Replace)`
+  (line 2390), and so that replacement's sum where it has one: RF's and
+  RS's `Main.Replace` sum, as IN's `Main.Sum` for an unreplaced install.
+  VN, built in vendor mode, records none, nor does a checkout build, whose
+  main module's version is stamped only after the record is built,
+  `info.Main.Version = vers` (line 2658), so WI's `Main.Sum` is empty, nor a
+  directory replacement (RD1–RD3). The hash names the zip fetched and is
+  not a check of the files compiled. *Measured, revision 12*
+  (`sumcheck.log`), offline in owned scratch: a module requiring
+  `github.com/lucaf/depmag v0.1.0`, its fresh cache filled from `R7PROXY`
+  (here and below, revision 7's owned proxy directory,
+  `SCRATCH7/routes/proxy`, `SCRATCHn` being revision *n*'s scratch
+  directory),
+  built `github.com/lucaf/depmag/cmd/depmag` under `GOPROXY=off`; the
+  module's `cmd/depmag/main.go` in that cache was then edited and the
+  program built again. The two `go version -m` outputs are identical, both
+  `mod github.com/lucaf/depmag v0.1.0 h1:vorHS1HwAkMfvv36aiXX6dHOin3+yl6ad0R9xlynyWw=`,
+  while the binaries differ (SHA-256
+  `df10f72dedde9b1e76191b8539f9d9a1a9b1deaf42219bd28b2a7460c656c0db` and
+  `7ba1d5391966254a2988e605bcd90226707eabe7ae93124cbbe34d255d7698a3`) and so
+  does their output for `--version`; `go mod verify` reports "dir has been
+  modified". In RD3 the required `v1.0.0` names no code at all.
 
-### Checkout routes and the older toolchains, revisions 8 and 9
+### Checkout routes and the older toolchains, revisions 8 to 12
 
 *What revision 8 ran, and what revision 9 replaces.* Revision 8 ran IN,
 DP, VN, TL, RF and RS on go1.26.3 and go1.26.8 under the owner's
@@ -842,26 +881,29 @@ module cache, and ON stamping that run's own new outer commit,
 `5be40f6d0dc02bc93b9f9c1410af75164f6473ea` (go1.26.3) and
 `de908e0db545ca0355dfb700da344c939e4d6e79` (go1.26.8).
 
-*IN under `GOPROXY=off`, revision 11.* Revision 8's runs of IN-off were
-seeded with `GOPROXY=file://…` under an authorization whose condition was
-`GOPROXY=off`; revision 11 runs them again under the owner's standing
-authorization, which allows that seeding, and those runs replace revision
-8's (`routes11.log`). On go1.27.1, go1.26.3 and go1.26.8, a fresh cache
-(`SCRATCH11/routes/goVERSION/mc-INoff`) is filled with
+*IN under `GOPROXY=off`, revisions 11 and 12.* Revision 8's runs of IN-off
+were seeded with `GOPROXY=file://…` under an authorization whose condition
+was `GOPROXY=off`; revision 11 ran them again under the owner's standing
+authorization, which allows that seeding (`routes11.log`), and revision 12
+once more from an empty owned working directory recorded with `pwd` and
+`ls -A` on each logged line (`routes12.log`); those runs replace revision
+8's. On go1.27.1, go1.26.3 and go1.26.8, in `SCRATCH12/routes/goVERSION/wd`,
+a fresh cache (`SCRATCH12/routes/goVERSION/mc-INoff`) is filled with
 `go mod download github.com/lucaf/depmag@v0.1.0` under
 `GOPROXY=file://R7PROXY` alone and `GOSUMDB=off`, and then
-`GOPROXY=off GOBIN=SCRATCH11/routes/goVERSION/bin-INoff go install github.com/lucaf/depmag/cmd/depmag@v0.1.0`
-exits 1 on each with "go: github.com/lucaf/depmag/cmd/depmag@v0.1.0:
+`GOPROXY=off GOBIN=SCRATCH12/routes/goVERSION/bin-INoff go install github.com/lucaf/depmag/cmd/depmag@v0.1.0`
+exits 1 on each, in both revisions, with "go: github.com/lucaf/depmag/cmd/depmag@v0.1.0:
 loading deprecation for github.com/lucaf/depmag: module lookup disabled by
-GOPROXY=off", installing nothing. By the
-owner's separate authorization, IN on go1.26.3 and go1.26.8 is an *install
-from an owned local file proxy*:
+GOPROXY=off", installing nothing.
+
+*IN from an owned local file proxy, revision 8, kept.* By the owner's
+separate authorization, IN on go1.26.3 and go1.26.8 is an *install from an
+owned local file proxy*:
 `env GOTOOLCHAIN=local GOSUMDB=off GOPROXY=file://R7PROXY GOFLAGS=-modcacherw GOMODCACHE=SCRATCH8/routes/a/goVERSION/mc-IN-fp GOBIN=… GO install github.com/lucaf/depmag/cmd/depmag@v0.1.0`,
-with `GOPROXY` naming that directory and nothing else (`SCRATCHn` is
-revision *n*'s scratch directory). On both it records
+with `GOPROXY` naming that directory and nothing else. On both it records
 `Main.Version` `v0.1.0` with the zip's `Main.Sum` and no `vcs.*` settings,
 and writes `{"version": "v0.1.0", "revision": null, "modified": null}` and
-`  produced by DepMag v0.1.0`. Here and below `R7PROXY` is revision 7's
+`  produced by DepMag v0.1.0`. `R7PROXY`, defined above, is revision 7's
 owned proxy directory, `SCRATCH7/routes/proxy`; revision 9 re-hashed its
 `v0.1.0` zip before use
 (`d1a6815866ad5826e05785e0998e3669dbceb5c5487e42e972928b80170a7c26`). It
@@ -1045,7 +1087,10 @@ members in this order:
   build recorded none.
 - `modified`: the build's `vcs.modified` setting as a boolean; `null` where
   the build recorded none. It is true where the build recorded its tree as
-  modified, an untracked file alone included (M5, T4).
+  modified, an untracked file alone included (M5, T4), under git's default
+  status configuration; user or system git configuration that hides
+  untracked files, such as `status.showUntrackedFiles=no`, makes the same
+  tree record `false` (*measured, revision 12*, under item 5).
 
 The object is always present; its members are `null`, not omitted, where
 there is no value, under §8.4's existing rule. It carries no path: not
@@ -1091,7 +1136,7 @@ From the measurements, with the proposal's mapping applied:
 | Clean untagged checkout, `go build` or `go install` | `"v0.0.0-<time>-<12 hex>"`, or `"v0.1.1-0.<time>-<12 hex>"` after a tag | the commit | `false` | F1, F8, R11, WI, CI |
 | `go run ./cmd/depmag` from a clean checkout, tagged or not, `-buildvcs` unset | `"(devel)"` | `null` | `null` | CR, TR |
 | `go run -buildvcs=true ./cmd/depmag`, or with `-buildvcs=true` in `GOFLAGS`, from a clean checkout | the tag, or the pseudo-version | the commit | `false` | TRV, CRV, CRG |
-| Tracked change, or an untracked file | the above with `+dirty` | the commit | `true` | F7, M5, T4 |
+| Tracked change, or an untracked file, under git's default status configuration | the above with `+dirty` | the commit | `true` | F7, M5, T4 |
 | `-buildvcs=false`, a tree outside any version-control work tree, no `git` on `PATH`, or a build run from a working directory outside any work tree while the module it builds is a clone (a `go.work` outside the checkout), with no VCS settings recorded | `"(devel)"` | `null` | `null` | F3, G5, G1, G2, G4, WO |
 | A test binary built by `go test` without `-buildvcs`, the producer that in-process tests calling `run()` see | `"(devel)"` | `null` | `null` | F4; P9's `go test -c` of `./internal/report` (revision 8) |
 | Installed or run at a version, or built as another module's dependency or tool, vendored or not, from an owned `file://` proxy | `"v0.1.0"` | `null` | `null` | IN, RN, DP, VN, TL |
@@ -1489,7 +1534,9 @@ deliberate change, "or a deliberate one, which changes the file in the commit th
   the implementation under test, mixing two provenances in one directory.
   Two consequences follow, stated under *Dependence on unmade choices*
   (OC6): the new captures must carry the producer the first test's child
-  writes, `{(devel), null, null}` and `  produced by DepMag (devel)`, since
+  writes, `{(devel), null, null}` and `  produced by DepMag (devel)` under
+  OC3's recommended option (under its alternative, `{null, null, null}` and
+  `  produced by DepMag (version not reported)`), since
   that child is built with `-buildvcs=false` (F3), whereas the README's
   documented capture build from a checkout, "go build -trimpath -o depmag ./cmd/depmag"
   (`cmd/depmag/testdata/heuristiccues/README.md:35`),
@@ -1647,14 +1694,19 @@ choice changes them as follows; OC7 and OC8 change no expected result.
   `{(devel), null, null}` documents (S2, S2ad) then carry
   `{null, null, null}`, and their expected results are unchanged. Item 4's
   matrix producers, F7's and the all-null one, carry no `(devel)` and do
-  not change.
+  not change. Under H2 (OC6) the re-captured heuristiccues files then carry
+  the all-null producer, as stated at H2.
 - *OC4:* the documents-only option removes the screen line, so every
   expected screen line in items 3, 5, 6 and 7 goes, item 4 expects no
   producer line on any screen, and item 4's printed-command guard has no
   line to test; item 6's insertion then has no screen form, so its two
   screen refusals and its well-formed screen go with it. Whether exit-2
-  diagnostics stay without the producer is OC4's too, and item 4's exit-2
-  clause follows it; were exit-2 diagnostics to carry it, case 08's
+  diagnostics stay without the producer is OC4's too, and the five
+  analysis runs of item 4's exit-2 clause follow it. Usage text, `-h` and
+  the `--version` refusal are listed in P-C apart from exit-2 diagnostics;
+  whether OC4's alternative reaches them as well is part of that choice,
+  and item 4's three runs of them follow whatever it decides. Were exit-2
+  diagnostics to carry the producer, case 08's
   expected standard error would no longer equal its historical captures
   (`08.text.stderr`, `08.json.stderr`), which stay as captured,
   and item 6's declared insertion, which places the producer only after a
@@ -1842,9 +1894,14 @@ choice changes them as follows; OC7 and OC8 change no expected result.
      So do three runs that never reach a command's analysis: `depmag` with
      no arguments (top-level usage text), `depmag surface -h` (a command's
      usage text) and `depmag --version` (refused as "is a flag, not a
-     command", P-C), each exiting 2 with nothing on standard output and no
-     producer on standard error, as P11 measured (revision 11,
-     `usage-check.log`).
+     command", P-C), each exiting 2 with nothing on standard output and a
+     standard error that is not empty and names no producer, its first line
+     `usage: depmag <command> [flags] ARGS`,
+     `usage: depmag surface [flags] TARGET` and
+     `depmag: "--version" is a flag, not a command; flags follow the command`
+     respectively, as P11 measured (revision 11, `usage-check.log`) and P13
+     again with its standard error's size and its clone's status logged
+     (revision 12, `routes12.log`).
      The who baseline's case 08, which exits 2 in both formats and writes
      only standard error, compared byte for byte with `08.text.stderr` and
      `08.json.stderr`, does not change (*The who-baseline captures and
@@ -1869,7 +1926,30 @@ choice changes them as follows; OC7 and OC8 change no expected result.
    times: `surface`, `impact` of `corp.example/a` and `who --module` of
    `corp.example/c` (the subject names both a package and a module, so the
    kind is given, as item 3's rendering gives it), each once with `--json`
-   and once without, flags before the target. The test
+   and once without, flags before the target.
+
+   *The child's environment.* Every git command the test runs, the child's
+   build and the child's runs get the inherited environment plus three
+   settings, appended last so that they win ("If Env contains duplicate
+   environment keys, only the last value in the slice for each duplicate
+   key is used", go1.27.1 `os/exec/exec.go`, lines 166–167, *inspected*):
+   - the suite's offline contract, "var Offline = []string{"
+     (`internal/gotool/gotool.go:57`), whose four entries are `GOPROXY=off`,
+     `GONOPROXY=none`, `GOSUMDB=off` and `GOTOOLCHAIN=local` (lines 58–61),
+     as `buildDepmag` already appends it to its child build,
+     "cmd.Env = append(append(slices.Clone(env), gotool.Offline...),"
+     (`cmd/depmag/heuristiccues_test.go:272`);
+   - `GOWORK=off`, so that an inherited workspace cannot turn the build into
+     one of a workspace module (*measured, revision 12*, below);
+   - `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CONFIG_NOSYSTEM=1`, so that user
+     and system git configuration, such as `status.showUntrackedFiles=no` or
+     a global excludes file, cannot hide the untracked file from the status
+     the Go command reads, `"status --porcelain"`
+     (`cmd/go/internal/vcs/vcs.go`, line 231, go1.27.1, *inspected*).
+
+   *The precondition.* Before building, the test runs `git status
+   --porcelain` in the clone, under that environment, and fails, naming the
+   precondition, unless it lists `?? untracked-by-test.txt`. The test then
    asserts:
    - the child recorded `vcs.revision` equal to the clone's
      `git rev-parse HEAD`, and `vcs.modified` `true`, matching the clone's
@@ -1883,13 +1963,32 @@ choice changes them as follows; OC7 and OC8 change no expected result.
      `  produced by DepMag VERSION, revision REVISION, modified`, with that
      version and revision, N3's wording for that value.
 
-   *Prerequisites,* stated rather than worked around: `git` on `PATH`, and a
-   checkout that is a git repository, which the clone needs. Without `git` a
+   *Prerequisites,* stated rather than worked around: `git` on `PATH`, a
+   checkout that is a git repository, which the clone needs, and a `git`
+   that honours `GIT_CONFIG_GLOBAL` and `GIT_CONFIG_NOSYSTEM`. This host's
+   git 2.50.1 honours `GIT_CONFIG_GLOBAL`: a file it names changes what
+   `git status` shows (*measured, revision 12*, below); `GIT_CONFIG_NOSYSTEM`
+   is not measured, no system configuration having been staged. A `git`
+   that ignored either would read that configuration, and the precondition
+   then names the cause if the untracked file is hidden. Which git versions
+   honour them is not established here. Without `git` a
    `-buildvcs=true` build fails (Q3, below). Whether the test then fails,
    naming the missing prerequisite, or is skipped with that reason, as
    `TestBuiltRunnerEndToEnd` is skipped without `git`, is OC11. No skip is
    used for an inherited `-buildvcs` setting. Rule: the producer information
    reaches the built program, on its document and its screen.
+
+   *Measured, revision 12* (`hostile.log`), go1.27.1, offline: item 5's and
+   item 7's prototype tests run with a hostile outer environment, each run
+   with its own fresh module cache, on P13 (the child environment above)
+   and on P12 (inherited environment only). With
+   `GIT_CONFIG_GLOBAL` naming a file holding `status.showUntrackedFiles = no`,
+   and again one holding `core.excludesFile` naming a file that lists
+   `*.txt`, P13's item 5 passes and P12's fails, its child recording
+   "vcs.modified "false"". With `GOWORK` naming a `go.work` that uses the
+   prototype's own checkout, P13's items 5 and 7 pass, while P12's item 5
+   build exits 1 and its item 7 build records "Version:(devel)" with no
+   `Replace`, so its precondition fails.
 
    *Measured, revision 7,* go1.27.1, offline, in an owned clone of
    `0393107` with one untracked file, `untracked-by-test.txt`, and a fresh
@@ -1958,7 +2057,10 @@ choice changes them as follows; OC7 and OC8 change no expected result.
    quoted `go.mod` string, so that a path holding a space still parses,
    builds the program with
    `go build -o BIN github.com/lucaf/depmag/cmd/depmag` from that
-   directory. The test first requires `buildinfo.ReadFile` on `BIN` to give
+   directory, the build and the program's runs getting the inherited
+   environment plus `gotool.Offline` and `GOWORK=off`, as item 5's child
+   does (and, there being no git command, nothing further). The test first
+   requires `buildinfo.ReadFile` on `BIN` to give
    `Main.Version` `v0.1.0` and a non-nil `Main.Replace`, so that it tests
    the replaced build it names. It then runs `BIN`, in
    `internal/collect/testdata/edgeremoval`, as
@@ -2080,7 +2182,8 @@ temporary machine-local scratch tree, not here.
   `1ebcedafa63803ee2a1871adddb0399872506bac` on P11, changes only P11's
   tests: item 1 gains the RS row, and item 4's exit-2 test gains `depmag`
   with no arguments, `depmag surface -h` and `depmag --version`. Its
-  production code is still P5's. The same runs as P11's, each with its own
+  production code is still P5's. The same runs as P11's, except its two
+  `go test -c` readings, which P12 did not repeat, each with its own
   fresh module cache named on its logged line (`p12-validate.log`, run by
   the frozen `run11.sh`), each exit 0: `go test -list` with the pattern
   above, naming all four of item 6's tests; under `GOFLAGS=-modcacherw` and
@@ -2088,8 +2191,30 @@ temporary machine-local scratch tree, not here.
   `./internal/report` package and the pattern run of `./cmd/depmag`, the who
   baseline's 36 cases passing in each pattern run; and item 5's test under
   `GOFLAGS='-modcacherw -buildvcs=false'`. As far as items 1, 3, 4, 5, 6 and
-  7 go, P12 has them as stated above. P11's entry and validation, below,
+  7 go, P12 had them as revision 11 stated (P13, below, carries revision
+  12's changes to items 5 and 7). P11's entry and validation, above,
   stand for what P12 keeps unchanged.
+- **P13 and its validation, revision 12.** P13, committed as
+  `8aa07d3aae6a245ccf4b29093502469014f36374` on P12, changes only items 5's
+  and 7's tests: their git commands, child builds and child runs get the
+  child environment item 5 states, and item 5 checks its precondition
+  before building. Its production code is still P5's. Each of these exits 0,
+  each with its own fresh module cache named on its logged line, the
+  working directory logged by `pwd` (`p13-validate.log`, run by the frozen
+  `run12.sh`): `go test -list` with the pattern above, naming all four of
+  item 6's tests; under `GOFLAGS=-modcacherw` and under
+  `GOFLAGS='-modcacherw -buildvcs=true'`, the Proto run (the matrix
+  checking 48 surface, 50 impact and 164 `who` documents and 156 screens
+  under each of its two producers), the whole `./internal/report` package,
+  the pattern run of `./cmd/depmag` (the who baseline's 36 cases passing in
+  each) and `go test -c` of `./internal/report`, which stamps `(devel)` with
+  no `vcs.*` settings under the first and
+  `v0.0.0-20261113171306-8aa07d3aae6a` with `vcs.revision`
+  `8aa07d3aae6a245ccf4b29093502469014f36374`, `vcs.time`
+  `2026-11-13T17:13:06Z` and `vcs.modified=false` under the second; and item
+  5's test under `GOFLAGS='-modcacherw -buildvcs=false'`. As far as items 1,
+  3, 4, 5, 6 and 7 go, P13 has them as stated above; P11's and P12's
+  entries, above, stand for what P13 keeps unchanged.
 - **The test binary's own build, revision 8.** Nothing in items 1, 3 and 4
   reads it, and it differs between the two settings: on P9, `go test -c` of
   `./internal/report` stamps `(devel)` with no `vcs.*` settings under the
