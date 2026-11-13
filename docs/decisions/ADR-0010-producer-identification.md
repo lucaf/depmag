@@ -95,6 +95,30 @@ rejects, is a temporary tree in the candidate's own machine-local scratch
 directory, outside the repository; nothing in this record depends on it
 surviving.
 
+**Revision 8.** Revision 7 is the commit
+`7903906e8b88a6f788daed4a7e19cfd047da81ad`; the proposed-text block is kept
+byte-identical. Revision 7's code, fixture and semantic reviews found
+G-6, G-7, P-12 and R-1 only partly closed, and raised further findings,
+none blocking; this revision repairs all of them, none deferred. Item 7
+now reaches the implementation step, and P-F names it. P8's coverage is
+stated as what it held; prototype P9 adds item 4's render-matrix and exit-2
+checks and item 6's refusals, and its run selects all four of item 6's
+tests. A released version with no revision, IN's `{v0.1.0, null, null}`,
+joins items 1, 3 and 6. The dependence on unmade choices is stated once,
+for every item and every choice that changes an expected result. Item 7's
+`go.mod` takes the checkout's own `go` line and a quoted path. Item 2
+states each case's outputs, and item 4 its exit-2 inputs. The heuristiccues
+flag's reason, P-B's `(devel)` and test-binary rows, the source-inspection
+note on build information, the per-route module caches and the labels of
+two facts are corrected. Routes measurable offline that revision 7 left
+out are measured: `go run` and `go install` from a checkout, untagged and
+scratch-tagged (CR, TR, CI); the outer repository with no root `go.mod`
+(ON), which replaces a relayed statement; and the routes on go1.26.3 and
+go1.26.8. The scratch tag, ON and the older-toolchain runs are by the
+owner's authorization of 2026-11-13, given after the reviews' own attempts
+at them were refused by the session's permission check. Measurements of
+revision 8 are labelled *revision 8*.
+
 Sources are marked as they are used: *measured* (run in this candidate's
 session, with the command given), *inspected* (read in the repository or in
 the Go toolchain's source), *deduced*, *inferred* (a conclusion about a
@@ -214,7 +238,8 @@ Accepted ADRs that pin default output, and without deciding what
 | Fact, measured | Under `GOPROXY=off`, a build of a tagged commit stamps a pseudo-version instead of the tag when the module cache already holds that commit's pseudo-version (F9, T1, M2, M4b); with `GOPROXY` set to an empty owned `file://` directory it stamps the tag from the same cache (M3, M4c). The default proxy setting is unmeasured. |
 | Fact, measured | A reproduction of the repository-root build `TestBuiltRunnerEndToEnd` makes writes the commit's pseudo-version into the module cache (M1), and so does `make check` itself, run on `0393107` with a fresh cache (MC, revision 7). |
 | Fact, measured | Built from another module under a local `replace`, the program records the version that module requires as `Main.Version`, the replacement in `Main.Replace`, and no `vcs.*` settings (RD1–RD3, revision 3). |
-| Fact, measured | Installed, run, built as a dependency, vendored or used as a tool at `v0.1.0` from an owned `file://` proxy, the program records `Main.Version` `v0.1.0` and no `vcs.*` settings; under a replacement by another module path or version it also records `Main.Replace`; a build with `runtime.modinfo` blanked has no build information (IN, RN, DP, VN, TL, RF, RS, NI, revision 7). |
+| Fact, measured | Installed, built as a dependency, vendored or used as a tool at `v0.1.0` from an owned `file://` proxy, the program records `Main.Version` `v0.1.0` and no `vcs.*` settings (IN, DP, VN, TL, revision 7); run with `go run …@v0.1.0` it writes the same producer, its build information deduced from that output, not read (RN). Under a replacement by another module path or version it also records `Main.Replace` (RF, RS). A DepMag build with `runtime.modinfo` blanked carries no module or setting, and writes the all-null producer; that `debug.ReadBuildInfo` then returns not ok was measured on a one-file program built the same way (NI). |
+| Fact, measured | `go run ./cmd/depmag` from a checkout, tagged or not, records no VCS state and writes `(devel)`, while `go build` and `go install` from the same checkouts stamp the tag or pseudo-version and the commit (CR, TR, TB, CI, revision 8). An outer repository with no root `go.mod`, with DepMag's source committed below it, stamps `(devel)` with that repository's commit (ON, revision 8). The routes measured on go1.27.1 give the same values on go1.26.3 and go1.26.8, where measured there (revision 8). |
 | Fact, inspected | Three in-repository readers refuse a `schema_version` other than 1 and ignore unknown top-level members (*Readers*). |
 | Fact, measured | The §14.6 checker at `0393107` reads documents that differ only in an added `producer` member as comparable, including a pair where only one carries the member, and refuses equal-producer documents whose context differs (S1–S4, S2n, S2a, S2ad, S3n, S5). |
 | Fact, measured | Which existing tests a prototype of the proposal fails, before and after the proposed reconciliation (*Affected expectations, measured*). |
@@ -355,9 +380,14 @@ Notes on the rows:
   go1.26.3 and go1.26.8), with the comment "Fall back to this resolution
   scheme only if the GOPROXY setting prohibits us from resolving upstream
   tags."
-- `runtime/debug/mod.go`: "The information is available only in binaries
-  built with module support." So `debug.ReadBuildInfo` can return no build
-  information at all. No measured route produced that case.
+- `runtime/debug/mod.go`: `ReadBuildInfo` returns no build information
+  when the linker's module-information string is short,
+  `data := modinfo(); if len(data) < 32 { return nil, false }` (lines
+  21–23 in go1.27.1). Its doc comment says "The information is available
+  only in binaries built with module support", but a GOPATH-mode build
+  still carries build information with an empty main module (GP, revision
+  7). The not-ok case was produced only deliberately, by blanking that
+  string (NI, revision 7).
 
 *Inspected* in the machine's shared module cache, read only, on 2026-11-12:
 `cache/download/github.com/lucaf/depmag/@v/` holds, among others,
@@ -423,6 +453,17 @@ That was false.
   "commit := gitCommitAll(t, tools)"
   (`internal/corpusownership/e2e_test.go:119`). So `make check` writes the
   tested commit's pseudo-version into the module cache of its environment.
+- *Measured, revision 8: MC on go1.26.3 and go1.26.8.* The same run, each
+  in a new owned clone of `0393107` with a fresh `GOMODCACHE`
+  (`SCRATCH/routes/mc-tc/mc-VERSION`), with that toolchain's `bin` first on
+  `PATH`; the Makefile runs "GO ?= go" (`Makefile:10`), and `go version`
+  under that `PATH` printed `go version go1.26.3 darwin/arm64` and
+  `go version go1.26.8 darwin/arm64`. Each `make check` exited 0, ending
+  "OK  make check", the clone's status empty before and after, and each
+  cache then held `v0.0.0-20261112135004-03931079cdeb.info`, whose
+  `Origin.Hash` is the tested commit, beside one entry for that run's own
+  temporary stub commit (`7d66be6d3a64c4516a2d7ba116d79d44f7e5084d` and
+  `a6e66579fb7682e347d1046f866d0344f326b6d5`).
 - *What is inferred, not run.* The acceptance gate runs
   `make -C "$VERIFY_WT" check` (`ai-governance/scripts/accept.sh:252`) in the
   owner's environment, so by MC it would do the same for every commit it
@@ -544,10 +585,22 @@ in this build.", as `46452cc` did. The Go command finds the repository by
 walking up from the working directory,
 `repoDir, vcsCmd, err = vcs.FromDir(base.Cwd(), "")` (go1.27.1
 `cmd/go/internal/load/pkg.go`, line 2564, *inspected*), and ignored files are not
-reported as changes. *Relayed* from the semantic review of revision 3, not
-reproduced here: an outer repository with no `go.mod` at its root, with the
-archive committed below it, stamps `(devel)` with that repository's
-`vcs.revision`.
+reported as changes. *Measured, revision 8* (ON), by the owner's
+authorization of 2026-11-13, offline, go1.27.1, in owned scratch: a new git
+repository whose root holds only `third/`, with no `go.mod` at its root,
+and P9's `git archive 38572afd0b7abfce9d123f964d6a8dd11947bc66` extracted
+into `third/` and committed, as the repository's one commit
+`4ab9ab46f505fd48fff6ba68c15883d9c50c6121`, status empty. Built in
+`third/` with
+`env GOPROXY=off GOFLAGS=-modcacherw GOMODCACHE=SCRATCH/routes/a/mc-ON go build -o SCRATCH/routes/a/bin-ON ./cmd/depmag`
+(also `GOTOOLCHAIN=local GOSUMDB=off`, a fresh module cache), the program
+records `Main.Version` `(devel)`, `vcs.revision`
+`4ab9ab46f505fd48fff6ba68c15883d9c50c6121`, the outer repository's commit,
+and `vcs.modified` `false`. Run in `third/internal/collect/testdata/edgeremoval`,
+it writes `{"version": "(devel)", "revision": "4ab9ab46f505fd48fff6ba68c15883d9c50c6121", "modified": false}`
+and `  produced by DepMag (devel), revision 4ab9ab46f505fd48fff6ba68c15883d9c50c6121`.
+This replaces revision 3's relayed statement of the same layout, which it
+confirms.
 
 *Measured, revision 5*, offline, go1.27.1, in owned scratch: EO. A new
 repository whose root `go.mod` declares `module example.com/other`, with
@@ -606,9 +659,18 @@ verbatim with its exit status, and each program was then run, unpiped, in
 `surface --json --goos=linux --goarch=amd64 --cgo=0 ./cmd/app` and as
 `surface --goos=linux --goarch=amd64 --cgo=0 ./cmd/app`, each exiting 0.
 The program built is prototype P8 (`6499b12d550b0d26ea7049e655cc594a4241b8a8`),
-so its outputs show the proposed mapping applied. Every build ran with
-`GOTOOLCHAIN=local GOFLAGS=-modcacherw GOCACHE=SCRATCH/gocache GOSUMDB=off`
-and its own fresh `GOMODCACHE`.
+so its outputs show the proposed mapping applied. Every build except GP's
+ran with
+`GOTOOLCHAIN=local GOFLAGS=-modcacherw GOCACHE=SCRATCH/gocache GOSUMDB=off`.
+Each route had its own module cache, empty before its first command:
+`SCRATCH/routes/mc/ID` with `ID` `inst`, `run`, `dep`, `vend`, `tool`,
+`fork` and `samever` for IN, RN, DP, VN, TL, RF and RS, and `SCRATCH/mc/NI`
+for NI; RN's four `go run` invocations shared `mc/run`, the first of them
+filling it. WO and WI shared `SCRATCH/routes/mc/ws`, WO first; under
+`GOPROXY=off` a shared cache is what turns a tag into a pseudo-version
+(F9b), but neither build involves a tag, and after both the cache held only
+WI's `v0.0.0-20261113085440-6499b12d550b.info`. GP ran in GOPATH mode,
+with `GOFLAGS=` and no module cache.
 
 *The owned proxy.* The routes that fetch a module version use
 `GOPROXY=file://SCRATCH/routes/proxy`, a directory written for this
@@ -658,8 +720,85 @@ Notes on the rows:
   `-ldflags`; NI is the case item 1's "no build information" row stands
   for, produced deliberately.
 - RF and RS record `Main.Replace`, so the mapping reports no version, as
-  for RD1–RD5: the version `example.com/user` requires is not DepMag's
-  code's.
+  for RD1–RD5. The reason is N2's ground, not a measured mismatch: the owned
+  proxy serves the same P8 tree as `v0.1.0`, `v0.1.1` and the fork's
+  `v0.2.0`, so in RS the required version's code is byte-identical to the
+  code compiled. What the measurement shows is that under a replacement
+  `Main.Version` is the required version whatever is compiled.
+
+*Measured, revision 8, go1.26.3 and go1.26.8,* by the owner's
+authorization of 2026-11-13, offline, with the two toolchains already
+installed locally, each invoked by absolute path, `GOTOOLCHAIN=local`,
+`GOSUMDB=off` and a fresh owned module cache per route and toolchain,
+recorded with each command (`SCRATCH/routes/a/goVERSION/mc-ID`). DP, VN, TL,
+RF and RS first filled their fresh cache from the owned proxy
+(`go mod download`, `GOPROXY=file://SCRATCH/routes/proxy`), then built
+under `GOPROXY=off`; TL's program is the one `go tool -n depmag` names.
+Each program was run as above. On both toolchains every route gives what
+go1.27.1 gave: DP, VN and TL record `Main.Version` `v0.1.0` and no `vcs.*`
+settings and write `{"version": "v0.1.0", "revision": null, "modified": null}`
+with `  produced by DepMag v0.1.0`; RF and RS record `Main.Version` `v0.1.0`
+with `Main.Replace` `{example.com/fork v0.2.0}` and `{github.com/lucaf/depmag v0.1.1}`
+and write the all-null producer with
+`  produced by DepMag (version not reported)`; `GoVersion` is the
+toolchain's own.
+
+IN under `GOPROXY=off` fails on all three toolchains, its cache filled
+first: `go install github.com/lucaf/depmag/cmd/depmag@v0.1.0` exits 1 with
+"go: github.com/lucaf/depmag/cmd/depmag@v0.1.0: loading deprecation for
+github.com/lucaf/depmag: module lookup disabled by GOPROXY=off". IN on
+go1.26.3 and go1.26.8 is therefore an *install from an owned local file
+proxy*, as revision 7's go1.27.1 IN was:
+`env GOTOOLCHAIN=local GOSUMDB=off GOPROXY=file://SCRATCH/routes/proxy GOFLAGS=-modcacherw GOMODCACHE=SCRATCH/routes/a/goVERSION/mc-IN-fp GOBIN=… GO install github.com/lucaf/depmag/cmd/depmag@v0.1.0`,
+`GOPROXY` naming that directory and nothing else. On both it records
+`Main.Version` `v0.1.0` with the zip's `Main.Sum`, no `vcs.*` settings, and
+writes `{"version": "v0.1.0", "revision": null, "modified": null}` and
+`  produced by DepMag v0.1.0`. Installing from the public proxy stays
+unmeasured (*Unmeasured routes*).
+
+*Measured, revision 8, go1.26.3 and go1.26.8,* the remaining routes, the
+same way (`SCRATCH/routes/t/goVERSION`, a fresh owned module cache per
+route, every build under `GOPROXY=off`): CR, TR, WO, WI, GP, NI, ON, EO and
+EOM give on both toolchains the `Main.Version`, `vcs.*` settings, producer
+and screen line they give on go1.27.1, ON's and the clones' commits being
+the ones each toolchain's run created or used (ON: the new outer
+repository's commit, `5be40f6d0dc02bc93b9f9c1410af75164f6473ea` for go1.26.3
+and `de908e0db545ca0355dfb700da344c939e4d6e79` for go1.26.8; EO and EOM:
+`ac863d8ba78c41f4e7ad1dd16e04b89ec2ae1894` and
+`69e5dca867362ed9785dc451aa8815b2bfa3dcb3`, with `vcs.modified` `false` and
+`true`, built read-only from revision 5's and 6's outer repositories, whose
+status and frozen manifests were unchanged afterwards). RN under
+`GOPROXY=off` fails on both as IN does, `go run …@v0.1.0` exiting 1 with
+the same "loading deprecation … module lookup disabled by GOPROXY=off".
+
+### Checkout routes other than `go build`, revision 8
+
+*Measured, revision 8,* go1.27.1, offline, in a `git clone --no-local` of
+prototype P9 (`38572afd0b7abfce9d123f964d6a8dd11947bc66`), clean and
+untagged (`git tag --points-at HEAD` empty, status empty before and after),
+with `GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off GOFLAGS=-modcacherw` and a
+fresh module cache per route.
+
+| ID | Route | Command, from the clone's root | `Main.Version` | `vcs.*` | `producer` | Screen line |
+|---|---|---|---|---|---|---|
+| CR | `go run` from a checkout | `go run -work ./cmd/depmag surface --json --goos=linux --goarch=amd64 --cgo=0 ./cmd/depmag`, the kept binary read with the reader; and the same without `-work` and `--json` | `(devel)` | none | `{"version": "(devel)", "revision": null, "modified": null}` | `  produced by DepMag (devel)` |
+| TR | `go run` from a scratch-tagged checkout (revision 8, owner-authorized) | in another owned clone of P9 with the lightweight scratch tag `v0.1.0` on its commit: `GOPROXY=off GOMODCACHE=SCRATCH/routes/a/mc-TR go run -work ./cmd/depmag surface --json --goos=linux --goarch=amd64 --cgo=0 ./cmd/depmag`, and the screen form | `(devel)` | none | `{"version": "(devel)", "revision": null, "modified": null}` | `  produced by DepMag (devel)` |
+| TB | `go build` in that clone, the control | `GOPROXY=off GOMODCACHE=SCRATCH/routes/a/mc-TB go build -o … ./cmd/depmag` | `v0.1.0` | `vcs.revision` `38572afd0b7abfce9d123f964d6a8dd11947bc66`, `vcs.modified` `false` | not run | — |
+| CI | `go install` from a checkout | `GOBIN=SCRATCH/routes/bin-goinst go install ./cmd/depmag`, the program then run in `internal/collect/testdata/edgeremoval` | `v0.0.0-20261113101956-38572afd0b7a` | `vcs.revision` `38572afd0b7abfce9d123f964d6a8dd11947bc66`, `vcs.modified` `false` | `{"version": "v0.0.0-20261113101956-38572afd0b7a", "revision": "38572afd0b7abfce9d123f964d6a8dd11947bc66", "modified": false}` | `  produced by DepMag v0.0.0-20261113101956-38572afd0b7a, revision 38572afd0b7abfce9d123f964d6a8dd11947bc66` |
+
+*Inspected* in go1.27.1: `go run` loads its package with
+`pkgOpts := load.PackageOpts{MainOnly: true}` (`cmd/go/internal/run/run.go`,
+line 104), without `AutoVCS`, while `go build` and `go install` set
+`AutoVCS: true` (`cmd/go/internal/work/build.go`, lines 472 and 701), and
+VCS stamping is wanted only where `autoVCS` is set,
+`wantVCS = autoVCS && !p.IsTestOnly()` (`cmd/go/internal/load/pkg.go`, line
+2551). So a `go run` of a checkout records no VCS state and, with no version
+derived from VCS, `(devel)`, whether or not the commit carries a tag: CR
+and TR measure both, and TB shows the same tagged clone stamping `v0.1.0`
+under `go build`. The checkout rows of P-B describe `go build` and
+`go install`, not `go run`. The `go run -work` directory, which the Go
+command placed in the session's temporary-build directory, was moved into
+the round's scratch directory after it was read.
 
 ### Unmeasured routes
 
@@ -671,8 +810,9 @@ does not provide; each is stated as unmeasured, with that prerequisite.
 | `go install github.com/lucaf/depmag/cmd/depmag@v0.1.0` and `go run …@v0.1.0` from the public module proxy | Network access and a published tag; neither is authorized. IN and RN measure the same commands against an owned `file://` proxy, which does not establish what the public proxy would serve. |
 | A tagged build with the default `GOPROXY`, `https://proxy.golang.org,direct` | The setting names a network service; the offline authorization measured `off` and owned `file://` directories only. |
 | A forge-generated source archive of a tag | Network access and a published tag. G2 is a local `git archive`, not a forge download. |
-| Linux and WSL hosts | Neither host is available to this session. |
+| Linux hosts | No Linux host is available to this session. `docker`, `lima`, `limactl`, `colima` and `utmctl` are installed on this macOS host (`command -v`, revision 8), but starting a container or virtual machine uses resources this candidate does not own and may need an image from the network; the prerequisite is the owner's authorization to start a Linux guest with an image already available offline. WSL does not apply to a macOS host. |
 | Toolchains other than go1.26.3, go1.26.8 and go1.27.1 | Not installed locally, and installing one needs the network. |
+| RN, `go run …@v0.1.0`, on go1.26.3 and go1.26.8 | Under `GOPROXY=off` it fails on every toolchain (measured, revision 8); the run itself needs a non-`off` `GOPROXY`, and the owner's authorization of an owned `file://` proxy covers IN's install step only. Measured on go1.27.1 against the owned proxy (revision 7). |
 | A tree inside a Mercurial, Subversion or Fossil work tree | `hg`, `svn` and `fossil` are not installed (`which` finds none of them), and installing one needs the network. |
 | `accept.sh` itself writing the cache | Running the acceptance gate is outside this candidate's authorization. It runs `make -C "$VERIFY_WT" check` (`ai-governance/scripts/accept.sh:252`), whose effect on a fresh cache MC measures (*What the test suite writes to the module cache*). |
 
@@ -801,9 +941,11 @@ From the measurements, with the proposal's mapping applied:
 | Release: clean checkout of the tag, fresh module cache | `"v0.1.0"` | the tag's commit | `false` | F2, F2t, F2a, F6, G3 |
 | Release commit, `GOPROXY=off`, a module cache that already holds the commit's pseudo-version | the pseudo-version | the tag's commit | `false` | F9b, T1, M2, M4b |
 | Release commit, that cache, `GOPROXY` an empty owned `file://` directory | `"v0.1.0"` | the tag's commit | `false` | M3, M4c |
-| Clean untagged checkout | `"v0.0.0-<time>-<12 hex>"`, or `"v0.1.1-0.<time>-<12 hex>"` after a tag | the commit | `false` | F1, F8, R11, WI |
+| Clean untagged checkout, `go build` or `go install` | `"v0.0.0-<time>-<12 hex>"`, or `"v0.1.1-0.<time>-<12 hex>"` after a tag | the commit | `false` | F1, F8, R11, WI, CI |
+| `go run ./cmd/depmag` from a clean checkout, tagged or not | `"(devel)"` | `null` | `null` | CR, TR |
 | Tracked change, or an untracked file | the above with `+dirty` | the commit | `true` | F7, M5, T4 |
-| `-buildvcs=false`, a tree outside any version-control work tree, or no `git` on `PATH`, with no VCS settings recorded | `"(devel)"` | `null` | `null` | F3, G5, G1, G2, G4, WO |
+| `-buildvcs=false`, a tree outside any version-control work tree, no `git` on `PATH`, or a build run from a working directory outside any work tree while the module it builds is a clone (a `go.work` outside the checkout), with no VCS settings recorded | `"(devel)"` | `null` | `null` | F3, G5, G1, G2, G4, WO |
+| A test binary built by `go test` without `-buildvcs`, the producer that in-process tests calling `run()` see | `"(devel)"` | `null` | `null` | F4; P9's `go test -c` of `./internal/report` (revision 8) |
 | Installed or run at a version, or built as another module's dependency or tool, vendored or not, from an owned `file://` proxy | `"v0.1.0"` | `null` | `null` | IN, RN, DP, VN, TL |
 | Built as another module's dependency under a `replace`: a local directory, another module path, or another version of the same path | `null` | `null` | `null` | RD1–RD4, RF, RS |
 | No build information, or an empty main module (GOPATH mode) | `null` | `null` | `null` | NI, GP |
@@ -958,8 +1100,10 @@ Rendering a supplied value and acquiring the real one are tested apart.
   `cmd/depmag`, and passes the value to the renderers as an explicit
   parameter. Renderers do not read build information. The mapping from build
   information is tested as a function on constructed inputs (*Coverage*,
-  item 1), and its use by the program on one real built child whose stamp is
-  established independently (item 5).
+  item 1), and its use by the program on two real built children whose
+  build information the test reads independently: one built from a clone
+  with VCS state recorded (item 5), and one built as a replaced dependency
+  (item 7).
 - **Rendering.** Renderer tests supply distinct producer values, one with
   every member null, and assert that each output follows its input
   (item 3). Nothing in them depends on how the test binary itself was built.
@@ -1198,14 +1342,22 @@ deliberate change, "or a deliberate one, which changes the file in the commit th
 - *The build flag.* The test builds with `-buildvcs=false`, so its child is
   `(devel)`, `null`, `null` on every commit (F3). The flag controls only that
   built child, whose value the first test inserts; the second test runs the
-  test binary, whose value it reads in the same way. The flag stays, for
-  the reason its comment's second half gives: the build then needs no
-  `git`, so the test's prerequisites do not grow. The value the test checks
-  is the one read from the child, whatever it is, so the flag does not
-  weaken the check; a child that records VCS state is item 5's case. The
-  comment's first half, "No VCS stamp: the program prints none"
-  (`cmd/depmag/heuristiccues_test.go:269`), becomes false and changes with
-  the implementation.
+  test binary, whose value it reads in the same way. The flag stays. Without
+  it the default `-buildvcs=auto` applies: where no `git` is on `PATH` the
+  build still succeeds and records no VCS state (G4; go1.27.1
+  `cmd/go/internal/load/pkg.go`, "\"-buildvcs=auto\" means that we should
+  silently drop the VCS metadata.", line 2580, *inspected*), so the flag is not what
+  spares the test a `git` prerequisite in that case. What the flag does
+  prevent is narrower: an inherited `GOFLAGS=-buildvcs=true` making the
+  child's build fail where `git` is absent (Q3), and the child's build
+  failing where `git` is present but its status of the checkout fails (the
+  same file, `setVCSError(err)` after `vcsCmd.Status`, line 2620,
+  *inspected*). The
+  value the test checks is the one read from the child, whatever it is, so
+  the flag does not weaken the check; a child that records VCS state is
+  item 5's case. The comment's first half, "No VCS stamp: the program
+  prints none" (`cmd/depmag/heuristiccues_test.go:269`), becomes false and
+  changes with the implementation.
 
 ### Affected expectations, measured
 
@@ -1310,31 +1462,56 @@ No new fixture tree is needed, and no registration in `printedTargets`,
 
 Each item states its inputs and expected results, and the rule they hold.
 
+*Dependence on unmade choices* (revision 8). Every expected result below is
+stated for the recommended options: OC1's name `producer`, OC2's
+three-member object, OC3's verbatim values, OC4's line on every successful
+result in N3's wording, OC5's version 1 with N4, OC9's text as proposed and
+OC10's `null` with nothing more. Another choice changes them as follows.
+
+- *OC1:* another name changes the member's name in every expected document
+  of items 1, 3, 4, 6 and 7.
+- *OC2 and OC10:* another representation, or OC10's fourth member, changes
+  the expected encoding in every row of item 1 and every block of items 3,
+  4, 6 and 7, and item 3's supplied producers with it. Under OC10's member
+  every row of item 1 expects it, RD1's with the value that tells a
+  replaced build and every other row's with the value that does not.
+- *OC3:* `(devel)` as `null` changes item 1's F3, EO and EOM rows and item
+  3's rows, as those items state.
+- *OC4 and OC9:* the documents-only option removes the screen line, so
+  every expected screen line in items 3, 5, 6 and 7 goes, and item 4
+  expects no producer line on any screen; other wording changes those
+  lines' bytes. Whether exit-2 diagnostics stay without the producer is
+  OC4's too, and item 4's exit-2 clause follows it.
+- *OC5:* V2 changes the `"schema_version": 1` bytes item 3, 4 and 7 expect,
+  and item 2 as it states; V1-strict changes item 2 as it states.
+- *OC11:* item 5's behaviour without `git`, as it states.
+
 1. **The mapping** (acquisition, as a function). A table test of the mapping
    from build information, one row per case. Each row's expected result is
    the producer as the document encodes it, members in P-A's order, so a
-   `null` is told from an empty string. Every row's `GoVersion` is
-   `go1.27.1`, which no row's `Main.Version` equals.
+   `null` is told from an empty string. Every row with build information
+   has `GoVersion` `go1.27.1`, which no row's `Main.Version` equals; the
+   None row has no build information at all. Where a row names no `Path`
+   or `Main.Path`, `Main.Path` is `github.com/lucaf/depmag`.
 
    | Row | `Main.Version` | Settings and replacement | Expected |
    |---|---|---|---|
    | F2 | `v0.1.0` | `vcs.revision` `03931079cdeb3343fa703ca3734d6d223cf020a0`, `vcs.modified` `false` | `{"version":"v0.1.0","revision":"03931079cdeb3343fa703ca3734d6d223cf020a0","modified":false}` |
    | F1 | `v0.0.0-20261112135004-03931079cdeb` | as F2 | `{"version":"v0.0.0-20261112135004-03931079cdeb","revision":"03931079cdeb3343fa703ca3734d6d223cf020a0","modified":false}` |
    | F7 | `v0.1.0+dirty` | `vcs.revision` as F2, `vcs.modified` `true` | `{"version":"v0.1.0+dirty","revision":"03931079cdeb3343fa703ca3734d6d223cf020a0","modified":true}` |
+   | IN | `v0.1.0`, `Main.Sum` `h1:vorHS1HwAkMfvv36aiXX6dHOin3+yl6ad0R9xlynyWw=` | none | `{"version":"v0.1.0","revision":null,"modified":null}` |
    | F3 | `(devel)` | none | `{"version":"(devel)","revision":null,"modified":null}` |
    | EO | `(devel)` | `vcs.revision` `ac863d8ba78c41f4e7ad1dd16e04b89ec2ae1894`, `vcs.modified` `false` | `{"version":"(devel)","revision":"ac863d8ba78c41f4e7ad1dd16e04b89ec2ae1894","modified":false}` |
    | EOM | `(devel)` | `vcs.revision` `69e5dca867362ed9785dc451aa8815b2bfa3dcb3`, `vcs.modified` `true` | `{"version":"(devel)","revision":"69e5dca867362ed9785dc451aa8815b2bfa3dcb3","modified":true}`; `modified` comes from `vcs.modified`, and the version has no `+dirty` suffix |
    | Empty stamp | `""` | as F2 | `{"version":null,"revision":"03931079cdeb3343fa703ca3734d6d223cf020a0","modified":false}` |
-   | GP | `""`, `Main.Path` `""` | none | `{"version":null,"revision":null,"modified":null}` |
+   | GP | `""`, `Main.Path` `""`, `Path` `github.com/lucaf/depmag/cmd/depmag` | none | `{"version":null,"revision":null,"modified":null}` |
    | None | no build information | — | `{"version":null,"revision":null,"modified":null}` |
    | RD1 | `v0.1.0` | `Main.Replace` `{Path: "../dsrc", Version: "(devel)"}`, no settings | `{"version":null,"revision":null,"modified":null}` |
 
-   *Dependence on unmade choices.* The F3, EO and EOM rows expect `(devel)`
-   verbatim, the proposed answer to OC3; under OC3's alternative their
-   `version` is `null` and the other members are unchanged. The RD1 row
-   expects the proposed `null`; if OC10 adds a replacement indicator, the
-   row also expects that indicator's value, which OC10 sets. Rule: the
-   producer is the build information, mapped as P-A states.
+   Under OC3's alternative the F3, EO and EOM rows expect `version` `null`
+   with their other members unchanged; for OC2 and OC10, see *Dependence on
+   unmade choices* above. Rule: the producer is the build information,
+   mapped as P-A states.
 2. **Producer outside comparability, in the checker** (`internal/scopecheck`).
    The expected results are those of OC5's recommended option, under which
    N4 makes a version-1 document without `producer` valid. Under V2, S2a and
@@ -1343,6 +1520,20 @@ Each item states its inputs and expected results, and the rule they hold.
    these expectations. Under V1-strict, S1, S2a and S2ad include a document
    without `producer`, which is malformed and refused; the other cases keep
    these expectations.
+
+   *The outputs, every case* (revision 8, from the frozen runs of S1–S4,
+   S2n, S3n, S5, S2a and S2ad on the checker built from `0393107`). In each
+   exit-0 case standard output is the checker's seven-line report, `target`,
+   `aggregate`, `ownership_complete`, `toolchain`, `retaining_via_local`,
+   `pairs` and `verdict\tunchanged` (`\t` a tab), byte-identical to S1's, which has no
+   producer on either side; S5's differs from it only in its `toolchain`
+   line, `toolchain\ttarget=go1.27.1\taggregate=go1.26.3`. Standard error is
+   empty in every exit-0 case except S5's, which is the one line
+   `scopecheck: warning: the documents' toolchains differ, "go1.27.1" and "go1.26.3"; §2.2.2 reports this as a warning, not an incompatibility`.
+   S3n's standard output is empty and its standard error is byte-identical
+   to S4's, the refusal quoted under *Readers of the documents*, which names
+   the differing context keys and no other reason. No line of either stream,
+   in any case, names the producer or any of its members.
    - *S2n:* identical except `producer`, filled on both sides and differing in
      every member, `{v0.1.0, 03931079cdeb3343fa703ca3734d6d223cf020a0, false}` against
      `{v0.1.1-0.20261112151218-86b5ffc3cfec, 86b5ffc3cfec8f0f5cd8b07de2f8aa2fbb3d1b0f, true}`. Expected exit 0, `unchanged`, no line
@@ -1370,12 +1561,16 @@ Each item states its inputs and expected results, and the rule they hold.
    producer on both sides, the existing toolchain-warning and digest cases
    become equal-producer cases with no new test.
 3. **The renderer follows the value it is given** (rendering). One
-   `collect.Result` is rendered with each of seven supplied producers.
-   Nothing in the test depends on the test binary's own build. The surface,
-   impact and `who` screens and documents are covered, `--packages` and
-   `--all-paths` among them, and the `not_third_party` answer, which has its
-   own title: `who` on the target's own module, `example.com/er` in
-   `edgeremoval`. Every document opens with the bytes
+   `collect.Result` is rendered with each of eight supplied producers.
+   Nothing in the test depends on the test binary's own build. The result is
+   `edgeremoval`'s target `./cmd/app`, collected as the render matrix
+   collects it, and it is rendered ten ways: the surface screen and
+   document; `impact` of `corp.example/a`, screen and document; `who` of the
+   module `corp.example/c`, screen and document; `who --packages
+   --all-paths` of `corp.example/c` as a screen; `who --all-paths` of
+   `corp.example/c` as a document; and the `not_third_party` answer, which
+   has its own title, `who` of the target's own module `example.com/er`,
+   screen and document. Every document opens with the bytes
    `{\n  "schema_version": 1,\n` followed directly by the producer block
    below, compared as written, not after decoding, and names `producer`
    once. Every screen's second line, the line directly below its title, is
@@ -1390,6 +1585,7 @@ Each item states its inputs and expected results, and the rule they hold.
    | F1 | `"version": "v0.0.0-20261112135004-03931079cdeb"`, `"revision": "03931079cdeb3343fa703ca3734d6d223cf020a0"`, `"modified": false` | `  produced by DepMag v0.0.0-20261112135004-03931079cdeb, revision 03931079cdeb3343fa703ca3734d6d223cf020a0` |
    | F7 | `"version": "v0.1.0+dirty"`, `"revision": "03931079cdeb3343fa703ca3734d6d223cf020a0"`, `"modified": true` | `  produced by DepMag v0.1.0+dirty, revision 03931079cdeb3343fa703ca3734d6d223cf020a0, modified` |
    | EO | `"version": "(devel)"`, `"revision": "ac863d8ba78c41f4e7ad1dd16e04b89ec2ae1894"`, `"modified": false` | `  produced by DepMag (devel), revision ac863d8ba78c41f4e7ad1dd16e04b89ec2ae1894` |
+   | IN | `"version": "v0.1.0"`, `"revision": null`, `"modified": null` | `  produced by DepMag v0.1.0` |
 
    The F2 block, as written, is
 
@@ -1402,24 +1598,38 @@ Each item states its inputs and expected results, and the rule they hold.
    ```
 
    and every other block has the same shape with its own values; `null` is
-   written as `null` and never omitted. For each output, the seven
+   written as `null` and never omitted. For each output, the eight
    producers' outputs differ from each other, and with the block or the line
-   removed they are byte-identical. *Dependence on unmade choices:* the
-   lines are N3's present wording, which OC4 and OC9 may change, and the
-   member name and order are OC1's and OC2's; a changed choice changes these
-   expected bytes, not the inputs. Under OC3's alternative no producer has
+   removed they are byte-identical. Under OC3's alternative no producer has
    the version `(devel)`: the EO and EOM rows then supply `version` `null`
    with their other members, their expected block and line follow N3, and
-   F3's row, then the all-null row, is dropped. Rule: the producer is the program's,
+   F3's row, then the all-null row, is dropped. For OC1, OC2, OC4, OC5, OC9
+   and OC10, see *Dependence on unmade choices* above. Rule: the producer is the program's,
    passed in, and changes nothing else.
-4. **The field and the line are where the proposal puts them.** Every
-   document of the render matrix opens with `schema_version` and then
-   `producer`, with exactly its three members in P-A's order, `version`,
-   `revision`, `modified`, compared as the bytes written; every screen
-   carries exactly one producer line, directly below its title; no exit-2
-   run writes a producer. None of item 3's seven screen lines is read as a
-   printed command, while `  produced by depmag (devel)`, the lower-case
-   form, still is.
+4. **The field and the line are where the proposal puts them.**
+   - *The render matrix.* Every document `internal/report`'s `documents()`,
+     `impactDocuments()` and `whoDocuments()` encode opens with the bytes
+     `{\n  "schema_version": 1,\n` followed directly by the producer block,
+     its three members in P-A's order, `version`, `revision`, `modified`,
+     written as item 3 writes them for the producer then supplied, and names
+     `producer` once. Every screen of `screens()` has, as its second line,
+     directly below its title line, a line beginning
+     `  produced by DepMag `, and names the producer once.
+   - *Exit 2.* The five exit-2 invocations of
+     `TestJSONWritesOneDocumentOnlyOnSuccess`, run in `partialmodule` in both
+     formats (`surface ./cmd/nosuch`; `impact ./cmd/app corp.example/y`;
+     `impact ./cmd/app corp.example/nosuch`;
+     `who ./cmd/app corp.example/nosuch`;
+     `who --module ./cmd/app corp.example/y/p1`, each with and without
+     `--json`), exit 2 with nothing on standard output and a standard error
+     that names no producer, neither `produced by DepMag` nor `"producer"`.
+     The who baseline's case 08, which exits 2 in both formats and writes
+     only standard error, compared byte for byte with `08.text.stderr` and
+     `08.json.stderr`, does not change (*The who-baseline captures and
+     their provenance*).
+   - *The printed-command guard.* None of item 3's eight screen lines is
+     read as a printed command, while `  produced by depmag (devel)`, the
+     lower-case form, still is.
 5. **A real built program reports its own build information** (acquisition,
    end to end). The test clones the checkout into a directory it owns, adds
    one untracked file, and builds `./cmd/depmag` there with
@@ -1477,7 +1687,15 @@ Each item states its inputs and expected results, and the rule they hold.
    insertion's mapping, restated in the test, keeps a `null` apart from an
    empty string, and agrees with the program's mapping, member by member, on
    no build information, an empty `Main.Version` with and without VCS
-   settings, `(devel)` with and without them, and RD1.
+   settings, `(devel)` with and without them, RD1 (`Main.Version` `v0.1.0`,
+   `Main.Replace` `{Path: "../dsrc", Version: "(devel)"}`) and IN
+   (`Main.Version` `v0.1.0` with its `Main.Sum`, no settings). Its refusals
+   are tested on four captures: a document already holding a `producer`
+   member and a screen already holding a `produced by DepMag` line (refused
+   as already carrying a producer); a document whose first member is not
+   `schema_version` (refused as not opening with it); and a screen whose
+   first line does not begin `DepMag ` (refused as not opening with its
+   title). A well-formed screen gains the line directly below its title.
 7. **A replaced build reports no producer value** (acquisition, end to
    end). A module the test writes into a directory it owns, with the
    `go.mod`
@@ -1485,14 +1703,19 @@ Each item states its inputs and expected results, and the rule they hold.
    ```text
    module example.com/user
 
-   go 1.26.3
+   GO-DIRECTIVE
 
    require github.com/lucaf/depmag v0.1.0
 
-   replace github.com/lucaf/depmag => CHECKOUT
+   replace github.com/lucaf/depmag => "CHECKOUT"
    ```
 
-   where `CHECKOUT` is the checkout's absolute path, builds the program with
+   where `GO-DIRECTIVE` is the checkout's own `go` line, read from its
+   `go.mod` (`go 1.26.3` at `0393107`), so that raising the repository's
+   `go` directive does not make the build fail for a reason unrelated to the
+   producer, and `"CHECKOUT"` is the checkout's absolute path written as a
+   quoted `go.mod` string, so that a path holding a space still parses,
+   builds the program with
    `go build -o BIN github.com/lucaf/depmag/cmd/depmag` from that
    directory. The test first requires `buildinfo.ReadFile` on `BIN` to give
    `Main.Version` `v0.1.0` and a non-nil `Main.Replace`, so that it tests
@@ -1505,9 +1728,8 @@ Each item states its inputs and expected results, and the rule they hold.
    and the screen's second line is
    `  produced by DepMag (version not reported)`. The build needs no `git`
    and no network, since the replacement is a local directory and DepMag
-   requires no module. *Dependence on unmade choices:* OC10 may add a
-   replacement indicator, whose expected value OC10 sets; the line is N3's
-   present wording (OC4). Rule: what reaches the built program under a
+   requires no module. For OC1, OC2, OC4, OC5, OC9 and OC10, see
+   *Dependence on unmade choices* above. Rule: what reaches the built program under a
    replacement is no version, not the version another module requires.
 
 *Optional:* a built child run under a second toolchain on `PATH`, showing
@@ -1531,29 +1753,48 @@ temporary machine-local scratch tree, not here.
   `cc0dac6a113d2bb3e97364ee0fa4a1a730d73c06`, adds item 1's EO row. P7
   (revision 6), committed as `c65ec4c890dc1b28795cc2703ae1e05fa4422de3`, has
   revision 6's inputs for items 1 and 3. P8 (revision 7), committed as
-  `6499b12d550b0d26ea7049e655cc594a4241b8a8` on P7, has the inputs and
-  expected results of items 1, 3, 4, 6 and 7 as stated above, in four test
-  files: `TestProtoProducerOfMapping` (item 1),
+  `6499b12d550b0d26ea7049e655cc594a4241b8a8` on P7, has revision 7's
+  inputs for items 1, 3 and 7, item 4's printed-command guard and item 6's
+  mapping agreement; it does not have item 4's render-matrix and exit-2
+  checks or item 6's refusals. P9 (revision 8), committed as
+  `38572afd0b7abfce9d123f964d6a8dd11947bc66` on P8, has the inputs and
+  expected results of items 1, 3, 4, 6 and 7 as stated above, in eight
+  tests: `TestProtoProducerOfMapping` (item 1),
   `TestProtoRendererFollowsSuppliedProducer` (item 3),
-  `TestProtoProducerLineIsNotACommand` and `TestProtoInsertionMappingAgrees`
-  (items 4 and 6), and `TestProtoReplacedBuildEndToEnd` (item 7); its
-  production code is P5's. Limit: a setter, not a parameter; one fixture.
-- **Items 1, 3, 4, 6 and 7, revision 7.** On P8's commit, with
-  `GOTOOLCHAIN=local GOPROXY=off GOCACHE=SCRATCH/gocache GOMODCACHE=SCRATCH/mc/P8`,
-  `go test -count=1 -run Proto -v ./internal/report ./cmd/depmag` passes,
-  every test named above included, and so do `go test -count=1 ./internal/report`
-  and `go test -count=1 -run 'Proto|WhoBaseline|Heuristic|JSON|Json|PrintedCommand' ./cmd/depmag`,
-  each under `GOFLAGS=-modcacherw` and again under
-  `GOFLAGS="-modcacherw -buildvcs=true"`, each exiting 0. Nothing in items 1,
-  3 and 4 reads the test binary's own build. That build differs between
-  the two settings: `go test -c` of `./internal/report` stamps `(devel)` with
-  no `vcs.*` settings under the first, and
-  `v0.0.0-20261113085440-6499b12d550b` with `vcs.revision`
-  `6499b12d550b0d26ea7049e655cc594a4241b8a8` and `vcs.modified=false` under
+  `TestProtoMatrixCarriesTheProducerInPlace` (item 4's render matrix),
+  `TestProtoExitTwoWritesNoProducer` (item 4's exit-2 clause),
+  `TestProtoProducerLineIsNotACommand` (item 4's guard),
+  `TestProtoInsertionMappingAgrees` and `TestProtoInsertionRefuses`
+  (item 6), and `TestProtoReplacedBuildEndToEnd` (item 7). The declared
+  insertion itself runs in the who baseline's, AC3's and both heuristiccues
+  tests (item 6). Its production code is P5's. Limit: a setter, not a
+  parameter; item 3 renders one fixture's result; item 2's checker cases,
+  item 5 and the who baseline's case 08 are not part of P9.
+- **Items 1, 3, 4, 6 and 7, revision 8.** On P9's commit, with
+  `GOTOOLCHAIN=local GOPROXY=off GOCACHE=SCRATCH/gocache GOMODCACHE=SCRATCH/mc/P9`,
+  each of these passes, exiting 0, under `GOFLAGS=-modcacherw` and again
+  under `GOFLAGS="-modcacherw -buildvcs=true"`:
+  `go test -count=1 -run Proto -v ./internal/report ./cmd/depmag`, every
+  test named above included (the render-matrix test checks 48 surface, 50
+  impact and 164 `who` documents and 156 screens);
+  `go test -count=1 ./internal/report`; and
+  `go test -count=1 -v -run 'Proto|Baseline|HeuristicCues|DirectChild|JSON|Json|PrintedCommand' ./cmd/depmag`,
+  whose selection, listed by `go test -list` with the same pattern, holds
+  all four of item 6's tests, `TestWhoDefaultOutputMatchesTheBaseline`,
+  `TestWhoAllPathsUnderTestsOnlyAgainstTheBaseline`,
+  `TestBuiltBinaryPrintsTheRecordedHeuristicCuesOutput` and
+  `TestDirectChildOutputReachesItsAssertion`. (Revision 7's pattern,
+  `'Proto|WhoBaseline|Heuristic|JSON|Json|PrintedCommand'`, selected only the
+  third of those four.) Nothing in items 1, 3 and 4 reads the test
+  binary's own build, which differs between the two settings: `go test -c`
+  of `./internal/report` stamps `(devel)` with no `vcs.*` settings under the
+  first, and `v0.0.0-20261113101956-38572afd0b7a` with `vcs.revision`
+  `38572afd0b7abfce9d123f964d6a8dd11947bc66` and `vcs.modified=false` under
   the second, each read with `go version -m`.
-- **Item 4's guard, revision 7.** `TestProtoProducerLineIsNotACommand`,
-  run as above, finds no printed command in any of item 3's seven screen
-  lines, and one in `  produced by depmag (devel)`.
+- **Item 7 from a path holding a space, revision 8.** A clone of P9 under
+  `SCRATCH/space dir/proto9` passes `TestProtoReplacedBuildEndToEnd`, exit 0;
+  the same test with the path written unquoted fails at `go build` with
+  "go: errors parsing go.mod:" and "malformed module path", exit 1.
 - **Item 5, revision 3.** P4's commit, cloned, with one untracked file,
   built with `-buildvcs=true` under `GOFLAGS=-buildvcs=false` and
   `GOPROXY=off`, stamped `v0.0.0-20261112203936-5c4141f87a2b+dirty`, its
@@ -1604,15 +1845,18 @@ temporary machine-local scratch tree, not here.
 - **`null` for every build without VCS settings:** not proposed. It would also
   blank an archive build's `(devel)` (G1, G2) and the stamped `v0.1.0` of an
   install or dependency build from a proxy (IN, RN, DP, VN, TL, measured
-  against an owned proxy), with no measured case where those values
-  misreport; the rule needs only `Main.Replace`.
+  against an owned proxy). Those stamps follow whatever the proxy served,
+  as the owned proxy's scratch tree shows, and are subject to *The limit of
+  build metadata* like every other value; nothing measured makes them less
+  reliable than a stamp with VCS settings, and the rule needs only
+  `Main.Replace`.
 
 ### `(devel)`
 
 - **Verbatim** (proposed).
 - **`null`:** treats "no version" as no value. Consumers would not
   need to know Go's placeholder. A `(devel)` build with no VCS settings,
-  `{(devel), null, null}` under the proposal (F3, G1, G2, G4, G5), would
+  `{(devel), null, null}` under the proposal (F3, F4, G1, G2, G4, G5, WO), would
   then write `{null, null, null}`, as a binary with no build information,
   an empty main module (GP) and a replaced build (RD1) do, and could no
   longer be told from them; a `(devel)` build with recorded VCS state (EO,
@@ -1661,7 +1905,7 @@ See P-D: version 1 with N4 (recommended), version 2, and version 1 strict.
   release notes need to say so.
 - The limit stated under *The limit of build metadata* applies to every
   route.
-- A build of DepMag as a replaced dependency reports no version (RD4, RD5)
+- A build of DepMag as a replaced dependency reports no version (RD4, RD5, RF, RS)
   and records no revision.
 - Under OC5's recommendation, version 1 names two envelope shapes, told
   apart by the presence of `producer`, and N4 says so.
@@ -1738,7 +1982,7 @@ Recommendations are marked; none of them is decided by this record.
 3. **Implementation,** on a fresh candidate from that `main`:
    - `cmd/depmag` reads its build information once and passes it to the
      renderers; the envelope and each screen carry it;
-   - the coverage under *Proposed*, items 1 to 6;
+   - the coverage under *Proposed*, items 1 to 7;
    - the declared insertion in `TestWhoDefaultOutputMatchesTheBaseline`,
      `TestWhoAllPathsUnderTestsOnlyAgainstTheBaseline`,
      `TestBuiltBinaryPrintsTheRecordedHeuristicCuesOutput` and
@@ -1756,7 +2000,8 @@ Recommendations are marked; none of them is decided by this record.
 5. **The release notes,** later: what `producer` reports, with the limit
    stated under *The limit of build metadata*; that a build as a replaced
    dependency
-   reports no version; and that, under `GOPROXY=off`, a build of
+   reports no version; that `go run ./cmd/depmag` from a checkout records
+   no VCS state and reports `(devel)` (CR); and that, under `GOPROXY=off`, a build of
    the tag on a machine whose module cache already holds the commit's
    pseudo-version stamps the pseudo-version.
 
