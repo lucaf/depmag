@@ -60,6 +60,17 @@ case; and deductions that treated `Main.Version`
 as identifying the code built when no replacement is set (S5-2).
 Measurements of revision 5 are labelled *revision 5*.
 
+**Revision 6.** Revision 5 is the commit
+`a5acc5b0bf2ffeb6ff61cc88f2642cc0b112323a`; the proposed-text block is kept
+byte-identical. Revision 5's reviews found S5-1 and S5-2 repaired; between
+them they found two further gaps in the planned coverage, which this
+revision repairs: item 3 supplied no `(devel)` producer with a revision
+(F6-1, fixture review), and item 1 had no `(devel)` row with `vcs.modified`
+true (R6-1, semantic review). By the owner's ruling for this record, the
+planned coverage states inputs and expected results only; which mutants a
+prototype of it rejects is kept in each revision's frozen evidence, not in
+this record. Measurements of revision 6 are labelled *revision 6*.
+
 Sources are marked as they are used: *measured* (run in this candidate's
 session, with the command given), *inspected* (read in the repository or in
 the Go toolchain's source), *deduced*, *inferred* (a conclusion about a
@@ -500,6 +511,16 @@ and `vcs.modified` `false`. Its document's `producer` is
 screen's line `  produced by DepMag (devel), revision ac863d8b…`. So a
 `(devel)` version can come with recorded VCS state, here a commit of another
 module's repository.
+
+*Measured, revision 6*, offline, go1.27.1, in owned scratch: EOM, EO's layout
+in a new outer repository with one untracked file in that repository's work
+tree, built from the archive of prototype P6 (`cc0dac6`) in the ignored
+`third/` with a fresh module cache. The program records `Main.Version`
+`(devel)`, `vcs.revision` `69e5dca867362ed9785dc451aa8815b2bfa3dcb3`, the outer repository's commit,
+and `vcs.modified` `true`, with no `+dirty` suffix on the version. Its
+document's `producer` is `{"version": "(devel)", "revision": "69e5dca867362ed9785dc451aa8815b2bfa3dcb3",
+"modified": true}` and its screen's line
+`  produced by DepMag (devel), revision 69e5dca867362ed9785dc451aa8815b2bfa3dcb3, modified`.
 
 So three things are distinct: the source that was compiled, the repository
 state the build embedded, and the producer information derived from that
@@ -986,9 +1007,7 @@ chose under it, "`internal/collect/testdata` and compares exit status, stdout an
   not by the implementation under test. Its with-and-without-flag and
   non-external cases are same-build comparisons and stay as they are.
 - *Prototype P2, revision 1, scratch only, JSON only:* with all 36 expected
-  files untouched, the insertion passed, and the control and three mutants
-  (the member after `target`; `ownerless_external_packages` plus one;
-  `version` from `GoVersion`) each failed 17 JSON cases.
+  files untouched, the insertion passed.
 - *Prototype P3, revision 2, scratch only, both formats:* the same
   insertion, for documents and screens, passes with the files untouched
   (*Affected expectations, measured*).
@@ -1149,21 +1168,21 @@ No new fixture tree is needed, and no registration in `printedTargets`,
 
 ### Proposed, planned and not implemented
 
-Each item names the rule it protects and the wrong implementation it
-catches.
+Each item states its inputs and expected results, and the rule they hold.
 
 1. **The mapping** (acquisition, as a function). A table test of the mapping
    from build information, one row per case: a released version
    with a revision and `false`; an untagged pseudo-version; `+dirty` with
-   `true`; `(devel)` with no `vcs.*`; `(devel)` with a recorded revision and
-   `modified` state, which both stay (EO); an empty `Main.Version`; no build
-   information; and a replaced dependency,
+   `true`; `(devel)` with no `vcs.*`; `(devel)` with `vcs.revision`
+   `ac863d8ba78c41f4e7ad1dd16e04b89ec2ae1894` and `vcs.modified=false`,
+   expecting `{(devel), ac863d8b…, false}` (EO); `(devel)` with
+   `vcs.revision` `69e5dca867362ed9785dc451aa8815b2bfa3dcb3` and `vcs.modified=true`, expecting
+   `{(devel), 69e5dca867362ed9785dc451aa8815b2bfa3dcb3, true}`, where `modified` true comes from
+   `vcs.modified` and the version has no `+dirty` suffix (EOM); an empty
+   `Main.Version`; no build information; and a replaced dependency,
    `Main.Version` `v0.1.0` with `Main.Replace` set, giving `version` `null`
-   (RD1). One row's `GoVersion` differs from its `Main.Version`. *Catches:*
-   reading the build toolchain, a setting misread, a null turned into a
-   value, reporting a replaced dependency's required version (mutant MP), and
-   dropping the recorded VCS state whenever the version is `(devel)` (mutant
-   MD).
+   (RD1). One row's `GoVersion` differs from its `Main.Version`, and the
+   expected `version` is `Main.Version`'s.
 2. **Producer outside comparability, in the checker** (`internal/scopecheck`).
    The expected results are those of OC5's recommended option, under which
    N4 makes a version-1 document without `producer` valid. Under V2, S2a and
@@ -1176,15 +1195,13 @@ catches.
      every member, `{v0.1.0, 0393107…, false}` against
      `{v0.1.1-0.…, 86b5ffc3…, true}`. Expected exit 0, `unchanged`, no line
      naming the producer. Rule: different producer information does not by
-     itself make results incomparable. *Catches* K1, a checker refusing when
-     both revisions are recorded and differ.
+     itself make results incomparable.
    - *S2a, both orders:* identical except that one document has
      `{v0.1.0, 0393107…, false}` and the other has no `producer` member; and
      *S2ad, both orders:* the same with `{(devel), null, null}` against no
      member. Expected exit 0, `unchanged`. Rule: under N4 a version-1 document
      without `producer` is compared like any other, so the absence of the
-     member on one side is not a difference. *Catches* K2, a checker refusing
-     when exactly one document has the member.
+     member on one side is not a difference.
    - *S2:* `{v0.1.0, 0393107…, false}` against `{(devel), null, null}`, and
      *S1*, neither side with the member. Expected exit 0. Kept apart from
      S2n and S2a because they test null members and a pair without the
@@ -1201,24 +1218,28 @@ catches.
    producer on both sides, the existing toolchain-warning and digest cases
    become equal-producer cases with no new test.
 3. **The renderer follows the value it is given** (rendering). One
-   `collect.Result` is rendered three times: with two supplied producers
-   that differ from each other in every member, and with one whose every
-   member is null. Nothing in the test depends on the test binary's own
+   `collect.Result` is rendered three times, with three supplied producers:
+   `{v0.1.0, 03931079cdeb3343fa703ca3734d6d223cf020a0, false}`;
+   `{(devel), 69e5dca867362ed9785dc451aa8815b2bfa3dcb3, true}`; and one whose every member is
+   null. Nothing in the test depends on the test binary's own
    build. The surface, impact and `who` screens and
    documents are covered, `--packages` and `--all-paths` among them, and the
    `not_third_party` answer, which has its own title: `who` on the target's
    own module, `example.com/er` in `edgeremoval`. Each output carries its own
    supplied value: the document's `producer` has exactly the three members,
    each present and equal to the supplied value, `null` written as `null`
-   and never omitted; and the screen's line is N3's wording exactly, for the
-   null producer `  produced by DepMag (version not reported)`. The outputs
-   of different producers differ, and removing the member and the line
-   leaves them byte-identical. Rule: the producer is the program's, passed
-   in, and changes nothing else. *Catches* a renderer that reads build
-   information itself (R1), one that emits a constant (R2), one that emits a
-   constant on the `not_third_party` screen only (R3), one that prints
-   `(devel)` for a null version (RN1), and one that omits a null `version`
-   (RN2).
+   and never omitted; and the screen's line is N3's wording exactly. For the
+   three producers the documents carry `{"version": "v0.1.0", "revision":
+   "03931079…", "modified": false}`, `{"version": "(devel)", "revision":
+   "69e5dca867362ed9785dc451aa8815b2bfa3dcb3", "modified": true}` and
+   `{"version": null, "revision": null, "modified": null}`, each revision in
+   full; the screens carry
+   `  produced by DepMag v0.1.0, revision 03931079cdeb3343fa703ca3734d6d223cf020a0`,
+   `  produced by DepMag (devel), revision 69e5dca867362ed9785dc451aa8815b2bfa3dcb3, modified`
+   and `  produced by DepMag (version not reported)`. The outputs of different
+   producers differ, and removing the member and the line leaves them
+   byte-identical. Rule: the producer is the program's, passed in, and
+   changes nothing else.
 4. **The field and the line are where the proposal puts them.** Every
    document of the render matrix carries `producer` second, with exactly its
    three members; every screen carries exactly one producer line, directly
@@ -1250,12 +1271,7 @@ catches.
    naming the missing prerequisite, or is skipped with that reason, as
    `TestBuiltRunnerEndToEnd` is skipped without `git`, is OC11. No skip is
    used for an inherited `-buildvcs` setting. Rule: the producer information
-   reaches the built program, on its document and its screen. *Catches* a
-   `cmd/depmag` that supplies a constant `(devel)` (E1); and the two other
-   mutants built, a
-   renderer edit printing `(devel)` on the `surface` screen (E2), which item
-   3 also catches, and a constant `modified: false` (E3), which the
-   reconciled baselines also catch.
+   reaches the built program, on its document and its screen.
 6. **Controlled value in the baselines.** The declared insertion in the who
    baseline, AC3 and both heuristiccues tests, with its refusals of a
    capture that already has a producer or opens differently.
@@ -1266,83 +1282,43 @@ catches.
 ### Prototype validation, scratch only
 
 None of this is committed coverage. Each prototype is a scratch stand-in for
-the design above, and its limits are stated.
+the design above, and its limits are stated. Which wrong implementations
+each prototype rejects is kept in that revision's frozen evidence, not here.
 
 - **Prototypes.** P3 (revision 2) implements N1 and P-C in a scratch clone
   of `0393107`, passing the producer through a package-level setter in place
-  of the proposed parameter. P4 (revision 3), committed in its scratch clone
-  as `5c4141f87a2b9a304407f07a0c8bd99540f7eb89`, is P3 with the mapping
-  repaired as P-A states, a renderer test with no dependency on the test
-  binary, the `not_third_party` case, and the mapping table of item 1. P5
-  (revision 4), committed as `ea432e2cc2fff8e780aaeb196f444ce5697e2214`, is P4
-  with the all-null supplied producer and its exact assertions, N3's present
-  wording, and item 1's table without a combination the Go command does not
-  write. P6 (revision 5), committed as
-  `cc0dac6a113d2bb3e97364ee0fa4a1a730d73c06`, is P5 with item 1's EO row;
-  its production code is P5's.
-- **The mapping (item 1).** P4's and P5's tables pass, and mutant MP, the
-  mapping reading `Main.Version` whatever `Main.Replace` says, fails each;
-  these runs were made on each prototype's tree before it was committed, and
-  revision 3's and 4's reviews reproduced them on the committed trees,
-  *relayed*. *Revision 5:* P6's table, run on its commit, passes under the
-  default `-buildvcs` and under `-buildvcs=true`; mutant MD, which returns
-  with the version alone whenever it is `(devel)`, fails its EO row under
-  both, with exit 1.
-- **The renderer (item 3), revision 4.** P5's renderer test, on `edgeremoval`
-  with ten outputs and three supplied producers, passes, and mutants R1, R2,
-  R3, RN1 and RN2 each fail it, with exit 1. Each was run under the default
-  `-buildvcs` and under `GOFLAGS=-buildvcs=true`, with the same result. The
-  test binary's build information under each setting was read with
-  `buildinfo.ReadFile` and kept: `(devel)` with no `vcs.*` under the
-  default, and a `+dirty` pseudo-version with a revision under
-  `-buildvcs=true`. P5's full `internal/report` package passes. These runs
-  were made on P5's tree before it was committed as `ea432e2`; revision 4's
-  code and fixture reviews reproduced them on the committed tree, *relayed*,
-  and in revision 5 P6's renderer test, unchanged from P5's, passes on its
-  commit under both settings. In
-  revision 2, P3's who baseline test passed under R1 and R2, with exit 0:
-  the baseline alone does not catch them. Limit: a setter, not a
-  parameter; one fixture.
-- **The guard (item 4), revision 2.** P3's check finds no printed command in
-  the line for the four version forms, and one in the lower-case form.
-- **The checker (item 2).** The base checker built from `0393107`, mutant K1
-  (revision 2, there called M1) and mutant K2 (revision 3):
-
-  | Case | Base | K1 | K2 |
-  |---|---|---|---|
-  | S1 | exit 0 | exit 0 | exit 0 |
-  | S2a and S2ad, each in both orders (revision 3) | exit 0 | exit 0 | exit 2 |
-  | S2 | exit 0 | exit 0 | exit 0 |
-  | S2n | exit 0 | exit 2 | exit 0 |
-  | S3n | exit 2 | exit 2 | exit 2 |
-  | S5 | exit 0, warning | exit 0, warning | exit 0, warning |
-
-  Limit: the documents carry an inserted member; the checker under test is
-  the unmodified one, as the proposal leaves it.
-- **The built program (item 5), revision 3.** P4's commit, cloned, with one
-  untracked file, built with `-buildvcs=true` under `GOFLAGS=-buildvcs=false`
-  and `GOPROXY=off`, stamped `v0.0.0-20261112203936-5c4141f87a2b+dirty`, its
+  of the proposed parameter. P4 (revision 3), committed as
+  `5c4141f87a2b9a304407f07a0c8bd99540f7eb89`, adds the mapping as P-A states,
+  a renderer test with no dependency on the test binary, the
+  `not_third_party` case and item 1's table. P5 (revision 4), committed as
+  `ea432e2cc2fff8e780aaeb196f444ce5697e2214`, adds the all-null supplied
+  producer and N3's present wording. P6 (revision 5), committed as
+  `cc0dac6a113d2bb3e97364ee0fa4a1a730d73c06`, adds item 1's EO row. P7
+  (revision 6), committed as `c65ec4c890dc1b28795cc2703ae1e05fa4422de3`, has
+  item 3's and item 1's present inputs, those stated above; its production
+  code is P5's. Limit: a setter, not a parameter; one fixture.
+- **Items 1 and 3, revision 6.** P7's mapping and renderer tests pass on its
+  commit, under the default `-buildvcs` and under `GOFLAGS=-buildvcs=true`;
+  under the second the test binary itself carries a pseudo-version and a
+  revision, read with `buildinfo.ReadFile` and kept. P4's and P5's runs were
+  made on each prototype's tree before it was committed; the reviews of
+  revisions 3 and 4 reproduced them on the committed trees, *relayed*.
+- **Item 4, revision 2.** P3's check finds no printed command in the line
+  for a released, a pseudo-version, a `(devel)` and a null version, and one
+  in the lower-case form.
+- **Item 5, revision 3.** P4's commit, cloned, with one untracked file,
+  built with `-buildvcs=true` under `GOFLAGS=-buildvcs=false` and
+  `GOPROXY=off`, stamped `v0.0.0-20261112203936-5c4141f87a2b+dirty`, its
   revision and `modified` true. On `edgeremoval`, its document's `producer`
-  and its `surface` screen's line both matched, and the scratch check passed.
-  E1 failed on the document and the screen; E2 passed the document check and
-  failed on the screen; E3 failed on `modified`. Each exited 1. In revision
-  2, the existing heuristiccues built-child test passed under E1. *Relayed*
-  from revision 3's reviews: E2 as built, a renderer edit, is caught by
-  item 3 (code and fixture reviews); E3 as built is caught by the reconciled
-  baselines (fixture review). Limit: a shell script stands in for the Go
-  test.
+  and its `surface` screen's line both matched, by a scratch check. Limit: a
+  shell script stands in for the Go test.
 - **The replaced dependency (P-A), revisions 3 and 4.** RD4 and RD5, above:
   P3 names `v0.1.0`; P4 and P5 report no version.
-- **`(devel)` with recorded VCS state (item 1, end to end), revision 5.** P6's
-  commit and a committed MD variant, each archived into `third/` of EO's
-  outer repository and built there, were run on `edgeremoval` for a
-  document and a `surface` screen. A scratch check compared each with the
-  binary's own build information, read independently. P6 passed: `producer`
-  `{"version": "(devel)", "revision": "ac863d8b…", "modified": false}` and
-  the line `  produced by DepMag (devel), revision ac863d8b…`. MD failed on
-  both, with exit 1: its document had a null revision and modified, and its
-  line ended after `(devel)`. Limit: a shell script stands in for a Go test,
-  and the input is the one EO layout.
+- **Scratch validation beyond the plan, revision 5.** In EO's layout, P6's
+  built program wrote the `producer` and screen line given under *The limit
+  of build metadata*, matching its own build information by a scratch
+  check. This script is not one of the planned items; item 1 and item 3
+  carry the `(devel)` cases into the plan.
 
 ## Alternatives considered
 
