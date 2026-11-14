@@ -243,10 +243,15 @@ measurement changes.
 
 **Revision 16.** Revision 15 is the commit
 `ce48f02f64e96d9221ca820164a0580c7d9412f2`; the proposed-text block is kept
-byte-identical. This revision corrects two descriptions from its re-check:
-revision 15's header, as above, and which part of revision 12's version
-readings lacked `GOTOOLCHAIN=local`, their own commands. No prototype or
-measurement changes.
+byte-identical. This revision corrects two descriptions from revision
+15's re-checks: revision 15's header, as above, and which part of revision
+12's version readings lacked `GOTOOLCHAIN=local`, their own commands. No
+prototype or measurement changes.
+
+**Revision 17.** Revision 16 is the commit
+`b478bae44e774ec93eff309b8884f9c00474c5ba`; the proposed-text block is kept
+byte-identical. Revision 16's header names the re-checks its corrections
+came from. No prototype or measurement changes.
 
 Sources are marked as they are used: *measured* (run in this candidate's
 session, with the command given), *inspected* (read in the repository or in
