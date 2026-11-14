@@ -211,10 +211,11 @@ the first lines of its three usage runs. The system-configuration half of
 P-A is measured; the `safe.directory` interaction is stated as unmeasured,
 with its missing prerequisite. Item 7's environment, the OC3 and OC4
 dependences, the module-sum wording, labels, placeholders and quoted
-commands are corrected. Revision 12's five version readings that lacked
+commands are corrected. Five of revision 12's version readings that lacked
 `GOTOOLCHAIN=local` on their logged line, `sumcheck.log`'s two
 `go version -m` and `routes12.log`'s three `go version`, are replaced by
-readings under it (`p9-readings.log`), the original logs kept. Prototype P14 carries the changed items. Measurements of revision 13
+readings under it (`p9-readings.log`), the original logs kept;
+`p13-validate.log`'s opening `go version` is not replaced. Prototype P14 carries the changed items. Measurements of revision 13
 are labelled *revision 13*.
 
 **Revision 14.** Revision 13 is the commit
@@ -230,6 +231,15 @@ sources not excluded, the global-configuration measurement, the
 `--version` refusal under OC4 and the version readings replaced in
 revision 13 are corrected or deleted. Prototype P15 carries the changed
 items. Measurements of revision 14 are labelled *revision 14*.
+
+**Revision 15.** Revision 14 is the commit
+`e536c99c5b1e1ab4696bc2dcad08ff1e45a940df`; the proposed-text block is kept
+byte-identical. This revision repairs the findings of revision 14's
+reviews: the inference about how git treats a checkout owned by another
+user is deleted, leaving that case unmeasured with its prerequisite; the
+count of revision 12's version readings replaced in revision 13 is
+corrected; and a revision-7 prototype entry is bounded to the item 7 of
+its time. No prototype or measurement changes.
 
 Sources are marked as they are used: *measured* (run in this candidate's
 session, with the command given), *inspected* (read in the repository or in
@@ -2043,15 +2053,7 @@ choice changes them as follows; OC7 and OC8 change no expected result.
    versions are unmeasured; installing one needs the network. A checkout
    owned by another user is unmeasured: measuring it needs the ability or
    authorization to act as another user, which this session does not
-   have. Git trusts such a checkout only through `safe.directory` in
-   protected configuration: "This config setting is only respected in
-   protected configuration", and "Protected configuration refers to the
-   system, global, and command scopes" (git-config(1) on this host). Item
-   5's settings exclude the system and global scopes, not the command
-   scope. That the clone is refused where no protected scope left in
-   effect names the checkout is *inferred* from that text, not measured.
-   Without `git` a
-   `-buildvcs=true` build fails (Q3, below). Whether the test then fails,
+   have. Without `git` a `-buildvcs=true` build fails (Q3, below). Whether the test then fails,
    naming the missing prerequisite, or is skipped with that reason, as
    `TestBuiltRunnerEndToEnd` is skipped without `git`, is OC11. No skip is
    used for an inherited `-buildvcs` setting. Rule: the producer information
@@ -2376,7 +2378,7 @@ temporary machine-local scratch tree, not here.
   shell script stands in for the Go test.
 - **The replaced dependency (P-A), revisions 3, 4 and 7.** RD4 and RD5,
   above: P3 names `v0.1.0`; P4 and P5 report no version. In revision 7,
-  `TestProtoReplacedBuildEndToEnd` builds P8 as item 7 states and passes,
+  `TestProtoReplacedBuildEndToEnd` builds P8 as revision 7's item 7 stated and passes,
   and RF and RS (*Offline routes, revision 7*) build P8 under a module
   replacement, with the same result.
 - **Scratch validation beyond the plan, revision 5.** In EO's layout, P6's
