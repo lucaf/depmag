@@ -211,10 +211,25 @@ the first lines of its three usage runs. The system-configuration half of
 P-A is measured; the `safe.directory` interaction is stated as unmeasured,
 with its missing prerequisite. Item 7's environment, the OC3 and OC4
 dependences, the module-sum wording, labels, placeholders and quoted
-commands are corrected. Version readings that lacked `GOTOOLCHAIN=local` on
-their logged line are replaced by readings under it, the original logs
-kept. Prototype P14 carries the changed items. Measurements of revision 13
+commands are corrected. Revision 12's five version readings that lacked
+`GOTOOLCHAIN=local` on their logged line, `sumcheck.log`'s two
+`go version -m` and `routes12.log`'s three `go version`, are replaced by
+readings under it (`p9-readings.log`), the original logs kept. Prototype P14 carries the changed items. Measurements of revision 13
 are labelled *revision 13*.
+
+**Revision 14.** Revision 13 is the commit
+`146d67827730521da73f49deaddad4801202191a`; the proposed-text block is kept
+byte-identical. This revision repairs the findings of revision 13's
+reviews. By the owner's decisions of this round, item 5's test fails,
+neither skipping nor reporting success, where its untracked file is not
+listed, which settles that part of OC11, and item 7 runs `impact` and
+`who --module` beside `surface`, in both formats. Statements about the
+scopes in which git honours `safe.directory`, the prerequisite for a
+checkout owned by another user, the host's git binaries, configuration
+sources not excluded, the global-configuration measurement, the
+`--version` refusal under OC4 and the version readings replaced in
+revision 13 are corrected or deleted. Prototype P15 carries the changed
+items. Measurements of revision 14 are labelled *revision 14*.
 
 Sources are marked as they are used: *measured* (run in this candidate's
 session, with the command given), *inspected* (read in the repository or in
@@ -1127,9 +1142,10 @@ members in this order:
   modified, an untracked file alone included (M5, T4), under git's default
   status configuration. Git configuration that hides untracked files,
   such as `status.showUntrackedFiles=no`, makes the same tree record
-  `false`: *measured* for the user's global configuration (revision 12) and
-  for system configuration, staged in an owned file named by
-  `GIT_CONFIG_SYSTEM` (revision 13), both under item 5.
+  `false`: *measured* for global configuration, staged in owned files
+  named by `GIT_CONFIG_GLOBAL` (revision 12), and for system
+  configuration, staged in an owned file named by `GIT_CONFIG_SYSTEM`
+  (revision 13), both under item 5.
 
 The object is always present; its members are `null`, not omitted, where
 there is no value, under §8.4's existing rule. It carries no path: not
@@ -1747,11 +1763,15 @@ choice changes them as follows; OC7 and OC8 change no expected result.
   its five documents only; and under H2 (OC6) the re-captured
   heuristiccues screens carry no producer line. Whether exit-2
   diagnostics stay without the producer is OC4's too, and the ten
-  analysis runs of item 4's exit-2 clause and its `--version` refusal,
-  itself an exit-2 diagnostic, follow it. Usage text and `-h` are listed in
-  P-C's *Not carried* apart from exit-2 diagnostics; whether carrying the
-  producer in exit-2 diagnostics would reach them as well is part of that
-  choice, and item 4's two runs of them follow whatever it decides. Were
+  analysis runs of item 4's exit-2 clause follow it. Usage text and `-h`
+  are listed in P-C's *Not carried* apart from exit-2 diagnostics; whether
+  carrying the producer in exit-2 diagnostics would reach them as well is
+  part of that choice, and item 4's two runs of them follow whatever it
+  decides. The `--version` refusal's standard error is a diagnostic,
+  "is a flag, not a command; flags follow the command"
+  (`cmd/depmag/main.go:78`), followed by the top-level usage text,
+  `usage(stderr)` (`cmd/depmag/main.go:82`); each part follows its
+  corresponding choice. Were
   exit-2 diagnostics to carry the producer, case 08's
   expected standard error would no longer equal its historical captures
   (`08.text.stderr`, `08.json.stderr`), which stay as captured,
@@ -1779,7 +1799,9 @@ choice changes them as follows; OC7 and OC8 change no expected result.
   insertion point; N2's mapping item 1's rows, item 5's expected document
   and line, item 6's restated mapping and item 7; N3's wording every
   expected screen line; N4 item 2.
-- *OC11:* item 5's behaviour without `git`, as it states.
+- *OC11:* item 5's behaviour without `git`, as it states. Its untracked-file
+  precondition is not OC11's any more: the owner has decided that the test
+  fails there.
 
 1. **The mapping** (acquisition, as a function). A table test of the mapping
    from build information, one row per case. Each row's expected result is
@@ -1993,15 +2015,15 @@ choice changes them as follows; OC7 and OC8 change no expected result.
    - `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CONFIG_NOSYSTEM=1`, which keep
      git from reading the user's global and the system configuration files.
      The Go command reads the tree's status with `"status --porcelain"`
-     (`cmd/go/internal/vcs/vcs.go`, line 231, go1.27.1, *inspected*). Git
-     configuration from other sources is not excluded, among them
-     configuration passed in the environment and the default global
-     excludes file.
+     (`cmd/go/internal/vcs/vcs.go`, line 231, go1.27.1, *inspected*).
 
    *The precondition.* Before building, the test runs `git status
    --porcelain` in the clone, under that environment. The untracked file
    must be listed, as `?? untracked-by-test.txt`, before the test proceeds;
-   otherwise the test stops at that precondition. The test then asserts:
+   otherwise the test fails at that precondition, neither skipping nor
+   reporting success, and its failure reports that the file is not
+   visible as untracked, without identifying why (the owner's decision,
+   which settles this part of OC11). The test then asserts:
    - the child recorded `vcs.revision` equal to the clone's
      `git rev-parse HEAD`, and `vcs.modified` `true`, matching the clone's
      untracked file;
@@ -2018,16 +2040,17 @@ choice changes them as follows; OC7 and OC8 change no expected result.
    checkout that is a git repository, which the clone needs, and a `git`
    that honours `GIT_CONFIG_GLOBAL` and `GIT_CONFIG_NOSYSTEM`, as this
    host's git 2.50.1 does (*measured, revisions 12 and 13*, below). Other git
-   versions are unmeasured: both git binaries on this host,
-   `/usr/bin/git` and Xcode's, report `git version 2.50.1 (Apple Git-155)`,
-   and installing another needs the network. A checkout owned by another user, which git trusts only
-   through `safe.directory` in the global or system configuration these
-   settings exclude, is unmeasured: measuring it needs a second user
-   account, which this host does not provide. That such a clone is then
-   refused is *inferred*, not measured, from git-config(1) on this host:
-   `safe.directory` "is only respected in protected configuration", and
-   "Protected configuration refers to the system, global, and command
-   scopes". Without `git` a
+   versions are unmeasured; installing one needs the network. A checkout
+   owned by another user is unmeasured: measuring it needs the ability or
+   authorization to act as another user, which this session does not
+   have. Git trusts such a checkout only through `safe.directory` in
+   protected configuration: "This config setting is only respected in
+   protected configuration", and "Protected configuration refers to the
+   system, global, and command scopes" (git-config(1) on this host). Item
+   5's settings exclude the system and global scopes, not the command
+   scope. That the clone is refused where no protected scope left in
+   effect names the checkout is *inferred* from that text, not measured.
+   Without `git` a
    `-buildvcs=true` build fails (Q3, below). Whether the test then fails,
    naming the missing prerequisite, or is skipped with that reason, as
    `TestBuiltRunnerEndToEnd` is skipped without `git`, is OC11. No skip is
@@ -2141,12 +2164,13 @@ choice changes them as follows; OC7 and OC8 change no expected result.
    requires `buildinfo.ReadFile` on `BIN` to give
    `Main.Version` `v0.1.0` and a non-nil `Main.Replace`, so that it tests
    the replaced build it names. It then runs `BIN`, in
-   `internal/collect/testdata/edgeremoval`, as
-   `surface --json --goos=linux --goarch=amd64 --cgo=0 ./cmd/app` and as
-   `surface --goos=linux --goarch=amd64 --cgo=0 ./cmd/app`. Expected: the
-   document opens with
+   `internal/collect/testdata/edgeremoval`, in the context
+   `--goos=linux --goarch=amd64 --cgo=0` with the target `./cmd/app`, six
+   times: `surface`, `impact` of `corp.example/a` and `who --module` of
+   `corp.example/c`, each once with `--json` and once without, flags before
+   the target. Expected: each document opens with
    `{\n  "schema_version": 1,\n  "producer": {\n    "version": null,\n    "revision": null,\n    "modified": null\n  },\n`,
-   and the screen's second line is
+   and each screen's second line is
    `  produced by DepMag (version not reported)`. The build needs no `git`
    and no network, since the replacement is a local directory and DepMag
    requires no module. For OC1, OC2, OC4, OC5, OC9 and OC10, see
@@ -2310,8 +2334,30 @@ temporary machine-local scratch tree, not here.
   `81d4215634bb9f51ecd0d197177862e05334eb9f`, `vcs.time`
   `2026-11-13T21:43:19Z` and `vcs.modified=false` under the second; and item
   5's test under `GOFLAGS='-modcacherw -buildvcs=false'`. As far as items 1,
-  3, 4, 5, 6 and 7 go, P14 has them as stated above; P11's to P13's
+  3, 4, 5, 6 and 7 go, P14 had them as revision 13 stated; P11's to P13's
   entries, above, stand for what P14 keeps unchanged.
+- **P15 and its validation, revision 14.** P15, committed as
+  `6cdb4cdbbb6bff0ae0a1b76ebf80d1b0123a29a2` on P14, changes only P14's
+  tests: item 7's test runs `surface`, `impact` of `corp.example/a` and
+  `who --module` of `corp.example/c`, each with and without `--json`, and
+  two prototype comments, on item 5's precondition and on the child
+  environment, are corrected. Its production code is still P5's. The same
+  runs as P14's, each exit 0 with its own fresh module cache, every Go
+  command carrying `GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off` on its
+  logged line (`p15-validate.log`, run by `run14.sh`): `go test -list`
+  naming all four of item 6's tests; under `GOFLAGS=-modcacherw` and under
+  `GOFLAGS='-modcacherw -buildvcs=true'`, the Proto run (the matrix
+  checking 48 surface, 50 impact and 164 `who` documents and 156 screens
+  under each of its two producers), the whole `./internal/report` package,
+  the pattern run of `./cmd/depmag` (the who baseline's 36 cases passing in
+  each) and `go test -c` of `./internal/report`, which stamps `(devel)` with
+  no `vcs.*` settings under the first and
+  `v0.0.0-20261113233522-6cdb4cdbbb6b` with `vcs.revision`
+  `6cdb4cdbbb6bff0ae0a1b76ebf80d1b0123a29a2`, `vcs.time`
+  `2026-11-13T23:35:22Z` and `vcs.modified=false` under the second; and item
+  5's test under `GOFLAGS='-modcacherw -buildvcs=false'`. As far as items 1,
+  3, 4, 5, 6 and 7 go, P15 has them as stated above; P11's to P14's
+  entries, above, stand for what P15 keeps unchanged.
 - **The test binary's own build, revision 8.** Nothing in items 1, 3 and 4
   reads it, and it differs between the two settings: on P9, `go test -c` of
   `./internal/report` stamps `(devel)` with no `vcs.*` settings under the
@@ -2494,7 +2540,8 @@ Recommendations are marked; none of them is decided by this record.
   checkout is not a git repository, the test fails, naming the missing
   prerequisite (recommended, since CI and the acceptance gate run in
   repositories), or is skipped with that reason, as `TestBuiltRunnerEndToEnd`
-  is without `git`.
+  is without `git`. One part is settled by the owner: where the untracked
+  file is not listed, the test fails at that precondition (item 5).
 
 ## Implementation and adoption dependencies
 
