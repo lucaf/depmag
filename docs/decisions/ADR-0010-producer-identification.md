@@ -211,8 +211,8 @@ the first lines of its three usage runs. The system-configuration half of
 P-A is measured; the `safe.directory` interaction is stated as unmeasured,
 with its missing prerequisite. Item 7's environment, the OC3 and OC4
 dependences, the module-sum wording, labels, placeholders and quoted
-commands are corrected. Five of revision 12's version readings that lacked
-`GOTOOLCHAIN=local` on their logged line, `sumcheck.log`'s two
+commands are corrected. Five of revision 12's version readings whose own
+command carried no `GOTOOLCHAIN=local`, `sumcheck.log`'s two
 `go version -m` and `routes12.log`'s three `go version`, are replaced by
 readings under it (`p9-readings.log`), the original logs kept;
 `p13-validate.log`'s opening `go version` is not replaced. Prototype P14 carries the changed items. Measurements of revision 13
@@ -237,9 +237,16 @@ items. Measurements of revision 14 are labelled *revision 14*.
 byte-identical. This revision repairs the findings of revision 14's
 reviews: the inference about how git treats a checkout owned by another
 user is deleted, leaving that case unmeasured with its prerequisite; the
-count of revision 12's version readings replaced in revision 13 is
-corrected; and a revision-7 prototype entry is bounded to the item 7 of
-its time. No prototype or measurement changes.
+version reading revision 13 did not replace is named; and a revision-7
+prototype entry is bounded to the item 7 of its time. No prototype or
+measurement changes.
+
+**Revision 16.** Revision 15 is the commit
+`ce48f02f64e96d9221ca820164a0580c7d9412f2`; the proposed-text block is kept
+byte-identical. This revision corrects two descriptions from its re-check:
+revision 15's header, as above, and which part of revision 12's version
+readings lacked `GOTOOLCHAIN=local`, their own commands. No prototype or
+measurement changes.
 
 Sources are marked as they are used: *measured* (run in this candidate's
 session, with the command given), *inspected* (read in the repository or in
@@ -913,7 +920,8 @@ Notes on the rows:
   with `go version -m`, and `GOPROXY=off go mod verify`. Revision 13
   re-read both binaries with `go version -m` under
   `GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off` (`p9-readings.log`), as
-  revision 12's reading had no environment on its logged line. The two `go version -m` outputs are identical apart
+  revision 12's reading command carried no environment settings of its
+  own. The two `go version -m` outputs are identical apart
   from the binary's path on their first line, both
   `mod github.com/lucaf/depmag v0.1.0 h1:vorHS1HwAkMfvv36aiXX6dHOin3+yl6ad0R9xlynyWw=`,
   while the binaries differ (SHA-256
