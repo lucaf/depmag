@@ -701,8 +701,8 @@ type tree struct {
 
 // absentCommit is what readAt returns when a pinned commit cannot be read and
 // the reason is one the check cannot do anything about: a shallow clone, such
-// as one made at depth 1, which has none of the pinned commits; or no repository
-// at all, such as a `git archive` export, which is where an apply is verified.
+// as one made at depth 1, which has none of the pinned commits; or no
+// repository at all, such as a `git archive` export, where an apply is verified.
 // Both are counted and reported, not failed: failing them would make the
 // check red for reasons unrelated to what is being verified, and a check
 // nobody can keep green is switched off. In a full clone, a commit that cannot
@@ -1952,9 +1952,10 @@ func TestCodeAnchorShapes(t *testing.T) {
 }
 
 // A citation pinned to a commit is read at that commit, and so is a bare `:N`
-// continuing it that has no pin of its own. A commit the reader reports unreadable for one of the two
-// excused reasons is counted, not failed; any other reason fails. Which
-// commits those are is TestPinnedCitationsInEachKindOfCheckout's.
+// continuing it that has no pin of its own. A commit the reader reports
+// unreadable for one of the two excused reasons is counted, not failed; any
+// other reason fails. Which commits those are is
+// TestPinnedCitationsInEachKindOfCheckout's.
 func TestPinnedCitationsAreReadAtTheirCommit(t *testing.T) {
 	then := []string{"func old() {", "}", "func older() {"}
 	tr := memTree(map[string][]string{
