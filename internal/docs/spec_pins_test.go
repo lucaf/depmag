@@ -342,6 +342,40 @@ func TestNamingACommitTakesNoAnchorAway(t *testing.T) {
 	}
 }
 
+// A phrase quoted beside a citation is held to the cited lines word for word,
+// and where the phrase itself carries a pin those words are part of it: the
+// cited line must carry them too. On either side of the citation.
+func TestAQuotedPinIsPartOfTheQuote(t *testing.T) {
+	const quoted = "cites `spec/depmag_spec.md:3` at `abc1234` for this"
+	for _, tc := range []struct {
+		name, record, line, want string
+	}{
+		{"before the citation, and on the cited line", "§4: it said \"" + quoted + "\" (`docs/r.md:1`).",
+			"It " + quoted + ".", ""},
+		{"before the citation, the cited line without the pin", "§4: it said \"" + quoted + "\" (`docs/r.md:1`).",
+			"It cites `spec/depmag_spec.md:3` for this.", "`docs/r.md:1`: is tied to \"" + quoted + "\", which is not in lines 1-1 of docs/r.md"},
+		{"after the citation, and on the cited line", "§4: `docs/r.md:1` (\"" + quoted + "\").",
+			"It " + quoted + ".", ""},
+		{"after the citation, the cited line without the pin", "§4: `docs/r.md:1` (\"" + quoted + "\").",
+			"It cites `spec/depmag_spec.md:3` for this.", "`docs/r.md:1`: is tied to \"" + quoted + "\", which is not in lines 1-1 of docs/r.md"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tr := memTree(map[string][]string{
+				specPath:              specNow,
+				"abc1234:" + specPath: specThen,
+				"docs/r.md":           {tc.line},
+			})
+			p := collectProblems("record.md", []string{tc.record}, specNow, sectionIndex(specNow), tr).all()
+			switch {
+			case tc.want == "" && len(p) != 0:
+				t.Errorf("problems = %v, want none", p)
+			case tc.want != "" && (len(p) != 1 || !strings.Contains(p[0], tc.want)):
+				t.Errorf("problems = %v, want exactly one mentioning %q", p, tc.want)
+			}
+		})
+	}
+}
+
 // The same, through git: a repository whose history holds a commit with no
 // specification, the old specification, and the new one at HEAD; then a full
 // clone, a depth-1 clone and an export of it. One record is put through the

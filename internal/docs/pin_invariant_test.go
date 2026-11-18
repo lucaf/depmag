@@ -11,8 +11,8 @@ import (
 // A pin says which revision a citation is held to. It is not part of what the
 // citation is held to: the quote, code span, section or principle beside it is
 // the same claim with the commit named and without. So the anchors recovered
-// for every citation of a record must be the anchors recovered for it in the
-// same record with its pins taken out.
+// for a citation must be the anchors recovered for it in the same record with
+// its pins taken out.
 //
 // This is that invariant, stated over what is extracted and not over what is
 // then found true or false: the pin still chooses the text the anchors are
@@ -20,19 +20,28 @@ import (
 // tip, so the two verdicts differ by design.
 //
 // It is held on the shapes in which a pin did take an anchor away, and on
-// every record under docs/. The pins are found and removed here by this
-// test's own reading of the scanner's pattern, not by the checker's helper, so
-// that the checker is held to the property and not to its own arithmetic.
+// every `path:N` and `:N` citation of every record under docs/. The pins are
+// found and removed here by this file's own loop and pattern, written from
+// the scanner's rule and not calling the checker's bookkeeping.
+//
+// Three kinds of record are outside what it can say, and none is under docs/.
+// A record that quotes words which themselves carry a pin: the pin is part
+// of the quotation, taking it out changes the words quoted, and the sweep
+// would report that record (TestAQuotedPinIsPartOfTheQuote holds what the
+// checker does with it). A record with two commits named one after the other,
+// where taking the first out makes the second the pin. And a pin after a
+// token that is not a citation, an orphan `:N` or a malformed `#`: this file
+// takes it out, and the scanner never bound it.
 
 // pinAsWritten is the commit a pin names and the words naming it, as they
 // stand in the record's text: what pinAfter matches once whitespace is
 // flattened, less the code span in parentheses that may come first.
 var pinAsWritten = regexp.MustCompile("^(?:\\s*\\(`[^`]+`\\))?(\\s*at\\s+`[0-9a-f]{7,40}`)")
 
-// withoutPins is the record with every pin the scanner recognises taken out.
-// A pin is recognised as scanLines recognises one: pinAfter, on the flattened
-// prose after a citation token, inside its paragraph. Fenced blocks are
-// blanked as scanLines blanks them; nothing is cited there.
+// withoutPins is the record with every pin taken out. A pin is found by the
+// scanner's rule: pinAfter, on the flattened 400 bytes of prose after a
+// citation token, inside its paragraph. Fenced blocks are blanked as scanLines
+// blanks them; nothing is cited there.
 func withoutPins(t *testing.T, rel string, lines []string) (out []string, pins int) {
 	t.Helper()
 	body, _ := stripFences(rel, lines)
@@ -71,7 +80,10 @@ func withoutPins(t *testing.T, rel string, lines []string) (out []string, pins i
 func anchorsOf(c citation) []string {
 	var as []anchor
 	if c.target == specPath {
-		as = anchorsFor(c, nil, make([]string, max(c.from, 1)), "")
+		// anchorsFor reads the cited line for a principle; there is none
+		// here, and a citation of line 0 names none either.
+		c.from = max(c.from, 1)
+		as = anchorsFor(c, nil, make([]string, c.from), "")
 	} else {
 		as = fileAnchorsFor(c, "")
 	}
@@ -84,8 +96,9 @@ func anchorsOf(c citation) []string {
 
 // pinsChangeNoAnchor scans the record as written and with its pins taken out,
 // and reports every citation whose anchors differ. It returns how many pins
-// the record carries. A `:#` citation is left out of both: pinned it is
-// refused, and it names no lines to hold an anchor to a revision.
+// the record carries. A `:#` citation is left out of both scans, pinned or
+// not: a pinned one is refused and so is missing from the first scan alone,
+// and the two lists are compared in step.
 func pinsChangeNoAnchor(t *testing.T, rel string, lines []string) int {
 	t.Helper()
 	bare, pins := withoutPins(t, rel, lines)
@@ -144,13 +157,15 @@ func TestPinsChangeNoAnchor(t *testing.T) {
 		"a run of six, the last with a quote of its own": {strings.TrimSuffix(run(6, path, full), ").") + ", \"the q words only\")."},
 		"a run across wrapped lines":                     strings.Split(strings.ReplaceAll(run(12, path, short), ", ", ",\n  "), "\n"),
 		// A quote after the citation, the pin between them.
-		"a quote after the pin":                      {"§4 governs `spec/depmag_spec.md:3`" + short + ", \"Uncertainty resolves toward external\"."},
-		"a quote after the pin and no section":       {"`spec/depmag_spec.md:3`" + short + ", \"Uncertainty resolves toward external\"."},
-		"a quote after a code citation's pin":        {"`p.go:1`" + short + ", \"Uncertainty resolves toward external\"."},
-		"a long quote after the pin":                 {"`spec/depmag_spec.md:3`" + full + ", \"" + words(390) + "\"."},
-		"a quote too long to be read, after the pin": {"§4 governs `spec/depmag_spec.md:3`" + short + ", \"" + words(398) + "\"."},
-		"a quote too long to be read, code citation": {"`sym` (`p.go:1`" + short + ", \"" + words(398) + "\")."},
-		"a pin on the next line, then a long quote":  {"`spec/depmag_spec.md:3`", "  at `abc1234`, \"" + words(390) + "\"."},
+		"a quote after the pin":                       {"§4 governs `spec/depmag_spec.md:3`" + short + ", \"Uncertainty resolves toward external\"."},
+		"a quote after the pin and no section":        {"`spec/depmag_spec.md:3`" + short + ", \"Uncertainty resolves toward external\"."},
+		"a quote after a code citation's pin":         {"`p.go:1`" + short + ", \"Uncertainty resolves toward external\"."},
+		"a long quote after the pin":                  {"`spec/depmag_spec.md:3`" + full + ", \"" + words(390) + "\"."},
+		"a quote too long to be read, after the pin":  {"§4 governs `spec/depmag_spec.md:3`" + short + ", \"" + words(398) + "\"."},
+		"a quote at the last byte read after the pin": {"§4 governs `spec/depmag_spec.md:3`" + short + ", \"" + words(396) + "\"."},
+		"a quote one byte past it, after the pin":     {"§4 governs `spec/depmag_spec.md:3`" + short + ", \"" + words(397) + "\"."},
+		"a quote too long to be read, code citation":  {"`sym` (`p.go:1`" + short + ", \"" + words(398) + "\")."},
+		"a pin on the next line, then a long quote":   {"`spec/depmag_spec.md:3`", "  at `abc1234`, \"" + words(390) + "\"."},
 		// The commit after the parenthesis closing around a second citation.
 		"a continuation in parentheses":                        {"§4 governs `spec/depmag_spec.md:1` (`:5`)" + short + ", \"Uncertainty resolves toward external\"."},
 		"a citation in parentheses":                            {"§4 governs `spec/depmag_spec.md:1` (`spec/depmag_spec.md:5`)" + short + ", \"Uncertainty resolves toward external\"."},

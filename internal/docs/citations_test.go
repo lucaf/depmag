@@ -336,9 +336,8 @@ func scanLines(rel string, lines []string) ([]citation, []string) {
 	text, offsets := join(body)
 	paraOf := paragraphs(body)
 
-	pins := pinSpans(body, text, offsets)
-
 	var cites []citation
+	var pins [][2]int              // where the words of each pin bound so far stand in text
 	antecedent := map[int]string{} // paragraph -> most recent file cited in it
 	named := map[int][]string{}    // paragraph -> every path cited in it, in order
 	pinned := map[int]string{}     // paragraph -> the commit its antecedent is pinned to
@@ -366,15 +365,21 @@ func scanLines(rel string, lines []string) ([]citation, []string) {
 				}
 				c := citation{
 					file: rel, line: at, text: tok, target: antecedent[para], from: from, to: to,
-					before:   flatten(strings.ToValidUTF8(beforePins(text, lo, pos, pins), "")),
+					before:   flatten(strings.ToValidUTF8(text[beforePins(lo, pos, pins):pos], "")),
 					after:    flatten(strings.ToValidUTF8(text[end:min(hi, end+reach)], "")),
 					para:     paragraphText(body, at),
 					pin:      pinned[para],
 					paraFrom: first + 1,
 					paraTo:   last + 1,
 				}
-				if p := pinAfter.FindStringSubmatch(c.after); p != nil {
+				// Whether a commit pins this citation is read in the 400
+				// bytes after it and no further: reach widens what is read
+				// for an anchor, not what is read for a pin.
+				if p := pinAfter.FindStringSubmatch(flatten(strings.ToValidUTF8(text[end:min(hi, end+400)], ""))); p != nil {
 					c.pin = p[1]
+					if w := pinWords.FindStringSubmatchIndex(text[end:hi]); w != nil {
+						pins = append(pins, [2]int{end + w[2], end + w[3]})
+					}
 				}
 				return c
 			}
@@ -443,63 +448,34 @@ func scanLines(rel string, lines []string) ([]citation, []string) {
 	return cites, problems
 }
 
-// pinSpans finds every pin in a record: where in its text the words naming a
-// commit stand, for each "at `abc1234`" that pinAfter matches after a citation
-// token. It is found once, ahead of the scan, so that the prose read before a
-// citation can be read without the pins of the citations before it.
+// beforePins is where the prose read before a citation starts: 400 bytes
+// back, not counting the words of the pins bound to the citations before it
+// in the paragraph. A code span standing for a run of citations, `name`
+// (`a.go:1` at `abc1234`, `:2` at `abc1234`, …), is an anchor for each of
+// them, and each pin in the run was so many more bytes between the span and
+// the members after it: five full-length pins put the span out of reach of
+// the citation after them, which then passed on a quote of its own with the
+// symbol unchecked, or failed as unanchored.
 //
-// A pin is recognised here exactly as scanLines recognises it, by pinAfter on
-// the flattened prose after the token and inside its paragraph; pinWords then
-// finds the same words in the text as written, where a line break may stand
-// for a space.
-func pinSpans(body []string, text string, offsets []int) [][2]int {
-	var out [][2]int
-	for i, line := range body {
-		for _, m := range citation1Re.FindAllStringSubmatchIndex(line, -1) {
-			end := offsets[i] + m[1]
-			_, last := paragraphLines(body, i+1)
-			hi := offsets[last] + len(body[last])
-			if pinAfter.FindStringSubmatch(flatten(strings.ToValidUTF8(text[end:min(hi, end+400)], ""))) == nil {
-				continue
-			}
-			if w := pinWords.FindStringSubmatchIndex(text[end:hi]); w != nil {
-				out = append(out, [2]int{end + w[2], end + w[3]})
-			}
-		}
-	}
-	return out
-}
-
-// beforePins is the 400 bytes of prose before a citation, counted with the
-// pins of the citations before it left out. A code span standing for a run of
-// citations, `name` (`a.go:1` at `abc1234`, `:2` at `abc1234`, …), is an
-// anchor for each of them, and each pin in the run is so many more bytes
-// between the span and the members after it: counted in, six full-length pins
-// put the span out of reach of the sixth citation, which then passed on a
-// quote of its own with the symbol unchecked, or failed as unanchored. What
-// is read before a citation is what it would be with no commit named, as what
-// is read after it is: see pastPin.
-func beforePins(text string, lo, pos int, pins [][2]int) string {
-	var parts []string
-	n, end := 0, pos
-	for i := len(pins) - 1; i >= 0 && n < 400; i-- {
+// The pins are not counted; they are not taken out. What is read is the text
+// as written, so a phrase quoted before the citation is held to the cited
+// lines with every word it has, a pin's among them. A pin whose words were
+// not found in the text as written — pinWords failing where pinAfter matched,
+// as across a byte that is not valid UTF-8 — is counted like any other text.
+func beforePins(lo, pos int, pins [][2]int) int {
+	start, left := pos, 400
+	for i := len(pins) - 1; i >= 0 && left > 0; i-- {
 		from, to := pins[i][0], pins[i][1]
-		if to > end || from < lo {
-			continue
+		if from < lo {
+			break
 		}
-		parts = append(parts, text[to:end])
-		n += end - to
-		end = from
+		if start-to >= left {
+			break
+		}
+		left -= start - to
+		start = from
 	}
-	if n < 400 {
-		parts = append(parts, text[lo:end])
-		n += end - lo
-	}
-	for i, j := 0, len(parts)-1; i < j; i, j = i+1, j-1 {
-		parts[i], parts[j] = parts[j], parts[i]
-	}
-	s := strings.Join(parts, "")
-	return s[max(0, len(s)-400):]
+	return max(lo, start-left)
 }
 
 // hashRefused says why a `:#` citation is malformed, or "" if it is not. The
@@ -958,8 +934,9 @@ var (
 	// A quote before it, but not one that closes another citation's
 	// parenthesis: in `a.go:1` ("…"), `b.go:2`, the quote is a.go's.
 	codeQuoteBefore = regexp.MustCompile(`["\x{201C}\x{201D}]([^"\x{201C}\x{201D}]{4,400})["\x{201C}\x{201D}][\s'*\x{2014},;:.\x{2013}-]*\(?\s*$`)
-	// The words of a pin in the text as written, after the code span in
-	// parentheses that may come first: see pinSpans.
+	// The words of a pin in the text as written, where a line break may stand
+	// for the space pinAfter sees, after the code span in parentheses that may
+	// come first: see beforePins.
 	pinWords = regexp.MustCompile("^(?:\\s*\\(`[^`]+`\\))?(\\s*at\\s+`[0-9a-f]{7,40}`)")
 	// An "at `abc1234`" opening the prose after a citation, or following the
 	// parenthesis that closes around it: see pastPin.
