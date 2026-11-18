@@ -128,6 +128,7 @@ type citation struct {
 	paraFrom int    // the 1-based line range of the paragraph it sits in, as scan
 	paraTo   int    // read it, fences blanked
 	before   string // prose immediately before it, whitespace flattened
+	run      string // the same with the pins bound before it left out; see beforeRun
 	after    string // prose immediately after it
 	para     string // the whole paragraph it sits in
 }
@@ -365,7 +366,8 @@ func scanLines(rel string, lines []string) ([]citation, []string) {
 				}
 				c := citation{
 					file: rel, line: at, text: tok, target: antecedent[para], from: from, to: to,
-					before:   flatten(strings.ToValidUTF8(text[beforePins(lo, pos, pins):pos], "")),
+					before:   flatten(strings.ToValidUTF8(text[max(lo, pos-400):pos], "")),
+					run:      flatten(strings.ToValidUTF8(beforeRun(text, lo, pos, pins), "")),
 					after:    flatten(strings.ToValidUTF8(text[end:min(hi, end+reach)], "")),
 					para:     paragraphText(body, at),
 					pin:      pinned[para],
@@ -448,34 +450,46 @@ func scanLines(rel string, lines []string) ([]citation, []string) {
 	return cites, problems
 }
 
-// beforePins is where the prose read before a citation starts: 400 bytes
-// back, not counting the words of the pins bound to the citations before it
-// in the paragraph. A code span standing for a run of citations, `name`
-// (`a.go:1` at `abc1234`, `:2` at `abc1234`, …), is an anchor for each of
-// them, and each pin in the run was so many more bytes between the span and
-// the members after it: five full-length pins put the span out of reach of
-// the citation after them, which then passed on a quote of its own with the
-// symbol unchecked, or failed as unanchored.
+// beforeRun is the 400 bytes of prose before a citation with the words of
+// the pins bound before it in the paragraph left out. It is read for one
+// anchor only, the code span that stands for a run of citations: `name`
+// (`a.go:1` at `abc1234`, `:2` at `abc1234`, …) anchors each member, and a pin
+// is no part of the run it is written into. Read with the pins in, every pin
+// was so many more bytes between the span and the members after it, until
+// the span was out of reach; and a pin written after a parenthesis, as in
+// `a.go:1` (`:3`) at `abc1234`, ended the run where it stood.
 //
-// The pins are not counted; they are not taken out. What is read is the text
-// as written, so a phrase quoted before the citation is held to the cited
-// lines with every word it has, a pin's among them. A pin whose words were
-// not found in the text as written — pinWords failing where pinAfter matched,
-// as across a byte that is not valid UTF-8 — is counted like any other text.
-func beforePins(lo, pos int, pins [][2]int) int {
-	start, left := pos, 400
-	for i := len(pins) - 1; i >= 0 && left > 0; i-- {
+// Nothing else is read from it. A phrase quoted before the citation, and a
+// principle named there, are read in the text as written (citation.before),
+// so a quotation is held to the cited lines with every word it has, a pin's
+// among them. A pin that stands after the citation is not before it, whatever
+// it is bound to, and is left alone: in `a.go:1` (`:3`) at `abc1234` the pin
+// is the first citation's and follows the second. A pin whose words pinWords
+// did not find in the text as written, as across a byte that is not valid
+// UTF-8, is not left out.
+func beforeRun(text string, lo, pos int, pins [][2]int) string {
+	var parts []string
+	n, end := 0, pos
+	for i := len(pins) - 1; i >= 0 && n < 400; i-- {
 		from, to := pins[i][0], pins[i][1]
 		if from < lo {
 			break
 		}
-		if start-to >= left {
-			break
+		if to > end {
+			continue
 		}
-		left -= start - to
-		start = from
+		parts = append(parts, text[to:end])
+		n += end - to
+		end = from
 	}
-	return max(lo, start-left)
+	if n < 400 {
+		parts = append(parts, text[lo:end])
+	}
+	for i, j := 0, len(parts)-1; i < j; i, j = i+1, j-1 {
+		parts[i], parts[j] = parts[j], parts[i]
+	}
+	out := strings.Join(parts, "")
+	return out[max(0, len(out)-400):]
 }
 
 // hashRefused says why a `:#` citation is malformed, or "" if it is not. The
@@ -936,7 +950,7 @@ var (
 	codeQuoteBefore = regexp.MustCompile(`["\x{201C}\x{201D}]([^"\x{201C}\x{201D}]{4,400})["\x{201C}\x{201D}][\s'*\x{2014},;:.\x{2013}-]*\(?\s*$`)
 	// The words of a pin in the text as written, where a line break may stand
 	// for the space pinAfter sees, after the code span in parentheses that may
-	// come first: see beforePins.
+	// come first: see beforeRun.
 	pinWords = regexp.MustCompile("^(?:\\s*\\(`[^`]+`\\))?(\\s*at\\s+`[0-9a-f]{7,40}`)")
 	// An "at `abc1234`" opening the prose after a citation, or following the
 	// parenthesis that closes around it: see pastPin.
@@ -1132,7 +1146,13 @@ func fileAnchorsFor(c citation, span string) []anchor {
 		out = append(out, anchor{"quote", q[1], strings.Contains(span, normalize(q[1]))})
 	}
 	for _, m := range []*regexp.Regexp{spanBefore, spanAfter} {
-		src := c.before
+		// The span before it is sought with the pins before it left out. A
+		// citation built without a scan has no such text and none to leave
+		// out.
+		src := c.run
+		if src == "" {
+			src = c.before
+		}
 		if m == spanAfter {
 			src = after
 		}

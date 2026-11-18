@@ -19,19 +19,21 @@ import (
 // checked against, and a record with its pins removed is checked against the
 // tip, so the two verdicts differ by design.
 //
-// It is held on the shapes in which a pin did take an anchor away, and on
-// every `path:N` and `:N` citation of every record under docs/. The pins are
-// found and removed here by this file's own loop and pattern, written from
-// the scanner's rule and not calling the checker's bookkeeping.
+// It is held on shapes in which a pin did take an anchor away, or added one,
+// and on every citation of every record under docs/. The pins are found and
+// removed here by this file's own loop and pattern, written from the
+// scanner's rule and not calling the checker's bookkeeping.
 //
-// Three kinds of record are outside what it can say, and none is under docs/.
+// Some records are outside what it can say, and none of them is under docs/.
 // A record that quotes words which themselves carry a pin: the pin is part
 // of the quotation, taking it out changes the words quoted, and the sweep
 // would report that record (TestAQuotedPinIsPartOfTheQuote holds what the
 // checker does with it). A record with two commits named one after the other,
-// where taking the first out makes the second the pin. And a pin after a
-// token that is not a citation, an orphan `:N` or a malformed `#`: this file
-// takes it out, and the scanner never bound it.
+// where taking the first out makes the second the pin. A pin after a token
+// that is not a citation, an orphan `:N` or a malformed `#`: this file takes
+// it out, and the scanner never bound it. A pin with a byte that is not valid
+// UTF-8 among its words, which stops the test. And a record with a pinned
+// `:#`, whose `:#` citations are not compared: see pinsChangeNoAnchor.
 
 // pinAsWritten is the commit a pin names and the words naming it, as they
 // stand in the record's text: what pinAfter matches once whitespace is
@@ -80,10 +82,11 @@ func withoutPins(t *testing.T, rel string, lines []string) (out []string, pins i
 func anchorsOf(c citation) []string {
 	var as []anchor
 	if c.target == specPath {
-		// anchorsFor reads the cited line for a principle; there is none
-		// here, and a citation of line 0 names none either.
-		c.from = max(c.from, 1)
-		as = anchorsFor(c, nil, make([]string, c.from), "")
+		// anchorsFor reads the cited line for a principle. There is none
+		// here, so it is given one empty line to read, whatever line the
+		// citation names: the words of the anchor do not depend on it.
+		c.from = 1
+		as = anchorsFor(c, nil, []string{""}, "")
 	} else {
 		as = fileAnchorsFor(c, "")
 	}
@@ -96,23 +99,28 @@ func anchorsOf(c citation) []string {
 
 // pinsChangeNoAnchor scans the record as written and with its pins taken out,
 // and reports every citation whose anchors differ. It returns how many pins
-// the record carries. A `:#` citation is left out of both scans, pinned or
-// not: a pinned one is refused and so is missing from the first scan alone,
-// and the two lists are compared in step.
+// the record carries.
+//
+// The two lists are compared in step. A pinned `:#` is refused, so it is in
+// the second scan and not in the first; where the scans differ in length for
+// that reason, the `:#` citations are left out of both and the rest compared.
 func pinsChangeNoAnchor(t *testing.T, rel string, lines []string) int {
 	t.Helper()
 	bare, pins := withoutPins(t, rel, lines)
-	lined := func(ls []string) []citation {
-		cs, _ := scanLines(rel, ls)
-		var out []citation
-		for _, c := range cs {
-			if !c.hash {
-				out = append(out, c)
+	with, _ := scanLines(rel, lines)
+	without, _ := scanLines(rel, bare)
+	if len(with) != len(without) {
+		lined := func(cs []citation) []citation {
+			var out []citation
+			for _, c := range cs {
+				if !c.hash {
+					out = append(out, c)
+				}
 			}
+			return out
 		}
-		return out
+		with, without = lined(with), lined(without)
 	}
-	with, without := lined(lines), lined(bare)
 	if len(with) != len(without) {
 		t.Errorf("%s: %d citations as written, %d with the pins taken out", rel, len(with), len(without))
 		return pins
@@ -174,6 +182,17 @@ func TestPinsChangeNoAnchor(t *testing.T) {
 		"a quote at the last byte read, after the parenthesis": {"§4 governs `spec/depmag_spec.md:1` (`:5`)" + short + ", \"" + words(395) + "\"."},
 		"a quote one byte past it, after the parenthesis":      {"§4 governs `spec/depmag_spec.md:1` (`:5`)" + short + ", \"" + words(396) + "\"."},
 		"a parenthesis kept before a following code span":      {"`sym` (`p.go:1` (`:3`)" + short + " (`other`))."},
+		// A pin after a parenthesis: it follows the citation inside the
+		// parentheses, so it is not among the pins before that citation; and
+		// written into a run, it is no part of the run.
+		"a pin that follows the citation, the span at the edge":           {"`sym` (" + strings.Repeat("`p.go:9`, ", 39) + "`p.go:1` (`:2`)" + short + ")."},
+		"a pin that follows the citation, full-length":                    {strings.TrimSuffix(strings.ReplaceAll(run(12, path, ""), "`).", "`"), ".") + " (`:3`)" + full + ")."},
+		"a pin that follows a citation it does not pin":                   {"`sym` (" + strings.Repeat("`p.go:9`, ", 39) + "`p.go:1` (`q.go:2`)" + short + ")."},
+		"a pin that follows a record citation":                            {"`sym` (" + strings.Repeat("`p.go:9`, ", 39) + "`p.go:1` (`docs/b.md:#`)" + short + ")."},
+		"a run after a symbol in parentheses and its pin":                 {"`a.go:1` (`foo`)" + short + ", `b.go:2`, `:3`."},
+		"a run under one span, a symbol in parentheses and its pin":       {"`sym` (`a.go:1` (`helper`)" + short + ", `:4`, `:5`)."},
+		"a run under one span, a continuation in parentheses and its pin": {"`sym` (`a.go:1` (`:3`)" + short + ", `:4`, `:5`)."},
+		"a record citation after a symbol in parentheses and its pin":     {"`a.go:1` (`foo`)" + short + ", `b.go:2`, `docs/r.md:#`."},
 		// What stands before the citation, a pinned one before that.
 		"a quote before, after a pinned citation":  {"`sym` (`p.go:1`" + short + "), and \"Uncertainty resolves toward external\" (`:3`" + short + ")."},
 		"a principle before, after a pinned one":   {"§16 at `spec/depmag_spec.md:3`" + short + ", and principle 24 (`:7`" + short + ")."},
