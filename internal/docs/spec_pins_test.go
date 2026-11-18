@@ -45,18 +45,30 @@ var (
 		"",                                      // 10
 		"The standard library is excluded.",     // 11
 	}
+	// An older revision still, for a record that cites two of them. Its line 7
+	// is in §16, where specThen's is in §5 and specNow's in §4, and it is the
+	// only one of the three whose line 7 opens a numbered principle.
+	specOlder = []string{
+		"## 4. Ownership classification",        // 1
+		"",                                      // 2
+		"Uncertainty resolves toward external.", // 3
+		"",                                      // 4
+		"## 16. Design principles",              // 5
+		"",                                      // 6
+		"24. One source of truth per fact.",     // 7
+	}
 )
 
 // Each record goes through collectProblems on its own, against a tree whose
 // reader answers for a commit as the case needs, so no case passes on
-// another's problem. What was read at its pin is taken from the summary line,
-// the one place a run reports it.
+// another's problem.
 func TestPinnedSpecificationCitationsAreCheckedAtTheirPin(t *testing.T) {
 	const long = "abc1234abc1234abc1234abc1234abc1234abcde"
 	tr := memTree(map[string][]string{
 		specPath:              specNow,
 		"abc1234:" + specPath: specThen,
 		long + ":" + specPath: specThen,
+		"ddd1111:" + specPath: specOlder,
 	})
 	// memTree answers `0000000` as a shallow clone would; this adds the
 	// checkout with no repository at all.
@@ -74,37 +86,36 @@ func TestPinnedSpecificationCitationsAreCheckedAtTheirPin(t *testing.T) {
 		record  string
 		want    []string // every one in the single problem; none means no problem
 		not     string   // and this nowhere in it
-		atPin   int      // specification citations read at their pin
 		unread  string   // the reason it is counted unchecked, if it is
 		unreadN int
 	}{
 		{name: "true at its pin, false today",
-			record: "§4 says \"Uncertainty resolves toward external\" (`spec/depmag_spec.md:3` at `abc1234`).",
-			atPin:  1},
+			record: "§4 says \"Uncertainty resolves toward external\" (`spec/depmag_spec.md:3` at `abc1234`)."},
 		{name: "false at its pin, true today",
 			record: "§4 says \"A paragraph added since\" (`spec/depmag_spec.md:3` at `abc1234`).",
-			want:   []string{`quotes "A paragraph added since", which is not in spec/depmag_spec.md at abc1234:3-3`},
-			atPin:  1},
+			want:   []string{`quotes "A paragraph added since", which is not in lines 3-3 of spec/depmag_spec.md at abc1234: `}},
 		{name: "in the section then, in another today",
-			record: "§5 governs `spec/depmag_spec.md:7` at `abc1234`.",
-			atPin:  1},
+			record: "§5 governs `spec/depmag_spec.md:7` at `abc1234`."},
 		{name: "in the section today, in another then",
 			record: "§4 governs `spec/depmag_spec.md:7` at `abc1234`.",
-			want:   []string{"is cited as §4 but spec/depmag_spec.md at abc1234:7 is in §5"},
-			atPin:  1},
+			want:   []string{"is cited as §4 but line 7 of spec/depmag_spec.md at abc1234 is in §5"}},
 		{name: "a bare continuation shares the pin",
-			record: "§5 says \"The standard library is excluded\" (`spec/depmag_spec.md:7` at `abc1234`), under its heading (`:5`).",
-			atPin:  2},
+			record: "§5 says \"The standard library is excluded\" (`spec/depmag_spec.md:7` at `abc1234`), under its heading (`:5`)."},
 		{name: "a full-length pin",
-			record: "§5 governs `spec/depmag_spec.md:7` at `" + long + "`.",
-			atPin:  1},
+			record: "§5 governs `spec/depmag_spec.md:7` at `" + long + "`."},
 		{name: "a pin after a code span",
-			record: "§5, `spec/depmag_spec.md:7` (`standard library`) at `abc1234`.",
-			atPin:  1},
+			record: "§5, `spec/depmag_spec.md:7` (`standard library`) at `abc1234`."},
+		{name: "a principle that opens the line then, and not today",
+			record: "It is principle 24 (`spec/depmag_spec.md:7` at `ddd1111`)."},
+		{name: "a principle that does not open the line then",
+			record: "It is principle 24 (`spec/depmag_spec.md:7` at `abc1234`).",
+			want:   []string{`is cited as principle 24 but line 7 of spec/depmag_spec.md at abc1234 does not begin "24."`}},
+		{name: "a blank line at its pin",
+			record: "§4 governs `spec/depmag_spec.md:4` at `ddd1111`.",
+			want:   []string{"names lines 4-4 of spec/depmag_spec.md at ddd1111, which are blank or bare code fences"}},
 		{name: "past the end then, inside today",
 			record: "§5 governs `spec/depmag_spec.md:11` at `abc1234`.",
-			want:   []string{"names lines 11-11; spec/depmag_spec.md at abc1234 has 7 lines"},
-			atPin:  1},
+			want:   []string{"names lines 11-11; spec/depmag_spec.md at abc1234 has 7 lines"}},
 		{name: "unreadable in a shallow clone, false today",
 			record: "§5 says \"a sentence in neither\" (`spec/depmag_spec.md:3` at `0000000`).",
 			unread: unreadShallow, unreadN: 1},
@@ -168,17 +179,55 @@ func TestPinnedSpecificationCitationsAreCheckedAtTheirPin(t *testing.T) {
 				t.Errorf("unread pins by reason = %v, want %v", unread, want)
 			}
 
-			// An unpinned citation has no pin to count, and what it is held
-			// to did not change, so the count is asserted where there is one.
 			s := summary(got)
-			if w := fmt.Sprintf("pins read at their commit: %d spec,", tc.atPin); strings.Contains(tc.record, " at `") && !strings.Contains(s, w) {
-				t.Errorf("summary %q, want %q: a pin is counted as read only where it was", s, w)
-			}
 			shallow, noRepo := want[unreadShallow], want[unreadNoRepo]
 			if w := fmt.Sprintf("pins not checkable here: %d (shallow clone), %d (no repository)", shallow, noRepo); !strings.Contains(s, w) {
 				t.Errorf("summary %q, want %q", s, w)
 			}
 		})
+	}
+}
+
+// One record may cite the specification at more than one commit, and return to
+// a commit it has already cited. Each citation is held to the section index of
+// its own revision: line 7 is in §16 at one pin, in §5 at the other, and in §4
+// today, so an index carried from one citation to the next, or today's, gives
+// a different answer on every line here.
+func TestARecordCitingTwoRevisionsHoldsEachToItsOwnSections(t *testing.T) {
+	tr := memTree(map[string][]string{
+		specPath:              specNow,
+		"abc1234:" + specPath: specThen,
+		"ddd1111:" + specPath: specOlder,
+	})
+	got := collectProblems("record.md", []string{
+		"§16 governs `spec/depmag_spec.md:7` at `ddd1111`.", // 1: true there
+		"",
+		"§5 governs `spec/depmag_spec.md:7` at `abc1234`.", // 3: true there
+		"",
+		"§16 governs `spec/depmag_spec.md:7` at `ddd1111`, again.", // 5: true there, after the other
+		"",
+		"§5 governs `spec/depmag_spec.md:7` at `abc1234`, again.", // 7: likewise
+		"",
+		"§5 governs `spec/depmag_spec.md:7` at `ddd1111`.", // 9: false there, true at the other
+		"",
+		"§16 governs `spec/depmag_spec.md:7` at `abc1234`.", // 11: false there, true at the other
+		"",
+		"§4 governs `spec/depmag_spec.md:7`.", // 13: unpinned, true today
+		"",
+		"§4 governs `spec/depmag_spec.md:7` at `ddd1111`.", // 15: true today, false there
+	}, specNow, sectionIndex(specNow), tr)
+
+	if len(got.spec) != 8 || len(got.files) != 0 || len(got.unchecked) != 0 {
+		t.Fatalf("read %d specification citations, %d file citations, unread %v; want 8, 0 and none",
+			len(got.spec), len(got.files), got.unchecked)
+	}
+	want := []string{
+		"record.md:9: `spec/depmag_spec.md:7`: is cited as §5 but line 7 of spec/depmag_spec.md at ddd1111 is in §16",
+		"record.md:11: `spec/depmag_spec.md:7`: is cited as §16 but line 7 of spec/depmag_spec.md at abc1234 is in §5",
+		"record.md:15: `spec/depmag_spec.md:7`: is cited as §4 but line 7 of spec/depmag_spec.md at ddd1111 is in §16",
+	}
+	if p := got.all(); !reflect.DeepEqual(p, want) {
+		t.Errorf("problems:\n%s\nwant:\n%s", strings.Join(p, "\n"), strings.Join(want, "\n"))
 	}
 }
 
@@ -322,13 +371,12 @@ func TestPinnedSpecificationCitationsInEachKindOfCheckout(t *testing.T) {
 		r      result
 		failed []string
 		unread map[string][]string
-		atPin  int
 	}{
 		// 3, 7 and 11 are false at their pin; 17 and 19 cannot be read, and in
 		// a full clone that is a false pin. 15 is the unpinned false one.
-		"full clone": {f, []string{"3", "7", "11", "15", "17", "19"}, map[string][]string{}, 7},
-		"shallow":    {sh, []string{"15"}, map[string][]string{unreadShallow: f.pins}, 0},
-		"export":     {ex, []string{"15"}, map[string][]string{unreadNoRepo: f.pins}, 0},
+		"full clone": {f, []string{"3", "7", "11", "15", "17", "19"}, map[string][]string{}},
+		"shallow":    {sh, []string{"15"}, map[string][]string{unreadShallow: f.pins}},
+		"export":     {ex, []string{"15"}, map[string][]string{unreadNoRepo: f.pins}},
 	} {
 		if !reflect.DeepEqual(c.r.failed, c.failed) {
 			t.Errorf("%s: problems on record lines %v, want %v:\n%s",
@@ -341,14 +389,9 @@ func TestPinnedSpecificationCitationsInEachKindOfCheckout(t *testing.T) {
 			t.Errorf("%s scanned pins %v, the full clone %v", name, c.r.pins, f.pins)
 		}
 		s := summary(c.r.got)
-		for _, w := range []string{
-			fmt.Sprintf("pins read at their commit: %d spec,", c.atPin),
-			fmt.Sprintf("pins not checkable here: %d (shallow clone), %d (no repository)",
-				len(c.unread[unreadShallow]), len(c.unread[unreadNoRepo])),
-		} {
-			if !strings.Contains(s, w) {
-				t.Errorf("%s: summary %q, want %q", name, s, w)
-			}
+		if w := fmt.Sprintf("pins not checkable here: %d (shallow clone), %d (no repository)",
+			len(c.unread[unreadShallow]), len(c.unread[unreadNoRepo])); !strings.Contains(s, w) {
+			t.Errorf("%s: summary %q, want %q", name, s, w)
 		}
 	}
 
@@ -358,9 +401,9 @@ func TestPinnedSpecificationCitationsInEachKindOfCheckout(t *testing.T) {
 		said[lineOf.FindStringSubmatch(p)[1]] = p
 	}
 	for line, want := range map[string]string{
-		"3":  `quotes "A paragraph added since", which is not in spec/depmag_spec.md at ` + then + ":3-3",
-		"7":  "is cited as §4 but spec/depmag_spec.md at " + then[:7] + ":7 is in §5",
-		"11": "spec/depmag_spec.md at " + then[:7] + " has 7 lines",
+		"3":  `quotes "A paragraph added since", which is not in lines 3-3 of spec/depmag_spec.md at ` + then + ": ",
+		"7":  "is cited as §4 but line 7 of spec/depmag_spec.md at " + then[:7] + " is in §5",
+		"11": "names lines 11-11; spec/depmag_spec.md at " + then[:7] + " has 7 lines",
 		"15": "which is not in spec/depmag_spec.md:11-11",
 		"17": "is pinned to " + before + ", but spec/depmag_spec.md is not in " + before,
 		"19": "is pinned to " + none + ", but " + none + " is not a commit in this repository",

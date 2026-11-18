@@ -129,7 +129,7 @@ output carries no promise.
 - The §8.4 envelope lists `schema_version`, `target`, `effective_context`,
   `config`, `classification`, `findings`, `matched_packages`,
   `first_party_modules`, `modules` and §4.8's three fields. §8.4 closes with
-  "Nothing else is emitted" (`spec/depmag_spec.md:2360`). The envelope has no
+  "Nothing else is emitted" (`spec/depmag_spec.md:2360` at `1fda486`). The envelope has no
   DepMag version field, and the implementation's `envelope` type has none.
 - `effective_context` holds graph-affecting inputs (§2.2), among them
   `toolchain`. That is the Go toolchain that ran the analysis, not the DepMag
@@ -137,7 +137,7 @@ output carries no promise.
 - `schema_version` is the constant `SchemaVersion = 1`
   (`internal/report/document.go:24`). §8.4 says "It says what shape a
   document has, and never that two results are comparable"
-  (`spec/depmag_spec.md:2224–2225`).
+  (`spec/depmag_spec.md:2224–2225` at `1fda486`).
 - The screen prints `analysed with <go version>`. Again, that is the invoked
   toolchain.
 - The CLI has no version command or flag. §6.1's grammar has three commands.
@@ -289,7 +289,7 @@ each choice. This record files, implements and amends nothing.
 reported as a **warning** rather than a hard incompatibility"
 (`spec/depmag_spec.md:215–216`), "but it is never silently ignored". §8.4
 restates it: "a toolchain difference is a warning, never silently ignored"
-(`spec/depmag_spec.md:2219–2220`). D55 records that DepMag compares no two
+(`spec/depmag_spec.md:2219–2220` at `1fda486`). D55 records that DepMag compares no two
 results and issues no such warning; each result records
 `effective_context.toolchain`. The owner's `3a00f9a` reworded §11's two
 comparability rows because they "described behaviour the specification has
@@ -900,8 +900,8 @@ not accepted until the owner accepts it.
      local-promotion quantification row's "the external surface is
      unchanged" (`spec/depmag_spec.md:2836` at `4e0b476`);
    - the two duplicate-key observations: the versioned-module assertion
-     rows (`spec/depmag_spec.md:2763` and `:2789` at `4e0b476`), and the
-     local-promotion rows (`spec/depmag_spec.md:2787` and `:2836` at
+     rows (`spec/depmag_spec.md:2763` at `4e0b476` and `:2789` at `4e0b476`), and the
+     local-promotion rows (`spec/depmag_spec.md:2787` at `4e0b476` and `:2836` at
      `4e0b476`).
 
    Specification text only; the entry records each row as registered and
