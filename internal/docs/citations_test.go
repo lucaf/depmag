@@ -31,9 +31,11 @@ import (
 )
 
 // The specification is cited by section, so its citations are checked against
-// its section index as well as its text. Every other cited file — Go code,
-// scripts, ADRs, the records themselves — is resolved in the repository and
-// checked against its own lines: see verifyFile.
+// its section index as well as its text: the tip's for an unpinned citation,
+// and for a pinned one the text and the index of the specification at that
+// commit (collectProblems). Every other cited file — Go code, scripts, ADRs,
+// the records themselves — is resolved in the repository and checked against
+// its own lines: see verifyFile.
 const specPath = "spec/depmag_spec.md"
 
 // enforced fails the test; every other file under docs/ is reported. Each of
@@ -209,20 +211,54 @@ func TestSpecificationCitationsAreTrue(t *testing.T) {
 // verify call left every test in this file passing.
 func collectProblems(rel string, lines, spec []string, sections []section, tr *tree) checked {
 	cites, problems := scanLines(rel, lines)
-	out := checked{problems: map[string][]string{"scan": problems}, unchecked: map[string][]string{}}
+	out := checked{problems: map[string][]string{"scan": problems}, unchecked: map[string][]string{},
+		atPin: map[string]int{}}
+	notRead := func(c citation, unread string) {
+		out.unchecked[unread] = append(out.unchecked[unread], fmt.Sprintf(
+			"%s:%d: `%s` is pinned to %s, which cannot be read here (%s); not checked",
+			c.file, c.line, c.text, c.pin, unread))
+	}
+	sectionsAt := map[string][]section{} // pin -> the section index of the specification there
 	for _, c := range cites {
 		if c.target == specPath {
 			out.spec = append(out.spec, c)
-			out.problems["spec"] = append(out.problems["spec"], verify(c, spec, sections)...)
+			if c.pin == "" {
+				out.problems["spec"] = append(out.problems["spec"], verify(c, spec, sections)...)
+				continue
+			}
+			// A pinned citation is a claim about the specification at that
+			// commit: its lines, and the sections as they were bounded there.
+			// It is read as a pinned file citation is read, by resolve, and on
+			// the same terms: unreadable in a shallow clone or outside a
+			// repository it is counted and said; any other failure to read it
+			// is a problem. Nothing here reaches for the tip's text instead.
+			// Measured before this was written: the pin was scanned and then
+			// ignored, so a pinned citation was held to today's lines and
+			// today's section boundaries, failing where it was true and
+			// passing where it was false.
+			_, then, problem, unread := tr.resolve(c)
+			if unread != "" {
+				notRead(c, unread)
+				continue
+			}
+			if problem != "" {
+				out.problems["spec"] = append(out.problems["spec"], problem)
+				continue
+			}
+			in, ok := sectionsAt[c.pin]
+			if !ok {
+				in = sectionIndex(then)
+				sectionsAt[c.pin] = in
+			}
+			out.atPin["spec"]++
+			out.problems["spec"] = append(out.problems["spec"], verify(c, then, in)...)
 			continue
 		}
 		cl := classOf(c.target)
 		out.files = append(out.files, c)
 		target, lines, problem, unread := tr.resolve(c)
 		if unread != "" {
-			out.unchecked[unread] = append(out.unchecked[unread], fmt.Sprintf(
-				"%s:%d: `%s` is pinned to %s, which cannot be read here (%s); not checked",
-				c.file, c.line, c.text, c.pin, unread))
+			notRead(c, unread)
 			continue
 		}
 		if problem != "" {
@@ -230,6 +266,9 @@ func collectProblems(rel string, lines, spec []string, sections []section, tr *t
 			continue
 		}
 		c.target = target
+		if c.pin != "" {
+			out.atPin[cl]++
+		}
 		if c.hash {
 			// A bare basename is resolved only here, so the specification
 			// can first be recognised here too.
@@ -254,6 +293,7 @@ type checked struct {
 	spec, files []citation
 	problems    map[string][]string
 	unchecked   map[string][]string // pinned citations not readable here, by why; see readAt
+	atPin       map[string]int      // pinned citations read at their commit and checked there, by class
 }
 
 // The two reasons a pinned citation can go unread, and the only two resolve
@@ -498,7 +538,8 @@ func stripFences(rel string, lines []string) ([]string, []string) {
 }
 
 // verify checks one citation against the specification, and reports every way
-// it can be shown false.
+// it can be shown false. spec and sections are the revision the citation is a
+// claim about: for a pinned citation, the specification at its pin.
 func verify(c citation, spec []string, sections []section) []string {
 	var problems []string
 	bad := func(format string, args ...any) {
@@ -506,8 +547,15 @@ func verify(c citation, spec []string, sections []section) []string {
 			fmt.Sprintf(format, args...))
 	}
 
+	// The specification the citation is held to: the tip's, or the one at its
+	// pin. The caller read it; this only names it.
+	name := specPath
+	if c.pin != "" {
+		name += " at " + c.pin
+	}
+
 	if c.from < 1 || c.to > len(spec) || c.from > c.to {
-		bad("names lines %d-%d; %s has %d lines", c.from, c.to, specPath, len(spec))
+		bad("names lines %d-%d; %s has %d lines", c.from, c.to, name, len(spec))
 		return problems
 	}
 
@@ -525,7 +573,7 @@ func verify(c citation, spec []string, sections []section) []string {
 		}
 	}
 	if empty {
-		bad("names %s:%d-%d, which is blank or bare code fences", specPath, c.from, c.to)
+		bad("names %s:%d-%d, which is blank or bare code fences", name, c.from, c.to)
 		return problems
 	}
 
@@ -545,7 +593,7 @@ func verify(c citation, spec []string, sections []section) []string {
 	// suppress a quote the check has already shown is not there.
 	for _, a := range anchors {
 		if a.kind == "quote" && !a.ok {
-			bad("quotes %q, which is not in %s:%d-%d: %s", a.want, specPath, c.from, c.to, excerpt(span))
+			bad("quotes %q, which is not in %s:%d-%d: %s", a.want, name, c.from, c.to, excerpt(span))
 			return problems
 		}
 	}
@@ -557,10 +605,10 @@ func verify(c citation, spec []string, sections []section) []string {
 	for _, a := range anchors {
 		switch a.kind {
 		case "section":
-			bad("is cited as %s but %s:%d is in §%s", a.want, specPath, c.from, sectionOf(sections, c.from))
+			bad("is cited as %s but %s:%d is in §%s", a.want, name, c.from, sectionOf(sections, c.from))
 		case "principle":
 			bad("is cited as principle %s but %s:%d does not begin %q",
-				a.want, specPath, c.from, a.want+".")
+				a.want, name, c.from, a.want+".")
 		}
 	}
 	return problems
@@ -604,8 +652,10 @@ func anchorsFor(c citation, sections []section, spec []string, span string) []an
 	return out
 }
 
-// summary is one record's line in the report: citations per class, and how
-// many problems each class has.
+// summary is one record's line in the report: citations per class, how many
+// problems each class has, and of the pinned ones how many were read at their
+// commit and how many could not be read here. A pin that could not be read is
+// in the last count only.
 func summary(c checked) string {
 	code := 0
 	for _, f := range c.files {
@@ -614,9 +664,11 @@ func summary(c checked) string {
 		}
 	}
 	return fmt.Sprintf("%d spec citations, %d code, %d record; problems: %d spec, %d code, %d record, %d scan; "+
+		"pins read at their commit: %d spec, %d code, %d record; "+
 		"pins not checkable here: %d (shallow clone), %d (no repository)",
 		len(c.spec), code, len(c.files)-code,
 		len(c.problems["spec"]), len(c.problems["code"]), len(c.problems["record"]), len(c.problems["scan"]),
+		c.atPin["spec"], c.atPin["code"], c.atPin["record"],
 		len(c.unchecked[unreadShallow]), len(c.unchecked[unreadNoRepo]))
 }
 
@@ -2069,9 +2121,13 @@ func TestPinnedCitationsInEachKindOfCheckout(t *testing.T) {
 		for _, rel := range enforced {
 			got := collectProblems(rel, readLines(t, dir, rel), spec, sections, tr)
 			r.problems = append(r.problems, got.all()...)
-			for _, c := range got.files {
-				if c.pin != "" {
-					r.pins = append(r.pins, fmt.Sprintf("%s:%d: `%s`", c.file, c.line, c.text))
+			// The specification's pins with the rest: they are read, and go
+			// unread, on the same terms.
+			for _, cs := range [][]citation{got.spec, got.files} {
+				for _, c := range cs {
+					if c.pin != "" {
+						r.pins = append(r.pins, fmt.Sprintf("%s:%d: `%s`", c.file, c.line, c.text))
+					}
 				}
 			}
 			for why, u := range got.unchecked {

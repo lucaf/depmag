@@ -1,0 +1,372 @@
+package docs
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"reflect"
+	"regexp"
+	"sort"
+	"strings"
+	"testing"
+)
+
+// A specification citation pinned to a commit is a claim about the
+// specification at that commit. The pin was scanned and then ignored: every
+// specification citation was held to the tip's lines and the tip's section
+// index, so a pinned citation that was true failed once the specification
+// moved, and one that was false passed if the tip happened to agree with it.
+//
+// The two specifications below differ in the ways that separate the readings.
+// Line 3 holds one sentence then and another now. Line 7 is in §5 then and in
+// §4 now, the boundary having moved from line 5 to line 9. And the old one
+// ends at line 7, where the new one runs to line 11.
+var (
+	specThen = []string{
+		"## 4. Ownership classification",        // 1
+		"",                                      // 2
+		"Uncertainty resolves toward external.", // 3
+		"",                                      // 4
+		"## 5. Category treatment",              // 5
+		"",                                      // 6
+		"The standard library is excluded.",     // 7
+	}
+	specNow = []string{
+		"## 4. Ownership classification",        // 1
+		"",                                      // 2
+		"A paragraph added since.",              // 3
+		"",                                      // 4
+		"Uncertainty resolves toward external.", // 5
+		"",                                      // 6
+		"Classification stays with the owner.",  // 7
+		"",                                      // 8
+		"## 5. Category treatment",              // 9
+		"",                                      // 10
+		"The standard library is excluded.",     // 11
+	}
+)
+
+// Each record goes through collectProblems on its own, against a tree whose
+// reader answers for a commit as the case needs, so no case passes on
+// another's problem. What was read at its pin is taken from the summary line,
+// the one place a run reports it.
+func TestPinnedSpecificationCitationsAreCheckedAtTheirPin(t *testing.T) {
+	const long = "abc1234abc1234abc1234abc1234abc1234abcde"
+	tr := memTree(map[string][]string{
+		specPath:              specNow,
+		"abc1234:" + specPath: specThen,
+		long + ":" + specPath: specThen,
+	})
+	// memTree answers `0000000` as a shallow clone would; this adds the
+	// checkout with no repository at all.
+	inner := tr.readAt
+	tr.readAt = func(commit, rel string) ([]string, error) {
+		if commit == "3333333" {
+			return nil, absentCommit{unreadNoRepo}
+		}
+		return inner(commit, rel)
+	}
+	sections := sectionIndex(specNow)
+
+	for _, tc := range []struct {
+		name    string
+		record  string
+		want    []string // every one in the single problem; none means no problem
+		not     string   // and this nowhere in it
+		atPin   int      // specification citations read at their pin
+		unread  string   // the reason it is counted unchecked, if it is
+		unreadN int
+	}{
+		{name: "true at its pin, false today",
+			record: "§4 says \"Uncertainty resolves toward external\" (`spec/depmag_spec.md:3` at `abc1234`).",
+			atPin:  1},
+		{name: "false at its pin, true today",
+			record: "§4 says \"A paragraph added since\" (`spec/depmag_spec.md:3` at `abc1234`).",
+			want:   []string{`quotes "A paragraph added since", which is not in spec/depmag_spec.md at abc1234:3-3`},
+			atPin:  1},
+		{name: "in the section then, in another today",
+			record: "§5 governs `spec/depmag_spec.md:7` at `abc1234`.",
+			atPin:  1},
+		{name: "in the section today, in another then",
+			record: "§4 governs `spec/depmag_spec.md:7` at `abc1234`.",
+			want:   []string{"is cited as §4 but spec/depmag_spec.md at abc1234:7 is in §5"},
+			atPin:  1},
+		{name: "a bare continuation shares the pin",
+			record: "§5 says \"The standard library is excluded\" (`spec/depmag_spec.md:7` at `abc1234`), under its heading (`:5`).",
+			atPin:  2},
+		{name: "a full-length pin",
+			record: "§5 governs `spec/depmag_spec.md:7` at `" + long + "`.",
+			atPin:  1},
+		{name: "a pin after a code span",
+			record: "§5, `spec/depmag_spec.md:7` (`standard library`) at `abc1234`.",
+			atPin:  1},
+		{name: "past the end then, inside today",
+			record: "§5 governs `spec/depmag_spec.md:11` at `abc1234`.",
+			want:   []string{"names lines 11-11; spec/depmag_spec.md at abc1234 has 7 lines"},
+			atPin:  1},
+		{name: "unreadable in a shallow clone, false today",
+			record: "§5 says \"a sentence in neither\" (`spec/depmag_spec.md:3` at `0000000`).",
+			unread: unreadShallow, unreadN: 1},
+		{name: "unreadable in a shallow clone, true today",
+			record: "§4 says \"A paragraph added since\" (`spec/depmag_spec.md:3` at `0000000`), and `:5`.",
+			unread: unreadShallow, unreadN: 2},
+		{name: "unreadable with no repository, false today",
+			record: "§5 says \"a sentence in neither\" (`spec/depmag_spec.md:3` at `3333333`).",
+			unread: unreadNoRepo, unreadN: 1},
+		{name: "unreadable with no repository, true today",
+			record: "§4 says \"A paragraph added since\" (`spec/depmag_spec.md:3` at `3333333`), and `:5`.",
+			unread: unreadNoRepo, unreadN: 2},
+		{name: "unreadable for a reason that is not excused, true today",
+			record: "§4 says \"A paragraph added since\" (`spec/depmag_spec.md:3` at `1111111`).",
+			want:   []string{"is pinned to 1111111", "does not excuse"}},
+		{name: "a commit that has no specification, true today",
+			record: "§4 says \"A paragraph added since\" (`spec/depmag_spec.md:3` at `fffffff`).",
+			want:   []string{"is pinned to fffffff, but spec/depmag_spec.md is not in fffffff"}},
+		{name: "unpinned and true",
+			record: "§5 says \"The standard library is excluded\" (`spec/depmag_spec.md:11`)."},
+		{name: "unpinned and false",
+			record: "§5 says \"Uncertainty resolves toward external\" (`spec/depmag_spec.md:11`).",
+			want:   []string{`which is not in spec/depmag_spec.md:11-11`}, not: " at "},
+		{name: "unpinned, in another section",
+			record: "§5 governs `spec/depmag_spec.md:7`.",
+			want:   []string{"is cited as §5 but spec/depmag_spec.md:7 is in §4"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := collectProblems("record.md", []string{tc.record}, specNow, sections, tr)
+			p := got.all()
+			switch {
+			case len(tc.want) == 0 && len(p) != 0:
+				t.Errorf("problems = %v, want none", p)
+			case len(tc.want) != 0 && len(p) != 1:
+				t.Errorf("problems = %v, want exactly one mentioning %q", p, tc.want)
+			case len(tc.want) != 0:
+				for _, w := range tc.want {
+					if !strings.Contains(p[0], w) {
+						t.Errorf("problem %q does not mention %q", p[0], w)
+					}
+				}
+				if tc.not != "" && strings.Contains(p[0], tc.not) {
+					t.Errorf("problem %q mentions %q", p[0], tc.not)
+				}
+			}
+
+			want := map[string]int{}
+			if tc.unread != "" {
+				want[tc.unread] = tc.unreadN
+			}
+			unread := map[string]int{}
+			for why, u := range got.unchecked {
+				unread[why] = len(u)
+				for _, m := range u {
+					if !strings.Contains(m, "cannot be read here ("+why+"); not checked") {
+						t.Errorf("an unread pin is reported as %q", m)
+					}
+				}
+			}
+			if !reflect.DeepEqual(unread, want) {
+				t.Errorf("unread pins by reason = %v, want %v", unread, want)
+			}
+
+			// An unpinned citation has no pin to count, and what it is held
+			// to did not change, so the count is asserted where there is one.
+			s := summary(got)
+			if w := fmt.Sprintf("pins read at their commit: %d spec,", tc.atPin); strings.Contains(tc.record, " at `") && !strings.Contains(s, w) {
+				t.Errorf("summary %q, want %q: a pin is counted as read only where it was", s, w)
+			}
+			shallow, noRepo := want[unreadShallow], want[unreadNoRepo]
+			if w := fmt.Sprintf("pins not checkable here: %d (shallow clone), %d (no repository)", shallow, noRepo); !strings.Contains(s, w) {
+				t.Errorf("summary %q, want %q", s, w)
+			}
+		})
+	}
+}
+
+// The same, through git: a repository whose history holds a commit with no
+// specification, the old specification, and the new one at HEAD; then a full
+// clone, a depth-1 clone and an export of it. One record is put through the
+// path the real run takes in each.
+//
+//   - the full clone reads every pin, and the citations it fails are the ones
+//     false at their pin, whatever the tip says of them;
+//   - the shallow clone and the export read none, count every one by the
+//     checkout's reason, and report no problem for any: not the ones false
+//     today, which a fallback to the tip would fail, and not as verified the
+//     ones true today, which it would pass;
+//   - a pin to a commit that does not exist, or to one with no specification,
+//     fails in the full clone though the tip agrees with the citation;
+//   - the unpinned citations give the same result in all three.
+func TestPinnedSpecificationCitationsInEachKindOfCheckout(t *testing.T) {
+	base := t.TempDir()
+	origin := filepath.Join(base, "origin")
+	outer := filepath.Join(base, "outer")
+	full, shallow, export := filepath.Join(base, "full"), filepath.Join(base, "shallow"), filepath.Join(outer, "export")
+
+	git := func(args ...string) string {
+		t.Helper()
+		out, err := gitCommand(args...).Output()
+		if err != nil {
+			t.Fatalf("git %s: %v", gitSubcommand(args), err)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	write := func(dir, rel string, lines []string) {
+		t.Helper()
+		p := filepath.Join(dir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(relErr(base, p, err))
+		}
+		if err := os.WriteFile(p, []byte(strings.Join(lines, "\n")+"\n"), 0o644); err != nil {
+			t.Fatal(relErr(base, p, err))
+		}
+	}
+	commit := func(dir, msg string) string {
+		t.Helper()
+		git("-C", dir, "add", "-A")
+		git("-C", dir, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false",
+			"commit", "-q", "--allow-empty", "-m", msg)
+		return git("-C", dir, "rev-parse", "HEAD")
+	}
+
+	git("init", "-q", origin)
+	write(origin, "README.md", []string{"No specification yet."})
+	before := commit(origin, "before the specification")
+	write(origin, specPath, specThen)
+	then := commit(origin, "the specification, then")
+	write(origin, specPath, specNow)
+	commit(origin, "the specification, now")
+
+	git("clone", "-q", "file://"+origin, full)
+	git("clone", "-q", "--depth", "1", "file://"+origin, shallow)
+	// The export sits inside a repository of its own, with a commit, as
+	// TestPinnedCitationsInEachKindOfCheckout's does and for its reasons.
+	git("init", "-q", outer)
+	commit(outer, "outer")
+	if err := os.Mkdir(export, 0o755); err != nil {
+		t.Fatal(relErr(base, export, err))
+	}
+	tarball := filepath.Join(base, "export.tar")
+	git("-C", origin, "archive", "--format=tar", "-o", tarball, "HEAD")
+	if err := exec.Command("tar", "-x", "-f", tarball, "-C", export).Run(); err != nil {
+		t.Fatalf("tar: %v", err)
+	}
+
+	const none = "0000000000000000000000000000000000000000"
+	record := []string{
+		"§4 says \"Uncertainty resolves toward external\" (`spec/depmag_spec.md:3` at `" + then[:7] + "`).", // 1: true then
+		"",
+		"§4 says \"A paragraph added since\" (`spec/depmag_spec.md:3` at `" + then + "`).", // 3: false then
+		"",
+		"§5 governs `spec/depmag_spec.md:7` at `" + then[:7] + "`.", // 5: true then
+		"",
+		"§4 governs `spec/depmag_spec.md:7` at `" + then[:7] + "`.", // 7: false then
+		"",
+		"§5 says \"The standard library is excluded\" (`spec/depmag_spec.md:7` at `" + then[:7] + "`), under its heading (`:5`).", // 9: both true then
+		"",
+		"§5 governs `spec/depmag_spec.md:11` at `" + then[:7] + "`.", // 11: past the end then
+		"",
+		"§5 says \"The standard library is excluded\" (`spec/depmag_spec.md:11`).", // 13: unpinned, true
+		"",
+		"§5 says \"Uncertainty resolves toward external\" (`spec/depmag_spec.md:11`).", // 15: unpinned, false
+		"",
+		"§4 governs `spec/depmag_spec.md:3` at `" + before + "`.", // 17: no specification there
+		"",
+		"§4 governs `spec/depmag_spec.md:3` at `" + none + "`.", // 19: no such commit
+	}
+
+	type result struct {
+		failed []string            // the record lines carrying a problem
+		pins   []string            // every pinned citation, as `line: token`
+		unread map[string][]string // and the ones not read, by reason
+		got    checked
+	}
+	lineOf := regexp.MustCompile(`^record\.md:([0-9]+): `)
+	run := func(dir string) result {
+		spec := readLines(t, dir, specPath)
+		tr := &tree{}
+		repoTreeReaders(tr, dir)
+		got := collectProblems("record.md", record, spec, sectionIndex(spec), tr)
+		r := result{unread: map[string][]string{}, got: got}
+		if len(got.files) != 0 || len(got.problems["scan"]) != 0 {
+			t.Fatalf("the record was not read as specification citations alone: %d file citations, scan problems %v",
+				len(got.files), got.problems["scan"])
+		}
+		for _, p := range got.all() {
+			m := lineOf.FindStringSubmatch(p)
+			if m == nil {
+				t.Fatalf("a problem names no line of the record: %s", p)
+			}
+			r.failed = append(r.failed, m[1])
+		}
+		for _, c := range got.spec {
+			if c.pin != "" {
+				r.pins = append(r.pins, fmt.Sprintf("%d: `%s`", c.line, c.text))
+			}
+		}
+		for why, u := range got.unchecked {
+			for _, m := range u {
+				r.unread[why] = append(r.unread[why],
+					strings.TrimPrefix(strings.SplitN(m, " is pinned", 2)[0], "record.md:"))
+			}
+			sort.Strings(r.unread[why])
+		}
+		sort.Strings(r.pins)
+		return r
+	}
+	f, sh, ex := run(full), run(shallow), run(export)
+
+	if len(f.pins) != 9 {
+		t.Fatalf("pinned citations scanned = %v, want the nine in the record", f.pins)
+	}
+	for name, c := range map[string]struct {
+		r      result
+		failed []string
+		unread map[string][]string
+		atPin  int
+	}{
+		// 3, 7 and 11 are false at their pin; 17 and 19 cannot be read, and in
+		// a full clone that is a false pin. 15 is the unpinned false one.
+		"full clone": {f, []string{"3", "7", "11", "15", "17", "19"}, map[string][]string{}, 7},
+		"shallow":    {sh, []string{"15"}, map[string][]string{unreadShallow: f.pins}, 0},
+		"export":     {ex, []string{"15"}, map[string][]string{unreadNoRepo: f.pins}, 0},
+	} {
+		if !reflect.DeepEqual(c.r.failed, c.failed) {
+			t.Errorf("%s: problems on record lines %v, want %v:\n%s",
+				name, c.r.failed, c.failed, strings.Join(c.r.got.all(), "\n"))
+		}
+		if !reflect.DeepEqual(c.r.unread, c.unread) {
+			t.Errorf("%s: unread pins %v, want %v", name, c.r.unread, c.unread)
+		}
+		if !reflect.DeepEqual(c.r.pins, f.pins) {
+			t.Errorf("%s scanned pins %v, the full clone %v", name, c.r.pins, f.pins)
+		}
+		s := summary(c.r.got)
+		for _, w := range []string{
+			fmt.Sprintf("pins read at their commit: %d spec,", c.atPin),
+			fmt.Sprintf("pins not checkable here: %d (shallow clone), %d (no repository)",
+				len(c.unread[unreadShallow]), len(c.unread[unreadNoRepo])),
+		} {
+			if !strings.Contains(s, w) {
+				t.Errorf("%s: summary %q, want %q", name, s, w)
+			}
+		}
+	}
+
+	// What the full clone says of each, not only that it said something.
+	said := map[string]string{}
+	for _, p := range f.got.all() {
+		said[lineOf.FindStringSubmatch(p)[1]] = p
+	}
+	for line, want := range map[string]string{
+		"3":  `quotes "A paragraph added since", which is not in spec/depmag_spec.md at ` + then + ":3-3",
+		"7":  "is cited as §4 but spec/depmag_spec.md at " + then[:7] + ":7 is in §5",
+		"11": "spec/depmag_spec.md at " + then[:7] + " has 7 lines",
+		"15": "which is not in spec/depmag_spec.md:11-11",
+		"17": "is pinned to " + before + ", but spec/depmag_spec.md is not in " + before,
+		"19": "is pinned to " + none + ", but " + none + " is not a commit in this repository",
+	} {
+		if !strings.Contains(said[line], want) {
+			t.Errorf("full clone, record line %s: said %q, want it to mention %q", line, said[line], want)
+		}
+	}
+}
