@@ -616,7 +616,9 @@ func anchorsFor(c citation, sections []section, spec []string, span string) []an
 	var out []anchor
 	if q := quoteBefore.FindStringSubmatch(c.before); q != nil {
 		out = append(out, anchor{"quote", q[1], strings.Contains(span, normalize(q[1]))})
-	} else if q := quoteAfter.FindStringSubmatch(c.after); q != nil {
+	} else if q := quoteAfter.FindStringSubmatch(pinOnly.ReplaceAllString(c.after, "")); q != nil {
+		// Past the pin, as fileAnchorsFor reads it: a pin written between
+		// the citation and its quote does not take the quote away.
 		out = append(out, anchor{"quote", q[1], strings.Contains(span, normalize(q[1]))})
 	}
 	if p := principleBefore.FindStringSubmatch(c.before); p != nil {

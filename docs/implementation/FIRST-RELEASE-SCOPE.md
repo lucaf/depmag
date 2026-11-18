@@ -189,19 +189,19 @@ which release was built, and is not relied on to name one. A build reporting
 *Interpretation, not established.* Both entries describe a load failure
 reported as `target matches no package`. `NoMatch()` classifies the whole
 invocation's stderr by substring. D51's trigger is `"is not in std",`
-(`internal/gotool/gotool.go:140`), from an import, not the target. D62's is
-`"matched no packages",` (`internal/gotool/gotool.go:138`), printed for
+(`internal/gotool/gotool.go:140` at `1fda486`), from an import, not the target. D62's is
+`"matched no packages",` (`internal/gotool/gotool.go:138` at `1fda486`), printed for
 `./empty/...` beside `./broken`, whose own load fails on a missing module.
 `probeUnresolved` then puts every failing per-pattern probe among the
 unmatched (`case err != nil || len(raw) == 0:`,
-`internal/collect/target.go:477`). D62 records, relayed from its review on
+`internal/collect/target.go:477` at `1fda486`). D62 records, relayed from its review on
 go1.27.1 under `--tests=include`: `./broken` alone exits 2 with the Go
 command's load failure; `./empty/... ./broken` exits 2 with
 `target matches no package: ./empty/... ./broken`; adding `./cmd/...` gives
 that line, then D60's conflict, at `d2c7584`. The semantic review of
 `962b2a6` reports, relayed, that D51's single-pattern case exits 2 through
 the fallback taken when every pattern fails: `probeUnresolved` returns nil
-(`if len(bad) == len(patterns) {`, `internal/collect/target.go:490`) and the
+(`if len(bad) == len(patterns) {`, `internal/collect/target.go:490` at `1fda486`) and the
 caller names every pattern. By the semantic review of `98f253d`'s reading,
 relayed and not run, D62's second row reaches the same fallback. So a change
 confined to `probeUnresolved` is not assumed sufficient. Whether D51 and D62
@@ -287,7 +287,7 @@ each choice. This record files, implements and amends nothing.
 
 **D55, §2.2.2's toolchain warning.** *Inspected.* §2.2.2: "A difference is
 reported as a **warning** rather than a hard incompatibility"
-(`spec/depmag_spec.md:215–216`), "but it is never silently ignored". §8.4
+(`spec/depmag_spec.md:215–216` at `1fda486`), "but it is never silently ignored". §8.4
 restates it: "a toolchain difference is a warning, never silently ignored"
 (`spec/depmag_spec.md:2219–2220` at `1fda486`). D55 records that DepMag compares no two
 results and issues no such warning; each result records

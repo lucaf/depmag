@@ -101,6 +101,12 @@ func TestPinnedSpecificationCitationsAreCheckedAtTheirPin(t *testing.T) {
 			want:   []string{"is cited as §4 but line 7 of spec/depmag_spec.md at abc1234 is in §5"}},
 		{name: "a bare continuation shares the pin",
 			record: "§5 says \"The standard library is excluded\" (`spec/depmag_spec.md:7` at `abc1234`), under its heading (`:5`)."},
+		// A bare `:N` with a pin of its own is read there, and the next one
+		// without takes the file citation's again: line 5 is the §5 heading
+		// at abc1234, and in §16 at ddd1111.
+		{name: "a continuation with its own pin, and one after it with none",
+			record: "§5 governs `spec/depmag_spec.md:7` at `abc1234`, `:7` at `ddd1111` and `:5`.",
+			want:   []string{"`:7`: is cited as §5 but line 7 of spec/depmag_spec.md at ddd1111 is in §16"}},
 		{name: "a full-length pin",
 			record: "§5 governs `spec/depmag_spec.md:7` at `" + long + "`."},
 		{name: "a pin after a code span",
@@ -115,6 +121,21 @@ func TestPinnedSpecificationCitationsAreCheckedAtTheirPin(t *testing.T) {
 		{name: "a blank line at its pin",
 			record: "§4 governs `spec/depmag_spec.md:4` at `ddd1111`.",
 			want:   []string{"names lines 4-4 of spec/depmag_spec.md at ddd1111, which are blank or bare code fences"}},
+		// A quote written after the citation is an anchor, and a pin between
+		// the two does not take it away: it is held to the pin's lines, with
+		// or without a section beside it.
+		{name: "a quote after the pin, true then and false today",
+			record: "§4 governs `spec/depmag_spec.md:3` at `abc1234`, \"Uncertainty resolves toward external\"."},
+		{name: "a quote after the pin, true then, and no section named",
+			record: "`spec/depmag_spec.md:3` at `abc1234`, \"Uncertainty resolves toward external\"."},
+		{name: "a quote after the pin, false then, though the section holds and today agrees",
+			record: "§4 governs `spec/depmag_spec.md:3` at `abc1234`, \"A paragraph added since\".",
+			want:   []string{`quotes "A paragraph added since", which is not in lines 3-3 of spec/depmag_spec.md at abc1234: Uncertainty resolves toward external.`}},
+		{name: "a quote after an unpinned citation, true today",
+			record: "§4 governs `spec/depmag_spec.md:3`, \"A paragraph added since\"."},
+		{name: "a quote after an unpinned citation, false today",
+			record: "§4 governs `spec/depmag_spec.md:3`, \"Uncertainty resolves toward external\".",
+			want:   []string{`quotes "Uncertainty resolves toward external", which is not in spec/depmag_spec.md:3-3`}, not: " at "},
 		{name: "past the end then, inside today",
 			record: "§5 governs `spec/depmag_spec.md:11` at `abc1234`.",
 			want:   []string{"names lines 11-11; spec/depmag_spec.md at abc1234 has 7 lines"}},

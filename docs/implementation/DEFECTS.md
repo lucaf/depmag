@@ -1581,7 +1581,7 @@ stood as the reviews confirmed them. What a later repair has to move is the
 re-measured set above: at `1b743d3`, nine assertion sites, reached by seven
 test functions, and the two golden expectation files.
 
-### D21 — The citation check is enforced on four files; the rest of `docs/` carries a backlog
+### D21 — The citation check is enforced on five files; the rest of `docs/` carries a backlog
 
 `TestSpecificationCitationsAreTrue` (`internal/docs/citations_test.go`) reads
 every backticked `path:N`, `path:N–M` and bare `:N` under `docs/`. A bare
@@ -1609,33 +1609,37 @@ untouched, which is what D6's own numbering rule requires of them.
   with neither fails, as an unanchored specification citation does. In a Go
   file the span is nearly always the symbol, written as the line spells it.
   Comment markers and string concatenation are folded before comparing.
-- **A file citation followed by "at `<commit>`"**, the specification's
-  included, is a claim about that commit and is read there with `git show`;
-  a `:N` continuing it shares the commit. In
-  a full clone, a commit it does not have fails. Two checkouts cannot read a
-  pinned commit, and there a pin is counted, not failed: a shallow clone that
-  lacks the commit ("shallow clone"; the CI checkout, at depth 1, lacks every
-  one, while a deeper clone reads and asserts the pins it holds), and a checkout
-  with no `.git` at all, such as the `git archive` export an apply is verified
-  in ("no repository"). The summary line, which `go test -v` prints and a
-  passing `make check` does not, says how many and why. Any other reason a pin
-  cannot be read, a blobless partial clone's among them, fails. So in a depth-1
-  clone or an export, "`make check` passes" asserts nothing about pinned
-  citations; the author's `make check` and the acceptance gate, both with full
-  history, are where a pin is asserted. A pinned specification citation is
-  checked against that commit's text and that commit's section index.
+- **A pinned citation of lines**, the specification's included, is a claim
+  about a commit and is read there with `git show`. The pin is "at `<commit>`",
+  the commit in 7 to 40 lowercase hex digits, written directly after the
+  citation or after one code span in parentheses that follows it. A bare `:N`
+  with a pin of its own is read at that commit; one with none takes the pin of
+  the file citation it continues. In a full clone, a commit it does not have
+  fails. Two checkouts cannot read a pinned commit, and there a pin is counted,
+  not failed: a shallow clone that lacks the commit ("shallow clone"; the CI
+  checkout, at depth 1, lacks every one, while a deeper clone reads and asserts
+  the pins it holds), and a checkout with no `.git` at all, such as the `git
+  archive` export an apply is verified in ("no repository"). The summary line,
+  which `go test -v` prints and a passing `make check` does not, says how many
+  and why. Any other reason a pin cannot be read, a blobless partial clone's
+  among them, fails. So in a depth-1 clone or an export, "`make check` passes"
+  asserts nothing about pinned citations; the author's `make check` and the
+  acceptance gate, both with full history, are where a pin is asserted. A
+  pinned specification citation is checked against that commit's text and that
+  commit's section index.
 
 The check is enforced on `docs/implementation/DEFECTS.md`,
 `docs/decisions/PENDING-DECISIONS.md`,
-`docs/implementation/MATRIX-READINGS.md` and
-`docs/implementation/CORPUS-REGISTRATION.md`, and all four are green; the
+`docs/implementation/MATRIX-READINGS.md`,
+`docs/implementation/CORPUS-REGISTRATION.md` and
+`docs/implementation/CORPUS-RESULTS.md`, and all five are green; the
 third was added by the owner's direction of 2026-09-27. That direction named
 this entry's heading and this enumeration as the present-tense statements of
 the bound to update; the presence-assertion line below was a further one,
 found in applying it, so the direction's list was not exhaustive. The fourth
 was added from its first draft, by the owner's brief of 2026-10-10 for the
-corpus registration's first batch. Every other file
-under `docs/` is scanned and reported per file and per class. Repairing the
+corpus registration's first batch. The fifth was added in `49069dc`. Every
+other file under `docs/` is scanned and reported per file and per class. Repairing the
 two records' citations, most of them other authors' text, was the
 commissioned work: the brief's item 4 overrode its standing rule 4, "list,
 do not fix", for those two files, and the owner has ruled that reading
@@ -1686,7 +1690,7 @@ caught for the enforced records by the presence assertion, not for the
 report-only ones. Filed, not measured: the comment above
 `TestTheEnforcedSetIsWhatItClaims` begins "An empty `enforced` disables the
 check and every other test here still passes"
-(`internal/docs/citations_test.go:1763–1764`), and a code reviewer of `82d854e`
+(`internal/docs/citations_test.go:1765–1766`), and a code reviewer of `82d854e`
 read `TestPinnedCitationsInEachKindOfCheckout` as failing in a full clone
 when no enforced record carries a pin, which an empty set gives. That is a
 reading, not a run; nobody has measured it. It predates `82d854e`, and it
