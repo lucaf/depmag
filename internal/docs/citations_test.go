@@ -336,6 +336,8 @@ func scanLines(rel string, lines []string) ([]citation, []string) {
 	text, offsets := join(body)
 	paraOf := paragraphs(body)
 
+	pins := pinSpans(body, text, offsets)
+
 	var cites []citation
 	antecedent := map[int]string{} // paragraph -> most recent file cited in it
 	named := map[int][]string{}    // paragraph -> every path cited in it, in order
@@ -364,7 +366,7 @@ func scanLines(rel string, lines []string) ([]citation, []string) {
 				}
 				c := citation{
 					file: rel, line: at, text: tok, target: antecedent[para], from: from, to: to,
-					before:   flatten(strings.ToValidUTF8(text[max(lo, pos-400):pos], "")),
+					before:   flatten(strings.ToValidUTF8(beforePins(text, lo, pos, pins), "")),
 					after:    flatten(strings.ToValidUTF8(text[end:min(hi, end+reach)], "")),
 					para:     paragraphText(body, at),
 					pin:      pinned[para],
@@ -439,6 +441,65 @@ func scanLines(rel string, lines []string) ([]citation, []string) {
 		}
 	}
 	return cites, problems
+}
+
+// pinSpans finds every pin in a record: where in its text the words naming a
+// commit stand, for each "at `abc1234`" that pinAfter matches after a citation
+// token. It is found once, ahead of the scan, so that the prose read before a
+// citation can be read without the pins of the citations before it.
+//
+// A pin is recognised here exactly as scanLines recognises it, by pinAfter on
+// the flattened prose after the token and inside its paragraph; pinWords then
+// finds the same words in the text as written, where a line break may stand
+// for a space.
+func pinSpans(body []string, text string, offsets []int) [][2]int {
+	var out [][2]int
+	for i, line := range body {
+		for _, m := range citation1Re.FindAllStringSubmatchIndex(line, -1) {
+			end := offsets[i] + m[1]
+			_, last := paragraphLines(body, i+1)
+			hi := offsets[last] + len(body[last])
+			if pinAfter.FindStringSubmatch(flatten(strings.ToValidUTF8(text[end:min(hi, end+400)], ""))) == nil {
+				continue
+			}
+			if w := pinWords.FindStringSubmatchIndex(text[end:hi]); w != nil {
+				out = append(out, [2]int{end + w[2], end + w[3]})
+			}
+		}
+	}
+	return out
+}
+
+// beforePins is the 400 bytes of prose before a citation, counted with the
+// pins of the citations before it left out. A code span standing for a run of
+// citations, `name` (`a.go:1` at `abc1234`, `:2` at `abc1234`, …), is an
+// anchor for each of them, and each pin in the run is so many more bytes
+// between the span and the members after it: counted in, six full-length pins
+// put the span out of reach of the sixth citation, which then passed on a
+// quote of its own with the symbol unchecked, or failed as unanchored. What
+// is read before a citation is what it would be with no commit named, as what
+// is read after it is: see pastPin.
+func beforePins(text string, lo, pos int, pins [][2]int) string {
+	var parts []string
+	n, end := 0, pos
+	for i := len(pins) - 1; i >= 0 && n < 400; i-- {
+		from, to := pins[i][0], pins[i][1]
+		if to > end || from < lo {
+			continue
+		}
+		parts = append(parts, text[to:end])
+		n += end - to
+		end = from
+	}
+	if n < 400 {
+		parts = append(parts, text[lo:end])
+		n += end - lo
+	}
+	for i, j := 0, len(parts)-1; i < j; i, j = i+1, j-1 {
+		parts[i], parts[j] = parts[j], parts[i]
+	}
+	s := strings.Join(parts, "")
+	return s[max(0, len(s)-400):]
 }
 
 // hashRefused says why a `:#` citation is malformed, or "" if it is not. The
@@ -700,9 +761,9 @@ type tree struct {
 }
 
 // absentCommit is what readAt returns when a pinned commit cannot be read and
-// the reason is one the check cannot do anything about: a shallow clone, such
-// as one made at depth 1, which has none of the pinned commits; or no
-// repository at all, such as a `git archive` export, where an apply is verified.
+// the reason is one the check cannot do anything about: a shallow clone that
+// does not hold the commit; or no repository at all, such as a `git archive`
+// export, where an apply is verified.
 // Both are counted and reported, not failed: failing them would make the
 // check red for reasons unrelated to what is being verified, and a check
 // nobody can keep green is switched off. In a full clone, a commit that cannot
@@ -897,6 +958,9 @@ var (
 	// A quote before it, but not one that closes another citation's
 	// parenthesis: in `a.go:1` ("…"), `b.go:2`, the quote is a.go's.
 	codeQuoteBefore = regexp.MustCompile(`["\x{201C}\x{201D}]([^"\x{201C}\x{201D}]{4,400})["\x{201C}\x{201D}][\s'*\x{2014},;:.\x{2013}-]*\(?\s*$`)
+	// The words of a pin in the text as written, after the code span in
+	// parentheses that may come first: see pinSpans.
+	pinWords = regexp.MustCompile("^(?:\\s*\\(`[^`]+`\\))?(\\s*at\\s+`[0-9a-f]{7,40}`)")
 	// An "at `abc1234`" opening the prose after a citation, or following the
 	// parenthesis that closes around it: see pastPin.
 	pinGap = regexp.MustCompile("^(\\)?)\\s*at\\s+`[0-9a-f]{7,40}`")
@@ -2052,8 +2116,8 @@ func TestReadAtReadsTheRepository(t *testing.T) {
 
 // A pinned citation is asserted in a full clone, and counted as unchecked,
 // by reason, in the two checkouts that cannot read it: a shallow clone that
-// lacks the commit (one made at depth 1 lacks every one) and a checkout with no
-// .git, such as a `git archive` export (where an apply is verified).
+// lacks the commit and a checkout with no .git, such as a `git archive`
+// export (where an apply is verified).
 // Measured before the export case was split out: an export reported every
 // pin in the enforced records as a false citation, while a shallow clone
 // counted the same pins as unchecked and passed.
@@ -2063,9 +2127,10 @@ func TestReadAtReadsTheRepository(t *testing.T) {
 // the first time a record gains one.
 //   - every checkout reports the same problems as the full clone;
 //   - the full clone leaves nothing unread;
-//   - the shallow clone leaves every pin unread, as a shallow clone. A
-//     depth-1 clone holds only HEAD, and no record can pin the commit that
-//     contains it;
+//   - the shallow clone leaves every pin unread, as a shallow clone. The
+//     one built here is a default clone at depth 1, of one branch, and holds
+//     the commit at HEAD alone, which no record can pin: it is the commit
+//     that contains the record;
 //   - the export leaves every pin unread, as no repository;
 //   - a pin to a commit that does not exist fails in the full clone, and is
 //     counted, with the checkout's reason, in the other two.

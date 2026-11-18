@@ -1617,16 +1617,16 @@ untouched, which is what D6's own numbering rule requires of them.
   none takes the pin of the file citation it continues. In a full clone, a
   commit it does not have fails. Two checkouts cannot read a pinned commit, and
   there a pin is counted, not failed: a shallow clone that lacks the commit
-  ("shallow clone"; one made at depth 1 lacks every one, while a deeper clone
-  reads and asserts the pins it holds), and a checkout with no `.git` at all,
-  such as the `git archive` export an apply is verified in ("no repository").
-  The summary line, which `go test -v` prints and a passing `make check` does
-  not, says how many and why. Any other reason a pin cannot be read, a blobless
-  partial clone's among them, fails. So in a depth-1 clone or an export,
-  "`make check` passes" asserts nothing about pinned citations; the author's
-  `make check`, the acceptance gate and the CI checkout, which fetches the
-  whole history, are where a pin is asserted. A pinned specification citation
-  is checked against that commit's text and that commit's section index.
+  ("shallow clone"; it reads and asserts the pins it does hold), and a checkout
+  with no `.git` at all, such as the `git archive` export an apply is verified
+  in ("no repository"). The summary line, which `go test -v` prints and a
+  passing `make check` does not, says how many and why. Any other reason a pin
+  cannot be read, a blobless partial clone's among them, fails. So in an
+  export, or a shallow clone holding none of the pinned commits, "`make check`
+  passes" asserts nothing about pinned citations; the author's `make check`,
+  the acceptance gate and the CI checkout, which fetches the whole history, are
+  where a pin is asserted. A pinned specification citation is checked against
+  that commit's text and that commit's section index.
 
 The check is enforced on `docs/implementation/DEFECTS.md`,
 `docs/decisions/PENDING-DECISIONS.md`,
@@ -1690,7 +1690,7 @@ caught for the enforced records by the presence assertion, not for the
 report-only ones. Filed, not measured: the comment above
 `TestTheEnforcedSetIsWhatItClaims` begins "An empty `enforced` disables the
 check and every other test here still passes"
-(`internal/docs/citations_test.go:1781–1782`), and a code reviewer of `82d854e`
+(`internal/docs/citations_test.go:1845–1846`), and a code reviewer of `82d854e`
 read `TestPinnedCitationsInEachKindOfCheckout` as failing in a full clone
 when no enforced record carries a pin, which an empty set gives. That is a
 reading, not a run; nobody has measured it. It predates `82d854e`, and it

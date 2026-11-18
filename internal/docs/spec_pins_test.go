@@ -123,9 +123,7 @@ func TestPinnedSpecificationCitationsAreCheckedAtTheirPin(t *testing.T) {
 			want:   []string{"names lines 4-4 of spec/depmag_spec.md at ddd1111, which are blank or bare code fences"}},
 		// A quote written after the citation is an anchor, and a pin written
 		// directly between the two does not take it away: it is held to the
-		// pin's lines, with or without a section beside it. The other places
-		// a commit can stand between them are
-		// TestNamingACommitTakesNoAnchorAway's.
+		// pin's lines, with or without a section beside it.
 		{name: "a quote after the pin, true then and false today",
 			record: "§4 governs `spec/depmag_spec.md:3` at `abc1234`, \"Uncertainty resolves toward external\"."},
 		{name: "a quote after the pin, true then, and no section named",
@@ -267,8 +265,8 @@ func TestARecordCitingTwoRevisionsHoldsEachToItsOwnSections(t *testing.T) {
 // after a citation; and a commit written after the parenthesis closing around
 // a second citation, whose quote it then stood in front of.
 func TestNamingACommitTakesNoAnchorAway(t *testing.T) {
-	// 390 bytes each: with a commit named before it, a quote this long ended
-	// beyond the 400 read after the citation.
+	// With a commit named before it, a quote this long ended beyond what is
+	// read after the citation.
 	long := func(word string) string {
 		s := strings.Repeat(word+" ", 400/(len(word)+1)+1)
 		return strings.TrimSpace(s[:390])
@@ -281,6 +279,8 @@ func TestNamingACommitTakesNoAnchorAway(t *testing.T) {
 		"abc1234:" + specPath: then,
 		"p.go":                {"// " + isThere},
 		"abc1234:p.go":        {"// " + wasThere},
+		"q.go":                {"func sym() {}", "", "// A paragraph added since."},
+		"abc1234:q.go":        {"func sym() {}", "", "// Uncertainty resolves toward external."},
 	})
 	sections := sectionIndex(now)
 	const spec, pin = "`spec/depmag_spec.md", " at `abc1234`"
@@ -314,8 +314,14 @@ func TestNamingACommitTakesNoAnchorAway(t *testing.T) {
 		{"a citation in parentheses, its quote true at the commit",
 			"§4 governs " + spec + ":1` (" + spec + ":5`)%s, \"Uncertainty resolves toward external\".",
 			"which is not in spec/depmag_spec.md:5-5", "which is not in spec/depmag_spec.md:5-5"},
-		{"a citation in parentheses, its quote true today",
-			"§4 governs " + spec + ":1` (" + spec + ":5`)%s, \"A paragraph added since\".", "", ""},
+		// The same after a code citation, where the continuation in the
+		// parentheses is pinned with the citation before it.
+		{"a code continuation in parentheses, its quote true at the commit",
+			"\"func sym\" (`q.go:1` (`:3`)%s, \"Uncertainty resolves toward external\").",
+			"", "`:3`: is tied to \"Uncertainty resolves toward external\", which is not in lines 3-3 of q.go:"},
+		{"a code continuation in parentheses, its quote true today",
+			"\"func sym\" (`q.go:1` (`:3`)%s, \"A paragraph added since\").",
+			"`:3`: is tied to \"A paragraph added since\", which is not in lines 3-3 of q.go at abc1234:", ""},
 	} {
 		for _, v := range []struct{ how, commit, want string }{
 			{"with the commit named", pin, tc.pinned}, {"without it", "", tc.bare},
