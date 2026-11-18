@@ -1618,13 +1618,13 @@ untouched, which is what D6's own numbering rule requires of them.
   fails. Two checkouts cannot read a pinned commit, and there a pin is counted,
   not failed: a shallow clone that lacks the commit ("shallow clone"; the CI
   checkout, at depth 1, lacks every one, while a deeper clone reads and asserts
-  the pins it holds), and a checkout with no `.git` at all, such as the `git
-  archive` export an apply is verified in ("no repository"). The summary line,
-  which `go test -v` prints and a passing `make check` does not, says how many
-  and why. Any other reason a pin cannot be read, a blobless partial clone's
-  among them, fails. So in a depth-1 clone or an export, "`make check` passes"
-  asserts nothing about pinned citations; the author's `make check` and the
-  acceptance gate, both with full history, are where a pin is asserted. A
+  the pins it holds), and a checkout with no `.git` at all, such as the
+  `git archive` export an apply is verified in ("no repository"). The summary
+  line, which `go test -v` prints and a passing `make check` does not, says how
+  many and why. Any other reason a pin cannot be read, a blobless partial
+  clone's among them, fails. So in a depth-1 clone or an export, "`make check`
+  passes" asserts nothing about pinned citations; the author's `make check` and
+  the acceptance gate, both with full history, are where a pin is asserted. A
   pinned specification citation is checked against that commit's text and that
   commit's section index.
 
@@ -1639,9 +1639,9 @@ the bound to update; the presence-assertion line below was a further one,
 found in applying it, so the direction's list was not exhaustive. The fourth
 was added from its first draft, by the owner's brief of 2026-10-10 for the
 corpus registration's first batch. The fifth was added in `49069dc`. Every
-other file under `docs/` is scanned and reported per file and per class. Repairing the
-two records' citations, most of them other authors' text, was the
-commissioned work: the brief's item 4 overrode its standing rule 4, "list,
+other file under `docs/` is scanned and reported per file and per class.
+Repairing the two records' citations, most of them other authors' text, was
+the commissioned work: the brief's item 4 overrode its standing rule 4, "list,
 do not fix", for those two files, and the owner has ruled that reading
 correct.
 
