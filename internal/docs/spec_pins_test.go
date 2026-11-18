@@ -121,9 +121,11 @@ func TestPinnedSpecificationCitationsAreCheckedAtTheirPin(t *testing.T) {
 		{name: "a blank line at its pin",
 			record: "§4 governs `spec/depmag_spec.md:4` at `ddd1111`.",
 			want:   []string{"names lines 4-4 of spec/depmag_spec.md at ddd1111, which are blank or bare code fences"}},
-		// A quote written after the citation is an anchor, and a pin between
-		// the two does not take it away: it is held to the pin's lines, with
-		// or without a section beside it.
+		// A quote written after the citation is an anchor, and a pin written
+		// directly between the two does not take it away: it is held to the
+		// pin's lines, with or without a section beside it. The other places
+		// a commit can stand between them are
+		// TestNamingACommitTakesNoAnchorAway's.
 		{name: "a quote after the pin, true then and false today",
 			record: "§4 governs `spec/depmag_spec.md:3` at `abc1234`, \"Uncertainty resolves toward external\"."},
 		{name: "a quote after the pin, true then, and no section named",
@@ -252,6 +254,85 @@ func TestARecordCitingTwoRevisionsHoldsEachToItsOwnSections(t *testing.T) {
 	}
 	if p := got.all(); !reflect.DeepEqual(p, want) {
 		t.Errorf("problems:\n%s\nwant:\n%s", strings.Join(p, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// What follows a citation is read for its quote as if no commit were named
+// there. Each pair below is one record with the commit named and the same
+// record without it: the quote must be recovered in both, and held to the
+// revision each citation is read at.
+//
+// Two shapes are here because the commit hid the quote in them. A quote long
+// enough that the commit's own characters pushed its end past what is read
+// after a citation; and a commit written after the parenthesis closing around
+// a second citation, whose quote it then stood in front of.
+func TestNamingACommitTakesNoAnchorAway(t *testing.T) {
+	// 390 bytes each: with a commit named before it, a quote this long ended
+	// beyond the 400 read after the citation.
+	long := func(word string) string {
+		s := strings.Repeat(word+" ", 400/(len(word)+1)+1)
+		return strings.TrimSpace(s[:390])
+	}
+	wasThere, isThere := long("formerly"), long("presently")
+	then := []string{"## 4. Ownership classification", "", wasThere + ".", "", "Uncertainty resolves toward external."}
+	now := []string{"## 4. Ownership classification", "", isThere + ".", "", "A paragraph added since."}
+	tr := memTree(map[string][]string{
+		specPath:              now,
+		"abc1234:" + specPath: then,
+		"p.go":                {"// " + isThere},
+		"abc1234:p.go":        {"// " + wasThere},
+	})
+	sections := sectionIndex(now)
+	const spec, pin = "`spec/depmag_spec.md", " at `abc1234`"
+
+	for _, tc := range []struct {
+		name   string
+		record string // %s is the commit, or nothing
+		pinned string // what the one problem mentions with the commit named; "" for none
+		bare   string // and without it
+	}{
+		{"a long quote, true at the commit", "§4 governs " + spec + ":3`%s, \"" + wasThere + "\".",
+			"", "which is not in spec/depmag_spec.md:3-3"},
+		{"a long quote, true today", "§4 governs " + spec + ":3`%s, \"" + isThere + "\".",
+			"which is not in lines 3-3 of spec/depmag_spec.md at abc1234", ""},
+		{"a long quote and no section, true at the commit", spec + ":3`%s, \"" + wasThere + "\".",
+			"", "which is not in spec/depmag_spec.md:3-3"},
+		{"a long quote after a code citation, true at the commit", "`p.go:1`%s, \"" + wasThere + "\".",
+			"", "which is not in lines 1-1 of p.go"},
+		{"a long quote after a code citation, true today", "`p.go:1`%s, \"" + isThere + "\".",
+			"which is not in lines 1-1 of p.go at abc1234", ""},
+		// The commit follows the parenthesis. Named, it pins the first
+		// citation and the bare `:5` with it; the quote is `:5`'s either way.
+		{"a continuation in parentheses, its quote true at the commit",
+			"§4 governs " + spec + ":1` (`:5`)%s, \"Uncertainty resolves toward external\".",
+			"", "`:5`: quotes \"Uncertainty resolves toward external\", which is not in spec/depmag_spec.md:5-5"},
+		{"a continuation in parentheses, its quote true today",
+			"§4 governs " + spec + ":1` (`:5`)%s, \"A paragraph added since\".",
+			"`:5`: quotes \"A paragraph added since\", which is not in lines 5-5 of spec/depmag_spec.md at abc1234", ""},
+		// A second file citation in the parentheses is not pinned by the
+		// commit after them, so it is read today with the commit named too.
+		{"a citation in parentheses, its quote true at the commit",
+			"§4 governs " + spec + ":1` (" + spec + ":5`)%s, \"Uncertainty resolves toward external\".",
+			"which is not in spec/depmag_spec.md:5-5", "which is not in spec/depmag_spec.md:5-5"},
+		{"a citation in parentheses, its quote true today",
+			"§4 governs " + spec + ":1` (" + spec + ":5`)%s, \"A paragraph added since\".", "", ""},
+	} {
+		for _, v := range []struct{ how, commit, want string }{
+			{"with the commit named", pin, tc.pinned}, {"without it", "", tc.bare},
+		} {
+			t.Run(tc.name+", "+v.how, func(t *testing.T) {
+				got := collectProblems("record.md", []string{fmt.Sprintf(tc.record, v.commit)}, now, sections, tr)
+				p := got.all()
+				switch {
+				case len(got.unchecked) != 0:
+					t.Errorf("unread: %v", got.unchecked)
+				case v.want == "" && len(p) != 0:
+					t.Errorf("problems = %v, want none", p)
+				case v.want != "" && (len(p) != 1 || !strings.Contains(p[0], v.want)):
+					t.Errorf("problems = %v, want exactly one mentioning %q", p, v.want)
+				}
+			})
+		}
 	}
 }
 

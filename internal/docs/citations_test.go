@@ -356,10 +356,16 @@ func scanLines(rel string, lines []string) ([]citation, []string) {
 			lo, hi := offsets[first], offsets[last]+len(body[last])
 
 			made := func(from, to int) citation {
+				// The prose after it is measured past a pin, so that a pin
+				// does not push the end of a quote out of reach: see pastPin.
+				reach := 400
+				if p := pinGap.FindStringSubmatchIndex(text[end:hi]); p != nil {
+					reach += p[1] - (p[3] - p[2])
+				}
 				c := citation{
 					file: rel, line: at, text: tok, target: antecedent[para], from: from, to: to,
 					before:   flatten(strings.ToValidUTF8(text[max(lo, pos-400):pos], "")),
-					after:    flatten(strings.ToValidUTF8(text[end:min(hi, end+400)], "")),
+					after:    flatten(strings.ToValidUTF8(text[end:min(hi, end+reach)], "")),
 					para:     paragraphText(body, at),
 					pin:      pinned[para],
 					paraFrom: first + 1,
@@ -616,9 +622,7 @@ func anchorsFor(c citation, sections []section, spec []string, span string) []an
 	var out []anchor
 	if q := quoteBefore.FindStringSubmatch(c.before); q != nil {
 		out = append(out, anchor{"quote", q[1], strings.Contains(span, normalize(q[1]))})
-	} else if q := quoteAfter.FindStringSubmatch(pinOnly.ReplaceAllString(c.after, "")); q != nil {
-		// Past the pin, as fileAnchorsFor reads it: a pin written between
-		// the citation and its quote does not take the quote away.
+	} else if q := quoteAfter.FindStringSubmatch(pastPin(c.after)); q != nil {
 		out = append(out, anchor{"quote", q[1], strings.Contains(span, normalize(q[1]))})
 	}
 	if p := principleBefore.FindStringSubmatch(c.before); p != nil {
@@ -697,15 +701,15 @@ type tree struct {
 
 // absentCommit is what readAt returns when a pinned commit cannot be read and
 // the reason is one the check cannot do anything about: a shallow clone, such
-// as the CI checkout, which has none of the pinned commits; or no repository
+// as one made at depth 1, which has none of the pinned commits; or no repository
 // at all, such as a `git archive` export, which is where an apply is verified.
 // Both are counted and reported, not failed: failing them would make the
 // check red for reasons unrelated to what is being verified, and a check
 // nobody can keep green is switched off. In a full clone, a commit that cannot
 // be read fails, and so does any other checkout's unreadable pin, a blobless
 // partial clone's among them. The full-history runs — the author's
-// `make check` and the acceptance gate — are where a pinned citation is
-// asserted.
+// `make check`, the acceptance gate and CI, whose checkout fetches all of it
+// — are where a pinned citation is asserted.
 type absentCommit struct{ why string }
 
 func (a absentCommit) Error() string { return a.why }
@@ -893,11 +897,14 @@ var (
 	// A quote before it, but not one that closes another citation's
 	// parenthesis: in `a.go:1` ("…"), `b.go:2`, the quote is a.go's.
 	codeQuoteBefore = regexp.MustCompile(`["\x{201C}\x{201D}]([^"\x{201C}\x{201D}]{4,400})["\x{201C}\x{201D}][\s'*\x{2014},;:.\x{2013}-]*\(?\s*$`)
-	pinOnly         = regexp.MustCompile("^\\s*at `[0-9a-f]{7,40}`")
+	// An "at `abc1234`" opening the prose after a citation, or following the
+	// parenthesis that closes around it: see pastPin.
+	pinGap = regexp.MustCompile("^(\\)?)\\s*at\\s+`[0-9a-f]{7,40}`")
 	// `path:N` at `abc1234`, or `path:N` (`symbol`) at `abc1234`: a claim
 	// about the file as it stood at that
 	// commit, which a record makes when it describes code that has since
-	// changed. A bare `:N` continuing a pinned citation shares its pin.
+	// changed. A bare `:N` with no pin of its own takes the pin of the file
+	// citation it continues.
 	pinAfter = regexp.MustCompile("^(?:\\s*\\(`[^`]{2,200}`\\))?\\s*at `([0-9a-f]{7,40})`")
 	goConcat = regexp.MustCompile(`"\s*\+\s*"`)
 	// A span that is itself a citation or a commit is not a claim about the
@@ -1077,10 +1084,7 @@ func occurrences(lines []string, lo, hi int, want string) []int {
 // citation belongs to the first.
 func fileAnchorsFor(c citation, span string) []anchor {
 	var out []anchor
-	after := c.after
-	if p := pinOnly.FindStringIndex(after); p != nil {
-		after = after[p[1]:]
-	}
+	after := pastPin(c.after)
 	if q := codeQuoteAfter.FindStringSubmatch(after); q != nil {
 		out = append(out, anchor{"quote", q[1], strings.Contains(span, normalize(q[1]))})
 	} else if q := codeQuoteBefore.FindStringSubmatch(c.before); q != nil {
@@ -1099,6 +1103,18 @@ func fileAnchorsFor(c citation, span string) []anchor {
 	}
 	return out
 }
+
+// pastPin is the prose after a citation with the "at `abc1234`" taken out of
+// its start. What a record writes after a citation is read for a quote or a
+// code span as if the commit were not named there, so that naming one changes
+// which revision the citation is held to and nothing about what it is held
+// to: `spec/…:N` at `abc1234`, "…" keeps its quote, as `spec/…:N`, "…" has
+// it. The same where the commit follows a closing parenthesis, as in
+// `a.go:1` (`:3`) at `abc1234`, "…": the quote is the second citation's with
+// the commit named and without. Whether the scanner bound that commit to this
+// citation, to the one before it or to neither is pinAfter's business and is
+// not decided here.
+func pastPin(after string) string { return pinGap.ReplaceAllString(after, "$1") }
 
 // containsSymbol is plain containment. An earlier form accepted `reach.Who`
 // by its last element, and measured on review that let `§4.8` pass on any line
@@ -1936,7 +1952,7 @@ func TestCodeAnchorShapes(t *testing.T) {
 }
 
 // A citation pinned to a commit is read at that commit, and so is a bare `:N`
-// continuing it. A commit the reader reports unreadable for one of the two
+// continuing it that has no pin of its own. A commit the reader reports unreadable for one of the two
 // excused reasons is counted, not failed; any other reason fails. Which
 // commits those are is TestPinnedCitationsInEachKindOfCheckout's.
 func TestPinnedCitationsAreReadAtTheirCommit(t *testing.T) {
@@ -2019,7 +2035,7 @@ func TestReadAtReadsTheRepository(t *testing.T) {
 	}
 
 	// And the shallow side, on a depth-1 clone of this repository: a commit
-	// the clone lacks is excused there, which is what keeps CI green.
+	// the clone lacks is excused there, rather than failed.
 	dir := t.TempDir()
 	if gitCommand("clone", "-q", "--depth", "1", "file://"+root, dir).Run() != nil {
 		t.Skip("cannot make a shallow clone here")
@@ -2035,7 +2051,7 @@ func TestReadAtReadsTheRepository(t *testing.T) {
 
 // A pinned citation is asserted in a full clone, and counted as unchecked,
 // by reason, in the two checkouts that cannot read it: a shallow clone that
-// lacks the commit (the CI checkout lacks every one) and a checkout with no
+// lacks the commit (one made at depth 1 lacks every one) and a checkout with no
 // .git, such as a `git archive` export (where an apply is verified).
 // Measured before the export case was split out: an export reported every
 // pin in the enforced records as a false citation, while a shallow clone
