@@ -18,10 +18,10 @@ import (
 // index, so a pinned citation that was true failed once the specification
 // moved, and one that was false passed if the tip happened to agree with it.
 //
-// The two specifications below differ in the ways that separate the readings.
-// Line 3 holds one sentence then and another now. Line 7 is in §5 then and in
-// §4 now, the boundary having moved from line 5 to line 9. And the old one
-// ends at line 7, where the new one runs to line 11.
+// The first two specifications below differ in the ways that separate the
+// readings. Line 3 holds one sentence then and another now. Line 7 is in §5
+// then and in §4 now, the boundary having moved from line 5 to line 9. And
+// the old one ends at line 7, where the new one runs to line 11.
 var (
 	specThen = []string{
 		"## 4. Ownership classification",        // 1
@@ -107,6 +107,8 @@ func TestPinnedSpecificationCitationsAreCheckedAtTheirPin(t *testing.T) {
 			record: "§5, `spec/depmag_spec.md:7` (`standard library`) at `abc1234`."},
 		{name: "a principle that opens the line then, and not today",
 			record: "It is principle 24 (`spec/depmag_spec.md:7` at `ddd1111`)."},
+		// The tip agrees with the pin on the next two, so they hold only how
+		// the failure is worded for a pinned citation.
 		{name: "a principle that does not open the line then",
 			record: "It is principle 24 (`spec/depmag_spec.md:7` at `abc1234`).",
 			want:   []string{`is cited as principle 24 but line 7 of spec/depmag_spec.md at abc1234 does not begin "24."`}},
@@ -191,8 +193,8 @@ func TestPinnedSpecificationCitationsAreCheckedAtTheirPin(t *testing.T) {
 // One record may cite the specification at more than one commit, and return to
 // a commit it has already cited. Each citation is held to the section index of
 // its own revision: line 7 is in §16 at one pin, in §5 at the other, and in §4
-// today, so an index carried from one citation to the next, or today's, gives
-// a different answer on every line here.
+// today. An index carried over from the first pin cited changes the answer on
+// record lines 3, 7 and 11; today's index changes it on every pinned line.
 func TestARecordCitingTwoRevisionsHoldsEachToItsOwnSections(t *testing.T) {
 	tr := memTree(map[string][]string{
 		specPath:              specNow,

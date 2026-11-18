@@ -1609,10 +1609,9 @@ untouched, which is what D6's own numbering rule requires of them.
   with neither fails, as an unanchored specification citation does. In a Go
   file the span is nearly always the symbol, written as the line spells it.
   Comment markers and string concatenation are folded before comparing.
-- **A citation followed by "at `<commit>`"**, of the specification or of any
-  other file, is a claim about that commit and is read there with `git show`;
-  a `:N` continuing it shares the commit. The pin binds the citation it
-  follows: one written before it in a list is not pinned by it. In
+- **A file citation followed by "at `<commit>`"**, the specification's
+  included, is a claim about that commit and is read there with `git show`;
+  a `:N` continuing it shares the commit. In
   a full clone, a commit it does not have fails. Two checkouts cannot read a
   pinned commit, and there a pin is counted, not failed: a shallow clone that
   lacks the commit ("shallow clone"; the CI checkout, at depth 1, lacks every
