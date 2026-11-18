@@ -193,8 +193,9 @@ func TestPinnedSpecificationCitationsAreCheckedAtTheirPin(t *testing.T) {
 // One record may cite the specification at more than one commit, and return to
 // a commit it has already cited. Each citation is held to the section index of
 // its own revision: line 7 is in §16 at one pin, in §5 at the other, and in §4
-// today. An index carried over from the first pin cited changes the answer on
-// record lines 3, 7 and 11; today's index changes it on every pinned line.
+// today. An index carried over from the first pin cited changes the verdict on
+// record lines 3, 7 and 11; today's index changes it on lines 1, 3, 5, 7 and
+// 15.
 func TestARecordCitingTwoRevisionsHoldsEachToItsOwnSections(t *testing.T) {
 	tr := memTree(map[string][]string{
 		specPath:              specNow,
