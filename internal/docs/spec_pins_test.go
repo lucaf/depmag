@@ -376,6 +376,26 @@ func TestAQuotedPinIsPartOfTheQuote(t *testing.T) {
 	}
 }
 
+// Whether a commit pins a citation is read in the 400 bytes after the
+// citation, as it was before anything here changed: what is read further for
+// a quote is not read for a pin. With 388 spaces before it the commit's last
+// backtick is the 400th byte, and with 389 it is the 401st.
+func TestAPinIsReadInThe400BytesAfterItsCitation(t *testing.T) {
+	for spaces, want := range map[int]string{388: "abc1234", 389: ""} {
+		cites, problems := scanLines("record.md", []string{
+			"`sym` (`p.go:1`" + strings.Repeat(" ", spaces) + "at `abc1234`, `:2`).",
+		})
+		if len(cites) != 2 || len(problems) != 0 {
+			t.Fatalf("%d spaces: %d citations, problems %v; want 2 and none", spaces, len(cites), problems)
+		}
+		for _, c := range cites {
+			if c.pin != want {
+				t.Errorf("%d spaces: `%s` is pinned to %q, want %q", spaces, c.text, c.pin, want)
+			}
+		}
+	}
+}
+
 // The same, through git: a repository whose history holds a commit with no
 // specification, the old specification, and the new one at HEAD; then a full
 // clone, a depth-1 clone and an export of it. One record is put through the
