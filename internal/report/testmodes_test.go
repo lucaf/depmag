@@ -196,10 +196,10 @@ func TestBlocksTheProjectionStatementExemptsReadAsUnderInclude(t *testing.T) {
 
 	for _, root := range []string{"corp.example/both", "corp.example/only", "corp.example/x"} {
 		var ib, ob bytes.Buffer
-		if err := Impact(&ib, include, root); err != nil {
+		if err := Impact(&ib, renderProducer, include, root); err != nil {
 			t.Fatal(err)
 		}
-		if err := Impact(&ob, only, root); err != nil {
+		if err := Impact(&ob, renderProducer, only, root); err != nil {
 			t.Fatal(err)
 		}
 		note := flatten(block(ob.String(), "Test-only projection"))
@@ -246,7 +246,7 @@ func TestWhoUnderTestsOnlySaysWhetherTheSubjectIsTestOnly(t *testing.T) {
 			"no: the same target under --tests=exclude also reaches a package of this module.", false},
 	} {
 		var b bytes.Buffer
-		if err := Who(&b, only, c.subject, c.kind); err != nil {
+		if err := Who(&b, renderProducer, only, c.subject, c.kind); err != nil {
 			t.Fatalf("who --%s %s: %v", c.kind, c.subject, err)
 		}
 		if !strings.Contains(flatten(b.String()), c.want) {
@@ -261,7 +261,7 @@ func TestWhoUnderTestsOnlySaysWhetherTheSubjectIsTestOnly(t *testing.T) {
 		}
 
 		var ib bytes.Buffer
-		if err := Who(&ib, include, c.subject, c.kind); err != nil {
+		if err := Who(&ib, renderProducer, include, c.subject, c.kind); err != nil {
 			t.Fatal(err)
 		}
 		if strings.Contains(ib.String(), "Test-only") {
@@ -287,7 +287,7 @@ func firstLine(out, heading string) string {
 func TestImpactRetainsAPathWhoseVariantSurvives(t *testing.T) {
 	res := collectMode(t, "mixshared", []string{"./..."}, "include")
 	var b bytes.Buffer
-	if err := Impact(&b, res, "corp.example/e"); err != nil {
+	if err := Impact(&b, renderProducer, res, "corp.example/e"); err != nil {
 		t.Fatal(err)
 	}
 	out := flatten(b.String())
@@ -336,7 +336,7 @@ func TestMixedVariantTargetsAreReportedNotRefused(t *testing.T) {
 func TestWhoScreenCountsAPackageNotItsVariants(t *testing.T) {
 	res := collectMode(t, "testmodes", []string{"./..."}, "include")
 	var b bytes.Buffer
-	if err := Who(&b, res, "corp.example/x", model.SubjectPackage); err != nil {
+	if err := Who(&b, renderProducer, res, "corp.example/x", model.SubjectPackage); err != nil {
 		t.Fatal(err)
 	}
 	out := b.String()
@@ -381,10 +381,10 @@ func TestWhoScreenUnderTestsOnlyProjectsTheCountsAlone(t *testing.T) {
 				"corp.example/x reaches 0 packages at this import path on the test-only surface"}},
 	} {
 		var inc, only bytes.Buffer
-		if err := Who(&inc, collectMode(t, c.dir, []string{c.pattern}, "include"), c.subject, c.kind); err != nil {
+		if err := Who(&inc, renderProducer, collectMode(t, c.dir, []string{c.pattern}, "include"), c.subject, c.kind); err != nil {
 			t.Fatal(err)
 		}
-		if err := Who(&only, collectMode(t, c.dir, []string{c.pattern}, "only"), c.subject, c.kind); err != nil {
+		if err := Who(&only, renderProducer, collectMode(t, c.dir, []string{c.pattern}, "only"), c.subject, c.kind); err != nil {
 			t.Fatal(err)
 		}
 		o := only.String()
@@ -448,7 +448,7 @@ func TestCrossCheckAgreesWithTheTable(t *testing.T) {
 		t.Errorf("the cross-check is refused while no reported root retains via a local boundary:\n%s", out)
 	}
 	var b bytes.Buffer
-	if err := Impact(&b, res, "corp.example/x"); err != nil {
+	if err := Impact(&b, renderProducer, res, "corp.example/x"); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(flatten(b.String()), "through other roots 1 via unresolved local 0") {
@@ -490,7 +490,7 @@ func TestAttributionUnderTestsOnlyIsProjected(t *testing.T) {
 func TestImpactUnderTestsOnlyStatesAnEmptyProjectedReach(t *testing.T) {
 	res := collectMode(t, "testmodes", []string{"./..."}, "only")
 	var b bytes.Buffer
-	if err := Impact(&b, res, "corp.example/x"); err != nil {
+	if err := Impact(&b, renderProducer, res, "corp.example/x"); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(b.String(), "none: no package in this root's REACH is test-only surface.") {
@@ -518,7 +518,7 @@ func TestAttributionIsCompleteWhenEveryPathHasAnOwner(t *testing.T) {
 		t.Errorf("row y = %v, want LOST 1 and VIA-LOCAL 1", got)
 	}
 	var b bytes.Buffer
-	if err := Who(&b, res, "corp.example/e", model.SubjectPackage); err != nil {
+	if err := Who(&b, renderProducer, res, "corp.example/e", model.SubjectPackage); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(b.String(), "sole owner: corp.example/y") {
@@ -568,7 +568,7 @@ func TestRootSurvivalScreensStateTheirBasis(t *testing.T) {
 				"no direct root: it survives only across a path no direct root\n    controls"}},
 	} {
 		var b bytes.Buffer
-		if err := Impact(&b, collectMode(t, c.dir, []string{c.pattern}, c.tests), c.root); err != nil {
+		if err := Impact(&b, renderProducer, collectMode(t, c.dir, []string{c.pattern}, c.tests), c.root); err != nil {
 			t.Fatal(err)
 		}
 		for _, w := range c.want {

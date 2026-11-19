@@ -118,7 +118,7 @@ func screens(t *testing.T) []screen {
 
 		for _, im := range res.Impact() {
 			var ib bytes.Buffer
-			if err := Impact(&ib, res, string(im.Root)); err != nil {
+			if err := Impact(&ib, renderProducer, res, string(im.Root)); err != nil {
 				t.Fatalf("impact %s %s: %v", label, im.Root, err)
 			}
 			out = append(out, screen{"impact " + label + " " + string(im.Root), ib.String(), res, nil})
@@ -132,7 +132,7 @@ func screens(t *testing.T) []screen {
 				t.Fatalf("who --%s %s %s: %v", q[0], label, q[1], err)
 			}
 			var wb bytes.Buffer
-			if err := Who(&wb, res, q[1], q[0]); err != nil {
+			if err := Who(&wb, renderProducer, res, q[1], q[0]); err != nil {
 				t.Fatalf("rendering who --%s %s %s: %v", q[0], label, q[1], err)
 			}
 			out = append(out, screen{"who " + label + " --" + q[0] + " " + q[1], wb.String(), res, &o})
@@ -494,7 +494,7 @@ func TestReachGlossSaysWhatRuleOneMakesItMean(t *testing.T) {
 
 		var surf, imp bytes.Buffer
 		mustSurface(t, &surf, res)
-		if err := Impact(&imp, res, "corp.example/x"); err != nil {
+		if err := Impact(&imp, renderProducer, res, "corp.example/x"); err != nil {
 			t.Fatal(err)
 		}
 		for _, s := range []screen{

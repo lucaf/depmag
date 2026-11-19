@@ -8,15 +8,15 @@ import (
 )
 
 // Who renders §6.4 for one subject, as whoScreen describes.
-func Who(w io.Writer, r *collect.Result, subject, kind string) error {
-	return whoScreen(w, r, subject, kind, WhoOptions{})
+func Who(w io.Writer, p Producer, r *collect.Result, subject, kind string) error {
+	return whoScreen(w, p, r, subject, kind, WhoOptions{})
 }
 
 // WhoPackages is Who with `--packages` (§6.4, ADR-0007): the same screen plus
 // one section, packageRows, for an external subject. Every other answer - a
 // subject that is not external, and each error - is Who's, unchanged.
-func WhoPackages(w io.Writer, r *collect.Result, subject, kind string) error {
-	return whoScreen(w, r, subject, kind, WhoOptions{Packages: true})
+func WhoPackages(w io.Writer, p Producer, r *collect.Result, subject, kind string) error {
+	return whoScreen(w, p, r, subject, kind, WhoOptions{Packages: true})
 }
 
 // whoReportOf is (*collect.Result).WhoReport; a test replaces it to hand the

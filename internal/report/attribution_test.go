@@ -95,7 +95,7 @@ func TestImpactUnderIncompleteAttributionRunsAndStatesTheCondition(t *testing.T)
 			}
 
 			var b bytes.Buffer
-			if err := Impact(&b, res, "corp.example/e"); err != nil {
+			if err := Impact(&b, renderProducer, res, "corp.example/e"); err != nil {
 				t.Fatalf("impact under incomplete attribution did not run: %v", err)
 			}
 			out := b.String()
@@ -187,7 +187,7 @@ func TestImpactUnderIncompleteAttributionShowsANonZeroLocalPortionSplit(t *testi
 	}
 
 	var b bytes.Buffer
-	if err := Impact(&b, res, "corp.example/x"); err != nil {
+	if err := Impact(&b, renderProducer, res, "corp.example/x"); err != nil {
 		t.Fatalf("impact under incomplete attribution did not run: %v", err)
 	}
 	out := b.String()

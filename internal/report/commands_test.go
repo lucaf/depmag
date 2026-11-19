@@ -18,7 +18,7 @@ func surfaceOf(t *testing.T, dir string, patterns ...string) string {
 func impactOf(t *testing.T, dir, root string, patterns ...string) (string, error) {
 	t.Helper()
 	var b bytes.Buffer
-	err := Impact(&b, collectTarget(t, dir, patterns), root)
+	err := Impact(&b, renderProducer, collectTarget(t, dir, patterns), root)
 	return b.String(), err
 }
 
@@ -223,7 +223,7 @@ func TestImpactNotARootSentenceIsAboutF0(t *testing.T) {
 		t.Fatal("fixture drifted: example.com/re/f no longer imports corp.example/y from outside F0")
 	}
 	var b bytes.Buffer
-	err := Impact(&b, res, "corp.example/y")
+	err := Impact(&b, renderProducer, res, "corp.example/y")
 	if err == nil {
 		t.Fatalf("corp.example/y answered as a direct root:\n%s", b.String())
 	}

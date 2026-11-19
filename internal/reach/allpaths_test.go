@@ -189,8 +189,8 @@ func TestAllPathsDoesTheSelectedStrategysWork(t *testing.T) {
 				name string
 				fn   func(*bytes.Buffer) error
 			}{
-				{"document", func(b *bytes.Buffer) error { return report.WhoJSONWith(b, res, g.subject, g.kind, opt) }},
-				{"screen", func(b *bytes.Buffer) error { return report.WhoWith(b, res, g.subject, g.kind, opt) }},
+				{"document", func(b *bytes.Buffer) error { return report.WhoJSONWith(b, anyProducer, res, g.subject, g.kind, opt) }},
+				{"screen", func(b *bytes.Buffer) error { return report.WhoWith(b, anyProducer, res, g.subject, g.kind, opt) }},
 			} {
 				t.Run(render.name, func(t *testing.T) {
 					obs := reach.Observe(t, nil)
@@ -253,9 +253,9 @@ func TestNoAllPathsWorkWithoutTheFlag(t *testing.T) {
 			obs := reach.Observe(t, nil)
 			var out bytes.Buffer
 			for _, err := range []error{
-				report.WhoJSONWith(&out, res, g.subject, g.kind, report.WhoOptions{}),
-				report.WhoWith(&out, res, g.subject, g.kind, report.WhoOptions{}),
-				report.WhoWith(&out, res, g.subject, g.kind, report.WhoOptions{Packages: true}),
+				report.WhoJSONWith(&out, anyProducer, res, g.subject, g.kind, report.WhoOptions{}),
+				report.WhoWith(&out, anyProducer, res, g.subject, g.kind, report.WhoOptions{}),
+				report.WhoWith(&out, anyProducer, res, g.subject, g.kind, report.WhoOptions{Packages: true}),
 			} {
 				if err != nil {
 					t.Fatal(err)
@@ -286,13 +286,13 @@ func TestAnEnumerationFailureWritesNothing(t *testing.T) {
 		fn   func(*bytes.Buffer) error
 	}{
 		{"document", func(b *bytes.Buffer) error {
-			return report.WhoJSONWith(b, res, "corp.example/y", "", report.WhoOptions{AllPaths: true})
+			return report.WhoJSONWith(b, anyProducer, res, "corp.example/y", "", report.WhoOptions{AllPaths: true})
 		}},
 		{"screen", func(b *bytes.Buffer) error {
-			return report.WhoWith(b, res, "corp.example/y", "", report.WhoOptions{AllPaths: true})
+			return report.WhoWith(b, anyProducer, res, "corp.example/y", "", report.WhoOptions{AllPaths: true})
 		}},
 		{"packages screen", func(b *bytes.Buffer) error {
-			return report.WhoWith(b, res, "corp.example/y", "", report.WhoOptions{AllPaths: true, Packages: true})
+			return report.WhoWith(b, anyProducer, res, "corp.example/y", "", report.WhoOptions{AllPaths: true, Packages: true})
 		}},
 	} {
 		t.Run(render.name, func(t *testing.T) {
@@ -311,3 +311,7 @@ func TestAnEnumerationFailureWritesNothing(t *testing.T) {
 		})
 	}
 }
+
+// anyProducer is the producer these renderings are given: every member
+// null. What a renderer does with the producer is internal/report's test.
+var anyProducer report.Producer

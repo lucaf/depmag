@@ -281,7 +281,7 @@ func TestWhoEchoesTheCollectedTargetNotTheArgumentVector(t *testing.T) {
 	}
 
 	var out, errb bytes.Buffer
-	if got := who(&out, &errb, res, "example.com/subject", false, false, false, false, false); got != exitError {
+	if got := who(&out, &errb, programProducer(), res, "example.com/subject", false, false, false, false, false); got != exitError {
 		t.Fatalf("exit %d, want %d: workoutside reaches no external package", got, exitError)
 	}
 	for _, tgt := range res.Target {

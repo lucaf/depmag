@@ -108,7 +108,7 @@ func TestALocalReplaceOutsideTheRootIsLocalAndItsPathIsNeverRendered(t *testing.
 
 	var surface, who bytes.Buffer
 	mustSurface(t, &surface, res)
-	if err := Who(&who, res, "example.com/rwout", model.SubjectModule); err != nil {
+	if err := Who(&who, renderProducer, res, "example.com/rwout", model.SubjectModule); err != nil {
 		t.Fatal(err)
 	}
 	for name, s := range map[string]string{"surface": surface.String(), "who": who.String()} {

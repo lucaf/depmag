@@ -71,3 +71,29 @@ version occurrence per non-empty stdout with `{{GOVERSION}}`. Compare with
 the committed files. Do not edit an expected file to agree with a newer
 build: a difference is either an unintended change to default output or a
 decision that this baseline no longer describes.
+
+## The producer insertion (2026-11-19, ADR-0010)
+
+ADR-0010 adds `producer` to every result: every document carries it directly
+after `"schema_version": 1,`, and every screen carries the line
+`  produced by DepMag VERSION...` directly below its title. The captures
+predate it, and they are kept as captured: no expected file and not
+`cases.json` was edited or regenerated, and the sections above still
+describe how they were made.
+
+So the expectation is no longer the file with only the version put back.
+After the `{{GOVERSION}}` substitution, `TestWhoDefaultOutputMatchesTheBaseline`
+inserts the producer into each non-empty expected stdout: the producer block
+after a document's `"schema_version": 1,` line, or the producer line after a
+screen's title. `TestWhoAllPathsUnderTestsOnlyAgainstTheBaseline` inserts it
+into `12.json.stdout` the same way before decoding it. The value is the test
+binary's own, which `run()` reports in that process, read with
+`debug.ReadBuildInfo` and mapped by the test's own restatement of ADR-0010's
+mapping, not by the program's; it differs with how the test binary was built
+and is never assumed. A capture that already carries a producer, or that
+does not open with `schema_version` or a title, fails the insertion. Every
+other byte is the capture's. Standard error gets no insertion: a run that
+exits 2 reports no producer, so case 08's two stderr files compare as before.
+
+"Nothing else is substituted", above, describes the test as it was before
+this insertion, and the candidate's output is still never altered.

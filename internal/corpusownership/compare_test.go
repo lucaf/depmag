@@ -80,7 +80,7 @@ func realDocs(t *testing.T) map[string][]byte {
 				return
 			}
 			var b bytes.Buffer
-			if err := report.SurfaceJSON(&b, res); err != nil {
+			if err := report.SurfaceJSON(&b, report.Producer{}, res); err != nil {
 				docsErr = err
 				return
 			}

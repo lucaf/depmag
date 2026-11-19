@@ -38,7 +38,7 @@ func TestWhoAllPathsKeepsA3OnThePackagesScreenOnly(t *testing.T) {
 	}
 
 	var b bytes.Buffer
-	err := WhoWith(&b, res, "corp.example/m", model.SubjectModule, WhoOptions{Packages: true, AllPaths: true})
+	err := WhoWith(&b, renderProducer, res, "corp.example/m", model.SubjectModule, WhoOptions{Packages: true, AllPaths: true})
 	if err == nil || !strings.Contains(err.Error(), "lists corp.example/m/m2 as ownerless") {
 		t.Errorf("--packages --all-paths did not refuse an ownerless row on a complete subject: %v", err)
 	}
@@ -46,7 +46,7 @@ func TestWhoAllPathsKeepsA3OnThePackagesScreenOnly(t *testing.T) {
 		t.Errorf("--packages --all-paths wrote a partial screen before refusing:\n%s", b.String())
 	}
 	b.Reset()
-	if err := WhoWith(&b, res, "corp.example/m", model.SubjectModule, WhoOptions{AllPaths: true}); err != nil ||
+	if err := WhoWith(&b, renderProducer, res, "corp.example/m", model.SubjectModule, WhoOptions{AllPaths: true}); err != nil ||
 		!strings.Contains(b.String(), "every path:") {
 		t.Errorf("the --all-paths screen without --packages evaluated A3, or printed no paths: %v\n%s", err, b.String())
 	}

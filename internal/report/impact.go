@@ -53,7 +53,7 @@ func (e *SubjectError) Error() string { return e.msg }
 // this screen shows one root and has no column to sum. The spec's own worked
 // examples separate the two cases: §6.2's example output carries the statement
 // and §6.3's normative example omits it.
-func Impact(w io.Writer, r *collect.Result, subject string) error {
+func Impact(w io.Writer, p Producer, r *collect.Result, subject string) error {
 	// The reported result (§10.3, §10.2): aggregated by package path and,
 	// under --tests=only, projected. See internal/collect's Reported for
 	// which of its fields are projected and which are carried as analysed.
@@ -81,7 +81,7 @@ func Impact(w io.Writer, r *collect.Result, subject string) error {
 		return err
 	}
 
-	fmt.Fprintf(w, "DepMag impact — %s\n\n", im.Root)
+	fmt.Fprintf(w, "DepMag impact — %s\n%s\n\n", im.Root, p.line())
 	scope(w, r)
 	if rep.Projected {
 		projectionNote(w, "Affected and fully removed modules, and the "+groupPattern+

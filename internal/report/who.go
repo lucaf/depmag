@@ -32,12 +32,12 @@ import (
 // Owners are listed in root-path order. §6.4 gives them no order, and ordering
 // by count would read as a ranking of who is most to blame, which §7.3 and
 // §7.4 keep out of the tool's voice.
-func whoScreen(w io.Writer, r *collect.Result, subject, kind string, opt WhoOptions) error {
+func whoScreen(w io.Writer, p Producer, r *collect.Result, subject, kind string, opt WhoOptions) error {
 	rep, err := whoReport(r, subject, kind, opt)
 	if err != nil {
 		var se *reach.SubjectError
 		if errors.As(err, &se) && se.Reason == reach.SubjectNotExternal {
-			notThirdParty(w, r, se)
+			notThirdParty(w, p, r, se)
 			return nil
 		}
 		if errors.As(err, &se) {
@@ -47,7 +47,7 @@ func whoScreen(w io.Writer, r *collect.Result, subject, kind string, opt WhoOpti
 	}
 	o := rep.OwnershipResult
 
-	fmt.Fprintf(w, "DepMag who — %s\n\n", o.Subject)
+	fmt.Fprintf(w, "DepMag who — %s\n%s\n\n", o.Subject, p.line())
 	scope(w, r)
 
 	fmt.Fprintln(w, "\nSubject")
@@ -244,8 +244,8 @@ func whoSubjectError(r *collect.Result, e *reach.SubjectError) error {
 // what decided the class, and the findings (§7.7). The local bucket and the
 // assertion figures are not: §4.4 renders the bucket beside the counts it is
 // excluded from, and this screen has none.
-func notThirdParty(w io.Writer, r *collect.Result, e *reach.SubjectError) {
-	fmt.Fprintf(w, "DepMag who — %s\n\n", e.Subject)
+func notThirdParty(w io.Writer, p Producer, r *collect.Result, e *reach.SubjectError) {
+	fmt.Fprintf(w, "DepMag who — %s\n%s\n\n", e.Subject, p.line())
 	scope(w, r)
 
 	fmt.Fprintln(w, "\nSubject")

@@ -21,9 +21,9 @@ import (
 // The context is held by flags (--goos=linux --goarch=amd64 --cgo=0), so the
 // bytes do not follow the host. The invoked toolchain's version, which no
 // flag sets, is stored as a placeholder and put back from `go env GOVERSION`
-// under GOTOOLCHAIN=local, the setting every collection runs the Go command
-// under: the version is compared in place, and nothing in this build's output
-// is rewritten.
+// under GOTOOLCHAIN=local. ADR-0010's producer, which the captures predate, is
+// inserted after each title and each `"schema_version": 1,` of an expected
+// stdout, read from this binary's build information; no output is rewritten.
 //
 // The expectations protect default-output compatibility only. Memberships,
 // projection and order are held by the hand-derived tests, not here. Cases
@@ -66,7 +66,8 @@ func TestWhoDefaultOutputMatchesTheBaseline(t *testing.T) {
 	if err != nil || version == "" {
 		t.Fatalf("go env GOVERSION = %q, %v", version, err)
 	}
-	expected := func(t *testing.T, name string, stdout bool) string {
+	producer := testBinaryProducer(t)
+	expected := func(t *testing.T, name string, stdout, document bool) string {
 		t.Helper()
 		if name == "" {
 			return ""
@@ -79,7 +80,11 @@ func TestWhoDefaultOutputMatchesTheBaseline(t *testing.T) {
 		if n := strings.Count(s, m.Placeholder); stdout && n != 1 || !stdout && n != 0 {
 			t.Fatalf("%s holds the placeholder %d times; a stdout holds it once, a stderr never", name, n)
 		}
-		return strings.Replace(s, m.Placeholder, version, 1)
+		s = strings.Replace(s, m.Placeholder, version, 1)
+		if !stdout {
+			return s
+		}
+		return mustInsertProducer(t, name, s, document, producer)
 	}
 
 	for _, inv := range m.Invocations {
@@ -93,10 +98,10 @@ func TestWhoDefaultOutputMatchesTheBaseline(t *testing.T) {
 			if got != inv.Exit {
 				t.Errorf("exit %d, baseline %d", got, inv.Exit)
 			}
-			if want := expected(t, inv.Stdout, true); stdout.String() != want {
+			if want := expected(t, inv.Stdout, true, isDocumentRun(inv.Args)); stdout.String() != want {
 				t.Errorf("stdout differs from the baseline's\ngot:\n%s\nbaseline:\n%s", stdout.String(), want)
 			}
-			if want := expected(t, inv.Stderr, false); stderr.String() != want {
+			if want := expected(t, inv.Stderr, false, false); stderr.String() != want {
 				t.Errorf("stderr differs from the baseline's\ngot:\n%s\nbaseline:\n%s", stderr.String(), want)
 			}
 		})

@@ -183,19 +183,19 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 	switch name {
 	case "surface":
-		if err := surface(stdout, res, asJSON); err != nil {
+		if err := surface(stdout, programProducer(), res, asJSON); err != nil {
 			fmt.Fprintln(stderr, "depmag:", err)
 			return exitError
 		}
 		return exitOK
 	case "impact":
-		if err := impact(stdout, res, subject, asJSON); err != nil {
+		if err := impact(stdout, programProducer(), res, subject, asJSON); err != nil {
 			fmt.Fprintln(stderr, "depmag:", err)
 			return exitError
 		}
 		return exitOK
 	case "who":
-		return who(stdout, stderr, res, subject, asJSON, asModule, asPackage, perPackage, allPaths)
+		return who(stdout, stderr, programProducer(), res, subject, asJSON, asModule, asPackage, perPackage, allPaths)
 	default:
 		// Unreachable while `commands` and this switch agree, and that is the
 		// point of writing it out: `who` used to be answered from the default
@@ -227,7 +227,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 // the collection boundary, where every filesystem pattern is re-based to the
 // analysis root (D1). A printed command renders the typed argument against the working
 // directory (Result.CommandTarget, D30); nothing else on this screen reads it.
-func who(stdout, stderr io.Writer, r *collect.Result, subject string,
+func who(stdout, stderr io.Writer, p report.Producer, r *collect.Result, subject string,
 	asJSON, asModule, asPackage, perPackage, allPaths bool) int {
 	if asModule && asPackage {
 		fmt.Fprintln(stderr, "depmag: --module and --package name different kinds of subject; give at most one")
@@ -245,7 +245,7 @@ func who(stdout, stderr io.Writer, r *collect.Result, subject string,
 	if asJSON {
 		render = report.WhoJSONWith
 	}
-	if err := render(stdout, r, subject, kind, opt); err != nil {
+	if err := render(stdout, p, r, subject, kind, opt); err != nil {
 		fmt.Fprintln(stderr, "depmag:", err)
 		return exitError
 	}
@@ -253,19 +253,19 @@ func who(stdout, stderr io.Writer, r *collect.Result, subject string,
 }
 
 // surface writes §6.2's screen, or with --json §8.4's `surface` document.
-func surface(w io.Writer, r *collect.Result, asJSON bool) error {
+func surface(w io.Writer, p report.Producer, r *collect.Result, asJSON bool) error {
 	if asJSON {
-		return report.SurfaceJSON(w, r)
+		return report.SurfaceJSON(w, p, r)
 	}
-	return report.Surface(w, r)
+	return report.Surface(w, p, r)
 }
 
 // impact writes §6.3's screen, or with --json §8.4's `impact` document. Either
 // way a subject that is not a direct root is an error, exit 2, and with --json
 // no document (§8.4).
-func impact(w io.Writer, r *collect.Result, subject string, asJSON bool) error {
+func impact(w io.Writer, p report.Producer, r *collect.Result, subject string, asJSON bool) error {
 	if asJSON {
-		return report.ImpactJSON(w, r, subject)
+		return report.ImpactJSON(w, p, r, subject)
 	}
-	return report.Impact(w, r, subject)
+	return report.Impact(w, p, r, subject)
 }

@@ -473,9 +473,9 @@ Direct-root owners
 // TestWhoAllPathsUnderTestsOnlyAgainstTheBaseline is AC3's last requirement:
 // onlysurvive's flag-on document, less the two added fields, equals the
 // committed flag-off capture whobaseline/12.json.stdout, with the file's
-// controls and its toolchain substitution, and its paths are exactly the
-// hand-derived ones. The capture is the historical flag-off document, not
-// this build's.
+// controls, its toolchain substitution and ADR-0010's producer inserted, read
+// from this binary's build information; its paths are exactly the hand-derived
+// ones. The capture is the historical flag-off document, not this build's.
 func TestWhoAllPathsUnderTestsOnlyAgainstTheBaseline(t *testing.T) {
 	for _, k := range []string{"GOFLAGS", "GOOS", "GOARCH", "CGO_ENABLED"} {
 		t.Setenv(k, "")
@@ -491,7 +491,8 @@ func TestWhoAllPathsUnderTestsOnlyAgainstTheBaseline(t *testing.T) {
 	if err != nil || version == "" {
 		t.Fatalf("go env GOVERSION = %q, %v", version, err)
 	}
-	baseline := decodeValue(t, strings.Replace(string(blob), "{{GOVERSION}}", version, 1))
+	baseline := decodeValue(t, mustInsertProducer(t, "12.json.stdout",
+		strings.Replace(string(blob), "{{GOVERSION}}", version, 1), true, testBinaryProducer(t)))
 
 	t.Chdir(fixtureDir(t, "onlysurvive"))
 	doc := decodeValue(t, runOK(t, "who", "--json", "--all-paths", "--tests=only",

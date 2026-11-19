@@ -182,7 +182,7 @@ func TestRetentionAgreesWithImpact(t *testing.T) {
 			t.Fatalf("%s %v: %v", ft.dir, ft.patterns, err)
 		}
 		var b bytes.Buffer
-		if err := report.SurfaceJSON(&b, res); err != nil {
+		if err := report.SurfaceJSON(&b, report.Producer{}, res); err != nil {
 			t.Fatal(err)
 		}
 		d, err := parseDoc(b.Bytes())

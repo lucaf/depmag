@@ -65,7 +65,7 @@ const versionPlaceholder = "{{GOVERSION}}"
 // there, byte for byte: seven screens and three documents. The fixture's own
 // comment draws its graph; this package's testdata/heuristiccues/README.md
 // gives the capture, the environment and the measurements behind the one
-// substitution.
+// substitution, and the producer insertion ADR-0010 added after them.
 //
 // §4.4 and §16 principle 11: an unclassified `local` bucket is on the screen
 // beside the counts it is excluded from. A1 and A4 list kit, wire and lib,
@@ -90,8 +90,11 @@ const versionPlaceholder = "{{GOVERSION}}"
 // clears them. The invoked toolchain's version, which no flag sets, is stored
 // as a placeholder and put back from `go env GOVERSION` under
 // GOTOOLCHAIN=local, the setting every collection runs the Go command under,
-// so the version is compared in place. Nothing the program prints is
-// rewritten, and stdout is compared as bytes, not decoded.
+// so the version is compared in place. The recordings predate ADR-0010's
+// producer, so it is inserted into each expectation, below the title or after
+// `"schema_version": 1,`, as the test reads it from the built program's build
+// information. Nothing the program prints is rewritten, and stdout is
+// compared as bytes, not decoded.
 //
 // For each invocation: the exit status is 0, stderr is empty, stdout is the
 // recorded file, and the fixture's tree, every directory and every file's
@@ -108,23 +111,24 @@ func TestBuiltBinaryPrintsTheRecordedHeuristicCuesOutput(t *testing.T) {
 
 	// Read from the program just built and from this process, not assumed:
 	// which toolchain built the child, what it runs on, and what it analyses
-	// for are three different things.
-	if info, err := buildinfo.ReadFile(bin); err != nil {
-		t.Errorf("reading the built program's build information: %v", err)
-	} else {
-		built := map[string]string{}
-		for _, s := range info.Settings {
-			built[s.Key] = s.Value
-		}
-		t.Logf("depmag built by %s for %s/%s, run as a child process on this %s/%s host; "+
-			"invoked toolchain %s; analysis context %s",
-			info.GoVersion, built["GOOS"], built["GOARCH"], runtime.GOOS, runtime.GOARCH,
-			version, strings.Join(heuristicCuesContext, " "))
+	// for are three different things. The child's producer is read here too.
+	info, err := buildinfo.ReadFile(bin)
+	if err != nil {
+		t.Fatalf("reading the built program's build information: %v", err)
 	}
+	producer := restatedProducer(info)
+	built := map[string]string{}
+	for _, s := range info.Settings {
+		built[s.Key] = s.Value
+	}
+	t.Logf("depmag built by %s for %s/%s, run as a child process on this %s/%s host; "+
+		"invoked toolchain %s; analysis context %s",
+		info.GoVersion, built["GOOS"], built["GOARCH"], runtime.GOOS, runtime.GOARCH,
+		version, strings.Join(heuristicCuesContext, " "))
 
 	for _, inv := range heuristicCuesInvocations {
 		t.Run(inv.name, func(t *testing.T) {
-			want := recordedStdout(t, inv.name, version)
+			want := recordedStdout(t, inv, version, producer)
 			before := wholeTree(t, fixture)
 			got := runChild(t, bin, fixture, env, inv.argv()...)
 			for _, assertion := range got.rejectedBy(want) {
@@ -190,9 +194,10 @@ func directOutputChild(stream string) int {
 // arguments in the fixture, through runChild and rejectedBy, the capture and
 // the assertions TestBuiltBinaryPrintsTheRecordedHeuristicCuesOutput uses.
 // Each case must be rejected by its own assertion and by no other, and the
-// child's output must be exactly the recorded screen and the one line, on the
-// stream it was written to: so the line is what was rejected, and it was
-// rejected where it should be.
+// child's output must be exactly the recorded screen, with the producer read
+// from this test binary inserted, and the one line, on the stream it was
+// written to: so the line is what was rejected, and it was rejected where it
+// should be.
 func TestDirectChildOutputReachesItsAssertion(t *testing.T) {
 	self, err := os.Executable()
 	if err != nil {
@@ -201,7 +206,11 @@ func TestDirectChildOutputReachesItsAssertion(t *testing.T) {
 	fixture := fixtureDir(t, "heuristiccues")
 	env := heuristicCuesEnviron()
 	inv := heuristicCuesInvocations[0]
-	want := recordedStdout(t, inv.name, invokedGoVersion(t, env))
+	info, err := buildinfo.ReadFile(self)
+	if err != nil {
+		t.Fatalf("reading this test binary's build information: %v", err)
+	}
+	want := recordedStdout(t, inv, invokedGoVersion(t, env), restatedProducer(info))
 	line := []byte(directOutputLine + "\n")
 
 	for _, c := range []struct {
@@ -266,7 +275,9 @@ func buildDepmag(t *testing.T, env []string) string {
 		t.Fatal(err)
 	}
 	bin := filepath.Join(t.TempDir(), "depmag")
-	// No VCS stamp: the program prints none, and the build then needs no git.
+	// No VCS stamp: the child's producer is then `(devel)` with no revision on
+	// every commit, which the test reads from the child rather than assumes,
+	// and the build cannot fail on reading the repository's VCS state.
 	cmd := exec.Command("go", "build", "-buildvcs=false", "-o", bin, ".")
 	cmd.Dir = pkg
 	cmd.Env = append(append(slices.Clone(env), gotool.Offline...),
@@ -278,12 +289,14 @@ func buildDepmag(t *testing.T, env []string) string {
 }
 
 // recordedStdout is testdata/heuristiccues/<name>.stdout with its one
-// placeholder replaced by the invoked toolchain's version. A file that does
-// not hold the placeholder exactly once is itself a failure. Nothing else is
-// replaced.
-func recordedStdout(t *testing.T, name, version string) []byte {
+// placeholder replaced by the invoked toolchain's version and ADR-0010's
+// producer p inserted, below the title of a screen or after the
+// `"schema_version": 1,` of a document. A file that does not hold the
+// placeholder exactly once, or that the insertion refuses, is itself a
+// failure. Nothing else is changed.
+func recordedStdout(t *testing.T, inv heuristicCuesInvocation, version string, p producerValues) []byte {
 	t.Helper()
-	file := filepath.Join("testdata", "heuristiccues", name+".stdout")
+	file := filepath.Join("testdata", "heuristiccues", inv.name+".stdout")
 	b, err := os.ReadFile(file)
 	if err != nil {
 		t.Fatal(err)
@@ -291,7 +304,8 @@ func recordedStdout(t *testing.T, name, version string) []byte {
 	if n := bytes.Count(b, []byte(versionPlaceholder)); n != 1 {
 		t.Fatalf("%s holds the placeholder %d times; a recorded stdout holds it exactly once", file, n)
 	}
-	return bytes.Replace(b, []byte(versionPlaceholder), []byte(version), 1)
+	expected := string(bytes.Replace(b, []byte(versionPlaceholder), []byte(version), 1))
+	return []byte(mustInsertProducer(t, file, expected, isDocumentRun(inv.args), p))
 }
 
 // childResult is what one finished child process left: its exit status and

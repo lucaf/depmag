@@ -56,27 +56,27 @@ func everyFormat(t *testing.T, r *collect.Result) (human map[string]string, mach
 	mustSurface(t, &b, r)
 	human["surface"] = b.String()
 	b.Reset()
-	if err := Impact(&b, r, root); err != nil {
+	if err := Impact(&b, renderProducer, r, root); err != nil {
 		t.Fatal(err)
 	}
 	human["impact"] = b.String()
 	b.Reset()
-	if err := Who(&b, r, root, model.SubjectModule); err != nil {
+	if err := Who(&b, renderProducer, r, root, model.SubjectModule); err != nil {
 		t.Fatal(err)
 	}
 	human["who"] = b.String()
 	b.Reset()
-	if err := SurfaceJSON(&b, r); err != nil {
+	if err := SurfaceJSON(&b, renderProducer, r); err != nil {
 		t.Fatal(err)
 	}
 	machine["surface"] = append([]byte(nil), b.Bytes()...)
 	b.Reset()
-	if err := ImpactJSON(&b, r, root); err != nil {
+	if err := ImpactJSON(&b, renderProducer, r, root); err != nil {
 		t.Fatal(err)
 	}
 	machine["impact"] = append([]byte(nil), b.Bytes()...)
 	b.Reset()
-	if err := WhoJSON(&b, r, root, model.SubjectModule); err != nil {
+	if err := WhoJSON(&b, renderProducer, r, root, model.SubjectModule); err != nil {
 		t.Fatal(err)
 	}
 	machine["who"] = append([]byte(nil), b.Bytes()...)

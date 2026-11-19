@@ -179,7 +179,7 @@ func assertedVend(t *testing.T) *collect.Result {
 func encode(t *testing.T, name string, res *collect.Result) document {
 	t.Helper()
 	var b bytes.Buffer
-	if err := SurfaceJSON(&b, res); err != nil {
+	if err := SurfaceJSON(&b, renderProducer, res); err != nil {
 		t.Fatalf("%s: %v", name, err)
 	}
 	return document{name, b.Bytes(), res}
@@ -240,7 +240,7 @@ func strs[T ~string](ids []T) []string {
 // when no configuration was selected (§8).
 func TestSurfaceDocumentCarriesTheEnvelopeAndOnePayload(t *testing.T) {
 	envelopeKeys := []string{
-		"schema_version", "target", "effective_context", "classification", "findings",
+		"schema_version", "producer", "target", "effective_context", "classification", "findings",
 		"matched_packages", "first_party_modules", "modules", "ownership_complete",
 		"unresolved_local_boundaries", "ownerless_external_packages",
 	}
@@ -770,7 +770,7 @@ func TestUnlocatedDirectoryReplacementWritesNoDocument(t *testing.T) {
 		DecidedBy: model.ByVersion, Replace: &model.Replacement{Path: "../x"},
 	}}}
 	var b bytes.Buffer
-	if err := SurfaceJSON(&b, r); err == nil {
+	if err := SurfaceJSON(&b, renderProducer, r); err == nil {
 		t.Fatal("a directory replacement with neither rel_dir nor path_withheld was encoded")
 	}
 	if b.Len() != 0 {
@@ -1201,7 +1201,7 @@ func TestUndeclaredDirectivesAreNullAndSaidSo(t *testing.T) {
 		}
 	}
 	var b bytes.Buffer
-	if err := Surface(&b, &r); err != nil {
+	if err := Surface(&b, renderProducer, &r); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(b.String(), "declares no go version, analysed with") {

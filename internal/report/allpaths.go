@@ -26,8 +26,8 @@ type WhoOptions struct {
 // block, which lists every path where Who's shows the shortest one, and, in
 // the one case severalPaths names, the removal sentence (§6.4). Every owner's
 // paths are enumerated before the first line is written (whoReport).
-func WhoWith(w io.Writer, r *collect.Result, subject, kind string, opt WhoOptions) error {
-	return whoScreen(w, r, subject, kind, opt)
+func WhoWith(w io.Writer, p Producer, r *collect.Result, subject, kind string, opt WhoOptions) error {
+	return whoScreen(w, p, r, subject, kind, opt)
 }
 
 // whoReportAllPathsOf is whoReportOf's --all-paths form.

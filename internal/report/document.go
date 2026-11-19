@@ -38,6 +38,7 @@ const SchemaVersion = 1
 // envelope is what every result carries (§8.4), in §8.4's order.
 type envelope struct {
 	SchemaVersion    int                          `json:"schema_version"`
+	Producer         Producer                     `json:"producer"`
 	Target           []string                     `json:"target"`
 	EffectiveContext contextDoc                   `json:"effective_context"`
 	Config           *configDoc                   `json:"config,omitempty"`
@@ -337,7 +338,7 @@ type whoDocument struct {
 // (§6.3's redirect), so the run exits 2 and writes no document.
 //
 // Built and encoded in full before anything is written, as SurfaceJSON is.
-func ImpactJSON(w io.Writer, r *collect.Result, subject string) error {
+func ImpactJSON(w io.Writer, p Producer, r *collect.Result, subject string) error {
 	rep := r.Reported()
 	var im *model.ImpactResult
 	for i := range rep.Impact {
@@ -349,7 +350,7 @@ func ImpactJSON(w io.Writer, r *collect.Result, subject string) error {
 	if im == nil {
 		return notADirectRoot(r, subject)
 	}
-	env, err := newEnvelope(r)
+	env, err := newEnvelope(p, r)
 	if err != nil {
 		return err
 	}
@@ -393,8 +394,8 @@ func newImpactPayload(im model.ImpactResult) impactPayload {
 // that is not external. A subject `who` cannot answer for - ambiguous, or not
 // found - is the error the text screen returns, so the run exits 2 and writes
 // no document.
-func WhoJSON(w io.Writer, r *collect.Result, subject, kind string) error {
-	return WhoJSONWith(w, r, subject, kind, WhoOptions{})
+func WhoJSON(w io.Writer, p Producer, r *collect.Result, subject, kind string) error {
+	return WhoJSONWith(w, p, r, subject, kind, WhoOptions{})
 }
 
 // WhoJSONWith is WhoJSON under opt. --packages changes nothing in the document
@@ -402,7 +403,7 @@ func WhoJSON(w io.Writer, r *collect.Result, subject, kind string) error {
 // owners shape (§8.4), and changes no other field and no not_third_party
 // answer. The result, every owner's paths included, is computed and encoded in
 // full before the one write (§8.4).
-func WhoJSONWith(w io.Writer, r *collect.Result, subject, kind string, opt WhoOptions) error {
+func WhoJSONWith(w io.Writer, p Producer, r *collect.Result, subject, kind string, opt WhoOptions) error {
 	report := r.WhoReport
 	if opt.AllPaths {
 		report = r.WhoReportAllPaths
@@ -422,7 +423,7 @@ func WhoJSONWith(w io.Writer, r *collect.Result, subject, kind string, opt WhoOp
 	} else {
 		payload = newOwnersPayload(rep, opt.AllPaths)
 	}
-	env, err := newEnvelope(r)
+	env, err := newEnvelope(p, r)
 	if err != nil {
 		return err
 	}
@@ -514,15 +515,15 @@ func writeDocument(w io.Writer, doc any) error {
 //
 // The document is built and encoded in full before anything is written, so an
 // error writes nothing and no document holds a partial result (§8.4).
-func SurfaceJSON(w io.Writer, r *collect.Result) error {
-	env, err := newEnvelope(r)
+func SurfaceJSON(w io.Writer, p Producer, r *collect.Result) error {
+	env, err := newEnvelope(p, r)
 	if err != nil {
 		return err
 	}
 	return writeDocument(w, surfaceDocument{envelope: env, Surface: newSurfacePayload(r)})
 }
 
-func newEnvelope(r *collect.Result) (envelope, error) {
+func newEnvelope(p Producer, r *collect.Result) (envelope, error) {
 	rep := r.Reported()
 	mods, err := moduleDocs(r.Modules)
 	if err != nil {
@@ -530,6 +531,7 @@ func newEnvelope(r *collect.Result) (envelope, error) {
 	}
 	env := envelope{
 		SchemaVersion:    SchemaVersion,
+		Producer:         p,
 		Target:           list(r.Target),
 		EffectiveContext: newContextDoc(r.Context),
 		Config:           newConfigDoc(r.Config),

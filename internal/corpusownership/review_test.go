@@ -33,7 +33,7 @@ func TestEmittedSchemaHasTheDerivedViews(t *testing.T) {
 		t.Fatal(err)
 	}
 	var b bytes.Buffer
-	if err := report.SurfaceJSON(&b, res); err != nil {
+	if err := report.SurfaceJSON(&b, report.Producer{}, res); err != nil {
 		t.Fatal(err)
 	}
 	var raw struct {

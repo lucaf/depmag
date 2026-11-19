@@ -37,7 +37,7 @@ import (
 //
 // The error is §5.2's balance assertion (splitModules) and nothing else;
 // every other figure was asserted inside Collect.
-func Surface(w io.Writer, r *collect.Result) error {
+func Surface(w io.Writer, p Producer, r *collect.Result) error {
 	rep := r.Reported()
 	// Computed before anything is written, so a split that does not balance
 	// prints no half screen.
@@ -54,7 +54,7 @@ func Surface(w io.Writer, r *collect.Result) error {
 		return err
 	}
 
-	fmt.Fprintln(w, "DepMag surface")
+	fmt.Fprintf(w, "DepMag surface\n%s\n", p.line())
 	fmt.Fprintln(w)
 	scope(w, r)
 

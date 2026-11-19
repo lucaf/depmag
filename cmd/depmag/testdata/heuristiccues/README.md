@@ -94,3 +94,29 @@ Compare with the committed files. Do not edit a recorded file to agree with a
 newer build: a difference is either an unintended change to current output,
 or a deliberate one, which changes the file in the commit that makes it and
 says why.
+
+## The producer insertion (2026-11-19, ADR-0010)
+
+ADR-0010 adds `producer` to every result: every document carries it directly
+after `"schema_version": 1,`, and every screen carries the line
+`  produced by DepMag VERSION...` directly below its title. These recordings
+predate it, and they are kept as captured: none of the ten files was edited
+or re-captured, and the capture above is still their provenance. ADR-0009
+had forecast that they would be updated; ADR-0010's adoption chose this
+insertion instead.
+
+After the `{{GOVERSION}}` substitution, each expectation gets the producer
+of the child that ran: the producer block after the `"schema_version": 1,`
+line of A2, B2 and C2, and the producer line after the title of the seven
+screens. `TestBuiltBinaryPrintsTheRecordedHeuristicCuesOutput` reads it with
+`debug/buildinfo` from the program it built, which it builds with
+`-buildvcs=false`, a build ADR-0010 measured as `(devel)` with no revision
+(its F3), the same on every commit;
+`TestDirectChildOutputReachesItsAssertion` reads it in the same way from the
+test binary, which is its child. Either value is mapped by the test's own
+restatement of ADR-0010's mapping, not by the program's. A recording that
+already carries a producer, or that does not open with `schema_version` or a
+title, fails the insertion. Every other byte is the recording's.
+
+"Nothing else is substituted", above, describes the tests as they were
+before this insertion, and the program's output is still never altered.

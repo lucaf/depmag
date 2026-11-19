@@ -445,16 +445,16 @@ func TestWhoAnswersAnAmbiguousNonExternalNameDirectly(t *testing.T) {
 func driveReport(res *collect.Result) []string {
 	var texts []string
 	var b bytes.Buffer
-	err := report.Surface(&b, res)
+	err := report.Surface(&b, report.Producer{}, res)
 	texts = append(texts, b.String()+errText(err))
 	for _, s := range printSubjects(res) {
 		for _, kind := range []string{"", model.SubjectModule, model.SubjectPackage} {
 			b.Reset()
-			err := report.Who(&b, res, s, kind)
+			err := report.Who(&b, report.Producer{}, res, s, kind)
 			texts = append(texts, b.String()+errText(err))
 		}
 		b.Reset()
-		err := report.Impact(&b, res, s)
+		err := report.Impact(&b, report.Producer{}, res, s)
 		texts = append(texts, b.String()+errText(err))
 	}
 	return texts

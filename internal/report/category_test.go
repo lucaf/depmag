@@ -16,7 +16,7 @@ import (
 
 func mustSurface(t *testing.T, w io.Writer, res *collect.Result) {
 	t.Helper()
-	if err := Surface(w, res); err != nil {
+	if err := Surface(w, renderProducer, res); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -164,7 +164,7 @@ func TestGoXIsCountedExternalAndGroupedSeparately(t *testing.T) {
 	// package through the other root, so it is affected but not fully
 	// removed, and the fully-removed group is empty and printed.
 	var b bytes.Buffer
-	if err := Impact(&b, res, "corp.example/c"); err != nil {
+	if err := Impact(&b, renderProducer, res, "corp.example/c"); err != nil {
 		t.Fatal(err)
 	}
 	if got := groupedCounts(t, b.String()); len(got) != 2 ||
@@ -193,7 +193,7 @@ func TestGoXIsCountedExternalAndGroupedSeparately(t *testing.T) {
 		t.Error("a split over the analysed modules balanced against the projected count")
 	}
 	b.Reset()
-	if err := Impact(&b, only, "golang.org/x/sync"); err != nil {
+	if err := Impact(&b, renderProducer, only, "golang.org/x/sync"); err != nil {
 		t.Fatal(err)
 	}
 	if got := groupedCounts(t, b.String()); len(got) != 2 ||
@@ -205,7 +205,7 @@ func TestGoXIsCountedExternalAndGroupedSeparately(t *testing.T) {
 	// its total from the analysed result balances and prints 0 = 1 + 2 or
 	// 3 = 1 + 2; only the projected one prints zeroes throughout.
 	b.Reset()
-	if err := Impact(&b, only, "corp.example/c"); err != nil {
+	if err := Impact(&b, renderProducer, only, "corp.example/c"); err != nil {
 		t.Fatal(err)
 	}
 	if got := groupedCounts(t, b.String()); len(got) != 2 ||
@@ -240,7 +240,7 @@ func TestProjectionNoteSaysWhichSetEachSplitIsOver(t *testing.T) {
 
 	for _, root := range []string{"corp.example/c", "golang.org/x/sync"} {
 		var b bytes.Buffer
-		if err := Impact(&b, only, root); err != nil {
+		if err := Impact(&b, renderProducer, only, root); err != nil {
 			t.Fatal(err)
 		}
 		projected, _, _ := strings.Cut(flatten(block(b.String(), "Test-only projection")), "Not projected")

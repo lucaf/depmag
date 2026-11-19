@@ -167,7 +167,7 @@ func TestWhoPackagesRows(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			res := collectMode(t, c.dir, []string{c.pattern}, c.tests)
 			var b bytes.Buffer
-			if err := WhoPackages(&b, res, c.subject, c.kind); err != nil {
+			if err := WhoPackages(&b, renderProducer, res, c.subject, c.kind); err != nil {
 				t.Fatal(err)
 			}
 			out := b.String()
@@ -251,7 +251,7 @@ func TestWhoPackagesAgreesWithTheDocuments(t *testing.T) {
 			return j
 		}
 		var b bytes.Buffer
-		if err := SurfaceJSON(&b, res); err != nil {
+		if err := SurfaceJSON(&b, renderProducer, res); err != nil {
 			t.Fatal(err)
 		}
 		var doc struct {
@@ -282,10 +282,10 @@ func TestWhoPackagesAgreesWithTheDocuments(t *testing.T) {
 	for _, d := range whoDocuments(t) {
 		var plain, detail bytes.Buffer
 		subject, kind := whoDocSubject(t, d)
-		if err := Who(&plain, d.res, subject, kind); err != nil {
+		if err := Who(&plain, renderProducer, d.res, subject, kind); err != nil {
 			t.Fatal(err)
 		}
-		if err := WhoPackages(&detail, d.res, subject, kind); err != nil {
+		if err := WhoPackages(&detail, renderProducer, d.res, subject, kind); err != nil {
 			t.Fatal(err)
 		}
 		if d.rep == nil {
@@ -409,7 +409,7 @@ func TestWhoPackagesRefusesInconsistentRowsBeforePrinting(t *testing.T) {
 	}
 
 	var b bytes.Buffer
-	err := WhoPackages(&b, res, "corp.example/m", model.SubjectModule)
+	err := WhoPackages(&b, renderProducer, res, "corp.example/m", model.SubjectModule)
 	if err == nil || !strings.Contains(err.Error(), "lists corp.example/m/m2 as ownerless") {
 		t.Errorf("WhoPackages did not refuse an ownerless row on a complete subject: %v", err)
 	}
@@ -417,7 +417,7 @@ func TestWhoPackagesRefusesInconsistentRowsBeforePrinting(t *testing.T) {
 		t.Errorf("WhoPackages wrote a partial screen before refusing:\n%s", b.String())
 	}
 	b.Reset()
-	if err := Who(&b, res, "corp.example/m", model.SubjectModule); err != nil || b.Len() == 0 {
+	if err := Who(&b, renderProducer, res, "corp.example/m", model.SubjectModule); err != nil || b.Len() == 0 {
 		t.Errorf("plain Who evaluated A3, or printed nothing: %v", err)
 	}
 }

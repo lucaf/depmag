@@ -17,7 +17,7 @@ import (
 func whoOut(t *testing.T, dir, subject, kind string, patterns ...string) string {
 	t.Helper()
 	var b bytes.Buffer
-	if err := Who(&b, collectTarget(t, dir, patterns), subject, kind); err != nil {
+	if err := Who(&b, renderProducer, collectTarget(t, dir, patterns), subject, kind); err != nil {
 		t.Fatalf("who %s in %s: %v", subject, dir, err)
 	}
 	return b.String()
@@ -133,7 +133,7 @@ func TestWhoAnswersANonExternalSubjectWithoutANumber(t *testing.T) {
 			"it is a package of this target's graph, in a module classified `first-party`"},
 	} {
 		var b bytes.Buffer
-		if err := Who(&b, res, c.subject, c.kind); err != nil {
+		if err := Who(&b, renderProducer, res, c.subject, c.kind); err != nil {
 			t.Fatalf("%s (kind %q): %v", c.subject, c.kind, err)
 		}
 		checkNotThirdParty(t, c.subject, b.String(),
@@ -141,7 +141,7 @@ func TestWhoAnswersANonExternalSubjectWithoutANumber(t *testing.T) {
 	}
 
 	var b bytes.Buffer
-	notThirdParty(&b, res, &reach.SubjectError{
+	notThirdParty(&b, renderProducer, res, &reach.SubjectError{
 		Reason: reach.SubjectNotExternal, Subject: "fmt", Kind: model.SubjectPackage,
 	})
 	checkNotThirdParty(t, "fmt", b.String(),
@@ -269,7 +269,7 @@ func TestWhoNonExternalAnswerHasNoNumberUnderTestsOnlyOrAssertions(t *testing.T)
 			t.Fatalf("fixture drifted: %s applies no assertion that excludes a package", label)
 		}
 		var b bytes.Buffer
-		if err := Who(&b, res, c.subject, c.kind); err != nil {
+		if err := Who(&b, renderProducer, res, c.subject, c.kind); err != nil {
 			t.Fatalf("%s: %v", label, err)
 		}
 		checkNotThirdParty(t, c.subject, b.String(),

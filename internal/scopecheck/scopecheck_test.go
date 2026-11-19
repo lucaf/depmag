@@ -46,7 +46,7 @@ func surfaceFile(t *testing.T, dir string, patterns []string, f buildctx.Flags) 
 		t.Fatalf("collecting %s %v: %v", dir, patterns, err)
 	}
 	var b bytes.Buffer
-	if err := report.SurfaceJSON(&b, res); err != nil {
+	if err := report.SurfaceJSON(&b, documentProducer, res); err != nil {
 		t.Fatalf("encoding %s %v: %v", dir, patterns, err)
 	}
 	return writeFile(t, b.String())
@@ -61,7 +61,7 @@ func surfaceFileConfig(t *testing.T, dir string, patterns []string, config strin
 		t.Fatalf("collecting %s %v --config: %v", dir, patterns, err)
 	}
 	var b bytes.Buffer
-	if err := report.SurfaceJSON(&b, res); err != nil {
+	if err := report.SurfaceJSON(&b, documentProducer, res); err != nil {
 		t.Fatalf("encoding %s %v: %v", dir, patterns, err)
 	}
 	return writeFile(t, b.String())
@@ -766,7 +766,7 @@ func TestRefusals(t *testing.T) {
 		t.Fatal(err)
 	}
 	var impact bytes.Buffer
-	if err := report.ImpactJSON(&impact, res, modA); err != nil {
+	if err := report.ImpactJSON(&impact, documentProducer, res, modA); err != nil {
 		t.Fatal(err)
 	}
 

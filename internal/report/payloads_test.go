@@ -74,7 +74,7 @@ func impactDocuments(t *testing.T) []impactDoc {
 	add := func(name string, res *collect.Result) {
 		for _, im := range res.Reported().Impact {
 			var b bytes.Buffer
-			if err := ImpactJSON(&b, res, string(im.Root)); err != nil {
+			if err := ImpactJSON(&b, renderProducer, res, string(im.Root)); err != nil {
 				t.Fatalf("impact %s %s: %v", name, im.Root, err)
 			}
 			out = append(out, impactDoc{"impact " + name + " " + string(im.Root), b.Bytes(), res, im})
@@ -111,7 +111,7 @@ func whoDocuments(t *testing.T) []whoDoc {
 	var out []whoDoc
 	add := func(name string, res *collect.Result, subject, kind string) {
 		var b bytes.Buffer
-		if err := WhoJSON(&b, res, subject, kind); err != nil {
+		if err := WhoJSON(&b, renderProducer, res, subject, kind); err != nil {
 			t.Fatalf("who %s --%s %s: %v", name, kind, subject, err)
 		}
 		d := whoDoc{name: "who " + name + " --" + kind + " " + subject, blob: b.Bytes(), res: res}
@@ -497,10 +497,10 @@ func TestEntryEdgesSurviveAnEmptyProjectedReach(t *testing.T) {
 	found := 0
 	for _, im := range only.Reported().Impact {
 		var ob, ib bytes.Buffer
-		if err := ImpactJSON(&ob, only, string(im.Root)); err != nil {
+		if err := ImpactJSON(&ob, renderProducer, only, string(im.Root)); err != nil {
 			t.Fatal(err)
 		}
-		if err := ImpactJSON(&ib, inc, string(im.Root)); err != nil {
+		if err := ImpactJSON(&ib, renderProducer, inc, string(im.Root)); err != nil {
 			t.Fatal(err)
 		}
 		o := decodeImpact(t, impactDoc{"only", ob.Bytes(), only, im})
@@ -561,7 +561,7 @@ func TestModuleRowCountsTheTargetsPackagesNotTheRootsReach(t *testing.T) {
 
 	res := collectTarget(t, "partialmodule", []string{"./cmd/app"})
 	var b bytes.Buffer
-	if err := ImpactJSON(&b, res, "corp.example/a"); err != nil {
+	if err := ImpactJSON(&b, renderProducer, res, "corp.example/a"); err != nil {
 		t.Fatal(err)
 	}
 	p := decodeImpact(t, impactDoc{"partialmodule", b.Bytes(), res, model.ImpactResult{}})
@@ -775,7 +775,7 @@ func TestWhoOwnersPayloadCarriesTheReportedResult(t *testing.T) {
 func TestAllPathsRootOwnedIsIndependentOfOwnershipComplete(t *testing.T) {
 	res := collectTarget(t, "whoincomplete/app", []string{"./cmd/app"})
 	var b bytes.Buffer
-	if err := WhoJSON(&b, res, "corp.example/y", ""); err != nil {
+	if err := WhoJSON(&b, renderProducer, res, "corp.example/y", ""); err != nil {
 		t.Fatal(err)
 	}
 	var doc struct {
@@ -833,10 +833,10 @@ func TestAllPathsRootOwnedIsIndependentOfOwnershipComplete(t *testing.T) {
 // of its test-only packages.
 func TestWhoUnderTestsOnlyProjectsTheCountsAlone(t *testing.T) {
 	var only, inc bytes.Buffer
-	if err := WhoJSON(&only, collectWith(t, "onlysurvive", []string{"./app"}, buildctx.Flags{Tests: "only"}), "corp.example/m", model.SubjectModule); err != nil {
+	if err := WhoJSON(&only, renderProducer, collectWith(t, "onlysurvive", []string{"./app"}, buildctx.Flags{Tests: "only"}), "corp.example/m", model.SubjectModule); err != nil {
 		t.Fatal(err)
 	}
-	if err := WhoJSON(&inc, collectWith(t, "onlysurvive", []string{"./app"}, buildctx.Flags{Tests: "include"}), "corp.example/m", model.SubjectModule); err != nil {
+	if err := WhoJSON(&inc, renderProducer, collectWith(t, "onlysurvive", []string{"./app"}, buildctx.Flags{Tests: "include"}), "corp.example/m", model.SubjectModule); err != nil {
 		t.Fatal(err)
 	}
 	o := decodeWho(t, whoDoc{name: "only", blob: only.Bytes()})
@@ -877,10 +877,10 @@ func TestImpactAndWhoDocumentsAreDeterministic(t *testing.T) {
 	var firstImpact, firstWho []byte
 	for i := 0; i < 3; i++ {
 		var ib, wb bytes.Buffer
-		if err := ImpactJSON(&ib, res, "corp.example/a"); err != nil {
+		if err := ImpactJSON(&ib, renderProducer, res, "corp.example/a"); err != nil {
 			t.Fatal(err)
 		}
-		if err := WhoJSON(&wb, res, "corp.example/y", ""); err != nil {
+		if err := WhoJSON(&wb, renderProducer, res, "corp.example/y", ""); err != nil {
 			t.Fatal(err)
 		}
 		if i == 0 {
@@ -900,14 +900,14 @@ func TestUnanswerableSubjectsWriteNoDocument(t *testing.T) {
 	res := collectTarget(t, "partialmodule", []string{"./cmd/app"})
 	var b bytes.Buffer
 	var se *SubjectError
-	if err := ImpactJSON(&b, res, "corp.example/y"); !errors.As(err, &se) || b.Len() != 0 {
+	if err := ImpactJSON(&b, renderProducer, res, "corp.example/y"); !errors.As(err, &se) || b.Len() != 0 {
 		t.Errorf("impact of a non-root: err %v, %d bytes written", err, b.Len())
 	}
-	if err := WhoJSON(&b, res, "corp.example/nosuch", ""); !errors.As(err, &se) || b.Len() != 0 {
+	if err := WhoJSON(&b, renderProducer, res, "corp.example/nosuch", ""); !errors.As(err, &se) || b.Len() != 0 {
 		t.Errorf("who of an unknown subject: err %v, %d bytes written", err, b.Len())
 	}
 	res = collectTarget(t, "mixedclass", []string{"./cmd/app"})
-	if err := WhoJSON(&b, res, "example.com/app/lib", ""); !errors.As(err, &se) || b.Len() != 0 {
+	if err := WhoJSON(&b, renderProducer, res, "example.com/app/lib", ""); !errors.As(err, &se) || b.Len() != 0 {
 		t.Errorf("who of an ambiguous subject: err %v, %d bytes written", err, b.Len())
 	}
 }
