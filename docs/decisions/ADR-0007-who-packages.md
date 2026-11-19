@@ -66,6 +66,12 @@ output". The implementation accepted at `03f94e4` made the flag available.
 This correction annotates the three passages, which were left unchanged by
 both of those changes. The policy is unchanged.
 
+*Status at ADR-0010's adoption.* ADR-0010 amends C6 with an exception for the
+producer identification it adds to every result, and annotates C6's summaries
+and the *Acceptance plan*'s *Preservation*, each marked where it stands. C1 is
+unchanged. Producer identification is adopted, not implemented: the program on
+`main` reports no producer until ADR-0010's implementation is accepted.
+
 ### Disposition of the open acceptance-plan findings
 
 The fixture review of the proposal at
@@ -479,7 +485,13 @@ These are owner directions for the proposed contract.
     its one shortest path (E3). `--all-paths` is outside this feature and
     stays refused, including together with `--packages`."
 - **C6. Defaults unchanged.** Without `--packages` and without
-  `--all-paths`, every screen and document is byte-identical to `3c0f22a`'s.
+  `--all-paths`, every screen and document is byte-identical to `3c0f22a`'s,
+  except for the producer identification ADR-0010 adds to every result: the
+  document's `producer` member and the screen's producer line, where
+  ADR-0010 places them.
+  - *Amended at ADR-0010's adoption.* As amended at ADR-0008's adoption, C6
+    read: "Without `--packages` and without `--all-paths`, every screen and
+    document is byte-identical to `3c0f22a`'s."
   - *Amended at ADR-0008's adoption.* As accepted, C6 read: "Without
     `--packages`, every screen and document is byte-identical to
     `3c0f22a`'s." That build refused `--all-paths`. Condition D's baseline,
@@ -744,6 +756,10 @@ production behaviour.
 
 ## Recommended terminal contract (C4)
 
+*Annotated at ADR-0010's adoption.* The next sentence's "nothing changes" is
+C6's guarantee, with C6's exception for the producer identification ADR-0010
+adds to every result.
+
 Without `--packages`, nothing changes (C6). With `--packages`, the screen for
 an external subject is the default screen plus one section. The section
 follows the owners block and its overlap note, and precedes `Ownership`:
@@ -768,6 +784,9 @@ Per-package owners
   - The header reads `Per-package owners on the test-only surface`, and the
     count line adds "on the test-only surface".
   - The existing `Test-only` paragraph is unchanged (C6).
+    - *Annotated at ADR-0010's adoption.* Still true: the producer line
+      ADR-0010 adds sits directly below the screen's title, not in this
+      paragraph.
   - When `D` is empty, the section reads
     `none: no package of this subject is on the test-only surface`. That
     happens for a module subject with no test-only package, and for a package
@@ -1036,6 +1055,8 @@ package's owners are read through §8.4's `distinct_packages` join.
 ### Compatibility / migration
 
 - Without `--packages`, outputs do not change (C6).
+  - *Annotated at ADR-0010's adoption.* Except for the producer identification
+    ADR-0010 adds to every result, as C6 states.
 - With `--packages`, `--json` documents equal those without it (C1).
 - When the feature is implemented, `cmd/depmag/main_test.go:220-221` (the
   refusal case) and `README.md:8` change. `main_test.go:400` and
@@ -1153,6 +1174,10 @@ For each, two assertions:
 - J1: for the same targets and modes, `who --json --packages` is
   byte-identical to `who --json`, and `who --json` is byte-identical to
   `3c0f22a`'s.
+- *Annotated at ADR-0010's adoption.* Both comparisons with `3c0f22a`'s output
+  would differ by the producer identification ADR-0010 adds. Condition D
+  governs them, and ADR-0010's declared insertion is to reconcile its
+  baseline.
 
 **The join.** For every case above, each row's owner set equals the E7 join
 over `surface --json` of the same identity. For every row, it also equals the

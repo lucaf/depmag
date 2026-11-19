@@ -1823,6 +1823,12 @@ Every number in documentation and published material is either reproducible from
 Target and **effective** build context (§2.2.1) appear in every output format,
 human and machine — including module mode, and the identity of any `-modfile`
 or `-overlay` in effect.
+Every result also reports its producer (§8.4), in both formats: the document's
+`producer`, and on every screen the line directly below its title,
+`  produced by DepMag VERSION`, followed by `, revision REVISION` where
+`revision` is not null and by `, modified` where `modified` is true, with
+VERSION the `version` or, where it is null, `(version not reported)`. The
+producer is not part of a result's scope or identity.
 
 ### 7.7 Findings are reported, in both formats
 
@@ -2187,7 +2193,8 @@ This section completes the machine-readable result whose classification views
 exits 2 writes none, so no document holds a partial or unbalanced result.
 
 A document is one envelope and exactly one payload. The envelope carries what
-every result carries: `schema_version`, `target`, `effective_context` (§2.2.1,
+every result carries: `schema_version`, `producer` (below), `target`,
+`effective_context` (§2.2.1,
 §7.6), `config` (absent when none was selected, §8), `classification`,
 `findings` (§7.7), `matched_packages`, `first_party_modules` (§4.3.1's set, the
 modules owning a matched package), `modules`, and §4.8's `ownership_complete`,
@@ -2219,6 +2226,23 @@ incompatibility; §10.2 for its `tests` policy, one mode against another;
 `schema_version` is one integer for the whole document, whatever the
 command. It says what shape a document has, and never that two results are
 comparable.
+Version 1 is the shape this section states. A version-1 document without
+`producer` has the earlier shape of version 1 and is not malformed, and a reader
+of version 1 does not require `producer`.
+
+`producer` reports the build information the Go toolchain recorded in the DepMag
+program that wrote the document: `version`, the DepMag module's version as
+recorded, `(devel)` included; `revision`, the commit the build recorded; and
+`modified`, whether the build recorded its tree as modified. `version` and
+`revision` are strings and `modified` a boolean, each `null` where the build
+recorded none. Where DepMag was built as a replaced module of another module's
+build, `version` is `null`: the version that build requires is not reported as
+DepMag's. This metadata is not proof that the compiled source corresponds to the
+named revision or release. `producer` is informational. It is not part of a
+result's identity: different producer versions do not, by themselves, make two
+results incomparable, and producer information does not establish comparability.
+It is neither `effective_context.toolchain`, the Go toolchain that ran the
+analysis, nor the version of an analysed module.
 
 Every list is emitted, `[]` when empty, except `module.rules` (§8), an
 owner's `paths`, which is present only beside `paths_reported` (below), and

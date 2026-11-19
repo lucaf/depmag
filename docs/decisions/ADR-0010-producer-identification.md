@@ -1,7 +1,95 @@
 # ADR-0010 — Producer identification in every result
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-11-12
+
+## Owner acceptance
+
+*Adopted in the owner's commit that sets this status.* The owner accepts
+this record in that commit, which also applies N1 to N4 to
+`spec/depmag_spec.md`.
+
+- **Adopted text.** N1 to N4 of the block under *Proposed normative text*
+  are applied exactly as reviewed, with the rebasing placement: N3's
+  sentences extend §7.6's paragraph on lines of their own; N1 inserts
+  `producer` (below) into the envelope sentence and splits one of its
+  lines; N4's sentences extend the identity paragraph on lines of their own;
+  and N2 is a new paragraph after it. No other line of the specification
+  changes, and it goes from 3508 to 3532 lines. The block is kept byte for
+  byte, so its hash,
+  `beae09db3121571731afe6a030501728876768495b98379552d1cc5e6cb2bee0`, still
+  identifies the reviewed proposal. Its "Current" excerpts and the line
+  numbers it gives describe the specification at `0393107`, which this
+  adoption amends, not the current text. So does every citation in this
+  record without another pin, as the paragraph after this note says.
+- **The owner's selections.**
+  - OC1: the name `producer`.
+  - OC2: the three-member object, `version`, `revision` and `modified`, as
+    P-A gives it.
+  - OC3: the stamped values verbatim, under N2's mapping: an untagged build
+    reports its pseudo-version, and a `(devel)` stamp `(devel)`.
+  - OC4: every successful result carries it, in both formats: the
+    document's `producer`, and the screen line in N3's wording and
+    placement. The standard error of a run that exits 2 does not.
+  - OC5: `schema_version` stays 1, with N4: a version-1 document without
+    `producer` is not malformed.
+  - OC6: the declared insertion, H1 for `heuristiccues` included. The
+    captured files keep their bytes and their provenance, and the tests are
+    to insert the producer into the expectation before comparing. ADR-0009's
+    forecast that those files would be updated is annotated with this
+    reconciliation.
+  - OC7: ADR-0007's C6 is amended in the wording proposed under *ADR-0007,
+    read in full*, and ADR-0008's S10, S12, AC3 and AC7 are annotated. So
+    are the optional restatements: ADR-0007's C6 summaries and its
+    *Acceptance plan*'s *Preservation*, and ADR-0008's *JSON shape*
+    compatibility line and *Consequences*. The items for V2 only are not
+    made: ADR-0005's checker contract and the "stays 1" of ADR-0007's C1
+    and ADR-0008's S10 are unchanged.
+  - OC8: rebased citations, with the specification's paragraphs kept as
+    paragraphs. The same choice applies to the current code citations the
+    implementation's edit moves, with the same exceptions for pinned and
+    historical citations.
+  - OC9: N1 to N4 as proposed.
+  - OC10: a replaced build reports `version` `null` and nothing more; N2's
+    rules give the other members.
+  - OC11: item 5's test fails, naming the missing prerequisite, where `git`
+    is absent or the checkout is not a git repository; it is not skipped.
+    The untracked-file precondition, settled earlier, also fails, neither
+    skipping nor reporting success.
+- **Also in this change.** The index row reads Accepted. ADR-0007, ADR-0008
+  and ADR-0009 carry the amendments and annotations above, each marked as
+  made at ADR-0010's adoption. ADR-0009 also carries one on its account of
+  sources: the citation check accepted at `4a5664a` reads a pinned
+  specification citation at its commit, so that record's pins are no longer
+  for the reader only. The records' specification citations are maintained.
+  Each current citation is set to its passage in the amended specification,
+  both where the amendment moves it and where it no longer pointed at its
+  passage before the amendment; those edits change line numbers only. Five
+  citations whose quotation and claim describe an earlier specification,
+  two in MILESTONE-0009, two in MILESTONE-0011 and one in DEFECTS, are
+  pinned to a commit whose text they describe, with the line number their
+  passage has there; their quotations and claims are kept. Citations already
+  pinned to a commit, this record's own citations, which are read at
+  `0393107`, and numbers quoted as history are kept as written. Item 2 of
+  *Implementation and adoption dependencies* names the enforced records'
+  citations only and a dated note; the owner directed both differently,
+  every record's current citations and a note tied to this commit rather
+  than to a date.
+- **Resolved.** Every passage below that describes a choice as open,
+  recommended or the owner's to make was written while this record was
+  `Proposed`, and this note resolves it: among them the next paragraph's "This
+  record proposes" and its statement that the record amends no specification
+  text or Accepted ADR, which this change does, the recommendations and
+  alternatives of P-A to P-D, *Dependence on unmade choices* under *Coverage*,
+  *Alternatives considered*, *Owner decisions required*, and items 1 and 2 of
+  *Implementation and adoption dependencies*. The revision history and the
+  measurements are kept as written.
+- **Adopted, not implemented.** This change applies the design to the
+  specification and the Accepted records only. It changes no production
+  code, test, fixture or recorded output, and the program on `main` reports
+  no producer yet. The implementation, item 3 of *Implementation and adoption
+  dependencies*, follows on a fresh candidate, and then D61. The coverage
+  under *Proposed, planned and not implemented* is still planned.
 
 Drafted against `03931079cdeb3343fa703ca3734d6d223cf020a0`, `main` when it
 was written; every citation below without another pin is read there. This

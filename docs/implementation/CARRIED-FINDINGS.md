@@ -366,7 +366,7 @@ in this section is filed as a defect. One comment beside item I is:
   That agrees with the relayed result; it is not a measurement of it.
 - Remaining: a case of a complete result with one owner, several listed
   paths and a package subject, expecting §6.4's "For a package subject it
-  reads" wording (`spec/depmag_spec.md:1748`).
+  reads" wording (`spec/depmag_spec.md:1744`).
 
 ### B. Ordinal references in two §11 readings
 
@@ -528,7 +528,7 @@ in this section is filed as a defect. One comment beside item I is:
   "Paths is `who --all-paths`' every path per owner" (`:70–75` at
   `03f94e42999bbb5d157eaa1e7348d8156f5edb57`). It names
   neither §8.2 nor `OwnerResult`, the type on which §8.2 declares `Paths`
-  (`spec/depmag_spec.md:2177`).
+  (`spec/depmag_spec.md:2179`).
 - Remaining, SR-2: an explicit cross-reference in the code to §8.2's host
   type. **Follow-up.** ADR-0008's note records the same and adds none.
 

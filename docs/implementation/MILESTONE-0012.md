@@ -7,7 +7,7 @@
 ## Normative sources
 
 - `spec/depmag_spec.md` §8.4, §8's *Derived views* and *Empty is stated, not
-  implied*, §2.2.1, §4.3.1, §4.8's fields (`spec/depmag_spec.md:1210-1214`),
+  implied*, §2.2.1, §4.3.1, §4.8's fields (`spec/depmag_spec.md:1206-1210`),
   §7.6, §7.7, §9.4, §10.2, §10.3, §14.4.
 - MILESTONE-0011's field sweep, reconciled below.
 
@@ -179,14 +179,14 @@ Three edits, two in `spec/depmag_spec.md` §9.4 and one in §2.1, for the owner
 to apply.
 
 Edit A replaces the paragraph opening "The same normalization covers
-`target`" (`spec/depmag_spec.md:2570`) with:
+`target`" (`spec/depmag_spec.md:2590`) with:
 
 ```text
 The same normalization covers `target` (§8.4). A pattern that is not a filesystem path passes through unchanged. A filesystem-path pattern, relative or absolute, is re-based to the analysis root from its canonical form, the form the toolchain reports for it in `Match` (§2.1): that form, a relative one taken with the directory it was typed in, is written as `./` followed by its path relative to the analysis root, cleaned as the toolchain cleans a `./`-prefixed pattern, so the analysis root itself is `.` (§11). Paths are read as spelled, not through symbolic links: patterns the toolchain resolves alike record one `target` wherever they were typed, provided the analysis root and the pattern are spelled through the same resolution of whatever path they share. An absolute pattern never reaches `target`. One question is not settled here: a pattern that resolves outside the analysis root, for which §4.6's withholding is unavailable because `target` is part of result identity (§8.4). Re-basing confines it to patterns outside the root: `../sibling/...` typed from a workspace member is inside it and records `./sibling/...`. The refusal below narrows it further. A pattern whose rendering would climb every directory of the analysis root, and so name its directory from the filesystem root, is refused, exit 2 with no result: a pattern whose only common ancestor with the analysis root is `/` is refused, while a shorter climb such as `./../outsider/...` still renders, and it is that case the open question concerns.
 ```
 
 Edit B, in the next paragraph, the one opening "A suggested command's target"
-(`spec/depmag_spec.md:2572`), replaces "An absolute pattern in `target`, and a
+(`spec/depmag_spec.md:2592`), replaces "An absolute pattern in `target`, and a
 `replace` directory" with:
 
 ```text
@@ -274,7 +274,7 @@ fields are now stopped (above). The sweep never listed `buildctx.Context`'s fiel
 
 The envelope carries §4.8's `ownership_complete` and
 `unresolved_local_boundaries` under the names fixed at
-`spec/depmag_spec.md:1210-1214`: a fact about ownerless packages in the
+`spec/depmag_spec.md:1206-1210`: a fact about ownerless packages in the
 target. `OwnershipResult`'s `Complete` and `UnresolvedBoundaries` are a
 different fact, about paths to one subject, and §8.4 names them
 `all_paths_root_owned` and `unowned_path_boundaries`. Step 3's per-subject

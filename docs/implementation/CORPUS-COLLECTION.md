@@ -320,7 +320,7 @@ in containerd at `3ea5bdbf`; it declares `package main` at line 17,
 and its `_windows.go` suffix restricts it to Windows under registered
 `GOOS=linux`. The owner chose on 2026-10-14 to leave the
 registration unchanged and drop the unbuildable target under §14.4
-(`spec/depmag_spec.md:3292–3294`).
+(`spec/depmag_spec.md:3312–3314`).
 Containerd retains fourteen buildable targets and remains in corpus.
 
 **Rook target 35: original setup failure resolved.** The original
@@ -379,10 +379,10 @@ The Windows-only containerd directory is in the registration's static
 inventory but not buildable on Linux. The `testdata` directory is
 outside the registered `./...` inventory: the Go wildcard reported
 no import path for it, and §14.4 makes the comparison on the package
-import paths `go list` reports (`spec/depmag_spec.md:3290–3292`).
+import paths `go list` reports (`spec/depmag_spec.md:3310–3312`).
 No unregistered buildable `main` package was found. The individual
 import paths are in the target table above. This satisfies §14.4's
-independent enumeration (`spec/depmag_spec.md:3286–3294`).
+independent enumeration (`spec/depmag_spec.md:3306–3314`).
 
 ## Rook diagnostic script — exact bytes
 
@@ -486,7 +486,7 @@ The owner closed the corpus-wide target preflight on 2026-10-14 after
 the Rook supplement and containerd failing-target disposition. No
 expected-module or `go.mod` mismatch needs amendment. The 49
 registered expected sets freeze as §14.4 requires
-(`spec/depmag_spec.md:3274–3284`). The Windows-only target stays in
+(`spec/depmag_spec.md:3294–3304`). The Windows-only target stays in
 the historical registration but contributes no admissible target.
 Forty-eight target patterns across twenty repositories passed
 target preflight and proceed to later checks. This is an eligibility

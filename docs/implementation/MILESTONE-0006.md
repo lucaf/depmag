@@ -291,14 +291,14 @@ ownerless packages. The finding and the contest above are kept as the
 history of the question. The resolution rests on two passages of the
 specification. §4.8: "Only the local boundaries lying on ownerless paths are
 reported as unresolved; a `local` module sitting downstream of a root is not
-a boundary and is not listed." (`spec/depmag_spec.md:1244–1246`). And §8.4
+a boundary and is not listed." (`spec/depmag_spec.md:1240–1242`). And §8.4
 separates two quantities explicitly. `who`'s `all_paths_root_owned` and
 `unowned_path_boundaries` are about one subject, and "They are about paths
 to this subject, while §4.8's `ownership_complete` and
 `unresolved_local_boundaries`, in the same envelope, are about ownerless
-packages in the target" (`spec/depmag_spec.md:2326–2329`). §8.4 then states
+packages in the target" (`spec/depmag_spec.md:2346–2349`). §8.4 then states
 the case the "too narrow" paragraph describes: "`all_paths_root_owned` can be
-false where `ownership_complete` is true" (`spec/depmag_spec.md:2330–2331`).
+false where `ownership_complete` is true" (`spec/depmag_spec.md:2350–2351`).
 The tests that pin the target-wide list empty on `localboundary` and
 `mixedreading` stand. No code, specification or corpus change follows from
 this resolution.

@@ -1030,6 +1030,26 @@ producer field. That field would change the recorded documents A2, B2 and C2
 of `heuristiccues`, and the `who` baseline's, so those files would be updated
 deliberately in that workstream.
 
+*Annotated at ADR-0010's adoption.* The forecast is not what was adopted.
+ADR-0010 places the producer in §8.4's envelope and §7.6 and leaves "Nothing
+else is emitted" as it was. Its owner selected the declared insertion for
+these files: the `heuristiccues` recordings and the `who` baseline's files are
+kept as captured, with their provenance, and the tests are to insert the
+producer into the expectation before comparing. The comparisons this concerns
+are all ten `heuristiccues` recordings, the seven screens as well as A2, B2
+and C2, and the `who` baseline's. That reconciliation is part of ADR-0010's
+implementation, which is outstanding.
+
+*Annotated at ADR-0010's adoption.* The account of sources says the citation
+check reads a specification citation at the tip whatever its pin, so that the
+pins on this record's specification citations are for the reader. That was
+true when it was written and stopped being true with the check accepted at
+`4a5664a`: "A pinned specification citation is checked against that commit's
+text and that commit's section index" (`docs/implementation/DEFECTS.md:1628–1629`
+at `4a5664a`). This record's specification citations are all pinned to
+`7b933f7`, and are now read there. This record is not among the check's
+enforced records, so what the check finds in it is reported, not failed.
+
 ## Acceptance
 
 The workflow separates five acts. Each is listed with what it needs. Their

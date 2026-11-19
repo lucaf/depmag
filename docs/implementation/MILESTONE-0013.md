@@ -6,9 +6,9 @@ part 2; the next step is the owner's to choose.
 
 ## Normative sources
 
-- `spec/depmag_spec.md` §8.4 (the two payloads, `spec/depmag_spec.md:2264-2268`
-  and `:2317-2358`; the cross-payload rules, `:2227-2240`, `:2243-2257`,
-  `:2270-2277`, `:2304-2309`, `:2360-2363`), §8.1, §8.2, §3.3, §3.5, §6.4,
+- `spec/depmag_spec.md` §8.4 (the two payloads, `spec/depmag_spec.md:2284-2288`
+  and `:2337-2378`; the cross-payload rules, `:2247-2260`, `:2263-2277`,
+  `:2290-2297`, `:2324-2329`, `:2380-2383`), §8.1, §8.2, §3.3, §3.5, §6.4,
   §10.2, §10.3.
 - MILESTONE-0011's field sweep (`ImpactResult`, `ModuleImpact`, `Edge`,
   `WhoReport`, `OwnershipResult`, `OwnerResult`, `SubjectError` tables) and
@@ -62,7 +62,7 @@ same collection, byte for byte.
 ## Which readings a `not_third_party` answer names
 
 §8.4 says "one per reading the answer names", and §6.4 says which the answer
-names (`spec/depmag_spec.md:1593-1597`): when both readings match and
+names (`spec/depmag_spec.md:1589-1593`): when both readings match and
 neither is external, "if the two readings have one class the subject is
 answered as a module, as above, and if their classes differ the answer names
 each reading with its class". The readings are taken from `reach.SubjectError`
@@ -119,8 +119,8 @@ and eight test-aware collections, plus seven `not_third_party` cases
 - The sweep's `who` table and §8.4 agree on every field. The sweep's
   `RequiresAllOwnershipPaths` row is "emitted" with no name; §8.4's naming
   rule gives `requires_all_ownership_paths`.
-- §8.4 (`spec/depmag_spec.md:2325-2326`) and the sweep agree on the two
-  renamings; §8.4 (`:2267`) and the sweep's `Modules` row agree on
+- §8.4 (`spec/depmag_spec.md:2345-2346`) and the sweep agree on the two
+  renamings; §8.4 (`:2287`) and the sweep's `Modules` row agree on
   `module_impact`.
 - Relayed claim 1 (what the sweep contains): verified, the sweep's tables
   from `model.ImpactResult` to `reach.SubjectError`

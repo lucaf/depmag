@@ -163,6 +163,14 @@ beside the result, as Packages and Reached are", but names neither §8.2 nor
 `OwnerResult`. This note records the decision and does not add that
 cross-reference.
 
+### At ADR-0010's adoption
+
+ADR-0010 annotates S10, S12, AC3, AC7, *JSON shape*'s compatibility line and
+*Consequences* for the producer identification it adds to every result, each
+marked where it stands. `schema_version` stays 1. Producer identification is
+adopted, not implemented: the program on `main` reports no producer until
+ADR-0010's implementation is accepted.
+
 ## Decision question
 
 §6.1 declares `--all-paths` for `who`, and §6.4 says exhaustive enumeration
@@ -547,12 +555,18 @@ Its limits:
     exactly its value without the flag, not a replacement chosen from the
     enumerated paths. D6's two cross-checks hold of it; equality with
     `paths[0]` is not required.
+  - *Annotated at ADR-0010's adoption.* Default documents keep their bytes
+    except for the producer identification ADR-0010 adds to every result: the
+    document's `producer` member, where ADR-0010 places it.
 - **S11. The screen waits for enumeration.** The successful screen is
   printed only after enumeration completes. This is the owner's choice for
   terminal output. It is separate from D9, which §8.4 compels for documents
   only.
 - **S12. Defaults unchanged.** Without `--all-paths`, every screen and
   document is unchanged, byte for byte.
+  - *Annotated at ADR-0010's adoption.* Except for the producer identification
+    ADR-0010 adds to every result: the document's `producer` member and the
+    screen's producer line, where ADR-0010 places them.
 
 ## The no-repeated-node description (X)
 
@@ -617,6 +631,11 @@ left to the implementation.
 version.**
 - Default documents keep their bytes (S12), so no reader of a default
   document sees a change.
+  - *Annotated at ADR-0010's adoption.* Historical: ADR-0010 requires
+    default documents to carry `producer` (S12). ADR-0010's *Readers of the
+    documents* inspects the three readers' source at `0393107` and measures
+    one, `internal/scopecheck`, on documents into which a script inserted a
+    `producer` member.
 - ADR-0005's checker reads `surface` documents only. ADR-0005, 714-716:
   "Every other field is ignored. A document with no `surface.roots` array
   is not a `surface` document and is refused".
@@ -1360,6 +1379,10 @@ projected (D4).
   with `["corp.example/r", "corp.example/m"]`. For that comparison the run
   adds the file's `--goos=linux --goarch=amd64 --cgo=0` controls, and the
   toolchain version is substituted as the baseline README describes.
+  - *Annotated at ADR-0010's adoption.* It will be reconciled as AC7's is:
+    the file will stay as captured, and before it is decoded the producer
+    will be inserted into it as ADR-0010 describes, with the test binary's
+    own producer. `producer` will not be removed from the program's document.
 
 An implementation that truncates paths to test-only packages emits `[]` for
 both owners and fails. The baseline file is the historical flag-off capture.
@@ -1507,6 +1530,8 @@ Exact paths, not path counts, for each of these:
 
 - `TestWhoDefaultOutputMatchesTheBaseline` passes with its expected files
   untouched, and a default document carries neither new field.
+  - *Annotated at ADR-0010's adoption.* The files will stay untouched, and
+    the comparison will insert the producer as ADR-0010 describes.
 - **The baseline's sole-owner cases.** The baseline
   (`cmd/depmag/testdata/whobaseline/cases.json`) pins the default
   sole-owned sentence on three complete cases, 01, 07 and 11. In each, the
@@ -1554,6 +1579,9 @@ Exact paths, not path counts, for each of these:
   render these screens. The baseline's case count changes with the
   addition, and so does the count its test checks, now "16 cases, text and
   JSON each" (`cmd/depmag/whobaseline_test.go:53`).
+
+  *Annotated at ADR-0010's adoption.* The comparison will also insert the
+  producer as ADR-0010 describes, after the toolchain substitution.
 
 ### AC8. §11
 
@@ -1724,6 +1752,8 @@ fixture sources. None of the new `paths` values is a measurement.
 - §6.1's declared flag gets a contract, and an owner's routes become visible
   for removal planning.
 - The default screen and document do not change.
+  - *Annotated at ADR-0010's adoption.* Except for the producer identification
+    ADR-0010 adds to every result (S12).
 
 ### Negative / tradeoffs
 
@@ -1739,6 +1769,8 @@ fixture sources. None of the new `paths` values is a measurement.
 
 - Default output is unchanged (S12). The refusal and its tests change with
   the implementation.
+  - *Annotated at ADR-0010's adoption.* Except for the producer identification
+    ADR-0010 adds to every result (S12).
 
 ## Sequencing
 
