@@ -28,12 +28,15 @@ import (
 // A record that quotes words which themselves carry a pin: the pin is part
 // of the quotation, taking it out changes the words quoted, and the sweep
 // would report that record (TestAQuotedPinIsPartOfTheQuote holds what the
-// checker does with it). A record with two commits named one after the other,
-// where taking the first out makes the second the pin. A pin after a token
-// that is not a citation, an orphan `:N` or a malformed `#`: this file takes
-// it out, and the scanner never bound it. A pin with a byte that is not valid
-// UTF-8 among its words, which stops the test. And a record with a pinned
-// `:#`, whose `:#` citations are not compared: see pinsChangeNoAnchor.
+// checker does with it). A record with a second commit near a pin, which the
+// scan does not bind until the pin is taken out: `a.go:1` at `abc1234` at
+// `def5678`, or `a.go:1` at `abc1234` (`foo`) at `def5678`. A pin after a
+// token that is not a citation, an orphan `:N` or a malformed `#`: this file
+// takes it out, and the scanner never bound it. A pin with a byte that is not
+// valid UTF-8 among its words, which stops the test. A citation token that
+// opens on the closing backtick of a pin, which taking the pin out deletes:
+// the test reports that the scans differ in length. And a record with a
+// pinned `:#`, whose `:#` citations are not compared: see pinsChangeNoAnchor.
 
 // pinAsWritten is the commit a pin names and the words naming it, as they
 // stand in the record's text: what pinAfter matches once whitespace is
@@ -101,9 +104,10 @@ func anchorsOf(c citation) []string {
 // and reports every citation whose anchors differ. It returns how many pins
 // the record carries.
 //
-// The two lists are compared in step. A pinned `:#` is refused, so it is in
-// the second scan and not in the first; where the scans differ in length for
-// that reason, the `:#` citations are left out of both and the rest compared.
+// The two lists are compared in step. A pinned `:#` naming a record is refused
+// for its pin, so it is in the second scan and not in the first. Where the
+// scans differ in length, the `:#` citations are left out of both and the rest
+// compared; if those still differ, that is reported.
 func pinsChangeNoAnchor(t *testing.T, rel string, lines []string) int {
 	t.Helper()
 	bare, pins := withoutPins(t, rel, lines)
@@ -137,6 +141,58 @@ func pinsChangeNoAnchor(t *testing.T, rel string, lines []string) int {
 		}
 	}
 	return pins
+}
+
+// A commit the scan binds to no citation is not a pin. It is text, and the
+// anchors of the citation beside it are read with it in place, as they were
+// before anything here changed: the commit does not open a window of its own,
+// and nothing is read past it. The last case is a commit the scan does bind,
+// for contrast: the quote after it is the continuation's.
+func TestACommitThatPinsNothingIsText(t *testing.T) {
+	pad := strings.Repeat(" ", 389)
+	for _, tc := range []struct {
+		name, record, token, pin string
+		anchors                  []string
+	}{
+		{"after the parenthesis closing around a code citation",
+			"\"quote A words\" (`a.go:1`) at `abc1234`, \"quote B words\".",
+			"a.go:1", "", []string{"quote: quote A words"}},
+		{"after the parenthesis closing around a specification citation",
+			"§4 (`spec/depmag_spec.md:3`) at `abc1234`, \"Uncertainty resolves toward external\".",
+			"spec/depmag_spec.md:3", "", []string{"section: §4"}},
+		{"beyond the 400 bytes after a specification citation",
+			"§4 governs `spec/depmag_spec.md:3`" + pad + "at `abc1234`, \"Uncertainty resolves toward external\".",
+			"spec/depmag_spec.md:3", "", []string{"section: §4"}},
+		{"beyond the 400 bytes after a code citation",
+			"`p.go:1`" + pad + "at `abc1234`, \"quote B words\".",
+			"p.go:1", "", nil},
+		{"bound, after the parenthesis closing around a continuation",
+			"\"quote A words\" (`a.go:1` (`:2`) at `abc1234`, \"quote B words\").",
+			":2", "abc1234", []string{"quote: quote B words"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cites, problems := scanLines("record.md", []string{tc.record})
+			if len(problems) != 0 {
+				t.Fatalf("scan problems: %v", problems)
+			}
+			found := false
+			for _, c := range cites {
+				if c.text != tc.token {
+					continue
+				}
+				found = true
+				if c.pin != tc.pin {
+					t.Errorf("`%s` is pinned to %q, want %q", c.text, c.pin, tc.pin)
+				}
+				if got := anchorsOf(c); !reflect.DeepEqual(got, tc.anchors) {
+					t.Errorf("`%s`: anchors %q, want %q", c.text, got, tc.anchors)
+				}
+			}
+			if !found {
+				t.Fatalf("no citation `%s` scanned", tc.token)
+			}
+		})
+	}
 }
 
 func TestPinsChangeNoAnchor(t *testing.T) {

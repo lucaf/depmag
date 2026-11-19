@@ -344,9 +344,12 @@ func TestNamingACommitTakesNoAnchorAway(t *testing.T) {
 
 // A phrase quoted beside a citation is held to the cited lines word for word,
 // and where the phrase itself carries a pin those words are part of it: the
-// cited line must carry them too. On either side of the citation.
+// cited line must carry them too. On either side of the citation, of a record
+// and of the specification, whose quotes are recovered by patterns of their
+// own.
 func TestAQuotedPinIsPartOfTheQuote(t *testing.T) {
 	const quoted = "cites `spec/depmag_spec.md:3` at `abc1234` for this"
+	const notIn = "`spec/depmag_spec.md:3`: quotes \"" + quoted + "\", which is not in spec/depmag_spec.md:3-3"
 	for _, tc := range []struct {
 		name, record, line, want string
 	}{
@@ -358,6 +361,16 @@ func TestAQuotedPinIsPartOfTheQuote(t *testing.T) {
 			"It " + quoted + ".", ""},
 		{"after the citation, the cited line without the pin", "§4: `docs/r.md:1` (\"" + quoted + "\").",
 			"It cites `spec/depmag_spec.md:3` for this.", "`docs/r.md:1`: is tied to \"" + quoted + "\", which is not in lines 1-1 of docs/r.md"},
+		// The cited line is line 3 of the specification today. The pinned
+		// citation inside the quotation is read at abc1234, and holds there.
+		{"before a specification citation, and on the cited line", "§4: it said \"" + quoted + "\" (`spec/depmag_spec.md:3`).",
+			"It " + quoted + ".", ""},
+		{"before a specification citation, the cited line without the pin", "§4: it said \"" + quoted + "\" (`spec/depmag_spec.md:3`).",
+			"It cites `spec/depmag_spec.md:3` for this.", notIn},
+		{"after a specification citation, and on the cited line", "§4: `spec/depmag_spec.md:3`, \"" + quoted + "\".",
+			"It " + quoted + ".", ""},
+		{"after a specification citation, the cited line without the pin", "§4: `spec/depmag_spec.md:3`, \"" + quoted + "\".",
+			"It cites `spec/depmag_spec.md:3` for this.", notIn},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			tr := memTree(map[string][]string{
@@ -365,7 +378,8 @@ func TestAQuotedPinIsPartOfTheQuote(t *testing.T) {
 				"abc1234:" + specPath: specThen,
 				"docs/r.md":           {tc.line},
 			})
-			p := collectProblems("record.md", []string{tc.record}, specNow, sectionIndex(specNow), tr).all()
+			spec := []string{"## 4. Ownership classification", "", tc.line}
+			p := collectProblems("record.md", []string{tc.record}, spec, sectionIndex(spec), tr).all()
 			switch {
 			case tc.want == "" && len(p) != 0:
 				t.Errorf("problems = %v, want none", p)

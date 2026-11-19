@@ -130,6 +130,7 @@ type citation struct {
 	before   string // prose immediately before it, whitespace flattened
 	run      string // the same with the pins bound before it left out; see beforeRun
 	after    string // prose immediately after it
+	next     string // the same past a commit opening it that the scan bound; see afterText
 	para     string // the whole paragraph it sits in
 }
 
@@ -358,30 +359,46 @@ func scanLines(rel string, lines []string) ([]citation, []string) {
 			lo, hi := offsets[first], offsets[last]+len(body[last])
 
 			made := func(from, to int) citation {
-				// The prose after it is measured past a pin, so that a pin
-				// does not push the end of a quote out of reach: see pastPin.
-				reach := 400
-				if p := pinGap.FindStringSubmatchIndex(text[end:hi]); p != nil {
-					reach += p[1] - (p[3] - p[2])
-				}
 				c := citation{
 					file: rel, line: at, text: tok, target: antecedent[para], from: from, to: to,
 					before:   flatten(strings.ToValidUTF8(text[max(lo, pos-400):pos], "")),
 					run:      flatten(strings.ToValidUTF8(beforeRun(text, lo, pos, pins), "")),
-					after:    flatten(strings.ToValidUTF8(text[end:min(hi, end+reach)], "")),
 					para:     paragraphText(body, at),
 					pin:      pinned[para],
 					paraFrom: first + 1,
 					paraTo:   last + 1,
 				}
 				// Whether a commit pins this citation is read in the 400
-				// bytes after it and no further: reach widens what is read
-				// for an anchor, not what is read for a pin.
-				if p := pinAfter.FindStringSubmatch(flatten(strings.ToValidUTF8(text[end:min(hi, end+400)], ""))); p != nil {
-					c.pin = p[1]
+				// bytes after it and no further, as pinAfter always read it.
+				own := pinAfter.FindStringSubmatch(flatten(strings.ToValidUTF8(text[end:min(hi, end+400)], "")))
+				if own != nil {
+					c.pin = own[1]
 					if w := pinWords.FindStringSubmatchIndex(text[end:hi]); w != nil {
 						pins = append(pins, [2]int{end + w[2], end + w[3]})
 					}
+				}
+				// What is read after it for an anchor goes past a commit
+				// opening that prose, and 400 bytes beyond it, only where the
+				// scan bound the commit: this citation's own pin, or the pin
+				// of the citation before it, written after the parenthesis
+				// closing around this one. A commit the scan did not bind is
+				// text, read as it is: see pastPin. (An own pin written after a
+				// code span in parentheses does not open the prose, and
+				// neither pinGap nor pastPin finds it there.)
+				lead := own != nil
+				reach := 400
+				if p := pinGap.FindStringSubmatchIndex(text[end:hi]); p != nil {
+					if p[2] != p[3] {
+						lead = boundPin(pins, lo, [2]int{end + p[3], end + p[1]})
+					}
+					if lead {
+						reach += p[1] - (p[3] - p[2])
+					}
+				}
+				c.after = flatten(strings.ToValidUTF8(text[end:min(hi, end+reach)], ""))
+				c.next = c.after
+				if lead {
+					c.next = pastPin(c.after)
 				}
 				return c
 			}
@@ -490,6 +507,18 @@ func beforeRun(text string, lo, pos int, pins [][2]int) string {
 	}
 	out := strings.Join(parts, "")
 	return out[max(0, len(out)-400):]
+}
+
+// boundPin says whether the scan bound the commit whose words stand at span in
+// the text: whether it is among the pins recorded so far in the paragraph that
+// begins at lo.
+func boundPin(pins [][2]int, lo int, span [2]int) bool {
+	for i := len(pins) - 1; i >= 0 && pins[i][0] >= lo; i-- {
+		if pins[i] == span {
+			return true
+		}
+	}
+	return false
 }
 
 // hashRefused says why a `:#` citation is malformed, or "" if it is not. The
@@ -673,7 +702,7 @@ func anchorsFor(c citation, sections []section, spec []string, span string) []an
 	var out []anchor
 	if q := quoteBefore.FindStringSubmatch(c.before); q != nil {
 		out = append(out, anchor{"quote", q[1], strings.Contains(span, normalize(q[1]))})
-	} else if q := quoteAfter.FindStringSubmatch(pastPin(c.after)); q != nil {
+	} else if q := quoteAfter.FindStringSubmatch(c.afterText()); q != nil {
 		out = append(out, anchor{"quote", q[1], strings.Contains(span, normalize(q[1]))})
 	}
 	if p := principleBefore.FindStringSubmatch(c.before); p != nil {
@@ -1139,7 +1168,7 @@ func occurrences(lines []string, lo, hi int, want string) []int {
 // citation belongs to the first.
 func fileAnchorsFor(c citation, span string) []anchor {
 	var out []anchor
-	after := pastPin(c.after)
+	after := c.afterText()
 	if q := codeQuoteAfter.FindStringSubmatch(after); q != nil {
 		out = append(out, anchor{"quote", q[1], strings.Contains(span, normalize(q[1]))})
 	} else if q := codeQuoteBefore.FindStringSubmatch(c.before); q != nil {
@@ -1165,17 +1194,27 @@ func fileAnchorsFor(c citation, span string) []anchor {
 	return out
 }
 
-// pastPin is the prose after a citation with the "at `abc1234`" taken out of
-// its start. What a record writes after a citation is read for a quote or a
-// code span as if the commit were not named there, so that naming one changes
-// which revision the citation is held to and nothing about what it is held
-// to: `spec/…:N` at `abc1234`, "…" keeps its quote, as `spec/…:N`, "…" has
-// it. The same where the commit follows a closing parenthesis, as in
-// `a.go:1` (`:3`) at `abc1234`, "…": the quote is the second citation's with
-// the commit named and without. Whether the scanner bound that commit to this
-// citation, to the one before it or to neither is pinAfter's business and is
-// not decided here.
+// pastPin is the prose after a citation with the commit opening it taken out:
+// an "at `abc1234`" directly after the citation, or after the parenthesis
+// closing around it. scanLines applies it only where the scan bound that
+// commit, so that naming a commit as a pin changes which revision a citation
+// is held to and nothing about what it is held to: `spec/…:N` at `abc1234`,
+// "…" keeps its quote, as `spec/…:N`, "…" has it, and in `a.go:1` (`:3`) at
+// `abc1234`, "…" the quote is the second citation's with the commit named and
+// without. A commit the scan did not bind is not a pin, and the prose after a
+// citation is read with it in place, as it always was.
 func pastPin(after string) string { return pinGap.ReplaceAllString(after, "$1") }
+
+// afterText is the prose after a citation as its anchors read it: past a
+// commit opening it that the scan bound (citation.next). A citation made
+// without a scan has no such text and is read as written; so is one whose
+// prose after it was the bound commit alone, which leaves no anchor either way.
+func (c citation) afterText() string {
+	if c.next != "" {
+		return c.next
+	}
+	return c.after
+}
 
 // containsSymbol is plain containment. An earlier form accepted `reach.Who`
 // by its last element, and measured on review that let `§4.8` pass on any line
