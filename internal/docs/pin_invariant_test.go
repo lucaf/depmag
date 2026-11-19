@@ -144,11 +144,11 @@ func pinsChangeNoAnchor(t *testing.T, rel string, lines []string) int {
 }
 
 // A commit the scan binds to no citation is not a pin. It is text, and the
-// anchors of the citation beside it are read with it in place, as they were
-// before anything here changed: the commit does not open a window of its own,
-// and nothing is read past it. That holds where another commit in the
-// paragraph is a pin, too: whether a commit is bound is decided for that
-// commit, not for its paragraph. The last case is a commit the scan does
+// anchors of the citation beside it are read with it in place: the commit
+// does not open a window of its own, and nothing is read past it. That holds
+// where another commit in the paragraph is a pin, too, and where that pin
+// names the same commit: whether a commit is bound is decided for the words
+// written where it stands, not for its paragraph or for what it names. The last case is a commit the scan does
 // bind, for contrast: the quote after it is the continuation's.
 func TestACommitThatPinsNothingIsText(t *testing.T) {
 	pad := strings.Repeat(" ", 389)
@@ -173,6 +173,15 @@ func TestACommitThatPinsNothingIsText(t *testing.T) {
 			"b.go:2", "", []string{"quote: quote A words"}},
 		{"after the parenthesis closing around a specification citation, beside a pin",
 			"§4 at `spec/depmag_spec.md:1` at `abc1234`, and (`spec/depmag_spec.md:3`) at `def5678`, \"Uncertainty resolves toward external\".",
+			"spec/depmag_spec.md:3", "", []string{"section: §4"}},
+		{"after the parenthesis closing around a code citation, beside a pin to the same commit",
+			"`a.go:1` at `abc1234`, \"quote A words\" (`b.go:2`) at `abc1234`, \"quote B words\".",
+			"b.go:2", "", []string{"quote: quote A words"}},
+		{"after the parenthesis closing around a continuation, which takes the same commit from its file",
+			"`a.go:1` at `abc1234`, \"quote A words\" (`:2`) at `abc1234`, \"quote B words\".",
+			":2", "abc1234", []string{"quote: quote A words"}},
+		{"after the parenthesis closing around a specification citation, beside a pin to the same commit",
+			"§4 at `spec/depmag_spec.md:1` at `abc1234`, and (`spec/depmag_spec.md:3`) at `abc1234`, \"Uncertainty resolves toward external\".",
 			"spec/depmag_spec.md:3", "", []string{"section: §4"}},
 		{"bound, after the parenthesis closing around a continuation",
 			"\"quote A words\" (`a.go:1` (`:2`) at `abc1234`, \"quote B words\").",

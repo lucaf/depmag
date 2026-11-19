@@ -368,8 +368,8 @@ func scanLines(rel string, lines []string) ([]citation, []string) {
 					paraFrom: first + 1,
 					paraTo:   last + 1,
 				}
-				// Whether a commit pins this citation is read in the 400
-				// bytes after it and no further.
+				// Whether a commit is this citation's own pin is read in the
+				// 400 bytes after it and no further.
 				own := pinAfter.FindStringSubmatch(flatten(strings.ToValidUTF8(text[end:min(hi, end+400)], "")))
 				if own != nil {
 					c.pin = own[1]
@@ -379,13 +379,13 @@ func scanLines(rel string, lines []string) ([]citation, []string) {
 				}
 				// What is read after it for an anchor goes past a commit
 				// opening that prose, as far as it would be read with the
-				// commit taken out, only where the scan bound the commit:
-				// this citation's own pin, or the pin
-				// of the citation before it, written after the parenthesis
-				// closing around this one. A commit the scan did not bind is
-				// text, read as it is: see pastPin. (An own pin written after a
-				// code span in parentheses does not open the prose, and
-				// neither pinGap nor pastPin finds it there.)
+				// commit taken out, only where the scan bound the commit
+				// written there: this citation's own pin, or the pin of the
+				// citation before it, written after the parenthesis closing
+				// around this one. A commit the scan did not bind is text,
+				// read as it is, whatever it names: see pastPin. (An own pin
+				// written after a code span in parentheses does not open the
+				// prose, and neither pinGap nor pastPin finds it there.)
 				lead := own != nil
 				reach := 400
 				if p := pinGap.FindStringSubmatchIndex(text[end:hi]); p != nil {

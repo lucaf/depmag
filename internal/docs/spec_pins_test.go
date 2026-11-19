@@ -255,10 +255,11 @@ func TestARecordCitingTwoRevisionsHoldsEachToItsOwnSections(t *testing.T) {
 	}
 }
 
-// What follows a citation is read for its quote as if no commit were named
-// there. Each pair below is one record with the commit named and the same
-// record without it: the quote must be recovered in both, and held to the
-// revision each citation is read at.
+// What follows a citation is read for its quote as if the pin bound there
+// were not named. Each pair below is one record with the commit named, bound
+// as a pin, and the same record without it: the quote must be recovered in
+// both, and held to the revision each citation is read at. A commit the scan
+// does not bind is not read past: TestACommitThatPinsNothingIsText.
 //
 // Two shapes are here because the commit hid the quote in them. A quote long
 // enough that the commit's own characters pushed its end past what is read
@@ -361,10 +362,6 @@ func TestAQuotedPinIsPartOfTheQuote(t *testing.T) {
 			"It " + quoted + ".", ""},
 		{"after the citation, the cited line without the pin", "§4: `docs/r.md:1` (\"" + quoted + "\").",
 			"It cites `spec/depmag_spec.md:3` for this.", "`docs/r.md:1`: is tied to \"" + quoted + "\", which is not in lines 1-1 of docs/r.md"},
-		// The cited line is line 3 of the specification today, which puts it
-		// in §5. The pinned citation inside the quotation is read at abc1234,
-		// where line 3 is in §4, the section the record names: read today, it
-		// would not hold.
 		{"before a specification citation, and on the cited line", "§4: it said \"" + quoted + "\" (`spec/depmag_spec.md:3`).",
 			"It " + quoted + ".", ""},
 		{"before a specification citation, the cited line without the pin", "§4: it said \"" + quoted + "\" (`spec/depmag_spec.md:3`).",
@@ -380,6 +377,11 @@ func TestAQuotedPinIsPartOfTheQuote(t *testing.T) {
 				"abc1234:" + specPath: specThen,
 				"docs/r.md":           {tc.line},
 			})
+			// Today's specification. In every case the pinned citation
+			// inside the quotation is to its line 3, which is in §5 today
+			// and in §4, the section the record names, at abc1234: it holds
+			// only where it is read at its commit. Where the record cites
+			// the specification, its own citation is to that line too.
 			spec := []string{"## 5. Category treatment", "", tc.line}
 			p := collectProblems("record.md", []string{tc.record}, spec, sectionIndex(spec), tr).all()
 			switch {
@@ -393,9 +395,9 @@ func TestAQuotedPinIsPartOfTheQuote(t *testing.T) {
 }
 
 // Whether a commit pins a citation is read in the 400 bytes after the
-// citation, as it was before anything here changed: what is read further for
-// a quote is not read for a pin. With 388 spaces before it the commit's last
-// backtick is the 400th byte, and with 389 it is the 401st.
+// citation: what is read further for a quote is not read for a pin. With 388
+// spaces before it the commit's last backtick is the 400th byte, and with 389
+// it is the 401st.
 func TestAPinIsReadInThe400BytesAfterItsCitation(t *testing.T) {
 	for spaces, want := range map[int]string{388: "abc1234", 389: ""} {
 		cites, problems := scanLines("record.md", []string{
