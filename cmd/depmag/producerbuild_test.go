@@ -4,6 +4,9 @@ import (
 	"bytes"
 	"debug/buildinfo"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -87,6 +90,38 @@ func documentProducerOf(t *testing.T, doc []byte) producerValues {
 	return producerValues{d.Producer.Version, d.Producer.Revision, d.Producer.Modified}
 }
 
+// workTreeTop reports, as an error, why dir is not the top of a git work
+// tree, or nil when it is. It asks `git rev-parse --show-toplevel` in dir,
+// under env, and compares the directory git names with dir by filesystem
+// identity (os.SameFile), not by spelling: on a case-insensitive filesystem
+// a checkout reached by another case of its path is the same directory,
+// and so is one reached through a symbolic link. The error states what was
+// observed, git's own words included, and no cause beyond them.
+func workTreeTop(dir string, env []string) error {
+	cmd := exec.Command("git", "rev-parse", "--show-toplevel")
+	cmd.Dir, cmd.Env = dir, append(slices.Clone(env), "PWD="+dir)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		return fmt.Errorf("git rev-parse --show-toplevel in %s failed (%v): %s",
+			dir, err, strings.TrimSpace(stderr.String()))
+	}
+	top := strings.TrimSpace(string(out))
+	topInfo, err := os.Stat(top)
+	if err != nil {
+		return fmt.Errorf("git names %q as the work tree's top, which cannot be read: %v", top, err)
+	}
+	dirInfo, err := os.Stat(dir)
+	if err != nil {
+		return fmt.Errorf("%s cannot be read: %v", dir, err)
+	}
+	if !os.SameFile(topInfo, dirInfo) {
+		return fmt.Errorf("git names %q as the top of the work tree holding %s, a different directory", top, dir)
+	}
+	return nil
+}
+
 func sameMember[T comparable](a, b *T) bool {
 	return (a == nil) == (b == nil) && (a == nil || *a == *b)
 }
@@ -99,27 +134,19 @@ func sameMember[T comparable](a, b *T) bool {
 // file, so the child is built from that commit and records its tree as
 // modified. -buildvcs=true on the command line overrides an inherited
 // GOFLAGS=-buildvcs=false, so the child cannot be a `(devel)` build without
-// VCS state. Without git, or outside a git repository, the test fails and
-// names the missing prerequisite (ADR-0010 OC11); it is not skipped. If the
-// untracked file is not listed by `git status --porcelain`, it fails at that
-// precondition.
+// VCS state. Without git on PATH, or where the checkout is not itself the
+// top of a git work tree (outside any repository, or a directory nested in
+// another repository's work tree), the test fails and names the missing
+// prerequisite (ADR-0010 OC11); it is not skipped. If the untracked file is
+// not listed by `git status --porcelain`, it fails at that precondition.
 func TestBuiltProgramReportsItsOwnBuild(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Fatalf("missing prerequisite: git on PATH, which this test needs to clone the checkout: %v", err)
 	}
 	root := checkoutRoot(t)
 	env := producerChildEnv(os.Environ())
-	// The checkout must be the top of a git work tree, which the clone needs.
-	// git's own output is reported, not a cause it did not state.
-	probe := exec.Command("git", "rev-parse", "--show-toplevel")
-	probe.Dir, probe.Env = root, append(slices.Clone(env), "PWD="+root)
-	var probeErr bytes.Buffer
-	probe.Stderr = &probeErr
-	out, err := probe.Output()
-	top, _ := filepath.EvalSymlinks(strings.TrimSpace(string(out)))
-	if real, _ := filepath.EvalSymlinks(root); err != nil || top != real {
-		t.Fatalf("missing prerequisite: the checkout %s as the top of a git work tree; "+
-			"git rev-parse --show-toplevel printed %q (%v)\n%s", root, strings.TrimSpace(string(out)), err, probeErr.String())
+	if err := workTreeTop(root, env); err != nil {
+		t.Fatalf("missing prerequisite: the checkout %s as the top of a git work tree: %v", root, err)
 	}
 
 	clone := filepath.Join(t.TempDir(), "clone")
@@ -255,4 +282,69 @@ func TestReplacedBuildReportsNoProducerVersion(t *testing.T) {
 			t.Errorf("depmag %s: the line below the title is not %q:\n%s", strings.Join(args, " "), line, got.stdout)
 		}
 	}
+}
+
+// TestWorkTreeTopComparesDirectoriesNotSpellings is the regression check for
+// item 5's prerequisite probe, which once compared the two paths as strings
+// and so refused a checkout reached by another case of its path on a
+// case-insensitive filesystem. The probe accepts the top of a work tree
+// however it is spelled or reached, and refuses a directory nested in a work
+// tree without being its top, and one outside any work tree. On a
+// case-sensitive filesystem the other case of the path names no directory,
+// so that one case has nothing to check there and is skipped; every other
+// case runs everywhere.
+func TestWorkTreeTopComparesDirectoriesNotSpellings(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Fatalf("missing prerequisite: git on PATH: %v", err)
+	}
+	env := producerChildEnv(os.Environ())
+	parent, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	top := filepath.Join(parent, "CaseTop")
+	nested := filepath.Join(top, "nested")
+	outside := filepath.Join(parent, "outside")
+	for _, d := range []string{nested, outside} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	gitIn(t, top, env, "init", "--quiet")
+	link := filepath.Join(parent, "link")
+	if err := os.Symlink(top, link); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Run("the top itself", func(t *testing.T) {
+		if err := workTreeTop(top, env); err != nil {
+			t.Errorf("refused: %v", err)
+		}
+	})
+	t.Run("the top through a symbolic link", func(t *testing.T) {
+		if err := workTreeTop(link, env); err != nil {
+			t.Errorf("refused: %v", err)
+		}
+	})
+	t.Run("the top in another case", func(t *testing.T) {
+		variant := filepath.Join(parent, "casetop")
+		if _, err := os.Stat(variant); errors.Is(err, fs.ErrNotExist) {
+			t.Skipf("case-sensitive filesystem: %s names no directory, so there is no other spelling to accept", variant)
+		} else if err != nil {
+			t.Fatal(err)
+		}
+		if err := workTreeTop(variant, env); err != nil {
+			t.Errorf("refused the top reached as %s: %v", variant, err)
+		}
+	})
+	t.Run("a directory nested in the work tree", func(t *testing.T) {
+		if err := workTreeTop(nested, env); err == nil {
+			t.Errorf("accepted %s, which is inside the work tree at %s, not its top", nested, top)
+		}
+	})
+	t.Run("a directory outside the work tree", func(t *testing.T) {
+		if err := workTreeTop(outside, env); err == nil {
+			t.Errorf("accepted %s, which is not the top of any work tree here", outside)
+		}
+	})
 }

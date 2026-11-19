@@ -186,6 +186,8 @@ func TestProducerMapsBuildInformation(t *testing.T) {
 	rs := info("v0.1.0", nil)
 	rs.Main.Replace = &debug.Module{Path: path, Version: "v0.1.1",
 		Sum: "h1:9Jgarbi71Yk85elRnA+rWQApFqbni7WnuhgyAJzvaV8="}
+	replacedVCS := info("v0.1.0", vcs(rev, "2026-11-12T13:50:04Z", "true"))
+	replacedVCS.Main.Replace = &debug.Module{Path: "../dsrc", Version: "(devel)"}
 
 	for _, c := range []struct {
 		row  string
@@ -218,6 +220,18 @@ func TestProducerMapsBuildInformation(t *testing.T) {
 		// A replacement by a module version reports no version either: neither
 		// the replacement's nor the required one.
 		{"RS", rs, true, `{"version":null,"revision":null,"modified":null}`},
+		// Supplied inputs beyond the measured routes. A vcs.modified other than
+		// "true" or "false" is no recorded value; a +dirty suffix is not read as
+		// modified, with or without vcs.modified; and a replacement nulls the
+		// version alone, N2's rules giving the other members.
+		{"vcs.modified TRUE", info("v0.1.0", vcs(rev, "2026-11-12T13:50:04Z", "TRUE")), true,
+			`{"version":"v0.1.0","revision":"03931079cdeb3343fa703ca3734d6d223cf020a0","modified":null}`},
+		{"+dirty, no settings", info("v0.1.0+dirty", nil), true,
+			`{"version":"v0.1.0+dirty","revision":null,"modified":null}`},
+		{"+dirty, vcs.modified false", info("v0.1.0+dirty", vcs(rev, "2026-11-12T13:50:04Z", "false")), true,
+			`{"version":"v0.1.0+dirty","revision":"03931079cdeb3343fa703ca3734d6d223cf020a0","modified":false}`},
+		{"replaced, with revision and modified", replacedVCS, true,
+			`{"version":null,"revision":"03931079cdeb3343fa703ca3734d6d223cf020a0","modified":true}`},
 	} {
 		t.Run(c.row, func(t *testing.T) {
 			got, err := json.Marshal(producerOf(c.info, c.ok))
