@@ -19,12 +19,26 @@ import (
 	"github.com/lucaf/depmag/internal/gotool"
 )
 
-// producerChildEnv is ADR-0010 item 5's child environment: base, then the
-// suite's offline contract, GOWORK=off, and no global or system git
-// configuration file. Appended last, each wins over an inherited value of the
-// same key (os/exec keeps the last of duplicate keys).
+// producerChildEnv is ADR-0010 item 5's child environment: base without
+// GIT_DIR, GIT_WORK_TREE and GIT_INDEX_FILE, then the suite's offline
+// contract, GOWORK=off, and no global or system git configuration file.
+// Appended last, each wins over an inherited value of the same key (os/exec
+// keeps the last of duplicate keys). The three git variables are removed, as
+// internal/docs's gitCommand removes them, so that the working directory
+// alone says which repository a git command, a build or a run means: an
+// inherited pointer to another repository would otherwise send `git init`,
+// `git status` and the probe there. Every git command, build and run of
+// these tests gets this environment.
 func producerChildEnv(base []string) []string {
-	env := append(slices.Clone(base), gotool.Offline...)
+	var env []string
+	for _, kv := range base {
+		switch strings.SplitN(kv, "=", 2)[0] {
+		case "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE":
+			continue
+		}
+		env = append(env, kv)
+	}
+	env = append(env, gotool.Offline...)
 	return append(env, "GOWORK=off", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1")
 }
 
@@ -347,4 +361,43 @@ func TestWorkTreeTopComparesDirectoriesNotSpellings(t *testing.T) {
 			t.Errorf("accepted %s, which is not the top of any work tree here", outside)
 		}
 	})
+}
+
+// TestProducerGitSetupIgnoresInheritedRedirection holds the producer tests'
+// git commands to the repository their working directory names. With
+// GIT_DIR, GIT_WORK_TREE and GIT_INDEX_FILE inherited, all pointing at an
+// owned decoy repository, the child environment carries none of them, the
+// work-tree probe's regression check passes in full (the top, a symbolic
+// link, another case, a nested directory and one outside any work tree,
+// each set up with its own `git init`), and the decoy, every file and
+// directory of it, is as it was. The decoy lacks its hooks directory, which
+// `git init` would put back were it reinitialised.
+func TestProducerGitSetupIgnoresInheritedRedirection(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Fatalf("missing prerequisite: git on PATH: %v", err)
+	}
+	decoy, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	gitIn(t, decoy, producerChildEnv(os.Environ()), "init", "--quiet")
+	if err := os.RemoveAll(filepath.Join(decoy, ".git", "hooks")); err != nil {
+		t.Fatal(err)
+	}
+	before := wholeTree(t, decoy)
+
+	t.Setenv("GIT_DIR", filepath.Join(decoy, ".git"))
+	t.Setenv("GIT_WORK_TREE", decoy)
+	t.Setenv("GIT_INDEX_FILE", filepath.Join(decoy, ".git", "index"))
+	for _, kv := range producerChildEnv(os.Environ()) {
+		switch strings.SplitN(kv, "=", 2)[0] {
+		case "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE":
+			t.Errorf("the child environment carries the inherited %s", kv)
+		}
+	}
+	TestWorkTreeTopComparesDirectoriesNotSpellings(t)
+
+	if after := wholeTree(t, decoy); after != before {
+		t.Errorf("the decoy repository changed\nbefore:\n%safter:\n%s", before, after)
+	}
 }
