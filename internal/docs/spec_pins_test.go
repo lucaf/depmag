@@ -361,8 +361,10 @@ func TestAQuotedPinIsPartOfTheQuote(t *testing.T) {
 			"It " + quoted + ".", ""},
 		{"after the citation, the cited line without the pin", "§4: `docs/r.md:1` (\"" + quoted + "\").",
 			"It cites `spec/depmag_spec.md:3` for this.", "`docs/r.md:1`: is tied to \"" + quoted + "\", which is not in lines 1-1 of docs/r.md"},
-		// The cited line is line 3 of the specification today. The pinned
-		// citation inside the quotation is read at abc1234, and holds there.
+		// The cited line is line 3 of the specification today, which puts it
+		// in §5. The pinned citation inside the quotation is read at abc1234,
+		// where line 3 is in §4, the section the record names: read today, it
+		// would not hold.
 		{"before a specification citation, and on the cited line", "§4: it said \"" + quoted + "\" (`spec/depmag_spec.md:3`).",
 			"It " + quoted + ".", ""},
 		{"before a specification citation, the cited line without the pin", "§4: it said \"" + quoted + "\" (`spec/depmag_spec.md:3`).",
@@ -378,7 +380,7 @@ func TestAQuotedPinIsPartOfTheQuote(t *testing.T) {
 				"abc1234:" + specPath: specThen,
 				"docs/r.md":           {tc.line},
 			})
-			spec := []string{"## 4. Ownership classification", "", tc.line}
+			spec := []string{"## 5. Category treatment", "", tc.line}
 			p := collectProblems("record.md", []string{tc.record}, spec, sectionIndex(spec), tr).all()
 			switch {
 			case tc.want == "" && len(p) != 0:

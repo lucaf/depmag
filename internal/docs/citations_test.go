@@ -369,7 +369,7 @@ func scanLines(rel string, lines []string) ([]citation, []string) {
 					paraTo:   last + 1,
 				}
 				// Whether a commit pins this citation is read in the 400
-				// bytes after it and no further, as pinAfter always read it.
+				// bytes after it and no further.
 				own := pinAfter.FindStringSubmatch(flatten(strings.ToValidUTF8(text[end:min(hi, end+400)], "")))
 				if own != nil {
 					c.pin = own[1]
@@ -378,8 +378,9 @@ func scanLines(rel string, lines []string) ([]citation, []string) {
 					}
 				}
 				// What is read after it for an anchor goes past a commit
-				// opening that prose, and 400 bytes beyond it, only where the
-				// scan bound the commit: this citation's own pin, or the pin
+				// opening that prose, as far as it would be read with the
+				// commit taken out, only where the scan bound the commit:
+				// this citation's own pin, or the pin
 				// of the citation before it, written after the parenthesis
 				// closing around this one. A commit the scan did not bind is
 				// text, read as it is: see pastPin. (An own pin written after a
@@ -1202,7 +1203,7 @@ func fileAnchorsFor(c citation, span string) []anchor {
 // "…" keeps its quote, as `spec/…:N`, "…" has it, and in `a.go:1` (`:3`) at
 // `abc1234`, "…" the quote is the second citation's with the commit named and
 // without. A commit the scan did not bind is not a pin, and the prose after a
-// citation is read with it in place, as it always was.
+// citation is read with it in place.
 func pastPin(after string) string { return pinGap.ReplaceAllString(after, "$1") }
 
 // afterText is the prose after a citation as its anchors read it: past a

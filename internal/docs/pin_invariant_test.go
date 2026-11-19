@@ -30,7 +30,7 @@ import (
 // would report that record (TestAQuotedPinIsPartOfTheQuote holds what the
 // checker does with it). A record with a second commit near a pin, which the
 // scan does not bind until the pin is taken out: `a.go:1` at `abc1234` at
-// `def5678`, or `a.go:1` at `abc1234` (`foo`) at `def5678`. A pin after a
+// `def5678`, or `a.go:1` at `abc1234` (`:3`) at `def5678`. A pin after a
 // token that is not a citation, an orphan `:N` or a malformed `#`: this file
 // takes it out, and the scanner never bound it. A pin with a byte that is not
 // valid UTF-8 among its words, which stops the test. A citation token that
@@ -146,8 +146,10 @@ func pinsChangeNoAnchor(t *testing.T, rel string, lines []string) int {
 // A commit the scan binds to no citation is not a pin. It is text, and the
 // anchors of the citation beside it are read with it in place, as they were
 // before anything here changed: the commit does not open a window of its own,
-// and nothing is read past it. The last case is a commit the scan does bind,
-// for contrast: the quote after it is the continuation's.
+// and nothing is read past it. That holds where another commit in the
+// paragraph is a pin, too: whether a commit is bound is decided for that
+// commit, not for its paragraph. The last case is a commit the scan does
+// bind, for contrast: the quote after it is the continuation's.
 func TestACommitThatPinsNothingIsText(t *testing.T) {
 	pad := strings.Repeat(" ", 389)
 	for _, tc := range []struct {
@@ -166,6 +168,12 @@ func TestACommitThatPinsNothingIsText(t *testing.T) {
 		{"beyond the 400 bytes after a code citation",
 			"`p.go:1`" + pad + "at `abc1234`, \"quote B words\".",
 			"p.go:1", "", nil},
+		{"after the parenthesis closing around a code citation, beside a pin",
+			"`a.go:1` at `abc1234`, \"quote A words\" (`b.go:2`) at `def5678`, \"quote B words\".",
+			"b.go:2", "", []string{"quote: quote A words"}},
+		{"after the parenthesis closing around a specification citation, beside a pin",
+			"§4 at `spec/depmag_spec.md:1` at `abc1234`, and (`spec/depmag_spec.md:3`) at `def5678`, \"Uncertainty resolves toward external\".",
+			"spec/depmag_spec.md:3", "", []string{"section: §4"}},
 		{"bound, after the parenthesis closing around a continuation",
 			"\"quote A words\" (`a.go:1` (`:2`) at `abc1234`, \"quote B words\").",
 			":2", "abc1234", []string{"quote: quote B words"}},
