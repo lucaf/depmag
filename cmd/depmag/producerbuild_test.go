@@ -17,8 +17,8 @@ import (
 )
 
 // producerChildEnv is ADR-0010 item 5's child environment: base, then the
-// suite's offline contract, GOWORK=off, and no user or system git
-// configuration. Appended last, each wins over an inherited value of the
+// suite's offline contract, GOWORK=off, and no global or system git
+// configuration file. Appended last, each wins over an inherited value of the
 // same key (os/exec keeps the last of duplicate keys).
 func producerChildEnv(base []string) []string {
 	env := append(slices.Clone(base), gotool.Offline...)
@@ -109,10 +109,17 @@ func TestBuiltProgramReportsItsOwnBuild(t *testing.T) {
 	}
 	root := checkoutRoot(t)
 	env := producerChildEnv(os.Environ())
-	probe := exec.Command("git", "rev-parse", "--is-inside-work-tree")
+	// The checkout must be the top of a git work tree, which the clone needs.
+	// git's own output is reported, not a cause it did not state.
+	probe := exec.Command("git", "rev-parse", "--show-toplevel")
 	probe.Dir, probe.Env = root, append(slices.Clone(env), "PWD="+root)
-	if out, err := probe.Output(); err != nil || strings.TrimSpace(string(out)) != "true" {
-		t.Fatalf("missing prerequisite: the checkout %s is not a git repository: %v", root, err)
+	var probeErr bytes.Buffer
+	probe.Stderr = &probeErr
+	out, err := probe.Output()
+	top, _ := filepath.EvalSymlinks(strings.TrimSpace(string(out)))
+	if real, _ := filepath.EvalSymlinks(root); err != nil || top != real {
+		t.Fatalf("missing prerequisite: the checkout %s as the top of a git work tree; "+
+			"git rev-parse --show-toplevel printed %q (%v)\n%s", root, strings.TrimSpace(string(out)), err, probeErr.String())
 	}
 
 	clone := filepath.Join(t.TempDir(), "clone")

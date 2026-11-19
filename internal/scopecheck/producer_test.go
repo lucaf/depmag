@@ -140,13 +140,13 @@ func TestProducerIsOutsideComparability(t *testing.T) {
 	t.Run("S5", func(t *testing.T) {
 		target := withProducer(linuxRes, released)
 		aggregate := mutate(t, render(linuxRes, released), func(doc map[string]any) {
-			doc["effective_context"].(map[string]any)["toolchain"] = "go1.26.3"
+			doc["effective_context"].(map[string]any)["toolchain"] = "go0.0.1"
 		})
 		code, out, errs := check(t, target, aggregate)
 		toolchain := toolchainLine(t, target, aggregate)
 		want := strings.Replace(reference, toolchainLine(t, s1, s1), toolchain, 1)
 		warning := fmt.Sprintf("scopecheck: warning: the documents' toolchains differ, %q and %q; "+
-			"§2.2.2 reports this as a warning, not an incompatibility\n", toolchainOf(t, target), "go1.26.3")
+			"§2.2.2 reports this as a warning, not an incompatibility\n", toolchainOf(t, target), "go0.0.1")
 		if code != exitUnchanged || want == reference || out != want || errs != warning {
 			t.Fatalf("exit %d, stderr %q, stdout:\n%s\nwant exit 0, stderr %q and stdout:\n%s",
 				code, errs, out, warning, want)
