@@ -107,7 +107,7 @@ func workTreeTop(dir string, env []string) error {
 		return fmt.Errorf("git rev-parse --show-toplevel in %s failed (%v): %s",
 			dir, err, strings.TrimSpace(stderr.String()))
 	}
-	top := strings.TrimSpace(string(out))
+	top := strings.TrimSuffix(string(out), "\n")
 	topInfo, err := os.Stat(top)
 	if err != nil {
 		return fmt.Errorf("git names %q as the work tree's top, which cannot be read: %v", top, err)
@@ -117,7 +117,7 @@ func workTreeTop(dir string, env []string) error {
 		return fmt.Errorf("%s cannot be read: %v", dir, err)
 	}
 	if !os.SameFile(topInfo, dirInfo) {
-		return fmt.Errorf("git names %q as the top of the work tree holding %s, a different directory", top, dir)
+		return fmt.Errorf("git names %q as the work tree's top, which is not the directory %s", top, dir)
 	}
 	return nil
 }
