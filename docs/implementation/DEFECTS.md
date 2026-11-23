@@ -3730,8 +3730,12 @@ specification, and fixes nothing.
 proposed carrying the deferral above into the release, and the owner
 rejected that proposal: "Decision 7a, D61: investigate, decide and implement."
 (`docs/implementation/FIRST-RELEASE-SCOPE.md:#`). The work investigates, the
-owner decides, and the accepted answer is implemented. The paragraph above is
-left as written. The defect remains Open and unrepaired.
+owner decides, and the accepted answer is implemented. The decision also reads
+"Neither analysis nor refusal of the layout is presumed, and the work is not
+limited to the diagnostic." (`docs/implementation/FIRST-RELEASE-SCOPE.md:#`),
+which supersedes this entry's earlier statement that the refusal is not in
+question here. The paragraphs above are left as written. The defect remains
+Open and unrepaired.
 
 **Reproduced, 2026-11-23,** by the investigation decision 7a directs. The
 measurements in this and the following paragraphs are that investigation's
@@ -3862,6 +3866,36 @@ a first-party `q/q.go` (package `q`) importing `example.com/col/p_test` as
   with `ownership_complete` true. `./p` gives no root in any mode. `./...`
   gives root `corp.example/y` with REACH = LOST = {y} under `exclude` and
   `include`, and with every set empty under `only`.
+
+Three further trees, found by the semantic review of `9c3606c` (2026-11-23,
+semantic-reviewer adapter, model Opus) and reproduced by this investigation
+with the same binary, toolchain and settings, reach the other `p_test`
+through p's internal test or through a workspace. In `xtint3` and
+`xtintmod3`, `p/x_test.go` is `package p_test` importing only `testing`, with
+an empty test, and a new `p/p_internal_test.go`, `package p`, imports
+`example.com/col/p_test` as `pt` and calls into it; `xtint3` is otherwise
+`xtsame`, and `xtintmod3` otherwise `xtpath`.
+
+- On both, `go list -pgo=off -deps -test ./p` exits 0 with 134 records at
+  `25235af`; with `-e` and a `-f` template testing them, no record carries
+  `Error`, `DepsErrors` or `Incomplete`. `go test -count=1 ./p` exits 1:
+  "internal compiler error: package "example.com/col/p_test" has name
+  "p_test", but want "pt"". `go vet ./p` exits 0.
+- On `xtint3`, `surface --json` on `./p` exits 0 under all three modes, with
+  root `corp.example/y` and REACH = LOST = {y} under `include` and `only`.
+- On `xtintmod3`, it exits 0 under `exclude` and exits 2 under `include` and
+  `only`, with the diagnostic `xtpath` gives.
+
+`xtws` is a workspace: `go.work` (go 1.24) uses `./a`, module
+`example.com/col`, and `./b`, module `example.com/col/p_test`, whose `pt.go`
+(`package pt`) declares `G()`. In `a`, `p/p.go` is `package p`, `p/x_test.go`
+is `xtbuild`'s and `q/q.go` is `package q` importing `example.com/col/p_test`
+as `pt`.
+
+- `go test -count=1 ./a/...` and `go vet ./a/...` exit 0.
+- `surface --json --tests=exclude ./a/...` exits 0 with no root, classifying
+  `example.com/col/p_test` as `local`, decided by `workspace-member`. Under
+  `include` and `only` it exits 2 with the diagnostic `xtpath` gives.
 
 ### D62 — Beside a pattern matching nothing, a pattern whose load failed otherwise is reported as matching nothing
 
