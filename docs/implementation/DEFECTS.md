@@ -3870,7 +3870,8 @@ a first-party `q/q.go` (package `q`) importing `example.com/col/p_test` as
 Three further trees, found by the semantic review of `9c3606c` (2026-11-23,
 semantic-reviewer adapter, model Opus) and reproduced by this investigation
 with the same binary, toolchain and settings, reach the other `p_test`
-through p's internal test or through a workspace. In `xtint3` and
+through p's internal test (`xtint3`, `xtintmod3`) or, in a workspace, through
+`q` as in `xtbuild` (`xtws`). In `xtint3` and
 `xtintmod3`, `p/x_test.go` is `package p_test` importing only `testing`, with
 an empty test, and a new `p/p_internal_test.go`, `package p`, imports
 `example.com/col/p_test` as `pt` and calls into it; `xtint3` is otherwise
@@ -3887,15 +3888,70 @@ an empty test, and a new `p/p_internal_test.go`, `package p`, imports
   `only`, with the diagnostic `xtpath` gives.
 
 `xtws` is a workspace: `go.work` (go 1.24) uses `./a`, module
-`example.com/col`, and `./b`, module `example.com/col/p_test`, whose `pt.go`
+`example.com/col` (go 1.24), and `./b`, module `example.com/col/p_test`
+(go 1.24), whose `pt.go`
 (`package pt`) declares `G()`. In `a`, `p/p.go` is `package p`, `p/x_test.go`
 is `xtbuild`'s and `q/q.go` is `package q` importing `example.com/col/p_test`
 as `pt`.
 
-- `go test -count=1 ./a/...` and `go vet ./a/...` exit 0.
+- `go test -count=1 ./a/...` and `go vet ./a/...` exit 0. `go list -pgo=off
+  -deps -test ./a/...` exits 0 with 133 records on go1.27.1, among them
+  `example.com/col/p_test` (package `pt`, module `example.com/col/p_test`)
+  and `example.com/col/p_test [example.com/col/p.test]` (package `p_test`,
+  module `example.com/col`); with `-e` and a `-f` template testing them, no
+  record carries `Error`, `DepsErrors` or `Incomplete`.
 - `surface --json --tests=exclude ./a/...` exits 0 with no root, classifying
   `example.com/col/p_test` as `local`, decided by `workspace-member`. Under
   `include` and `only` it exits 2 with the diagnostic `xtpath` gives.
+
+The guard is also reached on the generated test main's path, `p.test`, which
+no tree above uses. Found by the semantic re-check of `21f2304` (2026-11-23,
+semantic-reviewer adapter, model Opus) and reproduced by this investigation
+with the same binary, toolchain and settings. `xtmainq` is module
+`example.com/col` (go 1.24, vendor mode) requiring `example.com/col/p.test`
+v1.0.0, vendored and `## explicit`:
+
+```text
+p/p.go                                 package p      func F()
+p/p_test.go                            package p      imports testing; one test
+q/q.go                                 package q      func Q()
+q/q_internal_test.go                   package q      imports testing; one test
+q/x_test.go                            package q_test imports testing, example.com/col/p.test (as m)
+vendor/example.com/col/p.test/m.go     package m      imports example.com/col/q
+```
+
+- `go list -pgo=off -deps -test ./...` exits 0 with 136 records on go1.27.1,
+  among them `example.com/col/p.test` (package `main`, module
+  `example.com/col`) and `example.com/col/p.test [example.com/col/q.test]`
+  (package `m`, module `example.com/col/p.test`); with `-e` and a `-f`
+  template testing them, no record carries `Error`, `DepsErrors` or
+  `Incomplete`. `go test -count=1 ./...` and `go vet ./...` exit 0.
+- `surface --json` under `include` and `only` on `./...` exits 2 with
+  nothing on standard output and `depmag: internal invariant violated (not a
+  user error): package path example.com/col/p.test belongs to both
+  example.com/col and example.com/col/p.test`. Under `exclude` it exits 0.
+  On `./p` alone and on `./q` alone it exits 0 in all three modes.
+
+`xtmainws` is the same packages as a workspace: `go.work` (go 1.24) uses `./a`,
+module `example.com/col` (go 1.24), holding `p` and `q`, and `./b`, module
+`example.com/col/p.test` (go 1.24), holding `m.go`. On `./a/...`, `go list
+-pgo=off -deps -test` (136 records on go1.27.1, none flagged), `go test
+-count=1` and `go vet` exit 0, and `surface --json` exits 0 under `exclude`
+and 2 under `include` and `only`, with the `xtmainq` diagnostic.
+
+`xtmainv` is `xtmainq`'s go.mod and `vendor/modules.txt` with `p/p.go`, an
+internal `p/p_internal_test.go` (`package p`, one test), `p/x_test.go`
+(`package p_test`, importing `example.com/col/p.test` as `m`) and the vendored
+`m.go` importing `example.com/col/p`:
+
+- `go list -pgo=off -deps -test ./p` exits 0 with 133 records on go1.27.1,
+  none flagged with `-e`, among them `example.com/col/p.test` (package `main`,
+  module `example.com/col`) and `example.com/col/p.test
+  [example.com/col/p.test]` (package `m`, module `example.com/col/p.test`).
+- `go test -count=1 ./p` exits 1: "link: fingerprint mismatch:
+  example.com/col/p.test has …". `go vet ./p` exits 0.
+- `surface --json` on `./p` exits 0 under `exclude` and 2 under `include` and
+  `only`, with the `xtmainq` diagnostic.
 
 ### D62 — Beside a pattern matching nothing, a pattern whose load failed otherwise is reported as matching nothing
 
