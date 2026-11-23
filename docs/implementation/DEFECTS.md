@@ -3726,6 +3726,79 @@ current project-completion scope. The defect remains Open and unrepaired.
 The deferral does not say the behaviour is correct, amends no
 specification, and fixes nothing.
 
+**Deferral superseded, 2026-11-23.** Decision 7a of the first-release scope
+record rejects the deferral above: "The work investigates, the owner decides,
+and the accepted answer is implemented"
+(`docs/implementation/FIRST-RELEASE-SCOPE.md:703-704`). The paragraph above
+is left as written. The defect remains Open and unrepaired.
+
+**Reproduced, 2026-11-23,** by the investigation decision 7a directs, with a
+binary built from `25235af` (`25235affe9124bae1184f0dd99db124733321101`) on
+go1.27.1, darwin/arm64, every Go and DepMag command run with `GOPROXY=off`,
+`GONOPROXY=none`, `GOSUMDB=off` and `GOTOOLCHAIN=local`. No other toolchain
+and no Linux host was used: go1.26.3 and go1.26.8, the CI matrix's other two
+toolchains, were not installed on the host that ran this, and none was
+downloaded. `xtpath` was written from this entry's text;
+`vendor/modules.txt` marks both modules `## explicit`, `pt.go` calls into
+`y`, and `x_test.go` declares one test calling into `pt`. On it:
+
+- `surface --json --tests=exclude` exits 0 on `./p` and on `./...`, with no
+  root.
+- Under `include` and `only`, on both targets, it exits 2 with nothing on
+  standard output and the diagnostic relayed above, byte for byte.
+- `go list -pgo=off -deps -test ./p` exits 0 with 133 records at `25235af`,
+  among them `example.com/col/p_test` (package `pt`, module
+  `example.com/col/p_test`) and `example.com/col/p_test
+  [example.com/col/p.test]` (package `p_test`, module `example.com/col`).
+  Run with `-e`, no record carries `Error`, `DepsErrors` or `Incomplete`.
+- `go test -count=1 ./p` exits 1: "could not import example.com/col/p_test
+  (import "example.com/col/p_test" while compiling that package (import
+  cycle))". `go vet ./p`, `go vet ./...` and `go build ./...` exit 0.
+
+`xtsame`, built for this run as the relayed outline describes, module
+`example.com/col` (go 1.24, vendor mode) requiring `corp.example/y` v1.0.0,
+vendored and `## explicit`:
+
+```text
+p/p.go                        package p      func F()
+p/x_test.go                   package p_test imports testing, example.com/col/p_test (as pt)
+p_test/pt.go                  package pt     imports corp.example/y
+vendor/corp.example/y/y.go    package y
+```
+
+On it, with the same binary, toolchain and settings:
+
+- `surface --json` exits 0 under all three modes on `./p` and on `./...`,
+  with `ownership_complete` true.
+- `exclude` on `./p` reports no root. `exclude` on `./...`, which also
+  matches `p_test`, reports root `corp.example/y` with REACH = LOST = {y}.
+- `include` on both targets and `only` on `./p` report root `corp.example/y`
+  with REACH = LOST = {y} and nothing retained. `only` on `./...` lists that
+  root with every set empty.
+- `go list -pgo=off -deps -test ./p` exits 0 and lists `example.com/col/p_test`
+  (package `pt`) and `example.com/col/p_test [example.com/col/p.test]`
+  (package `p_test`), both in module `example.com/col`; with `-e`, no record
+  carries `Error`, `DepsErrors` or `Incomplete`.
+- `go test -count=1 ./p` exits 1 with the same import-cycle message as on
+  `xtpath`. `go vet ./p`, `go vet ./...` and `go build ./...` exit 0.
+
+How the two IDs are reported, at `25235af`:
+
+- In every `include` and `only` document, `surface.packages`, which is at
+  variant identity, lists both IDs as separate entries with the one path
+  `example.com/col/p_test`: 133 entries over 132 distinct paths.
+- `matched_packages` lists `example.com/col/p_test [example.com/col/p.test]`
+  on both targets, and `example.com/col/p_test` as well on `./...`.
+- Neither ID is external, so neither is in a root's sets, the external
+  package and module figures or the ownerless count. The screen gives 1
+  external package and 1 external module under `include`, and "stdlib
+  packages loaded: 128", the number of distinct standard-library paths in
+  `surface.packages`.
+- Source inspection, no run: the path-merged figures that would count the
+  shared path once, `Result.Counts`' `Packages` and `ModulePackages`, are
+  printed only by `report.Summary`, which no command calls. No output of the
+  runs above shows a figure in which the two IDs could be counted together.
+
 ### D62 — Beside a pattern matching nothing, a pattern whose load failed otherwise is reported as matching nothing
 
 Found by the semantic review of `d2c7584` (2026-10-29, semantic-reviewer
