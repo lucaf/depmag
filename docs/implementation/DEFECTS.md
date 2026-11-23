@@ -3953,6 +3953,40 @@ internal `p/p_internal_test.go` (`package p`, one test), `p/x_test.go`
 - `surface --json` on `./p` exits 0 under `exclude` and 2 under `include` and
   `only`, with the `xtmainq` diagnostic.
 
+Four further measurements by this investigation, with the same binary,
+toolchain and settings, on trees that do not reach the guard and on `who`:
+
+- `xtint4` is `xtint3` with `p_test/pt.go` declaring `package p_test` in
+  place of `package pt`. `go list -pgo=off -deps -test ./p` exits 0 with 134
+  records on go1.27.1, none flagged with `-e`, among them
+  `example.com/col/p_test` (package `p_test`) and `example.com/col/p_test
+  [example.com/col/p.test]` (package `p_test`), both in module
+  `example.com/col`. `go test -count=1 ./p` exits 1: "link: fingerprint
+  mismatch: example.com/col/p_test has …". `go vet ./p` exits 0.
+  `surface --json` on `./p` exits 0 in all three modes, with root
+  `corp.example/y` and REACH = LOST = {y} under `include` and `only`.
+- `xtintnox` is `xtint3` without `p/x_test.go`. `go list -pgo=off -deps
+  -test ./p` exits 0 with 133 records on go1.27.1, none flagged, and lists
+  `example.com/col/p_test` (package `pt`) and no external test package.
+  `go test -count=1 ./p` and `go vet ./p` exit 0. `surface --json` on `./p`
+  exits 0 in all three modes, with root `corp.example/y` and REACH = LOST =
+  {y} under `include` and `only`.
+- `xterr` is `xtsamebuild` with the directory `p_test` renamed `ptest` and
+  `p/x_test.go` (`package p_test`) importing `example.com/col/ptest` as `pt`
+  and calling the undeclared `pt.Undefined()`. `go list -pgo=off -deps -test
+  ./p` exits 0 with 133 records on go1.27.1, none flagged; no two records
+  share a path. `go test -count=1 ./p` exits 1: "p/x_test.go:9:31:
+  undefined: pt.Undefined"; `go vet ./p` exits 1. `surface --json` on `./p`
+  exits 0 in all three modes, with root `corp.example/y` and REACH = LOST =
+  {y} under `include` and `only`.
+- On `xtbuild`, `who --json --tests=include ./p example.com/col/p_test` exits
+  0 with `answer` `not_third_party` and one reading, `{"kind": "package",
+  "module": "example.com/col"}`: the load from `./p` holds p's external test
+  package under that path and not the vendored package. On `./...` the same
+  command exits 2 with the diagnostic `xtpath` gives, and under `exclude` on
+  `./p` it exits 2, naming no package or module of that name reachable from
+  `./p`.
+
 ### D62 — Beside a pattern matching nothing, a pattern whose load failed otherwise is reported as matching nothing
 
 Found by the semantic review of `d2c7584` (2026-10-29, semantic-reviewer
