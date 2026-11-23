@@ -3726,13 +3726,17 @@ current project-completion scope. The defect remains Open and unrepaired.
 The deferral does not say the behaviour is correct, amends no
 specification, and fixes nothing.
 
-**Deferral superseded, 2026-11-23.** Decision 7a of the first-release scope
-record rejects the deferral above: "The work investigates, the owner decides,
-and the accepted answer is implemented"
-(`docs/implementation/FIRST-RELEASE-SCOPE.md:703-704`). The paragraph above
-is left as written. The defect remains Open and unrepaired.
+**Deferral superseded, 2026-11-23.** The first-release scope record
+proposed carrying the deferral above into the release, and the owner
+rejected that proposal: "Decision 7a, D61: investigate, decide and implement."
+(`docs/implementation/FIRST-RELEASE-SCOPE.md:#`). The work investigates, the
+owner decides, and the accepted answer is implemented. The paragraph above is
+left as written. The defect remains Open and unrepaired.
 
-**Reproduced, 2026-11-23,** by the investigation decision 7a directs, with a
+**Reproduced, 2026-11-23,** by the investigation decision 7a directs. The
+measurements in this and the following paragraphs are that investigation's
+own, not relayed; the statement above that every measurement below is a
+reviewer's covers the text before this note. They were taken with a
 binary built from `25235af` (`25235affe9124bae1184f0dd99db124733321101`) on
 go1.27.1, darwin/arm64, every Go and DepMag command run with `GOPROXY=off`,
 `GONOPROXY=none`, `GOSUMDB=off` and `GOTOOLCHAIN=local`. No other toolchain
@@ -3750,7 +3754,8 @@ downloaded. `xtpath` was written from this entry's text;
   among them `example.com/col/p_test` (package `pt`, module
   `example.com/col/p_test`) and `example.com/col/p_test
   [example.com/col/p.test]` (package `p_test`, module `example.com/col`).
-  Run with `-e`, no record carries `Error`, `DepsErrors` or `Incomplete`.
+  Run with `-e` and a `-f` template printing them, no record carries `Error`,
+  `DepsErrors` or `Incomplete`.
 - `go test -count=1 ./p` exits 1: "could not import example.com/col/p_test
   (import "example.com/col/p_test" while compiling that package (import
   cycle))". `go vet ./p`, `go vet ./...` and `go build ./...` exit 0.
@@ -3772,23 +3777,27 @@ On it, with the same binary, toolchain and settings:
   with `ownership_complete` true.
 - `exclude` on `./p` reports no root. `exclude` on `./...`, which also
   matches `p_test`, reports root `corp.example/y` with REACH = LOST = {y}.
+  The relayed account above gives `exclude` "with no root" and names no
+  target; it agrees with `./p` and not with `./...`.
 - `include` on both targets and `only` on `./p` report root `corp.example/y`
   with REACH = LOST = {y} and nothing retained. `only` on `./...` lists that
   root with every set empty.
 - `go list -pgo=off -deps -test ./p` exits 0 and lists `example.com/col/p_test`
   (package `pt`) and `example.com/col/p_test [example.com/col/p.test]`
-  (package `p_test`), both in module `example.com/col`; with `-e`, no record
-  carries `Error`, `DepsErrors` or `Incomplete`.
+  (package `p_test`), both in module `example.com/col`; with `-e` and a `-f`
+  template printing them, no record carries `Error`, `DepsErrors` or
+  `Incomplete`.
 - `go test -count=1 ./p` exits 1 with the same import-cycle message as on
   `xtpath`. `go vet ./p`, `go vet ./...` and `go build ./...` exit 0.
 
-How the two IDs are reported, at `25235af`:
+How the two IDs are reported on `xtsame`, at `25235af` on go1.27.1:
 
 - In every `include` and `only` document, `surface.packages`, which is at
   variant identity, lists both IDs as separate entries with the one path
   `example.com/col/p_test`: 133 entries over 132 distinct paths.
-- `matched_packages` lists `example.com/col/p_test [example.com/col/p.test]`
-  on both targets, and `example.com/col/p_test` as well on `./...`.
+- Under `include` and `only`, `matched_packages` lists
+  `example.com/col/p_test [example.com/col/p.test]` on both targets, and
+  `example.com/col/p_test` as well on `./...`.
 - Neither ID is external, so neither is in a root's sets, the external
   package and module figures or the ownerless count. The screen gives 1
   external package and 1 external module under `include`, and "stdlib
@@ -3811,11 +3820,48 @@ settings:
   `only` on `./...`, and otherwise `corp.example/y` with REACH = LOST = {y}.
 - `go list -pgo=off -deps -test ./p` exits 0 with 134 records at `25235af`,
   `example.com/col/p_test` and `example.com/col/p_test
-  [example.com/col/p.test]` both in module `example.com/col`; with `-e`, no
-  record carries `Error`, `DepsErrors` or `Incomplete`.
+  [example.com/col/p.test]` both in module `example.com/col`; with `-e` and a
+  `-f` template printing them, no record carries `Error`, `DepsErrors` or
+  `Incomplete`. Its `include` and `only` documents list both IDs in
+  `surface.packages`, 134 entries over 133 distinct paths.
 - `go test -count=1 ./p` exits 1: "./q/q.go:5:6: internal compiler error:
   package "example.com/col/p_test" has name "p_test", but want "pt"". `go
   vet ./p`, `go vet ./...` and `go build ./...` exit 0.
+
+Two layouts the Go command builds and tests reach the same IDs. The code
+review of `c7c202d` (2026-11-23, code-reviewer adapter) found them; this
+investigation reproduced both, with the same binary, toolchain and
+settings. `xtbuild` is `xtpath` with `p/x_test.go` importing
+`example.com/col/p` in place of the vendored module and calling `p.F`, and
+a first-party `q/q.go` (package `q`) importing `example.com/col/p_test` as
+`pt`:
+
+- `go test -count=1 ./p` and `go test -count=1 ./...` exit 0, as do `go vet`
+  on both and `go build ./...`. `go list -pgo=off -deps -test ./...` exits 0
+  with 134 records at `25235af`, among them `example.com/col/p_test`
+  (package `pt`, module `example.com/col/p_test`) and `example.com/col/p_test
+  [example.com/col/p.test]` (package `p_test`, module `example.com/col`);
+  with `-e` and a `-f` template printing them, no record carries `Error`,
+  `DepsErrors` or `Incomplete`.
+- `surface --json` under `include` and `only` exits 2 on `./...` and on
+  `./p ./q`, with nothing on standard output and the diagnostic `xtpath`
+  gives, byte for byte.
+- On `./p` alone it exits 0 under all three modes, with no root. Under
+  `exclude` on `./...` and on `./p ./q` it exits 0 with root
+  `example.com/col/p_test`, REACH = LOST = {`corp.example/y`,
+  `example.com/col/p_test`}.
+
+`xtsamebuild` is `xtsame` with the same `p/x_test.go` as `xtbuild`:
+
+- `go test -count=1`, `go vet` on `./p` and on `./...`, and `go build ./...`
+  exit 0. `go list -pgo=off -deps -test ./...` exits 0 with 133 records at
+  `25235af`, both IDs in module `example.com/col`; with `-e` and a `-f`
+  template printing them, no record carries `Error`, `DepsErrors` or
+  `Incomplete`.
+- `surface --json` exits 0 under all three modes on `./p` and on `./...`,
+  with `ownership_complete` true. `./p` gives no root in any mode. `./...`
+  gives root `corp.example/y` with REACH = LOST = {y} under `exclude` and
+  `include`, and with every set empty under `only`.
 
 ### D62 — Beside a pattern matching nothing, a pattern whose load failed otherwise is reported as matching nothing
 
