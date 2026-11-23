@@ -3799,6 +3799,24 @@ How the two IDs are reported, at `25235af`:
   printed only by `report.Summary`, which no command calls. No output of the
   runs above shows a figure in which the two IDs could be counted together.
 
+A third tree, `xttrans`, was built in the same run: `xtsame` with a
+first-party `q/q.go` (package `q`, importing `example.com/col/p_test` as
+`pt`) and with `p/x_test.go` importing `example.com/col/q` instead of
+`example.com/col/p_test`. On it, with the same binary, toolchain and
+settings:
+
+- `surface --json` exits 0 under all three modes on `./p` and on `./...`,
+  with `ownership_complete` true, and the roots are as on `xtsame`: none
+  under `exclude` on `./p`, `corp.example/y` with every set empty under
+  `only` on `./...`, and otherwise `corp.example/y` with REACH = LOST = {y}.
+- `go list -pgo=off -deps -test ./p` exits 0 with 134 records at `25235af`,
+  `example.com/col/p_test` and `example.com/col/p_test
+  [example.com/col/p.test]` both in module `example.com/col`; with `-e`, no
+  record carries `Error`, `DepsErrors` or `Incomplete`.
+- `go test -count=1 ./p` exits 1: "./q/q.go:5:6: internal compiler error:
+  package "example.com/col/p_test" has name "p_test", but want "pt"". `go
+  vet ./p`, `go vet ./...` and `go build ./...` exit 0.
+
 ### D62 — Beside a pattern matching nothing, a pattern whose load failed otherwise is reported as matching nothing
 
 Found by the semantic review of `d2c7584` (2026-10-29, semantic-reviewer
