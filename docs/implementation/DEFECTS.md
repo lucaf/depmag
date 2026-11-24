@@ -4025,10 +4025,10 @@ depmag: package path example.com/col/p_test belongs to both example.com/col/p_te
 
 The tests are in `cmd/depmag/sharedpath_test.go`, on trees under
 `cmd/depmag/testdata/d61/` written from this entry's text. `xtmainq`'s
-vendored `m.go` is written by the test into its copy of the tree, because
-the repository's `.gitignore` ignores every path component ending in `.test`
-and so a committed `vendor/example.com/col/p.test/` would be left out of a
-checkout. Each refusal
+vendored `m.go` is written by the test into its copy of the tree: the
+repository's `.gitignore` ignores every path component ending in `.test`, so
+`git add` leaves `vendor/example.com/col/p.test/` out of a commit unless
+forced, and the first commit of this repair lacked it. Each refusal
 requires exit 2, nothing on standard output and that standard error exactly,
 with the two modules in either order:
 

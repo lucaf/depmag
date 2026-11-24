@@ -20,10 +20,11 @@ import (
 // q's external test. xtsame is xtpath with the second package first-party, in
 // module example.com/col.
 
-// sharedPathAdded holds the files a D61 tree needs that cannot be committed
+// sharedPathAdded holds the files a D61 tree needs that are not committed
 // under testdata: the repository's .gitignore ignores every path component
-// ending in .test, so xtmainq's vendored module example.com/col/p.test is
-// written here, as D60's tests write theirs.
+// ending in .test, so git add leaves them out unless forced. xtmainq's
+// vendored module example.com/col/p.test is written here instead, as D60's
+// tests write theirs.
 var sharedPathAdded = map[string]map[string]string{
 	"xtmainq": {
 		"vendor/example.com/col/p.test/m.go": "package m\n\nimport \"example.com/col/q\"\n\nfunc M() { q.Q() }\n",
