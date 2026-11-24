@@ -195,8 +195,12 @@ func reportingView(res *Result, runtime map[string]bool) (Reported, error) {
 			continue
 		}
 		if m, ok := moduleOf[path]; ok && m != p.Module {
-			return Reported{}, fmt.Errorf("internal invariant violated (not a user error): "+
-				"package path %s belongs to both %s and %s", path, m, p.Module)
+			return Reported{}, fmt.Errorf("package path %s belongs to both %s and %s. DepMag "+
+				"reports packages by path and cannot represent one path in two modules, so this "+
+				"is a layout DepMag's reporting cannot represent, and there is no result. For the "+
+				"tests of a package p the Go command generates packages with the paths %q and %q, "+
+				"and another package whose import path is p_test or p.test, from a directory or "+
+				"a module of that name, can have the same path", path, m, p.Module, "p_test", "p.test")
 		}
 		moduleOf[path] = p.Module
 	}

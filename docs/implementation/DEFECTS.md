@@ -3691,7 +3691,7 @@ for these runs. All three report the same, for every binary alike:
 Source inspection at `d2c7584`, by the session filing this (no run): the
 guard is in `reportingView`, `if m, ok := moduleOf[path]; ok && m != p.Module {`,
 then a refusal printing `"internal invariant violated (not a user error): package path %s belongs to both %s and %s"`
-(`internal/collect/reported.go:197-199`). The format string is split across
+(`internal/collect/reported.go:197-199` at `d2c7584`). The format string is split across
 lines 198 and 199. An external test package is listed only by a test-aware
 load. This entry first gave both of these as inferences: which two modules
 the packages belong to, and that `include` and `only` are affected. The
@@ -3754,11 +3754,11 @@ downloaded. `xtpath` was written from this entry's text;
   root.
 - Under `include` and `only`, on both targets, it exits 2 with nothing on
   standard output and the diagnostic relayed above, byte for byte.
-- `go list -pgo=off -deps -test ./p` exits 0 with 133 records at `25235af`,
+- `go list -pgo=off -deps -test ./p` exits 0 with 133 records on go1.27.1,
   among them `example.com/col/p_test` (package `pt`, module
   `example.com/col/p_test`) and `example.com/col/p_test
   [example.com/col/p.test]` (package `p_test`, module `example.com/col`).
-  Run with `-e` and a `-f` template printing them, no record carries `Error`,
+  Run with `-e` and a `-f` template testing them, no record carries `Error`,
   `DepsErrors` or `Incomplete`.
 - `go test -count=1 ./p` exits 1: "could not import example.com/col/p_test
   (import "example.com/col/p_test" while compiling that package (import
@@ -3789,7 +3789,7 @@ On it, with the same binary, toolchain and settings:
 - `go list -pgo=off -deps -test ./p` exits 0 and lists `example.com/col/p_test`
   (package `pt`) and `example.com/col/p_test [example.com/col/p.test]`
   (package `p_test`), both in module `example.com/col`; with `-e` and a `-f`
-  template printing them, no record carries `Error`, `DepsErrors` or
+  template testing them, no record carries `Error`, `DepsErrors` or
   `Incomplete`.
 - `go test -count=1 ./p` exits 1 with the same import-cycle message as on
   `xtpath`. `go vet ./p`, `go vet ./...` and `go build ./...` exit 0.
@@ -3822,10 +3822,10 @@ settings:
   with `ownership_complete` true, and the roots are as on `xtsame`: none
   under `exclude` on `./p`, `corp.example/y` with every set empty under
   `only` on `./...`, and otherwise `corp.example/y` with REACH = LOST = {y}.
-- `go list -pgo=off -deps -test ./p` exits 0 with 134 records at `25235af`,
+- `go list -pgo=off -deps -test ./p` exits 0 with 134 records on go1.27.1,
   `example.com/col/p_test` and `example.com/col/p_test
   [example.com/col/p.test]` both in module `example.com/col`; with `-e` and a
-  `-f` template printing them, no record carries `Error`, `DepsErrors` or
+  `-f` template testing them, no record carries `Error`, `DepsErrors` or
   `Incomplete`. Its `include` and `only` documents list both IDs in
   `surface.packages`, 134 entries over 133 distinct paths.
 - `go test -count=1 ./p` exits 1: "./q/q.go:5:6: internal compiler error:
@@ -3842,10 +3842,10 @@ a first-party `q/q.go` (package `q`) importing `example.com/col/p_test` as
 
 - `go test -count=1 ./p` and `go test -count=1 ./...` exit 0, as do `go vet`
   on both and `go build ./...`. `go list -pgo=off -deps -test ./...` exits 0
-  with 134 records at `25235af`, among them `example.com/col/p_test`
+  with 134 records on go1.27.1, among them `example.com/col/p_test`
   (package `pt`, module `example.com/col/p_test`) and `example.com/col/p_test
   [example.com/col/p.test]` (package `p_test`, module `example.com/col`);
-  with `-e` and a `-f` template printing them, no record carries `Error`,
+  with `-e` and a `-f` template testing them, no record carries `Error`,
   `DepsErrors` or `Incomplete`.
 - `surface --json` under `include` and `only` exits 2 on `./...` and on
   `./p ./q`, with nothing on standard output and the diagnostic `xtpath`
@@ -3858,9 +3858,9 @@ a first-party `q/q.go` (package `q`) importing `example.com/col/p_test` as
 `xtsamebuild` is `xtsame` with the same `p/x_test.go` as `xtbuild`:
 
 - `go test -count=1`, `go vet` on `./p` and on `./...`, and `go build ./...`
-  exit 0. `go list -pgo=off -deps -test ./...` exits 0 with 133 records at
-  `25235af`, both IDs in module `example.com/col`; with `-e` and a `-f`
-  template printing them, no record carries `Error`, `DepsErrors` or
+  exit 0. `go list -pgo=off -deps -test ./...` exits 0 with 133 records on
+  go1.27.1, both IDs in module `example.com/col`; with `-e` and a `-f`
+  template testing them, no record carries `Error`, `DepsErrors` or
   `Incomplete`.
 - `surface --json` exits 0 under all three modes on `./p` and on `./...`,
   with `ownership_complete` true. `./p` gives no root in any mode. `./...`
@@ -3877,8 +3877,8 @@ an empty test, and a new `p/p_internal_test.go`, `package p`, imports
 `example.com/col/p_test` as `pt` and calls into it; `xtint3` is otherwise
 `xtsame`, and `xtintmod3` otherwise `xtpath`.
 
-- On both, `go list -pgo=off -deps -test ./p` exits 0 with 134 records at
-  `25235af`; with `-e` and a `-f` template testing them, no record carries
+- On both, `go list -pgo=off -deps -test ./p` exits 0 with 134 records on
+  go1.27.1; with `-e` and a `-f` template testing them, no record carries
   `Error`, `DepsErrors` or `Incomplete`. `go test -count=1 ./p` exits 1:
   "internal compiler error: package "example.com/col/p_test" has name
   "p_test", but want "pt"". `go vet ./p` exits 0.
@@ -3904,8 +3904,8 @@ as `pt`.
   `example.com/col/p_test` as `local`, decided by `workspace-member`. Under
   `include` and `only` it exits 2 with the diagnostic `xtpath` gives.
 
-The guard is also reached on the generated test main's path, `p.test`, which
-no tree above uses. Found by the semantic re-check of `21f2304` (2026-11-23,
+The guard is also reached on the generated test main's path, `p.test`, on
+which no tree above places a second package. Found by the semantic re-check of `21f2304` (2026-11-23,
 semantic-reviewer adapter, model Opus) and reproduced by this investigation
 with the same binary, toolchain and settings. `xtmainq` is module
 `example.com/col` (go 1.24, vendor mode) requiring `example.com/col/p.test`
@@ -3976,16 +3976,94 @@ toolchain and settings, on trees that do not reach the guard and on `who`:
   and calling the undeclared `pt.Undefined()`. `go list -pgo=off -deps -test
   ./p` exits 0 with 133 records on go1.27.1, none flagged; no two records
   share a path. `go test -count=1 ./p` exits 1: "p/x_test.go:9:31:
-  undefined: pt.Undefined"; `go vet ./p` exits 1. `surface --json` on `./p`
+  undefined: pt.Undefined"; `go vet ./p` exits 1. That position depends on
+  line 9 of `p/x_test.go` being `func TestF(t *testing.T) { pt.Undefined() }`,
+  column 31 being `Undefined`, after the package clause, a blank line, a
+  parenthesised import of `testing` and, after a blank line within it, of
+  `example.com/col/ptest` as `pt`, and a blank line. `surface --json` on `./p`
   exits 0 in all three modes, with root `corp.example/y` and REACH = LOST =
   {y} under `include` and `only`.
 - On `xtbuild`, `who --json --tests=include ./p example.com/col/p_test` exits
   0 with `answer` `not_third_party` and one reading, `{"kind": "package",
   "module": "example.com/col"}`: the load from `./p` holds p's external test
-  package under that path and not the vendored package. On `./...` the same
-  command exits 2 with the diagnostic `xtpath` gives, and under `exclude` on
-  `./p` it exits 2, naming no package or module of that name reachable from
-  `./p`.
+  package under that path and not the vendored package. What shows it is
+  `go list -pgo=off -deps -test ./p`, which lists, under that path, only
+  `example.com/col/p_test [example.com/col/p.test]` (package `p_test`,
+  module `example.com/col`), while on `./...` it also lists
+  `example.com/col/p_test` (package `pt`, module `example.com/col/p_test`),
+  which only `q` imports. On `./...` the same command exits 2 with the
+  diagnostic `xtpath` gives, and under `exclude` on `./p` it exits 2 with a
+  diagnostic whose first line is `depmag: no package or module named
+  example.com/col/p_test is reachable from ./p.`
+
+**Ruled, 2026-11-24.** The owner adopted this ruling on 2026-11-24, relayed
+through the brief that directed the repair, verbatim: "D61: Keep the
+refusal, implementation-only, accepting that buildable layouts of this shape
+stay refused when tests are included, as with D60. Keep analysing whatever go
+list loads. The message says exit 2, "a layout DepMag's reporting cannot
+represent", neither a user error nor an internal invariant, and doesn't claim
+go test fails. B is dropped; re-keying is left for a later ADR." The ruling
+accepts, explicitly, that layouts the Go command builds and tests stay
+refused under `include` and `only`: among the trees above, `xtbuild`,
+`xtws`, `xtmainq` and `xtmainws`. It changes no specification and no
+Accepted ADR.
+
+**Repaired, 2026-11-24, on `candidate/d61-repair`, in the commit that adds
+this paragraph; not accepted on `main` by this record.** Only this guard's
+message changed: the refusal still exits 2 with nothing on standard output,
+and no other guard was changed. The message now says that DepMag "reports
+packages by path and cannot represent one path in two modules"
+(`internal/collect/reported.go:199`), and that for a package p's tests the
+Go command generates the paths `p_test` and `p.test`, which another package
+of that name can share. Measured on `xtpath` with the tests below, the whole
+standard error is:
+
+```text
+depmag: package path example.com/col/p_test belongs to both example.com/col/p_test and example.com/col. DepMag reports packages by path and cannot represent one path in two modules, so this is a layout DepMag's reporting cannot represent, and there is no result. For the tests of a package p the Go command generates packages with the paths "p_test" and "p.test", and another package whose import path is p_test or p.test, from a directory or a module of that name, can have the same path
+```
+
+The tests are in `cmd/depmag/sharedpath_test.go`, on trees under
+`cmd/depmag/testdata/d61/` written from this entry's text. Each refusal
+requires exit 2, nothing on standard output and that standard error exactly,
+with the two modules in either order:
+
+- `TestAPathInTwoModulesIsRefusedAsUnrepresentable`: `surface --json` on
+  `xtpath`, under `include` and `only`, on `./p` and on `./...`; under
+  `exclude` it exits 0, matching `example.com/col/p` alone.
+- `TestImpactRefusesAPathInTwoModulesAsUnrepresentable`: `impact --json
+  --tests=include ./... corp.example/y` on `xtpath`.
+- `TestWhoRefusesAPathInTwoModulesAsUnrepresentable`: `who --json
+  --tests=include ./... example.com/col/p_test` on `xtbuild`.
+- `TestATestMainsPathInTwoModulesIsRefusedAsUnrepresentable`: `surface
+  --json --tests=include ./...` on `xtmainq`, path `example.com/col/p.test`
+  in `example.com/col` and `example.com/col/p.test`.
+- `TestAPathTwicePresentInOneModuleIsAnswered`, the control for "Keep
+  analysing whatever go list loads": `surface --json --tests=include ./p` on
+  `xtsame` exits 0, matches `example.com/col/p_test
+  [example.com/col/p.test]`, gives root `corp.example/y` with REACH = LOST =
+  {y}, and carries the producer.
+
+The four refusal tests fail with the candidate's guard replaced by
+`d04c0c0`'s, which prints the old message; the control passes on both. They
+were run on go1.27.1, darwin/arm64, only; go1.26.3 and go1.26.8 were not
+installed.
+
+Measured by this repair before changing the message, with a binary built
+from `d04c0c0` on go1.27.1 and the settings above: on `xtpath`, `impact
+--json` on `./p` and on `./...` exits 2 with the old message under `include`
+and `only`, as relayed, and under `exclude` exits 2 with the first line
+`depmag: corp.example/y is not a direct root of ./p.` (`./....` on
+`./...`), the tree having no direct root then. The `go list` listings of
+`xtbuild`, the first line of `who` under `exclude`, and `xterr`'s line 9
+above were measured by this repair in the same way, `xterr` on a tree it
+wrote from the entry's text; the wording above was corrected in the same
+edit. `xtempty2`, `xtinit`, `xtrepl` and a workspace with both modules
+first-party, relayed from the investigation's reviews, were not reproduced.
+
+The statements above that the defect is Open and unrepaired are left as
+written. The entry stays under *Open*, as D51 does, to avoid moving lines in
+this enforced record; the placement does not mean the defect is still
+present.
 
 ### D62 — Beside a pattern matching nothing, a pattern whose load failed otherwise is reported as matching nothing
 
