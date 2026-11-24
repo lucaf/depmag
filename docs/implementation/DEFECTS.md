@@ -4015,15 +4015,20 @@ and no other guard was changed. The message now says that DepMag "reports
 packages by path and cannot represent one path in two modules"
 (`internal/collect/reported.go:199`), and that for a package p's tests the
 Go command generates the paths `p_test` and `p.test`, which another package
-of that name can share. Measured on `xtpath` with the tests below, the whole
-standard error is:
+of that name can share. Measured on `xtpath` with a binary built from the
+candidate, `surface --json --tests=include ./p` prints this whole standard
+error, the modules in this order:
 
 ```text
 depmag: package path example.com/col/p_test belongs to both example.com/col/p_test and example.com/col. DepMag reports packages by path and cannot represent one path in two modules, so this is a layout DepMag's reporting cannot represent, and there is no result. For the tests of a package p the Go command generates packages with the paths "p_test" and "p.test", and another package whose import path is p_test or p.test, from a directory or a module of that name, can have the same path
 ```
 
 The tests are in `cmd/depmag/sharedpath_test.go`, on trees under
-`cmd/depmag/testdata/d61/` written from this entry's text. Each refusal
+`cmd/depmag/testdata/d61/` written from this entry's text. `xtmainq`'s
+vendored `m.go` is written by the test into its copy of the tree, because
+the repository's `.gitignore` ignores every path component ending in `.test`
+and so a committed `vendor/example.com/col/p.test/` would be left out of a
+checkout. Each refusal
 requires exit 2, nothing on standard output and that standard error exactly,
 with the two modules in either order:
 
@@ -4051,14 +4056,17 @@ installed.
 Measured by this repair before changing the message, with a binary built
 from `d04c0c0` on go1.27.1 and the settings above: on `xtpath`, `impact
 --json` on `./p` and on `./...` exits 2 with the old message under `include`
-and `only`, as relayed, and under `exclude` exits 2 with the first line
+and `only`, as the brief directing the repair relayed from the
+investigation's reviews, and under `exclude` exits 2 with the first line
 `depmag: corp.example/y is not a direct root of ./p.` (`./....` on
 `./...`), the tree having no direct root then. The `go list` listings of
 `xtbuild`, the first line of `who` under `exclude`, and `xterr`'s line 9
 above were measured by this repair in the same way, `xterr` on a tree it
 wrote from the entry's text; the wording above was corrected in the same
-edit. `xtempty2`, `xtinit`, `xtrepl` and a workspace with both modules
-first-party, relayed from the investigation's reviews, were not reproduced.
+edit. That brief also relayed, from the same reviews, further trees that
+pass `go test` and are refused, a route through a local-directory replace,
+and a workspace with both modules first-party; this repair did not
+reproduce them, and this record describes none of them.
 
 The statements above that the defect is Open and unrepaired are left as
 written. The entry stays under *Open*, as D51 does, to avoid moving lines in

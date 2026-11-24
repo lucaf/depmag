@@ -14,14 +14,25 @@ import (
 // them. On xtpath, p's external test package `example.com/col/p_test
 // [example.com/col/p.test]` (module example.com/col) has the path of the
 // vendored module example.com/col/p_test. On xtbuild, which go test builds and
-// passes, the vendored package is imported by q instead, so only a load from
-// ./... holds both. On xtmainq the shared path is p's generated test main,
+// passes, the vendored package is imported by q instead, so only a load
+// that includes q holds both. On xtmainq the shared path is p's generated test main,
 // example.com/col/p.test, beside a vendored module of that name imported by
 // q's external test. xtsame is xtpath with the second package first-party, in
 // module example.com/col.
 
-// sharedPathTree copies a D61 tree into a new temporary directory and makes it
-// the working directory, with no inherited GOFLAGS or build context.
+// sharedPathAdded holds the files a D61 tree needs that cannot be committed
+// under testdata: the repository's .gitignore ignores every path component
+// ending in .test, so xtmainq's vendored module example.com/col/p.test is
+// written here, as D60's tests write theirs.
+var sharedPathAdded = map[string]map[string]string{
+	"xtmainq": {
+		"vendor/example.com/col/p.test/m.go": "package m\n\nimport \"example.com/col/q\"\n\nfunc M() { q.Q() }\n",
+	},
+}
+
+// sharedPathTree copies a D61 tree into a new temporary directory, adds the
+// files sharedPathAdded holds for it, and makes it the working directory, with
+// no inherited GOFLAGS or build context.
 func sharedPathTree(t *testing.T, name string) {
 	t.Helper()
 	dir, err := filepath.EvalSymlinks(t.TempDir())
@@ -31,6 +42,9 @@ func sharedPathTree(t *testing.T, name string) {
 	if err := os.CopyFS(dir, os.DirFS(filepath.Join("testdata", "d61", name))); err != nil {
 		t.Fatal(err)
 	}
+	for p, body := range sharedPathAdded[name] {
+		writeFile(t, filepath.Join(dir, filepath.FromSlash(p)), body)
+	}
 	for _, k := range []string{"GOFLAGS", "GOOS", "GOARCH", "CGO_ENABLED"} {
 		t.Setenv(k, "")
 	}
@@ -38,8 +52,8 @@ func sharedPathTree(t *testing.T, name string) {
 }
 
 // sharedPathRefusal is the diagnostic the owner's D61 ruling of 2026-11-24
-// asks for, naming path and both modules in either order: the order is the
-// Go command's listing order, which this test does not pin.
+// asks for, naming path and both modules in either order, which this test
+// does not pin.
 func sharedPathRefusal(path, a, b string) []string {
 	const rest = ". DepMag reports packages by path and cannot represent one path in two " +
 		"modules, so this is a layout DepMag's reporting cannot represent, and there is no " +
