@@ -1898,19 +1898,23 @@ installed go1.27.1 darwin/arm64, no toolchain downloaded, under
 `GOPROXY=off`, `GONOPROXY=none`, `GOSUMDB=off` and `GOTOOLCHAIN=local`, with
 `GOFLAGS` empty unless a row names it, on scratch fixtures built for the
 purpose and not committed. That commit is the measured one, not the commit
-that carries this paragraph. Each route ran twice, except the `--json` document of the overlay row, run once with HOME holding the tree: with HOME the user's home
-directory, which holds the scratch tree and the launcher's `GOTMPDIR`; and
-with HOME an empty directory elsewhere, `GOCACHE`, `GOMODCACHE` and `GOENV`
+that carries this paragraph. Each route ran twice: with HOME the user's
+home directory, which holds the scratch tree and the launcher's `GOTMPDIR`;
+and with HOME an empty directory inside the scratch tree, `GOCACHE`, `GOMODCACHE` and `GOENV`
 set to the values `go env` gave before, and `GOTMPDIR` unchanged, so that
 the scratch tree and the Go command's work directory lie outside HOME. `go
 env GOENV GOCACHE GOMODCACHE` printed the same three values in both. GOROOT
 lies outside HOME in both. Standard output and standard error were captured
-apart.
+apart. Every run is `depmag surface` on the pattern its row names, or on
+`.`, `./...`, `./cmd/alpha`, `./cmd/app` or `../cmd/app` from the directory
+it names, unless the row names `impact` or `who`; a scratch tree is cleared,
+so the rows state the inputs that rebuild each fixture.
 
-In the table `<abs>` replaces the scratch tree's absolute path, the same
-string on every line of a run; `~/<rest>` is the output's own `~/` with
+In the table `<abs>` replaces the absolute path of the fixture's scratch
+directory, the same string on every line of a run; `~/<rest>` is the output's own `~/` with
 what followed it replaced by `<rest>`; `<gotmp>` replaces `GOTMPDIR`,
-`<GOROOT>` the toolchain's root, and `<n>` a digest or number. `.`, `./`,
+`<GOROOT>` the toolchain's root, `<n>` a digest or number, and `…` the rest
+of a message's text, never a path. `.`, `./`,
 `../` and `/private./` are the output's own bytes. "Whole" means an absolute
 path with no rewriting. Every exit-2 run wrote nothing to standard output.
 No exit-0 run's standard output, screen or `--json` document carried an
@@ -1924,16 +1928,17 @@ absolute path or `~/`.
 | `tt` (`tt`) | `GOFLAGS` naming relatively an overlay whose missing replacement, written absolutely, lies outside the root | 2 | Go load error, diagnostic | `stat ~/<rest>/outside/nope.go` | whole |
 | `app` (`app`) | `--config locked.json`, unreadable, in the root | 2 | DepMag's locator with the OS error, diagnostic | `--config:locked.json: open <abs>/app/locked.json: permission denied`, whole | the same |
 | `app` (`app`) | `--config` naming an unreadable file outside the root | 2 | the same | `--config:<n>: open <abs>/outside/locked.json: permission denied`, whole | the same |
+| `app` (`app`) | `--config` naming a file outside the root in a directory of mode 000 | 2 | DepMag's message with the OS error, diagnostic | `--config c.json: stat <abs>/outside/closed/c.json: permission denied`, whole | the same |
 | `app` (`app`) | discovered `.depmag.json`, unreadable | 2 | the same | `module:example.com/app:.depmag.json: open <abs>/app/.depmag.json: permission denied`, whole | the same |
 | `app` (`app`) | discovered `.depmag.json`, a link to a missing file outside the root | 2 | the same, from the link's resolution | `module:example.com/app:.depmag.json: lstat <abs>/gone.json: no such file or directory`, whole | the same |
 | `app` (`app`) | `GOFLAGS` naming an overlay outside the root absolutely | 0 | screen and document | `overlay:  (<n>)`; `"rel_path": null` | the same |
 | `app` (`app`) | `--config` naming a valid file outside the root | 0 | screen and document | `ownership configuration selected: outside the analysis root` with its digest; no path in the document | the same |
 | `m` spelled through `/tmp` (`m`) | the pattern `m/cmd/app` typed absolutely through `/private/tmp` | 2 | DepMag's echo of the arguments, then Go load error, diagnostic | `go list -pgo=off -deps -json <abs>/m/cmd/app: directory /private./cmd/app outside main module or its selected dependencies` | the same (tree outside HOME in both) |
-| `m` (`m`) | `GOFLAGS=-x`, a package importing a missing one | 2 | Go load error, diagnostic | `WORK=~/<rest>/go-build<n>` | `WORK=<gotmp>/go-build<n>`, whole |
+| `m` (`m`) | `GOFLAGS=-x`, a package importing a missing one | 2 | Go's `-x` text, diagnostic | `WORK=~/<rest>/go-build<n>` | `WORK=<gotmp>/go-build<n>`, whole |
 | `R/m` (`R/m`) | `GOFLAGS=-v`, module nested in git repository `R` with no commits, a main package and a failing one | 2 | Go's `-v` text, diagnostic | `# cd ~/<rest>/R; git -c log.showsignature=false log -1 --format=%H:%ct` | whole |
 | `m/sub` (`m`) | `GOFLAGS=-buildvcs=true`, `../cmd/app` in its own repository | 2 | Go load error, diagnostic | `main package is in repository "~/<rest>/m/cmd" but current directory is in repository "~/<rest>/m"` | both whole |
-| `outer/inner` (`outer/inner`) | no `GOFLAGS`; git in `inner`, a `.hg` directory in `outer` | 2 | Go load error, diagnostic | `multiple VCS detected: git in ".", and hg in "~/<rest>/outer"` | whole |
-| `m/cmd/app` (`m`) | `GOFLAGS=-v`, `GIT_TEST_ASSUME_DIFFERENT_OWNER=1` | 2 | Go's `-v` text and git's stderr, diagnostic | `# cd ~/<rest>/m; git status --porcelain`, `dubious ownership in repository at '~/<rest>/m'`, `safe.directory ~/<rest>/m` | each whole |
+| `outer/inner` (`outer/inner`) | no `GOFLAGS`; git in `inner`, a `.hg` directory in `outer`; `./cmd/app` a main package | 2 | Go load error, diagnostic | `multiple VCS detected: git in ".", and hg in "~/<rest>/outer"` | whole |
+| `m/cmd/app` (`m`) | `GOFLAGS=-v`, `GIT_TEST_ASSUME_DIFFERENT_OWNER=1`, `.` a main package in a git repository `m` | 2 | Go's `-v` text and git's stderr, diagnostic | `# cd ~/<rest>/m; git status --porcelain`, `dubious ownership in repository at '~/<rest>/m'`, `safe.directory ~/<rest>/m` | each whole |
 | `m/l`, a link inside `m` to `m/cmd/app` (`m`) | `GOFLAGS=-modfile=<abs>/m/bad.mod`, a file with an unknown directive | 2 | DepMag's echo of the arguments, then Go's refusal, diagnostic | `go mod edit -json <abs>/m/bad.mod: go: errors parsing ~/<rest>/m/bad.mod:` and the same `~/<rest>` on the next line | each whole |
 | `m/cmd/app` (`m`), no link | the same `GOFLAGS` | 2 | the same | `go mod edit -json ../../bad.mod: go: errors parsing ../../bad.mod:` | the same |
 | `m` (`m`) | `GOFLAGS="'-overlay=<abs>/m/ov.json'"` | 2 | DepMag's refusal, diagnostic | `GOFLAGS entry "'-overlay=<abs>/m/ov.json'" contains a quote: …`, whole | the same |
@@ -1945,12 +1950,15 @@ absolute path or `~/`.
 | `m` (`m`) | go.mod `replace` to a directory outside the root, relative and, separately, absolute | 0 | screen and document | `[replace -> a directory outside the analysis root]`; `"path_withheld": true` | the same |
 | `m` (`m`) | go.mod `replace` to a missing directory outside the root, spelled `../missingdep` | 2 | Go load error, diagnostic | `replacement directory ../missingdep does not exist`, as go.mod spells it | the same |
 | `m` (`m`) | the same, spelled absolutely | 2 | the same | `replacement directory ~/<rest>/nodep does not exist` | whole |
+| `m` (`m`) | go.mod `replace` spelled `../nomod`, a directory outside the root holding no go.mod | 2 | the same | `module ../nomod: reading ../nomod/go.mod: open ~/<rest>/nomod/go.mod: no such file or directory` | whole |
 | `m` (`m`) | `cmd/app` importing `nosuchstd/pkg` | 2 | Go load error, diagnostic | `package nosuchstd/pkg is not in std (<GOROOT>/src/nosuchstd/pkg)`, whole | the same |
 
 What decides the form. Only `gotool.Error`'s text passes through `sanitize`,
 which is given `Root: r.Dir` (`internal/gotool/gotool.go:276` at
 `7129a06`), the Runner's directory, which is the directory DepMag runs in.
-It rewrites that directory to `.` and HOME to `~`, and leaves the argument
+It rewrites DepMag's own checksum overlay to `<checksum overlay>` (no row
+reaches it, since no workspace was measured), that directory to `.` and HOME
+to `~`, and leaves the argument
 list as given, `strings.Join(e.Args, " ")` (`internal/gotool/gotool.go:107`
 at `7129a06`). Run below the analysis root, the root is not rewritten: in
 the third row the file lies inside the root and prints as `~/<rest>/tt/nope.go`
@@ -1958,8 +1966,10 @@ or whole, not relative. DepMag's own refusals do not pass through it, and
 those that wrap an OS error print the error's path, as
 `reading %s named in GOFLAGS: %w` (`internal/buildctx/buildctx.go:565` at
 `7129a06`) does. Under the moved HOME, git's stderr in the `-v` rows also
-carried a line naming the system's per-user temporary directory, from the
-session's sandbox refusing a cache file; it passed through whole.
+carried a line naming the system's per-user temporary directory, `couldn't
+create cache file` with `errno=Operation not permitted`, absent with HOME
+holding the tree; its cause, by inference, is the session's sandbox. It
+passed through whole.
 
 Not measured: a GOROOT, module cache or build cache under HOME as `~/…` in
 a diagnostic (here GOROOT lay outside HOME and no route printed a cache
