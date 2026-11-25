@@ -2029,6 +2029,57 @@ fails, including one whose message reaches `<checksum overlay>`; `--allow-downlo
 failures; any platform but darwin/arm64; and any route not listed. The list
 is not exhaustive.
 
+**Measurements of a tag and a declared toolchain through `who` and
+`impact`, 2026-11-26.** Measurements only, as above; they change no entry's
+status. The binary was built from `7d939d4a7e2c8b19f0d4fddcced72f679cea71d6`
+(`go version -m` reports that `vcs.revision` and `vcs.modified=false`).
+Toolchain, Go environment, the two HOME runs, `<abs>`, "whole", "no path"
+and the capture of the two streams are as in the paragraph before, and `go
+env GOENV GOCACHE GOMODCACHE` again printed the same three values in both.
+Each run printed byte-identical standard output and standard error in its
+two HOME runs; every exit-0 run wrote nothing to standard error and every
+exit-2 run nothing to standard output. The fixtures: `tg` is
+`example.com/tg`, whose main package `cmd/app` imports `example.com/dep/x`;
+it requires `example.com/dep v0.0.0`, replaced by `./dep`, a module whose
+only package is `x`; and its `.depmag.json` declares `external`
+`example.com/dep`, so that module is a direct root. `tcmod` is `tg` as
+`example.com/tcmod`, with the go.mod line `toolchain go1.27.1-<abs>/tcx`.
+`tcws/go.work` declares `go 1.27`, `toolchain go1.27.1-<abs>/tcx` and `use
+./app`; `tcws/app` is `tg` as `example.com/tcapp`, its `.depmag.json` moved
+to `tcws`. No toolchain was downloaded.
+
+| Run from (analysis root) | Input | Exit | Component and where | Both runs |
+|---|---|---|---|---|
+| `tg` (`tg`) | `who --tags=<abs>/tagx ./cmd/app example.com/dep`, and separately the subject `example.com/dep/x` | 0 | build context and suggested command, screen | `tags: [<abs>/tagx]`; under `Direct root`, `depmag impact --goos=darwin --goarch=arm64 --cgo=1 --tags=<abs>/tagx --tests=exclude ./cmd/app example.com/dep`; each whole |
+| `tg` (`tg`) | `who --tags=<abs>/tagx --json ./cmd/app example.com/dep` | 0 | build context, document | `"tags": ["<abs>/tagx"]` in `effective_context`, whole; no command in the document |
+| `tg` (`tg`) | `impact --tags=<abs>/tagx ./cmd/app example.com/dep/x` | 2 | DepMag's refusal with a suggested command, diagnostic | `depmag impact --goos=darwin --goarch=arm64 --cgo=1 --tags=<abs>/tagx --tests=exclude ./cmd/app example.com/dep`, whole |
+| `tg` (`tg`) | `impact --tags=<abs>/tagx ./cmd/app example.com/dep`, screen and `--json` | 0 | build context, screen and document | the tag as in the first two rows, whole; no suggested command |
+| `tg` (`tg`) | each run above with `GOFLAGS=-tags=<abs>/tagx` and no `--tags` | as above | as above | byte-identical to the same run with `--tags` |
+| `tcmod` (`tcmod`) | `surface ./cmd/app`, and each `who` and `impact` run above with no tag | 2 | Go load error, diagnostic | `go list -pgo=off -deps -json ./cmd/app: go: updates to go.mod needed, disabled by -mod=readonly; to update it:`, then `go mod tidy`; no path |
+| `tcws` (`tcws`) | `surface ./app/cmd/app`, and `who ./app/cmd/app example.com/dep`, screen and `--json` | 0 | build context, screen and document; suggested command, `who`'s screen | `go 1.27 (declares toolchain go1.27.1-<abs>/tcx), analysed with go1.27.1`; `"declared_toolchain": "go1.27.1-<abs>/tcx"`; each whole; `depmag impact --goos=darwin --goarch=arm64 --cgo=1 --tests=exclude ./app/cmd/app example.com/dep`, no path |
+| `tcws` (`tcws`) | `impact ./app/cmd/app example.com/dep/x` | 2 | DepMag's refusal with a suggested command, diagnostic | `depmag impact --goos=darwin --goarch=arm64 --cgo=1 --tests=exclude ./app/cmd/app example.com/dep`; no path |
+| `tcws` (`tcws`) | `impact ./app/cmd/app example.com/dep`, screen and `--json` | 0 | build context, screen and document | the toolchain as in the row before last, whole; no suggested command |
+
+What decides the form. A suggested command carries the result's effective
+context as flags, `argv = append(argv, r.Context.Flags().Args()...)`
+(`internal/report/command.go:86` at `7d939d4`), and those flags are
+`goos`, `goarch`, `cgo`, `tags` and `tests`
+(`internal/buildctx/buildctx.go:413` at `7d939d4`). So a tag reaches every
+suggested command as the context records it, whether `--tags` or `GOFLAGS`
+set it, and a declared toolchain reaches the build-context block and the
+document but no command. In the `tcmod` row the Go command refuses the
+go.mod line before DepMag reads a record: `go mod tidy -diff`, run directly
+on the fixture, removes it, and the same fixture with `toolchain
+go1.27.1-custom` in its place exits 0 under the same binary (`surface
+./cmd/app`). That the refusal is of the path-shaped spelling is an inference
+from those two runs.
+
+Not measured in this paragraph: a tag that is not an absolute path, or that
+holds a separator; `who`'s two-command suggestion for an ambiguous subject;
+a go.mod `toolchain` directive that the Go command accepts and DepMag
+records; any platform but darwin/arm64; and any route not listed. The list
+is not exhaustive.
+
 ### O9 — Whether a repository under WSL's Windows-drive mount is in scope — *open*
 
 §15.1 requires a POSIX host and says that on Windows DepMag runs under WSL
