@@ -1978,6 +1978,36 @@ on a `.hg` directory alone); `--allow-download` and network failures;
 workspace layouts; any platform but darwin/arm64; and any route not listed.
 The list is not exhaustive.
 
+**Further measurements, 2026-11-25.** Measurements only, as above, with one
+difference: the binary was built from
+`33c0533d17ccc82112b1ef33a14281c93580d2de` (`go version -m` reports that
+`vcs.revision` and `vcs.modified=false`). Toolchain, Go environment, the
+two HOME runs, `<abs>`, "whole" and the capture of the two streams are as
+above, and `go env GOENV GOCACHE GOMODCACHE` again printed the same three
+values in both. Each route printed byte-identical standard output and
+standard error in its two runs, and every exit-0 run wrote nothing to
+standard error. "No path" means that neither stream held `<abs>`, `/Users/`,
+`/private/` or `~/`. The fixtures: `ws/go.work` (`go 1.27`) uses
+`./app` and `../wsout/lib` and replaces `example.com/dep` by
+`../wsout/dep`; `ws/app` is `example.com/app`, whose `cmd/app` imports
+`example.com/lib`; `wsout/lib` is `example.com/lib`, which requires
+`example.com/dep v0.0.0`, imports it, and holds `.depmag.json` with
+`first_party` `example.com/lib`; `wsout/dep` is `example.com/dep`, with no
+imports. `cfgabs` is `example.com/cfgabs`, with a main package `cmd/app`
+and a `.depmag.json` whose `first_party` is `<abs>/cfgabs` and `external`
+`<abs>/cfgabs/*`. `modabs/go.mod` declares `module <abs>/modabs`, with a
+main package `cmd/app`.
+
+| Run from (analysis root) | Input | Exit | Component and where | Both runs |
+|---|---|---|---|---|
+| `ws` (`ws`) | `surface ./app/cmd/app`, screen and `--json` | 0 | screen and document | `Target` `./app/cmd/app`; `workspace: example.com/app, example.com/lib`; `example.com/dep  [replace -> a directory outside the analysis root]`, `example.com/lib  [go.work]`; `"path_withheld": true`; no path |
+| `ws/app` (`ws`) | `surface ./cmd/app` | 0 | screen | `Target` `./app/cmd/app`; no path |
+| `ws` (`ws`) | `surface ../wsout/lib`, screen and `--json`, and separately `<abs>/wsout/lib` typed | 0 | screen and document | `Target` `./../wsout/lib` in all three; `ownership configuration selected: outside the analysis root`, `reached as: module:example.com/lib`; no `path` in the document's `config`; no path |
+| `ws` (`ws`) | `who ./app/cmd/app example.com/dep` | 0 | screen | no path |
+| `ws` (`ws`) | `impact ./app/cmd/app example.com/lib` | 2 | DepMag's refusal with a suggested command | `depmag who --goos=darwin --goarch=arm64 --cgo=1 --tests=exclude --module ./app/cmd/app example.com/lib`; no path |
+| `cfgabs` (`cfgabs`) | `surface ./cmd/app`, screen and `--json` | 0 | the configuration's patterns, screen and document | `<abs>/cfgabs first-party  matched no module in this target` and the same for `<abs>/cfgabs/*` under `Findings`; `"pattern": "<abs>/cfgabs"` and `"pattern": "<abs>/cfgabs/*"` under `declared_rules` and under `findings.unmatched_rules`; each whole |
+| `modabs` (`modabs`) | `surface ./cmd/app` | 2 | Go's refusal, diagnostic | `go list -pgo=off -deps -json ./cmd/app: go: malformed module path ".": empty path element` |
+
 ### O9 — Whether a repository under WSL's Windows-drive mount is in scope — *open*
 
 §15.1 requires a POSIX host and says that on Windows DepMag runs under WSL
