@@ -2024,8 +2024,8 @@ then shows is `"."`, which is not the path go.mod declares.
 
 Not measured in this paragraph: a tag, or a declared toolchain, through
 `who` or `impact`, or set through `GOFLAGS`; a `toolchain` directive in a
-go.mod rather than a go.work; any failed workspace run, including one whose
-message reaches `<checksum overlay>`; `--allow-download` and network
+go.mod rather than a go.work; a workspace run in which the Go command
+fails, including one whose message reaches `<checksum overlay>`; `--allow-download` and network
 failures; any platform but darwin/arm64; and any route not listed. The list
 is not exhaustive.
 
