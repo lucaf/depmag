@@ -1978,8 +1978,9 @@ on a `.hg` directory alone); `--allow-download` and network failures;
 workspace layouts; any platform but darwin/arm64; and any route not listed.
 The list is not exhaustive.
 
-**Further measurements, 2026-11-25.** Measurements only, as above, with one
-difference: the binary was built from
+**Further measurements, 2026-11-25.** Measurements only, as above. They add
+workspace layouts, build tags and a declared toolchain to the routes
+measured. One difference: the binary was built from
 `33c0533d17ccc82112b1ef33a14281c93580d2de` (`go version -m` reports that
 `vcs.revision` and `vcs.modified=false`). Toolchain, Go environment, the
 two HOME runs, `<abs>`, "whole" and the capture of the two streams are as
@@ -1987,7 +1988,7 @@ above, and `go env GOENV GOCACHE GOMODCACHE` again printed the same three
 values in both. Each route printed byte-identical standard output and
 standard error in its two runs, and every exit-0 run wrote nothing to
 standard error. "No path" means that neither stream held `<abs>`, `/Users/`,
-`/private/` or `~/`. The fixtures: `ws/go.work` (`go 1.27`) uses
+`/private/`, `/var/`, `/tmp/` or `~/`. The fixtures: `ws/go.work` (`go 1.27`) uses
 `./app` and `../wsout/lib` and replaces `example.com/dep` by
 `../wsout/dep`; `ws/app` is `example.com/app`, whose `cmd/app` imports
 `example.com/lib`; `wsout/lib` is `example.com/lib`, which requires
@@ -1996,7 +1997,10 @@ standard error. "No path" means that neither stream held `<abs>`, `/Users/`,
 imports. `cfgabs` is `example.com/cfgabs`, with a main package `cmd/app`
 and a `.depmag.json` whose `first_party` is `<abs>/cfgabs` and `external`
 `<abs>/cfgabs/*`. `modabs/go.mod` declares `module <abs>/modabs`, with a
-main package `cmd/app`.
+main package `cmd/app`. `plain` is `example.com/plain`, with a main package
+`cmd/app`. `tcws/go.work` declares `go 1.27`, `toolchain
+go1.27.1-<abs>/tcx` and `use ./app`; `tcws/app` is `example.com/tcapp`,
+with a main package `cmd/app`. No toolchain was downloaded.
 
 | Run from (analysis root) | Input | Exit | Component and where | Both runs |
 |---|---|---|---|---|
@@ -2005,8 +2009,25 @@ main package `cmd/app`.
 | `ws` (`ws`) | `surface ../wsout/lib`, screen and `--json`, and separately `<abs>/wsout/lib` typed | 0 | screen and document | `Target` `./../wsout/lib` in all three; `ownership configuration selected: outside the analysis root`, `reached as: module:example.com/lib`; no `path` in the document's `config`; no path |
 | `ws` (`ws`) | `who ./app/cmd/app example.com/dep` | 0 | screen | no path |
 | `ws` (`ws`) | `impact ./app/cmd/app example.com/lib` | 2 | DepMag's refusal with a suggested command | `depmag who --goos=darwin --goarch=arm64 --cgo=1 --tests=exclude --module ./app/cmd/app example.com/lib`; no path |
-| `cfgabs` (`cfgabs`) | `surface ./cmd/app`, screen and `--json` | 0 | the configuration's patterns, screen and document | `<abs>/cfgabs first-party  matched no module in this target` and the same for `<abs>/cfgabs/*` under `Findings`; `"pattern": "<abs>/cfgabs"` and `"pattern": "<abs>/cfgabs/*"` under `declared_rules` and under `findings.unmatched_rules`; each whole |
-| `modabs` (`modabs`) | `surface ./cmd/app` | 2 | Go's refusal, diagnostic | `go list -pgo=off -deps -json ./cmd/app: go: malformed module path ".": empty path element` |
+| `cfgabs` (`cfgabs`) | `surface ./cmd/app`, screen and `--json` | 0 | the configuration's patterns, screen and document | under `Findings`, the `first_party` pattern as `<abs>/cfgabs first-party  matched no module in this target` and the `external` pattern as `<abs>/cfgabs/* external     matched no module in this target`; in the document, `"pattern": "<abs>/cfgabs"` with `"class": "first_party"` and `"pattern": "<abs>/cfgabs/*"` with `"class": "external"`, under `declared_rules` and under `findings.unmatched_rules`; each whole |
+| `plain` (`plain`) | `surface --tags=<abs>/tagx ./cmd/app`, screen and `--json` | 0 | build context, screen and document | `tags: [<abs>/tagx]`; `"tags": ["<abs>/tagx"]` in `effective_context`; each whole |
+| `tcws` (`tcws`) | `surface ./app/cmd/app`, screen and `--json` | 0 | build context, screen and document | `go 1.27 (declares toolchain go1.27.1-<abs>/tcx), analysed with go1.27.1`; `"declared_toolchain": "go1.27.1-<abs>/tcx"`; each whole |
+| `modabs` (`modabs`) | `surface ./cmd/app` | 2 | Go's refusal as DepMag's sanitizer rewrote it, diagnostic | `go list -pgo=off -deps -json ./cmd/app: go: malformed module path ".": empty path element` |
+| `modabs` (`modabs`) | `go list -pgo=off -deps -json ./cmd/app` run directly, not through DepMag | 1 | Go's refusal, standard error | `go: malformed module path "<abs>/modabs": empty path element`, whole |
+
+In the last two rows Go's message names the module path `<abs>/modabs`,
+which is also the directory DepMag ran in, and DepMag prints `"."` in its
+place: its sanitizer rewrote it, `msg = strings.ReplaceAll(msg, e.Root,
+".")` (`internal/gotool/gotool.go:118` at `33c0533`). The rewrite changed
+what the message says. It names a module path as malformed, and the path it
+then shows is `"."`, which is not the path go.mod declares.
+
+Not measured in this paragraph: a tag, or a declared toolchain, through
+`who` or `impact`, or set through `GOFLAGS`; a `toolchain` directive in a
+go.mod rather than a go.work; any failed workspace run, including one whose
+message reaches `<checksum overlay>`; `--allow-download` and network
+failures; any platform but darwin/arm64; and any route not listed. The list
+is not exhaustive.
 
 ### O9 — Whether a repository under WSL's Windows-drive mount is in scope — *open*
 
