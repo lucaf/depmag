@@ -2056,9 +2056,9 @@ to `tcws`. No toolchain was downloaded.
 | `tg` (`tg`) | `impact --tags=<abs>/tagx ./cmd/app example.com/dep`, screen and `--json` | 0 | build context, screen and document | the tag as in the first two rows, whole; no suggested command |
 | `tg` (`tg`) | each run above with `GOFLAGS=-tags=<abs>/tagx` and no `--tags` | as above | as above | byte-identical to the same run with `--tags` |
 | `tcmod` (`tcmod`) | `surface ./cmd/app`, and each `who` and `impact` run above with no tag | 2 | Go load error, diagnostic | `go list -pgo=off -deps -json ./cmd/app: go: updates to go.mod needed, disabled by -mod=readonly; to update it:`, then `go mod tidy`; no path |
-| `tcws` (`tcws`) | `surface ./app/cmd/app`, and `who ./app/cmd/app example.com/dep`, screen and `--json` | 0 | build context, screen and document; suggested command, `who`'s screen | `go 1.27 (declares toolchain go1.27.1-<abs>/tcx), analysed with go1.27.1`; `"declared_toolchain": "go1.27.1-<abs>/tcx"`; each whole; `depmag impact --goos=darwin --goarch=arm64 --cgo=1 --tests=exclude ./app/cmd/app example.com/dep`, no path |
+| `tcws` (`tcws`) | `surface ./app/cmd/app`, screen; `who ./app/cmd/app example.com/dep`, screen and `--json` | 0 | build context, screen and document; suggested command, `who`'s screen | `go 1.27 (declares toolchain go1.27.1-<abs>/tcx), analysed with go1.27.1`; `"declared_toolchain": "go1.27.1-<abs>/tcx"`; each whole; `depmag impact --goos=darwin --goarch=arm64 --cgo=1 --tests=exclude ./app/cmd/app example.com/dep`, no path |
 | `tcws` (`tcws`) | `impact ./app/cmd/app example.com/dep/x` | 2 | DepMag's refusal with a suggested command, diagnostic | `depmag impact --goos=darwin --goarch=arm64 --cgo=1 --tests=exclude ./app/cmd/app example.com/dep`; no path |
-| `tcws` (`tcws`) | `impact ./app/cmd/app example.com/dep`, screen and `--json` | 0 | build context, screen and document | the toolchain as in the row before last, whole; no suggested command |
+| `tcws` (`tcws`) | `impact ./app/cmd/app example.com/dep`, screen and `--json` | 0 | build context, screen and document | the toolchain as in the first `tcws` row, whole; no suggested command |
 
 What decides the form. A suggested command carries the result's effective
 context as flags, `argv = append(argv, r.Context.Flags().Args()...)`

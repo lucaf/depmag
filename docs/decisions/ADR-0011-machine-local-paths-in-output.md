@@ -53,7 +53,7 @@ The facts the ruling rests on, each with the line it is read from.
   `"path_withheld": true` (the first O8 measurements table, at `7129a06`).
 - **A configuration is named by locator, and one outside the analysis root
   by digest.** "--config:<relative path, or the digest when outside the
-  analysis root>" (`docs/decisions/ADR-0001-ownership-configuration-discovery.md:211`).
+  analysis root>" (`docs/decisions/ADR-0001-ownership-configuration-discovery.md:212`).
 - **Targets are re-based.** "An absolute pattern never reaches `target`."
   (within `spec/depmag_spec.md:2590`). A suggested command's target is
   written "relative to the directory the target was typed in"
@@ -61,8 +61,8 @@ The facts the ruling rests on, each with the line it is read from.
 - **A failed load produces no result.** "So on a non-zero exit DepMag reads
   none of the records `go list` printed on standard output, and exits 2 with
   no result." (`spec/depmag_spec.md:2407–2409`). Every exit-2 run measured
-  under O8 wrote nothing to standard output (all three O8 measurement
-  paragraphs).
+  under O8 wrote nothing to standard output, as the first O8 measurement
+  paragraph and that of 2026-11-26 record.
 - **Error messages carry paths today.** The first O8 table records, at
   `7129a06`, DepMag's own refusals wrapping an OS error
   (`reading alt.mod named in GOFLAGS: open <abs>/m/cmd/app/alt.mod`), the Go
@@ -83,9 +83,10 @@ The facts the ruling rests on, each with the line it is read from.
   r.Context.Flags().Args()...)" (`internal/report/command.go:86`), whose
   flags are `goos`, `goarch`, `cgo`, `tags` and `tests`
   (`internal/buildctx/buildctx.go:413`). A declared toolchain reaches the
-  build-context block and the document, and no command. A path-shaped
-  `toolchain` line in a go.mod is refused by the Go command before any
-  record is read.
+  build-context block and the document, and no command. The one
+  path-shaped `toolchain` line measured in a go.mod was refused by the Go
+  command before any record was read; that the spelling is the cause is an
+  inference, as that paragraph says.
 - **The completion criterion.** "no machine-local path or secret enters
   output or committed configuration;" (`GOVERNANCE.md:165`), read by the
   owner on 2026-10-07 "as excepting a filed or ruled path"
@@ -130,9 +131,11 @@ target, the location of a configuration file, of a `-modfile` or of an
 `-overlay`, the analysis root, the working directory, the home directory,
 and a version-control repository's root. Whoever wrote the path, a value
 DepMag resolves is one of these: `--config`, a `replace` directive and a
-`GOFLAGS` `-modfile` or `-overlay` are typed and are still paths.
+`GOFLAGS` `-modfile` or `-overlay` are typed and are still paths. A target
+is the one exception, by the ruling's "except targets": it resolves to
+packages on this machine and is still shown, relative, under D4.
 
-- In a result such a path is never shown absolutely. Inside the analysis
+- In a result such a path, a target apart, is never shown absolutely. Inside the analysis
   root it may be shown relative to it, as §9.4 and §2.2.1 already provide
   for a `replace` target, a configuration and a `-modfile` or `-overlay`.
   Outside the root it is not shown at all: a `replace` target is shown
@@ -162,7 +165,13 @@ against the directory it was typed in (D30), wherever the command is
 printed, in a result or in an error message. "Always shown relative"
 includes a target outside the analysis root, written with a leading `..`
 as `./../outsider/...` is today (measured at `33c0533`: `surface
-../wsout/lib` from `ws` records `./../wsout/lib`). That settles the question
+../wsout/lib` from `ws` records `./../wsout/lib`). It includes a target
+in one of D2's places, which D2 would otherwise keep out: a pattern typed
+into the module cache records `./../modcache/corp.example/dep@v1.0.0/p`
+(`DEFECTS.md` D1, measured at `74d42d9`), and that is what the ruling's
+"always shown relative" gives. §9.4's list of what canonical output
+excludes, "module-cache paths" among them, is read with this exception, and
+N2 states it. That settles the question
 §9.4 leaves open for such a pattern, for which "§4.6's withholding is
 unavailable because `target` is part of result identity (§8.4)" (within
 `spec/depmag_spec.md:2590`): it is shown, relative. The refusal of a pattern
@@ -185,7 +194,8 @@ anywhere, two measured messages would become defects. Acceptance confirms
 this reading or reverses it.
 
 **D6. What stays as it is.** No implementation change follows from the
-ruling. Every result measured under O8 meets D2 to D4 already. Every error
+ruling. Every result measured under O8 meets D2 to D4 already, its
+targets outside the analysis root under D4's exception. Every error
 message measured meets D2 by permission, and every suggested command meets
 D3 and D4. The tests that hold error messages free of a path stay, and pin
 behaviour the ruling permits rather than requires: they are listed under
@@ -223,14 +233,21 @@ The owner's amendment replaces line 215 of
 
 with:
 
-> A result never shows a path DepMag found or resolved on this machine; an
-> error message may (ADR-0011). Text the user wrote that DepMag does not
-> treat as a path, such as a build tag or a configuration pattern, comes
-> back as written, and a target is always shown relative (§9.4).
+> A result never shows a path DepMag found or resolved on this machine absolutely, and shows one only relative to the analysis root and only where it lies inside it; an error message may show any (ADR-0011). Text the user wrote that DepMag does not treat as a path, such as a build tag or a configuration pattern, comes back as written. A target is always shown relative, wherever it lies (§9.4).
 
-It extends the record's `**Amended:**` line with "2026-11-26 — the
-absolute-path rule's scope (ADR-0011)", and appends a section after the
-existing amendment:
+It replaces line 207,
+
+> Diagnostics name a configuration by locator, never by directory:
+
+with:
+
+> Diagnostics name a configuration by locator, never by directory, though an error the operating system reports about the file may show its path (ADR-0011):
+
+Both replacements are written as one line each, and the `**Amended:**`
+entry, "; 2026-11-26 — the absolute-path rule's scope (ADR-0011)", is
+appended to the end of line 7, so that no line of ADR-0001 moves and the
+bare "line 367" and "lines 363-366" of its earlier amendment stay true. A
+section is appended after the existing amendment:
 
 > ## Amendment — the absolute-path rule's scope
 >
@@ -285,17 +302,17 @@ None. No output changes.
 
 ## Specification impact
 
-The proposed text is the block below, N1 to N5. §9.4 and §16 are edited,
-and one §11 row. Nothing else in the specification is left inaccurate by the
+The proposed text is the block below, N1 to N6. §4.6, §9.4 and §16 are
+edited, and one §11 row. Nothing else in the specification is left inaccurate by the
 ruling:
 
 - §2.2.1's "recorded by identity (canonical relative path and content
   digest), never by absolute path (§9.4)" (`spec/depmag_spec.md:185–186`),
   §8's "Never absolute." (`spec/depmag_spec.md:1973`) and §8.4's "which §9.4
   keeps out of canonical output where it is absolute"
-  (`spec/depmag_spec.md:2207`) are about results and stay true;
+  (`spec/depmag_spec.md:2206–2207`) are about results and stay true;
 - §8.4's "the Go command's load errors, whose text is not normalized
-  (§9.4)" (`spec/depmag_spec.md:2383`) stays true and gains its ground in N2;
+  (§9.4)" (`spec/depmag_spec.md:2382–2383`) stays true and gains its ground in N2;
 - §9's "A failed load is not analysed." (`spec/depmag_spec.md:2403`) is the
   ground of D1's "a run that exits 2 prints no result" and is unchanged;
 - the §11 rows at `spec/depmag_spec.md:2789` and `:2825` are about the
@@ -327,8 +344,8 @@ without a path in canonical output; an error message may name it."
 *Proposed*: "A result is what a run that exits 0 prints on standard output,
 the screen or the document, suggested commands included; an error message is
 what DepMag writes to standard error, which is all a run that exits 2 prints
-(§9). A result never shows a path DepMag found on disk or resolved: a package
-or module directory, GOROOT, the module cache, the Go command's build or
+(§9). A result never shows a path DepMag found on disk or resolved, other than
+a target: a package or module directory, GOROOT, the module cache, the Go command's build or
 work directory, a `replace` target, the location of a configuration,
 `-modfile` or `-overlay` file, the analysis root, the working directory, the
 home directory or a repository root, whoever wrote it. Inside the analysis
@@ -337,8 +354,9 @@ provide; outside it, none is shown. An error message may show such a path,
 whole or rewritten. A value DepMag does not treat as a path, such as a build
 tag, a configuration pattern, a declared toolchain or a subject, is shown
 with its bytes unchanged, in a result and in a suggested command, whatever it
-spells. A target is always shown relative, as the next two paragraphs give
-it."
+spells. A target is always shown relative, as the next two paragraphs give it,
+wherever it resolves, the module cache included; the list above is read
+with that exception."
 
 **N3. §9.4, the open question on a target outside the analysis root.**
 
@@ -368,8 +386,8 @@ with the analysis root is `/` is refused, while a shorter climb such as
 
 *Current*, within line 2592: "A suggested command carries no absolute path."
 
-*Proposed*: "A suggested command carries no path DepMag found or resolved;
-its build tags are written as the effective context records them, with each
+*Proposed*: "A suggested command carries no path DepMag found or
+resolved, other than its target, written as follows; its build tags are written as the effective context records them, with each
 tag's bytes as typed, even where a tag spells an absolute path."
 
 **N5. §11 row and §16 principle 27.**
@@ -383,9 +401,19 @@ inference | classified `local`, absolute path never emitted |"
 *Current*, line 3522: "27. Canonical output contains no machine-local
 paths."
 
-*Proposed*: "27. No result shows a machine-local path, and every target is
-relative; text the user wrote that DepMag does not treat as a path is carried
+*Proposed*: "27. No result shows a machine-local path, except a target,
+which is always relative; text the user wrote that DepMag does not treat as a path is carried
 as written (§9.4)."
+
+
+**N6. §4.6, the locator sentence.**
+
+*Current*, line 1118: "Diagnostics name a configuration by locator, never
+by directory:"
+
+*Proposed*: "Diagnostics name a configuration by locator, never by
+directory, though an error the operating system reports about the file may
+show its path (§9.4):"
 
 <!-- END ADR-0011 PROPOSED TEXT -->
 
@@ -398,9 +426,9 @@ as written (§9.4)."
 | a result shows no path DepMag found: screen and document | `TestNoMachineLocalPathsInOutput` (`internal/collect/collect_test.go:171`), `TestNoMachineLocalPathInADocument` (`internal/report/document_test.go:847`), the screens in `TestDiagnosticsCarryNoMachineLocalPath` (`cmd/depmag/main_test.go:80`) | no fixture puts a typed value spelling a path beside them, so a guard that strips every path-shaped string passes |
 | a `replace` target outside the root is withheld | `TestALocalReplaceOutsideTheRootIsLocalAndItsPathIsNeverRendered` (`internal/report/figures_test.go:74`), `TestDirectoryReplacementShapes` (`internal/report/document_test.go:656`) | none |
 | a configuration outside the root is named by digest | `TestAConfigOutsideTheAnalysisRootHasNoPathAndNoOwner` (`internal/collect/configrows_test.go:391`), `TestAWorkspaceMemberOutsideTheRootIsACandidateWithNoPath` (`internal/collect/discoveryrows_test.go:128`) | none |
-| a `-modfile` or `-overlay` outside the root has no path | `TestOverlayAndModfileBecomePortableIdentities` (`internal/buildctx/buildctx_test.go:178`), `TestAnOverlayIsRecordedByRelativePathAndDigestInBothFormats` (`internal/report/contextidentity_test.go:160`) | none |
+| a `-modfile` or `-overlay` outside the root has no path | `TestModfileAndOverlayIdentityIsEmitted` (`internal/report/document_test.go:1124`), `"rel_path": null` in the document; `TestGoflagsFilesFollowTheGoCommandAcrossLinks` (`internal/collect/goflags_test.go:424`), which wants an outside `-modfile`'s "digest and no path" | no screen assertion for an outside overlay |
 | a tag comes back as typed, from `--tags` and from `GOFLAGS`, in a suggested command | `TestEveryPrintedCommandRunsAsPromised` (`cmd/depmag/printed_test.go:175`), contexts `--tags=gated` and `GOFLAGS=-tags=gated` | no tag spells a path |
-| a configuration pattern comes back as typed | the `declared_rules` and `unmatched_rules` tests in `internal/ownership/emission_test.go` and `internal/report/document_test.go` | no pattern spells a path |
+| a configuration pattern comes back as typed | none found that asserts a pattern's bytes in `declared_rules` or `findings.unmatched_rules`; `internal/ownership/emission_test.go` checks an empty list and duplicates | a pattern's bytes, and a pattern that spells a path |
 | a declared toolchain comes back as declared | `TestDeclaredDirectivesAreTheAnalysisRootFiles` (`internal/collect/rebase_test.go:69`) | no toolchain name spells a path; nothing asserts it is absent from a command |
 | a target is relative in a result, and outside the root with `..` | `TestTargetIsTheMatchFormRebasedToTheAnalysisRoot` (`internal/collect/rebase_test.go:18`), `TestAnAbsoluteTargetIsRenderedAgainstTheAnalysisRoot` (`internal/collect/render_test.go:23`), `TestAnAbsoluteTargetReachesNoScreen` (`cmd/depmag/main_test.go:851`) | none |
 | a target that climbs to `/` is refused | `TestNoTargetIsRecordedFromTheFilesystemRoot` (`internal/collect/rebase_test.go:206`) | none |
@@ -408,11 +436,13 @@ as written (§9.4)."
 | a run that exits 2 prints no result | `TestZeroMatchExplainsTargetScoping` (`cmd/depmag/main_test.go:59`, "a failed analysis must not print a result") | not asserted for a refusal that carries a suggested command |
 | an error message may show a folder | nothing, by design: a permission is not asserted | — |
 
-Three tests pin more than the ruling requires, holding an error message
+Four tests pin more than the ruling requires, holding an error message
 free of a path: `TestDiagnosticsCarryNoMachineLocalPath`
 (`cmd/depmag/main_test.go:80`), `TestARefusedModfileNamesNoAbsolutePath`
-(`internal/collect/goflags_test.go:192`) and `TestErrorsAreSanitized`
-(`internal/gotool/gotool_test.go:62`). They stay. The first's comment, "§9.4
+(`internal/collect/goflags_test.go:192`), `TestErrorsAreSanitized`
+(`internal/gotool/gotool_test.go:62`), and the exit-2 `who` case of
+`TestAnAbsoluteTargetReachesNoScreen` (`cmd/depmag/main_test.go:851`), which
+checks `out.String() + errb.String()`. They stay. The first's comment, "§9.4
 applies to the failure path too." (`cmd/depmag/main_test.go:77`), makes the
 attribution `DEFECTS.md` D66 files for `gotool.Error`'s comment, and is
 false under N2; a records candidate adds it to D66.
@@ -428,60 +458,78 @@ applied to a result.
 
 ```text
 T/root/                    the analysis root, module example.com/o8b
-  go.mod                   require example.com/dep v0.0.0
+  go.mod                   require example.com/dep v0.0.0, example.com/side v0.0.0
                            replace example.com/dep => T/out/dep      (absolute, outside)
-  .depmag.json             external ["example.com/dep"]; first_party ["T/out/dep"]
-  cmd/app/main.go          imports example.com/dep/x
+                           replace example.com/side => T/out/side    (absolute, outside)
+  .depmag.json             external ["example.com/dep"]; first_party ["T/out/side"]
+  cmd/app/main.go          imports example.com/dep/x and example.com/side/s
 T/out/dep/                 module example.com/dep, package x
-T/out/ov.json              an overlay replacing nothing             (outside the root)
+T/out/side/                module example.com/side, package s
+T/out/ov.json              {"Replace":{}}                            (outside the root)
 T/rootw/                   T/root's files, plus go.work:
-                           go 1.27 / toolchain <runtime version>-T/out/dep / use .
+                           go 1.27 / toolchain <runtime version>-T/out/side / use .
 ```
 
-`T/out/dep` is the one adversarial string: it is the `replace` target, a
-configuration pattern, the tag and the toolchain suffix, so one needle
-separates what DepMag treats as a path from what it does not. Each run is
-from `T/root/cmd`, with the target typed as `T/root/cmd/app`:
+`example.com/dep` is asserted external, so it is a direct root and `who`
+and `impact` print commands for it. `example.com/side` is not asserted, so
+it is an unclassified `local` module, the only kind whose screen line reads
+`[replace -> a directory outside the analysis root]`. `T/out/side` is the
+adversarial string: it is that `replace` target, which the user wrote in
+go.mod and DepMag resolves, and it is also a configuration pattern, the tag
+and the toolchain suffix, which DepMag does not resolve. One needle
+separates the two roles. Each run is from `T/root/cmd`, with the target
+typed as `T/root/cmd/app`:
 
-1. `surface --json --tags=T/out/dep` → exit 0; `target` `["./cmd/app"]`;
-   `tags` `["T/out/dep"]`; the `first_party` pattern `T/out/dep` in
-   `declared_rules` and `findings.unmatched_rules`; the replacement
-   `"path_withheld": true`; and, with every `T/out/dep` removed, neither `T`
-   nor `~/` occurs in the document.
-2. The same without `--json` → exit 0; `tags: [T/out/dep]`; `[replace -> a
-   directory outside the analysis root]`; the pattern under `Findings`; and,
-   with every `T/out/dep` removed, neither `T` nor `~/` occurs on the screen.
-3. `who --tags=T/out/dep T/root/cmd/app example.com/dep` → exit 0; the
+1. `surface --json --tags=T/out/side` → exit 0; `target` `["./cmd/app"]`;
+   `tags` `["T/out/side"]`; the pattern `T/out/side` in `declared_rules`
+   and in `findings.unmatched_rules`; both replacements `"path_withheld":
+   true`; `T` occurs in the document exactly three times, as those three
+   values; and `~/` not at all.
+2. The same without `--json` → exit 0; `tags: [T/out/side]`;
+   `example.com/side  [replace -> a directory outside the analysis root]`;
+   the pattern under `Findings`; `T` exactly twice, on the tag's line and the
+   pattern's; and `~/` not at all.
+3. `who --tags=T/out/side T/root/cmd/app example.com/dep` → exit 0; the
    suggested command is `depmag impact --goos=… --goarch=… --cgo=…
-   --tags=T/out/dep --tests=exclude ./app example.com/dep`: the tag
+   --tags=T/out/side --tests=exclude ./app example.com/dep`: the tag
    absolute and verbatim, the target relative to `T/root/cmd`; and the
    command runs as printed.
-4. `impact --tags=T/out/dep T/root/cmd/app example.com/dep/x` → exit 2;
+4. `impact --tags=T/out/side T/root/cmd/app example.com/dep/x` → exit 2;
    nothing on standard output; standard error carries the same command,
    byte for byte.
-5. Runs 1 to 4 with `GOFLAGS=-tags=T/out/dep` and no `--tags` → output
+5. Runs 1 to 4 with `GOFLAGS=-tags=T/out/side` and no `--tags` → output
    byte-identical to the same run with `--tags`.
-6. `GOFLAGS=-overlay=T/out/ov.json surface --json` → exit 0; the overlay's
-   `rel_path` null; `T/out/ov.json` nowhere on either stream.
-7. From `T/rootw/cmd`, `surface --json` and `who … example.com/dep` →
-   `declared_toolchain` `<runtime version>-T/out/dep` verbatim; the
-   suggested command carries no toolchain and no `T/`.
-8. `T/root` with the `replace` changed to the missing `T/out/nodep`,
-   `surface` → exit 2 and nothing on standard output. Standard error is not
-   inspected for a path: the ruling permits one.
+6. `GOFLAGS=-overlay=T/out/ov.json surface --json`, and the same on the
+   screen → exit 0; the overlay's `rel_path` null; `T/out/ov.json` on
+   neither stream.
+7. From `T/rootw/cmd`, `surface --json T/rootw/cmd/app` and `who
+   T/rootw/cmd/app example.com/dep` → `declared_toolchain` `<runtime
+   version>-T/out/side` verbatim; the suggested command's line carries no
+   toolchain and no `T`.
 
-Each run is a counterexample to one wrong rule. A guard that strips every
-absolute string fails 1 to 5. A rendering that withholds by spelling, not by
-role, fails 1 and 2 on the `replace` line. A sanitizer applied to results
-fails 1 and 2 on `~`. A command that drops the tag, or re-bases it, fails 3
-to 5. A recorded overlay path fails 6. A toolchain added to a command fails
-7. Run 8 pins that a failed run is no result, without asserting the
-absence the ruling permits.
+Each run is a counterexample to one wrong rule. A guard that strips or
+rewrites every absolute string fails 1 to 5 on the tag and the pattern. A
+rule that shows what the user wrote, whether or not DepMag resolves it,
+fails 1 and 2 on the `side` replacement, whose bytes the user wrote too; the
+exact counts catch a leaked package directory below it. A sanitizer applied
+to results fails 1 and 2 on `~/`. A command that drops the tag, or re-bases
+it, fails 3 to 5. A recorded overlay path fails 6. A toolchain added to a
+command fails 7. Run 4 also pins that a refusal carrying a command prints no
+result. The fixture asserts nothing about a path in standard error: the
+ruling permits one.
+
+Measured on 2026-11-26 with the binary built from `7d939d4`, on a scratch
+build of this layout with HOME set to `T` and the three Go settings kept
+(not committed), on darwin/arm64: runs 1, 2, 3, 4, 6 and 7 print what they
+state, the command run 3 prints exits 0 when run from `T/root/cmd`, and run
+5 was made for runs 3 and 4 only, byte-identical. Runs 1 and 2 under
+`GOFLAGS` were not made.
 
 The `go.work` toolchain line needs a release toolchain, as
 `TestDeclaredDirectivesAreTheAnalysisRootFiles` skips without one. A go.mod
-toolchain line spelling a path is not in the fixture: the Go command refuses
-it before DepMag reads a record (O8's measurements of 2026-11-26).
+toolchain line spelling a path is not in the fixture: the one measured was
+refused by the Go command before DepMag read a record, by inference for its
+spelling (O8's measurements of 2026-11-26).
 
 ## Defect entries whose status the ruling changes
 
@@ -493,7 +541,7 @@ edited here.
   it closes on N3's application with no implementation.
 - **D26** (open, the leak half): not a defect under D2; closes with no
   implementation. The resolution half was fixed in `c4a7491`.
-- **D27** (open): the read-error half is not a defect under D2. The
+- **D27** (open): the read-error half is not a defect under D2 and N6. The
   blank-path half keeps its presentation question, now with its premise
   stated, by D2 and N2.
 - **D49** (open): not a defect under D2, since nothing requires the
@@ -528,7 +576,7 @@ acceptance.
 ## Acceptance
 
 Change to `Accepted` only after explicit human approval and a corresponding
-normative update to `spec/depmag_spec.md`: N1 to N5, ADR-0001's amendment
+normative update to `spec/depmag_spec.md`: N1 to N6, ADR-0001's amendment
 and this record's status, in one commit, so that no session sees the
 decision accepted without the specification that carries it (as ADR-0001
 did: `docs/decisions/ADR-0001-ownership-configuration-discovery.md:390–392`).
