@@ -20,239 +20,6 @@ false, and nothing re-measures it.
 
 ## Open
 
-### D1 — Absolute path reaches the canonical `target` field
-
-Violates `spec/depmag_spec.md` §9.4 — *"`go list -json` emits machine-local
-absolute paths … These must be stripped or normalized at the collection
-boundary and must never reach canonical output."*
-
-Re-measured at `61b0adc`, in the `candidate/step8-cleanup` linked worktree.
-The stamp this entry previously carried named `6204c93` and "the repository
-root", while the transcript beside it ran under a path in a predecessor tree;
-rather than repair either by inference, the reproduction was taken again, and
-the transcript and this paragraph now state only what that run showed. The
-measurement was taken on the clean tree at `61b0adc`, before this candidate's
-own edits; those edits add one test and otherwise change only comments and
-documents, so no product behaviour differs between the measured tree and the
-committed one.
-
-```text
-$ go build -o "$TMPDIR/depmag" ./cmd/depmag
-$ "$TMPDIR/depmag" --json <abs>/internal/model
-{
-  "target": [
-    "<abs>/internal/model"
-  ],
-  ...
-```
-
-(Absolute path redacted to `<abs>`, the convention this entry already uses
-below for the `Match` measurement. In the run itself both occurrences were the
-identical string, and that identity is the whole of what this reproduction
-establishes - redaction makes the two lines identical *by construction*, so
-without this note a reader cannot tell the echo from the redaction. The
-`Match` measurement below needs no such note for a narrower reason: the
-difference it exhibits, `/x/..` present on one side and absent on the other,
-lies outside the redacted prefix, in the part redaction leaves intact.)
-
-The pattern is echoed verbatim into the canonical output. §9.4 is about
-`Dir`, `Root`, `GoMod` and `Replace.Dir` — the fields `go list` emits — and the
-target field is a separate path into the same canonical document, which the
-normalization at the collection boundary does not cover.
-
-**Severity:** the canonical output is not machine-independent, so two runs of
-the same analysis on different machines differ. Anything comparing canonical
-documents across machines is affected.
-
-**The reproduction above does not run from `candidate/step10-cli`'s step-10
-commit onward, and neither does the route the severity is stated on.** §13.1
-step 10 replaced the bare `depmag TARGET...` positional form with §6.1's
-subcommand grammar and refused `--json` by name, so `depmag --json
-<abs>/internal/model` is now an unknown-command error and produces no
-canonical document at all. Machine-readable output returns at §13.1 step 16;
-until then this transcript cannot be re-run as written. Nothing about the
-defect changed: `Result.Target` is still populated verbatim from the patterns
-at `internal/collect/collect.go`'s `Collect`, and §9.4 still requires
-normalization at that boundary. Measured at the step-10 commit: `depmag
-surface <abs>/internal/model` echoes the same absolute pattern into the human
-`Target` block, because that block renders `Result.Target` and nothing else.
-That is the SAME instance, not a second one - one field, populated once at the
-collection boundary, now read by one sink instead of two - so a correct fix at
-that boundary still closes it everywhere, and the human echo is not a separate
-defect to file.
-
-**Correction to the paragraph above, measured at `ac0a593` and repaired after
-it.** "Read by one sink instead of two" was false of that commit. The `surface`
-and `impact` screens read `Result.Target`; `cmd/depmag`'s `who` diagnostic read
-`fs.Arg(0)`, the raw argument, at `cmd/depmag/main.go`'s dispatch. Measured on
-`internal/collect/testdata/twotargets` at `ac0a593`: `who
-"$PWD/x/../cmd/alpha" example.com/subject` echoed
-`target:  <ABS>/x/../cmd/alpha`. Nothing in that output was wrong — `Collect`
-copies `Options.Patterns` into `Target` verbatim, so the two strings coincide —
-and no second D1 instance follows from it either, because §9.4's prohibition is
-on *canonical* output and that echo is stderr at exit 2. What was false was the
-claim about how many places read the value. `whoNotBuilt` now takes the
-`*collect.Result`; `cmd/depmag`'s
-`TestWhoEchoesTheCollectedTargetNotTheArgumentVector` fails on any form that
-renders something narrower. The prior measurement above is left as it was
-taken.
-
-The severity sentence above is temporarily unobservable by its stated route
-for the same reason: with no canonical output there is no document for "two
-runs on different machines differ" to be observed on. The claim is unchanged
-and its consequence is deferred, not withdrawn.
-
-**Not in scope for ADR-0003.** That ADR neither creates nor widens this:
-`matched_packages` carries import paths only, and `Match` reports absolute
-patterns in *cleaned* form — measured, `<abs>/x/../cmd/...` yields
-`Match=["<abs>/cmd/..."]` — so rule 5's comparison is unaffected either way.
-
-## The fix, ruled
-
-**Accepted as drafted** by the owner, together with D25's ruling. §9.4's
-normalization extends to `target`: each pattern that denotes a filesystem
-location is rendered against the analysis root rather than the working
-directory; a pattern that is not a filesystem path passes through unchanged.
-
-**What this deliberately does not settle**, and what therefore depends on it:
-
-- **Whether relative patterns are re-based at all.** This defect stands on
-  §9.4's rule that machine-local absolute paths "must be stripped or normalized
-  at the collection boundary and must never reach canonical output"
-  (`spec/depmag_spec.md:2575`). A pattern such as `../sibling/...` carries
-  nothing machine-local, so re-basing it is a separate question. The reason to
-  re-base it is that `target` is part of a result's identity and a join between
-  documents "needs their identities equal field for field"
-  (`spec/depmag_spec.md:2218-2220`): measured at `221c48d`, the same analysis
-  run from two member directories produces byte-identical output except the
-  target line. Read strictly, §2.1's canonical form is "the canonical form the
-  toolchain reports for it in `Match`" (`spec/depmag_spec.md:74-75`), and
-  `Match` keeps the prefix — which cuts against re-basing.
-- **Which spelling carries the rendering.** A second ruling, constrained by the
-  same §2.1 sentence. The bare form is a different pattern from the prefixed
-  one: measured, `depmag surface "sibling/..."` from a member directory reports
-  that the target matches no package, while `../sibling/...` resolves.
-  Validity constrains it too: the analysis root's own `<root>/...`, rendered
-  bare, is `...`, which §2.1 rejects as an unanchored wildcard
-  (`spec/depmag_spec.md:101`, "no literal anchor"). Measured at `cad2e9d`
-  from the repository root: `depmag surface "$PWD/..."` exits 0, `depmag
-  surface ...` exits 2 with "target is an unanchored wildcard: ...".
-- **A target that legitimately resolves outside the analysis root.** Measured
-  at `221c48d`: from a workspace member directory, `depmag surface ../above/...`
-  exits 0 where `go.work` names a member above the analysis root. §4.6's answer
-  for configurations — withhold the path, identify the thing another way — is
-  unavailable, because §8.4 makes `target` part of result identity.
-
-**Known collisions, if relative patterns are re-based.** `Result.Target` is not
-only echoed: `internal/report/command.go:59` at `221c48d` (`r.Target...`) splices it into
-runnable command lines the tool prints, and
-`TestEveryPrintedCommandRunsAsPromised` (`cmd/depmag/printed_test.go:175`) runs
-each printed command after `t.Chdir` and requires exit 0, with
-`TestPrintedCommandsCoverEveryFixture` (`:519`) keeping that fixture list from
-being pruned. Measured at `221c48d`: of the `printedTargets` fixtures, 15 sit
-below a `go.work` and 12 of those print a command. `README.md:#` (`depmag
-surface ./cmd/app`) names one such command in prose no test covers.
-Normalization must run after resolution, since patterns are resolved with the
-working directory as `Dir`. None of these collisions arises if the fix is scoped
-to absolute patterns alone.
-
-**Specification text, applied** as proposed on `candidate/ninefour-reword`
-against `de3c880`, as a paragraph closing §9.4. It keeps all
-three questions above open and names them. The ruling's words applied
-literally — a filesystem pattern "is rendered against the analysis root rather
-than the working directory" — would re-base a relative pattern and so settle
-the first, so the proposal says only that a pattern which is re-based is
-re-based to the analysis root, and that an absolute one never reaches
-`target`. The text specifies behaviour that does not exist yet; this
-entry stays open. Re-measured at `de3c880` with a binary built from it:
-`depmag surface <abs>/internal/model` prints `<abs>/internal/model` under
-`Target`, exit 0.
-
-**The absolute half, implemented** on `candidate/d1-workspace`.
-`renderTarget` (`internal/collect/target.go`) renders an absolute pattern
-against the analysis root in the anchored `./`-prefixed form. That spelling was
-the owner's ruling in the session that set this step, and §9.4 states it
-since the apply that followed; before that apply §9.4 listed the spelling as
-its second open question, and this entry recorded the ruling as
-conversational. The root itself renders as `.`, because `./` cleans to `.` — the
-§11 row, "`./` yields `Match=["."]` with the prefix dropped"
-(`spec/depmag_spec.md:2876`). Relative and import-path patterns pass through
-unchanged. Measured at `74d42d9` with a binary built from it: from the
-repository root, `depmag surface <abs>/internal/model` prints
-`./internal/model` under `Target`, exit 0; on
-`internal/collect/testdata/twotargets`, `depmag surface "$PWD/..."` prints
-`./...`, exit 0. Pinned by `TestAnAbsoluteTargetIsRenderedAgainstTheAnalysisRoot`
-and `TestAnAbsoluteTargetReachesNoScreen`. This entry stays open on the two
-questions §9.4 names.
-
-**A relative pattern kept as typed leaves `target` non-portable.** It is
-resolved against the working directory, so read from any other directory it
-names different packages or none. Measured at `74d42d9` on
-`internal/collect/testdata/workoutside`: from `app`, `depmag surface
-../sib/...` records `../sib/...` and `depmag surface "$PWD/../sib/..."`
-records `./sib/...`; from the root, `./sib/...` records `./sib/...` and
-`../sib/...` exits 2. One analysis carries a different `target` by working
-directory and spelling, and a `target` of `../sib/...` cannot be re-run or
-compared without knowing where it was typed. That holds until the first
-question is ruled. This candidate's tests assert no relative pattern's
-recorded value, but tests already on `main` expect one as typed. Measured at
-`b26d7be`, in a scratch export at a path with no symbolic link in it, whose
-`Collect` joins every `.`, `..`, `./`- or `../`-prefixed pattern to
-`Options.Dir` before `renderTarget`: `go test ./cmd/depmag/ ./internal/report/
-./internal/collect/` fails `TestEveryPrintedCommandRunsAsPromised`,
-`TestWhoAnswersANonExternalSubjectARootPathReaches`,
-`TestWhoAnswersANonExternalSubjectEndToEnd`,
-`TestWhoAnswersANonExternalSubjectWithoutANumber`,
-`TestWhoAnswersAnAmbiguousNonExternalNameDirectly` and
-`TestWhoMixedClassNamesThroughRun`, each typing its pattern from a workspace
-member directory. (Under a symbolically linked export path five more fail —
-`TestImpactNotARootSentenceIsAboutF0`, `TestImpactRedirectsAReachableNonRoot`,
-`TestWhoNamesImpactForADirectRootSubject`,
-`TestWhoNonExternalAnswerHasNoNumberUnderTestsOnlyOrAssertions` and
-`TestWhoScreensTakeTheSpecsShapes` — because `Options.Dir` and the analysis
-root then differ in spelling; that is the scratch patch's artifact, not
-re-basing.)
-
-**The first question, ruled** in the session that set step 16 part 2's
-envelope round (MILESTONE-0012): a relative filesystem pattern is re-based to
-the analysis root, from its canonical form in `Match`, which `go list` cleans
-(`./dep/../cmd/app` and `./cmd/app` both report `./cmd/app`, go1.27.1).
-Implemented on `candidate/json-envelope-surface` in `renderTarget`, pinned by
-`TestTargetIsTheMatchFormRebasedToTheAnalysisRoot`. Of the six tests above,
-four changed their expected target; `TestEveryPrintedCommandRunsAsPromised`
-and `TestWhoMixedClassNamesThroughRun` pass unchanged, since printed commands
-carry the typed pattern (D30). Re-basing narrows the other open question:
-`../sib/...` from `workoutside/app` records `./sib/...`, and only a pattern
-outside the root, `./../outsider/...`, still carries `..`. That question stays
-open, and so does this entry until the owner applies §9.4's text.
-
-**An absolute pattern outside the analysis root** keeps the prefix before its
-`..`, and the one rule applies whatever lies there. Measured at `74d42d9`:
-from `workoutside/app`, `depmag surface "$PWD/../../outsider/..."` records
-`./../outsider/...`, exit 0; from a module `proj` beside a module cache
-`modcache` in a scratch tree, `depmag surface "$GOMODCACHE/corp.example/dep@v1.0.0/p"`
-records `./../modcache/corp.example/dep@v1.0.0/p`, exit 0. The second is a
-module-cache location, which §9.4 excludes from canonical output, spelled
-relative to this machine's layout. Both are the third question's case; the
-rendering is what the one rule gives, not a ruling on it.
-
-**Correction to "None of these collisions arises if the fix is scoped to
-absolute patterns alone", above.** It is false; filed as D30, fixed at
-`8e90175`.
-
-**The specification accepted ahead of the code (ADR-0011).** The owner's
-acceptance of ADR-0011 applies §9.4's answer to this entry's last question:
-a target typed as a folder outside the analysis root is recorded by a label,
-`module:`, its module path, `:` and its folder, or `std:` and its import path
-for standard-library code, with its relative path written beside it in `target_locations` and on the screen, and no pattern is
-refused for lying outside the analysis root. The code does not do this yet:
-it still records the rendering, such as `./../outsider/...`, as the `target`
-entry, and refuses a rendering that climbs to the filesystem root. Until the
-next candidate lands the code and ADR-0011's fixture test, `main`'s
-specification states behaviour its code does not have, and the §11 rows
-the acceptance added stay on the registry's gap list, so the matrix is not
-green and no corpus measurement is made. This entry stays open until then.
-
 ### D4 — The gate's signal-handling case never signals during verification
 
 A governance-suite defect rather than a product one, recorded here because
@@ -1779,100 +1546,6 @@ ground for not splitting the `AFF`/`FULL` cells; that ground is withdrawn,
 and the exclusion stands on the cells not being standalone counts
 (`docs/implementation/MILESTONE-0010.md`).
 
-### D26 — A `GOFLAGS` overlay is resolved against the analysis root, and the failure prints an absolute path
-
-Two defects on one path, found while verifying D25.
-
-**The resolution mismatch.** The Go command resolves an `-overlay` named in
-`GOFLAGS` against the working directory; `internal/buildctx/buildctx.go:284-290`
-at `d18ff23` (`filepath.Join(root, p)`) joins it to the analysis root. In a workspace member
-directory the two differ, so DepMag fails on an overlay the toolchain accepts.
-
-**The leak.** The resulting diagnostic carries the absolute path unreplaced.
-`sanitize` (`internal/gotool/gotool.go:110-124`) substitutes only the runner's
-directory and `$HOME` (and, from the commit after `e20cf81`, DepMag's own
-checksum overlay, D53, never the user's), and `buildctx.go:565` (`named in GOFLAGS`) does not
-route through it at all.
-
-Measured at `221c48d` on go1.27.1 darwin/arm64 with a binary built from that
-commit, from a workspace member directory holding `ov.json`, the analysis root
-being its parent:
-
-```text
-$ GOFLAGS=-overlay=ov.json depmag surface ./...
-depmag: reading ov.json named in GOFLAGS: open
-  /private/tmp/claude-501/d25/shapeC/ov.json: no such file or directory
-$ GOFLAGS=-overlay=ov.json go list ./...
-example.com/app                                        (exit 0)
-```
-
-**Which authority this violates, and which it does not.** The owner's ruling
-naming D25 called this "a live §9.4 violation". It is live and it is measured,
-but §9.4 is not the authority: that section governs canonical output — "These
-must be stripped or normalized at the collection boundary and must never reach
-canonical output" (`spec/depmag_spec.md:2575`) — and whether its clause that
-the path of a `replace` target outside the analysis root "appears only in
-diagnostics" (`spec/depmag_spec.md:2588` at `7d939d4`) permits a path in a diagnostic or
-only limits one is open (`PENDING-DECISIONS.md` O8). This path is neither a
-`go list -json` field nor canonical output. Read as covering all output,
-`ADR-0001:215` at `7d939d4`, "An absolute path never appears in output, on any path,
-success or failure", which is Accepted authority, does not hold on this path; how far that rule reaches is
-O8's other question. The path is against GOVERNANCE.md:165's completion
-criterion that no machine-local path enters output, read literally. Under the owner's reading of 2026-10-07 (D43), the criterion
-excepts a filed or ruled path, and this one is filed; that reading settles
-neither of O8's questions. Recorded this way because
-the distinction decides the repair: a fix aimed at §9.4's collection boundary
-would not touch this path.
-
-**The guard cannot catch it.** `TestDiagnosticsCarryNoMachineLocalPath`
-(`cmd/depmag/main_test.go:80`) needles the fixture directory, its
-resolved form and `$HOME`. A path that is none of those is invisible to it by
-construction, so the gap is the needle set, not a missing assertion.
-
-**Severity:** read as covering all output (O8), ADR-0001:215 does not hold on
-at least this path at `221c48d`, and the completion criterion is checked by a
-test that cannot see the failure.
-
-**The resolution half, fixed** in `c4a7491` on the owner's ruling of
-2026-10-04, which folded it into the fix of D31 and D32 and left the leak
-half here. Fixing D31 and D32 alone made the mismatch silent: the root's file
-took effect where the Go command would use another or refuse. A relative
-`-modfile` or `-overlay` now names a file in the directory the Go command
-runs in, and is passed on as written; the recorded path is still relative to
-the analysis root. Measured from `cmd/app` of D32's scratch module, with
-binaries built from `037ebfb` (D31 and D32 fixed, this not) and from
-`c4a7491`, under `GOFLAGS=-modfile=alt.mod`: with an `alt.mod` at the root
-(`./depB`) and in `cmd/app` (`./depA`), `037ebfb` printed `modfile: alt.mod`
-and `[replace -> ./depB]` where `go list` uses depA, and `c4a7491` prints
-`modfile: cmd/app/alt.mod` and `[replace -> ./depA]`; with the root's only,
-`037ebfb` exited 0 and `c4a7491` exits 2, as the Go command refuses it. With
-`GOFLAGS=-overlay=ov.json` and `ov.json` only in `cmd/app`, the binary built
-from `d18ff23` refused, `reading ov.json named in GOFLAGS: open <abs>/m/ov.json`,
-and `c4a7491` prints `overlay: cmd/app/ov.json`. Pinned by
-`TestRelativeGoflagsFilesResolveInTheWorkingDirectory`; its third case, the
-root's copy only, also holds when the path is resolved against the root,
-since the Go command is given the path as written either way.
-
-**Still open: the leak.** The refusal's message is unchanged, and since
-`c4a7491` more inputs reach it: a relative file absent from the working
-directory is refused as `reading alt.mod named in GOFLAGS: open
-<abs>/m/cmd/app/alt.mod: no such file or directory`, where the Go command
-says `go: open alt.mod: no such file or directory` (the semantic review of
-`76c61fe`). Applying an
-overlay adds a path for it: the Go command names a missing replacement
-file in an overlay by absolute path, and `sanitize` rewrites only the
-directory it runs in. Measured with a binary built from the fix, on D31's copy
-of `twotargets` with an overlay replacing `cmd/alpha/main.go` by a missing
-`nope.go`; `<abs>` redacts the scratch directory. The overlay was not applied
-before the fix, and that run exits 0.
-
-```text
-$ GOFLAGS=-overlay=miss.json depmag surface ./cmd/alpha
-depmag: go list -deps -json ./cmd/alpha: stat ./nope.go: no such file or directory
-$ cd cmd/alpha && GOFLAGS=-overlay=<abs>/tt/miss.json depmag surface .
-depmag: go list -deps -json .: stat <abs>/tt/nope.go: no such file or directory
-```
-
 ### D27 — A configuration read error prints an absolute path, and an overlay outside the root prints a blank one
 
 Two paths, filed as one entry on the owner's ruling. Both found by the code
@@ -1889,7 +1562,7 @@ is recorded with an empty path and its digest, and the build-context block
 prints the empty path as it is: `overlay: %s (%s)`
 (`internal/report/scope.go:47`), and `modfile: %s (%s)` (`:44`). Nothing says
 why the path is missing, where the configuration block says
-`outside the analysis root` (`internal/report/scope.go:181`).
+`outside the analysis root` (`internal/report/scope.go:193`).
 
 Measured at `6f40195` on go1.27.1 darwin/arm64 with a binary built from that
 commit, in a scratch git module (not committed) that is the analysis root,
@@ -1934,6 +1607,17 @@ Since the owner's ruling of 2026-10-04 the document emits `modfile` and
 rule requires (an earlier candidate omitted it; both reviews of `76c61fe`
 held that §8.4's exceptions are closed). That says how a withheld path is
 written, not whether it should be withheld, which is still this question.
+
+**ADR-0011, 2026-11-27.** The read-error half is not a defect: an error
+message may show any path, and §4.6 now says that an error the operating
+system reports about the file may show its path (ADR-0011, D2 and N9). The
+blank-path half stays open as a question of presentation, now on a stated
+premise: a result shows a `-modfile` or `-overlay` file outside the analysis
+root only by its digest, with `rel_path` null in the document (ADR-0011, D2;
+§9.4), so the path is withheld as required, and what this entry still asks
+is how the screen says so. Runs 6 and 16 of `cmd/depmag`'s
+`TestOutsideTargetsAndTypedPathsFixture` pin that neither stream carries
+such a file's path.
 
 ### D28 — A replacement whose directory is the analysis root is shown as `./.`
 
@@ -2108,54 +1792,11 @@ simulation, `GOFLAGS=-v depmag surface ./cmd/alpha` prints `detected dubious
 ownership in repository at '/private.'` and `git config --global --add safe.directory /private.`, a
 path rewritten inside a longer one (the code review of `c0e1aee`).
 
-### D49 — The diagnostic sanitizer rewrites only the directory DepMag runs in
-
-`Error.sanitize` (`internal/gotool`) replaces the Go command's working
-directory, the directory DepMag runs in, and `$HOME`, and nothing else. A
-path the Go command prints for any other directory reaches the diagnostic
-whole, or as `~/…` under `$HOME`. D34 is the same function rewriting too much; this is it rewriting
-too little.
-
-Measured instances, all recorded where they arise: `-v`'s `# cd <abs>; git
-…`, which names the version-control repository's root, wherever DepMag runs
-other than there, when the version-control command fails (D43, measured by
-the semantic review of `219a913`); `-x` and `-work`'s `WORK=<abs>/go-build…`
-(D43), and under `-x` the version-control commands it runs, `cd <abs repo
-root>` and `git status --porcelain`, whenever a main package is stamped,
-even when git succeeds (the semantic review of `c0e1aee`); git's own stderr,
-which `-v` passes on and which spells the repository by its resolved path,
-`dubious ownership in repository at '/private<abs>'` (the code review of
-`c0e1aee`); the Go command's
-refusal of an overlay's replacement file, `stat
-<abs>/nope.go`, when DepMag runs below the directory the overlay names (D26);
-an absolute `-modfile` or `-overlay` given to the Go command from a
-directory reached through a link, which its refusal echoes (D31);
-`-buildvcs=true`'s `main package is in repository "<abs>"` (D43); the Go
-command's `multiple VCS detected: git in "<abs>", and hg in "<abs>"`, on
-`main` with no GOFLAGS (the semantic review of `7faea66`); and a
-`-toolexec` wrapper that does not exist, `fork/exec <abs>: no such file or
-directory`, which echoes the user's own GOFLAGS path (the code review of
-`ac18e20`), as D31's does; and a failing `-toolexec` wrapper's own stderr,
-which can carry the GOROOT tool path the Go command passed it, `<GOROOT>/pkg/tool/…/compile
--V=full` (the semantic review of `ac18e20`). Whether a
-diagnostic may carry such a path at all is `PENDING-DECISIONS.md` O8.
-
-The owner's ruling of 2026-10-05 dropped `-v`, `-x` and `-work` for this
-limitation, against §9.3 (D43); it did not name `-buildvcs`, which the author
-dropped on the same reasoning without a ruling. On the owner's ruling of
-2026-10-07 (D43, which records its grounds and that it settles neither of
-O8's questions), `-v`, `-x` and `-buildvcs` are passed through, and the
-paths above are this entry's; `-work` is dropped, for its write into the
-repository when GOTMPDIR (or, unset, TMPDIR) lies inside it, from
-`ceea87f`, and `-toolexec`,
-as outside the preservation rule, from `1aaf4d1` (D43), so `-toolexec`'s
-two instances above are no longer reachable. A sanitizer that rewrote the
-analysis root, the module and repository roots, the build directory and GOROOT would close
-those the Go command finds; it would not close a path the user's own input
-names, a `-toolexec` wrapper, an absolute `-modfile` or `-overlay` (D31), or
-an overlay replacement outside the root, which are none of those places
-(the semantic review of `c0e1aee`). It would also meet D34's question of
-where a path ends. Not repaired here.
+**ADR-0011, 2026-11-27.** Stays open, as a question of the message's
+truth, which ADR-0011 does not decide (its D2). The aside above on the
+echoed absolute pattern, "D26's and O8's question", resolves under
+ADR-0011's D5: a typed pattern quoted in an error message is an error
+message showing a folder, which the ruling permits.
 
 ### D35 — A record cannot be corrected without moving the citations into it, so corrections queue behind a rebase
 
@@ -2352,6 +1993,16 @@ confirmatory observation is admitted". This entry's heading
 states the defect as it was filed; the entry stays under *Open* because it
 carries the ratchet's rules and the count ledger that the registry and
 `MATRIX-READINGS.md` cite, and whether to move it is the owner's.
+
+**ADR-0011, 2026-11-27.** The owner's commit `e6cc524`, which accepted
+ADR-0011, added three §11 rows with their keys on the gap list and raised
+`gapBudget` from 0 to 3 under the ratchet's new-row cause. The candidate
+that implements ADR-0011 registered them, in the commit that adds this
+paragraph, on `cmd/depmag`'s `TestOutsideTargetsAndTypedPathsFixture`, its
+runs 8, 9 and 15, and for the climb to the filesystem root on
+`internal/collect`'s `TestATargetOutsideTheRootIsLabelledHoweverFarItClimbs`
+too, and lowered `gapBudget` to 0: 120 rows, 120 registered, 0 gaps,
+`gapBudget` 0, as `TestFixtureMatrixIsRegistered` logs it at that commit.
 
 **Left for the next batch, recorded at the owner's direction of
 2026-10-03.** "a module both version-resolved and locally replaced" is
@@ -3262,6 +2913,16 @@ with a binary built from `efaf600`: on a copy of
 `=auto`; under the foreign-owner simulation `-buildvcs=false` exits 0; and in
 the nested-repository layout `-buildvcs=true` exits 2, as `go list` exits 1.
 
+**ADR-0011, 2026-11-27.** O8 answered, 2026-11-25 and 2026-11-26
+(ADR-0011). ADR-0001's rule reaches results, not error messages. The paths
+this ruling passed through — `WORK=…`, repository roots, `-buildvcs=true`'s
+`main package is in repository …`, and D26's `stat <abs>/nope.go` — are
+permitted in an error message, so the candidate that fixed D31 is not in
+breach and this ruling needs no revisiting. They are now ruled paths under
+the criterion's reading above, not only filed ones, and so is the relative
+path beside an outside target's label, which can spell a full path. The
+reading itself is unchanged.
+
 ### D44 — An overlay's digest does not determine the program it describes
 
 §2.2.1 records an `-overlay` "by identity (canonical relative path and
@@ -3594,6 +3255,10 @@ go.work-in-use cases now assert the workspace refusal, not this guard's
 reason; `TestDeclaredDirectivesFollowAnOverlaidFile`'s go.work case asserts
 it too; the "extra use" case of `TestAnOverlayReplacingAGoModOrGoWorkIsApplied`
 is removed.
+
+**ADR-0011, 2026-11-27.** A refusal naming a `GOFLAGS` entry that holds an
+absolute path is a permitted error message (ADR-0011, D2), so the O8 caveat
+on this entry's refusal resolves; its status does not change.
 
 ### D55 — §2.2.2 says a toolchain difference "is reported as a warning", and nothing reports one
 
@@ -4152,21 +3817,21 @@ specification, and fixes nothing.
 under D51; not accepted on `main` by this record.** The paragraphs above
 state the defect as filed, with its relayed measurements. Each pattern is
 classified from its own load (`probeUnresolved`,
-`internal/collect/target.go:489`): matched nothing when that load succeeds
+`internal/collect/target.go:623`): matched nothing when that load succeeds
 listing no record or fails in a form `PatternUnmatched` reads; matched when
 it succeeds listing records, a D60 conflict included; otherwise nothing is
 established and the pattern is not named. Every pattern so established is
 named, all of them included. The re-load of the patterns that matched keeps
 its condition and leaves out every pattern whose own load failed
 (`if conflict == nil && len(good) > 1 && len(good) < len(patterns) {`,
-`:511`).
+`:645`).
 
 *The owner's instruction of 2026-11-08 (relayed through the brief of that
 day), on the replacement diagnostic this entry left undecided:* when no
 pattern is positively established as matching nothing, the diagnostic is
 the target's original Go failure through the existing renderer
 (`withConflict(describe(err, opt.AllowDownload), conflict)`,
-`internal/collect/collect.go:358`). It is the owner's instruction, not a
+`internal/collect/collect.go:362`). It is the owner's instruction, not a
 rule §4.3.1 states, and it settles no other question of how mixed failures
 are presented. Applied with D60's order: a conflict the successful loads
 establish follows the failure, as it follows a pattern matching nothing; at
@@ -4300,11 +3965,11 @@ nothing and some other pattern's own load failed without establishing
 anything, DepMag reports the zero-match line naming the established
 patterns, then the target's original combined Go failure, once, through
 the existing `describe`, then any conflict the successful loads establish
-(`return nil, withConflict(errors.Join(`, `internal/collect/collect.go:352`).
+(`return nil, withConflict(errors.Join(`, `internal/collect/collect.go:356`).
 Where every failed pattern is established, the zero-match is reported
 alone; where none is, the original failure, as before. `probeUnresolved`
 reports only that such a failure occurred (`failed = true`,
-`internal/collect/target.go:508`). Naming the established patterns is
+`internal/collect/target.go:642`). Naming the established patterns is
 §4.3.1's; naming the unavailable source is §9.2's; this rule, its
 application to failures whose classification is open, and the order are the
 owner's instruction. §9.1.1's reporting of both configuration findings,
@@ -4617,6 +4282,10 @@ omits the overlay substitution, which D26 names. This changes no sanitizer
 behaviour, repairs no comment, settles nothing of O8 and adds nothing to
 the release gate.
 
+**ADR-0011, 2026-11-27.** The note "this settles no other diagnostic-path
+question (O8)" resolves: O8 is settled, and an error message may show any
+path (ADR-0011, D2). Status unchanged.
+
 ### D63 — The `RequiresAllOwnershipPaths` comment makes the boolean the removal condition and gives a sole owner one path
 
 Filed on the owner's direction, through the brief of 2026-11-03 (relayed),
@@ -4853,7 +4522,430 @@ its suggested-command sentence. It placed the question on diagnostics in
 O8's second question rather than its first, and did not name ADR-0001's
 rule. Those statements are superseded by the text above.
 
+**ADR-0011, 2026-11-27.** Stays open, and is no longer blocked. Under the
+owner's ruling of 2026-11-25 an error message may show any path (§9.4), so
+the comment's claim is false in substance as well as in attribution, and
+its repair may state that the failure path is permitted to show a path. The
+test comment "§9.4 applies to the failure path too."
+(`cmd/depmag/main_test.go:77`), above `TestDiagnosticsCarryNoMachineLocalPath`,
+makes the same attribution and is false under §9.4 as amended (ADR-0011,
+*Required fixtures*); it joins this entry. Neither comment is repaired
+here.
+
 ## Fixed
+
+### D1 — Absolute path reaches the canonical `target` field
+
+**Fixed on `candidate/o8-code`, in the commit that adds this paragraph,**
+and moved here from *Open*. The last question this entry kept open, a target
+that resolves outside the analysis root, is answered by ADR-0011 (its D4)
+and §9.4, and the code now does what §9.4 states: `renderTarget`
+(`internal/collect/target.go`) records a filesystem-path pattern whose
+rendering lies outside the analysis root by a label, `module:`, the module
+path, `:` and its folder, or `std:` and its import path for the standard
+library, and writes the rendering beside it as `target_locations` in the
+document and as an `at` line under the label on the three screens. No
+pattern is refused for where it lies, however far its rendering climbs.
+Pinned by `cmd/depmag`'s `TestOutsideTargetsAndTypedPathsFixture`,
+ADR-0011's fixture, runs 1 to 22 and a run 23 that types one outside folder
+by its absolute and its relative path in one invocation and asserts one
+`target_locations` object, and by `internal/collect`'s
+`TestATargetOutsideTheRootIsLabelledHoweverFarItClimbs`, which holds run
+13's unit half. Run 13's end-to-end half is skipped where no symbolic link
+crosses a top-level directory above the test's temporary directory, as in
+every governed session. The paragraph *The specification accepted ahead of
+the code (ADR-0011)*, below, is kept as the record of the interval it
+describes.
+
+Violates `spec/depmag_spec.md` §9.4 — *"`go list -json` emits machine-local
+absolute paths … These must be stripped or normalized at the collection
+boundary and must never reach canonical output."*
+
+Re-measured at `61b0adc`, in the `candidate/step8-cleanup` linked worktree.
+The stamp this entry previously carried named `6204c93` and "the repository
+root", while the transcript beside it ran under a path in a predecessor tree;
+rather than repair either by inference, the reproduction was taken again, and
+the transcript and this paragraph now state only what that run showed. The
+measurement was taken on the clean tree at `61b0adc`, before this candidate's
+own edits; those edits add one test and otherwise change only comments and
+documents, so no product behaviour differs between the measured tree and the
+committed one.
+
+```text
+$ go build -o "$TMPDIR/depmag" ./cmd/depmag
+$ "$TMPDIR/depmag" --json <abs>/internal/model
+{
+  "target": [
+    "<abs>/internal/model"
+  ],
+  ...
+```
+
+(Absolute path redacted to `<abs>`, the convention this entry already uses
+below for the `Match` measurement. In the run itself both occurrences were the
+identical string, and that identity is the whole of what this reproduction
+establishes - redaction makes the two lines identical *by construction*, so
+without this note a reader cannot tell the echo from the redaction. The
+`Match` measurement below needs no such note for a narrower reason: the
+difference it exhibits, `/x/..` present on one side and absent on the other,
+lies outside the redacted prefix, in the part redaction leaves intact.)
+
+The pattern is echoed verbatim into the canonical output. §9.4 is about
+`Dir`, `Root`, `GoMod` and `Replace.Dir` — the fields `go list` emits — and the
+target field is a separate path into the same canonical document, which the
+normalization at the collection boundary does not cover.
+
+**Severity:** the canonical output is not machine-independent, so two runs of
+the same analysis on different machines differ. Anything comparing canonical
+documents across machines is affected.
+
+**The reproduction above does not run from `candidate/step10-cli`'s step-10
+commit onward, and neither does the route the severity is stated on.** §13.1
+step 10 replaced the bare `depmag TARGET...` positional form with §6.1's
+subcommand grammar and refused `--json` by name, so `depmag --json
+<abs>/internal/model` is now an unknown-command error and produces no
+canonical document at all. Machine-readable output returns at §13.1 step 16;
+until then this transcript cannot be re-run as written. Nothing about the
+defect changed: `Result.Target` is still populated verbatim from the patterns
+at `internal/collect/collect.go`'s `Collect`, and §9.4 still requires
+normalization at that boundary. Measured at the step-10 commit: `depmag
+surface <abs>/internal/model` echoes the same absolute pattern into the human
+`Target` block, because that block renders `Result.Target` and nothing else.
+That is the SAME instance, not a second one - one field, populated once at the
+collection boundary, now read by one sink instead of two - so a correct fix at
+that boundary still closes it everywhere, and the human echo is not a separate
+defect to file.
+
+**Correction to the paragraph above, measured at `ac0a593` and repaired after
+it.** "Read by one sink instead of two" was false of that commit. The `surface`
+and `impact` screens read `Result.Target`; `cmd/depmag`'s `who` diagnostic read
+`fs.Arg(0)`, the raw argument, at `cmd/depmag/main.go`'s dispatch. Measured on
+`internal/collect/testdata/twotargets` at `ac0a593`: `who
+"$PWD/x/../cmd/alpha" example.com/subject` echoed
+`target:  <ABS>/x/../cmd/alpha`. Nothing in that output was wrong — `Collect`
+copies `Options.Patterns` into `Target` verbatim, so the two strings coincide —
+and no second D1 instance follows from it either, because §9.4's prohibition is
+on *canonical* output and that echo is stderr at exit 2. What was false was the
+claim about how many places read the value. `whoNotBuilt` now takes the
+`*collect.Result`; `cmd/depmag`'s
+`TestWhoEchoesTheCollectedTargetNotTheArgumentVector` fails on any form that
+renders something narrower. The prior measurement above is left as it was
+taken.
+
+The severity sentence above is temporarily unobservable by its stated route
+for the same reason: with no canonical output there is no document for "two
+runs on different machines differ" to be observed on. The claim is unchanged
+and its consequence is deferred, not withdrawn.
+
+**Not in scope for ADR-0003.** That ADR neither creates nor widens this:
+`matched_packages` carries import paths only, and `Match` reports absolute
+patterns in *cleaned* form — measured, `<abs>/x/../cmd/...` yields
+`Match=["<abs>/cmd/..."]` — so rule 5's comparison is unaffected either way.
+
+#### The fix, ruled
+
+**Accepted as drafted** by the owner, together with D25's ruling. §9.4's
+normalization extends to `target`: each pattern that denotes a filesystem
+location is rendered against the analysis root rather than the working
+directory; a pattern that is not a filesystem path passes through unchanged.
+
+**What this deliberately does not settle**, and what therefore depends on it:
+
+- **Whether relative patterns are re-based at all.** This defect stands on
+  §9.4's rule that machine-local absolute paths "must be stripped or normalized
+  at the collection boundary and must never reach canonical output"
+  (`spec/depmag_spec.md:2575`). A pattern such as `../sibling/...` carries
+  nothing machine-local, so re-basing it is a separate question. The reason to
+  re-base it is that `target` is part of a result's identity and a join between
+  documents "needs their identities equal field for field"
+  (`spec/depmag_spec.md:2218-2220`): measured at `221c48d`, the same analysis
+  run from two member directories produces byte-identical output except the
+  target line. Read strictly, §2.1's canonical form is "the canonical form the
+  toolchain reports for it in `Match`" (`spec/depmag_spec.md:74-75`), and
+  `Match` keeps the prefix — which cuts against re-basing.
+- **Which spelling carries the rendering.** A second ruling, constrained by the
+  same §2.1 sentence. The bare form is a different pattern from the prefixed
+  one: measured, `depmag surface "sibling/..."` from a member directory reports
+  that the target matches no package, while `../sibling/...` resolves.
+  Validity constrains it too: the analysis root's own `<root>/...`, rendered
+  bare, is `...`, which §2.1 rejects as an unanchored wildcard
+  (`spec/depmag_spec.md:101`, "no literal anchor"). Measured at `cad2e9d`
+  from the repository root: `depmag surface "$PWD/..."` exits 0, `depmag
+  surface ...` exits 2 with "target is an unanchored wildcard: ...".
+- **A target that legitimately resolves outside the analysis root.** Measured
+  at `221c48d`: from a workspace member directory, `depmag surface ../above/...`
+  exits 0 where `go.work` names a member above the analysis root. §4.6's answer
+  for configurations — withhold the path, identify the thing another way — is
+  unavailable, because §8.4 makes `target` part of result identity.
+
+**Known collisions, if relative patterns are re-based.** `Result.Target` is not
+only echoed: `internal/report/command.go:59` at `221c48d` (`r.Target...`) splices it into
+runnable command lines the tool prints, and
+`TestEveryPrintedCommandRunsAsPromised` (`cmd/depmag/printed_test.go:175`) runs
+each printed command after `t.Chdir` and requires exit 0, with
+`TestPrintedCommandsCoverEveryFixture` (`:519`) keeping that fixture list from
+being pruned. Measured at `221c48d`: of the `printedTargets` fixtures, 15 sit
+below a `go.work` and 12 of those print a command. `README.md:#` (`depmag
+surface ./cmd/app`) names one such command in prose no test covers.
+Normalization must run after resolution, since patterns are resolved with the
+working directory as `Dir`. None of these collisions arises if the fix is scoped
+to absolute patterns alone.
+
+**Specification text, applied** as proposed on `candidate/ninefour-reword`
+against `de3c880`, as a paragraph closing §9.4. It keeps all
+three questions above open and names them. The ruling's words applied
+literally — a filesystem pattern "is rendered against the analysis root rather
+than the working directory" — would re-base a relative pattern and so settle
+the first, so the proposal says only that a pattern which is re-based is
+re-based to the analysis root, and that an absolute one never reaches
+`target`. The text specifies behaviour that does not exist yet; this
+entry stays open. Re-measured at `de3c880` with a binary built from it:
+`depmag surface <abs>/internal/model` prints `<abs>/internal/model` under
+`Target`, exit 0.
+
+**The absolute half, implemented** on `candidate/d1-workspace`.
+`renderTarget` (`internal/collect/target.go`) renders an absolute pattern
+against the analysis root in the anchored `./`-prefixed form. That spelling was
+the owner's ruling in the session that set this step, and §9.4 states it
+since the apply that followed; before that apply §9.4 listed the spelling as
+its second open question, and this entry recorded the ruling as
+conversational. The root itself renders as `.`, because `./` cleans to `.` — the
+§11 row, "`./` yields `Match=["."]` with the prefix dropped"
+(`spec/depmag_spec.md:2876`). Relative and import-path patterns pass through
+unchanged. Measured at `74d42d9` with a binary built from it: from the
+repository root, `depmag surface <abs>/internal/model` prints
+`./internal/model` under `Target`, exit 0; on
+`internal/collect/testdata/twotargets`, `depmag surface "$PWD/..."` prints
+`./...`, exit 0. Pinned by `TestAnAbsoluteTargetIsRenderedAgainstTheAnalysisRoot`
+and `TestAnAbsoluteTargetReachesNoScreen`. This entry stays open on the two
+questions §9.4 names.
+
+**A relative pattern kept as typed leaves `target` non-portable.** It is
+resolved against the working directory, so read from any other directory it
+names different packages or none. Measured at `74d42d9` on
+`internal/collect/testdata/workoutside`: from `app`, `depmag surface
+../sib/...` records `../sib/...` and `depmag surface "$PWD/../sib/..."`
+records `./sib/...`; from the root, `./sib/...` records `./sib/...` and
+`../sib/...` exits 2. One analysis carries a different `target` by working
+directory and spelling, and a `target` of `../sib/...` cannot be re-run or
+compared without knowing where it was typed. That holds until the first
+question is ruled. This candidate's tests assert no relative pattern's
+recorded value, but tests already on `main` expect one as typed. Measured at
+`b26d7be`, in a scratch export at a path with no symbolic link in it, whose
+`Collect` joins every `.`, `..`, `./`- or `../`-prefixed pattern to
+`Options.Dir` before `renderTarget`: `go test ./cmd/depmag/ ./internal/report/
+./internal/collect/` fails `TestEveryPrintedCommandRunsAsPromised`,
+`TestWhoAnswersANonExternalSubjectARootPathReaches`,
+`TestWhoAnswersANonExternalSubjectEndToEnd`,
+`TestWhoAnswersANonExternalSubjectWithoutANumber`,
+`TestWhoAnswersAnAmbiguousNonExternalNameDirectly` and
+`TestWhoMixedClassNamesThroughRun`, each typing its pattern from a workspace
+member directory. (Under a symbolically linked export path five more fail —
+`TestImpactNotARootSentenceIsAboutF0`, `TestImpactRedirectsAReachableNonRoot`,
+`TestWhoNamesImpactForADirectRootSubject`,
+`TestWhoNonExternalAnswerHasNoNumberUnderTestsOnlyOrAssertions` and
+`TestWhoScreensTakeTheSpecsShapes` — because `Options.Dir` and the analysis
+root then differ in spelling; that is the scratch patch's artifact, not
+re-basing.)
+
+**The first question, ruled** in the session that set step 16 part 2's
+envelope round (MILESTONE-0012): a relative filesystem pattern is re-based to
+the analysis root, from its canonical form in `Match`, which `go list` cleans
+(`./dep/../cmd/app` and `./cmd/app` both report `./cmd/app`, go1.27.1).
+Implemented on `candidate/json-envelope-surface` in `renderTarget`, pinned by
+`TestTargetIsTheMatchFormRebasedToTheAnalysisRoot`. Of the six tests above,
+four changed their expected target; `TestEveryPrintedCommandRunsAsPromised`
+and `TestWhoMixedClassNamesThroughRun` pass unchanged, since printed commands
+carry the typed pattern (D30). Re-basing narrows the other open question:
+`../sib/...` from `workoutside/app` records `./sib/...`, and only a pattern
+outside the root, `./../outsider/...`, still carries `..`. That question stays
+open, and so does this entry until the owner applies §9.4's text.
+
+**An absolute pattern outside the analysis root** keeps the prefix before its
+`..`, and the one rule applies whatever lies there. Measured at `74d42d9`:
+from `workoutside/app`, `depmag surface "$PWD/../../outsider/..."` records
+`./../outsider/...`, exit 0; from a module `proj` beside a module cache
+`modcache` in a scratch tree, `depmag surface "$GOMODCACHE/corp.example/dep@v1.0.0/p"`
+records `./../modcache/corp.example/dep@v1.0.0/p`, exit 0. The second is a
+module-cache location, which §9.4 excludes from canonical output, spelled
+relative to this machine's layout. Both are the third question's case; the
+rendering is what the one rule gives, not a ruling on it.
+
+**Correction to "None of these collisions arises if the fix is scoped to
+absolute patterns alone", above.** It is false; filed as D30, fixed at
+`8e90175`.
+
+**The specification accepted ahead of the code (ADR-0011).** The owner's
+acceptance of ADR-0011 applies §9.4's answer to this entry's last question:
+a target typed as a folder outside the analysis root is recorded by a label,
+`module:`, its module path, `:` and its folder, or `std:` and its import path
+for standard-library code, with its relative path written beside it in `target_locations` and on the screen, and no pattern is
+refused for lying outside the analysis root. The code does not do this yet:
+it still records the rendering, such as `./../outsider/...`, as the `target`
+entry, and refuses a rendering that climbs to the filesystem root. Until the
+next candidate lands the code and ADR-0011's fixture test, `main`'s
+specification states behaviour its code does not have, and the §11 rows
+the acceptance added stay on the registry's gap list, so the matrix is not
+green and no corpus measurement is made. This entry stays open until then.
+
+### D49 — The diagnostic sanitizer rewrites only the directory DepMag runs in
+
+`Error.sanitize` (`internal/gotool`) replaces the Go command's working
+directory, the directory DepMag runs in, and `$HOME`, and nothing else. A
+path the Go command prints for any other directory reaches the diagnostic
+whole, or as `~/…` under `$HOME`. D34 is the same function rewriting too much; this is it rewriting
+too little.
+
+Measured instances, all recorded where they arise: `-v`'s `# cd <abs>; git
+…`, which names the version-control repository's root, wherever DepMag runs
+other than there, when the version-control command fails (D43, measured by
+the semantic review of `219a913`); `-x` and `-work`'s `WORK=<abs>/go-build…`
+(D43), and under `-x` the version-control commands it runs, `cd <abs repo
+root>` and `git status --porcelain`, whenever a main package is stamped,
+even when git succeeds (the semantic review of `c0e1aee`); git's own stderr,
+which `-v` passes on and which spells the repository by its resolved path,
+`dubious ownership in repository at '/private<abs>'` (the code review of
+`c0e1aee`); the Go command's
+refusal of an overlay's replacement file, `stat
+<abs>/nope.go`, when DepMag runs below the directory the overlay names (D26);
+an absolute `-modfile` or `-overlay` given to the Go command from a
+directory reached through a link, which its refusal echoes (D31);
+`-buildvcs=true`'s `main package is in repository "<abs>"` (D43); the Go
+command's `multiple VCS detected: git in "<abs>", and hg in "<abs>"`, on
+`main` with no GOFLAGS (the semantic review of `7faea66`); and a
+`-toolexec` wrapper that does not exist, `fork/exec <abs>: no such file or
+directory`, which echoes the user's own GOFLAGS path (the code review of
+`ac18e20`), as D31's does; and a failing `-toolexec` wrapper's own stderr,
+which can carry the GOROOT tool path the Go command passed it, `<GOROOT>/pkg/tool/…/compile
+-V=full` (the semantic review of `ac18e20`). Whether a
+diagnostic may carry such a path at all is `PENDING-DECISIONS.md` O8.
+
+The owner's ruling of 2026-10-05 dropped `-v`, `-x` and `-work` for this
+limitation, against §9.3 (D43); it did not name `-buildvcs`, which the author
+dropped on the same reasoning without a ruling. On the owner's ruling of
+2026-10-07 (D43, which records its grounds and that it settles neither of
+O8's questions), `-v`, `-x` and `-buildvcs` are passed through, and the
+paths above are this entry's; `-work` is dropped, for its write into the
+repository when GOTMPDIR (or, unset, TMPDIR) lies inside it, from
+`ceea87f`, and `-toolexec`,
+as outside the preservation rule, from `1aaf4d1` (D43), so `-toolexec`'s
+two instances above are no longer reachable. A sanitizer that rewrote the
+analysis root, the module and repository roots, the build directory and GOROOT would close
+those the Go command finds; it would not close a path the user's own input
+names, a `-toolexec` wrapper, an absolute `-modfile` or `-overlay` (D31), or
+an overlay replacement outside the root, which are none of those places
+(the semantic review of `c0e1aee`). It would also meet D34's question of
+where a path ends. Not repaired here.
+
+**ADR-0011, 2026-11-27.** Closed with no implementation, and moved here
+from *Open*. Not a defect: an error message may show any path, whole or
+rewritten, and nothing requires the sanitizer to rewrite more than it does
+(ADR-0011, D2; §9.4). Whether a rewrite leaves a message true is D34's
+question, not this entry's.
+
+### D26 — A `GOFLAGS` overlay is resolved against the analysis root, and the failure prints an absolute path
+
+Two defects on one path, found while verifying D25.
+
+**The resolution mismatch.** The Go command resolves an `-overlay` named in
+`GOFLAGS` against the working directory; `internal/buildctx/buildctx.go:284-290`
+at `d18ff23` (`filepath.Join(root, p)`) joins it to the analysis root. In a workspace member
+directory the two differ, so DepMag fails on an overlay the toolchain accepts.
+
+**The leak.** The resulting diagnostic carries the absolute path unreplaced.
+`sanitize` (`internal/gotool/gotool.go:110-124`) substitutes only the runner's
+directory and `$HOME` (and, from the commit after `e20cf81`, DepMag's own
+checksum overlay, D53, never the user's), and `buildctx.go:565` (`named in GOFLAGS`) does not
+route through it at all.
+
+Measured at `221c48d` on go1.27.1 darwin/arm64 with a binary built from that
+commit, from a workspace member directory holding `ov.json`, the analysis root
+being its parent:
+
+```text
+$ GOFLAGS=-overlay=ov.json depmag surface ./...
+depmag: reading ov.json named in GOFLAGS: open
+  /private/tmp/claude-501/d25/shapeC/ov.json: no such file or directory
+$ GOFLAGS=-overlay=ov.json go list ./...
+example.com/app                                        (exit 0)
+```
+
+**Which authority this violates, and which it does not.** The owner's ruling
+naming D25 called this "a live §9.4 violation". It is live and it is measured,
+but §9.4 is not the authority: that section governs canonical output — "These
+must be stripped or normalized at the collection boundary and must never reach
+canonical output" (`spec/depmag_spec.md:2575`) — and whether its clause that
+the path of a `replace` target outside the analysis root "appears only in
+diagnostics" (`spec/depmag_spec.md:2588` at `7d939d4`) permits a path in a diagnostic or
+only limits one is open (`PENDING-DECISIONS.md` O8). This path is neither a
+`go list -json` field nor canonical output. Read as covering all output,
+`ADR-0001:215` at `7d939d4`, "An absolute path never appears in output, on any path,
+success or failure", which is Accepted authority, does not hold on this path; how far that rule reaches is
+O8's other question. The path is against GOVERNANCE.md:165's completion
+criterion that no machine-local path enters output, read literally. Under the owner's reading of 2026-10-07 (D43), the criterion
+excepts a filed or ruled path, and this one is filed; that reading settles
+neither of O8's questions. Recorded this way because
+the distinction decides the repair: a fix aimed at §9.4's collection boundary
+would not touch this path.
+
+**The guard cannot catch it.** `TestDiagnosticsCarryNoMachineLocalPath`
+(`cmd/depmag/main_test.go:80`) needles the fixture directory, its
+resolved form and `$HOME`. A path that is none of those is invisible to it by
+construction, so the gap is the needle set, not a missing assertion.
+
+**Severity:** read as covering all output (O8), ADR-0001:215 does not hold on
+at least this path at `221c48d`, and the completion criterion is checked by a
+test that cannot see the failure.
+
+**The resolution half, fixed** in `c4a7491` on the owner's ruling of
+2026-10-04, which folded it into the fix of D31 and D32 and left the leak
+half here. Fixing D31 and D32 alone made the mismatch silent: the root's file
+took effect where the Go command would use another or refuse. A relative
+`-modfile` or `-overlay` now names a file in the directory the Go command
+runs in, and is passed on as written; the recorded path is still relative to
+the analysis root. Measured from `cmd/app` of D32's scratch module, with
+binaries built from `037ebfb` (D31 and D32 fixed, this not) and from
+`c4a7491`, under `GOFLAGS=-modfile=alt.mod`: with an `alt.mod` at the root
+(`./depB`) and in `cmd/app` (`./depA`), `037ebfb` printed `modfile: alt.mod`
+and `[replace -> ./depB]` where `go list` uses depA, and `c4a7491` prints
+`modfile: cmd/app/alt.mod` and `[replace -> ./depA]`; with the root's only,
+`037ebfb` exited 0 and `c4a7491` exits 2, as the Go command refuses it. With
+`GOFLAGS=-overlay=ov.json` and `ov.json` only in `cmd/app`, the binary built
+from `d18ff23` refused, `reading ov.json named in GOFLAGS: open <abs>/m/ov.json`,
+and `c4a7491` prints `overlay: cmd/app/ov.json`. Pinned by
+`TestRelativeGoflagsFilesResolveInTheWorkingDirectory`; its third case, the
+root's copy only, also holds when the path is resolved against the root,
+since the Go command is given the path as written either way.
+
+**Still open: the leak.** The refusal's message is unchanged, and since
+`c4a7491` more inputs reach it: a relative file absent from the working
+directory is refused as `reading alt.mod named in GOFLAGS: open
+<abs>/m/cmd/app/alt.mod: no such file or directory`, where the Go command
+says `go: open alt.mod: no such file or directory` (the semantic review of
+`76c61fe`). Applying an
+overlay adds a path for it: the Go command names a missing replacement
+file in an overlay by absolute path, and `sanitize` rewrites only the
+directory it runs in. Measured with a binary built from the fix, on D31's copy
+of `twotargets` with an overlay replacing `cmd/alpha/main.go` by a missing
+`nope.go`; `<abs>` redacts the scratch directory. The overlay was not applied
+before the fix, and that run exits 0.
+
+```text
+$ GOFLAGS=-overlay=miss.json depmag surface ./cmd/alpha
+depmag: go list -deps -json ./cmd/alpha: stat ./nope.go: no such file or directory
+$ cd cmd/alpha && GOFLAGS=-overlay=<abs>/tt/miss.json depmag surface .
+depmag: go list -deps -json .: stat <abs>/tt/nope.go: no such file or directory
+```
+
+**ADR-0011, 2026-11-27.** Closed with no implementation, and moved here
+from *Open*. The resolution half was fixed in `c4a7491` (above). The leak
+half is not a defect: under the owner's ruling of 2026-11-25 ADR-0001's rule
+reaches results and not error messages, and an error message may show any
+path, whole or rewritten (ADR-0011, D2; §9.4). DepMag's refusal and the Go
+command's load error above are error messages.
+`TestDiagnosticsCarryNoMachineLocalPath` stays, as a pin of present
+behaviour the ruling permits rather than requires (ADR-0011, *Required
+fixtures*).
 
 ### D52 — Variants a main package's profile makes are counted as separate packages
 
@@ -4966,8 +5058,8 @@ tells them apart.
 
 `go list -deps -test` can return two distinct package records with the same
 `ImportPath`. DepMag keys records by that ID — `build` stores each one with
-`pkgs[id] = pkg` (`internal/collect/collect.go:727`), into the map `pkgs`
-made by `make(map[model.PackageID]*model.Package, len(raw))` (`:694`) — so
+`pkgs[id] = pkg` (`internal/collect/collect.go:731`), into the map `pkgs`
+made by `make(map[model.PackageID]*model.Package, len(raw))` (`:698`) — so
 the later record replaces the earlier one, and nothing reports
 it. Found by the fixture review of the D52 equivalence experiment (revision
 3, 2026-10-27, fixture-reviewer adapter); the reproduction below is the
@@ -5193,18 +5285,18 @@ to different modules", naming neither.
 The target's findings beside a conflict. Decoding goes on past a conflict,
 and `ConflictError` carries every record listed, both of each pair.
 `Collect` takes them, at `if errors.As(err, &conflict) {`
-(`internal/collect/collect.go:323`), only for the checks the target's
+(`internal/collect/collect.go:327`), only for the checks the target's
 patterns need. Those are stage 2 (§2.1), the per-pattern zero-match
 check and the matched packages owning no module (§4.3.1), run in their
 existing order. The finding is reported first and the conflict after it, a
-line each (`withConflict`, `:965`). With no finding the conflict is reported
+line each (`withConflict`, `:969`). With no finding the conflict is reported
 alone, and nothing reaches `build`. These checks read `Match` and `Module`
 record by record, so the collision does not change what they establish,
 with one exception. A package is said to own no module only when no record
 under its ID belongs to one (`ownsNoModule`,
-`internal/collect/target.go:429`). The other case is a load that exits
+`internal/collect/target.go:563`). The other case is a load that exits
 non-zero with no match. There the per-pattern probe (`probeUnresolved`,
-`:489`) counts a pattern whose own load holds a conflict as matched, keeps
+`:623`) counts a pattern whose own load holds a conflict as matched, keeps
 the conflict, and returns it beside the patterns that matched nothing.
 Where no single pattern's load holds both records, it loads the matched
 patterns together once more, which is the load the target asked for less
@@ -5662,7 +5754,7 @@ removing the conflict rule.
 
 **Fixed at `41aefb2`, the commit after `ca80644`, and repaired in the
 commit after `41aefb2`** (below), as an implementation repair against §9.3
-and §2.2.1. `vendorMode` (`internal/collect/collect.go:907`)
+and §2.2.1. `vendorMode` (`internal/collect/collect.go:911`)
 replaces `vendorPresent`, and its result reaches `resolveMode`
 (`internal/buildctx/buildctx.go:538`) as before, so the conflict rule is
 unchanged. Pinned by `TestAVendorDirectoryWithoutModulesTxtIsVendorMode`,
@@ -5824,11 +5916,11 @@ on all four layouts, `"declared_go": "1.24"` beside it from the later read;
 the collection otherwise drops (D43). No other detection-independent flag
 was examined beyond the cases listed under the write observations below.
 
-`declaredDirectives` (`internal/collect/collect.go:1187`) now names the
+`declaredDirectives` (`internal/collect/collect.go:1192`) now names the
 effective file on the command line, the go.work in a workspace, else a
 `-modfile` in GOFLAGS, else go.mod, or an `-overlay`'s replacement of it,
 and runs both directive reads with GOFLAGS blank (`runner = runner.With("GOFLAGS= ")`,
-`:1201`). Blank, not empty: with a go env file of the author's holding
+`:1206`). Blank, not empty: with a go env file of the author's holding
 `GOFLAGS=-go=1.13`, `go mod edit -json go.mod` reports `"Go": "1.13"` with
 the process's GOFLAGS empty and `"1.24"` with it a single space, on
 go1.26.3, go1.26.8 and go1.27.1, and `"1.13"` with it unset on go1.27.1, so
@@ -6924,6 +7016,10 @@ Go command reads unquoted): it now says the entry contains a quote and asks
 for it to be removed. Pinned by
 `TestQuotedGoflagsAreRefused` and `TestAQuotedGoflagsEntryIsRefused`.
 
+**ADR-0011, 2026-11-27.** A refusal naming a `GOFLAGS` entry that holds an
+absolute path is a permitted error message (ADR-0011, D2), so the O8 caveat
+on this entry's refusal resolves; its status does not change.
+
 ### D47 — `GOFLAGS` is split and validated otherwise than the Go command does
 
 Older than this candidate. The Go command splits `GOFLAGS` with
@@ -7133,6 +7229,10 @@ claimed.
 The tags themselves no longer travel in the GOFLAGS string at all: D57,
 found by the code review of `f71d40b` and repaired in the same follow-up
 commit.
+
+**ADR-0011, 2026-11-27.** A refusal naming a `GOFLAGS` entry that holds an
+absolute path is a permitted error message (ADR-0011, D2), so the O8 caveat
+on this entry's refusal resolves; its status does not change.
 
 ### D57 — A `--tags` value holding a GOFLAGS separator added entries to the collection's GOFLAGS: an overlay never recorded, or `-mod=mod` writing go.mod
 
@@ -7525,6 +7625,11 @@ command's refusal. That refusal is correct, not a regression: the Go command
 builds nothing under that environment, and the analysis previously reported
 a graph it would not build. Pinned by `TestAModfileInWorkspaceModeIsRefused`.
 
+**ADR-0011, 2026-11-27.** "revisitable when `PENDING-DECISIONS.md` O8 is
+settled" resolves: O8 is settled, the echo of an absolute `-modfile` or
+`-overlay` in a refusal is a permitted error message (ADR-0011, D2), and
+the decision stands.
+
 
 ### D32 — A `GOFLAGS` `-modfile` is recorded in the build context and never takes effect
 
@@ -7913,6 +8018,25 @@ now exits 2 with no result instead of recording the path.
 `TestTargetUnderSymlinksIsNeverMachineLocal` asserts only that property on the
 symlink shapes, not either reading's rendering. The toolchain refuses the
 other cross-spelled shapes the reviews measured.
+
+**ADR-0011, 2026-11-27.** The owner's decision of 2026-11-27 (ADR-0011,
+R3) reverses this entry's ruling of the cross-top-level case: a pattern
+spelled through one top-level directory, under an analysis root spelled
+through another, now gives a result. Its rendering lies outside the root,
+so it is recorded by a label with the rendering written beside it, a second
+identity beside the `./` entry the other spelling records. The statement
+above that "the incomparable case is an error rather than a second
+identity" is therefore false from the commit that adds this paragraph. The
+lexical reading stands and still decides inside and outside, and the cost
+within one branch stands, now as a second label:
+`TestTargetReadsSymlinksLexically` pins `module:example.com/app:...` with
+`./../../real/ws/app/...` beside it. The cross-top-level case is pinned on
+fixed paths by `internal/collect`'s
+`TestATargetOutsideTheRootIsLabelledHoweverFarItClimbs`, and end to end by
+`TestTargetUnderSymlinksIsNeverMachineLocal` and run 13 of `cmd/depmag`'s
+`TestOutsideTargetsAndTypedPathsFixture`, both skipped where no symbolic
+link crosses a top-level directory above the test's temporary
+directory.
 
 ### D2 — The tool cannot run from a pure workspace root
 
@@ -10069,7 +10193,7 @@ the whole of the evidence for the universal below.
 **What is defective is that nothing states this.** The specification names
 neither the fields nor the exit code as the guard, so the protection is a
 property of one invocation rather than a rule. `collectErrors`
-(`internal/collect/collect.go:855`) already files `Error` and `DepsErrors`
+(`internal/collect/collect.go:859`) already files `Error` and `DepsErrors`
 into `Package.Errors` and `Result.Diagnostics`, and on the reading above no
 record carrying either reaches it today — so the one code path that would
 report such an error is the one path nothing can exercise.
@@ -10242,7 +10366,7 @@ The other reading is not written for `replace` targets at all. §2.2 defines
 the analysis root as "a local base for rendering paths", whose "absolute value
 is never recorded" (`spec/depmag_spec.md:158-162`), and `internal/collect`
 renders replacement paths against it
-(`m.Replace.Dir`, `internal/collect/collect.go:834-842`).
+(`m.Replace.Dir`, `internal/collect/collect.go:838-846`).
 §4.6 states that pattern for the configuration's own path, which is
 "relative to the analysis root, only when the file is inside it"
 (`spec/depmag_spec.md:1104`).
@@ -10506,6 +10630,12 @@ This also closes the printed-command collision in D1's "Known collisions, if
 relative patterns are re-based": re-basing `Target` no longer reaches a
 printed command.
 
+**ADR-0011, 2026-11-27.** Unchanged in status. Its "which `target` spells
+`./../x`" is false for a target outside the analysis root from the commit
+that adds this paragraph: such a target records a label, with `./../x`
+written beside it in `target_locations`, while the command still carries
+`../x`, built from the typed arguments (§9.4).
+
 ### D39 — `go work edit -json` omits the `toolchain` directive through Go 1.26
 
 Filed by the owner on 2026-09-26 as a record, so that the next person who
@@ -10530,7 +10660,7 @@ fixed for Go 1.27 and not backported (relayed; not read here).
 
 The failure, reproduced by the owner on `main` at `8966092` on both 1.26
 rows: `TestDeclaredDirectivesAreTheAnalysisRootFiles` fails its check
-"declared go %q toolchain %q" (`internal/collect/rebase_test.go:100`),
+"declared go %q toolchain %q" (`internal/collect/rebase_test.go:129`),
 reporting declared go "1.25" toolchain "", where the go.work's 1.25 and the running toolchain were wanted
 rather than b's go1.23.0. The CI failure was on a main run predating
 `8966092`, by the owner's reading: the owner found its log text

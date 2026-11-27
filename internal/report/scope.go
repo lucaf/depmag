@@ -56,9 +56,11 @@ func buildContext(w io.Writer, indent string, ctx buildctx.Context) {
 // scope is §7.6's whole obligation on one screen: the target, then the
 // effective build context.
 //
-// The target is rendered from Result.Target and from nothing else. That field
-// is populated once, at the collection boundary, from the patterns the user
-// gave; §9.4 requires normalization there. DEFECTS.md D1's repair does it for
+// The target is rendered from Result.Target and, beside each label in it, the
+// relative paths in Result.TargetLocations, and from nothing else. Both are
+// populated once, at the collection boundary, from the patterns the user
+// gave; §9.4 requires normalization there, and labels a pattern outside the
+// analysis root (ADR-0011). DEFECTS.md D1's repair does it for
 // an absolute pattern. Re-deriving a path here - from the working directory,
 // from a matched package, from anything - would create a SECOND place the
 // unnormalized target reaches output, which D1's collection-boundary repair
@@ -81,6 +83,16 @@ func scope(w io.Writer, r *collect.Result) {
 	fmt.Fprintln(w, "Target")
 	for _, t := range r.Target {
 		fmt.Fprintf(w, "  %s\n", t)
+		// A label's relative paths, in target_locations' order (§9.4).
+		for _, l := range r.TargetLocations {
+			switch {
+			case l.Target != t:
+			case l.RelativePath == nil:
+				fmt.Fprintln(w, "    at no path relative to the analysis root")
+			default:
+				fmt.Fprintf(w, "    at %s\n", *l.RelativePath)
+			}
+		}
 	}
 	fmt.Fprintln(w, "\nBuild context")
 	buildContext(w, "  ", r.Context)

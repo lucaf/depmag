@@ -8,13 +8,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/lucaf/depmag/internal/model"
+	"github.com/lucaf/depmag/internal/gotool"
 )
 
 // §9.4 as ruled for step 16: a filesystem-path pattern's target is its
 // canonical form from Match, re-based to the analysis root. Equivalent
 // spellings of one analysis, typed from anywhere under the root, give one
-// target; a pattern outside the root keeps its leading `..`.
+// target; a pattern outside the root is labelled, and its rendering, with its
+// leading `..`, is the relative path beside the label (ADR-0011).
 func TestTargetIsTheMatchFormRebasedToTheAnalysisRoot(t *testing.T) {
 	ws := fixture(t, "workspace")
 	rw := fixture(t, "replacewithheld/app")
@@ -23,18 +24,19 @@ func TestTargetIsTheMatchFormRebasedToTheAnalysisRoot(t *testing.T) {
 		dir      string
 		patterns []string
 		want     []string
+		loc      string // the one relative path beside a label, if any
 	}{
-		{rw, []string{"./dep/../cmd/app"}, []string{"./cmd/app"}},
-		{rw, []string{"./cmd//app/"}, []string{"./cmd/app"}},
-		{filepath.Join(rw, "cmd"), []string{"./app"}, []string{"./cmd/app"}},
-		{filepath.Join(rw, "cmd", "app"), []string{"."}, []string{"./cmd/app"}},
-		{rw, []string{rw + "/dep/../cmd/app"}, []string{"./cmd/app"}},
-		{ws, []string{"./app/..."}, []string{"./app/..."}},
-		{filepath.Join(ws, "app"), []string{"./..."}, []string{"./app/..."}},
-		{filepath.Join(ws, "sibling"), []string{"../app/..."}, []string{"./app/..."}},
-		{filepath.Join(wo, "app"), []string{"./...", "../sib/..."}, []string{"./app/...", "./sib/..."}},
-		{filepath.Join(wo, "app"), []string{"../../outsider/..."}, []string{"./../outsider/..."}},
-		{rw, []string{"example.com/rw/cmd/..."}, []string{"example.com/rw/cmd/..."}},
+		{rw, []string{"./dep/../cmd/app"}, []string{"./cmd/app"}, ""},
+		{rw, []string{"./cmd//app/"}, []string{"./cmd/app"}, ""},
+		{filepath.Join(rw, "cmd"), []string{"./app"}, []string{"./cmd/app"}, ""},
+		{filepath.Join(rw, "cmd", "app"), []string{"."}, []string{"./cmd/app"}, ""},
+		{rw, []string{rw + "/dep/../cmd/app"}, []string{"./cmd/app"}, ""},
+		{ws, []string{"./app/..."}, []string{"./app/..."}, ""},
+		{filepath.Join(ws, "app"), []string{"./..."}, []string{"./app/..."}, ""},
+		{filepath.Join(ws, "sibling"), []string{"../app/..."}, []string{"./app/..."}, ""},
+		{filepath.Join(wo, "app"), []string{"./...", "../sib/..."}, []string{"./app/...", "./sib/..."}, ""},
+		{filepath.Join(wo, "app"), []string{"../../outsider/..."}, []string{"module:example.com/wo/outsider:..."}, "./../outsider/..."},
+		{rw, []string{"example.com/rw/cmd/..."}, []string{"example.com/rw/cmd/..."}, ""},
 	} {
 		res, err := Collect(Options{Dir: c.dir, Patterns: c.patterns})
 		if err != nil {
@@ -43,7 +45,34 @@ func TestTargetIsTheMatchFormRebasedToTheAnalysisRoot(t *testing.T) {
 		if !slices.Equal(res.Target, c.want) {
 			t.Errorf("from %s, %v: target %v, want %v", c.dir, c.patterns, res.Target, c.want)
 		}
+		var want []TargetLocation
+		if c.loc != "" {
+			want = []TargetLocation{{Target: c.want[0], RelativePath: &c.loc}}
+		}
+		if got := res.TargetLocations; !sameLocations(got, want) {
+			t.Errorf("from %s, %v: target_locations %s, want %s", c.dir, c.patterns, showLocations(got), showLocations(want))
+		}
 	}
+}
+
+func sameLocations(a, b []TargetLocation) bool {
+	return slices.EqualFunc(a, b, func(x, y TargetLocation) bool { return compareLocations(x, y) == 0 })
+}
+
+func showLocations(ls []TargetLocation) string {
+	var b strings.Builder
+	b.WriteString("[")
+	for i, l := range ls {
+		if i > 0 {
+			b.WriteString(" ")
+		}
+		r := "null"
+		if l.RelativePath != nil {
+			r = *l.RelativePath
+		}
+		b.WriteString(l.Target + "@" + r)
+	}
+	return b.String() + "]"
 }
 
 // Where the caller stood is not part of the target (§2.2): the same analysis
@@ -118,10 +147,11 @@ func TestDeclaredDirectivesAreTheAnalysisRootFiles(t *testing.T) {
 
 // A working directory reached through a symbolic link, and a pattern spelled
 // differently from the root, must never put a machine-local path in `target`
-// (§9.4, ADR-0001): each case either fails, or records a relative target that
-// neither climbs to the filesystem root nor names the temporary directories.
-// The renderings themselves, under the lexical reading DEFECTS.md D33 rules,
-// are pinned in TestTargetReadsSymlinksLexically. Shapes from the reviews of
+// (§9.4): each case records a result, none refused for where its pattern lies
+// (ADR-0011), and every `target` entry is either inside the root or a label,
+// so none climbs out of the root or names the temporary directories. The
+// renderings themselves, under the lexical reading DEFECTS.md D33 rules, are
+// pinned in TestTargetReadsSymlinksLexically. Shapes from the reviews of
 // 6410079 and b3a9118: a workspace member that is a symlink to a directory
 // outside the workspace; an absolute outside-root pattern typed through a
 // symlink; and, where the platform has a top-level symlink above the
@@ -164,9 +194,10 @@ func TestTargetUnderSymlinksIsNeverMachineLocal(t *testing.T) {
 	// The cross-spelled root: go.work names its member by real path, and the
 	// analysis runs from the temporary directory as t.TempDir spells it. Only
 	// where the two spellings differ from their first element does a lexical
-	// rendering reach the filesystem root; where they share a prefix it is a
-	// relative climb naming the real directory (D33), which is not this test's
-	// property and is not run here.
+	// rendering reach the filesystem root, which was refused until ADR-0011
+	// and is labelled since; where they share a prefix it is a relative climb
+	// naming the real directory (D33), which is not this test's property and
+	// is not run here.
 	lexical := filepath.Join(filepath.Dir(filepath.Dir(link)), filepath.Base(real))
 	if first(lexical) != first(real) {
 		cross := filepath.Join(lexical, "cross")
@@ -180,15 +211,11 @@ func TestTargetUnderSymlinksIsNeverMachineLocal(t *testing.T) {
 	for i, r := range runs {
 		res, err := Collect(Options{Dir: r.dir, Patterns: []string{r.pattern}})
 		if err != nil {
-			// The first two succeed under either reading; only the
-			// cross-spelled case may be refused.
-			if i < 2 {
-				t.Errorf("from %s, %s: %v", r.dir, r.pattern, err)
-			}
+			t.Errorf("run %d, from %s, %s: %v", i+1, r.dir, r.pattern, err)
 			continue
 		}
 		for _, tgt := range res.Target {
-			if filepath.IsAbs(tgt) || climbsToFilesystemRoot(r.dir, tgt) ||
+			if filepath.IsAbs(tgt) || outside(tgt) || strings.HasPrefix(tgt, "..") ||
 				strings.Contains(tgt, filepath.Base(real)) || strings.Contains(tgt, "link") {
 				t.Errorf("from %s, %s: target %q carries a machine-local path", r.dir, r.pattern, tgt)
 			}
@@ -200,29 +227,67 @@ func first(p string) string {
 	return strings.SplitN(strings.TrimPrefix(filepath.ToSlash(p), "/"), "/", 2)[0]
 }
 
-// The backstop itself, on paths no platform has to produce: a rendering that
-// is absolute, or whose `..` climb every directory of the root, is an error
-// and not a target; an outside-root target that climbs less far passes.
-func TestNoTargetIsRecordedFromTheFilesystemRoot(t *testing.T) {
+// No target is refused for where it lies (§9.4, ADR-0011), on paths no
+// platform has to produce: a rendering that climbs every directory of the
+// root, and so spells its directory from the filesystem root after its `..`,
+// is written as the relative path beside the label, as is a shorter climb;
+// a pattern inside the root keeps its rendering and has no location.
+//
+// The case from /tmp/ws is ADR-0011's fixture run 13, decided at unit level
+// because end to end it needs a symbolic link crossing a top-level directory
+// above the test's temporary directory: D33's cross-top-level case, the
+// analysis root spelled through /tmp and the pattern through /private/tmp, is
+// labelled by its module beside the real spelling's `./app/...`, a second
+// identity, and is not refused. Run 13's end-to-end half is in
+// TestTargetUnderSymlinksIsNeverMachineLocal, where such a link exists.
+func TestATargetOutsideTheRootIsLabelledHoweverFarItClimbs(t *testing.T) {
 	if filepath.Separator != '/' {
 		t.Skip("unix paths")
 	}
+	mod := func(p string) *gotool.RawModule { return &gotool.RawModule{Path: p} }
 	for _, c := range []struct {
 		root, match string
-		fail        bool
+		recs        []gotool.RawPackage
+		want, loc   string
 	}{
-		{"/home/u/proj", "/opt/x/...", true},
-		{"/a", "/b", true},
-		{"/home/u/proj", "/home/u/outsider/...", false},
-		{"/home/u/proj", "/home/u/proj/cmd/app", false},
+		{"/home/u/proj", "/opt/x/...", []gotool.RawPackage{
+			{ImportPath: "example.com/x/a", Dir: "/opt/x/a", Module: mod("example.com/x")},
+		}, "module:example.com/x:...", "./../../../opt/x/..."},
+		{"/a", "/b", []gotool.RawPackage{
+			{ImportPath: "example.com/b", Dir: "/b", Module: mod("example.com/b")},
+		}, "module:example.com/b:.", "./../b"},
+		{"/home/u/proj", "/home/u/outsider/...", []gotool.RawPackage{
+			{ImportPath: "example.com/outsider", Dir: "/home/u/outsider", Module: mod("example.com/outsider")},
+		}, "module:example.com/outsider:...", "./../outsider/..."},
+		{"/home/u/proj", "/opt/go/src/errors", []gotool.RawPackage{
+			{ImportPath: "errors", Dir: "/opt/go/src/errors", Standard: true},
+		}, "std:errors", "./../../../opt/go/src/errors"},
+		{"/home/u/proj", "/home/u/proj/cmd/app", []gotool.RawPackage{
+			{ImportPath: "example.com/proj/cmd/app", Dir: "/home/u/proj/cmd/app", Module: mod("example.com/proj")},
+		}, "./cmd/app", ""},
+		// Run 13's unit half.
+		{"/tmp/ws", "/private/tmp/ws/app/...", []gotool.RawPackage{
+			{ImportPath: "example.com/app", Dir: "/private/tmp/ws/app", Module: mod("example.com/app")},
+			{ImportPath: "example.com/app/cmd/app", Dir: "/private/tmp/ws/app/cmd/app", Module: mod("example.com/app")},
+		}, "module:example.com/app:...", "./../../private/tmp/ws/app/..."},
 	} {
-		prov := map[model.PackageID][]string{"p": {c.match}}
-		got, err := renderTarget(c.root, c.root, []string{c.match}, prov)
-		if (err != nil) != c.fail {
-			t.Errorf("root %s, %s: target %v, error %v; want failure %v", c.root, c.match, got, err, c.fail)
+		for i := range c.recs {
+			c.recs[i].Match = []string{c.match}
 		}
-		if err != nil && strings.Contains(err.Error(), c.match) {
-			t.Errorf("the error quotes the machine-local path: %v", err)
+		got, locs, err := renderTarget(c.root, c.root, []string{c.match}, c.recs)
+		if err != nil {
+			t.Errorf("root %s, %s: %v; want no refusal", c.root, c.match, err)
+			continue
+		}
+		if !slices.Equal(got, []string{c.want}) {
+			t.Errorf("root %s, %s: target %v, want [%s]", c.root, c.match, got, c.want)
+		}
+		var want []TargetLocation
+		if c.loc != "" {
+			want = []TargetLocation{{Target: c.want, RelativePath: &c.loc}}
+		}
+		if !sameLocations(locs, want) && !(len(locs) == 0 && len(want) == 0) {
+			t.Errorf("root %s, %s: target_locations %s, want %s", c.root, c.match, showLocations(locs), showLocations(want))
 		}
 	}
 }
@@ -281,7 +346,8 @@ func TestDeclaredDirectivesAreTheAppliedModfiles(t *testing.T) {
 // as the standing cost D33 records, a go.work naming its
 // member by absolute path in one spelling, analysed from a directory spelled
 // through a link within the same branch, records a second identity rather
-// than the `./app/...` the other spelling records.
+// than the `./app/...` the other spelling records: its rendering lies outside
+// the root, so it is labelled, with the rendering beside the label (ADR-0011).
 func TestTargetReadsSymlinksLexically(t *testing.T) {
 	base, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
@@ -309,12 +375,12 @@ func TestTargetReadsSymlinksLexically(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, c := range []struct{ dir, pattern, want string }{
-		{filepath.Join(link, "rel"), "./app/...", "./app/..."},
-		{filepath.Join(link, "rel", "app"), "./...", "./app/..."},
-		{filepath.Join(real, "ws"), "./app/...", "./app/..."},
+	for _, c := range []struct{ dir, pattern, want, loc string }{
+		{filepath.Join(link, "rel"), "./app/...", "./app/...", ""},
+		{filepath.Join(link, "rel", "app"), "./...", "./app/...", ""},
+		{filepath.Join(real, "ws"), "./app/...", "./app/...", ""},
 		// The standing cost: the same analysis, a second identity.
-		{filepath.Join(link, "ws"), filepath.Join(real, "ws", "app") + "/...", "./../../real/ws/app/..."},
+		{filepath.Join(link, "ws"), filepath.Join(real, "ws", "app") + "/...", "module:example.com/app:...", "./../../real/ws/app/..."},
 	} {
 		res, err := Collect(Options{Dir: c.dir, Patterns: []string{c.pattern}})
 		if err != nil {
@@ -322,6 +388,13 @@ func TestTargetReadsSymlinksLexically(t *testing.T) {
 		}
 		if !slices.Equal(res.Target, []string{c.want}) {
 			t.Errorf("from %s, %s: target %v, want [%s]", c.dir, c.pattern, res.Target, c.want)
+		}
+		var want []TargetLocation
+		if c.loc != "" {
+			want = []TargetLocation{{Target: c.want, RelativePath: &c.loc}}
+		}
+		if !sameLocations(res.TargetLocations, want) {
+			t.Errorf("from %s, %s: target_locations %s, want %s", c.dir, c.pattern, showLocations(res.TargetLocations), showLocations(want))
 		}
 	}
 }

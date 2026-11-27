@@ -120,3 +120,23 @@ title, fails the insertion. Every other byte is the recording's.
 
 "Nothing else is substituted", above, describes the tests as they were
 before this insertion, and the program's output is still never altered.
+
+## The target_locations insertion (2026-11-27, ADR-0011)
+
+ADR-0011 adds `target_locations` to every document, directly after `target`
+(§8.4, §9.4): beside each label of a target outside the analysis root, its
+relative path, and `[]` where no `target` entry is a label. Every target
+these recordings record lies inside the analysis root, so in each document
+the field is `[]`, and no screen changes, since an `at` line follows only a
+label. They are kept as captured: none of the ten files was edited or
+re-captured.
+
+After the producer insertion, each expected document gets
+`"target_locations": [],` on its own line directly after the closing `],` of
+its `target` member, which must be followed by `effective_context`, as
+§8.4's order puts it (`insertTargetLocations`,
+`cmd/depmag/outsidetarget_test.go`). Of the ten, A2, B2 and C2 are
+documents. A recording that already carries the field, or whose `target`
+member is not followed by `effective_context`, fails the insertion. "Every
+other byte is the recording's", above, excepts this field as well, and the
+program's output is still never altered.

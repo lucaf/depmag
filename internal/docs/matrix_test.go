@@ -548,6 +548,16 @@ var registry = map[string]registration{
 	"shared dep becomes sole-owned after another root changes": {tests: []string{
 		"internal/collect:TestASharedDependencyBecomesSoleOwnedWhenAnotherRootChanges",
 	}, reading: "owners(p) of a shared dependency shrinking when a different root changes (owner's ruling of 2026-09-27, gap batch 2: 6a, withdrawing gap batch 1: 4a), across two analyses of one repository (gap batch 2: 6b): localvariant/app under --tests=include, ./... with direct roots exactly x and y and Owners[corp.example/e] = {x, y}, then ./cmd/tool with direct root x alone and Owners[corp.example/e] = {x}. e is a root in neither, so the dependency whose owners change is not the root that changes. The sharing is by path, as §4.8's owners(p) is: under ./... node e is owned by x alone and its test variant e [example.com/lv/app/a.test] by y alone, so no single node has two owners, and the node-level CoOwnedPackages of that analysis is 0 while the reported one is 1 (measured by the semantic review of 077489d). A mutant capping every node at one owner therefore passes this test; TestOwnerSetsTwoRootsShareOneTransitivePackage catches it. Between the two analyses the target changes and root y disappears, which gap batch 2: 6b allows. e is also reached through the local module l, so who reports the attribution incomplete in both. No mutant is named by the gap reason this replaces"},
+	"a target outside the analysis root, typed from two copies of one repository at different depths": {tests: []string{
+		"cmd/depmag:TestOutsideTargetsAndTypedPathsFixture",
+	}, reading: "ADR-0011's fixture run 8, the subtest run08, through the binary's run: from T/c1/proj and T/c2/x/y/proj, two copies of one workspace two directories apart, each of a module-cache folder, a replace directory and a workspace member outside both roots exits 0 from both copies with the same label in target (module:corp.example/dep:p, module:example.com/fixdep:., module:example.com/fixlib:.) and target_locations exactly one object holding that label and each copy's own relative path; with target_locations removed the two documents are byte-identical, and the two screens are identical apart from the at line under the label"},
+	"a target outside the analysis root whose rendering climbs to the filesystem root": {tests: []string{
+		"cmd/depmag:TestOutsideTargetsAndTypedPathsFixture",
+		"internal/collect:TestATargetOutsideTheRootIsLabelledHoweverFarItClimbs",
+	}, reading: "ADR-0011's fixture run 9, the subtest run09, through the binary's run: from T/root/cmd, ./app and GOROOT's src/errors typed absolutely exit 0, not refused, with target [./cmd/app std:errors] and target_locations the one object whose relative path climbs every directory of T/root and then spells GOROOT's directory. It is skipped where GOROOT and the temporary directory share their first directory, since the climb then stops short of the filesystem root; so on such a host the row rests on the second test, which renders on fixed paths through renderTarget: climbs to the filesystem root from /home/u/proj and from /a, a GOROOT package labelled std:errors, and ADR-0011's run 13, D33's cross-top-level case, each labelled with its relative path written and none refused"},
+	"a pattern spelled as a label, and a folder inside the analysis root named like one": {tests: []string{
+		"cmd/depmag:TestOutsideTargetsAndTypedPathsFixture",
+	}, reading: "ADR-0011's fixture run 15, the subtest run15, through the binary's run from T/root: surface module:example.com/dep:x, and surface ./module:example.com/dep:p naming a folder of that name holding a package inside the root, each exit 2 with nothing on standard output and the Go command's invalid char ':' on standard error. That no other typed pattern records a label is the reading §9.4 states, that a label contains `:` and no import path the toolchain accepts does; the test pins the two spellings the row names"},
 	"11.1": {tests: []string{
 		"internal/collect:TestEdgeRemovalFixtureLosesNothing",
 		"internal/reach:TestImpactCutsEntryEdgesNotModuleNodes",
@@ -575,10 +585,10 @@ var registry = map[string]registration{
 // report green under the other.
 //
 // Empty from gap batch 7, which registered the overlay and two-toolchain rows,
-// until ADR-0011's acceptance added rows whose tests land with its
-// implementation; that candidate registers them and empties the map again.
+// until ADR-0011's acceptance added three rows whose tests landed with its
+// implementation, and empty again since that implementation registered them.
 // The map stays so that a new row, or a demotion, has somewhere to go.
-var gaps = map[string]string{"a target outside the analysis root, typed from two copies of one repository at different depths": "absent: a new row, added by the specification commit that applies ADR-0011; its test is ADR-0011's fixture run 8, which lands with the implementation (ADR-0011, Implementation notes)", "a target outside the analysis root whose rendering climbs to the filesystem root": "absent: a new row, added by the specification commit that applies ADR-0011; its test is ADR-0011's fixture run 9, which lands with the implementation (ADR-0011, Implementation notes)", "a pattern spelled as a label, and a folder inside the analysis root named like one": "absent: a new row, added by the specification commit that applies ADR-0011; its test is ADR-0011's fixture run 15, which lands with the implementation (ADR-0011, Implementation notes)"}
+var gaps = map[string]string{}
 
 // gapBudget is the ratchet. A test has no memory of a previous run, so "the
 // gap list may not grow" is asserted against this constant. The check also
@@ -610,7 +620,7 @@ var gaps = map[string]string{"a target outside the analysis root, typed from two
 // The check cannot tell either from an erosion: the number is
 // machine-protected only against a gap list that outgrows it, and a raise is
 // held to these rules by review, not by this test.
-const gapBudget = 3 // ADR-0011's new rows; lowered to 0 when they are registered
+const gapBudget = 0
 
 // A matrix header, and the separator row beneath it, as the specification
 // spells them. Any other header is a changed table and fails.

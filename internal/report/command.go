@@ -30,8 +30,9 @@ type cmdSpec struct {
 
 // NoCommand replaces a block of suggested commands when the target cannot be
 // written relative to the working directory (collect.Result.CommandTarget):
-// no runnable command exists, and an absolute one would put a machine-local
-// path into output (ADR-0001).
+// no runnable command exists, and a result shows a suggested command's target
+// only relative to the directory it was typed in (§9.4; ADR-0001's rule as
+// ADR-0011 amends it).
 const NoCommand = "(No command can be suggested here: the target cannot be written " +
 	"relative to this directory.)"
 
@@ -76,8 +77,10 @@ func suggest(r *collect.Result, indent string, specs ...cmdSpec) string {
 //
 // Not Result.Target: an absolute pattern there is rendered against the
 // analysis root, so from any other directory the command names a different
-// path and exits 2 (DEFECTS.md D30). A printed command is the one rendering
-// someone executes, so it is rendered against where they stand.
+// path and exits 2 (DEFECTS.md D30), and a pattern outside the root is a
+// label there, which is not a pattern at all: a command never carries a label
+// (§9.4). A printed command is the one rendering someone executes, so it is
+// rendered against where they stand.
 //
 // cmd/depmag's TestEveryPrintedCommandRunsAsPromised runs every command the
 // tool prints, as recorded by CommandRecorder, in several contexts.

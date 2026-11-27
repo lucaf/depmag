@@ -23,7 +23,10 @@ import (
 // flag sets, is stored as a placeholder and put back from `go env GOVERSION`
 // under GOTOOLCHAIN=local. ADR-0010's producer, which the captures predate, is
 // inserted after each title and each `"schema_version": 1,` of an expected
-// stdout, read from this binary's build information; no output is rewritten.
+// stdout, read from this binary's build information, and ADR-0011's
+// `target_locations`, which they predate too, is inserted after each
+// document's `target` as the empty list its inside targets give
+// (insertTargetLocations); no output is rewritten.
 //
 // The expectations protect default-output compatibility only. Memberships,
 // projection and order are held by the hand-derived tests, not here. Cases
@@ -84,7 +87,11 @@ func TestWhoDefaultOutputMatchesTheBaseline(t *testing.T) {
 		if !stdout {
 			return s
 		}
-		return mustInsertProducer(t, name, s, document, producer)
+		s = mustInsertProducer(t, name, s, document, producer)
+		if document {
+			s = mustInsertTargetLocations(t, name, s)
+		}
+		return s
 	}
 
 	for _, inv := range m.Invocations {

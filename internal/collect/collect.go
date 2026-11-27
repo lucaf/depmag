@@ -28,12 +28,16 @@ import (
 // Result is one collection: what was analysed, under what context, and what
 // was found. Later analysis reads it; the --json document is built from it.
 type Result struct {
-	Target   []string         `json:"target"`
-	Context  buildctx.Context `json:"effective_context"`
-	Packages []model.Package  `json:"packages"`
-	Modules  []model.Module   `json:"modules"`
-	Counts   model.Counts     `json:"counts"`
-	Config   *model.ConfigRef `json:"config,omitempty"`
+	Target []string `json:"target"`
+	// TargetLocations is §9.4's `target_locations`: beside each label in
+	// Target, the relative path of the pattern it was rendered from. Empty,
+	// never nil, where no entry is a label. Not part of identity (§8.4).
+	TargetLocations []TargetLocation `json:"target_locations"`
+	Context         buildctx.Context `json:"effective_context"`
+	Packages        []model.Package  `json:"packages"`
+	Modules         []model.Module   `json:"modules"`
+	Counts          model.Counts     `json:"counts"`
+	Config          *model.ConfigRef `json:"config,omitempty"`
 
 	// Classification and Findings are siblings rather than one nested in the
 	// other (§8): applied_rules is a derived view of the configuration, while a
@@ -412,13 +416,13 @@ func Collect(opt Options) (*Result, error) {
 		return nil, err
 	}
 
-	target, err := renderTarget(root, newInvocation(opt.Dir, nil).dir, opt.Patterns, provenance)
+	target, locations, err := renderTarget(root, newInvocation(opt.Dir, nil).dir, opt.Patterns, raw)
 	if err != nil {
 		return nil, err
 	}
 	res := &Result{
-		Target: target, invoked: newInvocation(opt.Dir, opt.Patterns), Context: ctx, Config: cfg,
-		MatchedPackages: matchedPkgs, matchedBy: provenance,
+		Target: target, TargetLocations: locations, invoked: newInvocation(opt.Dir, opt.Patterns),
+		Context: ctx, Config: cfg, MatchedPackages: matchedPkgs, matchedBy: provenance,
 	}
 	if err := build(res, raw, root); err != nil {
 		return nil, err
@@ -1135,8 +1139,9 @@ func newInvocation(dir string, patterns []string) invocation {
 // runs where the user stands (DEFECTS.md D30).
 //
 // A relative pattern is already relative to that directory and is returned
-// unchanged. An absolute one is rendered relative to it, never kept: an
-// absolute path never appears in output (ADR-0001). Its spelling is anchored
+// unchanged. An absolute one is rendered relative to it, never kept: a result
+// shows a suggested command's target only relative to the directory it was
+// typed in (§9.4; ADR-0001's rule as ADR-0011 amends it). Its spelling is anchored
 // (§2.1) - `./` before a path below the directory, `.` for the directory
 // itself, and a leading `..` element kept as it is for a path outside it,
 // which is a literal first element and so anchored too.

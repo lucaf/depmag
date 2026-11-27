@@ -3,6 +3,7 @@ package collect
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"path"
 	"path/filepath"
 	"slices"
@@ -118,8 +119,16 @@ func cleanPattern(p string) string {
 // cleanPattern cleans. Bare, the root's own `<root>/...` would be `...`, an
 // unanchored wildcard. The one place the prefix drops is the root itself:
 // `./` cleans to `.`, the §11 fixture row "`./` yields `Match=["."]` with the
-// prefix dropped". A pattern outside the analysis root keeps its leading `..`
-// (§9.4 leaves that case open).
+// prefix dropped".
+//
+// A rendering whose first element after `./` is `..` lies outside the
+// analysis root, and its `target` entry is a label instead (§9.4, ADR-0011):
+// it names the package by module and import path, which are the same in every
+// checkout, so that two checkouts at different locations stay comparable
+// (§2.2). The rendering is kept beside the label as its relative path, in
+// TargetLocations, and is not part of identity. However far it climbs it is
+// written, to the filesystem root included, and no pattern is refused for
+// where it lies.
 //
 // The rendered entries are then sorted in byte order and repeats removed, on
 // the owner's ruling of 2026-10-15 (PENDING-DECISIONS.md O13): `target` is
@@ -131,28 +140,31 @@ func cleanPattern(p string) string {
 // working directory as spelled (the Go command is given it as PWD,
 // gotool.withPWD), the analysis root as the Go command reports it from there,
 // and the pattern. That is the reading DEFECTS.md D33 rules, on the toolchain
-// boundary and on avoidability, and its costs are recorded there: across a
-// top-level directory a cross-spelled pattern climbs to the filesystem root
-// and is refused below; within one branch it renders a second identity, a
-// standing cost. Resolving only the bases did worse (MILESTONE-0012).
+// boundary and on avoidability, and it decides inside and outside. Its cost,
+// a second identity for one analysis typed through two spellings, stands: a
+// cross-spelled pattern renders outside and is labelled, beside the `./`
+// entry the other spelling records (ADR-0011, R3). Resolving only the bases
+// did worse (MILESTONE-0012).
 //
-// A pattern filepath.Rel cannot render (on Windows, another volume) is an
-// error rather than passed through: an absolute pattern never reaches
-// `target` (§9.4). So is any rendering that comes out absolute, or climbs to
-// the filesystem root, whichever reading produced it: asserted at runtime, as
-// §3.4's identity is, and returned as an error, never emitted.
-func renderTarget(root, dir string, patterns []string, provenance map[model.PackageID][]string) ([]string, error) {
-	present := map[string]bool{}
-	for _, ms := range provenance {
-		for _, m := range ms {
-			present[m] = true
+// A pattern filepath.Rel cannot render (on Windows, another volume) lies
+// outside the analysis root and has no relative path: it is labelled, and
+// its TargetLocation's RelativePath is nil. An entry that comes out absolute
+// is an invariant failure, asserted at runtime as §3.4's identity is, and
+// returned as an error, never emitted: an absolute pattern never reaches
+// `target` (§9.4).
+func renderTarget(root, dir string, patterns []string, raw []gotool.RawPackage) ([]string, []TargetLocation, error) {
+	matched := map[string][]*gotool.RawPackage{}
+	for i := range raw {
+		for _, m := range raw[i].Match {
+			matched[m] = append(matched[m], &raw[i])
 		}
 	}
 	out := make([]string, len(patterns))
+	locs := []TargetLocation{}
 	for i, p := range patterns {
 		m := cleanPattern(p)
-		if !present[m] {
-			return nil, fmt.Errorf("internal invariant violated (not a user error): target "+
+		if len(matched[m]) == 0 {
+			return nil, nil, fmt.Errorf("internal invariant violated (not a user error): target "+
 				"pattern %d has no Match value, although every pattern resolved", i+1)
 		}
 		// A pattern that is not a filesystem path passes through unchanged
@@ -165,52 +177,174 @@ func renderTarget(root, dir string, patterns []string, provenance map[model.Pack
 		if !isAbsPattern(m) {
 			abs = filepath.Join(dir, filepath.FromSlash(m))
 		}
-		rel, err := filepath.Rel(root, abs)
+		var relPath *string
+		if rel, err := filepath.Rel(root, abs); err == nil {
+			r := cleanPattern("./" + filepath.ToSlash(rel))
+			if !outside(r) {
+				out[i] = r
+				continue
+			}
+			relPath = &r
+		}
+		label, err := targetLabel(m, abs, matched[m])
 		if err != nil {
 			// The pattern is not quoted: it can be a machine-local absolute path.
-			return nil, fmt.Errorf("target pattern %d cannot be rendered against the analysis root", i+1)
+			return nil, nil, fmt.Errorf("internal invariant violated (not a user error): target "+
+				"pattern %d lies outside the analysis root and cannot be labelled: %v", i+1, err)
 		}
-		out[i] = cleanPattern("./" + filepath.ToSlash(rel))
+		out[i] = label
+		locs = append(locs, TargetLocation{Target: label, RelativePath: relPath})
 	}
 	for i, t := range out {
-		if filepath.IsAbs(t) || isAbsPattern(t) || climbsToFilesystemRoot(root, t) {
-			// The pattern is not quoted: the rendering is a machine-local path.
-			// DEFECTS.md D33; §9.4. The message carries no citation: it is
-			// printed to users.
-			return nil, fmt.Errorf("target pattern %d would be recorded as a path from the "+
-				"filesystem root, which output never carries; no result is recorded", i+1)
+		if filepath.IsAbs(t) || isAbsPattern(t) {
+			// The pattern is not quoted: the entry is a machine-local path.
+			return nil, nil, fmt.Errorf("internal invariant violated (not a user error): target "+
+				"pattern %d would be recorded as an absolute path", i+1)
 		}
 	}
-	// Sorted after the check above, whose message counts typed patterns.
 	slices.Sort(out)
-	return slices.Compact(out), nil
+	slices.SortFunc(locs, compareLocations)
+	locs = slices.CompactFunc(locs, func(a, b TargetLocation) bool { return compareLocations(a, b) == 0 })
+	return slices.Compact(out), locs, nil
 }
 
-// climbsToFilesystemRoot reports a rendered target whose leading `..`
-// elements climb every directory of the analysis root: it then names its
-// directory from the filesystem root down, an absolute path spelled
-// relatively. Measured on macOS, go.work at /tmp/…/ws using the real-path
-// /private/tmp/…/ws/app: `./../../../../private/tmp/…/ws/app/...`, which
-// filepath.IsAbs does not report. A target outside the root that climbs less
-// far, `./../outsider/...`, is §9.4's open question and passes.
-func climbsToFilesystemRoot(root, target string) bool {
-	up := 0
-	for _, e := range strings.Split(strings.TrimPrefix(target, "./"), "/") {
-		if e != ".." {
-			break
+// TargetLocation is one object of §9.4's `target_locations`: the label of a
+// target outside the analysis root, and the relative path beside it, the
+// rendering with its `./`. RelativePath is nil where no rendering exists (on
+// Windows, a pattern on another volume). It is not part of result identity.
+type TargetLocation struct {
+	Target       string
+	RelativePath *string
+}
+
+// compareLocations is §9.4's order: by label, then by relative path, a
+// missing one first.
+func compareLocations(a, b TargetLocation) int {
+	if c := strings.Compare(a.Target, b.Target); c != 0 {
+		return c
+	}
+	switch {
+	case a.RelativePath == nil && b.RelativePath == nil:
+		return 0
+	case a.RelativePath == nil:
+		return -1
+	case b.RelativePath == nil:
+		return 1
+	}
+	return strings.Compare(*a.RelativePath, *b.RelativePath)
+}
+
+// outside reports a rendering whose first element after `./` is `..`, read
+// lexically (§9.4).
+func outside(rendering string) bool {
+	return rendering == "./.." || strings.HasPrefix(rendering, "./../")
+}
+
+// targetLabel is §9.4's label of a filesystem-path pattern outside the
+// analysis root: `module:`, the module path, `:`, and the pattern written as
+// an import path within that module, or `std:` and the import path for the
+// standard library. m is the canonical pattern, abs the directory it names,
+// and recs the records whose Match carries m.
+//
+// The label is read from import paths, as the Go command gives them, and not
+// from directories: spellings the Go command resolves to one package, through
+// a symbolic link or not, give one label, and a link inside a module that
+// gives the package a second import path gives it a second label, as
+// matched_packages has a second entry. A directory is read only to count how
+// many elements of a `...` pattern's matched import path lie below the
+// directory before its first element containing `...`, and that count is
+// read from the record's Dir under the pattern's own spelling: measured on
+// go1.27.1, the Go command matches a `...` directory pattern outside the main
+// module only lexically below a workspace member's directory as go.work
+// spells it, and reports Dir in that spelling (`../lnk/...` through a link to
+// a member is refused).
+func targetLabel(m, abs string, recs []*gotool.RawPackage) (string, error) {
+	// The packages the pattern matched, not a test variant's record, which
+	// carries the same Match: ForTest names the package under test.
+	var pkgs []*gotool.RawPackage
+	modules := map[string]bool{}
+	for _, r := range recs {
+		if r.ForTest != "" {
+			continue
 		}
-		up++
-	}
-	if up == 0 {
-		return false
-	}
-	depth := 0
-	for _, e := range strings.Split(filepath.ToSlash(filepath.Clean(strings.TrimPrefix(root, filepath.VolumeName(root)))), "/") {
-		if e != "" {
-			depth++
+		pkgs = append(pkgs, r)
+		if r.Module != nil {
+			modules[r.Module.Path] = true
 		}
 	}
-	return up >= depth
+	if len(pkgs) == 0 {
+		return "", errors.New("it matched no package of its own")
+	}
+	// The Go command matches a directory pattern within one module. Were the
+	// packages to belong to more than one, the label names the module whose
+	// path sorts first (§9.4); its packages alone are read below.
+	prefix, module := "std:", ""
+	if len(modules) > 0 {
+		module = slices.Sorted(maps.Keys(modules))[0]
+		prefix = "module:" + module + ":"
+		pkgs = slices.DeleteFunc(pkgs, func(r *gotool.RawPackage) bool {
+			return r.Module == nil || r.Module.Path != module
+		})
+	} else {
+		for _, r := range pkgs {
+			if !r.Standard {
+				return "", errors.New("a matched package belongs to no module and is not in the standard library")
+			}
+		}
+	}
+	slices.SortFunc(pkgs, func(a, b *gotool.RawPackage) int { return strings.Compare(a.ImportPath, b.ImportPath) })
+	pkg := pkgs[0]
+
+	elems := strings.Split(m, "/")
+	k := slices.IndexFunc(elems, func(e string) bool { return strings.Contains(e, "...") })
+	if k < 0 {
+		folder, err := withinModule(pkg.ImportPath, module)
+		if err != nil {
+			return "", err
+		}
+		return prefix + folder, nil
+	}
+	// A `...` pattern: the import path of the directory before its first
+	// element containing `...`, then the rest of the pattern.
+	base := filepath.Join(abs, strings.Repeat("../", len(elems)-k))
+	below, err := filepath.Rel(base, pkg.Dir)
+	if err != nil || below == ".." || strings.HasPrefix(below, ".."+string(filepath.Separator)) {
+		return "", errors.New("a matched package's directory is not below the pattern's")
+	}
+	ip := strings.Split(pkg.ImportPath, "/")
+	n := 0
+	if below != "." {
+		n = len(strings.Split(filepath.ToSlash(below), "/"))
+	}
+	if n > len(ip) {
+		return "", errors.New("a matched package's import path is shorter than its directory")
+	}
+	rest := strings.Join(elems[k:], "/")
+	folder := "."
+	if dirPath := strings.Join(ip[:len(ip)-n], "/"); dirPath != "" {
+		if folder, err = withinModule(dirPath, module); err != nil {
+			return "", err
+		}
+	}
+	if folder == "." {
+		return prefix + rest, nil
+	}
+	return prefix + folder + "/" + rest, nil
+}
+
+// withinModule is an import path with the module path and the `/` after it
+// removed, `.` for the module's own; for the standard library, whose module
+// is "", the import path itself.
+func withinModule(importPath, module string) (string, error) {
+	switch {
+	case module == "":
+		return importPath, nil
+	case importPath == module:
+		return ".", nil
+	case strings.HasPrefix(importPath, module+"/"):
+		return strings.TrimPrefix(importPath, module+"/"), nil
+	}
+	return "", errors.New("a matched package's import path is not within its module")
 }
 
 // isFilesystemPattern reports a canonical pattern that names a directory

@@ -240,7 +240,7 @@ func strs[T ~string](ids []T) []string {
 // when no configuration was selected (§8).
 func TestSurfaceDocumentCarriesTheEnvelopeAndOnePayload(t *testing.T) {
 	envelopeKeys := []string{
-		"schema_version", "producer", "target", "effective_context", "classification", "findings",
+		"schema_version", "producer", "target", "target_locations", "effective_context", "classification", "findings",
 		"matched_packages", "first_party_modules", "modules", "ownership_complete",
 		"unresolved_local_boundaries", "ownerless_external_packages",
 	}

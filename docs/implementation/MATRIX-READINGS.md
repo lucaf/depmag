@@ -453,7 +453,7 @@ distinct rendered string in byte order" (`spec/depmag_spec.md:2806`).
   before `/`, so `./a-b/...` comes first; by path component, `a` sorts
   before `a-b`, so `./a/b/...` comes first.
 - By source inspection, not by a run, the implementation sorts the rendered
-  strings in byte order, `slices.Sort(out)` (`internal/collect/target.go:185`),
+  strings in byte order, `slices.Sort(out)` (`internal/collect/target.go:205`),
   and then removes repeats.
 
 So the required property is implemented, by reading, and this test does not

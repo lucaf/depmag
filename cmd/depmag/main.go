@@ -223,10 +223,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 //
 // --module and --package together name no kind at all, and are refused.
 //
-// The target on this screen is Result.Target: §9.4 requires it normalized at
+// The target on this screen is Result.Target, with the relative paths of
+// Result.TargetLocations beside its labels: §9.4 requires it normalized at
 // the collection boundary, where every filesystem pattern is re-based to the
-// analysis root (D1). A printed command renders the typed argument against the working
-// directory (Result.CommandTarget, D30); nothing else on this screen reads it.
+// analysis root, and one outside the root is labelled (D1, ADR-0011). A
+// printed command renders the typed argument against the working directory
+// (Result.CommandTarget, D30); nothing else on this screen reads it.
 func who(stdout, stderr io.Writer, p report.Producer, r *collect.Result, subject string,
 	asJSON, asModule, asPackage, perPackage, allPaths bool) int {
 	if asModule && asPackage {

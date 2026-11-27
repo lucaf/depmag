@@ -291,7 +291,8 @@ func buildDepmag(t *testing.T, env []string) string {
 // recordedStdout is testdata/heuristiccues/<name>.stdout with its one
 // placeholder replaced by the invoked toolchain's version and ADR-0010's
 // producer p inserted, below the title of a screen or after the
-// `"schema_version": 1,` of a document. A file that does not hold the
+// `"schema_version": 1,` of a document, and in a document ADR-0011's empty
+// target_locations after its target (insertTargetLocations). A file that does not hold the
 // placeholder exactly once, or that the insertion refuses, is itself a
 // failure. Nothing else is changed.
 func recordedStdout(t *testing.T, inv heuristicCuesInvocation, version string, p producerValues) []byte {
@@ -305,7 +306,11 @@ func recordedStdout(t *testing.T, inv heuristicCuesInvocation, version string, p
 		t.Fatalf("%s holds the placeholder %d times; a recorded stdout holds it exactly once", file, n)
 	}
 	expected := string(bytes.Replace(b, []byte(versionPlaceholder), []byte(version), 1))
-	return []byte(mustInsertProducer(t, file, expected, isDocumentRun(inv.args), p))
+	expected = mustInsertProducer(t, file, expected, isDocumentRun(inv.args), p)
+	if isDocumentRun(inv.args) {
+		expected = mustInsertTargetLocations(t, file, expected)
+	}
+	return []byte(expected)
 }
 
 // childResult is what one finished child process left: its exit status and

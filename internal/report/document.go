@@ -40,6 +40,7 @@ type envelope struct {
 	SchemaVersion    int                          `json:"schema_version"`
 	Producer         Producer                     `json:"producer"`
 	Target           []string                     `json:"target"`
+	TargetLocations  []targetLocationDoc          `json:"target_locations"`
 	EffectiveContext contextDoc                   `json:"effective_context"`
 	Config           *configDoc                   `json:"config,omitempty"`
 	Classification   classificationDoc            `json:"classification"`
@@ -57,6 +58,27 @@ type envelope struct {
 	OwnershipComplete         bool             `json:"ownership_complete"`
 	UnresolvedLocalBoundaries []model.ModuleID `json:"unresolved_local_boundaries"`
 	OwnerlessExternalPackages int              `json:"ownerless_external_packages"`
+}
+
+// targetLocationDoc is one object of `target_locations` (§9.4): a label in
+// `target` and the relative path beside it, the rendering with its leading
+// `./`, null where none exists. It is not part of identity (§8.4).
+type targetLocationDoc struct {
+	Target       string  `json:"target"`
+	RelativePath *string `json:"relative_path"`
+}
+
+func targetLocationDocs(locs []collect.TargetLocation) []targetLocationDoc {
+	out := make([]targetLocationDoc, 0, len(locs))
+	for _, l := range locs {
+		d := targetLocationDoc{Target: l.Target}
+		if l.RelativePath != nil {
+			p := *l.RelativePath
+			d.RelativePath = &p
+		}
+		out = append(out, d)
+	}
+	return out
 }
 
 // contextDoc is `effective_context` (§2.2.1, §7.6). The subkeys are §14.4's
@@ -92,7 +114,8 @@ type contextDoc struct {
 // to the analysis root, and its full digest, which the screen shortens. The
 // path is null where none is recorded, outside the root among others: §8.4's
 // exceptions to null-not-omitted are a closed list, and this is not on it.
-// Whether to withhold it there is DEFECTS.md D27's.
+// Outside the root it is withheld, as §9.4 requires (ADR-0011); how the
+// screen says so is DEFECTS.md D27's.
 type fileDoc struct {
 	RelPath *string `json:"rel_path"`
 	Digest  string  `json:"digest"`
@@ -533,6 +556,7 @@ func newEnvelope(p Producer, r *collect.Result) (envelope, error) {
 		SchemaVersion:    SchemaVersion,
 		Producer:         p,
 		Target:           list(r.Target),
+		TargetLocations:  targetLocationDocs(r.TargetLocations),
 		EffectiveContext: newContextDoc(r.Context),
 		Config:           newConfigDoc(r.Config),
 		Findings: model.ClassificationFindings{
