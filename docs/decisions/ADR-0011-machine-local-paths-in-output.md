@@ -1188,7 +1188,7 @@ nowhere here:
   It is an Accepted ADR, so only the owner amends it.
 - The code comments that ground a relative command target on ADR-0001's
   rule: "an absolute path never appears in output (ADR-0001)"
-  (`internal/collect/collect.go:1139`) and "an absolute one would put a
+  (`internal/collect/collect.go:1138–1139`) and "an absolute one would put a
   machine-local path into output (ADR-0001)" (`internal/report/command.go:33–34`),
   which then rest on the amended sentence.
 - The comments in `internal/collect/target.go` that state §9.4 leaves an
