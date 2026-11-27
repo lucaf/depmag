@@ -1848,7 +1848,7 @@ ADR-0001 states "An absolute path never appears in output, on any path,
 success or failure."
 (`docs/decisions/ADR-0001-ownership-configuration-discovery.md:#`). §9.4
 says of a `replace` target it displays without a path that "the path appears
-only in diagnostics" (`spec/depmag_spec.md:2588`). Two questions:
+only in diagnostics" (`spec/depmag_spec.md:2588` at `7d939d4`). Two questions:
 
 - **How far the rule reaches.** It sits among the configuration locators, and
   it says "on any path". Read as covering all output, it does not hold today:
@@ -2352,7 +2352,7 @@ order, so a reordered or repeated pattern gave the same analysis a different
 (`spec/depmag_spec.md:2218`). No specification sentence stated the list's
 order or its repeats; §9.4 normalizes each entry, and states that "patterns
 the toolchain resolves alike record one `target` wherever they were typed"
-(`spec/depmag_spec.md:2590`).
+(`spec/depmag_spec.md:2590` at `7d939d4`).
 
 **Owner ruling of 2026-10-15.** After §9.4 renders each pattern, the target
 entries are sorted in byte order and duplicates removed. The typed arguments

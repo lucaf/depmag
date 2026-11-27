@@ -597,13 +597,16 @@ with:
 Each replacement is one line, so that no line of ADR-0001 moves and the bare
 "line 367" and "lines 363-366" of its earlier amendment stay true. The date
 is the owner's decision's. A section is appended after the existing
-amendment:
+amendment. It quotes the replaced rule whole, so that the records citing
+that sentence by its words (`docs/decisions/PENDING-DECISIONS.md`, O8's
+opening, and four places in `DEFECTS.md`) still find it, once, in ADR-0001:
 
 > ## Amendment — the absolute-path rule's scope
 >
-> The rule at line 215, and the locator sentence at line 207, are replaced
-> by their scope as the owner ruled it on 2026-11-25 and decided it for
-> targets on 2026-11-26 (ADR-0011): results, not error messages, with a
+> The rule at line 215, "An absolute path never appears in output, on any path, success or failure.",
+> and the locator sentence at line 207, are replaced by their scope as the
+> owner ruled it on 2026-11-25 and decided it for targets on 2026-11-26
+> (ADR-0011): results, not error messages, with a
 > target outside the analysis root recorded by a label and its relative path
 > written beside it. The previous amendment left that scope open, and
 > whether §9.4's diagnostics clause permits or limits; ADR-0011 answers both,
