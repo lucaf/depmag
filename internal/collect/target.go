@@ -250,14 +250,20 @@ func outside(rendering string) bool {
 // from directories: spellings the Go command resolves to one package, through
 // a symbolic link or not, give one label, and a link inside a module that
 // gives the package a second import path gives it a second label, as
-// matched_packages has a second entry. A directory is read only to count how
-// many elements of a `...` pattern's matched import path lie below the
-// directory before its first element containing `...`, and that count is
-// read from the record's Dir under the pattern's own spelling: measured on
-// go1.27.1, the Go command matches a `...` directory pattern outside the main
-// module only lexically below a workspace member's directory as go.work
-// spells it, and reports Dir in that spelling (`../lnk/...` through a link to
-// a member is refused).
+// matched_packages has a second entry. A directory is read only to find the
+// import path of the directory before a `...` pattern's first element
+// containing `...`. Measured on go1.27.1, the Go command matches such a
+// pattern outside the main module only lexically below a workspace member's
+// directory as go.work spells it (`../lnk/...` through a link to a member is
+// refused), and for a package it loads from that member's directory it
+// reports Dir in the same spelling, so the count of elements below the
+// pattern's directory is read from Dir. For a package it loads from the
+// workspace's vendor directory instead, Dir names that copy, which is not
+// below the pattern's directory (measured: `../olib/vendor/example.com/dep/...`
+// typed in workspace vendor mode reports Dir `<ws>/vendor/example.com/dep/p`).
+// Then the pattern's directory lies below a `vendor` element, and its import
+// path is the path below the last one, as the Go command reads a vendored
+// directory (vendorImportPath).
 func targetLabel(m, abs string, recs []*gotool.RawPackage) (string, error) {
 	// The packages the pattern matched, not a test variant's record, which
 	// carries the same Match: ForTest names the package under test.
@@ -306,22 +312,13 @@ func targetLabel(m, abs string, recs []*gotool.RawPackage) (string, error) {
 	}
 	// A `...` pattern: the import path of the directory before its first
 	// element containing `...`, then the rest of the pattern.
-	base := filepath.Join(abs, strings.Repeat("../", len(elems)-k))
-	below, err := filepath.Rel(base, pkg.Dir)
-	if err != nil || below == ".." || strings.HasPrefix(below, ".."+string(filepath.Separator)) {
-		return "", errors.New("a matched package's directory is not below the pattern's")
-	}
-	ip := strings.Split(pkg.ImportPath, "/")
-	n := 0
-	if below != "." {
-		n = len(strings.Split(filepath.ToSlash(below), "/"))
-	}
-	if n > len(ip) {
-		return "", errors.New("a matched package's import path is shorter than its directory")
+	dirPath, err := prefixImportPath(elems[:k], filepath.Join(abs, strings.Repeat("../", len(elems)-k)), pkg)
+	if err != nil {
+		return "", err
 	}
 	rest := strings.Join(elems[k:], "/")
 	folder := "."
-	if dirPath := strings.Join(ip[:len(ip)-n], "/"); dirPath != "" {
+	if dirPath != "" {
 		if folder, err = withinModule(dirPath, module); err != nil {
 			return "", err
 		}
@@ -330,6 +327,46 @@ func targetLabel(m, abs string, recs []*gotool.RawPackage) (string, error) {
 		return prefix + rest, nil
 	}
 	return prefix + folder + "/" + rest, nil
+}
+
+// prefixImportPath is the import path of base, the directory a `...`
+// pattern names before its first element containing `...`, whose elements
+// are prefix; pkg is a package the pattern matched. Where pkg's Dir lies
+// below base, the import path is pkg's with as many trailing elements removed
+// as Dir has below base. Where it does not, base must lie below a `vendor`
+// element, and its import path is the path below the last one, which must
+// then begin pkg's import path. "" is the import path of GOROOT's src or of a
+// vendor directory itself.
+func prefixImportPath(prefix []string, base string, pkg *gotool.RawPackage) (string, error) {
+	ip := strings.Split(pkg.ImportPath, "/")
+	if below, err := filepath.Rel(base, pkg.Dir); err == nil && below != ".." &&
+		!strings.HasPrefix(below, ".."+string(filepath.Separator)) {
+		n := 0
+		if below != "." {
+			n = len(strings.Split(filepath.ToSlash(below), "/"))
+		}
+		if n > len(ip) {
+			return "", errors.New("a matched package's import path is shorter than its directory")
+		}
+		return strings.Join(ip[:len(ip)-n], "/"), nil
+	}
+	if v, ok := vendorImportPath(prefix); ok &&
+		(v == "" || pkg.ImportPath == v || strings.HasPrefix(pkg.ImportPath, v+"/")) {
+		return v, nil
+	}
+	return "", errors.New("a matched package's directory is not below the pattern's")
+}
+
+// vendorImportPath is the import path of a directory below a `vendor`
+// element: the path below the last one. ok is false outside any vendor
+// directory.
+func vendorImportPath(elems []string) (string, bool) {
+	for j := len(elems) - 1; j >= 0; j-- {
+		if elems[j] == "vendor" {
+			return strings.Join(elems[j+1:], "/"), true
+		}
+	}
+	return "", false
 }
 
 // withinModule is an import path with the module path and the `/` after it

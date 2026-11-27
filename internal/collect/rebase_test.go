@@ -238,8 +238,14 @@ func first(p string) string {
 // above the test's temporary directory: D33's cross-top-level case, the
 // analysis root spelled through /tmp and the pattern through /private/tmp, is
 // labelled by its module beside the real spelling's `./app/...`, a second
-// identity, and is not refused. Run 13's end-to-end half is in
-// TestTargetUnderSymlinksIsNeverMachineLocal, where such a link exists.
+// identity, and is not refused. Run 13's end-to-end half, which asserts the
+// label and the relative path, is the run13 subtest of cmd/depmag's
+// TestOutsideTargetsAndTypedPathsFixture, which runs where such a link exists.
+//
+// The case into an outside member's vendor directory is the semantic review
+// of 2e92658's: in workspace vendor mode the Go command loads the package from
+// the workspace's vendor copy, so its Dir is not below the pattern's
+// directory, and the label is read from the import path below `vendor`.
 func TestATargetOutsideTheRootIsLabelledHoweverFarItClimbs(t *testing.T) {
 	if filepath.Separator != '/' {
 		t.Skip("unix paths")
@@ -265,6 +271,9 @@ func TestATargetOutsideTheRootIsLabelledHoweverFarItClimbs(t *testing.T) {
 		{"/home/u/proj", "/home/u/proj/cmd/app", []gotool.RawPackage{
 			{ImportPath: "example.com/proj/cmd/app", Dir: "/home/u/proj/cmd/app", Module: mod("example.com/proj")},
 		}, "./cmd/app", ""},
+		{"/w/ws", "/w/olib/vendor/example.com/dep/...", []gotool.RawPackage{
+			{ImportPath: "example.com/dep/p", Dir: "/w/ws/vendor/example.com/dep/p", Module: mod("example.com/dep")},
+		}, "module:example.com/dep:...", "./../olib/vendor/example.com/dep/..."},
 		// Run 13's unit half.
 		{"/tmp/ws", "/private/tmp/ws/app/...", []gotool.RawPackage{
 			{ImportPath: "example.com/app", Dir: "/private/tmp/ws/app", Module: mod("example.com/app")},
@@ -396,5 +405,28 @@ func TestTargetReadsSymlinksLexically(t *testing.T) {
 		if !sameLocations(res.TargetLocations, want) {
 			t.Errorf("from %s, %s: target_locations %s, want %s", c.dir, c.pattern, showLocations(res.TargetLocations), showLocations(want))
 		}
+	}
+}
+
+// §9.4's order of target_locations: by label, then by relative path, a
+// missing relative path first. It is reachable end to end only on another
+// volume (Windows), so it is pinned here.
+func TestTargetLocationsSortByLabelThenPathWithNoPathFirst(t *testing.T) {
+	a, z := "./../a", "./../z"
+	got := []TargetLocation{
+		{Target: "module:m:y", RelativePath: &a},
+		{Target: "module:m:x", RelativePath: &z},
+		{Target: "module:m:x", RelativePath: nil},
+		{Target: "module:m:x", RelativePath: &a},
+	}
+	slices.SortFunc(got, compareLocations)
+	want := []TargetLocation{
+		{Target: "module:m:x", RelativePath: nil},
+		{Target: "module:m:x", RelativePath: &a},
+		{Target: "module:m:x", RelativePath: &z},
+		{Target: "module:m:y", RelativePath: &a},
+	}
+	if !sameLocations(got, want) {
+		t.Errorf("sorted %s, want %s", showLocations(got), showLocations(want))
 	}
 }

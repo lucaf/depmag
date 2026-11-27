@@ -4549,7 +4549,12 @@ pattern is refused for where it lies, however far its rendering climbs.
 Pinned by `cmd/depmag`'s `TestOutsideTargetsAndTypedPathsFixture`,
 ADR-0011's fixture, runs 1 to 22 and a run 23 that types one outside folder
 by its absolute and its relative path in one invocation and asserts one
-`target_locations` object, and by `internal/collect`'s
+`target_locations` object, with runs 24 and 25 added by the reviews of
+`2e92658`: two labels in one invocation, ordered by label with each `at`
+line under its own, and a `...` pattern into an outside workspace member's
+`vendor/` directory in workspace vendor mode, which `2e92658` refused as an
+internal invariant failure and which is labelled by the import path below
+`vendor`. Also pinned by `internal/collect`'s
 `TestATargetOutsideTheRootIsLabelledHoweverFarItClimbs`, which holds run
 13's unit half. Run 13's end-to-end half is skipped where no symbolic link
 crosses a top-level directory above the test's temporary directory, as in

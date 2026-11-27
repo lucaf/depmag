@@ -32,7 +32,8 @@ import (
 // pattern, a build tag and a toolchain suffix, which DepMag does not resolve.
 // Each subtest is one run of the ADR, named by its number; run23 is the same
 // outside folder typed twice in one invocation, by its absolute and its
-// relative path, which must give one label and one location.
+// relative path, which must give one label and one location; run24 and run25
+// were added by the reviews of 2e92658 (below).
 //
 // Nothing is asserted about a path in standard error: the ruling permits one.
 func TestOutsideTargetsAndTypedPathsFixture(t *testing.T) {
@@ -137,12 +138,20 @@ func TestOutsideTargetsAndTypedPathsFixture(t *testing.T) {
 	})
 
 	t.Run("run04", func(t *testing.T) {
+		if printed == nil {
+			// Run on its own: take run 3's command from its own run.
+			cmds := recording(func() { fx.run(t, rootCmd, "who", "--tags="+side, app, "example.com/dep") })
+			if len(cmds) != 1 {
+				t.Fatalf("who printed %d commands, want 1", len(cmds))
+			}
+			printed = cmds[0]
+		}
 		code, out, errb := fx.run(t, rootCmd, "impact", "--tags="+side, app, "example.com/dep/x")
 		mustExit(t, code, exitError, errb)
 		if out != "" {
 			t.Errorf("a refusal printed a result: %q", out)
 		}
-		if printed == nil || !strings.Contains(errb, report.CommandLine(printed)+"\n") {
+		if !strings.Contains(errb, report.CommandLine(printed)+"\n") {
 			t.Errorf("standard error does not carry run 3's command %s byte for byte:\n%s",
 				report.CommandLine(printed), errb)
 		}
@@ -172,9 +181,13 @@ func TestOutsideTargetsAndTypedPathsFixture(t *testing.T) {
 		t.Setenv("GOFLAGS", "-overlay="+ov)
 		code, out, errb := fx.run(t, rootCmd, "surface", "--json", app)
 		mustExit(t, code, exitOK, errb)
-		if rp := path(decode(t, out), "effective_context", "overlay", "rel_path"); rp != nil {
-			t.Errorf("the overlay's rel_path is %v, want null", rp)
+		body, err := os.ReadFile(ov)
+		if err != nil {
+			t.Fatal(err)
 		}
+		sum := sha256.Sum256(body)
+		eq(t, "overlay", path(decode(t, out), "effective_context", "overlay"),
+			map[string]any{"rel_path": nil, "digest": hex.EncodeToString(sum[:])})
 		code, scr, errs := fx.run(t, rootCmd, "surface", app)
 		mustExit(t, code, exitOK, errs)
 		for _, s := range []string{out, errb, scr, errs} {
@@ -430,6 +443,55 @@ func TestOutsideTargetsAndTypedPathsFixture(t *testing.T) {
 			t.Errorf("the Target block is not %q with one at line:\n%s", want, scr)
 		}
 	})
+
+	// Two labels in one invocation: target_locations sorts by label first,
+	// and each at line is printed under its own label only (§9.4). Added by
+	// the fixture review of 2e92658, whose two mutants, sorting by relative
+	// path alone and printing every location under every label, survived the
+	// runs above.
+	t.Run("run24", func(t *testing.T) {
+		typed := []string{T + "/fixed/fixlib", T + "/gomodcache/corp.example/dep@v1.0.0/p"}
+		code, out, errb := fx.run(t, c1, append([]string{"surface", "--json"}, typed...)...)
+		mustExit(t, code, exitOK, errb)
+		doc := decode(t, out)
+		eq(t, "target", doc["target"], []any{"module:corp.example/dep:p", "module:example.com/fixlib:."})
+		eq(t, "target_locations", doc["target_locations"], []any{
+			map[string]any{"target": "module:corp.example/dep:p", "relative_path": "./../../gomodcache/corp.example/dep@v1.0.0/p"},
+			map[string]any{"target": "module:example.com/fixlib:.", "relative_path": "./../../fixed/fixlib"},
+		})
+		code, scr, errb := fx.run(t, c1, append([]string{"surface"}, typed...)...)
+		mustExit(t, code, exitOK, errb)
+		want := "Target\n  module:corp.example/dep:p\n    at ./../../gomodcache/corp.example/dep@v1.0.0/p\n" +
+			"  module:example.com/fixlib:.\n    at ./../../fixed/fixlib\n\n"
+		if !strings.Contains(scr, want) {
+			t.Errorf("the Target block is not %q:\n%s", want, scr)
+		}
+	})
+
+	// A `...` pattern into the vendor directory of a workspace member outside
+	// the analysis root, in workspace vendor mode: the Go command loads the
+	// package from the workspace's own vendor copy, whose directory is not
+	// below the pattern's, and the label is read from the import path below
+	// `vendor` (§9.4: a package loaded from vendor/ is labelled as its import
+	// path names it). The semantic review of 2e92658 found it refused as an
+	// internal invariant failure, where the base recorded the rendering.
+	t.Run("run25", func(t *testing.T) {
+		ws := filepath.Join(T, "wsv", "ws")
+		vendor := exec.Command("go", "work", "vendor")
+		vendor.Dir = ws
+		vendor.Env = append(os.Environ(), "GOFLAGS=", "GOWORK=")
+		if out, err := vendor.CombinedOutput(); err != nil {
+			t.Fatalf("go work vendor: %v\n%s", err, out)
+		}
+		code, out, errb := fx.run(t, ws, "surface", "--json", "../olib/vendor/example.com/dep/...")
+		mustExit(t, code, exitOK, errb)
+		doc := decode(t, out)
+		eq(t, "target", doc["target"], []any{"module:example.com/dep:..."})
+		eq(t, "target_locations", doc["target_locations"], []any{
+			map[string]any{"target": "module:example.com/dep:...", "relative_path": "./../olib/vendor/example.com/dep/..."},
+		})
+		eq(t, "matched_packages", doc["matched_packages"], []any{"example.com/dep/p"})
+	})
 }
 
 // outsideFixture is ADR-0011's layout under T.
@@ -488,6 +550,16 @@ func (f outsideFixture) build() {
 	writeFiles(t, filepath.Join(T, "c1", "proj"), proj)
 	writeFiles(t, filepath.Join(T, "c2", "x", "y", "proj"), proj)
 
+	writeFiles(t, filepath.Join(T, "wsv"), map[string]string{
+		"ws/go.work":                         "go 1.24\n\nuse ./app\n\nuse ../olib\n\nreplace example.com/dep v0.0.0 => ../depsrc\n",
+		"ws/app/go.mod":                      "module example.com/wsv/app\n\ngo 1.24\n\nrequire example.com/dep v0.0.0\n",
+		"ws/app/main.go":                     "package main\n\nimport _ \"example.com/dep/p\"\n\nfunc main() {}\n",
+		"olib/go.mod":                        "module example.com/olib\n\ngo 1.24\n",
+		"olib/o.go":                          "package olib\n",
+		"olib/vendor/example.com/dep/p/p.go": "package p\n",
+		"depsrc/go.mod":                      "module example.com/dep\n\ngo 1.24\n",
+		"depsrc/p/p.go":                      "package p\n",
+	})
 	writeFiles(t, filepath.Join(T, "wsi"), map[string]string{
 		"go.work":     "go 1.24\n\nuse ./app\n",
 		"app/go.mod":  "module example.com/wsi/app\n\ngo 1.24\n\nrequire example.com/sdep v0.0.0\n\nreplace example.com/sdep => ../sdep\n",
