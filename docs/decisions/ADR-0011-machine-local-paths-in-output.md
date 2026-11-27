@@ -55,8 +55,8 @@ These are relayed from the owner's brief for this revision.
 
 This record turns both into wording. It settles below every detail they
 leave to wording and states each as settled here, so that acceptance accepts
-it or sends it back. Two readings are not settled and are left to the owner:
-D33's cross-top-level case (R3) and nothing else; D5 and R1–R7 are settled
+it or sends it back. One reading is not settled and is left to the owner:
+D33's cross-top-level case (R3). D5 and the rest of R1–R7 are settled
 readings that acceptance confirms or reverses.
 
 ## Decision question
@@ -102,7 +102,8 @@ The facts the rulings rest on, each with the line it is read from.
   absolute pattern never reaches `target`." (within `spec/depmag_spec.md:2590`).
   Outside the root the rendering keeps a leading `..`: `surface ../wsout/lib`
   from `ws` records "`Target` `./../wsout/lib`"
-  (`docs/decisions/PENDING-DECISIONS.md:2009`, at `33c0533`).
+  (`docs/decisions/PENDING-DECISIONS.md:2009`, a run made with a binary built
+from `33c0533`).
 - **Today's rendering differs between copies.** The o8-identity assessment
   measured at `7d939d4`, typed in two copies of one fixture two folders
   apart: "`./../../../gomodcache/corp.example/dep@v1.0.0/p`" in one and
@@ -238,10 +239,11 @@ DepMag resolves is one of these: `--config`, a `replace` directive and a
 - In a result such a path is never shown absolutely. Inside the analysis
   root it may be shown relative to it, as §9.4 and §2.2.1 already provide
   for a `replace` target, a configuration and a `-modfile` or `-overlay`, and
-  as §9.4 provides for a target. Outside the root it is shown in one place
-  only: the relative path written beside the label of a target outside the
-  root (D4), which is the ruling's "except targets". Everywhere else outside
-  the root it is not shown: a `replace` target is shown without a path, a
+  as §9.4 provides for a target. Outside the root it is shown in two places
+  only, both of them a target, by the ruling's "except targets": the relative
+  path written beside the label of a target outside the root (D4), and a
+  suggested command's target, written relative to the directory it was typed
+  in (D30). Everywhere else outside the root it is not shown: a `replace` target is shown without a path, a
   configuration by its digest, and a `-modfile` or `-overlay` file by its
   digest with `rel_path` null. That supplies the premise `DEFECTS.md` D27
   reports no sentence states for the last.
@@ -262,7 +264,9 @@ spells, an absolute path included. Where a value is one of a set, the set
 keeps the order the record gives it: tags are recorded sorted, and each tag
 keeps its bytes.
 
-**D4. Targets.** A target pattern is rendered against the analysis root as
+**D4. Targets.** A pattern that is not a filesystem path, an import path such
+as `corp.example/dep/p`, passes through unchanged, as today, wherever its code
+lies (R7). A filesystem-path pattern is rendered against the analysis root as
 §9.4 renders it today: `./` followed by its path relative to the analysis
 root, read lexically, as spelled. Then:
 
@@ -272,7 +276,8 @@ root, read lexically, as spelled. Then:
   in (D30), wherever the command is printed.
 - *Outside.* A rendering whose first element after `./` is `..` lies outside
   it. Its `target` entry is a *label*: `module:`, the module path, `:`, and
-  the pattern's folder inside that module, as in `module:corp.example/dep:p`.
+  the pattern's folder inside that module, as in `module:corp.example/dep:p`;
+  for the standard library, `std:` and the package's import path.
   The label is part of result identity, as `target` is. The rendering itself,
   the *relative path*, is written beside the label in the document and on
   the screen, and is not part of identity.
@@ -371,8 +376,8 @@ no-module packages" (`o8-identity-report.md:81`).
   The proposed text below is written for option 2, the owner's "A result is
   always given" as stated, and carries option 1's two sentences as an
   alternative, N3-1. The patch applies option 2. The owner's choice is open.
-- *The other two cases, remaining exceptions.* Both exist today in another
-  form, and the decision does not make them worse:
+- *The other three cases, remaining exceptions.* Each exists today in
+  another form, and the decision does not make it worse:
   - "an inside member labelled outside, a second identity"
     (`o8-identity-report.md:55`): a member inside the root, typed by its real
     path under a root spelled through a link within one top-level directory,
@@ -384,6 +389,15 @@ no-module packages" (`o8-identity-report.md:81`).
     from the outside form" (`o8-identity-report.md:54`), relayed: inside, it
     keeps its rendering, which is not the label the same module gets from a
     cache outside.
+
+  - vendor mode, found by this revision's semantic review (relayed): an
+    outside `replace` directory typed as a target in a module with a
+    `vendor/` directory records `./../rdep/x` today, while the package is
+    loaded from `vendor/`; under the decision it is labelled
+    `module:example.com/rdep:x`, while the same package typed as
+    `./vendor/example.com/rdep/x` is inside the root and keeps that rendering,
+    a second identity, as today's two renderings are. Its relative path names
+    the directory typed, not the vendored copy that was analysed.
 
   The precedent is D33's ruling, "is answered in most cases and not in one,
   which is a standing cost." (`docs/implementation/DEFECTS.md:7844–7845`).
@@ -397,11 +411,15 @@ A, "Meet the requirement before release."
 relative path is written beside its label, by the ruling's "except targets",
 although the module's own record and line withhold it: "A `replace` target
 outside the analysis root is displayed without a path in canonical output"
-(`spec/depmag_spec.md:2588`). It is so today: ""path_withheld": true beside
+(`spec/depmag_spec.md:2588`). It is so today in the document: ""path_withheld": true beside
 "target":["./../rdep"]" (`o8-identity-report.md:26`), and measured above,
-`surface ../rdep/x` records `./../rdep/x` beside the module's
-`[replace -> a directory outside the analysis root]`. The decision keeps both
-halves; N1 states it.
+`surface --json ../rdep/x` records `target` `["./../rdep/x"]` beside the
+module's `"path_withheld": true`. The screen has no line to withhold it on:
+typed as a target, the module owns a matched package and is first-party,
+`decided_by` `target`, and only an unclassified `local` module's line reads
+`[replace -> a directory outside the analysis root]` (as *The fixture* says);
+the measured screen of `surface ../rdep/x` names the module on no line. The
+decision keeps the document half; N1 states it.
 
 **R6. No module, or no relative path.**
 
@@ -411,9 +429,11 @@ halves; N1 states it.
   label built only from names that are the same on every machine. The only
   no-module code a folder pattern reaches is the standard library: Go
   refuses a folder in no module (R2), and reports GOROOT's packages with no
-  module (measured above). It is labelled `std:` followed by the folder below
-  GOROOT's `src`, which is the package's import path: `std:errors`,
-  `std:cmd/go`, `std:...`.
+  module (measured above). It is labelled `std:` followed by the import path
+  the Go command gives it, which is its folder below GOROOT's `src`:
+  `std:errors`, `std:cmd/go`, through a link to GOROOT too. No `std:` label
+  ends in `...`: the Go command refuses a `...` folder pattern below GOROOT's
+  `src`, "outside module root" (this revision's semantic review, relayed).
 - Where no relative path exists, "A pattern filepath.Rel cannot render (on
   Windows, another volume) is an error" today
   (`internal/collect/target.go:139–140`). Under the decision the label and
@@ -440,35 +460,49 @@ different versions, and each document's module record gives its version."
 
 ### Settled under the decision
 
-- **The folder part.** The pattern's directory relative to the owning
-  module's directory, slash-separated and cleaned. The module's own folder
-  is `.`: `module:corp.example/dep:.`. A `...` pattern keeps its `/...`:
-  `module:corp.example/dep:p/...`, and at the module's own folder
-  `module:corp.example/dep:...`.
+- **The folder part.** The pattern written as an import path within its
+  module, with the module path and the `/` after it removed. For a pattern
+  naming one directory that is the import path the Go command gives the
+  package it matched; for a `...` pattern, the import path of the directory
+  before its first element containing `...`, followed by the rest of the
+  pattern. So the module's own folder is `.`, `module:corp.example/dep:.`; a
+  folder below it `p`; a `...` pattern at the module's own folder `...`,
+  `module:corp.example/dep:...`, and below it `p/...`; and `s...` stays
+  `s...`. It is read from import paths, not directories, so it names no
+  folder of this machine and is the same through any spelling.
 - **What counts as outside.** As today: a rendering whose first element after
   `./` is `..`, read lexically. Nothing else changes category; a module
   cache, GOROOT or a `replace` directory inside the root is inside.
-- **The owning module.** Among the modules of the packages the pattern
-  matched, the one whose directory holds the pattern's directory most
-  closely. So a folder whose packages belong to more than one module, such
-  as an outside module's folder with `...` reaching a nested module that is
-  also a workspace member, is labelled by the module whose own folder it is,
-  and the nested module's packages are in `matched_packages`, which identity
-  already carries. A folder above two modules is refused by Go (R2).
+- **The owning module.** The module the Go command reports for the packages
+  the pattern matched. A directory pattern matches within one module: the Go
+  command's walk ignores "other modules found in subdirectories"
+  (go1.27.1 `src/cmd/go/internal/search/search.go:387–393`), so `../olib/...`
+  does not match a nested module `../olib/sub` even where it is a workspace
+  member (measured by this revision's semantic and fixture reviews, relayed),
+  and a folder above two modules is refused by Go (R2). No pattern whose
+  packages belong to more than one module was found; were one to occur, the
+  label names the module whose path sorts first, and the other packages are
+  in `matched_packages`, which identity already carries. That fallback is an
+  inference with no measured case.
 - **A folder reached through a symbolic link.** It exits 0 today, measured
   above for a `replace` directory and for GOROOT, and relayed for the cache
-  (`o8-identity-report.md:53`); the prototype refused it. Under R2 it exits 0:
-  the folder part is computed with both the pattern's directory and the
-  module's directory read through symbolic links, so every spelling of one
-  directory gives one label. The relative path is the lexical rendering, so
-  it shows the spelling typed. This reads the folder part, and nothing that
-  decides inside or outside, by real path; D33's lexical ruling decides the
-  rendering and is untouched.
-- **The label for no-module code.** `std:` and the folder below GOROOT's
-  `src` (R6).
+  (`o8-identity-report.md:53`); the prototype refused it, comparing
+  directories. Under R2 it exits 0, and since the folder part is read from
+  import paths, every spelling of one directory gives one label: `<W>/L/x`
+  and `../rdep/x` both give `module:example.com/rdep:x`. A link inside an
+  outside module that points out of it is labelled by the import path the Go
+  command gives the package, as its rendering exits 0 today with that import
+  path (this revision's semantic review, relayed). The relative path is the
+  lexical rendering, so it shows the spelling typed. Nothing here reads a
+  path through links; D33's lexical ruling decides inside and outside and is
+  untouched.
+- **The label for no-module code.** `std:` and the package's import path
+  (R6).
 - **A module replaced under another module's name.** The label names the
   module path the build uses, `example.com/alias`, not its replacement's
-  (R7). Upper case is kept as written: `module:corp.example/Dep:p`, distinct
+  (R7), and not a path read from the cache's directory name.
+- **Vendor mode.** A package loaded from `vendor/` is labelled by its import
+  path and module path as the Go command reports them; R3 names the case. Upper case is kept as written: `module:corp.example/Dep:p`, distinct
   from `module:corp.example/dep:p`; the cache's `!dep` escaping is not in the
   label (`o8-identity-report.md:45`, relayed).
 - **The label is never taken for a typed target.** A folder target inside
@@ -483,8 +517,9 @@ different versions, and each document's module record gives its version."
   label-shaped entry. A test must pin this; it is fixture run 15. On the
   screen a label and §4.6's locator `module:example.com/app:.depmag.json` have
   the same form and are told apart by their line, not their bytes: a label
-  appears only under `Target`, a locator only in a configuration line and in
-  error messages. The form is shared on purpose: both name a place inside a
+  appears under `Target` and in sentences and error messages that name the
+  target, a locator in a configuration line and in error messages that name
+  a configuration, each saying which it names. The form is shared on purpose: both name a place inside a
   module without naming a folder on this machine.
 - **Where the relative path goes.**
   - *Document.* A new envelope field, `target_locations`: a list with one
@@ -493,12 +528,15 @@ different versions, and each document's module record gives its version."
     sorted by `target` and then `relative_path`, `null` first. It is `[]`
     where no `target` entry is a label. It is not part of identity. It keeps
     the rendering's leading `./`, as `target` does, unlike `rel_dir`.
-  - *Screen.* Under `Target`, on the line below the label, indented two
-    more spaces: `at ./../rdep/x`, or `at no path relative to the analysis
-    root` where none exists, on all three screens.
+  - *Screen.* Under `Target`, the label's line, then, indented two more
+    spaces, one line per relative path the label has, in `target_locations`'
+    order: `at ./../rdep/x`, or `at no path relative to the analysis root`
+    where none exists, on all three screens. Two spellings of one directory
+    in one invocation give one label, two objects and two `at` lines (fixture
+    run 17).
   - *`schema_version`.* Stays 1. The field is added as `producer` was: "A
     version-1 document without `producer` has the earlier shape of version 1
-    and is not malformed" (`spec/depmag_spec.md:2229–2230`), and N8 states the
+    and is not malformed" (`spec/depmag_spec.md:2229–2230`), and N7 states the
     same for `target_locations`. The label is a new value form in `target`,
     which the `producer` precedent does not cover: "The `producer` precedent
     covers an added field, but not a new grammar for `target`"
@@ -531,20 +569,20 @@ different versions, and each document's module record gives its version."
 | different code at the same relative place; package-name spelling | one rendering already | one label, unchanged |
 | module replacement `example.com/alias => corp.example/dep` | — | `module:example.com/alias:p` |
 | folder vs package-name spelling | split | split stays (R7) |
-| nested module, outside member `/...` | one rendering | the nested module's own label when its folder is typed; its parent's folder with `...` takes the parent's label |
+| nested module, outside member `/...` | one module | the nested module's own label when its folder is typed; its parent's folder with `...` matches only the parent's packages and takes the parent's label |
 | replace or cache folder typed through another link spelling | exit 0 | exit 0, the same label as the plain spelling |
 | module cache inside the root | `./.modcache/…@v1.0.0/p` | unchanged, inside; splits from the outside label (R3) |
 | member inside the root, typed by real path under a linked root | `./../../real/…` | labelled, still a second identity (R3) |
 | copy where the climb reaches `/` | refused | a result, with the relative path written; D33's case open (R3) |
-| vendoring | inside the root | unchanged |
+| vendoring | inside the root | unchanged for a target inside the root; an outside `replace` directory typed in vendor mode is labelled, a second identity beside `./vendor/…` (R3) |
 
 ### The completion criterion
 
 `GOVERNANCE.md:165` is unchanged. Under the owner's reading of 2026-10-07,
 that it excepts "a filed or ruled path", the rulings are rulings, and they
 reach every path D2 permits in an error message, every typed value D3
-returns, and the relative path written beside an outside target's label. That
-last is a ruled path, and it is machine-local: it differs from machine to
+returns, a suggested command's target, and the relative path written beside
+an outside target's label. That last is a ruled path, and it is machine-local: it differs from machine to
 machine and from copy to copy, and where it climbs to `/` it spells the
 directory's full path from the filesystem root, `..` elements first. A
 candidate whose output carries only those meets the criterion without
@@ -576,7 +614,7 @@ The owner's amendment replaces line 215 of
 
 with:
 
-> A result shows a path DepMag found or resolved on this machine only relative to the analysis root: inside the root wherever the specification provides, and outside it only as the relative path written beside the label of a target that lies outside the root, which is shown however far it climbs, to the filesystem root included (§9.4); an error message may show any path (ADR-0011). Text the user wrote that DepMag does not treat as a path, such as a build tag or a configuration pattern, comes back as written.
+> A result shows a path DepMag found or resolved on this machine only relatively: inside the analysis root relative to it, wherever the specification provides, and outside it only as a target, as the relative path written beside the label of a target that lies outside the root, however far it climbs, to the filesystem root included, or as a suggested command's target, relative to where it was typed (§9.4); an error message may show any path (ADR-0011). Text the user wrote that DepMag does not treat as a path, such as a build tag or a configuration pattern, comes back as written.
 
 It replaces line 207,
 
@@ -599,7 +637,9 @@ Each replacement is one line, so that no line of ADR-0001 moves and the bare
 is the owner's decision's. A section is appended after the existing
 amendment. It quotes the replaced rule whole, so that the records citing
 that sentence by its words (`docs/decisions/PENDING-DECISIONS.md`, O8's
-opening, and four places in `DEFECTS.md`) still find it, once, in ADR-0001:
+opening, and four places in `DEFECTS.md`) still find it, once, in ADR-0001;
+the records citing it by line 215 are pinned to `7d939d4` in the patch
+(`docs/implementation/FIRST-RELEASE-SCOPE.md:330` and `DEFECTS.md`'s D26):
 
 > ## Amendment — the absolute-path rule's scope
 >
@@ -700,8 +740,9 @@ target change their `Target` block and every sentence that names the target.
 
 ## Specification impact
 
-The proposed text is the block below, N1 to N10, applied by the patch. §2.1,
-§4.6, §8.4, §9.4 and §16 are edited, and one §11 row. Each change replaces
+The proposed text is the block below, N1 to N10, applied by the patch, with
+N3-1 an alternative it does not apply. §2.1, §4.6, §8.4, §9.4 and §16 are
+edited, and two §11 rows. Each change replaces
 lines one for one, so that no line of the specification moves and no
 citation of it needs a new line number. Nothing else in the specification is
 left inaccurate by the rulings:
@@ -712,7 +753,11 @@ left inaccurate by the rulings:
   digest), never by absolute path (§9.4)" (`spec/depmag_spec.md:185–186`),
   §8's "Never absolute." (`spec/depmag_spec.md:1973`) and §8.4's "which §9.4
   keeps out of canonical output where it is absolute"
-  (`spec/depmag_spec.md:2206–2207`) are about results and stay true;
+  (`spec/depmag_spec.md:2206–2207`) are about results and stay true; so does
+  `path_withheld`'s "true where canonical output displays none"
+  (`spec/depmag_spec.md:2209–2210`), read with N1: it is the replacement's
+  record and line that display no path, even where the same directory,
+  typed as a target, has its relative path beside its label;
 - §4.3.1's "directories are read and canonicalized, never emitted verbatim
   (§9.4)" (`spec/depmag_spec.md:738`) stays true: the relative path is
   re-based, not verbatim;
@@ -726,9 +771,11 @@ left inaccurate by the rulings:
   ground of D1's "a run that exits 2 prints no result" and is unchanged;
 - §9.4's list of what canonical output excludes (`spec/depmag_spec.md:2580–2583`)
   is a code block, kept, and read with N1's exception;
-- the §11 rows at `spec/depmag_spec.md:2789` and `:2825` are about the
-  document and stay true; no row's first cell changes, and no row is added
-  (the new rows go to the next candidate, *Implementation notes*).
+- the §11 row at `spec/depmag_spec.md:2789` is about the document and stays
+  true; the row at `:2825`, "no machine-local path in canonical output", does
+  not, and N10 rewrites its third cell. No row's first cell changes, and no
+  row is added (the new rows go to the next candidate, *Implementation
+  notes*).
 
 ## Proposed normative text
 
@@ -747,19 +794,19 @@ sed -n '/^<!-- BEGIN ADR-0011 PROPOSED TEXT -->$/,/^<!-- END ADR-0011 PROPOSED T
 
 *Current*: "A `replace` target inside the analysis root (§2.2) is displayed as a path relative to it. A `replace` target outside the analysis root is displayed without a path in canonical output; the path appears only in diagnostics."
 
-*Proposed*: "A `replace` target inside the analysis root (§2.2) is displayed as a path relative to it. A `replace` target outside the analysis root is displayed without a path in canonical output, in its module's record and line, even where the same directory, typed as a target, has its relative path written beside its label (below); an error message may name it. A result is what a run that exits 0 prints on standard output, the screen or the document, suggested commands included; an error message is what DepMag writes to standard error, which is all a run that exits 2 prints (§9). A result never shows absolutely any of these paths, whoever wrote them: a package or module directory, GOROOT, the module cache, the Go command's build or work directory, a `replace` target, the location of a configuration, `-modfile` or `-overlay` file, the analysis root, the working directory, the home directory and a repository root. Inside the analysis root one may be shown relative to it, as this section and §2.2.1 provide. Outside it, one is shown only as the relative path written beside the label of a target outside the analysis root (below), however far that path climbs; the list above is read with that exception. An error message may show any of these paths, whole or rewritten. A value DepMag does not treat as a path, such as a build tag, a configuration pattern, a declared toolchain or a subject, is shown with its bytes unchanged, in a result and in a suggested command, whatever it spells."
+*Proposed*: "A `replace` target inside the analysis root (§2.2) is displayed as a path relative to it. A `replace` target outside the analysis root is displayed without a path in canonical output, in its module's record and line, even where the same directory, typed as a target, has its relative path written beside its label (below); an error message may name it. A result is what a run that exits 0 prints on standard output, the screen or the document, suggested commands included; an error message is what DepMag writes to standard error, which is all a run that exits 2 prints (§9). A result never shows absolutely any of these paths, whoever wrote them: a package or module directory, GOROOT, the module cache, the Go command's build or work directory, a `replace` target, the location of a configuration, `-modfile` or `-overlay` file, the analysis root, the working directory, the home directory and a repository root. Inside the analysis root one may be shown relative to it, as this section and §2.2.1 provide. Outside it, one is shown only as a target: as the relative path written beside the label of a target outside the analysis root, however far that path climbs, and as a suggested command's target, written relative to the directory it was typed in (both below); the list above is read with that exception. An error message may show any of these paths, whole or rewritten, though it names a configuration as §4.6 does. A value DepMag does not treat as a path, such as a build tag, a configuration pattern, a declared toolchain or a subject, is shown with its bytes unchanged, in a result and in a suggested command, whatever it spells; the document writes it as a JSON string and a command quotes it as a shell word."
 
 **N2. §2.1, line 54.**
 
 *Current*: "Every analysis is scoped to one **target**: a Go package pattern that defines a build."
 
-*Proposed*: "Every analysis is scoped to one **target**: a Go package pattern that defines a build. A result records it as §9.4 renders it, which for code outside the analysis root is a label naming the code's module, not a pattern."
+*Proposed*: "Every analysis is scoped to one **target**: a Go package pattern that defines a build. A result records it as §9.4 renders it, which for a filesystem-path pattern outside the analysis root is a label rather than a pattern."
 
 **N3. §2.1, line 118.**
 
 *Current*: "§9.4 adds a third, applied after resolution and not by the two stages below: a pattern whose `target` would be written from the filesystem root is refused, exit 2, although it is anchored and resolved."
 
-*Proposed*: "§9.4 adds no third: a pattern that resolves outside the analysis root is recorded by a label, however far its rendering climbs, and is not refused for where it lies."
+*Proposed*: "§9.4 adds no third: a filesystem-path pattern that resolves outside the analysis root is recorded by a label, however far its rendering climbs, and is not refused for where it lies."
 
 **N3-1. Option 1 of R3, an alternative to N3 and to N4's sentence "No pattern is refused for lying outside the analysis root."** Applied only if the owner chooses option 1; the patch applies neither of these.
 
@@ -771,7 +818,7 @@ sed -n '/^<!-- BEGIN ADR-0011 PROPOSED TEXT -->$/,/^<!-- END ADR-0011 PROPOSED T
 
 *Current*: "The same normalization covers `target` (§8.4). A pattern that is not a filesystem path passes through unchanged. A filesystem-path pattern, relative or absolute, is re-based to the analysis root from its canonical form, the form the toolchain reports for it in `Match` (§2.1): that form, a relative one taken with the directory it was typed in, is written as `./` followed by its path relative to the analysis root, cleaned as the toolchain cleans a `./`-prefixed pattern, so the analysis root itself is `.` (§11). Paths are read as spelled, not through symbolic links: patterns the toolchain resolves alike record one `target` wherever they were typed, provided the analysis root and the pattern are spelled through the same resolution of whatever path they share. An absolute pattern never reaches `target`. One question is not settled here: a pattern that resolves outside the analysis root, for which §4.6's withholding is unavailable because `target` is part of result identity (§8.4). Re-basing confines it to patterns outside the root: `../sibling/...` typed from a workspace member is inside it and records `./sibling/...`. The refusal below narrows it further. A pattern whose rendering would climb every directory of the analysis root, and so name its directory from the filesystem root, is refused, exit 2 with no result: a pattern whose only common ancestor with the analysis root is `/` is refused, while a shorter climb such as `./../outsider/...` still renders, and it is that case the open question concerns. After rendering each pattern, sort the `target` entries in byte order and remove exact duplicate rendered strings. Distinct rendered strings remain distinct; typed argument order and repeats do not change `target`. The typed arguments are retained for a suggested command."
 
-*Proposed*: "The same normalization covers `target` (§8.4). A pattern that is not a filesystem path passes through unchanged. A filesystem-path pattern, relative or absolute, is re-based to the analysis root from its canonical form, the form the toolchain reports for it in `Match` (§2.1): that form, a relative one taken with the directory it was typed in, is rendered as `./` followed by its path relative to the analysis root, cleaned as the toolchain cleans a `./`-prefixed pattern, so the analysis root itself is `.` (§11). Paths are read as spelled, not through symbolic links: patterns the toolchain resolves alike render alike wherever they were typed, provided the analysis root and the pattern are spelled through the same resolution of whatever path they share. An absolute pattern never reaches `target`. A rendering whose first element after `./` is not `..` lies inside the analysis root and is the `target` entry: `../sibling/...` typed from a workspace member is inside it and records `./sibling/...`. A rendering whose first element after `./` is `..` lies outside the analysis root. Its `target` entry is a label, because `target` is part of result identity (§8.4) and two checkouts at different locations must remain comparable (§2.2): `module:`, then the path of the module that owns the pattern's directory, then `:`, then that directory relative to the module's directory, `.` for the module's own and with a `...` pattern's `/...` kept, as in `module:corp.example/dep:p`, `module:corp.example/dep:.` and `module:corp.example/dep:p/...`. The owning module is the one, among the modules of the packages the pattern matched, whose directory holds the pattern's directory most closely; for this alone both directories are read through symbolic links, so that every spelling of one directory gives one label. The module path is the one the build uses, a replaced module's and not its replacement's, as written; no version is part of a label. A pattern into the standard library, whose packages belong to no module (§4.3.1), is labelled `std:` followed by its directory below GOROOT's `src`, as in `std:errors`. A label contains `:`, which no import path the toolchain accepts contains, so no typed pattern records one. The rendering of a pattern outside the analysis root, its relative path, is written beside its label and is not part of identity, however far it climbs, to the filesystem root included, where after its `..` it spells the directory from there: in the document as `target_locations`, a list with one object per distinct pair of label and relative path, `target` the label and `relative_path` the rendering, sorted by `target` and then `relative_path`, and `[]` where no entry is a label; on the screen on the line below the label under `Target`, indented by two more spaces, as `at ./../rdep/x`. Where no rendering exists (on Windows, a pattern on another volume), the label is recorded, `relative_path` is `null` and sorts first, and the screen line reads `at no path relative to the analysis root`. No pattern is refused for lying outside the analysis root. After rendering each pattern, sort the `target` entries in byte order and remove exact duplicate strings. Distinct entries remain distinct; typed argument order and repeats do not change `target`. The typed arguments are retained for a suggested command."
+*Proposed*: "The same normalization covers `target` (§8.4). A pattern that is not a filesystem path passes through unchanged. A filesystem-path pattern, relative or absolute, is re-based to the analysis root from its canonical form, the form the toolchain reports for it in `Match` (§2.1): that form, a relative one taken with the directory it was typed in, is rendered as `./` followed by its path relative to the analysis root, cleaned as the toolchain cleans a `./`-prefixed pattern, so the analysis root itself is `.` (§11). Paths are read as spelled, not through symbolic links: patterns the toolchain resolves alike render alike wherever they were typed, provided the analysis root and the pattern are spelled through the same resolution of whatever path they share. An absolute pattern never reaches `target`. A rendering whose first element after `./` is not `..` lies inside the analysis root and is the `target` entry: `../sibling/...` typed from a workspace member is inside it and records `./sibling/...`. A rendering whose first element after `./` is `..` lies outside the analysis root. Its `target` entry is a label, because `target` is part of result identity (§8.4) and two checkouts at different locations must remain comparable (§2.2): `module:`, then the path of the module the Go command reports for the packages the pattern matched, then `:`, then the pattern written as an import path within that module with the module path and the `/` after it removed, which is `.` for the module's own directory, as in `module:corp.example/dep:p`, `module:corp.example/dep:.`, `module:corp.example/dep:...` and `module:corp.example/dep:p/...`. A pattern naming one directory is written as the import path the Go command gives the package it matched; a `...` pattern, as the import path of the directory before its first element containing `...`, followed by the rest of the pattern. So every spelling of one directory, through symbolic links or not, gives one label, and a package loaded from `vendor/` is labelled as its import path names it. The Go command matches a directory pattern within one module; were the packages to belong to more than one, the label names the module whose path sorts first. The module path is the one the build uses, a replaced module's and not its replacement's, as written; no version is part of a label. A pattern into the standard library, whose packages belong to no module (§4.3.1), is labelled `std:` followed by that import path, as in `std:errors`. A label contains `:`, which no import path the toolchain accepts contains, so no typed pattern records one. The rendering of a pattern outside the analysis root, its relative path, is written beside its label and is not part of identity, however far it climbs, to the filesystem root included, where after its `..` it spells the directory from there: in the document as `target_locations`, a list with one object per distinct pair of label and relative path, `target` the label and `relative_path` the rendering, sorted by `target` and then `relative_path`, and `[]` where no entry is a label; on the screen under `Target`, the label's line followed, indented by two more spaces, by one line per relative path in `target_locations`' order, as `at ./../rdep/x`. Where no rendering exists (on Windows, a pattern on another volume), the label is recorded, `relative_path` is `null` and sorts first, and the screen line reads `at no path relative to the analysis root`. No pattern is refused for lying outside the analysis root. After rendering each pattern, sort the `target` entries in byte order and remove exact duplicate strings. Distinct entries remain distinct; typed argument order and repeats do not change `target`. The typed arguments are retained for a suggested command."
 
 **N5. §9.4, a suggested command's base and paths, line 2592.**
 
@@ -799,13 +846,19 @@ sed -n '/^<!-- BEGIN ADR-0011 PROPOSED TEXT -->$/,/^<!-- END ADR-0011 PROPOSED T
 
 *Current*, line 3522: "27. Canonical output contains no machine-local paths."
 
-*Proposed*: "27. A result shows a machine-local path only relative to the analysis root: inside it, or beside the label of a target outside it, however far that path climbs; text the user wrote that DepMag does not treat as a path is carried as written (§9.4)."
+*Proposed*: "27. A result shows a machine-local path only relatively: inside the analysis root relative to it, and outside it only as a target, beside the target's label, however far that path climbs, or as a suggested command's target; text the user wrote that DepMag does not treat as a path is carried as written (§9.4)."
 
 **N9. §4.6, the locator sentence, line 1118.**
 
 *Current*: "Diagnostics name a configuration by locator, never by directory:"
 
 *Proposed*: "Diagnostics name a configuration by locator, never by directory, though an error the operating system reports about the file may show its path (§9.4):"
+
+**N10. §11 row, line 2825.**
+
+*Current*: "| absolute paths in `go list` output | canonicalization | no machine-local path in canonical output |"
+
+*Proposed*: "| absolute paths in `go list` output | canonicalization | no machine-local path in canonical output, other than a target's relative path beside its label and a suggested command's target (§9.4) |"
 
 <!-- END ADR-0011 PROPOSED TEXT -->
 
@@ -818,7 +871,7 @@ sed -n '/^<!-- BEGIN ADR-0011 PROPOSED TEXT -->$/,/^<!-- END ADR-0011 PROPOSED T
 | a result shows no path DepMag found: screen and document | `TestNoMachineLocalPathsInOutput` (`internal/collect/collect_test.go:171`), `TestNoMachineLocalPathInADocument` (`internal/report/document_test.go:847`), the screens in `TestDiagnosticsCarryNoMachineLocalPath` (`cmd/depmag/main_test.go:80`) | no fixture puts a typed value spelling a path beside them, so a guard that strips every path-shaped string passes |
 | a `replace` target outside the root is withheld | `TestALocalReplaceOutsideTheRootIsLocalAndItsPathIsNeverRendered` (`internal/report/figures_test.go:74`), `TestDirectoryReplacementShapes` (`internal/report/document_test.go:656`) | none for the module's own record and line; nothing puts the same directory in `target` beside it (R5) |
 | a configuration outside the root is named by digest | `TestAConfigOutsideTheAnalysisRootHasNoPathAndNoOwner` (`internal/collect/configrows_test.go:391`), `TestAWorkspaceMemberOutsideTheRootIsACandidateWithNoPath` (`internal/collect/discoveryrows_test.go:128`) | none |
-| an `-overlay` outside the root has no path | `TestModfileAndOverlayIdentityIsEmitted` (`internal/report/document_test.go:1124`), `"rel_path": null` in the document for an overlay outside the root | no screen assertion for an outside overlay |
+| an `-overlay` outside the root has no path | `TestModfileAndOverlayIdentityIsEmitted` (`internal/report/document_test.go:1124`), `"rel_path": null` in the document for an overlay outside the root, and its screen's 16-character digest | nothing asserts the path is absent from the screen |
 | a `-modfile` outside the root has no path | nothing: `TestModfileAndOverlayIdentityIsEmitted` injects its `-modfile`, and inside the root ("a -modfile inside it is injected, since no fixture has one", `internal/report/document_test.go:1122–1123`), and `TestGoflagsFilesFollowTheGoCommandAcrossLinks` (`internal/collect/goflags_test.go:424`) applies one inside the root ("The file applied and digested is m/x/alt.mod, so the record names no path rather than m/alt.mod's beside m/x/alt.mod's digest.", `:445–446`) | the whole boundary; the code drops the path at `rel = ""` (`internal/buildctx/buildctx.go:576`); measured above, exit 0 with `"rel_path": null`; fixture run 16 |
 | a tag comes back as typed, from `--tags` and from `GOFLAGS`, in a suggested command | `TestEveryPrintedCommandRunsAsPromised` (`cmd/depmag/printed_test.go:175`), contexts `--tags=gated` and `GOFLAGS=-tags=gated` | no tag spells a path |
 | a configuration pattern comes back as typed | `TestFindingsAndExclusionFiguresReachTheDocument` (`internal/report/document_test.go:1087`), which asserts `"pattern": "absent.example/*"` under `"unmatched_rules"` (`:1093–1096`) | a pattern that spells a path |
@@ -827,8 +880,27 @@ sed -n '/^<!-- BEGIN ADR-0011 PROPOSED TEXT -->$/,/^<!-- END ADR-0011 PROPOSED T
 | a target outside the root is labelled, its relative path beside the label and not in identity | nothing; two tests assert today's rendering instead and change with the code: the `../../outsider/...` case of `TestTargetIsTheMatchFormRebasedToTheAnalysisRoot` (`internal/collect/rebase_test.go:36`, `./../outsider/...`) and the last case of `TestTargetReadsSymlinksLexically` (`internal/collect/rebase_test.go:317`, `./../../real/ws/app/...`) | the whole boundary; fixture runs 8 to 15 |
 | no target is refused for lying outside the root | nothing; `TestNoTargetIsRecordedFromTheFilesystemRoot` (`internal/collect/rebase_test.go:206`) asserts the refusal and changes with the code, or under option 1 of R3 keeps a case | the whole boundary; fixture runs 9, 10 and 13 |
 | a suggested command's target is relative to where it was typed | `TestAPrintedCommandRunsWhereItWasTyped` (`cmd/depmag/printed_test.go:555`) | no outside target, whose command must not carry the label |
-| a run that exits 2 prints no result | `TestZeroMatchExplainsTargetScoping` (`cmd/depmag/main_test.go:59`, "a failed analysis must not print a result") | not asserted for a refusal that carries a suggested command |
+| a run that exits 2 prints no result | `TestZeroMatchExplainsTargetScoping` (`cmd/depmag/main_test.go:59`, "a failed analysis must not print a result"); for a refusal carrying a suggested command, §6.3's redirect in `cmd/depmag/main_test.go:470–481` ("a redirected subject must not print a result") and `cmd/depmag/impactredirect_test.go:131–133` | none; run 4 adds a tag that spells a path |
 | an error message may show a folder | nothing, by design: a permission is not asserted | — |
+
+Other tests whose expectations change with the code, though they pin no
+boundary above: `TestSurfaceDocumentCarriesTheEnvelopeAndOnePayload`
+(`internal/report/document_test.go:241`), which asserts the envelope's exact
+key set; `TestWhoDefaultOutputMatchesTheBaseline`
+(`cmd/depmag/whobaseline_test.go:33`),
+`TestWhoAllPathsUnderTestsOnlyAgainstTheBaseline`
+(`cmd/depmag/allpaths_test.go:479`) and
+`TestBuiltBinaryPrintsTheRecordedHeuristicCuesOutput`
+(`cmd/depmag/heuristiccues_test.go:106`), against committed captures that
+gain `target_locations: []` (the assessment's list, `o8-identity-report.md:87`,
+relayed, confirmed by this revision's fixture review); and
+`TestTargetUnderSymlinksIsNeverMachineLocal`, whose cross-spelled case turns
+from a refusal into a result under option 2. The captures change because N6
+and N4 change every document's shape, not to make a test pass, so
+`GOVERNANCE.md:93–95` does not bar it: the next candidate either inserts the
+field when it loads a capture, as `mustInsertProducer`
+(`cmd/depmag/producer_test.go:151`) inserts `producer`, or regenerates the
+captures and shows the diff is that field alone.
 
 None of the tests in the two outside-target rows is registered against a
 §11 row: `internal/docs/matrix_test.go` names none of
@@ -884,12 +956,24 @@ T/gomodcache/              corp.example/dep@v1.0.0 and corp.example/Dep@v1.0.0,
                            each with package p, built by the test
 T/fixed/fixdep/            module example.com/fixdep, package at its root
 T/fixed/fixlib/            module example.com/fixlib, package at its root
+                           (T/gomodcache also holds corp.example/dep@v1.1.0)
+T/fixed/fixlib/sub/        package sub of example.com/fixlib
 T/lnk                      a symbolic link to T/fixed/fixdep
 T/c1/proj/, T/c2/x/y/proj/ two copies of one workspace, module example.com/proj:
                            go.work use . and use T/fixed/fixlib;
-                           go.mod require corp.example/dep, corp.example/Dep,
-                           example.com/fixdep; replace example.com/fixdep =>
-                           T/fixed/fixdep; cmd/app imports all three
+                           go.mod require corp.example/dep v1.0.0,
+                           corp.example/Dep v1.0.0, example.com/fixdep,
+                           example.com/alias v1.1.0; replace example.com/fixdep
+                           => T/fixed/fixdep; replace example.com/alias =>
+                           corp.example/dep v1.1.0; cmd/app imports
+                           corp.example/dep/p, example.com/fixdep and
+                           example.com/alias/p; cmd/up imports corp.example/Dep/p
+                           (one package cannot import both spellings: Go
+                           refuses a case-insensitive import collision)
+T/wsi/                     go.work use ./app; app/go.mod replace
+                           example.com/sdep => ../sdep; T/wsi/sdep/ module
+                           example.com/sdep, package x, inside the root and
+                           not a main module
 ```
 
 `example.com/dep` is asserted external, so it is a direct root and `who`
@@ -903,7 +987,7 @@ separates the two roles. Runs 1 to 7 are from `T/root/cmd`, with the target
 typed as `T/root/cmd/app`.
 
 Runs 1 to 7 were measured on a scratch build of their layout (below). Runs 8
-to 16 are expected, not measured: they cannot be measured before the code
+to 21 are expected, not measured: they cannot be measured before the code
 exists, and each is stated as the outcome the proposed text gives.
 
 1. `surface --json --tags=T/out/side` → exit 0; `target` `["./cmd/app"]`;
@@ -947,8 +1031,9 @@ exists, and each is stated as the outcome the proposed text gives.
    → exit 0; `target` `["./cmd/app", "std:errors"]`; `relative_path` the
    rendering, which climbs every directory of `T/root` and then spells
    GOROOT's directory. Skipped where GOROOT and `T` share their first
-   directory, so that the climb reaches `/`; on darwin and on Linux with a
-   GOROOT outside `/tmp` and `/var` it runs. Today this exits 2 (measured
+   directory, so that the climb reaches `/`; it runs where they do not, as on
+   the host measured here (GOROOT under `/opt`, `T` under the home
+   directory), and not for a GOROOT under the home directory. Today this exits 2 (measured
    above). It is also Go's own package by folder path.
 10. *A GOROOT folder through a link.* The same with a link `T/groot` to
     GOROOT, `T/groot/src/errors` → exit 0, `std:errors`, `relative_path`
@@ -960,20 +1045,26 @@ exists, and each is stated as the outcome the proposed text gives.
 12. *A link.* From `T/c1/proj`, `surface --json T/lnk` → exit 0, `target`
     `["module:example.com/fixdep:."]`, run 8's label, and `relative_path`
     `./../../lnk`, the spelling typed.
-13. *D33's cross-top-level case.* go.work at `T/ws` with `use <real T>/ws/app`,
-    where `<real T>` is `T` read through symbolic links; run from `T/ws`,
-    `surface --json <real T>/ws/app/...`. Skipped where `T` and `<real T>`
-    share their first directory (on darwin `t.TempDir()` lies under `/var`,
-    a link to `private/var`, and it runs). Under option 2 → exit 0, `target`
-    `["module:example.com/app:..."]`, while `surface --json ./app/...` from
-    `<real T>/ws` records `["./app/..."]`: two identities, asserted as the
-    standing cost. Under option 1 → exit 2, the refusal, nothing on standard
-    output.
+13. *D33's cross-top-level case.* Decided at unit level, on fixed paths as
+    `TestNoTargetIsRecordedFromTheFilesystemRoot` is: the analysis root
+    `/tmp/ws` as spelled, the pattern `/private/tmp/ws/app/...`, its module
+    `example.com/app`, and the real-path reading option 1 needs supplied by
+    the test. Under option 2 → `["module:example.com/app:..."]`, with the
+    relative path `./../../private/tmp/ws/app/...`; under option 1 → the
+    refusal. End to end the case needs a symbolic link crossing a top-level
+    directory above `T`, and it is skipped where there is none: in every
+    governed session, since `t.TempDir()` reads GOTMPDIR, which the launcher
+    sets under the home directory (`ai-governance/scripts/launch.sh:213–216`),
+    as `TestTargetUnderSymlinksIsNeverMachineLocal` already skips (this
+    revision's fixture review, relayed). Where it runs: go.work at `T/ws`
+    with `use <real T>/ws/app`, from `T/ws`, `surface --json <real T>/ws/app/...`,
+    beside `./app/...` from `<real T>/ws` recording `["./app/..."]`.
 14. *The outside `replace`, typed.* From `T/root`, `surface --json T/out/dep/x`
     → exit 0; `target` `["module:example.com/dep:x"]`; `relative_path`
     `./../out/dep/x`; the module record of `example.com/dep` still
-    `"path_withheld": true` (R5); on the screen the `at` line under the
-    label, while `example.com/dep`'s own lines carry no path, as today.
+    `"path_withheld": true` and `rel_dir` null (R5). The document half only:
+    typed as the target, the module is first-party, `decided_by` `target`,
+    and no screen line names it.
 15. *The label is not a typed target.* From `T/root`, `surface
     module:example.com/dep:x` → exit 2, Go's `invalid char ':'`; and a folder
     `T/root/module:example.com/dep:p` holding a package, typed as
@@ -983,6 +1074,26 @@ exists, and each is stated as the outcome the proposed text gives.
     surface --json ./cmd/app`, and on the screen → exit 0; `modfile`
     `"rel_path": null` and the file's digest; `T/out/alt.mod` on neither
     stream. Measured above on the same shape.
+17. *Two spellings in one invocation.* From `T/c1/proj`, `surface --json
+    T/lnk T/fixed/fixdep` → exit 0; `target` `["module:example.com/fixdep:."]`,
+    one entry; `target_locations` two objects, `./../../fixed/fixdep` then
+    `./../../lnk`; on the screen one label line and two `at` lines in that
+    order. Today it records two entries (this revision's fixture review,
+    relayed).
+18. *A module replaced under another name.* From `T/c1/proj`, `surface --json
+    T/gomodcache/corp.example/dep@v1.1.0/p` → exit 0; `target`
+    `["module:example.com/alias:p"]`, not `module:corp.example/dep:p`.
+19. *`...` patterns.* From `T/c1/proj`, `surface --json T/fixed/fixlib/...`,
+    `T/fixed/fixlib/sub/...` and `T/fixed/fixlib/s...` → exit 0; `target`
+    `["module:example.com/fixlib:..."]`, `["module:example.com/fixlib:sub/..."]`
+    and `["module:example.com/fixlib:s..."]`.
+20. *Inside, not a main module.* From `T/wsi/app`, `surface --json ../sdep/x`
+    → exit 0; `target` `["./sdep/x"]`, `target_locations` `[]`: inside the
+    root, though in no main module, it is not labelled.
+21. *An import path to outside code.* From `T/c1/proj`, `surface --json
+    example.com/fixdep` → exit 0; `target` `["example.com/fixdep"]`,
+    `target_locations` `[]`, distinct from run 8's `module:example.com/fixdep:.`
+    (R7's split).
 
 Each run is a counterexample to one wrong rule. A guard that strips or
 rewrites every absolute string fails 1 to 5 on the tag and the pattern. A
@@ -996,7 +1107,11 @@ a relative path in identity, fails 8. A kept refusal fails 9. A label read
 lexically, or a refusal of link spellings, fails 10 and 12. Case folding or
 the cache's escaping fails 11. A relative path withheld because the
 directory is also a withheld replacement fails 14. A label grammar a typed
-pattern can produce fails 15. Run 4 also pins that a refusal carrying a
+pattern can produce fails 15. Duplicates removed before labelling, or
+`target_locations` keyed by label, fail 17. A module path read from the
+cache's directory name fails 18. A `...` dropped or kept as `./...` fails 19.
+A label for every non-main module fails 20, and a label for an import-path
+pattern fails 21. Run 4 also pins that a refusal carrying a
 command prints no result. The fixture asserts nothing about a path in
 standard error: the ruling permits one.
 
@@ -1005,7 +1120,11 @@ build of the layout of runs 1 to 7 with HOME set to `T` and the three Go
 settings kept (not committed), on darwin/arm64: runs 1, 2, 3, 4, 6 and 7
 print what they state, the command run 3 prints exits 0 when run from
 `T/root/cmd`, and run 5 was made for runs 3 and 4 only, byte-identical. Runs
-1 and 2 under `GOFLAGS` were not made. The shapes of runs 15 and 16, and the
+1 and 2 under `GOFLAGS` were not made. Of those runs, the outputs kept are
+of runs 3, 4, 6 and 7 and run 5's forms of 3 and 4; runs 1 and 2, and their
+`GOFLAGS` forms, were reproduced on their own builds of the layout by this
+revision's semantic, fixture and code reviews (relayed): `T` three times in
+the document and twice on the screen, no `~/`. The shapes of runs 15 and 16, and the
 today-side of runs 9, 10 and 13, are measured above, on 2026-11-27.
 
 The `go.work` toolchain line needs a release toolchain, as
@@ -1017,7 +1136,7 @@ spelling (O8's measurements of 2026-11-26).
 ## Defect entries whose status the decision changes
 
 For the next candidate. Proposed, not applied: `DEFECTS.md` is edited here
-only by the patch's note on D1 (*Acceptance*).
+only by the patch's note on D1 and its two citation pins (*Acceptance*).
 
 - **D1** (open): its last question, a target outside the analysis root, is
   answered by D4 and N4. It closes when the next candidate's code lands, not
@@ -1063,8 +1182,15 @@ nowhere here:
   path pattern can even express." (`docs/decisions/ADR-0003-matched-packages.md:260–261`).
   It is false already: `../wsout/lib` records "`Target` `./../wsout/lib`"
   (`docs/decisions/PENDING-DECISIONS.md:2009`). Under the decision such a
-  member is expressed by a path pattern and recorded by its label. It is an
-  Accepted ADR, so only the owner amends it.
+  member is expressed by a path pattern and recorded by its label. So is
+  "A member outside the analysis root is enrolled silently, which no
+  accepted pattern can express." (`docs/decisions/ADR-0003-matched-packages.md:899–900`).
+  It is an Accepted ADR, so only the owner amends it.
+- The code comments that ground a relative command target on ADR-0001's
+  rule: "an absolute path never appears in output (ADR-0001)"
+  (`internal/collect/collect.go:1139`) and "an absolute one would put a
+  machine-local path into output (ADR-0001)" (`internal/report/command.go:33–34`),
+  which then rest on the amended sentence.
 - The comments in `internal/collect/target.go` that state §9.4 leaves an
   outside target open (`:121–122`) or that a climb to the filesystem root is
   refused (`:139–143`, `:189–195`), and those the assessment names at
@@ -1083,8 +1209,8 @@ The next candidate, after acceptance, implements this record. It holds:
   (`internal/report/document.go`), the `at` line on the three screens
   (`internal/report/scope.go`), and error messages that name the target;
 - the fixture test above, "One test, built at run time in `t.TempDir()`",
-  runs 1 to 16, and the changed expectations of the tests named under
-  *Required fixtures*;
+  runs 1 to 21, run 13's unit half beside it, and the changed expectations of
+  the tests named under *Required fixtures*;
 - the new §11 rows with their registrations in
   `internal/docs/matrix_test.go`, which the patch does not add because the
   registry fails "a row with no entry" (`internal/docs/matrix_test.go:9`):
@@ -1114,14 +1240,16 @@ fixture.
 
 Change to `Accepted` only after explicit human approval and a corresponding
 normative update to `spec/depmag_spec.md`. The owner's single commit holds:
-N1 to N9 applied to the specification (option 2 of R3, or option 1 with
-N3-1 in place of N3 and of N4's sentence); ADR-0001's amendment; this record's
-status and this section; the README index row; O8 moved to Resolved in
+N1 to N10 applied to the specification (option 2 of R3, or option 1 with
+N3-1 in place of N3 and of N4's sentence, which the patch does not build);
+ADR-0001's amendment; this record's status, this section and its statements
+that R3 is open; the README index row; O8 moved to Resolved in
 `docs/decisions/PENDING-DECISIONS.md`; release row 12, which reads "| 12 | P |
 "ADR-0001's absolute-path rule (O8)" | Unresolved. O8 is open; no ruling is
 made or adopted here. |" (`docs/implementation/FIRST-RELEASE-SCOPE.md:1074`),
-given R4's text; and a note on `DEFECTS.md` D1 that the accepted
-specification is not yet implemented. All in one commit, so that no session
+given R4's text; a note on `DEFECTS.md` D1 that the accepted specification
+is not yet implemented; and the citation pins that keep the records true
+(`DEFECTS.md` D26 and `FIRST-RELEASE-SCOPE.md:330`). All in one commit, so that no session
 sees the decision accepted without the specification that carries it (as
 ADR-0001 did: "All applied in one commit, so no session sees the decision
 accepted without the specification that carries it.",
