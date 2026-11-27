@@ -51,7 +51,8 @@ relative path where it climbs to `/` as well, the owner chose to: "What
 privacy has to do with a tool like depmag????". The ground, which the owner
 ruled on 2026-11-26 "cannot be broken": "two checkouts of one repository at
 different locations must remain comparable." (`spec/depmag_spec.md:161–162`).
-These are relayed from the owner's brief for this revision.
+These are relayed from the owner's brief for the revision committed as
+`a6afc96`.
 
 The owner's decision of 2026-11-27 on D33's cross-top-level case (R3). What
 was put to the owner, verbatim:
@@ -62,7 +63,8 @@ was put to the owner, verbatim:
 
 That is, give the result, under a name other than the one the real address
 would give, so that the two results cannot be compared with each other. The
-owner answered "ok". Relayed from the owner's brief for this revision; the
+owner answered "ok". Relayed from the owner's brief of 2026-11-27, applied
+in the revision committed as `b8b1305`; the
 English gloss is this record's.
 
 This record turns the rulings into wording. It settles below every detail
@@ -348,8 +350,8 @@ the completion criterion below.
 
 **R2. No refusal of DepMag's own for an outside target.** DepMag adds no
 refusal for a target outside the analysis root, so no command that works
-today becomes an error, and the refusals measured above become results.
-Go's own refusals stay, as the assessment measured them: "wrong case;
+today becomes an error, and DepMag's own refusals measured above become
+results. Go's own refusals stay, as the assessment measured them: "wrong case;
 non-selected version; `...` in cache; folder above two members; folder in no
 module; link to a member | refused by Go" (`o8-identity-report.md:46`),
 relayed. The owner did not state this. It follows D30's reason for not
@@ -397,11 +399,11 @@ no-module packages" (`o8-identity-report.md:81`).
     keeps its rendering, and outside it is labelled. Examples, not a complete
     list: a module cache inside the root, `./.modcache/…@v1.0.0/p`, where "it
     splits from the outside form" (`o8-identity-report.md:54`), relayed;
-    GOROOT; a `replace` directory, as measured by the semantic re-check of
+    GOROOT, inferred and not measured; a `replace` directory, as measured by the semantic re-check of
     `2f26fde` (relayed: two identical copies `c1/ws` and `c2/x/y/ws` replacing
     `example.com/sdep` by `c1`'s directory record `./sdep/x` from `c1` and
     `./../../../../c1/ws/sdep/x` from `c2`, which becomes a label); and a
-    go.work member listed by an absolute path.
+    go.work member listed by an absolute path, inferred and not measured.
 
   - vendor mode, found by the semantic review of `35f81dc` (relayed): an
     outside `replace` directory typed as a target in a module with a
@@ -467,7 +469,8 @@ decision keeps the document half; N1 states it.
   document, and a line saying so on the screen.
 
 **R7. Accepted consequences of "the package itself, not where it resides".**
-Each of these, distinct today, gets one label:
+They hold for code outside the analysis root, which is labelled. Each of
+these, distinct today, gets one label, except the last, which stays two:
 
 - "different folders replacing one module | distinct labels | collision"
   (`o8-identity-report.md:47`);
@@ -572,9 +575,13 @@ different versions, and each document's module record gives its version."
     spaces, one line per relative path the label has, in `target_locations`'
     order: `at ./../rdep/x`, or `at no path relative to the analysis root`
     where none exists, on all three screens. Two spellings in one invocation
-    that the Go command resolves to one package give one label, two objects
-    and two `at` lines (fixture run 17); a link inside a module gives a second
-    label instead (fixture run 22).
+    of a folder outside the analysis root that the Go command resolves to one
+    package give one label, with one object and one `at` line per distinct
+    relative path: two for `T/lnk` and `T/fixed/fixdep` (fixture run 17), one
+    for an absolute and a relative spelling that render alike. A link inside a
+    module gives a second label instead (fixture run 22). A spelling inside
+    the root is not labelled, so in vendor mode `../rdep/x` and
+    `./vendor/example.com/rdep/x` give two `target` entries (R3).
   - *`schema_version`.* Stays 1. The field is added as `producer` was: "A
     version-1 document without `producer` has the earlier shape of version 1
     and is not malformed" (`spec/depmag_spec.md:2229–2230` at `7d939d4`), and N7 states the
@@ -607,7 +614,7 @@ different versions, and each document's module record gives its version."
 | wrong case; non-selected version; `...` in cache; folder above two members; folder in no module; link to a member | refused by Go | refused by Go, unchanged |
 | different folders replacing one module | distinct | one label (R7) |
 | cache v1.0.0 vs v1.1.0; cache vs local replace | distinct | one label (R7); `modules[].version` differs |
-| different code at the same relative place; package-name spelling | one rendering already | one label, unchanged |
+| different code at the same relative place; package-name spelling | one rendering already | outside the analysis root, one label, unchanged |
 | module replacement `example.com/alias => corp.example/dep` | — | `module:example.com/alias:p` |
 | folder vs package-name spelling | split | split stays (R7) |
 | nested module, outside member `/...` | one module | the nested module's own label when its folder is typed; its parent's folder with `...` matches only the parent's packages and takes the parent's label |
@@ -818,10 +825,12 @@ differently.
 
 - One test decides each string: does DepMag treat it as a path.
 - Two copies of one repository record one `target` for outside code that
-  lies outside both copies' analysis roots, wherever each copy sits (§2.2);
-  only the relative path beside it differs. R3's exceptions apart.
-- No command that works today becomes an error, and the refusals measured
-  above become results.
+  lies outside both copies' analysis roots, wherever each copy sits (§2.2),
+  with only the relative path beside it differing, except in R3's
+  exceptions, which are the cases found and not a proof that no other
+  exists.
+- No command that works today becomes an error, and DepMag's own refusals
+  measured above become results.
 - O8 closes, and with it the entries that wait on it (below).
 
 ### Negative / tradeoffs
@@ -1250,8 +1259,8 @@ command prints no result. The fixture asserts nothing about a path in
 standard error: the ruling permits one.
 
 Measured on 2026-11-26 with the binary built from `7d939d4`, on a scratch
-build of the layout of runs 1 to 7 with HOME set to `T` and the Go
-settings above kept (not committed), on darwin/arm64: runs 1, 2, 3, 4, 6 and 7
+build of the layout of runs 1 to 7 with HOME set to `T` and `GOCACHE`,
+`GOMODCACHE` and `GOENV` kept at the values `go env` gave (not committed), on darwin/arm64: runs 1, 2, 3, 4, 6 and 7
 print what they state, the command run 3 prints exits 0 when run from
 `T/root/cmd`, and run 5 was made for runs 3 and 4 only, byte-identical. Runs
 1 and 2 under `GOFLAGS` were not made. Of those runs, the outputs kept are
