@@ -240,6 +240,19 @@ rendering is what the one rule gives, not a ruling on it.
 absolute patterns alone", above.** It is false; filed as D30, fixed at
 `8e90175`.
 
+**The specification accepted ahead of the code (ADR-0011).** The owner's
+acceptance of ADR-0011 applies §9.4's answer to this entry's last question:
+a target typed as a folder outside the analysis root is recorded by a label,
+`module:`, its module path, `:` and its folder, or `std:` and its import path
+for standard-library code, with its relative path written beside it in `target_locations` and on the screen, and no pattern is
+refused for lying outside the analysis root. The code does not do this yet:
+it still records the rendering, such as `./../outsider/...`, as the `target`
+entry, and refuses a rendering that climbs to the filesystem root. Until the
+next candidate lands the code and ADR-0011's fixture test, `main`'s
+specification states behaviour its code does not have, and the §11 rows
+the acceptance added stay on the registry's gap list, so the matrix is not
+green and no corpus measurement is made. This entry stays open until then.
+
 ### D4 — The gate's signal-handling case never signals during verification
 
 A governance-suite defect rather than a product one, recorded here because
@@ -1799,10 +1812,10 @@ but §9.4 is not the authority: that section governs canonical output — "These
 must be stripped or normalized at the collection boundary and must never reach
 canonical output" (`spec/depmag_spec.md:2575`) — and whether its clause that
 the path of a `replace` target outside the analysis root "appears only in
-diagnostics" (`spec/depmag_spec.md:2588`) permits a path in a diagnostic or
+diagnostics" (`spec/depmag_spec.md:2588` at `7d939d4`) permits a path in a diagnostic or
 only limits one is open (`PENDING-DECISIONS.md` O8). This path is neither a
 `go list -json` field nor canonical output. Read as covering all output,
-`ADR-0001:215`, "An absolute path never appears in output, on any path,
+`ADR-0001:215` at `7d939d4`, "An absolute path never appears in output, on any path,
 success or failure", which is Accepted authority, does not hold on this path; how far that rule reaches is
 O8's other question. The path is against GOVERNANCE.md:165's completion
 criterion that no machine-local path enters output, read literally. Under the owner's reading of 2026-10-07 (D43), the criterion

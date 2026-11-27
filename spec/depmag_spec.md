@@ -51,7 +51,7 @@ The Go toolchain is the only external process invoked.
 
 ### 2.1 Target
 
-Every analysis is scoped to one **target**: a Go package pattern that defines a build.
+Every analysis is scoped to one **target**: a Go package pattern that defines a build. A result records it as §9.4 renders it, which for a filesystem-path pattern outside the analysis root is a label rather than a pattern.
 
 ```text
 ./cmd/server
@@ -115,7 +115,7 @@ reserved name or as unanchored — never as matching nothing, which would be
 factually false for a pattern that matched packages. It applies to a
 rejected spelling in any `TARGET` pattern position, not only as the sole
 pattern, and not to the subject of `impact` or `who` (§6.1).
-§9.4 adds a third, applied after resolution and not by the two stages below: a pattern whose `target` would be written from the filesystem root is refused, exit 2, although it is anchored and resolved.
+§9.4 adds no third: a filesystem-path pattern that resolves outside the analysis root is recorded by a label, however far its rendering climbs, and is not refused for where it lies.
 
 The test is applied in two stages, sequenced in §9.1.1. **Stage 2 — comparing
 every entry of every record's reported `Match` — is the guarantee.** Stage 1
@@ -1115,7 +1115,7 @@ one origin would require electing a winner, which is the shape this section
 rejects. Order is fixed for determinism: `workspace`, then `module` origins by
 module path, then `explicit`.
 
-Diagnostics name a configuration by locator, never by directory:
+Diagnostics name a configuration by locator, never by directory, though an error the operating system reports about the file may show its path (§9.4):
 
 ```text
 workspace:.depmag.json
@@ -2193,7 +2193,7 @@ This section completes the machine-readable result whose classification views
 exits 2 writes none, so no document holds a partial or unbalanced result.
 
 A document is one envelope and exactly one payload. The envelope carries what
-every result carries: `schema_version`, `producer` (below), `target`,
+every result carries: `schema_version`, `producer` (below), `target`, `target_locations` (§9.4),
 `effective_context` (§2.2.1,
 §7.6), `config` (absent when none was selected, §8), `classification`,
 `findings` (§7.7), `matched_packages`, `first_party_modules` (§4.3.1's set, the
@@ -2227,8 +2227,8 @@ incompatibility; §10.2 for its `tests` policy, one mode against another;
 command. It says what shape a document has, and never that two results are
 comparable.
 Version 1 is the shape this section states. A version-1 document without
-`producer` has the earlier shape of version 1 and is not malformed, and a reader
-of version 1 does not require `producer`.
+`producer`, or without `target_locations`, has an earlier shape of version 1 and is not
+malformed, and a reader of version 1 requires neither.
 
 `producer` reports the build information the Go toolchain recorded in the DepMag
 program that wrote the document: `version`, the DepMag module's version as
@@ -2585,11 +2585,11 @@ hostnames
 timestamps
 ```
 
-A `replace` target inside the analysis root (§2.2) is displayed as a path relative to it. A `replace` target outside the analysis root is displayed without a path in canonical output; the path appears only in diagnostics.
+A `replace` target inside the analysis root (§2.2) is displayed as a path relative to it. A `replace` target outside the analysis root is displayed without a path in canonical output, in its module's record and line, even where the same directory, typed as a target, has its relative path written beside its label (below); an error message may name it. A result is what a run that exits 0 prints on standard output, the screen or the document, suggested commands included; an error message is what DepMag writes to standard error, which is all a run that exits 2 prints (§9). A result never shows absolutely any of these paths, whoever wrote them: a package or module directory, GOROOT, the module cache, the Go command's build or work directory, a `replace` target, the location of a configuration, `-modfile` or `-overlay` file, the analysis root, the working directory, the home directory and a repository root. Inside the analysis root one may be shown relative to it, as this section and §2.2.1 provide. Outside it, one is shown only as a target: as the relative path written beside the label of a target outside the analysis root, however far that path climbs, and as a suggested command's target, written relative to the directory it was typed in (both below); the list above is read with that exception. An error message may show any of these paths, whole or rewritten, though it names a configuration as §4.6 does. A value DepMag does not treat as a path, such as a build tag, a configuration pattern, a declared toolchain or a subject, is shown with its bytes unchanged, in a result and in a suggested command, whatever it spells; the document writes it as a JSON string and a command quotes it as a shell word.
 
-The same normalization covers `target` (§8.4). A pattern that is not a filesystem path passes through unchanged. A filesystem-path pattern, relative or absolute, is re-based to the analysis root from its canonical form, the form the toolchain reports for it in `Match` (§2.1): that form, a relative one taken with the directory it was typed in, is written as `./` followed by its path relative to the analysis root, cleaned as the toolchain cleans a `./`-prefixed pattern, so the analysis root itself is `.` (§11). Paths are read as spelled, not through symbolic links: patterns the toolchain resolves alike record one `target` wherever they were typed, provided the analysis root and the pattern are spelled through the same resolution of whatever path they share. An absolute pattern never reaches `target`. One question is not settled here: a pattern that resolves outside the analysis root, for which §4.6's withholding is unavailable because `target` is part of result identity (§8.4). Re-basing confines it to patterns outside the root: `../sibling/...` typed from a workspace member is inside it and records `./sibling/...`. The refusal below narrows it further. A pattern whose rendering would climb every directory of the analysis root, and so name its directory from the filesystem root, is refused, exit 2 with no result: a pattern whose only common ancestor with the analysis root is `/` is refused, while a shorter climb such as `./../outsider/...` still renders, and it is that case the open question concerns. After rendering each pattern, sort the `target` entries in byte order and remove exact duplicate rendered strings. Distinct rendered strings remain distinct; typed argument order and repeats do not change `target`. The typed arguments are retained for a suggested command.
+The same normalization covers `target` (§8.4). A pattern that is not a filesystem path passes through unchanged. A filesystem-path pattern, relative or absolute, is re-based to the analysis root from its canonical form, the form the toolchain reports for it in `Match` (§2.1): that form, a relative one taken with the directory it was typed in, is rendered as `./` followed by its path relative to the analysis root, cleaned as the toolchain cleans a `./`-prefixed pattern, so the analysis root itself is `.` (§11). Paths are read as spelled, not through symbolic links: patterns the toolchain resolves alike render alike wherever they were typed, provided the analysis root and the pattern are spelled through the same resolution of whatever path they share. An absolute pattern never reaches `target`. A rendering whose first element after `./` is not `..` lies inside the analysis root and is the `target` entry: `../sibling/...` typed from a workspace member is inside it and records `./sibling/...`. A rendering whose first element after `./` is `..` lies outside the analysis root. Its `target` entry is a label, because `target` is part of result identity (§8.4) and two checkouts at different locations must remain comparable (§2.2): `module:`, then the path of the module the Go command reports for the packages the pattern matched, then `:`, then the pattern written as an import path within that module with the module path and the `/` after it removed, which is `.` for the module's own directory, as in `module:corp.example/dep:p`, `module:corp.example/dep:.`, `module:corp.example/dep:...` and `module:corp.example/dep:p/...`. A pattern naming one directory is written as the import path the Go command gives the package it matched; a `...` pattern, as the import path of the directory before its first element containing `...`, followed by the rest of the pattern. So spellings the Go command resolves to one package give one label, through symbolic links or not, while a link inside a module that gives the package a second import path gives it a second label, as it gives `matched_packages` a second entry; and a package loaded from `vendor/` is labelled as its import path names it. The Go command matches a directory pattern within one module; were the packages to belong to more than one, the label names the module whose path sorts first. The module path is the one the build uses, a replaced module's and not its replacement's, as written; no version is part of a label. A pattern into the standard library, whose packages belong to no module (§4.3.1), is labelled `std:` followed by that import path, as in `std:errors`. A label contains `:`, which no import path the toolchain accepts contains, so no typed pattern records one. The rendering of a pattern outside the analysis root, its relative path, is written beside its label and is not part of identity, however far it climbs, to the filesystem root included, where after its `..` it spells the directory from there: in the document as `target_locations`, a list with one object per distinct pair of label and relative path, `target` the label and `relative_path` the rendering, sorted by `target` and then `relative_path`, and `[]` where no entry is a label; on the screen under `Target`, the label's line followed, indented by two more spaces, by one line per relative path in `target_locations`' order, as `at ./../rdep/x`. Where no rendering exists (on Windows, a pattern on another volume), the label is recorded, `relative_path` is `null` and sorts first, and the screen line reads `at no path relative to the analysis root`. No pattern is refused for lying outside the analysis root. After rendering each pattern, sort the `target` entries in byte order and remove exact duplicate strings. Distinct entries remain distinct; typed argument order and repeats do not change `target`. The typed arguments are retained for a suggested command.
 
-A suggested command's target — the target of a command the tool prints for the reader to run, as in §6.3's `Use:` — is written against a different base, and for a reason. A filesystem-path pattern in `target`, and a `replace` directory inside the analysis root, are written against the analysis root so that canonical output does not vary with where the caller stood (§2.2). A suggested command is the only one of these that someone executes, so its target is written relative to the directory the target was typed in, to run where its reader stands. A suggested command carries no absolute path. A typed pattern that is not an absolute filesystem path is carried unchanged; a typed absolute one is written as `./` followed by its path below that directory, `.` for the directory itself, or with a leading `..` for a path outside its subtree. Where no such form exists, no command is suggested.
+A suggested command's target — the target of a command the tool prints for the reader to run, as in §6.3's `Use:` — is written against a different base, and for a reason. A filesystem-path pattern's rendering, whether it is the `target` entry or the relative path beside a label, and a `replace` directory inside the analysis root, are written against the analysis root so that canonical output does not vary with where the caller stood (§2.2). A suggested command is the only one of these that someone executes, so its target is written from the typed arguments, never from a label, relative to the directory the target was typed in, to run where its reader stands. A suggested command carries no path DepMag found or resolved, other than its target, written as follows; its build tags are written as the effective context records them, with each tag's bytes as typed, even where a tag spells an absolute path. A typed pattern that is not an absolute filesystem path is carried unchanged; a typed absolute one is written as `./` followed by its path below that directory, `.` for the directory itself, or with a leading `..` for a path outside its subtree. Where no such form exists, no command is suggested.
 
 ---
 
@@ -2801,7 +2801,7 @@ Fixture semantics are part of the specification. The matrix must be green before
 | `internal/scopecheck/testdata/scoping` and `ownersq`, as analyzer-produced target and aggregate `surface` documents | §14.6 target-scoping comparison | the registered checker tests run its entry point on the documents: pairs only in the target and only in the aggregate are found in both directions, the equal-root-and-package-set owner change is detected, and `changed` and `unchanged` verdicts and exit statuses match the relations |
 | local replace inside the analysis root | ownership inference | classified `local`, never silently first-party |
 | local replace to a vendored fork | under-reporting guard | classified `local`, listed as unclassified |
-| local replace outside the analysis root | ownership inference | classified `local`, absolute path never emitted |
+| local replace outside the analysis root | ownership inference | classified `local`; its module's record and line show no path, in either format |
 | `go.work` workspace, target in one module | ownership inference | only the target-owning module is first-party; siblings are `local` despite `Main=true` |
 | `go.work` workspace, target spanning two modules | first-party set and target identity | both owning modules first-party; other members `local`; set recorded in the result; reversed and repeated target patterns give one entry per distinct rendered string in byte order, with the same `matched_packages` and graph; the suggested command keeps the typed arguments |
 | config promotes local → first-party | configuration | the external surface is unchanged; assertion recorded |
@@ -2822,7 +2822,7 @@ Fixture semantics are part of the specification. The matrix must be green before
 | standard-library `who` subject, under `--tests=include` or `--tests=only` | subject class | answered outside the third-party surface, exit 0; named as belonging to no module |
 | build tags | build context | graph changes with tags |
 | cgo / GOOS-specific dependency | build context | reachability follows context |
-| absolute paths in `go list` output | canonicalization | no machine-local path in canonical output |
+| absolute paths in `go list` output | canonicalization | no machine-local path in canonical output, other than a target's relative path beside its label and a suggested command's target (§9.4) |
 | workspace analysed from a directory inside another module | analysis root | root is the `go.work` directory, not the module `go env GOMOD` reports |
 | config at the analysis root only | discovery | selected |
 | config in the target's owning module only | discovery | selected |
@@ -2878,6 +2878,9 @@ Fixture semantics are part of the specification. The matrix must be green before
 | stdlib-only target | no-module anchor | `depmag surface fmt` exits 2 naming `fmt` and the missing module, not *matches no package* |
 | `--tests=only` | projection exemption | `matched_packages` still contains a runtime-matched package that projection to `P_test_only` would remove; membership asserted, not a count |
 | variant identity in emission | aggregation exemption | canonical JSON carries `p` and `p [p.test]` as distinct `matched_packages` entries |
+| a target outside the analysis root, typed from two copies of one repository at different depths | target identity | exit 0 from both; the same label in `target` from both, each copy's relative path in `target_locations`, and nothing else differing |
+| a target outside the analysis root whose rendering climbs to the filesystem root | target identity | exit 0, not refused; the label in `target`, and the relative path, spelling the directory from the filesystem root, in `target_locations` |
+| a pattern spelled as a label, and a folder inside the analysis root named like one | label grammar | each exits 2, refused by the Go command; no typed pattern records a label |
 
 ### 11.1 Edge-removal fixture
 
@@ -2889,7 +2892,6 @@ first-party app
 B/pkg imports A/pkg
 A/pkg imports C/pkg
 ```
-
 Apply `impact(A)` — remove only `app -> A/pkg`:
 
 ```text
@@ -2899,7 +2901,6 @@ lost_packages          = 0
 fully_removed_modules  = 0
 root_still_reachable   = true
 ```
-
 The expected value is exactly zero. A nonzero result means the implementation is deleting module nodes instead of cutting entry edges. This fixture must fail loudly.
 
 ### 11.2 Frontier-root fixture
@@ -2914,7 +2915,6 @@ F/f
 Y/y
   -> Z/z        (external, module Z)
 ```
-
 Expected:
 
 ```text
@@ -3519,7 +3519,7 @@ deferred for demand.
     this policy it cannot vary between invocations, so it tells no two
     effective contexts apart. No other inherited `GOFLAGS` entry is
     decided here.
-27. Canonical output contains no machine-local paths.
+27. A result shows a machine-local path only relatively: relative to the analysis root, inside it or beside the label of a target outside it, however far that path climbs; or, as a suggested command's target, relative to the directory it was typed in; text the user wrote that DepMag does not treat as a path is carried as written (§9.4).
 28. Fixture semantics are part of the specification.
 29. All published numbers are measured or explicitly labelled illustrative.
 30. Analysis never mutates the repository, and the default path performs no

@@ -574,11 +574,11 @@ var registry = map[string]registration{
 // specification is the owner's, and a mapping chosen under one reading would
 // report green under the other.
 //
-// Empty since gap batch 7 registered the last two rows, the overlay and
-// two-toolchain rows, after the owner's 3a00f9a reworded each to what one
-// result owes. The map stays so that a new row, or a demotion, has somewhere
-// to go, under the ratchet's rules below.
-var gaps = map[string]string{}
+// Empty from gap batch 7, which registered the overlay and two-toolchain rows,
+// until ADR-0011's acceptance added rows whose tests land with its
+// implementation; that candidate registers them and empties the map again.
+// The map stays so that a new row, or a demotion, has somewhere to go.
+var gaps = map[string]string{"a target outside the analysis root, typed from two copies of one repository at different depths": "absent: a new row, added by the specification commit that applies ADR-0011; its test is ADR-0011's fixture run 8, which lands with the implementation (ADR-0011, Implementation notes)", "a target outside the analysis root whose rendering climbs to the filesystem root": "absent: a new row, added by the specification commit that applies ADR-0011; its test is ADR-0011's fixture run 9, which lands with the implementation (ADR-0011, Implementation notes)", "a pattern spelled as a label, and a folder inside the analysis root named like one": "absent: a new row, added by the specification commit that applies ADR-0011; its test is ADR-0011's fixture run 15, which lands with the implementation (ADR-0011, Implementation notes)"}
 
 // gapBudget is the ratchet. A test has no memory of a previous run, so "the
 // gap list may not grow" is asserted against this constant. The check also
@@ -610,7 +610,7 @@ var gaps = map[string]string{}
 // The check cannot tell either from an erosion: the number is
 // machine-protected only against a gap list that outgrows it, and a raise is
 // held to these rules by review, not by this test.
-const gapBudget = 0
+const gapBudget = 3 // ADR-0011's new rows; lowered to 0 when they are registered
 
 // A matrix header, and the separator row beneath it, as the specification
 // spells them. Any other header is a changed table and fails.

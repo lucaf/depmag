@@ -1,6 +1,6 @@
 # ADR-0011 — Which paths output may show, and how a target outside the analysis root is recorded
 
-**Status:** Proposed
+**Status:** Accepted, by explicit human instruction, in the commit that applies its specification text
 **Date:** 2026-11-26, revised 2026-11-27 around the owner's decisions of 2026-11-26 and 2026-11-27
 
 Resolves **O8** in `PENDING-DECISIONS.md` on acceptance. It amends sentences
@@ -1398,20 +1398,15 @@ fixture.
 
 ## Acceptance
 
-Change to `Accepted` only after explicit human approval and a corresponding
-normative update to `spec/depmag_spec.md`. The owner's single commit holds:
-N1 to N11 applied to the specification; ADR-0001's amendment; ADR-0003's
-amendment; this record's status and this section; the README index row; N11's
-row keys on the registry's gap list, with `gapBudget` raised to 3, in
-`internal/docs/matrix_test.go`; O8 moved to Resolved in
-`docs/decisions/PENDING-DECISIONS.md`; release row 12, which reads "| 12 | P |
-"ADR-0001's absolute-path rule (O8)" | Unresolved. O8 is open; no ruling is
-made or adopted here. |" (`docs/implementation/FIRST-RELEASE-SCOPE.md:1074`),
-given R4's text; a note on `DEFECTS.md` D1 that the accepted specification
-is not yet implemented and that the matrix is not green until it is; and
-the citation pins that keep the records true (`DEFECTS.md` D26, and
-`FIRST-RELEASE-SCOPE.md:265` and `:330`). All in one commit, so that no session
-sees the decision accepted without the specification that carries it (as
-ADR-0001 did: "All applied in one commit, so no session sees the decision
-accepted without the specification that carries it.",
-`docs/decisions/ADR-0001-ownership-configuration-discovery.md:390–392`).
+Accepted by explicit human instruction, together with the normative update to
+`spec/depmag_spec.md` §§2.1, 4.6, 8.4, 9.4, 11 and 16 (N1 to N11),
+ADR-0001's and ADR-0003's amendments, the README index row, the move of O8
+from Open to Resolved in `PENDING-DECISIONS.md`, release row 12, N11's
+row keys on the §11 registry's gap list with `gapBudget` raised to 3, a note
+on `DEFECTS.md` D1 that the accepted specification is not yet implemented, and
+the citation pins in `DEFECTS.md` D26 and `FIRST-RELEASE-SCOPE.md`. All applied
+in one commit, so no session sees the decision accepted without the
+specification that carries it. The implementation, its fixture test and the
+registration of its rows are the next candidate's (*Implementation
+notes*); until it lands the matrix is not green, and no corpus measurement is
+made.

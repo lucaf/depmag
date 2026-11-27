@@ -11,17 +11,17 @@ resolved and written into the spec", which did not separate candidate
 implementation from accepted product behaviour.
 
 **Status:** P1–P8, O1, O3, O4 and ADR-0003 are resolved and normative. O4's
-specification text — E6–E10 with the three §11 rows — is applied. Six items
+specification text — E6–E10 with the three §11 rows — is applied. Five items
 remain open. O2, corpus repository selection, is **partially resolved**: the
 five pilot repositories are pre-registered and, by a reversal of 2026-09-25,
 excluded from the confirmatory corpus; on 2026-09-26 the owner withdrew the
 mechanical walk and kept two pinned files as the admissible pool, committed
 with their derived pool lists. The twenty repositories have been registered
-and collected, and their report accepted. Five are product questions: O5,
+and collected, and their report accepted. Four are product questions: O5,
 reverse imports within first-party code, O6, graph-format output, O7, the
-domain of `owners(p)`, O8, the reach of
-ADR-0001's absolute-path rule against §9.4's diagnostics clause, and O9,
-whether a repository under WSL's Windows-drive mount is in scope. O14, how
+domain of `owners(p)`, and O9, whether a repository under WSL's
+Windows-drive mount is in scope. O8, the reach of ADR-0001's absolute-path
+rule, is **Resolved** in §§2.1, 4.6, 8.4, 9.4, 11 and 16 by ADR-0011. O14, how
 an inherited CGO_ENABLED outside 0 and 1 is read, is **Resolved** in
 §§2.2.1, 2.2.2 and 6.1 by the owner's ruling of 2026-10-26, widened to the
 default for the resolved target. O10 is
@@ -33,7 +33,7 @@ application repositories with conforming aggregates, as the collection
 record states; ownership checks and DepMag target and aggregate analysis
 remain collection tasks. O13, `target`'s identity order, is **Resolved** in §§9.4
 and 11 by the owner's ruling of 2026-10-15. Neither it nor O14 is among the
-six open items.
+five open items.
 
 **Not tracked here.** Defects found in the specification after a resolution
 was written are filed in `docs/implementation/DEFECTS.md`, not reopened as
@@ -1842,7 +1842,7 @@ is the screen sentence and the comments above, which state the first reading
 and would have to be rewritten if the second were chosen; whether anything
 else follows is part of the decision, not settled here.
 
-### O8 — How far ADR-0001's absolute-path rule reaches, and what §9.4's diagnostics clause allows — *open*
+### O8 — How far ADR-0001's absolute-path rule reaches, and what §9.4's diagnostics clause allows — Resolved (§§2.1, 4.6, 8.4, 9.4, 11 and 16)
 
 ADR-0001 states "An absolute path never appears in output, on any path,
 success or failure."
@@ -2079,6 +2079,20 @@ holds a separator; `who`'s two-command suggestion for an ambiguous subject;
 a go.mod `toolchain` directive that the Go command accepts and DepMag
 records; any platform but darwin/arm64; and any route not listed. The list
 is not exhaustive.
+
+**Resolved** by the owner's ruling of 2026-11-25, the owner's decisions of
+2026-11-26 on targets outside the analysis root and of 2026-11-27 on D33's
+cross-top-level case, and the acceptance of ADR-0011
+(`docs/decisions/ADR-0011-machine-local-paths-in-output.md`), whose
+specification text is applied in §§2.1, 4.6, 8.4, 9.4, 11 and 16 in the same
+change. ADR-0001's rule reaches results and not error messages; §9.4's
+diagnostics clause is a permission; text the user wrote that DepMag does not
+treat as a path comes back as written; and a target typed as a folder outside
+the analysis root is recorded by a label naming its module and folder, or
+`std:` and its import path for standard-library code, with its relative path
+written beside it and not compared. The implementation is
+the next candidate's (`DEFECTS.md` D1). The measurements above are kept as the
+record the rulings were made on.
 
 ### O9 — Whether a repository under WSL's Windows-drive mount is in scope — *open*
 

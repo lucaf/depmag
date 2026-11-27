@@ -262,7 +262,7 @@ D37's rows were applied at `47610fe`. Three items remain:
   external surface";
 - the two duplicate-key observations.
 
-Each row is registered with no gap (`gapBudget = 0`). The local row's test
+Each row is registered with no gap (`gapBudget = 0` at `7d939d4`). The local row's test
 reads the owner's corrected invariant, ruling Q4c in `MATRIX-READINGS.md`.
 What remains is §11 text, the owner's to correct. There is also a broader
 confidence gap that `COMPLETION-SCOPE.md` records: D36's check proves that a
@@ -327,7 +327,7 @@ for the owner.
 **ADR-0001's absolute-path rule (O8).** *Inspected.* Accepted ADR-0001
 states "An absolute path never appears in output, on any path, success or
 failure."
-(`docs/decisions/ADR-0001-ownership-configuration-discovery.md:215`). O8
+(`docs/decisions/ADR-0001-ownership-configuration-discovery.md:215` at `7d939d4`). O8
 asks how far that rule reaches and what §9.4's diagnostics clause allows,
 and records that, "Read as covering all output, it does not hold today"
 (`docs/decisions/PENDING-DECISIONS.md:1854`), naming D26.
@@ -1071,7 +1071,7 @@ is unchanged.
 | 9 | D | "D37's §11 text, and mapped-not-exercised coverage" | §11 text: superseded as a deferral; required before the tag by decision 7b (workstream 3). Mapped-not-exercised coverage: not addressed by decision 7b; a recorded limit. |
 | 10 | P | "D55" | Answered by decision 4: binds whoever holds two results. Required before the tag: the §2.2.2 clarification and §8.4 check (workstream 2), and the release-notes instruction to compare the recorded toolchain. |
 | 11 | P | "§4.6 scaffolding" | Answered by decision 5: amend (C), no defect filed, no implementation. Required before the tag: workstream 1. The requirement stays normative until the amendment is accepted. |
-| 12 | P | "ADR-0001's absolute-path rule (O8)" | Unresolved. O8 is open; no ruling is made or adopted here. |
+| 12 | P | "ADR-0001's absolute-path rule (O8)" | Answered by ADR-0011, Accepted: results show a folder of this machine only relatively, and a target typed as a folder outside the analysis root is recorded by a label with its relative path beside it. Required before the tag: the implementing candidate's code, its fixture test and the registration of the §11 rows the acceptance put on the gap list (A). Until they land, the specification states behaviour the code does not have, the matrix is not green and no corpus measurement is made (DEFECTS.md D1). |
 | 13 | F | "Release notes: changes, known limitations, unmet requirements under B, the compatibility policy, and the provenance to keep" | Still required, after the workstreams. Changed in content: no statement that outputs do not name their producer; the decision 3 policy; the instruction to compare the recorded toolchain. No B exclusion is selected by this brief. |
 | 14 | F | "README install and first-use section" | Still required. |
 | 15 | P | "README status wording" | Answered by decision 9: the drafted wording is the template; the README task writes the confirmed identifier. README unchanged here. |

@@ -4,7 +4,7 @@
 **Date:** 2026-08-27
 **Accepted:** 2026-08-27, by explicit human instruction
 **Amended:** 2026-09-18 — the matched/reachable distinction defers to §8's
-`MatchedPackages`, not `DepOnly` alone; 2026-09-24 — the analysis root (below).
+`MatchedPackages`, not `DepOnly` alone; 2026-09-24 — the analysis root (below); 2026-11-26 — the absolute-path rule's scope, and targets outside the analysis root (ADR-0011).
 
 Resolves **O1** in `PENDING-DECISIONS.md`.
 
@@ -204,7 +204,7 @@ into a document whose spine is that there is none.
 Ordering is fixed so the record stays deterministic: `workspace` first, then
 `module` origins sorted by module path, then `explicit`.
 
-Diagnostics name a configuration by locator, never by directory:
+Diagnostics name a configuration by locator, never by directory, though an error the operating system reports about the file may show its path (ADR-0011):
 
 ```text
 workspace:.depmag.json
@@ -212,7 +212,7 @@ module:example.com/app:.depmag.json
 --config:<relative path, or the digest when outside the analysis root>
 ```
 
-An absolute path never appears in output, on any path, success or failure.
+A result shows a path DepMag found or resolved on this machine only relatively: relative to the analysis root, inside it wherever the specification provides and outside it only as the relative path written beside the label of a target that lies outside the root, however far it climbs, to the filesystem root included; or, as a suggested command's target, relative to the directory it was typed in (§9.4); an error message may show any path (ADR-0011). Text the user wrote that DepMag does not treat as a path, such as a build tag or a configuration pattern, comes back as written.
 
 An explicit configuration outside the analysis root is permitted, and stays
 permitted: a person may keep one anywhere and the analysis is valid.
@@ -416,3 +416,14 @@ Read as permitting that path in a diagnostic, it conflicts with this rule read
 as covering all output; read as a limit, it does not. This amendment leaves
 both questions open: this rule's scope, and whether §9.4's clause permits or
 only limits (`PENDING-DECISIONS.md` O8).
+
+## Amendment — the absolute-path rule's scope
+
+The rule at line 215, "An absolute path never appears in output, on any path, success or failure.",
+and the locator sentence at line 207, are replaced by their scope as the
+owner ruled it on 2026-11-25 and decided it for targets on 2026-11-26
+(ADR-0011): results, not error messages, with a
+filesystem-path target outside the analysis root recorded by a label and
+its relative path written beside it. The previous amendment left that scope open, and
+whether §9.4's diagnostics clause permits or limits; ADR-0011 answers both,
+and the paragraph above stays as the record of what was open until then.

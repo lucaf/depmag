@@ -3,7 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-08-28
 **Revised:** 2026-08-30 (r12)
-**Accepted:** 2026-09-04
+**Accepted:** 2026-09-04; **Amended:** 2026-11-26 — sentences on a member outside the analysis root (ADR-0011)
 
 Accepted by the owner at r12, unchanged. The one genuinely semantic decision
 in this document — the §16 principle 8 qualification, and the same
@@ -258,7 +258,7 @@ Every member owns a matched package, so every member is first-party: matched
 ownership degenerates into workspace membership, which is `Main`-equivalence —
 the signal §4.3.1 exists to disqualify, with the vendored-fork sibling as its
 own motivating case. The member outside the analysis root is enrolled too,
-which no path pattern can even express.
+which a path pattern names only by climbing out of the analysis root (amended, ADR-0011).
 
 Two further measurements frame the verdict rather than deciding it. First,
 `./...` from a pure workspace root does not resolve on this toolchain:
@@ -896,8 +896,8 @@ modules all become first-party, recorded in the result.
 Rejected, on three grounds. Under `work` the matched set *is* the membership
 set, so the target-anchored default collapses into the `Main`-equivalence
 §4.3.1 forbids — including for a vendored-fork member, its own motivating
-case. A member outside the analysis root is enrolled silently, which no
-accepted pattern can express. And the intent keeps a working spelling:
+case. A member outside the analysis root is enrolled silently, which an
+accepted pattern names only by climbing out of the analysis root (amended, ADR-0011). And the intent keeps a working spelling:
 explicit member patterns, measured above. If real usage shows that spelling
 is too costly, accepting `work` later is a one-row amendment, with the §4.3.1
 recording rules already in place.
@@ -1413,3 +1413,18 @@ of `impact` and `who` also contains the subject. The owner's D17 decision
 positions only, excluding the subject of `impact` or `who`, as §2.1 and §6.1
 now state. This annotation does not claim that the passages always meant
 that scope. No rule, set or fixture of this ADR changes.
+
+## Amendment — a member outside the analysis root
+
+Its sentences at lines 260–261 and 899–900 said that no path pattern can express a workspace member
+outside the analysis root: "The member outside the analysis root is
+enrolled too, which no path pattern can even express." and "A member
+outside the analysis root is enrolled silently, which no accepted pattern
+can express." Neither holds: measured with a binary built from `33c0533`,
+`surface ../wsout/lib` from a workspace using `../wsout/lib` exits 0 and
+records `./../wsout/lib` (`PENDING-DECISIONS.md`, O8's measurements), and
+under ADR-0011 such a pattern is recorded by its label. They now say that a
+path pattern names the member only by climbing out of the analysis root;
+the rejections they support keep the rest of their grounds. Each was
+replaced on its own lines, and the mark added to line 6, so that no line of
+this record moves.
