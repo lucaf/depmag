@@ -3817,14 +3817,14 @@ specification, and fixes nothing.
 under D51; not accepted on `main` by this record.** The paragraphs above
 state the defect as filed, with its relayed measurements. Each pattern is
 classified from its own load (`probeUnresolved`,
-`internal/collect/target.go:623`): matched nothing when that load succeeds
+`internal/collect/target.go:660`): matched nothing when that load succeeds
 listing no record or fails in a form `PatternUnmatched` reads; matched when
 it succeeds listing records, a D60 conflict included; otherwise nothing is
 established and the pattern is not named. Every pattern so established is
 named, all of them included. The re-load of the patterns that matched keeps
 its condition and leaves out every pattern whose own load failed
 (`if conflict == nil && len(good) > 1 && len(good) < len(patterns) {`,
-`:645`).
+`:682`).
 
 *The owner's instruction of 2026-11-08 (relayed through the brief of that
 day), on the replacement diagnostic this entry left undecided:* when no
@@ -3969,7 +3969,7 @@ the existing `describe`, then any conflict the successful loads establish
 Where every failed pattern is established, the zero-match is reported
 alone; where none is, the original failure, as before. `probeUnresolved`
 reports only that such a failure occurred (`failed = true`,
-`internal/collect/target.go:642`). Naming the established patterns is
+`internal/collect/target.go:679`). Naming the established patterns is
 §4.3.1's; naming the unavailable source is §9.2's; this rule, its
 application to failures whose classification is open, and the order are the
 owner's instruction. §9.1.1's reporting of both configuration findings,
@@ -5299,9 +5299,9 @@ alone, and nothing reaches `build`. These checks read `Match` and `Module`
 record by record, so the collision does not change what they establish,
 with one exception. A package is said to own no module only when no record
 under its ID belongs to one (`ownsNoModule`,
-`internal/collect/target.go:563`). The other case is a load that exits
+`internal/collect/target.go:600`). The other case is a load that exits
 non-zero with no match. There the per-pattern probe (`probeUnresolved`,
-`:623`) counts a pattern whose own load holds a conflict as matched, keeps
+`:660`) counts a pattern whose own load holds a conflict as matched, keeps
 the conflict, and returns it beside the patterns that matched nothing.
 Where no single pattern's load holds both records, it loads the matched
 patterns together once more, which is the load the target asked for less
