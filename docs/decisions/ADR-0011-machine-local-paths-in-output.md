@@ -3,9 +3,9 @@
 **Status:** Proposed
 **Date:** 2026-11-26, revised 2026-11-27 around the owner's decisions of 2026-11-26 and 2026-11-27
 
-Resolves **O8** in `PENDING-DECISIONS.md` on acceptance. It amends two
-sentences of the Accepted ADR-0001 and proposes specification text; the
-owner accepts this record and applies both. This record applies neither.
+Resolves **O8** in `PENDING-DECISIONS.md` on acceptance. It amends sentences
+of the Accepted ADR-0001 and ADR-0003 and proposes specification text; the
+owner accepts this record and applies them. This record applies none of them.
 
 Every citation in this record without another pin is at `7d939d4`, the
 commit this record was drafted against, except those of
@@ -73,7 +73,7 @@ confirms or reverses.
 
 ## Decision question
 
-O8 asks two questions
+O8 asks
 (`docs/decisions/PENDING-DECISIONS.md`, O8's opening paragraph):
 
 - how far "An absolute path never appears in output, on any path, success or
@@ -227,8 +227,9 @@ relative path and moves it out of what is compared.
 
 ## Decision
 
-D1 to D6 are settled here under the two rulings; R1 to R7 are the advisor's
-readings, settled here unless stated open.
+D1 to D6 are settled here under the owner's rulings and decisions; R1 to R7
+are the advisor's readings, settled here, R3's D33 case apart, which the owner
+decided.
 
 **D1. A result and an error message.** A *result* is what a run that exits
 0 prints on standard output: the screen, or the document under `--json`,
@@ -251,11 +252,11 @@ DepMag resolves is one of these: `--config`, a `replace` directive and a
 - In a result such a path is never shown absolutely. Inside the analysis
   root it may be shown relative to it, as §9.4 and §2.2.1 already provide
   for a `replace` target, a configuration and a `-modfile` or `-overlay`, and
-  as §9.4 provides for a target. Outside the root it is shown in two places
-  only, both of them a target, by the ruling's "except targets": the relative
-  path written beside the label of a target outside the root (D4), and a
-  suggested command's target, written relative to the directory it was typed
-  in (D30). Everywhere else outside the root it is not shown: a `replace` target is shown without a path, a
+  as §9.4 provides for a target. Outside the root it is shown only as a
+  target, by the ruling's "except targets": as the relative path written
+  beside the label of a target outside the root (D4), and as a suggested
+  command's target, written relative to the directory it was typed in
+  (D30). Everywhere else outside the root it is not shown: a `replace` target is shown without a path, a
   configuration by its digest, and a `-modfile` or `-overlay` file by its
   digest with `rel_path` null. That supplies the premise `DEFECTS.md` D27
   reports no sentence states for the last.
@@ -347,7 +348,7 @@ the completion criterion below.
 
 **R2. No refusal of DepMag's own for an outside target.** DepMag adds no
 refusal for a target outside the analysis root, so no command that works
-today becomes an error, and the two measured refusals above become results.
+today becomes an error, and the refusals measured above become results.
 Go's own refusals stay, as the assessment measured them: "wrong case;
 non-selected version; `...` in cache; folder above two members; folder in no
 module; link to a member | refused by Go" (`o8-identity-report.md:46`),
@@ -360,7 +361,7 @@ no-module packages" (`o8-identity-report.md:81`).
 
 **R3. Two-label cases.**
 
-- *D33's cross-top-level case: option 2, the owner's decision of 2026-11-27.*
+- *D33's cross-top-level case: the owner's decision of 2026-11-27.*
   Today the refusal turns it into "an error rather than a second identity"
   (`docs/implementation/DEFECTS.md:7848–7849` at `7d939d4`). Measured above:
   from `<XT>/wsabs`, `<X>/wsabs/app/...` exits 2 with the refusal, and from
@@ -392,10 +393,15 @@ no-module packages" (`o8-identity-report.md:81`).
     (`internal/collect/rebase_test.go:317`), a second identity; under the
     decision it is labelled `module:example.com/app:...`, still a second
     identity.
-  - a module cache inside the root, `./.modcache/…@v1.0.0/p`, where "it splits
-    from the outside form" (`o8-identity-report.md:54`), relayed: inside, it
-    keeps its rendering, which is not the label the same module gets from a
-    cache outside.
+  - code inside one copy's analysis root and outside the other's: inside, it
+    keeps its rendering, and outside it is labelled. Examples, not a complete
+    list: a module cache inside the root, `./.modcache/…@v1.0.0/p`, where "it
+    splits from the outside form" (`o8-identity-report.md:54`), relayed;
+    GOROOT; a `replace` directory, as measured by the semantic re-check of
+    `2f26fde` (relayed: two identical copies `c1/ws` and `c2/x/y/ws` replacing
+    `example.com/sdep` by `c1`'s directory record `./sdep/x` from `c1` and
+    `./../../../../c1/ws/sdep/x` from `c2`, which becomes a label); and a
+    go.work member listed by an absolute path.
 
   - vendor mode, found by the semantic review of `35f81dc` (relayed): an
     outside `replace` directory typed as a target in a module with a
@@ -414,11 +420,13 @@ no-module packages" (`o8-identity-report.md:81`).
   `7d939d4`).
 
 So §2.2's promise, "two checkouts of one repository at different locations
-must remain comparable." (`spec/depmag_spec.md:161–162`), now has these named
-exceptions, each of which gives one analysis two labels: D33's cross-top-level
-case, a member inside the root typed by its real path under a linked root, a
-module cache inside the root against one outside it, vendor mode, and a link
-inside an outside module. Everywhere else two copies record one label.
+must remain comparable." (`spec/depmag_spec.md:161–162`), now has named
+exceptions, each of which gives one analysis two `target` entries: D33's
+cross-top-level case; a member inside the root typed by its real path under a
+linked root; code inside one copy's analysis root and outside the other's,
+such as a module cache, GOROOT, a `replace` directory or a go.work member
+listed by an absolute path; vendor mode; and a link inside an outside module.
+These are the cases found, not a proof that no other exists.
 
 **R4. Release row 12.** The code change is required before the tag: option
 A, "Meet the requirement before release."
@@ -563,9 +571,10 @@ different versions, and each document's module record gives its version."
   - *Screen.* Under `Target`, the label's line, then, indented two more
     spaces, one line per relative path the label has, in `target_locations`'
     order: `at ./../rdep/x`, or `at no path relative to the analysis root`
-    where none exists, on all three screens. Two spellings of one directory
-    in one invocation give one label, two objects and two `at` lines (fixture
-    run 17).
+    where none exists, on all three screens. Two spellings in one invocation
+    that the Go command resolves to one package give one label, two objects
+    and two `at` lines (fixture run 17); a link inside a module gives a second
+    label instead (fixture run 22).
   - *`schema_version`.* Stays 1. The field is added as `producer` was: "A
     version-1 document without `producer` has the earlier shape of version 1
     and is not malformed" (`spec/depmag_spec.md:2229–2230` at `7d939d4`), and N7 states the
@@ -573,12 +582,12 @@ different versions, and each document's module record gives its version."
     which the `producer` precedent does not cover: "The `producer` precedent
     covers an added field, but not a new grammar for `target`"
     (`o8-identity-report.md:27`). This record takes that cost rather than
-    raise the version, because three readers in this repository refuse any
+    raise the version, because the readers in this repository refuse any
     other version (`internal/scopecheck/compare.go:84`,
     `internal/corpusownership/document.go:122`,
     `internal/corpusreport/evidence.go:580`) and corpus targets lie inside the
     root (`o8-identity-report.md:30`, relayed), where nothing changes. Raising
-    it to 2 is the alternative, at the cost of those three readers.
+    it to 2 is the alternative, at the cost of those readers.
     Acceptance confirms this reading or reverses it.
 - **Error messages that name a target.** They name it as `target` records
   it: the label, as "…not a direct root for ./../rdep/sub." becomes the same
@@ -602,8 +611,8 @@ different versions, and each document's module record gives its version."
 | module replacement `example.com/alias => corp.example/dep` | — | `module:example.com/alias:p` |
 | folder vs package-name spelling | split | split stays (R7) |
 | nested module, outside member `/...` | one module | the nested module's own label when its folder is typed; its parent's folder with `...` matches only the parent's packages and takes the parent's label |
-| replace or cache folder typed through another link spelling | exit 0 | exit 0, the same label as the plain spelling |
-| module cache inside the root | `./.modcache/…@v1.0.0/p` | unchanged, inside; splits from the outside label (R3) |
+| replace or cache folder typed through another link spelling | exit 0 | exit 0, the same label as the plain spelling where the Go command resolves both to one package; a link inside the module gives a second label (R3) |
+| module cache inside the root | `./.modcache/…@v1.0.0/p` | unchanged, inside; splits from the outside label, as any code inside one copy's root and outside the other's does (R3) |
 | member inside the root, typed by real path under a linked root | `./../../real/…` | labelled, still a second identity (R3) |
 | copy where the climb reaches `/` | refused | a result, with the relative path written; D33's cross-top-level case included, a second label (R3) |
 | vendoring | inside the root | unchanged for a target inside the root; an outside `replace` directory typed in vendor mode is labelled, a second identity beside `./vendor/…` (R3) |
@@ -669,7 +678,7 @@ Each replacement is one line, so that no line of ADR-0001 moves and the bare
 is the owner's decision's. A section is appended after the existing
 amendment. It quotes the replaced rule whole, so that the records citing
 that sentence by its words (`docs/decisions/PENDING-DECISIONS.md`, O8's
-opening, and four places in `DEFECTS.md`) still find it, once, in ADR-0001;
+opening, and `DEFECTS.md`) still find it, once, in ADR-0001;
 the records citing it by line 215 are pinned to `7d939d4` in the patch
 (`docs/implementation/FIRST-RELEASE-SCOPE.md:330` and `DEFECTS.md`'s D26):
 
@@ -686,7 +695,7 @@ the records citing it by line 215 are pinned to `7d939d4` in the patch
 
 ### ADR-0003's sentences
 
-Two sentences of `docs/decisions/ADR-0003-matched-packages.md` say that no
+Sentences of `docs/decisions/ADR-0003-matched-packages.md` say that no
 path pattern can express a workspace member outside the analysis root, which
 is false today and stays false under this record. The owner's amendment
 replaces each on its own lines, so that no line of ADR-0003 moves, and marks
@@ -696,7 +705,7 @@ the amendment on line 6. It replaces line 6,
 
 with:
 
-> **Accepted:** 2026-09-04; **Amended:** 2026-11-26 — two sentences on a member outside the analysis root (ADR-0011)
+> **Accepted:** 2026-09-04; **Amended:** 2026-11-26 — sentences on a member outside the analysis root (ADR-0011)
 
 line 261,
 
@@ -726,14 +735,14 @@ A section is appended at the end:
 
 > ## Amendment — a member outside the analysis root
 >
-> Two sentences said that no path pattern can express a workspace member
+> Its sentences at lines 260–261 and 899–900 said that no path pattern can express a workspace member
 > outside the analysis root: "The member outside the analysis root is
 > enrolled too, which no path pattern can even express." and "A member
 > outside the analysis root is enrolled silently, which no accepted pattern
 > can express." Neither holds: measured with a binary built from `33c0533`,
 > `surface ../wsout/lib` from a workspace using `../wsout/lib` exits 0 and
 > records `./../wsout/lib` (`PENDING-DECISIONS.md`, O8's measurements), and
-> under ADR-0011 such a pattern is recorded by its label. Both now say that a
+> under ADR-0011 such a pattern is recorded by its label. They now say that a
 > path pattern names the member only by climbing out of the analysis root;
 > the rejections they support keep the rest of their grounds. Each was
 > replaced on its own lines, and the mark added to line 6, so that no line of
@@ -791,7 +800,8 @@ copies that today get no result.
 
 ### H — Keeping the error for D33's cross-top-level case
 
-R3's option 1, rejected by the owner on 2026-11-27 for option 2. A rendering
+Rejected by the owner on 2026-11-27, who chose the result under a second
+label (R3). A rendering
 that climbs to `/` would be refused where the pattern's directory, read
 through symbolic links, lies inside the analysis root read the same way, so
 that one analysis keeps one identity or none, as today. Its costs: a
@@ -807,16 +817,17 @@ differently.
 ### Positive
 
 - One test decides each string: does DepMag treat it as a path.
-- Two copies of one repository record one `target` for outside code,
-  wherever each copy sits (§2.2); only the relative path beside it differs.
-- No command that works today becomes an error, and the two refusals
-  measured above become results.
+- Two copies of one repository record one `target` for outside code that
+  lies outside both copies' analysis roots, wherever each copy sits (§2.2);
+  only the relative path beside it differs. R3's exceptions apart.
+- No command that works today becomes an error, and the refusals measured
+  above become results.
 - O8 closes, and with it the entries that wait on it (below).
 
 ### Negative / tradeoffs
 
-- The cases of R7 match where they are told apart today, and the three of R3
-  remain exceptions.
+- The cases of R7 match where they are told apart today, and R3's exceptions
+  remain.
 - The relative path is machine-local and can spell a full path. A user who
   shares a document shares it. The owner accepts that.
 - An error message can show a machine's layout. A user who pastes one into
@@ -841,9 +852,9 @@ target change their `Target` block and every sentence that names the target.
 ## Specification impact
 
 The proposed text is the block below, N1 to N11, applied by the patch. §2.1,
-§4.6, §8.4, §9.4 and §16 are edited, two §11 rows are rewritten, and three
-are added. Each change but N11 replaces lines one for one. N11 adds its three
-rows after the table's last row, line 2880, and removes three blank lines
+§4.6, §8.4, §9.4 and §16 are edited, §11 rows are rewritten (N8, N10), and
+rows are added (N11). Each change but N11 replaces lines one for one. N11 adds
+its rows after the table's last row, line 2880, and removes the blank lines
 that follow a closing code fence in §11.1 and §11.2, lines 2892, 2902 and
 2917, which renders the same, a layout change the owner accepted on
 2026-11-27: §11's table must end at a blank line, which
@@ -882,7 +893,7 @@ left inaccurate by the rulings:
 - the §11 row at `spec/depmag_spec.md:2789` is about the document and stays
   true; the row at `:2825`, "no machine-local path in canonical output", does
   not, and N10 rewrites its third cell. No row's first cell changes. N11's
-  three new rows go on the registry's gap list until the next candidate
+  new rows go on the registry's gap list until the next candidate
   registers their tests (*Implementation notes*).
 
 ## Proposed normative text
@@ -987,7 +998,7 @@ sed -n '/^<!-- BEGIN ADR-0011 PROPOSED TEXT -->$/,/^<!-- END ADR-0011 PROPOSED T
 | a configuration pattern comes back as typed | `TestFindingsAndExclusionFiguresReachTheDocument` (`internal/report/document_test.go:1087`), which asserts `"pattern": "absent.example/*"` under `"unmatched_rules"` (`:1093–1096`) | a pattern that spells a path |
 | a declared toolchain comes back as declared | `TestDeclaredDirectivesAreTheAnalysisRootFiles` (`internal/collect/rebase_test.go:69`) | no toolchain name spells a path; nothing asserts it is absent from a command |
 | a target inside the root is relative | `TestTargetIsTheMatchFormRebasedToTheAnalysisRoot` (`internal/collect/rebase_test.go:18`), its inside cases; `TestAnAbsoluteTargetIsRenderedAgainstTheAnalysisRoot` (`internal/collect/render_test.go:23`); `TestAnAbsoluteTargetReachesNoScreen` (`cmd/depmag/main_test.go:851`) | none |
-| a target outside the root is labelled, its relative path beside the label and not in identity | nothing; two tests assert today's rendering instead and change with the code: the `../../outsider/...` case of `TestTargetIsTheMatchFormRebasedToTheAnalysisRoot` (`internal/collect/rebase_test.go:36`, `./../outsider/...`) and the last case of `TestTargetReadsSymlinksLexically` (`internal/collect/rebase_test.go:317`, `./../../real/ws/app/...`) | the whole boundary; fixture runs 8 to 15, 17 to 19 and 21 |
+| a target outside the root is labelled, its relative path beside the label and not in identity | nothing; these tests assert today's rendering instead and change with the code: the `../../outsider/...` case of `TestTargetIsTheMatchFormRebasedToTheAnalysisRoot` (`internal/collect/rebase_test.go:36`, `./../outsider/...`) and the last case of `TestTargetReadsSymlinksLexically` (`internal/collect/rebase_test.go:317`, `./../../real/ws/app/...`) | the whole boundary; fixture runs 8 to 15, 17 to 19, 21 and 22 |
 | no target is refused for lying outside the root | nothing; `TestNoTargetIsRecordedFromTheFilesystemRoot` (`internal/collect/rebase_test.go:206`) asserts the refusal and changes with the code | the whole boundary; fixture runs 9, 10 and 13 |
 | a suggested command's target is relative to where it was typed | `TestAPrintedCommandRunsWhereItWasTyped` (`cmd/depmag/printed_test.go:555`) | no outside target, whose command must not carry the label |
 | a run that exits 2 prints no result | `TestZeroMatchExplainsTargetScoping` (`cmd/depmag/main_test.go:59`, "a failed analysis must not print a result"); for a refusal carrying a suggested command, §6.3's redirect in `cmd/depmag/main_test.go:470–481` ("a redirected subject must not print a result") and `cmd/depmag/impactredirect_test.go:131–133` | none; run 4 adds a tag that spells a path |
@@ -1005,14 +1016,14 @@ key set; `TestWhoDefaultOutputMatchesTheBaseline`
 gain `target_locations: []` (the assessment's list, `o8-identity-report.md:87`,
 relayed, confirmed by the fixture review of `35f81dc`); and
 `TestTargetUnderSymlinksIsNeverMachineLocal`, whose cross-spelled case turns
-from a refusal into a result under option 2. The captures change because N6
+from a refusal into a result under the decision. The captures change because N6
 and N4 change every document's shape, not to make a test pass, so
 `GOVERNANCE.md:93–95` does not bar it: the next candidate either inserts the
 field when it loads a capture, as `mustInsertProducer`
 (`cmd/depmag/producer_test.go:151`) inserts `producer`, or regenerates the
 captures and shows the diff is that field alone.
 
-None of the tests in the two outside-target rows is registered against a
+None of the tests in the outside-target rows above is registered against a
 §11 row: `internal/docs/matrix_test.go` names none of
 `TestTargetIsTheMatchFormRebasedToTheAnalysisRoot`,
 `TestTargetReadsSymlinksLexically` and
@@ -1029,7 +1040,7 @@ configuration record, `internal/collect/discoveryrows_test.go:128–153`), and
 with a member outside the analysis root" (their targets lie inside the root).
 None asserts a target outside the root.
 
-Four tests pin more than the ruling requires, holding an error message
+These tests pin more than the ruling requires, holding an error message
 free of a path: `TestDiagnosticsCarryNoMachineLocalPath`
 (`cmd/depmag/main_test.go:80`), `TestARefusedModfileNamesNoAbsolutePath`
 (`internal/collect/goflags_test.go:192`), `TestErrorsAreSanitized`
@@ -1056,7 +1067,8 @@ T/root/                    the analysis root, module example.com/o8b
                            replace example.com/side => T/out/side    (absolute, outside)
   .depmag.json             external ["example.com/dep"]; first_party ["T/out/side"]
   cmd/app/main.go          imports example.com/dep/x and example.com/side/s
-T/out/dep/                 module example.com/dep, package x
+T/out/dep/                 module example.com/dep, package x, and lnk2, a
+                           symbolic link to x inside the module
 T/out/side/                module example.com/side, package s
 T/out/ov.json              {"Replace":{}}                            (outside the root)
 T/out/alt.mod              a copy of T/root/go.mod                   (outside the root)
@@ -1099,7 +1111,7 @@ separates the two roles. Runs 1 to 7 are from `T/root/cmd`, with the target
 typed as `T/root/cmd/app`.
 
 Runs 1 to 7 were measured on a scratch build of their layout (below). Runs 8
-to 21 are expected, not measured: they cannot be measured before the code
+to 22 are expected, not measured: they cannot be measured before the code
 exists, and each is stated as the outcome the proposed text gives.
 
 1. `surface --json --tags=T/out/side` → exit 0; `target` `["./cmd/app"]`;
@@ -1165,8 +1177,8 @@ exists, and each is stated as the outcome the proposed text gives.
     directory above `T`, and it is skipped where there is none: in every
     governed session, since `t.TempDir()` reads GOTMPDIR, which the launcher
     sets under the home directory (`ai-governance/scripts/launch.sh:213–216`),
-    as `TestTargetUnderSymlinksIsNeverMachineLocal` already skips (this
-    revision's fixture review, relayed). Where it runs: go.work at `T/ws`
+    as `TestTargetUnderSymlinksIsNeverMachineLocal` already skips (the
+    fixture review of `35f81dc`, relayed). Where it runs: go.work at `T/ws`
     with `use <real T>/ws/app`, from `T/ws`, `surface --json <real T>/ws/app/...`,
     beside `./app/...` from `<real T>/ws` recording `["./app/..."]`.
 14. *The outside `replace`, typed.* From `T/root`, `surface --json T/out/dep/x`
@@ -1204,6 +1216,16 @@ exists, and each is stated as the outcome the proposed text gives.
     example.com/fixdep` → exit 0; `target` `["example.com/fixdep"]`,
     `target_locations` `[]`, distinct from run 8's `module:example.com/fixdep:.`
     (R7's split).
+22. *A link inside an outside module.* From `T/root`, `surface --json
+    T/out/dep/lnk2 T/out/dep/x` → exit 0; `target`
+    `["module:example.com/dep:lnk2","module:example.com/dep:x"]`, two labels,
+    as `matched_packages` `["example.com/dep/lnk2","example.com/dep/x"]` holds
+    two entries. Today's side is measured on the same shape (2026-11-27,
+    binary from `7d939d4`, both HOME runs' method): with `rdep/lnk2` a link to
+    `x` in a module replaced by `../rdep`, `surface --json ../rdep/lnk2
+    ../rdep/x` exits 0 with `target` `["./../rdep/lnk2","./../rdep/x"]` and
+    `matched_packages` `["example.com/rdep/lnk2","example.com/rdep/x"]`; the
+    re-check of `ba180d8` measured it with `aa/lnk2` (relayed).
 
 Each run is a counterexample to one wrong rule. A guard that strips or
 rewrites every absolute string fails 1 to 5 on the tag and the pattern. A
@@ -1221,19 +1243,21 @@ pattern can produce fails 15. Duplicates removed before labelling, or
 `target_locations` keyed by label, fail 17. A module path read from the
 cache's directory name fails 18. A `...` dropped or kept as `./...` fails 19.
 A label for every non-main module fails 20, and a label for an import-path
-pattern fails 21. Run 4 also pins that a refusal carrying a
+pattern fails 21. A label read through symbolic links, which gives one label
+to a directory the Go command gives two import paths, fails 22. Run 4 also
+pins that a refusal carrying a
 command prints no result. The fixture asserts nothing about a path in
 standard error: the ruling permits one.
 
 Measured on 2026-11-26 with the binary built from `7d939d4`, on a scratch
-build of the layout of runs 1 to 7 with HOME set to `T` and the three Go
-settings kept (not committed), on darwin/arm64: runs 1, 2, 3, 4, 6 and 7
+build of the layout of runs 1 to 7 with HOME set to `T` and the Go
+settings above kept (not committed), on darwin/arm64: runs 1, 2, 3, 4, 6 and 7
 print what they state, the command run 3 prints exits 0 when run from
 `T/root/cmd`, and run 5 was made for runs 3 and 4 only, byte-identical. Runs
 1 and 2 under `GOFLAGS` were not made. Of those runs, the outputs kept are
 of runs 3, 4, 6 and 7 and run 5's forms of 3 and 4; runs 1 and 2, and their
-`GOFLAGS` forms, were reproduced on their own builds of the layout by this
-revision's semantic, fixture and code reviews (relayed): `T` three times in
+`GOFLAGS` forms, were reproduced on their own builds of the layout by the
+semantic, fixture and code reviews of `35f81dc` (relayed): `T` three times in
 the document and twice on the screen, no `~/`. The shapes of runs 15 and 16, and the
 today-side of runs 9, 10 and 13, are measured above, on 2026-11-27.
 
@@ -1246,7 +1270,7 @@ spelling (O8's measurements of 2026-11-26).
 ## Defect entries whose status the decision changes
 
 For the next candidate. Proposed, not applied: `DEFECTS.md` is edited here
-only by the patch's note on D1 and its two citation pins (*Acceptance*).
+only by the patch's note on D1 and its citation pins (*Acceptance*).
 
 - **D1** (open): its last question, a target outside the analysis root, is
   answered by D4 and N4. It closes when the next candidate's code lands, not
@@ -1286,7 +1310,7 @@ only by the patch's note on D1 and its two citation pins (*Acceptance*).
   (`docs/implementation/DEFECTS.md:10453` at `7d939d4`) becomes false for a target outside
   the root, which records a label.
 
-Other records the decision makes false. ADR-0003's two sentences are fixed
+Other records the decision makes false. ADR-0003's sentences are fixed
 by the owner's patch, because only the owner changes an Accepted ADR: "An
 accepted decision is changed by the owner directly, outside this gate."
 (`ai-governance/scripts/accept.sh:125`). The rest are for the next candidate.
@@ -1298,7 +1322,7 @@ accepted decision is changed by the owner directly, outside this gate."
   member is expressed by a path pattern and recorded by its label. So is
   "A member outside the analysis root is enrolled silently, which no
   accepted pattern can express." (`docs/decisions/ADR-0003-matched-packages.md:899–900` at `7d939d4`).
-  The patch replaces each of the two passages line for line, marks the
+  The patch replaces each passage line for line, marks the
   amendment on ADR-0003's existing `**Accepted:**` line (line 6), and
   appends an amendment section, so that no line of ADR-0003 moves.
 - The code comments that ground a relative command target on ADR-0001's
@@ -1325,9 +1349,9 @@ The next candidate, after acceptance, implements this record. It holds:
   (`internal/report/document.go`), the `at` line on the three screens
   (`internal/report/scope.go`), and error messages that name the target;
 - the fixture test above, "One test, built at run time in `t.TempDir()`",
-  runs 1 to 21, run 13's unit half beside it, and the changed expectations of
+  runs 1 to 22, run 13's unit half beside it, and the changed expectations of
   the tests named under *Required fixtures*;
-- the registrations of N11's three §11 rows. The owner's patch adds the rows
+- the registrations of N11's §11 rows. The owner's patch adds the rows
   to the specification and their keys to the registry's gap list in
   `internal/docs/matrix_test.go`, and raises `gapBudget` from 0 to 3
   (`internal/docs/matrix_test.go:613`), as "§11 gains a row that is not
@@ -1369,15 +1393,15 @@ Change to `Accepted` only after explicit human approval and a corresponding
 normative update to `spec/depmag_spec.md`. The owner's single commit holds:
 N1 to N11 applied to the specification; ADR-0001's amendment; ADR-0003's
 amendment; this record's status and this section; the README index row; N11's
-three row keys on the registry's gap list, with `gapBudget` raised to 3, in
+row keys on the registry's gap list, with `gapBudget` raised to 3, in
 `internal/docs/matrix_test.go`; O8 moved to Resolved in
 `docs/decisions/PENDING-DECISIONS.md`; release row 12, which reads "| 12 | P |
 "ADR-0001's absolute-path rule (O8)" | Unresolved. O8 is open; no ruling is
 made or adopted here. |" (`docs/implementation/FIRST-RELEASE-SCOPE.md:1074`),
 given R4's text; a note on `DEFECTS.md` D1 that the accepted specification
 is not yet implemented and that the matrix is not green until it is; and
-the citation pins that keep the records true (`DEFECTS.md` D26 and
-`FIRST-RELEASE-SCOPE.md:330`). All in one commit, so that no session
+the citation pins that keep the records true (`DEFECTS.md` D26, and
+`FIRST-RELEASE-SCOPE.md:265` and `:330`). All in one commit, so that no session
 sees the decision accepted without the specification that carries it (as
 ADR-0001 did: "All applied in one commit, so no session sees the decision
 accepted without the specification that carries it.",
