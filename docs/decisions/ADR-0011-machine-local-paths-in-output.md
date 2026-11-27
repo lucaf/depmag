@@ -79,7 +79,7 @@ O8 asks two questions
 - how far "An absolute path never appears in output, on any path, success or
   failure." reaches (`docs/decisions/ADR-0001-ownership-configuration-discovery.md:215`);
 - what §9.4's "the path appears only in diagnostics" does, read as a
-  permission or as a limit (`spec/depmag_spec.md:2588`, "A `replace` target
+  permission or as a limit (`spec/depmag_spec.md:2588` at `7d939d4`, "A `replace` target
   outside the analysis root is displayed without a path in canonical output;
   the path appears only in diagnostics.").
 
@@ -568,7 +568,7 @@ different versions, and each document's module record gives its version."
     run 17).
   - *`schema_version`.* Stays 1. The field is added as `producer` was: "A
     version-1 document without `producer` has the earlier shape of version 1
-    and is not malformed" (`spec/depmag_spec.md:2229–2230`), and N7 states the
+    and is not malformed" (`spec/depmag_spec.md:2229–2230` at `7d939d4`), and N7 states the
     same for `target_locations`. The label is a new value form in `target`,
     which the `producer` precedent does not cover: "The `producer` precedent
     covers an added field, but not a new grammar for `target`"
@@ -845,7 +845,8 @@ The proposed text is the block below, N1 to N11, applied by the patch. §2.1,
 are added. Each change but N11 replaces lines one for one. N11 adds its three
 rows after the table's last row, line 2880, and removes three blank lines
 that follow a closing code fence in §11.1 and §11.2, lines 2892, 2902 and
-2917, which renders the same: §11's table must end at a blank line, which
+2917, which renders the same, a layout change the owner accepted on
+2026-11-27: §11's table must end at a blank line, which
 `internal/docs/matrix_test.go`'s `matrixRows` asserts, so the rows cannot
 take a line that exists. Lines 2881 to 2917 move, and nothing from 2918 on.
 No record cites a specification line from 2881 to 2972: searched at this
