@@ -1,7 +1,7 @@
 # ADR-0012 — How a `...` pattern into an outside workspace member's vendor directory is labelled
 
 **Status:** Proposed
-**Date:** 2026-11-28, repaired twice the same day after its semantic and fixture reviews
+**Date:** 2026-11-28, repaired three times the same day after its semantic and fixture reviews
 
 Amends §9.4 and the Accepted ADR-0011 on acceptance. This record proposes
 the specification text and ADR-0011's changed lines. It applies none of
@@ -57,7 +57,10 @@ The Go command turns a directory into an import path in
 `modload/load.go`. For a directory below a main module's root, it removes
 the root and then a leading `vendor/`, and the rest is the import path:
 `if pkg, found := strings.CutPrefix(suffix, "vendor/"); found {`
-(go1.27.1 `src/cmd/go/internal/modload/load.go:610`). It does so only in
+(go1.27.1 `src/cmd/go/internal/modload/load.go:610`). A directory that is
+itself a main module's root is read first, as that module's path
+(`:591–599`), so a workspace member whose root lies inside another member's
+vendor directory is read as its own module, not by its path below `vendor/`. It does so only in
 vendor mode, and only for a package listed in `vendor/modules.txt`
 (`:611–619`). The loop runs over `ld.MainModules`, the workspace members in
 workspace mode (`:606`). The comparison is byte for byte, so it is
@@ -149,6 +152,19 @@ The layouts:
 - **folder**: as **vend**, with the member at `../olib`, and a folder
   `ws/app/vendor:example.com` holding a package, made after vendoring:
   `go work vendor` exits 1 with `invalid char ':'` while it is present.
+- **imp**: as **subonly**, where `example.com/dep/sub/s` imports
+  `example.com/dep/t`, so `t` is loaded as a dependency without being
+  matched.
+- **aaa**: as **vend**, with the member at `../olib`, and a third workspace
+  member `example.com/aaa`, whose root is `olib/vendor/example.com/dep`,
+  holding a `go.mod` and a Go file. Its path sorts before `example.com/dep`.
+- **zzz**: as **aaa**, with that member named `example.com/zzz`, whose path
+  sorts after `example.com/dep`.
+- **nest**: as **vend**, with members `../olib` and `../olib/sub` (module
+  `example.com/olibsub`), in that order in `go.work`, and the vendor tree in
+  `olib/sub/vendor`.
+- **empty**: as **folder**, with the folder `ws/app/vendor:example.com`
+  holding no file.
 
 | Layout | Directory, pattern | Go lists | DepMag at `cbe6ac3` |
 |---|---|---|---|
@@ -196,17 +212,23 @@ The layouts:
 | one | `ws`, `vendor:example.com/dep/p` | *exit 1*, `invalid char ':'` | exit 2, Go's message |
 | folder | `ws`, `./app/vendor:example.com`, and `ws/app`, `./vendor:example.com` | *exit 1* each, `invalid char ':'` | exit 2 each, Go's message, nothing on standard output |
 | folder | `ws`, `./app/vendor:example.com/...`, and `ws/app`, `./vendor:example.com/...` | *exit 1* each, `invalid char ':'` | exit 2 each, Go's message, nothing on standard output |
+| imp | `ws`, `../olib/vendor/example.com/dep/sub/...` | `example.com/dep/sub/s`, matched; with `-deps`, also `example.com/dep/t` (module `example.com/dep`) with an empty `Match` | exit 0, `module:example.com/dep/sub:...`, `matched_packages` `["example.com/dep/sub/s"]` |
+| aaa | `ws`, `../olib/vendor/example.com/dep/...` | `example.com/aaa` (module `example.com/aaa`, its directory `olib/vendor/example.com/dep`), `example.com/dep/p` (module `example.com/dep`) | exit 0, `module:example.com/aaa:...` |
+| zzz | `ws`, `../olib/vendor/example.com/dep/...` | `example.com/zzz` (module `example.com/zzz`, its directory `olib/vendor/example.com/dep`), `example.com/dep/p` | exit 0, `module:example.com/dep:...`, `matched_packages` `["example.com/dep/p","example.com/zzz"]` |
+| nest | `ws`, `../olib/sub/vendor/...`, then `../olib/sub/vendor/example.com/dep/...` | `example.com/dep/p` each | exit 0 each, `module:example.com/dep:...` |
+| empty | `ws`, `./app/vendor:example.com/...`, and `ws/app`, `./vendor:example.com/...` | no package, warning `matched no packages` | exit 2 each, "target matches no package", nothing on standard output |
 
 The folder rows without `...` were first measured on layout one, with the
 folder made last, after every other case had run on it. The rows of
 **folder** are its own layout.
 
 Of the patterns the Go command lists, DepMag refuses nine distinct
-spellings or spelling pairs (ten rows). It mislabels eleven rows that
+spellings or spelling pairs (ten rows). It mislabels thirteen rows that
 exit 0: `../olib/vendor/...` in **one**, **two** and **subonly**, `.../p`, the
 nested `q/vendor` from each of its three directories, **vend**'s
 `../vendor/olib/vendor/...`, **onek**'s `../lnk/vendor/...`, **one2**'s
-`vendor/...` pair, and **vlink**'s `../olib/vendor/...`. That is DEFECTS.md
+`vendor/...` pair, **vlink**'s `../olib/vendor/...`, **aaa**'s pattern, and
+**nest**'s `../olib/sub/vendor/...`. That is DEFECTS.md
 D1, reopened by this record's first commit.
 
 ## Decision
@@ -223,65 +245,74 @@ its wildcard kept: `vendor:...`, `vendor:example.com/...`,
 **D2. Otherwise `module:`.** Where the pattern starts at or below that
 module's root, it keeps §9.4's `module:` label:
 `module:example.com/dep:...`, `module:example.com/dep:p/...`, and, for a
-nested vendor directory, `module:example.com/dep:q/vendor/...`.
+nested vendor directory, `module:example.com/dep:q/vendor/...`. Its folder
+part is read the same way as the start: the pattern's path below the vendor
+directory, with the module meant's path and the `/` after it removed, then
+the rest of the pattern.
 
-The pattern's start is the import path of the directory before its first
-element containing `...`, read below the vendor directory. That is the path
-`load.go:610` produces. It is empty for `vendor/...` and `vendor/.../p`, and
+The pattern's start is its path below the vendor directory, up to the
+element before its first element containing `...`, read lexically by whole
+elements. It is empty for `vendor/...` and `vendor/.../p`, and
 `example.com` for `vendor/example.com/dep...`. "At or below" compares whole
 elements: the start equals the module path, or begins with the module path
 and `/`. Anything else is above.
 
-**The same rule without the order.** Every package the pattern matched lies
-at or below its start, and every module path is an element prefix of its
-packages' paths. So each matched module either has a root the start lies at
-or below, or lies below the start itself. A module of the first kind is an
-element prefix of every module of the second, so it sorts before them, and
-the modules of the first kind are element prefixes of one another, so the
-shortest sorts first. D1 and D2 therefore say the same as this:
+The start and the folder part are not the import path the Go command
+reports for the starting directory. The two differ where that directory is
+a workspace member's root, which the Go command reads as the member's module
+path (`load.go:591–599`):
 
-- a pattern is labelled `vendor:` exactly when it starts above the root of
-  every module whose packages it matched;
-- otherwise it is labelled `module:` with the shortest path among the
-  modules whose roots it starts at or below.
+- in **aaa**, the start of `../olib/vendor/example.com/dep/...` is
+  `example.com/dep`, not `example.com/aaa`. The module meant is
+  `example.com/aaa`, so D1 gives `vendor:example.com/dep/...`;
+- in **zzz**, the module meant is `example.com/dep`, the start is at its
+  root, and the label is `module:example.com/dep:...`.
+
+Elsewhere `:610` reads a directory below the vendor directory as its path
+there, so wherever the Go command reports an import path for the starting
+directory the two readings give the same text, and §9.4's other `module:`
+labels are unchanged.
 
 **D3. The label follows what is matched, pattern by pattern.** Each pattern
 is labelled from the packages that pattern matched, which is the Go
-command's `Match` for it, not the union over every pattern typed. Measured
-above, on the rule's two forms:
+command's `Match` for it, not the union over every pattern typed. Worked
+by D1 and D2 on the layouts measured above (M is the module meant):
 
-- **two**: `../olib/vendor/example.com/dep/...` starts at `example.com/dep`'s
-  root and matches its packages, so it is `module:example.com/dep:...`.
+- **two**: `../olib/vendor/example.com/dep/...` matches packages of
+  `example.com/dep` and `example.com/dep/sub`. M is `example.com/dep`, the
+  start is at its root, so it is `module:example.com/dep:...`.
 - **subonly**: the same pattern matches only `example.com/dep/sub`'s
-  packages and starts above that module's root, so it is
-  `vendor:example.com/dep/...`.
-- **two** and **subonly**: `../olib/vendor/...` starts above every module, so
-  it is `vendor:...` in both.
-- **split**: `../olib/vendor/example.com/dep/sub/...` starts at or below
-  `example.com/dep` and `example.com/dep/sub`, and the shorter path is
-  `example.com/dep`, so it is `module:example.com/dep:sub/...`.
+  packages. M is `example.com/dep/sub`, the start `example.com/dep` is above
+  its root, so it is `vendor:example.com/dep/...`.
+- **two** and **subonly**: `../olib/vendor/...` has an empty start, above M's
+  root in both, so it is `vendor:...` in both.
+- **split**: `../olib/vendor/example.com/dep/sub/...` matches packages of
+  `example.com/dep` and `example.com/dep/sub`. M is `example.com/dep`, the
+  start `example.com/dep/sub` is below its root, so it is
+  `module:example.com/dep:sub/...`.
 - **splitonly**: the same pattern matches only `example.com/dep/sub`'s
-  packages, so it is `module:example.com/dep/sub:...`.
-- **deep**: `../olib/vendor/example.com/a/b/...` starts at or below
-  `example.com/a` and `example.com/a/b`, and the shortest is `example.com/a`,
-  so it is `module:example.com/a:b/...`.
+  packages. M is `example.com/dep/sub`, the start is at its root, so it is
+  `module:example.com/dep/sub:...`.
+- **imp**: the same pattern matches only `example.com/dep/sub/s`.
+  `example.com/dep/t` is loaded as its dependency and not matched, so M is
+  `example.com/dep/sub` and the label `module:example.com/dep/sub:...`.
+- **deep**: `../olib/vendor/example.com/a/b/...` matches packages of
+  `example.com/a`, `example.com/a/b` and `example.com/a/b/c`. M is
+  `example.com/a`, the start `example.com/a/b` is below its root, so it is
+  `module:example.com/a:b/...`.
 - **deep2**: typed together with that pattern, `../olib2/vendor/example.com/a/b/...`
-  matches only `example.com/a/b/c/z` and starts above `example.com/a/b/c`'s
-  root, so it is `vendor:example.com/a/b/...`. The invocation records both
-  labels.
+  matches only `example.com/a/b/c/z`. M is `example.com/a/b/c`, the start
+  `example.com/a/b` is above its root, so it is `vendor:example.com/a/b/...`.
+  The invocation records both labels.
 - **one2**: two members whose trees hold the same packages give one label.
   `../olib/vendor/example.com/dep/...` and
-  `../olib2/vendor/example.com/dep/...` are both
-  `module:example.com/dep:...`.
+  `../olib2/vendor/example.com/dep/...` both have M `example.com/dep` and
+  are both `module:example.com/dep:...`.
+- **aaa** and **zzz**: as under D2.
 
-So a pattern's label changes exactly when the modules of the packages it
-matches change in one of three ways:
-
-- the last module whose root it starts at or below drops out, which makes it
-  `vendor:`;
-- a first such module appears, which makes a `vendor:` label `module:`;
-- the shortest of those modules changes, which changes which `module:` label
-  it has.
+So, for one pattern that stays in D1's scope, the label can change only
+when the module meant changes, that is, when the modules of the packages it
+matched change.
 
 Where the label of a pattern typed alone changes, either it matches
 different packages, or the same packages belong to different modules. The first changes
@@ -301,7 +332,7 @@ such a pair, and the same holds for every label of §9.4.
 
 - **Which vendor directory counts.** Only the directory spelled `vendor`,
   byte for byte, directly below a workspace member's module root, the
-  directory `load.go:610` reads as import paths. The test is on whole
+  directory below which `load.go:610` strips `vendor/`. The test is on whole
   elements: the member's root, then the element `vendor`.
   - A `vendor` directory inside a module is a folder of that module. This
     answers finding 2: `../olib/vendor/example.com/dep/q/vendor/...` is
@@ -313,6 +344,9 @@ such a pair, and the same holds for every label of §9.4.
   - A `vendor` element above the member's root is part of the member's path,
     not its vendor directory: `../vendor/olib/vendor/...` is `vendor:...`,
     read below the member's vendor directory.
+  - A member whose root lies inside another member is a member of its own:
+    in **nest**, `../olib/sub/vendor/...` is in `example.com/olibsub`'s vendor
+    directory, so it is `vendor:...`, though `olib`'s root contains it too.
   - A directory spelled otherwise is not it, though a case-folding file
     system opens the same directory. On such a volume
     `../olib/VENDOR/example.com/dep/...` makes the Go command load the
@@ -360,11 +394,13 @@ such a pair, and the same holds for every label of §9.4.
   - A `module:` label's folder part is read from import paths, as ADR-0011's
     *The folder part* has it: "It is read from import paths, not
     directories" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:500`
-    at `112802f`).
-  - A `vendor:` label's text is the pattern below the vendor directory. Each
-    directory's path below that directory is the import path the Go command
-    gives its package (`load.go:610`), so the text names no folder of this
-    machine, and stays the same in every checkout, as the other labels do.
+    at `112802f`). The exception is a `...` pattern in D1's scope: its
+    folder part is read from the pattern's path below the vendor directory,
+    lexically (D2).
+  - A `vendor:` label's text is the pattern below the vendor directory, read
+    lexically.
+  - Both are relative to the member's vendor directory, so they are the same
+    in every checkout and name no folder of this machine.
   - ADR-0011:500 is a general statement, so it is amended (A1, below), as
     are the other ADR-0011 sentences that name only two label forms (A5 to
     A7).
@@ -382,19 +418,18 @@ such a pair, and the same holds for every label of §9.4.
   It is the first by module path among the pattern's own packages:
   - not by package (in **two** the first package listed belongs to the
     module that sorts second, and in **split** the last does);
-  - not over every package loaded (in **deps**, `example.com/aaa`, a
-    dependency of the matched package, sorts first, and is not the module
-    meant).
+  - not over every package loaded: in **imp**, `example.com/dep/t` is loaded
+    as a dependency of the matched package and is not matched, so its module
+    is not counted; in **deps**, likewise, `example.com/aaa`.
 - **The grammar.**
   - A `vendor:` label contains `:`, so it keeps "A label contains `:`, which
     no import path the toolchain accepts contains, so no typed pattern
     records one." (within `spec/depmag_spec.md:2590` at `112802f`).
-  - The pattern after `vendor:` is an import-path pattern, so it holds no
-    `:` of its own.
+  - The text after `vendor:` is the pattern's path below the vendor
+    directory, its canonical form read lexically.
   - It follows the `std:` precedent, "is labelled `std:` followed by that
     import path" (within `spec/depmag_spec.md:2590` at `112802f`): a prefix
-    and `:`, then a path the Go command reads as an import path, with no
-    module named.
+    and `:`, then a path, with no module named.
   - Measured above, a pattern typed as a label is refused by the route its
     `...` decides, not its prefix:
     - a spelling without `...` (`vendor:example.com/dep/p`, and ADR-0011's
@@ -404,10 +439,12 @@ such a pair, and the same holds for every label of §9.4.
       `module:example.com/dep:p/...`) matches no package, and DepMag exits 2;
     - one whose first element holds the `...` (`vendor:...`) is refused at
       §2.1's "A target is anchored" (`spec/depmag_spec.md:70` at `112802f`).
-  - A folder inside the analysis root named like a label is refused by the
-    Go command, typed with or without `...`: `./app/vendor:example.com` and
-    `./app/vendor:example.com/...` each exit 2 with `invalid char ':'` and
-    nothing on standard output.
+  - A folder inside the analysis root named like a label exits 2 with
+    nothing on standard output. Holding a package, it is refused by the Go
+    command, typed with or without `...`: `./app/vendor:example.com` and
+    `./app/vendor:example.com/...` each give `invalid char ':'`. Holding none
+    and typed with `...`, it matches no package, and DepMag refuses it
+    (**empty**).
   - So no typed pattern and no inside folder records a `vendor:` entry.
     `vendor:` sorts after `module:` and `std:` in byte order, which needs no
     new rule.
@@ -416,9 +453,9 @@ such a pair, and the same holds for every label of §9.4.
   naming a folder on this machine."
   (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:565–566` at
   `112802f`). That holds for `module:` labels. A `vendor:` label does not
-  name a place inside a module; it names an import-path pattern in a vendor
-  directory, above the root of every module whose packages it matches. So
-  the sentence is amended (A3).
+  name a place inside a module; it names a pattern below a vendor
+  directory, which starts above the root of the module meant. So the
+  sentence is amended (A3).
 - **Two members' vendor directories.** Each pattern is labelled from its own
   matches (D3). The same pattern below two outside members' vendor
   directories gives one label, with its two relative paths in
@@ -490,7 +527,7 @@ and `../olib/x/vendor/...`. Taking the typed elements only when they hold
 - Schema version 1 is unchanged: `target` was already a list of strings.
 - Only `candidate/o8-code` produced a result for these patterns, and no
   released version did. Where it recorded a `module:` label for a pattern
-  that starts above the root of every module it matched, the rule records
+  that starts above the root of the module meant, the rule records
   `vendor:` and its pattern instead. Examples are `module:example.com/dep:...`,
   `module:example.com/dep/sub:...` and `module:example.com/dep:.../p`.
 
@@ -535,22 +572,22 @@ sed -n '/^<!-- BEGIN ADR-0012 PROPOSED TEXT -->$/,/^<!-- END ADR-0012 PROPOSED T
 the current one byte for byte, except for three changes:
 
 - the sentence replaced;
-- four sentences added after "no version is part of a label.";
+- three sentences added after "no version is part of a label.";
 - one sentence added after the `std:` sentence.
 
 *Current*, the sentence replaced: "The Go command matches a directory pattern within one module; were the packages to belong to more than one, the label names the module whose path sorts first."
 
-*Proposed*: "The same normalization covers `target` (§8.4). A pattern that is not a filesystem path passes through unchanged. A filesystem-path pattern, relative or absolute, is re-based to the analysis root from its canonical form, the form the toolchain reports for it in `Match` (§2.1): that form, a relative one taken with the directory it was typed in, is rendered as `./` followed by its path relative to the analysis root, cleaned as the toolchain cleans a `./`-prefixed pattern, so the analysis root itself is `.` (§11). Paths are read as spelled, not through symbolic links: patterns the toolchain resolves alike render alike wherever they were typed, provided the analysis root and the pattern are spelled through the same resolution of whatever path they share. An absolute pattern never reaches `target`. A rendering whose first element after `./` is not `..` lies inside the analysis root and is the `target` entry: `../sibling/...` typed from a workspace member is inside it and records `./sibling/...`. A rendering whose first element after `./` is `..` lies outside the analysis root. Its `target` entry is a label, because `target` is part of result identity (§8.4) and two checkouts at different locations must remain comparable (§2.2): `module:`, then the path of the module the Go command reports for the packages the pattern matched, then `:`, then the pattern written as an import path within that module with the module path and the `/` after it removed, which is `.` for the module's own directory, as in `module:corp.example/dep:p`, `module:corp.example/dep:.`, `module:corp.example/dep:...` and `module:corp.example/dep:p/...`. A pattern naming one directory is written as the import path the Go command gives the package it matched; a `...` pattern, as the import path of the directory before its first element containing `...`, followed by the rest of the pattern. So spellings the Go command resolves to one package give one label, through symbolic links or not, while a link inside a module that gives the package a second import path gives it a second label, as it gives `matched_packages` a second entry; and a package loaded from `vendor/` is labelled as its import path names it. Outside vendor mode the Go command matches a directory pattern within one module. In vendor mode a pattern into a vendor directory can match packages of more than one module, since vendoring strips each module's `go.mod`; the module meant is then the one whose path sorts first among the modules of the packages that pattern matched, and the other packages are in `matched_packages`. The module path is the one the build uses, a replaced module's and not its replacement's, as written; no version is part of a label. A `...` pattern whose rendering lies outside the analysis root, into the directory spelled `vendor`, byte for byte, directly below the module root of a workspace member, whose contents the Go command reads as import paths in vendor mode, is labelled by where it starts against the module meant: where the import path of the directory before its first element containing `...`, read below that vendor directory, is that module's path or begins with it and `/`, the label is `module:` as above, as in `module:example.com/dep:...` and `module:example.com/dep:p/...`; otherwise the pattern starts above the module's root, and it is labelled `vendor:` followed by the pattern below that vendor directory, its wildcard kept, as in `vendor:...`, `vendor:example.com/...`, `vendor:example.com/d...` and `vendor:.../p`. Whether a pattern lies in that vendor directory is read from the directory it names, its canonical form taken with the directory it was typed in and read as spelled, on whole elements, not from the elements it was typed with, so `./dep/...` typed in a member's `vendor/example.com` is labelled as the same directory typed from the analysis root; a `vendor` element anywhere else does not make a directory the member's vendor directory: inside a module it is a folder of that module, as in `module:example.com/dep:q/vendor/...`, and above the member's root it is part of the member's path, so `../vendor/olib/vendor/...` is `vendor:...`, while a directory directly below the member's root spelled otherwise, such as `VENDOR` on a file system that folds case or `vendored`, is a folder of the member, as in `module:example.com/olib:VENDOR/example.com/dep/...`. So a pattern is labelled `vendor:` exactly when it starts above the root of every module whose packages it matched, and is otherwise labelled with the shortest path among the modules whose roots it starts at or below; and since each pattern is labelled from the packages it matched itself, the same pattern below two members' vendor directories gives one label where both trees hold the same packages, and can give two where they differ. A pattern into the standard library, whose packages belong to no module (§4.3.1), is labelled `std:` followed by that import path, as in `std:errors`. A label's text after its prefix names no folder of this machine: a `module:` label's is read from import paths, and a `vendor:` label's is the pattern below a vendor directory, where each directory's path is the import path the Go command gives its package. A label contains `:`, which no import path the toolchain accepts contains, so no typed pattern records one. The rendering of a pattern outside the analysis root, its relative path, is written beside its label and is not part of identity, however far it climbs, to the filesystem root included, where after its `..` it spells the directory from there: in the document as `target_locations`, a list with one object per distinct pair of label and relative path, `target` the label and `relative_path` the rendering, sorted by `target` and then `relative_path`, and `[]` where no entry is a label; on the screen under `Target`, the label's line followed, indented by two more spaces, by one line per relative path in `target_locations`' order, as `at ./../rdep/x`. Where no rendering exists (on Windows, a pattern on another volume), the label is recorded, `relative_path` is `null` and sorts first, and the screen line reads `at no path relative to the analysis root`. No pattern is refused for lying outside the analysis root. After rendering each pattern, sort the `target` entries in byte order and remove exact duplicate strings. Distinct entries remain distinct; typed argument order and repeats do not change `target`. The typed arguments are retained for a suggested command."
+*Proposed*: "The same normalization covers `target` (§8.4). A pattern that is not a filesystem path passes through unchanged. A filesystem-path pattern, relative or absolute, is re-based to the analysis root from its canonical form, the form the toolchain reports for it in `Match` (§2.1): that form, a relative one taken with the directory it was typed in, is rendered as `./` followed by its path relative to the analysis root, cleaned as the toolchain cleans a `./`-prefixed pattern, so the analysis root itself is `.` (§11). Paths are read as spelled, not through symbolic links: patterns the toolchain resolves alike render alike wherever they were typed, provided the analysis root and the pattern are spelled through the same resolution of whatever path they share. An absolute pattern never reaches `target`. A rendering whose first element after `./` is not `..` lies inside the analysis root and is the `target` entry: `../sibling/...` typed from a workspace member is inside it and records `./sibling/...`. A rendering whose first element after `./` is `..` lies outside the analysis root. Its `target` entry is a label, because `target` is part of result identity (§8.4) and two checkouts at different locations must remain comparable (§2.2): `module:`, then the path of the module the Go command reports for the packages the pattern matched, then `:`, then the pattern written as an import path within that module with the module path and the `/` after it removed, which is `.` for the module's own directory, as in `module:corp.example/dep:p`, `module:corp.example/dep:.`, `module:corp.example/dep:...` and `module:corp.example/dep:p/...`. A pattern naming one directory is written as the import path the Go command gives the package it matched; a `...` pattern, as the import path of the directory before its first element containing `...`, followed by the rest of the pattern. So spellings the Go command resolves to one package give one label, through symbolic links or not, while a link inside a module that gives the package a second import path gives it a second label, as it gives `matched_packages` a second entry; and a package loaded from `vendor/` is labelled as its import path names it. Outside vendor mode the Go command matches a directory pattern within one module. In vendor mode a pattern into a vendor directory can match packages of more than one module, since vendoring strips each module's `go.mod`; the module meant is then the one whose path sorts first among the modules of the packages that pattern matched, and the other packages are in `matched_packages`. The module path is the one the build uses, a replaced module's and not its replacement's, as written; no version is part of a label. A `...` pattern whose rendering lies outside the analysis root, into the directory spelled `vendor`, byte for byte, directly below the module root of a workspace member, whose contents the Go command reads as import paths in vendor mode, is labelled by where it starts against the module meant: where its path below that vendor directory, up to the element before its first element containing `...`, read lexically by whole elements and not as the import path the Go command reports for that directory, is that module's path or begins with it and `/`, the label is `module:`, that module's path, `:`, and the pattern's path below the vendor directory with that module's path and the `/` after it removed, as in `module:example.com/dep:...` and `module:example.com/dep:p/...`; otherwise the pattern starts above the module's root, and it is labelled `vendor:` followed by the pattern below that vendor directory, its wildcard kept, as in `vendor:...`, `vendor:example.com/...`, `vendor:example.com/d...` and `vendor:.../p`. Whether a pattern lies in that vendor directory is read from the directory it names, its canonical form taken with the directory it was typed in and read as spelled, on whole elements, not from the elements it was typed with, so `./dep/...` typed in a member's `vendor/example.com` is labelled as the same directory typed from the analysis root; a `vendor` element anywhere else does not make a directory the member's vendor directory: inside a module it is a folder of that module, as in `module:example.com/dep:q/vendor/...`, and above the member's root it is part of the member's path, so `../vendor/olib/vendor/...` is `vendor:...`, while a directory directly below the member's root spelled otherwise, such as `VENDOR` on a file system that folds case or `vendored`, is a folder of the member, as in `module:example.com/olib:VENDOR/example.com/dep/...`. Each pattern is labelled from the packages it matched itself, so the same pattern below two members' vendor directories gives one label where both trees hold the same packages, and can give two where they differ. A pattern into the standard library, whose packages belong to no module (§4.3.1), is labelled `std:` followed by that import path, as in `std:errors`. A label's text after its prefix names no folder of this machine: it is read from import paths, or, for a `...` pattern into a member's vendor directory, from the pattern below that directory, read lexically. A label contains `:`, which no import path the toolchain accepts contains, so no typed pattern records one. The rendering of a pattern outside the analysis root, its relative path, is written beside its label and is not part of identity, however far it climbs, to the filesystem root included, where after its `..` it spells the directory from there: in the document as `target_locations`, a list with one object per distinct pair of label and relative path, `target` the label and `relative_path` the rendering, sorted by `target` and then `relative_path`, and `[]` where no entry is a label; on the screen under `Target`, the label's line followed, indented by two more spaces, by one line per relative path in `target_locations`' order, as `at ./../rdep/x`. Where no rendering exists (on Windows, a pattern on another volume), the label is recorded, `relative_path` is `null` and sorts first, and the screen line reads `at no path relative to the analysis root`. No pattern is refused for lying outside the analysis root. After rendering each pattern, sort the `target` entries in byte order and remove exact duplicate strings. Distinct entries remain distinct; typed argument order and repeats do not change `target`. The typed arguments are retained for a suggested command."
 
 **S2. §11 row, line 2883, third cell.**
 
 *Current*: "| a pattern spelled as a label, and a folder inside the analysis root named like one | label grammar | each exits 2, refused by the Go command; no typed pattern records a label |"
 
-*Proposed*: "| a pattern spelled as a label, and a folder inside the analysis root named like one | label grammar | each exits 2 with no result: the folder is refused by the Go command, typed with or without `...`; the pattern is refused by the Go command without `...`, and with `...` as a pattern that matches no package or, where its first element holds the `...`, is not anchored (§2.1); no typed pattern records a label |"
+*Proposed*: "| a pattern spelled as a label, and a folder inside the analysis root named like one | label grammar | each exits 2 with no result and nothing on standard output; no typed pattern records a label |"
 
 **S3. §11, one new row after line 2883, and the blank line at 2931 removed.**
 
-*Proposed row*: "| a `...` pattern into the vendor directory of a workspace member outside the analysis root, in vendor mode | target identity | exit 0; `vendor:` and the pattern below that directory where it starts above the root of every module whose packages it matched, otherwise the `module:` label of the shortest path among the modules whose roots it starts at or below, a nested `vendor` directory included; one label for one directory typed from the analysis root and from inside the member |"
+*Proposed row*: "| a `...` pattern into the vendor directory of a workspace member outside the analysis root, in vendor mode | target identity | exit 0; `vendor:` and the pattern below that directory where it starts above the root of the module whose path sorts first among the modules of the packages it matched, otherwise that module's `module:` label with its folder part read from the pattern below that directory, a nested `vendor` directory included; one label for one directory typed from the analysis root and from inside the member |"
 
 <!-- END ADR-0012 PROPOSED TEXT -->
 
@@ -565,7 +602,7 @@ without its leading indentation, which the patch keeps.
 
 *Current*: "`s...`. It is read from import paths, not directories, so it names no" / "folder of this machine, and spellings the Go command resolves to one" / "package give one label."
 
-*Proposed*: "`s...`. It is read from import paths, not directories, so it names no" / "folder of this machine, and spellings the Go command resolves to one" / "package give one label. A `vendor:` label, ADR-0012's, is the pattern" / "below a workspace member's vendor directory, where each directory's path" / "is the import path the Go command gives its package, and names no folder" / "of this machine either."
+*Proposed*: "`s...`. It is read from import paths, not directories, so it names no" / "folder of this machine, and spellings the Go command resolves to one" / "package give one label. For a `...` pattern into a workspace member's" / "vendor directory, ADR-0012 reads the folder part instead from the" / "pattern's path below that directory, lexically, and a `vendor:` label is" / "that pattern below the directory; neither names a folder of this machine."
 
 **A2. Lines 512–516**, in *The owning module*.
 
@@ -578,7 +615,7 @@ target*.
 
 *Current*: "a configuration, each saying which it names. The form is shared on purpose: both name a place inside a" / "module without naming a folder on this machine."
 
-*Proposed*: "a configuration, each saying which it names. The form is shared on purpose: a `module:` label and a" / "locator both name a place inside a module without naming a folder on this" / "machine. A `vendor:` label (ADR-0012) names an import-path pattern in a" / "vendor directory, above the root of every module whose packages it" / "matches, and shares no locator's form."
+*Proposed*: "a configuration, each saying which it names. The form is shared on purpose: a `module:` label and a" / "locator both name a place inside a module without naming a folder on this" / "machine. A `vendor:` label (ADR-0012) names a pattern below a vendor" / "directory that starts above the root of the module whose path sorts first" / "among the modules of the packages it matches, and shares no locator's form."
 
 **A4. Line 3**, the status line, gains "; amended by ADR-0012" after its
 existing text.
@@ -587,19 +624,19 @@ existing text.
 
 *Current*: "for the standard library, `std:` and the package's import path."
 
-*Proposed*: "for the standard library, `std:` and the package's import path; for a" / "`...` pattern in a workspace member's vendor directory that starts above" / "the root of every module whose packages it matches, `vendor:` and the" / "pattern below that directory (ADR-0012)."
+*Proposed*: "for the standard library, `std:` and the package's import path; for a" / "`...` pattern in a workspace member's vendor directory that starts above" / "the root of the module whose path sorts first among the modules of the" / "packages it matches, `vendor:` and the pattern below that directory" / "(ADR-0012)."
 
 **A6. Lines 341–342**, in R1.
 
 *Current*: "is always written. The label is not a path: it names a module and a folder" / "inside it, by names that are the same on every machine. The ground is the"
 
-*Proposed*: "is always written. The label is not a path: it names a module and a folder" / "inside it, or, as ADR-0012's `vendor:` label, an import-path pattern in a" / "vendor directory, by names that are the same on every machine. The ground is the"
+*Proposed*: "is always written. The label is not a path: it names a module and a folder" / "inside it, or, as ADR-0012's `vendor:` label, a pattern below a vendor" / "directory, by names that are the same on every machine. The ground is the"
 
 **A7. Line 547**, in *Vendor mode*.
 
 *Current*: "path and module path as the Go command reports them; R3 names the case."
 
-*Proposed*: "path and module path as the Go command reports them; R3 names the case." / "A `...` pattern in a member's vendor directory that starts above the root" / "of every module whose packages it matches is labelled `vendor:` and its" / "pattern instead (ADR-0012)."
+*Proposed*: "path and module path as the Go command reports them; R3 names the case." / "A `...` pattern in a member's vendor directory that starts above the root" / "of the module whose path sorts first among the modules of the packages it" / "matches is labelled `vendor:` and its pattern instead (ADR-0012)."
 
 **A8. Lines 552–553**, in *The label is never taken for a typed target*.
 
@@ -613,7 +650,7 @@ is about a target inside the root and an outside `replace` directory.
 ## Required fixtures
 
 One run per case, as subtests of `cmd/depmag`'s
-`TestOutsideTargetsAndTypedPathsFixture`, named `vendor01` to `vendor30`.
+`TestOutsideTargetsAndTypedPathsFixture`, named `vendor01` to `vendor35`.
 Each runs through the binary's run, on the layouts of *Measurements*, built
 at run time under `T`, each in its own directory. Run 25 becomes case V6 and
 is removed as a separate run. A case that changes a layout after vendoring
@@ -664,6 +701,11 @@ set, it is the layout's `ws/go.work`.
 | V28 | inside, from `ws` `./app/vendor/...`, and from `ws/app` `./vendor/...` | `./app/vendor/...` from both; `target_locations` `[]` | — | `example.com/dep/p` |
 | V29 | deps, `ws`, `../olib/vendor/example.com/dep/...`, then `../olib/vendor/example.com/dep/p` | `module:example.com/dep:...`, then `module:example.com/dep:p` | `./../olib/vendor/example.com/dep/...`, then `./../olib/vendor/example.com/dep/p` | `example.com/dep/p` each |
 | V30 | vendored, `ws`, `../olib/vendored/...` | `module:example.com/olib:vendored/...` | `./../olib/vendored/...` | `example.com/olib/vendored/y` |
+| V31 | imp, `ws`, `../olib/vendor/example.com/dep/sub/...` | `module:example.com/dep/sub:...` | `./../olib/vendor/example.com/dep/sub/...` | `example.com/dep/sub/s` |
+| V32 | aaa, `ws`, `../olib/vendor/example.com/dep/...` | `vendor:example.com/dep/...` | `./../olib/vendor/example.com/dep/...` | `example.com/aaa`, `example.com/dep/p` |
+| V33 | zzz, `ws`, `../olib/vendor/example.com/dep/...` | `module:example.com/dep:...` | `./../olib/vendor/example.com/dep/...` | `example.com/dep/p`, `example.com/zzz` |
+| V34 | nest, `ws`, `../olib/sub/vendor/...`, then `../olib/sub/vendor/example.com/dep/...` | `vendor:...`, then `module:example.com/dep:...` | `./../olib/sub/vendor/...`, then `./../olib/sub/vendor/example.com/dep/...` | `example.com/dep/p` each |
+| V35 | empty; from `ws` `./app/vendor:example.com/...`, and from `ws/app` `./vendor:example.com/...` | exit 2 each, standard output empty, "target matches no package" on standard error | — | — |
 
 V1, V11 and V12 also check the surface screen. The `Target` section must be
 exactly the label's line, then `    at ` followed by the relative path, then
@@ -706,7 +748,10 @@ except where it says *measured*, which is `cbe6ac3`'s own output.
 | 4 | the module meant taken from the last matched package | V14 | `example.com/dep/sub` (`sub/u` is last), so `module:example.com/dep/sub:...` |
 | 4 | the module meant taken as the longest path at or above the start | V14, V26 | `module:example.com/dep/sub:...`; `module:example.com/a/b:...` |
 | 4 | the module meant taken over every typed pattern's packages | V22 (deep2) | one label for both patterns |
-| 4 | the module meant taken over every loaded package, dependencies included | V29 | `example.com/aaa`, so `vendor:example.com/dep/...` |
+| 4 | the module meant taken over every loaded package, dependencies included | V31, V29 | V31: `example.com/dep`, the module of the loaded `t`, so `module:example.com/dep:sub/...`; V29: `example.com/aaa`, so `vendor:example.com/dep/...` |
+| ruling 2 | the start taken from the import path the Go command reports for the starting directory | V32 | the start `example.com/aaa`, at the module meant's root, so `module:example.com/aaa:...` (*measured*) |
+| ruling 3 | the folder part taken from that import path | V33 | the start `example.com/zzz`, above `example.com/dep`'s root, so `vendor:...` |
+| 2 | the member found as the first whose root contains the directory | V34 | `olib`, whose next element is `sub`, not `vendor`, so no `vendor:` label: `module:example.com/dep:...` (*measured*) |
 | 5 | a rule that gives `...` to every vendored `...` pattern | V7 | `module:example.com/dep:...`. The fixture review of `cbe6ac3` found that run 25 alone does not separate the rule from two wrong repairs, and asked for V7 (relayed from that review's report) |
 | 5 | the last `vendor` element | V8 | as above |
 
@@ -735,13 +780,16 @@ After the owner approves this draft, one repair round on `candidate/o8-code`:
     takes any `vendor` element by position.
   - It takes the module meant from the modules of the packages that pattern
     matched, by the Go command's `Match` for it, sorted by module path.
+  - It reads the start, and a `module:` label's folder part, from the
+    pattern's path below the vendor directory, lexically, not from the import
+    path the Go command reports for that directory.
   - It compares the start with the module path by whole elements.
   - It writes `vendor:` or `module:` as D1 and D2 say.
   - The member roots must come from what the Go command reports, spelled as
     it spells them. Whether the loaded data already carries them, or one more
     `go list -m` or `go env GOWORK` read is needed, is the implementation's
     choice. Either way it adds no dependency and changes no module file.
-- **The fixture.** Cases V1 to V30 above, replacing run 25, and the
+- **The fixture.** Cases V1 to V35 above, replacing run 25, and the
   fixed-path cases.
 - **The comments.** The comments that state what this record replaces are
   rewritten to match:
@@ -759,7 +807,10 @@ record are not applied at any draft tip. After the repair round, the patch
 is rebuilt against the repaired tip and checked with `git apply --check`.
 The owner applies that patch on `main` once the gate accepts the branch. It:
 
-- registers S3's row against the tests the repair round wrote, and rewrites
+- registers S3's row against the tests the repair round wrote, `cmd/depmag`'s
+  `TestOutsideTargetsAndTypedPathsFixture` and `internal/collect`'s
+  `TestATargetOutsideTheRootIsLabelledHoweverFarItClimbs`, which holds the
+  fixed-path cases, and rewrites
   the reading of the row S2 changes to name them, so `gapBudget` stays 0;
 - records D1 as fixed;
 - does not use the gap list.
