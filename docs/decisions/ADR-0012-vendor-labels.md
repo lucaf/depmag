@@ -158,7 +158,7 @@ The layouts:
 - **aaa**: as **vend**, with the member at `../olib`, and a third workspace
   member `example.com/aaa`, whose root is `olib/vendor/example.com/dep`,
   holding a `go.mod` and a Go file. Its path sorts before `example.com/dep`.
-  Each of D4's layouts below with an inner member was built and measured in two `go.work` orders:
+  Each layout below with an inner member was built and measured in two `go.work` orders:
   *o1*, `./app`, `../olib`, then the inner member; and *o2*, the inner member
   first, then `./app` and `../olib`.
 - **zzz**: as **aaa**, with that member named `example.com/zzz`, whose path
@@ -187,6 +187,10 @@ The layouts:
 - **insd4**: as **aaa**, with the inner member at
   `ws/app/vendor/example.com/dep`, inside the analysis root, and the vendor
   tree copied into `ws/app/vendor`.
+- **vx**: as **vend** with the member at `../olib` and the vendor tree in
+  `olib/vendor`, and a second member `example.com/vx` rooted at
+  `olib/vendorx`, beside the vendor directory; in o1 `../olib/vendorx` is
+  used last, in o2 first.
 - **nest**: as **vend**, with members `../olib` and `../olib/sub` (module
   `example.com/olibsub`), in that order in `go.work`, and the vendor tree in
   `olib/sub/vendor`.
@@ -273,6 +277,10 @@ The layouts:
 | novend o2 | the same two | `example.com/aaa` and `example.com/aaa/p` / `example.com/aaa/p`, module `example.com/aaa` | exit 0, `module_mode` `readonly`, `module:example.com/aaa:...` / `module:example.com/aaa:p/...` |
 | pfx o1, o2 | `ws`, `../olib/vendor/example.com/dep` | `example.com` | exit 0, `module:example.com:.` |
 | pfx o1 / o2 | `ws`, `../olib/vendor/example.com/dep/p` | `example.com/dep/p` / `example.com/p` | exit 0, `module:example.com/dep:p` / `module:example.com:p` |
+| vx o1, o2 | `ws`, `../olib/vendor/...`, then `../olib/vendor/example.com/dep/...` | `example.com/dep/p` each | exit 0 each, `module:example.com/dep:...` each |
+| aaa o1, o2 | `ws`, `../olib/vendor/example.com/dep/... ../olib/vendor/...` in one invocation, in either argument order | the first pattern's packages; warning `matched no packages` for the second | exit 2, "target matches no package: ../olib/vendor/..." |
+| aaa o1, o2 | `ws`, `--config nosuch.json ../olib/vendor/example.com/dep/...`, the file absent | — | exit 2, "--config nosuch.json: no such file" |
+| aaa o1, o2 | `ws`, `--config nosuch.json ../olib/vendor/...`, the file absent | no package | exit 2, "target matches no package: ../olib/vendor/..." |
 | nest | `ws`, `../olib/sub/vendor/...`, then `../olib/sub/vendor/example.com/dep/...` | `example.com/dep/p` each | exit 0 each, `module:example.com/dep:...` |
 | empty | `ws`, `./app/vendor:example.com/...`, and `ws/app`, `./vendor:example.com/...` | no package, warning `matched no packages` | exit 2 each, "target matches no package", nothing on standard output |
 
@@ -280,16 +288,20 @@ The folder rows without `...` were first measured on layout one, with the
 folder made last, after every other case had run on it. The rows of
 **folder** are its own layout.
 
-Of the patterns the Go command lists, DepMag refuses nine distinct
-spellings or spelling pairs (ten rows). It mislabels twelve rows that
+Outside D4's layouts (**aaa**, **zzz**, **pfx**, **de**, **vroot**, **beside**
+and **avd**), of the patterns the Go command lists in the rows above, DepMag
+at `cbe6ac3` refuses nine distinct
+spellings or spelling pairs (eleven rows), **gomodx**'s
+`../olib/vendor/example.com/...` among them. It mislabels seventeen rows that
 exit 0: `../olib/vendor/...` in **one**, **two** and **subonly**, `.../p`, the
 nested `q/vendor` from each of its three directories, **vend**'s
 `../vendor/olib/vendor/...`, **onek**'s `../lnk/vendor/...`, **one2**'s
-`vendor/...` pair, **vlink**'s `../olib/vendor/...`, and **nest**'s
-`../olib/sub/vendor/...`. For the `...` patterns of D4's layouts measured here
-that the Go command lists, it prints a label, except **beside**'s
-`../olib/vendor/example.com/...`, where it fails with an internal invariant
-error. That is DEFECTS.md
+`vendor/...` pair, **vlink**'s `../olib/vendor/...`, **nest**'s
+`../olib/sub/vendor/...`, and the `vendor/...` pattern of **gomodx**, **sib**,
+**nestv** and **vx**. For each `...` pattern of D4's layouts measured here,
+typed alone and without `--config`, that the Go command lists, it prints a
+label, except **beside**'s `../olib/vendor/example.com/...`, where it fails
+with an internal invariant error. That is DEFECTS.md
 D1, reopened by this record's first commit.
 
 ## Decision
@@ -346,12 +358,17 @@ directory, so the reason does not reach it. In **aaa**,
 orders, and `../olib/vendor/example.com/dep/p` is `module:example.com/dep:p`
 in o1 and `module:example.com/aaa:p` in o2, as the Go command reports it.
 
-D4 runs after the per-pattern zero-match check (§9.1.1, S6), so each refused
-case has one diagnostic. A pattern the Go command refuses exits with the Go
-command's error, before any step, as **avd**'s do in o1. A pattern that
-matches no package exits with "target matches no package", as **aaa**'s
-`../olib/vendor/...` does. D4's own diagnostic is for a pattern that matched
-packages.
+D4 runs once the zero-match check has passed for every pattern, and before
+configuration discovery (§9.1.1, S6), so each refused invocation has one
+diagnostic. A pattern the Go command refuses exits with the Go command's
+error, as **avd**'s do in o1. A pattern that matches no package exits with
+"target matches no package", as **aaa**'s `../olib/vendor/...` does, alone,
+typed with `../olib/vendor/example.com/dep/...` in either argument order, or
+with a `--config` file that does not exist (measured in both `go.work`
+orders). D4's own diagnostic is for an invocation whose every pattern
+matched packages, and comes before a configuration's: **aaa**'s
+`../olib/vendor/example.com/dep/...` with a missing `--config` file is
+refused by D4.
 
 D4's refusal is for that layout, not for lying outside the analysis root.
 It replaces the labels the earlier draft gave **aaa** and **zzz**.
@@ -591,9 +608,10 @@ and `../olib/x/vendor/...`. Taking the typed elements only when they hold
 ### Positive
 
 - Every pattern the Go command accepts into an outside member's vendor
-  directory, in vendor mode, gives either a result with a defined label or,
-  in D4's layouts, D4's refusal, the same in every checkout and from every
-  working directory that names the same directory as spelled.
+  directory, in vendor mode, and that matches a package gives either a
+  result with a defined label or, in D4's layouts, D4's refusal, the same in
+  every checkout and from every working directory that names the same
+  directory as spelled.
 - Findings 1 to 5 each get a stated expected value (*Required fixtures*).
 
 ### Negative / tradeoffs
@@ -614,7 +632,8 @@ and `../olib/x/vendor/...`. Taking the typed elements only when they hold
   below the module meant's path, the rule records
   `vendor:` and its pattern instead. Examples are `module:example.com/dep:...`,
   `module:example.com/dep/sub:...` and `module:example.com/dep:.../p`. A
-  pattern D4 refuses, which it labelled, records no result.
+  pattern D4 refuses records no result, whether `candidate/o8-code` labelled
+  it or failed on it.
 
 ## Specification impact
 
@@ -696,7 +715,7 @@ the current one byte for byte, except for five changes:
 
 *Current*: "  -> target zero-match check, per pattern (§4.3.1)"
 
-*Proposed*: "  -> target zero-match check, then the vendor-directory refusal (§9.4), per pattern (§4.3.1)"
+*Proposed*: "  -> target zero-match check, per pattern (§4.3.1), then the vendor-directory refusal, per pattern (§9.4)"
 
 **S7. §11 row, line 2881, third cell.**
 
@@ -781,7 +800,7 @@ existing text.
 
 *Current*: "relayed. The owner did not state this. It follows D30's reason for not"
 
-*Proposed*: "relayed. The owner did not state this. Outside ADR-0012's layout it follows D30's reason for not"
+*Proposed*: "relayed. The owner did not state the no-refusal rule. Outside ADR-0012's layout it follows D30's reason for not"
 
 **A12. Lines 832–833**, in *Positive*.
 
@@ -795,7 +814,7 @@ is about a target inside the root and an outside `replace` directory.
 ## Required fixtures
 
 One run per case, as subtests of `cmd/depmag`'s
-`TestOutsideTargetsAndTypedPathsFixture`, named `vendor01` to `vendor50`.
+`TestOutsideTargetsAndTypedPathsFixture`, named `vendor01` to `vendor53`.
 Each runs through the binary's run, on the layouts of *Measurements*, built
 at run time under `T`, each in its own directory. Run 25 becomes case V6 and
 is removed as a separate run. A case that changes a layout after vendoring
@@ -867,6 +886,9 @@ set, it is the layout's `ws/go.work`.
 | V48 | gomodx, `ws`, `../olib/vendor/...`, then `../olib/vendor/example.com/...`, each a pattern whose tree holds the non-member `go.mod` | `vendor:...`, then `vendor:example.com/...` | `./../olib/vendor/...`, then `./../olib/vendor/example.com/...` | `example.com/other/q` each |
 | V49 | novend, not in vendor mode: in o2, `ws`, `../olib/vendor/example.com/dep/...`, then `../olib/vendor/example.com/dep/p/...`; in o1, the same two | in o2, `module:example.com/aaa:...`, then `module:example.com/aaa:p/...`, by §9.4's import-path rule; in o1, exit 2 each, standard output empty, Go's "without -mod=vendor … has no package path" (Go's diagnostic) | `./../olib/vendor/example.com/dep/...`, then `./../olib/vendor/example.com/dep/p/...` | in o2, `example.com/aaa` and `example.com/aaa/p`, then `example.com/aaa/p` |
 | V50 | pfx, one directory: `../olib/vendor/example.com/dep` in o1 and in o2; `../olib/vendor/example.com/dep/p` in o1, then in o2 | `module:example.com:.` in both; `module:example.com/dep:p` in o1, `module:example.com:p` in o2 | `./../olib/vendor/example.com/dep`; `./../olib/vendor/example.com/dep/p` | `example.com`; `example.com/dep/p` in o1, `example.com/p` in o2 |
+| V51 | vx, in o1 and in o2, `ws`, `../olib/vendor/...`, then `../olib/vendor/example.com/dep/...`; a member's root, `olib/vendorx`, lies beside the vendor directory, not in it | `vendor:...`, then `module:example.com/dep:...` | `./../olib/vendor/...`, then `./../olib/vendor/example.com/dep/...` | `example.com/dep/p` each |
+| V52 | aaa, in o1 and in o2, `ws`, `../olib/vendor/example.com/dep/... ../olib/vendor/...` in one invocation, then the reverse argument order | exit 2 each, standard output empty, "target matches no package: ../olib/vendor/..." | — | — |
+| V53 | aaa, in o1 and in o2, `ws`, `--config nosuch.json ../olib/vendor/example.com/dep/...` with the file absent; then `--config nosuch.json ../olib/vendor/...` | exit 2 each, standard output empty: D4's diagnostic for the first, not the configuration's; "target matches no package" for the second | — | — |
 
 V1, V11 and V12 also check the surface screen. The `Target` section must be
 exactly the label's line, then `    at ` followed by the relative path, then
@@ -929,6 +951,9 @@ except where it says *measured*, which is `cbe6ac3`'s own output.
 | ruling 4 | D4 tested before the inside-or-outside test | V47 | the refusal, not `./app/vendor/example.com/dep/...` |
 | ruling 4 | a non-member `go.mod` the pattern reaches counted | V48 | the refusal, not `vendor:...` |
 | ruling 4 | D4 applied outside vendor mode | V49 (o2) | the refusal, not `module:example.com/aaa:...` |
+| ruling 4 | D4's containment of a member's root compared as text, not by whole elements | V51 | the refusal, not `vendor:...` |
+| ruling 4 | D4 run per pattern, interleaved with the zero-match check | V52 | D4's diagnostic for the first pattern, not "target matches no package" |
+| ruling 4 | D4 run after configuration discovery | V53 | the configuration's diagnostic, not D4's (*measured* at `cbe6ac3`) |
 | ruling 4 | any `go.mod` in the vendor directory taken as a member's root | V41 | the refusal, not `module:example.com/other:...` |
 | ruling 4 | refusing a pattern naming one directory | V42, V43, V50 | the refusal, not ADR-0011's label |
 | 4 | a text-prefix comparison of the start with the module path | the fixed-path whole-element case | `module:example.com/de:…`, not `vendor:example.com/dep/...` |
@@ -966,15 +991,18 @@ After the owner approves this draft, one repair round on `candidate/o8-code`:
     path the Go command reports for that directory.
   - It refuses a `...` pattern in D1's scope where any vendor directory it
     lies in holds, at or below it, itself included, another workspace
-    member's root, from the member roots the Go command reports, after the
-    zero-match check and before reading the start (S6).
+    member's root, from the member roots the Go command reports, once the
+    zero-match check has passed for every pattern and before configuration
+    discovery (S6), so not where `renderTarget` runs today, after
+    `ownership.Discover` (`internal/collect/collect.go:409` and `:419` at
+    `cbe6ac3`).
   - It compares the start with the module path by whole elements.
   - It writes `vendor:` or `module:` as D1 and D2 say.
   - The member roots must come from what the Go command reports, spelled as
     it spells them. Whether the loaded data already carries them, or one more
     `go list -m` or `go env GOWORK` read is needed, is the implementation's
     choice. Either way it adds no dependency and changes no module file.
-- **The fixture.** Cases V1 to V50 above, replacing run 25, and the
+- **The fixture.** Cases V1 to V53 above, replacing run 25, and the
   fixed-path cases.
 - **The comments.** The comments that state what this record replaces are
   rewritten to match:
@@ -985,7 +1013,9 @@ After the owner approves this draft, one repair round on `candidate/o8-code`:
   - `internal/collect/target.go:130` at `cbe6ac3`, "no pattern is refused
     for", which D4 makes false;
   - `internal/collect/rebase_test.go:230` at `cbe6ac3`, "No target is refused
-    for where it lies", and `:241`, "is not refused", which D4 makes false;
+    for where it lies", which D4 makes false;
+  - `internal/collect/target.go:336–339` and `:360–362` at `cbe6ac3`, which
+    document the last-`vendor` reading the repair replaces;
   - `internal/collect/rebase_test.go:245–248` at `cbe6ac3`, "read from the
     import path below `vendor`", which ruling 2 makes false.
 - **D1** stays *Open* on the branch.
