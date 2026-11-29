@@ -1,6 +1,6 @@
 # ADR-0012 — How a `...` pattern into an outside workspace member's vendor directory is labelled
 
-**Status:** Proposed
+**Status:** Accepted, by explicit human instruction, in the commit that applies its specification text
 **Date:** 2026-11-28, repaired six times, on 2026-11-28 and 2026-11-29, after its semantic and fixture reviews
 
 Amends §9.4 and the Accepted ADR-0011 on acceptance. This record proposes
@@ -198,7 +198,7 @@ The layouts:
   `example.com/olibsub`), in that order in `go.work`, and the vendor tree in
   `olib/sub/vendor`.
 - **empty**: as **folder**, with the folder `ws/app/vendor:example.com`
-  holding no file.
+  holding no Go file.
 
 | Layout | Directory, pattern | Go lists | DepMag at `cbe6ac3` |
 |---|---|---|---|

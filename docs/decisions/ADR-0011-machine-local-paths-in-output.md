@@ -1,6 +1,6 @@
 # ADR-0011 — Which paths output may show, and how a target outside the analysis root is recorded
 
-**Status:** Accepted, by explicit human instruction, in the commit that applies its specification text
+**Status:** Accepted, by explicit human instruction, in the commit that applies its specification text; amended by ADR-0012
 **Date:** 2026-11-26, revised 2026-11-27 around the owner's decisions of 2026-11-26 and 2026-11-27
 
 Resolves **O8** in `PENDING-DECISIONS.md` on acceptance. It amends sentences
@@ -292,14 +292,21 @@ root, read lexically, as spelled. Then:
 - *Outside.* A rendering whose first element after `./` is `..` lies outside
   it. Its `target` entry is a *label*: `module:`, the module path, `:`, and
   the pattern's folder inside that module, as in `module:corp.example/dep:p`;
-  for the standard library, `std:` and the package's import path.
+  for the standard library, `std:` and the package's import path; for a
+  `...` pattern in a workspace member's vendor directory, in vendor mode,
+  whose path there, read lexically, does not lie at or below the path of the module whose path
+  sorts first among the modules of the packages it matches, `vendor:` and
+  that path (ADR-0012).
   The label is part of result identity, as `target` is. The rendering itself,
   the *relative path*, is written beside the label in the document and on
   the screen, and is not part of identity.
 - *However far it climbs.* The relative path is written where it climbs to
   `/` too, and then spells the directory from the filesystem root after its
   `..` elements. No pattern is refused for lying outside the analysis root,
-  D33's cross-top-level case included (R3).
+  D33's cross-top-level case included (R3). ADR-0012 refuses a `...` pattern
+  into a workspace member's vendor directory, in vendor mode, that holds, at
+  or below it, itself included, another workspace member's root, for that
+  layout and not for lying outside the root.
 
 The folder part and the other details are settled under *Settled under the
 decision*, below.
@@ -339,7 +346,8 @@ confirms or reverses it, except R3's D33 case, which the owner decided on
 are always shown relative" refers to the relative path beside the label: it
 is the target as the ruling shows it, relative to the analysis root, and it
 is always written. The label is not a path: it names a module and a folder
-inside it, by names that are the same on every machine. The ground is the
+inside it, or, as ADR-0012's `vendor:` label, a pattern below a vendor
+directory, by names that are the same on every machine. The ground is the
 owner's "relative paths perhaps as done already". The objection, which the
 assessment states and this record records: for outside code the relative
 path "differs between copies in 4 of 6 cases, matching only where the code
@@ -348,13 +356,21 @@ machine's folders"" (`o8-identity-report.md:63`). This record reads the
 ruling's "except targets" as the exception that admits it, and says so in
 the completion criterion below.
 
-**R2. No refusal of DepMag's own for an outside target.** DepMag adds no
-refusal for a target outside the analysis root, so no command that works
+**R2. No refusal of DepMag's own for an outside target, but one.** DepMag
+adds no refusal for a target outside the analysis root, but ADR-0012's for a
+`...` pattern into a workspace member's vendor directory, in vendor mode,
+that holds, at or below it, itself included, another workspace member's
+root. That one is a trade made openly, by the owner's ruling 4 (ADR-0012):
+a pattern in that layout that exits 0 today becomes an error. “Today” is
+`cbe6ac3`, the unreleased candidate, and this record's accepted rule:
+`../olib/vendor/example.com/dep/...` in ADR-0012's layout **aaa** exits 0
+in both `go.work` orders at `cbe6ac3`. No released version gave such a
+pattern a result, so no released command breaks. Otherwise no command that works
 today becomes an error, and DepMag's own refusals measured above become
 results. Go's own refusals stay, as the assessment measured them: "wrong case;
 non-selected version; `...` in cache; folder above two members; folder in no
 module; link to a member | refused by Go" (`o8-identity-report.md:46`),
-relayed. The owner did not state this. It follows D30's reason for not
+relayed. The owner did not state the no-refusal rule. Outside ADR-0012's layout it follows D30's reason for not
 refusing absolute targets: "turning a working invocation into an error to
 save one unexported field is not a trade to make."
 (`docs/implementation/DEFECTS.md:10464–10465` at `7d939d4`). It is the costly part of the
@@ -499,7 +515,10 @@ different versions, and each document's module record gives its version."
   `module:corp.example/dep:...`, and below it `p/...`; and `s...` stays
   `s...`. It is read from import paths, not directories, so it names no
   folder of this machine, and spellings the Go command resolves to one
-  package give one label.
+  package give one label. For a `...` pattern into a workspace member's
+  vendor directory, in vendor mode, ADR-0012 reads the folder part instead from the
+  pattern's path below that directory, lexically, and a `vendor:` label is
+  that pattern below the directory; neither names a folder of this machine.
 - **What counts as outside.** As today: a rendering whose first element after
   `./` is `..`, read lexically. Nothing else changes category; a module
   cache, GOROOT or a `replace` directory inside the root is inside.
@@ -509,11 +528,15 @@ different versions, and each document's module record gives its version."
   (go1.27.1 `src/cmd/go/internal/search/search.go:387–393`), so `../olib/...`
   does not match a nested module `../olib/sub` even where it is a workspace
   member (measured by the semantic and fixture reviews of `35f81dc`, relayed),
-  and a folder above two modules is refused by Go (R2). No pattern whose
-  packages belong to more than one module was found; were one to occur, the
-  label names the module whose path sorts first, and the other packages are
-  in `matched_packages`, which identity already carries. That fallback is an
-  inference with no measured case.
+  and a folder above two modules is refused by Go (R2). That holds outside
+  vendor mode. In vendor mode a pattern into a vendor directory can match
+  packages of more than one module, since vendoring strips each module's
+  `go.mod`: measured by ADR-0012, `../olib/vendor/example.com/dep/...`
+  matches packages of `example.com/dep` and `example.com/dep/sub`. The label
+  then names the module whose path sorts first, and the other packages are
+  in `matched_packages`, which identity already carries; where the pattern's
+  path below the vendor directory, read lexically, does not lie at or below
+  that module's path, the label is ADR-0012's `vendor:`.
 - **A folder reached through a symbolic link.** It exits 0 today, measured
   above for a `replace` directory and for GOROOT, and relayed for the cache
   (`o8-identity-report.md:53`); the prototype refused it, comparing
@@ -545,12 +568,19 @@ different versions, and each document's module record gives its version."
   (R7), and not a path read from the cache's directory name.
 - **Vendor mode.** A package loaded from `vendor/` is labelled by its import
   path and module path as the Go command reports them; R3 names the case.
+  A `...` pattern in a member's vendor directory, in vendor mode, whose path
+  there, read lexically, does not lie at or below the path of the module whose path
+  sorts first among the modules of the packages it matches is labelled
+  `vendor:` and that path instead, and one in a vendor directory holding,
+  at or below it, another workspace member's root is refused (ADR-0012).
 - **Upper case.** It is kept as written: `module:corp.example/Dep:p`, distinct
   from `module:corp.example/dep:p`; the cache's `!dep` escaping is not in the
   label (`o8-identity-report.md:45`, relayed).
 - **The label is never taken for a typed target.** A folder target inside
-  the root is recorded with its `./`; a pattern typed as an import path is
-  checked by the Go command, whose `module.CheckImportPath` allows "ASCII
+  the root is recorded with its `./`; a pattern spelled as a label with
+  `...` matches no package or is not anchored, and DepMag refuses it
+  (ADR-0012); any other pattern typed as an import path is checked by the
+  Go command, whose `module.CheckImportPath` allows "ASCII
   letters, ASCII digits, and limited ASCII punctuation: - . _ and ~." and `+`
   (`x/mod/module/module.go:244`, `:270`, read through
   `cmd/go/internal/modload/import.go:296`, relayed from the owner's brief),
@@ -562,8 +592,12 @@ different versions, and each document's module record gives its version."
   the same form and are told apart by their line, not their bytes: a label
   appears under `Target` and in sentences and error messages that name the
   target, a locator in a configuration line and in error messages that name
-  a configuration, each saying which it names. The form is shared on purpose: both name a place inside a
-  module without naming a folder on this machine.
+  a configuration, each saying which it names. The form is shared on purpose: a `module:` label and a
+  locator both name a place inside a module without naming a folder on this
+  machine. A `vendor:` label (ADR-0012) names a pattern below a vendor
+  directory whose path there, read lexically, does not lie at or below the
+  path of the module whose path sorts first among the modules of the
+  packages it matches, and shares no locator's form.
 - **Where the relative path goes.**
   - *Document.* A new envelope field, `target_locations`: a list with one
     object per distinct pair of label and relative path, `{"target": <the
@@ -829,8 +863,9 @@ differently.
   with only the relative path beside it differing, except in R3's
   exceptions, which are the cases found and not a proof that no other
   exists.
-- No command that works today becomes an error, and DepMag's own refusals
-  measured above become results.
+- No released command becomes an error. One that works today, at `cbe6ac3`,
+  does in ADR-0012's layout, by the owner's ruling 4 (R2), and DepMag's own
+  refusals measured above become results.
 - O8 closes, and with it the entries that wait on it (below).
 
 ### Negative / tradeoffs

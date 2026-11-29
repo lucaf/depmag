@@ -26,6 +26,6 @@ pending.
 | [ADR-0009](ADR-0009-no-heuristic-suggestion.md) | No heuristic ownership suggestion, and no scaffolding requirement | Accepted |
 | [ADR-0010](ADR-0010-producer-identification.md) | Producer identification in every result | Accepted |
 | [ADR-0011](ADR-0011-machine-local-paths-in-output.md) | Which paths output may show, and how a target outside the analysis root is recorded | Accepted |
-| [ADR-0012](ADR-0012-vendor-labels.md) | How a `...` pattern into an outside workspace member's vendor directory is labelled | Proposed |
+| [ADR-0012](ADR-0012-vendor-labels.md) | How a `...` pattern into an outside workspace member's vendor directory is labelled | Accepted |
 
 See `PENDING-DECISIONS.md` for unresolved review findings.
