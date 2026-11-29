@@ -28,7 +28,7 @@ target outside the analysis root as ADR-0011 and §9.4 state, with the pins
 below, except for a `...` pattern into the `vendor/` directory of a
 workspace member outside the analysis root, in workspace vendor mode. For
 that, §9.4 gives no label where the pattern starts above the module it
-matches, and the code's answer is wrong. Measured on 2026-11-28 with
+matches, and the code at `cbe6ac3` answered wrongly. Measured on 2026-11-28 with
 `go list` and the binary built from `cbe6ac3`, on a workspace whose member
 `../olib` holds a `vendor/` tree (ADR-0012, *Measurements of 2026-11-28*):
 
@@ -46,18 +46,19 @@ matches, and the code's answer is wrong. Measured on 2026-11-28 with
   the pattern's".
 
 The Go command lists every one of these patterns and exits 0. ADR-0012,
-Proposed, drafts their labels. This entry stays open until that record is
-accepted and implemented, and until the five review findings it lists are
+Proposed, gives their labels and D4's refusal, and the code implements it
+from `d11baf9` on, ahead of the specification text the owner's patch
+applies. This entry stays open until that record is accepted, and until the
+five review findings it lists are
 resolved by fresh review.
 
 What the code does do is pinned by `cmd/depmag`'s
 `TestOutsideTargetsAndTypedPathsFixture`, ADR-0011's fixture, runs 1 to 22
 and a run 23 that types one outside folder by its absolute and its relative
-path in one invocation and asserts one `target_locations` object, with runs
-24 and 25 added by the reviews of `2e92658`: two labels in one invocation,
-ordered by label with each `at` line under its own, and
-`../olib/vendor/example.com/dep/...` in workspace vendor mode, labelled
-`module:example.com/dep:...`. It is also pinned by `internal/collect`'s
+path in one invocation and asserts one `target_locations` object, with run
+24 added by the reviews of `2e92658`: two labels in one invocation, ordered
+by label with each `at` line under its own. Run 25 is replaced by ADR-0012's
+cases V1 to V56, the subtests `vendor01` to `vendor56`. It is also pinned by `internal/collect`'s
 `TestATargetOutsideTheRootIsLabelledHoweverFarItClimbs`, which holds run
 13's unit half. Run 13's end-to-end half is skipped where no symbolic link
 crosses a top-level directory above the test's temporary directory, as in

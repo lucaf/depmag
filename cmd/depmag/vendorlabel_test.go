@@ -134,6 +134,8 @@ type vrun struct {
 	matched []string
 	has     []string
 	not     []string
+	order   []string // each of these on standard error, in this order
+	once    []string // each of these on standard error exactly once
 }
 
 // vcase is one case of ADR-0012's fixture table: its runs, whether their
@@ -302,6 +304,7 @@ func vendorCases(t *testing.T, fx outsideFixture) {
 	}
 	from := func(r vrun, cwd string) vrun { r.cwd, r.gowork = cwd, true; return r }
 	not := func(r vrun, s ...string) vrun { r.not = append(r.not, s...); return r }
+	ordered := func(r vrun, order []string, once ...string) vrun { r.order, r.once = order, once; return r }
 	orders := func(f func(o string) []vrun) []vrun { return append(f("o1"), f("o2")...) }
 
 	const (
@@ -506,14 +509,17 @@ func vendorCases(t *testing.T, fx outsideFixture) {
 			}
 		})},
 		{name: "vendor54", runs: orders(func(o string) []vrun {
-			return []vrun{refused("aaa-"+o, in+"/... ../olib/...", in+"/..."), refused("aaa-"+o, "../olib/... "+in+"/...", in+"/...")}
+			return []vrun{not(refused("aaa-"+o, in+"/... ../olib/...", in+"/..."), "../olib/..."),
+				not(refused("aaa-"+o, "../olib/... "+in+"/...", in+"/..."), "../olib/...")}
 		})},
 		{name: "vendor55", runs: []vrun{
-			not(fails("avd-o1", in+"/... "+pv+"/... "+in+"/vendor/...", "target matches no package: "+pv+"/...", notListed), d4),
-			not(fails("avd-o1", in+"/vendor/... "+pv+"/... "+in+"/...", "target matches no package: "+pv+"/...", notListed), d4),
+			ordered(not(fails("avd-o1", in+"/... "+pv+"/... "+in+"/vendor/...", "target matches no package: "+pv+"/...", notListed), d4),
+				[]string{"target matches no package: " + pv + "/...", notListed}, "go list -pgo=off"),
+			ordered(not(fails("avd-o1", in+"/vendor/... "+pv+"/... "+in+"/...", "target matches no package: "+pv+"/...", notListed), d4),
+				[]string{"target matches no package: " + pv + "/...", notListed}, "go list -pgo=off"),
 		}},
 		{name: "vendor56", runs: orders(func(o string) []vrun {
-			return []vrun{refused("aaa-"+o, in+"/... "+in+"/p/...", in+"/...", in+"/p/...")}
+			return []vrun{ordered(refused("aaa-"+o, in+"/... "+in+"/p/...", in+"/...", in+"/p/..."), nil, d4)}
 		})},
 	}
 
@@ -554,6 +560,16 @@ func vendorCases(t *testing.T, fx outsideFixture) {
 					for _, n := range r.not {
 						if strings.Contains(errb, n) {
 							t.Errorf("%s: standard error holds %q:\n%s", what, n, errb)
+						}
+					}
+					for i := 1; i < len(r.order); i++ {
+						if a, b := strings.Index(errb, r.order[i-1]), strings.Index(errb, r.order[i]); a < 0 || b < 0 || a > b {
+							t.Errorf("%s: standard error does not hold %q before %q:\n%s", what, r.order[i-1], r.order[i], errb)
+						}
+					}
+					for _, o := range r.once {
+						if n := strings.Count(errb, o); n != 1 {
+							t.Errorf("%s: standard error holds %q %d times, want once:\n%s", what, o, n, errb)
 						}
 					}
 					continue

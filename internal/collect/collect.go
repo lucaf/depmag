@@ -374,10 +374,10 @@ func Collect(opt Options) (*Result, error) {
 		}
 		return nil, describe(err, opt.AllowDownload)
 	}
-	// Order within acquisition (§9.1.1): stage 2, then the per-pattern
-	// zero-match check, then the matched packages and the modules owning
-	// them, then discovery - which needs Module.Dir, and canonicalization
-	// removes it. No second collection is required.
+	// Order within acquisition (§9.1.1): stage 2, the per-pattern zero-match
+	// check, §9.4's vendor refusal (ADR-0012, D4), the matched packages and
+	// the modules owning them, then discovery - which needs Module.Dir, and
+	// canonicalization removes it. No second collection is required.
 
 	// Stage 2 (§2.1) runs FIRST, and the order is not cosmetic: for a
 	// spelling like `all\` both it and the zero-match check fire, and
