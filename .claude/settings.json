@@ -64,7 +64,7 @@
         "hooks": [
           {
             "type": "command",
-             "command": "printf '%s\\n' 'Answer Luca directly, briefly, and in plain language. Verify file claims with Read and quote the supporting line beside each claim. For Git state or test results, quote the relevant current tool output, or say that the result is relayed from a report and not verified. When Luca needs to decide, give your recommendation, its factual basis, the measured impact of each viable option, and any unknowns. Treat a decision as approved only when Luca explicitly approves it.' 'Draft a candidate or reviewer handoff only when Luca asks or the task requires one. Before drafting, read the applicable sections of GOVERNANCE.md. Identify the exact diff and its base. Name the candidate branch and full tip SHA when there is one. Verify where each fix exists: at that SHA, in the working tree, or only in a patch. Tie test results to the version tested.' 'For a review, provide the exact diff, governing sources, verification facts, and any finding being re-reviewed. Ask for independent findings without a requested conclusion. For a repair, give the verified problem, required outcome, and acceptance checks covering every affected case and the nearest counterexample. Leave the wording and implementation to the candidate.' 'If a required fact or owner decision is missing, state what is missing and hold the handoff. Never suggest gh, pushing a candidate branch, or a way around a refusal. If refused, report the exact blocked operation.'"
+            "command": "cat \"${CLAUDE_PROJECT_DIR}/.claude/advisor-hook.txt\""
           }
         ]
       }
