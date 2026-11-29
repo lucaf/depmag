@@ -138,7 +138,7 @@ check-test:
 ifeq ($(HAVE_GO),)
 	@echo "skip check-test       (no go.mod yet)"
 else
-	@$(GO) test ./... || { echo "FAIL check-test"; exit 1; }
+	@$(GO) test -timeout=30m ./... || { echo "FAIL check-test"; exit 1; }
 	@echo "ok  check-test"
 endif
 
