@@ -604,19 +604,21 @@ func sameError(a, b *RawError) bool {
 	return a.Pos == b.Pos && a.Err == b.Err && slices.Equal(a.Ime, b.Ime)
 }
 
-// MainModules reports the module paths of the main modules, in the order the
-// Go command lists them: in workspace mode, every `use`d module (§4.3.1).
+// MainModules reports the main modules, in the order the Go command lists
+// them: in workspace mode, every `use`d module (§4.3.1). Each record's Dir is
+// the module's root as the Go command spells it, which for a workspace member
+// is go.work's spelling of its `use` path (ADR-0012).
 //
 // Only records with a go.mod are kept. Measured on a go.work with no `use`
 // directive, `go list -m -json` reports one main module, the synthetic
 // `command-line-arguments`, which carries no GoMod and is no member.
-func (r *Runner) MainModules() ([]string, error) {
+func (r *Runner) MainModules() ([]RawModule, error) {
 	out, err := r.run("list", "-m", "-json")
 	if err != nil {
 		return nil, err
 	}
 	dec := json.NewDecoder(bytes.NewReader(out))
-	var paths []string
+	var mods []RawModule
 	for {
 		var m RawModule
 		if err := dec.Decode(&m); err == io.EOF {
@@ -625,10 +627,10 @@ func (r *Runner) MainModules() ([]string, error) {
 			return nil, fmt.Errorf("decoding go list -m: %w", err)
 		}
 		if m.Main && m.GoMod != "" {
-			paths = append(paths, m.Path)
+			mods = append(mods, m)
 		}
 	}
-	return paths, nil
+	return mods, nil
 }
 
 // WorkDirectives reports the `go` and `toolchain` directives of the go.work in

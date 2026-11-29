@@ -195,6 +195,16 @@ type Options struct {
 // to prevent (§2.1).
 var ErrNoMatch = errors.New("target matches no package")
 
+// ErrVendorMember is §9.4's one refusal of a pattern outside the analysis
+// root (ADR-0012, D4): a `...` pattern into a workspace member's vendor
+// directory, in vendor mode, where that directory holds another workspace
+// member's root. It names every refused pattern, as typed, and says why; it
+// never says that a refused pattern matches no package, which would be false
+// for a pattern that matched packages.
+var ErrVendorMember = errors.New("target is refused: it lies in a workspace member's vendor directory " +
+	"that holds another workspace member's root, where its path below the vendor directory need not " +
+	"name its packages as the Go command does")
+
 // Collect resolves the context and builds the graph.
 func Collect(opt Options) (*Result, error) {
 	if len(opt.Patterns) == 0 {
@@ -306,7 +316,8 @@ func Collect(opt Options) (*Result, error) {
 	// After Resolve, under the resolved context: read first, under the
 	// inherited GOFLAGS, the Go command refused a §2.2.1 conflict before
 	// Resolve could name both sources.
-	if ctx.Workspace, err = workspaceMembers(listRunner, env.GOWORK, opt.AllowDownload); err != nil {
+	var memberRoots []string
+	if ctx.Workspace, memberRoots, err = workspaceMembers(listRunner, env.GOWORK, opt.AllowDownload); err != nil {
 		return nil, err
 	}
 
@@ -388,6 +399,14 @@ func Collect(opt Options) (*Result, error) {
 	if missing := unresolvedPatterns(opt.Patterns, provenance); len(missing) > 0 {
 		return nil, withConflict(fmt.Errorf("%w: %s", ErrNoMatch, strings.Join(missing, " ")), conflict)
 	}
+	// §9.4's vendor refusal (ADR-0012, D4) runs here, once every pattern has
+	// passed the zero-match check and before configuration discovery
+	// (§9.1.1), so it adds no diagnostic to an invocation an earlier step
+	// refuses, and a configuration's failure does not hide it.
+	vs := newVendorScope(ctx.Mode == buildctx.ModeVendor && ctx.InWorkspace(), memberRoots)
+	if bad := vendorRefusals(root, newInvocation(opt.Dir, nil).dir, opt.Patterns, vs); len(bad) > 0 {
+		return nil, withConflict(fmt.Errorf("%w: %s", ErrVendorMember, strings.Join(bad, " ")), conflict)
+	}
 
 	matchedPkgs := matchedPackages(raw)
 	if len(matchedPkgs) == 0 {
@@ -416,7 +435,7 @@ func Collect(opt Options) (*Result, error) {
 		return nil, err
 	}
 
-	target, locations, err := renderTarget(root, newInvocation(opt.Dir, nil).dir, opt.Patterns, raw)
+	target, locations, err := renderTarget(root, newInvocation(opt.Dir, nil).dir, opt.Patterns, raw, vs)
 	if err != nil {
 		return nil, err
 	}
@@ -999,19 +1018,29 @@ func describe(err error, allowDownload bool) error {
 // module is refused: its empty list would read as no workspace
 // (buildctx.Context.InWorkspace). Empty, not nil, outside a workspace:
 // TestEmptyClassificationListsAreEmitted refuses a null.
-func workspaceMembers(runner *gotool.Runner, gowork string, allowDownload bool) ([]string, error) {
+//
+// roots are the members' module roots as the Go command spells them, for
+// §9.4's vendor rule (ADR-0012), which reads a pattern against each member's
+// root followed by `vendor`; they are never part of a result.
+func workspaceMembers(runner *gotool.Runner, gowork string, allowDownload bool) (members, roots []string, err error) {
 	if gowork == "" || gowork == "off" {
-		return []string{}, nil
+		return []string{}, nil, nil
 	}
-	members, err := runner.MainModules()
+	mods, err := runner.MainModules()
 	if err != nil {
-		return nil, describe(err, allowDownload)
+		return nil, nil, describe(err, allowDownload)
 	}
-	if len(members) == 0 {
-		return nil, fmt.Errorf("go.work is in effect but uses no module")
+	if len(mods) == 0 {
+		return nil, nil, fmt.Errorf("go.work is in effect but uses no module")
+	}
+	for _, m := range mods {
+		members = append(members, m.Path)
+		if m.Dir != "" {
+			roots = append(roots, m.Dir)
+		}
 	}
 	sort.Strings(members)
-	return members, nil
+	return members, roots, nil
 }
 
 // ErrWorkspaceSumUpdate reports a workspace analysis the Go command could

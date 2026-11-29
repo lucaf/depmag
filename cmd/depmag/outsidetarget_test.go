@@ -32,8 +32,10 @@ import (
 // pattern, a build tag and a toolchain suffix, which DepMag does not resolve.
 // Each subtest is one run of the ADR, named by its number; run23 is the same
 // outside folder typed twice in one invocation, by its absolute and its
-// relative path, which must give one label and one location; run24 and run25
-// were added by the reviews of 2e92658 (below).
+// relative path, which must give one label and one location; run24 was added
+// by the reviews of 2e92658 (below). Run 25, a `...` pattern into an outside
+// member's vendor directory, is replaced by ADR-0012's cases, the subtests
+// vendor01 to vendor56 (vendorCases).
 //
 // Nothing is asserted about a path in standard error: the ruling permits one.
 func TestOutsideTargetsAndTypedPathsFixture(t *testing.T) {
@@ -468,30 +470,7 @@ func TestOutsideTargetsAndTypedPathsFixture(t *testing.T) {
 		}
 	})
 
-	// A `...` pattern into the vendor directory of a workspace member outside
-	// the analysis root, in workspace vendor mode: the Go command loads the
-	// package from the workspace's own vendor copy, whose directory is not
-	// below the pattern's, and the label is read from the import path below
-	// `vendor` (§9.4: a package loaded from vendor/ is labelled as its import
-	// path names it). The semantic review of 2e92658 found it refused as an
-	// internal invariant failure, where the base recorded the rendering.
-	t.Run("run25", func(t *testing.T) {
-		ws := filepath.Join(T, "wsv", "ws")
-		vendor := exec.Command("go", "work", "vendor")
-		vendor.Dir = ws
-		vendor.Env = append(os.Environ(), "GOFLAGS=", "GOWORK=")
-		if out, err := vendor.CombinedOutput(); err != nil {
-			t.Fatalf("go work vendor: %v\n%s", err, out)
-		}
-		code, out, errb := fx.run(t, ws, "surface", "--json", "../olib/vendor/example.com/dep/...")
-		mustExit(t, code, exitOK, errb)
-		doc := decode(t, out)
-		eq(t, "target", doc["target"], []any{"module:example.com/dep:..."})
-		eq(t, "target_locations", doc["target_locations"], []any{
-			map[string]any{"target": "module:example.com/dep:...", "relative_path": "./../olib/vendor/example.com/dep/..."},
-		})
-		eq(t, "matched_packages", doc["matched_packages"], []any{"example.com/dep/p"})
-	})
+	vendorCases(t, fx)
 }
 
 // outsideFixture is ADR-0011's layout under T.
@@ -550,16 +529,6 @@ func (f outsideFixture) build() {
 	writeFiles(t, filepath.Join(T, "c1", "proj"), proj)
 	writeFiles(t, filepath.Join(T, "c2", "x", "y", "proj"), proj)
 
-	writeFiles(t, filepath.Join(T, "wsv"), map[string]string{
-		"ws/go.work":                         "go 1.24\n\nuse ./app\n\nuse ../olib\n\nreplace example.com/dep v0.0.0 => ../depsrc\n",
-		"ws/app/go.mod":                      "module example.com/wsv/app\n\ngo 1.24\n\nrequire example.com/dep v0.0.0\n",
-		"ws/app/main.go":                     "package main\n\nimport _ \"example.com/dep/p\"\n\nfunc main() {}\n",
-		"olib/go.mod":                        "module example.com/olib\n\ngo 1.24\n",
-		"olib/o.go":                          "package olib\n",
-		"olib/vendor/example.com/dep/p/p.go": "package p\n",
-		"depsrc/go.mod":                      "module example.com/dep\n\ngo 1.24\n",
-		"depsrc/p/p.go":                      "package p\n",
-	})
 	writeFiles(t, filepath.Join(T, "wsi"), map[string]string{
 		"go.work":     "go 1.24\n\nuse ./app\n",
 		"app/go.mod":  "module example.com/wsi/app\n\ngo 1.24\n\nrequire example.com/sdep v0.0.0\n\nreplace example.com/sdep => ../sdep\n",

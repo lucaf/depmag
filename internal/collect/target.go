@@ -127,8 +127,14 @@ func cleanPattern(p string) string {
 // checkout, so that two checkouts at different locations stay comparable
 // (§2.2). The rendering is kept beside the label as its relative path, in
 // TargetLocations, and is not part of identity. However far it climbs it is
-// written, to the filesystem root included, and no pattern is refused for
-// where it lies.
+// written, to the filesystem root included. No pattern is refused for lying
+// outside the analysis root; the one refusal, §9.4's for a `...` pattern into
+// a vendor directory that holds another workspace member's root (ADR-0012,
+// D4), is vendorRefusals', made before configuration discovery.
+//
+// A `...` pattern into the vendor directory directly below a workspace
+// member's root, in vendor mode, is labelled by §9.4's vendor rule (ADR-0012,
+// D1 and D2): vs holds the members' roots there and is nil elsewhere.
 //
 // The rendered entries are then sorted in byte order and repeats removed, on
 // the owner's ruling of 2026-10-15 (PENDING-DECISIONS.md O13): `target` is
@@ -152,7 +158,7 @@ func cleanPattern(p string) string {
 // is an invariant failure, asserted at runtime as §3.4's identity is, and
 // returned as an error, never emitted: an absolute pattern never reaches
 // `target` (§9.4).
-func renderTarget(root, dir string, patterns []string, raw []gotool.RawPackage) ([]string, []TargetLocation, error) {
+func renderTarget(root, dir string, patterns []string, raw []gotool.RawPackage, vs *vendorScope) ([]string, []TargetLocation, error) {
 	matched := map[string][]*gotool.RawPackage{}
 	for i := range raw {
 		for _, m := range raw[i].Match {
@@ -186,7 +192,7 @@ func renderTarget(root, dir string, patterns []string, raw []gotool.RawPackage) 
 			}
 			relPath = &r
 		}
-		label, err := targetLabel(m, abs, matched[m])
+		label, err := targetLabel(m, abs, matched[m], vs.vendorDirOf(dir, m))
 		if err != nil {
 			// The pattern is not quoted: it can be a machine-local absolute path.
 			return nil, nil, fmt.Errorf("internal invariant violated (not a user error): target "+
@@ -244,7 +250,9 @@ func outside(rendering string) bool {
 // analysis root: `module:`, the module path, `:`, and the pattern written as
 // an import path within that module, or `std:` and the import path for the
 // standard library. m is the canonical pattern, abs the directory it names,
-// and recs the records whose Match carries m.
+// and recs the records whose Match carries m. vdir is the member's vendor
+// directory a `...` pattern lies in, under §9.4's vendor rule (ADR-0012), or
+// "" outside it.
 //
 // The label is read from import paths, as the Go command gives them, and not
 // from directories: spellings the Go command resolves to one package, through
@@ -257,14 +265,15 @@ func outside(rendering string) bool {
 // directory as go.work spells it (`../lnk/...` through a link to a member is
 // refused), and for a package it loads from that member's directory it
 // reports Dir in the same spelling, so the count of elements below the
-// pattern's directory is read from Dir. For a package it loads from the
-// workspace's vendor directory instead, Dir names that copy, which is not
-// below the pattern's directory (measured: `../olib/vendor/example.com/dep/...`
-// typed in workspace vendor mode reports Dir `<ws>/vendor/example.com/dep/p`).
-// Then the pattern's directory lies below a `vendor` element, and its import
-// path is the path below the last one, as the Go command reads a vendored
-// directory (vendorImportPath).
-func targetLabel(m, abs string, recs []*gotool.RawPackage) (string, error) {
+// pattern's directory is read from Dir.
+//
+// A `...` pattern into a member's vendor directory (vdir) is read instead from
+// its path below that directory, lexically, and not from the import paths
+// the Go command reports (ADR-0012, rulings 2 and 3): the start is that path
+// up to the element before the first containing `...`, and where it is the
+// module meant's path or below it the label is that module's `module:` label,
+// otherwise `vendor:` and the pattern below the vendor directory.
+func targetLabel(m, abs string, recs []*gotool.RawPackage, vdir string) (string, error) {
 	// The packages the pattern matched, not a test variant's record, which
 	// carries the same Match: ForTest names the package under test.
 	var pkgs []*gotool.RawPackage
@@ -281,9 +290,11 @@ func targetLabel(m, abs string, recs []*gotool.RawPackage) (string, error) {
 	if len(pkgs) == 0 {
 		return "", errors.New("it matched no package of its own")
 	}
-	// The Go command matches a directory pattern within one module. Were the
-	// packages to belong to more than one, the label names the module whose
-	// path sorts first (§9.4); its packages alone are read below.
+	// Outside vendor mode the Go command matches a directory pattern within
+	// one module. In vendor mode a pattern into a vendor directory can match
+	// packages of more than one; the module meant is the one whose path sorts
+	// first among the modules of the packages the pattern matched (§9.4,
+	// ADR-0012), and its packages alone are read below.
 	prefix, module := "std:", ""
 	if len(modules) > 0 {
 		module = slices.Sorted(maps.Keys(modules))[0]
@@ -310,13 +321,16 @@ func targetLabel(m, abs string, recs []*gotool.RawPackage) (string, error) {
 		}
 		return prefix + folder, nil
 	}
+	rest := strings.Join(elems[k:], "/")
+	if vdir != "" {
+		return vendorLabel(filepath.Join(abs, strings.Repeat("../", len(elems)-k)), vdir, rest, module)
+	}
 	// A `...` pattern: the import path of the directory before its first
 	// element containing `...`, then the rest of the pattern.
-	dirPath, err := prefixImportPath(elems[:k], filepath.Join(abs, strings.Repeat("../", len(elems)-k)), pkg)
+	dirPath, err := prefixImportPath(filepath.Join(abs, strings.Repeat("../", len(elems)-k)), pkg)
 	if err != nil {
 		return "", err
 	}
-	rest := strings.Join(elems[k:], "/")
 	folder := "."
 	if dirPath != "" {
 		if folder, err = withinModule(dirPath, module); err != nil {
@@ -330,14 +344,12 @@ func targetLabel(m, abs string, recs []*gotool.RawPackage) (string, error) {
 }
 
 // prefixImportPath is the import path of base, the directory a `...`
-// pattern names before its first element containing `...`, whose elements
-// are prefix; pkg is a package the pattern matched. Where pkg's Dir lies
-// below base, the import path is pkg's with as many trailing elements removed
-// as Dir has below base. Where it does not, base must lie below a `vendor`
-// element, and its import path is the path below the last one, which must
-// then begin pkg's import path. "" is the import path of GOROOT's src or of a
-// vendor directory itself.
-func prefixImportPath(prefix []string, base string, pkg *gotool.RawPackage) (string, error) {
+// pattern names before its first element containing `...`; pkg is a package
+// the pattern matched, whose Dir lies below base. The import path is pkg's
+// with as many trailing elements removed as Dir has below base. "" is the
+// import path of GOROOT's src. A pattern into a member's vendor directory is
+// not read here but by vendorLabel, from its path below that directory.
+func prefixImportPath(base string, pkg *gotool.RawPackage) (string, error) {
 	ip := strings.Split(pkg.ImportPath, "/")
 	if below, err := filepath.Rel(base, pkg.Dir); err == nil && below != ".." &&
 		!strings.HasPrefix(below, ".."+string(filepath.Separator)) {
@@ -350,23 +362,161 @@ func prefixImportPath(prefix []string, base string, pkg *gotool.RawPackage) (str
 		}
 		return strings.Join(ip[:len(ip)-n], "/"), nil
 	}
-	if v, ok := vendorImportPath(prefix); ok &&
-		(v == "" || pkg.ImportPath == v || strings.HasPrefix(pkg.ImportPath, v+"/")) {
-		return v, nil
-	}
 	return "", errors.New("a matched package's directory is not below the pattern's")
 }
 
-// vendorImportPath is the import path of a directory below a `vendor`
-// element: the path below the last one. ok is false outside any vendor
-// directory.
-func vendorImportPath(elems []string) (string, bool) {
-	for j := len(elems) - 1; j >= 0; j-- {
-		if elems[j] == "vendor" {
-			return strings.Join(elems[j+1:], "/"), true
+// vendorLabel is §9.4's label of a `...` pattern into a member's vendor
+// directory (ADR-0012, D1 and D2). base is the directory before the
+// pattern's first element containing `...`, vdir the vendor directory it lies
+// in, rest the pattern from that element on, and module the module meant.
+// The start is base's path below vdir, read lexically; at or below the
+// module's path, compared by whole elements, it gives the module's `module:`
+// label with its folder part read from the same path, and otherwise
+// `vendor:` and the pattern below vdir.
+func vendorLabel(base, vdir, rest, module string) (string, error) {
+	if module == "" {
+		return "", errors.New("a matched package in a vendor directory belongs to no module")
+	}
+	rel, err := filepath.Rel(vdir, base)
+	if err != nil {
+		return "", err
+	}
+	start := ""
+	if rel != "." {
+		start = filepath.ToSlash(rel)
+	}
+	if start == module || strings.HasPrefix(start, module+"/") {
+		if folder := strings.TrimPrefix(strings.TrimPrefix(start, module), "/"); folder != "" {
+			return "module:" + module + ":" + folder + "/" + rest, nil
+		}
+		return "module:" + module + ":" + rest, nil
+	}
+	if start == "" {
+		return "vendor:" + rest, nil
+	}
+	return "vendor:" + start + "/" + rest, nil
+}
+
+// vendorScope is what §9.4's vendor rule reads (ADR-0012): the module roots
+// of the workspace members, as the Go command spells them, in vendor mode.
+// It is nil outside a workspace or outside vendor mode, where the rule does
+// not apply.
+type vendorScope struct{ roots []string }
+
+// newVendorScope is the vendor rule's scope, or nil where it does not apply.
+func newVendorScope(vendorMode bool, roots []string) *vendorScope {
+	if !vendorMode || len(roots) == 0 {
+		return nil
+	}
+	return &vendorScope{roots: roots}
+}
+
+// within reports p at or below parent, by whole elements, as spelled.
+func within(parent, p string) bool {
+	rel, err := filepath.Rel(parent, p)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
+// patternBase is the directory a `...` pattern names before its first element
+// containing `...`, as spelled from dir, or "" for a pattern that has no such
+// element.
+func patternBase(dir, m string) string {
+	elems := strings.Split(m, "/")
+	k := slices.IndexFunc(elems, func(e string) bool { return strings.Contains(e, "...") })
+	if k < 0 {
+		return ""
+	}
+	prefix := strings.Join(elems[:k], "/")
+	if isAbsPattern(m) {
+		if prefix == "" {
+			return string(filepath.Separator)
+		}
+		return filepath.FromSlash(prefix)
+	}
+	return filepath.Join(dir, filepath.FromSlash(prefix))
+}
+
+// vendorDirs are the vendor directories directly below a member's root, the
+// element `vendor` byte for byte, that a `...` pattern's directory lies in,
+// each with the root it lies below. A pattern lies in two only where one
+// member's root is inside another's vendor directory, which vendorRefusals
+// refuses.
+func (vs *vendorScope) vendorDirs(dir, m string) (dirs, owners []string) {
+	if vs == nil {
+		return nil, nil
+	}
+	base := patternBase(dir, m)
+	if base == "" {
+		return nil, nil
+	}
+	for _, r := range vs.roots {
+		if v := filepath.Join(r, "vendor"); within(v, base) {
+			dirs, owners = append(dirs, v), append(owners, r)
 		}
 	}
-	return "", false
+	return dirs, owners
+}
+
+// vendorDirOf is the member's vendor directory a `...` pattern lies in, or "".
+func (vs *vendorScope) vendorDirOf(dir, m string) string {
+	dirs, _ := vs.vendorDirs(dir, m)
+	if len(dirs) == 0 {
+		return ""
+	}
+	return dirs[0]
+}
+
+// vendorRefusals is §9.4's refusal (ADR-0012, D4): the typed patterns, of a
+// filesystem-path `...` pattern rendering outside the analysis root, that
+// lie in a member's vendor directory holding, at or below it, the vendor
+// directory itself included, another member's root, whether or not the
+// pattern reaches that member's directory. There a pattern's path below the
+// vendor directory, which the vendor rule reads, need not name its packages
+// as the Go command does: which member's directory a directory there is read
+// in depends on go.work's order. A pattern naming one directory is labelled
+// by the import path the Go command gives its package, which reads no path
+// below the vendor directory, and is not refused; a go.mod that is no
+// member's root does not count.
+//
+// The caller runs it once every pattern has passed the zero-match check and
+// before configuration discovery (§9.1.1), so the refusal adds no diagnostic
+// to an invocation an earlier step refuses.
+func vendorRefusals(root, dir string, patterns []string, vs *vendorScope) []string {
+	if vs == nil {
+		return nil
+	}
+	var bad []string
+	for _, p := range patterns {
+		m := cleanPattern(p)
+		if !isFilesystemPattern(m) {
+			continue
+		}
+		abs := m
+		if !isAbsPattern(m) {
+			abs = filepath.Join(dir, filepath.FromSlash(m))
+		}
+		if rel, err := filepath.Rel(root, abs); err == nil && !outside(cleanPattern("./"+filepath.ToSlash(rel))) {
+			continue
+		}
+		dirs, owners := vs.vendorDirs(dir, m)
+		if refusedIn(vs.roots, dirs, owners) {
+			bad = append(bad, p)
+		}
+	}
+	return bad
+}
+
+// refusedIn reports a vendor directory, of dirs, holding at or below it the
+// root of a member other than the one it belongs to.
+func refusedIn(roots, dirs, owners []string) bool {
+	for i, v := range dirs {
+		for _, r := range roots {
+			if r != owners[i] && within(v, r) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // withinModule is an import path with the module path and the `/` after it

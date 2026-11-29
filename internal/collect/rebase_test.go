@@ -227,8 +227,9 @@ func first(p string) string {
 	return strings.SplitN(strings.TrimPrefix(filepath.ToSlash(p), "/"), "/", 2)[0]
 }
 
-// No target is refused for where it lies (§9.4, ADR-0011), on paths no
-// platform has to produce: a rendering that climbs every directory of the
+// No target is refused for lying outside the analysis root (§9.4, ADR-0011;
+// ADR-0012's one refusal is for a vendor directory holding another member's
+// root, and is checked below), on paths no platform has to produce: a rendering that climbs every directory of the
 // root, and so spells its directory from the filesystem root after its `..`,
 // is written as the relative path beside the label, as is a shorter climb;
 // a pattern inside the root keeps its rendering and has no location.
@@ -242,48 +243,82 @@ func first(p string) string {
 // label and the relative path, is the run13 subtest of cmd/depmag's
 // TestOutsideTargetsAndTypedPathsFixture, which runs where such a link exists.
 //
-// The case into an outside member's vendor directory is the semantic review
-// of 2e92658's: in workspace vendor mode the Go command loads the package from
-// the workspace's vendor copy, so its Dir is not below the pattern's
-// directory, and the label is read from the import path below `vendor`.
+// The cases into an outside member's vendor directory are ADR-0012's
+// fixed-path cases, in workspace vendor mode with the member root /w/olib: the
+// Go command loads a vendored package from the workspace's vendor copy, so
+// its Dir is not below the pattern's directory, and the label is read from
+// the pattern's path below the member's vendor directory, lexically (V1, V8,
+// V12, and the whole-element comparison of the start with the module path on
+// a constructed input). VENDOR and vendored are folders of the member, read by
+// §9.4's import-path rule (V23's and V30's comparisons), on every host whose
+// path separator is `/`. The refusal of D4 is checked on fixed paths after
+// them.
 func TestATargetOutsideTheRootIsLabelledHoweverFarItClimbs(t *testing.T) {
 	if filepath.Separator != '/' {
 		t.Skip("unix paths")
 	}
 	mod := func(p string) *gotool.RawModule { return &gotool.RawModule{Path: p} }
+	olib := []string{"/w/ws/app", "/w/olib"}
 	for _, c := range []struct {
 		root, match string
 		recs        []gotool.RawPackage
 		want, loc   string
+		vendor      bool
+		members     []string
 	}{
 		{"/home/u/proj", "/opt/x/...", []gotool.RawPackage{
 			{ImportPath: "example.com/x/a", Dir: "/opt/x/a", Module: mod("example.com/x")},
-		}, "module:example.com/x:...", "./../../../opt/x/..."},
+		}, "module:example.com/x:...", "./../../../opt/x/...", false, nil},
 		{"/a", "/b", []gotool.RawPackage{
 			{ImportPath: "example.com/b", Dir: "/b", Module: mod("example.com/b")},
-		}, "module:example.com/b:.", "./../b"},
+		}, "module:example.com/b:.", "./../b", false, nil},
 		{"/home/u/proj", "/home/u/outsider/...", []gotool.RawPackage{
 			{ImportPath: "example.com/outsider", Dir: "/home/u/outsider", Module: mod("example.com/outsider")},
-		}, "module:example.com/outsider:...", "./../outsider/..."},
+		}, "module:example.com/outsider:...", "./../outsider/...", false, nil},
 		{"/home/u/proj", "/opt/go/src/errors", []gotool.RawPackage{
 			{ImportPath: "errors", Dir: "/opt/go/src/errors", Standard: true},
-		}, "std:errors", "./../../../opt/go/src/errors"},
+		}, "std:errors", "./../../../opt/go/src/errors", false, nil},
 		{"/home/u/proj", "/home/u/proj/cmd/app", []gotool.RawPackage{
 			{ImportPath: "example.com/proj/cmd/app", Dir: "/home/u/proj/cmd/app", Module: mod("example.com/proj")},
-		}, "./cmd/app", ""},
+		}, "./cmd/app", "", false, nil},
 		{"/w/ws", "/w/olib/vendor/example.com/dep/...", []gotool.RawPackage{
 			{ImportPath: "example.com/dep/p", Dir: "/w/ws/vendor/example.com/dep/p", Module: mod("example.com/dep")},
-		}, "module:example.com/dep:...", "./../olib/vendor/example.com/dep/..."},
+		}, "module:example.com/dep:...", "./../olib/vendor/example.com/dep/...", true, olib},
+		// V1: a start above the module meant.
+		{"/w/ws", "/w/olib/vendor/...", []gotool.RawPackage{
+			{ImportPath: "example.com/dep/p", Dir: "/w/ws/vendor/example.com/dep/p", Module: mod("example.com/dep")},
+		}, "vendor:...", "./../olib/vendor/...", true, olib},
+		// V8: a nested vendor directory is a folder of its module.
+		{"/w/ws", "/w/olib/vendor/example.com/dep/q/vendor/...", []gotool.RawPackage{
+			{ImportPath: "example.com/dep/q/vendor/example.com/z", Dir: "/w/ws/vendor/example.com/dep/q/vendor/example.com/z", Module: mod("example.com/dep")},
+		}, "module:example.com/dep:q/vendor/...", "./../olib/vendor/example.com/dep/q/vendor/...", true, olib},
+		// V12: only the nested module's packages, whose root the start lies above.
+		{"/w/ws", "/w/olib/vendor/example.com/dep/...", []gotool.RawPackage{
+			{ImportPath: "example.com/dep/sub/s", Dir: "/w/ws/vendor/example.com/dep/sub/s", Module: mod("example.com/dep/sub")},
+		}, "vendor:example.com/dep/...", "./../olib/vendor/example.com/dep/...", true, olib},
+		// The whole-element comparison, on a constructed input: example.com/de
+		// is a prefix of example.com/dep as text, not by elements.
+		{"/w/ws", "/w/olib/vendor/example.com/dep/...", []gotool.RawPackage{
+			{ImportPath: "example.com/dep/p", Dir: "/w/ws/vendor/example.com/dep/p", Module: mod("example.com/de")},
+		}, "vendor:example.com/dep/...", "./../olib/vendor/example.com/dep/...", true, olib},
+		// V23's comparison: VENDOR is not the vendor directory, byte for byte.
+		{"/w/ws", "/w/olib/VENDOR/example.com/dep/...", []gotool.RawPackage{
+			{ImportPath: "example.com/olib/VENDOR/example.com/dep/p", Dir: "/w/olib/VENDOR/example.com/dep/p", Module: mod("example.com/olib")},
+		}, "module:example.com/olib:VENDOR/example.com/dep/...", "./../olib/VENDOR/example.com/dep/...", true, olib},
+		// V30's comparison: vendored is not vendor, by whole elements.
+		{"/w/ws", "/w/olib/vendored/...", []gotool.RawPackage{
+			{ImportPath: "example.com/olib/vendored/y", Dir: "/w/olib/vendored/y", Module: mod("example.com/olib")},
+		}, "module:example.com/olib:vendored/...", "./../olib/vendored/...", true, olib},
 		// Run 13's unit half.
 		{"/tmp/ws", "/private/tmp/ws/app/...", []gotool.RawPackage{
 			{ImportPath: "example.com/app", Dir: "/private/tmp/ws/app", Module: mod("example.com/app")},
 			{ImportPath: "example.com/app/cmd/app", Dir: "/private/tmp/ws/app/cmd/app", Module: mod("example.com/app")},
-		}, "module:example.com/app:...", "./../../private/tmp/ws/app/..."},
+		}, "module:example.com/app:...", "./../../private/tmp/ws/app/...", false, nil},
 	} {
 		for i := range c.recs {
 			c.recs[i].Match = []string{c.match}
 		}
-		got, locs, err := renderTarget(c.root, c.root, []string{c.match}, c.recs)
+		got, locs, err := renderTarget(c.root, c.root, []string{c.match}, c.recs, newVendorScope(c.vendor, c.members))
 		if err != nil {
 			t.Errorf("root %s, %s: %v; want no refusal", c.root, c.match, err)
 			continue
@@ -297,6 +332,30 @@ func TestATargetOutsideTheRootIsLabelledHoweverFarItClimbs(t *testing.T) {
 		}
 		if !sameLocations(locs, want) && !(len(locs) == 0 && len(want) == 0) {
 			t.Errorf("root %s, %s: target_locations %s, want %s", c.root, c.match, showLocations(locs), showLocations(want))
+		}
+	}
+	// D4 on fixed paths: a vendor directory holding another member's root,
+	// the vendor directory itself included, refuses every `...` pattern into
+	// it; a root beside it under a name beginning with vendor, a root inside
+	// the member but not in its vendor directory, a pattern naming one
+	// directory, and a pattern outside vendor mode are not refused.
+	for _, c := range []struct {
+		match   string
+		members []string
+		vendor  bool
+		refused bool
+	}{
+		{"/w/olib/vendor/example.com/dep/...", []string{"/w/olib", "/w/olib/vendor/example.com/dep"}, true, true},
+		{"/w/olib/vendor/example.com/other/...", []string{"/w/olib", "/w/olib/vendor/example.com/dep"}, true, true},
+		{"/w/olib/vendor/...", []string{"/w/olib", "/w/olib/vendor"}, true, true},
+		{"/w/olib/vendor/...", []string{"/w/olib", "/w/olib/vendorx"}, true, false},
+		{"/w/olib/vendor/...", []string{"/w/olib", "/w/olib/sub"}, true, false},
+		{"/w/olib/vendor/example.com/dep", []string{"/w/olib", "/w/olib/vendor/example.com/dep"}, true, false},
+		{"/w/olib/vendor/example.com/dep/...", []string{"/w/olib", "/w/olib/vendor/example.com/dep"}, false, false},
+	} {
+		got := vendorRefusals("/w/ws", "/w/ws", []string{c.match}, newVendorScope(c.vendor, c.members))
+		if (len(got) > 0) != c.refused {
+			t.Errorf("%s with members %v, vendor mode %v: refused %v, want %v", c.match, c.members, c.vendor, got, c.refused)
 		}
 	}
 }
