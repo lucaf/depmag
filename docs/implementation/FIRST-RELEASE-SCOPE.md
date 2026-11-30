@@ -705,8 +705,8 @@ accepted answer is implemented. Neither analysis nor refusal of the layout
 is presumed, and the work is not limited to the diagnostic.
 
 **Decision 7b, D37: apply the remaining §11 text.** The proposed deferral
-is rejected. What remains is specification text; no behaviour change is
-requested.
+is rejected. What remained was specification text, since applied in the
+owner's `0393107` (row 9); no behaviour change is requested.
 
 **Decision 8, the accepted correction.** The D51/D62/D65 bounded repair
 already accepted on `main` is this release's correction work. No further
@@ -825,8 +825,8 @@ not accepted until the owner accepts it.
        "a suggestion a user accepted". Both state or presume the permission
        principle 9 loses. The brief scopes §4.5's change to its
        scaffolding-output wording. Whether the heading and that paragraph
-       change with it is a dependency for the owner, reported rather than
-       widened here.
+       changed with it was a dependency for the owner; ADR-0009, in the
+       owner's `a82519f`, replaced §4.5 whole, heading included (row 11).
      - §4.6's versioned-module bullet, which admits the target case "by §16
        principle 9" so "that this sentence and principle 8 do not contradict
        it at two sites" (`spec/depmag_spec.md:850–856` at `4e0b476`). It
@@ -837,12 +837,12 @@ not accepted until the owner accepts it.
        (`docs/decisions/ADR-0002-classification-contract.md:#`). It relies
        on principle 9's decider rule, which survives; a consistency check,
        not a site for amendment.
-   - *Open dependency, Accepted ADR-0003:* it quotes the heuristic-suggestion
-     clause, "Heuristics may suggest an ownership class", that the planned
-     amendment removes. The future amendment determines whether that
-     quotation stands as historical rationale or whether a normative
-     dependency requires an amendment of ADR-0003. This record does not
-     decide it, and nothing in it authorizes editing ADR-0003.
+   - *Dependency, Accepted ADR-0003, since resolved:* it quotes the clause,
+     "Heuristics may suggest an ownership class", that the amendment
+     removed. Whether that quotation stands as historical rationale or a
+     normative dependency requires amending ADR-0003 was the amendment's to
+     settle; ADR-0009 kept it as history, with a note in ADR-0003, row 11.
+     This record decides none of it and authorizes no edit of ADR-0003.
    - *Authority left unchanged:*
      - principle 8's prohibition, "provenance must not be promoted to
        authorship by a version resolution or a heuristic"
@@ -1018,8 +1018,8 @@ corresponding verification again.
 - *Installation.* No clean-environment verification (stage A) is recorded
   on any platform.
 - *Producer stamp.* "What an untagged build stamps is not measured" no
-  longer holds. ADR-0010 measured each local build route, "Every route measured on go1.27.1 and also run on go1.26.3 and go1.26.8"
-  (`docs/decisions/ADR-0010-producer-identification.md:464` at `863321f`), on a macOS host only; Linux hosts are among its unmeasured routes.
+  longer holds on a macOS host. ADR-0010 measured "What each locally available build route stamps"
+  (`docs/decisions/ADR-0010-producer-identification.md:459` at `863321f`), most routes on go1.27.1 only and some also on go1.26.3 and go1.26.8. Its unmeasured routes include Linux hosts and a tree inside a Mercurial, Subversion or Fossil work tree.
 
 ### Unresolved questions
 
@@ -1032,14 +1032,14 @@ corresponding verification again.
 - D61's three questions, above: the owner ruled on them on 2026-11-24 (row 8).
 - The producer field's name, its `schema_version` treatment, its untagged
   value and its format coverage: answered by ADR-0010 (row 3).
-- The scaffolding amendment's wording dependencies, the reasoning §4.5
+- The scaffolding amendment's wording dependencies: the reasoning §4.5
   retains, whether §4.5's heading and second paragraph change with its
   scaffolding-output wording, and the line between a heuristic and the
-  user's pattern: answered by ADR-0009 (row 11).
+  user's pattern. Each is answered by ADR-0009 (row 11).
 - Whether ADR-0003's quotation of principle 9's removed clause stands as
-  historical rationale: ADR-0009 keeps it as history, with a note (row 11).
+  historical rationale or needs an ADR amendment, above: answered by ADR-0009, which keeps it as history, with a note in ADR-0003 (row 11).
 - The 0.x policy text, and how the release notes treat the provenance the
-  proposal asked users to keep, now that outputs will name their producer.
+  proposal asked users to keep, now that outputs name their producer.
 - D36's mapped-not-exercised coverage limit, how the release notes state
   it.
 
@@ -1062,16 +1062,16 @@ is unchanged.
 |---|---|---|---|
 | 1 | P | "Version `v0.1.0` and the 0.x policy" | Pending. The identifier stays provisional until the identifier check, which is not authorized; the 0.x policy text is not adopted by this record. |
 | 2 | V | "Release-identifier check" | Pending; not authorized. Precedes the identifier's confirmation and the final release-preparation commit. |
-| 3 | P | "Producer provenance, not embedded" | Superseded by decision 2: producer identification is required for `v0.1.0`, informational and outside result identity. Workstream 4 is done, *inspected* at `863321f`. The ADR: ADR-0010, accepted in the owner's `e025f2f`. The §8.4 amendment: `e025f2f`, which adds `producer` to §8.4's envelope and §7.6's screen line, "Every result also reports its producer (§8.4), in both formats" (`spec/depmag_spec.md:1826` at `863321f`). The untagged representation: `e025f2f`'s mapping, the stamped version verbatim, "`(devel)` included" (`spec/depmag_spec.md:2235` at `863321f`), with what each local build route stamps measured in ADR-0010 on a macOS host only. The field: `ad60d94` (`internal/report/producer.go`, `cmd/depmag/producer.go`), its tests repaired in `72d0c95`, `faa89cb`, `677d683`, `7f07075` and `25235af`. The reconciliation: `e025f2f` amends ADR-0007's C6 and annotates ADR-0008's S10, S12, AC3 and AC7; `ad60d94` inserts the producer into condition D's expectations before comparing, and the whobaseline captures keep their bytes, only their README changing since `4e0b476`. Moved to row 13: the release notes will not state that outputs do not name their producer. |
+| 3 | P | "Producer provenance, not embedded" | Superseded by decision 2: producer identification is required for `v0.1.0`, informational and outside result identity. Workstream 4 is done, *inspected* at `863321f`. The ADR: ADR-0010, accepted in the owner's `e025f2f`. The §8.4 amendment: `e025f2f`, which adds `producer` to §8.4's envelope and §7.6's screen line, "Every result also reports its producer (§8.4), in both formats" (`spec/depmag_spec.md:1826` at `863321f`). The untagged representation: `e025f2f`'s mapping, the stamped version verbatim, "`(devel)` included" (`spec/depmag_spec.md:2235` at `863321f`), with what each local build route stamps measured in ADR-0010 on a macOS host only. The field: `ad60d94` (`internal/report/producer.go`, `cmd/depmag/producer.go`), its tests repaired in `72d0c95`, `faa89cb`, `677d683`, `7f07075` and `25235af`. The reconciliation: `e025f2f` amends ADR-0007's C6 and annotates ADR-0008's S10, S12, AC3 and AC7; `ad60d94` inserts the producer into condition D's expectations before comparing, and the whobaseline captures keep their bytes, only their README changing since `4e0b476`. Moved to row 13: the release notes will not state that outputs do not name their producer; they say what ADR-0010 asks of them, "**The release notes,** later: what `producer` reports, with the limit" (`docs/decisions/ADR-0010-producer-identification.md:2677` at `863321f`), a replaced build's missing version, `go run`'s `(devel)` and the `GOPROXY=off` pseudo-version among it; and the provenance the evidence column asks them to list, whose treatment *Unresolved questions* keeps open. Moved to row 16: stage A's recording of producer provenance. |
 | 4 | P | "Terminal output carries no public guarantee" | Superseded by decision 3's narrower policy: §6.1's exit-code semantics preserved, each screen's documented meaning stable, exact bytes not publicly promised, internal regression checks in force. |
 | 5 | P | "Supported-environment selection" | Answered by decision 3: macOS, Linux and Windows WSL; native Windows not selected. Its condition "within the tested evidence" is superseded. Verified only as under *Verification gaps*; WSL unverified, O9 open. Stage A verifies each selected platform. |
 | 6 | I | "D51 and D62: a shared cause or not" | Completed: investigation delivered, one cause. |
 | 7 | F or D | "D51 and D62 correction" | Completed: the bounded D51/D62/D65 correction is accepted on `main` and is this release's correction work (decision 8). The residual §9.2 interpretation, the three pattern classifications and the conflict-recovery proposal stay open, outside this row. |
-| 8 | D | "D61" | Superseded as a deferral by decision 7a: investigate, decide, implement (workstream 5). All three are done, *inspected* at `863321f`. Investigated: D61's reproductions in `DEFECTS.md`, `9722dd5` to `d04c0c0`, each changing only that file. Decided: the owner's ruling of 2026-11-24, recorded under D61 by `e976653`, keeps the refusal and gives it a message that says it is neither a user error nor an internal invariant. Implemented: `e976653`, the message in `reportingView`, "is a layout DepMag's reporting cannot represent" (`internal/collect/reported.go:200` at `863321f`), and `cmd/depmag/sharedpath_test.go`'s four refusal tests and one control, `783a4c5` and `7129a06` repairing how a test writes `xtmainq`'s vendored package. Those tests were run on go1.27.1, darwin/arm64, only, as D61 records. No part of this row remains. D61 stays under *Open* in `DEFECTS.md`, a placement D61 says does not mean the defect is still present. |
+| 8 | D | "D61" | Superseded as a deferral by decision 7a: investigate, decide, implement (workstream 5). All three are done, *inspected* at `863321f`. Investigated: D61's reproductions in `DEFECTS.md`, `9722dd5` to `d04c0c0`, each changing only that file. Decided: the owner's ruling of 2026-11-24, relayed and recorded under D61 by `e976653`: keep the refusal, implementation-only, with a message that calls the layout neither a user error nor an internal invariant. Implemented: `e976653` replaces the guard's "internal invariant violated (not a user error)" with a message saying that this "is a layout DepMag's reporting cannot represent" (`internal/collect/reported.go:200` at `863321f`), in `reportingView`, and adds `cmd/depmag/sharedpath_test.go`'s four refusal tests and one control; `783a4c5` repairs how a test writes `xtmainq`'s vendored package, and `7129a06` corrects the comment that explains it. Those tests were run on go1.27.1, darwin/arm64, only, as D61 records. No part of this row remains. The ruling accepts that layouts the Go command builds and tests stay refused under `include` and `only`, among them `xtbuild`, `xtws`, `xtmainq` and `xtmainws`, and leaves re-keying for a later ADR; whether row 13's known limitations list those layouts is not decided here. D61 stays under *Open* in `DEFECTS.md`, a placement D61 says does not mean the defect is still present. |
 | 9 | D | "D37's §11 text, and mapped-not-exercised coverage" | §11 text: superseded as a deferral; required by decision 7b (workstream 3); done, *inspected* at `863321f`. The owner's `0393107` replaced the local-to-first-party row's invariant, whose last cell reads "the external surface is unchanged; assertion recorded" (`spec/depmag_spec.md:2807` at `863321f`), and recorded under D37 the owner's ruling that both keys of each duplicate-key pair stay. No first cell or registry key changed; only that row's reading in `internal/docs/matrix_test.go` was rewritten. D37 stays under *Open* until an owner commit moves it to *Fixed*. Mapped-not-exercised coverage: not addressed by decision 7b; a recorded limit, unchanged. How the release notes state it is row 13's, as *Unresolved questions* lists. |
-| 10 | P | "D55" | Answered by decision 4: binds whoever holds two results. *Inspected* at `863321f`. Done: the §2.2.2 clarification, the owner's `84af988`, "the warning is applied by whoever holds two results" (`spec/depmag_spec.md:218` at `863321f`), with D55's resolution note. Still required before the tag: the §8.4 check (workstream 2). No file records it. `84af988` leaves §8.4's restatement as it was, "difference is a warning, never silently ignored but not a hard" (`spec/depmag_spec.md:2223` at `863321f`); only that commit's message says the restatement delegates to §2.2.2. Moved to row 13: the release-notes instruction to compare the recorded toolchain. |
-| 11 | P | "§4.6 scaffolding" | Answered by decision 5: amend (C), no defect filed, no implementation. Workstream 1 is done, *inspected* at `863321f`. ADR-0009 was accepted in the owner's `a82519f`, which also removed §4.6's scaffolding bullet, replaced §4.5 whole, heading included, removed "scaffolding" from §13.1 step 4a, restated principle 9 as "Only the target-owning module, a version resolution, or an explicit user" (`spec/depmag_spec.md:3481` at `863321f`) assertion may decide an ownership class, and added ADR-0003's historical note. `spec/depmag_spec.md` contains no "scaffold". The implementation needs no change, by ADR-0009's audit: "No production change follows, and none is proposed." (`docs/decisions/ADR-0009-no-heuristic-suggestion.md:411` at `863321f`). No part of this row remains. |
-| 12 | P | "ADR-0001's absolute-path rule (O8)" | Answered by ADR-0011, accepted in the owner's `e6cc524`: results show a folder of this machine only relatively, and a target typed as a folder outside the analysis root is recorded by a label with its relative path beside it. ADR-0012, accepted in the owner's `1ba25f7`, labels a `...` pattern into an outside workspace member's vendor directory in vendor mode, and refuses one where a vendor directory it lies in holds another member's root. Done, *inspected* at `863321f` (A). The code: `2e92658` and `65db023` for ADR-0011, `d11baf9` and `d710554` for ADR-0012. The fixture test: `TestOutsideTargetsAndTypedPathsFixture` (`cmd/depmag/outsidetarget_test.go:41` at `863321f`), runs 1 to 24 and ADR-0012's cases `vendor01` to `vendor56`. The registration: `2e92658` registers the three §11 rows ADR-0011's acceptance put on the gap list, and `1ba25f7` registers ADR-0012's two new rows, leaving the gap list empty and `gapBudget = 0` (`internal/docs/matrix_test.go:630` at `863321f`). D1 is under *Fixed* in `DEFECTS.md`. No part of this row remains. |
+| 10 | P | "D55" | Answered by decision 4: binds whoever holds two results. Required before the tag: the §2.2.2 clarification and the §8.4 check (workstream 2). *Inspected* at `863321f`. Done: the §2.2.2 clarification, the owner's `84af988`, "the warning is applied by whoever holds two results" (`spec/depmag_spec.md:218` at `863321f`), with D55's resolution note; D55 stays under *Open* in `DEFECTS.md`. Still required: the §8.4 check. `84af988` leaves §8.4's restatement as it was. That restatement names §2.2.2 as a section that rules comparability, "the sections that rule it are" (`spec/depmag_spec.md:2221` at `863321f`), and restates the warning, "difference is a warning, never silently ignored but not a hard" (`spec/depmag_spec.md:2223` at `863321f`). No record says the check was made; only `84af988`'s message says the restatement delegates to §2.2.2 and is not amended. Moved to row 13: the release-notes instruction to compare the recorded toolchain. |
+| 11 | P | "§4.6 scaffolding" | Answered by decision 5: amend (C), no defect filed, no implementation. Required before the tag: workstream 1, now done, *inspected* at `863321f`. ADR-0009 was accepted in the owner's `a82519f`, which also removed §4.6's scaffolding bullet, replaced §4.5 whole, heading included, removed "scaffolding" from §13.1 step 4a, restated principle 9 as "Only the target-owning module, a version resolution, or an explicit user assertion may decide an ownership class." (`spec/depmag_spec.md:3481–3482` at `863321f`), and added ADR-0003's historical note. `spec/depmag_spec.md` contains no "scaffold". The implementation needs no change, by ADR-0009's audit, which read the code at `7b933f7`: "No production change follows, and none is proposed." (`docs/decisions/ADR-0009-no-heuristic-suggestion.md:411` at `863321f`). No part of this row remains. |
+| 12 | P | "ADR-0001's absolute-path rule (O8)" | Answered by ADR-0011, accepted in the owner's `e6cc524`: results show a folder of this machine only relatively, and a target typed as a folder outside the analysis root is recorded by a label with its relative path beside it. ADR-0012, accepted in the owner's `1ba25f7`, labels a `...` pattern into an outside workspace member's vendor directory in vendor mode, and refuses one where a vendor directory it lies in holds another member's root. Done, *inspected* at `863321f` (A). The code: `2e92658` and `65db023` for ADR-0011, `d11baf9` and `d710554` for ADR-0012. The fixture test: `TestOutsideTargetsAndTypedPathsFixture` (`cmd/depmag/outsidetarget_test.go:41` at `863321f`), runs 1 to 24 and ADR-0012's cases `vendor01` to `vendor56`. Some subtests skip on a stated host condition: run07, run09, vendor23 and run 13's end-to-end half, which D1 records as skipped "as in every governed session". The registration: `2e92658` registers the three §11 rows ADR-0011's acceptance put on the gap list, and `1ba25f7` registers ADR-0012's two new rows, leaving the gap list empty and `gapBudget = 0` (`internal/docs/matrix_test.go:630` at `863321f`). D1 is under *Fixed* in `DEFECTS.md`. No part of this row remains. |
 | 13 | F | "Release notes: changes, known limitations, unmet requirements under B, the compatibility policy, and the provenance to keep" | Still required, after the workstreams. Changed in content: no statement that outputs do not name their producer; the decision 3 policy; the instruction to compare the recorded toolchain. No B exclusion is selected by this brief. |
 | 14 | F | "README install and first-use section" | Still required. |
 | 15 | P | "README status wording" | Answered by decision 9: the drafted wording is the template; the README task writes the confirmed identifier. README unchanged here. |
@@ -1081,8 +1081,11 @@ is unchanged.
 | 19 | V | "Postpublication verification (stage C)" | Pending; after publication; not authorized. |
 | 20 | O | "Embedded producer identification or a version command; a verified `go install` path; prebuilt binaries; release automation; macOS CI; the default-selected-path marker" | Split. Embedded producer identification: superseded, now required (row 3, workstream 4). The rest stay optional and are not release gates: a version command, a verified `go install` path, prebuilt binaries, release automation, macOS CI and the default-selected-path marker. A version command is not required by decision 2. |
 
-Rows 3 and 8 to 12 were updated after a check against `main` at
+Rows 3 and 8 to 12, and the sentences elsewhere in this record that stated
+their status, were updated on 2026-11-30 after a check against `main` at
 `863321f0bc53b60007dea47b7834af66c1b1c806`, the commit their dispositions
-call *inspected*. Each part a disposition names was checked in the files
-the named commit changed, and each named commit is an ancestor of
-`863321f`. The other rows were not checked again.
+call *inspected*. Each part a disposition calls done was checked in the
+files the named commit changed, and each named commit is an ancestor of
+`863321f` (`git merge-base --is-ancestor`). Two parts name no settling
+commit: row 10's §8.4 check, not found done, and row 12's D1 placement,
+read in `DEFECTS.md`. The other rows were not checked again.
