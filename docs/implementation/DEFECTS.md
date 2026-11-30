@@ -3971,7 +3971,7 @@ makes the same attribution and is false under §9.4 as amended (ADR-0011,
 *Required fixtures*); it joins this entry. Neither comment is repaired
 here.
 
-### D67 — An overlay, a `-modfile`, or the `go` directive of go.mod or go.work changed during a `--tests=only` run is refused as "internal invariant violated (not a user error)"
+### D67 — An overlay, a `-modfile`, go.mod's `go` or `toolchain` directive, or go.work's `go` directive changed during a `--tests=only` run can be refused as "internal invariant violated (not a user error)"
 
 Filed on the owner's brief of 2026-11-30, which asked which sites printing
 that message a user can reach. It reaches one site, the build-context
@@ -3986,12 +3986,15 @@ compares the two loads' contexts with their test modes blanked, through
 and on any difference returns the error quoted below. A context records
 its overlay and its `-modfile` each as a `FileRef`
 (`internal/buildctx/buildctx.go:38-41` at `4b8d370`), which holds a path
-and the file's digest, taken once per load. The declared `go` directive is
-a separate field of the context, `DeclaredGo`
-(`internal/collect/collect.go:315` at `4b8d370`), filled once per load by
-`declaredDirectives` (`internal/collect/collect.go:1221-1239` at
-`4b8d370`), which reads the directive from go.work in workspace mode, else
-from the `-modfile`, else from go.mod.
+and the file's digest, taken once per load. The declared `go` and
+`toolchain` directives are two other fields of the context, declared as
+`DeclaredGo` and `DeclaredToolchain`
+(`internal/buildctx/buildctx.go:64-65` at `4b8d370`). Both are assigned in
+one statement,
+`ctx.DeclaredGo` (`internal/collect/collect.go:315` at `4b8d370`), once
+per load, from what `declaredDirectives`
+(`internal/collect/collect.go:1221-1239` at `4b8d370`) reads: go.work in
+workspace mode, else the `-modfile`, else go.mod.
 
 Measured on 2026-11-30, darwin/arm64, go1.27.1, offline, with a binary
 built from a git checkout of `4b8d370`. `<abs>` replaces the directory of
@@ -4027,9 +4030,22 @@ depmag: internal invariant violated (not a user error): the runtime load resolve
 The same loop under `--tests=include` gave exit 0 in six of six runs. A
 loop that keeps `go 1.24` and changes only a line of spaces after it,
 alternating its length between 23 and 24, gave exit 0 in six of six runs
-under `--tests=only`, with nothing on standard error: go.mod has no digest
-in the context, and a change to it was measured to reach the site only
-through its `go` directive.
+under `--tests=only`, with nothing on standard error.
+
+A loop that keeps `go 1.24` and alternates a `toolchain` directive between
+`go1.24.1` and `go1.24.2` (the run with the file left alone has
+`go1.24.2`) gave exit 2 in three of eight runs under `--tests=only`, and
+exit 0 in five:
+
+```text
+$ <abs>/depmag surface --tests=only .
+exit=2
+depmag: internal invariant violated (not a user error): the runtime load resolved a different build context from the test-aware load, {GOOS:darwin GOARCH:arm64 CGOEnabled:true Tags:[] Mode:readonly Workspace:[] Tests: ModFile:<nil> Overlay:<nil> DeclaredGo:1.24 DeclaredToolchain:go1.24.2 EffectiveToolchain:go1.27.1} against {GOOS:darwin GOARCH:arm64 CGOEnabled:true Tags:[] Mode:readonly Workspace:[] Tests: ModFile:<nil> Overlay:<nil> DeclaredGo:1.24 DeclaredToolchain:go1.24.1 EffectiveToolchain:go1.27.1}
+```
+
+The three runs printed this text. The review of `6e969fe` (2026-11-30,
+semantic-reviewer adapter, model Opus 5.5) measured the same route,
+relayed: five of eight runs exited 2.
 
 **A `-modfile`.** `GOFLAGS=-modfile=alt.mod`. `alt.mod` holds the module
 and `go 1.24` lines of `go.mod` and then a line of spaces, whose length the
@@ -4040,7 +4056,8 @@ exited 2 with the same message, both contexts `DeclaredGo:1.24` and
 **go.work.** The module's parent directory holds `go.work`, `use ./m`, and
 the loop alternates its `go` directive between `1.24` and `1.25`. Five of
 six runs exited 2 with the same message, `Workspace:[example.com/m]` in
-both contexts and `DeclaredGo` `1.24` in one and `1.25` in the other. A
+both contexts, and `DeclaredGo` `1.24` in one context and `1.25` in the
+other. A
 first loop alternating `1.23` and `1.24` gave a different exit 2 in five of
 six runs, the Go command's refusal of a `go.work` older than its module,
 and is not counted here.
@@ -4053,8 +4070,9 @@ show which value differed; read from the outputs above. The refusal
 itself, exit 2 with no result, is not in question here, and what the
 diagnostic should say instead is not decided.
 
-Not measured for this entry: `impact` and `who`, other inputs the context is resolved
-from (vendor directory presence, `GOENV`), and the races under `exclude`.
+Not measured for this entry: go.work's `toolchain` directive, `impact` and
+`who`, other inputs the context is resolved from (vendor directory
+presence, `GOENV`), and the races under `exclude`.
 Relayed, not measured here: the first semantic review of this entry
 (2026-11-30, semantic-reviewer adapter, model Opus 5.5) ran a `-modfile`
 loop that alternated `alt.mod`'s `go` directive between `1.23` and `1.24`,
@@ -4062,8 +4080,9 @@ not a line of spaces as above, and in one run both contexts showed
 `DeclaredGo:1.24` while `ModFile` differed. The second semantic review
 (2026-11-30, same adapter and model) read that loop from the first
 review's script and ran it again: five of eight runs exited 2, and in two
-of them both contexts showed the same `DeclaredGo`, `1.24` in one and
-`1.23` in the other, while `ModFile` differed. The first review read this
+of them both contexts showed the same `DeclaredGo` (in one of those two
+runs `1.24` in both contexts, in the other run `1.23` in both), while
+`ModFile` differed. The first review read this
 as the digest and the declared directive of one load being taken from
 different contents of the file. Outside the owner's brief; not filed here.
 
@@ -4107,8 +4126,12 @@ corp.example/y
 
 and `package z` is written to `w/vendor/other.example/z/z.go` and to
 `o/vendor/other.example/z/z.go`, and `package y` to
-`o/vendor/corp.example/y/y.go`, which only the last command below reads.
-From `w`:
+`o/vendor/corp.example/y/y.go`, the directory that the last two commands
+below name. Relayed from the review of `6e969fe` (2026-11-30,
+semantic-reviewer adapter, model Opus 5.5): the commands naming
+`../o/vendor/other.example/z` gave the same results with that file as
+without it, and with it moved aside the `go list` naming
+`../o/vendor/corp.example/y` exited 1. From `w`:
 
 ```text
 $ go list -f '{{.ImportPath}}|{{.Module.Path}}|{{.Match}}' ./m ../o/vendor/other.example/z
