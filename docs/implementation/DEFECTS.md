@@ -4218,7 +4218,8 @@ and only its diagnostic changed. Where the two contexts differ,
 built in `contextChanged`
 (`internal/collect/contextchange.go:20-26` at `9b073fa`), says that the
 context was resolved twice and the two differ, names each differing field
-by its document name with its value in each load, a `-modfile` or an
+by its JSON name in `buildctx.Context`, which is not always the document's
+(corrected below), with its value in each load, a `-modfile` or an
 `-overlay` by relative path and digest, and says that a file it is resolved
 from changed between the two loads. The comparison itself is unchanged,
 and so is the code that records the build context.
@@ -4262,6 +4263,43 @@ darwin/arm64, only.
 Not changed: the race the first semantic review read, a load's digest and
 declared directive taken from different contents of one file, relayed
 above, which is outside this repair.
+
+**Corrected, 2026-12-01, in `f1a3bf4`
+(`f1a3bf45cdcd76ccc28b216852c5e88f710ecd39`),** on two findings that the
+code review and the semantic review of `201e371` (2026-12-01,
+code-reviewer and semantic-reviewer adapters, model Opus) each made,
+relayed and then measured here. First, at `9b073fa` the field list came
+from `buildctx.Context`'s JSON encoding, whose names are not the
+document's: a Go environment file changed from empty to `CGO_ENABLED=0`
+between the loads printed `cgo_enabled is true with tests and false
+without`, where the document's key is `cgo`. Second, that encoding drops an
+empty tag list, while the comparison, `reflect.DeepEqual`, tells one apart
+from no tags: the same file changed to `GOFLAGS=-tags=,` was refused with
+the list empty, "and the two differ: . A file it is resolved from".
+`contextDifferences` now compares each field with `reflect.DeepEqual`, as
+the refusal does, so a refused pair always has a field named, and names it
+by its Go name. It writes a nil list as `unset` and an empty one as `[]`,
+and a file outside the analysis root as having no path. The message's last
+sentence now says the refusal happens when an input it is resolved from,
+the Go environment file named among them, changes while DepMag runs,
+rather than stating that one changed. Measured as above, with a Go
+environment file named by `GOENV`, on binaries built from `201e371` and
+from `f1a3bf4`: at `201e371` the two routes print the messages quoted in
+this paragraph; at `f1a3bf4` each exits 2 with nothing on standard output
+and names `Tags is unset with tests and [] without` and `CGOEnabled is true
+with tests and false without`. The five routes above still exit 2 at
+`f1a3bf4`, naming `DeclaredGo`, `DeclaredToolchain`, `Overlay`, `ModFile`
+and `DeclaredGo`, and the counterexamples, the CGO change among them under
+`--tests=include`, exit 0. `TestContextDifferencesNamesWhatTheRefusalComparedUnequal`,
+in the same test file, requires both of those field lists, an
+`EffectiveToolchain` and an outside-root `Overlay`, and every field of
+`buildctx.Context` changed alone to be named alone; run against
+`201e371`'s code it fails on each of them, and at `f1a3bf4` it passes.
+
+The statements above that the defect is Open and not repaired, and that
+what the diagnostic should say is not decided, are left as written, as in
+D61. The wording was written by this repair's implementer; the owner has
+not ruled on it.
 
 ### D37 — Seven §11 rows were filed as overtaken, contradicted, wrong or duplicated as written
 
