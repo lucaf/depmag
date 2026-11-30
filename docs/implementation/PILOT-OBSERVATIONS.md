@@ -532,7 +532,7 @@ The registration places each configuration at the clone's root, as
 discovery (`PILOT-REGISTRATION.md:#`, "The file is placed at
 `DIR/kubernetes/.depmag.json` before the run. The registered context leaves
 `GOWORK` unset (pre-run fact 5), so the workspace is active, and the file is
-both the analysis-root candidate", for the first; `PILOT-REGISTRATION.md:801–808`
+both the analysis-root candidate", for the first; `:801–808`
 for the second). This collection did
 not. The clones lie outside this candidate's writable area. The brief for
 this step, given before collection, directed that no file be written into
