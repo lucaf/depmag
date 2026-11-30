@@ -3971,124 +3971,6 @@ makes the same attribution and is false under §9.4 as amended (ADR-0011,
 *Required fixtures*); it joins this entry. Neither comment is repaired
 here.
 
-### D67 — An overlay, a `-modfile`, go.mod's `go` or `toolchain` directive, or go.work's `go` directive changed during a `--tests=only` run can be refused as "internal invariant violated (not a user error)"
-
-Filed on the owner's brief of 2026-11-30, which asked which sites printing
-that message a user can reach. It reaches one site, the build-context
-comparison quoted below.
-
-Read from the source, no run: `Collect` calls `runtimeSurface`
-(`internal/collect/collect.go:640-644` at `4b8d370`) under `--tests=only`
-and under no other mode. That loads the target
-a second time under `exclude`, resolving the build context again. It
-compares the two loads' contexts with their test modes blanked, through
-`reflect.DeepEqual` (`internal/collect/reported.go:166-169` at `4b8d370`),
-and on any difference returns the error quoted below. A context records
-its overlay and its `-modfile` each as a `FileRef`
-(`internal/buildctx/buildctx.go:38-41` at `4b8d370`), which holds a path
-and the file's digest, taken once per load. The declared `go` and
-`toolchain` directives are two other fields of the context, declared as
-`DeclaredGo` and `DeclaredToolchain`
-(`internal/buildctx/buildctx.go:64-65` at `4b8d370`). Both are assigned in
-one statement,
-`ctx.DeclaredGo` (`internal/collect/collect.go:315` at `4b8d370`), once
-per load, from what `declaredDirectives`
-(`internal/collect/collect.go:1221-1239` at `4b8d370`) reads: go.work in
-workspace mode, else the `-modfile`, else go.mod.
-
-Measured on 2026-11-30, darwin/arm64, go1.27.1, offline, with a binary
-built from a git checkout of `4b8d370`. `<abs>` replaces the directory of
-that binary. Module `example.com/m` (go 1.24) holds `main.go` (package
-main, an empty `main`) and `main_test.go` (one empty test). Every command
-below runs from that module's directory. In each case one run with the
-file left alone exits 0 with nothing on standard error, and each other run
-has a background loop that writes the file's next content to a temporary
-file and moves it over the file, until the command returns.
-
-**An overlay.** `ov.json` is `{"Replace":{}}`, and the loop writes that
-text followed by between 0 and 49 spaces, a different count on each pass;
-every content it writes is valid JSON, the unchanged one among them:
-
-```text
-$ GOFLAGS=-overlay=ov.json <abs>/depmag surface --tests=only .
-exit=2   (nothing on standard output)
-depmag: internal invariant violated (not a user error): the runtime load resolved a different build context from the test-aware load, {GOOS:darwin GOARCH:arm64 CGOEnabled:true Tags:[] Mode:readonly Workspace:[] Tests: ModFile:<nil> Overlay:0x56ab12f24220 DeclaredGo:1.24 DeclaredToolchain: EffectiveToolchain:go1.27.1} against {GOOS:darwin GOARCH:arm64 CGOEnabled:true Tags:[] Mode:readonly Workspace:[] Tests: ModFile:<nil> Overlay:0x56ab12f24080 DeclaredGo:1.24 DeclaredToolchain: EffectiveToolchain:go1.27.1}
-```
-
-Seven of seven such runs exited 2 with this message; the two hexadecimal
-values differed from run to run.
-
-**go.mod.** No GOFLAGS. The loop alternates `go.mod`'s `go` directive
-between `1.23` and `1.24`. Two of six runs exited 2, and four exited 0:
-
-```text
-$ <abs>/depmag surface --tests=only .
-exit=2
-depmag: internal invariant violated (not a user error): the runtime load resolved a different build context from the test-aware load, {GOOS:darwin GOARCH:arm64 CGOEnabled:true Tags:[] Mode:readonly Workspace:[] Tests: ModFile:<nil> Overlay:<nil> DeclaredGo:1.24 DeclaredToolchain: EffectiveToolchain:go1.27.1} against {GOOS:darwin GOARCH:arm64 CGOEnabled:true Tags:[] Mode:readonly Workspace:[] Tests: ModFile:<nil> Overlay:<nil> DeclaredGo:1.23 DeclaredToolchain: EffectiveToolchain:go1.27.1}
-```
-
-The same loop under `--tests=include` gave exit 0 in six of six runs. A
-loop that keeps `go 1.24` and changes only a line of spaces after it,
-alternating its length between 23 and 24, gave exit 0 in six of six runs
-under `--tests=only`, with nothing on standard error.
-
-A loop that keeps `go 1.24` and alternates a `toolchain` directive between
-`go1.24.1` and `go1.24.2` (the run with the file left alone has
-`go1.24.2`) gave exit 2 in three of eight runs under `--tests=only`, and
-exit 0 in five:
-
-```text
-$ <abs>/depmag surface --tests=only .
-exit=2
-depmag: internal invariant violated (not a user error): the runtime load resolved a different build context from the test-aware load, {GOOS:darwin GOARCH:arm64 CGOEnabled:true Tags:[] Mode:readonly Workspace:[] Tests: ModFile:<nil> Overlay:<nil> DeclaredGo:1.24 DeclaredToolchain:go1.24.2 EffectiveToolchain:go1.27.1} against {GOOS:darwin GOARCH:arm64 CGOEnabled:true Tags:[] Mode:readonly Workspace:[] Tests: ModFile:<nil> Overlay:<nil> DeclaredGo:1.24 DeclaredToolchain:go1.24.1 EffectiveToolchain:go1.27.1}
-```
-
-The three runs printed this text. The review of `6e969fe` (2026-11-30,
-semantic-reviewer adapter, model Opus 5.5) measured the same route,
-relayed: five of eight runs exited 2.
-
-**A `-modfile`.** `GOFLAGS=-modfile=alt.mod`. `alt.mod` holds the module
-and `go 1.24` lines of `go.mod` and then a line of spaces, whose length the
-loop alternates between 23 and 24. Four of six runs
-exited 2 with the same message, both contexts `DeclaredGo:1.24` and
-`ModFile` printed as two different hexadecimal values.
-
-**go.work.** The module's parent directory holds `go.work`, `use ./m`, and
-the loop alternates its `go` directive between `1.24` and `1.25`. Five of
-six runs exited 2 with the same message, `Workspace:[example.com/m]` in
-both contexts, and `DeclaredGo` `1.24` in one context and `1.25` in the
-other. A
-first loop alternating `1.23` and `1.24` gave a different exit 2 in five of
-six runs, the Go command's refusal of a `go.work` older than its module,
-and is not counted here.
-
-The defect: the message says the condition is a programming error and not
-the user's, and a file of the user's module or workspace, changed while
-DepMag runs, reaches it. A pointer field, `Overlay` or `ModFile`, is
-printed as a memory address, so in those cases the diagnostic does not
-show which value differed; read from the outputs above. The refusal
-itself, exit 2 with no result, is not in question here, and what the
-diagnostic should say instead is not decided.
-
-Not measured for this entry: go.work's `toolchain` directive, `impact` and
-`who`, other inputs the context is resolved from (vendor directory
-presence, `GOENV`), and the races under `exclude`.
-Relayed, not measured here: the first semantic review of this entry
-(2026-11-30, semantic-reviewer adapter, model Opus 5.5) ran a `-modfile`
-loop that alternated `alt.mod`'s `go` directive between `1.23` and `1.24`,
-not a line of spaces as above, and in one run both contexts showed
-`DeclaredGo:1.24` while `ModFile` differed. The second semantic review
-(2026-11-30, same adapter and model) read that loop from the first
-review's script and ran it again: five of eight runs exited 2, and in two
-of them both contexts showed the same `DeclaredGo` (in one of those two
-runs `1.24` in both contexts, in the other run `1.23` in both), while
-`ModFile` differed. The first review read this
-as the digest and the declared directive of one load being taken from
-different contents of the file. Outside the owner's brief; not filed here.
-
-Open, and not repaired: no production path, diagnostic or test was changed
-for it.
-
 ### D68 — A single-directory pattern into a workspace member's vendor directory, outside the analysis root, is refused as "internal invariant violated (not a user error)" where the Go command places its package in a module whose path does not prefix it
 
 Filed on the owner's brief of 2026-11-30, which named this site first. Found
@@ -4207,6 +4089,179 @@ Open, and not repaired: no production path, diagnostic or test was changed
 for it.
 
 ## Fixed
+
+### D67 — An overlay, a `-modfile`, go.mod's `go` or `toolchain` directive, or go.work's `go` directive changed during a `--tests=only` run can be refused as "internal invariant violated (not a user error)"
+
+Filed on the owner's brief of 2026-11-30, which asked which sites printing
+that message a user can reach. It reaches one site, the build-context
+comparison quoted below.
+
+Read from the source, no run: `Collect` calls `runtimeSurface`
+(`internal/collect/collect.go:640-644` at `4b8d370`) under `--tests=only`
+and under no other mode. That loads the target
+a second time under `exclude`, resolving the build context again. It
+compares the two loads' contexts with their test modes blanked, through
+`reflect.DeepEqual` (`internal/collect/reported.go:166-169` at `4b8d370`),
+and on any difference returns the error quoted below. A context records
+its overlay and its `-modfile` each as a `FileRef`
+(`internal/buildctx/buildctx.go:38-41` at `4b8d370`), which holds a path
+and the file's digest, taken once per load. The declared `go` and
+`toolchain` directives are two other fields of the context, declared as
+`DeclaredGo` and `DeclaredToolchain`
+(`internal/buildctx/buildctx.go:64-65` at `4b8d370`). Both are assigned in
+one statement,
+`ctx.DeclaredGo` (`internal/collect/collect.go:315` at `4b8d370`), once
+per load, from what `declaredDirectives`
+(`internal/collect/collect.go:1221-1239` at `4b8d370`) reads: go.work in
+workspace mode, else the `-modfile`, else go.mod.
+
+Measured on 2026-11-30, darwin/arm64, go1.27.1, offline, with a binary
+built from a git checkout of `4b8d370`. `<abs>` replaces the directory of
+that binary. Module `example.com/m` (go 1.24) holds `main.go` (package
+main, an empty `main`) and `main_test.go` (one empty test). Every command
+below runs from that module's directory. In each case one run with the
+file left alone exits 0 with nothing on standard error, and each other run
+has a background loop that writes the file's next content to a temporary
+file and moves it over the file, until the command returns.
+
+**An overlay.** `ov.json` is `{"Replace":{}}`, and the loop writes that
+text followed by between 0 and 49 spaces, a different count on each pass;
+every content it writes is valid JSON, the unchanged one among them:
+
+```text
+$ GOFLAGS=-overlay=ov.json <abs>/depmag surface --tests=only .
+exit=2   (nothing on standard output)
+depmag: internal invariant violated (not a user error): the runtime load resolved a different build context from the test-aware load, {GOOS:darwin GOARCH:arm64 CGOEnabled:true Tags:[] Mode:readonly Workspace:[] Tests: ModFile:<nil> Overlay:0x56ab12f24220 DeclaredGo:1.24 DeclaredToolchain: EffectiveToolchain:go1.27.1} against {GOOS:darwin GOARCH:arm64 CGOEnabled:true Tags:[] Mode:readonly Workspace:[] Tests: ModFile:<nil> Overlay:0x56ab12f24080 DeclaredGo:1.24 DeclaredToolchain: EffectiveToolchain:go1.27.1}
+```
+
+Seven of seven such runs exited 2 with this message; the two hexadecimal
+values differed from run to run.
+
+**go.mod.** No GOFLAGS. The loop alternates `go.mod`'s `go` directive
+between `1.23` and `1.24`. Two of six runs exited 2, and four exited 0:
+
+```text
+$ <abs>/depmag surface --tests=only .
+exit=2
+depmag: internal invariant violated (not a user error): the runtime load resolved a different build context from the test-aware load, {GOOS:darwin GOARCH:arm64 CGOEnabled:true Tags:[] Mode:readonly Workspace:[] Tests: ModFile:<nil> Overlay:<nil> DeclaredGo:1.24 DeclaredToolchain: EffectiveToolchain:go1.27.1} against {GOOS:darwin GOARCH:arm64 CGOEnabled:true Tags:[] Mode:readonly Workspace:[] Tests: ModFile:<nil> Overlay:<nil> DeclaredGo:1.23 DeclaredToolchain: EffectiveToolchain:go1.27.1}
+```
+
+The same loop under `--tests=include` gave exit 0 in six of six runs. A
+loop that keeps `go 1.24` and changes only a line of spaces after it,
+alternating its length between 23 and 24, gave exit 0 in six of six runs
+under `--tests=only`, with nothing on standard error.
+
+A loop that keeps `go 1.24` and alternates a `toolchain` directive between
+`go1.24.1` and `go1.24.2` (the run with the file left alone has
+`go1.24.2`) gave exit 2 in three of eight runs under `--tests=only`, and
+exit 0 in five:
+
+```text
+$ <abs>/depmag surface --tests=only .
+exit=2
+depmag: internal invariant violated (not a user error): the runtime load resolved a different build context from the test-aware load, {GOOS:darwin GOARCH:arm64 CGOEnabled:true Tags:[] Mode:readonly Workspace:[] Tests: ModFile:<nil> Overlay:<nil> DeclaredGo:1.24 DeclaredToolchain:go1.24.2 EffectiveToolchain:go1.27.1} against {GOOS:darwin GOARCH:arm64 CGOEnabled:true Tags:[] Mode:readonly Workspace:[] Tests: ModFile:<nil> Overlay:<nil> DeclaredGo:1.24 DeclaredToolchain:go1.24.1 EffectiveToolchain:go1.27.1}
+```
+
+The three runs printed this text. The review of `6e969fe` (2026-11-30,
+semantic-reviewer adapter, model Opus 5.5) measured the same route,
+relayed: five of eight runs exited 2.
+
+**A `-modfile`.** `GOFLAGS=-modfile=alt.mod`. `alt.mod` holds the module
+and `go 1.24` lines of `go.mod` and then a line of spaces, whose length the
+loop alternates between 23 and 24. Four of six runs
+exited 2 with the same message, both contexts `DeclaredGo:1.24` and
+`ModFile` printed as two different hexadecimal values.
+
+**go.work.** The module's parent directory holds `go.work`, `use ./m`, and
+the loop alternates its `go` directive between `1.24` and `1.25`. Five of
+six runs exited 2 with the same message, `Workspace:[example.com/m]` in
+both contexts, and `DeclaredGo` `1.24` in one context and `1.25` in the
+other. A
+first loop alternating `1.23` and `1.24` gave a different exit 2 in five of
+six runs, the Go command's refusal of a `go.work` older than its module,
+and is not counted here.
+
+The defect: the message says the condition is a programming error and not
+the user's, and a file of the user's module or workspace, changed while
+DepMag runs, reaches it. A pointer field, `Overlay` or `ModFile`, is
+printed as a memory address, so in those cases the diagnostic does not
+show which value differed; read from the outputs above. The refusal
+itself, exit 2 with no result, is not in question here, and what the
+diagnostic should say instead is not decided.
+
+Not measured for this entry: go.work's `toolchain` directive, `impact` and
+`who`, other inputs the context is resolved from (vendor directory
+presence, `GOENV`), and the races under `exclude`.
+Relayed, not measured here: the first semantic review of this entry
+(2026-11-30, semantic-reviewer adapter, model Opus 5.5) ran a `-modfile`
+loop that alternated `alt.mod`'s `go` directive between `1.23` and `1.24`,
+not a line of spaces as above, and in one run both contexts showed
+`DeclaredGo:1.24` while `ModFile` differed. The second semantic review
+(2026-11-30, same adapter and model) read that loop from the first
+review's script and ran it again: five of eight runs exited 2, and in two
+of them both contexts showed the same `DeclaredGo` (in one of those two
+runs `1.24` in both contexts, in the other run `1.23` in both), while
+`ModFile` differed. The first review read this
+as the digest and the declared directive of one load being taken from
+different contents of the file. Outside the owner's brief; not filed here.
+
+Open, and not repaired: no production path, diagnostic or test was changed
+for it.
+
+**Repaired, 2026-12-01, on `candidate/d67-d68`, in `9b073fa`
+(`9b073fa6bc5b9ec76d4c24f6bdbb7dcab07bc726`).** Classified
+implementation-only: the refusal, exit 2 with nothing on standard output,
+is kept, since a result carries one effective build context (§2.2, §7.6),
+and only its diagnostic changed. Where the two contexts differ,
+`runtimeSurface` now returns `contextChanged`
+(`internal/collect/reported.go:167-169` at `9b073fa`), whose message,
+built in `contextChanged`
+(`internal/collect/contextchange.go:20-26` at `9b073fa`), says that the
+context was resolved twice and the two differ, names each differing field
+by its document name with its value in each load, a `-modfile` or an
+`-overlay` by relative path and digest, and says that a file it is resolved
+from changed between the two loads. The comparison itself is unchanged,
+and so is the code that records the build context.
+
+Measured on 2026-12-01, darwin/arm64, go1.27.1, offline, `GOTOOLCHAIN=local`,
+on the module above, with binaries built from `4b07e5e` and from `9b073fa`.
+In place of a background loop, a `go` placed first on `PATH` runs the real
+one and, once the first `go list` carrying `-test` has returned, copies the
+file's next content over it, so each change falls between the two loads on
+every run. At `4b07e5e`, each of the five routes above (go.mod's `go`
+`1.24` to `1.23`, its `toolchain` `go1.24.2` to `go1.24.1`, the overlay
+gaining a trailing space, `alt.mod` gaining a line of one space, go.work's
+`go` `1.24` to `1.25`) exits 2 with the old message. At `9b073fa` each
+exits 2 with nothing on standard output, for example:
+
+```text
+$ <abs>/depmag surface --tests=only .
+exit=2
+depmag: the build context was resolved twice, for the load with tests and for the load without them that --tests=only also takes, and the two differ: declared_go is "1.24" with tests and "1.23" without. A file it is resolved from, such as go.mod, go.work, an -overlay or a -modfile, changed between the two loads, and one result cannot carry two contexts, so there is no result
+$ GOFLAGS=-overlay=ov.json <abs>/depmag surface --tests=only .
+exit=2
+depmag: the build context was resolved twice, for the load with tests and for the load without them that --tests=only also takes, and the two differ: overlay is {"rel_path":"ov.json","digest":"42c335fd977ea3fb4014e7a7a4c027fe483473bb3baf614cb2cc2af53539cc68"} with tests and {"rel_path":"ov.json","digest":"75980866fe7d4374ed87fa476522a5e18ef2c25629b48d5af69e162236271dfd"} without. A file it is resolved from, such as go.mod, go.work, an -overlay or a -modfile, changed between the two loads, and one result cannot carry two contexts, so there is no result
+```
+
+The nearest counterexamples are unchanged at both commits: the go.mod and
+overlay changes under `--tests=include`, and a `--tests=only` run with no
+file changed, exit 0.
+
+The tests are in `internal/collect/contextchange_test.go`, with the same
+`go` on `PATH`. `TestAContextChangedBetweenTheTwoLoadsIsNotAnInternalInvariant`
+runs `Collect` under `--tests=only` on each of the five routes and requires
+the refusal, without "internal invariant", "not a user error", `0x` or the
+tree's absolute path, naming the field and both values. Run five times
+against `4b07e5e`'s code, all 25 of its subtests failed; at `9b073fa` they
+pass. `TestAContextChangeUnderIncludeAndNoChangeUnderOnlyAreAnswered`, the
+control, requires `--tests=include` with go.mod changed after its load, and
+`--tests=only` with nothing changed, to answer; it passed five of five
+against `4b07e5e`'s code and passes at `9b073fa`. Both ran on go1.27.1,
+darwin/arm64, only.
+
+Not changed: the race the first semantic review read, a load's digest and
+declared directive taken from different contents of one file, relayed
+above, which is outside this repair.
 
 ### D37 — Seven §11 rows were filed as overtaken, contradicted, wrong or duplicated as written
 
