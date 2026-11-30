@@ -81,9 +81,9 @@ implementation must preserve, each with its source:
   there (`0, unchanged … 1, changed … 3, unscored … 2: no comparison was made`),
   and the ADR "does not say what share of repositories makes a §14.6
   criterion 'common'".
-- **Governance**: "Counts may summarize sets but never substitute for checking
-  their membership" (`GOVERNANCE.md:170`); "Never update a golden file or
-  fixture expectation merely to make a failing test pass" (`GOVERNANCE.md:93–95`).
+- **Governance**: `GOVERNANCE.md:#` ("Counts may summarize sets but never
+  substitute for checking their membership"); `GOVERNANCE.md:#` ("Never update
+  a golden file or fixture expectation merely to make a failing test pass").
 
 This is implementation-only work: it changes no normative behaviour, proposes
 no ADR, and leaves every normative question it meets to the owner (§9).
@@ -909,7 +909,7 @@ or accepts the candidate.
   admitted count over its parent's preflight count is presented as an
   admission rate (ADR-0005, "Every denominator states the admitted count
   beside the preflight-passing count",
-  `docs/decisions/ADR-0005-corpus-sample-unit.md:187–188`).
+  `docs/decisions/ADR-0005-corpus-sample-unit.md:#`).
 - **F10 and F11 retired** as unrecovered historical findings (§6).
 - **Combined versus separated, conditional.** Both readings are kept with
   no unconditional headline (§7). The tension is §14.2's median over

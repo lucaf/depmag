@@ -9507,7 +9507,8 @@ these blocks D6's closure, O4's, or §13.1 steps 15–17.
   `--tests=only` did not yet project, which was stale since step 14; the
   README corrected it on 2026-10-23, with the corpus continuation record. The
   README is not in conflict with the specification: it is documentation,
-  outside `GOVERNANCE.md`'s authority order (lines 9–16), and `README.md:#`
+  outside the authority order (`GOVERNANCE.md:#`, "When sources disagree,
+  use this order"), and `README.md:#`
   (`is normative`) says the specification is normative, so it can be out of
   date without contradicting it. `README.md:#` (`checked by class first`)
   already documents the O4 behaviour the specification does not yet carry
@@ -10805,7 +10806,7 @@ been established.
 
 Consequence. No governed Codex session can start, so for that adapter the live
 half of "conformance tests on every supported client adapter"
-(`GOVERNANCE.md:231`) cannot be run. The TMPDIR pin D36 records is unaffected
+(`GOVERNANCE.md:#`) cannot be run. The TMPDIR pin D36 records is unaffected
 in substance: it keys on `DEPMAG_GOVERNED` and `GOTMPDIR`, which the launcher
 sets for both clients and which `ai-governance/scripts/test.sh` asserts for
 both from the launcher's side.

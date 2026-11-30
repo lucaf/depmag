@@ -1122,7 +1122,7 @@ repositories excluded as undefined are named. Beside each denominator stand the 
 repositories and targets and the preflight-passing repositories and
 patterns of the population it is drawn from, as ADR-0005 has it, "Every
 denominator states the admitted count beside the preflight-passing count"
-(`docs/decisions/ADR-0005-corpus-sample-unit.md:187–188`): that population is the
+(`docs/decisions/ADR-0005-corpus-sample-unit.md:#`): that population is the
 stratum itself for the application set, a class, a composition row and
 class C, and the application set, class or row it is part of for a
 configuration group or part, since configuration presence is read from

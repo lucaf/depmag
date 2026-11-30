@@ -148,8 +148,8 @@ was not used and nothing was written into any clone (`GOFLAGS` unset,
 the per-target `mode=` values below).
 
 **How the caches were primed: not recorded.** The registration requires the
-priming step to be recorded: what was run, when, and against which
-`GOPROXY` (`PILOT-REGISTRATION.md:1035–1040`). This collection ran no
+priming step to be "recorded: what was run, when, and against which
+`GOPROXY`" (`PILOT-REGISTRATION.md:#`). This collection ran no
 priming step and does not know what did. The check above shows only that
 the caches were complete. What could be read afterwards:
 
@@ -452,7 +452,8 @@ roots it is *also reachable through*. Neither is the package membership of
 command that reports direct-root owners is `who` (§6.4), which this build
 does not provide. The `still_reachable_through` column is recorded as what
 `impact` prints under §3.3, not as an owner set. §14.4 and the registration
-(`PILOT-REGISTRATION.md:1422–1423`) both require owner sets. *Settled by
+(`PILOT-REGISTRATION.md:#`, "fully removed modules and owner sets") both
+require owner sets. *Settled by
 the owner, 2026-09-10:* the gap is recorded and nothing is substituted.
 The consequence: §14.4's per-observation record cannot be fully satisfied
 until §13.1 steps 11–13 build `who`. Those steps are reverse ownership
@@ -464,7 +465,7 @@ confirmatory corpus; see
 **§14.5 `aggregate / target`: not computed; the package-level aggregate is
 UNOBTAINABLE WITH THIS BUILD.** The
 registration says the statistic *"is computed over the target set this
-criterion produces"* (`PILOT-REGISTRATION.md:111–113`). This collection does
+criterion produces"* (`PILOT-REGISTRATION.md:#`). This collection does
 not meet that. Rows 1 and 3 are multi-target, and the statistic needs a
 surface over each registered target set. This build's `surface` takes one
 `TARGET` pattern. Given row 3's four registered patterns, from the
@@ -528,7 +529,9 @@ discovered.
 
 The registration places each configuration at the clone's root, as
 `DIR/kubernetes/.depmag.json` and `DIR/consul/.depmag.json`, to be found by
-discovery (`PILOT-REGISTRATION.md:717–722`, `:801–808`). This collection did
+discovery (`PILOT-REGISTRATION.md:#`, "The file is placed at
+`DIR/kubernetes/.depmag.json`"; `:#`, "The file is placed at
+`DIR/consul/.depmag.json`"). This collection did
 not. The clones lie outside this candidate's writable area. The brief for
 this step, given before collection, directed that no file be written into
 them, and that the two registered configurations be committed here and
@@ -540,7 +543,9 @@ passed with `--config`. Every row-1 and row-2 run printed
   digests (see [Configuration verification](#configuration-verification)).
 - **What changes.** The admission basis. The registration argues that
   §14.4's archive clause does not apply because the file is inside the
-  analysis root (`PILOT-REGISTRATION.md:729–732`). It is now outside, so the
+  analysis root (`PILOT-REGISTRATION.md:#`, "archive clause is written for
+  a configuration outside the analysis root, which this is not"). It is now
+  outside, so the
   clause applies: §14.4 admits such an observation once its bytes are
   *"archived with the observation and verified against the recorded
   digest"* (`spec/depmag_spec.md:3272–3274`).
@@ -548,7 +553,9 @@ passed with `--config`. Every row-1 and row-2 run printed
   verified.
 - **What is not exercised.** Configuration discovery, including the
   collapse of row 1's workspace and module candidates to one file, which
-  the registration lists as exercised (`PILOT-REGISTRATION.md:933–937`).
+  the registration lists as exercised (`PILOT-REGISTRATION.md:#`,
+  "configuration discovery collapsing the workspace and module candidates
+  to one file").
   Whether a discovered file would have produced identical output was not
   measured. That it would, the bytes being identical, is an inference.
 
@@ -701,7 +708,8 @@ changes a figure.
    `reached as: explicit`. The pilot therefore exercises neither ADR-0001's
    configuration discovery nor the collapse of row 1's workspace and module
    candidates to one file that the registration expected to exercise
-   (`PILOT-REGISTRATION.md:933–937`). **Requirement on the confirmatory
+   (`PILOT-REGISTRATION.md:#`, "configuration discovery collapsing the
+   workspace and module candidates to one file"). **Requirement on the confirmatory
    corpus, by the owner's decision:** configuration discovery is exercised
    on a real repository. **Rehearsed 2026-10-08, not the discharge.** The
    requirement is on the confirmatory corpus, so one of the twenty still has

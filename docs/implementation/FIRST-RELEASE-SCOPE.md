@@ -20,7 +20,7 @@ the commit above), *owner report* (relayed through the owner's brief of
   policy. Tags on the remote were not inspected; that needs network access.
   `CORPUS-CONCLUSION.md` says its continuation decision "does not declare the
   product complete or ready for a public release"
-  (`docs/implementation/CORPUS-CONCLUSION.md:78`).
+  (`docs/implementation/CORPUS-CONCLUSION.md:#`).
 - *Inspected.* The module path is `github.com/lucaf/depmag`, its `go`
   directive is `1.26.3`, it requires no module, and there is no `go.sum`.
 - *Owner report.* The completion milestone recorded in `COMPLETION-SCOPE.md`
@@ -158,7 +158,7 @@ Distinctions this proposal keeps:
   otherwise identical supplied inputs and `effective_context`. ADR-0006
   records such a case: results produced before and after it "can have
   identical §8.4 identity fields while reporting different answers"
-  (`docs/decisions/ADR-0006-package-loads-without-pgo.md:186–187`).
+  (`docs/decisions/ADR-0006-package-loads-without-pgo.md:#`).
 - Identifying the producer would not by itself establish comparability.
   Whether the producer belongs to a result's identity is not decided here.
 
@@ -330,7 +330,7 @@ failure."
 (`docs/decisions/ADR-0001-ownership-configuration-discovery.md:215` at `7d939d4`). O8
 asks how far that rule reaches and what §9.4's diagnostics clause allows,
 and records that, "Read as covering all output, it does not hold today"
-(`docs/decisions/PENDING-DECISIONS.md:1854`), naming D26.
+(`docs/decisions/PENDING-DECISIONS.md:#`), naming D26.
 
 *Proposal.* The owner first rules, through O8, whether current behaviour
 leaves the requirement unmet. If it does, A, B or C applies as for any other
@@ -366,7 +366,7 @@ excludes native Windows; WSL is not tested, and O9 is open.
 ## Installation and first-use verification
 
 *Inspected.* README documents one path, a build inside a checkout
-(`go build -o depmag ./cmd/depmag`, `README.md:288`). It documents no
+(`go build -o depmag ./cmd/depmag`, `README.md:#`). It documents no
 install from a release and no first-use example for a binary outside the
 checkout. Its marked examples run in fixture directories of the source
 tree. Its `cli/cli` example needs a clone and a populated module cache.
