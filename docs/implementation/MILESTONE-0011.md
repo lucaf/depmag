@@ -1026,8 +1026,7 @@ on any that drifted, and it is the check that gates the apply, so it needs
 nothing beyond the repository. How many citations move is not recorded here,
 because a record that states counts about itself has no fixed point: the
 commit that corrects the count changes it. Recorded so the absence is not
-re-found as a defect, as MILESTONE-0010 records its own (`MILESTONE-0010.md:#`,
-"the difference is not re-found as a defect").
+re-found as a defect, as MILESTONE-0010 records its own (`MILESTONE-0010.md:#`, "the difference is not re-found as a defect").
 
 **The record's own applied wording.** Four replacements, so the apply is one
 commit:
