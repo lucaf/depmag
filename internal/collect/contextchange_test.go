@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
@@ -75,18 +76,18 @@ func TestAContextChangedBetweenTheTwoLoadsIsNotAnInternalInvariant(t *testing.T)
 		want    []string // in the diagnostic
 	}{
 		{name: "go.mod go", target: "m/go.mod", next: "module example.com/m\n\ngo 1.23\n",
-			want: []string{`declared_go is "1.24" with tests and "1.23" without`}},
+			want: []string{`DeclaredGo is "1.24" with tests and "1.23" without`}},
 		{name: "go.mod toolchain",
 			setup:  map[string]string{"m/go.mod": "module example.com/m\n\ngo 1.24\n\ntoolchain go1.24.2\n"},
 			target: "m/go.mod", next: "module example.com/m\n\ngo 1.24\n\ntoolchain go1.24.1\n",
-			want: []string{`declared_toolchain is "go1.24.2" with tests and "go1.24.1" without`}},
+			want: []string{`DeclaredToolchain is "go1.24.2" with tests and "go1.24.1" without`}},
 		{name: "overlay", goflags: "-overlay=ov.json", target: "m/ov.json", next: `{"Replace":{}} `,
-			want: []string{`overlay is {"rel_path":"ov.json","digest":"`, `"} with tests and {"rel_path":"ov.json","digest":"`}},
+			want: []string{`Overlay is {path "ov.json", digest `, `} with tests and {path "ov.json", digest `}},
 		{name: "modfile", goflags: "-modfile=alt.mod", target: "m/alt.mod", next: "module example.com/m\n\ngo 1.24\n \n",
-			want: []string{`modfile is {"rel_path":"alt.mod","digest":"`, `"} with tests and {"rel_path":"alt.mod","digest":"`}},
+			want: []string{`ModFile is {path "alt.mod", digest `, `} with tests and {path "alt.mod", digest `}},
 		{name: "go.work go", setup: map[string]string{"go.work": "go 1.24\n\nuse ./m\n"},
 			target: "go.work", next: "go 1.25\n\nuse ./m\n",
-			want: []string{`declared_go is "1.24" with tests and "1.25" without`}},
+			want: []string{`DeclaredGo is "1.24" with tests and "1.25" without`}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := contextChangeTree(t)
@@ -150,5 +151,67 @@ func TestAContextChangeUnderIncludeAndNoChangeUnderOnlyAreAnswered(t *testing.T)
 	m = filepath.Join(w, "m")
 	if _, err := Collect(Options{Dir: m, Patterns: []string{"."}, Flags: buildctx.Flags{Tests: "only"}}); err != nil {
 		t.Errorf("--tests=only with no file changed: %v", err)
+	}
+}
+
+// The refusal's field list uses the equality the refusal does. A context whose
+// tags are an empty list, as -tags=, resolves to, and one with no tags, are
+// not reflect.DeepEqual and are refused; the list named no field there, and
+// named cgo_enabled and effective_toolchain by names the document does not
+// use (the reviews of 201e371, 2026-12-01). Every field of buildctx.Context,
+// changed alone, is named by its Go name.
+func TestContextDifferencesNamesWhatTheRefusalComparedUnequal(t *testing.T) {
+	base := buildctx.Context{GOOS: "darwin", GOARCH: "arm64", CGOEnabled: true, Mode: buildctx.ModeReadonly,
+		Workspace: []string{}, DeclaredGo: "1.24", EffectiveToolchain: "go1.27.1"}
+	for _, tc := range []struct {
+		name string
+		edit func(*buildctx.Context)
+		want string
+	}{
+		{"tags nil and empty", func(c *buildctx.Context) { c.Tags = []string{} },
+			`Tags is unset with tests and [] without`},
+		{"cgo", func(c *buildctx.Context) { c.CGOEnabled = false },
+			`CGOEnabled is true with tests and false without`},
+		{"effective toolchain", func(c *buildctx.Context) { c.EffectiveToolchain = "go1.26.3" },
+			`EffectiveToolchain is "go1.27.1" with tests and "go1.26.3" without`},
+		{"overlay outside the root", func(c *buildctx.Context) { c.Overlay = &buildctx.FileRef{Digest: "d"} },
+			`Overlay is none with tests and {path no path, outside the analysis root, digest d} without`},
+	} {
+		without := base
+		tc.edit(&without)
+		if reflect.DeepEqual(base, without) {
+			t.Fatalf("%s: the edit left the contexts equal", tc.name)
+		}
+		if got := contextDifferences(base, without); got != tc.want {
+			t.Errorf("%s: contextDifferences = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+
+	v := reflect.ValueOf(&base).Elem()
+	for i := range v.NumField() {
+		without := base
+		f := reflect.ValueOf(&without).Elem().Field(i)
+		switch x := f.Addr().Interface().(type) {
+		case *string:
+			*x += "x"
+		case *buildctx.ModuleMode:
+			*x += "x"
+		case *bool:
+			*x = !*x
+		case *[]string:
+			*x = append(*x, "x")
+		case **buildctx.FileRef:
+			*x = &buildctx.FileRef{RelPath: "f", Digest: "d"}
+		default:
+			t.Fatalf("field %s has type %s, which this test does not change", v.Type().Field(i).Name, f.Type())
+		}
+		name := v.Type().Field(i).Name
+		got := contextDifferences(base, without)
+		if !strings.HasPrefix(got, name+" is ") || strings.Count(got, " with tests and ") != 1 {
+			t.Errorf("%s changed alone: contextDifferences = %q, want that field named, alone", name, got)
+		}
+		if strings.Contains(got, "0x") {
+			t.Errorf("%s: %q prints an address", name, got)
+		}
 	}
 }
