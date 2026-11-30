@@ -252,7 +252,7 @@ last is a lower bound on an `impact` document, which step 3 builds.
 
 Relayed from the part-1 candidate, not measured here: on the same module,
 `packages` 66,314 against a "largest `impact` document 4,529"
-(`docs/implementation/MILESTONE-0011.md:#`). The same harness encoding `Result.Packages` through the
+(`docs/implementation/MILESTONE-0011.md:#`, "`packages` 66,314; surface rows 6,970; `surface` document 75,932; largest `impact` document 4,529"). The same harness encoding `Result.Packages` through the
 model's `omitempty` tags gives 66,309 on this build. The gap to 69,981 is
 net: §8.4's `null` and `[]` fields added, the model's `name` dropped.
 
