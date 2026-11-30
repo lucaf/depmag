@@ -3971,37 +3971,36 @@ makes the same attribution and is false under §9.4 as amended (ADR-0011,
 *Required fixtures*); it joins this entry. Neither comment is repaired
 here.
 
-### D67 — An overlay file rewritten during a `--tests=only` run is refused as "internal invariant violated (not a user error)"
+### D67 — A build-context file changed during a `--tests=only` run is refused as "internal invariant violated (not a user error)"
 
 Filed on the owner's brief of 2026-11-30, which asked which sites printing
-that message a user can reach. This is the one site the investigation
-reproduced.
+that message a user can reach. It reaches one site, the build-context
+comparison quoted below.
 
-Under `--tests=only` only, `Collect` calls `runtimeSurface`
-(`internal/collect/collect.go:640-644` at `4b8d370`), which loads the
-target a second time under `exclude`. It compares the two loads' build
-contexts with their test modes blanked, through `reflect.DeepEqual`
-(`internal/collect/reported.go:166-169` at `4b8d370`), and on any
-difference returns the error quoted below. Each load resolves its own
-context, and a context records its overlay as a `FileRef`
+Read from the source, no run: `Collect` calls `runtimeSurface`
+(`internal/collect/collect.go:640-644` at `4b8d370`) under `--tests=only`
+and under no other mode. That loads the target
+a second time under `exclude`, resolving the build context again. It
+compares the two loads' contexts with their test modes blanked, through
+`reflect.DeepEqual` (`internal/collect/reported.go:166-169` at `4b8d370`),
+and on any difference returns the error quoted below. A context records
+its overlay and its `-modfile` as a `FileRef`
 (`internal/buildctx/buildctx.go:38-41` at `4b8d370`), which holds the
-file's digest, so the overlay file is read once per load.
+file's digest, taken once per load, and records the `go` directive it
+declares as `DeclaredGo`.
 
-Measured on 2026-11-30, darwin/arm64, go1.27.1, with a binary built from
-`4b8d370`. `<abs>` replaces the scratch directory. Module `example.com/m`
-(go 1.24) holds `main.go` (package main, an empty `main`), `main_test.go`
-(one empty test) and `ov.json`, `{"Replace":{}}`. From that module's
-directory:
+Measured on 2026-11-30, darwin/arm64, go1.27.1, offline, with a binary
+built from a git checkout of `4b8d370`. `<abs>` replaces the directory of
+that binary. Module `example.com/m` (go 1.24) holds `main.go` (package
+main, an empty `main`) and `main_test.go` (one empty test). Every command
+below runs from that module's directory. In each case one run with the
+file left alone exits 0 with nothing on standard error, and each other run
+has a background loop that writes the file's next content to a temporary
+file and moves it over the file, until the command returns.
 
-```text
-$ GOFLAGS=-overlay=ov.json <abs>/depmag surface --tests=only .
-exit=0   (1275 bytes on standard output, nothing on standard error)
-```
-
-Then the same command while a background loop rewrites `ov.json`: it writes
-`{"Replace":{}}` followed by between 0 and 49 spaces, the count changing on
-each pass, to a temporary file, and moves that file over `ov.json`, until
-the command returns:
+**An overlay.** `ov.json` is `{"Replace":{}}`, and the loop writes that
+text followed by between 0 and 49 spaces, a different count on each pass;
+every content it writes is valid JSON, the unchanged one among them:
 
 ```text
 $ GOFLAGS=-overlay=ov.json <abs>/depmag surface --tests=only .
@@ -4009,24 +4008,123 @@ exit=2   (nothing on standard output)
 depmag: internal invariant violated (not a user error): the runtime load resolved a different build context from the test-aware load, {GOOS:darwin GOARCH:arm64 CGOEnabled:true Tags:[] Mode:readonly Workspace:[] Tests: ModFile:<nil> Overlay:0x56ab12f24220 DeclaredGo:1.24 DeclaredToolchain: EffectiveToolchain:go1.27.1} against {GOOS:darwin GOARCH:arm64 CGOEnabled:true Tags:[] Mode:readonly Workspace:[] Tests: ModFile:<nil> Overlay:0x56ab12f24080 DeclaredGo:1.24 DeclaredToolchain: EffectiveToolchain:go1.27.1}
 ```
 
-On that day the rewritten case exited 2 with this message in each of seven
-runs; the two hexadecimal values differed from run to run. Every `ov.json`
-the loop writes is valid JSON, and the steady run above exits 0 on the
-first of them.
+Seven of seven such runs exited 2 with this message; the two hexadecimal
+values differed from run to run.
+
+**go.mod.** No GOFLAGS. The loop alternates `go.mod`'s `go` directive
+between `1.23` and `1.24`. Two of six runs exited 2, and four exited 0:
+
+```text
+$ <abs>/depmag surface --tests=only .
+exit=2
+depmag: internal invariant violated (not a user error): the runtime load resolved a different build context from the test-aware load, {GOOS:darwin GOARCH:arm64 CGOEnabled:true Tags:[] Mode:readonly Workspace:[] Tests: ModFile:<nil> Overlay:<nil> DeclaredGo:1.24 DeclaredToolchain: EffectiveToolchain:go1.27.1} against {GOOS:darwin GOARCH:arm64 CGOEnabled:true Tags:[] Mode:readonly Workspace:[] Tests: ModFile:<nil> Overlay:<nil> DeclaredGo:1.23 DeclaredToolchain: EffectiveToolchain:go1.27.1}
+```
+
+The same loop under `--tests=include` gave exit 0 in six of six runs.
+
+**A `-modfile`.** `GOFLAGS=-modfile=alt.mod`. `alt.mod` holds the module
+and `go 1.24` lines of `go.mod` and then a line of spaces, whose length the
+loop alternates between 23 and 24. Four of six runs
+exited 2 with the same message, both contexts `DeclaredGo:1.24` and
+`ModFile` printed as two different hexadecimal values.
+
+**go.work.** The module's parent directory holds `go.work`, `use ./m`, and
+the loop alternates its `go` directive between `1.24` and `1.25`. Five of
+six runs exited 2 with the same message, `Workspace:[example.com/m]` in
+both contexts and `DeclaredGo` `1.24` in one and `1.25` in the other. A
+first loop alternating `1.23` and `1.24` gave a different exit 2 in five of
+six runs, the Go command's refusal of a `go.work` older than its module,
+and is not counted here.
 
 The defect: the message says the condition is a programming error and not
-the user's, and a file in the user's module, changed while DepMag runs,
-reaches it. The diagnostic also prints each context's overlay as a memory
-address, so it does not show which value differed; read from the output
-above, not from the source. The refusal itself, exit 2 with no result, is
-not in question here, and what the diagnostic should say instead is not
-decided.
+the user's, and a file of the user's module or workspace, changed while
+DepMag runs, reaches it. A pointer field, `Overlay` or `ModFile`, is
+printed as a memory address, so in those cases the diagnostic does not
+show which value differed; read from the outputs above. The refusal
+itself, exit 2 with no result, is not in question here, and what the
+diagnostic should say instead is not decided.
 
-Not measured: whether a change to `go.mod`, `go.work` or a `-modfile` file
-reaches the same site. Three runs with a loop rewriting `go.mod`'s `go`
-directive between `1.23` and `1.24` each exited 0 on that day; that is not
-evidence that it cannot. Under `exclude` and `include` there is no second
-load, by reading the call above, and nothing was run for them.
+Not measured: `impact` and `who`, other inputs the context is resolved
+from (vendor directory presence, `GOENV`), and the races under `exclude`.
+The semantic review of this entry (2026-11-30, semantic-reviewer adapter,
+model Opus 5.5) reported, relayed: in one `-modfile` run both contexts
+showed `DeclaredGo:1.24` while their digests differed, which it read as the
+digest and the declared directives of one load being taken from different
+contents. Outside the owner's brief; not filed here.
+
+Open, and not repaired: no production path, diagnostic or test was changed
+for it.
+
+### D68 — A single-directory pattern into a workspace member's vendor directory is refused as "internal invariant violated (not a user error)" where the Go command places its package in a module whose path does not prefix it
+
+Filed on the owner's brief of 2026-11-30, which named this site first. Found
+by the semantic review of `034820d` (2026-11-30, semantic-reviewer adapter,
+model Opus 5.5), and measured again for this entry. The session's own 21
+attempts on this site, other layouts, did not reach it.
+
+Measured on 2026-11-30, darwin/arm64, go1.27.1, offline, with a binary
+built from a git checkout of `4b8d370`; `<abs>` replaces that binary's
+directory. The layout:
+
+```text
+y/go.mod                             module corp.example/y, go 1.24
+y/y.go                               package y
+w/go.work                            go 1.24; use ./m, use ../o
+w/m/go.mod                           module example.com/m, go 1.24,
+                                     require corp.example/y v1.0.0,
+                                     replace corp.example/y => ../../y
+w/m/main.go                          package main, imports corp.example/y
+o/go.mod                             module example.com/o, go 1.24
+o/o.go                               package o
+```
+
+`go work vendor` in `w` exits 0. `w/vendor/modules.txt` is then edited by
+hand to list `other.example/z` as a package of `corp.example/y`:
+
+```text
+## workspace
+# corp.example/y v1.0.0 => ../y
+## explicit; go 1.24
+other.example/z
+corp.example/y
+# corp.example/y => ../y
+```
+
+and `package z` is written to `w/vendor/other.example/z/z.go` and to
+`o/vendor/other.example/z/z.go`. From `w`:
+
+```text
+$ go list -f '{{.ImportPath}}|{{.Module.Path}}|{{.Match}}' ./m ../o/vendor/other.example/z
+example.com/m|example.com/m|[./m]
+other.example/z|corp.example/y|[../o/vendor/other.example/z]
+exit=0
+$ go build ./m ../o/vendor/other.example/z
+exit=0
+$ <abs>/depmag surface --tests=exclude ./m ../o/vendor/other.example/z
+exit=2   (nothing on standard output)
+depmag: internal invariant violated (not a user error): target pattern 2 lies outside the analysis root and cannot be labelled: a matched package's import path is not within its module
+```
+
+`--tests=include` and `--tests=only` give the same exit and the same
+standard error. The semantic review also measured, relayed: the same
+message with `--json` and with that pattern alone, and exit 0 for the
+consistent `../o/vendor/corp.example/y`, labelled `module:corp.example/y:.`.
+
+Read from the source, no run: the pattern names one directory, so
+`targetLabel` writes it as the import path the Go command gives its package
+within that package's module, through `withinModule`
+(`internal/collect/target.go:525-534` at `4b8d370`), which fails when the
+module path is not a prefix of the import path. `renderTarget` wraps
+the error from `targetLabel` (`internal/collect/target.go:195-199` at
+`4b8d370`) in the message above. §9.4 says a pattern naming one directory in such a vendor
+directory "is not refused", and its label is the module path followed by
+the import path with the module path removed, which this package does not
+have.
+
+The defect: the message says the condition is a programming error and not
+the user's, and a layout the user writes, which the Go command builds,
+reaches it. Whether this pattern should be refused or labelled, and how, is
+not decided.
 
 Open, and not repaired: no production path, diagnostic or test was changed
 for it.
