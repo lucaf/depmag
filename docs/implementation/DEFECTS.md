@@ -4126,12 +4126,15 @@ corp.example/y
 
 and `package z` is written to `w/vendor/other.example/z/z.go` and to
 `o/vendor/other.example/z/z.go`, and `package y` to
-`o/vendor/corp.example/y/y.go`, the directory that the last two commands
-below name. Relayed from the review of `6e969fe` (2026-11-30,
-semantic-reviewer adapter, model Opus 5.5): the commands naming
-`../o/vendor/other.example/z` gave the same results with that file as
-without it, and with it moved aside the `go list` naming
-`../o/vendor/corp.example/y` exited 1. From `w`:
+`o/vendor/corp.example/y/y.go`. The last two commands below name that
+file's directory, `../o/vendor/corp.example/y`. Relayed from the review of
+`860be7b` (2026-11-30, semantic-reviewer adapter, model Opus 5.5), which
+ran each command below first with `o/vendor/corp.example/y` present but
+empty and then with `y.go` written: the nine commands naming
+`../o/vendor/other.example/z` gave the same standard output, standard
+error and exit status both times, and the `go list` naming
+`../o/vendor/corp.example/y` exited 1 without the file and 0 with it.
+From `w`:
 
 ```text
 $ go list -f '{{.ImportPath}}|{{.Module.Path}}|{{.Match}}' ./m ../o/vendor/other.example/z
