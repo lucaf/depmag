@@ -3971,6 +3971,66 @@ makes the same attribution and is false under §9.4 as amended (ADR-0011,
 *Required fixtures*); it joins this entry. Neither comment is repaired
 here.
 
+### D67 — An overlay file rewritten during a `--tests=only` run is refused as "internal invariant violated (not a user error)"
+
+Filed on the owner's brief of 2026-11-30, which asked which sites printing
+that message a user can reach. This is the one site the investigation
+reproduced.
+
+Under `--tests=only` only, `Collect` calls `runtimeSurface`
+(`internal/collect/collect.go:640-644` at `4b8d370`), which loads the
+target a second time under `exclude`. It compares the two loads' build
+contexts with their test modes blanked, through `reflect.DeepEqual`
+(`internal/collect/reported.go:166-169` at `4b8d370`), and on any
+difference returns the error quoted below. Each load resolves its own
+context, and a context records its overlay as a `FileRef`
+(`internal/buildctx/buildctx.go:38-41` at `4b8d370`), which holds the
+file's digest, so the overlay file is read once per load.
+
+Measured on 2026-11-30, darwin/arm64, go1.27.1, with a binary built from
+`4b8d370`. `<abs>` replaces the scratch directory. Module `example.com/m`
+(go 1.24) holds `main.go` (package main, an empty `main`), `main_test.go`
+(one empty test) and `ov.json`, `{"Replace":{}}`. From that module's
+directory:
+
+```text
+$ GOFLAGS=-overlay=ov.json <abs>/depmag surface --tests=only .
+exit=0   (1275 bytes on standard output, nothing on standard error)
+```
+
+Then the same command while a background loop rewrites `ov.json`: it writes
+`{"Replace":{}}` followed by between 0 and 49 spaces, the count changing on
+each pass, to a temporary file, and moves that file over `ov.json`, until
+the command returns:
+
+```text
+$ GOFLAGS=-overlay=ov.json <abs>/depmag surface --tests=only .
+exit=2   (nothing on standard output)
+depmag: internal invariant violated (not a user error): the runtime load resolved a different build context from the test-aware load, {GOOS:darwin GOARCH:arm64 CGOEnabled:true Tags:[] Mode:readonly Workspace:[] Tests: ModFile:<nil> Overlay:0x56ab12f24220 DeclaredGo:1.24 DeclaredToolchain: EffectiveToolchain:go1.27.1} against {GOOS:darwin GOARCH:arm64 CGOEnabled:true Tags:[] Mode:readonly Workspace:[] Tests: ModFile:<nil> Overlay:0x56ab12f24080 DeclaredGo:1.24 DeclaredToolchain: EffectiveToolchain:go1.27.1}
+```
+
+On that day the rewritten case exited 2 with this message in each of seven
+runs; the two hexadecimal values differed from run to run. Every `ov.json`
+the loop writes is valid JSON, and the steady run above exits 0 on the
+first of them.
+
+The defect: the message says the condition is a programming error and not
+the user's, and a file in the user's module, changed while DepMag runs,
+reaches it. The diagnostic also prints each context's overlay as a memory
+address, so it does not show which value differed; read from the output
+above, not from the source. The refusal itself, exit 2 with no result, is
+not in question here, and what the diagnostic should say instead is not
+decided.
+
+Not measured: whether a change to `go.mod`, `go.work` or a `-modfile` file
+reaches the same site. Three runs with a loop rewriting `go.mod`'s `go`
+directive between `1.23` and `1.24` each exited 0 on that day; that is not
+evidence that it cannot. Under `exclude` and `include` there is no second
+load, by reading the call above, and nothing was run for them.
+
+Open, and not repaired: no production path, diagnostic or test was changed
+for it.
+
 ## Fixed
 
 ### D37 — Seven §11 rows were filed as overtaken, contradicted, wrong or duplicated as written
