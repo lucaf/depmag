@@ -2535,76 +2535,6 @@ that the review of `5eb3e40` classed as non-blocking: the impactTarget comment
 and where "with b's candidate gone" sits. It repairs no blocking finding and
 is not counted here. `GOVERNANCE.md` is not changed here.
 
-### D37 — Seven §11 rows were filed as overtaken, contradicted, wrong or duplicated as written
-
-Filed by the owner's rulings of 2026-09-26 as specification defects and
-observations for the owner. No wording is proposed here; no row is edited
-from a candidate, and the registry records each row's status beside it.
-
-**Three rows applied at `47610fe`, the remaining items disposed of later,
-the entry still under Open.** The owner's specification
-commit `47610fe` repaired the file-argument, stdlib-only and backslash rows,
-the first two bullets below. Those two bullets are rewritten in the past
-tense, rather than given an applied note, because each quoted and cited row
-text that the commit deleted: a note beside them would leave sentences that
-state, in the present tense, what §11 no longer says. The local-to-first-party
-row and the two observations were untouched by that commit. A later owner
-specification commit corrected the local-to-first-party row's invariant and recorded the
-owner's ruling that both keys of each pair stay. The owner rules that it
-disposes of D37's remaining items. The entry stays under Open until a further
-owner commit moves it to **Fixed**, as this file's opening requires.
-
-- **Overtaken by §6.1's grammar. Applied at `47610fe`.** In §11 the
-  file-argument row and the stdlib-only row described invocations that exit 2
-  as unknown commands, `depmag ./cmd/depmag/main.go` and `depmag fmt`, and the
-  second carried its own gate, "until §6.1 lands", which had passed; all three
-  quotations are of the row text before `47610fe`. That commit gave both
-  invocations their `surface` command and dropped the gate
-  (`spec/depmag_spec.md:2875`, `:2878`). Neither is on the gap list as
-  unmappable as written. The file-argument row stays on it, its remaining
-  shortfall in the registry's gap reason; gap batch 3 registered the
-  stdlib-only row at `321da48`. The record's note, written on 2026-10-04:
-  gap batch 6 registered the file-argument row at `225344d`, and neither row
-  is on the gap list now.
-- **A premise that did not hold of the code. Applied at `47610fe`.** §11's
-  backslash row said "stage 1 does not see these and is not required to", a
-  quotation of the row text before `47610fe`, which replaced it: stage 1 "is
-  permitted to miss these", and stage 2 must refuse each as a reserved name
-  "whether or not stage 1 refused it first" (`spec/depmag_spec.md:2867`).
-  Measured at `aeec316` by a probe calling
-  `rejectPatterns`: stage 1 refuses `all\`, `x\..\all` and `std\` as reserved
-  names, because `cleanPattern` rewrites backslashes before it cleans. The
-  comment in `anchored` (`internal/collect/target.go`) says that `all\` and
-  `x\..\...` pass stage 1; measured by the reviews of `ad7671a`, stage 1
-  refuses both, the second as unanchored. The file's header comment, that
-  `./...` on `versioned` reports one first-party and one external module, is
-  stale too: measured by review at `ad7671a`, `versioned`'s own configuration
-  makes its dependency first-party. Both comments are recorded here, not
-  changed. The row stayed on the gap list, no longer as unmappable as
-  written, until gap batch 3 registered it at `321da48`, asserting stage 2's
-  class on the records `go list` reports.
-- **An invariant wrong for its case. Applied by the owner's specification
-  commit that rewrote this bullet.** §11's local-to-first-party row said
-  "promoted modules leave external surface", a quotation of the row text
-  before that commit, but a `local` module was never on that surface. The
-  invariant the owner reads for it is the one the local-promotion
-  quantification row states, "the external surface is unchanged"
-  (`spec/depmag_spec.md:2856`). That commit replaced the clause with it and
-  kept "assertion recorded": the row's last cell reads "the external surface
-  is unchanged; assertion recorded" (`spec/depmag_spec.md:2807`).
-- **Observations: two keys over one row. Both keys stay, by the owner's
-  ruling.** In §11, the versioned-module
-  assertion rows at `spec/depmag_spec.md:2783` and `:2809` are the same
-  semantic row, reached from the ownership-assertion cluster and the
-  configuration cluster; the local-promotion rows at
-  `spec/depmag_spec.md:2807` and `:2856` are two keys over one fixture. One
-  test may register both keys of each pair. The owner's ruling, relayed from
-  the owner's brief of 2026-11-12: both rows of each pair stay, none merged or
-  removed, and each key stays registered on its existing tests, so no first
-  cell and no registry key changes. The commit that rewrote this bullet
-  recorded the ruling.
-
-
 ### D38 — ADR-0003 names a fixture on which the counterfactual it calls decisive does not discriminate
 
 Filed by the owner's rulings of 2026-09-26 as a record defect; ADR-0003 is
@@ -3259,497 +3189,6 @@ is removed.
 **ADR-0011, 2026-11-27.** A refusal naming a `GOFLAGS` entry that holds an
 absolute path is a permitted error message (ADR-0011, D2), so the O8 caveat
 on this entry's refusal resolves; its status does not change.
-
-### D55 — §2.2.2 says a toolchain difference "is reported as a warning", and nothing reports one
-
-Filed as a specification observation for the owner, in D37's form: no
-wording is proposed, and no line of the specification is edited from a
-candidate. §2.2.2 says of the Go toolchain version: "A difference is
-reported as a **warning** rather than a hard incompatibility, because most
-minor upgrades do not change reachability — but it is never silently
-ignored" (`spec/depmag_spec.md:215–217`), and §8.4 restates it for
-`effective_context`, "where a toolchain difference is a warning, never
-silently ignored but not a hard incompatibility" (`:2222–2224`). That
-sentence describes behaviour the tool does not have. DepMag produces one
-result and compares it with nothing, so no difference between two results'
-toolchains is ever seen and no warning is issued; the one toolchain
-difference a result shows is within itself: when the go.mod names a
-toolchain other than the one that ran, the screen prints "declares
-toolchain" (`internal/report/scope.go:51`) beside "analysed with" (`:53`),
-which is not §2.2.2's difference. `buildctx.Context`'s comment carries the same sentence as
-intent, "a difference is reported rather than treated as incompatible"
-(`internal/buildctx/buildctx.go:46`). The owner's `3a00f9a` says of §2.2.2's
-rule that it "stays where it is, to be applied by whoever holds two
-results"; that leaves the rule in place and does not reach the sentence's
-own description of a warning the tool issues. A `compare` command, given two
-results, is where the warning would be implemented. Its other half, a prior
-result to compare against, is §15's deferred "snapshots and snapshot
-diffing" (`spec/depmag_spec.md:3436`), deferred "until the analyzer is
-validated, and only on demonstrated demand" (`:3433`), so the warning waits
-on a decision §15 has deferred. Found while closing §11's two comparability
-rows, which the owner's `3a00f9a` reworded to what each result owes for the
-same reason; neither row cites this sentence now, and what each result
-records, `effective_toolchain` in the context and `toolchain` in the §8.4
-document, is what the warning would read. Recorded and left.
-
-Resolved by clarifying the specification; the account above is kept as
-written. The owner ruled, as decision 4, that §2.2.2's toolchain rule
-"binds whoever holds two results, not DepMag. DepMag records the toolchain honestly and compares nothing."
-(`docs/implementation/FIRST-RELEASE-SCOPE.md:#`). §2.2.2 now assigns the
-warning explicitly: "the warning is applied by whoever holds two results"
-(`spec/depmag_spec.md:218`). The analyzer's part already holds: every
-result records the toolchain that ran it, which §11's row "results from two
-toolchain versions" pins through
-`TestTheToolchainVersionIsRecordedInEveryResultInBothFormats`. The account
-above is of the analyzer. Outside it, §14.6's reporting checker in
-`internal/scopecheck`, which compares two completed documents, already
-issues the warning, "the documents' toolchains differ"
-(`internal/scopecheck/compare.go:222`), pinned by
-`TestContextRuleFollowsComparability`. No comparison command is requested,
-and the warning no longer waits on §15. The interpretation question is
-closed.
-
-### D61 — A layout a user can write is refused as "internal invariant violated (not a user error)"
-
-Found by the semantic review of `e499870` (2026-10-29, semantic-reviewer
-adapter, model Opus 5.5), as a residual risk outside D60. The session that
-filed this entry did not reproduce it, contrary to this file's preamble.
-Three reviews of `d2c7584` did. Every measurement below is a reviewer's,
-relayed.
-
-The reviewer's tree, `xtpath`, was read from the reviewer's scratch copy on
-2026-10-29. Module `example.com/col` (go 1.24, vendor mode) requires
-`corp.example/y` and `example.com/col/p_test` v1.0.0, both vendored and
-both explicit in `vendor/modules.txt`:
-
-```text
-p/p.go                                    package p      func F()
-p/x_test.go                               package p_test imports testing, example.com/col/p_test (as pt)
-vendor/example.com/col/p_test/pt.go       package pt     imports corp.example/y
-vendor/corp.example/y/y.go                package y
-```
-
-p's external test imports a vendored module whose path, `example.com/col/p_test`,
-is also the underlying path of p's external test package. The vendored
-package does not import `p`. The review's account, verbatim but for its
-citation, respelled so that it is not read as one of this file's: "Both IDs then
-have the underlying path `example.com/col/p_test`. The existing guard
-(internal/collect/reported.go, line 199) refuses it with exit 2, at 4c63cc0 as
-well, but labels it "internal invariant violated (not a user error)"
-although a user can reach it; `go test` fails on that layout." Its commands
-table gives go1.27.1 for that run, on darwin/arm64. That review recorded
-neither the command, the target, the `--tests` mode nor the diagnostic's
-full text.
-
-The reviews of `d2c7584` (2026-10-29) supply them. All three used darwin/arm64
-and binaries built from `4c63cc0`, `e499870` and `d2c7584`:
-
-- the code review (code-reviewer adapter, Opus), on a copy of that
-  reviewer's tree;
-- the semantic review (semantic-reviewer adapter, Opus 5.5), on a copy of
-  the same tree;
-- the fixture review (fixture-reviewer adapter, Opus), on a tree written
-  from this entry's text.
-
-The fixture review names go1.27.1 as its toolchain; the other two name none
-for these runs. All three report the same, for every binary alike:
-
-- `surface --json --tests=exclude` exits 0, on `./p` and on `./...`.
-- Under `include` and `only`, on both targets, it exits 2 with nothing on
-  standard output and `depmag: internal invariant violated (not a user
-  error): package path example.com/col/p_test belongs to both
-  example.com/col/p_test and example.com/col`.
-- `go list -pgo=off -deps -test ./p` exits 0. It lists `example.com/col/p_test`
-  (package `pt`, module `example.com/col/p_test`) and `example.com/col/p_test
-  [example.com/col/p.test]` (package `p_test`, module `example.com/col`), with
-  no ID listed twice: 133 records, by the fixture and semantic reviews.
-- `go test -count=1 ./p` exits 1 on an import cycle, by the code and fixture
-  reviews.
-
-Source inspection at `d2c7584`, by the session filing this (no run): the
-guard is in `reportingView`, `if m, ok := moduleOf[path]; ok && m != p.Module {`,
-then a refusal printing `"internal invariant violated (not a user error): package path %s belongs to both %s and %s"`
-(`internal/collect/reported.go:197-199` at `d2c7584`). The format string is split across
-lines 198 and 199. An external test package is listed only by a test-aware
-load. This entry first gave both of these as inferences: which two modules
-the packages belong to, and that `include` and `only` are affected. The
-reviews above have since measured both.
-
-The defect: the message says the condition is a programming error and not
-the user's, and a layout a user writes reaches it. The refusal itself, exit
-2 with no result, is not in question here, and what the diagnostic should
-say instead is not decided.
-
-The semantic review of `e499870` also wrote that "The same-module case,
-with first-party nodes only, is aggregated". It named no check for that, and
-marked as an inference only "that it affects no external set". In the
-review of `d2c7584`, the same reviewer said that sentence was a reading of
-the source and measured a same-module tree, `xtsame`, relayed:
-
-- p's external test imports a first-party `example.com/col/p_test` that does
-  not import `p`.
-- The test load lists both IDs in module `example.com/col`, and the guard does
-  not fire.
-- `d2c7584` answers `include` and `only` with root `y`, REACH = LOST = {y},
-  and `exclude` with no root.
-- `go test` exits 1 (an import cycle) and `go vet` exits 0.
-- That reviewer did not inspect how the reported counts aggregate the two IDs.
-
-Open, and not repaired: no production path, diagnostic or test was changed
-for it. It is separate from D60's disposition.
-
-**Deferred, 2026-10-29.** The owner, through the brief of 2026-10-29 that
-directed this record's correction (relayed), defers repair beyond the
-current project-completion scope. The defect remains Open and unrepaired.
-The deferral does not say the behaviour is correct, amends no
-specification, and fixes nothing.
-
-**Deferral superseded, 2026-11-23.** The first-release scope record
-proposed carrying the deferral above into the release, and the owner
-rejected that proposal: "Decision 7a, D61: investigate, decide and implement."
-(`docs/implementation/FIRST-RELEASE-SCOPE.md:#`). The work investigates, the
-owner decides, and the accepted answer is implemented. The decision also reads
-"Neither analysis nor refusal of the layout is presumed, and the work is not
-limited to the diagnostic." (`docs/implementation/FIRST-RELEASE-SCOPE.md:#`),
-which supersedes this entry's earlier statement that the refusal is not in
-question here. The paragraphs above are left as written. The defect remains
-Open and unrepaired.
-
-**Reproduced, 2026-11-23,** by the investigation decision 7a directs. The
-measurements in this and the following paragraphs are that investigation's
-own, not relayed; the statement above that every measurement below is a
-reviewer's covers the text before this note. They were taken with a
-binary built from `25235af` (`25235affe9124bae1184f0dd99db124733321101`) on
-go1.27.1, darwin/arm64, every Go and DepMag command run with `GOPROXY=off`,
-`GONOPROXY=none`, `GOSUMDB=off` and `GOTOOLCHAIN=local`. No other toolchain
-and no Linux host was used: go1.26.3 and go1.26.8, the CI matrix's other two
-toolchains, were not installed on the host that ran this, and none was
-downloaded. `xtpath` was written from this entry's text;
-`vendor/modules.txt` marks both modules `## explicit`, `pt.go` calls into
-`y`, and `x_test.go` declares one test calling into `pt`. On it:
-
-- `surface --json --tests=exclude` exits 0 on `./p` and on `./...`, with no
-  root.
-- Under `include` and `only`, on both targets, it exits 2 with nothing on
-  standard output and the diagnostic relayed above, byte for byte.
-- `go list -pgo=off -deps -test ./p` exits 0 with 133 records on go1.27.1,
-  among them `example.com/col/p_test` (package `pt`, module
-  `example.com/col/p_test`) and `example.com/col/p_test
-  [example.com/col/p.test]` (package `p_test`, module `example.com/col`).
-  Run with `-e` and a `-f` template testing them, no record carries `Error`,
-  `DepsErrors` or `Incomplete`.
-- `go test -count=1 ./p` exits 1: "could not import example.com/col/p_test
-  (import "example.com/col/p_test" while compiling that package (import
-  cycle))". `go vet ./p`, `go vet ./...` and `go build ./...` exit 0.
-
-`xtsame`, built for this run as the relayed outline describes, module
-`example.com/col` (go 1.24, vendor mode) requiring `corp.example/y` v1.0.0,
-vendored and `## explicit`:
-
-```text
-p/p.go                        package p      func F()
-p/x_test.go                   package p_test imports testing, example.com/col/p_test (as pt)
-p_test/pt.go                  package pt     imports corp.example/y
-vendor/corp.example/y/y.go    package y
-```
-
-On it, with the same binary, toolchain and settings:
-
-- `surface --json` exits 0 under all three modes on `./p` and on `./...`,
-  with `ownership_complete` true.
-- `exclude` on `./p` reports no root. `exclude` on `./...`, which also
-  matches `p_test`, reports root `corp.example/y` with REACH = LOST = {y}.
-  The relayed account above gives `exclude` "with no root" and names no
-  target; it agrees with `./p` and not with `./...`.
-- `include` on both targets and `only` on `./p` report root `corp.example/y`
-  with REACH = LOST = {y} and nothing retained. `only` on `./...` lists that
-  root with every set empty.
-- `go list -pgo=off -deps -test ./p` exits 0 and lists `example.com/col/p_test`
-  (package `pt`) and `example.com/col/p_test [example.com/col/p.test]`
-  (package `p_test`), both in module `example.com/col`; with `-e` and a `-f`
-  template testing them, no record carries `Error`, `DepsErrors` or
-  `Incomplete`.
-- `go test -count=1 ./p` exits 1 with the same import-cycle message as on
-  `xtpath`. `go vet ./p`, `go vet ./...` and `go build ./...` exit 0.
-
-How the two IDs are reported on `xtsame`, at `25235af` on go1.27.1:
-
-- In every `include` and `only` document, `surface.packages`, which is at
-  variant identity, lists both IDs as separate entries with the one path
-  `example.com/col/p_test`: 133 entries over 132 distinct paths.
-- Under `include` and `only`, `matched_packages` lists
-  `example.com/col/p_test [example.com/col/p.test]` on both targets, and
-  `example.com/col/p_test` as well on `./...`.
-- Neither ID is external, so neither is in a root's sets, the external
-  package and module figures or the ownerless count. The screen gives 1
-  external package and 1 external module under `include`, and "stdlib
-  packages loaded: 128", the number of distinct standard-library paths in
-  `surface.packages`.
-- Source inspection, no run: the path-merged figures that would count the
-  shared path once, `Result.Counts`' `Packages` and `ModulePackages`, are
-  printed only by `report.Summary`, which no command calls. No output of the
-  runs above shows a figure in which the two IDs could be counted together.
-
-A third tree, `xttrans`, was built in the same run: `xtsame` with a
-first-party `q/q.go` (package `q`, importing `example.com/col/p_test` as
-`pt`) and with `p/x_test.go` importing `example.com/col/q` instead of
-`example.com/col/p_test`. On it, with the same binary, toolchain and
-settings:
-
-- `surface --json` exits 0 under all three modes on `./p` and on `./...`,
-  with `ownership_complete` true, and the roots are as on `xtsame`: none
-  under `exclude` on `./p`, `corp.example/y` with every set empty under
-  `only` on `./...`, and otherwise `corp.example/y` with REACH = LOST = {y}.
-- `go list -pgo=off -deps -test ./p` exits 0 with 134 records on go1.27.1,
-  `example.com/col/p_test` and `example.com/col/p_test
-  [example.com/col/p.test]` both in module `example.com/col`; with `-e` and a
-  `-f` template testing them, no record carries `Error`, `DepsErrors` or
-  `Incomplete`. Its `include` and `only` documents list both IDs in
-  `surface.packages`, 134 entries over 133 distinct paths.
-- `go test -count=1 ./p` exits 1: "./q/q.go:5:6: internal compiler error:
-  package "example.com/col/p_test" has name "p_test", but want "pt"". `go
-  vet ./p`, `go vet ./...` and `go build ./...` exit 0.
-
-Two layouts the Go command builds and tests reach the same IDs. The code
-review of `c7c202d` (2026-11-23, code-reviewer adapter) found them; this
-investigation reproduced both, with the same binary, toolchain and
-settings. `xtbuild` is `xtpath` with `p/x_test.go` importing
-`example.com/col/p` in place of the vendored module and calling `p.F`, and
-a first-party `q/q.go` (package `q`) importing `example.com/col/p_test` as
-`pt`:
-
-- `go test -count=1 ./p` and `go test -count=1 ./...` exit 0, as do `go vet`
-  on both and `go build ./...`. `go list -pgo=off -deps -test ./...` exits 0
-  with 134 records on go1.27.1, among them `example.com/col/p_test`
-  (package `pt`, module `example.com/col/p_test`) and `example.com/col/p_test
-  [example.com/col/p.test]` (package `p_test`, module `example.com/col`);
-  with `-e` and a `-f` template testing them, no record carries `Error`,
-  `DepsErrors` or `Incomplete`.
-- `surface --json` under `include` and `only` exits 2 on `./...` and on
-  `./p ./q`, with nothing on standard output and the diagnostic `xtpath`
-  gives, byte for byte.
-- On `./p` alone it exits 0 under all three modes, with no root. Under
-  `exclude` on `./...` and on `./p ./q` it exits 0 with root
-  `example.com/col/p_test`, REACH = LOST = {`corp.example/y`,
-  `example.com/col/p_test`}.
-
-`xtsamebuild` is `xtsame` with the same `p/x_test.go` as `xtbuild`:
-
-- `go test -count=1`, `go vet` on `./p` and on `./...`, and `go build ./...`
-  exit 0. `go list -pgo=off -deps -test ./...` exits 0 with 133 records on
-  go1.27.1, both IDs in module `example.com/col`; with `-e` and a `-f`
-  template testing them, no record carries `Error`, `DepsErrors` or
-  `Incomplete`.
-- `surface --json` exits 0 under all three modes on `./p` and on `./...`,
-  with `ownership_complete` true. `./p` gives no root in any mode. `./...`
-  gives root `corp.example/y` with REACH = LOST = {y} under `exclude` and
-  `include`, and with every set empty under `only`.
-
-Three further trees, found by the semantic review of `9c3606c` (2026-11-23,
-semantic-reviewer adapter, model Opus) and reproduced by this investigation
-with the same binary, toolchain and settings, reach the other `p_test`
-through p's internal test (`xtint3`, `xtintmod3`) or, in a workspace, through
-`q` as in `xtbuild` (`xtws`). In `xtint3` and
-`xtintmod3`, `p/x_test.go` is `package p_test` importing only `testing`, with
-an empty test, and a new `p/p_internal_test.go`, `package p`, imports
-`example.com/col/p_test` as `pt` and calls into it; `xtint3` is otherwise
-`xtsame`, and `xtintmod3` otherwise `xtpath`.
-
-- On both, `go list -pgo=off -deps -test ./p` exits 0 with 134 records on
-  go1.27.1; with `-e` and a `-f` template testing them, no record carries
-  `Error`, `DepsErrors` or `Incomplete`. `go test -count=1 ./p` exits 1:
-  "internal compiler error: package "example.com/col/p_test" has name
-  "p_test", but want "pt"". `go vet ./p` exits 0.
-- On `xtint3`, `surface --json` on `./p` exits 0 under all three modes, with
-  root `corp.example/y` and REACH = LOST = {y} under `include` and `only`.
-- On `xtintmod3`, it exits 0 under `exclude` and exits 2 under `include` and
-  `only`, with the diagnostic `xtpath` gives.
-
-`xtws` is a workspace: `go.work` (go 1.24) uses `./a`, module
-`example.com/col` (go 1.24), and `./b`, module `example.com/col/p_test`
-(go 1.24), whose `pt.go`
-(`package pt`) declares `G()`. In `a`, `p/p.go` is `package p`, `p/x_test.go`
-is `xtbuild`'s and `q/q.go` is `package q` importing `example.com/col/p_test`
-as `pt`.
-
-- `go test -count=1 ./a/...` and `go vet ./a/...` exit 0. `go list -pgo=off
-  -deps -test ./a/...` exits 0 with 133 records on go1.27.1, among them
-  `example.com/col/p_test` (package `pt`, module `example.com/col/p_test`)
-  and `example.com/col/p_test [example.com/col/p.test]` (package `p_test`,
-  module `example.com/col`); with `-e` and a `-f` template testing them, no
-  record carries `Error`, `DepsErrors` or `Incomplete`.
-- `surface --json --tests=exclude ./a/...` exits 0 with no root, classifying
-  `example.com/col/p_test` as `local`, decided by `workspace-member`. Under
-  `include` and `only` it exits 2 with the diagnostic `xtpath` gives.
-
-The guard is also reached on the generated test main's path, `p.test`, on
-which no tree above places a second package. Found by the semantic re-check of `21f2304` (2026-11-23,
-semantic-reviewer adapter, model Opus) and reproduced by this investigation
-with the same binary, toolchain and settings. `xtmainq` is module
-`example.com/col` (go 1.24, vendor mode) requiring `example.com/col/p.test`
-v1.0.0, vendored and `## explicit`:
-
-```text
-p/p.go                                 package p      func F()
-p/p_test.go                            package p      imports testing; one test
-q/q.go                                 package q      func Q()
-q/q_internal_test.go                   package q      imports testing; one test
-q/x_test.go                            package q_test imports testing, example.com/col/p.test (as m)
-vendor/example.com/col/p.test/m.go     package m      imports example.com/col/q
-```
-
-- `go list -pgo=off -deps -test ./...` exits 0 with 136 records on go1.27.1,
-  among them `example.com/col/p.test` (package `main`, module
-  `example.com/col`) and `example.com/col/p.test [example.com/col/q.test]`
-  (package `m`, module `example.com/col/p.test`); with `-e` and a `-f`
-  template testing them, no record carries `Error`, `DepsErrors` or
-  `Incomplete`. `go test -count=1 ./...` and `go vet ./...` exit 0.
-- `surface --json` under `include` and `only` on `./...` exits 2 with
-  nothing on standard output and `depmag: internal invariant violated (not a
-  user error): package path example.com/col/p.test belongs to both
-  example.com/col and example.com/col/p.test`. Under `exclude` it exits 0.
-  On `./p` alone and on `./q` alone it exits 0 in all three modes.
-
-`xtmainws` is the same packages as a workspace: `go.work` (go 1.24) uses `./a`,
-module `example.com/col` (go 1.24), holding `p` and `q`, and `./b`, module
-`example.com/col/p.test` (go 1.24), holding `m.go`. On `./a/...`, `go list
--pgo=off -deps -test` (136 records on go1.27.1, none flagged), `go test
--count=1` and `go vet` exit 0, and `surface --json` exits 0 under `exclude`
-and 2 under `include` and `only`, with the `xtmainq` diagnostic.
-
-`xtmainv` is `xtmainq`'s go.mod and `vendor/modules.txt` with `p/p.go`, an
-internal `p/p_internal_test.go` (`package p`, one test), `p/x_test.go`
-(`package p_test`, importing `example.com/col/p.test` as `m`) and the vendored
-`m.go` importing `example.com/col/p`:
-
-- `go list -pgo=off -deps -test ./p` exits 0 with 133 records on go1.27.1,
-  none flagged with `-e`, among them `example.com/col/p.test` (package `main`,
-  module `example.com/col`) and `example.com/col/p.test
-  [example.com/col/p.test]` (package `m`, module `example.com/col/p.test`).
-- `go test -count=1 ./p` exits 1: "link: fingerprint mismatch:
-  example.com/col/p.test has …". `go vet ./p` exits 0.
-- `surface --json` on `./p` exits 0 under `exclude` and 2 under `include` and
-  `only`, with the `xtmainq` diagnostic.
-
-Four further measurements by this investigation, with the same binary,
-toolchain and settings, on trees that do not reach the guard and on `who`:
-
-- `xtint4` is `xtint3` with `p_test/pt.go` declaring `package p_test` in
-  place of `package pt`. `go list -pgo=off -deps -test ./p` exits 0 with 134
-  records on go1.27.1, none flagged with `-e`, among them
-  `example.com/col/p_test` (package `p_test`) and `example.com/col/p_test
-  [example.com/col/p.test]` (package `p_test`), both in module
-  `example.com/col`. `go test -count=1 ./p` exits 1: "link: fingerprint
-  mismatch: example.com/col/p_test has …". `go vet ./p` exits 0.
-  `surface --json` on `./p` exits 0 in all three modes, with root
-  `corp.example/y` and REACH = LOST = {y} under `include` and `only`.
-- `xtintnox` is `xtint3` without `p/x_test.go`. `go list -pgo=off -deps
-  -test ./p` exits 0 with 133 records on go1.27.1, none flagged, and lists
-  `example.com/col/p_test` (package `pt`) and no external test package.
-  `go test -count=1 ./p` and `go vet ./p` exit 0. `surface --json` on `./p`
-  exits 0 in all three modes, with root `corp.example/y` and REACH = LOST =
-  {y} under `include` and `only`.
-- `xterr` is `xtsamebuild` with the directory `p_test` renamed `ptest` and
-  `p/x_test.go` (`package p_test`) importing `example.com/col/ptest` as `pt`
-  and calling the undeclared `pt.Undefined()`. `go list -pgo=off -deps -test
-  ./p` exits 0 with 133 records on go1.27.1, none flagged; no two records
-  share a path. `go test -count=1 ./p` exits 1: "p/x_test.go:9:31:
-  undefined: pt.Undefined"; `go vet ./p` exits 1. That position depends on
-  line 9 of `p/x_test.go` being `func TestF(t *testing.T) { pt.Undefined() }`,
-  column 31 being `Undefined`, after the package clause, a blank line, a
-  parenthesised import of `testing` and, after a blank line within it, of
-  `example.com/col/ptest` as `pt`, and a blank line. `surface --json` on `./p`
-  exits 0 in all three modes, with root `corp.example/y` and REACH = LOST =
-  {y} under `include` and `only`.
-- On `xtbuild`, `who --json --tests=include ./p example.com/col/p_test` exits
-  0 with `answer` `not_third_party` and one reading, `{"kind": "package",
-  "module": "example.com/col"}`: the load from `./p` holds p's external test
-  package under that path and not the vendored package. What shows it is
-  `go list -pgo=off -deps -test ./p`, which lists, under that path, only
-  `example.com/col/p_test [example.com/col/p.test]` (package `p_test`,
-  module `example.com/col`), while on `./...` it also lists
-  `example.com/col/p_test` (package `pt`, module `example.com/col/p_test`),
-  which only `q` imports. On `./...` the same command exits 2 with the
-  diagnostic `xtpath` gives, and under `exclude` on `./p` it exits 2 with a
-  diagnostic whose first line is `depmag: no package or module named
-  example.com/col/p_test is reachable from ./p.`
-
-**Ruled, 2026-11-24.** The owner adopted this ruling on 2026-11-24, relayed
-through the brief that directed the repair, verbatim: "D61: Keep the
-refusal, implementation-only, accepting that buildable layouts of this shape
-stay refused when tests are included, as with D60. Keep analysing whatever go
-list loads. The message says exit 2, "a layout DepMag's reporting cannot
-represent", neither a user error nor an internal invariant, and doesn't claim
-go test fails. B is dropped; re-keying is left for a later ADR." The ruling
-accepts, explicitly, that layouts the Go command builds and tests stay
-refused under `include` and `only`: among the trees above, `xtbuild`,
-`xtws`, `xtmainq` and `xtmainws`. It changes no specification and no
-Accepted ADR.
-
-**Repaired, 2026-11-24, on `candidate/d61-repair`, in the commit that adds
-this paragraph; not accepted on `main` by this record.** Only this guard's
-message changed: the refusal still exits 2 with nothing on standard output,
-and no other guard was changed. The message now says that DepMag "reports
-packages by path and cannot represent one path in two modules"
-(`internal/collect/reported.go:199`), and that for a package p's tests the
-Go command generates the paths `p_test` and `p.test`, which another package
-of that name can share. Measured on `xtpath` with a binary built from the
-candidate, `surface --json --tests=include ./p` prints this whole standard
-error, the modules in this order:
-
-```text
-depmag: package path example.com/col/p_test belongs to both example.com/col/p_test and example.com/col. DepMag reports packages by path and cannot represent one path in two modules, so this is a layout DepMag's reporting cannot represent, and there is no result. For the tests of a package p the Go command generates packages with the paths "p_test" and "p.test", and another package whose import path is p_test or p.test, from a directory or a module of that name, can have the same path
-```
-
-The tests are in `cmd/depmag/sharedpath_test.go`, on trees under
-`cmd/depmag/testdata/d61/` written from this entry's text. `xtmainq`'s
-vendored `m.go` is written by the test into its copy of the tree: the
-repository's `.gitignore` ignores every path component ending in `.test`, so
-`git add` leaves `vendor/example.com/col/p.test/` out of a commit unless
-forced, and the first commit of this repair lacked it. Each refusal
-requires exit 2, nothing on standard output and that standard error exactly,
-with the two modules in either order:
-
-- `TestAPathInTwoModulesIsRefusedAsUnrepresentable`: `surface --json` on
-  `xtpath`, under `include` and `only`, on `./p` and on `./...`; under
-  `exclude` it exits 0, matching `example.com/col/p` alone.
-- `TestImpactRefusesAPathInTwoModulesAsUnrepresentable`: `impact --json
-  --tests=include ./... corp.example/y` on `xtpath`.
-- `TestWhoRefusesAPathInTwoModulesAsUnrepresentable`: `who --json
-  --tests=include ./... example.com/col/p_test` on `xtbuild`.
-- `TestATestMainsPathInTwoModulesIsRefusedAsUnrepresentable`: `surface
-  --json --tests=include ./...` on `xtmainq`, path `example.com/col/p.test`
-  in `example.com/col` and `example.com/col/p.test`.
-- `TestAPathTwicePresentInOneModuleIsAnswered`, the control for "Keep
-  analysing whatever go list loads": `surface --json --tests=include ./p` on
-  `xtsame` exits 0, matches `example.com/col/p_test
-  [example.com/col/p.test]`, gives root `corp.example/y` with REACH = LOST =
-  {y}, and carries the producer.
-
-The four refusal tests fail with the candidate's guard replaced by
-`d04c0c0`'s, which prints the old message; the control passes on both. They
-were run on go1.27.1, darwin/arm64, only; go1.26.3 and go1.26.8 were not
-installed.
-
-Measured by this repair before changing the message, with a binary built
-from `d04c0c0` on go1.27.1 and the settings above: on `xtpath`, `impact
---json` on `./p` and on `./...` exits 2 with the old message under `include`
-and `only`, as the brief directing the repair relayed from the
-investigation's reviews, and under `exclude` exits 2 with the first line
-`depmag: corp.example/y is not a direct root of ./p.` (`./....` on
-`./...`), the tree having no direct root then. The `go list` listings of
-`xtbuild`, the first line of `who` under `exclude`, and `xterr`'s line 9
-above were measured by this repair in the same way, `xterr` on a tree it
-wrote from the entry's text; the wording above was corrected in the same
-edit. That brief also relayed, from the same reviews, further trees that
-pass `go test` and are refused, a route through a local-directory replace,
-and a workspace with both modules first-party; this repair did not
-reproduce them, and this record describes none of them.
-
-The statements above that the defect is Open and unrepaired are left as
-written. The entry stays under *Open*, as D51 does, to avoid moving lines in
-this enforced record; the placement does not mean the defect is still
-present.
 
 ### D62 — Beside a pattern matching nothing, a pattern whose load failed otherwise is reported as matching nothing
 
@@ -10813,3 +10252,581 @@ both from the launcher's side.
 
 The repair is a governance change to the codex adapter and the launcher, with
 its own failure statement, conformance test and review. Not attempted here.
+
+### D37 — Seven §11 rows were filed as overtaken, contradicted, wrong or duplicated as written
+
+Filed by the owner's rulings of 2026-09-26 as specification defects and
+observations for the owner. No wording is proposed here; no row is edited
+from a candidate, and the registry records each row's status beside it.
+
+**Three rows applied at `47610fe`, the remaining items disposed of later,
+the entry moved to Fixed on 2026-11-30.** The owner's specification
+commit `47610fe` repaired the file-argument, stdlib-only and backslash rows,
+the first two bullets below. Those two bullets are rewritten in the past
+tense, rather than given an applied note, because each quoted and cited row
+text that the commit deleted: a note beside them would leave sentences that
+state, in the present tense, what §11 no longer says. The local-to-first-party
+row and the two observations were untouched by that commit. A later owner
+specification commit corrected the local-to-first-party row's invariant and recorded the
+owner's ruling that both keys of each pair stay. The owner rules that it
+disposes of D37's remaining items. The entry was moved to **Fixed** on the
+owner's decision of 2026-11-30, as this file's opening requires. The commits
+that fixed it are the owner's specification commits `47610fe`
+(`47610fe1f2f9ed36b13f78334dc11048e828d706`) and, for the
+local-to-first-party row and the two observations, `0393107`
+(`03931079cdeb3343fa703ca3734d6d223cf020a0`). No test pins the fix: the
+defects were in §11's wording, and the fixes are specification text. Each row stays
+registered by its first cell in `internal/docs/matrix_test.go`, which
+`TestFixtureMatrixIsRegistered` holds to §11's rows.
+
+- **Overtaken by §6.1's grammar. Applied at `47610fe`.** In §11 the
+  file-argument row and the stdlib-only row described invocations that exit 2
+  as unknown commands, `depmag ./cmd/depmag/main.go` and `depmag fmt`, and the
+  second carried its own gate, "until §6.1 lands", which had passed; all three
+  quotations are of the row text before `47610fe`. That commit gave both
+  invocations their `surface` command and dropped the gate
+  (`spec/depmag_spec.md:2875`, `:2878`). Neither is on the gap list as
+  unmappable as written. The file-argument row stays on it, its remaining
+  shortfall in the registry's gap reason; gap batch 3 registered the
+  stdlib-only row at `321da48`. The record's note, written on 2026-10-04:
+  gap batch 6 registered the file-argument row at `225344d`, and neither row
+  is on the gap list now.
+- **A premise that did not hold of the code. Applied at `47610fe`.** §11's
+  backslash row said "stage 1 does not see these and is not required to", a
+  quotation of the row text before `47610fe`, which replaced it: stage 1 "is
+  permitted to miss these", and stage 2 must refuse each as a reserved name
+  "whether or not stage 1 refused it first" (`spec/depmag_spec.md:2867`).
+  Measured at `aeec316` by a probe calling
+  `rejectPatterns`: stage 1 refuses `all\`, `x\..\all` and `std\` as reserved
+  names, because `cleanPattern` rewrites backslashes before it cleans. The
+  comment in `anchored` (`internal/collect/target.go`) says that `all\` and
+  `x\..\...` pass stage 1; measured by the reviews of `ad7671a`, stage 1
+  refuses both, the second as unanchored. The file's header comment, that
+  `./...` on `versioned` reports one first-party and one external module, is
+  stale too: measured by review at `ad7671a`, `versioned`'s own configuration
+  makes its dependency first-party. Both comments are recorded here, not
+  changed. The row stayed on the gap list, no longer as unmappable as
+  written, until gap batch 3 registered it at `321da48`, asserting stage 2's
+  class on the records `go list` reports.
+- **An invariant wrong for its case. Applied by the owner's specification
+  commit that rewrote this bullet.** §11's local-to-first-party row said
+  "promoted modules leave external surface", a quotation of the row text
+  before that commit, but a `local` module was never on that surface. The
+  invariant the owner reads for it is the one the local-promotion
+  quantification row states, "the external surface is unchanged"
+  (`spec/depmag_spec.md:2856`). That commit replaced the clause with it and
+  kept "assertion recorded": the row's last cell reads "the external surface
+  is unchanged; assertion recorded" (`spec/depmag_spec.md:2807`).
+- **Observations: two keys over one row. Both keys stay, by the owner's
+  ruling.** In §11, the versioned-module
+  assertion rows at `spec/depmag_spec.md:2783` and `:2809` are the same
+  semantic row, reached from the ownership-assertion cluster and the
+  configuration cluster; the local-promotion rows at
+  `spec/depmag_spec.md:2807` and `:2856` are two keys over one fixture. One
+  test may register both keys of each pair. The owner's ruling, relayed from
+  the owner's brief of 2026-11-12: both rows of each pair stay, none merged or
+  removed, and each key stays registered on its existing tests, so no first
+  cell and no registry key changes. The commit that rewrote this bullet
+  recorded the ruling.
+
+### D55 — §2.2.2 says a toolchain difference "is reported as a warning", and nothing reports one
+
+Filed as a specification observation for the owner, in D37's form: no
+wording is proposed, and no line of the specification is edited from a
+candidate. §2.2.2 says of the Go toolchain version: "A difference is
+reported as a **warning** rather than a hard incompatibility, because most
+minor upgrades do not change reachability — but it is never silently
+ignored" (`spec/depmag_spec.md:215–217`), and §8.4 restates it for
+`effective_context`, "where a toolchain difference is a warning, never
+silently ignored but not a hard incompatibility" (`:2222–2224`). That
+sentence describes behaviour the tool does not have. DepMag produces one
+result and compares it with nothing, so no difference between two results'
+toolchains is ever seen and no warning is issued; the one toolchain
+difference a result shows is within itself: when the go.mod names a
+toolchain other than the one that ran, the screen prints "declares
+toolchain" (`internal/report/scope.go:51`) beside "analysed with" (`:53`),
+which is not §2.2.2's difference. `buildctx.Context`'s comment carries the same sentence as
+intent, "a difference is reported rather than treated as incompatible"
+(`internal/buildctx/buildctx.go:46`). The owner's `3a00f9a` says of §2.2.2's
+rule that it "stays where it is, to be applied by whoever holds two
+results"; that leaves the rule in place and does not reach the sentence's
+own description of a warning the tool issues. A `compare` command, given two
+results, is where the warning would be implemented. Its other half, a prior
+result to compare against, is §15's deferred "snapshots and snapshot
+diffing" (`spec/depmag_spec.md:3436`), deferred "until the analyzer is
+validated, and only on demonstrated demand" (`:3433`), so the warning waits
+on a decision §15 has deferred. Found while closing §11's two comparability
+rows, which the owner's `3a00f9a` reworded to what each result owes for the
+same reason; neither row cites this sentence now, and what each result
+records, `effective_toolchain` in the context and `toolchain` in the §8.4
+document, is what the warning would read. Recorded and left.
+
+Resolved by clarifying the specification; the account above is kept as
+written. The owner ruled, as decision 4, that §2.2.2's toolchain rule
+"binds whoever holds two results, not DepMag. DepMag records the toolchain honestly and compares nothing."
+(`docs/implementation/FIRST-RELEASE-SCOPE.md:#`). §2.2.2 now assigns the
+warning explicitly: "the warning is applied by whoever holds two results"
+(`spec/depmag_spec.md:218`). The analyzer's part already holds: every
+result records the toolchain that ran it, which §11's row "results from two
+toolchain versions" pins through
+`TestTheToolchainVersionIsRecordedInEveryResultInBothFormats`. The account
+above is of the analyzer. Outside it, §14.6's reporting checker in
+`internal/scopecheck`, which compares two completed documents, already
+issues the warning, "the documents' toolchains differ"
+(`internal/scopecheck/compare.go:222`), pinned by
+`TestContextRuleFollowsComparability`. No comparison command is requested,
+and the warning no longer waits on §15. The interpretation question is
+closed.
+
+**Moved to Fixed on the owner's decision of 2026-11-30.** The commit that
+fixed it is the owner's specification commit `84af988`
+(`84af988ef62922136489c78d929af986b89f92c4`), which assigns the warning to
+whoever holds two results. No test pins that sentence. The tests named above
+pin what it leaves to each side: the analyzer's record of the toolchain
+(`internal/report`) and the checker's warning (`internal/scopecheck`).
+
+### D61 — A layout a user can write is refused as "internal invariant violated (not a user error)"
+
+Found by the semantic review of `e499870` (2026-10-29, semantic-reviewer
+adapter, model Opus 5.5), as a residual risk outside D60. The session that
+filed this entry did not reproduce it, contrary to this file's preamble.
+Three reviews of `d2c7584` did. Every measurement below is a reviewer's,
+relayed.
+
+The reviewer's tree, `xtpath`, was read from the reviewer's scratch copy on
+2026-10-29. Module `example.com/col` (go 1.24, vendor mode) requires
+`corp.example/y` and `example.com/col/p_test` v1.0.0, both vendored and
+both explicit in `vendor/modules.txt`:
+
+```text
+p/p.go                                    package p      func F()
+p/x_test.go                               package p_test imports testing, example.com/col/p_test (as pt)
+vendor/example.com/col/p_test/pt.go       package pt     imports corp.example/y
+vendor/corp.example/y/y.go                package y
+```
+
+p's external test imports a vendored module whose path, `example.com/col/p_test`,
+is also the underlying path of p's external test package. The vendored
+package does not import `p`. The review's account, verbatim but for its
+citation, respelled so that it is not read as one of this file's: "Both IDs then
+have the underlying path `example.com/col/p_test`. The existing guard
+(internal/collect/reported.go, line 199) refuses it with exit 2, at 4c63cc0 as
+well, but labels it "internal invariant violated (not a user error)"
+although a user can reach it; `go test` fails on that layout." Its commands
+table gives go1.27.1 for that run, on darwin/arm64. That review recorded
+neither the command, the target, the `--tests` mode nor the diagnostic's
+full text.
+
+The reviews of `d2c7584` (2026-10-29) supply them. All three used darwin/arm64
+and binaries built from `4c63cc0`, `e499870` and `d2c7584`:
+
+- the code review (code-reviewer adapter, Opus), on a copy of that
+  reviewer's tree;
+- the semantic review (semantic-reviewer adapter, Opus 5.5), on a copy of
+  the same tree;
+- the fixture review (fixture-reviewer adapter, Opus), on a tree written
+  from this entry's text.
+
+The fixture review names go1.27.1 as its toolchain; the other two name none
+for these runs. All three report the same, for every binary alike:
+
+- `surface --json --tests=exclude` exits 0, on `./p` and on `./...`.
+- Under `include` and `only`, on both targets, it exits 2 with nothing on
+  standard output and `depmag: internal invariant violated (not a user
+  error): package path example.com/col/p_test belongs to both
+  example.com/col/p_test and example.com/col`.
+- `go list -pgo=off -deps -test ./p` exits 0. It lists `example.com/col/p_test`
+  (package `pt`, module `example.com/col/p_test`) and `example.com/col/p_test
+  [example.com/col/p.test]` (package `p_test`, module `example.com/col`), with
+  no ID listed twice: 133 records, by the fixture and semantic reviews.
+- `go test -count=1 ./p` exits 1 on an import cycle, by the code and fixture
+  reviews.
+
+Source inspection at `d2c7584`, by the session filing this (no run): the
+guard is in `reportingView`, `if m, ok := moduleOf[path]; ok && m != p.Module {`,
+then a refusal printing `"internal invariant violated (not a user error): package path %s belongs to both %s and %s"`
+(`internal/collect/reported.go:197-199` at `d2c7584`). The format string is split across
+lines 198 and 199. An external test package is listed only by a test-aware
+load. This entry first gave both of these as inferences: which two modules
+the packages belong to, and that `include` and `only` are affected. The
+reviews above have since measured both.
+
+The defect: the message says the condition is a programming error and not
+the user's, and a layout a user writes reaches it. The refusal itself, exit
+2 with no result, is not in question here, and what the diagnostic should
+say instead is not decided.
+
+The semantic review of `e499870` also wrote that "The same-module case,
+with first-party nodes only, is aggregated". It named no check for that, and
+marked as an inference only "that it affects no external set". In the
+review of `d2c7584`, the same reviewer said that sentence was a reading of
+the source and measured a same-module tree, `xtsame`, relayed:
+
+- p's external test imports a first-party `example.com/col/p_test` that does
+  not import `p`.
+- The test load lists both IDs in module `example.com/col`, and the guard does
+  not fire.
+- `d2c7584` answers `include` and `only` with root `y`, REACH = LOST = {y},
+  and `exclude` with no root.
+- `go test` exits 1 (an import cycle) and `go vet` exits 0.
+- That reviewer did not inspect how the reported counts aggregate the two IDs.
+
+Open, and not repaired: no production path, diagnostic or test was changed
+for it. It is separate from D60's disposition.
+
+**Deferred, 2026-10-29.** The owner, through the brief of 2026-10-29 that
+directed this record's correction (relayed), defers repair beyond the
+current project-completion scope. The defect remains Open and unrepaired.
+The deferral does not say the behaviour is correct, amends no
+specification, and fixes nothing.
+
+**Deferral superseded, 2026-11-23.** The first-release scope record
+proposed carrying the deferral above into the release, and the owner
+rejected that proposal: "Decision 7a, D61: investigate, decide and implement."
+(`docs/implementation/FIRST-RELEASE-SCOPE.md:#`). The work investigates, the
+owner decides, and the accepted answer is implemented. The decision also reads
+"Neither analysis nor refusal of the layout is presumed, and the work is not
+limited to the diagnostic." (`docs/implementation/FIRST-RELEASE-SCOPE.md:#`),
+which supersedes this entry's earlier statement that the refusal is not in
+question here. The paragraphs above are left as written. The defect remains
+Open and unrepaired.
+
+**Reproduced, 2026-11-23,** by the investigation decision 7a directs. The
+measurements in this and the following paragraphs are that investigation's
+own, not relayed; the statement above that every measurement below is a
+reviewer's covers the text before this note. They were taken with a
+binary built from `25235af` (`25235affe9124bae1184f0dd99db124733321101`) on
+go1.27.1, darwin/arm64, every Go and DepMag command run with `GOPROXY=off`,
+`GONOPROXY=none`, `GOSUMDB=off` and `GOTOOLCHAIN=local`. No other toolchain
+and no Linux host was used: go1.26.3 and go1.26.8, the CI matrix's other two
+toolchains, were not installed on the host that ran this, and none was
+downloaded. `xtpath` was written from this entry's text;
+`vendor/modules.txt` marks both modules `## explicit`, `pt.go` calls into
+`y`, and `x_test.go` declares one test calling into `pt`. On it:
+
+- `surface --json --tests=exclude` exits 0 on `./p` and on `./...`, with no
+  root.
+- Under `include` and `only`, on both targets, it exits 2 with nothing on
+  standard output and the diagnostic relayed above, byte for byte.
+- `go list -pgo=off -deps -test ./p` exits 0 with 133 records on go1.27.1,
+  among them `example.com/col/p_test` (package `pt`, module
+  `example.com/col/p_test`) and `example.com/col/p_test
+  [example.com/col/p.test]` (package `p_test`, module `example.com/col`).
+  Run with `-e` and a `-f` template testing them, no record carries `Error`,
+  `DepsErrors` or `Incomplete`.
+- `go test -count=1 ./p` exits 1: "could not import example.com/col/p_test
+  (import "example.com/col/p_test" while compiling that package (import
+  cycle))". `go vet ./p`, `go vet ./...` and `go build ./...` exit 0.
+
+`xtsame`, built for this run as the relayed outline describes, module
+`example.com/col` (go 1.24, vendor mode) requiring `corp.example/y` v1.0.0,
+vendored and `## explicit`:
+
+```text
+p/p.go                        package p      func F()
+p/x_test.go                   package p_test imports testing, example.com/col/p_test (as pt)
+p_test/pt.go                  package pt     imports corp.example/y
+vendor/corp.example/y/y.go    package y
+```
+
+On it, with the same binary, toolchain and settings:
+
+- `surface --json` exits 0 under all three modes on `./p` and on `./...`,
+  with `ownership_complete` true.
+- `exclude` on `./p` reports no root. `exclude` on `./...`, which also
+  matches `p_test`, reports root `corp.example/y` with REACH = LOST = {y}.
+  The relayed account above gives `exclude` "with no root" and names no
+  target; it agrees with `./p` and not with `./...`.
+- `include` on both targets and `only` on `./p` report root `corp.example/y`
+  with REACH = LOST = {y} and nothing retained. `only` on `./...` lists that
+  root with every set empty.
+- `go list -pgo=off -deps -test ./p` exits 0 and lists `example.com/col/p_test`
+  (package `pt`) and `example.com/col/p_test [example.com/col/p.test]`
+  (package `p_test`), both in module `example.com/col`; with `-e` and a `-f`
+  template testing them, no record carries `Error`, `DepsErrors` or
+  `Incomplete`.
+- `go test -count=1 ./p` exits 1 with the same import-cycle message as on
+  `xtpath`. `go vet ./p`, `go vet ./...` and `go build ./...` exit 0.
+
+How the two IDs are reported on `xtsame`, at `25235af` on go1.27.1:
+
+- In every `include` and `only` document, `surface.packages`, which is at
+  variant identity, lists both IDs as separate entries with the one path
+  `example.com/col/p_test`: 133 entries over 132 distinct paths.
+- Under `include` and `only`, `matched_packages` lists
+  `example.com/col/p_test [example.com/col/p.test]` on both targets, and
+  `example.com/col/p_test` as well on `./...`.
+- Neither ID is external, so neither is in a root's sets, the external
+  package and module figures or the ownerless count. The screen gives 1
+  external package and 1 external module under `include`, and "stdlib
+  packages loaded: 128", the number of distinct standard-library paths in
+  `surface.packages`.
+- Source inspection, no run: the path-merged figures that would count the
+  shared path once, `Result.Counts`' `Packages` and `ModulePackages`, are
+  printed only by `report.Summary`, which no command calls. No output of the
+  runs above shows a figure in which the two IDs could be counted together.
+
+A third tree, `xttrans`, was built in the same run: `xtsame` with a
+first-party `q/q.go` (package `q`, importing `example.com/col/p_test` as
+`pt`) and with `p/x_test.go` importing `example.com/col/q` instead of
+`example.com/col/p_test`. On it, with the same binary, toolchain and
+settings:
+
+- `surface --json` exits 0 under all three modes on `./p` and on `./...`,
+  with `ownership_complete` true, and the roots are as on `xtsame`: none
+  under `exclude` on `./p`, `corp.example/y` with every set empty under
+  `only` on `./...`, and otherwise `corp.example/y` with REACH = LOST = {y}.
+- `go list -pgo=off -deps -test ./p` exits 0 with 134 records on go1.27.1,
+  `example.com/col/p_test` and `example.com/col/p_test
+  [example.com/col/p.test]` both in module `example.com/col`; with `-e` and a
+  `-f` template testing them, no record carries `Error`, `DepsErrors` or
+  `Incomplete`. Its `include` and `only` documents list both IDs in
+  `surface.packages`, 134 entries over 133 distinct paths.
+- `go test -count=1 ./p` exits 1: "./q/q.go:5:6: internal compiler error:
+  package "example.com/col/p_test" has name "p_test", but want "pt"". `go
+  vet ./p`, `go vet ./...` and `go build ./...` exit 0.
+
+Two layouts the Go command builds and tests reach the same IDs. The code
+review of `c7c202d` (2026-11-23, code-reviewer adapter) found them; this
+investigation reproduced both, with the same binary, toolchain and
+settings. `xtbuild` is `xtpath` with `p/x_test.go` importing
+`example.com/col/p` in place of the vendored module and calling `p.F`, and
+a first-party `q/q.go` (package `q`) importing `example.com/col/p_test` as
+`pt`:
+
+- `go test -count=1 ./p` and `go test -count=1 ./...` exit 0, as do `go vet`
+  on both and `go build ./...`. `go list -pgo=off -deps -test ./...` exits 0
+  with 134 records on go1.27.1, among them `example.com/col/p_test`
+  (package `pt`, module `example.com/col/p_test`) and `example.com/col/p_test
+  [example.com/col/p.test]` (package `p_test`, module `example.com/col`);
+  with `-e` and a `-f` template testing them, no record carries `Error`,
+  `DepsErrors` or `Incomplete`.
+- `surface --json` under `include` and `only` exits 2 on `./...` and on
+  `./p ./q`, with nothing on standard output and the diagnostic `xtpath`
+  gives, byte for byte.
+- On `./p` alone it exits 0 under all three modes, with no root. Under
+  `exclude` on `./...` and on `./p ./q` it exits 0 with root
+  `example.com/col/p_test`, REACH = LOST = {`corp.example/y`,
+  `example.com/col/p_test`}.
+
+`xtsamebuild` is `xtsame` with the same `p/x_test.go` as `xtbuild`:
+
+- `go test -count=1`, `go vet` on `./p` and on `./...`, and `go build ./...`
+  exit 0. `go list -pgo=off -deps -test ./...` exits 0 with 133 records on
+  go1.27.1, both IDs in module `example.com/col`; with `-e` and a `-f`
+  template testing them, no record carries `Error`, `DepsErrors` or
+  `Incomplete`.
+- `surface --json` exits 0 under all three modes on `./p` and on `./...`,
+  with `ownership_complete` true. `./p` gives no root in any mode. `./...`
+  gives root `corp.example/y` with REACH = LOST = {y} under `exclude` and
+  `include`, and with every set empty under `only`.
+
+Three further trees, found by the semantic review of `9c3606c` (2026-11-23,
+semantic-reviewer adapter, model Opus) and reproduced by this investigation
+with the same binary, toolchain and settings, reach the other `p_test`
+through p's internal test (`xtint3`, `xtintmod3`) or, in a workspace, through
+`q` as in `xtbuild` (`xtws`). In `xtint3` and
+`xtintmod3`, `p/x_test.go` is `package p_test` importing only `testing`, with
+an empty test, and a new `p/p_internal_test.go`, `package p`, imports
+`example.com/col/p_test` as `pt` and calls into it; `xtint3` is otherwise
+`xtsame`, and `xtintmod3` otherwise `xtpath`.
+
+- On both, `go list -pgo=off -deps -test ./p` exits 0 with 134 records on
+  go1.27.1; with `-e` and a `-f` template testing them, no record carries
+  `Error`, `DepsErrors` or `Incomplete`. `go test -count=1 ./p` exits 1:
+  "internal compiler error: package "example.com/col/p_test" has name
+  "p_test", but want "pt"". `go vet ./p` exits 0.
+- On `xtint3`, `surface --json` on `./p` exits 0 under all three modes, with
+  root `corp.example/y` and REACH = LOST = {y} under `include` and `only`.
+- On `xtintmod3`, it exits 0 under `exclude` and exits 2 under `include` and
+  `only`, with the diagnostic `xtpath` gives.
+
+`xtws` is a workspace: `go.work` (go 1.24) uses `./a`, module
+`example.com/col` (go 1.24), and `./b`, module `example.com/col/p_test`
+(go 1.24), whose `pt.go`
+(`package pt`) declares `G()`. In `a`, `p/p.go` is `package p`, `p/x_test.go`
+is `xtbuild`'s and `q/q.go` is `package q` importing `example.com/col/p_test`
+as `pt`.
+
+- `go test -count=1 ./a/...` and `go vet ./a/...` exit 0. `go list -pgo=off
+  -deps -test ./a/...` exits 0 with 133 records on go1.27.1, among them
+  `example.com/col/p_test` (package `pt`, module `example.com/col/p_test`)
+  and `example.com/col/p_test [example.com/col/p.test]` (package `p_test`,
+  module `example.com/col`); with `-e` and a `-f` template testing them, no
+  record carries `Error`, `DepsErrors` or `Incomplete`.
+- `surface --json --tests=exclude ./a/...` exits 0 with no root, classifying
+  `example.com/col/p_test` as `local`, decided by `workspace-member`. Under
+  `include` and `only` it exits 2 with the diagnostic `xtpath` gives.
+
+The guard is also reached on the generated test main's path, `p.test`, on
+which no tree above places a second package. Found by the semantic re-check of `21f2304` (2026-11-23,
+semantic-reviewer adapter, model Opus) and reproduced by this investigation
+with the same binary, toolchain and settings. `xtmainq` is module
+`example.com/col` (go 1.24, vendor mode) requiring `example.com/col/p.test`
+v1.0.0, vendored and `## explicit`:
+
+```text
+p/p.go                                 package p      func F()
+p/p_test.go                            package p      imports testing; one test
+q/q.go                                 package q      func Q()
+q/q_internal_test.go                   package q      imports testing; one test
+q/x_test.go                            package q_test imports testing, example.com/col/p.test (as m)
+vendor/example.com/col/p.test/m.go     package m      imports example.com/col/q
+```
+
+- `go list -pgo=off -deps -test ./...` exits 0 with 136 records on go1.27.1,
+  among them `example.com/col/p.test` (package `main`, module
+  `example.com/col`) and `example.com/col/p.test [example.com/col/q.test]`
+  (package `m`, module `example.com/col/p.test`); with `-e` and a `-f`
+  template testing them, no record carries `Error`, `DepsErrors` or
+  `Incomplete`. `go test -count=1 ./...` and `go vet ./...` exit 0.
+- `surface --json` under `include` and `only` on `./...` exits 2 with
+  nothing on standard output and `depmag: internal invariant violated (not a
+  user error): package path example.com/col/p.test belongs to both
+  example.com/col and example.com/col/p.test`. Under `exclude` it exits 0.
+  On `./p` alone and on `./q` alone it exits 0 in all three modes.
+
+`xtmainws` is the same packages as a workspace: `go.work` (go 1.24) uses `./a`,
+module `example.com/col` (go 1.24), holding `p` and `q`, and `./b`, module
+`example.com/col/p.test` (go 1.24), holding `m.go`. On `./a/...`, `go list
+-pgo=off -deps -test` (136 records on go1.27.1, none flagged), `go test
+-count=1` and `go vet` exit 0, and `surface --json` exits 0 under `exclude`
+and 2 under `include` and `only`, with the `xtmainq` diagnostic.
+
+`xtmainv` is `xtmainq`'s go.mod and `vendor/modules.txt` with `p/p.go`, an
+internal `p/p_internal_test.go` (`package p`, one test), `p/x_test.go`
+(`package p_test`, importing `example.com/col/p.test` as `m`) and the vendored
+`m.go` importing `example.com/col/p`:
+
+- `go list -pgo=off -deps -test ./p` exits 0 with 133 records on go1.27.1,
+  none flagged with `-e`, among them `example.com/col/p.test` (package `main`,
+  module `example.com/col`) and `example.com/col/p.test
+  [example.com/col/p.test]` (package `m`, module `example.com/col/p.test`).
+- `go test -count=1 ./p` exits 1: "link: fingerprint mismatch:
+  example.com/col/p.test has …". `go vet ./p` exits 0.
+- `surface --json` on `./p` exits 0 under `exclude` and 2 under `include` and
+  `only`, with the `xtmainq` diagnostic.
+
+Four further measurements by this investigation, with the same binary,
+toolchain and settings, on trees that do not reach the guard and on `who`:
+
+- `xtint4` is `xtint3` with `p_test/pt.go` declaring `package p_test` in
+  place of `package pt`. `go list -pgo=off -deps -test ./p` exits 0 with 134
+  records on go1.27.1, none flagged with `-e`, among them
+  `example.com/col/p_test` (package `p_test`) and `example.com/col/p_test
+  [example.com/col/p.test]` (package `p_test`), both in module
+  `example.com/col`. `go test -count=1 ./p` exits 1: "link: fingerprint
+  mismatch: example.com/col/p_test has …". `go vet ./p` exits 0.
+  `surface --json` on `./p` exits 0 in all three modes, with root
+  `corp.example/y` and REACH = LOST = {y} under `include` and `only`.
+- `xtintnox` is `xtint3` without `p/x_test.go`. `go list -pgo=off -deps
+  -test ./p` exits 0 with 133 records on go1.27.1, none flagged, and lists
+  `example.com/col/p_test` (package `pt`) and no external test package.
+  `go test -count=1 ./p` and `go vet ./p` exit 0. `surface --json` on `./p`
+  exits 0 in all three modes, with root `corp.example/y` and REACH = LOST =
+  {y} under `include` and `only`.
+- `xterr` is `xtsamebuild` with the directory `p_test` renamed `ptest` and
+  `p/x_test.go` (`package p_test`) importing `example.com/col/ptest` as `pt`
+  and calling the undeclared `pt.Undefined()`. `go list -pgo=off -deps -test
+  ./p` exits 0 with 133 records on go1.27.1, none flagged; no two records
+  share a path. `go test -count=1 ./p` exits 1: "p/x_test.go:9:31:
+  undefined: pt.Undefined"; `go vet ./p` exits 1. That position depends on
+  line 9 of `p/x_test.go` being `func TestF(t *testing.T) { pt.Undefined() }`,
+  column 31 being `Undefined`, after the package clause, a blank line, a
+  parenthesised import of `testing` and, after a blank line within it, of
+  `example.com/col/ptest` as `pt`, and a blank line. `surface --json` on `./p`
+  exits 0 in all three modes, with root `corp.example/y` and REACH = LOST =
+  {y} under `include` and `only`.
+- On `xtbuild`, `who --json --tests=include ./p example.com/col/p_test` exits
+  0 with `answer` `not_third_party` and one reading, `{"kind": "package",
+  "module": "example.com/col"}`: the load from `./p` holds p's external test
+  package under that path and not the vendored package. What shows it is
+  `go list -pgo=off -deps -test ./p`, which lists, under that path, only
+  `example.com/col/p_test [example.com/col/p.test]` (package `p_test`,
+  module `example.com/col`), while on `./...` it also lists
+  `example.com/col/p_test` (package `pt`, module `example.com/col/p_test`),
+  which only `q` imports. On `./...` the same command exits 2 with the
+  diagnostic `xtpath` gives, and under `exclude` on `./p` it exits 2 with a
+  diagnostic whose first line is `depmag: no package or module named
+  example.com/col/p_test is reachable from ./p.`
+
+**Ruled, 2026-11-24.** The owner adopted this ruling on 2026-11-24, relayed
+through the brief that directed the repair, verbatim: "D61: Keep the
+refusal, implementation-only, accepting that buildable layouts of this shape
+stay refused when tests are included, as with D60. Keep analysing whatever go
+list loads. The message says exit 2, "a layout DepMag's reporting cannot
+represent", neither a user error nor an internal invariant, and doesn't claim
+go test fails. B is dropped; re-keying is left for a later ADR." The ruling
+accepts, explicitly, that layouts the Go command builds and tests stay
+refused under `include` and `only`: among the trees above, `xtbuild`,
+`xtws`, `xtmainq` and `xtmainws`. It changes no specification and no
+Accepted ADR.
+
+**Repaired, 2026-11-24, on `candidate/d61-repair`, in the commit that adds
+this paragraph, `e976653` (`e976653bef32992848652fe26bed0213fe447cb9`),
+since accepted on `main`.** Only this guard's
+message changed: the refusal still exits 2 with nothing on standard output,
+and no other guard was changed. The message now says that DepMag "reports
+packages by path and cannot represent one path in two modules"
+(`internal/collect/reported.go:199`), and that for a package p's tests the
+Go command generates the paths `p_test` and `p.test`, which another package
+of that name can share. Measured on `xtpath` with a binary built from the
+candidate, `surface --json --tests=include ./p` prints this whole standard
+error, the modules in this order:
+
+```text
+depmag: package path example.com/col/p_test belongs to both example.com/col/p_test and example.com/col. DepMag reports packages by path and cannot represent one path in two modules, so this is a layout DepMag's reporting cannot represent, and there is no result. For the tests of a package p the Go command generates packages with the paths "p_test" and "p.test", and another package whose import path is p_test or p.test, from a directory or a module of that name, can have the same path
+```
+
+The tests are in `cmd/depmag/sharedpath_test.go`, on trees under
+`cmd/depmag/testdata/d61/` written from this entry's text. `xtmainq`'s
+vendored `m.go` is written by the test into its copy of the tree: the
+repository's `.gitignore` ignores every path component ending in `.test`, so
+`git add` leaves `vendor/example.com/col/p.test/` out of a commit unless
+forced, and the first commit of this repair lacked it. Each refusal
+requires exit 2, nothing on standard output and that standard error exactly,
+with the two modules in either order:
+
+- `TestAPathInTwoModulesIsRefusedAsUnrepresentable`: `surface --json` on
+  `xtpath`, under `include` and `only`, on `./p` and on `./...`; under
+  `exclude` it exits 0, matching `example.com/col/p` alone.
+- `TestImpactRefusesAPathInTwoModulesAsUnrepresentable`: `impact --json
+  --tests=include ./... corp.example/y` on `xtpath`.
+- `TestWhoRefusesAPathInTwoModulesAsUnrepresentable`: `who --json
+  --tests=include ./... example.com/col/p_test` on `xtbuild`.
+- `TestATestMainsPathInTwoModulesIsRefusedAsUnrepresentable`: `surface
+  --json --tests=include ./...` on `xtmainq`, path `example.com/col/p.test`
+  in `example.com/col` and `example.com/col/p.test`.
+- `TestAPathTwicePresentInOneModuleIsAnswered`, the control for "Keep
+  analysing whatever go list loads": `surface --json --tests=include ./p` on
+  `xtsame` exits 0, matches `example.com/col/p_test
+  [example.com/col/p.test]`, gives root `corp.example/y` with REACH = LOST =
+  {y}, and carries the producer.
+
+The four refusal tests fail with the candidate's guard replaced by
+`d04c0c0`'s, which prints the old message; the control passes on both. They
+were run on go1.27.1, darwin/arm64, only; go1.26.3 and go1.26.8 were not
+installed.
+
+Measured by this repair before changing the message, with a binary built
+from `d04c0c0` on go1.27.1 and the settings above: on `xtpath`, `impact
+--json` on `./p` and on `./...` exits 2 with the old message under `include`
+and `only`, as the brief directing the repair relayed from the
+investigation's reviews, and under `exclude` exits 2 with the first line
+`depmag: corp.example/y is not a direct root of ./p.` (`./....` on
+`./...`), the tree having no direct root then. The `go list` listings of
+`xtbuild`, the first line of `who` under `exclude`, and `xterr`'s line 9
+above were measured by this repair in the same way, `xterr` on a tree it
+wrote from the entry's text; the wording above was corrected in the same
+edit. That brief also relayed, from the same reviews, further trees that
+pass `go test` and are refused, a route through a local-directory replace,
+and a workspace with both modules first-party; this repair did not
+reproduce them, and this record describes none of them.
+
+The statements above that the defect is Open and unrepaired are left as
+written. The entry stayed under *Open*, as D51 does, to avoid moving lines in
+this enforced record, until the owner's decision of 2026-11-30 moved it to
+*Fixed*. The commits that fixed it, `e976653` and `783a4c5`
+(`783a4c5f3be35f188bb731e08961ebc537fa9980`), are ancestors of `main`,
+checked on 2026-11-30 with `git merge-base --is-ancestor` against
+`28f28c1`. The four refusal tests and the control above pin it.
