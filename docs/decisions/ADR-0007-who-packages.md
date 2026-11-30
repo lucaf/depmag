@@ -564,7 +564,7 @@ The detail is not emitted. The grounds:
    owner view. Emitting one would need an amendment to §8.4. The project's
    own record anticipated this: "'Nothing else is emitted' would exclude
    future `--all-paths` and `--packages` data; those flags are refused today"
-   (`docs/implementation/MILESTONE-0011.md:1119-1120`, a level-5 record).
+   (`docs/implementation/MILESTONE-0011.md:#`, "would exclude future `--all-paths` and `--packages` data", a level-5 record).
    Under J1 nothing new is emitted, so that restriction is respected rather
    than amended.
 3. **Relationship to §8.3.** §8.3 requires JSON to expose the semantic
@@ -605,7 +605,7 @@ to name the field (its shape, order and `--tests=only` rule) and to admit it
 past "Nothing else is emitted" (2246). Either also raises a `schema_version`
 question:
 - `schema_version` "says what shape a document has" (§8.4, 2130-2131).
-- Accepted ADR-0005 (lines 710 and 742) and its implementation
+- Accepted ADR-0005 (`docs/decisions/ADR-0005-corpus-sample-unit.md:#`, "`schema_version`, which must be 1", and `:#`, "a `schema_version` other than 1") and its implementation
   (`internal/corpusownership/document.go:122`,
   `internal/corpusreport/evidence.go:580`) refuse any version but 1.
 - J2a and J2b would each put two `owners` shapes under version 1 unless the

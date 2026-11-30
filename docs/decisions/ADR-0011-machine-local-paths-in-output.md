@@ -109,14 +109,14 @@ The facts the rulings rest on, each with the line it is read from.
   `"path_withheld": true` (the first O8 measurements table, at `7129a06`).
 - **A configuration is named by locator, and one outside the analysis root
   by digest.** "--config:<relative path, or the digest when outside the
-  analysis root>" (`docs/decisions/ADR-0001-ownership-configuration-discovery.md:212`).
+  analysis root>" (`docs/decisions/ADR-0001-ownership-configuration-discovery.md:#`).
   A module's configuration is named `module:example.com/app:.depmag.json`
   (`spec/depmag_spec.md:1122`).
 - **Targets are re-based, and one outside the root keeps its climb.** "An
   absolute pattern never reaches `target`." (within `spec/depmag_spec.md:2590`).
   Outside the root the rendering keeps a leading `..`: `surface ../wsout/lib`
   from `ws` records "`Target` `./../wsout/lib`"
-  (`docs/decisions/PENDING-DECISIONS.md:2009`, a run made with a binary built
+  (`docs/decisions/PENDING-DECISIONS.md:#`, a run made with a binary built
 from `33c0533`).
 - **Today's rendering differs between copies.** The o8-identity assessment
   measured at `7d939d4`, typed in two copies of one fixture two folders
@@ -137,9 +137,9 @@ from `33c0533`).
   no result." (`spec/depmag_spec.md:2407–2409`). The runs the first O8
   measurement paragraph records and the runs of O8's paragraph of 2026-11-26
   wrote nothing to standard output where they exited 2: "Every exit-2 run
-  wrote nothing to standard output." (`docs/decisions/PENDING-DECISIONS.md:1919`)
+  wrote nothing to standard output." (`docs/decisions/PENDING-DECISIONS.md:#`)
   and "every exit-2 run nothing to standard output"
-  (`docs/decisions/PENDING-DECISIONS.md:2040–2041`). So did every exit-2 run
+  (`docs/decisions/PENDING-DECISIONS.md:#`). So did every exit-2 run
   of this record's measurements, below.
 - **Error messages carry paths today.** The first O8 table records, at
   `7129a06`, DepMag's own refusals wrapping an OS error
@@ -166,16 +166,16 @@ from `33c0533`).
   command before any record was read; that the spelling is the cause is an
   inference, as that paragraph says.
 - **The completion criterion.** "no machine-local path or secret enters
-  output or committed configuration;" (`GOVERNANCE.md:165`), read by the
+  output or committed configuration;" (`GOVERNANCE.md:#`), read by the
   owner on 2026-10-07 "as excepting a filed or ruled path"
-  (`docs/decisions/PENDING-DECISIONS.md:1881–1882`); `DEFECTS.md` D43
+  (`docs/decisions/PENDING-DECISIONS.md:#`, "the owner's ruling of 2026-10-07, which reads `GOVERNANCE.md`'s completion criterion as excepting a filed or ruled path"); `DEFECTS.md` D43
   records that reading and its grounds.
 
 ### Measurements of 2026-11-27
 
 Binary built from `7d939d4` (`vcs.revision=7d939d4a7e2c8b19f0d4fddcced72f679cea71d6`,
 `vcs.modified=false`), go1.27.1 darwin/arm64. Every command was run twice by
-O8's method (`docs/decisions/PENDING-DECISIONS.md:1903–1904`): once with the
+O8's method (`docs/decisions/PENDING-DECISIONS.md:#`, "with HOME an empty directory inside the scratch tree, `GOCACHE`, `GOMODCACHE` and `GOENV` set to the values `go env` gave before"): once with the
 real HOME, once with HOME an empty directory and `GOCACHE`, `GOMODCACHE` and
 `GOENV` at the values `go env` gave, with `GOPROXY=off`, `GONOPROXY=none`,
 `GOSUMDB=off`, `GOTOOLCHAIN=local`. The two runs of each command gave
@@ -448,7 +448,7 @@ These are the cases found, not a proof that no other exists.
 
 **R4. Release row 12.** The code change is required before the tag: option
 A, "Meet the requirement before release."
-(`docs/implementation/FIRST-RELEASE-SCOPE.md:278`), as rows 10 and 11 read
+(`docs/implementation/FIRST-RELEASE-SCOPE.md:#`), as rows 10 and 11 read
 "Required before the tag".
 
 **R5. A `replace` directory outside the root, typed as a target.** Its
@@ -660,7 +660,7 @@ different versions, and each document's module record gives its version."
 
 ### The completion criterion
 
-`GOVERNANCE.md:165` is unchanged. Under the owner's reading of 2026-10-07,
+`GOVERNANCE.md:#` ("no machine-local path or secret enters output or committed configuration") is unchanged. Under the owner's reading of 2026-10-07,
 that it excepts "a filed or ruled path", the rulings are rulings, and they
 reach every path D2 permits in an error message, every typed value D3
 returns, a suggested command's target, and the relative path written beside
@@ -721,7 +721,7 @@ amendment. It quotes the replaced rule whole, so that the records citing
 that sentence by its words (`docs/decisions/PENDING-DECISIONS.md`, O8's
 opening, and `DEFECTS.md`) still find it, once, in ADR-0001;
 the records citing it by line 215 are pinned to `7d939d4` in the patch
-(`docs/implementation/FIRST-RELEASE-SCOPE.md:330` and `DEFECTS.md`'s D26):
+(`docs/implementation/FIRST-RELEASE-SCOPE.md:#`, "ADR-0001-ownership-configuration-discovery.md:215 at 7d939d4", and `DEFECTS.md`'s D26):
 
 > ## Amendment — the absolute-path rule's scope
 >
@@ -1062,7 +1062,7 @@ relayed, confirmed by the fixture review of `35f81dc`); and
 `TestTargetUnderSymlinksIsNeverMachineLocal`, whose cross-spelled case turns
 from a refusal into a result under the decision. The captures change because N6
 and N4 change every document's shape, not to make a test pass, so
-`GOVERNANCE.md:93–95` does not bar it: the next candidate either inserts the
+`GOVERNANCE.md:#` ("Never update a golden file or fixture expectation merely to make a failing test pass") does not bar it: the next candidate either inserts the
 field when it loads a capture, as `mustInsertProducer`
 (`cmd/depmag/producer_test.go:151`) inserts `producer`, or regenerates the
 captures and shows the diff is that field alone.
@@ -1362,7 +1362,7 @@ accepted decision is changed by the owner directly, outside this gate."
 - ADR-0003's "The member outside the analysis root is enrolled too, which no
   path pattern can even express." (`docs/decisions/ADR-0003-matched-packages.md:260–261` at `7d939d4`).
   It is false already: `../wsout/lib` records "`Target` `./../wsout/lib`"
-  (`docs/decisions/PENDING-DECISIONS.md:2009`). Under the decision such a
+  (`docs/decisions/PENDING-DECISIONS.md:#`). Under the decision such a
   member is expressed by a path pattern and recorded by its label. So is
   "A member outside the analysis root is enrolled silently, which no
   accepted pattern can express." (`docs/decisions/ADR-0003-matched-packages.md:899–900` at `7d939d4`).
@@ -1413,7 +1413,7 @@ The next candidate, after acceptance, implements this record. It holds:
   lands;
 - the defect entries above.
 
-Against `GOVERNANCE.md:83`, "5. update the accepted ADR, spec and fixtures
+Against `GOVERNANCE.md:#`, "5. update the accepted ADR, spec and fixtures
 as one coherent semantic change": the owner's commit accepts this record,
 the specification and the fixture design together; the fixture's test lands
 with the code, because it fails until then, as step 6, "implement the

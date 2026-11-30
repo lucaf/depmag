@@ -384,11 +384,11 @@ formats carry it.
 - producer information does not establish comparability;
 - the workstream precedes D61, so that D61's JSON expectations carry the
   field: "It precedes D61 so that the JSON expectations D61's work introduces can"
-  (`docs/implementation/FIRST-RELEASE-SCOPE.md:947`);
+  (`docs/implementation/FIRST-RELEASE-SCOPE.md:#`);
 - O8 is independent of the workstream order: "O8's assessment and the owner's later ruling on it proceed independently of"
-  (`docs/implementation/FIRST-RELEASE-SCOPE.md:958`);
+  (`docs/implementation/FIRST-RELEASE-SCOPE.md:#`);
 - no version command is required: "A version command is not required by
-  decision 2." (`docs/implementation/FIRST-RELEASE-SCOPE.md:1082`).
+  decision 2." (`docs/implementation/FIRST-RELEASE-SCOPE.md:#`).
 
 **Left open by the owner, and proposed below, not decided:** the field's
 name; whether it changes `schema_version`; the exact value for an untagged
@@ -433,10 +433,10 @@ modules, recorded on each module record.
   (`spec/depmag_spec.md:1414`);
 - Accepted ADR-0005's checker contract, which names the fields it reads and
   then "Every other field is ignored."
-  (`docs/decisions/ADR-0005-corpus-sample-unit.md:714–715`);
+  (`docs/decisions/ADR-0005-corpus-sample-unit.md:#`);
 - Accepted ADR-0006, which records why a producer matters: results before
   and after it "can have identical §8.4 identity fields while reporting different answers"
-  (`docs/decisions/ADR-0006-package-loads-without-pgo.md:186–187`);
+  (`docs/decisions/ADR-0006-package-loads-without-pgo.md:#`);
 - Accepted ADR-0007 and ADR-0008, read in full for this revision, and
   Accepted ADR-0009's expectation of the producer field, each under
   *Preservation obligations* below.
@@ -477,7 +477,7 @@ instructions, automation or implementation build a DepMag program:
 
 | Route | Source | Measured as |
 |---|---|---|
-| Checkout build, the documented route | "go build -o depmag ./cmd/depmag" (`README.md:288`); FIRST-RELEASE-SCOPE's proposed distribution is "built by the documented command from a checkout of that tag" | F1, F2, F2a, F6, G3, F7, T4, M5, F8, F9 |
+| Checkout build, the documented route | "go build -o depmag ./cmd/depmag" (`README.md:#`); FIRST-RELEASE-SCOPE's proposed distribution is "built by the documented command from a checkout of that tag" | F1, F2, F2a, F6, G3, F7, T4, M5, F8, F9 |
 | Baseline capture builds | `go build -trimpath` from `git archive` output, in `cmd/depmag/testdata/whobaseline/README.md`; from a checkout, in `cmd/depmag/testdata/heuristiccues/README.md` | G1, F2t |
 | The heuristiccues test's build | `go build -buildvcs=false`, run by `exec.Command` (`cmd/depmag/heuristiccues_test.go:270`) | F3 |
 | Test binaries | `go test ./...`, run by `make check` and by CI ("- run: make check", `.github/workflows/check.yml:45`); `run()` is called in-process, for example "got := run(inv.Args, &stdout, &stderr)" (`cmd/depmag/whobaseline_test.go:92`) | F4 |
@@ -632,7 +632,7 @@ Who wrote the 14:51 and 2026-11-06 entries was not established. None of the
 entries is evidence that any tag was published, and none is used for
 anything here. FIRST-RELEASE-SCOPE already keeps that cache out of resolving
 the identifier: "The shared local module cache is"
-(`docs/implementation/FIRST-RELEASE-SCOPE.md:51`) not used for it.
+(`docs/implementation/FIRST-RELEASE-SCOPE.md:#`) not used for it.
 
 ### What the test suite writes to the module cache
 
@@ -720,7 +720,7 @@ That was false.
 - *Deduced from F1.* The conditional statement in FIRST-RELEASE-SCOPE's
   original proposal, that a build stamping `(devel)` carries build
   information, whose sentence begins "A build reporting"
-  (`docs/implementation/FIRST-RELEASE-SCOPE.md:182`), does not describe a
+  (`docs/implementation/FIRST-RELEASE-SCOPE.md:#`, "is not relied on to name one. A build reporting"), does not describe a
   current checkout build: a clean, untagged checkout build stamps a
   pseudo-version on all three toolchains. F3, G1, G2, G4 and G5 recorded no
   VCS state and stamped `(devel)`.
@@ -1174,7 +1174,7 @@ The values in the tables are this session's measurements. Statements
 relayed from the reviews are marked where they are used. The repository's earlier statements on what
 builds stamp (FIRST-RELEASE-SCOPE's conditional, and its *Verification gaps*
 line "What an untagged build stamps is not measured"
-(`docs/implementation/FIRST-RELEASE-SCOPE.md:1020`)) are superseded as facts
+(`docs/implementation/FIRST-RELEASE-SCOPE.md:#`)) are superseded as facts
 by the measurements here, not by any record's authority.
 
 ## Readers of the documents
@@ -1629,7 +1629,7 @@ baseline evidence, and that "The JSON with-and-without-flag and non-external
 cases stay explicit." Condition D does not itself require bytes or JSON. The
 byte-for-byte comparison, JSON included, is the mechanism the implementation
 chose under it, "`internal/collect/testdata` and compares exit status, stdout and stderr byte"
-(`cmd/depmag/testdata/whobaseline/README.md:5`) for byte, implemented as
+(`cmd/depmag/testdata/whobaseline/README.md:#`) for byte, implemented as
 `TestWhoDefaultOutputMatchesTheBaseline` (`cmd/depmag/whobaseline_test.go:33`).
 
 - *Protects:* detection of any unintended change to default `who` output,
@@ -1654,11 +1654,11 @@ chose under it, "`internal/collect/testdata` and compares exit status, stdout an
 ### The who-baseline captures and their provenance
 
 *Inspected.* The expected bytes come from a binary built from `46452cc`,
-"They were printed by a" (`cmd/depmag/testdata/whobaseline/README.md:8`);
+"They were printed by a" (`cmd/depmag/testdata/whobaseline/README.md:#`);
 nothing else is substituted, "Nothing else is substituted, and the"
-(`cmd/depmag/testdata/whobaseline/README.md:34`); and an expected file is not
+(`cmd/depmag/testdata/whobaseline/README.md:#`); and an expected file is not
 edited to agree with a newer build, "Do not edit an expected file to agree with a newer"
-(`cmd/depmag/testdata/whobaseline/README.md:71`).
+(`cmd/depmag/testdata/whobaseline/README.md:#`).
 
 - *Reconciliation:* the 36 files and `cases.json` are not edited or
   regenerated, and the README's capture and measurement sections are kept as
@@ -1670,15 +1670,15 @@ edited to agree with a newer build, "Do not edit an expected file to agree with 
 ### ADR-0009 and the heuristiccues recordings
 
 *Inspected.* ADR-0009's *Implementation notes* say the producer "field would change the recorded documents A2, B2 and C2"
-(`docs/decisions/ADR-0009-no-heuristic-suggestion.md:1029`), and continue "of `heuristiccues`, and the `who` baseline's, so those files would be updated"
-(`docs/decisions/ADR-0009-no-heuristic-suggestion.md:1030`) deliberately in
+(`docs/decisions/ADR-0009-no-heuristic-suggestion.md:#`), and continue "of `heuristiccues`, and the `who` baseline's, so those files would be updated"
+(`docs/decisions/ADR-0009-no-heuristic-suggestion.md:#`) deliberately in
 this workstream. ADR-0009's own adoption note says "The rest of this record was written while it was `Proposed`, and reads"
-(`docs/decisions/ADR-0009-no-heuristic-suggestion.md:59`) accordingly: the
+(`docs/decisions/ADR-0009-no-heuristic-suggestion.md:#`) accordingly: the
 adopted text is its amendments A to D, so the sentence is a forecast, not a
 requirement. The recordings come from `7b933f7`, "The bytes were printed by a binary built from"
-(`cmd/depmag/testdata/heuristiccues/README.md:31`), and the README permits a
+(`cmd/depmag/testdata/heuristiccues/README.md:#`), and the README permits a
 deliberate change, "or a deliberate one, which changes the file in the commit that makes it and"
-(`cmd/depmag/testdata/heuristiccues/README.md:95`) says why.
+(`cmd/depmag/testdata/heuristiccues/README.md:#`) says why.
 
 - *Protects:* the whole output of a real built program, child-process
   streams included, on the fixture whose cues ADR-0009 concerns.
@@ -1705,7 +1705,7 @@ deliberate change, "or a deliberate one, which changes the file in the commit th
   `  produced by DepMag (version not reported)`), since
   that child is built with `-buildvcs=false` (F3), whereas the README's
   documented capture build from a checkout, "go build -trimpath -o depmag ./cmd/depmag"
-  (`cmd/depmag/testdata/heuristiccues/README.md:35`),
+  (`cmd/depmag/testdata/heuristiccues/README.md:#`),
   records the checkout's VCS state (F2t); and the second test, whose child
   is the test binary, must still put that binary's producer in place of
   the captured one.
@@ -1784,7 +1784,7 @@ implementation, not here:
 - the heuristiccues test's comment "so the version is compared in place. Nothing the program prints is"
   (`cmd/depmag/heuristiccues_test.go:93`) rewritten, and its README's
   "still compared in place. Nothing else is substituted, and the program's"
-  (`cmd/depmag/testdata/heuristiccues/README.md:57`) output is never altered;
+  (`cmd/depmag/testdata/heuristiccues/README.md:#`) output is never altered;
 - the who baseline test's comment "under: the version is compared in place, and nothing in this build's output"
   (`cmd/depmag/whobaseline_test.go:25`) is rewritten, and its README's
   "Nothing else is substituted";
@@ -2558,7 +2558,7 @@ See P-D: version 1 with N4 (recommended), version 2, and version 1 strict.
 - **Declared insertion, files untouched** (proposed).
 - **Regenerate the files:** rejected by the brief and by FIRST-RELEASE-SCOPE:
   "Golden files are not regenerated wholesale."
-  (`docs/implementation/FIRST-RELEASE-SCOPE.md:439`).
+  (`docs/implementation/FIRST-RELEASE-SCOPE.md:#`).
 - **Strip `producer` from the program's output before comparing:** it alters
   the output under test, which both READMEs say is never done, and leaves
   the producer bytes unchecked.
