@@ -165,8 +165,8 @@ func runtimeSurface(opt Options, ctx buildctx.Context) (map[string]bool, error) 
 	a, b := rt.Context, ctx
 	a.Tests, b.Tests = "", ""
 	if !reflect.DeepEqual(a, b) {
-		return nil, fmt.Errorf("internal invariant violated (not a user error): the runtime "+
-			"load resolved a different build context from the test-aware load, %+v against %+v", a, b)
+		// A file changed between the two loads reaches this (DEFECTS.md D67).
+		return nil, contextChanged(b, a)
 	}
 	pathOf := make(map[model.PackageID]string, len(rt.Packages))
 	for _, p := range rt.Packages {
