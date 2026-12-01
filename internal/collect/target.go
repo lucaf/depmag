@@ -474,9 +474,9 @@ func (vs *vendorScope) vendorDirOf(dir, m string) string {
 // vendor directory, which the vendor rule reads, need not name its packages
 // as the Go command does: which member's directory a directory there is read
 // in depends on go.work's order. A pattern naming one directory is labelled
-// by the import path the Go command gives its package, which reads no path
-// below the vendor directory, and is not refused; a go.mod that is no
-// member's root does not count.
+// by its package's import path where that lies within its module, reading no
+// path below the vendor directory; where it does not, labelError stops (D68).
+// A go.mod that is no member's root does not count.
 //
 // The caller runs it once every pattern has passed the zero-match check and
 // before configuration discovery (§9.1.1), so the refusal adds no diagnostic

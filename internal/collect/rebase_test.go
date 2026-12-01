@@ -228,8 +228,8 @@ func first(p string) string {
 }
 
 // No target is refused for lying outside the analysis root (§9.4, ADR-0011;
-// ADR-0012's one refusal is for a vendor directory holding another member's
-// root, and is checked below), on paths no platform has to produce: a rendering that climbs every directory of the
+// ADR-0012's refusal is for a vendor directory holding another member's root,
+// checked below; D68's stop is for a package outside its module), on paths no platform has to produce: a rendering that climbs every directory of the
 // root, and so spells its directory from the filesystem root after its `..`,
 // is written as the relative path beside the label, as is a shorter climb;
 // a pattern inside the root keeps its rendering and has no location.
