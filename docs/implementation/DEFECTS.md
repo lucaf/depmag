@@ -3971,29 +3971,31 @@ makes the same attribution and is false under §9.4 as amended (ADR-0011,
 *Required fixtures*); it joins this entry. Neither comment is repaired
 here.
 
-### D69 — The rules say a single-directory pattern outside the analysis root is labelled and never refused, and DepMag stops where its package's import path does not begin with its module's path
+### D69 — The rules say a single-directory pattern outside the analysis root is labelled and never refused, and DepMag stops where its package's import path is not within its module's path
 
 Filed on the owner's ruling of 2026-12-01 for D68, which keeps DepMag's
 stop, exit 2 with no result, for a pattern naming one directory outside the
-analysis root whose package the Go command places in a module whose path
-does not begin its import path, and says that the rules are wrong as
+analysis root whose package's import path is not within the path of the
+module the Go command places it in, by whole path elements, and says that the rules are wrong as
 written: they do not consider this error case and need updating. The code
 stops (D68, Fixed, `28d7533`); the rules say such a target gets a label and
 that no pattern is refused for lying outside the analysis root.
 
 Each place below says otherwise, cited at `4b07e5e`, where the
-specification and the ADRs are as at this entry's commit. The owner's
-advisor named five, by reading, marked A1 to A5 below: §2.1's line 118,
-§9.4's line 2590, §11's lines 2881 and 2882, and ADR-0011's lines 305-306
-and 359-361. This entry's author found the others by searching the
-specification and every ADR under `docs/decisions/` (`grep -n -i` for "no
-pattern is refused", "is not refused", "not refused", "recorded by a
-label", "is a label", "is a \*label\*", "labelled", "adds no refusal", "no
-refusal", "refused for lying", "refused for where", "does not refuse" and
-"always given"), and read each hit; the code review and the semantic review
-of `5afa683` (2026-12-01, code-reviewer and semantic-reviewer adapters,
-model Opus) found places the first search missed, which are listed here
-after reading each. Not listed: a hit inside a quotation an ADR marks
+specification and the ADRs are as at this entry's commit. The list is a
+starting point, found by search and by reviews; it is not a complete list,
+and the full search belongs to the rule change that closes this entry.
+The owner's advisor named five, by reading, marked A1 to A5 below: §2.1's
+line 118, §9.4's line 2590, §11's lines 2881 and 2882, and ADR-0011's lines
+305-306 and 359-361. This entry's author found others by searching the
+specification and the ADRs for phrases about labels and refusals and
+reading the lines found, and more were found by the code review and the
+semantic review of `5afa683` and by the semantic review of `09447c0` (all
+2026-12-01, code-reviewer and semantic-reviewer adapters, model Opus); the
+author read each of them against the file before listing it. Each search
+and each review found places the ones before it had missed, and a place
+worded otherwise than any of them looked for is not listed. Left out on
+purpose: a hit inside a quotation an ADR marks
 *Current*, the text it replaced, and a hit about another kind of label, a
 `...` pattern's or the standard library's, or using "labelled" in another
 sense.
@@ -4025,23 +4027,31 @@ ADR-0011:
 - "They hold for code outside the analysis root, which is labelled" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:488` at `4b07e5e`). R7.
 - "For a pattern naming one directory that is the import path the Go command gives the package it matched" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:508-511` at `4b07e5e`). Settled under the decision, the folder part.
 - "A package loaded from `vendor/` is labelled by its import path and module path as the Go command reports them" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:569-570` at `4b07e5e`). Settled under the decision, vendor mode.
+- "of a folder outside the analysis root that the Go command resolves to one package give one label" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:612-613` at `4b07e5e`). Found by the review of `09447c0`.
+- "a result, with the relative path written" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:658` at `4b07e5e`). A row for a copy where the climb reaches the filesystem root. Found by the review of `09447c0`.
 - "filesystem-path target outside the analysis root recorded by a label" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:732` at `4b07e5e`). A quotation of ADR-0001's amendment.
+- "under ADR-0011 such a pattern is recorded by its label" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:786` at `4b07e5e`). A quotation of ADR-0003. Found by the review of `09447c0`.
+- "Refusing outside targets" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:821-826` at `4b07e5e`). Its alternative E, rejected by R2. Found by the review of `09447c0`.
+- "Two copies of one repository record one `target` for outside code" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:861-865` at `4b07e5e`). Its consequences. Found by the review of `09447c0`.
 - "is a label rather than a pattern" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:966` at `4b07e5e`). Proposed specification text, since applied.
 - "is recorded by a label" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:972` at `4b07e5e`). Proposed text that ADR-0012 replaced.
 - "No pattern is refused for lying outside the analysis root" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:978` at `4b07e5e`). Proposed text, since applied.
 - "exit 0 from both" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:1022` at `4b07e5e`). A proposed §11 row, which ADR-0012 replaced.
 - "exit 0, not refused" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:1024` at `4b07e5e`). A proposed §11 row, which ADR-0012 replaced.
-- "a target outside the root is labelled" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:1045` at `4b07e5e`). A row of its completion table.
-- "no target is refused for lying outside the root" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:1046` at `4b07e5e`). The next row.
+- "a target outside the root is labelled" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:1045` at `4b07e5e`). A row of the table under its heading Required fixtures, line 1030, and The boundaries, and what pins each today, line 1032.
+- "no target is refused for lying outside the root" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:1046` at `4b07e5e`). The next row of that table.
+- "which records a label" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:1353-1355` at `4b07e5e`). On D30. Found by the review of `09447c0`.
 
 ADR-0012:
 
+- "§9.4 labels a filesystem-path pattern outside the analysis root by its" (`docs/decisions/ADR-0012-vendor-labels.md:18-19` at `4b07e5e`). Its decision question. Found by the review of `09447c0`.
 - "A pattern naming one directory is not refused" (`docs/decisions/ADR-0012-vendor-labels.md:362-363` at `4b07e5e`).
 - "not for lying outside the analysis root" (`docs/decisions/ADR-0012-vendor-labels.md:401` at `4b07e5e`). On D4's refusal.
 - "Each pattern is labelled from the packages that pattern matched" (`docs/decisions/ADR-0012-vendor-labels.md:404-405` at `4b07e5e`). D3.
 - "Each pattern is labelled from its own" (`docs/decisions/ADR-0012-vendor-labels.md:587` at `4b07e5e`).
 - "A pattern naming one directory keeps the import path the Go command gives its package" (`docs/decisions/ADR-0012-vendor-labels.md:596-597` at `4b07e5e`).
 - "Refusing it contradicts" (`docs/decisions/ADR-0012-vendor-labels.md:621` at `4b07e5e`). Its alternative B, rejected for that reason.
+- "either a result with a defined label or, in D4's layouts, D4's refusal" (`docs/decisions/ADR-0012-vendor-labels.md:638-643` at `4b07e5e`). Its consequences: D68's pattern is accepted by the Go command, matches a package, and is in no D4 layout, and DepMag now stops. Found by the review of `09447c0`.
 - "a clause added to" (`docs/decisions/ADR-0012-vendor-labels.md:716` at `4b07e5e`). To the sentence beginning No pattern is refused.
 - "No pattern is refused for lying outside the analysis root" (`docs/decisions/ADR-0012-vendor-labels.md:721` at `4b07e5e`). Proposed text, since applied.
 - "is recorded by a label" (`docs/decisions/ADR-0012-vendor-labels.md:737` at `4b07e5e`). Proposed text, since applied.
@@ -4056,6 +4066,10 @@ ADR-0012:
 ADR-0001:
 
 - "filesystem-path target outside the analysis root recorded by a label" (`docs/decisions/ADR-0001-ownership-configuration-discovery.md:426` at `4b07e5e`). Its amendment on the absolute-path rule.
+
+ADR-0003:
+
+- "under ADR-0011 such a pattern is recorded by its label" (`docs/decisions/ADR-0003-matched-packages.md:1426` at `4b07e5e`). Found by the review of `09447c0`.
 
 Not searched: records other than the specification and the ADRs, such as
 `docs/decisions/PENDING-DECISIONS.md`, which has one hit for "recorded by a
@@ -4201,8 +4215,9 @@ For that error alone, `labelError`
 (`internal/collect/outsidemodule.go:50-58` at `28d7533`) says the pattern's
 number, that it lies outside the analysis root and that DepMag cannot label
 it and stops, the package, the module the Go command places it in, and that
-the package's import path does not begin with that module's path; every
-other failure keeps the message it had. The pattern is not quoted, as
+the package's import path is not within that module's path, as reworded in
+`f99ffe1` below (at `28d7533` it said "does not begin with that module's
+path"); every other failure keeps the message it had. The pattern is not quoted, as
 before: it can be a machine-local absolute path. Where the import path is a
 `...` pattern's directory's and not the package's own (`readFrom`,
 `internal/collect/target.go:337` at `28d7533`), the message names the
@@ -4244,6 +4259,55 @@ the control, requires `../o/vendor/corp.example/y` to be labelled
 each exit 0. Run five times against `b7dc4a9`'s code, the first failed
 every time and the control passed every time; both pass at `28d7533`. They
 ran on go1.27.1, darwin/arm64, only.
+
+**Reworded, 2026-12-01, in `f99ffe1`
+(`f99ffe1f05bf022c47977cd571399b6b295543a2`),** by the owner's decision of
+that day. `withinModule` compares whole path elements, so a package
+`corp.example/yz/p` that the Go command places in module `corp.example/y`
+fails it although its text begins with `corp.example/y`, and the message of
+`28d7533`, "does not begin with that module's path", was false for it.
+Measured with a binary built from `09447c0`, on the layout above with
+`corp.example/yz/p` added to `w/vendor/modules.txt` under `corp.example/y`
+and `package p` written to `w/vendor/corp.example/yz/p` and
+`o/vendor/corp.example/yz/p`: `go list` places
+`../o/vendor/corp.example/yz/p` in `corp.example/y`, and `surface` on it
+exits 2 saying that `corp.example/yz/p`'s import path "does not begin with
+that module's path". The message of `outsideModuleError`'s `Error`
+(`internal/collect/outsidemodule.go:26-36` at `f99ffe1`) now says that the
+import path "is not within that module's path: it neither equals it nor
+begins with it followed by a slash", and so does the form for a `...`
+pattern's directory. Exit 2, nothing on standard output, every other
+failure's message, and the labelled controls are unchanged.
+
+Measured on 2026-12-01, darwin/arm64, go1.27.1, offline,
+`GOTOOLCHAIN=local`, on that layout, from `w`, with a binary built from
+`f99ffe1`. Each command below exits 2 with nothing on standard output and
+this standard error; `surface ../o/vendor/other.example/z` says the same of
+pattern 1, and `surface --json --tests=only` the same of pattern 2:
+
+```text
+$ <abs>/depmag surface --tests=exclude ./m ../o/vendor/other.example/z
+exit=2
+depmag: target pattern 2 lies outside the analysis root, and DepMag cannot label it and stops: it matched package other.example/z, which the Go command places in module corp.example/y, and the package's import path is not within that module's path: it neither equals it nor begins with it followed by a slash
+$ <abs>/depmag impact ./m ../o/vendor/other.example/z corp.example/y
+exit=2
+depmag: target pattern 2 lies outside the analysis root, and DepMag cannot label it and stops: it matched package other.example/z, which the Go command places in module corp.example/y, and the package's import path is not within that module's path: it neither equals it nor begins with it followed by a slash
+$ <abs>/depmag who ./m ../o/vendor/other.example/z corp.example/y
+exit=2
+depmag: target pattern 2 lies outside the analysis root, and DepMag cannot label it and stops: it matched package other.example/z, which the Go command places in module corp.example/y, and the package's import path is not within that module's path: it neither equals it nor begins with it followed by a slash
+$ <abs>/depmag surface ../o/vendor/corp.example/yz/p
+exit=2
+depmag: target pattern 1 lies outside the analysis root, and DepMag cannot label it and stops: it matched package corp.example/yz/p, which the Go command places in module corp.example/y, and the package's import path is not within that module's path: it neither equals it nor begins with it followed by a slash
+```
+
+`surface ./m ../o/vendor/corp.example/y` exits 0 with nothing on standard
+error, labelled `module:corp.example/y:.` at `./../o/vendor/corp.example/y`.
+`TestAPackageOutsideItsModuleStopsWithWhatDepMagSaw` now requires this
+wording and adds `../o/vendor/corp.example/yz/p` typed alone and beside
+`./m`, with the test writing that package into the layout. Run five times
+against `09447c0`'s code, it failed every time, on each of its eight
+commands; the control passed every time. Both pass at `f99ffe1`, on
+go1.27.1, darwin/arm64, only.
 
 The statements above that the defect is Open and not repaired, and that
 whether the pattern should be refused or labelled is not decided, are left
