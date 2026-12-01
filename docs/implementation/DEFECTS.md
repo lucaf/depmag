@@ -3983,60 +3983,84 @@ that no pattern is refused for lying outside the analysis root.
 
 Each place below says otherwise, cited at `4b07e5e`, where the
 specification and the ADRs are as at this entry's commit. The owner's
-advisor found the first five by reading; this entry's author found the rest
-by searching the specification and the ADRs (`grep -n -i` for "no pattern
-is refused", "is not refused", "recorded by a label", "is a label", "adds
-no refusal", "not refused for", "refused for lying" and "refused for
-where"), and read each hit.
+advisor named five, by reading, marked A1 to A5 below: §2.1's line 118,
+§9.4's line 2590, §11's lines 2881 and 2882, and ADR-0011's lines 305-306
+and 359-361. This entry's author found the others by searching the
+specification and every ADR under `docs/decisions/` (`grep -n -i` for "no
+pattern is refused", "is not refused", "not refused", "recorded by a
+label", "is a label", "is a \*label\*", "labelled", "adds no refusal", "no
+refusal", "refused for lying", "refused for where", "does not refuse" and
+"always given"), and read each hit; the code review and the semantic review
+of `5afa683` (2026-12-01, code-reviewer and semantic-reviewer adapters,
+model Opus) found places the first search missed, which are listed here
+after reading each. Not listed: a hit inside a quotation an ADR marks
+*Current*, the text it replaced, and a hit about another kind of label, a
+`...` pattern's or the standard library's, or using "labelled" in another
+sense.
 
 The specification:
 
-- §2.1: "which for a filesystem-path pattern outside the analysis root is a
-  label rather than a pattern" (`spec/depmag_spec.md:54` at `4b07e5e`).
-- §2.1: "no other filesystem-path pattern that resolves outside the
-  analysis root is refused for where it lies, and each is recorded by a
-  label" (`spec/depmag_spec.md:118` at `4b07e5e`).
-- §9.4: "Its `target` entry is a label" (`spec/depmag_spec.md:2590` at `4b07e5e`).
-- §9.4: "A pattern naming one directory is written as the import path the Go command gives the package it matched" (`spec/depmag_spec.md:2590` at `4b07e5e`).
-- §9.4: "a pattern naming one directory there, labelled by the import path the Go command gives its package, is not refused" (`spec/depmag_spec.md:2590` at `4b07e5e`).
-- §9.4: "No pattern is refused for lying outside the analysis root" (`spec/depmag_spec.md:2590` at `4b07e5e`).
-- §11: "exit 0 from both, for a target the vendor-refusal row does not refuse" (`spec/depmag_spec.md:2881` at `4b07e5e`).
-- §11: "exit 0, not refused for its climb, for a target the vendor-refusal row does not refuse" (`spec/depmag_spec.md:2882` at `4b07e5e`).
-- §11: "nor for a pattern naming one directory, which keeps §9.4's
-  import-path rule" (`spec/depmag_spec.md:2885` at `4b07e5e`).
+- §2.1: "which for a filesystem-path pattern outside the analysis root is a label rather than a pattern" (`spec/depmag_spec.md:54` at `4b07e5e`).
+- §2.1: "no other filesystem-path pattern that resolves outside the analysis root is refused for where it lies, and each is recorded by a label" (`spec/depmag_spec.md:118` at `4b07e5e`). A1.
+- §9.4: "Its `target` entry is a label" (`spec/depmag_spec.md:2590` at `4b07e5e`). A2.
+- §9.4: "A pattern naming one directory is written as the import path the Go command gives the package it matched" (`spec/depmag_spec.md:2590` at `4b07e5e`). A2.
+- §9.4: "and a package loaded from `vendor/` is labelled as its import path names it" (`spec/depmag_spec.md:2590` at `4b07e5e`). A2; D68's package is loaded from a vendor directory.
+- §9.4: "Each pattern is labelled from the packages it matched itself" (`spec/depmag_spec.md:2590` at `4b07e5e`). A2.
+- §9.4: "a pattern naming one directory there, labelled by the import path the Go command gives its package, is not refused" (`spec/depmag_spec.md:2590` at `4b07e5e`). A2.
+- §9.4: "No pattern is refused for lying outside the analysis root" (`spec/depmag_spec.md:2590` at `4b07e5e`). A2.
+- §11: "exit 0 from both, for a target the vendor-refusal row does not refuse" (`spec/depmag_spec.md:2881` at `4b07e5e`). A3.
+- §11: "exit 0, not refused for its climb, for a target the vendor-refusal row does not refuse" (`spec/depmag_spec.md:2882` at `4b07e5e`). A3.
+- §11: "nor for a pattern naming one directory, which keeps §9.4's import-path rule" (`spec/depmag_spec.md:2885` at `4b07e5e`).
 
 ADR-0011:
 
-- "No pattern is refused for lying outside the analysis root" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:305-306` at `4b07e5e`).
-- "adds no refusal for a target outside the analysis root, but ADR-0012's" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:359-361` at `4b07e5e`).
-- "filesystem-path target outside the analysis root recorded by a label" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:732` at `4b07e5e`). This quotes ADR-0001's amendment.
-- "a target outside the root is labelled" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:1045` at `4b07e5e`). A row of its completion table.
-- "no target is refused for lying outside the root" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:1046` at `4b07e5e`). The next row.
-- "is a label rather than a pattern" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:966` at `4b07e5e`). Specification text it proposed, since applied.
+- "Outside code is labelled module:corp.example/dep:p" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:43` at `4b07e5e`). The form the owner answered "ok".
+- "A result is always given, however deep the copy sits" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:47` at `4b07e5e`). The same form.
+- "entry is a *label*: `module:`, the module path" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:292-293` at `4b07e5e`). Its decision, *Outside*.
+- "No pattern is refused for lying outside the analysis root" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:305-306` at `4b07e5e`). A4.
+- "adds no refusal for a target outside the analysis root, but ADR-0012's" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:359-361` at `4b07e5e`). A5.
+- "is labelled" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:387` at `4b07e5e`). A worked case under R3.
+- "outside it is labelled" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:415` at `4b07e5e`). A worked case under R3.
+- "under the decision it is labelled" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:427` at `4b07e5e`). A worked case under R3, a package loaded from `vendor/`.
+- "They hold for code outside the analysis root, which is labelled" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:488` at `4b07e5e`). R7.
+- "For a pattern naming one directory that is the import path the Go command gives the package it matched" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:508-511` at `4b07e5e`). Settled under the decision, the folder part.
+- "A package loaded from `vendor/` is labelled by its import path and module path as the Go command reports them" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:569-570` at `4b07e5e`). Settled under the decision, vendor mode.
+- "filesystem-path target outside the analysis root recorded by a label" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:732` at `4b07e5e`). A quotation of ADR-0001's amendment.
+- "is a label rather than a pattern" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:966` at `4b07e5e`). Proposed specification text, since applied.
 - "is recorded by a label" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:972` at `4b07e5e`). Proposed text that ADR-0012 replaced.
 - "No pattern is refused for lying outside the analysis root" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:978` at `4b07e5e`). Proposed text, since applied.
+- "exit 0 from both" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:1022` at `4b07e5e`). A proposed §11 row, which ADR-0012 replaced.
+- "exit 0, not refused" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:1024` at `4b07e5e`). A proposed §11 row, which ADR-0012 replaced.
+- "a target outside the root is labelled" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:1045` at `4b07e5e`). A row of its completion table.
+- "no target is refused for lying outside the root" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:1046` at `4b07e5e`). The next row.
 
 ADR-0012:
 
 - "A pattern naming one directory is not refused" (`docs/decisions/ADR-0012-vendor-labels.md:362-363` at `4b07e5e`).
+- "not for lying outside the analysis root" (`docs/decisions/ADR-0012-vendor-labels.md:401` at `4b07e5e`). On D4's refusal.
+- "Each pattern is labelled from the packages that pattern matched" (`docs/decisions/ADR-0012-vendor-labels.md:404-405` at `4b07e5e`). D3.
+- "Each pattern is labelled from its own" (`docs/decisions/ADR-0012-vendor-labels.md:587` at `4b07e5e`).
 - "A pattern naming one directory keeps the import path the Go command gives its package" (`docs/decisions/ADR-0012-vendor-labels.md:596-597` at `4b07e5e`).
 - "Refusing it contradicts" (`docs/decisions/ADR-0012-vendor-labels.md:621` at `4b07e5e`). Its alternative B, rejected for that reason.
 - "a clause added to" (`docs/decisions/ADR-0012-vendor-labels.md:716` at `4b07e5e`). To the sentence beginning No pattern is refused.
 - "No pattern is refused for lying outside the analysis root" (`docs/decisions/ADR-0012-vendor-labels.md:721` at `4b07e5e`). Proposed text, since applied.
 - "is recorded by a label" (`docs/decisions/ADR-0012-vendor-labels.md:737` at `4b07e5e`). Proposed text, since applied.
 - "nor for a pattern naming one directory, which keeps §9.4's import-path rule" (`docs/decisions/ADR-0012-vendor-labels.md:741` at `4b07e5e`). A proposed §11 row, since applied.
+- "exit 0 from both, for a target the vendor-refusal row does not refuse" (`docs/decisions/ADR-0012-vendor-labels.md:753` at `4b07e5e`). A proposed §11 row, since applied.
 - "for a target the vendor-refusal row does not refuse" (`docs/decisions/ADR-0012-vendor-labels.md:759` at `4b07e5e`). A proposed §11 row, since applied.
+- "path and module path as the Go command reports them" (`docs/decisions/ADR-0012-vendor-labels.md:808` at `4b07e5e`). Proposed ADR-0011 text, since applied.
 - "No pattern is refused for lying outside the analysis root" (`docs/decisions/ADR-0012-vendor-labels.md:820` at `4b07e5e`). Proposed ADR-0011 text, since applied.
 - "adds no refusal for a target outside the analysis root" (`docs/decisions/ADR-0012-vendor-labels.md:826` at `4b07e5e`). Proposed ADR-0011 text, since applied.
+- "refusing a pattern naming one directory" (`docs/decisions/ADR-0012-vendor-labels.md:997` at `4b07e5e`). A row of its wrong repairs: the refusal, not ADR-0011's label.
 
 ADR-0001:
 
-- "filesystem-path target outside the analysis root recorded by a label" (`docs/decisions/ADR-0001-ownership-configuration-discovery.md:426` at `4b07e5e`).
+- "filesystem-path target outside the analysis root recorded by a label" (`docs/decisions/ADR-0001-ownership-configuration-discovery.md:426` at `4b07e5e`). Its amendment on the absolute-path rule.
 
-Not searched: records outside the specification and `docs/decisions/`
-other than the ADRs, such as `docs/decisions/PENDING-DECISIONS.md`, which
-has one hit for "recorded by a label" at line 2091, not read for this
-entry; and a search by these phrases can miss a place worded otherwise.
+Not searched: records other than the specification and the ADRs, such as
+`docs/decisions/PENDING-DECISIONS.md`, which has one hit for "recorded by a
+label" at line 2091, not read for this entry, and the code's comments; and
+a search by phrases can miss a place worded otherwise.
 
 Open until the specification and the ADRs are updated. No specification or
 ADR text was changed for it.
