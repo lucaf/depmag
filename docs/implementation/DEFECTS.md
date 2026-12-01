@@ -3971,6 +3971,78 @@ makes the same attribution and is false under §9.4 as amended (ADR-0011,
 *Required fixtures*); it joins this entry. Neither comment is repaired
 here.
 
+### D69 — The rules say a single-directory pattern outside the analysis root is labelled and never refused, and DepMag stops where its package's import path does not begin with its module's path
+
+Filed on the owner's ruling of 2026-12-01 for D68, which keeps DepMag's
+stop, exit 2 with no result, for a pattern naming one directory outside the
+analysis root whose package the Go command places in a module whose path
+does not begin its import path, and says that the rules are wrong as
+written: they do not consider this error case and need updating. The code
+stops (D68, Fixed, `28d7533`); the rules say such a target gets a label and
+that no pattern is refused for lying outside the analysis root.
+
+Each place below says otherwise, cited at `4b07e5e`, where the
+specification and the ADRs are as at this entry's commit. The owner's
+advisor found the first five by reading; this entry's author found the rest
+by searching the specification and the ADRs (`grep -n -i` for "no pattern
+is refused", "is not refused", "recorded by a label", "is a label", "adds
+no refusal", "not refused for", "refused for lying" and "refused for
+where"), and read each hit.
+
+The specification:
+
+- §2.1: "which for a filesystem-path pattern outside the analysis root is a
+  label rather than a pattern" (`spec/depmag_spec.md:54` at `4b07e5e`).
+- §2.1: "no other filesystem-path pattern that resolves outside the
+  analysis root is refused for where it lies, and each is recorded by a
+  label" (`spec/depmag_spec.md:118` at `4b07e5e`).
+- §9.4: "Its `target` entry is a label" (`spec/depmag_spec.md:2590` at `4b07e5e`).
+- §9.4: "A pattern naming one directory is written as the import path the Go command gives the package it matched" (`spec/depmag_spec.md:2590` at `4b07e5e`).
+- §9.4: "a pattern naming one directory there, labelled by the import path the Go command gives its package, is not refused" (`spec/depmag_spec.md:2590` at `4b07e5e`).
+- §9.4: "No pattern is refused for lying outside the analysis root" (`spec/depmag_spec.md:2590` at `4b07e5e`).
+- §11: "exit 0 from both, for a target the vendor-refusal row does not refuse" (`spec/depmag_spec.md:2881` at `4b07e5e`).
+- §11: "exit 0, not refused for its climb, for a target the vendor-refusal row does not refuse" (`spec/depmag_spec.md:2882` at `4b07e5e`).
+- §11: "nor for a pattern naming one directory, which keeps §9.4's
+  import-path rule" (`spec/depmag_spec.md:2885` at `4b07e5e`).
+
+ADR-0011:
+
+- "No pattern is refused for lying outside the analysis root" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:305-306` at `4b07e5e`).
+- "adds no refusal for a target outside the analysis root, but ADR-0012's" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:359-361` at `4b07e5e`).
+- "filesystem-path target outside the analysis root recorded by a label" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:732` at `4b07e5e`). This quotes ADR-0001's amendment.
+- "a target outside the root is labelled" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:1045` at `4b07e5e`). A row of its completion table.
+- "no target is refused for lying outside the root" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:1046` at `4b07e5e`). The next row.
+- "is a label rather than a pattern" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:966` at `4b07e5e`). Specification text it proposed, since applied.
+- "is recorded by a label" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:972` at `4b07e5e`). Proposed text that ADR-0012 replaced.
+- "No pattern is refused for lying outside the analysis root" (`docs/decisions/ADR-0011-machine-local-paths-in-output.md:978` at `4b07e5e`). Proposed text, since applied.
+
+ADR-0012:
+
+- "A pattern naming one directory is not refused" (`docs/decisions/ADR-0012-vendor-labels.md:362-363` at `4b07e5e`).
+- "A pattern naming one directory keeps the import path the Go command gives its package" (`docs/decisions/ADR-0012-vendor-labels.md:596-597` at `4b07e5e`).
+- "Refusing it contradicts" (`docs/decisions/ADR-0012-vendor-labels.md:621` at `4b07e5e`). Its alternative B, rejected for that reason.
+- "a clause added to" (`docs/decisions/ADR-0012-vendor-labels.md:716` at `4b07e5e`). To the sentence beginning No pattern is refused.
+- "No pattern is refused for lying outside the analysis root" (`docs/decisions/ADR-0012-vendor-labels.md:721` at `4b07e5e`). Proposed text, since applied.
+- "is recorded by a label" (`docs/decisions/ADR-0012-vendor-labels.md:737` at `4b07e5e`). Proposed text, since applied.
+- "nor for a pattern naming one directory, which keeps §9.4's import-path rule" (`docs/decisions/ADR-0012-vendor-labels.md:741` at `4b07e5e`). A proposed §11 row, since applied.
+- "for a target the vendor-refusal row does not refuse" (`docs/decisions/ADR-0012-vendor-labels.md:759` at `4b07e5e`). A proposed §11 row, since applied.
+- "No pattern is refused for lying outside the analysis root" (`docs/decisions/ADR-0012-vendor-labels.md:820` at `4b07e5e`). Proposed ADR-0011 text, since applied.
+- "adds no refusal for a target outside the analysis root" (`docs/decisions/ADR-0012-vendor-labels.md:826` at `4b07e5e`). Proposed ADR-0011 text, since applied.
+
+ADR-0001:
+
+- "filesystem-path target outside the analysis root recorded by a label" (`docs/decisions/ADR-0001-ownership-configuration-discovery.md:426` at `4b07e5e`).
+
+Not searched: records outside the specification and `docs/decisions/`
+other than the ADRs, such as `docs/decisions/PENDING-DECISIONS.md`, which
+has one hit for "recorded by a label" at line 2091, not read for this
+entry; and a search by these phrases can miss a place worded otherwise.
+
+Open until the specification and the ADRs are updated. No specification or
+ADR text was changed for it.
+
+## Fixed
+
 ### D68 — A single-directory pattern into a workspace member's vendor directory, outside the analysis root, is refused as "internal invariant violated (not a user error)" where the Go command places its package in a module whose path does not prefix it
 
 Filed on the owner's brief of 2026-11-30, which named this site first. Found
@@ -4088,7 +4160,70 @@ not decided.
 Open, and not repaired: no production path, diagnostic or test was changed
 for it.
 
-## Fixed
+**Ruled, 2026-12-01.** The owner ruled, in the owner's words: "reporting an
+error is fine rather than a warning: because it's the correct thing. It is
+an error. A warning would almost pass ignored. Let depmag stops and say
+what's wrong." And: "if it's an error and we report as such, that solve the
+problem and D68 is closed!" The stop, exit 2 with nothing on standard
+output, is kept, and only this error's message is replaced. The written
+rules that say such a target gets a label are recorded as D69.
+
+**Repaired, 2026-12-01, on `candidate/d67-d68`, in `28d7533`
+(`28d7533f07709e0ae1d3c1d3ea2b0f7016c3ef8a`).** `withinModule` returns an
+`outsideModuleError` (`internal/collect/target.go:534` at `28d7533`) naming
+the import path and the module, and `renderTarget` passes `targetLabel`'s
+failure to `labelError` (`internal/collect/target.go:199` at `28d7533`).
+For that error alone, `labelError`
+(`internal/collect/outsidemodule.go:50-58` at `28d7533`) says the pattern's
+number, that it lies outside the analysis root and that DepMag cannot label
+it and stops, the package, the module the Go command places it in, and that
+the package's import path does not begin with that module's path; every
+other failure keeps the message it had. The pattern is not quoted, as
+before: it can be a machine-local absolute path. Where the import path is a
+`...` pattern's directory's and not the package's own (`readFrom`,
+`internal/collect/target.go:337` at `28d7533`), the message names the
+package it was read from and that directory's import path; that route was
+not reached here.
+
+Measured on 2026-12-01, darwin/arm64, go1.27.1, offline,
+`GOTOOLCHAIN=local`, on the layout above, from `w`, with binaries built
+from `b7dc4a9` and from `28d7533`. At `b7dc4a9`, each command below exits 2
+with nothing on standard output and the message quoted at the top of this
+entry, pattern 2, or pattern 1 for the pattern typed alone. At `28d7533`
+each exits 2 with nothing on standard output and this standard error:
+
+```text
+$ <abs>/depmag surface --tests=exclude ./m ../o/vendor/other.example/z
+exit=2
+depmag: target pattern 2 lies outside the analysis root, and DepMag cannot label it and stops: it matched package other.example/z, which the Go command places in module corp.example/y, and the package's import path does not begin with that module's path
+$ <abs>/depmag impact ./m ../o/vendor/other.example/z corp.example/y
+exit=2
+depmag: target pattern 2 lies outside the analysis root, and DepMag cannot label it and stops: it matched package other.example/z, which the Go command places in module corp.example/y, and the package's import path does not begin with that module's path
+$ <abs>/depmag who ./m ../o/vendor/other.example/z corp.example/y
+exit=2
+depmag: target pattern 2 lies outside the analysis root, and DepMag cannot label it and stops: it matched package other.example/z, which the Go command places in module corp.example/y, and the package's import path does not begin with that module's path
+```
+
+`surface ../o/vendor/other.example/z` says the same of pattern 1, and
+`surface --json --tests=only` the same of pattern 2. At both commits
+`surface ./m ../o/vendor/corp.example/y` exits 0 with nothing on standard
+error, labelled `module:corp.example/y:.` at `./../o/vendor/corp.example/y`.
+
+The tests are in `cmd/depmag/outsidemodule_test.go`, on the layout above,
+written by the test after `go work vendor`.
+`TestAPackageOutsideItsModuleStopsWithWhatDepMagSaw` requires exit 2,
+nothing on standard output and that standard error exactly from `surface`
+under `exclude`, alone, and under `include` and `only` with `--json`, and
+from `impact` and `who`. `TestAPackageWithinItsModuleOutsideTheRootIsLabelled`,
+the control, requires `../o/vendor/corp.example/y` to be labelled
+`module:corp.example/y:.` and `../o`, a member's root, `module:example.com/o:.`,
+each exit 0. Run five times against `b7dc4a9`'s code, the first failed
+every time and the control passed every time; both pass at `28d7533`. They
+ran on go1.27.1, darwin/arm64, only.
+
+The statements above that the defect is Open and not repaired, and that
+whether the pattern should be refused or labelled is not decided, are left
+as written, as in D61.
 
 ### D67 — An overlay, a `-modfile`, go.mod's `go` or `toolchain` directive, or go.work's `go` directive changed during a `--tests=only` run can be refused as "internal invariant violated (not a user error)"
 
@@ -4269,8 +4404,8 @@ above, which is outside this repair.
 code review and the semantic review of `201e371` (2026-12-01,
 code-reviewer and semantic-reviewer adapters, model Opus) each made,
 relayed and then measured here. First, at `9b073fa` the field list came
-from `buildctx.Context`'s JSON encoding, whose names are not the
-document's: a Go environment file changed from empty to `CGO_ENABLED=0`
+from `buildctx.Context`'s JSON encoding, ten of whose twelve names are the
+document's, and two not (corrected below): a Go environment file changed from empty to `CGO_ENABLED=0`
 between the loads printed `cgo_enabled is true with tests and false
 without`, where the document's key is `cgo`. Second, that encoding drops an
 empty tag list, while the comparison, `reflect.DeepEqual`, tells one apart
@@ -4279,7 +4414,8 @@ the list empty, "and the two differ: . A file it is resolved from".
 `contextDifferences` now compares each field with `reflect.DeepEqual`, as
 the refusal does, so a refused pair always has a field named, and names it
 by its Go name. It writes a nil list as `unset` and an empty one as `[]`,
-and a file outside the analysis root as having no path. The message's last
+and a file whose path was withheld as having no path, "outside the analysis
+root", which is untrue for a file inside it (corrected below). The message's last
 sentence now says the refusal happens when an input it is resolved from,
 the Go environment file named among them, changes while DepMag runs,
 rather than stating that one changed. Measured as above, with a Go
@@ -4298,8 +4434,67 @@ in the same test file, requires both of those field lists, an
 
 The statements above that the defect is Open and not repaired, and that
 what the diagnostic should say is not decided, are left as written, as in
-D61. The wording was written by this repair's implementer; the owner has
-not ruled on it.
+D61. The wording was written by this repair's implementer; the owner ruled
+on parts of it on 2026-12-01, below.
+
+**Ruled and repaired, 2026-12-01, in `c404980`
+(`c404980fa2bdd638b2c46f0c33b847c0fdefc448`),** on the owner's rulings of
+that day for this repair round. The review of `b7dc4a9` (2026-12-01,
+code-reviewer adapter, model Opus) found that a path withheld because a
+`..` in its spelling crosses a symbolic link, for a file that can be inside
+the analysis root (`!sameFile(read, spelled)`,
+`internal/buildctx/buildctx.go:573` at `b7dc4a9`), was written as "no path,
+outside the analysis root". The owner ruled that the message say only that
+no path was recorded, that the comment on that branch be corrected in the
+same edit, and that the message name each differing input as the document
+names it in `effective_context`, not by Go field names. `contextValue` now
+writes a withheld path as "no path recorded"
+(`internal/collect/contextchange.go:56` at `c404980`), and the comment
+reads "Outside the root, or a `..` crossing a link"
+(`internal/buildctx/buildctx.go:574` at `c404980`). Each field of
+`buildctx.Context` carries a `doc` tag naming its `effective_context` key,
+as in `doc:"cgo"` (`internal/buildctx/buildctx.go:51` at `c404980`) and
+`doc:"toolchain"` (`internal/buildctx/buildctx.go:66` at `c404980`), which
+`contextDifferences` reads with `Tag.Get`
+(`internal/collect/contextchange.go:44` at `c404980`).
+
+Measured on 2026-12-01, darwin/arm64, go1.27.1, offline, with binaries built
+from `b7dc4a9` and from the commit above, by the method above. An overlay
+inside the root read through a link, `GOFLAGS=-overlay=ln/../ov.json` with
+`ln` a link to `sub/inner` and the file `sub/ov.json`, and an overlay
+outside the root, `-overlay=../ov.json`, each exit 2 with nothing on
+standard output at both commits. At `b7dc4a9` each prints `Overlay is {path
+no path, outside the analysis root, digest 42c335fd…}`; at `c404980` each
+prints:
+
+```text
+depmag: the build context was resolved twice, for the load with tests and for the load without them that --tests=only also takes, and the two differ: overlay is {path no path recorded, digest 42c335fd977ea3fb4014e7a7a4c027fe483473bb3baf614cb2cc2af53539cc68} with tests and {path no path recorded, digest 75980866fe7d4374ed87fa476522a5e18ef2c25629b48d5af69e162236271dfd} without. That happens when an input it is resolved from, such as go.mod, go.work, an -overlay, a -modfile or the Go environment file, changes while DepMag runs; one result cannot carry two contexts, so there is no result
+```
+
+The routes above name `declared_go`, `declared_toolchain`, `modfile`,
+`cgo` and `tags` at `c404980` where `b7dc4a9` named `DeclaredGo`,
+`DeclaredToolchain`, `ModFile`, `CGOEnabled` and `Tags`. Under
+`--tests=include` both overlays, and `--tests=only` with nothing changed,
+exit 0.
+
+The tests: `TestAContextChangedBetweenTheTwoLoadsIsNotAnInternalInvariant`
+adds the two overlay cases and refuses "outside" in any refusal;
+`TestContextDifferencesNamesWhatTheRefusalComparedUnequal` requires the
+document's names; and `TestContextDocTagsAreTheDocumentsKeys`, in
+`internal/report/contextdocnames_test.go`, requires each field, changed
+alone, to change exactly the `effective_context` key its tag names, and
+every key to be some field's tag. Run five times against `b7dc4a9`'s code,
+the first fails on each of its seven routes, and the other two fail, every
+time; the control passes five of five there. All pass at `c404980`.
+
+By the same rulings the record states only what is true: of the twelve
+names in `buildctx.Context`'s JSON encoding, ten are the document's keys,
+and two, `cgo_enabled` and `effective_toolchain`, are not (the document's
+`cgo` and `toolchain`), read from the fields `GOOS` to `EffectiveToolchain`
+(`internal/buildctx/buildctx.go:49-66` at `b7dc4a9`) against `contextDoc`
+(`internal/report/document.go:98-111` at `b7dc4a9`); that encoding also omits an empty tag list, an empty declared
+directive and an absent file, where the document writes `[]` or `null`.
+The paragraph above is corrected to say so.
 
 ### D37 — Seven §11 rows were filed as overtaken, contradicted, wrong or duplicated as written
 
