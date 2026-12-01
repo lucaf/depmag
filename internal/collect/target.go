@@ -129,7 +129,7 @@ func cleanPattern(p string) string {
 // TargetLocations, and is not part of identity. However far it climbs it is
 // written, to the filesystem root included. No pattern is refused for lying
 // outside it: vendorRefusals' refusal is for the layout (ADR-0012, D4), and a
-// stop where a package's import path does not begin with its module's path
+// stop where a package's import path is not within its module's path
 // is labelError's (DEFECTS.md D68; D69 records the rules saying otherwise).
 //
 // A `...` pattern into the vendor directory directly below a workspace

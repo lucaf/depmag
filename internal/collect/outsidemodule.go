@@ -6,10 +6,12 @@ import (
 )
 
 // outsideModuleError is withinModule's failure: an import path the Go command
-// reported that does not begin with the path of the module it places the
-// package in. A layout the Go command builds reaches it, a vendor directory
-// whose modules.txt lists a package under a module whose path does not
-// prefix it (DEFECTS.md D68), so it is no internal invariant. §9.4 writes
+// reported that is not within the path of the module it places the package
+// in, by whole path elements: neither that path nor that path and "/" and
+// more, so corp.example/yz/p is not within corp.example/y. A layout the Go
+// command builds reaches it, a vendor directory whose modules.txt lists a
+// package under such a module (DEFECTS.md D68), so it is no internal
+// invariant. §9.4 writes
 // such a pattern's label as an import path within its module, which has no
 // form here; by the owner's ruling of 2026-12-01 DepMag stops, exit 2 with
 // no result, and says what it saw (DEFECTS.md D69 records the rules that
@@ -24,11 +26,13 @@ type outsideModuleError struct {
 func (e *outsideModuleError) Error() string {
 	if e.from == "" {
 		return fmt.Sprintf("it matched package %s, which the Go command places in module %s, "+
-			"and the package's import path does not begin with that module's path", e.importPath, e.module)
+			"and the package's import path is not within that module's path: it neither equals it "+
+			"nor begins with it followed by a slash", e.importPath, e.module)
 	}
 	return fmt.Sprintf("it matched package %s, which the Go command places in module %s, and %s, "+
-		"the import path that package gives the directory where the pattern's `...` begins, does "+
-		"not begin with that module's path", e.from, e.module, e.importPath)
+		"the import path that package gives the directory where the pattern's `...` begins, is "+
+		"not within that module's path: it neither equals it nor begins with it followed by a slash",
+		e.from, e.module, e.importPath)
 }
 
 // readFrom records, on withinModule's failure for a directory's import path,

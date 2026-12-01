@@ -42,39 +42,49 @@ func outsideModuleTree(t *testing.T) {
 	}
 	writeFiles(t, dir, map[string]string{
 		"w/vendor/modules.txt": "## workspace\n# corp.example/y v1.0.0 => ../y\n## explicit; go 1.24\n" +
-			"other.example/z\ncorp.example/y\n# corp.example/y => ../y\n",
-		"w/vendor/other.example/z/z.go": "package z\n",
-		"o/vendor/other.example/z/z.go": "package z\n",
-		"o/vendor/corp.example/y/y.go":  "package y\n",
+			"other.example/z\ncorp.example/y\ncorp.example/yz/p\n# corp.example/y => ../y\n",
+		"w/vendor/other.example/z/z.go":   "package z\n",
+		"o/vendor/other.example/z/z.go":   "package z\n",
+		"o/vendor/corp.example/y/y.go":    "package y\n",
+		"w/vendor/corp.example/yz/p/p.go": "package p\n",
+		"o/vendor/corp.example/yz/p/p.go": "package p\n",
 	})
 	t.Chdir(w)
 }
 
 // DEFECTS.md D68: a pattern naming one directory, outside the analysis root,
-// whose package the Go command places in a module whose path does not begin
-// its import path, has no label of §9.4's form. By the owner's ruling of
+// whose package the Go command places in a module its import path is not
+// within, by whole path elements, has no label of §9.4's form. By the owner's ruling of
 // 2026-12-01 DepMag stops, exit 2 with nothing on standard output, and says
 // what it saw. At b7dc4a9 each command below exited 2 with "internal
 // invariant violated (not a user error): target pattern N lies outside the
 // analysis root and cannot be labelled: a matched package's import path is
-// not within its module", which this rejects.
+// not within its module", which this rejects. corp.example/yz/p, listed
+// under corp.example/y, begins with that module's path as text but not as a
+// path, and the message must be true of it (the owner's ruling of
+// 2026-12-01); at 09447c0 it said the import path "does not begin with that
+// module's path", which this rejects.
 func TestAPackageOutsideItsModuleStopsWithWhatDepMagSaw(t *testing.T) {
 	outsideModuleTree(t)
-	said := func(n string) string {
+	said := func(n, pkg string) string {
 		return "depmag: target pattern " + n + " lies outside the analysis root, and DepMag cannot label " +
-			"it and stops: it matched package other.example/z, which the Go command places in module " +
-			"corp.example/y, and the package's import path does not begin with that module's path\n"
+			"it and stops: it matched package " + pkg + ", which the Go command places in module " +
+			"corp.example/y, and the package's import path is not within that module's path: it " +
+			"neither equals it nor begins with it followed by a slash\n"
 	}
+	const z, yz = "other.example/z", "corp.example/yz/p"
 	for _, tc := range []struct {
-		args []string
-		n    string
+		args   []string
+		n, pkg string
 	}{
-		{[]string{"surface", "--tests=exclude", "./m", "../o/vendor/other.example/z"}, "2"},
-		{[]string{"surface", "../o/vendor/other.example/z"}, "1"},
-		{[]string{"surface", "--json", "--tests=include", "./m", "../o/vendor/other.example/z"}, "2"},
-		{[]string{"surface", "--json", "--tests=only", "./m", "../o/vendor/other.example/z"}, "2"},
-		{[]string{"impact", "./m", "../o/vendor/other.example/z", "corp.example/y"}, "2"},
-		{[]string{"who", "./m", "../o/vendor/other.example/z", "corp.example/y"}, "2"},
+		{[]string{"surface", "--tests=exclude", "./m", "../o/vendor/other.example/z"}, "2", z},
+		{[]string{"surface", "../o/vendor/other.example/z"}, "1", z},
+		{[]string{"surface", "--json", "--tests=include", "./m", "../o/vendor/other.example/z"}, "2", z},
+		{[]string{"surface", "--json", "--tests=only", "./m", "../o/vendor/other.example/z"}, "2", z},
+		{[]string{"impact", "./m", "../o/vendor/other.example/z", "corp.example/y"}, "2", z},
+		{[]string{"who", "./m", "../o/vendor/other.example/z", "corp.example/y"}, "2", z},
+		{[]string{"surface", "../o/vendor/corp.example/yz/p"}, "1", yz},
+		{[]string{"surface", "--json", "./m", "../o/vendor/corp.example/yz/p"}, "2", yz},
 	} {
 		var out, errb bytes.Buffer
 		got := run(tc.args, &out, &errb)
@@ -82,8 +92,8 @@ func TestAPackageOutsideItsModuleStopsWithWhatDepMagSaw(t *testing.T) {
 			t.Errorf("depmag %q: exit %d, %d bytes on stdout, want exit %d and none\nstderr: %s",
 				tc.args, got, out.Len(), exitError, errb.String())
 		}
-		if msg := errb.String(); msg != said(tc.n) {
-			t.Errorf("depmag %q: stderr\n%q\nwant\n%q", tc.args, msg, said(tc.n))
+		if msg := errb.String(); msg != said(tc.n, tc.pkg) {
+			t.Errorf("depmag %q: stderr\n%q\nwant\n%q", tc.args, msg, said(tc.n, tc.pkg))
 		}
 	}
 }
