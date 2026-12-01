@@ -46,24 +46,24 @@ type FileRef struct {
 // is metadata: a difference is reported rather than treated as incompatible,
 // because most upgrades do not change reachability while some do (§2.2.2).
 type Context struct {
-	GOOS       string     `json:"goos"`
-	GOARCH     string     `json:"goarch"`
-	CGOEnabled bool       `json:"cgo_enabled"`
-	Tags       []string   `json:"tags,omitempty"`
-	Mode       ModuleMode `json:"module_mode"`
-	Workspace  []string   `json:"workspace"` // §2.2's workspace mode; see InWorkspace
-	Tests      string     `json:"tests"`
+	GOOS       string     `json:"goos" doc:"goos"`
+	GOARCH     string     `json:"goarch" doc:"goarch"`
+	CGOEnabled bool       `json:"cgo_enabled" doc:"cgo"`
+	Tags       []string   `json:"tags,omitempty" doc:"tags"`
+	Mode       ModuleMode `json:"module_mode" doc:"module_mode"`
+	Workspace  []string   `json:"workspace" doc:"workspace"` // §2.2's workspace mode; see InWorkspace
+	Tests      string     `json:"tests" doc:"tests"`
 
-	ModFile *FileRef `json:"modfile,omitempty"`
-	Overlay *FileRef `json:"overlay,omitempty"`
+	ModFile *FileRef `json:"modfile,omitempty" doc:"modfile"`
+	Overlay *FileRef `json:"overlay,omitempty" doc:"overlay"`
 
 	// DeclaredGo and DeclaredToolchain are what go.mod asks for.
 	// EffectiveToolchain is what actually ran. They differ whenever a project
 	// names a toolchain that is not the one performing the analysis, and
 	// recording only one of them would hide that.
-	DeclaredGo         string `json:"declared_go,omitempty"`
-	DeclaredToolchain  string `json:"declared_toolchain,omitempty"`
-	EffectiveToolchain string `json:"effective_toolchain,omitempty"`
+	DeclaredGo         string `json:"declared_go,omitempty" doc:"declared_go"`
+	DeclaredToolchain  string `json:"declared_toolchain,omitempty" doc:"declared_toolchain"`
+	EffectiveToolchain string `json:"effective_toolchain,omitempty" doc:"toolchain"`
 }
 
 // Source names where a setting came from, so a conflict can name both sides.
@@ -571,8 +571,8 @@ func fileRef(o Observed, p string) (*FileRef, error) {
 	read, spelled := resolveFile(o, p), filepath.Clean(resolveFile(o, p))
 	rel, err := filepath.Rel(o.Root, spelled)
 	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || !sameFile(read, spelled) {
-		// Outside the analysis root: the digest still identifies it, the
-		// path would only identify this machine.
+		// Outside the root, or a `..` crossing a link: the path is withheld,
+		// and the digest still identifies the file (DEFECTS.md D67).
 		rel = ""
 	}
 	return &FileRef{RelPath: filepath.ToSlash(rel), Digest: hex.EncodeToString(sum[:])}, nil

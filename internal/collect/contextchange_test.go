@@ -70,35 +70,54 @@ func TestAContextChangedBetweenTheTwoLoadsIsNotAnInternalInvariant(t *testing.T)
 	for _, tc := range []struct {
 		name    string
 		setup   map[string]string // files written over the tree before the run, relative to w
-		goflags string            // relative to w/m
+		links   map[string]string // symbolic links made before the run, relative to w, to their targets
+		goflags string            // relative to w/m, joined to it as spelled, not cleaned
 		target  string            // the file changed, relative to w
 		next    string
 		want    []string // in the diagnostic
 	}{
 		{name: "go.mod go", target: "m/go.mod", next: "module example.com/m\n\ngo 1.23\n",
-			want: []string{`DeclaredGo is "1.24" with tests and "1.23" without`}},
+			want: []string{`declared_go is "1.24" with tests and "1.23" without`}},
 		{name: "go.mod toolchain",
 			setup:  map[string]string{"m/go.mod": "module example.com/m\n\ngo 1.24\n\ntoolchain go1.24.2\n"},
 			target: "m/go.mod", next: "module example.com/m\n\ngo 1.24\n\ntoolchain go1.24.1\n",
-			want: []string{`DeclaredToolchain is "go1.24.2" with tests and "go1.24.1" without`}},
+			want: []string{`declared_toolchain is "go1.24.2" with tests and "go1.24.1" without`}},
 		{name: "overlay", goflags: "-overlay=ov.json", target: "m/ov.json", next: `{"Replace":{}} `,
-			want: []string{`Overlay is {path "ov.json", digest `, `} with tests and {path "ov.json", digest `}},
+			want: []string{`overlay is {path "ov.json", digest `, `} with tests and {path "ov.json", digest `}},
 		{name: "modfile", goflags: "-modfile=alt.mod", target: "m/alt.mod", next: "module example.com/m\n\ngo 1.24\n \n",
-			want: []string{`ModFile is {path "alt.mod", digest `, `} with tests and {path "alt.mod", digest `}},
+			want: []string{`modfile is {path "alt.mod", digest `, `} with tests and {path "alt.mod", digest `}},
+		// A `..` crossing a link withholds the path of a file inside the root
+		// (buildctx's fileRef): ln/../ov.json is read as sub/ov.json.
+		{name: "overlay in the root through a link", goflags: "-overlay=ln/../ov.json",
+			setup:  map[string]string{"m/sub/ov.json": `{"Replace":{}}`, "m/sub/inner/keep": ""},
+			links:  map[string]string{"m/ln": "sub/inner"},
+			target: "m/sub/ov.json", next: `{"Replace":{}} `,
+			want: []string{`overlay is {path no path recorded, digest `,
+				`} with tests and {path no path recorded, digest `}},
+		{name: "overlay outside the root", goflags: "-overlay=../ov.json",
+			setup:  map[string]string{"ov.json": `{"Replace":{}}`},
+			target: "ov.json", next: `{"Replace":{}} `,
+			want: []string{`overlay is {path no path recorded, digest `,
+				`} with tests and {path no path recorded, digest `}},
 		{name: "go.work go", setup: map[string]string{"go.work": "go 1.24\n\nuse ./m\n"},
 			target: "go.work", next: "go 1.25\n\nuse ./m\n",
-			want: []string{`DeclaredGo is "1.24" with tests and "1.25" without`}},
+			want: []string{`declared_go is "1.24" with tests and "1.25" without`}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := contextChangeTree(t)
 			writeFiles(t, w, tc.setup)
+			for l, target := range tc.links {
+				if err := os.Symlink(target, filepath.Join(w, filepath.FromSlash(l))); err != nil {
+					t.Fatal(err)
+				}
+			}
 			m := filepath.Join(w, "m")
 			t.Setenv("GOWORK", "")
 			t.Setenv("GOTOOLCHAIN", "local")
 			goflags := ""
 			if tc.goflags != "" {
 				name, file, _ := strings.Cut(tc.goflags, "=")
-				goflags = name + "=" + filepath.Join(m, file)
+				goflags = name + "=" + m + string(filepath.Separator) + filepath.FromSlash(file)
 			}
 			t.Setenv("GOFLAGS", goflags)
 			changed := changeAfterTestLoad(t, filepath.Join(w, filepath.FromSlash(tc.target)), tc.next)
@@ -112,7 +131,7 @@ func TestAContextChangedBetweenTheTwoLoadsIsNotAnInternalInvariant(t *testing.T)
 					"want the refusal, which one result carrying two contexts requires")
 			}
 			msg := err.Error()
-			for _, bad := range []string{"internal invariant", "not a user error", "0x", w} {
+			for _, bad := range []string{"internal invariant", "not a user error", "0x", "outside", w} {
 				if strings.Contains(msg, bad) {
 					t.Errorf("the refusal contains %q:\n%s", bad, msg)
 				}
@@ -159,7 +178,10 @@ func TestAContextChangeUnderIncludeAndNoChangeUnderOnlyAreAnswered(t *testing.T)
 // not reflect.DeepEqual and are refused; the list named no field there, and
 // named cgo_enabled and effective_toolchain by names the document does not
 // use (the reviews of 201e371, 2026-12-01). Every field of buildctx.Context,
-// changed alone, is named by its Go name.
+// changed alone, is named alone, as the document names it in
+// effective_context (the owner's ruling of 2026-12-01). A withheld path is
+// written as no path recorded, not as outside the root: a `..` crossing a
+// link withholds the path of a file inside it (the review of b7dc4a9).
 func TestContextDifferencesNamesWhatTheRefusalComparedUnequal(t *testing.T) {
 	base := buildctx.Context{GOOS: "darwin", GOARCH: "arm64", CGOEnabled: true, Mode: buildctx.ModeReadonly,
 		Workspace: []string{}, DeclaredGo: "1.24", EffectiveToolchain: "go1.27.1"}
@@ -169,13 +191,13 @@ func TestContextDifferencesNamesWhatTheRefusalComparedUnequal(t *testing.T) {
 		want string
 	}{
 		{"tags nil and empty", func(c *buildctx.Context) { c.Tags = []string{} },
-			`Tags is unset with tests and [] without`},
+			`tags is unset with tests and [] without`},
 		{"cgo", func(c *buildctx.Context) { c.CGOEnabled = false },
-			`CGOEnabled is true with tests and false without`},
+			`cgo is true with tests and false without`},
 		{"effective toolchain", func(c *buildctx.Context) { c.EffectiveToolchain = "go1.26.3" },
-			`EffectiveToolchain is "go1.27.1" with tests and "go1.26.3" without`},
-		{"overlay outside the root", func(c *buildctx.Context) { c.Overlay = &buildctx.FileRef{Digest: "d"} },
-			`Overlay is none with tests and {path no path, outside the analysis root, digest d} without`},
+			`toolchain is "go1.27.1" with tests and "go1.26.3" without`},
+		{"overlay with no path recorded", func(c *buildctx.Context) { c.Overlay = &buildctx.FileRef{Digest: "d"} },
+			`overlay is none with tests and {path no path recorded, digest d} without`},
 	} {
 		without := base
 		tc.edit(&without)
@@ -205,7 +227,7 @@ func TestContextDifferencesNamesWhatTheRefusalComparedUnequal(t *testing.T) {
 		default:
 			t.Fatalf("field %s has type %s, which this test does not change", v.Type().Field(i).Name, f.Type())
 		}
-		name := v.Type().Field(i).Name
+		name := v.Type().Field(i).Tag.Get("doc")
 		got := contextDifferences(base, without)
 		if !strings.HasPrefix(got, name+" is ") || strings.Count(got, " with tests and ") != 1 {
 			t.Errorf("%s changed alone: contextDifferences = %q, want that field named, alone", name, got)

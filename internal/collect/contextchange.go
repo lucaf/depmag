@@ -24,11 +24,13 @@ func contextChanged(withTests, without buildctx.Context) error {
 		"carry two contexts, so there is no result", contextDifferences(withTests, without))
 }
 
-// contextDifferences names each field of buildctx.Context, by its Go name,
-// whose values in the two contexts are not reflect.DeepEqual, the equality
-// runtimeSurface refuses on, so that where the two contexts are not equal it
-// names at least one field. Each value is written so that values the equality
-// tells apart read apart: a nil list as unset and an empty one as [], and a
+// contextDifferences names each field of buildctx.Context whose values in
+// the two contexts are not reflect.DeepEqual, the equality runtimeSurface
+// refuses on, so that where the two contexts are not equal it names at least
+// one field. A field is named as the document names it in effective_context
+// (§8.4), by its `doc` tag, which the report package's tests hold to the
+// document's keys. Each value is written so that values the equality tells
+// apart read apart: a nil list as unset and an empty one as [], and a
 // -modfile or an -overlay by its relative path and digest, never by a
 // pointer's address.
 func contextDifferences(withTests, without buildctx.Context) string {
@@ -39,7 +41,7 @@ func contextDifferences(withTests, without buildctx.Context) string {
 			continue
 		}
 		out = append(out, fmt.Sprintf("%s is %s with tests and %s without",
-			a.Type().Field(i).Name, contextValue(a.Field(i)), contextValue(b.Field(i))))
+			a.Type().Field(i).Tag.Get("doc"), contextValue(a.Field(i)), contextValue(b.Field(i))))
 	}
 	return strings.Join(out, ", ")
 }
@@ -51,7 +53,7 @@ func contextValue(v reflect.Value) string {
 		if x == nil {
 			return "none"
 		}
-		path := "no path, outside the analysis root"
+		path := "no path recorded"
 		if x.RelPath != "" {
 			path = fmt.Sprintf("%q", x.RelPath)
 		}
