@@ -128,9 +128,9 @@ func cleanPattern(p string) string {
 // (§2.2). The rendering is kept beside the label as its relative path, in
 // TargetLocations, and is not part of identity. However far it climbs it is
 // written, to the filesystem root included. No pattern is refused for lying
-// outside the analysis root; the one refusal, §9.4's for a `...` pattern into
-// a vendor directory that holds another workspace member's root (ADR-0012,
-// D4), is vendorRefusals', made before configuration discovery.
+// outside it: vendorRefusals' refusal is for the layout (ADR-0012, D4), and a
+// stop where a package's import path does not begin with its module's path
+// is labelError's (DEFECTS.md D68; D69 records the rules saying otherwise).
 //
 // A `...` pattern into the vendor directory directly below a workspace
 // member's root, in vendor mode, is labelled by §9.4's vendor rule (ADR-0012,
@@ -194,9 +194,9 @@ func renderTarget(root, dir string, patterns []string, raw []gotool.RawPackage, 
 		}
 		label, err := targetLabel(m, abs, matched[m], vs.vendorDirOf(dir, m))
 		if err != nil {
-			// The pattern is not quoted: it can be a machine-local absolute path.
-			return nil, nil, fmt.Errorf("internal invariant violated (not a user error): target "+
-				"pattern %d lies outside the analysis root and cannot be labelled: %v", i+1, err)
+			// The pattern is not quoted: it can be a machine-local absolute
+			// path. A package outside its module is not an invariant (D68).
+			return nil, nil, labelError(i+1, err)
 		}
 		out[i] = label
 		locs = append(locs, TargetLocation{Target: label, RelativePath: relPath})
@@ -334,7 +334,7 @@ func targetLabel(m, abs string, recs []*gotool.RawPackage, vdir string) (string,
 	folder := "."
 	if dirPath != "" {
 		if folder, err = withinModule(dirPath, module); err != nil {
-			return "", err
+			return "", readFrom(err, pkg.ImportPath)
 		}
 	}
 	if folder == "." {
@@ -531,7 +531,7 @@ func withinModule(importPath, module string) (string, error) {
 	case strings.HasPrefix(importPath, module+"/"):
 		return strings.TrimPrefix(importPath, module+"/"), nil
 	}
-	return "", errors.New("a matched package's import path is not within its module")
+	return "", &outsideModuleError{importPath: importPath, module: module}
 }
 
 // isFilesystemPattern reports a canonical pattern that names a directory
