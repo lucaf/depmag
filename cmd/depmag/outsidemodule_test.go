@@ -67,8 +67,8 @@ func outsideModuleTree(t *testing.T) {
 func TestAPackageOutsideItsModuleStopsWithWhatDepMagSaw(t *testing.T) {
 	outsideModuleTree(t)
 	said := func(n, pkg string) string {
-		return "depmag: target pattern " + n + " lies outside the analysis root, and DepMag cannot label " +
-			"it and stops: it matched package " + pkg + ", which the Go command places in module " +
+		return "depmag: target pattern " + n + " lies outside the analysis root, and DepMag stops: " +
+			"it matched package " + pkg + ", which the Go command places in module " +
 			"corp.example/y, and the package's import path is not within that module's path: it " +
 			"neither equals it nor begins with it followed by a slash\n"
 	}

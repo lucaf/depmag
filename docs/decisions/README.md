@@ -27,5 +27,6 @@ pending.
 | [ADR-0010](ADR-0010-producer-identification.md) | Producer identification in every result | Accepted |
 | [ADR-0011](ADR-0011-machine-local-paths-in-output.md) | Which paths output may show, and how a target outside the analysis root is recorded | Accepted |
 | [ADR-0012](ADR-0012-vendor-labels.md) | How a `...` pattern into an outside workspace member's vendor directory is labelled | Accepted |
+| [ADR-0013](ADR-0013-outside-target-naming.md) | How a `...` pattern outside the analysis root is named, and when a run stops instead | Proposed |
 
 See `PENDING-DECISIONS.md` for unresolved review findings.

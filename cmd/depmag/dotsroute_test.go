@@ -1,0 +1,1070 @@
+package main
+
+import (
+	"archive/zip"
+	"bytes"
+	"encoding/json"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// ADR-0013 (Proposed) and its rule for a `...` pattern outside the analysis
+// root that the vendor rule does not label: DepMag names the folder where
+// the pattern starts. Step 1: the reported module folder of a matched
+// package's module, or the standard library's source folder, that holds it,
+// compared by the Go command's four comparisons (a main module's folder as
+// written only), names it by that module and the path below the folder.
+// Step 2: otherwise the workspace member whose folder holds it as written,
+// the innermost where members nest. This file pins the labels on clean
+// projects and the Go command's own refusals; dotsstops_test.go pins the
+// stops. Every layout is built here, offline, from a file-system proxy under
+// the test's own directory. The layouts and their names are those of the
+// two earlier candidates for DEFECTS.md D69, whose records ADR-0013 cites.
+//
+// The branch's base is main, whose code has none of the rule: until the code
+// round, each assertion of a label that main does not give fails. ADR-0013
+// lists the failures measured.
+
+// drMod is a module the test's file-system proxy serves: its path, version,
+// go.mod (none in the zip when empty), and files.
+type drMod struct {
+	path, version, gomod string
+	files                map[string]string
+}
+
+var (
+	drTestFile = "package q\n\nimport \"testing\"\n\nfunc TestQ(t *testing.T) {}\n"
+	drQ        = drMod{"dep.example/q", "v1.0.0", "", map[string]string{"q.go": "package q\n",
+		"q_test.go": drTestFile, "sub/sub.go": "package sub\n"}}
+	drCapsQ = drMod{"dep.example/Q", "v1.0.0", "", map[string]string{"q.go": "package q\n",
+		"sub/sub.go": "package sub\n"}}
+)
+
+// drLayout is one layout. By default it is ADR-0013's MC: a workspace w using
+// ./m and ../o, m (example.com/m) requiring dep.example/q v1.0.0, a module zip
+// without go.mod holding q.go, q_test.go and sub/sub.go, and importing q and
+// q/sub, o (example.com/o) holding o.go and o_test.go, and the module cache at
+// o/modcache.
+type drLayout struct {
+	under    string            // the folder holding the layout, below the test's directory
+	mods     []drMod           // the proxy's modules
+	require  []string          // m's requirements, "path version"
+	imports  []string          // the packages m imports
+	modExtra string            // more lines for m's go.mod
+	work     string            // go.work's lines after its go line
+	oMod     string            // o's module path
+	files    map[string]string // more files, relative to the layout
+	cache    string            // the module cache, relative to the layout
+	vendor   bool              // go work vendor in w, from a cache outside the layout
+	links    [][2]string       // links to make before go mod tidy: name, target
+	noTidy   bool              // write go.mod as given, without go mod tidy
+}
+
+// drEscape is the Go command's case encoding of a module path or version.
+func drEscape(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if 'A' <= r && r <= 'Z' {
+			b.WriteByte('!')
+			b.WriteRune(r + 'a' - 'A')
+		} else {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+// drProxy writes mods into a file-system proxy at dir.
+func drProxy(t *testing.T, dir string, mods []drMod) {
+	t.Helper()
+	lists := map[string]string{}
+	for _, m := range mods {
+		var zb bytes.Buffer
+		z := zip.NewWriter(&zb)
+		files := map[string]string{}
+		for name, body := range m.files {
+			files[name] = body
+		}
+		gomod := m.gomod
+		if gomod != "" {
+			files["go.mod"] = gomod
+		} else {
+			gomod = "module " + m.path + "\n"
+		}
+		for name, body := range files {
+			w, err := z.Create(m.path + "@" + m.version + "/" + name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := w.Write([]byte(body)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := z.Close(); err != nil {
+			t.Fatal(err)
+		}
+		at := filepath.Join(filepath.FromSlash(drEscape(m.path)), "@v")
+		v := drEscape(m.version)
+		lists[at] += m.version + "\n"
+		writeFiles(t, dir, map[string]string{
+			filepath.ToSlash(filepath.Join(at, "list")):    lists[at],
+			filepath.ToSlash(filepath.Join(at, v+".mod")):  gomod,
+			filepath.ToSlash(filepath.Join(at, v+".info")): `{"Version":"` + m.version + `","Time":"2026-01-01T00:00:00Z"}`,
+			filepath.ToSlash(filepath.Join(at, v+".zip")):  zb.String(),
+		})
+	}
+}
+
+// drBuild builds l under the test's directory, sets GOMODCACHE to its cache
+// and makes w the working directory, and returns the layout's directory.
+func drBuild(t *testing.T, l drLayout) string {
+	t.Helper()
+	routeEnv(t, true)
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		filepath.WalkDir(base, func(p string, d fs.DirEntry, err error) error {
+			if err == nil && d.IsDir() {
+				os.Chmod(p, 0o755)
+			}
+			return nil
+		})
+	})
+	if l.under == "" {
+		l.under = "lay"
+	}
+	dir := filepath.Join(base, l.under)
+	if l.mods == nil {
+		l.mods = []drMod{drQ}
+	}
+	if l.require == nil {
+		l.require = []string{"dep.example/q v1.0.0"}
+	}
+	if l.imports == nil {
+		l.imports = []string{"dep.example/q", "dep.example/q/sub"}
+	}
+	if l.work == "" {
+		l.work = "use ./m\nuse ../o\n"
+	}
+	if l.oMod == "" {
+		l.oMod = "example.com/o"
+	}
+	if l.cache == "" {
+		l.cache = "o/modcache"
+	}
+	drProxy(t, filepath.Join(base, "proxy"), l.mods)
+	gomod := "module example.com/m\n\ngo 1.25\n\nrequire (\n"
+	for _, r := range l.require {
+		gomod += "\t" + r + "\n"
+	}
+	gomod += ")\n" + l.modExtra
+	main := "package main\n\nimport (\n"
+	for _, p := range l.imports {
+		main += "\t_ \"" + p + "\"\n"
+	}
+	main += ")\n\nfunc main() {}\n"
+	files := map[string]string{
+		"w/go.work":   "go 1.25\n\n" + l.work,
+		"w/m/go.mod":  gomod,
+		"w/m/main.go": main,
+		"o/go.mod":    "module " + l.oMod + "\n\ngo 1.25\n",
+		"o/o.go":      "package o\n",
+		"o/o_test.go": "package o\n\nimport \"testing\"\n\nfunc TestO(t *testing.T) {}\n",
+	}
+	for p, body := range l.files {
+		files[p] = body
+	}
+	writeFiles(t, dir, files)
+	for _, ln := range l.links {
+		name := filepath.Join(dir, filepath.FromSlash(ln[0]))
+		if err := os.MkdirAll(filepath.Dir(name), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(filepath.FromSlash(ln[1]), name); err != nil {
+			t.Skip("cannot create a symlink here:", err)
+		}
+	}
+	cache := filepath.Join(dir, filepath.FromSlash(l.cache))
+	fill := cache
+	if l.vendor {
+		fill = filepath.Join(base, "fill")
+	}
+	proxyEnv := []string{"GOPROXY=file://" + filepath.ToSlash(filepath.Join(base, "proxy")),
+		"GOFLAGS=-modcacherw", "GOSUMDB=off", "GONOPROXY=none", "GOPRIVATE=", "GOWORK=off"}
+	if !l.noTidy {
+		goIn(t, filepath.Join(dir, "w", "m"), append(proxyEnv, "GOMODCACHE="+fill), "mod", "tidy")
+	}
+	if l.vendor {
+		goIn(t, filepath.Join(dir, "w"), []string{"GOMODCACHE=" + fill}, "work", "vendor")
+		goIn(t, filepath.Join(dir, "w", "m"), append(proxyEnv, "GOMODCACHE="+cache), "mod", "download")
+	}
+	t.Setenv("GOMODCACHE", cache)
+	drFrom(t, filepath.Join(dir, "w"))
+	return dir
+}
+
+// drFrom makes dir, as spelled, the working directory.
+func drFrom(t *testing.T, dir string) {
+	t.Helper()
+	t.Chdir(dir)
+	t.Setenv("PWD", dir)
+}
+
+// drLabels asserts that surface --json with args exits 0, with nothing on
+// standard error and target exactly want. A failure does not end the test, so
+// that every case of a layout is reported.
+func drLabels(t *testing.T, args []string, want ...string) {
+	t.Helper()
+	args = append([]string{"surface", "--json"}, args...)
+	var out, errb bytes.Buffer
+	if got := run(args, &out, &errb); got != exitOK || errb.Len() != 0 {
+		t.Errorf("depmag %q: exit %d, want %d and nothing on stderr\nstderr: %s", args, got, exitOK, errb.String())
+		return
+	}
+	var doc struct {
+		Target []string `json:"target"`
+	}
+	if err := json.Unmarshal(out.Bytes(), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(doc.Target, want) {
+		t.Errorf("depmag %q: target %v, want %v", args, doc.Target, want)
+	}
+}
+
+// drLabel is drLabels for one pattern typed alone.
+func drLabel(t *testing.T, pattern, want string) {
+	t.Helper()
+	drLabels(t, []string{pattern}, want)
+}
+
+// drFail runs surface with args and asserts exit 2 with nothing on standard
+// output, returning standard error.
+func drFail(t *testing.T, args []string) string {
+	t.Helper()
+	args = append([]string{"surface"}, args...)
+	var out, errb bytes.Buffer
+	if got := run(args, &out, &errb); got != exitError || out.Len() != 0 {
+		t.Errorf("depmag %q: exit %d, %d bytes on stdout, want exit %d and none\nstderr: %s",
+			args, got, out.Len(), exitError, errb.String())
+	}
+	return errb.String()
+}
+
+// drRefused asserts that surface with args stops before labelling with a
+// failure containing fragment, and not an internal invariant: the Go
+// command's refusal, or, for -mod=mod in a workspace, DepMag's own
+// "conflicting module mode" stop, which comes before the Go command lists
+// packages.
+func drRefused(t *testing.T, args []string, fragment string) {
+	t.Helper()
+	got := drFail(t, args)
+	if !strings.Contains(got, fragment) || strings.Contains(got, "internal invariant") {
+		t.Errorf("depmag surface %q: stderr\n%s\nwant a stop before labelling, containing %q", args, got, fragment)
+	}
+}
+
+// drNoMatch asserts DepMag's zero-match diagnostic for pattern.
+func drNoMatch(t *testing.T, pattern string) {
+	t.Helper()
+	if got := drFail(t, []string{pattern}); !strings.Contains(got, "matches no package") {
+		t.Errorf("depmag surface %q: stderr\n%s\nwant the zero-match diagnostic", pattern, got)
+	}
+}
+
+// drStops asserts that surface with args stops, exit 2 with nothing on
+// standard output, and that standard error says "DepMag stops" and holds
+// each of has. It is a membership assertion: the stops' wording is a draft
+// for the owner (ADR-0013), so no test pins a whole message. No stop is an
+// internal invariant, none says DepMag cannot label the pattern (the
+// owner's decision of 2026-12-06, D9.3), and none says a file was edited by
+// hand (the owner's ruling of 2026-12-11). It returns standard error.
+func drStops(t *testing.T, args []string, has ...string) string {
+	t.Helper()
+	got := drFail(t, args)
+	for _, h := range append([]string{"DepMag stops"}, has...) {
+		if !strings.Contains(got, h) {
+			t.Errorf("depmag surface %q: stderr\n%s\nwant it to contain %q", args, got, h)
+		}
+	}
+	for _, n := range []string{"internal invariant", "cannot label", "cannot be labelled", "by hand", "that load failed"} {
+		if strings.Contains(got, n) {
+			t.Errorf("depmag surface %q: stderr\n%s\nwant it not to contain %q", args, got, n)
+		}
+	}
+	if strings.Count(got, "DepMag stops") > 1 {
+		t.Errorf("depmag surface %q: stderr\n%s\nwant the stop said once", args, got)
+	}
+	return got
+}
+
+// drOutside asserts stop B for typed pattern n: the pattern's number, the
+// package and the module the Go command places it in.
+func drOutside(t *testing.T, args []string, n, pkg, module string) {
+	t.Helper()
+	got := drStops(t, args, "target pattern "+n+" ", " "+pkg+",", " "+module+",")
+	drNoChangeClaim(t, got)
+}
+
+// drNoChangeClaim asserts that a stop does not say something changed while
+// DepMag ran: only observations that establish a change may say so (the
+// owner's ruling of 2026-12-11).
+func drNoChangeClaim(t *testing.T, got string) {
+	t.Helper()
+	for _, n := range []string{"while DepMag ran", "during the run"} {
+		if strings.Contains(got, n) {
+			t.Errorf("stderr\n%s\nwant no claim of a change during the run (%q)", got, n)
+		}
+	}
+}
+
+// drSetGo puts a go wrapper first on PATH: it runs the Go command, and after
+// the first run whose arguments include each of when, it runs action once,
+// and marks that it did. It returns the mark's path, for drRan.
+func drSetGo(t *testing.T, action string, when ...string) string {
+	t.Helper()
+	real, err := exec.LookPath("go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := t.TempDir()
+	cond := ""
+	for _, w := range when {
+		cond += "case \" $* \" in *\" " + w + " \"*) ;; *) exit $s;; esac\n"
+	}
+	script := "#!/bin/sh\n\"$DR_REALGO\" \"$@\"\ns=$?\n[ -e \"$DR_MARK\" ] && exit $s\n" + cond +
+		": > \"$DR_MARK\"\n" + action + "\nexit $s\n"
+	writeFiles(t, bin, map[string]string{"go": script})
+	if err := os.Chmod(filepath.Join(bin, "go"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("DR_REALGO", real)
+	t.Setenv("DR_MARK", filepath.Join(bin, "done"))
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	return filepath.Join(bin, "done")
+}
+
+// drRan asserts that the go wrapper's action ran and that gone no longer
+// exists, so that a case it changes cannot pass on an unchanged layout.
+func drRan(t *testing.T, mark, gone string) {
+	t.Helper()
+	if _, err := os.Stat(mark); err != nil {
+		t.Errorf("the go wrapper's action did not run: %v", err)
+	}
+	if gone == "" {
+		return
+	}
+	if _, err := os.Lstat(gone); err == nil {
+		t.Errorf("%s still exists after the go wrapper's action", gone)
+	}
+}
+
+// drGoroot is the Go command's GOROOT.
+func drGoroot(t *testing.T) string {
+	t.Helper()
+	out, err := exec.Command("go", "env", "GOROOT").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+// TestTheDotsRouteOnAModuleCacheInsideAMember: layout MC and the layouts that
+// change only its module paths, versions or folder names. Above every
+// matched module's folder the member's form names the start folder (step
+// 2); inside a module's folder, that module (step 1, comparison a).
+func TestTheDotsRouteOnAModuleCacheInsideAMember(t *testing.T) {
+	const q = "../o/modcache/dep.example/q@v1.0.0"
+	t.Run("MC", func(t *testing.T) {
+		dir := drBuild(t, drLayout{files: map[string]string{"w/m/sub/s.go": "package sub\n"}})
+		for _, c := range [][2]string{
+			{"../o/...", "module:example.com/o:..."},
+			{"../o/modcache/...", "module:example.com/o:modcache/..."},
+			{"../o/modcache/dep.example/...", "module:example.com/o:modcache/dep.example/..."},
+			{"../o/.../sub", "module:example.com/o:.../sub"},
+			{"../o/m.../sub", "module:example.com/o:m.../sub"},
+			{"../o/modcache/.../sub", "module:example.com/o:modcache/.../sub"},
+			{"../o/modcache/d.../...", "module:example.com/o:modcache/d.../..."},
+			{"../o/modcache/dep.example/q...", "module:example.com/o:modcache/dep.example/q..."},
+			{q + "/...", "module:dep.example/q:..."},
+			{q + "/s...", "module:dep.example/q:s..."},
+			{q + "/sub/...", "module:dep.example/q:sub/..."},
+			{q + "/sub/../...", "module:dep.example/q:..."},
+			{filepath.Join(dir, "o") + "/...", "module:example.com/o:..."},
+			{filepath.Join(dir, "o", "modcache") + "/...", "module:example.com/o:modcache/..."},
+			{"./../o/./modcache/../...", "module:example.com/o:..."},
+			{"../w/../o/modcache/...", "module:example.com/o:modcache/..."},
+		} {
+			drLabel(t, c[0], c[1])
+		}
+		drNoMatch(t, "../o/modcache/cache/...")
+		drLabels(t, []string{"../o/...", filepath.Join(dir, "o") + "/...", "../o/modcache/..."},
+			"module:example.com/o:...", "module:example.com/o:modcache/...")
+		drLabels(t, []string{"../o/modcache/...", q + "/...", "./m"},
+			"./m", "module:dep.example/q:...", "module:example.com/o:modcache/...")
+		for _, mode := range []string{"--tests=include", "--tests=only"} {
+			drLabels(t, []string{mode, "../o/..."}, "module:example.com/o:...")
+			drLabels(t, []string{mode, "../o/modcache/..."}, "module:example.com/o:modcache/...")
+			drLabels(t, []string{mode, q + "/..."}, "module:dep.example/q:...")
+		}
+		drFrom(t, filepath.Join(dir, "w", "m"))
+		drLabel(t, "../../o/...", "module:example.com/o:...")
+		drLabel(t, "../../o/modcache/...", "module:example.com/o:modcache/...")
+		drLabel(t, "../"+q+"/...", "module:dep.example/q:...")
+		drFrom(t, filepath.Join(dir, "w", "m", "sub"))
+		drLabel(t, "../../../o/modcache/...", "module:example.com/o:modcache/...")
+		// IGN: o ignores its module cache; what matches is labelled.
+		drFrom(t, filepath.Join(dir, "w"))
+		writeFiles(t, dir, map[string]string{"o/go.mod": "module example.com/o\n\ngo 1.25\n\nignore ./modcache\n"})
+		drLabel(t, "../o/...", "module:example.com/o:...")
+		drNoMatch(t, "../o/modcache/...")
+	})
+	t.Run("MCA", func(t *testing.T) {
+		// The member's path sorts before m's, so pairing the members'
+		// paths with their folders by sorting the paths alone names o's
+		// folder by m's path.
+		drBuild(t, drLayout{oMod: "a.example/o"})
+		drLabel(t, "../o/...", "module:a.example/o:...")
+		drLabel(t, "../o/modcache/...", "module:a.example/o:modcache/...")
+		drLabel(t, "../o/.../sub", "module:a.example/o:.../sub")
+		drLabel(t, q+"/...", "module:dep.example/q:...")
+	})
+	t.Run("MC3-VERS", func(t *testing.T) {
+		mods := []drMod{drQ,
+			{"dep.example/r", "v1.0.0", "", map[string]string{"r.go": "package r\n"}},
+			{"dep.example/g", "v1.0.0", "module dep.example/g\n", map[string]string{"g.go": "package g\n"}},
+			{"dep.example/rc", "v1.0.0-RC1", "", map[string]string{"rc.go": "package rc\n"}},
+			{"dep.example/inc", "v2.0.0+incompatible", "", map[string]string{"inc.go": "package inc\n"}},
+			{"dep.example/ps", "v0.0.0-20260101000000-abcdefabcdef", "", map[string]string{"ps.go": "package ps\n"}},
+			{"dep.example/vv/v2", "v2.0.0", "module dep.example/vv/v2\n", map[string]string{"vv.go": "package vv\n"}},
+		}
+		var req, imp []string
+		for _, m := range mods {
+			req = append(req, m.path+" "+m.version)
+			imp = append(imp, m.path)
+		}
+		drBuild(t, drLayout{mods: mods, require: req, imports: imp})
+		const c = "../o/modcache/dep.example/"
+		drLabel(t, c+"...", "module:example.com/o:modcache/dep.example/...")
+		drLabel(t, c+"r@v1.0.0/...", "module:dep.example/r:...")
+		drLabel(t, c+"g@v1.0.0/...", "module:dep.example/g:...")
+		drLabel(t, c+"rc@v1.0.0-!r!c1/...", "module:dep.example/rc:...")
+		drLabel(t, c+"inc@v2.0.0+incompatible/...", "module:dep.example/inc:...")
+		drLabel(t, c+"ps@v0.0.0-20260101000000-abcdefabcdef/...", "module:dep.example/ps:...")
+		drLabel(t, c+"vv/v2@v2.0.0/...", "module:dep.example/vv/v2:...")
+	})
+	t.Run("CAPS", func(t *testing.T) {
+		drBuild(t, drLayout{mods: []drMod{drCapsQ}, require: []string{"dep.example/Q v1.0.0"},
+			imports: []string{"dep.example/Q", "dep.example/Q/sub"}})
+		drLabel(t, "../o/modcache/dep.example/!q@v1.0.0/...", "module:dep.example/Q:...")
+		drLabel(t, "../o/modcache/dep.example/!q@v1.0.0/sub/...", "module:dep.example/Q:sub/...")
+		drLabel(t, "../o/modcache/dep.example/...", "module:example.com/o:modcache/dep.example/...")
+	})
+	t.Run("RMOD", func(t *testing.T) {
+		q2 := drMod{"dep.example/q2", "v1.0.0", "module dep.example/q\n", drQ.files}
+		drBuild(t, drLayout{mods: []drMod{q2}, modExtra: "\nreplace dep.example/q => dep.example/q2 v1.0.0\n"})
+		drLabel(t, "../o/modcache/dep.example/q2@v1.0.0/...", "module:dep.example/q:...")
+		drLabel(t, "../o/modcache/dep.example/q2@v1.0.0/sub/...", "module:dep.example/q:sub/...")
+	})
+	t.Run("RMOD-without-gomod", func(t *testing.T) {
+		// q2's zip holds no go.mod, so the walk from the cache reaches it.
+		q2 := drMod{"dep.example/q2", "v1.0.0", "", drQ.files}
+		drBuild(t, drLayout{mods: []drMod{q2}, modExtra: "\nreplace dep.example/q => dep.example/q2 v1.0.0\n"})
+		drLabel(t, "../o/modcache/...", "module:example.com/o:modcache/...")
+		drLabel(t, "../o/modcache/dep.example/q2@v1.0.0/...", "module:dep.example/q:...")
+	})
+	t.Run("CHARS", func(t *testing.T) {
+		dir := drBuild(t, drLayout{})
+		from := filepath.Join(dir, "o", "modcache")
+		for _, name := range []string{"mod:cache", "modé", "mod cache", "mod+x", "mod~x"} {
+			to := filepath.Join(dir, "o", name)
+			if err := os.Rename(from, to); err != nil {
+				t.Fatal(err)
+			}
+			from = to
+			t.Setenv("GOMODCACHE", to)
+			drLabel(t, "../o/"+name+"/...", "module:example.com/o:"+name+"/...")
+			drLabel(t, "../o/"+name+"/dep.example/q@v1.0.0/...", "module:dep.example/q:...")
+		}
+	})
+	t.Run("ATMEM", func(t *testing.T) {
+		drBuild(t, drLayout{under: "a@b"})
+		drLabel(t, "../o/...", "module:example.com/o:...")
+		drLabel(t, "../o/modcache/...", "module:example.com/o:modcache/...")
+		drLabel(t, q+"/...", "module:dep.example/q:...")
+	})
+	t.Run("ONEWSI", func(t *testing.T) {
+		dir := drBuild(t, drLayout{work: "use ../om\n", cache: "om/modcache", noTidy: true, files: map[string]string{
+			"om/go.mod":  "module example.com/om\n\ngo 1.25\n\nrequire dep.example/q v1.0.0\n",
+			"om/main.go": "package main\n\nimport _ \"dep.example/q\"\n\nfunc main() {}\n",
+		}})
+		goIn(t, filepath.Join(dir, "om"), []string{"GOPROXY=file://" + filepath.ToSlash(filepath.Join(filepath.Dir(dir), "proxy")),
+			"GOFLAGS=-modcacherw", "GOSUMDB=off", "GONOPROXY=none", "GOPRIVATE=", "GOWORK=off"}, "mod", "tidy")
+		drLabel(t, "../om/...", "module:example.com/om:...")
+		drLabel(t, "../om/modcache/...", "module:example.com/om:modcache/...")
+		drLabel(t, "../om/modcache/dep.example/q@v1.0.0/...", "module:dep.example/q:...")
+	})
+	t.Run("TDIR-VEND", func(t *testing.T) {
+		drBuild(t, drLayout{files: map[string]string{
+			"o/testdata/x/x.go": "package x\n", "o/_x/y/y.go": "package y\n", "o/.x/y/y.go": "package y\n",
+			"o/vendor/v.go": "package vendor\n", "o/sub/vendor/v.go": "package vendor\n",
+			"o/x/vendor/v.go": "package vendor\n",
+		}})
+		drLabel(t, "../o/testdata/x/...", "module:example.com/o:testdata/x/...")
+		drLabel(t, "../o/_x/y/...", "module:example.com/o:_x/y/...")
+		drLabel(t, "../o/.x/y/...", "module:example.com/o:.x/y/...")
+		for _, p := range []string{"../o/testdata/...", "../o/_x/...", "../o/.x/..."} {
+			drNoMatch(t, p)
+		}
+		drLabel(t, "../o/vendor/...", "module:example.com/o:vendor/...")
+		drLabel(t, "../o/.../vendor/...", "module:example.com/o:.../vendor/...")
+		drLabel(t, "../o/sub/vendor/...", "module:example.com/o:sub/vendor/...")
+		drLabel(t, "../o/v.../...", "module:example.com/o:v.../...")
+	})
+}
+
+// TestTheDotsRouteThroughLinks: links on the module cache, on a member, on
+// the working directory, on go.work's path, inside members and inside
+// replacements, and on GOROOT. A main module's folder is compared as written
+// only; every other module's folder, and the standard library's, through the
+// Go command's four comparisons; a label carries the name reached through a
+// link (D3).
+func TestTheDotsRouteThroughLinks(t *testing.T) {
+	t.Run("MCOL-MCOLD", func(t *testing.T) {
+		dir := drBuild(t, drLayout{links: [][2]string{{"olink", "o"}, {"o/mcl", "modcache"}}})
+		t.Setenv("GOMODCACHE", filepath.Join(dir, "olink", "modcache"))
+		drLabel(t, "../o/...", "module:example.com/o:...")
+		drLabel(t, "../o/modcache/...", "module:example.com/o:modcache/...")
+		drLabel(t, "../o/modcache/dep.example/...", "module:example.com/o:modcache/dep.example/...")
+		// Comparison c: the folder resolved, the start folder as written.
+		drLabel(t, "../o/modcache/dep.example/q@v1.0.0/...", "module:dep.example/q:...")
+		drLabel(t, "../o/modcache/dep.example/q@v1.0.0/sub/...", "module:dep.example/q:sub/...")
+		// Comparison d: both resolved.
+		drLabel(t, "../o/mcl/dep.example/q@v1.0.0/...", "module:dep.example/q:...")
+		drLabel(t, "../o/mcl/...", "module:example.com/o:mcl/...")
+	})
+	t.Run("MCLK-ATLNK", func(t *testing.T) {
+		dir := drBuild(t, drLayout{cache: "gmc", links: [][2]string{{"o/mc", "../gmc"}, {"o/mc2", "../gmc"}}})
+		sub := filepath.Join(dir, "gmc", "dep.example", "q@v1.0.0", "sub")
+		for _, n := range []string{"o/a@b", "o/zz/a@b", "o/plain"} {
+			name := filepath.Join(dir, filepath.FromSlash(n))
+			if err := os.MkdirAll(filepath.Dir(name), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(sub, name); err != nil {
+				t.Fatal(err)
+			}
+		}
+		drLabel(t, "../o/...", "module:example.com/o:...")
+		drLabel(t, "../o/mc/...", "module:example.com/o:mc/...")
+		drLabel(t, "../o/mc/dep.example/...", "module:example.com/o:mc/dep.example/...")
+		// Comparison b: the start folder resolved, the folder as written.
+		drLabel(t, "../o/mc/dep.example/q@v1.0.0/...", "module:dep.example/q:...")
+		drLabel(t, "../o/mc/dep.example/q@v1.0.0/sub/...", "module:dep.example/q:sub/...")
+		drLabel(t, "../o/mc2/...", "module:example.com/o:mc2/...")
+		drLabel(t, "../o/mc2/dep.example/q@v1.0.0/...", "module:dep.example/q:...")
+		drLabels(t, []string{"../o/mc/...", "../o/mc2/..."}, "module:example.com/o:mc/...", "module:example.com/o:mc2/...")
+		// ATLNK: "@" below the member keeps o from naming it; a link with
+		// no "@" is o's.
+		drLabel(t, "../o/a@b/...", "module:dep.example/q:sub/...")
+		drLabel(t, "../o/zz/a@b/...", "module:dep.example/q:sub/...")
+		drLabel(t, "../o/plain/...", "module:example.com/o:plain/...")
+	})
+	t.Run("MCWL", func(t *testing.T) {
+		drBuild(t, drLayout{work: "use ./m\nuse ../olink\n", links: [][2]string{{"olink", "o"}}})
+		drLabel(t, "../olink/...", "module:example.com/o:...")
+		drLabel(t, "../olink/modcache/...", "module:example.com/o:modcache/...")
+		drLabel(t, "../olink/modcache/dep.example/q@v1.0.0/...", "module:dep.example/q:...")
+	})
+	t.Run("MCCW-GWL", func(t *testing.T) {
+		dir := drBuild(t, drLayout{under: "cw"})
+		base := filepath.Dir(dir)
+		if err := os.Symlink("cw", filepath.Join(base, "cwlink")); err != nil {
+			t.Fatal(err)
+		}
+		// MCCW: the working directory spelled through cwlink, the cache
+		// spelled first as built, then through cwlink.
+		drFrom(t, filepath.Join(base, "cwlink", "w"))
+		for _, cache := range []string{filepath.Join(dir, "o", "modcache"), filepath.Join(base, "cwlink", "o", "modcache")} {
+			t.Setenv("GOMODCACHE", cache)
+			drLabel(t, "../o/...", "module:example.com/o:...")
+			drLabel(t, "../o/modcache/...", "module:example.com/o:modcache/...")
+			drLabel(t, "../o/modcache/dep.example/q@v1.0.0/...", "module:dep.example/q:...")
+			drLabel(t, "../o/modcache/dep.example/q@v1.0.0/sub/...", "module:dep.example/q:sub/...")
+		}
+		// GWL: the working directory real, GOWORK through cwlink.
+		t.Setenv("GOMODCACHE", filepath.Join(dir, "o", "modcache"))
+		drFrom(t, filepath.Join(dir, "w"))
+		t.Setenv("GOWORK", filepath.Join(base, "cwlink", "w", "go.work"))
+		o := filepath.Join(base, "cwlink", "o")
+		drLabel(t, o+"/...", "module:example.com/o:...")
+		drLabel(t, o+"/modcache/...", "module:example.com/o:modcache/...")
+		drLabel(t, o+"/modcache/dep.example/q@v1.0.0/...", "module:dep.example/q:...")
+	})
+	t.Run("LMEM-LDEEP-LMC", func(t *testing.T) {
+		drBuild(t, drLayout{work: "use ./m\nuse ../o\nuse ../o2\n", cache: "o2/modcache",
+			files: map[string]string{
+				"o2/go.mod": "module a.example/o2\n\ngo 1.25\n", "o2/sub/sub.go": "package sub\n",
+				"o2/sub/deeper/d.go": "package deeper\n",
+			},
+			links: [][2]string{{"o/x", "../o2/sub"}, {"o/deep/er/x", "../../../o2/sub"},
+				{"o/deep/er/y", "../../../o2/sub/deeper"}, {"o/c", "../o2/modcache"}}})
+		drLabel(t, "../o/x/...", "module:example.com/o:x/...")
+		drLabel(t, "../o2/sub/...", "module:a.example/o2:sub/...")
+		drLabel(t, "../o/deep/er/x/...", "module:example.com/o:deep/er/x/...")
+		drLabel(t, "../o/deep/er/y/...", "module:example.com/o:deep/er/y/...")
+		// LMC: a link in o to the cache inside member o2. No module folder
+		// the Go command reports holds the start folder, so a member names
+		// it, compared as written: o holds ../o/c. o2's module path sorts
+		// first, so that comparing members' folders through links, which
+		// finds o2 holding it too at the same depth, would name o2 (D39).
+		drLabel(t, "../o/c/...", "module:example.com/o:c/...")
+		drLabel(t, "../o2/modcache/...", "module:a.example/o2:modcache/...")
+	})
+	repFiles := func(at string) map[string]string {
+		return map[string]string{
+			at + "/go.mod": "module dep.example/q\n\ngo 1.25\n", at + "/q.go": "package q\n",
+			at + "/sub/sub.go": "package sub\n", at + "/sub/x/x.go": "package x\n",
+		}
+	}
+	t.Run("LREPR", func(t *testing.T) {
+		drBuild(t, drLayout{cache: "gmc", files: repFiles("third/q@v1"),
+			modExtra: "\nreplace dep.example/q => ../../third/q@v1\n",
+			links:    [][2]string{{"o/r", "../third"}, {"third/q@v1/lnk", "sub"}}})
+		drLabel(t, "../o/r/q@v1/lnk/x/...", "module:dep.example/q:sub/x/...")
+		drLabel(t, "../o/r/q@v1/lnk/...", "module:dep.example/q:sub/...")
+		drLabel(t, "../o/r/q@v1/...", "module:dep.example/q:...")
+		drNoMatch(t, "../o/r/...")
+	})
+	t.Run("LREPX", func(t *testing.T) {
+		drBuild(t, drLayout{cache: "gmc", files: repFiles("o/third/q@v1"),
+			modExtra: "\nreplace dep.example/q => ../../olink/third/q@v1\n",
+			links:    [][2]string{{"olink", "o"}, {"o/third/q@v1/lnk", "sub"}}})
+		drLabel(t, "../o/third/q@v1/lnk/x/...", "module:dep.example/q:lnk/x/...")
+		drLabel(t, "../o/third/q@v1/lnk/...", "module:dep.example/q:lnk/...")
+		drLabel(t, "../o/third/q@v1/sub/x/...", "module:dep.example/q:sub/x/...")
+		drLabel(t, "../o/third/q@v1/...", "module:dep.example/q:...")
+	})
+	t.Run("REPLNK", func(t *testing.T) {
+		drBuild(t, drLayout{cache: "gmc", files: repFiles("o/third/q@v1"),
+			modExtra: "\nreplace dep.example/q => ../../o/third/q@v1\n",
+			links:    [][2]string{{"o/third/q@v1/lnk", "sub"}}})
+		drLabel(t, "../o/third/q@v1/lnk/x/...", "module:dep.example/q:lnk/x/...")
+		drLabel(t, "../o/third/q@v1/lnk/...", "module:dep.example/q:lnk/...")
+	})
+	for _, s := range []struct{ name, mod, want string }{
+		{"TWOPLZ", "z.example/s", "module:dep.example/q:"},
+		{"TWOPLA", "a.example/s", "module:a.example/s:"},
+	} {
+		t.Run(s.name, func(t *testing.T) {
+			dir := drBuild(t, drLayout{links: [][2]string{{"o/ql@1", "modcache/dep.example/q@v1.0.0"}}})
+			writeFiles(t, dir, map[string]string{
+				"o/modcache/dep.example/q@v1.0.0/go.mod": "module " + s.mod + "\n",
+				"w/m/go.mod": "module example.com/m\n\ngo 1.25\n\nrequire (\n\tdep.example/q v1.0.0\n\t" + s.mod +
+					" v0.0.0\n)\n\nreplace " + s.mod + " => ../../o/ql@1\n",
+				"w/m/main.go": "package main\n\nimport (\n\t_ \"dep.example/q\"\n\t_ \"dep.example/q/sub\"\n\t_ \"" +
+					s.mod + "\"\n)\n\nfunc main() {}\n",
+			})
+			goIn(t, filepath.Join(dir, "w", "m"), []string{"GOFLAGS=-modcacherw", "GOWORK=off"}, "mod", "tidy")
+			drLabel(t, "../o/ql@1/...", s.want+"...")
+			drLabel(t, "../o/ql@1/sub/...", s.want+"sub/...")
+			drLabel(t, "../o/modcache/dep.example/q@v1.0.0/...", s.want+"...")
+		})
+	}
+	t.Run("GRT", func(t *testing.T) {
+		goroot := drGoroot(t)
+		dir := drBuild(t, drLayout{links: [][2]string{{"o/tool@1/goroot", goroot}}})
+		const g = "../o/tool@1/goroot/src"
+		t.Setenv("GOROOT", filepath.Join(dir, "o", "tool@1", "goroot"))
+		drLabels(t, []string{"./m", g + "/errors/..."}, "./m", "std:errors/...")
+		drLabels(t, []string{"./m", g + "/e..."}, "./m", "std:e...")
+		drLabels(t, []string{"./m", g + "/cmd/go/internal/str/..."}, "./m", "std:cmd/go/internal/str/...")
+		drLabels(t, []string{"./m", g + "/..."}, "./m", "std:...")
+		// Typed alone, §4.3.1's stop comes first.
+		if got := drFail(t, []string{g + "/errors/..."}); !strings.Contains(got, "own no module") {
+			t.Errorf("depmag surface %s: stderr\n%s\nwant §4.3.1's stop", g+"/errors/...", got)
+		}
+		// GRTR: GOROOT as the Go command sets it; the link reached by
+		// comparison b.
+		t.Setenv("GOROOT", "")
+		drLabels(t, []string{"./m", g + "/errors/..."}, "./m", "std:errors/...")
+	})
+}
+
+// TestTheDotsRouteInVendorMode: in vendor mode the Go command reports no
+// folder for a downloaded module, so a pattern into the module cache gets the
+// member's form, version included (D4, D7); a directory replacement keeps its
+// module's form through Module.Replace.Dir. EDITP, an edit of
+// vendor/modules.txt that keeps every import path within its module's path,
+// passes B; with the module sources on the machine the vendor check stops
+// the run on each of its patterns (D28, D32).
+func TestTheDotsRouteInVendorMode(t *testing.T) {
+	const q = "../o/modcache/dep.example/q@v1.0.0"
+	t.Run("MCV", func(t *testing.T) {
+		drBuild(t, drLayout{vendor: true})
+		drLabel(t, "../o/...", "module:example.com/o:...")
+		drLabel(t, "../o/modcache/...", "module:example.com/o:modcache/...")
+		drLabel(t, q+"/...", "module:example.com/o:modcache/dep.example/q@v1.0.0/...")
+		drLabel(t, q+"/s...", "module:example.com/o:modcache/dep.example/q@v1.0.0/s...")
+		drLabel(t, q+"/sub/...", "module:example.com/o:modcache/dep.example/q@v1.0.0/sub/...")
+		// A pattern naming one directory keeps the import path the Go
+		// command gives its package (R0).
+		drLabel(t, q+"/sub", "module:dep.example/q:sub")
+	})
+	t.Run("MCAV", func(t *testing.T) {
+		drBuild(t, drLayout{vendor: true, oMod: "a.example/o"})
+		drLabel(t, "../o/...", "module:a.example/o:...")
+		drLabel(t, "../o/modcache/...", "module:a.example/o:modcache/...")
+		drLabel(t, q+"/...", "module:a.example/o:modcache/dep.example/q@v1.0.0/...")
+	})
+	t.Run("MCLKV", func(t *testing.T) {
+		drBuild(t, drLayout{vendor: true, cache: "gmc", links: [][2]string{{"o/mc", "../gmc"}, {"o/mc2", "../gmc"}}})
+		drLabel(t, "../o/mc/...", "module:example.com/o:mc/...")
+		drLabel(t, "../o/mc/dep.example/q@v1.0.0/...", "module:example.com/o:mc/dep.example/q@v1.0.0/...")
+		drLabel(t, "../o/mc2/dep.example/q@v1.0.0/...", "module:example.com/o:mc2/dep.example/q@v1.0.0/...")
+	})
+	t.Run("CAPSV-VERSV", func(t *testing.T) {
+		mods := []drMod{drCapsQ,
+			{"dep.example/rc", "v1.0.0-RC1", "", map[string]string{"rc.go": "package rc\n"}},
+		}
+		drBuild(t, drLayout{vendor: true, mods: mods,
+			require: []string{"dep.example/Q v1.0.0", "dep.example/rc v1.0.0-RC1"},
+			imports: []string{"dep.example/Q", "dep.example/Q/sub", "dep.example/rc"}})
+		const c = "../o/modcache/dep.example/"
+		drLabel(t, c+"!q@v1.0.0/...", "module:example.com/o:modcache/dep.example/!q@v1.0.0/...")
+		drLabel(t, c+"rc@v1.0.0-!r!c1/...", "module:example.com/o:modcache/dep.example/rc@v1.0.0-!r!c1/...")
+		drLabel(t, c+"...", "module:example.com/o:modcache/dep.example/...")
+	})
+	t.Run("RMODV", func(t *testing.T) {
+		q2 := drMod{"dep.example/q2", "v1.0.0", "module dep.example/q\n", drQ.files}
+		drBuild(t, drLayout{vendor: true, mods: []drMod{q2},
+			modExtra: "\nreplace dep.example/q => dep.example/q2 v1.0.0\n"})
+		drLabel(t, "../o/modcache/dep.example/q2@v1.0.0/...",
+			"module:example.com/o:modcache/dep.example/q2@v1.0.0/...")
+	})
+	rep := map[string]string{
+		"o/third/q@v1/go.mod": "module dep.example/q\n\ngo 1.25\n", "o/third/q@v1/q.go": "package q\n",
+		"o/third/q@v1/sub/sub.go": "package sub\n",
+	}
+	t.Run("REPV", func(t *testing.T) {
+		drBuild(t, drLayout{vendor: true, cache: "gmc", files: rep,
+			modExtra: "\nreplace dep.example/q => ../../o/third/q@v1\n"})
+		drLabel(t, "../o/third/q@v1/...", "module:dep.example/q:...")
+		drLabel(t, "../o/third/q@v1/s...", "module:dep.example/q:s...")
+	})
+	t.Run("RWORKV", func(t *testing.T) {
+		drBuild(t, drLayout{vendor: true, cache: "gmc", files: rep,
+			work: "use ./m\nuse ../o\n\nreplace dep.example/q => ../o/third/q@v1\n"})
+		drLabel(t, "../o/third/q@v1/...", "module:dep.example/q:...")
+		drLabel(t, "../o/third/q@v1/s...", "module:dep.example/q:s...")
+	})
+	t.Run("VENDV", func(t *testing.T) {
+		drBuild(t, drLayout{vendor: true, cache: "gmc", files: map[string]string{
+			"o/vendor/v.go": "package vendor\n", "o/sub/vendor/v.go": "package vendor\n"}})
+		drLabel(t, "../o/vendor/...", "vendor:...")
+		drLabel(t, "../o/sub/vendor/...", "module:example.com/o:sub/vendor/...")
+	})
+}
+
+// drVendored builds a vendored MC, with o declared as oMod, whose m also
+// requires dep.example/r and the module dep.example, and returns w, the
+// workspace root.
+func drVendored(t *testing.T, oMod string) string {
+	t.Helper()
+	dir := drBuild(t, drLayout{vendor: true, oMod: oMod, mods: []drMod{drQ,
+		{"dep.example/r", "v1.0.0", "", map[string]string{"r.go": "package r\n"}},
+		{"dep.example", "v1.0.0", "", map[string]string{"dep.go": "package dep\n"}}},
+		require: []string{"dep.example/q v1.0.0", "dep.example/r v1.0.0", "dep.example v1.0.0"},
+		imports: []string{"dep.example/q", "dep.example/q/sub", "dep.example/r", "dep.example"}})
+	return filepath.Join(dir, "w")
+}
+
+// TestTheDotsRouteThroughReplacementsAndNestedMembers: directory
+// replacements written in go.mod or go.work, members that nest, a module
+// cache inside a replacement, nested replacements, and members whose module
+// paths nest without sharing a package. Where members nest, the innermost
+// one's form wins; where a folder the Go command assigns to another module,
+// or to none, lies below a member, it gets the member's form (D9.1).
+func TestTheDotsRouteThroughReplacementsAndNestedMembers(t *testing.T) {
+	rep := map[string]string{
+		"o/third/q@v1/go.mod": "module dep.example/q\n\ngo 1.25\n", "o/third/q@v1/q.go": "package q\n",
+		"o/third/q@v1/sub/sub.go": "package sub\n",
+	}
+	for _, c := range []struct{ name, work, mod string }{
+		{"REP", "", "\nreplace dep.example/q => ../../o/third/q@v1\n"},
+		{"RWORK", "use ./m\nuse ../o\n\nreplace dep.example/q => ../o/third/q@v1\n", ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			drBuild(t, drLayout{cache: "gmc", files: rep, work: c.work, modExtra: c.mod})
+			drLabel(t, "../o/third/q@v1/...", "module:dep.example/q:...")
+			drLabel(t, "../o/third/q@v1/s...", "module:dep.example/q:s...")
+			drLabel(t, "../o/third/q@v1/sub/...", "module:dep.example/q:sub/...")
+			drNoMatch(t, "../o/third/...")
+			drLabel(t, "../o/...", "module:example.com/o:...")
+		})
+	}
+	for _, order := range []string{"use ./m\nuse ../o\nuse ../o/p\n", "use ../o/p\nuse ./m\nuse ../o\n"} {
+		name := "NEST-o-then-p"
+		if strings.HasPrefix(order, "use ../o/p") {
+			name = "NEST-p-then-o"
+		}
+		t.Run(name, func(t *testing.T) {
+			dir := drBuild(t, drLayout{work: order, cache: "o/p/modcache", files: map[string]string{
+				"o/p/go.mod": "module example.com/p\n\ngo 1.25\n", "o/p/p.go": "package p\n",
+				"o/p/x/x.go": "package x\n",
+			}})
+			drLabel(t, "../o/p/...", "module:example.com/p:...")
+			drLabel(t, "../o/p/x/...", "module:example.com/p:x/...")
+			drLabel(t, "../o/...", "module:example.com/o:...")
+			// NESTC: the cache inside the nested member p.
+			drLabel(t, "../o/p/modcache/...", "module:example.com/p:modcache/...")
+			drLabel(t, "../o/p/modcache/dep.example/...", "module:example.com/p:modcache/dep.example/...")
+			drLabel(t, "../o/p/m.../...", "module:example.com/p:m.../...")
+			// IGNN: o ignores ./p/x. The Go command takes the ignore list of
+			// the last member in go.work's order that holds the folder.
+			writeFiles(t, dir, map[string]string{"o/go.mod": "module example.com/o\n\ngo 1.25\n\nignore ./p/x\n"})
+			if name == "NEST-o-then-p" {
+				drLabel(t, "../o/p/x/...", "module:example.com/p:x/...")
+			} else {
+				drNoMatch(t, "../o/p/x/...")
+			}
+		})
+	}
+	for _, c := range []struct{ name, z string }{{"NCZ", "o/third/z"}, {"NCZA", "o/third/z@v1"}} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := drBuild(t, drLayout{cache: c.z + "/mc", files: map[string]string{
+				c.z + "/go.mod": "module dep.example/z\n\ngo 1.25\n"}})
+			writeFiles(t, dir, map[string]string{"w/m/go.mod": readFile(t, filepath.Join(dir, "w", "m", "go.mod")) +
+				"\nrequire dep.example/z v0.0.0\n\nreplace dep.example/z => ../../" + c.z + "\n"})
+			z := "../" + c.z
+			form := "module:example.com/o:" + strings.TrimPrefix(c.z, "o/")
+			drLabel(t, z+"/...", form+"/...")
+			drLabel(t, z+"/mc/...", form+"/mc/...")
+			drLabel(t, z+"/mc/dep.example/...", form+"/mc/dep.example/...")
+			drLabel(t, z+"/m.../sub", form+"/m.../sub")
+			drLabel(t, z+"/mc/dep.example/q@v1.0.0/...", "module:dep.example/q:...")
+		})
+	}
+	t.Run("NCZAZZ", func(t *testing.T) {
+		drBuild(t, drLayout{cache: "o/third/z@v1/mc",
+			require:  []string{"dep.example/q v1.0.0", "dep.example/z v0.0.0"},
+			imports:  []string{"dep.example/q", "dep.example/q/sub", "dep.example/z/zz"},
+			modExtra: "\nreplace dep.example/z => ../../o/third/z@v1\n",
+			files: map[string]string{"o/third/z@v1/go.mod": "module dep.example/z\n\ngo 1.25\n",
+				"o/third/z@v1/zz/zz.go": "package zz\n"}})
+		drLabel(t, "../o/third/z@v1/...", "module:dep.example/z:...")
+		drLabel(t, "../o/third/z@v1/m.../...", "module:example.com/o:third/z@v1/m.../...")
+		drLabel(t, "../o/third/z@v1/z.../...", "module:dep.example/z:z.../...")
+	})
+	t.Run("NREPZ", func(t *testing.T) {
+		drBuild(t, drLayout{cache: "gmc", noTidy: true,
+			require:  []string{"z.example/x v0.0.0", "b.example/y v0.0.0"},
+			imports:  []string{"z.example/x", "b.example/y"},
+			modExtra: "\nreplace z.example/x => ../../o/third/x@v1\n\nreplace b.example/y => ../../o/third/x@v1/y\n",
+			files: map[string]string{
+				"o/third/x@v1/go.mod": "module z.example/x\n\ngo 1.25\n", "o/third/x@v1/x.go": "package x\n",
+				"o/third/x@v1/y/go.mod": "module b.example/y\n\ngo 1.25\n", "o/third/x@v1/y/y.go": "package y\n",
+			}})
+		drLabel(t, "../o/third/x@v1/y/...", "module:b.example/y:...")
+		drLabel(t, "../o/third/x@v1/...", "module:z.example/x:...")
+	})
+	for _, c := range []struct{ name, mod, want string }{
+		{"RINCA", "a.example/s", "module:a.example/s:..."},
+		{"RINCZ", "z.example/s", "module:dep.example/q:sub/..."},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := drBuild(t, drLayout{})
+			writeFiles(t, dir, map[string]string{
+				"o/modcache/dep.example/q@v1.0.0/sub/go.mod": "module " + c.mod + "\n",
+				"w/m/go.mod": "module example.com/m\n\ngo 1.25\n\nrequire (\n\tdep.example/q v1.0.0\n\t" + c.mod +
+					" v0.0.0\n)\n\nreplace " + c.mod + " => ../../o/modcache/dep.example/q@v1.0.0/sub\n",
+				"w/m/main.go": "package main\n\nimport (\n\t_ \"dep.example/q\"\n\t_ \"" + c.mod +
+					"\"\n)\n\nfunc main() {}\n",
+			})
+			goIn(t, filepath.Join(dir, "w", "m"), []string{"GOFLAGS=-modcacherw", "GOWORK=off"}, "mod", "tidy")
+			drLabel(t, "../o/modcache/dep.example/q@v1.0.0/sub/...", c.want)
+			drLabel(t, "../o/modcache/dep.example/q@v1.0.0/...", "module:dep.example/q:...")
+		})
+	}
+	t.Run("NPATH2-WIM", func(t *testing.T) {
+		dir := drBuild(t, drLayout{work: "use ./m\nuse ../o\nuse ../p2\n", files: map[string]string{
+			"p2/go.mod": "module example.com/o/p\n\ngo 1.25\n", "p2/p2.go": "package p\n",
+			"o/go.work": "go 1.25\n\nuse .\nuse ../w/m\n",
+		}})
+		drLabel(t, "../p2/...", "module:example.com/o/p:...")
+		drLabel(t, "../o/...", "module:example.com/o:...")
+		// WIM: from o, o's go.work is in effect.
+		drFrom(t, filepath.Join(dir, "o"))
+		drLabel(t, "../w/m/...", "module:example.com/m:...")
+		// From o with GOWORK naming w's go.work, the analysis root is w.
+		t.Setenv("GOWORK", filepath.Join(dir, "w", "go.work"))
+		drLabel(t, "./...", "module:example.com/o:...")
+		drLabel(t, "./modcache/...", "module:example.com/o:modcache/...")
+		drLabel(t, "./modcache/dep.example/q@v1.0.0/...", "module:dep.example/q:...")
+	})
+}
+
+// readFile returns the file at p.
+func readFile(t *testing.T, p string) string {
+	t.Helper()
+	b, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// TestTheDotsRouteKeepsTheTypedLetterCase: on a file system that folds case,
+// ../o/MC/... reaches o/mc; the label keeps the spelling typed, so the two
+// get two labels (the owner's decision of 2026-12-06, D8).
+func TestTheDotsRouteKeepsTheTypedLetterCase(t *testing.T) {
+	dir := drBuild(t, drLayout{cache: "gmc", links: [][2]string{{"o/mc", "../gmc"}}})
+	if _, err := os.Stat(filepath.Join(dir, "o", "MC")); err != nil {
+		t.Skip("o/MC cannot be opened: the file system does not fold case")
+	}
+	drLabel(t, "../o/MC/...", "module:example.com/o:MC/...")
+	drLabel(t, "../o/MC/dep.example/q@v1.0.0/...", "module:dep.example/q:...")
+	drLabels(t, []string{"../o/mc/...", "../o/MC/..."}, "module:example.com/o:MC/...", "module:example.com/o:mc/...")
+}
+
+// TestTheDotsRouteReportsTheGoCommandsRefusal: where the Go command does not
+// manage a layout or a spelling, DepMag reports its failure (stop A). One
+// case, -mod=mod in a workspace, is DepMag's own "conflicting module mode"
+// stop, which comes before the Go command lists packages.
+func TestTheDotsRouteReportsTheGoCommandsRefusal(t *testing.T) {
+	t.Run("outside-every-member", func(t *testing.T) {
+		dir := drBuild(t, drLayout{cache: "gmc", links: [][2]string{{"o/mc", "../gmc"}}})
+		drRefused(t, []string{"../gmc/..."}, "does not contain modules listed in go.work")
+		drRefused(t, []string{filepath.Join(dir, "gmc", "dep.example", "q@v1.0.0") + "/..."}, "outside")
+		drRefused(t, []string{filepath.Join(drGoroot(t), "src", "errors") + "/..."}, "outside")
+	})
+	t.Run("MCOL-spelled-through-olink", func(t *testing.T) {
+		dir := drBuild(t, drLayout{links: [][2]string{{"olink", "o"}}})
+		t.Setenv("GOMODCACHE", filepath.Join(dir, "olink", "modcache"))
+		drRefused(t, []string{"../olink/modcache/dep.example/q@v1.0.0/..."}, "outside")
+	})
+	t.Run("MCWL-spelled-through-o", func(t *testing.T) {
+		drBuild(t, drLayout{work: "use ./m\nuse ../olink\n", links: [][2]string{{"olink", "o"}}})
+		drRefused(t, []string{"../o/..."}, "go.work")
+	})
+	t.Run("GWL-relative", func(t *testing.T) {
+		dir := drBuild(t, drLayout{under: "cw"})
+		base := filepath.Dir(dir)
+		if err := os.Symlink("cw", filepath.Join(base, "cwlink")); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv("GOWORK", filepath.Join(base, "cwlink", "w", "go.work"))
+		drRefused(t, []string{"../o/..."}, "go.work")
+	})
+	t.Run("RNOAT", func(t *testing.T) {
+		drBuild(t, drLayout{cache: "gmc", modExtra: "\nreplace dep.example/q => ../../o/third/q\n",
+			files: map[string]string{"o/third/q/go.mod": "module dep.example/q\n\ngo 1.25\n",
+				"o/third/q/q.go": "package q\n", "o/third/q/sub/sub.go": "package sub\n"}})
+		drRefused(t, []string{"../o/third/q/..."}, "does not contain package")
+	})
+	t.Run("TWOP", func(t *testing.T) {
+		drBuild(t, drLayout{cache: "gmc", noTidy: true,
+			require:  []string{"dep.example/q v1.0.0", "dep.example/q9 v1.0.0"},
+			imports:  []string{"dep.example/q", "dep.example/q9"},
+			modExtra: "\nreplace dep.example/q => ../../o/third/q@v1\n\nreplace dep.example/q9 => ../../o/third/q@v1\n",
+			files: map[string]string{"o/third/q@v1/go.mod": "module dep.example/q\n\ngo 1.25\n",
+				"o/third/q@v1/q.go": "package q\n"}})
+		drRefused(t, []string{"../o/third/q@v1/..."}, "two different module paths")
+	})
+	t.Run("STALE", func(t *testing.T) {
+		old := drQ
+		old.version = "v0.9.0"
+		dir := drBuild(t, drLayout{mods: []drMod{old, drQ}})
+		goIn(t, filepath.Join(dir, "w", "m"), []string{"GOPROXY=file://" + filepath.ToSlash(filepath.Join(filepath.Dir(dir), "proxy")),
+			"GOFLAGS=-modcacherw", "GOSUMDB=off", "GOWORK=off"}, "mod", "download", "dep.example/q@v0.9.0")
+		drRefused(t, []string{"../o/..."}, "not one of the workspace modules")
+		drRefused(t, []string{"../o/modcache/..."}, "not one of the workspace modules")
+	})
+	t.Run("ATDIR", func(t *testing.T) {
+		drBuild(t, drLayout{cache: "gmc", files: map[string]string{"o/at@x/a.go": "package a\n"}})
+		drRefused(t, []string{"../o/..."}, "not one of the workspace modules")
+	})
+	t.Run("PART", func(t *testing.T) {
+		dir := drBuild(t, drLayout{})
+		dl := filepath.Join(dir, "o", "modcache", "cache", "download", "dep.example", "q", "@v")
+		writeFiles(t, dl, map[string]string{"v1.0.0.partial": ""})
+		drRefused(t, []string{"../o/modcache/dep.example/q@v1.0.0/..."}, "dep.example/q")
+		if err := os.Remove(filepath.Join(dl, "v1.0.0.partial")); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Remove(filepath.Join(dl, "v1.0.0.ziphash")); err != nil {
+			t.Fatal(err)
+		}
+		drRefused(t, []string{"../o/modcache/dep.example/q@v1.0.0/..."}, "dep.example/q")
+	})
+	t.Run("NPATH", func(t *testing.T) {
+		drBuild(t, drLayout{cache: "gmc", work: "use ./m\nuse ../o\nuse ../p2\n", files: map[string]string{
+			"o/p/p.go": "package p\n", "p2/go.mod": "module example.com/o/p\n\ngo 1.25\n", "p2/p2.go": "package p\n"}})
+		drRefused(t, []string{"../o/p/..."}, "ambiguous import")
+	})
+	t.Run("DUPP", func(t *testing.T) {
+		drBuild(t, drLayout{cache: "gmc", work: "use ./m\nuse ../o\nuse ../o2\n", files: map[string]string{
+			"o2/go.mod": "module example.com/o\n\ngo 1.25\n", "o2/o.go": "package o\n"}})
+		drRefused(t, []string{"../o/..."}, "multiple times")
+	})
+	t.Run("malformed", func(t *testing.T) {
+		drBuild(t, drLayout{cache: "gmc", files: map[string]string{"o/bad:x/b.go": "package b\n"}})
+		drRefused(t, []string{"../o/bad:x/..."}, "malformed import path")
+	})
+	t.Run("NREPA", func(t *testing.T) {
+		drBuild(t, drLayout{cache: "gmc", noTidy: true,
+			require:  []string{"a.example/x v0.0.0", "b.example/y v0.0.0"},
+			imports:  []string{"a.example/x", "b.example/y"},
+			modExtra: "\nreplace a.example/x => ../../o/third/x@v1\n\nreplace b.example/y => ../../o/third/x@v1/y\n",
+			files: map[string]string{
+				"o/third/x@v1/go.mod": "module a.example/x\n\ngo 1.25\n", "o/third/x@v1/x.go": "package x\n",
+				"o/third/x@v1/y/go.mod": "module b.example/y\n\ngo 1.25\n", "o/third/x@v1/y/y.go": "package y\n",
+			}})
+		drRefused(t, []string{"../o/third/x@v1/y/..."}, "a.example/x/y")
+	})
+	t.Run("ENV", func(t *testing.T) {
+		drBuild(t, drLayout{})
+		t.Setenv("GO111MODULE", "off")
+		drRefused(t, []string{"../o/..."}, "cannot be used with GO111MODULE=off")
+		t.Setenv("GO111MODULE", "")
+		t.Setenv("GOFLAGS", "-mod=mod")
+		drRefused(t, []string{"../o/..."}, "conflicting module mode")
+	})
+	for _, vendor := range []bool{false, true} {
+		name := "SOLO"
+		if vendor {
+			name = "SOLOV"
+		}
+		t.Run(name, func(t *testing.T) {
+			dir := drBuild(t, drLayout{cache: "gmc"})
+			root := filepath.Join(dir, "w", "m")
+			t.Setenv("GOWORK", "off")
+			if vendor {
+				goIn(t, root, nil, "mod", "vendor")
+			}
+			drFrom(t, root)
+			drRefused(t, []string{filepath.Join(dir, "gmc", "dep.example", "q@v1.0.0") + "/..."}, "outside")
+			drRefused(t, []string{filepath.Join(drGoroot(t), "src", "errors") + "/..."}, "outside")
+			drRefused(t, []string{"../../o/..."}, "does not contain main module")
+		})
+	}
+	t.Run("ONEWS", func(t *testing.T) {
+		drBuild(t, drLayout{cache: "gmc", work: "use ./m\n"})
+		drRefused(t, []string{"../gmc/..."}, "does not contain modules listed in go.work")
+		drRefused(t, []string{"../o/..."}, "does not contain modules listed in go.work")
+	})
+}
+
+// TestABrokenVendorListStopsWithOneMessage: vendor/modules.txt edited by hand
+// so that a matched package lies outside its module's path. Every pattern
+// that matches it stops with stop B's one message, a `...` pattern whose label
+// does not depend on that package included (D5); patterns are checked in
+// typed order, and the first that stops ends the run; the message names the
+// first such package in byte order of import path.

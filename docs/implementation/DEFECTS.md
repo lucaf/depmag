@@ -4079,6 +4079,9 @@ a search by phrases can miss a place worded otherwise.
 Open until the specification and the ADRs are updated. No specification or
 ADR text was changed for it.
 
+A draft was written on 2026-12-11: `docs/decisions/ADR-0013-outside-target-naming.md`,
+Proposed, which changes no specification or Accepted ADR text.
+
 ## Fixed
 
 ### D68 — A single-directory pattern into a workspace member's vendor directory, outside the analysis root, is refused as "internal invariant violated (not a user error)" where the Go command places its package in a module whose path does not prefix it
